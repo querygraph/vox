@@ -1,0 +1,45 @@
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+
+use std::env;
+use std::fs::File;
+use std::io::Read;
+use std::thread;
+
+// A fork-join comparison, using Rattle's Rust dialect for safety.
+// The Vox counting theorem does not apply to this program.
+fn count(input: &[u8], jobs: usize) -> [usize; 256] {
+    if jobs <= 1 {
+        let mut bins = [0usize; 256];
+        for &byte in input {
+            bins[byte as usize] += 1;
+        }
+        return bins;
+    }
+    let (left, right) = input.split_at(input.len() / 2);
+    let (mut a, b) = thread::join(
+        || count(left, jobs / 2),
+        || count(right, jobs - jobs / 2),
+    );
+    for i in 0..256 {
+        a[i] += b[i];
+    }
+    a
+}
+
+#[unconfined]
+fn main() {
+    let mut args = env::args().skip(1);
+    let jobs: usize = args.next().unwrap().parse().unwrap();
+    let runs: usize = args.next().unwrap().parse().unwrap();
+    let path = args.next().unwrap();
+    let mut file = File::open(&path).unwrap();
+    let mut bytes = Vec::with_capacity(file.metadata().unwrap().len() as usize);
+    file.read_to_end(&mut bytes).unwrap();
+    for _ in 0..runs {
+        let bins = count(&bytes, jobs);
+        for bin in &bins {
+            println!("{bin}");
+        }
+    }
+}

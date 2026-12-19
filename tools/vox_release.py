@@ -13,8 +13,56 @@ from zipfile import ZipFile
 # Make runs this program with the checkout's vox directory on PYTHONPATH.
 from capture import OUT, digest, fingerprint, identity, inputs, publish
 from cli import VERSION
+from contracts import CONTRACTS, negative_programs
 import doctor
 from evidence import read, worker_budget
+import replay
+
+
+def write_archive(destination, prefix, files, *, executable=None):
+    artifact = destination / (prefix + ".tar.gz")
+    with gzip.GzipFile(filename=str(artifact), mode="wb", mtime=0) as stream:
+        with tarfile.open(fileobj=stream, mode="w") as tar:
+            for name, data in sorted(files.items()):
+                if Path(name).is_absolute() or ".." in Path(name).parts:
+                    raise ValueError("unexpected archive path")
+                entry = tarfile.TarInfo(f"{prefix}/{name}")
+                entry.mode = 0o755 if name == executable else 0o644
+                entry.size = len(data)
+                tar.addfile(entry, io.BytesIO(data))
+    return artifact
+
+
+def proof_files(root, manifest, model):
+    """Only reviewed mathematical inputs and statements travel in this archive."""
+    def encode(value):
+        return (json.dumps(value, sort_keys=True, indent=2, ensure_ascii=False) + "\n").encode()
+
+    profile = manifest["profile"]
+    program = model["program"]
+    if identity(program) != manifest["programId"]:
+        raise ValueError("proof archive has a different program")
+    files = {f"{profile}/program.json": encode(program)}
+    for backend, folder in manifest["results"].items():
+        source = "Vox.lean" if backend == "lean" else "Lib.antt"
+        directory = root / folder
+        result = read(directory / "result.json")
+        data = (directory / source).read_bytes()
+        if digest(data) != result["source"]:
+            raise ValueError(f"changed {backend} proof source")
+        replay.checked_source(backend, program, data)
+        base = f"{profile}/{backend}"
+        files[f"{base}/{source}"] = data
+        public = {k: result[k] for k in ("source", "statements", "axioms", "policy",
+                  "scope", "assumptions", "kernels", "revision", "toolchain", "dependencyCounts",
+                  "negatives") if k in result}
+        files[f"{base}/claims.json"] = encode(public)
+        if backend != "lean":
+            for claim, bad in negative_programs(CONTRACTS[backend], data):
+                if (directory / f"reject-{claim}.antt").read_bytes() != bad:
+                    raise ValueError(f"changed negative example for {claim}")
+                files[f"{base}/reject/{claim}.antt"] = bad
+    return files
 
 
 def check_project(root, executable, jobs, profile, *, out=None):
@@ -58,8 +106,9 @@ def check_project(root, executable, jobs, profile, *, out=None):
     observations = dict(inputs=manifest["inputsId"], program=manifest["programId"],
                         calls=model["calls"], counterexamples=model["mutations"],
                         inspector=diagnostics, probes=probes, proofs=proofs)
-    return dict(evidence=report["evidence"], jobs=jobs, capacity=capacity, pool=pool,
-                observations=identity(observations)), observations
+    record = dict(evidence=report["evidence"], jobs=jobs, capacity=capacity, pool=pool,
+                  observations=identity(observations))
+    return record, observations, proof_files(path, manifest, model)
 
 
 def package(destination, snapshot):
@@ -75,17 +124,10 @@ def package(destination, snapshot):
             raise ValueError("the packaged verifier differs from the checkout")
     contents["vox"] = (stage / "vox").read_bytes()
     prefix = "aurox-" + VERSION
-    artifact = destination / (prefix + ".tar.gz")
-    with gzip.GzipFile(filename=str(artifact), mode="wb", mtime=0) as stream:
-        with tarfile.open(fileobj=stream, mode="w") as tar:
-            for name, expected in sorted(contents.items()):
-                if (stage / name).read_bytes() != expected:
-                    raise ValueError("changed package input " + name)
-                entry = tarfile.TarInfo(f"{prefix}/{name}")
-                entry.mode = 0o755 if name == "vox" else 0o644
-                entry.size = len(expected)
-                tar.addfile(entry, io.BytesIO(expected))
-    return artifact, prefix
+    for name, expected in contents.items():
+        if (stage / name).read_bytes() != expected:
+            raise ValueError("changed package input " + name)
+    return write_archive(destination, prefix, contents, executable="vox"), prefix
 
 
 def release(jobs):
@@ -102,8 +144,10 @@ def release(jobs):
     stage = Path(tempfile.mkdtemp(dir=base, prefix="attempt-"))
     print("Release work directory", stage, flush=True)
     archive, prefix = package(stage, source)
-    single, reference = check_project(".", driver, 1, "vox")
-    multiple, current = check_project(".", driver, jobs, "vox")
+    single, reference, first = check_project(".", driver, 1, "vox")
+    multiple, current, full = check_project(".", driver, jobs, "vox")
+    if first != full:
+        raise ValueError("domain budgets produced different proof files")
     if reference != current:
         changed = [k for k in current if current[k] != reference[k]]
         raise ValueError(f"domain counts disagree on {changed}")
@@ -114,15 +158,17 @@ def release(jobs):
         project = Path(temp) / prefix
         subprocess.run(["dune", "build", "--root", ".", "-j", str(jobs),
                         "--profile=release", "@runtest", "@install"], cwd=project, check=True)
-        client, standalone = check_project(project, project / "vox", jobs, "aurox",
-                                            out=stage / "standalone")
+        client, standalone, subset = check_project(project, project / "vox", jobs, "aurox",
+                                                   out=stage / "standalone")
     a = standalone["proofs"]["histogram"]["statements"]
     b = reference["proofs"]["applications"]["statements"]
     if not a or not a.items() <= b.items():
         raise ValueError("standalone and project statements differ")
     if source != inputs() or identity(fingerprint(source)) != reference["inputs"]:
         raise ValueError("changed sources during release")
+    proofs = write_archive(stage, f"vox-{VERSION}-proofs", full | subset)
     receipt = dict(version=VERSION, source=reference["inputs"], archive=archive.name,
+                   proofs=dict(archive=proofs.name, sha256=digest(proofs.read_bytes())),
                    sha256=digest(archive.read_bytes()), full=[single, multiple], standalone=client,
                    claims={name: len(proof["claims"]) for report in (reference, standalone)
                            for name, proof in report["proofs"].items()},

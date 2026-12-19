@@ -88,6 +88,34 @@ package extracted in an empty directory. It needs at least two available
 domains. Read `_build/verified_oxcaml/releases/latest.json` for the
 directory, archive digest, worker counts and three evidence identifiers.
 
+The release directory contains two archives. `aurox-VERSION.tar.gz`
+builds the library and command on their own. The companion
+`vox-VERSION-proofs.tar.gz` holds the exact logical inputs. In each
+project directory, `program.json` describes the extracted program.
+Open `vox/applications/Lib.antt`, `vox/lean/Vox.lean` and
+`aurox/histogram/Lib.antt` to see the statements and proofs. Each
+adjacent `claims.json` lists the checked statements and their axioms.
+The `reject` subdirectories contain programs that must fail.
+For a fresh verdict, run the checks on the corresponding source tree.
+
+## Supported programs
+
+This release checks specific modules in the two projects. It does
+not accept arbitrary OCaml sources or arbitrary proof sidecars.
+
+| Checked | Outside this release |
+| --- | --- |
+| Resolved machine arithmetic for `chunks` and `range` | Unmodeled primitives, foreign calls, unchecked casts and unrelated arithmetic |
+| `Parallel.init` and the scoped pool | Reentrant or concurrent submissions, escaped pool handles, asynchronous cancellation |
+| A string source and ordered record consumption | Channel I/O, correctness of the decoder and observable callback interference |
+| Two implementations of `Scheduler.S` and the histogram functor | Arbitrary new schedulers, coercions or effectful range callbacks |
+
+A different implementation can typecheck and still be outside the
+recognized program. For instance, the scheduler signature cannot
+prevent a module from skipping a range. See the
+[translation boundary](../ARCHITECTURE.md#aurox-histogram) before
+reusing a proof.
+
 ## Editor
 
 Set the language server command to `vox lsp`, with the checkout or

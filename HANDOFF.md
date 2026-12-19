@@ -1,6 +1,22 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Prove the four-byte scan and compare against the original loop
+## Resume · 2026-12-19 · Publishable proof inputs and Rattle comparison source
+
+Vox ea68f93 plus tools/vox_release.py. make vox-release JOBS=8 in 6m39,
+receipt 7712d37f, full evidence 97526853 and cbf3b1c2, standalone
+6c01d246, 57+3 and 40 claims. Aurox archive 0fdfedd0, proofs d63b4b3a.
+Both reproduced exactly. Changed positive and negative proof sources
+rejected. Updated the installed Aurox package. Both Dune aliases and
+the full fast suite session 85451, vox-install-check.log. Linux tools
+passed an AnTT and Lean replay in guide-prover-test.log. Existing
+Rattle compiler matched the locked driver and verdict bea3aac3.
+Linux switch session 63516 in vox-ox9-0nxaq3pg, guide-switch2.log.
+All logs under _build/verified_oxcaml. Separate typesec-pilot scratch
+with 512 policy cases, 18,432 ordered prefixes and three initial proofs,
+select-one.log. Next test the Guide from a Linux clone, then measure
+and publish both books and the verified 0.1.0 assets.
+
+## Checkpoint · 2026-12-19 · Prove the four-byte scan and compare against the original loop
 
 The clean make vox-check JOBS=8 passed in 1m47 with 57 AnTT and
 3 Lean claims. Evidence a3fb4b65 in _build/verified_oxcaml,

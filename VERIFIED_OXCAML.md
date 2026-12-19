@@ -636,4 +636,8 @@ Run `make vox-release JOBS=8` on a machine with at least two available
 domains. Inspect the three evidence identifiers and the archive digest
 in `_build/verified_oxcaml/releases/latest.json`. The full runs must
 agree on their observations. The archive must reproduce every theorem
-in its smaller contract with the same type.
+in its smaller contract with the same type. Both domain budgets must
+produce the same proof sources. The companion proof archive contains
+the positive and negative programs. Read the
+[supported subset](vox/README.md#supported-programs) before applying
+these results to a new client.

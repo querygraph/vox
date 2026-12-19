@@ -63,10 +63,11 @@ passed at 1, 8 and 36 domains with byte-identical objects and executable
 text. C++ won the first application comparison. The first
 `make vox-release JOBS=8` passed with identical observations at one
 and eight jobs, plus a clean replay of the standalone archive. The
-four-byte loop now has a [traversal proof](vox/proofs/Traversal.antt).
+gate reproduced both the Aurox and proof archives with the faster loop.
+The four-byte loop has a [traversal proof](vox/proofs/Traversal.antt).
 The [direct comparison](VOX_BENCHMARKS.md#four-byte-traversal-on-the-mac)
 showed 24% and 12% less time at eight domains with no extra tables.
-Complete the Linux comparison including Rattle,
+Complete the Linux comparison including [Rattle](vox/bench/rattle/README.md),
 then [publish](FIRSTPAIR.md) the Guide and the Vermod comparison.
 Explore TypeSec's ordered disclosure decisions as a subsequent client.
 

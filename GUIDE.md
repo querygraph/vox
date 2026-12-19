@@ -606,7 +606,12 @@ match. Look at `pool.calls` to see whether workers actually ran.
 The one-job run has zero worker calls because the caller does the
 work. The larger run must have some. The third entry, `standalone`,
 records a separate check of the unpacked Aurox archive. The receipt
-also gives the archive’s SHA-256 digest.
+also gives both archives’ SHA-256 digests. Unpack the proof archive
+and look at `vox/applications/Lib.antt`. Find `countBody`, then
+compare it with `vox/applications/reject/histogram_code.antt`.
+The example moves the result allocation across the wait for the
+workers. That change falls outside the reviewed protocol. You would
+need a separate argument to say that it changes the answer.
 
 ## The boundary of a promise
 

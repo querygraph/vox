@@ -178,8 +178,12 @@ The script compares the bundled verifier with every input, packages
 the Aurox sources in stable order with fixed timestamps, then extracts
 the archive outside the checkout. It builds, tests and replays that
 package separately. Each standalone statement must appear verbatim in
-the full replay. Only then does it publish a release receipt beside
-the archive and replace `releases/latest.json`.
+the full replay. The proof archive contains the extracted programs,
+the corresponding proof sources, reviewed claims and rejected programs.
+The one-job and parallel checks must produce byte-identical proof files.
+The archive leaves compiler paths, native artifacts and process logs in
+the original local evidence. Only then does the check publish a release
+receipt beside both archives and replace `releases/latest.json`.
 
 ### Aurox package and command
 

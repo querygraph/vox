@@ -128,7 +128,7 @@ is a separate single pass with the same input, after all timings for
 that cell. Each pair of samples also has a matching pair of profiles.
 
 The application comparison sets A to [C++](vox/bench/histogram.cpp)
-or a supplied Rattle program and B to Vox. This clock covers the
+or [Rattle](vox/bench/rattle/README.md) and B to Vox. This clock covers the
 entire process including reading a 16 MiB input once, starting and
 joining workers for each repetition and writing every bin. The
 C++ implementation divides the input among threads and uses four
@@ -137,6 +137,16 @@ one address. Its results are tested against a sequential reference.
 It has no proof. All comparisons use a fixed balanced permutation and
 a second file containing only the same byte. Their hashes travel
 with the report.
+
+The [Rattle program](vox/bench/rattle/src/main.rt) recursively divides
+the thread budget, counts into one table per leaf and combines tables
+after joining. We used the existing compiler at
+[3237c149](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56)
+with Bazel 9.3.1 and `o3 = True`. A locked build produced a binary
+identical to its verdict. The Rust dialect permits panics. Its safety
+check does not establish the frequency equation. We independently
+checked every bin on empty, short, unaligned and repeated-byte inputs
+with 1, 2, 3 and 8 jobs before timing.
 
 ### Matched native builds on the development Mac
 
