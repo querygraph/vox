@@ -1,0 +1,120 @@
+# AnTT alongside LeanOx
+
+Review of [anthropics/rattle at 3237c149][release] against LeanOx
+`6de387a`, 2026-12-18. This is a proposal. The [Lean compatibility
+goal](GOAL.md) and build are unchanged.
+
+**Try AnTT for checking pure OxCaml functions that we already ship.**
+Keep Lean as the authority for Lean declarations, Mathlib and
+[verified modules](VERIFIED-MODULES.md). Spend the first experiment on
+the gap between a theorem about natural numbers and the machine arithmetic
+in our scheduler. A second full frontend would leave that gap open.
+
+## A proof about the scheduler
+
+[Scheduler.lean](proofs/Scheduler.lean) proves coverage, ownership and
+disjointness for a mathematical partition. [The compiled
+test](test/compiled_test.ml#L561) compares examples with the hand-written
+[OxCaml implementation](lib/parallel.ml#L14). The open question is whether
+the latter computes that partition for **every** valid machine input.
+
+I compiled the unmodified `lib/parallel.ml` with `5.4.0+ox` and compared it
+with a deliberately changed formula in a temporary client. For `n = 2`
+and `g = max_int = 4611686018427387903` on a 63-bit int build, the
+results differed.
+
+| Count for positive n | OxCaml result |
+| --- | --- |
+| Current `1 + (n - 1) / g` | 1, with range [0, 2) |
+| Mutation `(n + g - 1) / g` | −1 |
+
+Both formulas give 1 over the naturals. This is a negative test for a
+proposed verifier. The current code passed. I did not build AnTT or benchmark either prover.
+
+1. Use the OxCaml compiler's typed tree for `chunks` and `range`. Recognize
+   only the operations these functions use, by resolved identity. Reject
+   unknown operations. Preserve branch conditions, intermediate results,
+   integer width and the array bound. Start with the valid-input path.
+2. Emit a small expression tree as data. Define its semantics in AnTT
+   using checked integer arithmetic. Require every executed operation to
+   be in range, divisors positive and operands of natural subtraction
+   ordered. Prove that evaluation succeeds and agrees with the mathematical
+   count and endpoints. Assume `0 ≤ n ≤ Sys.max_array_length`,
+   `1 ≤ g ≤ max_int` and, for a range, `0 ≤ k < chunks(n,g)`.
+   In particular, derive `k*g < n` before relying on the product.
+3. Bind the check to the exact input, emitted tree, tool versions,
+   assumptions and reviewed theorem. Change the source formula and require
+   a failed arithmetic obligation. Also change the last endpoint by one
+   and require a failed equality. A timeout or unsupported syntax counts
+   as inconclusive. Neither can authorize a build.
+4. Use the **same tree** in Lean as a control, importing the existing
+   partition results. Compare proof effort, diagnostic quality and the
+   cost of a small edit. Measure cold checks and single-body edits
+   separately at one and eight workers, with interleaved trials, minimum,
+   median, allocations and peak memory. Keep AnTT only if savings in
+   proof effort or edit time justify maintaining a second toolchain.
+
+The typed-tree reader, correspondence of the semantics to OxCaml, compiler,
+runtime, atomic claims and worker joins remain trusted. The two provers would
+check their own statements. A shared input does not prove those statements
+equivalent. Keep the experiment outside the Vermod pin and production
+build. No proof-time execution of Lean IR is needed.
+
+## What the release changes
+
+- **For proof authors.** [AnTT][antt] offers predictable bidirectional
+  tactics without a mutable goal state, explicit unfolding and computational
+  univalence. Its predicative Cartesian cubical theory has no Lean-style
+  `Prop` or general proof irrelevance. Lean's erasure rules cannot simply
+  carry over. [Translated Mathlib][math] covers all but 88 of 230,940
+  theorems in the stated scope. [The port][trust] changes how propositions
+  and types are represented and uses classical assumptions. A successful
+  check establishes the translated statement.
+- **For the checker.** The [kernel protocol][wire] separates interface,
+  body, native-operation and unfolding-rank dependencies. The [Rust
+  implementation][reads] records even a missing body. [LeanOx](lib/reads.ml)
+  already reuses theorem interfaces. Measure how often changes to ordinary
+  definitions invalidate clients that only read their types. Keep current
+  invalidation in force until all reduction paths, including memo hits,
+  account for their dependencies and [fresh replay](test/incremental_test.ml)
+  agrees. Preserve Lean's transparency rules.
+- **For a future OxCaml kernel.** The [Rust traits][traits] give two
+  implementations a common byte protocol. If independent AnTT checking
+  becomes a goal, replay complete sessions against both before writing
+  an OxCaml checker. Start with checked admissions only and distinguish
+  refusals, unsupported inputs and resource limits. [Export digests][export]
+  alone cannot establish which name, interface and body belong together.
+  Share scheduling machinery where measured useful. Keep conversion,
+  inductives and universes specific to each theory.
+- **For applications.** [Rattle][rattle] verifies programs against its own
+  MIR. Its source lowering is trusted. [Foreign calls][foreign] introduce
+  axioms and lose the executable guarantee. Linking a Rattle library would
+  leave the OxCaml caller outside that proof. The useful idea is to give
+  the actual program representation a semantics.
+
+## Conditions for an experiment
+
+The release is an unmaintained research preview with [known soundness
+issues][overview]. Use a pinned x86-64 Linux build with overflow checks.
+On macOS the release lacks the second kernel, cache and memory monitor.
+Use a fixed source snapshot, a fresh private `ANTT_CACHE_DIR` for each
+verdict, no interfaces, axioms or native extensions, then
+[`antt-core --kernel both --show NAME`][core] on that cache. Review
+the statement and dependencies. Treat warm caches as performance data only.
+The second checker shares ancestry with the first. Its [reported Lean
+proof][proved] is unpublished and covers a translation of the checking
+rules under specific hypotheses. It gives no assurance about our translator.
+
+[release]: https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56
+[antt]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt/README.md
+[math]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt/mathlib/README.md
+[trust]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt/mathlib/TRUST.md
+[wire]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt/docs/kernel/wire.md
+[reads]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt/kernels/judge/src/reads.rs
+[traits]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt/crates/antt-bytes/src/wire.rs
+[export]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt/docs/export-format.md
+[rattle]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md
+[foreign]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md#with-foreign-code
+[overview]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt/docs/overview.md
+[core]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt/docs/core-checker.md
+[proved]: https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt/docs/kernel/proved.md

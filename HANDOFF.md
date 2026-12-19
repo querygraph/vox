@@ -1,5 +1,17 @@
 # LeanOx development handoff
 
+## Resume · 2026-12-18 · AnTT review
+
+[ANTT.md](ANTT.md) reviews anthropics/rattle at `3237c149` against
+`native-frontend` at `6de387a`. No change to the Lean milestone, code or
+build. The scheduler boundary check with OxCaml 5.4.0+ox passed for
+`n = 2`, `grain = max_int`. The deliberately changed count returned −1.
+No AnTT run, retained experiment, logs or live jobs from this review.
+The proposed next check is a fresh x86-64 Linux replay of the scheduler
+arithmetic obligations and the overflow mutation in both AnTT kernels.
+The native branch remains paused with the `keepDataGoal` differential
+below. See the existing resume notes for logs and stock replay.
+
 ## Branch status · 2026-12-17
 
 See [NATIVE.md](NATIVE.md) for the native frontend design.
