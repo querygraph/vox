@@ -115,6 +115,14 @@ to include the private tables. The profiler may miss final callbacks
 when a domain exits. A post-join snapshot of the GC counters missed
 most of the worker allocations on ox9 and is unsuitable here.
 
+[Repeats](tools/vox_repeat.py) retain any original pair that crossed
+the chosen timing threshold. A further control runs the same annotated
+executable on both sides for cells still outside the band. The reports
+carry the previous file's digest. The [sample checker](benchmarks/verify.py)
+reconstructs the pair order, statistics and relationships between runs
+without building the toolchains. It checks consistency of the recordings.
+It cannot authenticate a machine or attest to how a sample was taken.
+
 ### Editor diagnostics
 
 [The editor](vox/editor.py) uses the same typed-tree inspector and

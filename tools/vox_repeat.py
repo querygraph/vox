@@ -24,14 +24,28 @@ def checked_report(root):
     return digest(original), report, binaries, files
 
 
-def repeat(root, tolerance, rounds):
+def repeat(root, tolerance, rounds, same_binary=False):
     original, report, binaries, files = checked_report(root)
-    cells = [r for r in report["comparisons"] if (r["a"], r["b"]) == PAIR
+    baseline, candidates, name = original, report, "repeat.json"
+    if same_binary:
+        # How much variation remains when both commands are identical?
+        data = (root / "repeat.json").read_bytes()
+        baseline, candidates, name = digest(data), json.loads(data), "noise.json"
+        if candidates["original"] != original:
+            raise ValueError("repeat used another report")
+        binaries["plain"] = binaries["observed"]
+    cells = [r for r in candidates["comparisons"] if (r["a"], r["b"]) == PAIR
              and abs(r["results"]["seconds"]["ratio"] - 1) > tolerance]
     repeated = [experiment(report["host"]["system"], binaries, files, PAIR, r["jobs"],
                            r["workload"], report["runs"], rounds, report["expected"]) for r in cells]
-    publish(root / "repeat.json", dict(original=original, tolerance=tolerance,
-                                       rounds=rounds, comparisons=repeated))
+    if checked_report(root)[0] != original:
+        raise ValueError("report changed during comparison")
+    result = dict(original=baseline, tolerance=tolerance, rounds=rounds, comparisons=repeated)
+    if same_binary:
+        if digest((root / "repeat.json").read_bytes()) != baseline:
+            raise ValueError("repeat changed during control")
+        result["executables"] = artifacts(binaries)
+    publish(root / name, result)
 
 
 def compare(previous, root, rounds):
@@ -57,7 +71,10 @@ def compare(previous, root, rounds):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    parser.add_argument("--previous", type=Path, help="pair histogram runs against an older build")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--previous", type=Path, help="pair histogram runs against an older build")
+    mode.add_argument("--same-binary", action="store_true",
+                      help="measure repeat outliers with the identical command on both sides")
     parser.add_argument("--rounds", type=int, default=12)
     parser.add_argument("--tolerance", type=float, default=0.075)
     args = parser.parse_args()
@@ -66,4 +83,4 @@ if __name__ == "__main__":
     if args.previous:
         compare(args.previous.resolve(), args.directory.resolve(), args.rounds)
     else:
-        repeat(args.directory.resolve(), args.tolerance, args.rounds)
+        repeat(args.directory.resolve(), args.tolerance, args.rounds, args.same_binary)

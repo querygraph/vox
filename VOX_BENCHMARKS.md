@@ -274,8 +274,11 @@ repeated byte. All six comparisons retired about 35% fewer instructions.
 | 36 | balanced | 0.137 / 0.158 | 0.128 / 0.142 | 0.910 | 0.708 | 0.646 | 1.000 | 0.991 |
 | 36 | hot | 0.137 / 0.167 | 0.132 / 0.142 | 0.916 | 0.804 | 0.647 | 1.000 | 0.988 |
 
-For a local comparison run `make vox-bench` on both revisions and use
-the experiment directories it printed. The tool checks the host,
+For this comparison run `make vox-bench` at
+[2a9156b](https://github.com/querygraph/vox/tree/2a9156b) and
+[ea68f93](https://github.com/querygraph/vox/tree/ea68f93), using the
+comparison tool at ea68f93. The newer harness includes a sixth workload
+and rejects these older reports. The tool checks the host,
 harness, binaries, run counts, input digests and answers.
 
 ```sh
@@ -307,3 +310,95 @@ application table above.
 | 8 | hot | 0.098 / 0.108 | 0.164 / 0.170 | 1.670 | 3.101 | 3.93 | 32.8 |
 | 36 | balanced | 0.091 / 0.098 | 0.201 / 0.211 | 2.148 | 3.072 | 4.57 | 35.8 |
 | 36 | hot | 0.094 / 0.120 | 0.199 / 0.208 | 1.802 | 3.149 | 5.42 | 36.2 |
+
+## The complete Aurox library on the Mac
+
+The [release workload](https://github.com/querygraph/vox/tree/dbeafbb9be68a1d088a0bf5f99f0592c6cd9f8cd)
+adds ordered selection. Each call evaluates 65,536 candidates in
+chunks of 64, using the same 256 iterations per row as the uniform
+scheduler workload. It keeps results divisible by eight and returns
+the first 4,096. Before timing, the driver compares the complete list
+against a sequential reference. The timed region includes allocating
+the decision array, gathering the answer and summing the result.
+Each process makes 16 calls. The preflight also checked the first
+error and all 69,075 records of the string workload.
+
+The [six-pair run](benchmarks/0.1.0/macos-library.json) used the same
+Mac and toolchain as before. Its six pairs of object files and native
+interfaces were identical. Both executables had the same text section.
+The median paired allocation ratio was 1.000 for each of the 18
+ordinary versus annotated comparisons. Here are the new workload’s
+minimum and median seconds, median paired B/A ratios, average CPU
+use, peak RSS and observed allocated bytes per call. The last three
+columns give medians for the annotated build.
+
+| Jobs | Work | Plain (s) | Vox (s) | Time | Instr. | Vox CPU | Peak MiB | Allocated bytes |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | ordered | 0.619 / 0.767 | 0.681 / 0.853 | 1.071 | 1.001 | 0.83 | 13.5 | 852,696 |
+| 8 | ordered | 0.148 / 0.160 | 0.151 / 0.159 | 1.020 | 1.001 | 5.82 | 37.0 | 2,431,648 |
+| 36 | ordered | 0.097 / 0.104 | 0.093 / 0.115 | 0.967 | 0.994 | 14.29 | 42.5 | 2,453,848 |
+
+For the complete application we again compared C++ with Vox. C++ won
+at all three job counts. Both programs read the input and write all
+256 counters for each result. The two workloads put different pressure
+on increments of the same counter. Aurox uses one table per range.
+The C++ leaf can increment four independent counters for the same key.
+
+| Jobs | Work | C++ (s) | Vox (s) | Time | Instr. | Vox CPU | Vox peak MiB |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | balanced | 0.274 / 0.296 | 0.509 / 0.532 | 1.785 | 3.050 | 0.90 | 23.6 |
+| 1 | hot | 0.303 / 0.319 | 0.644 / 0.686 | 2.174 | 3.054 | 0.89 | 23.7 |
+| 8 | balanced | 0.089 / 0.105 | 0.141 / 0.170 | 1.629 | 3.111 | 3.49 | 33.0 |
+| 8 | hot | 0.088 / 0.097 | 0.156 / 0.168 | 1.833 | 3.116 | 4.05 | 33.1 |
+| 36 | balanced | 0.087 / 0.095 | 0.183 / 0.213 | 2.309 | 3.020 | 4.49 | 36.1 |
+| 36 | hot | 0.085 / 0.088 | 0.191 / 0.217 | 2.449 | 3.201 | 4.86 | 36.4 |
+
+### How much can timings vary on identical code?
+
+The load average was about 60 on 36 hardware threads. At eight jobs
+the scheduler preflight saw eight domains in each build. At 36 jobs
+it saw 15 and 24 on uniform work, and 21 in both runs on skewed work.
+The budget is an upper bound. A fast worker can exhaust the queue
+before others get a turn.
+
+We [repeated four comparisons](benchmarks/0.1.0/macos-library-repeat.json)
+outside the 7.5% band, using 12 new pairs. For the two still outside
+that band, we then [timed the identical command](benchmarks/0.1.0/macos-library-noise.json)
+on both sides for 24 pairs. The control keeps both observations from
+every pair. It measures the variation a comparison can show in the
+absence of any change to the program.
+
+| Jobs | Work | Original | Repeat | Same binary | Smallest to largest same-binary ratio |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | hot | 0.868 | 1.019 | — | — |
+| 8 | uniform | 1.155 | 1.030 | — | — |
+| 36 | uniform | 1.460 | 0.913 | 0.983 | 0.449 to 2.068 |
+| 36 | hot | 1.296 | 1.209 | 1.003 | 0.596 to 1.708 |
+
+The 36-job uniform case changed direction on repeat. Even with a
+single executable, its paired instruction ratio ranged from 0.518 to
+1.722. On the hot input the repeated wall time ratio was 1.209 while
+the instruction ratio was 0.997. These data are too variable to infer
+small timing differences. The byte comparisons establish that
+verification added no native instructions to these builds.
+
+To run the control after a repeat, use the same experiment directory.
+
+```sh
+PYTHONPATH=vox opam exec --switch=5.4.0+ox -- \
+  python3 -B tools/vox_repeat.py /path/to/run --same-binary --rounds 24
+```
+
+## Check the published samples
+
+From the repository root, use Python 3.10 or newer.
+
+```sh
+PYTHONPATH=vox python3 -B benchmarks/verify.py
+```
+
+The [checker](benchmarks/verify.py) verifies pairing and warmup order,
+recomputes every summary and checks the links between original runs,
+repeats, controls and the two revisions of the histogram. This checks
+the arithmetic on the published samples. Reproducing the experiments
+requires the toolchains described above.

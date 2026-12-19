@@ -636,6 +636,13 @@ showed 24% and 12% less elapsed time respectively with the same
 allocation to three decimal places. The direct comparison matters
 because the machine was busy.
 
+With [ordered selection](VOX_BENCHMARKS.md#the-complete-aurox-library-on-the-mac)
+in the suite, all six object pairs and the executable instructions
+matched. The 18 allocation ratios were 1.000. At 36 jobs even trials
+of one executable against itself varied widely. Recompute the
+[published statistics](benchmarks/verify.py) from the repository root
+with `PYTHONPATH=vox python3 -B benchmarks/verify.py`.
+
 **Most beautiful.** Ask a new contributor to read the contract, explain
 the guarantee, diagnose the overflow and replace a scheduler without
 editing a client proof. Count duplicated definitions, handwritten proof

@@ -72,7 +72,10 @@ showed 24% and 12% less time at eight domains with no extra tables.
 to preserve the visible prefix under insertion of suppressed decisions.
 Both kernels checked the 46 standalone claims. The [TypeSec client](examples/typesec/)
 tests the generated policy at a pinned revision. Policy correctness,
-the index and timing are separate obligations. Complete the Linux
+the index and timing are separate obligations. Six pairs of native
+objects matched in [the release measurement](VOX_BENCHMARKS.md#the-complete-aurox-library-on-the-mac).
+The [offline checker](benchmarks/verify.py) reconstructs the paired
+summaries from individual samples. Complete the Linux
 comparison including [Rattle](vox/bench/rattle/README.md), then
 [publish](FIRSTPAIR.md) the Guide and the Vermod comparison.
 

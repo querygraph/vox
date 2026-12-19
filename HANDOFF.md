@@ -1,6 +1,22 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Preserve visible prefixes under hidden insertions
+## Resume · 2026-12-19 · Reproduce native measurements and test the noise control
+
+Public Vox dbeafbb. Both aliases, installed package and native suite
+passed in ordered-install-check.log. Source fingerprint 24f71567
+on both systems. Mac six paired rounds and four 12-pair repeats
+finished, ordered-native.log, runtime-hqqu58uo, identical .o, .cmx
+and text 8b1697d9. On two noisy 36-domain workloads an identical
+command on both sides gave median ratios 0.983 and 1.003 across
+24 pairs, ordered-noise.log. All 1,658 samples verified offline, including warmups.
+Five changed copies rejected. Mac release rerun with updated package README started
+in session 24836, macos-release-final.log. Linux switch session 63516
+is building the OxCaml backend in vox-ox9-0nxaq3pg, guide-switch2.log.
+All logs under _build/verified_oxcaml. Vermod 9fcd4f8 built and tested
+and passed its dry run. Next check Mac receipts and Linux examples,
+replay, and measure the Linux client before publishing both books.
+
+## Checkpoint · 2026-12-19 · Preserve visible prefixes under hidden insertions
 
 Baseline f66636c. make vox-release JOBS=8 passed in 6m42,
 ordered-release.log, receipt 50a83c5c. Full evidence 7bc1f560

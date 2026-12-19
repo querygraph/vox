@@ -1,0 +1,98 @@
+"""Recompute the published 0.1.0 statistics from individual paired trials."""
+import json
+from pathlib import Path
+
+from bench.runtime import PAIR
+from bench.trials import HISTOGRAMS, NATIVE, summarize
+from capture import digest
+from compare import BACKENDS, PHASES, summary
+
+ROOT = Path(__file__).resolve().parent / "0.1.0"
+
+
+def read(name):
+    payload = (ROOT / (name + ".json")).read_bytes()
+    return json.loads(payload), digest(payload)
+
+
+def order(rounds, sides):
+    # Round zero warms both sides. Subsequent rounds alternate the order.
+    return [(i, side) for i in range(rounds + 1)
+            for side in (sides if i % 2 else reversed(sides))]
+
+
+def provers():
+    report, _ = read("provers")
+    samples = report["samples"]
+    keys = [(s["jobs"], s["round"], s["backend"], s["phase"]) for s in samples]
+    expected = [(j, i, b, p) for j in report["workers"]
+                for i, b in order(report["rounds"], BACKENDS) for p in PHASES]
+    if keys != expected or summary(samples, report["workers"]) != report["results"]:
+        raise ValueError("prover sample order or summary differs")
+    print(f"provers: {len(samples)} samples")
+
+
+def cells(name, report, expected, runs):
+    pending = set(expected)
+    total = 0
+    for cell in report["comparisons"]:
+        sides = cell["a"], cell["b"]
+        key = (sides, cell["jobs"], cell["workload"])
+        if key not in pending or cell["runs"] != runs:
+            raise ValueError(f"{name}: unexpected comparison {key}")
+        pending.remove(key)
+        samples = cell["samples"]
+        if [(s["round"], s["side"]) for s in samples] != order(report["rounds"], sides):
+            raise ValueError(f"{name}: wrong trial order for {key}")
+        if summarize(samples, sides, report["rounds"]) != cell["results"]:
+            raise ValueError(f"{name}: summary differs for {key}")
+        total += len(samples)
+    if pending:
+        raise ValueError(f"{name}: missing comparisons {pending}")
+    print(f"{name}: {total} samples")
+
+
+def native(name, workloads, applications):
+    report, sha = read(name)
+    expected = [(PAIR, j, w) for j in report["workers"] for w in workloads]
+    expected.extend(((a, "observed"), j, w) for j in report["workers"]
+                    for a in applications for w in HISTOGRAMS)
+    cells(name, report, expected, report["runs"])
+    repeat, repeated = read(name + "-repeat")
+    if repeat["original"] != sha:
+        raise ValueError(f"{name}: repeat refers to a different report")
+    cells(name + "-repeat", repeat, outliers(report, repeat["tolerance"]), report["runs"])
+    if outliers(repeat, repeat["tolerance"]):
+        noise, _ = read(name + "-noise")
+        if (noise["original"] != repeated or noise["tolerance"] != repeat["tolerance"]
+                or noise["executables"] != dict.fromkeys(PAIR, report["executables"]["observed"])):
+            raise ValueError(f"{name}: incorrect identical-command control")
+        cells(name + "-noise", noise, outliers(repeat, noise["tolerance"]), report["runs"])
+    return report, sha
+
+
+def outliers(report, threshold):
+    return [(PAIR, c["jobs"], c["workload"]) for c in report["comparisons"]
+            if (c["a"], c["b"]) == PAIR
+            and abs(c["results"]["seconds"]["ratio"] - 1) > threshold]
+
+
+def traversal():
+    previous = tuple(work for work in NATIVE if work != "ordered")
+    before, a = native("macos", previous, ["cpp"])
+    after, b = native("macos-release", previous, ["cpp"])
+    test, _ = read("macos-traversal")
+    executables = dict(plain=before["executables"]["observed"],
+                       observed=after["executables"]["observed"])
+    if test["reports"] != dict(plain=a, observed=b) or test["executables"] != executables:
+        raise ValueError("wrong pair of histogram builds")
+    if any(before[k] != after[k] for k in ("workers", "inputs", "runs", "harness", "expected")):
+        raise ValueError("histogram builds used different experiments")
+    cases = [(PAIR, j, w) for j in after["workers"] for w in HISTOGRAMS]
+    cells("macos-traversal", test, cases, after["runs"])
+
+
+if __name__ == "__main__":
+    provers()
+    traversal()
+    native("macos-library", NATIVE, ["cpp"])
