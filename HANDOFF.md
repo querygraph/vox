@@ -1,6 +1,34 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · V7 · Copying commands from the Guide
+## Resume · 2026-12-19 · V7 · Verified publication and reader path
+
+All 40 acceptance items through V7 passed. Vox 0.3.0 and
+TypeSec 1.1.0 are public. The Guide at 0.3.0-a0128813 is live
+on both First Pair shelves in a19e06b. FIRSTPAIR.md lists the
+three manuals. The tagged binaries, source and proof archives,
+and the release textpack are unchanged.
+
+Under _build/verified_oxcaml, v7-live-vox-closed.log verifies
+the public files and the local copies in iCloud Drive. See
+v7-check-shelves-closed.log, v7-diagram-live.log and
+v7-art-final-closed.log for the readers and cover inventory.
+v7-pdf-commands.log covers the copied download and checkout.
+v7-reader-scratch.log covers the two public tags, the byte count
+and both TypeSec agents. The four source files copied from the
+browser match the checked example. Reusing its checked object
+printed Cleo with the temporary installation in isolation.
+
+The last make vox-verify found 111 AnTT claims with no axioms
+and the three Lean comparisons in evidence
+7456110e26436f2ffb0e23877007803176bd5cc8d52709e8735299b1bc00ac4f.
+See v7-native-reader-confirm.log and v7-all-checked.log. Recheck
+the recordings and both release replays with
+PYTHONPATH=vox:benchmarks python3 -B benchmarks/recall/verify_release.py.
+No experiment is running. The Vox lab is stopped and preserved
+as recorded in v7-lab-preserved.log. GOAL.md describes the next
+question about preparing a stable ranking in smaller batches.
+
+## Checkpoint · 2026-12-19 · V7 · Copying commands from the Guide
 
 A long download loop left SHA256SUMS on its own line on page 22.
 Explicit continuations keep both this loop and the TypeSec clone

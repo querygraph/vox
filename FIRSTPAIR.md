@@ -78,6 +78,18 @@ public reader URL in the release README.
 
 ## Published editions
 
+The [current Guide](https://firstpair.org/read/vox/) is
+[`0.3.0-a0128813`](https://github.com/querygraph/vox/tree/a0128813a42bf1533dd0c7d8de348c254a42abb6).
+First Pair published it in `a19e06b`. It adds the 40 completed checks,
+the [release replay](https://firstpair.org/read/vox/#reproduce-a-release)
+and the [cost of an authorized search](https://firstpair.org/read/vox/#what-did-the-agent-pay-for).
+The public PDF and EPUB matched the local build and the files in
+the iCloud Drive Books folder. The chapter and continuous readers
+passed the desktop and phone checks. Both diagrams held their
+columns down to 320 px. Commands copied from the PDF fetched all
+four release files and checked out TypeSec 1.1.0. The browser
+examples ran from the tagged releases with a temporary installation.
+
 [The Vox Guide 0.3.0](https://firstpair.org/read/vox/) shipped from
 [4ebed910](https://github.com/querygraph/vox/tree/4ebed9108afc381bb6c2203d893a597efea65b76).
 First Pair published `0.3.0-4ebed910` in `d12f1d3`, followed by
