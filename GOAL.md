@@ -12,8 +12,9 @@ Target Vox 0.2.0. Narrow the histogram performance gap and extend
 the verifier from generic ordered selection to the actual TypeSec
 decision and recall code. Preserve the independent 0.1.0 release.
 The [phase measurements](benchmarks/histogram/README.md) are complete.
-Reuse workers across repeated counts, measure scan alternatives,
-and check both the implementation and its cost against the baseline.
+The checked `count_with_pool` shares workers across repeated counts.
+Next verify the grouped byte loop, compare with the original builds
+and extend the inspector to TypeSec.
 
 ## Completed foundation
 

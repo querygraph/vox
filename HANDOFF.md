@@ -1,6 +1,18 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Profile the original histogram
+## Resume · 2026-12-19 · Reuse the caller’s workers for each frequency table
+
+Base 76ebc02. Added Scheduler.map and Histogram.count_with_pool,
+checked the forwarding sites and composed count_on_pool. Both kernels
+passed all 42 histogram claims, negative controls and 715 native cases.
+See _build/verified_oxcaml/v5-histpool.log and v5-poolapi.log.
+The 568 phase samples verify. With the API and original loop, elapsed
+ratios were 0.847/0.831 at 8 and 0.347/0.389 at 36, 1.082/1.059 at 1.
+No live jobs. Scratch loop trials v5-stress.log ruled out merging
+repeated bytes. Next verify the for loop, compare fresh and reused
+performance and replay on Linux. Do not touch the 0.1.0 tag.
+
+## Checkpoint · 2026-12-19 · Profile the original histogram
 
 Base 0f58307. First V5 box complete. Both runs checked all counts.
 The offline verifier recomputed 216 samples and the 136-sample repeat.

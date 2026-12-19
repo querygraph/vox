@@ -86,6 +86,19 @@ A callback may read shared immutable input and mutate its own scratch
 until it hands off the result. It must terminate and have no other
 observable effects. The coordinator reduces the returned tables in order.
 
+For repeated inputs, keep one pool open around the whole sequence.
+
+```ocaml
+let frequencies strings =
+  Aurox.Parallel.with_pool (fun pool ->
+    List.map (Aurox.Histogram.count_with_pool ~pool ~jobs:8 ~grain:65536)
+      strings)
+```
+
+`Pooled.count` owns one pool per call. `count_with_pool` takes a pool
+from the caller. Both create a fresh table for every range. Inspect
+the batch proof with `./vox explain count_on_pool`.
+
 ## Replay
 
 The [Vox tools](https://github.com/querygraph/vox/blob/main/vox/README.md)

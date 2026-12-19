@@ -415,6 +415,16 @@ concatenation for the half-open ranges using take and drop. The
 [adapters](vox/proofs/Adapters.antt) prove the same contract for the
 direct, fresh and pooled paths using the initializer results.
 
+`Scheduler.map` exposes the same range computation with an optional
+caller-owned pool. `Histogram.count_with_pool` applies the original
+functor to an anonymous module capturing that pool. The inspector
+checks the local application, actual pool identity, unchanged jobs,
+grain and callback, plus the call to the resulting module on the
+original string. The `count_on_pool` theorem composes the receipts and
+slot traces of one batch with the histogram theorem. `inline_ranges`
+covers jobs too small to dispatch. Only workers and their mailboxes
+persist across calls. Each call owns all its tables.
+
 [Histogram](vox/proofs/Histogram.antt) uses the public contract without
 any scheduler-specific premise. [Bins](vox/proofs/Bins.antt) models a
 table by its values at 256 finite indices. One update increments the

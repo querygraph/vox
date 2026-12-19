@@ -30,6 +30,15 @@ balanced fresh time varied from 454 to 1,024 ms. A [longer repeat](../0.2.0/phas
 with eight passes and sixteen pairs gave ratios of 0.948 and 0.988.
 We draw no conclusion about reuse at one domain.
 
+### Library adapter
+
+We then replaced the experimental pool adapter with the checked
+`Histogram.count_with_pool` and kept the original counting loop.
+In [eight more rounds](../0.2.0/phases-api.json) the elapsed ratios
+for balanced and hot inputs were 0.847 and 0.831 at eight domains,
+0.347 and 0.389 at 36. The one-domain ratios moved to 1.082 and
+1.059. A single pass can keep using `Histogram.Fresh.count`.
+
 ## Intervals
 
 For balanced input the instrumented medians in ms were
@@ -54,8 +63,9 @@ durations (`effort`) can exceed elapsed time.
 
 ## Replay
 
-Run the driver from the repository root at the phase measurement
-checkpoint for the original library. It builds a private copy and
+Run the driver from the repository root at the [measurement
+checkpoint](https://github.com/querygraph/vox/tree/76ebc02) for the original library.
+It builds a private copy and
 checks each pass against Python’s independent byte counts. After one
 warmup it alternates the two commands within each pair and rotates
 which pair runs first. The report is in `_build/verified_oxcaml/phases.json`.

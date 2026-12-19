@@ -29,10 +29,12 @@ let value name expected item =
   | Tsig_value v when v.val_name.txt = name && v.val_prim = [] && matches v.val_desc expected -> ()
   | _ -> fail item.sig_loc "unexpected type or binding for %s" name
 
+let range_map = config ((int @-> int @-> Element) @-> Iarray Element)
+
 let ranges declaration =
   match declaration.mtd_type with
   | Some {mty_desc=Tmty_signature {sig_items=[v];_};_} when declaration.mtd_name.txt = "S" ->
-      value "map_ranges" (config ((int @-> int @-> Element) @-> Iarray Element)) v;
+      value "map_ranges" range_map v;
       Path.Pident declaration.mtd_id
   | _ -> fail declaration.mtd_loc "expected Scheduler.S.map_ranges"
 
@@ -43,10 +45,12 @@ let scheduler s =
       when n = name && Path.same p ty -> ()
     | _ -> fail item.sig_loc "expected Scheduler.%s : S" name in
   match s.sig_items with
-  | [{sig_desc=Tsig_modtype declaration;_};fresh;pooled] ->
+  | [{sig_desc=Tsig_modtype declaration;_};fresh;pooled;map] ->
       let ty = ranges declaration in
       matches ty "Fresh" fresh;
-      matches ty "Pooled" pooled
+      matches ty "Pooled" pooled;
+      let pool = Atom (Protocol.module_path "Aurox" "Parallel.pool") in
+      value "map" (Arrow (Optional "pool",pool,range_map)) map
   | _ -> failwith "unexpected Scheduler interface"
 
 let parallel s =

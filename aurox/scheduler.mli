@@ -9,3 +9,9 @@ end
 
 module Fresh : S
 module Pooled : S
+
+val map :
+  ?pool:Parallel.pool ->
+  jobs:int -> grain:int -> int -> (int -> int -> 'a) -> 'a iarray
+(** The same ordered range map with caller-owned workers. The pool,
+    when supplied, must be active on its coordinator. *)

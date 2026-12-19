@@ -65,7 +65,7 @@ histogram = Contract(
     pool.claims + ("partition", "scheduler_code", "ranges_safe", "inline_ranges",
                    "fresh_ranges", "pooled_ranges", "write_bin", "other_bin", "frequency_bound",
                    "private_bins", "scan_steps", "walk_result", "checked_reduce",
-                   "private_access", "histogram_code", "histogram_ok"),
+                   "private_access", "histogram_code", "histogram_ok", "reuse_code", "count_on_pool"),
     pool.requires + ("aurox", "parallelProbe", "histogramProbe"),
     pool.fragments + ("Ranges", "Bins", "Traversal", "Reduction", "Histogram", "Partition", "Adapters"),
     pool.assumptions + (
@@ -111,6 +111,7 @@ def negative_programs(contract, source):
         edits.append(("scheduler_code", "rangeOf ∷ visitRange", "visitRange ∷ rangeOf"))
     if "Histogram" in contract.fragments:
         edits.append(("histogram_code", "awaitParts ∷ zeroOutput", "zeroOutput ∷ awaitParts"))
+        edits.append(("reuse_code", "forwardPool ∷ runCounter", "runCounter ∷ forwardPool"))
     if "Selection" in contract.fragments:
         edits.append(("selection_code", "passHidden ∷ takeVisible", "takeVisible ∷ takeVisible"))
     for claim, before, after in edits:

@@ -117,11 +117,30 @@ let instance make name =
       when Ident.same f make && Path.same arg target && Path.same arg (aurox ("Scheduler." ^ name)) -> ()
     | _ -> fail m.mod_loc "expected Make(Scheduler.%s)" name
 
+(* A caller-owned pool changes the lifetime of the workers, never the
+   accumulator. Check the anonymous functor argument before accepting
+   the call through the resulting local module. *)
+let with_pool make =
+  let body ctx e = match e.exp_desc with
+    | Texp_letmodule (Some id,_,_,
+        {mod_desc=Tmod_apply ({mod_desc=Tmod_ident (Pident f,_);_},
+          {mod_desc=Tmod_structure ({str_items=[_];_} as s);_},
+          Tcoerce_none,_,_);_},result) when Ident.same f make ->
+        let _,_,mapper = exported s "map_ranges" in
+        labelled_fn inputs (event "forwardPool" (labelled (global (aurox "Scheduler.map"))
+          ((Optional "pool",some (var "pool")) :: config @
+           [plain (var "length");plain (var "f")]))) ctx mapper;
+        event "runCounter" (labelled (global (Path.Pdot (Pident id,"count")))
+          (config @ [plain (var "input")])) ctx result
+    | _ -> fail e.exp_loc "expected application of the histogram functor" in
+  labelled_fn (named "pool" (bind "pool") :: parameters @ [plain (bind "input")]) body
+
 let histogram s =
   match s.str_items with
-  | [f;fresh;pooled] ->
+  | [f;fresh;pooled;_] ->
       let make,program = implementation "Make" functor_body f in
       instance make "Fresh" fresh;
       instance make "Pooled" pooled;
-      program
+      let _,uid,expr = exported s "count_with_pool" in
+      ["histogram",program;"reuse",check uid (with_pool make) expr]
   | _ -> failwith "unexpected Aurox histogram structure"

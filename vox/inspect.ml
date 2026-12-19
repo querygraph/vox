@@ -122,7 +122,7 @@ let inspect kind source file =
     | "pool" -> ["pool",Pool.inspect structure]
     | "stream" -> ["stream",Stream.inspect structure]
     | "scheduler" -> ["scheduler",Aurox.scheduler structure]
-    | "histogram" -> ["histogram",Aurox.histogram structure]
+    | "histogram" -> Aurox.histogram structure
     | "ordered" -> ["selection",Selection.inspect structure]
     | "client" -> ["caller",Client.inspect structure]
     | _ -> assert false in

@@ -34,3 +34,12 @@ end
 
 module Fresh = Make (Scheduler.Fresh)
 module Pooled = Make (Scheduler.Pooled)
+
+(** Count one input on an existing pool. Only the workers survive
+    across calls. Each range still starts with an empty table. *)
+let count_with_pool ~pool ~jobs ~grain input =
+  let module Count = Make (struct
+    let map_ranges ~jobs ~grain length f =
+      Scheduler.map ~pool ~jobs ~grain length f
+  end) in
+  Count.count ~jobs ~grain input

@@ -206,4 +206,8 @@ def histogram(root, data):
         "merge": count(" + bins.(key)", " + result.(key)", "addBin"),
         "wrongAdapter": count("Make (Scheduler.Pooled)", "Make (Scheduler.Fresh)",
                               "expected Make(Scheduler.Pooled)"),
+        "omitPool": count("Scheduler.map ~pool", "Scheduler.map", "forwardPool"),
+        "wrongLength": count("~grain length f\n  end)", "~grain 0 f\n  end)", "forwardPool"),
+        "wrongGrain": count("Count.count ~jobs ~grain", "Count.count ~jobs ~grain:jobs", "runCounter"),
+        "wrongInstance": count("Count.count ~jobs", "Fresh.count ~jobs", "runCounter"),
     }

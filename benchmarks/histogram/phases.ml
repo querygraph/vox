@@ -58,13 +58,9 @@ let instrument ~jobs runs input count =
     span write ready (now ())
   done
 
-let run ~jobs runs input (module M : S.S) trace =
-  if trace then
-    let module Measured = H.Make (Timed (M)) in
-    instrument ~jobs runs input Measured.count
-  else
-    let module Control = H.Make (M) in
-    repeat ~jobs runs input Control.count
+let trace ~jobs runs input (module M : S.S) =
+  let module Measured = H.Make (Timed (M)) in
+  instrument ~jobs runs input Measured.count
 
 let () =
   let jobs = int_of_string Sys.argv.(2) and runs = int_of_string Sys.argv.(3) in
@@ -73,16 +69,15 @@ let () =
   let t1 = now () in
   (match Sys.argv.(1) with
    | "fresh" -> repeat ~jobs runs input H.Fresh.count
-   | "trace-fresh" -> run ~jobs runs input (module S.Fresh) true
-   | "reuse" | "trace-reuse" ->
+   | "trace-fresh" -> trace ~jobs runs input (module S.Fresh)
+   | "reuse" ->
+     P.with_pool (fun pool -> repeat ~jobs runs input (H.count_with_pool ~pool))
+   | "trace-reuse" ->
      P.with_pool (fun pool ->
        let module Reuse = struct
-         let map_ranges ~jobs ~grain n f =
-           P.init ~pool ~jobs ~grain:1 (P.chunks ~grain n) (fun k ->
-             let #(lo, hi) = P.range ~grain n k in
-             f lo hi)
+         let map_ranges ~jobs ~grain n f = S.map ~pool ~jobs ~grain n f
        end in
-       run ~jobs runs input (module Reuse) (Sys.argv.(1) = "trace-reuse"))
+       trace ~jobs runs input (module Reuse))
    | _ -> invalid_arg "mode");
   let t2 = now () in
   flush stdout;

@@ -1,5 +1,7 @@
 open Aurox.Histogram
 
+exception Failed_range of int
+
 let reference s =
   let freq = Array.make 256 0 in
   String.iter (fun c ->
@@ -33,6 +35,21 @@ let () =
         [1;7;255;256;1024;max_int])
       [1;2;8] in
   let pattern n = String.init n (fun i -> Char.chr ((i * 17) mod 256)) in
+  Aurox.Parallel.with_pool (fun pool ->
+    let run jobs grain input =
+      let result = count_with_pool ~pool ~jobs ~grain input in
+      if result <> reference input then failwith "reused pool";
+      incr cases;
+      result in
+    let first = run 2 1024 (pattern 65_539) in
+    let fail lo _ = if lo = 4 || lo = 12 then raise (Failed_range lo) in
+    (match Aurox.Scheduler.map ~pool ~jobs:8 ~grain:2 256 fail with
+     | exception Failed_range 4 -> ()
+     | _ -> failwith "expected the first failing range");
+    ignore (run 1 max_int "");
+    ignore (run 8 4096 (String.make 65_537 'x'));
+    ignore (run 2 1 "abcd");
+    if first <> reference (pattern 65_539) then failwith "changed earlier result");
   for n = 0 to 9 do check (pattern n) done;
   List.iter check ["a";"\000\255\000";String.init 256 Char.chr;
                    String.make 1025 'a';pattern 4097];

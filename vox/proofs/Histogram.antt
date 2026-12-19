@@ -19,6 +19,8 @@ data CountOp : Type 0 where
   eachKey : CountOp
   addBin : CountOp
   publishBins : CountOp
+  forwardPool : CountOp
+  runCounter : CountOp
 
 abbrev countBody : List CountOp
 countBody = @HISTOGRAM@
@@ -31,6 +33,12 @@ data HistogramCode : List CountOp → Type 0 where
 
 histogram_code : HistogramCode countBody
 histogram_code = privateThenReduce
+
+abbrev reuseBody : List CountOp
+reuseBody = @REUSE@
+
+reuse_code : reuseBody ≡ (forwardPool ∷ runCounter ∷ [])
+reuse_code = refl
 
 -- A scheduler is allowed to return an empty piece. The callback checks
 -- signed endpoints before treating them as naturals. Every live cursor

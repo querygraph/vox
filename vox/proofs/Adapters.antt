@@ -72,3 +72,17 @@ mod _ {X A E : Type 0} (xs : List X) (g : ℕ) (f : List X → Outcome A E) wher
     pooled_ranges extra k d pos reports traces =
       (scheduler_code, ranges_result pos
         (pooled_init callback phases Calls one extra k d (suc-le-suc zero-le) reports traces).2)
+
+-- The owner keeps the pool across calls. A batch always constructs
+-- new private tables. The only history used below is the receipt and
+-- slot trace of this batch, even when the previous batch failed.
+mod _ {E : Type 0} (xs : List ByteKey) (g : ℕ) (phases : ℕ → Phase) where
+  count_on_pool : (m a extra k d : ℕ) →
+    width ≤ a → a ≤ m → length xs ≤ a → zero < g → Reports extra zero d →
+    ((i : ℕ) → i < chunks (length xs) g →
+      Trace (chunks (chunks (length xs) g) one) (i / one) (suc extra) k (suc d) (phases i)) →
+    (reuseBody ≡ (forwardPool ∷ runCounter ∷ [])) ×
+    (finish (observed xs g (partial {E = E}) phases) ≡ some (value (frequency xs)))
+  count_on_pool m a extra k d fits am na pos receipts traces =
+    let law = (pooled_ranges xs g (partial {E = E}) phases extra k d pos receipts traces).1 in
+    (reuse_code, (histogram_ok m a xs (observed xs g (partial {E = E}) phases) fits am na law).4)

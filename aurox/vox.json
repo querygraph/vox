@@ -27,12 +27,28 @@
       "claims": ["partition", "ranges_safe", "scheduler_code", "inline_ranges", "fresh_ranges", "pooled_ranges"]
     },
     {
+      "binding": "Aurox.Scheduler.map",
+      "source": "scheduler.mli",
+      "requires": ["positive jobs and grain", "0 <= length <= Sys.max_array_length", "deterministic terminating callback", "a live owner-held pool if supplied"],
+      "effects": ["immutable input", "no overlapping batches", "fresh callback storage"],
+      "ensures": "Visit each range in the partition and return its result in index order, or raise the earliest callback exception.",
+      "claims": ["partition", "ranges_safe", "scheduler_code", "inline_ranges", "fresh_ranges", "pooled_ranges"]
+    },
+    {
       "binding": "Aurox.Histogram.Make.count",
       "source": "histogram.ml",
       "requires": ["Scheduler.S.map_ranges contract", "string length at most Sys.max_array_length", "space for 256 bins per range and the result"],
       "effects": ["read-only input", "one private table per range", "sequential reduction after publication"],
       "ensures": "For each of 256 byte codes return its exact number of occurrences. Every increment and reduction fits a machine integer.",
       "claims": ["write_bin", "other_bin", "private_access", "private_bins", "scan_steps", "walk_result", "checked_reduce", "histogram_code", "histogram_ok"]
+    },
+    {
+      "binding": "Aurox.Histogram.count_with_pool",
+      "source": "histogram.ml",
+      "requires": ["a live pool on its owning coordinator", "one synchronous batch at a time", "positive jobs and grain", "immutable input at most Sys.max_array_length", "space for 256 bins per range and the result"],
+      "effects": ["reuse workers", "all tables private to this call"],
+      "ensures": "Return all 256 byte frequencies for this input. Later batches leave the result unchanged.",
+      "claims": ["reusable", "pooled_ranges", "inline_ranges", "reuse_code", "histogram_ok", "count_on_pool"]
     },
     {
       "binding": "Aurox.Ordered.filter_map",
