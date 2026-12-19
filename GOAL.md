@@ -24,8 +24,10 @@ The controlled latency comparison is still open.
 AnTT kernels checked the slot model, unique chunk ownership, cursor
 bound and publication after join for fresh domains. The structural
 translation is trusted. The first checked client returns its index.
-Use `make vox-check JOBS=8` for the combined gates. Next prove worker
-reuse and shutdown in the actual dispatcher, then verify the reader.
+The abstract mailbox model covers completion counts and failure
+propagation. Use `make vox-check JOBS=8` for the combined gates.
+Next connect the model to the actual dispatcher, prove worker reuse
+and shutdown, then verify the reader.
 
 **Continuing LeanOx goal.** Implement all of Lean in OxCaml, close to
 slean on one thread and faster on many. Preserve Lean interoperability,

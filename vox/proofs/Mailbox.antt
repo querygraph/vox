@@ -1,0 +1,88 @@
+from std.List use List, [], ◌∷◌
+from std.Nat use ℕ, zero, suc, pred, suc-ne-zero, ◌<◌, zero-le, suc-le-suc, le_trans, le_of_eq
+from std.Path use ap, refl, sym, ◌≡◌
+from std.Option use Option, none, some
+
+-- Project a batch onto one selected worker. The post loop is a single
+-- critical section. A worker takes its mailbox under the same mutex,
+-- runs outside the lock and then reports under the lock, even on error.
+-- Waiting, signalling and spurious wakeups do not change this state.
+data Mailbox : Type 0 where
+  posted : Mailbox
+  running : Mailbox
+  reported : Mailbox
+
+abbrev outstanding : Mailbox → ℕ → ℕ
+outstanding posted others = suc others
+outstanding running others = suc others
+outstanding reported others = others
+
+mod _ {E : Type 0} where
+  -- A later success cannot erase an earlier worker failure.
+  abbrev prefer : Option E → Option E → Option E
+  prefer none old = old
+  prefer (some e) old = some e
+
+  -- Indices are this worker's phase, the number of other workers yet
+  -- to report, the actual remaining counter and the shared error slot.
+  data Batch : Mailbox → ℕ → ℕ → Option E → Type 0 where
+    post : (o : ℕ) → Batch posted o (suc o) none
+    pickup : {o k : ℕ} {err : Option E} → Batch posted o k err → Batch running o k err
+    report : {o k : ℕ} {err : Option E} → Batch running o k err → (out : Option E) →
+      Batch reported o (pred k) (prefer out err)
+    peer : {s : Mailbox} {o k : ℕ} {err : Option E} → Batch s (suc o) k err → (out : Option E) →
+      Batch s o (pred k) (prefer out err)
+
+  counted : {s : Mailbox} {o k : ℕ} {err : Option E} →
+    Batch s o k err → k ≡ outstanding s o
+  counted (post o) = refl
+  counted (pickup b) = counted b
+  counted (report b out) = ap pred (counted b)
+  counted (peer {s = posted} b out) = ap pred (counted b)
+  counted (peer {s = running} b out) = ap pred (counted b)
+  counted (peer {s = reported} b out) = ap pred (counted b)
+
+  -- The actual decrement is signed. Prove its precondition separately
+  -- from reasoning about the natural predecessor used by the model.
+  can_report : {o k : ℕ} {err : Option E} → Batch running o k err → zero < k
+  can_report b = le_trans (suc-le-suc zero-le) (le_of_eq (sym (counted b)))
+
+  drained : {s : Mailbox} {o : ℕ} {err : Option E} →
+    Batch s o zero err → (s ≡ reported) × (o ≡ zero)
+  drained {s = posted} b = absurd (suc-ne-zero _ (sym (counted b)))
+  drained {s = running} b = absurd (suc-ne-zero _ (sym (counted b)))
+  drained {s = reported} b = (refl, sym (counted b))
+
+  -- The coordinator snapshots and clears the failure slot before it
+  -- rethrows its own error, or the saved worker error if main returned.
+  abbrev deliver : Option E → Option E → Option E × Option E
+  deliver main saved = (prefer main saved, none)
+
+  main_first : (e : E) (saved : Option E) → deliver (some e) saved ≡ (some e, none)
+  main_first e saved = refl
+
+  worker_error : (e : E) → deliver none (some e) ≡ (some e, none)
+  worker_error e = refl
+
+  abbrev failed : Option E → Type 0
+  failed none = ⊥
+  failed (some e) = zero ≡ zero
+
+  -- The failure slot is shared across the full batch. Regardless of
+  -- which worker wins, a later report cannot turn failure into success.
+  retained : (saved out : Option E) → failed saved → failed (prefer out saved)
+  retained saved none h = h
+  retained saved (some e) h = refl
+
+  -- An arbitrary number of later reports precedes the coordinator read.
+  abbrev reports : Option E → List (Option E) → Option E
+  reports saved [] = saved
+  reports saved (x ∷ xs) = reports (prefer x saved) xs
+
+  persistent : (saved : Option E) (xs : List (Option E)) → failed saved → failed (reports saved xs)
+  persistent saved [] h = h
+  persistent saved (x ∷ xs) h = persistent (prefer x saved) xs (retained saved x h)
+
+  propagated : (e : E) (xs : List (Option E)) (main : Option E) →
+    failed (deliver main (reports (some e) xs)).0 × ((deliver main (reports (some e) xs)).1 ≡ none)
+  propagated e xs main = (retained (reports (some e) xs) main (persistent (some e) xs refl), refl)

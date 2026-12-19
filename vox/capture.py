@@ -96,7 +96,7 @@ def edit(root, before, after, source=SOURCE):
     path = root / source
     text = path.read_text()
     if text.count(before) != 1:
-        raise ValueError("{source} changed, review mutation: " + before)
+        raise ValueError(f"{source} changed, review mutation: " + before)
     path.write_text(text.replace(before, after))
 
 
@@ -105,6 +105,7 @@ def main():
     parser.add_argument("--model", action="store_true")
     parser.add_argument("--mutations", action="store_true")
     parser.add_argument("--slots", action="store_true")
+    parser.add_argument("--mailbox", action="store_true")
     args = parser.parse_args()
     if args.mutations and not args.model:
         parser.error("--mutations needs --model")
@@ -124,6 +125,10 @@ def main():
         if args.slots:
             data["slotProbe"] = [json.loads(subprocess.check_output([probe, "--slots", jobs]))
                                  for jobs in ("1", "8")]
+        if args.mailbox:
+            data["mailboxProbe"] = json.loads(subprocess.check_output(
+                [probe, "--mailbox"], timeout=60))
+            print("Dispatcher probe", data["mailboxProbe"], flush=True)
         compiler = Path(shutil.which("ocamlopt.opt"))
         data["compiler"] = dict(version=subprocess.check_output(
             [compiler, "-version"], text=True).strip(),

@@ -417,6 +417,9 @@ The controlled edit and proof-effort comparison remains open.
   a worker delayed across completion. Reject early publication and a
   callback that mutates shared state. Schedule exploration complements
   the proof over arbitrary interleavings.
+- [x] `make vox-mailbox` checks the completion counter and failure
+  propagation in an abstract model. Exercise the production dispatcher
+  across repeated batches, including failure and shutdown.
 - [ ] `make vox-pool` verifies the actual dispatch contract, including
   synchronization, failure cleanup, worker reuse and shutdown. Require a
   proof from each custom dispatcher. A function with the right ML type
@@ -427,8 +430,10 @@ The controlled edit and proof-effort comparison remains open.
 Run `make vox-check JOBS=8` with the V1 toolchain to reproduce the
 current gates on a single capture. It rebuilds the source mutations,
 checks evidence handling, replays arithmetic in Lean and runs both AnTT
-kernels on the combined arithmetic and initializer proofs. Each replay
-prints its own evidence directory in `_build/verified_oxcaml/`.
+kernels on the combined arithmetic and initializer proofs and the
+separate mailbox model. The dispatcher probe requires capacity for at
+least two domains. Each replay prints its own evidence directory in
+`_build/verified_oxcaml/`.
 
 On 2026-12-18 both AnTT kernels checked the
 [model of fresh domains](ARCHITECTURE.md#fresh-domains). Each allowed
@@ -452,6 +457,14 @@ explorer visited 3,171 states across 128 configurations. In 45 it
 could delay the first write until all other participants retired.
 Eight rebuilt mutations were rejected, including a skipped join,
 a leaked worker closure and a callback writing shared state.
+
+The [mailbox proof](vox/proofs/Mailbox.antt) establishes that every
+selected worker has reported by the time the count reaches zero, under
+the model's posting and locking assumptions. The [dispatcher probe](vox/pool_probe.ml)
+tests distinct worker identities, batch membership, exception priority,
+recovery and rejection of busy, foreign and closed calls. The missing
+step is checking those assumptions against the compiled pool, including
+worker creation, wait loops, memory visibility and shutdown.
 
 ### V3 · Verify a useful application
 

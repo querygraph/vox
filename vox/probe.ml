@@ -42,6 +42,7 @@ let () =
   let result = match Array.to_list Sys.argv with
     | [_] -> boundary ()
     | [_;"--slots";jobs] -> slots (int_of_string jobs)
+    | [_;"--mailbox"] -> Pool_probe.check ()
     | [_;"--calls"] ->
         let calls = Yojson.Safe.Util.to_list (Yojson.Safe.from_channel stdin) in
         `List (List.map call calls)

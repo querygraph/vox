@@ -52,8 +52,8 @@ def term(tree, backend):
 
 
 def render(p, backend):
-    if backend == "slots":
-        return (TOOLS / "proofs/Slots.antt").read_bytes()
+    if backend in ("slots", "mailbox"):
+        return (TOOLS / f"proofs/{backend.title()}.antt").read_bytes()
     if backend == "init":
         # Each proof fragment starts with one import paragraph. AnTT
         # requires all imports before the first declaration in a module.
@@ -155,6 +155,14 @@ def replay(backend, jobs):
     start = time.monotonic()
     if backend == "lean":
         result = lean(root, source, jobs)
+    elif backend == "mailbox":
+        capture = json.loads((OUT / "capture.json").read_bytes())
+        if capture["buildId"] != build or not capture["mailboxProbe"]:
+            raise ValueError("need the linked dispatcher probe from this build")
+        result = antt(root, source, jobs, ["counted", "can_report", "drained",
+                                          "main_first", "worker_error", "propagated"])
+        result["scope"] = "abstract mailbox protocol"
+        result["probe"] = capture["mailboxProbe"]
     elif backend in ("slots", "init"):
         capture = json.loads((OUT / "capture.json").read_bytes())
         if capture["buildId"] != build or not capture["slots"] or not capture["slotProbe"]:
@@ -190,7 +198,7 @@ def replay(backend, jobs):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("backend", choices=["lean", "antt", "slots", "init"])
+    parser.add_argument("backend", choices=["lean", "antt", "slots", "init", "mailbox"])
     parser.add_argument("-j", type=int, default=1)
     options = parser.parse_args()
     replay(options.backend, options.j)

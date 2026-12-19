@@ -121,6 +121,23 @@ observable effects, backtraces and allocation identity. The
 [schedule explorer](vox/schedules.py) separately interleaves individual
 claims and stores for small concrete inputs, merging worker permutations.
 
+### Reusable workers
+
+[Mailbox](vox/proofs/Mailbox.antt) projects one dispatch onto a selected
+worker. Posting under the mutex assigns it one task. Picking up a task
+leaves the counter unchanged. Reporting under the lock, including on
+failure, consumes the worker's one outstanding contribution. Reports
+from other workers also decrement the counter. It equals the number of
+other outstanding tasks plus one until the selected worker reports.
+This proves a positive count at decrement and a drained mailbox at zero.
+The failure model preserves an error through later reports, gives
+the coordinator's error priority and clears the saved error on delivery.
+
+[The linked probe](vox/pool_probe.ml) exercises `Parallel.with_workers`
+directly. An independent lock protects its observations of domain identity
+and batch number. A successful probe and a checked abstract model are
+separate results. The compiler-to-model connection for the pool is open.
+
 ## Parallelism
 
 1. Native lexing identifies commands. Parsing uses a bounded set of domains. A syntactic dependency walk assigns each command a rank above every earlier declaration it references. Shadowed names can impose unnecessary ordering. Each layer elaborates against an immutable environment, then the coordinator publishes the new declarations. Each command has a disjoint sequence of term ids. The checker still enforces source visibility.

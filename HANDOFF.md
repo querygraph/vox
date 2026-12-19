@@ -1,6 +1,26 @@
 # LeanOx development handoff
 
-## Resume · 2026-12-18 · Vox fresh domains
+## Resume · 2026-12-18 · Vox mailbox model
+
+After ea401f7, `make vox-check JOBS=8` passed on a single capture.
+The checker replayed twelve initializer and arithmetic claims and six
+abstract mailbox claims in both AnTT kernels without axioms. Stock
+Lean replayed arithmetic with its documented axiom policy. The linked
+dispatcher probe exercised 96 batches and 368 worker calls across seven
+workers. Release tests passed again with the default verifier settings.
+Logs under _build/verified_oxcaml/ include mailbox-check.log,
+lean-zw60ym8z/log, init-7wt97a49/log, mailbox-a2kcoi3z/log and
+leanox-mailbox-test.log. No live Vox jobs or uncommitted experiments.
+The native frontend failures below remain outside these checks.
+
+Next check the actual pool's typed control flow against the mailbox
+model. Require the lock on posting and completion, waiting until zero
+even after main fails, then reset, reuse and shutdown. Keep custom
+dispatchers out of scope until each has a contract proof. Run
+`make vox-check JOBS=8` with the existing Linux binaries in V1 below.
+The independent Rattle bootstrap is user-managed.
+
+## Checkpoint · 2026-12-18 · Vox fresh domains
 
 On 5d8c74e plus this checkpoint, `make vox-init JOBS=2` and
 `make vox-check JOBS=8` passed. The combined gate checked 12,552

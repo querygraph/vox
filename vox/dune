@@ -6,6 +6,6 @@
 
 (executable
  (name probe)
- (modules probe)
+ (modules probe pool_probe)
  (enabled_if (= %{env:LEANOX_VOX=0} 1))
  (libraries leanox_core yojson))
