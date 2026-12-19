@@ -55,6 +55,9 @@ failed bounds and counterexamples. Add `--run` to reproduce a witness
 in the native scheduler. A cold editor now builds all nine supported
 units from the same list it uses to dispatch queries. The empty-cache
 test checks that a proof run is unnecessary for diagnostics.
+In [six paired editor sessions](VOX_BENCHMARKS.md#time-to-a-useful-diagnostic)
+the median repeated repair fell from 779 to 392 ms. The first error
+in an empty workspace still took a median of 14 seconds under load.
 
 **First release target.** Vox 0.1.0, Verified Parallel Arrays. The
 initializer and abstract pool ship as `Aurox.Parallel`. The

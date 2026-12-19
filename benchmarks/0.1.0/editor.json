@@ -1,0 +1,831 @@
+{
+  "edit": "662cc084121a14a58b383c25520ebf2d64923581bc54c70f59b8c806972c5da2",
+  "edits": 6,
+  "host": {
+    "compiler": "5.4.0+ox",
+    "compilerSha256": "9d222195b3a5d49b38ba19b79c09fa7eb9629d3a3ae2d9250297fe31f5e80530",
+    "cpu": "Intel(R) Xeon(R) W-2191B CPU @ 2.30GHz",
+    "cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35
+    ],
+    "dune": "3.22.2",
+    "machine": "x86_64",
+    "memoryBytes": 137438953472,
+    "ocamlrunparam": "",
+    "physical": 18,
+    "python": "3.15.0",
+    "release": "24.6.0",
+    "system": "Darwin"
+  },
+  "inventory": {
+    "groups": {
+      "applications": {
+        "assumptions": [
+          "nonnegative arithmetic within the captured target limits",
+          "deterministic callback outcomes",
+          "no observable effects or backtraces",
+          "successful allocation and fork",
+          "linearizable atomic increment",
+          "visibility at domain join",
+          "terminating workers",
+          "projection to per-slot traces",
+          "mutex release/acquire visibility and atomic condition waits",
+          "one coordinator, synchronous batches, no asynchronous cancellation",
+          "the typed protocol recognizer maps to the specified mailbox transitions",
+          "string search and copy produce the indicated disjoint slices ending at LF or EOF",
+          "Record.next decodes one line, returns invalid syntax as data, and retains no mutable storage",
+          "buffers and per-index scratch are fresh, releasing a batch clears its records",
+          "stateful consumer with deterministic transitions, no reentry, positive jobs",
+          "string and scratch sizes fit the target, no allocation failure",
+          "immutable string, 256 bins fit, length at most Sys.max_array_length, positive jobs and grain",
+          "Char.code represents exactly one byte, standard array, string and iarray operations",
+          "fresh allocations, private scratch, ownership transferred at return, one coordinator",
+          "typed cursor operations follow Walk, reduction visits 0 through 255, module aliases preserve bindings",
+          "positive jobs and grain, nonnegative limit, input length at most the array limit",
+          "immutable rows, total deterministic callback, no externally visible effects",
+          "the typed traversal consumes decisions in index order and List.rev reverses its argument",
+          "inserted rows are suppressed and the decisions for existing rows are unchanged"
+        ],
+        "claims": 63,
+        "fragments": [
+          "vox/proofs/Claims.antt",
+          "vox/proofs/Schedule.antt",
+          "vox/proofs/Slots.antt",
+          "vox/proofs/Init.antt",
+          "vox/proofs/Mailbox.antt",
+          "vox/proofs/Pool.antt",
+          "vox/proofs/Blocks.antt",
+          "vox/proofs/Emission.antt",
+          "vox/proofs/Source.antt",
+          "vox/proofs/Banks.antt",
+          "vox/proofs/Reader.antt",
+          "vox/proofs/Ranges.antt",
+          "vox/proofs/Bins.antt",
+          "vox/proofs/Traversal.antt",
+          "vox/proofs/Reduction.antt",
+          "vox/proofs/Histogram.antt",
+          "vox/proofs/Partition.antt",
+          "vox/proofs/Adapters.antt",
+          "vox/proofs/Selection.antt"
+        ]
+      },
+      "histogram": {
+        "assumptions": [
+          "nonnegative arithmetic within the captured target limits",
+          "deterministic callback outcomes",
+          "no observable effects or backtraces",
+          "successful allocation and fork",
+          "linearizable atomic increment",
+          "visibility at domain join",
+          "terminating workers",
+          "projection to per-slot traces",
+          "mutex release/acquire visibility and atomic condition waits",
+          "one coordinator, synchronous batches, no asynchronous cancellation",
+          "the typed protocol recognizer maps to the specified mailbox transitions",
+          "immutable string, 256 bins fit, length at most Sys.max_array_length, positive jobs and grain",
+          "Char.code represents exactly one byte, standard array, string and iarray operations",
+          "fresh allocations, private scratch, ownership transferred at return, one coordinator",
+          "typed cursor operations follow Walk, reduction visits 0 through 255, module aliases preserve bindings"
+        ],
+        "claims": 40,
+        "fragments": [
+          "vox/proofs/Claims.antt",
+          "vox/proofs/Schedule.antt",
+          "vox/proofs/Slots.antt",
+          "vox/proofs/Init.antt",
+          "vox/proofs/Mailbox.antt",
+          "vox/proofs/Pool.antt",
+          "vox/proofs/Ranges.antt",
+          "vox/proofs/Bins.antt",
+          "vox/proofs/Traversal.antt",
+          "vox/proofs/Reduction.antt",
+          "vox/proofs/Histogram.antt",
+          "vox/proofs/Partition.antt",
+          "vox/proofs/Adapters.antt"
+        ]
+      },
+      "ordered": {
+        "assumptions": [
+          "nonnegative arithmetic within the captured target limits",
+          "deterministic callback outcomes",
+          "no observable effects or backtraces",
+          "successful allocation and fork",
+          "linearizable atomic increment",
+          "visibility at domain join",
+          "terminating workers",
+          "projection to per-slot traces",
+          "mutex release/acquire visibility and atomic condition waits",
+          "one coordinator, synchronous batches, no asynchronous cancellation",
+          "the typed protocol recognizer maps to the specified mailbox transitions",
+          "positive jobs and grain, nonnegative limit, input length at most the array limit",
+          "immutable rows, total deterministic callback, no externally visible effects",
+          "the typed traversal consumes decisions in index order and List.rev reverses its argument",
+          "inserted rows are suppressed and the decisions for existing rows are unchanged"
+        ],
+        "claims": 30,
+        "fragments": [
+          "vox/proofs/Claims.antt",
+          "vox/proofs/Schedule.antt",
+          "vox/proofs/Slots.antt",
+          "vox/proofs/Init.antt",
+          "vox/proofs/Mailbox.antt",
+          "vox/proofs/Pool.antt",
+          "vox/proofs/Selection.antt"
+        ]
+      },
+      "pool": {
+        "assumptions": [
+          "nonnegative arithmetic within the captured target limits",
+          "deterministic callback outcomes",
+          "no observable effects or backtraces",
+          "successful allocation and fork",
+          "linearizable atomic increment",
+          "visibility at domain join",
+          "terminating workers",
+          "projection to per-slot traces",
+          "mutex release/acquire visibility and atomic condition waits",
+          "one coordinator, synchronous batches, no asynchronous cancellation",
+          "the typed protocol recognizer maps to the specified mailbox transitions"
+        ],
+        "claims": 24,
+        "fragments": [
+          "vox/proofs/Claims.antt",
+          "vox/proofs/Schedule.antt",
+          "vox/proofs/Slots.antt",
+          "vox/proofs/Init.antt",
+          "vox/proofs/Mailbox.antt",
+          "vox/proofs/Pool.antt"
+        ]
+      },
+      "reader": {
+        "assumptions": [
+          "nonnegative arithmetic within the captured target limits",
+          "deterministic callback outcomes",
+          "no observable effects or backtraces",
+          "successful allocation and fork",
+          "linearizable atomic increment",
+          "visibility at domain join",
+          "terminating workers",
+          "projection to per-slot traces",
+          "mutex release/acquire visibility and atomic condition waits",
+          "one coordinator, synchronous batches, no asynchronous cancellation",
+          "the typed protocol recognizer maps to the specified mailbox transitions",
+          "string search and copy produce the indicated disjoint slices ending at LF or EOF",
+          "Record.next decodes one line, returns invalid syntax as data, and retains no mutable storage",
+          "buffers and per-index scratch are fresh, releasing a batch clears its records",
+          "stateful consumer with deterministic transitions, no reentry, positive jobs",
+          "string and scratch sizes fit the target, no allocation failure"
+        ],
+        "claims": 41,
+        "fragments": [
+          "vox/proofs/Claims.antt",
+          "vox/proofs/Schedule.antt",
+          "vox/proofs/Slots.antt",
+          "vox/proofs/Init.antt",
+          "vox/proofs/Mailbox.antt",
+          "vox/proofs/Pool.antt",
+          "vox/proofs/Blocks.antt",
+          "vox/proofs/Emission.antt",
+          "vox/proofs/Source.antt",
+          "vox/proofs/Banks.antt",
+          "vox/proofs/Reader.antt"
+        ]
+      }
+    },
+    "lines": {
+      "aurox/vox.json": 46,
+      "vox/check.antt.in": 128,
+      "vox/contracts.json": 45,
+      "vox/proofs/Adapters.antt": 74,
+      "vox/proofs/Banks.antt": 99,
+      "vox/proofs/Bins.antt": 83,
+      "vox/proofs/Blocks.antt": 68,
+      "vox/proofs/Claims.antt": 35,
+      "vox/proofs/Emission.antt": 64,
+      "vox/proofs/Histogram.antt": 76,
+      "vox/proofs/Init.antt": 48,
+      "vox/proofs/Mailbox.antt": 88,
+      "vox/proofs/Partition.antt": 59,
+      "vox/proofs/Pool.antt": 131,
+      "vox/proofs/Ranges.antt": 9,
+      "vox/proofs/Reader.antt": 83,
+      "vox/proofs/Reduction.antt": 59,
+      "vox/proofs/Schedule.antt": 81,
+      "vox/proofs/Selection.antt": 143,
+      "vox/proofs/Slots.antt": 106,
+      "vox/proofs/Source.antt": 80,
+      "vox/proofs/Traversal.antt": 55
+    }
+  },
+  "pairs": {
+    "errors": {
+      "a": {
+        "median": 0.40817298367619514,
+        "min": 0.38479810021817684
+      },
+      "b": {
+        "median": 0.39937715511769056,
+        "min": 0.3562732273712754
+      },
+      "ratio": 0.9811258306068945
+    },
+    "first": {
+      "a": {
+        "median": 15.108579880557954,
+        "min": 13.45796936377883
+      },
+      "b": {
+        "median": 14.017444867640734,
+        "min": 11.703550420701504
+      },
+      "ratio": 0.8939658214869892
+    },
+    "firstFix": {
+      "a": {
+        "median": 1.0830425694584846,
+        "min": 0.8561861841008067
+      },
+      "b": {
+        "median": 0.9250727598555386,
+        "min": 0.776061249896884
+      },
+      "ratio": 0.9343871639619272
+    },
+    "fixes": {
+      "a": {
+        "median": 0.7788837910629809,
+        "min": 0.7319264886900783
+      },
+      "b": {
+        "median": 0.3921266451943666,
+        "min": 0.3628191715106368
+      },
+      "ratio": 0.49513083203768127
+    },
+    "instructions": {
+      "a": {
+        "median": 20495701739.0,
+        "min": 20484089346
+      },
+      "b": {
+        "median": 12010590402.0,
+        "min": 11992931234
+      },
+      "ratio": 0.5857495919491398
+    },
+    "peakBytes": {
+      "a": {
+        "median": 199184384.0,
+        "min": 195997696
+      },
+      "b": {
+        "median": 198127616.0,
+        "min": 197005312
+      },
+      "ratio": 0.9999984873577819
+    },
+    "processCpu": {
+      "a": {
+        "median": 51.000556,
+        "min": 50.04478499999999
+      },
+      "b": {
+        "median": 40.412792499999995,
+        "min": 38.25593599999999
+      },
+      "ratio": 0.7880423480391728
+    },
+    "processSeconds": {
+      "a": {
+        "median": 24.63750829733908,
+        "min": 22.357483535073698
+      },
+      "b": {
+        "median": 20.653762764297426,
+        "min": 17.75521021708846
+      },
+      "ratio": 0.8296364646038702
+    },
+    "startup": {
+      "a": {
+        "median": 0.4678610865958035,
+        "min": 0.4012617003172636
+      },
+      "b": {
+        "median": 0.47441082913428545,
+        "min": 0.4400820005685091
+      },
+      "ratio": 0.9921241422070434
+    }
+  },
+  "results": {
+    "current": {
+      "errors": {
+        "count": 36,
+        "maximum": 0.6236281218007207,
+        "median": 0.40242381021380424,
+        "minimum": 0.3381189489737153
+      },
+      "first": {
+        "count": 6,
+        "maximum": 15.893335486762226,
+        "median": 14.017444867640734,
+        "minimum": 11.703550420701504
+      },
+      "firstFix": {
+        "count": 6,
+        "maximum": 1.3833296401426196,
+        "median": 0.9250727598555386,
+        "minimum": 0.776061249896884
+      },
+      "fixes": {
+        "count": 36,
+        "maximum": 0.7423835145309567,
+        "median": 0.3966989042237401,
+        "minimum": 0.34009383618831635
+      },
+      "instructions": {
+        "count": 6,
+        "maximum": 12029115984,
+        "median": 12010590402.0,
+        "minimum": 11992931234
+      },
+      "peakBytes": {
+        "count": 6,
+        "maximum": 200138752,
+        "median": 198127616.0,
+        "minimum": 197005312
+      },
+      "processCpu": {
+        "count": 6,
+        "maximum": 40.67521799999986,
+        "median": 40.412792499999995,
+        "minimum": 38.25593599999999
+      },
+      "processSeconds": {
+        "count": 6,
+        "maximum": 22.87638891581446,
+        "median": 20.653762764297426,
+        "minimum": 17.75521021708846
+      },
+      "startup": {
+        "count": 6,
+        "maximum": 0.7153644626960158,
+        "median": 0.47441082913428545,
+        "minimum": 0.4400820005685091
+      }
+    },
+    "previous": {
+      "errors": {
+        "count": 36,
+        "maximum": 0.7395523088052869,
+        "median": 0.4121625521220267,
+        "minimum": 0.34911725018173456
+      },
+      "first": {
+        "count": 6,
+        "maximum": 17.566454824991524,
+        "median": 15.108579880557954,
+        "minimum": 13.45796936377883
+      },
+      "firstFix": {
+        "count": 6,
+        "maximum": 1.6660897675901651,
+        "median": 1.0830425694584846,
+        "minimum": 0.8561861841008067
+      },
+      "fixes": {
+        "count": 36,
+        "maximum": 1.4575515631586313,
+        "median": 0.8076100763864815,
+        "minimum": 0.6173114664852619
+      },
+      "instructions": {
+        "count": 6,
+        "maximum": 20566481506,
+        "median": 20495701739.0,
+        "minimum": 20484089346
+      },
+      "peakBytes": {
+        "count": 6,
+        "maximum": 199897088,
+        "median": 199184384.0,
+        "minimum": 195997696
+      },
+      "processCpu": {
+        "count": 6,
+        "maximum": 51.61953200000005,
+        "median": 51.000556,
+        "minimum": 50.04478499999999
+      },
+      "processSeconds": {
+        "count": 6,
+        "maximum": 27.20525417290628,
+        "median": 24.63750829733908,
+        "minimum": 22.357483535073698
+      },
+      "startup": {
+        "count": 6,
+        "maximum": 0.49611360765993595,
+        "median": 0.4678610865958035,
+        "minimum": 0.4012617003172636
+      }
+    }
+  },
+  "rounds": 6,
+  "sessions": {
+    "current": [
+      {
+        "errors": [
+          0.33218290470540524,
+          0.3432785151526332,
+          0.3233944643288851,
+          0.335536265745759,
+          0.3558810316026211,
+          0.36766497045755386
+        ],
+        "first": 10.797421905212104,
+        "firstFix": 0.7290818430483341,
+        "fixes": [
+          0.3335873307660222,
+          0.35607053991407156,
+          0.36556962598115206,
+          0.3700985359027982,
+          0.34531295485794544,
+          0.34660577215254307
+        ],
+        "instructions": 12031338823,
+        "peakBytes": 197636096,
+        "processCpu": 37.148897999999996,
+        "processSeconds": 16.167580351233482,
+        "startup": 0.40203099325299263
+      },
+      {
+        "errors": [
+          0.3419542461633682,
+          0.48662756849080324,
+          0.4316791547462344,
+          0.3908355375751853,
+          0.39684388879686594,
+          0.3525112774223089
+        ],
+        "first": 11.703550420701504,
+        "firstFix": 0.863602401688695,
+        "fixes": [
+          0.35961090214550495,
+          0.42347567062824965,
+          0.3973259935155511,
+          0.39333551935851574,
+          0.3520680386573076,
+          0.34009383618831635
+        ],
+        "instructions": 11992931234,
+        "peakBytes": 197005312,
+        "processCpu": 38.25593599999999,
+        "processSeconds": 17.75521021708846,
+        "startup": 0.4556022323668003
+      },
+      {
+        "errors": [
+          0.3381189489737153,
+          0.34945389069616795,
+          0.4028396550565958,
+          0.34049868397414684,
+          0.41956252325326204,
+          0.3630925640463829
+        ],
+        "first": 12.333233697339892,
+        "firstFix": 0.776061249896884,
+        "fixes": [
+          0.3450103858485818,
+          0.34669588413089514,
+          0.41276867035776377,
+          0.3714581048116088,
+          0.3660894799977541,
+          0.3595488630235195
+        ],
+        "instructions": 12001364841,
+        "peakBytes": 200138752,
+        "processCpu": 39.148353000000014,
+        "processSeconds": 18.30511779896915,
+        "startup": 0.7153644626960158
+      },
+      {
+        "errors": [
+          0.38066022749990225,
+          0.3812713474035263,
+          0.38978736475110054,
+          0.3727582274004817,
+          0.37934156972914934,
+          0.47202756255865097
+        ],
+        "first": 13.60477886814624,
+        "firstFix": 0.8889253828674555,
+        "fixes": [
+          0.3632613681256771,
+          0.39482586830854416,
+          0.3732552556321025,
+          0.3971999930217862,
+          0.383857742883265,
+          0.40028108190745115
+        ],
+        "instructions": 12029115984,
+        "peakBytes": 197664768,
+        "processCpu": 40.657722000000035,
+        "processSeconds": 19.68510385323316,
+        "startup": 0.4400820005685091
+      },
+      {
+        "errors": [
+          0.41534070391207933,
+          0.40726558677852154,
+          0.4016105914488435,
+          0.5890017077326775,
+          0.6236281218007207,
+          0.47331893164664507
+        ],
+        "first": 14.430110867135227,
+        "firstFix": 0.9612201368436217,
+        "fixes": [
+          0.40110842883586884,
+          0.4035470085218549,
+          0.6648864187300205,
+          0.4990851366892457,
+          0.6026246389374137,
+          0.42050236463546753
+        ],
+        "instructions": 12023845049,
+        "peakBytes": 198492160,
+        "processCpu": 40.440728999999976,
+        "processSeconds": 21.834478177130222,
+        "startup": 0.47575362864881754
+      },
+      {
+        "errors": [
+          0.4138806201517582,
+          0.4492195565253496,
+          0.39209761936217546,
+          0.4188358196988702,
+          0.3914025630801916,
+          0.40356619376689196
+        ],
+        "first": 14.94876703247428,
+        "firstFix": 0.9775038370862603,
+        "fixes": [
+          0.3903062902390957,
+          0.7423835145309567,
+          0.39377525728195906,
+          0.39688934199512005,
+          0.37393629364669323,
+          0.39604771230369806
+        ],
+        "instructions": 12011502749,
+        "peakBytes": 197763072,
+        "processCpu": 40.38485600000001,
+        "processSeconds": 21.622421675361693,
+        "startup": 0.47306802961975336
+      },
+      {
+        "errors": [
+          0.4506164398044348,
+          0.4020079653710127,
+          0.40582769736647606,
+          0.40400149673223495,
+          0.4942848812788725,
+          0.3984606256708503
+        ],
+        "first": 15.893335486762226,
+        "firstFix": 1.3833296401426196,
+        "fixes": [
+          0.39980329759418964,
+          0.41150972340255976,
+          0.39650846645236015,
+          0.40087738912552595,
+          0.49222333636134863,
+          0.39719801861792803
+        ],
+        "instructions": 12009678055,
+        "peakBytes": 199483392,
+        "processCpu": 40.67521799999986,
+        "processSeconds": 22.87638891581446,
+        "startup": 0.4821753157302737
+      }
+    ],
+    "previous": [
+      {
+        "errors": [
+          0.4431249536573887,
+          0.43885922338813543,
+          0.36227822955697775,
+          0.3565683290362358,
+          0.3674773536622524,
+          0.32598262187093496
+        ],
+        "first": 14.921390856616199,
+        "firstFix": 1.2734988071024418,
+        "fixes": [
+          1.023466900922358,
+          0.7004820331931114,
+          0.7006129892542958,
+          0.7217058558017015,
+          0.6897088959813118,
+          0.8766052164137363
+        ],
+        "instructions": 20490543716,
+        "peakBytes": 196800512,
+        "processCpu": 50.403569999999995,
+        "processSeconds": 23.70502237137407,
+        "startup": 0.412341951392591
+      },
+      {
+        "errors": [
+          0.34911725018173456,
+          0.7395523088052869,
+          0.7158686770126224,
+          0.43049406725913286,
+          0.3567407978698611,
+          0.37969988491386175
+        ],
+        "first": 14.078673406504095,
+        "firstFix": 0.8561861841008067,
+        "fixes": [
+          0.6173114664852619,
+          1.4575515631586313,
+          1.3492941437289119,
+          0.7599658938124776,
+          0.7415218483656645,
+          0.7704460546374321
+        ],
+        "instructions": 20484089346,
+        "peakBytes": 195997696,
+        "processCpu": 50.14536200000002,
+        "processSeconds": 24.07110578380525,
+        "startup": 0.4012617003172636
+      },
+      {
+        "errors": [
+          0.7058726856485009,
+          0.5087591893970966,
+          0.38435700442641973,
+          0.35901164449751377,
+          0.3626993726938963,
+          0.42831475753337145
+        ],
+        "first": 13.964626361615956,
+        "firstFix": 1.6660897675901651,
+        "fixes": [
+          1.211958110332489,
+          0.7530372515320778,
+          0.7248901966959238,
+          0.7673616874963045,
+          0.734479671344161,
+          0.8200841182842851
+        ],
+        "instructions": 20527275008,
+        "peakBytes": 199450624,
+        "processCpu": 50.89737299999999,
+        "processSeconds": 23.91108318977058,
+        "startup": 0.4520111558958888
+      },
+      {
+        "errors": [
+          0.49866261798888445,
+          0.364747604355216,
+          0.35756400413811207,
+          0.3891567587852478,
+          0.41298434417694807,
+          0.3804394416511059
+        ],
+        "first": 13.45796936377883,
+        "firstFix": 1.474343752488494,
+        "fixes": [
+          0.8981764614582062,
+          0.6674328576773405,
+          0.7225674912333488,
+          0.766158988699317,
+          0.7412854861468077,
+          0.7221840126439929
+        ],
+        "instructions": 20566481506,
+        "peakBytes": 199094272,
+        "processCpu": 50.04478499999999,
+        "processSeconds": 22.357483535073698,
+        "startup": 0.4456873582676053
+      },
+      {
+        "errors": [
+          0.41112334467470646,
+          0.4059504605829716,
+          0.4095900822430849,
+          0.4123551370576024,
+          0.41665817610919476,
+          0.40554602909833193
+        ],
+        "first": 17.465039644390345,
+        "firstFix": 1.004657712765038,
+        "fixes": [
+          0.8531466387212276,
+          0.8878093091771007,
+          0.8047577394172549,
+          0.8477743929252028,
+          0.9401771491393447,
+          0.8501781756058335
+        ],
+        "instructions": 20495548483,
+        "peakBytes": 198701056,
+        "processCpu": 51.31397900000002,
+        "processSeconds": 26.679742105305195,
+        "startup": 0.4950406374409795
+      },
+      {
+        "errors": [
+          0.3920053318142891,
+          0.4296734966337681,
+          0.3976799454540014,
+          0.39231389574706554,
+          0.42234022729098797,
+          0.44912795536220074
+        ],
+        "first": 16.138486354611814,
+        "firstFix": 1.071812016889453,
+        "fixes": [
+          0.7999754277989268,
+          0.7323384508490562,
+          0.7629394317045808,
+          0.8104624133557081,
+          0.785147788003087,
+          1.052018322981894
+        ],
+        "instructions": 20495854995,
+        "peakBytes": 199897088,
+        "processCpu": 51.10373900000002,
+        "processSeconds": 25.203910810872912,
+        "startup": 0.49611360765993595
+      },
+      {
+        "errors": [
+          0.43998685386031866,
+          0.43644612096250057,
+          0.4934014342725277,
+          0.43967644684016705,
+          0.41196996718645096,
+          0.4309683945029974
+        ],
+        "first": 17.566454824991524,
+        "firstFix": 1.0942731220275164,
+        "fixes": [
+          0.8625274794176221,
+          0.9091798439621925,
+          0.8795770928263664,
+          0.8270601071417332,
+          0.9101798888295889,
+          0.8987957779318094
+        ],
+        "instructions": 20493500803,
+        "peakBytes": 199274496,
+        "processCpu": 51.61953200000005,
+        "processSeconds": 27.20525417290628,
+        "startup": 0.4837110172957182
+      }
+    ]
+  },
+  "sources": {
+    "current": "6e678e82767cd59e6f45c2a04c67dc497192affb8996aece9e7ba1f8384cd390",
+    "previous": "24f71567e4f2474b9b642c8da10c76ba7bc5a985e734739864ade23115668c83"
+  }
+}

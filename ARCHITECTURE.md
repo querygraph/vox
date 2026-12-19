@@ -142,6 +142,9 @@ An equal report, including the resolved operations, target limits and
 positions, can skip that sample loop. Errors are recomputed. These
 optimizations apply only to interactive diagnostics. Release checks
 read the source bytes again and run the full tests and proofs.
+The [editor trial](benchmarks/editor_trial.py) times a fresh workspace
+and repeated unsaved edits separately. It checks the version, source
+range and witness before counting a response as a diagnostic.
 
 [The evaluator](vox/model.py) checks a concrete path on valid inputs
 before reporting a witness. The overflow example highlights the

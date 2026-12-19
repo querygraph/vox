@@ -92,7 +92,33 @@ def traversal():
     cells("macos-traversal", test, cases, after["runs"])
 
 
+def editor():
+    import editor_trial
+    report, _ = read("editor")
+    samples, rounds, edits = report["sessions"], report["rounds"], report["edits"]
+    if set(samples) != {"current", "previous"} or min(rounds, edits) < 1:
+        raise ValueError("missing editor build or empty experiment")
+    if set(report["sources"]) != set(samples) or len(set(report["sources"].values())) != 2:
+        raise ValueError("missing or identical editor revisions")
+    for name, sessions in samples.items():
+        if len(sessions) != rounds + 1:
+            raise ValueError(f"{name}: missing editor sessions")
+        for session in sessions:
+            if any(len(session[k]) != edits for k in ("errors", "fixes")):
+                raise ValueError(f"{name}: missing unsaved edits")
+            elapsed = (session["startup"] + session["first"] + session["firstFix"]
+                       + sum(session["errors"]) + sum(session["fixes"]))
+            if session["processSeconds"] < elapsed:
+                raise ValueError(f"{name}: overlapping editor measurements")
+        if editor_trial.summarize(sessions[1:]) != report["results"][name]:
+            raise ValueError(f"{name}: editor summary differs")
+    if editor_trial.compare(samples) != report["pairs"]:
+        raise ValueError("editor pairing differs")
+    print(f"editor: {2 * (rounds + 1)} sessions, {4 * (rounds + 1) * (edits + 1)} diagnostics")
+
+
 if __name__ == "__main__":
     provers()
+    editor()
     traversal()
     native("macos-library", NATIVE, ["cpp"])

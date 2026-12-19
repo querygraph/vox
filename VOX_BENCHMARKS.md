@@ -389,6 +389,85 @@ PYTHONPATH=vox opam exec --switch=5.4.0+ox -- \
   python3 -B tools/vox_repeat.py /path/to/run --same-binary --rounds 24
 ```
 
+## What a contributor has to review
+
+The Vox checker recognizes the ordinary OxCaml implementation. The
+checked functions need no inline proof annotations. The
+[contract descriptions](vox/contracts.json) and [Aurox sidecar](aurox/vox.json)
+add 45 and 46 physical lines, respectively. `Aurox.Parallel` uses
+the same source as the core scheduler. Each author edits one copy.
+
+The [inventory](benchmarks/0.1.0/editor.json) groups the handwritten
+AnTT inputs by the change a reviewer would see. It counts physical
+lines including comments, imports, model definitions and blank lines.
+The 128-line arithmetic template appears once. The additions below
+start from the reusable pool. Each assumption entry can express
+several conditions. Counts of entries and claims are review aids,
+and say little about the difficulty of a proof.
+
+| Change | Additional lines | Additional claims | Additional assumption entries |
+| --- | ---: | ---: | ---: |
+| Arithmetic and reusable pool, including fresh workers | 617 | 24 | 11 |
+| Reader and rotating storage | 394 | 17 | 5 |
+| Signature, histogram and both schedulers | 415 | 16 | 4 |
+| Ordered selection | 143 | 6 | 4 |
+| **Combined** | **1,569** | **63** | **24** |
+
+The [Guide test](examples/vox/check.py) switches one functor argument
+in the histogram caller. It edits no other file and no proof. The
+reviewer still has to examine the translation and the assumptions.
+For example, the [selection inspector](vox/selection.ml) is separate
+from those 143 lines. It checks the typed branches and their bindings.
+
+### Time to a useful diagnostic
+
+The [editor experiment](benchmarks/editor_trial.py) talks to a new
+`vox lsp` server over pipes. Each session has an empty workspace
+and no previous evidence. It opens a buffer containing the unsafe
+ceiling division. It checks the version, location of `n + grain`,
+diagnostic V101, input pair and expected answer. It then repairs
+the expression and checks that the diagnostic disappears. Six more
+edit and repair cycles follow in that session.
+
+We compared [60811f0](https://github.com/querygraph/vox/tree/60811f0)
+and [d0da11b](https://github.com/querygraph/vox/tree/d0da11b) on the
+development Mac. Both builds used eight jobs and the same scheduler
+source. A warmup pair preceded six pairs of fresh sessions, alternating
+which build started first. Startup ends at initialization. First
+open includes building typing dependencies. Repeated edit and repair
+times are the median within each session. The table gives the minimum
+and median of the six sessions and the median paired ratio. The
+process counters cover the entire session, including child processes.
+
+| Measure | 60811f0 min / median | d0da11b min / median | Paired current / previous |
+| --- | ---: | ---: | ---: |
+| Initialize, s | 0.401 / 0.468 | 0.440 / 0.474 | 0.992 |
+| First error, s | 13.458 / 15.109 | 11.704 / 14.017 | 0.894 |
+| First repair, s | 0.856 / 1.083 | 0.776 / 0.925 | 0.934 |
+| Repeat error, s | 0.385 / 0.408 | 0.356 / 0.399 | 0.981 |
+| Repeat repair, s | 0.732 / 0.779 | 0.363 / 0.392 | 0.495 |
+| Session, s | 22.357 / 24.638 | 17.755 / 20.654 | 0.830 |
+| CPU, s | 50.045 / 51.001 | 38.256 / 40.413 | 0.788 |
+| Retired instructions, billions | 20.484 / 20.496 | 11.993 / 12.011 | 0.586 |
+| Peak RSS, MiB | 186.9 / 190.0 | 187.9 / 188.9 | 1.000 |
+
+The Mac was also running both release checks, one in a Linux VM.
+The cold wait is still long. After the first successful repair, the
+server can skip arithmetic samples for an identical passing report.
+It retypes and inspects every buffer and recomputes every error.
+That specific repair took about half as long. A change to the report
+needs fresh samples. There is no proof replay in this experiment.
+
+To repeat from the checkout under test, give the script a trusted
+second checkout. It runs the server from both directories.
+
+```sh
+git clone https://github.com/querygraph/vox.git ../vox-before-editor
+git -C ../vox-before-editor checkout --detach 60811f02535ca844c04128a47daf76fa6718eba7
+VOX_JOBS=8 LEANOX_MAX_DOMAINS=8 PYTHONPATH=vox opam exec --switch=5.4.0+ox -- \
+  python3 -B benchmarks/editor_trial.py --previous ../vox-before-editor
+```
+
 ## Check the published samples
 
 From the repository root, use Python 3.10 or newer.
@@ -397,7 +476,8 @@ From the repository root, use Python 3.10 or newer.
 PYTHONPATH=vox python3 -B benchmarks/verify.py
 ```
 
-The [checker](benchmarks/verify.py) verifies pairing and warmup order,
+The [checker](benchmarks/verify.py) verifies pairing and warmup order
+for prover and native runs, checks the editor session lengths,
 recomputes every summary and checks the links between original runs,
 repeats, controls and the two revisions of the histogram. This checks
 the arithmetic on the published samples. Reproducing the experiments

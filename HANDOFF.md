@@ -1,6 +1,21 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Retype every supported file before the first proof
+## Resume · 2026-12-19 · Review cost and latency through the editor protocol
+
+Public d0da11b, input fingerprint 6e678e82. Mac release 7f2af5b7
+passed at one and eight jobs, editor-release.log. Restaged the final
+package 94d05dbc and proof archive 849e05fe under public/0.1.0.
+Checked all statements and rejected altered AnTT source and all five
+changed negative controls. Editor trial passed 196 responses in 14
+sessions, editor-pairs.log, against public 60811f0. The paired ratio
+for repeated identical fixes was 0.495. Five corrupt editor reports
+and five corrupt native reports were rejected. Independent Linux
+gate session 96451, linux-clean-release.log, finishing standalone in
+vox-ox9-0nxaq3pg. Next compare receipts and both archives, measure
+Linux including Rattle and reinstall. All logs in _build/verified_oxcaml.
+No uncommitted experiment needed. Books and release pending.
+
+## Checkpoint · 2026-12-19 · Retype every supported file before the first proof
 
 Public 60811f0 reproduced the pre-fix archives in a clean Mac
 clone, mac-compare-public.log, receipt e30c1f5f. Linux switch and
