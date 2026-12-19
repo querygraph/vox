@@ -86,6 +86,26 @@ use unary naturals, with no native arithmetic or axioms. Both paths trust
 the templates, compiler, build recorder and extraction. The JSON results
 describe one run and never serve as proof inputs for a later build.
 
+### Editor diagnostics
+
+[The editor](vox/editor.py) uses the same typed-tree inspector and
+bounded evaluator as capture. It checks an unsaved buffer with the
+original include paths, module opens and explicit interface where one
+exists. The [workspace](vox/workspace.py) can read matching native
+interfaces or keep a single replaceable set of typing dependencies.
+An interface change or a different compiler forces a rebuild. The
+editor can reuse file metadata within a session. Release checks always
+read the source bytes again.
+
+[The evaluator](vox/model.py) checks a concrete path on valid inputs
+before reporting a witness. The overflow example highlights the
+addition, even though the final error is a wrong quotient. Native
+replay is explicit. [LSP](vox/lsp.py) ignores superseded document
+versions and translates byte spans to UTF-16 ranges. A dependency
+failure keeps its own path and span. A proof failure points to the
+generated source under the failed attempt and preserves its remaining
+goal. Negative controls run outside that diagnostic window.
+
 ### Release evidence
 
 [The release runner](vox/check.py) copies all checked inputs, including

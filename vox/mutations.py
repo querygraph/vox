@@ -1,43 +1,32 @@
 """A negative test only passes for its own specified failure."""
-import json
-import subprocess
-
+import examples
 import model
-from capture import SOURCE, TOOLS, build, edit
+from capture import SOURCE, TOOLS, build
 from units import CLIENT, HISTOGRAM, PARALLEL, SCHEDULER, STREAM
 
 
 def check(root, original, maximum):
-    def mutant(before, after):
-        (root / SOURCE).write_bytes(original)
-        edit(root, before, after)
+    # The source edit, compiled result, failed obligation and concrete
+    # witness must all agree. A compile error is never a counterexample.
+    expected = {
+        "overflow": ([maximum, 2], -1, f"add out of range: {maximum + 2}"),
+        "underflow": ([1, 0], 0, "sub out of range: -1"),
+        "tail": ([4, 9, 2], [8, 8], "endpoint mismatch"),
+    }
+    results = {}
+    for name, (args, compiled, reason) in expected.items():
+        (root / SOURCE).write_text(examples.apply(SOURCE, original.decode(), name))
         build(root)
-        return model.program(PARALLEL.inspect(root, 'parallel'))
-
-    def witness(p, args, changed, failure=None):
-        exe = root / "_build/default" / TOOLS / "probe.exe"
-        observed = json.loads(subprocess.check_output(
-            [exe, "--calls"], input=json.dumps([args]), text=True))
-        if observed != [changed]:
-            raise ValueError(f"compiled mutation {observed} did not give {[changed]}")
-        try:
-            value = model.evaluate(p, p["chunks" if len(args) == 2 else "range"], args)
-        except ArithmeticError as error:
-            if failure is None or str(error) != failure:
-                raise
-        else:
-            if failure or value != changed:
-                raise ValueError(f"unexpected model result {value} for {args}")
-        return dict(args=args, compiled=changed, reason=failure or "endpoint mismatch")
-
-    count = mutant("1 + (n-1) / grain", "(n + grain - 1) / grain")
-    overflow = witness(count, [maximum, 2], -1, f"add out of range: {maximum + 2}")
-    empty = mutant("if n = 0 then 0 else 1 +", "1 +")
-    underflow = witness(empty, [1, 0], 0, "sub out of range: -1")
-    end = mutant("min grain (n - start)", "min grain (n - start) - 1")
-    short = witness(end, [4, 9, 2], [8, 8])
-
-    return dict(overflow=overflow, underflow=underflow, tail=short)
+        witness = model.counterexample(PARALLEL.inspect(root, "parallel"),
+                                       root / "_build/default" / TOOLS / "probe.exe")
+        if not witness:
+            raise ValueError(f"accepted {name} edit")
+        detail = witness.detail
+        if (list(detail["inputs"].values()) != args or detail["compiled"] != compiled
+                or detail["reason"] != reason):
+            raise ValueError(f"wrong rejection for {name}: {witness}")
+        results[name] = dict(args=args, compiled=compiled, reason=reason, diagnostic=witness.record())
+    return results
 
 
 def external(root, data):

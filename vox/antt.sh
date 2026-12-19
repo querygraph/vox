@@ -65,7 +65,9 @@ for kind in hole axiom; do
 done
 echo '{"name":"vox","mounts":{"std":"antt/lib"}}' >antt-project.json
 export ANTT_CACHE_DIR="$work/cache"
+echo '----- Vox elaboration -----'
 "$antt" check -j "$jobs" src
+echo '----- Vox elaborated -----'
 "$core" --kernel both -j "$jobs" "$@" "$ANTT_CACHE_DIR" >checked || { cat checked; exit 1; }
 # The checked cache is private to this run. Test counterexamples only
 # after replay. They cannot contribute any declarations to its verdict.

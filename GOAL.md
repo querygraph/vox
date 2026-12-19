@@ -47,8 +47,15 @@ artifacts now publish as one [evidence bundle](ARCHITECTURE.md#release-evidence)
 Use `make vox-verify` to validate it against the current checkout.
 The [aurox package](vox/README.md) provides the `Aurox` library and
 the `vox` CLI. Dune aliases for the complete project and a standalone
-Aurox client passed. Next add editor diagnostics, finish the controlled
-comparison and publish paired measurements with a replayable release.
+Aurox client passed. `vox diagnose` and `vox lsp` report source spans,
+failed bounds and counterexamples. Add `--run` to reproduce a witness
+in the native scheduler.
+
+**First release target.** Vox 0.1.0, Verified Parallel Arrays. Expose
+the initializer and an abstract pool as `Aurox.Parallel`. Finish the
+controlled proof comparison, measure paired runs and publish the replay
+instructions, the Vox Guide and a comparison in the Vermod book. Explore
+TypeSec's ordered disclosure decisions as a subsequent client.
 
 **Continuing LeanOx goal.** Implement all of Lean in OxCaml, close to
 slean on one thread and faster on many. Preserve Lean interoperability,

@@ -68,17 +68,59 @@ a new algorithm requires a translation and a reviewed proof.
 | `vox explain` | List public bindings and what they guarantee |
 | `vox explain count` | Show the histogram contract, allowed effects and proof names |
 | `vox explain histogram_ok` | Show the exact reviewed kernel type |
+| `vox diagnose lib/parallel.ml` | Retype a source file and report the first failed obligation |
+| `vox lsp` | Serve editor diagnostics on standard input and output |
 | `vox check -j 8` | Build, test and replay from scratch, then publish evidence |
 | `vox verify` | Compare the latest evidence with the checkout, offline |
 | `vox verify ID` | Verify a particular evidence directory against current inputs |
 | `dune build @vox` | Check the full project in a Dune sandbox |
 | `dune build @aurox` | Check the standalone histogram in a Dune sandbox |
 
-Add `--json` to a Vox command for structured output. Progress goes to
+Add `--json` to a command other than `lsp` for structured output. Progress goes to
 stderr. Use `--timeout SECONDS` on `check` to limit a run. Optional
 `VOX_JOBS` sets the budget of the Dune aliases. The ordinary build
 does not invoke proofs. Dune may reuse an unchanged alias. Run
 `vox check` for a clean, durable result.
+
+## Editor
+
+Set the language server command to `vox lsp`, with the checkout or
+standalone package as the working directory. The server accepts full
+document changes. It checks the scheduler, its signature, the histogram
+and, in the checkout, the index client and string reader. It retypes
+edits with OxCaml. The first query may need to build the dependencies.
+The server never runs the edited application. Diagnostics are advisory.
+An empty list of diagnostics says nothing about kernel acceptance.
+
+Reproduce the same feedback without an editor using
+
+```sh
+vox diagnose lib/parallel.ml --stdin --json < lib/parallel.ml
+vox diagnose --example overflow --run
+vox diagnose --example underflow --run
+vox diagnose --example tail --run
+```
+
+The examples change a copy in memory. Each returns status 1. The
+optional `--run` builds and runs the failing case, so use it only with
+trusted code. With 63-bit integers the first case adds 2 to the largest
+integer before dividing. The second evaluates `0 - 1`, outside the
+nonnegative arithmetic model, even though its final answer is zero.
+The last case returns an empty interval for the single remaining item.
+
+| Code | Meaning |
+| --- | --- |
+| V101, V102 | A valid input violates a bound or returns a different result |
+| V201, V202 | Unsupported construct or compiler error |
+| V301 | Contract, policy or evidence mismatch |
+| V302 | Unsolved obligation in a generated proof, with the prover's context |
+| V401, V501 | Timeout or tool failure, with no verdict |
+
+Only `check` runs the complete proof and publication steps. Its diagnostics
+and the editor use one-based source lines and zero-based byte columns in
+`span`. LSP `range` positions use zero-based lines and UTF-16 columns.
+Numbers outside signed 32-bit range in diagnostic data travel as decimal
+strings so editors can display the exact witness.
 
 ## Reading a result
 

@@ -9,6 +9,7 @@ import time
 
 from capture import inputs, write_snapshot
 import evidence
+from diagnostics import Issue
 import policy
 
 
@@ -53,6 +54,7 @@ def check(out, jobs, timeout=None, profile="vox"):
         ("Native capture", "vox/capture.py", "--model", "--mutations", *extra,
          "--histogram", "--keep-artifacts"),
         ("Evidence and negative controls", "vox/test_replay.py", "-v"),
+        ("Editor diagnostics", "vox/test_editor.py", "-v"),
         *(("Kernel replay " + b, "vox/replay.py", b, "-j", str(jobs)) for b in evidence.PROFILES[profile]),
     ]
     try:
@@ -67,6 +69,9 @@ def check(out, jobs, timeout=None, profile="vox"):
     except (TimeoutError, subprocess.TimeoutExpired) as exc:
         raise TimeoutError(f"check timed out, no publication. See {log}") from exc
     except Exception:
+        issue = work / "issue.json"
+        if issue.exists():
+            raise Issue(**evidence.read(issue)) from None
         if log.exists():
             print(log.read_text(errors="replace")[-2600:], file=sys.stderr)
         raise

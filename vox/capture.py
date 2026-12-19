@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import time
 
+from diagnostics import Issue, typing
 from units import CLIENT, PARALLEL, STREAM, capture_app, replace_once
 
 OUT = Path(os.environ.get("VOX_OUT", "_build/verified_oxcaml"))
@@ -33,21 +34,21 @@ def publish(path, value):
     os.replace(stream.name, path)
 
 
-def inputs():
+def inputs(read=Path.read_bytes):
     paths = [Path("dune"), Path("Makefile"), Path("test/reader_test.ml"), Path("dune-project"), Path("lean-toolchain"), Path("proofs/Scheduler.lean"),
              Path("aurox/vox"),
              *(p for p in TOOLS.iterdir() if p.is_file() and
                (p.name == "dune" or p.suffix in {".ml", ".py", ".in", ".sh", ".json"})),
              *(TOOLS / "proofs").glob("*.antt"),
              *(p for p in Path("lib").rglob("*") if p.is_file())]
-    snapshot = {path: path.read_bytes() for path in paths}
+    snapshot = {path: read(path) for path in paths}
     # An installed driver can verify an external Aurox package. Its
     # launcher is never an input to the client proof.
     app = Path(os.environ.get("VOX_AUROX", "aurox"))
     for p in app.iterdir():
         if p.is_file() and (p.name in ("dune", "dune-project", "vox.json")
                             or p.suffix in (".ml", ".mli")):
-            snapshot[Path("aurox") / p.name] = p.read_bytes()
+            snapshot[Path("aurox") / p.name] = read(p)
     return snapshot
 
 
@@ -61,7 +62,7 @@ def fingerprint(snapshot):
     return {str(p): digest(b) for p, b in snapshot.items()}
 
 
-def build(root, *, tools=False, reader=False, histogram=False):
+def build(root, *, tools=False, reader=False, histogram=False, quiet=False):
     # Dune normally writes only a bytecode .cmt. Require the native sibling
     # produced by this invocation, never a previously cached side output.
     tree = root / "_build/default"
@@ -77,7 +78,7 @@ def build(root, *, tools=False, reader=False, histogram=False):
     budget = ["-j", os.environ["VOX_JOBS"]] if "VOX_JOBS" in os.environ else []
     subprocess.run(["dune", "build", *budget, "--root", ".", "--profile=release", "--cache=disabled",
                     "--sandbox=none", *targets], cwd=root, check=True,
-                   env={**os.environ, **FLAGS})
+                   env={**os.environ, **FLAGS}, capture_output=quiet, text=quiet)
     return cmt
 
 
@@ -101,7 +102,11 @@ def capture(root, *, slots=False, pool=False, reader=False, histogram=False):
     files.extend([TOOLS / "probe.exe", TOOLS / "inspect.exe"])
     if histogram:
         files.extend([Path("aurox/aurox.a"), Path("aurox/.aurox.objs/byte/aurox.cmi")])
-    data["artifacts"] = {str(p): digest((tree / p).read_bytes()) for p in files}
+    # Keep the project CMIs so that an editor can retype one changed
+    # buffer against exactly this build, without rebuilding the library.
+    for folder in ("lib/.leanox_core.objs", "vox/.probe.eobjs", "aurox/.aurox.objs"):
+        files.extend(p.relative_to(tree) for p in (tree / folder / "byte").glob("*.cmi"))
+    data["artifacts"] = {str(p): digest((tree / p).read_bytes()) for p in set(files)}
     data["programId"] = identity({key: data[key] for key in
                                   ("unit", "definitions", "intBits", "arrayLimit")})
     return data
@@ -148,10 +153,18 @@ def main():
         root = Path(directory)
         write_snapshot(root, snapshot)
         start = time.monotonic()
-        cmt = build(root, tools=True, reader=args.reader, histogram=args.histogram)
+        try:
+            cmt = build(root, tools=True, reader=args.reader, histogram=args.histogram, quiet=True)
+        except subprocess.CalledProcessError as e:
+            raise typing(SOURCE, e.stderr or e.stdout) from None
         data = capture(root, slots=args.slots, pool=args.pool, reader=args.reader, histogram=args.histogram)
         elapsed = time.monotonic() - start
         probe = root / "_build/default/vox/probe.exe"
+        if args.model:
+            import model
+            error = model.counterexample(data, probe)
+            if error:
+                raise error
         data["probe"] = json.loads(subprocess.check_output([probe]))
         if args.slots:
             data["slotProbe"] = [json.loads(subprocess.check_output([probe, "--slots", jobs]))
@@ -185,7 +198,6 @@ def main():
         data["buildId"] = identity(data)
 
         if args.model:
-            import model
             comparison = model.compare(data, probe)
 
         start = time.monotonic()
@@ -245,4 +257,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Issue as problem:
+        publish(OUT / "issue.json", problem.record())
+        raise SystemExit(str(problem))

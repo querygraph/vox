@@ -1,0 +1,106 @@
+"""Exercise the editor with the just-built interfaces, independent of a warm cache."""
+import io
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+
+from capture import OUT
+import diagnostics
+import editor
+import examples
+import lsp
+import workspace
+
+
+class Diagnostics(unittest.TestCase):
+    def setUp(self):
+        self.file = editor.PARALLEL.source
+        self.text = self.file.read_text()
+        ws = workspace.Workspace(Path.cwd(), OUT / "native")
+        using = patch.object(workspace, "published", return_value=ws)
+        using.start()
+        self.addCleanup(using.stop)
+
+    def test_valid(self):
+        for source, (unit, _) in editor.RULES.items():
+            if source.suffix == ".ml" and not (OUT / "native" / unit.file(".cmt")).exists():
+                self.assertEqual(source, editor.STREAM.source)
+                continue
+            with self.subTest(source=source):
+                self.assertIsNone(editor.diagnose(source)[1])
+
+    def test_examples(self):
+        for name, operation in [("overflow", "add"), ("underflow", "sub"), ("tail", None)]:
+            text, issue = editor.diagnose(self.file, example=name)
+            self.assertEqual(issue.category, "program")
+            self.assertEqual(issue.detail.get("operation"), operation)
+            if name == "overflow":
+                (line, col), (_, end) = issue.span
+                self.assertEqual(text.splitlines()[line - 1][col:end], "n + grain")
+                self.assertEqual(issue.detail["inputs"]["n"], 2)
+                large = issue.lsp(text)["data"]["inputs"]["grain"]
+                self.assertEqual(int(large), 2**(issue.detail["intBits"] - 1) - 1)
+
+    def test_different_failures(self):
+        source = editor.HISTOGRAM.source
+        text = source.read_text()
+        _, issue = editor.diagnose(source, text=text.replace("hi - 1", "hi"))
+        self.assertEqual(issue.category, "unsupported")
+        self.assertIn("visitBytes", issue.message)
+        _, syntax = editor.diagnose(source, text="let broken =")
+        self.assertEqual(syntax.category, "typing")
+        self.assertNotIn("inputs", syntax.detail)
+        _, outside = editor.diagnose(self.file, text=self.text.replace("then 0 else", "then -1 else"))
+        self.assertEqual(outside.code, "V201")
+        self.assertNotIn("inputs", outside.detail)
+        with self.assertRaises(diagnostics.Issue):
+            editor.diagnose(Path("unmapped.ml"))
+
+    def test_dependency_location(self):
+        other = diagnostics.Issue("aurox/scheduler.mli", [[10, 5], [10, 8]], "V202",
+                                  "typing", "broken signature")
+        with patch.object(workspace, "retype", side_effect=other):
+            _, issue = editor.diagnose(editor.SCHEDULER.source)
+        self.assertEqual(issue.span, diagnostics.START)
+        self.assertEqual(issue.detail["dependency"]["span"], other.span)
+
+    def test_dependency_changes(self):
+        original = {"lib/parallel.ml": "old", "aurox/parallel.ml": "old", "x.mli": "interface"}
+        changed = dict(original, **{"lib/parallel.ml": "new", "aurox/parallel.ml": "new"})
+        self.assertTrue(workspace.same_dependencies(original, changed, self.file))
+        changed["x.mli"] = "changed"
+        self.assertFalse(workspace.same_dependencies(original, changed, self.file))
+
+    def test_lsp(self):
+        incoming, outgoing = io.BytesIO(), io.BytesIO()
+        uri = self.file.resolve().as_uri()
+        dirty = examples.apply(self.file, self.text, "overflow").replace(
+            "else (n +", "else (* 🦬 *) (n +")
+        lsp.write(incoming, id=1, method="initialize", params={})
+        lsp.write(incoming, method="textDocument/didOpen",
+                  params=dict(textDocument=dict(uri=uri, version=1, text=dirty)))
+        for version, text in [(2, self.text), (1, dirty)]:
+            lsp.write(incoming, method="textDocument/didChange",
+                      params=dict(textDocument=dict(uri=uri, version=version),
+                                  contentChanges=[dict(text=text)]))
+        lsp.write(incoming, id=2, method="shutdown")
+        lsp.write(incoming, method="exit")
+        incoming.seek(0)
+        self.assertEqual(lsp.serve(incoming, outgoing), 0)
+        outgoing.seek(0)
+        self.assertEqual(lsp.read(outgoing)["id"], 1)
+        first = lsp.read(outgoing)["params"]
+        self.assertEqual(first["version"], 1)
+        issue, = first["diagnostics"]
+        start = issue["range"]["start"]
+        prefix = dirty.splitlines()[start["line"]].split("n + grain")[0]
+        self.assertEqual(start["character"], len(prefix.encode("utf-16-le")) // 2)
+        self.assertEqual(issue["code"], "V101")
+        fixed = lsp.read(outgoing)["params"]
+        self.assertEqual((fixed["version"], fixed["diagnostics"]), (2, []))
+        self.assertEqual(lsp.read(outgoing)["id"], 2)
+        self.assertIsNone(lsp.read(outgoing))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -12,6 +12,7 @@ import time
 from capture import OUT, TOOLS, identity, inputs, fingerprint, digest, publish
 from model import program
 from contracts import CONTRACTS, negative_programs
+import diagnostics
 import policy
 from policy import RATTLE, audit_lean
 
@@ -91,7 +92,11 @@ def run(command, root, *, env=None, payload=None):
     with (root / "log").open("ab") as log:
         log.write(result.stdout)
     if result.returncode:
-        raise RuntimeError(result.stdout.decode()[-3000:])
+        output = result.stdout.decode(errors="replace")
+        issue = diagnostics.proof(root, output)
+        if issue:
+            raise issue
+        raise RuntimeError(output[-3000:])
     return result.stdout.decode()
 
 
@@ -202,4 +207,8 @@ if __name__ == "__main__":
     parser.add_argument("backend", choices=["lean", *CONTRACTS])
     parser.add_argument("-j", type=int, default=1)
     options = parser.parse_args()
-    replay(options.backend, options.j)
+    try:
+        replay(options.backend, options.j)
+    except diagnostics.Issue as problem:
+        publish(OUT / "issue.json", problem.record())
+        raise SystemExit(str(problem))

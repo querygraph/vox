@@ -10,7 +10,7 @@
     "aurox/vox.json": "b99fb2ddc0f8b9cd75b32e1aa2965c574115ead0ed25bf8eea2fd7ef052e74fb",
     "lean-toolchain": "32041a819f6cae66777e74d0192fe085aca70cf6933c88130ce8a5a15166341e",
     "proofs/Scheduler.lean": "eac7d7c212f3ce2a050b8f521cdc2ffeab3b8f100c4f6c205fedb2b64e8a211e",
-    "vox/antt.sh": "54df2f9b984104a398ac245f52b0b295620d429e0164f171150901c253396030",
+    "vox/antt.sh": "72d26980602da52954dc9c385edb4fc24c6a3c565c4d6d4a2611f3a91d143246",
     "vox/check.antt.in": "4f0ba2409ed1ad8a7c29292aa5c4f5e8fde2bb9ecac316dea25f0496ff2fcf31",
     "vox/check.lean.in": "590e9346021db9764e89aecf61aa260e80f2b21486fd438b454d8475379ff33f",
     "vox/contracts.json": "a53f2a67dfb61bdec96143dda399be7c28309c0c46c381ffbefb33158d744baa",

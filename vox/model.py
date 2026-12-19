@@ -4,6 +4,7 @@ import operator
 import subprocess
 
 from program import protocols
+from diagnostics import Issue
 
 # These are the only primitive instances with semantics below. In particular
 # the polymorphic operations are accepted only at the integer instances.
@@ -16,7 +17,32 @@ BINARY = {
 APPLY = dict(BINARY.values())
 
 
+class Expression(tuple):
+    """The prover gets only the term. The editor also needs its source location."""
+    def __new__(cls, term, span):
+        value = super().__new__(cls, term)
+        value.span = span
+        return value
+
+
+class BoundError(ArithmeticError):
+    def __init__(self, tree, operands, message):
+        self.tree = tree
+        self.operands = operands
+        super().__init__(message)
+
+
+class Unsupported(ValueError):
+    def __init__(self, node, expected):
+        self.span = node["span"]
+        super().__init__(f"unsupported {node['op']} at {expected}")
+
+
 def decode(node, depth, expected):
+    return Expression(decode_term(node, depth, expected), node["span"])
+
+
+def decode_term(node, depth, expected):
     """Check types and scope even on unexecuted paths. No source text eval."""
     op, args = node["op"], node["args"]
 
@@ -24,7 +50,7 @@ def decode(node, depth, expected):
         return decode(args[i], depth, ty)
 
     def bad():
-        raise ValueError(f"{node['span']}: unsupported {op} at {expected}")
+        raise Unsupported(node, expected)
 
     if node["type"] != expected:
         bad()
@@ -76,13 +102,14 @@ def evaluate(p, tree, env):
         return evaluate(p, child, env)
 
     op, *args = tree
+    operands = []
     if op == "either":
         return run(args[0]) or run(args[1])
     if op == "branch":
         return run(args[1] if run(args[0]) else args[2])
     if op == "guard":
         if run(args[0]):
-            raise ValueError("invalid argument")
+            raise BoundError(args[0], [], "guard rejected valid inputs")
         return run(args[1])
     if op == "bind":
         return evaluate(p, args[1], [run(args[0]), *env])
@@ -96,11 +123,12 @@ def evaluate(p, tree, env):
         value = p["limit"]
     else:
         a, b = map(run, args)
+        operands = [a, b]
         if op == "div" and b == 0:
-            raise ArithmeticError("zero divisor")
+            raise BoundError(tree, operands, "zero divisor")
         value = APPLY[op](a, b)
     if not 0 <= value <= p["maximum"]:
-        raise ArithmeticError(f"{op} out of range: {value}")
+        raise BoundError(tree, operands, f"{op} out of range: {value}")
     return value
 
 
@@ -126,3 +154,67 @@ def compare(data, probe):
         if value != spec or actual != spec:
             raise ValueError(f"{args}: model {value}, compiled {actual}, specification {spec}")
     return {"buildId": data["buildId"], "program": p, "calls": len(calls)}
+
+
+def linked(probe, args):
+    p = subprocess.run([probe, "--calls"], input=json.dumps([args]), capture_output=True, text=True)
+    if p.returncode:
+        if "Invalid_argument" in p.stderr or "Division_by_zero" in p.stderr:
+            return {"raised": p.stderr.splitlines()[0]}
+        raise RuntimeError("linked probe failed: " + p.stderr)
+    return json.loads(p.stdout)[0]
+
+
+def counterexample(data, probe=None, file="lib/parallel.ml"):
+    """Report only failures of an evaluated obligation on valid inputs.
+
+    Small witnesses precede exhaustive cases. Arithmetic bounds are checked
+    even when the compiled final value happens to agree with the spec.
+    """
+    import itertools
+    try:
+        p = program(data)
+    except Unsupported as exc:
+        return Issue(file, exc.span, "V201", "unsupported", str(exc))
+    maximum = p["maximum"]
+    first = [([maximum, 2], 1), ([1, 0], 0), ([4, 9, 2], [8, 9])]
+    for args, expected in itertools.chain(first, cases(p)):
+        if args[1] > p["limit"]:
+            continue
+        name = "chunks" if len(args) == 2 else "range"
+        tree = p[name]
+        witness = dict(zip(("grain", "n", "k"), args))
+        detail = dict(binding="Parallel." + name, inputs=witness, expected=expected,
+                      intBits=data["intBits"], maximum=maximum, arrayLimit=p["limit"])
+        try:
+            value = evaluate(p, tree, args)
+        except BoundError as e:
+            code = "V101"
+            span = e.tree.span
+            goal = str(e)
+            if len(e.operands) == 2 and e.tree[0] in ("add", "sub", "mul"):
+                a, b = e.operands
+                symbol = {"add": "+", "sub": "-", "mul": "*"}[e.tree[0]]
+                goal = f"required 0 <= {a} {symbol} {b} <= {maximum}"
+            reason = str(e)
+            if e.tree[0] == "sub" and e.operands and e.operands[0] < e.operands[1]:
+                goal += " (nonnegative fragment)"
+            detail.update(operation=e.tree[0], operands=e.operands, reason=reason, goal=goal)
+        else:
+            if value == expected:
+                continue
+            code, span = "V102", tree.span
+            if name == "range" and tree[0] == "bind" and tree[2][0] == "pair":
+                span = tree[2][1 if value[0] != expected[0] else 2].span
+            goal = f"expected {expected}"
+            reason = f"obtained {value}"
+            detail.update(model=value, reason="endpoint mismatch" if name == "range" else "count mismatch", goal=goal)
+        inputs = ", ".join(f"{key}={val}" for key, val in witness.items())
+        msg = f"Parallel.{name} with {inputs} on {data['intBits']}-bit int\n  {reason}"
+        if goal != reason:
+            msg += "\n  " + goal
+        if probe:
+            detail["compiled"] = linked(probe, args)
+            msg += f"\n  compiled {detail['compiled']}, specified {expected}"
+        return Issue(file, span, code, "program", msg, **detail)
+    return None

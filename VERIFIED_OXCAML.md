@@ -518,7 +518,8 @@ integration tests exercise channels separately.
 ### V4 · Make it a language people choose
 
 - [x] Package the Dune integration, including a standalone client build.
-- [ ] Provide editor diagnostics with spans, proof goals and replayable counterexamples.
+- [x] Provide [editor diagnostics](vox/README.md#editor) with spans,
+  proof goals and replayable counterexamples.
 - [x] Prove a second
   application outside LeanOx, a parallel histogram with private mutable
   bins and a checked reduction. Its proof must reuse the library contract
@@ -526,8 +527,8 @@ integration tests exercise channels separately.
 - [x] Add modular proofs over signatures and functors. Demonstrate two
   implementations of one signature with unchanged client proofs. Support
   more language features in the order real client failures demand.
-- [ ] Extend `make vox-check` to every new client and negative case.
-  Add `make vox-bench JOBS=8` for paired measurements. Publish a
+- [x] Extend `make vox-check` to every new client and negative case.
+- [ ] Add `make vox-bench JOBS=8` for paired measurements. Publish a
   replayable release, benchmark sources, raw samples,
   counterexamples, unsupported constructs and the remaining trusted base.
   Prioritize shrinking the typed-tree translation boundary before claiming

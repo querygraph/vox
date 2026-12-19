@@ -1,8 +1,7 @@
 """Read native annotations from one isolated Dune build.
 
-Only negative extraction tests may retype a source in isolation. They
-must reach the specified inspector error. No typing-only artifact may
-produce evidence or be linked into an executable.
+Editor queries and rejection tests can retype an isolated source.
+Only evidence from a fresh native build can supply a proof input.
 """
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,6 +10,8 @@ import json
 import shutil
 import subprocess
 import tempfile
+
+import diagnostics
 
 
 def interfaces(tree, info):
@@ -44,8 +45,8 @@ class Unit:
     def file(self, suffix):
         return self.obj.with_suffix(suffix)
 
-    def inspect(self, root, kind, *, source=None, annotation=None, error=None):
-        tree = root / "_build/default"
+    def inspect(self, root, kind, *, source=None, annotation=None, error=None, tree=None):
+        tree = tree or root / "_build/default"
         cmd = [tree / "vox/inspect.exe", kind, source or root / self.source,
                annotation or tree / self.file(".cmt")]
         p = subprocess.run(cmd, capture_output=True, text=True)
@@ -54,7 +55,7 @@ class Unit:
                 raise RuntimeError(f"expected {error!r}, got {p.returncode}: {p.stderr}")
             return p.stderr.strip()
         if p.returncode:
-            raise RuntimeError(p.stderr)
+            raise diagnostics.unsupported(self.source, p.stderr)
         return json.loads(p.stdout)
 
     def capture(self, root, kind):
@@ -77,11 +78,14 @@ class Unit:
         return info, [self.source, cmi, *(self.file(ext) for ext in (".cmt", ".cmx", ".o"))]
 
     def reject(self, root, kind, info, edits, error):
-        tree = root / "_build/default"
         text = (root / self.source).read_text()
         for before, after in edits:
             text = replace_once(self.source, text, before, after)
-        with tempfile.TemporaryDirectory(dir=root) as tmp:
+        return self.retype(root, [kind], info, text, error=error)[0]
+
+    def retype(self, root, kinds, info, text, *, error=None, tree=None):
+        tree = tree or root / "_build/default"
+        with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             src = work / self.source
             src.parent.mkdir(parents=True, exist_ok=True)
@@ -92,7 +96,8 @@ class Unit:
             cmd = ["ocamlopt.opt", "-bin-annot", "-stop-after", "typing"]
             # A mutation can legitimately change inferred modes. As
             # in Dune, infer a fresh interface when no .mli exists.
-            explicit = (root / self.source.with_suffix(".mli")).is_file()
+            interface = self.source.suffix == ".mli"
+            explicit = not interface and (root / self.source.with_suffix(".mli")).is_file()
             for flag, value in zip(args, args[1:]):
                 if flag == "-I" or (flag == "-cmi-file" and explicit):
                     cmd.extend([flag, (tree / value).resolve()])
@@ -100,10 +105,14 @@ class Unit:
                     cmd.extend([flag, value])
                 elif flag == "-no-alias-deps":
                     cmd.append(flag)
-            cmd.extend(["-o", self.file(".cmx").name, "-c", "-impl", self.source])
-            subprocess.run(cmd, cwd=work, check=True)
-            return self.inspect(root, kind, source=src, annotation=work / self.file(".cmt").name,
-                                error=error)
+            output, source, annotation = ((".cmi", "-intf", ".cmti") if interface else
+                                          (".cmx", "-impl", ".cmt"))
+            cmd.extend(["-o", self.file(output).name, "-c", source, self.source])
+            p = subprocess.run(cmd, cwd=work, capture_output=True, text=True)
+            if p.returncode:
+                raise diagnostics.typing(self.source, p.stderr)
+            return [self.inspect(root, kind, tree=tree, source=src, annotation=work / self.file(annotation).name,
+                                 error=error) for kind in kinds]
 
 
 def replace_once(source, text, before, after):

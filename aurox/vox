@@ -33,7 +33,7 @@ def launch(work):
         os.environ.pop("VOX_AUROX", None)
     output = (client or project or here) / "_build/verified_oxcaml"
     os.environ.setdefault("VOX_OUT", str(output))
-    if not client and not project and any(arg in sys.argv[1:] for arg in ("check", "verify", "diagnose")):
+    if not client and not project and any(arg in sys.argv[1:] for arg in ("check", "verify", "diagnose", "lsp")):
         sys.exit("Run vox in a Vox checkout or an Aurox project containing vox.json.")
     sys.path.insert(0, str(home / "vox"))
     sys.dont_write_bytecode = True

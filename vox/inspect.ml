@@ -98,7 +98,7 @@ let interface source file =
 
 let inspect kind source file =
   let unit_name,path = match kind with
-    | "parallel" | "worker" | "pool" -> "Leanox_core__Parallel","lib/parallel.ml"
+    | "parallel" | "worker" | "pool" | "scheduler-body" -> "Leanox_core__Parallel","lib/parallel.ml"
     | "stream" -> "Leanox_core__Record_stream","lib/record_stream.ml"
     | "aurox" -> "Aurox__Parallel","aurox/parallel.ml"
     | "scheduler" -> "Aurox__Scheduler","aurox/scheduler.ml"
@@ -113,11 +113,11 @@ let inspect kind source file =
     Compilation_unit.Name.to_string (Import_info.name x),
     (match Import_info.crc x with Some s -> `String (Digest.to_hex s) | None -> `Null) in
   let fields = match kind with
-    | "parallel" | "worker" | "aurox" ->
+    | "parallel" | "worker" | "aurox" | "scheduler-body" ->
+        let definitions = List.map (definition structure) ["chunks";"range"] in
         let worker = if kind = "parallel" then `Null else Worker.inspect structure in
-        (if kind = "aurox" then ["pool",Pool.inspect structure] else []) @
-        ["worker",worker;
-         "definitions",`List (List.map (definition structure) ["chunks";"range"])]
+        (if kind = "aurox" || kind = "scheduler-body" then ["pool",Pool.inspect structure] else []) @
+        ["worker",worker;"definitions",`List definitions]
     | "pool" -> ["pool",Pool.inspect structure]
     | "stream" -> ["stream",Stream.inspect structure]
     | "scheduler" -> ["scheduler",Aurox.scheduler structure]
@@ -140,6 +140,10 @@ let interface_id file =
 
 let () =
   try match Array.to_list Sys.argv with
+    | [_;"arguments";file] ->
+        let args = (Cmt_format.read_cmt file).cmt_args in
+        Yojson.Safe.to_channel stdout (`Assoc [
+          "argv",`List (List.map (fun arg -> `String arg) (Array.to_list args))])
     | _ :: "interfaces" :: files ->
         Yojson.Safe.to_channel stdout (`List (List.map interface_id files))
     | [_;"signature";src;cmt] -> Yojson.Safe.to_channel stdout (interface src cmt)

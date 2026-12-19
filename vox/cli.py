@@ -10,6 +10,8 @@ import tempfile
 from capture import OUT
 import check
 import doctor
+import diagnostics
+import examples
 import evidence
 import policy
 
@@ -66,7 +68,26 @@ def summary(folder):
                          for name, d in manifest["results"].items()})
 
 
+def diagnose(args, profile):
+    import editor
+    source = editor.logical(args.file or ("parallel.ml" if profile == "aurox" else "lib/parallel.ml"))
+    text = sys.stdin.read() if args.stdin else None
+    if args.example and source.name != "parallel.ml":
+        raise ValueError("arithmetic examples require parallel.ml")
+    text, issue = editor.diagnose(source, text=text, example=args.example, run=args.run)
+    if not args.json:
+        if issue:
+            print(issue, file=sys.stderr)
+        else:
+            print("No diagnostic for", editor.relative(source), "— run vox check for proof.")
+    data = dict(file=str(editor.relative(source)), proof=False,
+                diagnostics=[issue.lsp(text)] if issue else [])
+    return (1 if issue else 0), data
+
+
 def execute(args, profile):
+    if args.command == "diagnose":
+        return diagnose(args, profile)
     if args.command == "explain":
         return 0, explain(args.name, profile, args.json)
     if args.command == "doctor":
@@ -112,20 +133,40 @@ def main():
     show = command("explain", "Read a public contract or the exact type of a claim.")
     show.add_argument("name", nargs="?", help="binding or theorem, for example count or histogram_ok")
     command("doctor", "Locate the pinned compilers and replay tools.")
+    scan = command("diagnose", "Check a file or buffer and locate failed obligations.")
+    scan.add_argument("file", nargs="?", help="project source path, default parallel.ml")
+    scan.add_argument("--stdin", action="store_true", help="read the complete unsaved buffer")
+    scan.add_argument("--example", choices=sorted(examples.CHANGES), help="try a source edit in memory")
+    scan.add_argument("--run", action="store_true", help="replay an arithmetic witness in native code")
+    sub.add_parser("lsp", help="Serve editor diagnostics on stdio.")
     args = parser.parse_args()
     profile = "aurox" if "VOX_AUROX" in os.environ else "vox"
     try:
-        if args.command in ("check", "doctor"):
+        if args.command in ("check", "doctor", "diagnose", "lsp"):
             doctor.environment()
+        if args.command == "lsp":
+            import lsp
+            sys.exit(lsp.serve())
         status, data = execute(args, profile)
     except KeyboardInterrupt:
         sys.exit("Vox interrupted. Check inconclusive.")
+    except diagnostics.Issue as exc:
+        status = 2 if exc.category == "tool" else 1
+        data = dict(diagnostics=[diagnostics.wire(exc.record())], proof=False)
+        if not getattr(args, "json", False):
+            print(exc, file=sys.stderr)
     except (ValueError, RuntimeError, KeyError, TypeError, OSError) as exc:
-        status = 2 if isinstance(exc, OSError) else 1
-        data = dict(error=str(exc), command=args.command)
-        if not args.json:
-            print("Vox", args.command, "failed.", exc, file=sys.stderr)
-    if args.json:
+        if isinstance(exc, TimeoutError):
+            code, category = "V401", "timeout"
+        elif isinstance(exc, ValueError):
+            code, category = "V301", "contract"
+        else:
+            code, category = "V501", "tool"
+        status = 1 if category == "contract" else 2
+        data = dict(error=str(exc), command=args.command, code=code, category=category)
+        if not getattr(args, "json", False):
+            print(code, "Vox", args.command, "failed.", exc, file=sys.stderr)
+    if getattr(args, "json", False):
         print(json.dumps(data, ensure_ascii=False, sort_keys=True))
     sys.exit(status)
 

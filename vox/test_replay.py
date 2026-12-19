@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import replay
 import check
+import diagnostics
 import policy
 import model
 from capture import OUT
@@ -97,6 +98,30 @@ class Evidence(unittest.TestCase):
         for backend, expected in policy.reviewed()["statements"].items():
             with self.assertRaisesRegex(ValueError, "unreviewed .* statement count_ok"):
                 policy.exact(backend, expected, dict(expected, count_ok="True"))
+
+    @unittest.skipIf(os.environ.get("VOX_CHECK_SCOPE") == "aurox", "AnTT-only client")
+    def test_remaining_goal(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            with self.assertRaises(diagnostics.Issue) as caught:
+                replay.lean(root, b"theorem test (n : Nat) : n = 0 := by skip\n", 1)
+            issue = caught.exception
+            self.assertEqual((issue.code, issue.span[0][0]), ("V302", 1))
+            self.assertIn("n : Nat", issue.detail["goal"])
+            self.assertIn("⊢ n = 0", issue.detail["goal"])
+            self.assertNotIn("inputs", issue.detail)
+
+    def test_negative_control_is_not_a_failed_proof(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "Lib.antt").write_text("ok = Bit\n")
+            header = "----- Vox elaboration -----\n"
+            error = "src/Lib.antt:1:6: TypeMismatch: expected Bit"
+            issue = diagnostics.proof(root, header + error)
+            self.assertEqual(issue.span, [[1, 5], [1, 6]])
+            done = header + "----- Vox elaborated -----\n"
+            self.assertIsNone(diagnostics.proof(root, done + error))
+            self.assertIsNone(diagnostics.proof(root, header + "out of memory"))
 
     def test_timeout(self):
         with tempfile.TemporaryDirectory() as tmp:

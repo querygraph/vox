@@ -61,6 +61,10 @@ opam exec --switch=5.4.0+ox -- vox explain count
 opam exec --switch=5.4.0+ox -- vox check -j 8
 ```
 
+Try an unsafe rewrite with `aurox/vox diagnose --example overflow --run`.
+It leaves the working tree alone. The compiled function returns `-1`
+where the contract requires one chunk. See the [editor guide](vox/README.md#editor).
+
 You can also run `make vox-check JOBS=8` directly from the checkout.
 The current scope includes the scheduler, the string-backed reader
 used by [LeanOx](LEANOX.md) and the Aurox histogram.

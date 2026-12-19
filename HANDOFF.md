@@ -1,6 +1,27 @@
 # Vox development handoff
 
-## Resume · 2026-12-18 · One aurox package with an installed vox command
+## Resume · 2026-12-18 · Editor feedback and native witnesses
+
+After f28ba9e, make vox-check JOBS=8 passed in 97.40 s, evidence
+9bd67f1b verified. Six editor and eleven integrity tests passed, as
+did 54 AnTT claims and three Lean controls. Reinstalled the aurox
+package and command. See _build/verified_oxcaml/{diagnostics-final,
+diagnostics-install,editor-fail,lsp-live,editor-small}.log.
+Changing the formula failed the release with V101, compiled -1 and
+no new evidence. Real LSP pipes agreed in both projects. The earlier
+--run dependency omission is fixed. A six-pair experiment reduced warm
+response medians from 0.877 to 0.352 s. See editor-pairs.json. Cold
+diagnostics now keep a single 30 MB dependency set instead of 68 MB per
+rebuild. No live Vox processes or uncommitted experiments.
+
+Next expose Aurox.Parallel.init with an abstract pool for 0.1.0.
+Build the Vox Guide and update Vermod. First Pair and Vermod passed
+publication preflight at 03a3e8d and 9aa46a1. The Spinoza baseline
+passed using Vermod's isolated clone, vermod-baseline.log. Both supplied
+covers need the correct chiefscientist.org address before publication.
+Keep LeanOx unchanged. Complete comparisons and release replay.
+
+## Checkpoint · 2026-12-18 · One aurox package with an installed vox command
 
 After ade1394, the root Dune @vox check passed 54 AnTT claims and
 three stock Lean claims in 83.24 s. A separate client passed the
