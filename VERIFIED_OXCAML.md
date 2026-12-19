@@ -406,7 +406,7 @@ The controlled edit and proof-effort comparison remains open.
 
 ### V2 · Verify a parallel library boundary
 
-- [ ] `make vox-slots` extends the model with arrays, restricted loops,
+- [x] `make vox-slots` extends the model with arrays, restricted loops,
   private state, permissions and exceptions. Prove a sequential fill and
   gather, including freeze after the last write. Reject a duplicate write,
   an uninitialized slot and an escaping writable alias.
@@ -423,6 +423,17 @@ The controlled edit and proof-effort comparison remains open.
   could skip every worker. Check that a previous batch cannot write after
   the next starts. Demonstrate that the original pure caller proof still
   checks unchanged.
+
+On 2026-12-18 both AnTT kernels replayed the sequential
+[slot model](vox/proofs/Slots.antt) without axioms. The
+[inspector](vox/slots.ml) recognizes the allocation, the loop body
+and endpoints and the ordered gather. Three rebuilt variants failed
+at those checks. The linked initializer produced the expected values
+and the least failing index at one and eight requested workers.
+The model treats the callback as a total function of the index
+returning a value or a recorded exception. The slot checks alone do
+not establish which chunks run, whether the work closure escapes,
+or when the results may be published.
 
 ### V3 · Verify a useful application
 

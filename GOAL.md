@@ -18,8 +18,13 @@ AnTT's two kernels and stock Lean replayed the valid-input count and
 range contracts at one and eight workers. The mutation suite passed.
 This proves the extracted expressions under the stated assumptions.
 Use AnTT for the parallel library work and Lean for differential replay.
-Next model sequential slot permissions and ordered exception gathering.
 The controlled latency comparison is still open.
+
+**V2 status.** `make vox-slots` passed. Both AnTT kernels checked the
+sequential slot model. The inspector recognizes allocation, fill and
+gather in the compiled initializer. Next connect the extracted arithmetic
+to unique ownership and prove that joining the workers permits a read.
+The dispatcher and the callback footprint remain open.
 
 **Continuing LeanOx goal.** Implement all of Lean in OxCaml, close to
 slean on one thread and faster on many. Preserve Lean interoperability,

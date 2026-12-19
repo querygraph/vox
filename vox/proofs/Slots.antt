@@ -1,0 +1,106 @@
+-- The array is modeled in index order. Each position has one write
+-- permission until the callback outcome is stored. A leaked permission
+-- or a second write poisons that position, even if the values agree.
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Nat use ℕ, zero, suc
+from std.Option use Option, none, some
+from std.Path use ap, refl, ◌≡◌, ◌∙◌
+
+data Outcome (A E : Type 0) : Type 0 where
+  value : A → Outcome A E
+  raised : E → Outcome A E
+
+data Slot (A E : Type 0) : Type 0 where
+  free : Slot A E
+  full : Outcome A E → Slot A E
+  invalid : Slot A E
+
+mod _ {A E : Type 0} where
+  abbrev store : Slot A E → Outcome A E → Slot A E
+  store free v = full v
+  store (full u) v = invalid
+  store invalid v = invalid
+
+  abbrev escape : Slot A E → Slot A E
+  escape s = invalid
+
+  -- Read every permission before publishing any result. An exception at
+  -- an earlier index does not authorize an uninitialized later position.
+  abbrev push : Outcome A E → Option (List (Outcome A E)) → Option (List (Outcome A E))
+  push x none = none
+  push x (some xs) = some (x ∷ xs)
+
+  abbrev freeze : List (Slot A E) → Option (List (Outcome A E))
+  freeze [] = some []
+  freeze (free ∷ xs) = none
+  freeze (invalid ∷ xs) = none
+  freeze (full x ∷ xs) = push x (freeze xs)
+
+  rejected : (pre rest : List (Slot A E)) → freeze rest ≡ none → freeze (pre ++ rest) ≡ none
+  rejected [] rest h = h
+  rejected (free ∷ pre) rest h = refl
+  rejected (invalid ∷ pre) rest h = refl
+  rejected (full x ∷ pre) rest h = ap (push x) (rejected pre rest h)
+
+  duplicate : (pre tail : List (Slot A E)) (x y : Outcome A E) →
+    freeze (pre ++ (store (store free x) y ∷ tail)) ≡ none
+  duplicate pre tail x y = rejected pre (invalid ∷ tail) refl
+
+  missing : (pre tail : List (Slot A E)) → freeze (pre ++ (free ∷ tail)) ≡ none
+  missing pre tail = rejected pre (free ∷ tail) refl
+
+  leaked : (pre tail : List (Slot A E)) (s : Slot A E) →
+    freeze (pre ++ (escape s ∷ tail)) ≡ none
+  leaked pre tail s = rejected pre (invalid ∷ tail) refl
+
+  abbrev prepend : A → Outcome (List A) E → Outcome (List A) E
+  prepend x (value xs) = value (x ∷ xs)
+  prepend x (raised e) = raised e
+
+  abbrev gather : List (Outcome A E) → Outcome (List A) E
+  gather [] = value []
+  gather (raised e ∷ xs) = raised e
+  gather (value x ∷ xs) = prepend x (gather xs)
+
+  -- start and length describe the remaining iterations of the loop.
+  abbrev fill : (ℕ → Outcome A E) → ℕ → ℕ → List (Slot A E)
+  fill f i zero = []
+  fill f i (suc n) = store free (f i) ∷ fill f (suc i) n
+
+  abbrev tabulate : (ℕ → Outcome A E) → ℕ → ℕ → List (Outcome A E)
+  tabulate f i zero = []
+  tabulate f i (suc n) = f i ∷ tabulate f (suc i) n
+
+  ready : (f : ℕ → Outcome A E) (i n : ℕ) →
+    freeze (fill f i n) ≡ some (tabulate f i n)
+  ready f i zero = refl
+  ready f i (suc n) = ap (push (f i)) (ready f (suc i) n)
+
+  -- The specification stops on the first exception, without inspecting
+  -- any later callback. The implementation may have stored them all.
+  abbrev step : Outcome A E → Outcome (List A) E → Outcome (List A) E
+  step (raised e) rest = raised e
+  step (value x) rest = prepend x rest
+
+  abbrev sequential : (ℕ → Outcome A E) → ℕ → ℕ → Outcome (List A) E
+  sequential f i zero = value []
+  sequential f i (suc n) = step (f i) (sequential f (suc i) n)
+
+  head_step : (x : Outcome A E) (xs : List (Outcome A E)) →
+    gather (x ∷ xs) ≡ step x (gather xs)
+  head_step (value x) xs = refl
+  head_step (raised e) xs = refl
+
+  ordered : (f : ℕ → Outcome A E) (i n : ℕ) →
+    gather (tabulate f i n) ≡ sequential f i n
+  ordered f i zero = refl
+  ordered f i (suc n) =
+    head_step (f i) (tabulate f (suc i) n) ∙ ap (step (f i)) (ordered f (suc i) n)
+
+  abbrev publish : Option (List (Outcome A E)) → Option (Outcome (List A) E)
+  publish none = none
+  publish (some xs) = some (gather xs)
+
+  slots_ok : (f : ℕ → Outcome A E) (i n : ℕ) →
+    publish (freeze (fill f i n)) ≡ some (sequential f i n)
+  slots_ok f i n = ap publish (ready f i n) ∙ ap some (ordered f i n)

@@ -40,3 +40,19 @@ def check(root, original, maximum):
     edit(root, "min grain (n - start)", "foreign grain (n - start)")
     denied = inspect(root, build(root), "unsupported callee foreign ")
     return dict(overflow=overflow, underflow=underflow, tail=short, external=denied)
+
+
+def slots(root, original):
+    def reject(before, after, error):
+        (root / SOURCE).write_bytes(original)
+        edit(root, before, after)
+        return inspect(root, build(root), error, slots=True)
+
+    store = "slots.(i) <- (try Ok (f i) with ex -> Error ex)"
+    loop = "for i = start to stop - 1 do"
+    return {
+        "duplicate": reject(store, store + "; " + store, "expected exactly one store"),
+        "missing": reject(loop, "for i = start to stop - 2 do", "expected inclusive stop - 1"),
+        "leak": reject("(* Callbacks use libraries", "at_exit (fun () -> ignore slots); (* Callbacks use libraries",
+                       "escaped writable alias"),
+    }

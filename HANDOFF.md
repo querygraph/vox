@@ -1,6 +1,17 @@
 # LeanOx development handoff
 
-## Resume · 2026-12-18 · Vox
+## Resume · 2026-12-18 · Vox sequential slots
+
+On ccf06e4 plus this checkpoint, `make vox-slots JOBS=2` passed.
+See _build/verified_oxcaml/slots.log, slots-7u_nt2h_/log, capture.json and
+model.json. Both kernels replayed four theorems without axioms. The
+native probe exercised 24 configurations each at one and eight requested
+workers. All three slot mutations failed as expected. No live Vox jobs.
+Next test the uncommitted ownership draft in _build/verified_oxcaml/Claims.antt
+with the generated arithmetic and the Linux paths in V1 below. The
+native frontend failures remain unchanged. Leave the user's bootstrap alone.
+
+## Checkpoint · 2026-12-18 · Vox
 
 Vox names the verifier. Aurox is its ecosystem and the name of its
 aurochs avatar. After 5b68b05 the working tree uses vox/ and make vox-*.

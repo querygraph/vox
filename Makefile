@@ -461,3 +461,8 @@ vox-compare:
 	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --mutations
 	python3 -B vox/test_replay.py
 	python3 -B vox/compare.py -j $(JOBS) --rounds $(ROUNDS)
+
+.PHONY: vox-slots
+vox-slots:
+	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --slots
+	python3 -B vox/replay.py slots -j $(JOBS)

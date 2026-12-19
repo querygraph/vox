@@ -77,6 +77,17 @@ use unary naturals, with no native arithmetic or axioms. Both paths trust
 the templates, compiler, build recorder and extraction. The JSON results
 describe one run and never serve as proof inputs for a later build.
 
+[Slots](vox/slots.ml) recognizes three fragments inside the exported
+`Parallel.init` by resolved identity. It checks one fresh array, a single
+store of the callback outcome per loop iteration, an ascending gather
+and no other direct references to the array. [Its AnTT model](vox/proofs/Slots.antt)
+represents permissions as free, full or invalid cells. Freeze is a proof
+obligation. There is no runtime scan. A missing, duplicated or escaped
+permission anywhere blocks publication, even after an earlier exception.
+For a pure callback the frozen result has sequential order and selects
+the first exception by index. This model is separate from dispatch and
+does not establish that the worker closure itself cannot escape.
+
 ## Parallelism
 
 1. Native lexing identifies commands. Parsing uses a bounded set of domains. A syntactic dependency walk assigns each command a rank above every earlier declaration it references. Shadowed names can impose unnecessary ordering. Each layer elaborates against an immutable environment, then the coordinator publishes the new declarations. Each command has a disjoint sequence of term ids. The checker still enforces source visibility.

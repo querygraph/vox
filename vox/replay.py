@@ -52,6 +52,8 @@ def term(tree, backend):
 
 
 def render(p, backend):
+    if backend == "slots":
+        return (TOOLS / "proofs/Slots.antt").read_bytes()
     template = (TOOLS / f"check.{backend}.in").read_text()
     if backend == "lean":
         template = Path("proofs/Scheduler.lean").read_text() + template
@@ -104,7 +106,7 @@ def audit_lean(output):
     return axioms
 
 
-def antt(root, source, jobs):
+def antt(root, source, jobs, claims):
     checkout = Path(os.environ.get("RATTLE", Path.home() / "src/rattle")).resolve()
     lib = subprocess.check_output(["git", "-C", checkout, "archive", RATTLE,
                                    "antt/lib", "antt/third_party"])
@@ -120,16 +122,17 @@ def antt(root, source, jobs):
     frontend = os.environ.get("ANTT", binaries + "/antt")
     checker = os.environ.get("ANTT_CORE", binaries + "/antt-core")
     script = (TOOLS / "antt.sh").read_text()
-    output = run([*command, "sh", "-c", script, "vox", frontend, checker, str(jobs)],
+    show = [flag for claim in claims for flag in ("--show", "vox." + claim)]
+    output = run([*command, "sh", "-c", script, "vox", frontend, checker, str(jobs), *show],
                  root, payload=payload.getvalue())
-    for marker in ('kernel: new', 'kernel: proved', '"vox.count_ok" :',
-                   '"vox.range_ok" :', 'native extensions enabled: none'):
+    for marker in ["kernel: new", "kernel: proved", "native extensions enabled: none",
+                   *(f'"vox.{claim}" :' for claim in claims)]:
         if marker not in output:
             raise ValueError("missing kernel output: " + marker)
-    if (output.count("items that took an answer from native code: 0; axioms: none") != 2
+    if (output.count("items that took an answer from native code: 0; axioms: none") != len(claims)
             or not output.rstrip().endswith("passed") or "warning:" in output):
         raise ValueError("unexpected AnTT trust report")
-    return dict(axioms=[], kernels=["new", "proved"], revision=RATTLE,
+    return dict(axioms=[], claims=claims, kernels=["new", "proved"], revision=RATTLE,
                 binaries=output.splitlines()[:2], library=digest(lib))
 
 
@@ -141,7 +144,16 @@ def replay(backend, jobs):
     root = Path(tempfile.mkdtemp(prefix=backend + "-", dir=OUT))
     print("Replay directory:", root, flush=True)
     start = time.monotonic()
-    result = {"lean": lean, "antt": antt}[backend](root, source, jobs)
+    if backend == "lean":
+        result = lean(root, source, jobs)
+    elif backend == "slots":
+        capture = json.loads((OUT / "capture.json").read_bytes())
+        if capture["buildId"] != build or not capture["slots"] or not capture["slotProbe"]:
+            raise ValueError("need the slot fragments and linked probe from this build")
+        result = antt(root, source, jobs, ["slots_ok", "duplicate", "missing", "leaked"])
+        result["scope"] = "sequential slot model"
+    else:
+        result = antt(root, source, jobs, ["count_ok", "range_ok"])
     name = "Vox.lean" if backend == "lean" else "Lib.antt"
     checked_source(backend, p, (root / name).read_bytes())
     if load() != (p, build) or render(p, backend) != source:
@@ -155,7 +167,7 @@ def replay(backend, jobs):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("backend", choices=["lean", "antt"])
+    parser.add_argument("backend", choices=["lean", "antt", "slots"])
     parser.add_argument("-j", type=int, default=1)
     options = parser.parse_args()
     replay(options.backend, options.j)

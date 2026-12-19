@@ -6,6 +6,7 @@ test "$(uname -sm)" = "Linux x86_64"
 antt=$1
 core=$2
 jobs=$3
+shift 3
 # Keep the binaries fixed even if a concurrent bootstrap installs a new one.
 binaries=$(sha256sum "$antt" "$core")
 printf '%s\n' "$binaries"
@@ -30,5 +31,5 @@ fi
 echo '{"name":"vox","mounts":{"std":"antt/lib"}}' >antt-project.json
 export ANTT_CACHE_DIR="$work/cache"
 "$antt" check -j "$jobs" src
-"$core" --kernel both -j "$jobs" --show vox.count_ok --show vox.range_ok "$ANTT_CACHE_DIR"
+"$core" --kernel both -j "$jobs" "$@" "$ANTT_CACHE_DIR"
 test "$binaries" = "$(sha256sum "$antt" "$core")"

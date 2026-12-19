@@ -36,13 +36,17 @@ def inputs():
     paths = [Path("dune-project"), Path("lean-toolchain"), Path("proofs/Scheduler.lean"),
              *(p for p in TOOLS.iterdir() if p.is_file() and
                (p.name == "dune" or p.suffix in {".ml", ".py", ".in", ".sh"})),
+             *(TOOLS / "proofs").glob("*.antt"),
              *(p for p in Path("lib").rglob("*") if p.is_file())]
     return {path: path.read_bytes() for path in paths}
 
 
-def inspect(root, annotation, error=None):
+def inspect(root, annotation, error=None, *, slots=False):
     exe = root / "_build/default" / TOOLS / "inspect.exe"
-    p = subprocess.run([exe, root / SOURCE, annotation], capture_output=True, text=True)
+    cmd = [exe, root / SOURCE, annotation]
+    if slots:
+        cmd.append("--slots")
+    p = subprocess.run(cmd, capture_output=True, text=True)
     if error:
         if p.returncode != 1 or error not in p.stderr:
             raise RuntimeError(f"expected {error!r}, got {p.returncode}: {p.stderr}")
@@ -67,9 +71,9 @@ def build(root, *, tools=False):
     return cmt
 
 
-def capture(root, cmt):
+def capture(root, cmt, *, slots=False):
     tree = root / "_build/default"
-    data = inspect(root, cmt)
+    data = inspect(root, cmt, slots=slots)
     args = data["argv"]
     if (Path(args[0]).name not in ("ocamlopt.opt", "ocamlopt")
             or args[args.index("-o") + 1] != str(OBJECT.with_suffix(".cmx"))
@@ -96,6 +100,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", action="store_true")
     parser.add_argument("--mutations", action="store_true")
+    parser.add_argument("--slots", action="store_true")
     args = parser.parse_args()
     if args.mutations and not args.model:
         parser.error("--mutations needs --model")
@@ -108,10 +113,13 @@ def main():
             (root / path).write_bytes(content)
         start = time.monotonic()
         cmt = build(root, tools=True)
-        data = capture(root, cmt)
+        data = capture(root, cmt, slots=args.slots)
         elapsed = time.monotonic() - start
-        data["probe"] = json.loads(subprocess.check_output(
-            [root / "_build/default/vox/probe.exe"]))
+        probe = root / "_build/default/vox/probe.exe"
+        data["probe"] = json.loads(subprocess.check_output([probe]))
+        if args.slots:
+            data["slotProbe"] = [json.loads(subprocess.check_output([probe, "--slots", jobs]))
+                                 for jobs in ("1", "8")]
         compiler = Path(shutil.which("ocamlopt.opt"))
         data["compiler"] = dict(version=subprocess.check_output(
             [compiler, "-version"], text=True).strip(),
@@ -123,7 +131,7 @@ def main():
 
         if args.model:
             import model
-            comparison = model.compare(data, root / "_build/default/vox/probe.exe")
+            comparison = model.compare(data, probe)
 
         old = root / "old.cmt"
         shutil.copyfile(cmt, old)
@@ -140,6 +148,9 @@ def main():
             import mutations
             comparison["mutations"] = mutations.check(root, snapshot[SOURCE],
                                                       comparison["program"]["maximum"])
+        if args.slots:
+            import mutations
+            slot_tests = mutations.slots(root, snapshot[SOURCE])
         if inputs() != snapshot:
             raise ValueError("inputs changed during capture")
         memory = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
@@ -147,6 +158,8 @@ def main():
                        largestChildRSSBytes=memory if platform.system() == "Darwin" else memory*1024,
                        snapshotBytes=sum(map(len, snapshot.values())), annotationBytes=old.stat().st_size)
         data["tests"] = dict(stale=stale, shadow=shadow, editedId=changed["programId"])
+        if args.slots:
+            data["tests"]["slots"] = slot_tests
         data["measurements"] = samples
         publish(OUT / "capture.json", data)
         if args.model:
