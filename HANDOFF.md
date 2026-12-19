@@ -1,6 +1,15 @@
 # Vox development handoff
 
-## Resume · 2026-12-18 · Aurox public parallel arrays
+## Resume · 2026-12-18 · Use the supplied Vox covers
+
+All three images match the corresponding iCloud originals. Both
+portraits passed OCR and visual review for chiefscientist.org. Latest
+code f923214, full gate 79cf540a, standalone 0f22ae71. No pending Vox
+processes. Publication logs for related covers are under the ignored
+_build/verified_oxcaml/firstpair-art directory. Next finish the controlled
+comparison, guide, Vermod example and release checks.
+
+## Checkpoint · 2026-12-18 · Aurox public parallel arrays
 
 Vox f4c9c47 plus this change passed make vox-check JOBS=8, 79cf540a,
 55 AnTT claims in both kernels, three Lean claims. The installed client
