@@ -1,0 +1,98 @@
+# Using Vox
+
+The **aurox** package provides the `Aurox` library and the `vox` command.
+Build the library on its own with OxCaml 5.4.0+ox and Dune 3.20 or
+newer. [Run the example](../aurox/README.md) without any prover.
+
+## Tools
+
+For verification, install Python 3.10 or newer, Git, opam, OxCaml
+5.4.0+ox, Dune, ocamlfind, yojson and zarith. Use the AnTT sources
+at [3237c149](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56)
+and the two Linux x86-64 executables built from that revision.
+The full Vox project also uses the [pinned Lean release](../lean-toolchain).
+The standalone Aurox project needs only AnTT for proofs.
+
+From a clean Vox checkout, set the paths to the tools you already
+have. AnTT runs on Linux or in an existing container. For example,
+
+```sh
+export RATTLE="$HOME/src/rattle"
+export ANTT=/path/on/linux/to/antt
+export ANTT_CORE=/path/on/linux/to/antt-core
+# Only for Docker, use the name of the running container.
+export ANTT_CONTAINER=my-linux-container
+aurox/vox doctor
+aurox/vox check -j 8
+aurox/vox verify
+```
+
+The [setup notes](../VERIFIED_OXCAML.md#v1--check-one-implementation-twice)
+cover missing binaries. Vox never starts a compiler bootstrap. It
+archives the standard library from the pinned Git revision, sends it
+and generated sources to the Linux host and uses a fresh proof cache.
+You can also keep the same environment keys and string values in
+`_build/verified_oxcaml/tools.json` for a checkout. Explicit environment
+variables take precedence. Use the environment for Dune's sandbox.
+
+## Installation
+
+```sh
+make vox-package
+make vox-install
+opam exec --switch=5.4.0+ox -- vox explain count
+```
+
+The default prefix is the selected switch. Set `SWITCH` and
+`VOX_PREFIX` to choose a different switch and destination, for example
+`make vox-install VOX_PREFIX="$PWD/_build/local"`. Check an existing
+`vox` on your path before installing. An unrelated OCaml voxel engine
+also uses that command.
+
+`make vox-package` writes a standalone Dune source package under
+`_build/verified_oxcaml/distribution/aurox`. It materializes the shared
+scheduler and bundles the proof driver, reviewed sources and templates
+into the executable Python archive `vox`. Copy the package sources,
+including that executable and `vox.json`, to another directory and run
+`./vox check -j 8` there. The same command in this directory's parent
+checks the larger project. The standalone driver checks the client's
+files against the included library contract. It currently recognizes
+this scheduling signature, functor and its two implementations. Adding
+a new algorithm requires a translation and a reviewed proof.
+
+## Commands
+
+| Command | Result |
+| --- | --- |
+| `vox doctor` | Check the tools and pinned revisions for this project |
+| `vox explain` | List public bindings and what they guarantee |
+| `vox explain count` | Show the histogram contract, allowed effects and proof names |
+| `vox explain histogram_ok` | Show the exact reviewed kernel type |
+| `vox check -j 8` | Build, test and replay from scratch, then publish evidence |
+| `vox verify` | Compare the latest evidence with the checkout, offline |
+| `vox verify ID` | Verify a particular evidence directory against current inputs |
+| `dune build @vox` | Check the full project in a Dune sandbox |
+| `dune build @aurox` | Check the standalone histogram in a Dune sandbox |
+
+Add `--json` to a Vox command for structured output. Progress goes to
+stderr. Use `--timeout SECONDS` on `check` to limit a run. Optional
+`VOX_JOBS` sets the budget of the Dune aliases. The ordinary build
+does not invoke proofs. Dune may reuse an unchanged alias. Run
+`vox check` for a clean, durable result.
+
+## Reading a result
+
+A successful check prints the location of its evidence directory.
+`manifest.json` identifies the inventory. `source/` and `native/`
+hold the exact inputs and artifacts. `capture.json` records compiler
+arguments, imported interface digests, typed trees and source positions.
+`model.json` includes the arithmetic counterexamples. The per-prover
+directories hold the generated sources, logs, audited statements and
+assumptions. Failed attempts remain separate. A failure leaves the
+last success under its previous identity. Changing a source invalidates
+that result for the current checkout.
+
+Review the [scope of the proofs](../ARCHITECTURE.md#vox) before
+relying on them. The trust policy is part of the reviewed checkout.
+An offline consistency check assumes a trusted build host. Run the
+clean replay yourself to check a third-party report.

@@ -116,6 +116,27 @@ on disk. File hashes establish local consistency. To evaluate a report
 from another machine, run the clean check from the reviewed sources.
 No release trusts a prior elaboration cache.
 
+### Aurox package and command
+
+[The launcher](aurox/vox) selects the full Vox checkout or an Aurox
+project by its reviewed [contract sidecar](aurox/vox.json).
+[The standalone package](vox/pack.py) contains the same driver and
+source snapshot in a Python executable archive. Each invocation
+extracts a private copy. The installed command overlays the actual
+client implementation, interface and Dune files on the reviewed
+inputs. An altered scheduler is checked for identical source and
+program identity before it can reuse any library claim. The CLI
+is separate from the native library. Both are installed by one Dune
+package, `aurox`.
+
+[The CLI](vox/cli.py) uses the [Vox contracts](vox/contracts.json)
+and Aurox sidecar for human and machine-readable descriptions.
+Fresh release checks and offline verification share one validator.
+The evidence profile distinguishes the 37-claim standalone check from
+the complete project including the stock Lean comparison. Both Dune
+aliases check in a temporary workspace. An ordinary build does not
+invoke them.
+
 ### Fresh domains
 
 [Worker](vox/worker.ml) recognizes the control flow of `Parallel.init`

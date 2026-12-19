@@ -4,6 +4,7 @@ The lock is part of the trusted base. It is reviewed in version control.
 A replay can read that file but cannot refresh it.
 """
 import json
+import os
 from pathlib import Path
 import re
 
@@ -17,10 +18,14 @@ RATTLE = "3237c1496bb7566637d2bacf51c67d8c984d4e56"
 
 
 def proof_inputs():
-    return {str(p): digest(p.read_bytes()) for p in (
+    files = {str(p): digest(p.read_bytes()) for p in (
         Path("lean-toolchain"), Path("proofs/Scheduler.lean"),
-        TOOLS / "contracts.py", TOOLS / "antt.sh",
+        TOOLS / "contracts.py", TOOLS / "contracts.json", TOOLS / "antt.sh",
         *TOOLS.glob("check.*.in"), *(TOOLS / "proofs").glob("*.antt"))}
+
+    client = Path(os.environ.get("VOX_AUROX", "aurox"))
+    files["aurox/vox.json"] = digest((client / "vox.json").read_bytes())
+    return files
 
 
 def reviewed():

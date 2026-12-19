@@ -34,20 +34,29 @@ let count_s input =
 Substitute `Aurox.Scheduler.Fresh` at the application site to change
 the scheduler. Both instances in the library share the same client
 proof. The ML type alone cannot ensure coverage or publication. A new
-implementation must prove [MapRanges](../vox/proofs/Ranges.antt).
+implementation must prove [MapRanges](https://github.com/querygraph/vox/blob/main/vox/proofs/Ranges.antt).
 A callback may read shared immutable input and mutate its own scratch
 until it hands off the result. It must terminate and have no other
 observable effects. The coordinator reduces the returned tables in order.
 
 ## Replay
 
-From the repository root, configure the [Vox tools](../VERIFIED_OXCAML.md#v1--check-one-implementation-twice)
-and run `make vox-histogram JOBS=8`. This checks the typed signature,
+The [Vox tools](https://github.com/querygraph/vox/blob/main/vox/README.md)
+check this project with AnTT. From the Aurox package directory, run
+
+```sh
+./vox doctor
+./vox explain count
+./vox check -j 8
+./vox verify
+```
+
+You can also use `dune build --root . @aurox`. This checks the typed signature,
 both native implementations, the compiled functor, its applications,
 negative cases and the proof. The source tree links `parallel.ml` to
-the single scheduler implementation. To copy the project alone,
-dereference that link. No LeanOx library is linked.
+the single scheduler implementation. Use `make vox-package` at the Vox root to
+materialize it and bundle the verifier for a standalone installation. No LeanOx library is linked.
 
-Read [the assumptions](../ARCHITECTURE.md#aurox-histogram) before
+Read [the assumptions](https://github.com/querygraph/vox/blob/main/ARCHITECTURE.md#aurox-histogram) before
 using the result. Verification covers the extracted operations on the
 supported target. The compiler, translations and runtime are trusted.

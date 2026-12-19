@@ -119,10 +119,20 @@ def lean(root, source, jobs):
                 object=digest((root / "Vox.olean").read_bytes()))
 
 
+def antt_tools():
+    checkout = Path(os.environ.get("RATTLE", Path.home() / "src/rattle")).resolve()
+    container = os.environ.get("ANTT_CONTAINER")
+    command = ["docker", "exec", "-i", container, "nice", "-n", "15"] if container else []
+    binaries = os.environ.get("ANTT_BIN", str(checkout / "antt/target/release"))
+    frontend = os.environ.get("ANTT", binaries + "/antt")
+    checker = os.environ.get("ANTT_CORE", binaries + "/antt-core")
+    return checkout, command, frontend, checker
+
+
 def antt(root, source, jobs, contract):
     claims = contract.claims
     negatives = dict(negative_programs(contract, source))
-    checkout = Path(os.environ.get("RATTLE", Path.home() / "src/rattle")).resolve()
+    checkout, command, frontend, checker = antt_tools()
     lib = subprocess.check_output(["git", "-C", checkout, "archive", RATTLE,
                                    "antt/lib", "antt/third_party"])
     payload = io.BytesIO(lib)
@@ -136,11 +146,6 @@ def antt(root, source, jobs, contract):
             add(f"reject/{claim}.antt", bad)
             (root / f"reject-{claim}.antt").write_bytes(bad)
     (root / "Lib.antt").write_bytes(source)
-    container = os.environ.get("ANTT_CONTAINER")
-    command = ["docker", "exec", "-i", container, "nice", "-n", "15"] if container else []
-    binaries = os.environ.get("ANTT_BIN", str(checkout / "antt/target/release"))
-    frontend = os.environ.get("ANTT", binaries + "/antt")
-    checker = os.environ.get("ANTT_CORE", binaries + "/antt-core")
     script = (TOOLS / "antt.sh").read_text()
     show = [flag for claim in claims for flag in ("--show", "vox." + claim)]
     output = run([*command, "sh", "-c", script, "vox", frontend, checker, str(jobs), *show],

@@ -8,7 +8,7 @@ Vox checks parallel OxCaml programs with [AnTT](ANTT.md). Write the
 algorithm once, prove its contract and ship ordinary native code.
 Lean provides an independent check of the scheduler arithmetic.
 
-[Design and build plan](VERIFIED_OXCAML.md) · [Aurox](aurox/README.md) · [Proofs](vox/proofs/) · [Trust and limitations](ARCHITECTURE.md#vox)
+[Install and use Vox](vox/README.md) · [Design](VERIFIED_OXCAML.md) · [Aurox](aurox/README.md) · [Proofs](vox/proofs/) · [Trust and limitations](ARCHITECTURE.md#vox)
 
 ## Try it
 
@@ -52,8 +52,16 @@ the object. With the [OxCaml switch](VERIFIED_OXCAML.md#build-order)
 installed, `make vox-model` compares the extracted scheduler arithmetic
 against compiled calls, including cases near the integer limit.
 
-With [AnTT and Lean configured](VERIFIED_OXCAML.md#v1--check-one-implementation-twice),
-run `make vox-check JOBS=8` to replay the proofs and negative tests.
+The `aurox` package provides both the `Aurox` library and the `vox`
+command. With [AnTT and Lean configured](vox/README.md#tools), run
+
+```sh
+make vox-install
+opam exec --switch=5.4.0+ox -- vox explain count
+opam exec --switch=5.4.0+ox -- vox check -j 8
+```
+
+You can also run `make vox-check JOBS=8` directly from the checkout.
 The current scope includes the scheduler, the string-backed reader
 used by [LeanOx](LEANOX.md) and the Aurox histogram.
 

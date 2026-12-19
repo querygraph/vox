@@ -13,3 +13,16 @@
  (name histogram_test)
  (modules histogram_test)
  (libraries aurox))
+
+(install
+ (section bin)
+ (files vox))
+
+(rule
+ (alias aurox)
+ (deps
+  (sandbox always)
+  (glob_files *.ml) (glob_files *.mli) dune dune-project vox vox.json
+  (env_var PATH) (env_var ANTT) (env_var ANTT_CORE) (env_var ANTT_BIN)
+  (env_var ANTT_CONTAINER) (env_var RATTLE))
+ (action (run python3 -B ./vox check --dune -j %{env:VOX_JOBS=8})))

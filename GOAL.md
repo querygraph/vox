@@ -45,9 +45,10 @@ passed 54 claims with both AnTT kernels, 216 histogram comparisons,
 16 new negative cases and the stock Lean replay. Proof and object
 artifacts now publish as one [evidence bundle](ARCHITECTURE.md#release-evidence).
 Use `make vox-verify` to validate it against the current checkout.
-Next install the `vox` command from the `vox-cli` package, provide
-Dune and editor diagnostics, finish the controlled comparison and
-publish paired measurements with the replayable release.
+The [aurox package](vox/README.md) provides the `Aurox` library and
+the `vox` CLI. Dune aliases for the complete project and a standalone
+Aurox client passed. Next add editor diagnostics, finish the controlled
+comparison and publish paired measurements with a replayable release.
 
 **Continuing LeanOx goal.** Implement all of Lean in OxCaml, close to
 slean on one thread and faster on many. Preserve Lean interoperability,

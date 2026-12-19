@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Launch the workspace driver or the copy distributed with Aurox."""
+from pathlib import Path
+import os
+import sys
+import tempfile
+import zipfile
+
+
+def find(start, name):
+    return next((p for p in (start, *start.parents) if (p / name).is_file()), None)
+
+
+def launch(work):
+    exe = Path(sys.argv[0]).resolve()
+    here = Path.cwd()
+    project = find(here, "vox/cli.py")
+    client = find(here, "vox.json")
+    if client and not (client / "scheduler.mli").is_file():
+        client = None
+    home = project
+    if home is None and zipfile.is_zipfile(exe):
+        with zipfile.ZipFile(exe) as package:
+            package.extractall(work)
+        home = work / "source"
+    if home is None:
+        home = find(exe.parent, "vox/cli.py")
+    if home is None:
+        sys.exit("Vox needs a checkout or the standalone command from make vox-package.")
+    if client:
+        os.environ["VOX_AUROX"] = str(client)
+    else:
+        os.environ.pop("VOX_AUROX", None)
+    output = (client or project or here) / "_build/verified_oxcaml"
+    os.environ.setdefault("VOX_OUT", str(output))
+    if not client and not project and any(arg in sys.argv[1:] for arg in ("check", "verify", "diagnose")):
+        sys.exit("Run vox in a Vox checkout or an Aurox project containing vox.json.")
+    sys.path.insert(0, str(home / "vox"))
+    sys.dont_write_bytecode = True
+    os.chdir(home)
+    import cli
+    cli.main()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="vox-driver-") as tmp:
+        launch(Path(tmp))

@@ -34,14 +34,21 @@ def publish(path, value):
 
 
 def inputs():
-    paths = [Path("Makefile"), Path("test/reader_test.ml"), Path("dune-project"), Path("lean-toolchain"), Path("proofs/Scheduler.lean"),
-             *(p for p in Path("aurox").iterdir() if p.is_file() and
-               (p.name in ("dune", "dune-project") or p.suffix in {".ml", ".mli"})),
+    paths = [Path("dune"), Path("Makefile"), Path("test/reader_test.ml"), Path("dune-project"), Path("lean-toolchain"), Path("proofs/Scheduler.lean"),
+             Path("aurox/vox"),
              *(p for p in TOOLS.iterdir() if p.is_file() and
                (p.name == "dune" or p.suffix in {".ml", ".py", ".in", ".sh", ".json"})),
              *(TOOLS / "proofs").glob("*.antt"),
              *(p for p in Path("lib").rglob("*") if p.is_file())]
-    return {path: path.read_bytes() for path in paths}
+    snapshot = {path: path.read_bytes() for path in paths}
+    # An installed driver can verify an external Aurox package. Its
+    # launcher is never an input to the client proof.
+    app = Path(os.environ.get("VOX_AUROX", "aurox"))
+    for p in app.iterdir():
+        if p.is_file() and (p.name in ("dune", "dune-project", "vox.json")
+                            or p.suffix in (".ml", ".mli")):
+            snapshot[Path("aurox") / p.name] = p.read_bytes()
+    return snapshot
 
 
 def write_snapshot(root, snapshot):

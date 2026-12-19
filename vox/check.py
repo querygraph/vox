@@ -1,5 +1,4 @@
 """One clean release check, or an offline consistency check of its evidence."""
-import argparse
 import os
 from pathlib import Path
 import signal
@@ -8,7 +7,7 @@ import sys
 import tempfile
 import time
 
-from capture import OUT, inputs, write_snapshot
+from capture import inputs, write_snapshot
 import evidence
 import policy
 
@@ -31,7 +30,7 @@ def run(command, cwd, env, log, timeout=None):
         raise RuntimeError(f"{command[2]} exited {status}")
 
 
-def check(out, jobs, timeout=None):
+def check(out, jobs, timeout=None, profile="vox"):
     if jobs < 1 or timeout is not None and timeout <= 0:
         raise ValueError("expected positive jobs and timeout")
     start = time.monotonic()
@@ -46,13 +45,15 @@ def check(out, jobs, timeout=None):
     tree = work / "source"
     write_snapshot(tree, inputs())
     env = dict(os.environ, VOX_OUT=str(work), VOX_JOBS=str(jobs), LEANOX_CACHE="off")
-    for key in ("LEANOX_IR", "LEANOX_AOT"):
+    env["VOX_CHECK_SCOPE"] = profile
+    for key in ("LEANOX_IR", "LEANOX_AOT", "VOX_AUROX"):
         env.pop(key, None)
+    extra = ["--reader"] if profile == "vox" else []
     commands = [
-        ("Native capture", "vox/capture.py", "--model", "--mutations", "--reader",
+        ("Native capture", "vox/capture.py", "--model", "--mutations", *extra,
          "--histogram", "--keep-artifacts"),
         ("Evidence and negative controls", "vox/test_replay.py", "-v"),
-        *(("Kernel replay " + b, "vox/replay.py", b, "-j", str(jobs)) for b in evidence.BACKENDS),
+        *(("Kernel replay " + b, "vox/replay.py", b, "-j", str(jobs)) for b in evidence.PROFILES[profile]),
     ]
     try:
         for label, *args in commands:
@@ -62,38 +63,10 @@ def check(out, jobs, timeout=None):
         policy.reviewed()
         if timeout is not None and time.monotonic() - start >= timeout:
             raise TimeoutError
-        return evidence.commit(out, work, jobs)
+        return evidence.commit(out, work, jobs, profile)
     except (TimeoutError, subprocess.TimeoutExpired) as exc:
         raise TimeoutError(f"check timed out, no publication. See {log}") from exc
     except Exception:
         if log.exists():
             print(log.read_text(errors="replace")[-2600:], file=sys.stderr)
         raise
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("-j", type=int, default=8)
-    parser.add_argument("--timeout", type=float, help="total check budget in seconds")
-    parser.add_argument("--verify", nargs="?", const="", metavar="ID",
-                        help="validate a published bundle against current sources")
-    args = parser.parse_args()
-    try:
-        if args.verify is None:
-            folder = check(OUT, args.j, args.timeout)
-            print("Published", folder, flush=True)
-        else:
-            folder = evidence.verify(OUT, args.verify or None)
-            print("Consistent with this checkout", folder, flush=True)
-        manifest = evidence.read(folder / "manifest.json")
-        for name, result in manifest["results"].items():
-            receipt = evidence.read(folder / result / "result.json")
-            print(name, len(receipt["claims"]), "claims, axioms", receipt["axioms"])
-    except KeyboardInterrupt:
-        sys.exit("Vox interrupted. Check inconclusive.")
-    except (ValueError, RuntimeError, KeyError, TypeError, OSError) as exc:
-        sys.exit(f"Vox check failed. {exc}")
-
-
-if __name__ == "__main__":
-    main()

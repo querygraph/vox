@@ -1,0 +1,13 @@
+; The opt-in alias has no target in @all. A sandbox keeps all evidence
+; private to this action. Use vox check for a persistent release bundle.
+(rule
+ (alias vox)
+ (deps
+  (sandbox always)
+  (source_tree vox)
+  (source_tree aurox)
+  (source_tree lib)
+  dune Makefile dune-project lean-toolchain proofs/Scheduler.lean test/reader_test.ml
+  (env_var PATH) (env_var ANTT) (env_var ANTT_CORE) (env_var ANTT_BIN)
+  (env_var ANTT_CONTAINER) (env_var RATTLE))
+ (action (run python3 -B vox/cli.py check --dune -j %{env:VOX_JOBS=8})))

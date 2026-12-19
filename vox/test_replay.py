@@ -71,6 +71,7 @@ class Evidence(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unexpected axioms"):
                 replay.audit_lean(f"'Vox.count_ok' depends on axioms: [{name}]")
 
+    @unittest.skipIf(os.environ.get("VOX_CHECK_SCOPE") == "aurox", "AnTT-only client")
     def test_lean_admissions(self):
         pin = Path("lean-toolchain").read_text().strip()
         with tempfile.TemporaryDirectory() as d:

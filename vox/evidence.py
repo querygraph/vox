@@ -8,12 +8,12 @@ from pathlib import Path
 import re
 
 from capture import digest, fingerprint, identity, inputs, publish
-from contracts import applications, negative_programs
+from contracts import CONTRACTS, negative_programs
 import policy
 import replay
 
 FORMAT = "vox-evidence-1"
-BACKENDS = ("lean", "applications")
+PROFILES = {"vox": ("lean", "applications"), "aurox": ("histogram",)}
 
 
 def read(path):
@@ -61,12 +61,13 @@ def replay_result(root, backend, program, build, jobs):
                 or result["object"] != digest((d / "Vox.olean").read_bytes())):
             raise ValueError("incomplete Lean replay")
     else:
-        claims = applications.claims
+        contract = CONTRACTS[backend]
+        claims = contract.claims
         axioms = []
-        mutants = dict(negative_programs(applications, source))
+        mutants = dict(negative_programs(contract, source))
         statements, dependencies = policy.audit_antt(output, claims, mutants)
         if (result["dependencyCounts"] != dependencies or result["kernels"] != ["new", "proved"]
-                or result["assumptions"] != list(applications.assumptions)
+                or result["assumptions"] != list(contract.assumptions)
                 or result["revision"] != policy.RATTLE or result["negatives"] != list(mutants)):
             raise ValueError("incorrect AnTT policy")
         for claim, expected in mutants.items():
@@ -78,13 +79,17 @@ def replay_result(root, backend, program, build, jobs):
     return d.name
 
 
-def inspect(root, jobs):
+def inspect(root, jobs, profile):
     capture = read(root / "capture.json")
     report = read(root / "model.json")
     program, build = replay.validate(capture, report)
-    if not all(capture.get(k) for k in applications.requires):
+    backends = PROFILES[profile]
+    if not all(capture.get(k) for k in CONTRACTS[backends[-1]].requires):
         raise ValueError("missing applications")
-    if not all(capture["tests"].get(k) for k in ("slots", "pool", "reader", "histogram", "stale", "shadow")):
+    tests = ["slots", "pool", "histogram", "stale", "shadow"]
+    if profile == "vox":
+        tests.append("reader")
+    if not all(capture["tests"].get(k) for k in tests):
         raise ValueError("missing inspector rejection tests")
     if set(report["mutations"]) != {"overflow", "underflow", "tail", "external"}:
         raise ValueError("missing arithmetic counterexamples")
@@ -92,16 +97,16 @@ def inspect(root, jobs):
         raise ValueError("incomplete native artifacts")
     if inventory(root / "source") != capture["inputs"]:
         raise ValueError("incomplete input snapshot")
-    results = {b: replay_result(root, b, program, build, jobs) for b in BACKENDS}
-    return dict(format=FORMAT, buildId=build, inputsId=identity(capture["inputs"]),
+    results = {b: replay_result(root, b, program, build, jobs) for b in backends}
+    return dict(format=FORMAT, profile=profile, buildId=build, inputsId=identity(capture["inputs"]),
                 programId=identity(program), policy=digest(policy.LOCK.read_bytes()),
                 jobs=jobs, results=results, files=inventory(root))
 
 
-def commit(out, root, jobs):
+def commit(out, root, jobs, profile):
     # Every file, including the successful kernel traces and the negative
     # evidence, is complete before the one public reference changes.
-    manifest = inspect(root, jobs)
+    manifest = inspect(root, jobs, profile)
     evidence_id = identity(manifest)
     publish(root / "manifest.json", manifest)
     dest = out / "evidence" / evidence_id
@@ -127,6 +132,6 @@ def verify(out, evidence_id=None):
         raise ValueError("manifest identity mismatch")
     if pointer and any(pointer[k] != manifest[k] for k in ("inputsId", "buildId")):
         raise ValueError("inconsistent evidence reference")
-    if inspect(d, manifest["jobs"]) != manifest:
+    if inspect(d, manifest["jobs"], manifest["profile"]) != manifest:
         raise ValueError("files differ from the published evidence")
     return d

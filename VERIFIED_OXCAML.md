@@ -517,7 +517,8 @@ integration tests exercise channels separately.
 
 ### V4 · Make it a language people choose
 
-- [ ] Package a Dune integration and editor diagnostics.
+- [x] Package the Dune integration, including a standalone client build.
+- [ ] Provide editor diagnostics with spans, proof goals and replayable counterexamples.
 - [x] Prove a second
   application outside LeanOx, a parallel histogram with private mutable
   bins and a checked reduction. Its proof must reuse the library contract
@@ -532,6 +533,17 @@ integration tests exercise channels separately.
   Prioritize shrinking the typed-tree translation boundary before claiming
   anything about machine code. An independent OxCaml AnTT kernel is a
   separate project, justified only by measured demand.
+
+### One package, two projects
+
+The Dune package `aurox` installs the `Aurox` library and `vox` command.
+[Install it](vox/README.md), inspect an exact statement with
+`vox explain histogram_ok` and replay the current project with
+`vox check -j 8`. The full project has a `dune build @vox` alias.
+The [standalone package](aurox/README.md) has `dune build @aurox`.
+A complete check at the Vox root runs 54 AnTT claims and three Lean
+claims. The standalone package needs only AnTT for 37 claims.
+Use `vox verify` to check saved evidence for the current project.
 
 ### The first Aurox client
 

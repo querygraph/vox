@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "contracts": [
+    {
+      "binding": "Parallel.chunks",
+      "source": "lib/parallel.ml",
+      "requires": ["0 <= n <= Sys.max_array_length", "1 <= grain <= max_int"],
+      "effects": ["pure"],
+      "ensures": "Return the mathematical ceiling of n / grain. Every executed intermediate fits a machine integer.",
+      "claims": ["count_ok"]
+    },
+    {
+      "binding": "Parallel.range",
+      "source": "lib/parallel.ml",
+      "requires": ["valid chunks inputs", "0 <= k < chunks"],
+      "effects": ["pure"],
+      "ensures": "Return [k * grain, min(n, (k + 1) * grain)). Each live index has exactly one owner.",
+      "claims": ["range_ok", "indexed", "disjoint"]
+    },
+    {
+      "binding": "Parallel.init",
+      "source": "lib/parallel.ml",
+      "requires": ["valid chunks inputs", "positive jobs", "deterministic terminating callback", "fresh domains or a proven dispatcher"],
+      "effects": ["read immutable inputs", "private scratch", "publish once after all workers finish"],
+      "ensures": "Return the sequential result in index order, or raise the exception at the least failing index.",
+      "claims": ["slots_ok", "cursor_safe", "joined", "init_ok", "pooled_init"]
+    },
+    {
+      "binding": "Parallel.with_pool",
+      "source": "lib/parallel.ml",
+      "requires": ["one coordinator", "synchronous batches", "no cancellation"],
+      "effects": ["protected mailboxes", "wait for all reports", "join workers on shutdown"],
+      "ensures": "Quiesce before reuse, cleanup or re-raising an error. The coordinator's exception takes priority.",
+      "claims": ["pool_code", "main_first", "reusable", "quiescent", "restart"]
+    },
+    {
+      "binding": "Record_stream.iter",
+      "source": "lib/record_stream.ml",
+      "requires": ["string source", "total one-line decoder", "deterministic consumer", "positive jobs"],
+      "effects": ["reusable disjoint buffers", "one ordered consumer"],
+      "ensures": "Deliver the same sequence of numbered results and the same first consumer error as sequential processing.",
+      "claims": ["reader_code", "source_lines", "reuse_safe", "flush_failure", "reader_ok"]
+    }
+  ]
+}

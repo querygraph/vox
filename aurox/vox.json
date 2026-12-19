@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "package": "aurox",
+  "contracts": [
+    {
+      "binding": "Aurox.Scheduler.S.map_ranges",
+      "source": "scheduler.mli",
+      "requires": ["positive jobs and grain", "0 <= length <= Sys.max_array_length", "deterministic terminating callback"],
+      "effects": ["shared immutable input", "exclusive mutable scratch", "one handoff at callback return"],
+      "ensures": "Ordered consecutive ranges cover the input exactly. Return the ordered callback results or raise the earliest callback exception.",
+      "claims": ["partition", "ranges_safe", "scheduler_code", "inline_ranges", "fresh_ranges", "pooled_ranges"]
+    },
+    {
+      "binding": "Aurox.Histogram.Make.count",
+      "source": "histogram.ml",
+      "requires": ["Scheduler.S.map_ranges contract", "string length at most Sys.max_array_length", "space for 256 bins per range and the result"],
+      "effects": ["read-only input", "one private table per range", "sequential reduction after publication"],
+      "ensures": "For each of 256 byte codes return its exact number of occurrences. Every increment and reduction fits a machine integer.",
+      "claims": ["write_bin", "other_bin", "private_bins", "checked_reduce", "histogram_code", "histogram_ok"]
+    }
+  ]
+}

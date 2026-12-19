@@ -7,11 +7,13 @@
   ],
   "rattle": "3237c1496bb7566637d2bacf51c67d8c984d4e56",
   "sources": {
+    "aurox/vox.json": "b99fb2ddc0f8b9cd75b32e1aa2965c574115ead0ed25bf8eea2fd7ef052e74fb",
     "lean-toolchain": "32041a819f6cae66777e74d0192fe085aca70cf6933c88130ce8a5a15166341e",
     "proofs/Scheduler.lean": "eac7d7c212f3ce2a050b8f521cdc2ffeab3b8f100c4f6c205fedb2b64e8a211e",
     "vox/antt.sh": "54df2f9b984104a398ac245f52b0b295620d429e0164f171150901c253396030",
     "vox/check.antt.in": "4f0ba2409ed1ad8a7c29292aa5c4f5e8fde2bb9ecac316dea25f0496ff2fcf31",
     "vox/check.lean.in": "590e9346021db9764e89aecf61aa260e80f2b21486fd438b454d8475379ff33f",
+    "vox/contracts.json": "a53f2a67dfb61bdec96143dda399be7c28309c0c46c381ffbefb33158d744baa",
     "vox/contracts.py": "345add4a1902645e92972e4b9b5a72601f215eb5e793e67edb01be1e0935eb52",
     "vox/proofs/Adapters.antt": "2cb95f165fe6d430d5a02d5ea0469dec69eb5d5f70a3e1412eafeaa77b4a85a1",
     "vox/proofs/Banks.antt": "a811d804d58b344fd74ff0bd1caa2677238bd800615628485e61b05fc313db5f",

@@ -1,6 +1,24 @@
 # Vox development handoff
 
-## Resume · 2026-12-18 · Vox checked evidence publication
+## Resume · 2026-12-18 · One aurox package with an installed vox command
+
+After ade1394, the root Dune @vox check passed 54 AnTT claims and
+three stock Lean claims in 83.24 s. A separate client passed the
+37-claim @aurox alias in 72.82 s. The standalone driver ran with
+one worker and returned identical JSON from check and verify.
+See _build/verified_oxcaml/{external-cli,vox-dune-fresh,aurox-dune}.log.
+Normal shell check -j 8 took 92.77 s. Evidence 20586264 also passed
+offline verification. See plain-cli.log. The aurox library and vox
+command installed into the 5.4.0+ox switch. A new ~/.local/bin/vox
+link points to the switch binary. No shell startup change. The CLI
+reads the ignored _build/verified_oxcaml/tools.json on this host.
+
+The user's bootstrap exited 0, stages 4 and 5 equal. Use build/rattle
+f33002fb in the rattle-build container for comparisons. No active
+Vox jobs or uncommitted experiments. Next build the editor diagnostics
+and witnesses, then finish benchmarks and the replayable release.
+
+## Checkpoint · 2026-12-18 · Vox checked evidence publication
 
 After f3e22e0, make vox-check JOBS=8 passed in 86.91 s, build
 940b933d, evidence f93f832c. See _build/verified_oxcaml/publication-retry.log

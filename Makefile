@@ -489,7 +489,17 @@ vox-histogram:
 
 .PHONY: vox-check vox-verify
 vox-check:
-	opam exec --switch=$(SWITCH) -- python3 -B vox/check.py -j $(JOBS)
+	opam exec --switch=$(SWITCH) -- python3 -B vox/cli.py check -j $(JOBS)
 
 vox-verify:
-	python3 -B vox/check.py --verify
+	python3 -B vox/cli.py verify
+
+.PHONY: vox-package vox-install
+VOX_PACKAGE = _build/verified_oxcaml/distribution/aurox
+VOX_PREFIX ?= $(shell opam var --switch=$(SWITCH) prefix)
+vox-package:
+	python3 -B vox/pack.py
+	$(DUNE) build --root $(VOX_PACKAGE) -j $(JOBS) --profile release @install @runtest
+
+vox-install: vox-package
+	$(DUNE) install --root $(VOX_PACKAGE) --profile release --prefix "$(VOX_PREFIX)" aurox
