@@ -1,0 +1,6 @@
+(lang dune 3.20)
+(name aurox)
+(package
+ (name aurox)
+ (synopsis "Parallel byte histograms checked by Vox")
+ (depends dune oxcaml))

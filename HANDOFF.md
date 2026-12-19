@@ -1,6 +1,22 @@
 # LeanOx development handoff
 
-## Resume · 2026-12-18 · Vox V3 string reader
+## Resume · 2026-12-18 · Vox V4 Aurox histogram
+
+After 77a040b, make vox-check JOBS=8 passed in 93.03 s at build
+3bee0f46. See _build/verified_oxcaml/histogram.log,
+applications-dcle353v/{result.json,log} and lean-gi_1kond/log.
+All 54 claims replayed in both kernels with no AnTT axioms. The four
+reordered programs failed at their named statements. Six evidence
+tests passed. The linked histogram had 216 comparisons, 16 further
+typed mutants and a separate standalone installation and CLI test.
+The normal suite passed (after-aurox.log). No active Vox run or
+uncommitted experiment. The user's Rattle bootstrap is separate.
+
+Next package the combined proof as atomic, auditable evidence, ship
+Dune and editor integration and measure the proof and application
+workloads. Keep the existing frontend work paused.
+
+## Checkpoint · 2026-12-18 · Vox V3 string reader
 
 After 1c30707, make vox-check JOBS=8 passed in 72.37 s. See
 _build/verified_oxcaml/reader.log, reader-mw0kf4ny/{log,result.json}

@@ -514,11 +514,12 @@ integration tests exercise channels separately.
 
 ### V4 · Make it a language people choose
 
-- [ ] Package a Dune integration and editor diagnostics. Prove a second
+- [ ] Package a Dune integration and editor diagnostics.
+- [x] Prove a second
   application outside LeanOx, a parallel histogram with private mutable
   bins and a checked reduction. Its proof must reuse the library contract
   without depending on scheduler internals.
-- [ ] Add modular proofs over signatures and functors. Demonstrate two
+- [x] Add modular proofs over signatures and functors. Demonstrate two
   implementations of one signature with unchanged client proofs. Support
   more language features in the order real client failures demand.
 - [ ] Extend `make vox-check` to every new client and negative case.
@@ -528,6 +529,22 @@ integration tests exercise channels separately.
   Prioritize shrinking the typed-tree translation boundary before claiming
   anything about machine code. An independent OxCaml AnTT kernel is a
   separate project, justified only by measured demand.
+
+### The first Aurox client
+
+Run `make vox-histogram JOBS=8` with the AnTT configuration above or
+[build Aurox alone](aurox/README.md). The two native implementations
+of [Scheduler.S](aurox/scheduler.mli) instantiate the same functor.
+The [client theorem](vox/proofs/Histogram.antt) quantifies over the
+result of any scheduler meeting [MapRanges](vox/proofs/Ranges.antt).
+It checks the bounds of every private increment and every reduction
+addition. The [translation and assumptions](ARCHITECTURE.md#aurox-histogram)
+explain exactly where this claim ends.
+
+The combined check includes 216 histogram comparisons at one, two
+and eight requested workers and 16 retyped mutations. It rejects a
+missing visit, an exchanged bound, an escaped writable reference, an
+aliased result and a swapped scheduler, among others.
 
 ## How we decide whether we are winning
 

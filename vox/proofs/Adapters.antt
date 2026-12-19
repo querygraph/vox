@@ -1,0 +1,74 @@
+from std.List use length
+
+data ScheduleOp : Type 0 where
+  rangeCount : ScheduleOp
+  mapIndices : ScheduleOp
+  rangeOf : ScheduleOp
+  visitRange : ScheduleOp
+  useFresh : ScheduleOp
+  usePool : ScheduleOp
+
+abbrev rangesBody : List ScheduleOp
+rangesBody = @RANGES@
+abbrev freshBody : List ScheduleOp
+freshBody = @FRESH@
+abbrev pooledBody : List ScheduleOp
+pooledBody = @POOLED@
+
+data Schedules : List ScheduleOp → List ScheduleOp → List ScheduleOp → Type 0 where
+  byIndex : Schedules (rangeCount ∷ mapIndices ∷ rangeOf ∷ visitRange ∷ [])
+                       (useFresh ∷ []) (usePool ∷ [])
+
+scheduler_code : Schedules rangesBody freshBody pooledBody
+scheduler_code = byIndex
+
+-- Every invocation of partial has a nonempty interval. This justifies
+-- hi-1 and all string accesses in the loop. The count fits an iarray.
+ranges_safe : (m a n g : ℕ) → a ≤ m → n ≤ a → zero < g → g ≤ m →
+  count m a (g ∷ n ∷ []) countTree (chunks n g) × (chunks n g ≤ a) ×
+  ((i : ℕ) → i < chunks n g →
+    interval m a (g ∷ n ∷ i ∷ []) rangeTree (i * g) (stop n g (i * g)) ×
+    (i * g < stop n g (i * g)) × (stop n g (i * g) ≤ n))
+ranges_safe m a n g am na pos gm =
+  (count_ok m a n g am na pos gm, le_trans (count_bound n g) na,
+   λ i h. let r = range_ok m a n g i am na pos gm h in (r.0, r.1, r.2))
+
+mod _ {X A E : Type 0} (xs : List X) (g : ℕ) (f : List X → Outcome A E) where
+  abbrev callback : ℕ → Outcome A E
+  callback i = f (piece xs g i)
+
+  visit_order : (i len : ℕ) →
+    sequential callback i len ≡ gather (map f (pieces xs g i len))
+  visit_order i zero = refl
+  visit_order i (suc len) =
+    ap (step (callback i)) (visit_order (suc i) len)
+    ∙ sym (head_step (callback i) (map f (pieces xs g (suc i) len)))
+
+  abbrev Calls : ℕ
+  Calls = chunks (length xs) g
+
+  inline_ranges : zero < g → MapRanges xs f (some (sequential callback zero Calls))
+  inline_ranges pos = (pieces xs g zero Calls, partition xs g pos, ap some (visit_order zero Calls))
+
+  mod _ (phases : ℕ → Phase) where
+    abbrev observed : Option (Outcome (List A) E)
+    observed = publish (freeze (snapshot callback phases zero Calls))
+
+    ranges_result : zero < g → observed ≡ some (sequential callback zero Calls) →
+      MapRanges xs f observed
+    ranges_result pos agrees =
+      let direct = inline_ranges pos in (direct.0, direct.1, agrees ∙ direct.2)
+
+    fresh_ranges : (p k : ℕ) → zero < g → zero < p → Joined Calls one p k phases →
+      Schedules rangesBody freshBody pooledBody × MapRanges xs f observed
+    fresh_ranges p k pos workers finished =
+      (scheduler_code, ranges_result pos
+        (init_ok callback phases {n = Calls} {g = one} {p = p} {k = k}
+          (suc-le-suc zero-le) workers finished))
+
+    pooled_ranges : (extra k d : ℕ) → zero < g → Reports extra zero d →
+      ((i : ℕ) → i < Calls → Trace (chunks Calls one) (i / one) (suc extra) k (suc d) (phases i)) →
+      Schedules rangesBody freshBody pooledBody × MapRanges xs f observed
+    pooled_ranges extra k d pos reports traces =
+      (scheduler_code, ranges_result pos
+        (pooled_init callback phases Calls one extra k d (suc-le-suc zero-le) reports traces).2)

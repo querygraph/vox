@@ -183,6 +183,8 @@ def replay(backend, jobs):
             import schedules
             exploration = schedules.check(p)
             print("Schedule exploration", exploration, flush=True)
+        if "Histogram" in contract.fragments and p["limit"] < 256:
+            raise ValueError("target cannot allocate 256 histogram bins")
         result = antt(root, source, jobs, contract)
         if "mailboxProbe" in contract.requires:
             result["probe"] = capture["mailboxProbe"]

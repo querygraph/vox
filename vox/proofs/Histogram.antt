@@ -1,0 +1,55 @@
+from std.List use length
+
+-- The first five sites describe the private callback. The remaining
+-- sites describe the caller. The contract of the functor parameter is
+-- the only connection between them.
+data CountOp : Type 0 where
+  zeroPrivate : CountOp
+  visitBytes : CountOp
+  readByte : CountOp
+  incBin : CountOp
+  handOff : CountOp
+  awaitParts : CountOp
+  zeroOutput : CountOp
+  foldParts : CountOp
+  eachKey : CountOp
+  addBin : CountOp
+  publishBins : CountOp
+
+abbrev countBody : List CountOp
+countBody = @HISTOGRAM@
+
+data HistogramCode : List CountOp → Type 0 where
+  privateThenReduce : HistogramCode
+    (zeroPrivate ∷ visitBytes ∷ readByte ∷ incBin ∷ handOff ∷ awaitParts ∷
+     zeroOutput ∷ foldParts ∷ eachKey ∷ addBin ∷ publishBins ∷ [])
+
+histogram_code : HistogramCode countBody
+histogram_code = privateThenReduce
+
+mod _ {E : Type 0} where
+  abbrev partial : List ByteKey → Outcome Table E
+  partial xs = value (scan zeros xs)
+
+  abbrev finish : Option (Outcome (List Table) E) → Option (Outcome Table E)
+  finish none = none
+  finish (some (raised e)) = some (raised e)
+  finish (some (value tables)) = some (value (reduce zeros tables))
+
+  totals : (bs : List (List ByteKey)) →
+    gather (map partial bs) ≡ value (map (scan zeros) bs)
+  totals [] = refl
+  totals (xs ∷ rest) = ap (prepend (scan zeros xs)) (totals rest)
+
+  -- Every legal instantiation has this theorem, with the same proof.
+  -- The premises bound the input and the two constant-size allocations.
+  histogram_ok : (m a : ℕ) (xs : List ByteKey) (out : Option (Outcome (List Table) E)) →
+    width ≤ a → a ≤ m → length xs ≤ a → (law : MapRanges xs partial out) →
+    HistogramCode countBody × (width ≤ m) × CanReduce m zeros law.0 ×
+    (finish out ≡ some (value (frequency xs)))
+  histogram_ok m a xs out fits am na law =
+    let bs = law.0 in
+    let safe = checked_reduce m bs (le_trans (le_of_eq (ap length law.1)) (le_trans na am)) in
+    (histogram_code, le_trans fits am, safe.0,
+     ap finish (law.2 ∙ ap some (totals bs))
+     ∙ ap (λ t. some (value t)) (safe.1 ∙ ap frequency law.1))

@@ -60,8 +60,25 @@ reader = Contract(
         "buffers and per-index scratch are fresh, releasing a batch clears its records",
         "stateful consumer with deterministic transitions, no reentry, positive jobs",
         "string and scratch sizes fit the target, no allocation failure"))
+histogram = Contract(
+    "Aurox.Scheduler.S and Aurox.Histogram.Make over immutable byte strings",
+    pool.claims + ("partition", "scheduler_code", "ranges_safe", "inline_ranges",
+                   "fresh_ranges", "pooled_ranges", "write_bin", "other_bin", "frequency_bound",
+                   "private_bins", "checked_reduce", "histogram_code", "histogram_ok"),
+    pool.requires + ("aurox", "histogramProbe"),
+    pool.fragments + ("Ranges", "Bins", "Reduction", "Histogram", "Partition", "Adapters"),
+    pool.assumptions + (
+        "immutable string, 256 bins fit, length at most Sys.max_array_length, positive jobs and grain",
+        "Char.code represents exactly one byte, standard array, string and iarray operations",
+        "fresh allocations, private scratch, ownership transferred at return, one coordinator",
+        "typed range loops visit the specified keys once and module aliases preserve bindings"))
+applications = Contract(
+    "Parallel, string reader and Aurox scheduler and histogram",
+    *(tuple(dict.fromkeys(left + right)) for left, right in (
+        (reader.claims, histogram.claims), (reader.requires, histogram.requires),
+        (reader.fragments, histogram.fragments), (reader.assumptions, histogram.assumptions))))
 CONTRACTS = {"antt": arithmetic, "slots": slots, "init": init, "mailbox": mailbox,
-             "pool": pool, "reader": reader}
+             "pool": pool, "reader": reader, "histogram": histogram, "applications": applications}
 
 
 def negative_programs(contract, source):
@@ -71,6 +88,10 @@ def negative_programs(contract, source):
         edits.append(("pool_code", "waitZero ∷ endBatch", "endBatch ∷ waitZero"))
     if "Reader" in contract.fragments:
         edits.append(("reader_code", "flushInline ∷ publishPending", "publishPending ∷ flushInline"))
+    if "Adapters" in contract.fragments:
+        edits.append(("scheduler_code", "rangeOf ∷ visitRange", "visitRange ∷ rangeOf"))
+    if "Histogram" in contract.fragments:
+        edits.append(("histogram_code", "awaitParts ∷ zeroOutput", "zeroOutput ∷ awaitParts"))
     for claim, before, after in edits:
         if before.encode() not in source:
             raise ValueError("missing negative program for " + claim)

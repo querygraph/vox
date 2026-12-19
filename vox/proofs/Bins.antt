@@ -1,0 +1,83 @@
+from std.List use length
+from std.Nat use Fin, ℕ_discrete, add_assoc
+from std.Logic use ite, if_pos, if_neg
+from std.Path use fun_ext
+
+-- Char.code lies in [0,256). A table is observed at each of its 256
+-- valid indices. The only mutation is the single-cell update below.
+abbrev sixteen : ℕ
+sixteen = twiceNat (twiceNat (twiceNat (twiceNat one)))
+abbrev width : ℕ
+width = twiceNat (twiceNat (twiceNat (twiceNat sixteen)))
+abbrev ByteKey : Type 0
+ByteKey = Fin width
+abbrev Table : Type 0
+Table = ByteKey → ℕ
+
+abbrev zeros : Table
+zeros k = zero
+
+abbrev hit : ByteKey → ByteKey → ℕ
+hit x k = ite (ℕ_discrete x.0 k.0) one zero
+
+hit_bound : (x k : ByteKey) → hit x k ≤ one
+hit_bound x k = bound (ℕ_discrete x.0 k.0)
+  where
+    bound : (d : Dec (x.0 ≡ k.0)) → ite d one zero ≤ one
+    bound (yes p) = le_refl one
+    bound (no p) = zero-le
+
+abbrev increment : Table → ByteKey → Table
+increment t x k = t k + hit x k
+
+write_bin : (t : Table) (x : ByteKey) → increment t x x ≡ suc (t x)
+write_bin t x = ap (λ d. t x + d) (if_pos (ℕ_discrete x.0 x.0) refl one zero)
+
+other_bin : (t : Table) (x k : ByteKey) → x.0 ≢ k.0 → increment t x k ≡ t k
+other_bin t x k neq = ap (λ d. t k + d) (if_neg (ℕ_discrete x.0 k.0) neq one zero)
+
+-- The mathematical specification, independent of partitioning.
+abbrev frequency : List ByteKey → Table
+frequency [] k = zero
+frequency (x ∷ xs) k = hit x k + frequency xs k
+
+frequency_bound : (xs : List ByteKey) (k : ByteKey) → frequency xs k ≤ length xs
+frequency_bound [] k = zero-le
+frequency_bound (x ∷ xs) k =
+  le_trans (add-le-add (hit_bound x k) (frequency_bound xs k)) (le_of_eq (add_comm one (length xs)))
+
+frequency_append : (xs ys : List ByteKey) (k : ByteKey) →
+  frequency (xs ++ ys) k ≡ frequency xs k + frequency ys k
+frequency_append [] ys k = sym (zero-add (frequency ys k))
+frequency_append (x ∷ xs) ys k =
+  ap (λ d. hit x k + d) (frequency_append xs ys k)
+  ∙ sym (add_assoc (hit x k) (frequency xs k) (frequency ys k))
+
+abbrev scan : Table → List ByteKey → Table
+scan t [] = t
+scan t (x ∷ xs) = scan (increment t x) xs
+
+-- The only executed addition at each step must fit the target.
+abbrev CanScan : ℕ → Table → List ByteKey → Type 0
+CanScan m t [] = zero ≤ m
+CanScan m t (x ∷ xs) = (suc (t x) ≤ m) × CanScan m (increment t x) xs
+
+scan_count : (t : Table) (xs : List ByteKey) (k : ByteKey) →
+  scan t xs k ≡ t k + frequency xs k
+scan_count t [] k = refl
+scan_count t (x ∷ xs) k = scan_count (increment t x) xs k ∙ add_assoc (t k) (hit x k) (frequency xs k)
+
+scan_safe : (m : ℕ) (t : Table) (xs : List ByteKey) →
+  ((k : ByteKey) → t k + length xs ≤ m) → CanScan m t xs
+scan_safe m t [] h = zero-le
+scan_safe m t (x ∷ xs) h =
+  (le_trans (suc-le-suc (le-add_right (t x) (length xs))) (h x),
+   scan_safe m (increment t x) xs λ k.
+     le_trans (add-le-add (add-le-add (le_refl (t k)) (hit_bound x k)) (le_refl (length xs)))
+       (le_trans (le_of_eq (suc-add (t k) (length xs))) (h k)))
+
+private_bins : (m : ℕ) (xs : List ByteKey) → length xs ≤ m →
+  CanScan m zeros xs × (scan zeros xs ≡ frequency xs)
+private_bins m xs h =
+  (scan_safe m zeros xs (λ k. le_trans (le_of_eq (zero-add _)) h),
+   fun_ext (λ k. scan_count zeros xs k ∙ zero-add _))

@@ -35,8 +35,15 @@ and the connection to the unchanged initializer theorem.
 The string reader handles the custom flush-before-work dispatcher,
 rotating storage, stateful consumption and the first record error under
 the explicit decoder and runtime assumptions. Native tests passed too.
-Next build the separate Aurox histogram, reuse a modular scheduling
-contract and package the developer and release gates.
+
+**V4 status.** The [Aurox histogram](aurox/README.md) builds and
+installs as a separate Dune package. The compiled signature, two
+implementations and both functor applications passed the native check.
+The client proof uses only the range-map contract. The combined gate
+passed 54 claims with both AnTT kernels, 216 histogram comparisons,
+16 new negative cases and the stock Lean replay. Next harden evidence
+publication, provide Dune and editor diagnostics, finish the controlled
+comparison and publish the paired measurements and replayable release.
 
 **Continuing LeanOx goal.** Implement all of Lean in OxCaml, close to
 slean on one thread and faster on many. Preserve Lean interoperability,

@@ -1,0 +1,59 @@
+from std.List use take, drop, length, take-append-drop, drop_of_length-le
+from std.Nat use zero-mul, lt-div-mul-add
+
+-- Endpoints in this file are mathematical. For machine evaluation we
+-- additionally prove range_ok for every index in the tabulation.
+all_bytes : (n g : ℕ) → zero < g → n ≤ chunks n g * g
+all_bytes zero g pos = zero-le
+all_bytes (suc n) g pos =
+  le_trans (lt-div-mul-add {a = n} pos) (le_of_eq (sym (suc-mul (n / g) g)))
+
+mod _ {X : Type 0} where
+  clamp_drop : (i : ℕ) (xs : List X) → drop (min (length xs) i) xs ≡ drop i xs
+  clamp_drop zero [] = refl
+  clamp_drop zero (x ∷ xs) = refl
+  clamp_drop (suc i) [] = refl
+  clamp_drop (suc i) (x ∷ xs) = clamp_drop i xs
+
+  drop_twice : (i j : ℕ) (xs : List X) → drop j (drop i xs) ≡ drop (i + j) xs
+  drop_twice zero j xs = ap (λ k. drop k xs) (sym (zero-add j))
+  drop_twice (suc i) zero [] = refl
+  drop_twice (suc i) (suc j) [] = refl
+  drop_twice (suc i) j (x ∷ xs) =
+    drop_twice i j xs ∙ ap (λ k. drop k (x ∷ xs)) (sym (suc-add i j))
+
+  abbrev slice : List X → ℕ → ℕ → List X
+  slice xs lo hi = take (hi - lo) (drop lo xs)
+
+  cut : (xs : List X) (lo hi : ℕ) → lo ≤ hi →
+    slice xs lo hi ++ drop hi xs ≡ drop lo xs
+  cut xs lo hi h =
+    let d = drop_twice lo (hi - lo) xs ∙ ap (λ k. drop k xs) (add-sub_of_le h) in
+    ap (λ tail. slice xs lo hi ++ tail) (sym d) ∙ take-append-drop (hi - lo) (drop lo xs)
+
+  mod _ (xs : List X) (g : ℕ) where
+    abbrev piece : ℕ → List X
+    piece i = slice xs (i * g) (stop (length xs) g (i * g))
+
+    abbrev pieces : ℕ → ℕ → List (List X)
+    pieces i zero = []
+    pieces i (suc len) = piece i ∷ pieces (suc i) len
+
+    rest_ok : (i len : ℕ) → zero < g → i + len ≡ chunks (length xs) g →
+      flatten (pieces i len) ≡ drop (i * g) xs
+    unfolding flatten
+    rest_ok i zero pos h =
+      sym (drop_of_length-le xs
+        (le_trans (all_bytes (length xs) g pos) (le_of_eq (ap (λ k. k * g) (sym h)))))
+    rest_ok i (suc len) pos h =
+      let n = length xs in
+      let inside = live n g i (le_trans (suc-le-suc (le-add_right i len)) (le_of_eq h)) in
+      let hi = stop n g (i * g) in
+      let next = ap (λ k. drop k xs) (clipped n g i (le_of_lt inside))
+                 ∙ clamp_drop (suc i * g) xs in
+      let tail = rest_ok (suc i) len pos (suc-add i len ∙ h) ∙ sym next in
+      ap (λ ys. piece i ++ ys) tail ∙ cut xs (i * g) hi (le-add_right (i * g) _)
+
+    partition : zero < g → flatten (pieces zero (chunks (length xs) g)) ≡ xs
+    partition pos = rest_ok zero (chunks (length xs) g) pos (zero-add _)
+                    ∙ ap (λ k. drop k xs) (zero-mul g)

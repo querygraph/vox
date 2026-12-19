@@ -216,6 +216,43 @@ consumer's internal invariants, channel I/O or asynchronous exceptions.
 The replay also runs [the native integration suite](test/reader_test.ml)
 against the very same release build.
 
+### Aurox histogram
+
+[Aurox](aurox/) builds independently. It compiles the same scheduler
+source under a different unit name. Capture compares both source files,
+their resolved arithmetic, worker and pool operations, target and spans.
+Only unit-specific UIDs can differ. The private scheduler is linked
+into Aurox and has no dependency on the LeanOx library.
+
+[The module reader](vox/aurox.ml) checks the public and implementation
+forms of `Scheduler.S`, import digests, direct ascriptions, the functor
+parameter and both applications. Its one implicit coercion is the
+compiler's alias of a scheduler argument to the same resolved path.
+The callback allocates inside the call, reads only the shared input
+and its own table and hands that table to the caller exactly once.
+The coordinator allocates a different result after the map returns.
+
+[MapRanges](vox/proofs/Ranges.antt) states what the caller sees. Some
+ordered family of slices flattens to the original input. The result is
+the sequential gather of the callback on those slices, including first
+exception behavior. [Partition](vox/proofs/Partition.antt) proves this
+concatenation for the half-open ranges using take and drop. The
+[adapters](vox/proofs/Adapters.antt) prove the same contract for the
+direct, fresh and pooled paths using the initializer results.
+
+[Histogram](vox/proofs/Histogram.antt) uses the public contract without
+any scheduler-specific premise. [Bins](vox/proofs/Bins.antt) models a
+table by its values at 256 finite indices. One update increments the
+selected cell, preserves all other cells and fits the machine bound.
+[Reduction](vox/proofs/Reduction.antt) checks each intermediate addition
+and proves equality to the frequency of each byte in the complete input,
+even when every byte has the same value. The grain and requested domain
+count must be positive. We require space for 256 bins, input length at
+most the array limit, successful allocations, terminating callbacks and
+the scheduler assumptions above. Standard string, character and array
+operations, the typed translation of loops and ownership, the compiler
+and runtime remain trusted. File I/O and the CLI are outside the claim.
+
 ## Parallelism
 
 1. Native lexing identifies commands. Parsing uses a bounded set of domains. A syntactic dependency walk assigns each command a rank above every earlier declaration it references. Shadowed names can impose unnecessary ordering. Each layer elaborates against an immutable environment, then the coordinator publishes the new declarations. Each command has a disjoint sequence of term ids. The checker still enforces source visibility.

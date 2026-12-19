@@ -205,10 +205,11 @@ let catch body handler ctx e = match e.exp_desc with
       handler (bind "exception" ctx c_lhs) c_rhs
   | _ -> fail e.exp_loc "expected catch-all handler"
 
-let core_path name =
-  let base = Path.Pident (Ident.create_persistent "Leanox_core") in
+let module_path unit_name name =
+  let base = Path.Pident (Ident.create_persistent unit_name) in
   List.fold_left (fun p field -> Path.Pdot (p,field)) base (String.split_on_char '.' name)
 
+let core_path = module_path "Leanox_core"
 let core name = global (core_path name)
 
 let init ~pool ~jobs ~grain ~length callback =

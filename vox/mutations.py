@@ -4,7 +4,7 @@ import subprocess
 
 import model
 from capture import SOURCE, TOOLS, build, edit
-from units import CLIENT, PARALLEL, STREAM
+from units import CLIENT, HISTOGRAM, PARALLEL, SCHEDULER, STREAM
 
 
 def check(root, original, maximum):
@@ -120,4 +120,36 @@ def reader(root, data):
         "noSwap": reject("loop spare active", "loop active spare", "swapBanks"),
         "oneBank": reject("loop (batch ()) (batch ())", "let a = batch () in loop a a", "distinctBanks"),
         "forgotTail": reject("then flush () else", "then () else", "drainLast"),
+    }
+
+
+def histogram(root, data):
+    def schedule(before, after, error):
+        return SCHEDULER.reject(root, "scheduler", data["aurox"]["scheduler"],
+                                [(before, after)], error)
+
+    def count(before, after, error):
+        return HISTOGRAM.reject(root, "histogram", data["aurox"]["client"],
+                                [(before, after)], error)
+
+    return {
+        "grain": schedule("~grain:1 count", "~grain:2 count", "mapIndices"),
+        "range": schedule("~grain length k", "~grain length 0", "rangeOf"),
+        "swap": schedule("f lo hi)", "f hi lo)", "visitRange"),
+        "pool": schedule("map ~pool ~jobs", "map ~jobs", "usePool"),
+        "skip": schedule("f = map ~jobs ~grain length f", "f = [::]", "useFresh"),
+        "private": count("let bins = Array.make 256 0", "let bins = Array.make 255 0", "zeroPrivate"),
+        "leak": count("      bins in", "      at_exit (fun () -> ignore bins); bins in",
+                      "handOff"),
+        "bound": count("hi - 1", "hi", "visitBytes"),
+        "index": count("input.[i]", "input.[lo]", "readByte"),
+        "key": count("bins.(key) <-", "bins.(0) <-", "incBin"),
+        "double": count("bins.(key) + 1", "bins.(key) + 2", "incBin"),
+        "length": count("String.length input", "String.length input - 1", "awaitParts"),
+        "alias": count("let result = Array.make 256 0", "let result = Iarray.get parts 0",
+                       "zeroOutput"),
+        "last": count("to 255", "to 254", "eachKey"),
+        "merge": count(" + bins.(key)", " + result.(key)", "addBin"),
+        "wrongAdapter": count("Make (Scheduler.Pooled)", "Make (Scheduler.Fresh)",
+                              "expected Make(Scheduler.Pooled)"),
     }

@@ -31,4 +31,9 @@ def protocols(capture):
     if "reader" in capture:
         for section in ("copy", "source", "decoder", "driver"):
             programs[section] = sites("Reader", "ReadOp", capture["reader"]["stream"][section])
+    if "aurox" in capture:
+        app = capture["aurox"]
+        for section in ("ranges", "fresh", "pooled"):
+            programs[section] = sites("Adapters", "ScheduleOp", app["scheduler"]["scheduler"][section])
+        programs["histogram"] = sites("Histogram", "CountOp", app["client"]["histogram"])
     return programs

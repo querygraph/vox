@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 import time
 
-from units import CLIENT, PARALLEL, STREAM, replace_once
+from units import CLIENT, PARALLEL, STREAM, capture_app, replace_once
 
 OUT = Path("_build/verified_oxcaml")
 SOURCE = PARALLEL.source
@@ -35,6 +35,8 @@ def publish(path, value):
 
 def inputs():
     paths = [Path("test/reader_test.ml"), Path("dune-project"), Path("lean-toolchain"), Path("proofs/Scheduler.lean"),
+             *(p for p in Path("aurox").iterdir() if p.is_file() and
+               (p.name in ("dune", "dune-project") or p.suffix in {".ml", ".mli"})),
              *(p for p in TOOLS.iterdir() if p.is_file() and
                (p.name == "dune" or p.suffix in {".ml", ".py", ".in", ".sh"})),
              *(TOOLS / "proofs").glob("*.antt"),
@@ -42,7 +44,7 @@ def inputs():
     return {path: path.read_bytes() for path in paths}
 
 
-def build(root, *, tools=False, reader=False):
+def build(root, *, tools=False, reader=False, histogram=False):
     # Dune normally writes only a bytecode .cmt. Require the native sibling
     # produced by this invocation, never a previously cached side output.
     tree = root / "_build/default"
@@ -51,6 +53,8 @@ def build(root, *, tools=False, reader=False):
     targets = ["lib/leanox_core.cmxa", "vox/probe.exe"]
     if reader:
         targets.append("vox/reader_test.exe")
+    if histogram:
+        targets.extend(["aurox/histogram_test.exe", "aurox/frequencies.exe"])
     if tools:
         targets.append("vox/inspect.exe")
     subprocess.run(["dune", "build", "--root", ".", "--profile=release", "--cache=disabled",
@@ -59,7 +63,7 @@ def build(root, *, tools=False, reader=False):
     return cmt
 
 
-def capture(root, *, slots=False, pool=False, reader=False):
+def capture(root, *, slots=False, pool=False, reader=False, histogram=False):
     tree = root / "_build/default"
     data, files = PARALLEL.capture(root, "worker" if slots else "parallel")
     worker = data.pop("worker")
@@ -73,6 +77,9 @@ def capture(root, *, slots=False, pool=False, reader=False):
     if reader:
         data["reader"], artifacts = STREAM.capture(root, "stream")
         files.extend([*artifacts, TOOLS / "reader_test.exe"])
+    if histogram:
+        data["aurox"], artifacts = capture_app(root, data)
+        files.extend(artifacts)
     files.extend([TOOLS / "probe.exe", TOOLS / "inspect.exe"])
     data["artifacts"] = {str(p): digest((tree / p).read_bytes()) for p in files}
     data["programId"] = identity({key: data[key] for key in
@@ -93,8 +100,9 @@ def main():
     parser.add_argument("--mailbox", action="store_true")
     parser.add_argument("--pool", action="store_true")
     parser.add_argument("--reader", action="store_true")
+    parser.add_argument("--histogram", action="store_true")
     args = parser.parse_args()
-    if args.reader:
+    if args.reader or args.histogram:
         args.pool = True
     if args.pool:
         args.mailbox = args.slots = True
@@ -108,8 +116,8 @@ def main():
             (root / path).parent.mkdir(parents=True, exist_ok=True)
             (root / path).write_bytes(content)
         start = time.monotonic()
-        cmt = build(root, tools=True, reader=args.reader)
-        data = capture(root, slots=args.slots, pool=args.pool, reader=args.reader)
+        cmt = build(root, tools=True, reader=args.reader, histogram=args.histogram)
+        data = capture(root, slots=args.slots, pool=args.pool, reader=args.reader, histogram=args.histogram)
         elapsed = time.monotonic() - start
         probe = root / "_build/default/vox/probe.exe"
         data["probe"] = json.loads(subprocess.check_output([probe]))
@@ -124,6 +132,11 @@ def main():
             subprocess.run([probe.with_name("reader_test.exe")], check=True, timeout=120)
             data["readerProbe"] = {"passed": True, "capacity": data["slotProbe"][0]["capacity"]}
             print("Reader suite passed", flush=True)
+        if args.histogram:
+            app = root / "_build/default/aurox/histogram_test.exe"
+            tests = subprocess.check_output([app], text=True, timeout=120).strip()
+            print(tests, flush=True)
+            data["histogramProbe"] = tests
         compiler = Path(shutil.which("ocamlopt.opt"))
         data["compiler"] = dict(version=subprocess.check_output(
             [compiler, "-version"], text=True).strip(),
@@ -151,6 +164,8 @@ def main():
             pool_tests = mutations.pool(root, data)
         if args.reader:
             reader_tests = mutations.reader(root, data)
+        if args.histogram:
+            app_tests = mutations.histogram(root, data)
         retyped = time.monotonic() - start
         old = root / "old.cmt"
         shutil.copyfile(cmt, old)
@@ -179,6 +194,8 @@ def main():
             data["tests"]["pool"] = pool_tests
         if args.reader:
             data["tests"]["reader"] = reader_tests
+        if args.histogram:
+            data["tests"]["histogram"] = app_tests
         data["measurements"] = samples
         publish(OUT / "capture.json", data)
         if args.model:

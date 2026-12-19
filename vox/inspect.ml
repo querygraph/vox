@@ -86,27 +86,42 @@ let annotation unit_name path source file =
   if info.cmt_sourcefile <> Some path ||
      info.cmt_source_digest <> Some (Digest.file source)
   then failwith ("stale or mismatched source for " ^ unit_name);
-  match info.cmt_annots with
-  | Implementation s -> info,s
-  | _ -> failwith "expected complete implementation"
+  info
+
+let interface source file =
+  let info = annotation "Aurox__Scheduler" "aurox/scheduler.mli" source file in
+  match info.cmt_annots,info.cmt_interface_digest with
+  | Interface s,Some crc ->
+      Aurox.interface s;
+      `String (Digest.to_hex crc)
+  | _ -> failwith "expected complete scheduler interface"
 
 let inspect kind source file =
   let unit_name,path = match kind with
     | "parallel" | "worker" | "pool" -> "Leanox_core__Parallel","lib/parallel.ml"
     | "stream" -> "Leanox_core__Record_stream","lib/record_stream.ml"
+    | "aurox" -> "Aurox__Parallel","aurox/parallel.ml"
+    | "scheduler" -> "Aurox__Scheduler","aurox/scheduler.ml"
+    | "histogram" -> "Aurox__Histogram","aurox/histogram.ml"
     | "client" -> "Dune__exe__Probe","vox/probe.ml"
     | _ -> failwith ("unknown contract " ^ kind) in
-  let info,structure = annotation unit_name path source file in
+  let info = annotation unit_name path source file in
+  let structure = match info.cmt_annots with
+    | Implementation s -> s
+    | _ -> failwith "expected complete implementation" in
   let import x =
     Compilation_unit.Name.to_string (Import_info.name x),
     (match Import_info.crc x with Some s -> `String (Digest.to_hex s) | None -> `Null) in
   let fields = match kind with
-    | "parallel" | "worker" ->
-        let worker = if kind = "worker" then Worker.inspect structure else `Null in
+    | "parallel" | "worker" | "aurox" ->
+        let worker = if kind = "parallel" then `Null else Worker.inspect structure in
+        (if kind = "aurox" then ["pool",Pool.inspect structure] else []) @
         ["worker",worker;
          "definitions",`List (List.map (definition structure) ["chunks";"range"])]
     | "pool" -> ["pool",Pool.inspect structure]
     | "stream" -> ["stream",Stream.inspect structure]
+    | "scheduler" -> ["scheduler",Aurox.scheduler structure]
+    | "histogram" -> ["histogram",Aurox.histogram structure]
     | "client" -> ["caller",Client.inspect structure]
     | _ -> assert false in
   `Assoc (["unit",`String unit_name;
@@ -116,6 +131,7 @@ let inspect kind source file =
 
 let () =
   try match Array.to_list Sys.argv with
+    | [_;"signature";src;cmt] -> Yojson.Safe.to_channel stdout (interface src cmt)
     | [_;kind;src;cmt] -> Yojson.Safe.to_channel stdout (inspect kind src cmt)
     | _ -> failwith "expected contract, source and annotation"
   with Failure msg -> prerr_endline msg;exit 1

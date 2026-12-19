@@ -41,7 +41,7 @@ class Unit:
                 or args[args.index("-o") + 1] != str(self.file(".cmx"))
                 or args[args.index("-impl") + 1] != str(self.source)
                 or "-stop-after" in args
-                or self.source.parent == Path("lib") and "-O3" not in args):
+                or self.source.parent in (Path("lib"), Path("aurox")) and "-O3" not in args):
             raise ValueError(f"expected release native invocation for {self.source}")
         tree = root / "_build/default"
         if (tree / self.source).read_bytes() != (root / self.source).read_bytes():
@@ -95,3 +95,49 @@ def core(name):
 PARALLEL = core("Parallel")
 STREAM = core("Record_stream")
 CLIENT = Unit(Path("vox/probe.ml"), Path("vox/.probe.eobjs/native/dune__exe__Probe"))
+
+
+def aurox(name):
+    return Unit(Path("aurox") / (name.lower() + ".ml"),
+                Path("aurox/.aurox.objs/native") / ("aurox__" + name))
+
+
+APP_PARALLEL = aurox("Parallel")
+SCHEDULER = aurox("Scheduler")
+HISTOGRAM = aurox("Histogram")
+SIGNATURE = Unit(Path("aurox/scheduler.mli"), Path("aurox/.aurox.objs/byte/aurox__Scheduler"))
+
+
+def same_program(value):
+    # Identical source, separately resolved symbols. The units have
+    # different UIDs. Keep spans, operations and the lexical environments.
+    if isinstance(value, dict):
+        return {k: same_program(v) for k, v in value.items() if k != "uid"}
+    if isinstance(value, list):
+        return list(map(same_program, value))
+    return value
+
+
+def capture_app(root, core):
+    if (root / APP_PARALLEL.source).read_bytes() != (root / PARALLEL.source).read_bytes():
+        raise ValueError("Aurox requires the same parallel implementation")
+    tree = root / "_build/default"
+    cmti = SIGNATURE.file(".cmti")
+    interface = SIGNATURE.inspect(root, "signature", annotation=tree / cmti)
+    parallel, a = APP_PARALLEL.capture(root, "aurox")
+    scheduler, b = SCHEDULER.capture(root, "scheduler")
+    client, c = HISTOGRAM.capture(root, "histogram")
+    for base, user in ((parallel, scheduler), (scheduler, client)):
+        name = base["unit"]
+        if (not base["imports"].get(name) or base["imports"][name] != user["imports"].get(name)
+                or base["imports"]["Aurox"] != user["imports"]["Aurox"]):
+            raise ValueError(f"inconsistent imported interface for {name}")
+    if interface != scheduler["imports"][scheduler["unit"]]:
+        raise ValueError("wrong Scheduler.S interface")
+    for key in ["definitions", "pool", "worker", "intBits", "arrayLimit"]:
+        original = core["slots"] if key == "worker" else core
+        if same_program(original[key]) != same_program(parallel[key]):
+            raise ValueError(f"cannot reuse {key} on a different scheduler")
+    app = dict(interface=interface, parallel=parallel, scheduler=scheduler, client=client)
+    return app, [*a, *b, *c, SIGNATURE.source, cmti, Path("aurox/histogram_test.exe"),
+                 Path("aurox/frequencies.exe"), Path("aurox/aurox.cmxa")]

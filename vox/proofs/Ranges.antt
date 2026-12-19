@@ -1,0 +1,9 @@
+from std.List use flatten, map
+
+-- The public contract of Scheduler.S. A client sees disjoint consecutive
+-- slices, a single immutable input and the observation of a sequential
+-- evaluation, including the earliest exception. No worker state occurs.
+abbrev MapRanges : {X A E : Type 0} → List X → (List X → Outcome A E) →
+  Option (Outcome (List A) E) → Type 0
+MapRanges {X} xs f out = (parts : List (List X)) × (flatten parts ≡ xs) ×
+                     (out ≡ some (gather (map f parts)))

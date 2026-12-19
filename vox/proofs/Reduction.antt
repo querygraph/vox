@@ -1,0 +1,57 @@
+from std.List use length-append
+from std.Nat use le-add_left
+
+-- Each iteration reads one finished private table. The key loop writes
+-- every result cell once. The operands below are the old value of that
+-- cell and the corresponding cell of the current private table.
+abbrev combine : Table → Table → Table
+combine t u k = t k + u k
+
+abbrev reduce : Table → List Table → Table
+reduce t [] = t
+reduce t (u ∷ us) = reduce (combine t u) us
+
+abbrev CanReduce : ℕ → Table → List (List ByteKey) → Type 0
+CanReduce m t [] = zero ≤ m
+CanReduce m t (xs ∷ rest) =
+  CanScan m zeros xs ×
+  ((k : ByteKey) → t k + scan zeros xs k ≤ m) ×
+  CanReduce m (combine t (scan zeros xs)) rest
+
+partial_bound : (xs : List ByteKey) (k : ByteKey) → scan zeros xs k ≤ length xs
+partial_bound xs k =
+  le_trans (le_of_eq (scan_count zeros xs k ∙ zero-add _)) (frequency_bound xs k)
+
+reduce_safe : (m : ℕ) (t : Table) (bs : List (List ByteKey)) →
+  ((k : ByteKey) → t k + length (flatten bs) ≤ m) → CanReduce m t bs
+unfolding flatten
+reduce_safe m t [] h = zero-le
+reduce_safe m t (xs ∷ rest) h =
+  let n = length xs in
+  let r = length (flatten rest) in
+  let bound = λ (k : ByteKey).
+    le_trans (le_of_eq (add_assoc (t k) n r
+             ∙ ap (λ a. t k + a) (sym (length-append xs (flatten rest))))) (h k) in
+  let first = λ (k : ByteKey). le_trans (le-add_right (t k + n) r) (bound k) in
+  let safe = λ (k : ByteKey). add-le-add (le_refl (t k)) (partial_bound xs k) in
+  let k0 : ByteKey = (zero, suc-le-suc zero-le) in
+  ((private_bins m xs (le_trans (le-add_left n (t k0)) (first k0))).0,
+   λ k. le_trans (safe k) (first k),
+   reduce_safe m (combine t (scan zeros xs)) rest λ k.
+     le_trans (add-le-add (safe k) (le_refl r)) (bound k))
+
+reduce_count : (t : Table) (bs : List (List ByteKey)) (k : ByteKey) →
+  reduce t (map (scan zeros) bs) k ≡ t k + frequency (flatten bs) k
+unfolding flatten
+reduce_count t [] k = refl
+reduce_count t (xs ∷ rest) k =
+  reduce_count (combine t (scan zeros xs)) rest k
+  ∙ add_assoc (t k) (scan zeros xs k) (frequency (flatten rest) k)
+  ∙ ap (λ n. t k + (n + frequency (flatten rest) k)) (scan_count zeros xs k ∙ zero-add _)
+  ∙ ap (λ n. t k + n) (sym (frequency_append xs (flatten rest) k))
+
+checked_reduce : (m : ℕ) (bs : List (List ByteKey)) → length (flatten bs) ≤ m →
+  CanReduce m zeros bs × (reduce zeros (map (scan zeros) bs) ≡ frequency (flatten bs))
+checked_reduce m bs h =
+  (reduce_safe m zeros bs (λ k. le_trans (le_of_eq (zero-add _)) h),
+   fun_ext (λ k. reduce_count zeros bs k ∙ zero-add _))
