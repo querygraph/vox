@@ -512,6 +512,10 @@ vox-guide: vox-package
 	opam exec --switch=$(SWITCH) -- python3 -B examples/vox/check.py --install $(VOX_PACKAGE)
 	python3 -B docs/book/prepare.py
 
+.PHONY: vox-release
+vox-release: vox-guide
+	PYTHONPATH=vox opam exec --switch=$(SWITCH) -- python3 -B tools/vox_release.py -j $(JOBS)
+
 .PHONY: vox-bench vox-bench-apps
 VOX_RUNS ?= 16
 vox-bench vox-bench-apps:

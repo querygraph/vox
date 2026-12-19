@@ -26,6 +26,7 @@
  (alias aurox)
  (deps
   (sandbox always)
+  (env_var LEANOX_MAX_DOMAINS)
   (glob_files *.ml) (glob_files *.mli) dune dune-project vox vox.json
   (env_var PATH) (env_var ANTT) (env_var ANTT_CORE) (env_var ANTT_BIN)
   (env_var ANTT_CONTAINER) (env_var RATTLE))

@@ -165,6 +165,22 @@ on disk. File hashes establish local consistency. To evaluate a report
 from another machine, run the clean check from the reviewed sources.
 No release trusts a prior elaboration cache.
 
+[The release check](tools/vox_release.py) repeats a fresh check and
+offline verification with one job and the requested larger budget.
+The scheduler capacity is capped by that budget and any lower local
+limit. The native probes record the capacity and number of worker
+callbacks. A parallel run with no worker calls cannot pass. The two
+runs must agree on the program, tests, counterexamples, diagnostics,
+proof tools, statements and assumptions. Elapsed times, logs and the
+different schedules stay in each run's own evidence.
+
+The script compares the bundled verifier with every input, packages
+the Aurox sources in stable order with fixed timestamps, then extracts
+the archive outside the checkout. It builds, tests and replays that
+package separately. Each standalone statement must appear verbatim in
+the full replay. Only then does it publish a release receipt beside
+the archive and replace `releases/latest.json`.
+
 ### Aurox package and command
 
 The [Guide test](examples/vox/check.py) installs the package in a fresh

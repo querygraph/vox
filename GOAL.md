@@ -60,10 +60,12 @@ to compile all three programs with a private installation, swap the
 scheduler and prepare the manuscript with the design included.
 The [runtime comparison](VOX_BENCHMARKS.md#matched-native-builds-on-the-development-mac)
 passed at 1, 8 and 36 domains with byte-identical objects and executable
-text. C++ won the application comparison. Verify the one and many
-domain release and [publish](FIRSTPAIR.md) the Guide and the Vermod
-comparison. Explore
-TypeSec's ordered disclosure decisions as a subsequent client.
+text. C++ won the first application comparison. The first
+`make vox-release JOBS=8` passed with identical observations at one
+and eight jobs, plus a clean replay of the standalone archive. Verify
+the faster histogram loop, repeat the comparisons including Rattle,
+then [publish](FIRSTPAIR.md) the Guide and the Vermod comparison.
+Explore TypeSec's ordered disclosure decisions as a subsequent client.
 
 **Continuing LeanOx goal.** Implement all of Lean in OxCaml, close to
 slean on one thread and faster on many. Preserve Lean interoperability,

@@ -535,6 +535,8 @@ integration tests exercise channels separately.
 - [x] Extend `make vox-check` to every new client and negative case.
 - [x] Add [`make vox-bench JOBS=8`](vox/bench/runtime.py) for paired
   measurements. Require matching object files and executable text.
+- [x] Run [`make vox-release JOBS=8`](tools/vox_release.py) to compare
+  one and many domains and verify the standalone archive in isolation.
 - [ ] Publish a replayable release, benchmark sources, raw samples,
   counterexamples, unsupported constructs and the remaining trusted base.
   Prioritize shrinking the typed-tree translation boundary before claiming
@@ -619,3 +621,9 @@ implementation, contracts, clients and negative cases. One and many
 domains agree on outputs and diagnostics. An independent reviewer can
 replay the evidence and name the remaining assumptions. A user ships
 ordinary OxCaml objects without a prover in the runtime.
+
+Run `make vox-release JOBS=8` on a machine with at least two available
+domains. Inspect the three evidence identifiers and the archive digest
+in `_build/verified_oxcaml/releases/latest.json`. The full runs must
+agree on their observations. The archive must reproduce every theorem
+in its smaller contract with the same type.

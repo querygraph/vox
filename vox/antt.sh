@@ -17,9 +17,9 @@ tar xf -
 mkdir smoke smoke/src
 echo '{"name":"smoke"}' >smoke/antt-project.json
 printf 'data Bit : Type 0 where\n  on : Bit\nok : Bit\nok = on\n' >smoke/src/Lib.antt
-"$antt" check --no-cache smoke/src
+"$antt" check --no-cache -j "$jobs" smoke/src
 sed -i 's/ok = on/ok = Bit/' smoke/src/Lib.antt
-if "$antt" check --no-cache smoke/src >negative 2>&1; then
+if "$antt" check --no-cache -j "$jobs" smoke/src >negative 2>&1; then
   echo 'accepted the negative control' >&2
   exit 1
 else

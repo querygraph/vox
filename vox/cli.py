@@ -3,6 +3,7 @@ import argparse
 from contextlib import redirect_stdout
 import json
 import os
+import re
 from pathlib import Path
 import sys
 import tempfile
@@ -15,7 +16,13 @@ import examples
 import evidence
 import policy
 
-VERSION = "0.1.0-dev"
+def package_version():
+    project = Path(__file__).resolve().parents[1] / "aurox" / "dune-project"
+    version, = re.findall(r"^\(version ([0-9]+\.[0-9]+\.[0-9]+)\)$", project.read_text(), re.M)
+    return version
+
+
+VERSION = package_version()
 
 
 def explain(name, profile, as_json):

@@ -82,6 +82,12 @@ stderr. Use `--timeout SECONDS` on `check` to limit a run. Optional
 does not invoke proofs. Dune may reuse an unchanged alias. Run
 `vox check` for a clean, durable result.
 
+From the checkout, `make vox-release JOBS=8` runs the Guide examples,
+compares fresh checks at one and eight jobs, and replays the standalone
+package extracted in an empty directory. It needs at least two available
+domains. Read `_build/verified_oxcaml/releases/latest.json` for the
+directory, archive digest, worker counts and three evidence identifiers.
+
 ## Editor
 
 Set the language server command to `vox lsp`, with the checkout or

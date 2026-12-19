@@ -1,6 +1,20 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Record the native comparisons and repeat the noisy cases
+## Resume · 2026-12-19 · Reproduce and verify the Aurox release archive
+
+The first make vox-release JOBS=8 passed in 6m26 on the Mac.
+Logs under _build/verified_oxcaml/release-pair.log. Receipt ee9d7735,
+full evidence 404cc92b and 4cc10ba6 with matching observations, pool
+calls 0 and 368. Standalone 45d4dd99. The archive reproduced exactly
+(fcb81497) and the packager rejected an edited source. The release
+is still private pending comparison and publication. Baseline b1ab30b.
+Rattle runtime/program in rattle-build passed with binary bea3aac3,
+16 cases matched, runtime-rattle.log and rattle-driver-export.log.
+Clean Linux switch session 63516 in vox-ox9-0nxaq3pg, guide-switch2.log.
+Next check the four-byte variant from grouped-loops.log, repeat the
+paired native measurements and make vox-release after final changes.
+
+## Checkpoint · 2026-12-19 · Record the native comparisons and repeat the noisy cases
 
 Six pairs after warmups on 2a9156b, 21 cells in 4m39, all answers
 and errors correct, five complete object and cmx pairs and program

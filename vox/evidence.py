@@ -79,6 +79,25 @@ def replay_result(root, backend, program, build, jobs):
     return d.name
 
 
+def worker_budget(capture, jobs, profile):
+    """Bind the reported worker count to the same executable and job cap."""
+    slots = capture["slotProbe"]
+    capacity, = {s["capacity"] for s in slots}
+    if not 1 <= capacity <= jobs or [s["jobs"] for s in slots] != [1, 8]:
+        raise ValueError("unexpected native capacity or initializer cases")
+    if not all(s["cases"] > 0 for s in slots):
+        raise ValueError("no initializer cases")
+    # Six batches per round, each using [0, one, extra, extra, one, extra]
+    # workers. A zero-worker run has no worker-failure observations.
+    workers = min(7, capacity - 1)
+    calls = 16 * (2 * min(workers, 1) + 3 * workers)
+    if capture["mailboxProbe"] != dict(workers=workers, calls=calls, batches=96):
+        raise ValueError("inconsistent dispatcher probe")
+    if profile == "vox" and capture["readerProbe"] != dict(capacity=capacity, passed=True):
+        raise ValueError("inconsistent reader probe")
+    return capacity
+
+
 def inspect(root, jobs, profile):
     capture = read(root / "capture.json")
     report = read(root / "model.json")
@@ -86,6 +105,7 @@ def inspect(root, jobs, profile):
     backends = PROFILES[profile]
     if not all(capture.get(k) for k in CONTRACTS[backends[-1]].requires):
         raise ValueError("missing applications")
+    worker_budget(capture, jobs, profile)
     tests = ["slots", "pool", "api", "histogram", "stale", "shadow"]
     if profile == "vox":
         tests.append("reader")
@@ -98,6 +118,8 @@ def inspect(root, jobs, profile):
     if inventory(root / "source") != capture["inputs"]:
         raise ValueError("incomplete input snapshot")
     results = {b: replay_result(root, b, program, build, jobs) for b in backends}
+    if read(root / results[backends[-1]] / "result.json")["probe"] != capture["mailboxProbe"]:
+        raise ValueError("dispatcher report does not match the native probe")
     return dict(format=FORMAT, profile=profile, buildId=build, inputsId=identity(capture["inputs"]),
                 programId=identity(program), policy=digest(policy.LOCK.read_bytes()),
                 jobs=jobs, results=results, files=inventory(root))

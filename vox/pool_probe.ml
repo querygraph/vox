@@ -11,7 +11,9 @@ let check () =
   let lock = Mutex.create () in
   let epoch = ref 0 and stale = ref false in
   let extra = min 7 (Parallel.capacity - 1) in
-  if extra < 1 then failwith "pool probe needs at least two domains";
+  (* A check capped at one domain still exercises owner failures,
+     reentry and shutdown. A release also requires real worker calls. *)
+  let one = min 1 extra in
   let saved = Parallel.with_workers (fun dispatch ->
     let batch n main_fails worker_fails =
       incr batches;
@@ -43,10 +45,10 @@ let check () =
       calls := !calls + n in
     for _ = 1 to 16 do
       batch 0 false false;
-      batch 1 false true;
+      batch one false (one > 0);
       batch extra false false;
-      batch extra true true;
-      batch 1 true false;
+      batch extra true (extra > 0);
+      batch one true false;
       batch extra false false
     done;
     let inactive () =

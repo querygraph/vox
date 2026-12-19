@@ -34,6 +34,9 @@ def run(command, cwd, env, log, timeout=None):
 def check(out, jobs, timeout=None, profile="vox"):
     if jobs < 1 or timeout is not None and timeout <= 0:
         raise ValueError("expected positive jobs and timeout")
+    capacity = min(jobs, int(os.environ.get("LEANOX_MAX_DOMAINS", jobs)))
+    if capacity < 1:
+        raise ValueError("expected a positive LEANOX_MAX_DOMAINS")
     start = time.monotonic()
     policy.reviewed()
     out = out.resolve()
@@ -45,7 +48,8 @@ def check(out, jobs, timeout=None, profile="vox"):
     print("Checking in", work, flush=True)
     tree = work / "source"
     write_snapshot(tree, inputs())
-    env = dict(os.environ, VOX_OUT=str(work), VOX_JOBS=str(jobs), LEANOX_CACHE="off")
+    env = dict(os.environ, VOX_OUT=str(work), VOX_JOBS=str(jobs), LEANOX_CACHE="off",
+               LEANOX_MAX_DOMAINS=str(capacity), LEAN_NUM_THREADS=str(jobs))
     env["VOX_CHECK_SCOPE"] = profile
     for key in ("LEANOX_IR", "LEANOX_AOT", "VOX_AUROX"):
         env.pop(key, None)

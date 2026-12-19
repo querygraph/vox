@@ -11,6 +11,7 @@ from unittest.mock import patch
 import replay
 import check
 import diagnostics
+import evidence
 import policy
 import model
 from capture import OUT
@@ -46,6 +47,18 @@ class Evidence(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "contract mismatch"):
             replay.checked_source("antt", self.program, antt.replace(
                 b"countTree (chunks n g)", b"countTree zero"))
+
+    def test_worker_budget(self):
+        def probe(n, calls):
+            return dict(slotProbe=[dict(capacity=n, jobs=j, cases=24) for j in (1, 8)],
+                        readerProbe=dict(capacity=n, passed=True),
+                        mailboxProbe=dict(workers=n-1, calls=calls, batches=96))
+        self.assertEqual(evidence.worker_budget(probe(1, 0), 1, "vox"), 1)
+        self.assertEqual(evidence.worker_budget(probe(8, 368), 8, "vox"), 8)
+        with self.assertRaisesRegex(ValueError, "native capacity"):
+            evidence.worker_budget(probe(8, 368), 1, "vox")
+        with self.assertRaisesRegex(ValueError, "dispatcher probe"):
+            evidence.worker_budget(probe(1, 1), 1, "aurox")
 
     def test_publication(self):
         init = replay.render(self.program, "init")

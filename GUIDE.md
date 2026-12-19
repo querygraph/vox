@@ -584,6 +584,23 @@ streaming reader. Set the tool paths in the environment when using
 the Dune aliases. A private checkout configuration won’t travel into
 a sandbox.
 
+### Reproduce a release
+
+On a machine with at least two available domains, run the release
+check from the repository root.
+
+```sh
+make vox-release JOBS=8
+cat _build/verified_oxcaml/releases/latest.json
+```
+
+Compare the two entries in `full`. Their `observations` values must
+match. Look at `pool.calls` to see whether workers actually ran.
+The one-job run has zero worker calls because the caller does the
+work. The larger run must have some. The third entry, `standalone`,
+records a separate check of the unpacked Aurox archive. The receipt
+also gives the archive’s SHA-256 digest.
+
 ## The boundary of a promise
 
 Return to messages 5 and 11. Our array initializer can give each
