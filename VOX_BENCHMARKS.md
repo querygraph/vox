@@ -1,5 +1,25 @@
 # Measuring Vox
 
+## What does a full TypeSec read cost?
+
+The [vault experiment](benchmarks/recall/VAULT.md) measures the
+published libraries from the caller’s side. TypeSec 1.1.0 keeps
+sequential selection as its default. Both selectors returned the
+same eight records. On 8,192 matches, the eight-domain Vox path
+used 30–38% more CPU time in the paired comparisons.
+
+In the sparse case, one read went from 3,916 KiB to 5,071 KiB
+allocated. Just creating the frozen array cost 1,152 KiB. Searching
+it took about 11 KiB, including the pool. Across seven ranking
+sizes the conversion cost 144 bytes per candidate plus 168 bytes
+on both hosts. We should measure any proposed change across this
+whole path. Reusing an old visibility decision can return a note
+that expired between requests.
+
+This experiment has four recordings of 140 batches each, with
+one allocation profile per batch. The two [collector versions](#v6-ordered-search)
+below start with a prepared array and answer a different question.
+
 ## V6 ordered search
 
 The [paired trials](benchmarks/recall/RESULTS.md) compare the

@@ -1199,6 +1199,28 @@ as well as the absence of hidden IDs. The proof begins with the
 ranking the store supplies. The choice of candidates, clocks,
 policy, capabilities and audit remain with TypeSec.
 
+### What did the agent pay for?
+
+Suppose the store finds 8,192 notes that match “espresso”. We
+want eight answers. Only one note in 64 is public. How many notes
+does the vault prepare for Vox?
+
+All 8,192. The first eight public notes are at positions 0, 64,
+128 and so on through 448. But `Typesec_vox.freeze` has already
+calculated the visibility facts for every candidate before
+`Recall.search` gets to inspect the first row.
+
+On both machines the full sequential read allocated about
+3,916 KiB. The eight-domain Vox read allocated about 5,071 KiB.
+Preparing the array alone used 1,152 KiB. Searching it took
+about 11 KiB, including a new pool. The earlier comparison
+of two collectors started with the array in hand.
+
+When you choose a backend, [measure the whole query](benchmarks/recall/VAULT.md).
+A worker pool can serve another request. The visibility facts
+for the current request depend on its space, purpose and time.
+A note can expire even when no one has changed the store.
+
 ### Start with the wrong answer
 
 Try a mistake that keeps every returned ID the same. From the Vox

@@ -9,6 +9,7 @@ import ranges
 import retest
 from results import ROOT, render
 import two_rows
+import vault_results
 from verify import read, replays
 
 
@@ -76,4 +77,8 @@ if __name__ == "__main__":
         raise ValueError("regenerate the tables with benchmarks/recall/results.py")
     if render_proofs() != (ROOT.parent / "recall/PROOFS.md").read_text():
         raise ValueError("regenerate the tables with benchmarks/recall/proof_results.py")
+    vault = (ROOT.parent / "recall/VAULT.md").read_text()
+    if any(vault.count(table) != 1 for table in vault_results.tables()):
+        raise ValueError("regenerate the tables with benchmarks/recall/vault_results.py")
+    print("Vault tables match all four recordings")
     release()

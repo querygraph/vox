@@ -2,6 +2,10 @@
 
 [Results for every case](RESULTS.md) · [Analysis and limitations](../../VOX_BENCHMARKS.md#v6-ordered-search) · [Programs and sample records](../0.3.0/)
 
+For a complete read through the public TypeSec vault, including
+the store query and conversion of metadata, see
+[The cost of an authorized search](VAULT.md).
+
 At eight jobs and a grain of 512, the bounded collector used 8.6%
 of the previous time on sparse data on the Mac and 17.3% on the
 Linux VM. Both searches requested the first eight visible rows.

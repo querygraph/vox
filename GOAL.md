@@ -7,14 +7,19 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
-**Next measurement · An authorized query from start to finish.**
-The [collector measurements](benchmarks/recall/RESULTS.md) begin
-with an immutable array. A [TypeSec vault](https://github.com/querygraph/typesec/tree/v1.1.0/oxcaml/vox)
-first asks its store to rank records and converts them to that
-array. Time a full authorized search, the same search on an existing
-ranking, the conversion and the selection. Compare the complete
-reply against the sequential vault every time. Measure allocations
-and CPU time before deciding where a change could pay for itself.
+**Next question · How many records must the vault prepare?**
+In a [complete TypeSec read](benchmarks/recall/VAULT.md), building
+the visibility array for 8,192 matches allocated 1,152 KiB. Selecting
+eight public IDs from the sparse array took about 11 KiB. Keep
+sequential selection as the default for this workload.
+
+The next experiment should test whether the store can supply a
+stable ranking in smaller batches while preserving the complete
+reply. Start with duplicates, expiry between requests and hidden
+matches that fill the first batch. A general callback can still
+fail after the last requested hit. Any early stop needs its own
+argument for this particular policy. Compare total CPU, elapsed
+time, allocations and peak memory against both released paths.
 
 **[V7, A policy decision as data](VERIFIED_OXCAML.md#v7--a-policy-decision-as-data) · released.**
 AnTT now interprets the projections and patterns in `Recall.decide`.

@@ -1,6 +1,32 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · V7 · The released TypeSec agent and all three manuals
+## Resume · 2026-12-19 · V7 · From the authorized read to the frozen array
+
+The two installed packages ran on the Mac and the Linux VM.
+For each machine the build and repeat have the same executable
+and archive digests. The 560 timed batches and 560 allocation
+profiles are under benchmarks/0.3.0. All 28 additional size
+measurements agreed on 144 bytes per candidate plus 168 bytes.
+See benchmarks/recall/VAULT.md for scope, limits and reproduction.
+The paired full reads used more CPU at eight jobs. Keep the
+sequential default for this workload.
+
+The first, excluded warm-up assumed the order of 8,192 live
+writes. Its rank check failed. The cause remains unknown. Six
+fresh batches of writes reproduced the expected prefix, and the
+released agent passed 24 times per host. The recorded fixture
+uses fixed times and IDs and verifies every position. Under
+_build/verified_oxcaml see v7-vault-real-writes.log,
+v7-agent-repeats-{mac,linux}.log and v7-vault-prepare.log.
+v7-all-checked.log includes the four table checks with negative
+controls, both replay receipts, make vox-verify, vox-guide and
+vox-typesec. There are no running experiments.
+
+The diagrams in GUIDE.md and VERIFIED_OXCAML.md and reader.css
+are pending a phone layout check and fresh publication. Keep the
+Vox 0.3.0 tag and its two archives unchanged.
+
+## Checkpoint · 2026-12-19 · V7 · The released TypeSec agent and all three manuals
 
 All 40 items through V7 passed. The public Aurox 0.3.0 and
 TypeSec 1.1.0 archives ran together on macOS and Linux.

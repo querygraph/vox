@@ -287,6 +287,15 @@ before disclosure. The selector proof covers order and completeness
 relative to the supplied array. Storage, audit and conversion to
 the frozen rows remain host responsibilities.
 
+[The external vault driver](benchmarks/recall/vault.ml) links the
+installed packages and compares replies on two deterministic
+rankings. It times the same call again with a store that returns
+the already ranked records. The second measurement still includes
+authorization, conversion to immutable metadata, selection and
+disclosure. Only the separate search measurement reuses a frozen
+array. A pool can live across requests. The snapshot belongs to
+one visibility context.
+
 ### Aurox package and command
 
 The [Guide test](examples/vox/check.py) installs the package in a fresh
