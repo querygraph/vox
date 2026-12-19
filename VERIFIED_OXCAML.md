@@ -707,3 +707,59 @@ collector that leaves the limit unchanged. Then look at the rejected
 program that consumes a slot on that branch. A reviewer should be able
 to explain the connection and identify which part of it still depends
 on trusting the translation.
+
+## V5 · Verified parallel recall
+
+**Vox 0.2.0 milestone.** A search asks for the first two visible
+notes in a ranked snapshot. An inaccessible match arrives first, two
+workers finish in reverse order, and the same ID can occur twice.
+Prove which IDs the client receives. Make the policy decision part of
+the checked program. Keep the cost of that decision measurable.
+
+[0.1.0](https://github.com/querygraph/vox/releases/tag/v0.1.0) completed
+the 22 items through V4. It proves the gather operation given a sequence
+of decisions. The [TypeSec example](examples/typesec/) supplies those
+decisions and checks them on examples. The new boundary runs from
+the actual finite policy tables and the OxCaml callback through the
+parallel array to the caller’s list.
+
+### Build and acceptance tests
+
+- [ ] **Locate the cost.** Separate input, worker startup and shutdown,
+  scanning, reduction and output for the shipped histogram. Show where
+  phases overlap. Compare fresh and reused workers on identical input.
+  Keep a native control without instrumentation.
+- [ ] **Improve the measured bottleneck.** Preserve the 256 exact counts,
+  all range guards, the reduction proof and both scheduler implementations.
+  Check changed operations and their bounds in the model. Compare old
+  and new builds in alternating pairs at one, eight and the available
+  maximum. Report regressions, allocations and peak memory. Repeat the
+  complete application against C++ and Rattle on the same Linux host.
+- [ ] **Check finite policy code.** Recognize the typed constructors,
+  matches and calls of the pinned TypeSec decision module and recall
+  client. Bind the evidence to the native compilation. Reject changes
+  to branches, argument order, labels and result projection. A source
+  digest alone cannot establish what the code computes.
+- [ ] **Prove recall.** Check with both AnTT kernels that an ID is
+  returned exactly when its scope, validity, expiry, purpose and
+  clearance permit it. Account for quarantine and distinguish search
+  suppression from direct-lookup redaction. Derive the ordered prefix
+  and its preservation under insertion of inaccessible rows for every
+  limit. Compose the policy and initializer contracts. Exercise all
+  512 cases and compare compiled searches with an independent sequential
+  oracle, including empty input, repeats and simultaneous failures
+  in the underlying initializer.
+- [ ] **Make it replayable.** Expose the new claims and assumptions
+  through `vox explain`. Include positive and deliberately broken inputs,
+  installation, one- and many-domain replay, evidence validation and
+  a runnable example. Keep the public V4 tag and samples reproducible.
+  Document how to reproduce the V5 measurements and which goals remain.
+
+### What the caller must still establish
+
+Rows and their order come from one immutable snapshot. The policy
+operates on supplied facts. The caller must establish their truth,
+the integrity of the index, the ranking and the authority of the
+clearance. The observation is the returned sequence, including order
+and multiplicity. Timing, logs, resource exhaustion and effects of
+external services remain outside it. Use synthetic data for replay.

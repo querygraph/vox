@@ -1,6 +1,17 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Reproduce Vox 0.1.0 from the public tag
+## Resume · 2026-12-19 · Set the 0.2.0 milestone
+
+Current base 7a7a144. Original 22 steps complete. Public tag
+v0.1.0 = f0f434a, replay 16a135a7, local evidence 705009ea.
+Rechecked vox verify and the offline benchmark verifier.
+No active jobs or uncommitted experiments. First measure histogram
+phases on the original library and compare fresh and reused workers.
+The second part of V5 will verify the pinned TypeSec decisions and
+the client that currently supplies the gather proof's premise.
+The milestone and acceptance tests are in VERIFIED_OXCAML.md.
+
+## Checkpoint · 2026-12-19 · Reproduce Vox 0.1.0 from the public tag
 
 Public v0.1.0 is f0f434a6f10944cdfcb3a64bb2a553b61c6f8be0.
 All 22 items of the V0–V4 plan are complete. First Pair serves

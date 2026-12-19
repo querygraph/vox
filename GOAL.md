@@ -6,6 +6,15 @@ verified parallel software.**
 [VERIFIED_OXCAML.md](VERIFIED_OXCAML.md) is the design and executable
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
+
+**Current milestone · [V5, Verified Parallel Recall](VERIFIED_OXCAML.md#v5--verified-parallel-recall).**
+Target Vox 0.2.0. Narrow the histogram performance gap and extend
+the verifier from generic ordered selection to the actual TypeSec
+decision and recall code. Preserve the independent 0.1.0 release.
+First measure input, scheduling, counting, reduction and output.
+
+## Completed foundation
+
 LeanOx is the first customer. Start with the actual implementation
 of `Parallel.chunks` and `Parallel.range`, then prove the parallel
 initializer and use its contract to verify the streaming reader.
@@ -98,11 +107,8 @@ the public GitHub files. Both archives matched byte for byte. On
 Linux the downloaded package passed all 46 claims with a fresh
 cache. The tagged TypeSec exercise passed on Linux as well.
 
-**After V4.** Before changing the histogram again, separate the
-cost of reading the input, starting workers and counting bins. Use
-the same checks, counterexamples, measurements and reviewer exercise
-to judge the next change. The translation from typed trees to the
-model and the callback contracts remain explicit trust boundaries.
+The translation from typed trees to the model and the callback
+contracts remain explicit trust boundaries.
 
 **Continuing LeanOx goal.** Implement all of Lean in OxCaml, close to
 slean on one thread and faster on many. Preserve Lean interoperability,
