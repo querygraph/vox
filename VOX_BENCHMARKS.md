@@ -1,5 +1,9 @@
 # Measuring Vox
 
+The [V5 diagnostic](benchmarks/histogram/README.md) separates worker
+startup, counting, gathering, reduction and I/O for the histogram. The
+comparisons below record the original release.
+
 ## The first prover decision
 
 Use AnTT for new library proofs and keep the Lean arithmetic check.

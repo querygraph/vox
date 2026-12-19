@@ -518,8 +518,12 @@ vox-guide vox-typesec: vox-package
 vox-release: vox-guide
 	PYTHONPATH=vox opam exec --switch=$(SWITCH) -- python3 -B tools/vox_release.py -j $(JOBS)
 
-.PHONY: vox-bench vox-bench-apps
+.PHONY: vox-bench vox-bench-apps vox-phases
 VOX_RUNS ?= 16
+vox-phases:
+	PYTHONPATH=vox opam exec --switch=$(SWITCH) -- python3 -B benchmarks/histogram/measure.py \
+	  -j $(JOBS) --rounds $(ROUNDS) --runs $(VOX_RUNS)
+
 vox-bench vox-bench-apps:
 	PYTHONPATH=vox python3 -B -m unittest discover -s vox/bench
 	PYTHONPATH=vox opam exec --switch=$(SWITCH) -- python3 -B -m bench.runtime \

@@ -1,6 +1,17 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Set the 0.2.0 milestone
+## Resume · 2026-12-19 · Profile the original histogram
+
+Base 0f58307. First V5 box complete. Both runs checked all counts.
+The offline verifier recomputed 216 samples and the 136-sample repeat.
+Logs under _build/verified_oxcaml/v5-phases{,-one}.log. No active jobs.
+Public samples are in benchmarks/0.2.0. The original code is unchanged.
+A shared pool saved 18–28% elapsed at eight domains under load.
+Standalone scratch v5_search.py / v5-search.log showed a peak cost
+for extra tables. Try one-table grouping and a reusable pool next.
+Recheck with PYTHONPATH=vox python3 -B benchmarks/histogram/verify.py.
+
+## Checkpoint · 2026-12-19 · Set the 0.2.0 milestone
 
 Current base 7a7a144. Original 22 steps complete. Public tag
 v0.1.0 = f0f434a, replay 16a135a7, local evidence 705009ea.

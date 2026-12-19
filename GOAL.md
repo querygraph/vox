@@ -11,7 +11,9 @@ Aurox names its ecosystem and its aurochs avatar.
 Target Vox 0.2.0. Narrow the histogram performance gap and extend
 the verifier from generic ordered selection to the actual TypeSec
 decision and recall code. Preserve the independent 0.1.0 release.
-First measure input, scheduling, counting, reduction and output.
+The [phase measurements](benchmarks/histogram/README.md) are complete.
+Reuse workers across repeated counts, measure scan alternatives,
+and check both the implementation and its cost against the baseline.
 
 ## Completed foundation
 

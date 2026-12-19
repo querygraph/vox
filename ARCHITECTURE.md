@@ -115,6 +115,17 @@ to include the private tables. The profiler may miss final callbacks
 when a domain exits. A post-join snapshot of the GC counters missed
 most of the worker allocations on ox9 and is unsuitable here.
 
+[Phase probes](benchmarks/histogram/) pass an instrumented scheduler
+to the same histogram functor in a separate release build. Workers
+return their start and stop times with each range. After the join the
+coordinator computes the interval from the earliest start to the last
+stop. Worker starts can overlap this interval, so it measures elapsed
+time including contention. The sum of callback durations is a separate
+statistic. Two controls omit the callback probes. Each process reads
+the input once and checks every output byte count against an independent
+reference in the harness. The diagnostic driver stays outside the
+proof inputs and the application benchmarks.
+
 [Repeats](tools/vox_repeat.py) retain any original pair that crossed
 the chosen timing threshold. A further control runs the same annotated
 executable on both sides for cells still outside the band. The reports

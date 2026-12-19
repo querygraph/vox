@@ -725,7 +725,7 @@ parallel array to the caller’s list.
 
 ### Build and acceptance tests
 
-- [ ] **Locate the cost.** Separate input, worker startup and shutdown,
+- [x] **[Locate the cost](benchmarks/histogram/README.md).** Separate input, worker startup and shutdown,
   scanning, reduction and output for the shipped histogram. Show where
   phases overlap. Compare fresh and reused workers on identical input.
   Keep a native control without instrumentation.

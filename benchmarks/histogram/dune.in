@@ -1,0 +1,5 @@
+(executable
+ (name phases)
+ (libraries aurox)
+ (foreign_stubs (language c) (names clock))
+ (ocamlopt_flags (:standard -O3)))
