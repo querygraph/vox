@@ -1,9 +1,10 @@
-"""Check the V6 comparisons, repeated trials and portable replay receipts."""
+"""Check the V6 and V7 comparisons, repeat trials and portable replay receipts."""
 import re
 
 from capture import fingerprint, identity, inputs
 from contracts import CONTRACTS
 from policy import LEAN_CLAIMS
+from proof_results import render_proofs
 import ranges
 import retest
 from results import ROOT, render
@@ -46,6 +47,13 @@ def platform(name, system, workers):
 
 
 def release():
+    # Preserve the measurements as they were published in 56ace6d.
+    for host, expected in (
+        ("linux", "50ff6849bc724931587e1ab40ad34acde328c3222217f39328bfea5f6801acbf"),
+        ("macos", "c60e3e8be9b91a280783931211f807d86698d1bad53932d0813ad0b559110384"),
+    ):
+        if read(f"v6-{host}-replay", ROOT)[1] != expected:
+            raise ValueError(f"{host}: the archived V6 receipt changed")
     for host in ("macos", "linux"):
         data, _ = read(host + "-replay", ROOT)
         one, many = data["full"]
@@ -66,4 +74,6 @@ if __name__ == "__main__":
         raise ValueError("different benchmark sources across platforms")
     if render() != (ROOT.parent / "recall/RESULTS.md").read_text():
         raise ValueError("regenerate the tables with benchmarks/recall/results.py")
+    if render_proofs() != (ROOT.parent / "recall/PROOFS.md").read_text():
+        raise ValueError("regenerate the tables with benchmarks/recall/proof_results.py")
     release()

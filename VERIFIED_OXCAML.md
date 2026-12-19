@@ -205,12 +205,13 @@ can be modeled.
 
 ### Provers and trust
 
-Use [AnTT](ANTT.md) first for the experiment. Run the same small program
-through Lean as a control and reuse [Scheduler.lean](proofs/Scheduler.lean)
-there. Lean remains the authority for Lean declarations, Mathlib and
-[Vermod](VERIFIED-MODULES.md). Its existing direction is from a proved
-Lean definition to generated host code. Here the input is an existing
-OxCaml implementation.
+Use [AnTT](ANTT.md) for the native implementation. Run the same
+arithmetic through Lean as a control and reuse
+[Scheduler.lean](proofs/Scheduler.lean). Lean remains the authority for
+Lean declarations and Mathlib. The [original Vermod path](VERIFIED-MODULES.md)
+starts with a proved Lean definition and generates host code. The
+[second path](#where-the-two-pairs-meet) starts with a Rattle function
+and a typed OxCaml client. AnTT checks the shared rules.
 
 - Pin [Rattle 3237c149](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56).
   On x86-64 Linux build AnTT with overflow checks. Use a fixed source
@@ -565,8 +566,9 @@ The Dune package `aurox` installs the `Aurox` library and `vox` command.
 `vox explain histogram_ok` and replay the current project with
 `vox check -j 8`. The full project has a `dune build @vox` alias.
 The [standalone package](aurox/README.md) has `dune build @aurox`.
-The full V6 check runs 102 AnTT claims and three Lean claims.
-The standalone package needs only AnTT for 68 claims.
+The full V7 check runs 111 AnTT claims and three Lean claims.
+The standalone package needs only AnTT for 68 claims. V6 checked
+102 AnTT claims in the full project.
 Vox 0.2.0 checked 81 AnTT claims at the root and 49 in Aurox.
 The 0.1.0 release checked 63 at the root and 46 in Aurox.
 Use `vox verify` to check saved evidence for the current project.
@@ -668,11 +670,12 @@ On balanced input at eight jobs, the twelve-pair comparison put the
 Vox histogram at 2.74 times the elapsed time of C++ and 2.72 times
 that of Rattle. Closing this gap remains an engineering goal.
 
-The [editor trial](VOX_BENCHMARKS.md#time-to-a-useful-diagnostic)
+The [0.1.0 editor trial](VOX_BENCHMARKS.md#time-to-a-useful-diagnostic)
 timed a real unsaved edit. The median first error took 14 seconds
 in an empty workspace. Repeating a known repair took 392 ms.
 The [review inventory](VOX_BENCHMARKS.md#what-a-contributor-has-to-review)
-counts 1,569 lines of AnTT input, including models and comments.
+counts 1,569 lines of AnTT input for 0.1.0 and 2,711 for 0.3.0,
+including models and comments.
 
 ### What an independent reviewer can check
 
@@ -952,7 +955,7 @@ the prover. Keep the native implementation and policy file unchanged.
   to the kernels. Require rejection for the intended claim. Show
   a concrete row and its expected and observed decisions in the
   editor, including a case that preserves the visible IDs.
-- [ ] Repeat the full and standalone checks on macOS and Linux.
+- [x] Repeat the full and standalone checks on macOS and Linux.
   Measure the cost of the extra proof and explain exactly which
   parts of the translator, compiler and runtime remain trusted.
 
@@ -995,3 +998,19 @@ be recovered by a proof about the remaining ranking. The store,
 authority, clock, metadata conversion and audit stay outside this
 theorem. The [worked example](GUIDE.md#from-a-typesec-agent-to-a-vox-proof)
 tests the boundary with public and internal readers.
+
+### What the two-host check established
+
+Both macOS and Linux reproduced the 0.3.0 source and proof archives
+byte for byte. At one and eight jobs, both kernels checked all 111
+AnTT claims without axioms. The 68 library claims form a subset.
+The three scheduler claims in Lean remain an independent comparison.
+The nine new AnTT claims add 185 lines to the proof sources. See
+the [timings, control experiment and receipts](VOX_BENCHMARKS.md#v7-proof-cost).
+
+The inspector still has to read the right function and resolve
+the compiler's bindings correctly. The kernels check what the
+inspector reports. They do not inspect machine instructions. The
+compiler must preserve the meaning of the source, and the runtime
+must implement the synchronization, exception and allocation
+behavior assumed in the [scheduler contract](ARCHITECTURE.md#vox).

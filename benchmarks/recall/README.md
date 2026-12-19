@@ -79,6 +79,55 @@ grain two, we repeated that comparison between two controls. The
 first uses the same 0.2.0 command on both sides. The last uses
 the same current command on both sides.
 
+## Reproduce the cost of the extra proofs
+
+The [proof measurements](PROOFS.md) isolate AnTT elaboration and
+kernel replay. They omit OxCaml compilation, inspection and negative
+tests. An extra theorem changes verification time without making the
+native query execute a proof.
+
+In a full clone, configure the [proof tools](../../vox/README.md#tools)
+and run `make vox-release JOBS=8` separately at
+[V6](https://github.com/querygraph/vox/tree/cfbcef499f2a88eca7baad7575591bea4a7eff04)
+and [V7](https://github.com/querygraph/vox/tree/7cca2ec563f3c54c6591aac16958098dcade1ff2).
+After each run, from that checkout use the following commands. For
+the V7 run set `version=v7`. Start with a new results directory and keep the
+two programs together.
+
+```sh
+version=v6
+results="$HOME/vox-proof-trials"
+mkdir -p "$results"
+release=_build/verified_oxcaml/releases
+key=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["directory"])' "$release/latest.json")
+tar -xOzf "$release/$key/vox-0.3.0-proofs.tar.gz" \
+  vox-0.3.0-proofs/vox/applications/Lib.antt > "$results/$version.antt"
+```
+
+From the current repository root on x86-64 Linux with GNU time
+and Python 3.10 or newer, set `RATTLE`, `ANTT` and `ANTT_CORE` to
+absolute paths to the Git clone and both binaries. The runner
+checks the program hashes and takes the standard library from the
+pinned Rattle revision. Each measurement starts in a new directory
+with a fresh cache. The runner leaves existing reports intact.
+
+```sh
+runner="$PWD/benchmarks/recall/proof_cost.py"
+cd "$HOME/vox-proof-trials"
+python3 -B "$runner" cost.json --v6 v6.antt --v7 v7.antt
+python3 -B "$runner" repeat.json --v6 v6.antt --v7 v7.antt
+python3 -B "$runner" noise.json --control --v7 v7.antt
+```
+
+To inspect a recording without running a compiler, give the runner
+the path to the JSON file as its only argument. From the Vox root
+you can regenerate the three published tables and check their inputs.
+
+```sh
+python3 -B benchmarks/recall/proof_results.py
+PYTHONPATH=vox:benchmarks python3 -B benchmarks/recall/verify_release.py
+```
+
 ## What does the policy cost?
 
 

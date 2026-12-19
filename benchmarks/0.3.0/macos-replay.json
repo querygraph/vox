@@ -2,7 +2,7 @@
   "archive": "aurox-0.3.0.tar.gz",
   "calls": 12552,
   "claims": {
-    "applications": 102,
+    "applications": 111,
     "lean": 3,
     "library": 68
   },
@@ -145,9 +145,9 @@
   "full": [
     {
       "capacity": 1,
-      "evidence": "5ed7f7a1cf682aec1f5c152cfaa6336db1ed62fffdee0a490a0a273a34ed81ad",
+      "evidence": "674317ffe178505e989361a07024ff9967260284b6b97a8ad3da5bc84b721358",
       "jobs": 1,
-      "observations": "3ad7add3732b760b883131c3ca863020242ba80dd790d05dc04ac1fc51e90e70",
+      "observations": "c0bdab44c385fff637620ed57d164482e01d535269f1cd8b5655c0c1284eacda",
       "pool": {
         "batches": 96,
         "calls": 0,
@@ -156,9 +156,9 @@
     },
     {
       "capacity": 8,
-      "evidence": "082fdfc46b5f73c009648b42feb5d37bb6fa3dd0a1f1370feade4d3fdf6bce44",
+      "evidence": "7456110e26436f2ffb0e23877007803176bd5cc8d52709e8735299b1bc00ac4f",
       "jobs": 8,
-      "observations": "3ad7add3732b760b883131c3ca863020242ba80dd790d05dc04ac1fc51e90e70",
+      "observations": "c0bdab44c385fff637620ed57d164482e01d535269f1cd8b5655c0c1284eacda",
       "pool": {
         "batches": 96,
         "calls": 368,
@@ -168,15 +168,15 @@
   ],
   "proofs": {
     "archive": "vox-0.3.0-proofs.tar.gz",
-    "sha256": "96fa8643d5f9ff30d6fcf03d2eb454e4b9f591a8c0b6133b318a0622a63a408d"
+    "sha256": "1f68e71c6f6e60bbb01d52e8d2f20a956f8e45b687d4224aeb3d1c581098a5df"
   },
-  "sha256": "057e333fea41b102bee38a3f79c44077692263b3c33d9d8ceac7b5dc29330fde",
-  "source": "290ff06daa56d2cf50fe0d86325976d8905869cf0a1f94e08cf70f85b075fe26",
+  "sha256": "71233a02c099cff3de8fc441c7343c7c568f2e279d57d71f86efcf4e671eb316",
+  "source": "0ae211e5c33862a97db7501adc614a28393522073a69f2c863b1f4e1ccb5bbe0",
   "standalone": {
     "capacity": 8,
-    "evidence": "6c36fae51fd36bef090b1b03fa077dbb41bcb02be70c355a695e03e7d2e4639d",
+    "evidence": "ec2385b1feaedfcac51fa5049eb81a83899e6d24fdedb4771719cca1d9997df0",
     "jobs": 8,
-    "observations": "5733369665322d4a268717ac27b4fffc77977f37558fe857e600ecaedf02d497",
+    "observations": "28af00c04843cbe673a2ede4d1286cf00a675cfb9e40d3b229dbb897f31d496d",
     "pool": {
       "batches": 96,
       "calls": 368,

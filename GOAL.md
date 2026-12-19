@@ -14,9 +14,11 @@ decisions for the intended reasons. The [first project](examples/first/)
 also checks a handwritten law with the installed command.
 Vermod’s slean and LeanOx pair and its Rattle and Vox pair agree on
 all 52 TypeSec answers. The [agent](GUIDE.md#run-the-two-agents)
-uses Vox for authorized queries in a live TypeSec vault. Finish the
-two-host measurements and replay, publish the three manuals and
-check the released examples against the 0.3.0 package.
+uses Vox for authorized queries in a live TypeSec vault.
+The [two-host replay and proof measurements](VOX_BENCHMARKS.md#v7-proof-cost)
+are complete. Both hosts produced byte-identical archives.
+39 of 40 checks through V7 passed. Verify the public downloads
+and release the Guide and the two companion manuals.
 Run `vox` as shown in the [quick start](README.md#try-it).
 The library remains `aurox`.
 

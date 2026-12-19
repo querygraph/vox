@@ -2,11 +2,13 @@
 
 ## Decision for Vox
 
-Use AnTT for new Aurox proofs. Keep the stock Lean kernel for the
-independent arithmetic check and keep Lean as the source language for
-Vermod. Existing Lean developments can continue using their original
-statements and tools. Vox introduces a different starting point for a
-library author who already has a native OxCaml implementation.
+Use AnTT for new Aurox proofs. Keep the stock Lean kernel for an
+independent arithmetic check. [Vermod](https://firstpair.org/read/vermod/)
+supports two paths. Authors of Lean definitions can keep the original
+slean and LeanOx pair. For the TypeSec memory policy, Rattle and Vox
+check native implementations against shared definitions in AnTT.
+The [first project](GUIDE.md#getting-started-from-a-blank-directory)
+begins with a handwritten OxCaml decision and uses no Lean.
 
 The [paired experiment](VOX_BENCHMARKS.md#the-first-prover-decision)
 used the same two scheduler functions. With eight CPUs the median time
@@ -30,6 +32,15 @@ adds 21 AnTT claims to the full check. Its `selection_result` theorem
 relates three implementations to the original sequential observation,
 including failure. The updated library replays 68 claims by itself.
 Lean still checks the same arithmetic independently.
+
+In 0.3.0, the [typed caller](vox/proofs/SourceRecall.antt) adds
+nine further claims. The root project checks 111 AnTT and three
+Lean claims. The [Vermod path](GUIDE.md#check-both-implementations-through-vermod)
+selects the 81 claims needed for recall and adds a separate user
+law. Its 82 claims overlap the root set. The user law ties the
+typed policy tables to the same specification as the Rattle
+functions. Rattle checks a closed client against every table row.
+Neither a Lean installation nor a Lean export enters this path.
 
 ## Initial review
 

@@ -265,7 +265,27 @@ compare it to a separately reviewed statement. Each command emits a
 `vox-law-1` report. Custom statements never change the release lock
 or become the current result of `vox check`. The caller still reviews
 the specification, its connection to the outside world and the choice
-of application theorem. A digest records identity, not authorship.
+of application theorem. A digest can identify bytes. It says nothing
+about authorship.
+
+For [the TypeSec client](https://github.com/querygraph/typesec/tree/v1.1.0/oxcaml/vox),
+Vermod checks that the supplied Rust and OxCaml files match the
+rendered tables. It asks Rattle to prove a closed client that returns
+zero only on agreement with all 52 rows. It passes the same
+specification, the generated OCaml module and TypeSec’s actual
+`recall.ml` into a fresh Vox project. The memory request fixes the
+extra proposition and the policy on axioms. The two checked programs
+share a finite observation. The protocol establishes no equivalence
+between the two proof kernels or between arbitrary Rattle and OxCaml
+programs.
+
+TypeSec constructs a vault with this selector at the trusted store
+boundary. It checks authority before querying the store and resolves
+each proposed ID against a distinct occurrence in the original
+ranking. It checks eligibility, clearance and the result limit
+before disclosure. The selector proof covers order and completeness
+relative to the supplied array. Storage, audit and conversion to
+the frozen rows remain host responsibilities.
 
 ### Aurox package and command
 

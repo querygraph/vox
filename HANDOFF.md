@@ -1,6 +1,33 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · V7 · An authorized query in a live vault
+## Resume · 2026-12-19 · V7 · Replay the new application proofs
+
+Vox 7cca2ec passed the Mac and Linux release checks at one and
+eight jobs, both standalone checks and the Dune aliases. In
+_build/verified_oxcaml see v7-mac-release2.log, v7-linux-release.log,
+v7-aliases.log and v7-archive-audit.log. The package (71233a02)
+and proof archive (1f68e71c) are byte-identical on both hosts.
+Both AnTT kernels checked 111 claims without axioms, including
+68 in the library. Lean checked three arithmetic facts at the root.
+The two new receipts are in benchmarks/0.3.0. The originals remain
+under v6- names. v7-typesec-source.log compared both OxCaml files.
+
+All 72 checks in the proof study passed. The repeated eight-job
+elaboration ratio of 1.014 was smaller than the noise in the control.
+See benchmarks/recall/PROOFS.md. v7-cost-check.log checked both
+sets of measurements and the archived V6 receipts. The Rust tests
+passed with all memory features and the WebAssembly build. The
+TypeSec release commit 80aa268 passed CI and all 11 crates passed
+a dry run. The first archive lookup missed Cargo's tmp-crate folder.
+ts-cargo-hashes.log then checked both copies and the source commit.
+The Mac pair ran from packages without a prover in ts-pair-assets.log.
+The example's first proof returned Cleo with Lean blocked. The
+remaining edits to the README files, FIRSTPAIR.md and GUIDE.md
+belong to the release. Check v7-lab-demo.log (73630) and
+ts-no-lean.log (22321) for the package tests and independent
+AnTT run. Verify the public downloads and manuals before closing V7.
+
+## Checkpoint · 2026-12-19 · V7 · An authorized query in a live vault
 
 In _build/verified_oxcaml, vm-paired-gate.log checked all three
 Rattle contracts and the closed program with 52 calls. Its altered

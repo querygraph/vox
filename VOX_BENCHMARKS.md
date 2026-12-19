@@ -65,8 +65,8 @@ They establish no general ranking of languages.
 
 ### Replay the V6 checkpoint
 
-The [macOS](benchmarks/0.3.0/macos-replay.json) and
-[Linux](benchmarks/0.3.0/linux-replay.json) receipts record one and
+The [macOS](benchmarks/0.3.0/v6-macos-replay.json) and
+[Linux](benchmarks/0.3.0/v6-linux-replay.json) receipts record one and
 eight jobs on the full project and eight on the standalone package.
 Both hosts used seven workers in the eight-job dispatcher probe.
 The two hosts produced the same compressed source archive and
@@ -80,6 +80,46 @@ generated tables with the published Markdown.
 ```sh
 PYTHONPATH=vox:benchmarks python3 -B benchmarks/recall/verify_release.py
 ```
+
+## V7 proof cost
+
+Compare the [V6 checkpoint](#replay-the-v6-checkpoint) with the
+V7 receipts for [macOS](benchmarks/0.3.0/macos-replay.json)
+and [Linux](benchmarks/0.3.0/linux-replay.json). Each full check
+replayed 111 AnTT claims and three Lean claims at one and eight
+jobs. The standalone check replayed 68 AnTT claims at eight jobs.
+Both AnTT kernels accepted the proofs without axioms. The release
+test rejected 18 altered application programs and nine altered
+library programs. Both hosts produced identical compressed package
+archives and identical compressed proof archives.
+
+The change adds 185 handwritten lines in [Operands](vox/proofs/Operands.antt),
+[Patterns](vox/proofs/Patterns.antt) and [SourceRecall](vox/proofs/SourceRecall.antt).
+The generated application grew from 125,535 bytes and 358 declarations
+to 133,461 bytes and 391 declarations. It keeps every prior claim
+and adds nine. The standalone AnTT program and the Lean program
+are byte-for-byte unchanged.
+
+The [recordings and tables](benchmarks/recall/PROOFS.md) cover 72
+fresh caches on an eight-vCPU Debian 13 VM. We measured elaboration
+and replay by both kernels separately. Each of six rounds compared
+the old and new inputs at one and eight jobs, reversing order in
+successive rounds. We repeated the experiment, then compared the
+new program with itself. GNU time measured CPU time and peak
+resident memory. The host was busy during these trials.
+
+At eight jobs, the median paired ratio for elaboration was 1.025
+in the first comparison and 1.014 on repeat. Comparing V7 with
+itself gave 1.182, with individual ratios from 0.482 to 4.967.
+Replay ratios moved from 0.674 to 0.980 on repeat. These trials
+cannot establish a small time penalty or a speedup. At one job,
+every pair showed higher peak memory for elaborating V7. The two
+median ratios were 1.004 and 1.007. At eight jobs the median
+V7 peak was about 140 MiB in both comparisons.
+
+See the [instructions for reproducing the measurements](benchmarks/recall/README.md#reproduce-the-cost-of-the-extra-proofs).
+The cost is paid when checking a proof. A native search never calls
+either kernel.
 
 ## V5 release replay
 
@@ -678,6 +718,16 @@ the median ratio was 1.013 and individual pairs ranged from
 the experiment gives us no reason to claim a reader speedup.
 
 ## What a contributor has to review
+
+The 0.3.0 full check uses 2,711 physical lines of AnTT templates,
+including 128 shared lines and 34 proof files. The contract lists
+111 claims and 28 assumption entries. The 68 library claims and
+81 recall claims overlap. The separate user-supplied proof in the
+Vermod example lives outside these counts. The current
+[Vox contracts](vox/contracts.json) and [library contract](aurox/vox.json)
+occupy 85 and 65 lines.
+
+### Baseline in 0.1.0
 
 The Vox checker recognizes the ordinary OxCaml implementation. The
 checked functions need no inline proof annotations. The
