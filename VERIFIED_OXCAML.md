@@ -1,10 +1,15 @@
-# Verified OxCaml
+# Aurox · Verified OxCaml
 
 **Make OxCaml the fastest and most beautiful language in which to write
 verified parallel software.**
 
 Design and build plan · 2026-12-18 · [Active goal](GOAL.md) ·
 [Research behind the choice of provers](ANTT.md)
+
+**Aurox combines AnTT and OxCaml.** AnTT checks contracts over programs
+extracted from the OxCaml compiler. Lean supplies a comparison and a
+connection to existing proofs. The source is in [aurox/](aurox/).
+The original `vox-*` commands remain aliases of the V0 and V1 targets.
 
 Write the algorithm once, in ordinary OxCaml. State what clients can rely
 on at the module boundary. Prove why the implementation meets that
@@ -77,10 +82,10 @@ set -eu
 export PATH="$HOME/.elan/bin:$PATH" LEANOX_CACHE=off
 lean --version
 lean proofs/Scheduler.lean
-make vox-capture
+make aurox-capture
 ```
 
-[The linked probe](verified_oxcaml/probe.ml) checks that two elements
+[The linked probe](aurox/probe.ml) checks that two elements
 with grain `max_int` produce one interval [0, 2). The alternative
 `(n + grain - 1) / grain` gives −1 on this target. The inspector
 records the native compiler invocation and resolved expression trees
@@ -115,7 +120,7 @@ target constants and object together in an isolated build. Reject a
 missing, partial, mismatched or stale typed tree. A file digest identifies
 bytes. It cannot establish a semantic relationship between two files.
 
-Keep the verifier in a new, opt-in `verified_oxcaml/` directory. Organize
+Keep the verifier in a new, opt-in `aurox/` directory. Organize
 it around these interfaces, adding each when its first client lands.
 
 | Component | Owns | Must refuse |
@@ -298,8 +303,8 @@ independent of AnTT.
 
 ### V0 · Capture the real program
 
-- [x] **First commit.** Add `verified_oxcaml/dune`, a small typed-tree
-  inspector and `make vox-capture`. Depend on the release build of
+- [x] **First commit.** Add `aurox/dune`, a small typed-tree
+  inspector and `make aurox-capture`. Depend on the release build of
   `leanox_core` and its actual `Parallel` annotations. Find the two named
   definitions by binding identity. Print the node forms, resolved names,
   source spans and result layouts. Record the compiler revision and
@@ -317,7 +322,7 @@ independent of AnTT.
 
 V0 passed on 2026-12-18. The native annotations contain only the listed
 fragment in these two bindings. The inspector rejects all other forms.
-See [the implementation notes](ARCHITECTURE.md#verified-oxcaml) for the
+See [the implementation notes](ARCHITECTURE.md#aurox) for the
 snapshot boundary and measurement definitions.
 
 ### V1 · Check one implementation twice
@@ -333,9 +338,9 @@ source through stdin and never runs the Rattle bootstrap.
 
 ```sh
 export PATH="$HOME/.elan/bin:$PATH"
-make vox-lean
+make aurox-lean
 # With both AnTT binaries available, exercise both paths on one capture.
-make vox-compare ROUNDS=1 JOBS=8
+make aurox-compare ROUNDS=1 JOBS=8
 ```
 
 For a new Linux installation, build only missing binaries in the pinned
@@ -350,19 +355,19 @@ library transfer, smoke tests and replay. Results go to
 `_build/verified_oxcaml/comparison.json`. The referenced directories
 contain the exact generated sources, logs and successful reports.
 
-- [x] `make vox-model` encodes just the V0 fragment. Decode it independently
+- [x] `make aurox-model` encodes just the V0 fragment. Decode it independently
   in tests. Compare evaluation with compiled calls over small exhaustive
   domains, boundary values through `Sys.max_array_length`, very large
   grains and first, middle and last valid chunks. Never allocate an array
   proportional to a boundary value.
-- [x] `make vox-antt` proves the count and interval contracts over that
+- [x] `make aurox-antt` proves the count and interval contracts over that
   encoding on Linux. First check a tiny closed theorem and a deliberate
   type error to distinguish setup failures from rejected proofs. Archive
   both kernels' verdicts and the printed statement closure.
-- [x] `make vox-lean` proves the same obligations in Lean and connects
+- [x] `make aurox-lean` proves the same obligations in Lean and connects
   the results to `Leanox.chunks`, `Leanox.bounds`, `covered`, `owner` and
   `disjoint`. Record which assumptions each result requires.
-- [ ] `make vox-compare` runs the mutation suite below and compares proof
+- [ ] `make aurox-compare` runs the mutation suite below and compares proof
   size, manual interventions, clean replay and edit latency. Record the
   choice of prover. Keep AnTT if it materially simplifies client proofs or
   improves measured iteration time without weakening the accepted claim.
@@ -400,18 +405,18 @@ The controlled edit and proof-effort comparison remains open.
 
 ### V2 · Verify a parallel library boundary
 
-- [ ] `make vox-slots` extends the model with arrays, restricted loops,
+- [ ] `make aurox-slots` extends the model with arrays, restricted loops,
   private state, permissions and exceptions. Prove a sequential fill and
   gather, including freeze after the last write. Reject a duplicate write,
   an uninitialized slot and an escaping writable alias.
-- [ ] `make vox-init` adds atomic claims, fork and join. Specify the
+- [ ] `make aurox-init` adds atomic claims, fork and join. Specify the
   permitted callback footprint and prove the fresh-domain implementation
   satisfies the public contract. Test arbitrary claim orders, repeated
   failures at different indices, zero work, more workers than chunks and
   a worker delayed across completion. Reject early publication and a
   callback that mutates shared state. Schedule exploration complements
   the proof over arbitrary interleavings.
-- [ ] `make vox-pool` verifies the actual dispatch contract, including
+- [ ] `make aurox-pool` verifies the actual dispatch contract, including
   synchronization, failure cleanup, worker reuse and shutdown. Require a
   proof from each custom dispatcher. A function with the right ML type
   could skip every worker. Check that a previous batch cannot write after
@@ -420,7 +425,7 @@ The controlled edit and proof-effort comparison remains open.
 
 ### V3 · Verify a useful application
 
-- [ ] `make vox-reader` targets [Record_stream.iter](lib/record_stream.ml).
+- [ ] `make aurox-reader` targets [Record_stream.iter](lib/record_stream.ml).
   Start with the string source, a specified record decoder and a sequential
   trace of emitted line numbers, values and errors. Give each block its
   own scratch and output permissions. Prove that the two alternating
@@ -446,8 +451,8 @@ The controlled edit and proof-effort comparison remains open.
 - [ ] Add modular proofs over signatures and functors. Demonstrate two
   implementations of one signature with unchanged client proofs. Support
   more language features in the order real client failures demand.
-- [ ] Deliver `make vox-check` for clean replay and all negative cases,
-  and `make vox-bench JOBS=8` for paired measurements. Publish a
+- [ ] Deliver `make aurox-check` for clean replay and all negative cases,
+  and `make aurox-bench JOBS=8` for paired measurements. Publish a
   replayable release, benchmark sources, raw samples,
   counterexamples, unsupported constructs and the remaining trusted base.
   Prioritize shrinking the typed-tree translation boundary before claiming

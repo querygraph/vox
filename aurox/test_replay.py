@@ -42,7 +42,7 @@ class Evidence(unittest.TestCase):
     def test_assumptions(self):
         for name in ["sorryAx", "unchecked"]:
             with self.assertRaisesRegex(ValueError, "unexpected axioms"):
-                replay.audit_lean(f"'Vox.count_ok' depends on axioms: [{name}]")
+                replay.audit_lean(f"'Aurox.count_ok' depends on axioms: [{name}]")
 
     def test_interrupt(self):
         with patch.object(replay, "lean", side_effect=TimeoutError), \

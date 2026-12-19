@@ -81,20 +81,20 @@ def lean(root, source, jobs):
     pin = Path("lean-toolchain").read_text().strip()
     env = dict(os.environ, ELAN_TOOLCHAIN=pin, LEAN_PATH=str(root.resolve()))
     version = run(["lean", "--version"], root, env=env)
-    (root / "Vox.lean").write_bytes(source)
-    output = run(["lean", "-j", str(jobs), "-o", "Vox.olean", "Vox.lean"], root, env=env)
+    (root / "Aurox.lean").write_bytes(source)
+    output = run(["lean", "-j", str(jobs), "-o", "Aurox.olean", "Aurox.lean"], root, env=env)
     if "warning:" in output:
         raise ValueError(output)
     axioms = audit_lean(output)
-    replay = run(["leanchecker", "-v", "Vox"], root, env=env)
-    if "replaying Vox" not in replay:
+    replay = run(["leanchecker", "-v", "Aurox"], root, env=env)
+    if "replaying Aurox" not in replay:
         raise ValueError("missing kernel replay")
     return dict(axioms=axioms, toolchain=pin, version=version.strip())
 
 
 def audit_lean(output):
     axioms = {}
-    for name, names in re.findall(r"'Vox\.(\w+)' depends on axioms: \[([^\]]*)\]", output):
+    for name, names in re.findall(r"'Aurox\.(\w+)' depends on axioms: \[([^\]]*)\]", output):
         actual = set(names.split(", "))
         if not actual <= LEAN_AXIOMS:
             raise ValueError(f"unexpected axioms {actual - LEAN_AXIOMS}")
@@ -120,10 +120,10 @@ def antt(root, source, jobs):
     frontend = os.environ.get("ANTT", binaries + "/antt")
     checker = os.environ.get("ANTT_CORE", binaries + "/antt-core")
     script = (TOOLS / "antt.sh").read_text()
-    output = run([*command, "sh", "-c", script, "vox", frontend, checker, str(jobs)],
+    output = run([*command, "sh", "-c", script, "aurox", frontend, checker, str(jobs)],
                  root, payload=payload.getvalue())
-    for marker in ('kernel: new', 'kernel: proved', '"vox.count_ok" :',
-                   '"vox.range_ok" :', 'native extensions enabled: none'):
+    for marker in ('kernel: new', 'kernel: proved', '"aurox.count_ok" :',
+                   '"aurox.range_ok" :', 'native extensions enabled: none'):
         if marker not in output:
             raise ValueError("missing kernel output: " + marker)
     if (output.count("items that took an answer from native code: 0; axioms: none") != 2
@@ -142,7 +142,7 @@ def replay(backend, jobs):
     print("Replay directory:", root, flush=True)
     start = time.monotonic()
     result = {"lean": lean, "antt": antt}[backend](root, source, jobs)
-    name = "Vox.lean" if backend == "lean" else "Lib.antt"
+    name = "Aurox.lean" if backend == "lean" else "Lib.antt"
     checked_source(backend, p, (root / name).read_bytes())
     if load() != (p, build) or render(p, backend) != source:
         raise ValueError("inputs changed during replay")

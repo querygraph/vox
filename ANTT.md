@@ -2,7 +2,7 @@
 
 Review of [anthropics/rattle at 3237c149][release] against LeanOx
 `6de387a`, 2026-12-18. This review informed the
-[Verified OxCaml plan](VERIFIED_OXCAML.md). The plan retains Lean
+[Aurox plan](VERIFIED_OXCAML.md). The plan retains Lean
 compatibility and compares the two provers at V1.
 
 **Try AnTT for checking pure OxCaml functions that we already ship.**

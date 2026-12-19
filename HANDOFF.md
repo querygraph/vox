@@ -1,6 +1,16 @@
 # LeanOx development handoff
 
-## Resume · 2026-12-18 · V1 arithmetic replay
+## Resume · 2026-12-18 · Aurox naming
+
+The AnTT and OxCaml project is now Aurox. After 502c489 the rename
+passed `make aurox-compare JOBS=8 ROUNDS=1` (aurox-compare.log and
+comparison.json under _build/verified_oxcaml/). No live LeanOx jobs.
+Existing `vox-*` aliases preserve V0 and V1 commands. The uncommitted
+aurox/proofs/Slots.antt draft passed an elaborator check with a warm
+cache. Next replay with both kernels and a fresh cache. See Linux
+paths and native frontend failures below.
+
+## Checkpoint · 2026-12-18 · V1 arithmetic replay
 
 `make vox-compare JOBS=8 ROUNDS=1` passed at one and eight workers
 on 193680a plus this checkpoint. Logs and generated sources under
