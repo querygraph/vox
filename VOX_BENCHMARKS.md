@@ -137,3 +137,102 @@ one address. Its results are tested against a sequential reference.
 It has no proof. All comparisons use a fixed balanced permutation and
 a second file containing only the same byte. Their hashes travel
 with the report.
+
+### Matched native builds on the development Mac
+
+The [six-pair run](benchmarks/0.1.0/macos.json) used
+[2a9156b](https://github.com/querygraph/vox/tree/2a9156b), macOS on a
+Xeon W-2191B with 18 cores, 36 hardware threads and 128 GiB of RAM.
+OxCaml 5.4.0-ox9 used [one assembly guard](docs/intel-mac.md).
+Apple Clang 17 compiled the C++ control. Dune used its release profile
+with `-O3`. Each process executed 16 repetitions.
+
+All five .o files and their .cmx files matched byte for byte, as did
+the text sections of the linked executables. The comparison covers
+the Aurox scheduler, histogram and initializer, and the LeanOx
+initializer and string reader. These builds show no added instructions
+in the shipped code. A proof of compiler correctness is outside Vox.
+
+The [scheduler workload](vox/bench/native.ml) initializes 65,536
+entries at grain 64. Uniform costs 256 iterations per entry. Skew
+puts 2,041 iterations in each entry of every eighth chunk and one
+in the rest. Both execute 16,777,216 iterations per pass. During the
+untimed preflight at 36 requested domains, 32 and 35 domains took
+work in the ordinary build, 36 in both cases in the annotated build.
+Both builds used eight at eight requested. The reader consumes all
+69,075 records in [the same export](lib/ranges.ndjson), 3,435,102
+bytes, through the string path. The histograms use 65,536-byte ranges.
+
+Times show minimum / median. Time and instruction ratios compare
+the annotated build to the ordinary build. CPU is median effective
+CPU usage. At eight domains, median observed allocation per pass was
+2,103,968 bytes for each scheduler, 12,137,584 for the reader and
+about 560,000 for either histogram. The report includes both sides'
+RSS, raw allocations, workload and process times for every cell.
+
+| Jobs | Work | Plain (s) | Vox (s) | Time | Instr. | Vox CPU | Vox peak MiB |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | uniform | 0.698 / 0.766 | 0.729 / 0.751 | 0.997 | 1.000 | 0.82 | 10.6 |
+| 1 | skew | 0.724 / 0.807 | 0.726 / 0.894 | 1.045 | 1.001 | 0.70 | 10.6 |
+| 1 | reader | 1.133 / 1.361 | 1.088 / 1.819 | 1.230 | 1.000 | 0.52 | 45.0 |
+| 1 | balanced | 0.753 / 0.772 | 0.768 / 0.811 | 1.013 | 1.000 | 0.83 | 23.7 |
+| 1 | hot | 0.830 / 0.867 | 0.803 / 0.889 | 0.943 | 1.000 | 0.80 | 23.7 |
+| 8 | uniform | 0.139 / 0.160 | 0.145 / 0.155 | 1.047 | 1.003 | 5.32 | 35.3 |
+| 8 | skew | 0.132 / 0.142 | 0.133 / 0.140 | 1.026 | 0.999 | 5.62 | 37.1 |
+| 8 | reader | 0.186 / 0.216 | 0.194 / 0.203 | 0.989 | 0.999 | 4.68 | 44.8 |
+| 8 | balanced | 0.119 / 0.128 | 0.127 / 0.128 | 1.000 | 0.999 | 6.32 | 32.5 |
+| 8 | hot | 0.119 / 0.123 | 0.124 / 0.140 | 1.091 | 1.004 | 5.73 | 33.0 |
+| 36 | uniform | 0.094 / 0.116 | 0.092 / 0.112 | 1.033 | 1.000 | 12.59 | 39.4 |
+| 36 | skew | 0.090 / 0.104 | 0.093 / 0.108 | 1.099 | 1.193 | 11.90 | 40.4 |
+| 36 | reader | 0.256 / 0.273 | 0.252 / 0.262 | 0.979 | 0.998 | 7.43 | 54.6 |
+| 36 | balanced | 0.132 / 0.141 | 0.138 / 0.161 | 1.079 | 1.003 | 7.81 | 36.0 |
+| 36 | hot | 0.135 / 0.167 | 0.136 / 0.148 | 1.003 | 0.991 | 8.64 | 36.2 |
+
+### Check the outliers
+
+Other programs were busy throughout the run. The Mac reported a load
+average near 53 at startup. In the one-domain reader run, both builds
+allocated exactly 12,125,672 observed bytes per pass and the paired
+instruction ratio rounded to 1.000. Elapsed time varied by 23% at the
+paired median while CPU time varied by 2.7%. One pair gave the two
+processes 78% and 46% of a CPU respectively.
+
+We [repeated](benchmarks/0.1.0/macos-repeat.json) every native cell
+whose elapsed ratio differed from one by more than 7.5%, using 12
+new pairs on the same binaries. At 36 domains the skewed job had
+also varied in instruction count. It went from 1.193 to 0.980 on
+the repeat. Worker scheduling can change the amount of runtime
+and synchronization work even with identical program text. These
+numbers do not establish a cost or a speedup from annotations.
+
+| Jobs | Work | Plain (s) | Vox (s) | Time | Instr. | Vox CPU | Vox peak MiB |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | reader | 0.904 / 1.080 | 0.902 / 1.074 | 0.955 | 1.000 | 0.85 | 45.8 |
+| 8 | hot | 0.124 / 0.126 | 0.124 / 0.125 | 0.990 | 1.000 | 6.24 | 32.8 |
+| 36 | skew | 0.095 / 0.104 | 0.092 / 0.105 | 0.948 | 0.980 | 12.16 | 40.5 |
+| 36 | balanced | 0.142 / 0.157 | 0.144 / 0.152 | 1.010 | 1.007 | 8.31 | 36.4 |
+
+To repeat the same selection locally, replace the final argument
+with the directory printed by your run.
+
+```sh
+PYTHONPATH=vox opam exec --switch=5.4.0+ox -- \
+  python3 -B tools/vox_repeat.py /path/to/runtime-directory
+```
+
+### Full histogram application on the Mac
+
+Here the ratios divide Vox measurements by the C++ measurements.
+C++ won all six comparisons. It retired fewer instructions and used
+less memory on the same files. Eight jobs finished sooner in Vox
+than 36 for both distributions. The workload includes worker startup
+on every call. Neither result supports a general speed claim.
+
+| Jobs | Work | C++ (s) | Vox (s) | Time | Instr. | Vox CPU | Vox peak MiB |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | balanced | 0.265 / 0.300 | 0.673 / 0.913 | 2.805 | 4.763 | 0.76 | 23.7 |
+| 1 | hot | 0.290 / 0.314 | 0.753 / 0.789 | 2.602 | 4.763 | 0.89 | 23.6 |
+| 8 | balanced | 0.097 / 0.104 | 0.180 / 0.188 | 1.888 | 4.787 | 4.30 | 32.9 |
+| 8 | hot | 0.095 / 0.099 | 0.184 / 0.185 | 1.875 | 4.785 | 4.40 | 32.8 |
+| 36 | balanced | 0.092 / 0.103 | 0.211 / 0.219 | 2.074 | 4.730 | 6.08 | 36.3 |
+| 36 | hot | 0.097 / 0.108 | 0.209 / 0.218 | 2.113 | 4.735 | 6.24 | 36.8 |

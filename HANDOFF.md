@@ -1,6 +1,22 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Compare ordinary and annotated native builds
+## Resume · 2026-12-19 · Record the native comparisons and repeat the noisy cases
+
+Six pairs after warmups on 2a9156b, 21 cells in 4m39, all answers
+and errors correct, five complete object and cmx pairs and program
+text identical. See runtime-six.log, runtime-ze_vtei2/report.json.
+All four native ratios outside 7.5% repeated with 12 pairs, log
+runtime-repeat.log and repeat.json in the same directory. All 25
+summaries recomputed from samples before publication. C++ is faster
+at every worker count. The median eight-job B/A is 1.888 and 1.875.
+Investigate an alternative loop with equivalent guarantees. The Guide
+must include these results before publication. Linux opam 63516 in
+vox-ox9-0nxaq3pg and Rattle theorem session 94004 in rattle-build
+are live. Logs guide-switch2.log and runtime-rattle.log under
+_build/verified_oxcaml. Last proof baseline deb31b13. Untracked
+tools/vox_release.py implements the next combined gate.
+
+## Checkpoint · 2026-12-19 · Compare ordinary and annotated native builds
 
 Baseline adf4c75. Eight benchmark regressions passed. The smoke run
 at 1, 8 and 36 requested domains passed 21 cells including C++,

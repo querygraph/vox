@@ -58,9 +58,11 @@ initializer and abstract pool ship as `Aurox.Parallel`. The
 [Guide](GUIDE.md) contains the replay instructions. Run `make vox-guide`
 to compile all three programs with a private installation, swap the
 scheduler and prepare the manuscript with the design included.
-The runtime controls passed a smoke run at 1, 8 and 36 domains with
-byte-identical objects and executable text. Measure six pairs, then
-[publish](FIRSTPAIR.md) the Guide and the Vermod comparison. Explore
+The [runtime comparison](VOX_BENCHMARKS.md#matched-native-builds-on-the-development-mac)
+passed at 1, 8 and 36 domains with byte-identical objects and executable
+text. C++ won the application comparison. Verify the one and many
+domain release and [publish](FIRSTPAIR.md) the Guide and the Vermod
+comparison. Explore
 TypeSec's ordered disclosure decisions as a subsequent client.
 
 **Continuing LeanOx goal.** Implement all of Lean in OxCaml, close to

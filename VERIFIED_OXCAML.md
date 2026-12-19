@@ -600,6 +600,13 @@ for Lean checker comparisons and its pairing method for new workloads.
 For proof builds also report cold replay, no-op rebuild, private-body edit,
 interface edit and the number of obligations invalidated.
 
+The first [paired runtime measurements](VOX_BENCHMARKS.md#matched-native-builds-on-the-development-mac)
+used one, eight and 36 domains. Five complete object files matched
+between the ordinary and annotated builds. The linked instructions
+matched as well. C++ finished the histogram sooner at every tested
+job count. At eight jobs the full Vox application took 1.89 times as
+long on balanced input. This gives us a specific performance target.
+
 **Most beautiful.** Ask a new contributor to read the contract, explain
 the guarantee, diagnose the overflow and replace a scheduler without
 editing a client proof. Count duplicated definitions, handwritten proof
