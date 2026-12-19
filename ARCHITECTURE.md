@@ -173,6 +173,49 @@ uses an independent lock to observe worker identities and batch numbers.
 cold replay, changing the wait and release order in the generated input
 must cause a type mismatch at the monitor theorem.
 
+### Streaming reader
+
+[Stream](vox/stream.ml) consumes the native definitions of
+`Record_stream.block_size`, `append`, `string`, `decode` and `iter`.
+The checked entry uses a string and positive `jobs`. A [reader
+operation list](vox/proofs/Reader.antt) preserves the order of the
+coordinator's effects and the custom dispatcher. This is the only
+accepted adapter besides `Parallel.with_pool`.
+
+- [Source](vox/proofs/Source.antt) represents each byte as LF or a
+  non-LF byte. The `Cuts` relation requires copied slices to cover the
+  input exactly, ending immediately after LF or at EOF. Splitting those
+  blocks yields precisely the whole string's lines, including empty
+  records and an unterminated final record. Each line consumes a byte,
+  so the line count fits whenever the string length fits.
+- [Blocks](vox/proofs/Blocks.antt) checks the long-branch search offset
+  including its intermediate addition. It applies the initializer
+  theorem to a total decoder at each block index. The result is the
+  list of decoded blocks in input order. A syntax error is a decoded
+  value. A thrown exception inside a worker is a different failure.
+- [Banks](vox/proofs/Banks.antt) tracks two distinct output allocations
+  and their contents. A position owns one scratch buffer and one output
+  sequence. Only the worker that owns that index can mutate them. The
+  coordinator may release the previous bank during overlap. It cannot
+  refill inputs until reports cover all workers. If the coordinator
+  fails before helping, it waits for the workers and exits without
+  publishing the current output. Partially drained storage is abandoned.
+- [Emission](vox/proofs/Emission.antt) allows arbitrary deterministic
+  transitions on consumer state. The observation includes each line
+  number and value, the final state on success and the first failing
+  line, value and exception on failure. Continuations after failure
+  are discarded. This is why a later malformed record cannot mask an
+  earlier bad reference, even if decoded first.
+
+The trusted boundary includes the projection onto these transitions,
+the runtime assumptions for the pool, faithful string search and copying,
+successful allocation, and `Record.next` producing exactly one value per
+line without retaining mutable input. The theorem assumes an ordinary
+non-reentrant consumer. It does not verify the JSON implementation, a
+consumer's internal invariants, channel I/O or asynchronous exceptions.
+The replay also runs [the native integration suite](test/reader_test.ml)
+against the very same release build.
+
 ## Parallelism
 
 1. Native lexing identifies commands. Parsing uses a bounded set of domains. A syntactic dependency walk assigns each command a rank above every earlier declaration it references. Shadowed names can impose unnecessary ordering. Each layer elaborates against an immutable environment, then the coordinator publishes the new declarations. Each command has a disjoint sequence of term ids. The checker still enforces source visibility.

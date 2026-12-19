@@ -29,9 +29,14 @@ propagation. Use `make vox-check JOBS=8` for the combined gates.
 Vox development now tracks querygraph/vox on the local vox-main branch.
 The inspector checks the native caller and scheduler artifacts together.
 The pool gate passed with 24 audited claims including reuse, shutdown
-and the connection to the unchanged initializer theorem. Next check
-the string reader, its custom dispatcher, two rotating batches and
-consumer failure priority.
+and the connection to the unchanged initializer theorem.
+
+**V3 status.** `make vox-check JOBS=8` passed with 41 audited claims.
+The string reader handles the custom flush-before-work dispatcher,
+rotating storage, stateful consumption and the first record error under
+the explicit decoder and runtime assumptions. Native tests passed too.
+Next build the separate Aurox histogram, reuse a modular scheduling
+contract and package the developer and release gates.
 
 **Continuing LeanOx goal.** Implement all of Lean in OxCaml, close to
 slean on one thread and faster on many. Preserve Lean interoperability,

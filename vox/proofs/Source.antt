@@ -1,0 +1,80 @@
+from std.List use append_assoc, append-nil
+
+mod _ {B : Type 0} where
+  flatten_append : (left right : List (List B)) →
+    flatten (left ++ right) ≡ flatten left ++ flatten right
+  unfolding flatten
+  flatten_append [] right = refl
+  flatten_append (l ∷ ls) right =
+    ap (λ xs. l ++ xs) (flatten_append ls right) ∙ sym (append_assoc l (flatten ls) (flatten right))
+
+-- A byte is either LF (none) or some other byte. Split a whole
+-- string, preserving empty lines but adding no record after a final LF.
+mod _ {B : Type 0} where
+  abbrev extendLine : B → List (List B) → List (List B)
+  extendLine b [] = (b ∷ []) ∷ []
+  extendLine b (l ∷ ls) = (b ∷ l) ∷ ls
+
+  abbrev splitLines : List (Option B) → List (List B)
+  splitLines [] = []
+  splitLines (none ∷ xs) = [] ∷ splitLines xs
+  splitLines (some b ∷ xs) = extendLine b (splitLines xs)
+
+  add_byte : (b : B) (ls : List (List B)) → length (extendLine b ls) ≤ suc (length ls)
+  add_byte b [] = le_refl one
+  add_byte b (l ∷ ls) = le-suc _
+
+  line_bound : (xs : List (Option B)) → length (splitLines xs) ≤ length xs
+  line_bound [] = zero-le
+  line_bound (none ∷ xs) = suc-le-suc (line_bound xs)
+  line_bound (some b ∷ xs) = le_trans (add_byte b (splitLines xs)) (suc-le-suc (line_bound xs))
+
+  extend_twice : (a b : B) (ls rs : List (List B)) →
+    extendLine a (extendLine b ls ++ rs) ≡ extendLine a (extendLine b ls) ++ rs
+  extend_twice a b [] rs = refl
+  extend_twice a b (l ∷ ls) rs = refl
+
+  extend_block : (a : B) (p : List (Option B)) (rs : List (List B)) →
+    extendLine a (splitLines (p ++ (none ∷ [])) ++ rs) ≡
+      extendLine a (splitLines (p ++ (none ∷ []))) ++ rs
+  extend_block a [] rs = refl
+  extend_block a (none ∷ p) rs = refl
+  extend_block a (some b ∷ p) rs = extend_twice a b (splitLines (p ++ (none ∷ []))) rs
+
+  split_cut : (p tail : List (Option B)) →
+    splitLines ((p ++ (none ∷ [])) ++ tail) ≡ splitLines (p ++ (none ∷ [])) ++ splitLines tail
+  split_cut [] tail = refl
+  split_cut (none ∷ p) tail = ap (λ ls. [] ∷ ls) (split_cut p tail)
+  split_cut (some b ∷ p) tail =
+    ap (extendLine b) (split_cut p tail) ∙ extend_block b p (splitLines tail)
+
+  -- The result of the substring search and copy. It may cut only
+  -- immediately after LF, unless it takes the entire remaining suffix.
+  data Cuts : List (Option B) → List (List (Option B)) → Type 0 where
+    emptyInput : Cuts [] []
+    lastBlock : (tail : List (Option B)) → Cuts tail (tail ∷ [])
+    cutLF : (p : List (Option B)) {tail : List (Option B)} {blocks : List (List (Option B))} →
+      Cuts tail blocks → Cuts ((p ++ (none ∷ [])) ++ tail) ((p ++ (none ∷ [])) ∷ blocks)
+
+  split_blocks : {raw : List (Option B)} {bs : List (List (Option B))} →
+    Cuts raw bs → flatten (map splitLines bs) ≡ splitLines raw
+  unfolding flatten
+  split_blocks emptyInput = refl
+  split_blocks (lastBlock tail) = append-nil (splitLines tail)
+  split_blocks (cutLF p {tail} rest) =
+    ap (λ ls. splitLines (p ++ (none ∷ [])) ++ ls) (split_blocks rest) ∙ sym (split_cut p tail)
+
+  assemble : (batches : List (List (List (Option B)))) →
+    lines (map (map splitLines) batches) ≡ flatten (map splitLines (flatten batches))
+  unfolding flatten
+  assemble [] = refl
+  assemble (bs ∷ batches) =
+    let ls = map splitLines bs in
+    let rs = map splitLines (flatten batches) in
+    ap (λ xs. flatten ls ++ xs) (assemble batches)
+    ∙ sym (flatten_append ls rs)
+    ∙ ap flatten (sym (map-append splitLines bs (flatten batches)))
+
+  source_lines : (raw : List (Option B)) (batches : List (List (List (Option B)))) →
+    Cuts raw (flatten batches) → lines (map (map splitLines) batches) ≡ splitLines raw
+  source_lines raw batches cuts = assemble batches ∙ split_blocks cuts

@@ -1,0 +1,68 @@
+from std.List use length, map, map-append, flatten
+
+-- The long branch of Record_stream.string seeks at start+width-1.
+-- The intermediate addition itself fits before we subtract. The short
+-- branch simply returns len.
+seek_safe : (start len width : ℕ) → start ≤ len → zero < width → width < len - start →
+  (start + width ≤ len) × (start ≤ start + width - one) × (start + width - one < len)
+seek_safe start len zero le pos more = elim pos [ ]
+seek_safe start len (suc w) le pos more =
+  let cap = le_trans (add-le-add (le_refl start) (le_of_lt more)) (le_of_eq (add-sub_of_le le)) in
+  (cap, le-add_right start w, cap)
+
+slice_safe : (start len width hit : ℕ) → start ≤ len → zero < width → width < len - start →
+  start + width - one ≤ hit → hit < len →
+  (start < suc hit) × (suc hit ≤ len) × (start + (suc hit - start) ≡ suc hit)
+slice_safe start len width hit le pos more lo hi =
+  let progress = suc-le-suc (le_trans (seek_safe start len width le pos more).1 lo) in
+  (progress, hi, add-sub_of_le (le_of_lt progress))
+
+mod _ {X : Type 0} where
+  abbrev numbered : ℕ → ℕ → List X → Type 0
+  numbered m i [] = i ≤ m
+  numbered m i (x ∷ xs) = (suc i ≤ m) × numbered m (suc i) xs
+
+  incr_safe : (m i : ℕ) (xs : List X) → i + length xs ≤ m → numbered m i xs
+  incr_safe m i [] bound = bound
+  incr_safe m i (x ∷ xs) bound =
+    let stepBound = le_trans (le_of_eq (suc-add i (length xs))) bound in
+    (le_trans (le-add_right (suc i) (length xs)) stepBound, incr_safe m (suc i) xs stepBound)
+
+-- A worker operates only at its own block index. The default for a
+-- lookup outside the list is never used by the checked half-open loop.
+mod _ {X R E : Type 0} (decode : X → R) where
+  abbrev lookupBlock : List (List X) → ℕ → List X
+  lookupBlock [] k = []
+  lookupBlock (xs ∷ rest) zero = xs
+  lookupBlock (xs ∷ rest) (suc i) = lookupBlock rest i
+
+  abbrev job : List (List X) → ℕ → Outcome (List R) E
+  job bs i = value (map decode (lookupBlock bs i))
+
+  shift : (f : ℕ → Outcome (List R) E) (i n : ℕ) →
+    sequential f (suc i) n ≡ sequential (λ j. f (suc j)) i n
+  shift f i zero = refl
+  shift f i (suc n) = ap (step (f (suc i))) (shift f (suc i) n)
+
+  decoded : (bs : List (List X)) →
+    sequential (job bs) zero (length bs) ≡ value (map (map decode) bs)
+  decoded [] = refl
+  decoded (xs ∷ rest) =
+    ap (step (value (map decode xs))) (shift (job (xs ∷ rest)) zero (length rest) ∙ decoded rest)
+
+  block_results : (bs : List (List X)) (phases : ℕ → Phase) (p k : ℕ) →
+    zero < p → Joined (length bs) one p k phases →
+    publish (freeze (snapshot (job bs) phases zero (length bs))) ≡
+      some (value (map (map decode) bs))
+  block_results bs phases p k workers finished =
+    init_ok (job bs) phases {n = length bs} {g = one} {p = p} {k = k}
+            (suc-le-suc zero-le) workers finished
+    ∙ ap some (decoded bs)
+
+mod _ {X R : Type 0} (decode : X → R) where
+  block_order : (bs : List (List X)) →
+    flatten (map (map decode) bs) ≡ map decode (flatten bs)
+  unfolding flatten
+  block_order [] = refl
+  block_order (xs ∷ rest) =
+    ap (λ rs. map decode xs ++ rs) (block_order rest) ∙ sym (map-append decode xs (flatten rest))

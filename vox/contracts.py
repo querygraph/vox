@@ -46,7 +46,22 @@ pool = Contract(
         "mutex release/acquire visibility and atomic condition waits",
         "one coordinator, synchronous batches, no asynchronous cancellation",
         "the typed protocol recognizer maps to the specified mailbox transitions"))
-CONTRACTS = {"antt": arithmetic, "slots": slots, "init": init, "mailbox": mailbox, "pool": pool}
+reader = Contract(
+    "Record_stream.iter on Record_stream.string with a total record decoder",
+    pool.claims + ("seek_safe", "slice_safe", "incr_safe", "line_bound", "source_lines",
+                   "block_results", "block_order", "emission_order", "first_error",
+                   "banks", "separate", "reuse_safe", "stop_safe", "flush_failure",
+                   "reader_code", "reader_batch", "reader_ok"),
+    pool.requires + ("reader", "readerProbe"),
+    pool.fragments + ("Blocks", "Emission", "Source", "Banks", "Reader"),
+    pool.assumptions + (
+        "string search and copy produce the indicated disjoint slices ending at LF or EOF",
+        "Record.next decodes one line, returns invalid syntax as data, and retains no mutable storage",
+        "buffers and per-index scratch are fresh, releasing a batch clears its records",
+        "stateful consumer with deterministic transitions, no reentry, positive jobs",
+        "string and scratch sizes fit the target, no allocation failure"))
+CONTRACTS = {"antt": arithmetic, "slots": slots, "init": init, "mailbox": mailbox,
+             "pool": pool, "reader": reader}
 
 
 def negative_programs(contract, source):
@@ -54,6 +69,8 @@ def negative_programs(contract, source):
     edits = []
     if "Pool" in contract.fragments:
         edits.append(("pool_code", "waitZero ∷ endBatch", "endBatch ∷ waitZero"))
+    if "Reader" in contract.fragments:
+        edits.append(("reader_code", "flushInline ∷ publishPending", "publishPending ∷ flushInline"))
     for claim, before, after in edits:
         if before.encode() not in source:
             raise ValueError("missing negative program for " + claim)

@@ -1,0 +1,99 @@
+from std.Nat use sub-eq-zero_of_le
+
+-- The stage determines which storage is shared. The byte blocks
+-- are read-only until all borrowed workers return. Each bank owns
+-- separate (scratch, records) pairs indexed by block number.
+data Stage : Type 0 where
+  reading : Stage
+  overlapping : Stage
+  helping : Stage
+  gathered : Stage
+  swapping : Stage
+  stopped : Stage
+
+data Bank : Type 0 where
+  cleared : Bank
+  filling : Bank
+  populated : Bank
+
+abbrev idle : Bank → Type 0
+idle b = (b ≡ cleared) ⊎ (b ≡ populated)
+
+-- The last index counts borrowed workers, excluding the coordinator.
+-- Track address identity independently of contents. In particular the
+-- swap operation exchanges the two addresses as well as the contents.
+data Driver (Addr : Type 0) : Stage → Addr → Addr → Bank → Bank → ℕ → Type 0 where
+  allocate : {a b : Addr} → a ≢ b → Driver Addr reading a b cleared cleared zero
+  inlineBatch : {a b : Addr} {x y : Bank} {k : ℕ} →
+    Driver Addr reading a b x y k → Driver Addr gathered a b populated y k
+  startBatchRead : {a b : Addr} {x y : Bank} {k : ℕ} →
+    Driver Addr reading a b x y k → (extra : ℕ) → Driver Addr overlapping a b filling y extra
+  flushed : {a b : Addr} {x y : Bank} {k : ℕ} →
+    Driver Addr overlapping a b x y k → Driver Addr helping a b x cleared k
+  received : {a b : Addr} {x y : Bank} {k d : ℕ} →
+    Driver Addr helping a b x y k → Reports k zero d → Driver Addr gathered a b populated y (k - d)
+  afterGather : {a b : Addr} {x y : Bank} {k : ℕ} →
+    Driver Addr gathered a b x y k → Driver Addr swapping a b x cleared k
+  swap : {a b : Addr} {x y : Bank} {k : ℕ} →
+    Driver Addr swapping a b x y k → Driver Addr reading b a y x k
+  endInput : {a b : Addr} {x y : Bank} {k : ℕ} →
+    Driver Addr reading a b x y k → Driver Addr stopped a b x y k
+  -- Failure during flush before main can claim anything. The dispatcher
+  -- still waits. Neither bank is published or recycled after an error.
+  mainAbort : {a b : Addr} {x y : Bank} {k d : ℕ} →
+    Driver Addr overlapping a b x y k → Reports k zero d → Driver Addr stopped a b x y (k - d)
+  workerAbort : {a b : Addr} {x y : Bank} {k d : ℕ} →
+    Driver Addr helping a b x y k → Reports k zero d → Driver Addr stopped a b x y (k - d)
+  inlineAbort : {a b : Addr} {x y : Bank} {k : ℕ} →
+    Driver Addr gathered a b x y k → Driver Addr stopped a b x y k
+
+abbrev stable : Stage → Bank → Bank → ℕ → Type 0
+stable reading x y k = (k ≡ zero) × (x ≡ cleared) × idle y
+stable overlapping x y k = (x ≡ filling) × idle y
+stable helping x y k = (x ≡ filling) × (y ≡ cleared)
+stable gathered x y k = (k ≡ zero) × (x ≡ populated) × idle y
+stable swapping x y k = (k ≡ zero) × (x ≡ populated) × (y ≡ cleared)
+stable stopped x y k = k ≡ zero
+
+released : {k d : ℕ} → Reports k zero d → k - d ≡ zero
+released h = sub-eq-zero_of_le (le_of_eq (sym (all_returned h)))
+
+mod _ {Addr : Type 0} where
+  banks : {stage : Stage} {a b : Addr} {x y : Bank} {k : ℕ} → Driver Addr stage a b x y k → stable stage x y k
+  banks (allocate diff) = (refl, refl, inl refl)
+  banks (inlineBatch h) = ((banks h).0, refl, (banks h).2)
+  banks (startBatchRead h extra) = (refl, (banks h).2)
+  banks (flushed h) = ((banks h).0, refl)
+  banks (received h done) = (released done, refl, inl (banks h).1)
+  banks (afterGather h) = ((banks h).0, (banks h).1, refl)
+  banks (swap h) = ((banks h).0, (banks h).2, inr (banks h).1)
+  banks (endInput h) = (banks h).0
+  banks (mainAbort h done) = released done
+  banks (workerAbort h done) = released done
+  banks (inlineAbort h) = (banks h).0
+
+  separate : {stage : Stage} {a b : Addr} {x y : Bank} {k : ℕ} → Driver Addr stage a b x y k → a ≢ b
+  separate (allocate diff) = diff
+  separate (inlineBatch h) = separate h
+  separate (startBatchRead h extra) = separate h
+  separate (flushed h) = separate h
+  separate (received h done) = separate h
+  separate (afterGather h) = separate h
+  separate (swap h) = λ eqn. separate h (sym eqn)
+  separate (endInput h) = separate h
+  separate (mainAbort h done) = separate h
+  separate (workerAbort h done) = separate h
+  separate (inlineAbort h) = separate h
+
+mod _ {Addr : Type 0} {a b : Addr} {x y : Bank} {k : ℕ} where
+  reuse_safe : Driver Addr reading a b x y k →
+    (a ≢ b) × (k ≡ zero) × (x ≡ cleared) × idle y
+  reuse_safe h = (separate h, (banks h).0, (banks h).1, (banks h).2)
+
+  stop_safe : Driver Addr stopped a b x y k → k ≡ zero
+  stop_safe h = banks h
+
+  flush_failure : {E : Type 0} (e : E) (saved : Option E) {d : ℕ} →
+    Driver Addr overlapping a b x y k → Reports k zero d →
+    (d ≡ k) × (k - d ≡ zero) × (deliver (some e) saved ≡ (some e, none))
+  flush_failure e saved h done = (all_returned done, banks (mainAbort h done), main_first e saved)

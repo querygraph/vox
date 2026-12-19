@@ -1,0 +1,64 @@
+from std.Path use fun_ext
+
+mod _ {X : Type 0} where
+  -- Two levels of segmentation: batches contain blocks of whole lines.
+  abbrev lines : List (List (List X)) → List X
+  lines [] = []
+  lines (bs ∷ rest) = flatten bs ++ lines rest
+
+-- A malformed record is a decoder result. It can become an error when
+-- the coordinator consumes it. The state S permits decisions that depend
+-- on all records already delivered, including references to earlier IDs.
+data Emissions (R S E : Type 0) : Type 0 where
+  eof : ℕ → S → Emissions R S E
+  emitted : ℕ → R → Emissions R S E → Emissions R S E
+  aborted : ℕ → R → E → Emissions R S E
+
+mod _ {R S E : Type 0} (consume : ℕ → R → S → Outcome S E) where
+  abbrev observe : ℕ → R → Outcome S E → (S → Emissions R S E) → Emissions R S E
+  observe i r (value s) next = emitted i r (next s)
+  observe i r (raised e) next = aborted i r e
+
+  abbrev drain : List R → ℕ → S → (ℕ → S → Emissions R S E) → Emissions R S E
+  drain [] i s next = next i s
+  drain (r ∷ rs) i s next =
+    observe (suc i) r (consume (suc i) r s) (λ t. drain rs (suc i) t next)
+
+  first_error : (r : R) (rs : List R) (i : ℕ) (s : S) (e : E)
+    (next : ℕ → S → Emissions R S E) → consume (suc i) r s ≡ raised e →
+    drain (r ∷ rs) i s next ≡ aborted (suc i) r e
+  first_error r rs i s e next bad =
+    ap (λ out. observe (suc i) r out (λ t. drain rs (suc i) t next)) bad
+
+  drain_append : (left right : List R) (i : ℕ) (s : S) (next : ℕ → S → Emissions R S E) →
+    drain left i s (λ j t. drain right j t next) ≡ drain (left ++ right) i s next
+  drain_append [] right i s next = refl
+  drain_append (r ∷ rs) right i s next =
+    ap (observe (suc i) r (consume (suc i) r s))
+       (fun_ext (λ t. drain_append rs right (suc i) t next))
+
+  mod _ {X : Type 0} (decode : X → R) where
+    abbrev reference : List X → ℕ → S → Emissions R S E
+    reference xs i s = drain (map decode xs) i s eof
+
+    -- On the parallel path main drains pending before helping the workers.
+    -- Inline, the single call to drain follows decoding. Decoding is total
+    -- and private. In either case no current output is published on error.
+    abbrev pipeline : List R → List (List (List X)) → ℕ → S → Emissions R S E
+    pipeline pending [] i s = drain pending i s eof
+    pipeline pending (bs ∷ rest) i s =
+      drain pending i s (λ j t. pipeline (flatten (map (map decode) bs)) rest j t)
+
+    pipeline_suffix : (pending : List R) (batches : List (List (List X))) (i : ℕ) (s : S) →
+      pipeline pending batches i s ≡ drain pending i s (reference (lines batches))
+    pipeline_suffix pending [] i s = refl
+    pipeline_suffix pending (bs ∷ rest) i s =
+      ap (drain pending i s) (fun_ext (λ j. fun_ext (λ t.
+        pipeline_suffix (flatten (map (map decode) bs)) rest j t
+        ∙ ap (λ rs. drain rs j t (reference (lines rest))) (block_order decode bs)
+        ∙ drain_append (map decode (flatten bs)) (map decode (lines rest)) j t eof
+        ∙ ap (λ rs. drain rs j t eof) (sym (map-append decode (flatten bs) (lines rest))))))
+
+    emission_order : (batches : List (List (List X))) (s : S) →
+      pipeline [] batches zero s ≡ reference (lines batches) zero s
+    emission_order batches s = pipeline_suffix [] batches zero s

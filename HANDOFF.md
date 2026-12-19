@@ -1,6 +1,22 @@
 # LeanOx development handoff
 
-## Resume · 2026-12-18 · Vox V2 pool
+## Resume · 2026-12-18 · Vox V3 string reader
+
+After 1c30707, make vox-check JOBS=8 passed in 72.37 s. See
+_build/verified_oxcaml/reader.log, reader-mw0kf4ny/{log,result.json}
+and lean-gzq8h049/log. Forty-one claims replayed in both kernels with
+no axioms. Both reordered programs were rejected. All 14 new typed
+mutants and the integration suite passed. The normal release suite
+also passed (after-reader.log). No production library change. No
+live Vox jobs or uncommitted experiments. The old native frontend
+failures remain unrelated.
+
+Next implement the Aurox histogram as an external client using two
+implementations of a scheduling signature, followed by the editor,
+controlled comparison and release checks. The bootstrap is the user's
+separate job. See the native unit and V1 notes below for Linux paths.
+
+## Checkpoint · 2026-12-18 · Vox V2 pool
 
 On 475ca01 plus this checkpoint, make vox-check JOBS=8 passed in
 68.50 s. See _build/verified_oxcaml/pool.log, lean-ekfv2ff_/log and

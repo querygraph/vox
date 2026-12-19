@@ -28,4 +28,7 @@ def protocols(capture):
     if "pool" in capture:
         for section in ("dispatcher", "adapter"):
             programs[section] = sites("Pool", "PoolOp", capture["pool"][section])
+    if "reader" in capture:
+        for section in ("copy", "source", "decoder", "driver"):
+            programs[section] = sites("Reader", "ReadOp", capture["reader"]["stream"][section])
     return programs

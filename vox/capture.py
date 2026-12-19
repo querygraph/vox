@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 import time
 
-from units import CLIENT, PARALLEL, replace_once
+from units import CLIENT, PARALLEL, STREAM, replace_once
 
 OUT = Path("_build/verified_oxcaml")
 SOURCE = PARALLEL.source
@@ -34,7 +34,7 @@ def publish(path, value):
 
 
 def inputs():
-    paths = [Path("dune-project"), Path("lean-toolchain"), Path("proofs/Scheduler.lean"),
+    paths = [Path("test/reader_test.ml"), Path("dune-project"), Path("lean-toolchain"), Path("proofs/Scheduler.lean"),
              *(p for p in TOOLS.iterdir() if p.is_file() and
                (p.name == "dune" or p.suffix in {".ml", ".py", ".in", ".sh"})),
              *(TOOLS / "proofs").glob("*.antt"),
@@ -42,13 +42,15 @@ def inputs():
     return {path: path.read_bytes() for path in paths}
 
 
-def build(root, *, tools=False):
+def build(root, *, tools=False, reader=False):
     # Dune normally writes only a bytecode .cmt. Require the native sibling
     # produced by this invocation, never a previously cached side output.
     tree = root / "_build/default"
     cmt = tree / PARALLEL.file(".cmt")
     cmt.unlink(missing_ok=True)
     targets = ["lib/leanox_core.cmxa", "vox/probe.exe"]
+    if reader:
+        targets.append("vox/reader_test.exe")
     if tools:
         targets.append("vox/inspect.exe")
     subprocess.run(["dune", "build", "--root", ".", "--profile=release", "--cache=disabled",
@@ -57,7 +59,7 @@ def build(root, *, tools=False):
     return cmt
 
 
-def capture(root, *, slots=False, pool=False):
+def capture(root, *, slots=False, pool=False, reader=False):
     tree = root / "_build/default"
     data, files = PARALLEL.capture(root, "worker" if slots else "parallel")
     worker = data.pop("worker")
@@ -68,6 +70,9 @@ def capture(root, *, slots=False, pool=False):
         files.extend(artifacts)
     if pool:
         data["pool"] = PARALLEL.inspect(root, "pool")["pool"]
+    if reader:
+        data["reader"], artifacts = STREAM.capture(root, "stream")
+        files.extend([*artifacts, TOOLS / "reader_test.exe"])
     files.extend([TOOLS / "probe.exe", TOOLS / "inspect.exe"])
     data["artifacts"] = {str(p): digest((tree / p).read_bytes()) for p in files}
     data["programId"] = identity({key: data[key] for key in
@@ -87,7 +92,10 @@ def main():
     parser.add_argument("--slots", action="store_true")
     parser.add_argument("--mailbox", action="store_true")
     parser.add_argument("--pool", action="store_true")
+    parser.add_argument("--reader", action="store_true")
     args = parser.parse_args()
+    if args.reader:
+        args.pool = True
     if args.pool:
         args.mailbox = args.slots = True
     if args.mutations and not args.model:
@@ -100,8 +108,8 @@ def main():
             (root / path).parent.mkdir(parents=True, exist_ok=True)
             (root / path).write_bytes(content)
         start = time.monotonic()
-        cmt = build(root, tools=True)
-        data = capture(root, slots=args.slots, pool=args.pool)
+        cmt = build(root, tools=True, reader=args.reader)
+        data = capture(root, slots=args.slots, pool=args.pool, reader=args.reader)
         elapsed = time.monotonic() - start
         probe = root / "_build/default/vox/probe.exe"
         data["probe"] = json.loads(subprocess.check_output([probe]))
@@ -112,6 +120,10 @@ def main():
             data["mailboxProbe"] = json.loads(subprocess.check_output(
                 [probe, "--mailbox"], timeout=60))
             print("Dispatcher probe", data["mailboxProbe"], flush=True)
+        if args.reader:
+            subprocess.run([probe.with_name("reader_test.exe")], check=True, timeout=120)
+            data["readerProbe"] = {"passed": True, "capacity": data["slotProbe"][0]["capacity"]}
+            print("Reader suite passed", flush=True)
         compiler = Path(shutil.which("ocamlopt.opt"))
         data["compiler"] = dict(version=subprocess.check_output(
             [compiler, "-version"], text=True).strip(),
@@ -137,6 +149,8 @@ def main():
             denied = mutations.external(root, data)
         if args.pool:
             pool_tests = mutations.pool(root, data)
+        if args.reader:
+            reader_tests = mutations.reader(root, data)
         retyped = time.monotonic() - start
         old = root / "old.cmt"
         shutil.copyfile(cmt, old)
@@ -163,6 +177,8 @@ def main():
             data["tests"]["slots"] = slot_tests
         if args.pool:
             data["tests"]["pool"] = pool_tests
+        if args.reader:
+            data["tests"]["reader"] = reader_tests
         data["measurements"] = samples
         publish(OUT / "capture.json", data)
         if args.model:

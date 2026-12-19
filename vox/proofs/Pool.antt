@@ -108,6 +108,15 @@ mod _ {E : Type 0} where
     let ok = report (pickup (post zero)) none in
     shutdown (selected (selected created bad none) ok none)
 
+-- On the successful path main reached work and all other tasks
+-- returned. The final claim count is the report count plus one.
+joined_reports : (phases : ℕ → Phase) (n g extra k d : ℕ) → Reports extra zero d →
+  ((i : ℕ) → i < n → Trace (chunks n g) (i / g) (suc extra) k (suc d) (phases i)) →
+  Joined n g (suc extra) k phases
+joined_reports phases n g extra k d receipts traces i hi =
+  subst (λ x. Trace (chunks n g) (i / g) (suc extra) k (suc x) (phases i))
+        (all_returned receipts) (traces i hi)
+
 -- For the standard adapter each normally returning worker (including
 -- main) performed one terminal increment. The wait loop tests the
 -- protected count, not a precondition that all increments occurred.
@@ -117,7 +126,6 @@ mod _ {A E : Type 0} (f : ℕ → Outcome A E) (phases : ℕ → Phase) where
     Monitor dispatcher × (adapter ≡ (sameWork ∷ [])) ×
     (publish (freeze (snapshot f phases zero n)) ≡ some (sequential f zero n))
   pooled_init n g extra k d pos receipts traces =
-    let finished : Joined n g (suc extra) k phases = λ i hi. subst (λ x. Trace (chunks n g) (i / g) (suc extra) k (suc x) (phases i))
-                               (all_returned receipts) (traces i hi) in
+    let finished = joined_reports phases n g extra k d receipts traces in
     (pool_code.0, pool_code.1,
      init_ok f phases {n = n} {g = g} {p = suc extra} {k = k} pos (suc-le-suc zero-le) finished)

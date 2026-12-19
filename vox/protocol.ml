@@ -39,7 +39,13 @@ let check ?(locals=[]) uid (rule : rule) expr =
           "span",span expr.exp_loc;"events",`List (List.rev !events)]
 
 let introduce name id ctx = {ctx with locals=(name,id) :: ctx.locals}
-let bind name ctx p = introduce name (binder p) ctx
+let bind name ctx p =
+  List.iter (function
+    | (Tpat_constraint _ | Tpat_inspected_type _),_,_ -> ()
+    | _,loc,_ -> fail loc "unsupported pattern annotation") p.pat_extra;
+  match p.pat_desc with
+  | Tpat_var {id;_} -> introduce name id ctx
+  | _ -> fail p.pat_loc "expected binding for %s" name
 
 let any ctx p = match p.pat_desc with
   | Tpat_any -> ctx
@@ -60,6 +66,15 @@ let tuple_pat pats ctx p =
   match p.pat_desc with
   | Tpat_tuple xs -> pattern_list p.pat_loc pats (unlabelled p.pat_loc xs) ctx
   | _ -> fail p.pat_loc "expected tuple pattern"
+
+let unboxed_pat pats ctx p =
+  match p.pat_desc with
+  | Tpat_unboxed_tuple xs ->
+      let plain = List.map (function
+        | None,x,_ -> x
+        | _ -> fail p.pat_loc "unexpected unboxed tuple label") xs in
+      pattern_list p.pat_loc pats plain ctx
+  | _ -> fail p.pat_loc "expected unboxed tuple pattern"
 
 let is_constructor ty name d =
   d.Data_types.cstr_name = name && Path.same (Data_types.cstr_res_type_path d) ty
@@ -190,9 +205,11 @@ let catch body handler ctx e = match e.exp_desc with
       handler (bind "exception" ctx c_lhs) c_rhs
   | _ -> fail e.exp_loc "expected catch-all handler"
 
-let core name =
+let core_path name =
   let base = Path.Pident (Ident.create_persistent "Leanox_core") in
-  global (List.fold_left (fun p field -> Path.Pdot (p,field)) base (String.split_on_char '.' name))
+  List.fold_left (fun p field -> Path.Pdot (p,field)) base (String.split_on_char '.' name)
+
+let core name = global (core_path name)
 
 let init ~pool ~jobs ~grain ~length callback =
   labelled (core "Parallel.init")

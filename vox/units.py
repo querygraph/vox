@@ -93,4 +93,5 @@ def core(name):
 
 
 PARALLEL = core("Parallel")
+STREAM = core("Record_stream")
 CLIENT = Unit(Path("vox/probe.ml"), Path("vox/.probe.eobjs/native/dune__exe__Probe"))

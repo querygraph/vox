@@ -477,9 +477,14 @@ vox-pool:
 	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --pool
 	python3 -B vox/replay.py pool -j $(JOBS)
 
+.PHONY: vox-reader
+vox-reader:
+	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --reader
+	python3 -B vox/replay.py reader -j $(JOBS)
+
 .PHONY: vox-check
 vox-check:
-	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --mutations --pool
+	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --mutations --reader
 	python3 -B vox/test_replay.py
 	python3 -B vox/replay.py lean -j $(JOBS)
-	python3 -B vox/replay.py pool -j $(JOBS)
+	python3 -B vox/replay.py reader -j $(JOBS)

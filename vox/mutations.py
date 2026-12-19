@@ -4,7 +4,7 @@ import subprocess
 
 import model
 from capture import SOURCE, TOOLS, build, edit
-from units import CLIENT, PARALLEL
+from units import CLIENT, PARALLEL, STREAM
 
 
 def check(root, original, maximum):
@@ -97,3 +97,27 @@ def pool(root, data):
     tests["unproved"] = CLIENT.reject(root, "client", data["slots"]["client"], edits,
                                       "unproved custom dispatcher")
     return tests
+
+
+def reader(root, data):
+    def reject(before, after, error):
+        return STREAM.reject(root, "stream", data["reader"], [(before, after)], error)
+
+    return {
+        "copy": reject("Bytes.blit_string s pos data n len", "Bytes.blit_string s 0 data n len",
+                       "copySlice"),
+        "midline": reject("Some i -> i+1", "Some i -> i", "seekBoundary"),
+        "stalled": reject("pos := stop", "pos := start", "advanceSource"),
+        "short": reject("s start (stop-start)", "s start (stop-start-1)", "fillSlice"),
+        "decoder": reject("Record.next buf ~scratch start", "Record.next buf ~scratch 0", "decodeNext"),
+        "line": reject("incr line;", "decr line;", "numberLine"),
+        "uncleared": reject("Dynarray.clear records", "ignore records", "clearRecords"),
+        "lost": reject("pending := [: :]", "pending := !pending", "clearPending"),
+        "workFirst": reject("flush (); work ()", "work (); flush ()", "flushPrior"),
+        "aliased": reject("Lazy.force active.(k)", "Lazy.force active.(0)", "decodeOwned"),
+        "early": reject("flush ();\n        pending := records",
+                        "pending := records; flush ()", "flushInline"),
+        "noSwap": reject("loop spare active", "loop active spare", "swapBanks"),
+        "oneBank": reject("loop (batch ()) (batch ())", "let a = batch () in loop a a", "distinctBanks"),
+        "forgotTail": reject("then flush () else", "then () else", "drainLast"),
+    }

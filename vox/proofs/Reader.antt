@@ -1,0 +1,83 @@
+from std.List use length
+
+-- The reader has one extra dispatcher. It may run the coordinator
+-- worker only after a successful flush. Its failure rule is flush_failure.
+data ReadOp : Type 0 where
+  fitBlock : ReadOp
+  copySlice : ReadOp
+  seekBoundary : ReadOp
+  advanceSource : ReadOp
+  fillSlice : ReadOp
+  decodeNext : ReadOp
+  appendRecord : ReadOp
+  resetScratch : ReadOp
+  privateBuffers : ReadOp
+  privateSlots : ReadOp
+  boundedRead : ReadOp
+  drainInOrder : ReadOp
+  numberLine : ReadOp
+  emitLine : ReadOp
+  clearRecords : ReadOp
+  clearPending : ReadOp
+  flushPrior : ReadOp
+  helpCurrent : ReadOp
+  readPrefix : ReadOp
+  drainLast : ReadOp
+  decodeOwned : ReadOp
+  joinDecode : ReadOp
+  flushInline : ReadOp
+  publishPending : ReadOp
+  swapBanks : ReadOp
+  distinctBanks : ReadOp
+
+abbrev copySites : List ReadOp
+copySites = @COPY@
+abbrev sourceSites : List ReadOp
+sourceSites = @SOURCE@
+abbrev decoderSites : List ReadOp
+decoderSites = @DECODER@
+abbrev driverSites : List ReadOp
+driverSites = @DRIVER@
+
+data ReaderCode : List ReadOp → List ReadOp → List ReadOp → List ReadOp → Type 0 where
+  rotating : ReaderCode (fitBlock ∷ copySlice ∷ [])
+    (seekBoundary ∷ advanceSource ∷ fillSlice ∷ [])
+    (decodeNext ∷ appendRecord ∷ resetScratch ∷ [])
+    (privateBuffers ∷ privateSlots ∷ boundedRead ∷ drainInOrder ∷ numberLine ∷
+     emitLine ∷ clearRecords ∷ clearPending ∷ flushPrior ∷ helpCurrent ∷
+     readPrefix ∷ drainLast ∷ decodeOwned ∷ joinDecode ∷ flushInline ∷
+     publishPending ∷ swapBanks ∷ distinctBanks ∷ [])
+
+abbrev ReaderReady : Type 0
+ReaderReady = Monitor dispatcher × ReaderCode copySites sourceSites decoderSites driverSites
+
+reader_code : ReaderReady
+reader_code = (pool_code.0, rotating)
+
+-- The successful custom adapter has exactly the same worker accounting
+-- as the ordinary one. No premise about main returning is used on abort.
+reader_batch : {X R E : Type 0} (decode : X → R) (bs : List (List X))
+  (phases : ℕ → Phase) (extra k d : ℕ) → Reports extra zero d →
+  ((i : ℕ) → i < length bs →
+    Trace (chunks (length bs) one) (i / one) (suc extra) k (suc d) (phases i)) →
+  ReaderReady ×
+    (publish (freeze (snapshot (job {E = E} decode bs) phases zero (length bs))) ≡
+      some (value (map (map decode) bs)))
+reader_batch decode bs phases extra k d receipts traces =
+  (reader_code, block_results decode bs phases (suc extra) k (suc-le-suc zero-le)
+    (joined_reports phases (length bs) one extra k d receipts traces))
+
+-- The conclusion is about the original bytes. Cuts records exactly
+-- which input suffix remains after every copy, independently of grouping.
+reader_ok : {B R S E : Type 0} (decode : List B → R) (consume : ℕ → R → S → Outcome S E)
+  (raw : List (Option B)) (batches : List (List (List (Option B)))) (s : S) (m : ℕ) →
+  length raw ≤ m → Cuts raw (flatten batches) →
+  ReaderReady × numbered m zero (splitLines raw) ×
+  (pipeline consume decode [] (map (map splitLines) batches) zero s ≡
+   reference consume decode (splitLines raw) zero s)
+reader_ok decode consume raw batches s m limitBytes cuts =
+  let records = line_bound raw in
+  let cap = le_trans (le_of_eq (zero-add (length (splitLines raw)))) (le_trans records limitBytes) in
+  (reader_code, incr_safe m zero (splitLines raw) cap,
+   emission_order consume decode (map (map splitLines) batches) s
+   ∙ ap (λ rs. reference consume decode rs zero s) (source_lines raw batches cuts))

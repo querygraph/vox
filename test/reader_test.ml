@@ -144,3 +144,42 @@ let () =
     if Record.decode line <> expected then failwith "incorrect JSON fallback")
     [app "01"; app "-1"; app "12345678901234567"; app "1.2"; app "0" ^ " ";
      app "0" ^ "x"; app "0" ^ app "1"]
+
+(* Each full line occupies one block. Give a pending consumer failure
+   both kinds of successor batch: a single block running inline, or a
+   multi-block batch whose coordinator flushes before claiming work. *)
+exception Consumer of int
+exception Malformed of int
+
+let () =
+  let width = Record_stream.block_size in
+  let block s = s ^ String.make (width - 1 - String.length s) ' ' ^ "\n" in
+  let valid = block "null" and invalid = block "?" in
+  let check jobs ~count ~bad ~stop =
+    let text = String.concat "" (List.init count (fun i -> if i+1 = bad then invalid else valid)) in
+    let owner = Domain.self () and seen = ref 0 in
+    let emit line record =
+      if Domain.self () <> owner || line <> !seen + 1 then failwith "out-of-order consumer";
+      incr seen;
+      match record with
+      | Record.Invalid _ -> raise (Malformed line)
+      | Json `Null -> if line = stop then raise (Consumer line)
+      | _ -> failwith "wrong reader value" in
+    match Record_stream.iter ~jobs (Record_stream.string text) emit with
+    | exception Consumer line when stop < bad && line = stop && !seen = line -> ()
+    | exception Malformed line when bad <= stop && line = bad && !seen = line -> ()
+    | _ -> failwith "reader did not stop at the first error" in
+  List.iter (fun jobs ->
+    (* Invalid input is a record until the consumer inspects it. *)
+    List.iter (fun (count,bad,stop) -> check jobs ~count ~bad ~stop)
+      [2,2,1; 2,1,2; 65,65,64; 66,66,64; 66,64,65; 130,129,128; 130,130,129];
+    let bad = {|{"app":{"arg":0,"fn":0},"ie":1}|} in
+    let check_message text =
+      match Reader.of_string ~jobs text with
+      | exception Failure msg when msg = "line 1: undefined expression id 0" -> ()
+      | _ -> failwith "later malformed JSON hid an earlier undefined reference" in
+    check_message (bad ^ "\n?");
+    let prefix = block bad ^ String.concat "" (List.init 63 (fun _ -> valid)) in
+    check_message (prefix ^ "?");
+    check_message (prefix ^ invalid ^ valid))
+    [1;2;8]

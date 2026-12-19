@@ -475,7 +475,7 @@ An arbitrary custom dispatcher has no contract by default.
 
 ### V3 · Verify a useful application
 
-- [ ] `make vox-reader` targets [Record_stream.iter](lib/record_stream.ml).
+- [x] `make vox-reader` targets [Record_stream.iter](lib/record_stream.ml).
   Start with the string source, a specified record decoder and a sequential
   trace of emitted line numbers, values and errors. Give each block its
   own scratch and output permissions. Prove that the two alternating
@@ -484,13 +484,33 @@ An arbitrary custom dispatcher has no contract by default.
   of the previous batch even when this prevents the coordinator from
   taking part in the next batch. Specify this failure separately from a
   failure inside a callback.
-- [ ] Specify error priority explicitly. Test an earlier consumer failure
+- [x] Specify error priority explicitly. Test an earlier consumer failure
   against a later malformed record both within and across batches. Extend
   [reader_test.ml](test/reader_test.ml) with boundary splits, oversized
   records, a short last batch and the inline single-worker path. If the
   current ordering disagrees with the sequential contract, preserve the
   counterexample and repair the implementation before claiming equivalence.
   List the decoder and I/O assumptions until they have separate proofs.
+
+The [string reader](ARCHITECTURE.md#streaming-reader) passed on
+2026-12-18. `make vox-check JOBS=8` now includes its native tests,
+14 typed rejections and both AnTT kernels. Swapping flush and publication
+in the generated program failed at `reader_code`. The string proof
+preserves the list of whole lines through block and batch segmentation.
+It covers stateful consumers, disjoint scratch and output, reuse after
+all reports and exit without reuse when the coordinator fails.
+
+The earliest error observed by the consumer wins. Invalid JSON is a
+record until consumed. Tests at one, two and eight requested workers
+covered both orders of failure, including earlier undefined references,
+a final inline block and reuse after two batches. They agreed with the
+sequential contract. No production code change was needed.
+
+The theorem assumes faithful string search and copies, a total one-line
+decoder with no retained mutable storage and the documented pool and
+resource assumptions. It excludes channel I/O, decoder implementation,
+external consumer side effects and asynchronous cancellation. The
+integration tests exercise channels separately.
 
 ### V4 · Make it a language people choose
 
