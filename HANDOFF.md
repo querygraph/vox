@@ -1,6 +1,21 @@
-# LeanOx development handoff
+# Vox development handoff
 
-## Resume · 2026-12-18 · Vox V4 Aurox histogram
+## Resume · 2026-12-18 · Dedicated Vox checkout and artwork
+
+Work on main in the separate Vox checkout. Its only remote is vox,
+querygraph/vox. The LeanOx checkout is clean on native-frontend
+at its original split point 39cb9f7. The previous README is preserved
+byte-for-byte in LEANOX.md. All three vox-* PNGs matched their original
+bytes. The README command produced 0a 1, 6f 2 and 7a 1.
+
+Baseline e861ae3 passed the 54-claim gate. A clean single-worker
+make vox-histogram also passed in 51.87 s, see
+_build/verified_oxcaml/histogram-standalone.log. No live Vox jobs.
+Changes to vox/antt.sh and check.lean.in, the review policy and lock
+are in progress. Next finish checked evidence and replay publication.
+Leave the Rattle bootstrap and native frontend work undisturbed.
+
+## Checkpoint · 2026-12-18 · Vox V4 Aurox histogram
 
 After 77a040b, make vox-check JOBS=8 passed in 93.03 s at build
 3bee0f46. See _build/verified_oxcaml/histogram.log,

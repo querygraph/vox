@@ -26,7 +26,8 @@ bound and publication after join for fresh domains. The structural
 translation is trusted. The first checked client returns its index.
 The abstract mailbox model covers completion counts and failure
 propagation. Use `make vox-check JOBS=8` for the combined gates.
-Vox development now tracks querygraph/vox on the local vox-main branch.
+Vox development has its own checkout of querygraph/vox on main.
+LeanOx documentation remains available in [LEANOX.md](LEANOX.md).
 The inspector checks the native caller and scheduler artifacts together.
 The pool gate passed with 24 audited claims including reuse, shutdown
 and the connection to the unchanged initializer theorem.

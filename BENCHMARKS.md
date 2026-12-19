@@ -501,7 +501,7 @@ On an Apple Silicon Mac, these are three single-domain samples per release build
 
 Every run accepted the same 21 declarations with zero axioms. This synthetic case isolates repeated substitution. It gives no estimate for ordinary library replay. The [model proof](proofs/OpenSubstitution.lean) establishes evaluation equivalence for binding expressions, leaving the connection to the executable open.
 
-With the [Arena checkout](README.md#lean-kernel-arena) prepared, run
+With the [Arena checkout](LEANOX.md#lean-kernel-arena) prepared, run
 
 ```sh
 (cd _ref/arena && uv run lka.py build-test perf/beta-ladder)

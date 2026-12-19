@@ -25,7 +25,7 @@ The productivity question is whether the ML implementation stays easier to chang
 
 Leanox owns the term representation, reduction and equality algorithms, checker, scheduler, native frontend, module reader and writer, and supported compiler and runtime paths. We can change how a term is stored, shared and scheduled together, then use the same proof corpus to check the result. The native executable contains no Rust code.
 
-The [command you run](README.md#checker-preview) determines where that control ends. Native elaboration runs in OxCaml for the supported subset. The `verify` command uses standard Lean to elaborate source, then runs the OxCaml checker on the export. In that path, a faster Leanox checker cannot shorten time spent in Lean's elaborator. Optional oracle checks also invoke standard Lean to validate our work.
+The [command you run](LEANOX.md#checker-preview) determines where that control ends. Native elaboration runs in OxCaml for the supported subset. The `verify` command uses standard Lean to elaborate source, then runs the OxCaml checker on the export. In that path, a faster Leanox checker cannot shorten time spent in Lean's elaborator. Optional oracle checks also invoke standard Lean to validate our work.
 
 Internal representations can change freely as long as the observable behavior remains compatible. For example, two binder annotations can have identical kernel types while requiring different argument inference. Sharing the underlying term is safe only if the elaborator retains the annotations separately.
 
