@@ -102,7 +102,7 @@ in sequence. DWARF records that path. The annotated build includes
 the benchmark in the single release capture invocation. A second
 Dune invocation can delete undeclared native annotations. The same
 inspector used by the release gate reads the annotations before the
-directory moves. A mismatch in any of five complete object files,
+directory moves. A mismatch in any of six complete object files,
 their native interfaces or the executables’ text sections aborts
 the experiment.
 
@@ -208,7 +208,7 @@ package, `aurox`.
 [The CLI](vox/cli.py) uses the [Vox contracts](vox/contracts.json)
 and Aurox sidecar for human and machine-readable descriptions.
 Fresh release checks and offline verification share one validator.
-The evidence profile distinguishes the 37-claim standalone check from
+The evidence profile distinguishes the 46-claim standalone check from
 the complete project including the stock Lean comparison. Both Dune
 aliases check in a temporary workspace. An ordinary build does not
 invoke them.
@@ -402,6 +402,35 @@ most the array limit, successful allocations, terminating callbacks and
 the scheduler assumptions above. Standard string, character and array
 operations, the typed translation of loops and ownership, the compiler
 and runtime remain trusted. File I/O and the CLI are outside the claim.
+
+### Ordered selection
+
+[`Ordered.filter_map`](aurox/ordered.ml) turns a frozen candidate array
+into an ordered list of at most `limit` results. A single call to
+`Parallel.init` computes an option at each index. The collector scans
+the published array until the limit or the end. A suppressed value
+advances only the cursor. A visible value also consumes one unit of
+the remaining limit. The list is reversed once at the end. Decisions
+take space proportional to the input even when the limit is zero.
+This eager evaluation preserves the initializer's least-index failure
+rule for callbacks that raise.
+
+The [inspector](vox/selection.ml) checks the typed bindings, argument
+order, option cases, recursion and final reversal. The
+[AnTT model](vox/proofs/Selection.antt) records the protocol.
+`collect_safe` bounds the cursor and the decrement, and `collect_ok`
+relates the reverse accumulator to a prefix of all visible values.
+`prefix_ok` uses the initializer's sequential observation. For two
+such observations, `search_hidden` gives equal answers at every limit
+if the second decision sequence comes from inserting `None` values
+into the first. The two runs can use different scheduling policies.
+
+These results assume a total deterministic callback, immutable inputs,
+positive grain and job count, a nonnegative limit and the scheduler's
+resource assumptions. The translation, option and array operations and
+`List.rev` remain trusted. The [TypeSec adapter](examples/typesec/)
+tests an independently generated decision function. Its classification,
+index, stable ranking, logging and timing are outside this proof.
 
 ## Parallelism
 

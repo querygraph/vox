@@ -7,7 +7,7 @@ import tempfile
 import examples
 import model
 from capture import SOURCE, TOOLS, build
-from units import API, CLIENT, HISTOGRAM, PARALLEL, SCHEDULER, STREAM
+from units import API, CLIENT, HISTOGRAM, ORDERED, PARALLEL, SCHEDULER, STREAM
 
 
 def check(root, original, maximum):
@@ -142,6 +142,27 @@ def public_api(root):
                          "expected an abstract pool"),
         "different": reject("(int -> 'a) -> 'a iarray", "(int -> 'a) -> 'b iarray",
                             "unexpected type or binding for init"),
+    }
+
+
+def ordered(root, data):
+    def reject(before, after, site):
+        return ORDERED.reject(root, "ordered", data["aurox"]["ordered"], [(before, after)], site)
+
+    return {
+        "limit": reject("limit < 0", "limit < -1", "checkLimit"),
+        "premature": reject("Iarray.length rows", "min limit (Iarray.length rows)", "rowCount"),
+        "pool": reject("Parallel.init ?pool", "Parallel.init", "decideRows"),
+        "duplicate": reject("Iarray.get rows i", "Iarray.get rows 0", "decideAt"),
+        "oneTooMany": reject("left = 0", "left < 0", "checkBudget"),
+        "skipLast": reject("i = n", "i + 1 = n", "checkBudget"),
+        "order": reject("List.rev rev", "rev", "finishIds"),
+        "read": reject("Iarray.get decisions i", "Iarray.get decisions 0", "readDecision"),
+        "chargeHidden": reject("1) left rev", "1) (left - 1) rev", "passHidden"),
+        "freeVisible": reject("(left - 1)", "left", "takeVisible"),
+        "stuck": reject("1) (left - 1)", "0) (left - 1)", "takeVisible"),
+        "drop": reject("(x :: rev)", "rev", "takeVisible"),
+        "start": reject("collect 0 limit", "collect 1 limit", "beginCollect"),
     }
 
 

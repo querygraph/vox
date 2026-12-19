@@ -33,6 +33,10 @@ class Runtime(unittest.TestCase):
             with self.assertRaises(ValueError):
                 parse_metrics(log, "Linux", False)
 
+    def test_ordered_workload(self):
+        self.assertEqual(arguments("observed", 8, 16, "ordered", {}, False),
+                         ["ordered", "8", "16", "-"])
+
     def test_pairing(self):
         sides = ["a", "b"]
         data = [dict(side=s, round=r, metrics=dict(seconds=10 if s=="a" else 5))

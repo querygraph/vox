@@ -1,0 +1,143 @@
+from std.List use length, take, reverse, reverse-cons, append_assoc, append-nil
+
+data SelectOp : Type 0 where
+  checkLimit : SelectOp
+  rowCount : SelectOp
+  decideRows : SelectOp
+  decideAt : SelectOp
+  checkBudget : SelectOp
+  finishIds : SelectOp
+  readDecision : SelectOp
+  passHidden : SelectOp
+  takeVisible : SelectOp
+  beginCollect : SelectOp
+
+abbrev selectionBody : List SelectOp
+selectionBody = @SELECTION@
+
+data SelectionCode : List SelectOp → Type 0 where
+  orderedChoices : SelectionCode
+    (checkLimit ∷ rowCount ∷ decideRows ∷ decideAt ∷ checkBudget ∷ finishIds ∷
+     readDecision ∷ passHidden ∷ takeVisible ∷ beginCollect ∷ [])
+
+selection_code : SelectionCode selectionBody
+selection_code = orderedChoices
+
+-- A total callback gives an ID or suppresses this candidate. The
+-- reference observation includes only IDs, with order and multiplicity.
+mod _ {A : Type 0} where
+  abbrev visible : List (Option A) → List A
+  visible [] = []
+  visible (none ∷ xs) = visible xs
+  visible (some x ∷ xs) = x ∷ visible xs
+
+  abbrev collect : ℕ → List (Option A) → List A → List A
+  collect zero xs acc = reverse acc
+  collect (suc k) [] acc = reverse acc
+  collect (suc k) (none ∷ xs) acc = collect (suc k) xs acc
+  collect (suc k) (some x ∷ xs) acc = collect k xs (x ∷ acc)
+
+  collect_ok : (k : ℕ) (xs : List (Option A)) (acc : List A) →
+    collect k xs acc ≡ reverse acc ++ take k (visible xs)
+  collect_ok zero xs acc = sym (append-nil (reverse acc))
+  collect_ok (suc k) [] acc = sym (append-nil (reverse acc))
+  collect_ok (suc k) (none ∷ xs) acc = collect_ok (suc k) xs acc
+  collect_ok (suc k) (some x ∷ xs) acc =
+    collect_ok k xs (x ∷ acc)
+    ∙ ap (λ r. r ++ take k (visible xs)) (reverse-cons x acc)
+    ∙ append_assoc (reverse acc) (x ∷ []) (take k (visible xs))
+
+  -- i is the array cursor and k is the remaining visible budget. A
+  -- hidden slot advances only i. Empty input and k=0 do no arithmetic.
+  abbrev GatherSafe : ℕ → ℕ → ℕ → ℕ → List (Option A) → Type 0
+  GatherSafe m n i zero xs = i ≤ n
+  GatherSafe m n i (suc k) [] = i ≡ n
+  GatherSafe m n i (suc k) (none ∷ xs) =
+    (i < n) × (suc i ≤ m) × GatherSafe m n (suc i) (suc k) xs
+  GatherSafe m n i (suc k) (some x ∷ xs) =
+    (i < n) × (suc i ≤ m) × (one ≤ suc k) × (k ≤ m) × GatherSafe m n (suc i) k xs
+
+  collect_safe : (m n i k : ℕ) (xs : List (Option A)) →
+    i + length xs ≡ n → n ≤ m → k ≤ m → GatherSafe m n i k xs
+  collect_safe m n i zero xs h nm km =
+    le_trans (le-add_right i (length xs)) (le_of_eq h)
+  collect_safe m n i (suc k) [] h nm km = h
+  collect_safe m n i (suc k) (none ∷ xs) h nm km =
+    let next = suc-add i (length xs) ∙ h in
+    let live = le_trans (le-add_right (suc i) (length xs)) (le_of_eq next) in
+    (live, le_trans live nm, collect_safe m n (suc i) (suc k) xs next nm km)
+  collect_safe m n i (suc k) (some x ∷ xs) h nm km =
+    let next = suc-add i (length xs) ∙ h in
+    let live = le_trans (le-add_right (suc i) (length xs)) (le_of_eq next) in
+    (live, le_trans live nm, suc-le-suc zero-le, le_of_lt km,
+     collect_safe m n (suc i) k xs next nm (le_of_lt km))
+
+  -- Only insertion of suppressed rows is allowed. Existing decisions
+  -- must be preserved, even when their position in the input changes.
+  data InsertHidden : List (Option A) → List (Option A) → Type 0 where
+    originalEnd : InsertHidden [] []
+    hideRow : {xs ys : List (Option A)} → InsertHidden xs ys → InsertHidden xs (none ∷ ys)
+    keepRow : {xs ys : List (Option A)} (x : Option A) →
+      InsertHidden xs ys → InsertHidden (x ∷ xs) (x ∷ ys)
+
+  unchanged : {xs ys : List (Option A)} → InsertHidden xs ys → visible xs ≡ visible ys
+  unchanged originalEnd = refl
+  unchanged (hideRow rest) = unchanged rest
+  unchanged (keepRow none rest) = unchanged rest
+  unchanged (keepRow (some x) rest) = ap (λ ids. x ∷ ids) (unchanged rest)
+
+  hidden_prefix : (k : ℕ) (xs ys : List (Option A)) → InsertHidden xs ys →
+    collect k xs [] ≡ collect k ys []
+  hidden_prefix k xs ys edits =
+    collect_ok k xs [] ∙ ap (take k) (unchanged edits) ∙ sym (collect_ok k ys [])
+
+  -- Total decisions are read at their original indices. The
+  -- initializer's sequential observation carries no worker schedule.
+  abbrev decisions : (ℕ → Option A) → ℕ → ℕ → List (Option A)
+  decisions f i zero = []
+  decisions f i (suc n) = f i ∷ decisions f (suc i) n
+
+  decision_length : (f : ℕ → Option A) (i n : ℕ) → length (decisions f i n) ≡ n
+  decision_length f i zero = refl
+  decision_length f i (suc n) = ap suc (decision_length f (suc i) n)
+
+mod _ {A E : Type 0} where
+  abbrev decide : (ℕ → Option A) → ℕ → Outcome (Option A) E
+  decide f i = value (f i)
+
+  decision_array : (f : ℕ → Option A) (i n : ℕ) →
+    sequential (decide f) i n ≡ value (decisions f i n)
+  decision_array f i zero = refl
+  decision_array f i (suc n) =
+    ap (prepend (f i)) (decision_array f (suc i) n)
+
+  abbrev gather_ids : ℕ → Option (Outcome (List (Option A)) E) → Option (Outcome (List A) E)
+  gather_ids k none = none
+  gather_ids k (some (raised e)) = some (raised e)
+  gather_ids k (some (value xs)) = some (value (collect k xs []))
+
+  -- Reason from init's public observation. Fresh, pooled and inline
+  -- executions provide the same equality.
+  prefix_ok : (f : ℕ → Option A) (m n k : ℕ) (out : Option (Outcome (List (Option A)) E)) →
+    n ≤ m → k ≤ m → out ≡ some (sequential (decide f) zero n) →
+    SelectionCode selectionBody × GatherSafe m n zero k (decisions f zero n) ×
+    (gather_ids k out ≡ some (value (take k (visible (decisions f zero n)))))
+  prefix_ok f m n k out nm km result =
+    let ys = decisions f zero n in
+    let h = zero-add (length ys) ∙ decision_length f zero n in
+    (selection_code, collect_safe m n zero k ys h nm km,
+     ap (gather_ids k) (result ∙ ap some (decision_array f zero n))
+     ∙ ap (λ ids. some (value ids)) (collect_ok k ys []))
+
+  -- The two runs may have different lengths, workers, grains and
+  -- pools. Only preserved visible decisions constrain the answer.
+  search_hidden : (k n m : ℕ) (f g : ℕ → Option A)
+      (left right : Option (Outcome (List (Option A)) E)) →
+    left ≡ some (sequential (decide f) zero n) →
+    right ≡ some (sequential (decide g) zero m) →
+    InsertHidden (decisions f zero n) (decisions g zero m) →
+    gather_ids k left ≡ gather_ids k right
+  search_hidden k n m f g left right a b edits =
+    ap (gather_ids k) (a ∙ ap some (decision_array f zero n))
+    ∙ ap (λ ids. some (value ids)) (hidden_prefix k _ _ edits)
+    ∙ sym (ap (gather_ids k) (b ∙ ap some (decision_array g zero m)))

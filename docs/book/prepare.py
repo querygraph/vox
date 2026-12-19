@@ -9,6 +9,10 @@ def check_programs(guide):
         path = Path("examples/vox") / f"{name}.ml"
         if guide.count("```ocaml\n" + path.read_text() + "```") != 1:
             raise ValueError(f"Use the complete {path} once in GUIDE.md")
+    recall = Path("examples/typesec/recall.ml").read_text()
+    search = recall[recall.index("let search "):]
+    if guide.count("```ocaml\n" + search + "```") != 1:
+        raise ValueError("Use the TypeSec search once in GUIDE.md")
 
 
 def source_link(revision, source, target):
@@ -61,7 +65,7 @@ def main():
     out = Path("docs/book/build/vox.md")
     out.parent.mkdir(exist_ok=True, parents=True)
     out.write_text("\n\n".join(sections) + "\n")
-    print(f"Checked all three clients and source links in {out}")
+    print(f"Checked the three clients, TypeSec search and source links in {out}")
 
 
 if __name__ == "__main__":

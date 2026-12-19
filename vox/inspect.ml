@@ -103,6 +103,7 @@ let inspect kind source file =
     | "aurox" -> "Aurox__Parallel","aurox/parallel.ml"
     | "scheduler" -> "Aurox__Scheduler","aurox/scheduler.ml"
     | "histogram" -> "Aurox__Histogram","aurox/histogram.ml"
+    | "ordered" -> "Aurox__Ordered","aurox/ordered.ml"
     | "client" -> "Dune__exe__Probe","vox/probe.ml"
     | _ -> failwith ("unknown contract " ^ kind) in
   let info = annotation unit_name path source file in
@@ -122,6 +123,7 @@ let inspect kind source file =
     | "stream" -> ["stream",Stream.inspect structure]
     | "scheduler" -> ["scheduler",Aurox.scheduler structure]
     | "histogram" -> ["histogram",Aurox.histogram structure]
+    | "ordered" -> ["selection",Selection.inspect structure]
     | "client" -> ["caller",Client.inspect structure]
     | _ -> assert false in
   `Assoc (["unit",`String unit_name;

@@ -586,7 +586,7 @@ a bundled `vox` driver and the reviewed `vox.json` contract.
 
 Copy that directory’s source files to a clean location and run
 `./vox check -j 8` there. The standalone check uses AnTT for the
-scheduler and histogram. It leaves out the Lean comparison and the
+scheduler, histogram and ordered selection. It leaves out the Lean comparison and the
 streaming reader. Set the tool paths in the environment when using
 the Dune aliases. A private checkout configuration won’t travel into
 a sandbox.
@@ -612,6 +612,55 @@ compare it with `vox/applications/reject/histogram_code.antt`.
 The example moves the result allocation across the wait for the
 workers. That change falls outside the reviewed protocol. You would
 need a separate argument to say that it changes the answer.
+
+## The first visible result
+
+Ask a notebook for the first note about a project. The search index
+finds three matches, A, B and C, in that order. A is secret. You have
+permission to read B and C. Which note should the notebook show you?
+
+Suppose the index takes one match and then checks your permissions.
+You get an empty page. Remove A and repeat the search. Now you get B.
+You have learned something about a note you cannot see.
+
+The fix is to count *visible* notes. In our
+[TypeSec example](examples/typesec/recall.ml), a decision returns
+`Some id` or `None` for each candidate. The workers may decide C
+before B. Aurox gathers the decisions in input order. B wins in
+both searches.
+
+```ocaml
+let search ?pool ~jobs ~grain ~limit ~ceiling rows =
+  Aurox.Ordered.filter_map ?pool ~jobs ~grain ~limit (decide ceiling) rows
+```
+
+The limit bounds the length of the answer. Every row still gets a
+decision, even with a limit of zero. This matters for cost and for
+errors. If a later callback raises, the search can fail even after
+enough earlier rows have passed.
+
+To try the example, use an existing TypeSec clone or run the first
+command once from the Vox checkout.
+
+```sh
+git clone https://github.com/querygraph/typesec.git ../typesec
+make vox-typesec TYPESEC=../typesec
+vox explain search_hidden
+```
+
+The test compiles a [pinned policy module](examples/typesec/README.md).
+It checks 512 combinations of labels and decisions. It then compares
+18,432 searches with 2,048 searches over visible rows alone. Try
+changing the example to apply the limit before the decision. The
+three-note test catches the mistake.
+
+Read [`search_hidden`](vox/proofs/Selection.antt) from the last line
+up. The answers agree at every limit whenever each run meets the
+initializer contract and the only edits insert suppressed decisions.
+Existing decisions and their order must stay fixed. A search engine
+that reranks B and C when A appears would need a different argument.
+This theorem assumes total decisions. It says nothing about the time
+the search took or what the notebook wrote to a log.
 
 ## The boundary of a promise
 
@@ -646,19 +695,18 @@ run. It extracts a model from the native compilation and checks the
 model against a reviewed claim. Both directions need a trustworthy
 translation.
 
-Consider a search limited to one visible note. A hidden row A precedes
-two visible rows B and C. A Vermod function can decide whether to
-reveal each row. Aurox can apply the decisions in parallel and
-preserve their positions. The application still has to take the first
-*visible* result. Taking position zero first and then applying the
-policy gives an empty result. A hidden row has changed the answer.
+Go back to the notebook. Which part of the answer depends on the
+meaning of a security label? Which part depends on the order in
+which workers finish? A change to the label hierarchy could change
+who may read B. It leaves the rule for gathering decisions alone.
 
-Try the [executable comparison](https://github.com/querygraph/vermod/blob/6e3ce68722c7fcfae42b379d15356ce09debbce8/examples/recall/ordered_recall.ml)
-as a further exercise. The next useful TypeSec theorem is about
-inserting a suppressed row anywhere in an ordered input. The visible
-prefix should stay the same for every result limit. A theorem about
-returned IDs alone would leave timing, logging and the completeness
-of the search index open.
+Try the [executable comparison](https://github.com/querygraph/vermod/blob/6e3ce68722c7fcfae42b379d15356ce09debbce8/examples/recall/ordered_recall.ml).
+Find the generated disclosure function and the parallel call that
+uses it. A proof of the policy leaves the application free to put
+the limit in the wrong place. A proof of the gather operation leaves
+the policy free to reveal the wrong row. Neither proof tells us if
+the search index found every matching note. Those are three distinct
+questions a reviewer should be able to ask of the running system.
 
 ### Read the trust statement
 

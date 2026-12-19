@@ -12,6 +12,9 @@ Vox owns the [tutorial](GUIDE.md), [programs](examples/vox/),
 portraits and the headboard should match the corresponding current
 files in `~/icloud/art`. Inspect the lettering at full resolution
 before any release. The author's address is `chiefscientist.org`.
+When correcting a cover, replace its iCloud art original in place.
+Check that the source and iCloud files agree byte for byte. Keep only
+the corrected artwork in both locations.
 
 First Pair owns the builder, public [catalog](https://firstpair.org/),
 book readers, downloads, uploads and iCloud book delivery. Read
@@ -24,11 +27,17 @@ Run from the Vox root with the [normal compiler setup](GUIDE.md).
 
 ```sh
 make vox-guide
+make vox-typesec TYPESEC=../typesec
+for f in vox-cover.png vox-cover-smooth.png vox-headboard.png; do
+  cmp "cover/$f" "$HOME/icloud/art/$f" || exit 1
+done
 "$HOME/src/firstpair/publishing/scripts/build-library-book.sh" --repo-root "$PWD"
 ```
 
 The test installs an isolated copy of Aurox, compiles each program
 and checks its output. It also changes the histogram scheduler.
+The additional [recall test](examples/typesec/README.md) needs a
+TypeSec clone containing the pinned policy revision.
 The builder validates the excerpts and links, turns each tutorial
 section into a chapter and appends the design from the same revision.
 It checks the EPUB thumbnail and first page against the original PNG.

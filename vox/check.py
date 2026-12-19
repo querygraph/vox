@@ -56,7 +56,7 @@ def check(out, jobs, timeout=None, profile="vox"):
     extra = ["--reader"] if profile == "vox" else []
     commands = [
         ("Native capture", "vox/capture.py", "--model", "--mutations", *extra,
-         "--histogram", "--keep-artifacts"),
+         "--library", "--keep-artifacts"),
         ("Evidence and negative controls", "vox/test_replay.py", "-v"),
         ("Editor diagnostics", "vox/test_editor.py", "-v"),
         *(("Kernel replay " + b, "vox/replay.py", b, "-j", str(jobs)) for b in evidence.PROFILES[profile]),

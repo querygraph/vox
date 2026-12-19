@@ -533,6 +533,8 @@ integration tests exercise channels separately.
   implementations of one signature with unchanged client proofs. Support
   more language features in the order real client failures demand.
 - [x] Extend `make vox-check` to every new client and negative case.
+- [x] Apply the initializer contract to [ordered recall](examples/typesec/).
+  Show that inserting hidden rows preserves the answer at every limit.
 - [x] Add [`make vox-bench JOBS=8`](vox/bench/runtime.py) for paired
   measurements. Require matching object files and executable text.
 - [x] Run [`make vox-release JOBS=8`](tools/vox_release.py) to compare
@@ -550,8 +552,8 @@ The Dune package `aurox` installs the `Aurox` library and `vox` command.
 `vox explain histogram_ok` and replay the current project with
 `vox check -j 8`. The full project has a `dune build @vox` alias.
 The [standalone package](aurox/README.md) has `dune build @aurox`.
-A complete check at the Vox root runs 57 AnTT claims and three Lean
-claims. The standalone package needs only AnTT for 40 claims.
+A complete check at the Vox root runs 63 AnTT claims and three Lean
+claims. The standalone package needs only AnTT for 46 claims.
 Use `vox verify` to check saved evidence for the current project.
 
 The [public interface](aurox/parallel.mli) exposes `init`, `chunks`,
@@ -579,6 +581,21 @@ all 171 subranges of a 17-byte input and 27 retyped mutations. It
 rejects a duplicate visit, an out-of-range read, a skipped tail,
 an escaped writable reference, an aliased result and a swapped
 scheduler, among others.
+
+### Decisions in parallel, results in order
+
+Run `make vox-ordered JOBS=8` for [ordered selection](aurox/ordered.ml).
+Each decision returns a value or suppresses a row. The
+[proof](vox/proofs/Selection.antt) uses the array contract to gather the
+first visible results in order. Inserting suppressed decisions leaves
+the answer unchanged if existing decisions keep their values and order.
+The tests include 18,432 prefixes and thirteen changes to the native
+program that the inspector must reject.
+
+Run [`make vox-typesec`](examples/typesec/README.md) to link a pinned
+TypeSec policy and exercise all 512 label and visibility combinations.
+The selection proof assumes total decisions. The policy, search index
+and timing are outside its [scope](ARCHITECTURE.md#ordered-selection).
 
 ## How we decide whether we are winning
 

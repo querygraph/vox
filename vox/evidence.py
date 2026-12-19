@@ -13,7 +13,7 @@ import policy
 import replay
 
 FORMAT = "vox-evidence-1"
-PROFILES = {"vox": ("lean", "applications"), "aurox": ("histogram",)}
+PROFILES = {"vox": ("lean", "applications"), "aurox": ("library",)}
 
 
 def read(path):
@@ -106,7 +106,7 @@ def inspect(root, jobs, profile):
     if not all(capture.get(k) for k in CONTRACTS[backends[-1]].requires):
         raise ValueError("missing applications")
     worker_budget(capture, jobs, profile)
-    tests = ["slots", "pool", "api", "histogram", "stale", "shadow"]
+    tests = ["slots", "pool", "api", "histogram", "ordered", "stale", "shadow"]
     if profile == "vox":
         tests.append("reader")
     if not all(capture["tests"].get(k) for k in tests):

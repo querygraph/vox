@@ -125,7 +125,13 @@ let labelled f rules ctx e = match e.exp_desc with
       f ctx fn;
       parts e.exp_loc rules args;
       List.iter2 (fun (label,rule) -> function
-        | actual,Arg (arg,_) when actual = label -> rule ctx arg
+        | actual,Arg (arg,_) when actual = label ->
+            (* An omitted optional argument can be a compiler-generated
+               None with no source position. Point to the call itself. *)
+            let located =
+              if arg.exp_loc.loc_start.pos_lnum > 0 then arg
+              else {arg with exp_loc=e.exp_loc} in
+            rule ctx located
         | _ -> fail e.exp_loc "unexpected or omitted argument") rules args
   | _ -> fail e.exp_loc "expected direct application"
 

@@ -57,7 +57,8 @@ including that executable and `vox.json`, to another directory and run
 `./vox check -j 8` there. The same command in this directory's parent
 checks the larger project. The standalone driver checks the client's
 files against the included library contract. It currently recognizes
-this scheduling signature, functor and its two implementations. Adding
+this scheduling signature, both implementations, the histogram functor
+and the ordered selection client. Adding
 a new algorithm requires a translation and a reviewed proof.
 
 ## Commands
@@ -68,13 +69,14 @@ a new algorithm requires a translation and a reviewed proof.
 | `vox explain` | List public bindings and what they guarantee |
 | `vox explain count` | Show the histogram contract, allowed effects and proof names |
 | `vox explain histogram_ok` | Show the exact reviewed kernel type |
+| `vox explain search_hidden` | Inspect the effect of inserting suppressed rows |
 | `vox diagnose lib/parallel.ml` | Retype a source file and report the first failed obligation |
 | `vox lsp` | Serve editor diagnostics on standard input and output |
 | `vox check -j 8` | Build, test and replay from scratch, then publish evidence |
 | `vox verify` | Compare the latest evidence with the checkout, offline |
 | `vox verify ID` | Verify a particular evidence directory against current inputs |
 | `dune build @vox` | Check the full project in a Dune sandbox |
-| `dune build @aurox` | Check the standalone histogram in a Dune sandbox |
+| `dune build @aurox` | Check the standalone Aurox library in a Dune sandbox |
 
 Add `--json` to a command other than `lsp` for structured output. Progress goes to
 stderr. Use `--timeout SECONDS` on `check` to limit a run. Optional
@@ -93,7 +95,7 @@ builds the library and command on their own. The companion
 `vox-VERSION-proofs.tar.gz` holds the exact logical inputs. In each
 project directory, `program.json` describes the extracted program.
 Open `vox/applications/Lib.antt`, `vox/lean/Vox.lean` and
-`aurox/histogram/Lib.antt` to see the statements and proofs. Each
+`aurox/library/Lib.antt` to see the statements and proofs. Each
 adjacent `claims.json` lists the checked statements and their axioms.
 The `reject` subdirectories contain programs that must fail.
 For a fresh verdict, run the checks on the corresponding source tree.
@@ -109,6 +111,7 @@ not accept arbitrary OCaml sources or arbitrary proof sidecars.
 | `Parallel.init` and the scoped pool | Reentrant or concurrent submissions, escaped pool handles, asynchronous cancellation |
 | A string source and ordered record consumption | Channel I/O, correctness of the decoder and observable callback interference |
 | Two implementations of `Scheduler.S` and the histogram functor | Arbitrary new schedulers, coercions or effectful range callbacks |
+| [Ordered selection](../ARCHITECTURE.md#ordered-selection) under insertion of suppressed decisions | [TypeSec](../examples/typesec/) policy correctness, ranking, logs and timing |
 
 A different implementation can typecheck and still be outside the
 recognized program. For instance, the scheduler signature cannot

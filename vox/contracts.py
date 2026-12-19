@@ -73,13 +73,31 @@ histogram = Contract(
         "Char.code represents exactly one byte, standard array, string and iarray operations",
         "fresh allocations, private scratch, ownership transferred at return, one coordinator",
         "typed cursor operations follow Walk, reduction visits 0 through 255, module aliases preserve bindings"))
-applications = Contract(
-    "Parallel, string reader and Aurox scheduler and histogram",
-    *(tuple(dict.fromkeys(left + right)) for left, right in (
-        (reader.claims, histogram.claims), (reader.requires, histogram.requires),
-        (reader.fragments, histogram.fragments), (reader.assumptions, histogram.assumptions))))
+ordered = Contract(
+    "Aurox.Ordered.filter_map over a frozen array of candidates",
+    pool.claims + ("selection_code", "collect_ok", "collect_safe", "hidden_prefix",
+                   "prefix_ok", "search_hidden"),
+    pool.requires + ("aurox", "parallelProbe", "orderedProbe"),
+    pool.fragments + ("Selection",),
+    pool.assumptions + (
+        "positive jobs and grain, nonnegative limit, input length at most the array limit",
+        "immutable rows, total deterministic callback, no externally visible effects",
+        "the typed traversal consumes decisions in index order and List.rev reverses its argument",
+        "inserted rows are suppressed and the decisions for existing rows are unchanged"))
+
+
+def combine(scope, left, right):
+    def union(a, b):
+        return tuple(dict.fromkeys(a + b))
+    return Contract(scope, union(left.claims, right.claims), union(left.requires, right.requires),
+                    union(left.fragments, right.fragments), union(left.assumptions, right.assumptions))
+
+
+library = combine("Aurox scheduler, histogram and ordered selection", histogram, ordered)
+applications = combine("Parallel, string reader and Aurox library", reader, library)
 CONTRACTS = {"antt": arithmetic, "slots": slots, "init": init, "mailbox": mailbox,
-             "pool": pool, "reader": reader, "histogram": histogram, "applications": applications}
+             "pool": pool, "reader": reader, "histogram": histogram, "ordered": ordered,
+             "library": library, "applications": applications}
 
 
 def negative_programs(contract, source):
@@ -93,6 +111,8 @@ def negative_programs(contract, source):
         edits.append(("scheduler_code", "rangeOf ∷ visitRange", "visitRange ∷ rangeOf"))
     if "Histogram" in contract.fragments:
         edits.append(("histogram_code", "awaitParts ∷ zeroOutput", "zeroOutput ∷ awaitParts"))
+    if "Selection" in contract.fragments:
+        edits.append(("selection_code", "passHidden ∷ takeVisible", "takeVisible ∷ takeVisible"))
     for claim, before, after in edits:
         if before.encode() not in source:
             raise ValueError("missing negative program for " + claim)

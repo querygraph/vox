@@ -9,7 +9,7 @@ import time
 
 from bench.stats import paired
 
-NATIVE = ("uniform", "skew", "reader", "balanced", "hot")
+NATIVE = ("uniform", "skew", "ordered", "reader", "balanced", "hot")
 HISTOGRAMS = ("balanced", "hot")
 
 

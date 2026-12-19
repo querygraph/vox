@@ -9,11 +9,11 @@ import subprocess
 
 import capture
 from capture import digest
-from units import APP_PARALLEL, HISTOGRAM, PARALLEL, SCHEDULER, STREAM
+from units import APP_PARALLEL, HISTOGRAM, ORDERED, PARALLEL, SCHEDULER, STREAM
 
 HERE = Path("vox/bench")
 PROGRAM = HERE / "native.exe"
-UNITS = (APP_PARALLEL, HISTOGRAM, PARALLEL, SCHEDULER, STREAM)
+UNITS = (APP_PARALLEL, HISTOGRAM, ORDERED, PARALLEL, SCHEDULER, STREAM)
 CPPFLAGS = ("-std=c++17", "-O3", "-march=native", "-pthread")
 
 
@@ -73,8 +73,8 @@ def build(destination, snapshot, jobs, observed):
     if observed:
         # Dune can delete undeclared native annotations on a second
         # invocation. Build the executable with all inspected targets.
-        capture.build(root, tools=True, reader=True, histogram=True, extra_targets=[PROGRAM])
-        info = capture.capture(root, slots=True, pool=True, reader=True, histogram=True)
+        capture.build(root, tools=True, reader=True, library=True, extra_targets=[PROGRAM])
+        info = capture.capture(root, slots=True, pool=True, reader=True, library=True)
         for unit in UNITS:
             for ext in (".cmx", ".o"):
                 path = unit.file(ext)

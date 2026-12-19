@@ -57,18 +57,20 @@ def installed(package, prefix):
                                      input=b"zoo\n")
     if output != b"0a\t1\n6f\t2\n7a\t1\n":
         raise ValueError(f"unexpected byte counts {output!r}")
-    examples()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--install", type=Path, help="test a package in a temporary prefix")
+    parser.add_argument("--typesec", type=Path, help="also test the pinned TypeSec policy")
     args = parser.parse_args()
-    if args.install:
-        with tempfile.TemporaryDirectory(prefix="guide-install-") as root:
+    with tempfile.TemporaryDirectory(prefix="guide-install-") as root:
+        if args.install:
             installed(args.install, Path(root))
-    else:
         examples()
+        if args.typesec:
+            script = Path(__file__).resolve().parents[1] / "typesec/check.py"
+            subprocess.run(["python3", "-B", script, args.typesec], check=True)
 
 
 if __name__ == "__main__":

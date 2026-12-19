@@ -41,6 +41,21 @@ class Diagnostics(unittest.TestCase):
                 large = issue.lsp(text)["data"]["inputs"]["grain"]
                 self.assertEqual(int(large), 2**(issue.detail["intBits"] - 1) - 1)
 
+    def test_limit_before_suppression(self):
+        source = editor.ORDERED.source
+        text = source.read_text().replace("Iarray.length rows", "min limit (Iarray.length rows)")
+        _, issue = editor.diagnose(source, text=text)
+        self.assertEqual(issue.category, "unsupported")
+        self.assertIn("rowCount", issue.message)
+
+    def test_omitted_optional(self):
+        source = editor.ORDERED.source
+        text = source.read_text().replace("Parallel.init ?pool", "Parallel.init")
+        _, issue = editor.diagnose(source, text=text)
+        self.assertIn("decideRows", issue.message)
+        line, col = issue.span[0]
+        self.assertEqual(text.splitlines()[line - 1][col:col+13], "Parallel.init")
+
     def test_different_failures(self):
         source = editor.HISTOGRAM.source
         text = source.read_text()

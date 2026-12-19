@@ -122,7 +122,7 @@ def cached(cache, snapshot, source, current, version):
         root = tmp / "build"
         write_snapshot(root, snapshot)
         try:
-            build(root, tools=True, reader=True, histogram=True, quiet=True)
+            build(root, tools=True, reader=True, library=True, quiet=True)
         except subprocess.CalledProcessError as e:
             raise diagnostics.typing(source, e.stderr or e.stdout) from None
         ready = tmp / "ready"

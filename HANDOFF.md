@@ -1,6 +1,24 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Publishable proof inputs and Rattle comparison source
+## Resume · 2026-12-19 · Preserve visible prefixes under hidden insertions
+
+Baseline f66636c. make vox-release JOBS=8 passed in 6m42,
+ordered-release.log, receipt 50a83c5c. Full evidence 7bc1f560
+and 38e18740, standalone 903d312f. Both AnTT kernels accepted
+63 claims and the 46-claim subset. Lean checked three. Worker calls
+0 and 368. Both archives reproduced byte for byte. Rerun before
+publication to include the new aurox/README.md in the package.
+make vox-ordered JOBS=8 passed 30 claims. TypeSec at 6ba6457
+passed 512 policy cases, 2048 controls and 18,432 prefixes,
+ordered-policy-extended.log. The 31-page draft passed layout
+checks, guide-ordered-layout.log. Installation and examples including make vox-typesec passed.
+Both Dune aliases and native suite started in session 58135,
+ordered-install-check.log. Linux switch session 63516 compiling
+ox9 in vox-ox9-0nxaq3pg, guide-switch2.log. Logs under
+_build/verified_oxcaml. Next run paired native measurements, check
+the public Linux clone and publish the books and release archives.
+
+## Checkpoint · 2026-12-19 · Publishable proof inputs and Rattle comparison source
 
 Vox ea68f93 plus tools/vox_release.py. make vox-release JOBS=8 in 6m39,
 receipt 7712d37f, full evidence 97526853 and cbf3b1c2, standalone

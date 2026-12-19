@@ -140,6 +140,8 @@ APP_PARALLEL = aurox("Parallel")
 API = Unit(Path("aurox/parallel.mli"), Path("aurox/.aurox.objs/byte/aurox__Parallel"))
 SCHEDULER = aurox("Scheduler")
 HISTOGRAM = aurox("Histogram")
+ORDERED = aurox("Ordered")
+APP_TESTS = {name: Path(f"aurox/{name}_test.exe") for name in ("parallel", "histogram", "ordered")}
 SIGNATURE = Unit(Path("aurox/scheduler.mli"), Path("aurox/.aurox.objs/byte/aurox__Scheduler"))
 
 
@@ -167,7 +169,8 @@ def capture_app(root, core):
     parallel, a = APP_PARALLEL.capture(root, "aurox")
     scheduler, b = SCHEDULER.capture(root, "scheduler")
     client, c = HISTOGRAM.capture(root, "histogram")
-    for base, user in ((parallel, scheduler), (scheduler, client)):
+    ordered, f = ORDERED.capture(root, "ordered")
+    for base, user in ((parallel, scheduler), (scheduler, client), (parallel, ordered)):
         name = base["unit"]
         if (not base["imports"].get(name) or base["imports"][name] != user["imports"].get(name)
                 or base["imports"]["Aurox"] != user["imports"]["Aurox"]):
@@ -178,6 +181,7 @@ def capture_app(root, core):
         original = core["slots"] if key == "worker" else core
         if same_program(original[key]) != same_program(parallel[key]):
             raise ValueError(f"cannot reuse {key} on a different scheduler")
-    app = dict(api=api, interface=interface, parallel=parallel, scheduler=scheduler, client=client)
-    return app, [*a, *b, *c, *d, *e, Path("aurox/parallel_test.exe"), Path("aurox/histogram_test.exe"),
+    app = dict(api=api, interface=interface, parallel=parallel, scheduler=scheduler,
+               client=client, ordered=ordered)
+    return app, [*a, *b, *c, *d, *e, *f, *APP_TESTS.values(),
                  Path("aurox/frequencies.exe"), Path("aurox/aurox.cmxa")]

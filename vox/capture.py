@@ -12,7 +12,7 @@ import tempfile
 import time
 
 from diagnostics import Issue, typing
-from units import CLIENT, PARALLEL, STREAM, capture_app, replace_once
+from units import APP_TESTS, CLIENT, PARALLEL, STREAM, capture_app, replace_once
 
 OUT = Path(os.environ.get("VOX_OUT", "_build/verified_oxcaml"))
 SOURCE = PARALLEL.source
@@ -62,7 +62,7 @@ def fingerprint(snapshot):
     return {str(p): digest(b) for p, b in snapshot.items()}
 
 
-def build(root, *, tools=False, reader=False, histogram=False, quiet=False, extra_targets=()):
+def build(root, *, tools=False, reader=False, library=False, quiet=False, extra_targets=()):
     # Dune normally writes only a bytecode .cmt. Require the native sibling
     # produced by this invocation, never a previously cached side output.
     tree = root / "_build/default"
@@ -71,8 +71,8 @@ def build(root, *, tools=False, reader=False, histogram=False, quiet=False, extr
     targets = ["lib/leanox_core.cmxa", "vox/probe.exe", *extra_targets]
     if reader:
         targets.append("vox/reader_test.exe")
-    if histogram:
-        targets.extend(["aurox/parallel_test.exe", "aurox/histogram_test.exe", "aurox/frequencies.exe"])
+    if library:
+        targets.extend([*APP_TESTS.values(), "aurox/frequencies.exe"])
     if tools:
         targets.append("vox/inspect.exe")
     budget = ["-j", os.environ["VOX_JOBS"]] if "VOX_JOBS" in os.environ else []
@@ -82,7 +82,7 @@ def build(root, *, tools=False, reader=False, histogram=False, quiet=False, extr
     return cmt
 
 
-def capture(root, *, slots=False, pool=False, reader=False, histogram=False):
+def capture(root, *, slots=False, pool=False, reader=False, library=False):
     tree = root / "_build/default"
     data, files = PARALLEL.capture(root, "worker" if slots else "parallel")
     worker = data.pop("worker")
@@ -96,11 +96,11 @@ def capture(root, *, slots=False, pool=False, reader=False, histogram=False):
     if reader:
         data["reader"], artifacts = STREAM.capture(root, "stream")
         files.extend([*artifacts, TOOLS / "reader_test.exe"])
-    if histogram:
+    if library:
         data["aurox"], artifacts = capture_app(root, data)
         files.extend(artifacts)
     files.extend([TOOLS / "probe.exe", TOOLS / "inspect.exe"])
-    if histogram:
+    if library:
         files.extend([Path("aurox/aurox.a"), Path("aurox/.aurox.objs/byte/aurox.cmi")])
     # Keep the project CMIs so that an editor can retype one changed
     # buffer against exactly this build, without rebuilding the library.
@@ -139,9 +139,9 @@ def main():
     parser.add_argument("--mailbox", action="store_true")
     parser.add_argument("--pool", action="store_true")
     parser.add_argument("--reader", action="store_true")
-    parser.add_argument("--histogram", action="store_true")
+    parser.add_argument("--library", "--histogram", action="store_true")
     args = parser.parse_args()
-    if args.reader or args.histogram:
+    if args.reader or args.library:
         args.pool = True
     if args.pool:
         args.mailbox = args.slots = True
@@ -154,10 +154,10 @@ def main():
         write_snapshot(root, snapshot)
         start = time.monotonic()
         try:
-            cmt = build(root, tools=True, reader=args.reader, histogram=args.histogram, quiet=True)
+            cmt = build(root, tools=True, reader=args.reader, library=args.library, quiet=True)
         except subprocess.CalledProcessError as e:
             raise typing(SOURCE, e.stderr or e.stdout) from None
-        data = capture(root, slots=args.slots, pool=args.pool, reader=args.reader, histogram=args.histogram)
+        data = capture(root, slots=args.slots, pool=args.pool, reader=args.reader, library=args.library)
         elapsed = time.monotonic() - start
         probe = root / "_build/default/vox/probe.exe"
         if args.model:
@@ -177,9 +177,9 @@ def main():
             subprocess.run([probe.with_name("reader_test.exe")], check=True, timeout=120)
             data["readerProbe"] = {"passed": True, "capacity": data["slotProbe"][0]["capacity"]}
             print("Reader suite passed", flush=True)
-        if args.histogram:
-            for test in ("parallel", "histogram"):
-                app = root / f"_build/default/aurox/{test}_test.exe"
+        if args.library:
+            for test, executable in APP_TESTS.items():
+                app = root / "_build/default" / executable
                 tests = subprocess.check_output([app], text=True, timeout=120).strip()
                 print(tests, flush=True)
                 data[test + "Probe"] = tests
@@ -215,9 +215,10 @@ def main():
             pool_tests = mutations.pool(root, data)
         if args.reader:
             reader_tests = mutations.reader(root, data)
-        if args.histogram:
+        if args.library:
             api_tests = mutations.public_api(root)
             app_tests = mutations.histogram(root, data)
+            ordered_tests = mutations.ordered(root, data)
         retyped = time.monotonic() - start
         old = root / "old.cmt"
         shutil.copyfile(cmt, old)
@@ -246,9 +247,10 @@ def main():
             data["tests"]["pool"] = pool_tests
         if args.reader:
             data["tests"]["reader"] = reader_tests
-        if args.histogram:
+        if args.library:
             data["tests"]["api"] = api_tests
             data["tests"]["histogram"] = app_tests
+            data["tests"]["ordered"] = ordered_tests
         data["measurements"] = samples
         publish(OUT / "capture.json", data)
         if args.model:

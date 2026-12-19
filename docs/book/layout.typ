@@ -70,6 +70,7 @@
     [Follow one operation],
     [Read the trust statement],
     [V4 · Make it a language people choose],
+    [The first Aurox client],
   ).contains(it.body) { pagebreak(weak:true) }
   it
 }

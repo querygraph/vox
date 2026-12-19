@@ -17,6 +17,7 @@ from contracts import CONTRACTS, negative_programs
 import doctor
 from evidence import read, worker_budget
 import replay
+from units import APP_TESTS
 
 
 def write_archive(destination, prefix, files, *, executable=None):
@@ -89,7 +90,7 @@ def check_project(root, executable, jobs, profile, *, out=None):
     pool = capture["mailboxProbe"]
     if jobs > 1 and not (pool["workers"] > 0 and pool["calls"] > 0):
         raise ValueError("multi-domain release tests require at least two available domains")
-    probes = {k: capture[k] for k in ("parallelProbe", "histogramProbe", "probe")}
+    probes = {k: capture[k] for k in ["probe", *(name + "Probe" for name in APP_TESTS)]}
     probes["slots"] = [{k: sample[k] for k in ("jobs", "cases")} for sample in slots]
     if profile == "vox":
         probes["reader"] = True
@@ -160,7 +161,7 @@ def release(jobs):
                         "--profile=release", "@runtest", "@install"], cwd=project, check=True)
         client, standalone, subset = check_project(project, project / "vox", jobs, "aurox",
                                                    out=stage / "standalone")
-    a = standalone["proofs"]["histogram"]["statements"]
+    a = standalone["proofs"]["library"]["statements"]
     b = reference["proofs"]["applications"]["statements"]
     if not a or not a.items() <= b.items():
         raise ValueError("standalone and project statements differ")

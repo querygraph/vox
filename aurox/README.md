@@ -1,4 +1,4 @@
-# Aurox parallel arrays and byte histograms
+# Aurox parallel arrays, ordered selection and byte histograms
 
 Aurox is the Vox ecosystem. Its first library is an ordinary OxCaml
 package. It has its own Dune project and runs without a prover.
@@ -40,6 +40,27 @@ the handle in that scope. The type hides its representation, while
 the caller is responsible for its lifetime and exclusive use.
 Run `./vox explain init` for the claims supporting this contract.
 
+## Keep the first visible rows
+
+```ocaml
+let first =
+  Aurox.Ordered.filter_map ~jobs:3 ~grain:1 ~limit:1
+    (fun x -> if x mod 2 = 0 then Some x else None)
+    [: 1; 2; 4 :]
+```
+
+The answer is `[2]`. The limit counts returned values. The callback
+runs on every row even when the limit is zero. Jobs and grain must
+be positive, the limit nonnegative. Pass `~pool` to reuse workers.
+Inserting more odd numbers anywhere keeps the answer unchanged.
+For a total deterministic callback, this holds for every limit and
+every insertion of suppressed rows that preserves existing decisions.
+If a callback raises, the initializer's failure rule applies.
+
+Run `./vox explain search_hidden` for the precise statement. See the
+[TypeSec example](https://github.com/querygraph/vox/tree/main/examples/typesec)
+for a disclosure policy that makes this order of operations matter.
+
 ## The histogram contract
 
 [Histogram.Make](histogram.ml) takes one argument satisfying
@@ -79,7 +100,7 @@ check this project with AnTT. From the Aurox package directory, run
 
 You can also use `dune build --root . @aurox`. This checks the typed signature,
 both native implementations, the compiled functor, its applications,
-negative cases and the proof. The source tree links `parallel.ml` to
+ordered selection, negative cases and the proofs. The source tree links `parallel.ml` to
 the single scheduler implementation. Use `make vox-package` at the Vox root to
 materialize it and bundle the verifier for a standalone installation. No LeanOx library is linked.
 

@@ -42,9 +42,10 @@ the explicit decoder and runtime assumptions. Native tests passed too.
 installs as a separate Dune package. The compiled signature, two
 implementations and both functor applications passed the native check.
 The client proof uses only the range-map contract. The combined gate
-passed 57 claims with both AnTT kernels, 711 histogram comparisons,
-168 array batches, 27 histogram mutations, three interface attacks
-and the stock Lean replay. Proof and object
+passed 63 claims with both AnTT kernels, 711 histogram comparisons,
+168 array batches, 18,432 ordered prefixes, 27 histogram and thirteen
+selection mutations, three interface attacks and the stock Lean replay.
+Proof and object
 artifacts now publish as one [evidence bundle](ARCHITECTURE.md#release-evidence).
 Use `make vox-verify` to validate it against the current checkout.
 The [aurox package](vox/README.md) provides the `Aurox` library and
@@ -67,9 +68,13 @@ gate reproduced both the Aurox and proof archives with the faster loop.
 The four-byte loop has a [traversal proof](vox/proofs/Traversal.antt).
 The [direct comparison](VOX_BENCHMARKS.md#four-byte-traversal-on-the-mac)
 showed 24% and 12% less time at eight domains with no extra tables.
-Complete the Linux comparison including [Rattle](vox/bench/rattle/README.md),
-then [publish](FIRSTPAIR.md) the Guide and the Vermod comparison.
-Explore TypeSec's ordered disclosure decisions as a subsequent client.
+[`Ordered.filter_map`](aurox/ordered.ml) uses the initializer contract
+to preserve the visible prefix under insertion of suppressed decisions.
+Both kernels checked the 46 standalone claims. The [TypeSec client](examples/typesec/)
+tests the generated policy at a pinned revision. Policy correctness,
+the index and timing are separate obligations. Complete the Linux
+comparison including [Rattle](vox/bench/rattle/README.md), then
+[publish](FIRSTPAIR.md) the Guide and the Vermod comparison.
 
 **Continuing LeanOx goal.** Implement all of Lean in OxCaml, close to
 slean on one thread and faster on many. Preserve Lean interoperability,

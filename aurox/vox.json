@@ -33,6 +33,14 @@
       "effects": ["read-only input", "one private table per range", "sequential reduction after publication"],
       "ensures": "For each of 256 byte codes return its exact number of occurrences. Every increment and reduction fits a machine integer.",
       "claims": ["write_bin", "other_bin", "private_access", "private_bins", "scan_steps", "walk_result", "checked_reduce", "histogram_code", "histogram_ok"]
+    },
+    {
+      "binding": "Aurox.Ordered.filter_map",
+      "source": "ordered.ml",
+      "requires": ["positive jobs and grain", "nonnegative limit", "total deterministic callback", "frozen rows", "a live owner-held pool if supplied"],
+      "effects": ["eager decisions on all rows", "no observable callback effects", "ordered collection after publication"],
+      "ensures": "Take the first limit visible results in input order. Inserting suppressed decisions without changing any existing decision preserves the answer.",
+      "claims": ["selection_code", "collect_ok", "collect_safe", "hidden_prefix", "prefix_ok", "search_hidden"]
     }
   ]
 }

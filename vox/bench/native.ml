@@ -27,6 +27,15 @@ let work skew i =
 let schedule ~jobs ~pool skew =
   P.init ~pool ~jobs ~grain length (work skew)
 
+let limit = 4096
+
+let decide i =
+  let value = work false i in
+  if value land 7 = 0 then Some value else None
+
+let select ~jobs ~pool rows =
+  Aurox.Ordered.filter_map ~pool ~jobs ~grain ~limit decide rows
+
 let count ~jobs input = H.Fresh.count ~jobs ~grain:block input
 
 let records ~jobs input consume =
@@ -52,6 +61,10 @@ let validate ~jobs path =
      | exception Bad 5 -> ()
      | _ -> failwith "error order");
     let skew = check_schedule pool true in
+    let rows = Iarray.init length Fun.id in
+    let prefix = List.take limit (List.filter_map decide (Iarray.to_list rows)) in
+    if List.length prefix <> limit || select ~jobs ~pool rows <> prefix then
+      failwith "ordered selection";
     let input = read path in
     let expected =
       String.split_on_char '\n' input |> List.rev |>
@@ -70,6 +83,13 @@ let arrays ~jobs skew runs =
     for _ = 1 to runs do
       let a = schedule ~jobs ~pool skew in
       Printf.printf "%d\n" (Iarray.fold_left ( + ) 0 a)
+    done)
+
+let ordered ~jobs rows runs =
+  P.with_pool (fun pool ->
+    for _ = 1 to runs do
+      let ids = select ~jobs ~pool rows in
+      Printf.printf "%d\n" (List.fold_left ( + ) 0 ids)
     done)
 
 let decode ~jobs input runs =
@@ -112,6 +132,7 @@ let measure run runs =
 let workload ~jobs mode path =
   match mode with
   | "uniform" | "skew" -> arrays ~jobs (mode = "skew")
+  | "ordered" -> ordered ~jobs (Iarray.init length Fun.id)
   | "reader" -> decode ~jobs (read path)
   | "histogram" -> histogram ~jobs (read path)
   | _ -> invalid_arg mode

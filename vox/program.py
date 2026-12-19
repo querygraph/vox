@@ -36,4 +36,5 @@ def protocols(capture):
         for section in ("ranges", "fresh", "pooled"):
             programs[section] = sites("Adapters", "ScheduleOp", app["scheduler"]["scheduler"][section])
         programs["histogram"] = sites("Histogram", "CountOp", app["client"]["histogram"])
+        programs["selection"] = sites("Selection", "SelectOp", app["ordered"]["selection"])
     return programs
