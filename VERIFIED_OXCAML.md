@@ -396,7 +396,8 @@ extensions. Stock Lean checked the same arithmetic and connected it to
 the partition proofs. Its axiom audit includes `Classical.choice` even
 for the stock `Leanox.owner` result. The separate Vermod policy is
 unchanged. The mutation tests include compiled counterexamples, checks
-of the evidence validator and a simulated interruption.
+of the evidence validator, real unapproved axioms and holes, a killed
+subprocess on timeout and a simulated interruption.
 
 Continue with AnTT for library proofs, keeping Lean for comparison and
 interoperability. The AnTT template has 128 lines and Lean 114 plus the
@@ -432,8 +433,10 @@ current gates on a single capture. It builds and runs the arithmetic
 counterexamples, retypes the inspector rejection cases in isolation,
 checks evidence handling, replays arithmetic in Lean and runs both AnTT
 kernels on the combined arithmetic, initializer, mailbox and pool proofs. The dispatcher probe requires capacity for at
-least two domains. Each replay prints its own evidence directory in
-`_build/verified_oxcaml/`.
+least two domains. The combined gate publishes a single directory
+under `_build/verified_oxcaml/evidence/`. Use `make vox-verify` to
+check that the latest result still matches your sources and the
+[reviewed policy](ARCHITECTURE.md#release-evidence).
 
 On 2026-12-18 both AnTT kernels checked the
 [model of fresh domains](ARCHITECTURE.md#fresh-domains). Each allowed

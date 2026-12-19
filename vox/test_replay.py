@@ -1,10 +1,16 @@
 """Adversarial tests use copies. Never edit a previously checked build."""
 from copy import deepcopy
 import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
 import replay
+import check
+import policy
 import model
 from capture import OUT
 
@@ -64,6 +70,42 @@ class Evidence(unittest.TestCase):
         for name in ["sorryAx", "unchecked"]:
             with self.assertRaisesRegex(ValueError, "unexpected axioms"):
                 replay.audit_lean(f"'Vox.count_ok' depends on axioms: [{name}]")
+
+    def test_lean_admissions(self):
+        pin = Path("lean-toolchain").read_text().strip()
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "Bad.lean"
+            p.write_text("namespace Vox\naxiom forged : False\n"
+                         "theorem count_ok : False := forged\n"
+                         "theorem range_ok : False := by sorry\n"
+                         "set_option pp.fullNames true\n#print axioms count_ok\n#print axioms range_ok\nend Vox\n")
+            output = subprocess.check_output(["lean", "-j", "1", p.name], text=True, cwd=d,
+                                             env=dict(os.environ, ELAN_TOOLCHAIN=pin, LEAN_PATH=d))
+            for claim, name in (("count_ok", "Vox.forged"), ("range_ok", "sorryAx")):
+                report = next(s for s in output.splitlines() if f"'Vox.{claim}'" in s)
+                self.assertIn(name, report)
+                with self.assertRaisesRegex(ValueError, "unexpected axioms"):
+                    replay.audit_lean(report)
+
+    def test_review(self):
+        changed = policy.proof_inputs()
+        changed["vox/check.antt.in"] = "changed"
+        with patch.object(policy, "proof_inputs", return_value=changed), \
+             self.assertRaisesRegex(ValueError, "unreviewed proof"):
+            replay.validate(self.capture, self.model)
+        for backend, expected in policy.reviewed()["statements"].items():
+            with self.assertRaisesRegex(ValueError, "unreviewed .* statement count_ok"):
+                policy.exact(backend, expected, dict(expected, count_ok="True"))
+
+    def test_timeout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            current = out / "latest.json"
+            current.write_bytes(b"previous")
+            with self.assertRaisesRegex(TimeoutError, "no publication"):
+                check.check(out, 1, timeout=0.001)
+            self.assertEqual(current.read_bytes(), b"previous")
+            self.assertFalse((out / "evidence").exists())
 
     def test_interrupt(self):
         with patch.object(replay, "lean", side_effect=TimeoutError), \

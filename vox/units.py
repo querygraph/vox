@@ -6,10 +6,34 @@ produce evidence or be linked into an executable.
 """
 from dataclasses import dataclass
 from pathlib import Path
+import hashlib
 import json
 import shutil
 import subprocess
 import tempfile
+
+
+def interfaces(tree, info):
+    """Find each imported CMI on the native search path and verify its CRC.
+
+    The compiler's CRC relates an imported interface to this build. The
+    SHA-256 recorded alongside it identifies the exact file for replay.
+    """
+    args = info["argv"]
+    paths = [tree / folder for flag, folder in zip(args, args[1:]) if flag == "-I"]
+    paths.append(Path(subprocess.check_output(["ocamlopt.opt", "-where"], text=True).strip()))
+    files = []
+    for name in info["imports"]:
+        filename = name[0].lower() + name[1:] + ".cmi"
+        candidates = [d / filename for d in paths if (d / filename).is_file()]
+        if not candidates:
+            raise ValueError(f"missing imported interface {name} in {info['unit']}")
+        files.append(candidates[0])
+    digests = json.loads(subprocess.check_output([tree / "vox/inspect.exe", "interfaces", *files]))
+    if digests != [[name, crc] for name, crc in info["imports"].items()]:
+        raise ValueError("imported interface mismatch in " + info["unit"])
+    return {name: hashlib.sha256(p.read_bytes()).hexdigest()
+            for name, p in zip(info["imports"], files, strict=True)}
 
 
 @dataclass(frozen=True)
@@ -49,6 +73,7 @@ class Unit:
         cmi = Path(args[args.index("-cmi-file") + 1])
         if cmi.is_absolute() or ".." in cmi.parts or cmi.name != self.file(".cmi").name:
             raise ValueError(f"unexpected interface for {self.source}")
+        info["interfaces"] = interfaces(tree, info)
         return info, [self.source, cmi, *(self.file(ext) for ext in (".cmt", ".cmx", ".o"))]
 
     def reject(self, root, kind, info, edits, error):

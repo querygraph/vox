@@ -129,8 +129,19 @@ let inspect kind source file =
            "imports",`Assoc (List.map import (Array.to_list info.cmt_imports));
            "intBits",`Int Sys.int_size;"arrayLimit",`Int Sys.max_array_length] @ fields)
 
+let interface_id file =
+  let info = Cmi_format.read_cmi_lazy file in
+  let self = Array.find_opt (fun x -> Compilation_unit.Name.equal (Import_info.name x) info.cmi_name)
+      info.cmi_crcs in
+  match Option.bind self Import_info.crc with
+  | Some crc -> `List [`String (Compilation_unit.Name.to_string info.cmi_name);
+                       `String (Digest.to_hex crc)]
+  | None -> failwith ("no self digest in " ^ file)
+
 let () =
   try match Array.to_list Sys.argv with
+    | _ :: "interfaces" :: files ->
+        Yojson.Safe.to_channel stdout (`List (List.map interface_id files))
     | [_;"signature";src;cmt] -> Yojson.Safe.to_channel stdout (interface src cmt)
     | [_;kind;src;cmt] -> Yojson.Safe.to_channel stdout (inspect kind src cmt)
     | _ -> failwith "expected contract, source and annotation"

@@ -4,25 +4,24 @@ import io
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import tarfile
 import tempfile
 import time
 
-from capture import OUT, TOOLS, identity, inputs, digest, publish
+from capture import OUT, TOOLS, identity, inputs, fingerprint, digest, publish
 from model import program
 from contracts import CONTRACTS, negative_programs
-
-RATTLE = "3237c1496bb7566637d2bacf51c67d8c984d4e56"
-LEAN_AXIOMS = {"propext", "Quot.sound", "Classical.choice"}
+import policy
+from policy import RATTLE, audit_lean
 
 
 def validate(capture, report):
+    policy.reviewed()
     build = {k: v for k, v in capture.items() if k not in ("buildId", "tests", "measurements")}
     if identity(build) != report["buildId"] or report["buildId"] != capture["buildId"]:
         raise ValueError("capture and model have different build identities")
-    if capture["inputs"] != {str(p): digest(b) for p, b in inputs().items()}:
+    if capture["inputs"] != fingerprint(inputs()):
         raise ValueError("stale capture inputs")
     p = program(capture)
     if json.loads(json.dumps(p)) != report["program"]:
@@ -81,6 +80,7 @@ def render(p, backend):
 
 
 def checked_source(backend, p, source):
+    policy.reviewed()
     if render(p, backend) != source:
         raise ValueError("program or contract mismatch")
 
@@ -99,27 +99,24 @@ def lean(root, source, jobs):
     pin = Path("lean-toolchain").read_text().strip()
     env = dict(os.environ, ELAN_TOOLCHAIN=pin, LEAN_PATH=str(root.resolve()))
     version = run(["lean", "--version"], root, env=env)
+    if policy.LEAN_COMMIT not in version:
+        raise ValueError("unreviewed Lean version " + version)
+    prefix = Path(subprocess.check_output(["lean", "--print-prefix"], cwd=root,
+                                          text=True, env=env).strip())
+    binaries = {name: digest((prefix / "bin" / name).read_bytes())
+                for name in ("lean", "leanchecker")}
     (root / "Vox.lean").write_bytes(source)
     output = run(["lean", "-j", str(jobs), "-o", "Vox.olean", "Vox.lean"], root, env=env)
     if "warning:" in output:
         raise ValueError(output)
     axioms = audit_lean(output)
+    statements = policy.exact("lean", policy.LEAN_CLAIMS, policy.lean_statements(output))
     replay = run(["leanchecker", "-v", "Vox"], root, env=env)
     if "replaying Vox" not in replay:
         raise ValueError("missing kernel replay")
-    return dict(axioms=axioms, toolchain=pin, version=version.strip())
-
-
-def audit_lean(output):
-    axioms = {}
-    for name, names in re.findall(r"'Vox\.(\w+)' depends on axioms: \[([^\]]*)\]", output):
-        actual = set(names.split(", "))
-        if not actual <= LEAN_AXIOMS:
-            raise ValueError(f"unexpected axioms {actual - LEAN_AXIOMS}")
-        axioms[name] = sorted(actual)
-    if set(axioms) != {"count_ok", "range_ok", "partition"}:
-        raise ValueError("incomplete Lean axiom audit: " + output)
-    return axioms
+    return dict(axioms=axioms, toolchain=pin, version=version.strip(), binaries=binaries,
+                statements=statements, claims=policy.LEAN_CLAIMS, kernel="leanchecker",
+                object=digest((root / "Vox.olean").read_bytes()))
 
 
 def antt(root, source, jobs, contract):
@@ -148,16 +145,10 @@ def antt(root, source, jobs, contract):
     show = [flag for claim in claims for flag in ("--show", "vox." + claim)]
     output = run([*command, "sh", "-c", script, "vox", frontend, checker, str(jobs), *show],
                  root, payload=payload.getvalue())
-    for marker in ["kernel: new", "kernel: proved", "native extensions enabled: none",
-                   *(f'"vox.{claim}" :' for claim in claims),
-                   *(f"rejected {claim}" for claim in negatives)]:
-        if marker not in output:
-            raise ValueError("missing kernel output: " + marker)
-    if (output.count("items that took an answer from native code: 0; axioms: none") != len(claims)
-            or not output.rstrip().endswith("passed") or "warning:" in output):
-        raise ValueError("unexpected AnTT trust report")
+    statements, closure = policy.audit_antt(output, claims, negatives)
     return dict(axioms=[], claims=claims, kernels=["new", "proved"], revision=RATTLE,
                 scope=contract.scope, assumptions=contract.assumptions, negatives=list(negatives),
+                statements=statements, dependencyCounts=closure,
                 binaries=output.splitlines()[:2], library=digest(lib))
 
 
@@ -194,10 +185,10 @@ def replay(backend, jobs):
     checked_source(backend, p, (root / name).read_bytes())
     if load() != (p, build) or render(p, backend) != source:
         raise ValueError("inputs changed during replay")
-    result.update(buildId=build, source=digest(source), log=digest((root / "log").read_bytes()),
+    result.update(buildId=build, policy=digest(policy.LOCK.read_bytes()), source=digest(source), log=digest((root / "log").read_bytes()),
                   directory=root.name, jobs=jobs, seconds=time.monotonic()-start)
     publish(root / "result.json", result)
-    print(backend, "replayed", result.get("claims", []), "axioms", result["axioms"], flush=True)
+    print(backend, "replayed", len(result["claims"]), "claims. Axioms", result["axioms"], flush=True)
     return result
 
 

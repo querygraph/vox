@@ -28,6 +28,41 @@ else
   test "$status" = 1
   grep -q 'TypeMismatch: expected type .*Bit' negative
 fi
+# Each invalid project has its own cache. Both the frontend and the
+# standalone core checker must reject incomplete or assumed declarations.
+mkdir invalid invalid/src
+echo '{"name":"negative"}' >invalid/antt-project.json
+for kind in hole axiom; do
+  if test "$kind" = hole; then
+    printf 'data Bit : Type 0 where\n  on : Bit\nok : Bit\nok = ?\n' >invalid/src/Lib.antt
+    frontend_error='1 with holes (1 hole)'
+    core_error='says that its module has holes'
+  else
+    printf 'data Bit : Type 0 where\n  on : Bit\naxiom forge : Bit\nok : Bit\nok = forge\n' >invalid/src/Lib.antt
+    frontend_error='AxiomNotAccepted: this check does not accept the axiom `negative.forge`'
+    core_error='does not name them: "negative.forge"'
+  fi
+  export ANTT_CACHE_DIR="$work/$kind"
+  if "$antt" check -j "$jobs" invalid/src >negative 2>&1; then
+    echo "accepted $kind in frontend" >&2
+    exit 1
+  else
+    status=$?
+    cat negative
+    test "$status" = 1
+    grep -Fq "$frontend_error" negative
+  fi
+  if "$core" --kernel both -j "$jobs" --show negative.ok "$ANTT_CACHE_DIR" >negative 2>&1; then
+    echo "accepted $kind in kernel" >&2
+    exit 1
+  else
+    status=$?
+    cat negative
+    test "$status" = 1
+    grep -Fq "$core_error" negative
+    echo "rejected $kind"
+  fi
+done
 echo '{"name":"vox","mounts":{"std":"antt/lib"}}' >antt-project.json
 export ANTT_CACHE_DIR="$work/cache"
 "$antt" check -j "$jobs" src
@@ -49,5 +84,6 @@ for bad in reject/*.antt; do
     echo "rejected $claim"
   fi
 done
+echo '----- Vox kernel replay -----'
 cat checked
 test "$binaries" = "$(sha256sum "$antt" "$core")"

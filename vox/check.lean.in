@@ -108,7 +108,13 @@ theorem partition (M A m g i : Nat) (ha : A ≤ M) (hn : m+1 ≤ A)
   exact ⟨count_ok _ _ _ _ ha hn hg gm, (range_ok _ _ _ _ _ ha hn hg gm hk).1,
     hw, fun k h => ⟨(owner _ _ _ _ hg h).1, disjoint _ _ _ _ _ hg h hw⟩⟩
 
-#print axioms count_ok
-#print axioms range_ok
-#print axioms partition
 end Vox
+
+-- Record the elaborated types as well as each transitive axiom set.
+set_option pp.fullNames true
+#print axioms Vox.count_ok
+#print axioms Vox.range_ok
+#print axioms Vox.partition
+#check @Vox.count_ok
+#check @Vox.range_ok
+#check @Vox.partition

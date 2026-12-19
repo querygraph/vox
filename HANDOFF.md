@@ -1,6 +1,22 @@
 # Vox development handoff
 
-## Resume · 2026-12-18 · Dedicated Vox checkout and artwork
+## Resume · 2026-12-18 · Vox checked evidence publication
+
+After f3e22e0, make vox-check JOBS=8 passed in 86.91 s, build
+940b933d, evidence f93f832c. See _build/verified_oxcaml/publication-retry.log
+and evidence/f93f832c*/check.log. First trial caught a namespace
+reset affecting Lean's printed Min.min. Both audits now use full names.
+54 AnTT and three Lean statements matched the reviewed lock.
+139 import records matched compiler interfaces. Nine evidence tests
+passed, including real prover admissions and a subprocess timeout.
+
+make vox-verify passed. The local _build/verified_oxcaml/tamper.py
+rejected eight damaged or stale cases on copies without changing
+the previous result (tamper.log). No active Vox run or uncommitted
+experiment. Next implement the vox-cli package, its vox command, Dune
+and editor checks, then benchmarks and replayable release.
+
+## Checkpoint · 2026-12-18 · Dedicated Vox checkout and artwork
 
 Work on main in the separate Vox checkout. Its only remote is vox,
 querygraph/vox. The LeanOx checkout is clean on native-frontend

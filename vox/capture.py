@@ -13,7 +13,7 @@ import time
 
 from units import CLIENT, PARALLEL, STREAM, capture_app, replace_once
 
-OUT = Path("_build/verified_oxcaml")
+OUT = Path(os.environ.get("VOX_OUT", "_build/verified_oxcaml"))
 SOURCE = PARALLEL.source
 TOOLS = Path("vox")
 FLAGS = {"LEANOX_VOX": "1", "OCAMLPARAM": "_,bin-annot=1"}
@@ -34,14 +34,24 @@ def publish(path, value):
 
 
 def inputs():
-    paths = [Path("test/reader_test.ml"), Path("dune-project"), Path("lean-toolchain"), Path("proofs/Scheduler.lean"),
+    paths = [Path("Makefile"), Path("test/reader_test.ml"), Path("dune-project"), Path("lean-toolchain"), Path("proofs/Scheduler.lean"),
              *(p for p in Path("aurox").iterdir() if p.is_file() and
                (p.name in ("dune", "dune-project") or p.suffix in {".ml", ".mli"})),
              *(p for p in TOOLS.iterdir() if p.is_file() and
-               (p.name == "dune" or p.suffix in {".ml", ".py", ".in", ".sh"})),
+               (p.name == "dune" or p.suffix in {".ml", ".py", ".in", ".sh", ".json"})),
              *(TOOLS / "proofs").glob("*.antt"),
              *(p for p in Path("lib").rglob("*") if p.is_file())]
     return {path: path.read_bytes() for path in paths}
+
+
+def write_snapshot(root, snapshot):
+    for path, content in snapshot.items():
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_bytes(content)
+
+
+def fingerprint(snapshot):
+    return {str(p): digest(b) for p, b in snapshot.items()}
 
 
 def build(root, *, tools=False, reader=False, histogram=False):
@@ -57,7 +67,8 @@ def build(root, *, tools=False, reader=False, histogram=False):
         targets.extend(["aurox/histogram_test.exe", "aurox/frequencies.exe"])
     if tools:
         targets.append("vox/inspect.exe")
-    subprocess.run(["dune", "build", "--root", ".", "--profile=release", "--cache=disabled",
+    budget = ["-j", os.environ["VOX_JOBS"]] if "VOX_JOBS" in os.environ else []
+    subprocess.run(["dune", "build", *budget, "--root", ".", "--profile=release", "--cache=disabled",
                     "--sandbox=none", *targets], cwd=root, check=True,
                    env={**os.environ, **FLAGS})
     return cmt
@@ -81,6 +92,8 @@ def capture(root, *, slots=False, pool=False, reader=False, histogram=False):
         data["aurox"], artifacts = capture_app(root, data)
         files.extend(artifacts)
     files.extend([TOOLS / "probe.exe", TOOLS / "inspect.exe"])
+    if histogram:
+        files.extend([Path("aurox/aurox.a"), Path("aurox/.aurox.objs/byte/aurox.cmi")])
     data["artifacts"] = {str(p): digest((tree / p).read_bytes()) for p in files}
     data["programId"] = identity({key: data[key] for key in
                                   ("unit", "definitions", "intBits", "arrayLimit")})
@@ -92,8 +105,22 @@ def edit(root, before, after):
     path.write_text(replace_once(SOURCE, path.read_text(), before, after))
 
 
+def keep_artifacts(root, data):
+    # Archive only the original build. The following rejection tests
+    # deliberately invalidate its Dune tree.
+    dest = OUT / "native"
+    dest.mkdir()
+    for name, expected in data["artifacts"].items():
+        path = dest / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(root / "_build/default" / name, path)
+        if digest(path.read_bytes()) != expected:
+            raise ValueError(f"artifact changed before archival: {name}")
+
+
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--keep-artifacts", action="store_true")
     parser.add_argument("--model", action="store_true")
     parser.add_argument("--mutations", action="store_true")
     parser.add_argument("--slots", action="store_true")
@@ -112,9 +139,7 @@ def main():
     snapshot = inputs()
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
-        for path, content in snapshot.items():
-            (root / path).parent.mkdir(parents=True, exist_ok=True)
-            (root / path).write_bytes(content)
+        write_snapshot(root, snapshot)
         start = time.monotonic()
         cmt = build(root, tools=True, reader=args.reader, histogram=args.histogram)
         data = capture(root, slots=args.slots, pool=args.pool, reader=args.reader, histogram=args.histogram)
@@ -140,10 +165,16 @@ def main():
         compiler = Path(shutil.which("ocamlopt.opt"))
         data["compiler"] = dict(version=subprocess.check_output(
             [compiler, "-version"], text=True).strip(),
-            sha256=digest(compiler.read_bytes()), environment=FLAGS)
+            sha256=digest(compiler.read_bytes()), environment=FLAGS,
+            config=digest(subprocess.check_output([compiler, "-config"])),
+            dune=subprocess.check_output(["dune", "--version"], text=True).strip(),
+            duneSHA256=digest(Path(shutil.which("dune")).read_bytes()),
+            target=dict(system=platform.system(), machine=platform.machine()))
         if data["compiler"]["version"] != "5.4.0+ox":
             raise ValueError("unreviewed OxCaml version")
-        data["inputs"] = {str(p): digest(b) for p, b in snapshot.items()}
+        data["inputs"] = fingerprint(snapshot)
+        if args.keep_artifacts:
+            keep_artifacts(root, data)
         data["buildId"] = identity(data)
 
         if args.model:

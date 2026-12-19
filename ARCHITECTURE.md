@@ -86,6 +86,36 @@ use unary naturals, with no native arithmetic or axioms. Both paths trust
 the templates, compiler, build recorder and extraction. The JSON results
 describe one run and never serve as proof inputs for a later build.
 
+### Release evidence
+
+[The release runner](vox/check.py) copies all checked inputs, including
+the verification tools and the reviewed [policy](vox/contracts.lock.json),
+into an isolated directory. Both positive and negative cases use that
+snapshot. Each native unit's import CRCs must agree with the interfaces
+found on its compiler search path. Capture records the SHA-256 of each
+of these files and archives the original artifacts before any mutation.
+The capture ID refers to that build. The evidence ID also includes the
+model comparisons, negative tests, proof results, logs and file inventory.
+
+[Policy](vox/policy.py) checks the full templates, contracts and proof
+fragments before any proof can be accepted. It matches the exact
+elaborated types against the reviewed text. The Lean kernel replay and
+transitive axiom prints share a pinned release. Each AnTT statement must
+carry its own closure report with no axioms or native answers. Real user
+axioms and holes in isolated controls must be rejected. The lock is part
+of the trusted source. Review changes to it together with all definitions
+and assumptions. The checker never regenerates it.
+
+[Evidence](vox/evidence.py) rechecks the archived inputs, native artifacts,
+counterexamples, generated sources, statements and logs. A successful run
+renames the complete directory to `evidence/<id>` before atomically
+replacing `latest.json`. A timeout or failed build has no verdict.
+`make vox-verify` checks the referenced bundle against the **current**
+checkout. It rejects edited inputs even when a previous result remains
+on disk. File hashes establish local consistency. To evaluate a report
+from another machine, run the clean check from the reviewed sources.
+No release trusts a prior elaboration cache.
+
 ### Fresh domains
 
 [Worker](vox/worker.ml) recognizes the control flow of `Parallel.init`

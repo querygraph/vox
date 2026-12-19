@@ -487,9 +487,9 @@ vox-histogram:
 	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --histogram
 	python3 -B vox/replay.py histogram -j $(JOBS)
 
-.PHONY: vox-check
+.PHONY: vox-check vox-verify
 vox-check:
-	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --mutations --reader --histogram
-	python3 -B vox/test_replay.py
-	python3 -B vox/replay.py lean -j $(JOBS)
-	python3 -B vox/replay.py applications -j $(JOBS)
+	opam exec --switch=$(SWITCH) -- python3 -B vox/check.py -j $(JOBS)
+
+vox-verify:
+	python3 -B vox/check.py --verify
