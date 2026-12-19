@@ -71,6 +71,7 @@
     [Read the trust statement],
     [V4 · Make it a language people choose],
     [The first Aurox client],
+    [What an independent reviewer can check],
   ).contains(it.body) { pagebreak(weak:true) }
   it
 }
@@ -99,7 +100,7 @@
 #pagebreak()
 #{
   set text(size:10.8pt)
-  set par(leading:.49em)
+  set par(leading:.45em)
   show outline.entry.where(level:1): set text(weight:"bold")
   outline(depth:2,indent:1.2em)
 }

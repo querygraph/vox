@@ -643,6 +643,8 @@ of one executable against itself varied widely. Recompute the
 [published statistics](benchmarks/verify.py) from the repository root
 with `PYTHONPATH=vox python3 -B benchmarks/verify.py`.
 
+### What an independent reviewer can check
+
 **Most beautiful.** Ask a new contributor to read the contract, explain
 the guarantee, diagnose the overflow and replace a scheduler without
 editing a client proof. Count duplicated definitions, handwritten proof
@@ -665,3 +667,29 @@ produce the same proof sources. The companion proof archive contains
 the positive and negative programs. Read the
 [supported subset](vox/README.md#supported-programs) before applying
 these results to a new client.
+
+For [Vox 0.1.0](https://github.com/querygraph/vox/releases/tag/v0.1.0)
+put the two archives, `receipt.json` and `SHA256SUMS` in a directory
+of their own. In a checkout of the same release, after configuring the
+tools, run the following commands. Here `downloads` names the directory
+holding those four files.
+
+```sh
+downloads="$HOME/Downloads/vox-0.1.0"
+(cd "$downloads" && shasum -a 256 -c SHA256SUMS)
+make vox-release JOBS=8 VOX_COMPARE_RELEASE="$downloads"
+```
+
+The first check detects a transfer error. The second builds from
+source and hashes the downloads without executing them. It checks
+the source fingerprint, claim counts, arithmetic counterexamples
+and the bytes of both archives. It allows each host to keep its own
+evidence IDs and worker counts.
+
+For a small review, pick one guarantee and follow it in both directions.
+For example, find `search_hidden` in the proof archive. Name the edit
+relation on which the result depends. Find the branch in the OxCaml
+collector that leaves the limit unchanged. Then look at the rejected
+program that consumes a slot on that branch. A reviewer should be able
+to explain the connection and identify which part of it still depends
+on trusting the translation.

@@ -22,7 +22,9 @@ from units import APP_TESTS
 
 def write_archive(destination, prefix, files, *, executable=None):
     artifact = destination / (prefix + ".tar.gz")
-    with gzip.GzipFile(filename=str(artifact), mode="wb", mtime=0) as stream:
+    # Python 3.13 and 3.15 use different default gzip levels. Fix both
+    # the level and the timestamp so that all release hosts agree.
+    with gzip.GzipFile(filename=str(artifact), mode="wb", mtime=0, compresslevel=6) as stream:
         with tarfile.open(fileobj=stream, mode="w") as tar:
             for name, data in sorted(files.items()):
                 if Path(name).is_absolute() or ".." in Path(name).parts:
@@ -131,7 +133,23 @@ def package(destination, snapshot):
     return write_archive(destination, prefix, contents, executable="vox"), prefix
 
 
-def release(jobs):
+def check_downloads(reference, local):
+    """Compare portable facts and archive bytes. Never unpack downloaded code."""
+    published = read(reference / "receipt.json")
+    # The full and standalone run records include host-specific evidence.
+    for key in ("version", "source", "calls", "claims", "counterexamples",
+                "archive", "sha256", "proofs"):
+        if published.get(key) != local[key]:
+            raise ValueError(f"release receipt disagrees on {key}")
+    for details in (local, local["proofs"]):
+        # File names and expected hashes come from our fresh build.
+        path = reference / details["archive"]
+        if digest(path.read_bytes()) != details["sha256"]:
+            raise ValueError(f"download differs from local build: {path.name}")
+        print("Reproduced", path.name, details["sha256"], flush=True)
+
+
+def release(jobs, against=None):
     if jobs < 2:
         raise ValueError("the release gate needs one and multiple domains")
     doctor.environment()
@@ -174,6 +192,8 @@ def release(jobs):
                    claims={name: len(proof["claims"]) for report in (reference, standalone)
                            for name, proof in report["proofs"].items()},
                    calls=reference["calls"], counterexamples=reference["counterexamples"])
+    if against is not None:
+        check_downloads(against, receipt)
     publish(stage / "receipt.json", receipt)
     directory = base / identity(receipt)
     stage.rename(directory)
@@ -184,4 +204,7 @@ def release(jobs):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("-j", required=True, type=int)
-    release(parser.parse_args().j)
+    parser.add_argument("--against", type=Path, default=os.getenv("VOX_COMPARE_RELEASE"),
+                        help="compare fresh archives with a directory of release downloads")
+    args = parser.parse_args()
+    release(args.j, args.against)

@@ -1,6 +1,22 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Reproduce native measurements and test the noise control
+## Resume · 2026-12-19 · Rebuild both archives on independent hosts
+
+Vox e6b773b. Mac release passed in 6m35 with one job and eight,
+macos-release-final.log, receipt 6387aad4. Evidence e22a8add,
+54cf6d78, standalone b401c7e4. Reproduced e20d67a7 (Aurox) and
+849e05fe (proofs). All five README examples passed, test-readmes.log.
+Staged the two archives, receipt and checksums under public/0.1.0.
+Python 3.13 and 3.15 used different gzip defaults for identical tar
+payloads. Level six produced identical bytes in a Linux trial. Local
+comparison accepted both builds and rejected ten changed files or
+receipt fields. Draft layout passed, guide-review-layout.log.
+Linux switch session 63516 building ocamldoc, guide-switch2.log
+under _build/verified_oxcaml. Next pull the new release driver in
+the clean Linux clone, check both systems against the staged archives,
+measure the Linux workloads and publish Vox and Vermod.
+
+## Checkpoint · 2026-12-19 · Reproduce native measurements and test the noise control
 
 Public Vox dbeafbb. Both aliases, installed package and native suite
 passed in ordered-install-check.log. Source fingerprint 24f71567

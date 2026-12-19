@@ -189,6 +189,12 @@ package separately. Each standalone statement must appear verbatim in
 the full replay. The proof archive contains the extracted programs,
 the corresponding proof sources, reviewed claims and rejected programs.
 The one-job and parallel checks must produce byte-identical proof files.
+Both tarballs fix gzip level six as well as timestamps. With
+`VOX_COMPARE_RELEASE` set to a download directory, the gate takes
+archive names and expected digests from the fresh local build. It
+compares both files without executing the downloaded driver. It also
+checks the portable parts of the receipt. Only the local evidence
+authorizes a new result.
 The archive leaves compiler paths, native artifacts and process logs in
 the original local evidence. Only then does the check publish a release
 receipt beside both archives and replace `releases/latest.json`.

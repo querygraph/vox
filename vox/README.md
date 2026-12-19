@@ -89,6 +89,11 @@ compares fresh checks at one and eight jobs, and replays the standalone
 package extracted in an empty directory. It needs at least two available
 domains. Read `_build/verified_oxcaml/releases/latest.json` for the
 directory, archive digest, worker counts and three evidence identifiers.
+If you have downloaded both archives and `receipt.json` from the
+matching release, add `VOX_COMPARE_RELEASE=/path/to/downloads` to
+the make command. The release check hashes those files against its
+fresh build before publishing a local receipt. It never runs the
+downloaded command.
 
 The release directory contains two archives. `aurox-VERSION.tar.gz`
 builds the library and command on their own. The companion

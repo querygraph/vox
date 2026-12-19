@@ -65,6 +65,8 @@ text. C++ won the first application comparison. The first
 `make vox-release JOBS=8` passed with identical observations at one
 and eight jobs, plus a clean replay of the standalone archive. The
 gate reproduced both the Aurox and proof archives with the faster loop.
+Set `VOX_COMPARE_RELEASE` to a download directory to compare the
+portable receipt fields and exact bytes with a fresh build.
 The four-byte loop has a [traversal proof](vox/proofs/Traversal.antt).
 The [direct comparison](VOX_BENCHMARKS.md#four-byte-traversal-on-the-mac)
 showed 24% and 12% less time at eight domains with no extra tables.
