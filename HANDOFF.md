@@ -1,6 +1,32 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · V7 · Source-stamped Vox textpack
+## Resume · 2026-12-19 · V7 · Both public Vox archives reproduced
+
+Fresh macOS and Linux clones of 4ebed910 reproduced the public
+Aurox and proof archives. The evidence directories start with
+04b6a8f1 and 3b7427d2. Both one-job and eight-job runs passed,
+including real workers in the latter and the full offline check.
+The only differences between full observations on the two hosts
+were the platform hashes of Lean and leanchecker. Three altered
+downloads failed the independent comparisons. Logs under
+_build/verified_oxcaml are v7-public-macos.log,
+v7-public-linux.log and v7-rebuilt-compare.log.
+The rebuilt post matched the iCloud textpack in v7-blog-delivery.log.
+
+TypeSec 49c2258 exercises the by-ID lookup on A and checks its
+audit event before testing the text search. The example, two
+negative controls and the installed package passed in ts-direct2.log
+and ts-release-archive3.log. The exact source of the final manual
+is in the 1.1.0-49c2258b imprint, committed at 7bfeef2. Eleven crates
+passed the dry run on that commit. The downloaded Vox driver
+already matched both policy tables in ts-installed-antt.log.
+
+Follow the renewed four-backend comparison in ts-both-direct.log
+(98187) and the optional-library test in v7-lab-switch.log (97297).
+Check the actual public client and three reading editions to close
+V7. The only pending changes are in the delivery workspaces.
+
+## Checkpoint · 2026-12-19 · V7 · Source-stamped Vox textpack
 
 The post and original headboard at 8b12112 produced
 docs/blog/vox/dist/vox.textpack (0.3.0-8b1211) with SHA-256

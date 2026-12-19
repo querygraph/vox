@@ -121,6 +121,32 @@ See the [instructions for reproducing the measurements](benchmarks/recall/README
 The cost is paid when checking a proof. A native search never calls
 either kernel.
 
+### Replaying the public 0.3.0 downloads
+
+We cloned [v0.3.0](https://github.com/querygraph/vox/tree/4ebed9108afc381bb6c2203d893a597efea65b76)
+on each host, downloaded [all four files](https://github.com/querygraph/vox/releases/tag/v0.3.0)
+and ran the [release check](GUIDE.md#reproduce-a-release) again.
+Both builds reproduced the exact compressed bytes.
+
+| File | SHA-256 |
+| --- | --- |
+| `aurox-0.3.0.tar.gz` | `71233a02c099cff3de8fc441c7343c7c568f2e279d57d71f86efcf4e671eb316` |
+| `vox-0.3.0-proofs.tar.gz` | `1f68e71c6f6e60bbb01d52e8d2f20a956f8e45b687d4224aeb3d1c581098a5df` |
+
+Within a host, the observations agreed at one and eight jobs.
+Across hosts, the full records differed only in the executable
+hashes of Lean and `leanchecker`. The standalone observations
+agreed across both hosts. The full and standalone pool probes
+each recorded 368 worker calls across seven workers at eight jobs.
+The one-job run had zero worker calls.
+
+We also tried three changes to copies of the downloads. Increasing
+the claim count in the receipt failed the metadata comparison.
+Replacing either archive with different bytes failed the comparison
+with the local build. Matching files can still contain the same
+bug. The [model and trust assumptions](ARCHITECTURE.md#vox)
+apply to every reproduction.
+
 ## V5 release replay
 
 [Public v0.2.0](https://github.com/querygraph/vox/releases/tag/v0.2.0)
