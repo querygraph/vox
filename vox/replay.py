@@ -12,6 +12,7 @@ import time
 
 from capture import OUT, TOOLS, identity, inputs, digest, publish
 from model import program
+from contracts import CONTRACTS, negative_programs
 
 RATTLE = "3237c1496bb7566637d2bacf51c67d8c984d4e56"
 LEAN_AXIOMS = {"propext", "Quot.sound", "Classical.choice"}
@@ -54,15 +55,21 @@ def term(tree, backend):
 def render(p, backend):
     if backend in ("slots", "mailbox"):
         return (TOOLS / f"proofs/{backend.title()}.antt").read_bytes()
-    if backend == "init":
+    if backend in CONTRACTS and CONTRACTS[backend].fragments:
         # Each proof fragment starts with one import paragraph. AnTT
         # requires all imports before the first declaration in a module.
         imports, bodies = [], []
-        for name in ("Claims", "Schedule", "Slots", "Init"):
-            header, _, body = (TOOLS / f"proofs/{name}.antt").read_bytes().partition(b"\n\n")
+        for name in CONTRACTS[backend].fragments:
+            header, _, body = (TOOLS / f"proofs/{name}.antt").read_text().partition("\n\n")
             imports.append(header)
             bodies.append(body)
-        return b"\n".join([*imports, render(p, "antt"), *bodies])
+        text = "\n".join([*imports, render(p, "antt").decode(), *bodies])
+        for key, ops in p["protocols"].items():
+            slot = "@" + key.upper() + "@"
+            text = text.replace(slot, " ∷ ".join([*ops, "[]"]))
+        if "@" in text:
+            raise ValueError("incomplete captured protocol for " + backend)
+        return text.encode()
     template = (TOOLS / f"check.{backend}.in").read_text()
     if backend == "lean":
         template = Path("proofs/Scheduler.lean").read_text() + template
@@ -115,15 +122,22 @@ def audit_lean(output):
     return axioms
 
 
-def antt(root, source, jobs, claims):
+def antt(root, source, jobs, contract):
+    claims = contract.claims
+    negatives = dict(negative_programs(contract, source))
     checkout = Path(os.environ.get("RATTLE", Path.home() / "src/rattle")).resolve()
     lib = subprocess.check_output(["git", "-C", checkout, "archive", RATTLE,
                                    "antt/lib", "antt/third_party"])
     payload = io.BytesIO(lib)
     with tarfile.open(fileobj=payload, mode="a") as archive:
-        file = tarfile.TarInfo("src/Lib.antt")
-        file.size = len(source)
-        archive.addfile(file, io.BytesIO(source))
+        def add(path, content):
+            file = tarfile.TarInfo(path)
+            file.size = len(content)
+            archive.addfile(file, io.BytesIO(content))
+        add("src/Lib.antt", source)
+        for claim, bad in negatives.items():
+            add(f"reject/{claim}.antt", bad)
+            (root / f"reject-{claim}.antt").write_bytes(bad)
     (root / "Lib.antt").write_bytes(source)
     container = os.environ.get("ANTT_CONTAINER")
     command = ["docker", "exec", "-i", container, "nice", "-n", "15"] if container else []
@@ -135,13 +149,15 @@ def antt(root, source, jobs, claims):
     output = run([*command, "sh", "-c", script, "vox", frontend, checker, str(jobs), *show],
                  root, payload=payload.getvalue())
     for marker in ["kernel: new", "kernel: proved", "native extensions enabled: none",
-                   *(f'"vox.{claim}" :' for claim in claims)]:
+                   *(f'"vox.{claim}" :' for claim in claims),
+                   *(f"rejected {claim}" for claim in negatives)]:
         if marker not in output:
             raise ValueError("missing kernel output: " + marker)
     if (output.count("items that took an answer from native code: 0; axioms: none") != len(claims)
             or not output.rstrip().endswith("passed") or "warning:" in output):
         raise ValueError("unexpected AnTT trust report")
     return dict(axioms=[], claims=claims, kernels=["new", "proved"], revision=RATTLE,
+                scope=contract.scope, assumptions=contract.assumptions, negatives=list(negatives),
                 binaries=output.splitlines()[:2], library=digest(lib))
 
 
@@ -155,36 +171,23 @@ def replay(backend, jobs):
     start = time.monotonic()
     if backend == "lean":
         result = lean(root, source, jobs)
-    elif backend == "mailbox":
+    else:
+        contract = CONTRACTS[backend]
         capture = json.loads((OUT / "capture.json").read_bytes())
-        if capture["buildId"] != build or not capture["mailboxProbe"]:
-            raise ValueError("need the linked dispatcher probe from this build")
-        result = antt(root, source, jobs, ["counted", "can_report", "drained",
-                                          "main_first", "worker_error", "propagated"])
-        result["scope"] = "abstract mailbox protocol"
-        result["probe"] = capture["mailboxProbe"]
-    elif backend in ("slots", "init"):
-        capture = json.loads((OUT / "capture.json").read_bytes())
-        if capture["buildId"] != build or not capture["slots"] or not capture["slotProbe"]:
-            raise ValueError("need the slot fragments and linked probe from this build")
-        claims = ["slots_ok", "duplicate", "missing", "leaked"]
-        scope = "sequential slot model"
+        if capture["buildId"] != build or not all(capture.get(key) for key in contract.requires):
+            raise ValueError(f"need {contract.requires} from this build")
         exploration = None
-        if backend == "init":
+        if "Schedule" in contract.fragments:
             if 2 * p["limit"] > p["maximum"]:
                 raise ValueError("target lacks room for terminal cursor increments")
             import schedules
             exploration = schedules.check(p)
             print("Schedule exploration", exploration, flush=True)
-            claims.extend(["count_ok", "range_ok", "indexed", "disjoint",
-                           "cursor_safe", "fresh", "joined", "init_ok"])
-            scope = "projected traces of fresh workers with deterministic callbacks"
-        result = antt(root, source, jobs, claims)
-        result["scope"] = scope
+        result = antt(root, source, jobs, contract)
+        if "mailboxProbe" in contract.requires:
+            result["probe"] = capture["mailboxProbe"]
         if exploration:
             result["schedules"] = exploration
-    else:
-        result = antt(root, source, jobs, ["count_ok", "range_ok"])
     name = "Vox.lean" if backend == "lean" else "Lib.antt"
     checked_source(backend, p, (root / name).read_bytes())
     if load() != (p, build) or render(p, backend) != source:
@@ -198,7 +201,7 @@ def replay(backend, jobs):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("backend", choices=["lean", "antt", "slots", "init", "mailbox"])
+    parser.add_argument("backend", choices=["lean", *CONTRACTS])
     parser.add_argument("-j", type=int, default=1)
     options = parser.parse_args()
     replay(options.backend, options.j)

@@ -57,7 +57,7 @@ def build(root, *, tools=False):
     return cmt
 
 
-def capture(root, *, slots=False):
+def capture(root, *, slots=False, pool=False):
     tree = root / "_build/default"
     data, files = PARALLEL.capture(root, "worker" if slots else "parallel")
     worker = data.pop("worker")
@@ -66,6 +66,8 @@ def capture(root, *, slots=False):
         client, artifacts = CLIENT.capture(root, "client")
         data["slots"] = dict(worker=worker, client=client)
         files.extend(artifacts)
+    if pool:
+        data["pool"] = PARALLEL.inspect(root, "pool")["pool"]
     files.extend([TOOLS / "probe.exe", TOOLS / "inspect.exe"])
     data["artifacts"] = {str(p): digest((tree / p).read_bytes()) for p in files}
     data["programId"] = identity({key: data[key] for key in
@@ -84,7 +86,10 @@ def main():
     parser.add_argument("--mutations", action="store_true")
     parser.add_argument("--slots", action="store_true")
     parser.add_argument("--mailbox", action="store_true")
+    parser.add_argument("--pool", action="store_true")
     args = parser.parse_args()
+    if args.pool:
+        args.mailbox = args.slots = True
     if args.mutations and not args.model:
         parser.error("--mutations needs --model")
     OUT.mkdir(parents=True, exist_ok=True)
@@ -96,7 +101,7 @@ def main():
             (root / path).write_bytes(content)
         start = time.monotonic()
         cmt = build(root, tools=True)
-        data = capture(root, slots=args.slots)
+        data = capture(root, slots=args.slots, pool=args.pool)
         elapsed = time.monotonic() - start
         probe = root / "_build/default/vox/probe.exe"
         data["probe"] = json.loads(subprocess.check_output([probe]))
@@ -130,6 +135,8 @@ def main():
         if args.mutations:
             import mutations
             denied = mutations.external(root, data)
+        if args.pool:
+            pool_tests = mutations.pool(root, data)
         retyped = time.monotonic() - start
         old = root / "old.cmt"
         shutil.copyfile(cmt, old)
@@ -154,6 +161,8 @@ def main():
         data["tests"] = dict(stale=stale, shadow=shadow, editedId=changed["programId"])
         if args.slots:
             data["tests"]["slots"] = slot_tests
+        if args.pool:
+            data["tests"]["pool"] = pool_tests
         data["measurements"] = samples
         publish(OUT / "capture.json", data)
         if args.model:

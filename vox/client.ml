@@ -1,28 +1,17 @@
-(* Deliberately narrow first client. A syntactic value with no free
-   variables or calls satisfies the deterministic callback contract. *)
-open Typedtree
-open Frontend
+(* Both callers have the same callback proof. The pooled one can only
+   obtain a dispatcher from the checked Parallel.with_pool binding. *)
+open Protocol
 
-let init = Path.Pdot (Path.Pdot
-    (Path.Pident (Ident.create_persistent "Leanox_core"),"Parallel"),"init")
+let indices pool =
+  init ~pool ~jobs:(var "jobs") ~grain:(var "grain") ~length:(var "n")
+    (explain "expected pure index callback" (event "identity" (fn [bind "index"] (var "index"))))
 
 let inspect structure =
-  let _,uid,impl = exported structure "indices" in
-  let jobs,grain,n,body = match function_body impl with
-    | [Labelled "jobs",j;Labelled "grain",g;Nolabel,n],body ->
-        binder j,binder g,binder n,body
-    | _ -> fail impl.exp_loc "unexpected client interface" in
-  match body.exp_desc with
-  | Texp_apply (fn,[
-        Optional "pool",Arg ({exp_desc=Texp_construct (_,d,_,[],_);_},_);
-        Labelled "jobs",Arg (j,_);Labelled "grain",Arg (g,_);
-        Nolabel,Arg (len,_);Nolabel,Arg (callback,_)],_,_,_,_)
-    when refers init fn && d.cstr_name = "None" &&
-      Path.same (Data_types.cstr_res_type_path d) Predef.path_option &&
-      matches jobs j && matches grain g && matches n len ->
-      (match function_body callback with
-       | [Nolabel,i],value when matches (binder i) value ->
-           `Assoc ["uid",`String (Format.asprintf "%a" Shape.Uid.print uid);
-                   "identity",span callback.exp_loc]
-       | _ -> fail callback.exp_loc "expected pure index callback")
-  | _ -> fail body.exp_loc "expected fresh-domain Parallel.init"
+  let caller name body =
+    let _,uid,impl = Frontend.exported structure name in
+    check uid (labelled_fn
+      [named "jobs" (bind "jobs");named "grain" (bind "grain");plain (bind "n")] body) impl in
+  let fresh = caller "indices" (indices none) in
+  let pooled = caller "pooled_indices" (app (core "Parallel.with_pool")
+    [fn [bind "pool"] (indices (explain "unproved custom dispatcher" (some (var "pool"))))]) in
+  `Assoc ["fresh",fresh;"pooled",pooled]

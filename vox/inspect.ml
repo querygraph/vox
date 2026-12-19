@@ -92,7 +92,7 @@ let annotation unit_name path source file =
 
 let inspect kind source file =
   let unit_name,path = match kind with
-    | "parallel" | "worker" -> "Leanox_core__Parallel","lib/parallel.ml"
+    | "parallel" | "worker" | "pool" -> "Leanox_core__Parallel","lib/parallel.ml"
     | "client" -> "Dune__exe__Probe","vox/probe.ml"
     | _ -> failwith ("unknown contract " ^ kind) in
   let info,structure = annotation unit_name path source file in
@@ -104,6 +104,7 @@ let inspect kind source file =
         let worker = if kind = "worker" then Worker.inspect structure else `Null in
         ["worker",worker;
          "definitions",`List (List.map (definition structure) ["chunks";"range"])]
+    | "pool" -> ["pool",Pool.inspect structure]
     | "client" -> ["caller",Client.inspect structure]
     | _ -> assert false in
   `Assoc (["unit",`String unit_name;

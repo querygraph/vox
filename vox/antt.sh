@@ -31,5 +31,23 @@ fi
 echo '{"name":"vox","mounts":{"std":"antt/lib"}}' >antt-project.json
 export ANTT_CACHE_DIR="$work/cache"
 "$antt" check -j "$jobs" src
-"$core" --kernel both -j "$jobs" "$@" "$ANTT_CACHE_DIR"
+"$core" --kernel both -j "$jobs" "$@" "$ANTT_CACHE_DIR" >checked || { cat checked; exit 1; }
+# The checked cache is private to this run. Test counterexamples only
+# after replay. They cannot contribute any declarations to its verdict.
+for bad in reject/*.antt; do
+  test -f "$bad" || continue
+  claim=$(basename "$bad" .antt)
+  cp "$bad" src/Lib.antt
+  if "$antt" check -j "$jobs" src >negative 2>&1; then
+    echo "accepted invalid $claim" >&2
+    exit 1
+  else
+    status=$?
+    cat negative
+    test "$status" = 1
+    grep -Fq "TypeMismatch: in \`$claim\`" negative
+    echo "rejected $claim"
+  fi
+done
+cat checked
 test "$binaries" = "$(sha256sum "$antt" "$core")"

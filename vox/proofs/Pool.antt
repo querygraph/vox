@@ -1,0 +1,123 @@
+from std.Path use subst
+
+-- Sites in definition order, not one sequential execution. Each opcode
+-- names a closed operation with resolved operands. The worker and the
+-- coordinator can interleave at mutex releases. Wakeups can be spurious.
+data PoolOp : Type 0 where
+  waitTask : PoolOp
+  takeTask : PoolOp
+  releaseLock : PoolOp
+  runTask : PoolOp
+  acquireLock : PoolOp
+  saveError : PoolOp
+  countDown : PoolOp
+  notifyDone : PoolOp
+  receiveAgain : PoolOp
+  spawnLocked : PoolOp
+  retainHandle : PoolOp
+  guardOwner : PoolOp
+  growPrefix : PoolOp
+  startBatch : PoolOp
+  postLocked : PoolOp
+  setRemaining : PoolOp
+  postPrefix : PoolOp
+  sendTask : PoolOp
+  wakeTask : PoolOp
+  runMain : PoolOp
+  waitZero : PoolOp
+  endBatch : PoolOp
+  readFailure : PoolOp
+  clearFailure : PoolOp
+  raiseMain : PoolOp
+  raiseWorker : PoolOp
+  finalize : PoolOp
+  closeLocked : PoolOp
+  wakeAll : PoolOp
+  joinAll : PoolOp
+  sameWork : PoolOp
+
+abbrev dispatcher : List PoolOp
+dispatcher = @DISPATCHER@
+
+abbrev adapter : List PoolOp
+adapter = @ADAPTER@
+
+-- A single supported implementation of the mutex protocol. The ordered
+-- sites are a precondition of the rules below. The adapter must give
+-- the coordinator exactly the same worker as it gives the other domains.
+data Monitor : List PoolOp → Type 0 where
+  protected : Monitor
+    (waitTask ∷ takeTask ∷ releaseLock ∷ runTask ∷ acquireLock ∷ saveError ∷
+     countDown ∷ notifyDone ∷ receiveAgain ∷ spawnLocked ∷ retainHandle ∷
+     guardOwner ∷ growPrefix ∷ startBatch ∷ postLocked ∷ setRemaining ∷
+     postPrefix ∷ sendTask ∷ wakeTask ∷ runMain ∷ waitZero ∷ endBatch ∷
+     readFailure ∷ clearFailure ∷ raiseMain ∷ raiseWorker ∷ finalize ∷
+     closeLocked ∷ wakeAll ∷ joinAll ∷ [])
+
+pool_code : Monitor dispatcher × (adapter ≡ (sameWork ∷ []))
+pool_code = (protected, refl)
+
+-- The posting loop visits a prefix of the grown array. Its counter is
+-- remaining, not the number of tasks that have merely been picked up.
+-- There is one report per return, including exceptional returns.
+data Reports (extra : ℕ) : ℕ → ℕ → Type 0 where
+  submitted : Reports extra extra zero
+  returned : {k d : ℕ} → Reports extra (suc k) d → Reports extra k (suc d)
+
+balance : {extra k d : ℕ} → Reports extra k d → k + d ≡ extra
+balance submitted = refl
+balance (returned {k} {d} t) = sym (suc-add k d) ∙ balance t
+
+all_returned : {extra d : ℕ} → Reports extra zero d → d ≡ extra
+all_returned {d} t = sym (zero-add d) ∙ balance t
+
+-- A history projects onto one worker, across changes in pool size.
+-- The mailbox and failure slot are sampled at coordinator handoff,
+-- after the wait loop has reacquired the lock. A worker outside the
+-- posted prefix keeps its mailbox. Both exceptional paths are included.
+mod _ {E : Type 0} where
+  data History : ℕ → Bool → Mailbox → Option E → Type 0 where
+    created : History zero false reported none
+    skipped : {n : ℕ} {s : Mailbox} {err : Option E} →
+      History n false s err → History (suc n) false s none
+    selected : {n o : ℕ} {s t : Mailbox} {err saved : Option E} →
+      History n false s err → Batch t o zero saved → (main : Option E) →
+      History (suc n) false t (deliver main saved).1
+    shutdown : {n : ℕ} {s : Mailbox} {err : Option E} →
+      History n false s err → History n true s err
+
+  reusable : {n : ℕ} {closed : Bool} {s : Mailbox} {err : Option E} →
+    History n closed s err → (s ≡ reported) × (err ≡ none)
+  reusable created = (refl, refl)
+  reusable (skipped h) = ((reusable h).0, refl)
+  reusable (selected h b main) = ((drained b).0, refl)
+  reusable (shutdown h) = reusable h
+
+  -- At close, every retained handle can be joined without any
+  -- outstanding work from a prior generation. There is no transition
+  -- that posts work to a closed history.
+  quiescent : {n : ℕ} {s : Mailbox} {err : Option E} →
+    History n true s err → s ≡ reported
+  quiescent (shutdown h) = (reusable h).0
+
+  -- Non-vacuity, including a failed task, a successful next batch
+  -- and an orderly shutdown.
+  restart : (e : E) → History (suc (suc zero)) true reported none
+  restart e =
+    let bad = report (pickup (post zero)) (some e) in
+    let ok = report (pickup (post zero)) none in
+    shutdown (selected (selected created bad none) ok none)
+
+-- For the standard adapter each normally returning worker (including
+-- main) performed one terminal increment. The wait loop tests the
+-- protected count, not a precondition that all increments occurred.
+mod _ {A E : Type 0} (f : ℕ → Outcome A E) (phases : ℕ → Phase) where
+  pooled_init : (n g extra k d : ℕ) → zero < g → Reports extra zero d →
+    ((i : ℕ) → i < n → Trace (chunks n g) (i / g) (suc extra) k (suc d) (phases i)) →
+    Monitor dispatcher × (adapter ≡ (sameWork ∷ [])) ×
+    (publish (freeze (snapshot f phases zero n)) ≡ some (sequential f zero n))
+  pooled_init n g extra k d pos receipts traces =
+    let finished : Joined n g (suc extra) k phases = λ i hi. subst (λ x. Trace (chunks n g) (i / g) (suc extra) k (suc x) (phases i))
+                               (all_returned receipts) (traces i hi) in
+    (pool_code.0, pool_code.1,
+     init_ok f phases {n = n} {g = g} {p = suc extra} {k = k} pos (suc-le-suc zero-le) finished)

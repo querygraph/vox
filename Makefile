@@ -472,10 +472,14 @@ vox-mailbox:
 	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --mailbox
 	python3 -B vox/replay.py mailbox -j $(JOBS)
 
+.PHONY: vox-pool
+vox-pool:
+	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --pool
+	python3 -B vox/replay.py pool -j $(JOBS)
+
 .PHONY: vox-check
 vox-check:
-	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --mutations --slots --mailbox
+	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --mutations --pool
 	python3 -B vox/test_replay.py
 	python3 -B vox/replay.py lean -j $(JOBS)
-	python3 -B vox/replay.py init -j $(JOBS)
-	python3 -B vox/replay.py mailbox -j $(JOBS)
+	python3 -B vox/replay.py pool -j $(JOBS)

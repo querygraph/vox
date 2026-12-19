@@ -1,0 +1,61 @@
+"""Reviewed contracts for each public replay target.
+
+The names here select statements to audit, not just declarations to
+elaborate. The exact statements live in the referenced proof modules.
+"""
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Contract:
+    scope: str
+    claims: tuple[str, ...]
+    requires: tuple[str, ...] = ()
+    fragments: tuple[str, ...] = ()
+    assumptions: tuple[str, ...] = ()
+
+
+arithmetic = Contract(
+    "Parallel.chunks and Parallel.range on valid inputs",
+    ("count_ok", "range_ok"),
+    assumptions=("nonnegative arithmetic within the captured target limits",))
+slots = Contract(
+    "sequential slot model",
+    ("slots_ok", "duplicate", "missing", "leaked"),
+    ("slots", "slotProbe"),
+    assumptions=("deterministic callback outcomes", "no observable effects or backtraces"))
+mailbox = Contract(
+    "abstract mailbox protocol",
+    ("counted", "can_report", "drained", "main_first", "worker_error", "propagated"),
+    ("mailboxProbe",),
+    assumptions=("one task per selected worker", "atomic critical sections"))
+init = Contract(
+    "Parallel.init on fresh domains with deterministic callbacks",
+    arithmetic.claims + slots.claims + ("indexed", "disjoint", "cursor_safe", "fresh", "joined", "init_ok"),
+    slots.requires, ("Claims", "Schedule", "Slots", "Init"),
+    arithmetic.assumptions + slots.assumptions + (
+        "successful allocation and fork", "linearizable atomic increment",
+        "visibility at domain join", "terminating workers", "projection to per-slot traces"))
+pool = Contract(
+    "Parallel.with_workers and the Parallel.with_pool adapter",
+    init.claims + mailbox.claims + ("pool_code", "all_returned", "reusable", "quiescent",
+                                    "restart", "pooled_init"),
+    init.requires + mailbox.requires + ("pool",),
+    init.fragments + ("Mailbox", "Pool"),
+    init.assumptions + (
+        "mutex release/acquire visibility and atomic condition waits",
+        "one coordinator, synchronous batches, no asynchronous cancellation",
+        "the typed protocol recognizer maps to the specified mailbox transitions"))
+CONTRACTS = {"antt": arithmetic, "slots": slots, "init": init, "mailbox": mailbox, "pool": pool}
+
+
+def negative_programs(contract, source):
+    """Run these after clean replay. An unrelated elaboration failure is not a pass."""
+    edits = []
+    if "Pool" in contract.fragments:
+        edits.append(("pool_code", "waitZero ∷ endBatch", "endBatch ∷ waitZero"))
+    for claim, before, after in edits:
+        if before.encode() not in source:
+            raise ValueError("missing negative program for " + claim)
+        # Change the generated program only. Leave its specification intact.
+        yield claim, source.replace(before.encode(), after.encode(), 1)

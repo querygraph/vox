@@ -21,6 +21,9 @@ let boundary () =
 (* A minimal verified caller, checked in the native probe annotation. *)
 let indices ~jobs ~grain n = Parallel.init ~jobs ~grain n (fun i -> i)
 
+let pooled_indices ~jobs ~grain n =
+  Parallel.with_pool (fun pool -> Parallel.init ~pool ~jobs ~grain n (fun j -> j))
+
 exception At of int
 
 let slots jobs =
@@ -30,6 +33,7 @@ let slots jobs =
       let init f = Parallel.init ~jobs ~grain n f in
       let a = indices ~jobs ~grain n in
       if a <> Iarray.init n Fun.id then failwith "gather order";
+      if pooled_indices ~jobs ~grain n <> a then failwith "pooled gather order";
       if n >= 4 then begin
         match init (fun i -> if i = 1 || i = n - 1 then raise (At i) else i) with
         | exception At 1 -> ()

@@ -420,7 +420,7 @@ The controlled edit and proof-effort comparison remains open.
 - [x] `make vox-mailbox` checks the completion counter and failure
   propagation in an abstract model. Exercise the production dispatcher
   across repeated batches, including failure and shutdown.
-- [ ] `make vox-pool` verifies the actual dispatch contract, including
+- [x] `make vox-pool` verifies the actual dispatch contract, including
   synchronization, failure cleanup, worker reuse and shutdown. Require a
   proof from each custom dispatcher. A function with the right ML type
   could skip every worker. Check that a previous batch cannot write after
@@ -431,8 +431,7 @@ Run `make vox-check JOBS=8` with the V1 toolchain to reproduce the
 current gates on a single capture. It builds and runs the arithmetic
 counterexamples, retypes the inspector rejection cases in isolation,
 checks evidence handling, replays arithmetic in Lean and runs both AnTT
-kernels on the combined arithmetic and initializer proofs and the
-separate mailbox model. The dispatcher probe requires capacity for at
+kernels on the combined arithmetic, initializer, mailbox and pool proofs. The dispatcher probe requires capacity for at
 least two domains. Each replay prints its own evidence directory in
 `_build/verified_oxcaml/`.
 
@@ -447,11 +446,10 @@ captured target. The serial branch calls `Iarray.init` directly.
 
 [Worker](vox/worker.ml) recognizes the fixed control flow by resolved
 identity in the native annotation. The correspondence between the
-recognized operations and the AnTT model is trusted. The only client
-currently recognized by [Client](vox/client.ml) uses an identity
-callback without a pool. The theorem allows any total deterministic
-callback returning a value or recorded exception. General callback
-effect inference and the reusable pool remain open.
+recognized operations and the AnTT model is trusted. [Client](vox/client.ml)
+checks the identity callback on both the fresh and reusable paths. The
+theorem allows any total deterministic callback returning a value or
+recorded exception. General callback effect inference remains open.
 
 The linked tests used one and eight requested workers. The independent
 explorer visited 3,171 states across 128 configurations. In 45 it
@@ -463,9 +461,17 @@ The [mailbox proof](vox/proofs/Mailbox.antt) establishes that every
 selected worker has reported by the time the count reaches zero, under
 the model's posting and locking assumptions. The [dispatcher probe](vox/pool_probe.ml)
 tests distinct worker identities, batch membership, exception priority,
-recovery and rejection of busy, foreign and closed calls. The missing
-step is checking those assumptions against the compiled pool, including
-worker creation, wait loops, memory visibility and shutdown.
+recovery and rejection of busy, foreign and closed calls.
+
+The [pool checker](vox/pool.ml) consumed the compiled dispatcher and
+adapter on 2026-12-18. The [pool proof](vox/proofs/Pool.antt) connects
+the zero count to the number of exits required by the unchanged client
+theorem. It also checks that an old task cannot remain pending or
+running across reuse or shutdown. This depends on the trusted translation
+and [the mutex assumptions](ARCHITECTURE.md#reusable-workers).
+Eleven more source mutations failed at the intended operations.
+Swapping wait and release in the generated input failed at `pool_code`.
+An arbitrary custom dispatcher has no contract by default.
 
 ### V3 · Verify a useful application
 

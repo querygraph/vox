@@ -142,10 +142,36 @@ This proves a positive count at decrement and a drained mailbox at zero.
 The failure model preserves an error through later reports, gives
 the coordinator's error priority and clears the saved error on delivery.
 
-[The linked probe](vox/pool_probe.ml) exercises `Parallel.with_workers`
-directly. An independent lock protects its observations of domain identity
-and batch number. A successful probe and a checked abstract model are
-separate results. The compiler-to-model connection for the pool is open.
+[Protocol](vox/protocol.ml) consumes a closed pattern of typed nodes,
+tracking a compiler identifier for each role. A change to a callee, the
+mutex, labels, branch structure, handler, argument or tail call is grounds
+for rejection. Local spellings are irrelevant. [Pool](vox/pool.ml)
+applies those rules to the entire dispatcher and adapter, emitting
+source locations and operation names in definition order. These sites
+describe the code. They are not a sequential execution of the threads.
+
+[The pool proof](vox/proofs/Pool.antt) checks the generated operation
+lists against the supported monitor. The completion count plus the
+number of reports equals the number of extra workers. The coordinator
+leaves the wait loop only at zero. Every report follows the task's last
+write. Unlocking the reporting mutex publishes those writes to the
+coordinator acquiring it, including through intervening critical sections.
+The history induction covers a worker inside or outside the selected
+prefix, both error paths, reuse and shutdown. On normal return from the
+standard adapter the report count supplies the number of worker exits to
+`init_ok`, with one additional exit from the coordinator. A custom
+adapter needs a separate proof before it can use this rule.
+
+The trusted translation includes the mapping from recognized code to
+the mailbox transitions. In particular we assume ordinary mutex and
+condition semantics, nonnegative feasible worker counts, successful
+runtime calls, one synchronous owner and no asynchronous cancellation.
+Progress needs fair scheduling and terminating tasks. The safety proof
+does not require any particular wakeup order. [The linked probe](vox/pool_probe.ml)
+uses an independent lock to observe worker identities and batch numbers.
+[Contracts](vox/contracts.py) lists the required claims. After successful
+cold replay, changing the wait and release order in the generated input
+must cause a type mismatch at the monitor theorem.
 
 ## Parallelism
 

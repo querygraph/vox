@@ -28,8 +28,10 @@ The abstract mailbox model covers completion counts and failure
 propagation. Use `make vox-check JOBS=8` for the combined gates.
 Vox development now tracks querygraph/vox on the local vox-main branch.
 The inspector checks the native caller and scheduler artifacts together.
-Next connect the model to the actual dispatcher, prove worker reuse
-and shutdown, then verify the reader.
+The pool gate passed with 24 audited claims including reuse, shutdown
+and the connection to the unchanged initializer theorem. Next check
+the string reader, its custom dispatcher, two rotating batches and
+consumer failure priority.
 
 **Continuing LeanOx goal.** Implement all of Lean in OxCaml, close to
 slean on one thread and faster on many. Preserve Lean interoperability,

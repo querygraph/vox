@@ -1,6 +1,6 @@
 (executable
  (name inspect)
- (modules frontend slots worker client inspect)
+ (modules frontend protocol pool slots worker client inspect)
  (enabled_if (= %{env:LEANOX_VOX=0} 1))
  (libraries compiler-libs.frontend yojson))
 

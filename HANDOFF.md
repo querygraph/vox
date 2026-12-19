@@ -1,6 +1,22 @@
 # LeanOx development handoff
 
-## Resume · 2026-12-18 · Vox native units
+## Resume · 2026-12-18 · Vox V2 pool
+
+On 475ca01 plus this checkpoint, make vox-check JOBS=8 passed in
+68.50 s. See _build/verified_oxcaml/pool.log, lean-ekfv2ff_/log and
+pool-y0jti3gx/{log,result.json}. Both kernels replayed 24 audited
+claims, no axioms. Six evidence tests, 21 isolated typed rejections,
+three compiled arithmetic counterexamples, the dispatcher probe and
+the generated endBatch/waitZero mutation passed. The standard wrapper
+supplies the coordinator worker. Custom adapters require their own proof.
+
+No active Vox sessions or tracked experiments. The next target is
+make vox-reader. Record.Invalid is data until consumption, so test the
+first error at the emit boundary. Keep earlier frontend failures and
+the independent bootstrap separate. See the native unit and V1 notes
+below for private development and Linux paths.
+
+## Checkpoint · 2026-12-18 · Vox native units
 
 Vox development is on vox-main, tracking vox/main. The previous
 verified baseline was 39cb9f7. make vox-check JOBS=8 passed in 76.74 s

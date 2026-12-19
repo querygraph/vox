@@ -75,3 +75,25 @@ def slots(root, data):
     results["effect"] = CLIENT.reject(root, "client", data["slots"]["client"], edits,
                                       "expected pure index callback")
     return results
+
+
+def pool(root, data):
+    def reject(before, after, error):
+        return PARALLEL.reject(root, "pool", data, [(before, after)], error)
+
+    tests = {
+        "wrongLock": reject("Mutex.lock lock;", "Mutex.lock (Mutex.create ());", "acquireLock"),
+        "uncleared": reject("task := None;", "task := Some run;", "takeTask"),
+        "lostWake": reject("Condition.signal finished;", "Condition.signal ready;", "notifyDone"),
+        "droppedTask": reject("task := Some run;", "task := None;", "sendTask"),
+        "postShort": reject("extra - 1 do", "extra - 2 do", "postPrefix"),
+        "earlyReturn": reject("while !remaining > 0 do", "while !remaining > 1 do", "waitZero"),
+        "reentrant": reject("|| !busy ||", "|| false ||", "guardOwner"),
+        "leakedError": reject("failure := None;", "failure := worker_error;", "clearFailure"),
+        "skippedJoin": reject("Domain.join worker) workers", "ignore worker) workers", "joinAll"),
+        "skippedMain": reject("dispatch n ~main:work work", "dispatch n ~main:ignore work", "sameWork"),
+    }
+    edits = [("Parallel.init ~pool ~jobs", "Parallel.init ~pool:(fun _ _ -> ()) ~jobs")]
+    tests["unproved"] = CLIENT.reject(root, "client", data["slots"]["client"], edits,
+                                      "unproved custom dispatcher")
+    return tests

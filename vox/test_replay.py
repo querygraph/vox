@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 import replay
+import model
 from capture import OUT
 
 
@@ -45,6 +46,19 @@ class Evidence(unittest.TestCase):
                          (b"Joined n g p k phases", b"Joined n g zero k phases")]:
             with self.assertRaisesRegex(ValueError, "contract mismatch"):
                 replay.checked_source("init", self.program, init.replace(old, new))
+
+    def test_sites(self):
+        if "pool" not in self.capture:
+            self.skipTest("no pool in arithmetic-only capture")
+        changed = deepcopy(self.capture)
+        events = changed["pool"]["dispatcher"]["events"]
+        events[0]["op"] = "waitTask ∷ []"
+        with self.assertRaisesRegex(ValueError, "unknown PoolOp"):
+            model.program(changed)
+        events.pop(0)
+        other = replay.render(model.program(changed), "pool")
+        with self.assertRaisesRegex(ValueError, "contract mismatch"):
+            replay.checked_source("pool", self.program, other)
 
     def test_assumptions(self):
         for name in ["sorryAx", "unchecked"]:

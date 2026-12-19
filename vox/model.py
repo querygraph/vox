@@ -3,6 +3,8 @@ import json
 import operator
 import subprocess
 
+from program import protocols
+
 # These are the only primitive instances with semantics below. In particular
 # the polymorphic operations are accepted only at the integer instances.
 BINARY = {
@@ -64,7 +66,7 @@ def program(data):
     maximum = (1 << (data["intBits"] - 1)) - 1
     if not 0 < data["arrayLimit"] <= maximum:
         raise ValueError("invalid target")
-    return {"maximum": maximum, "limit": data["arrayLimit"],
+    return {"maximum": maximum, "limit": data["arrayLimit"], "protocols": protocols(data),
             "chunks": decode(chunks["body"], 2, "int"),
             "range": decode(interval["body"], 3, "int#int")}
 
