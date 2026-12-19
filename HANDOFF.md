@@ -1,6 +1,25 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Reproduce the 0.2.0 archives and complete the V5 plan
+## Resume · 2026-12-19 · Publish The Vox Guide and prepare Vox 0.2.0
+
+Guide 0.2.0-883c6eea passed the book validators and PDF review.
+First Pair 8437e91 pushed. Downloaded PDF and EPUB agree with
+the build and iCloud, as do public artwork and reader sources.
+Both shelves, detail page, chapter links and continuous reader
+passed a browser check. See _build/verified_oxcaml/v5-{book1,
+publish,live,shelves}.log. The full and standalone Dune checks
+passed, v5-aliases.log. Applied the pre-tag verifier to all samples,
+regenerated proof inputs and receipts, v5-pretag.log. The package
+exercises passed. Fixed the README sample to match the tab in the
+actual output after a byte comparison, v5-example2.log.
+
+Ready to tag this checkout as v0.2.0. Four assets in v5-public,
+notes in v5-notes.md. No active builds or unresolved failures.
+Next download and replay the published archives at one and eight
+jobs from a fresh clone, retaining Linux vox-ox9-0nxaq3pg for the
+other host. No capture inputs changed since 752b9de.
+
+## Checkpoint · 2026-12-19 · Reproduce the 0.2.0 archives and complete the V5 plan
 
 Base 752b9de. All 27 items through V5 complete. Both make
 vox-release JOBS=8 checks passed, Mac 421e0311 and Debian 8c51e043.

@@ -7,7 +7,7 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
-**[V5, Verified Parallel Recall](VERIFIED_OXCAML.md#v5--verified-parallel-recall) · Vox 0.2.0.**
+**[V5, Verified Parallel Recall](VERIFIED_OXCAML.md#v5--verified-parallel-recall) · [Vox 0.2.0](https://github.com/querygraph/vox/releases/tag/v0.2.0).**
 All 27 acceptance items through V5 passed. Vox now checks the
 TypeSec decisions used by the parallel client. The independent
 0.1.0 release and its samples remain available.
@@ -23,6 +23,8 @@ programs. The [policy timings](benchmarks/recall/) include the cost
 of storing each decision. The [release checks](VOX_BENCHMARKS.md#v5-release-replay)
 at one and eight jobs produced identical archives on macOS and Linux.
 Both hosts also checked the standalone package's 49 AnTT claims.
+[The Vox Guide](https://firstpair.org/read/vox/) covers the working
+example, its assumptions and the plan through V5.
 
 **Next performance question.** At eight jobs the current gather
 allocates an extra 3 MiB per 131,072 rows. Measure returning ordered

@@ -10,13 +10,13 @@ Lean provides an independent check of the scheduler arithmetic.
 
 **[Read The Vox Guide](https://firstpair.org/read/vox/)** · [Chapters](https://firstpair.org/read/vox/chapters/) · [PDF](https://firstpair.org/vox/pdf/) · [EPUB](https://firstpair.org/vox/epub/)
 
-[Vox 0.1.0 · Verified Parallel Arrays](https://github.com/querygraph/vox/releases/tag/v0.1.0)
+[Vox 0.2.0 · Verified Parallel Recall](https://github.com/querygraph/vox/releases/tag/v0.2.0)
 includes the standalone Aurox package, replayable proof inputs and
-checksums. See the [measurements and raw samples](VOX_BENCHMARKS.md).
+checksums. Reuse a worker pool across byte counts or follow a
+[TypeSec search](examples/typesec/) from the policy tables to the
+first visible result. The full checkout includes the search example.
 
-The [0.2.0 candidate](VERIFIED_OXCAML.md#v5--verified-parallel-recall)
-adds a shared pool for repeated counts and checks the TypeSec tables
-and recall client in the full Vox project.
+[Measurements and raw samples](VOX_BENCHMARKS.md) · [Vox 0.1.0 · Verified Parallel Arrays](https://github.com/querygraph/vox/releases/tag/v0.1.0)
 
 [Install and use Vox](vox/README.md) · [Design](VERIFIED_OXCAML.md) · [Aurox](aurox/README.md) · [Proofs](vox/proofs/) · [Trust and limitations](ARCHITECTURE.md#vox)
 
@@ -31,13 +31,13 @@ With OxCaml 5.4.0+ox and Dune 3.20 or newer on your path, run
 (cd aurox && printf 'zoo\n' | dune exec --root . --profile release ./frequencies.exe -- -j 2 -g 1 --pooled)
 ```
 
-The output gives each byte in hex and its frequency. The newline
-appears once, `o` twice and `z` once.
+Each line gives the byte in hex, a tab and its frequency. The
+newline appears once, `o` twice and `z` once.
 
 ```text
-0a  1
-6f  2
-7a  1
+0a	1
+6f	2
+7a	1
 ```
 
 ## An immutable array
@@ -104,9 +104,9 @@ where the contract requires one chunk. See the [editor guide](vox/README.md#edit
 
 You can also run `make vox-check JOBS=8` directly from the checkout.
 The current scope includes the scheduler, the string-backed reader
-used by [LeanOx](LEANOX.md), the Aurox histogram and ordered
-selection. Run `make vox-release JOBS=8` to compare one and many
-domains and replay the standalone distribution.
+used by [LeanOx](LEANOX.md), the Aurox histogram, ordered selection
+and the TypeSec recall client. Run `make vox-release JOBS=8` to
+compare one and many domains and replay the standalone distribution.
 
 Vox is experimental. The proofs cover the extracted programs under
 [explicit assumptions](ARCHITECTURE.md#vox). We trust the compiler,

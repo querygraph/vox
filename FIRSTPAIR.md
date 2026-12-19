@@ -76,9 +76,17 @@ Check both shelves and the catalog’s cover, source URL and edition
 stamp. Verify that both repositories are clean and pushed. Use the
 public reader URL in the release README.
 
-## Published edition
+## Published editions
 
-[The Vox Guide 0.1.0](https://firstpair.org/read/vox/) was built from
+[The Vox Guide 0.2.0](https://firstpair.org/read/vox/) was built from
+[883c6eea](https://github.com/querygraph/vox/tree/883c6eea188b567fc2404a686308e39f4aa055d9).
+The PDF and EPUB carry the stamp `0.2.0-883c6eea`. First Pair
+published the full edition in `8437e91`. Both public downloads and
+the iCloud copies matched the build. Both shelves link to the reader,
+including [the TypeSec example](https://firstpair.org/read/vox/chapters/chapter-009.html)
+and [the V5 plan](https://firstpair.org/read/vox/chapters/chapter-018.html).
+
+The Vox Guide 0.1.0 was built from
 [39967b5b](https://github.com/querygraph/vox/tree/39967b5b7dbcaee14c3b0826c4ca570eece50f5a).
 The PDF and EPUB carry the stamp `0.1.0-39967b5b`. The release
 README was updated after checking the public reader and the

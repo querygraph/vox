@@ -1,6 +1,6 @@
 # AnTT and Lean in Vox
 
-## Decision for Vox 0.1.0
+## Decision for Vox 0.2.0
 
 Use AnTT for new Aurox proofs. Keep the stock Lean kernel for the
 independent arithmetic check and keep Lean as the source language for
@@ -16,9 +16,10 @@ winner on the first run at eight CPUs, and Lean won the cold single-CPU
 trials. This is a result for these proof builds. Neither prover runs in
 the deployed library.
 
-The [release](VERIFIED_OXCAML.md#one-package-two-projects) checks 63
-claims with both AnTT kernels. The standalone Aurox distribution
-needs 46 of those, including the array initializer, histogram and
+The [0.2.0 release](VOX_BENCHMARKS.md#v5-release-replay) checks 81
+claims with both AnTT kernels, including the [TypeSec policy and
+client](examples/typesec/). The standalone Aurox distribution
+needs 49 of those, including the array initializer, histogram and
 ordered selection. The Lean replay checks three statements with its
 own axiom policy. Each kernel checks a specified proposition. Vox
 still relies on the translation of the native program and the stated
