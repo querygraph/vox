@@ -77,16 +77,49 @@ use unary naturals, with no native arithmetic or axioms. Both paths trust
 the templates, compiler, build recorder and extraction. The JSON results
 describe one run and never serve as proof inputs for a later build.
 
-[Slots](vox/slots.ml) recognizes three fragments inside the exported
-`Parallel.init` by resolved identity. It checks one fresh array, a single
-store of the callback outcome per loop iteration, an ascending gather
-and no other direct references to the array. [Its AnTT model](vox/proofs/Slots.antt)
-represents permissions as free, full or invalid cells. Freeze is a proof
-obligation. There is no runtime scan. A missing, duplicated or escaped
-permission anywhere blocks publication, even after an earlier exception.
-For a pure callback the frozen result has sequential order and selects
-the first exception by index. This model is separate from dispatch and
-does not establish that the worker closure itself cannot escape.
+### Fresh domains
+
+[Worker](vox/worker.ml) recognizes the control flow of `Parallel.init`
+by resolved identity. Every expression on the fresh-domain path must
+match, from the jobs guard through the serial branch, private cursor,
+tail-recursive claim loop, worker creation, coordinator run and join.
+[Slots](vox/slots.ml) checks the allocation, the single store of the
+callback outcome and the ordered gather. The structure rules out other
+references to the array and the worker closure. [Client](vox/client.ml)
+recognizes a single pure caller in the native probe annotation. Its
+callback returns its index and it passes no pool. The `Some` branch
+is identified but its dispatcher has no proof here.
+
+The AnTT model separates four obligations.
+
+1. [Claims](vox/proofs/Claims.antt) assigns each index to exactly
+   one chunk by division. [Init](vox/proofs/Init.antt) connects that
+   index to the interval evaluated from the actual expressions.
+2. [Schedule](vox/proofs/Schedule.antt) projects a schedule onto one
+   index. Its phase is waiting, held by its claimant or written. A live
+   claim advances the cursor. Only its owner can write. A terminal miss
+   advances the cursor and retires one participant. While this slot is
+   held, at least its claimant must remain active. Other participants
+   may finish in any order. The induction proves the slot is waiting
+   when claimed and written when everyone has retired. The cursor bound
+   includes all terminal misses. Replay requires twice the array limit
+   to fit in an integer.
+3. [Slots](vox/proofs/Slots.antt) represents permissions as free, full
+   or invalid cells. Freeze is a proof obligation without a runtime scan.
+   A missing, duplicated or escaped permission anywhere blocks publication,
+   even after an earlier exception.
+4. [Init](vox/proofs/Init.antt) reconstructs the array from the phases
+   at join. The published result agrees with sequential evaluation,
+   including the exception at the least failing index. This allows a
+   total deterministic callback returning either a value or an exception.
+
+The compiler, recognizer and translation of this fixed control flow
+to projected traces are trusted. We assume successful allocation and
+fork, linearizable atomic increments, returning workers and join visibility.
+The result is a safety theorem conditional on completion. It excludes
+observable effects, backtraces and allocation identity. The
+[schedule explorer](vox/schedules.py) separately interleaves individual
+claims and stores for small concrete inputs, merging worker permutations.
 
 ## Parallelism
 

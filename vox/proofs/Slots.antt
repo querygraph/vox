@@ -1,11 +1,11 @@
--- The array is modeled in index order. Each position has one write
--- permission until the callback outcome is stored. A leaked permission
--- or a second write poisons that position, even if the values agree.
 from std.List use List, [], ◌∷◌, ◌++◌
 from std.Nat use ℕ, zero, suc
 from std.Option use Option, none, some
 from std.Path use ap, refl, ◌≡◌, ◌∙◌
 
+-- The array is modeled in index order. Each position has one write
+-- permission until the callback outcome is stored. A leaked permission
+-- or a second write poisons that position, even if the values agree.
 data Outcome (A E : Type 0) : Type 0 where
   value : A → Outcome A E
   raised : E → Outcome A E

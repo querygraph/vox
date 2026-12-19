@@ -1,0 +1,35 @@
+from std.Nat use le-div_iff_mul-le, div-lt_iff_lt-mul, lt-suc_self, min-le_left, le_antisymm
+
+-- For every legal index the chunk containing it exists and is unique.
+abbrev writes : ℕ → ℕ → ℕ → ℕ → Type 0
+writes n g k i = (k * g ≤ i) × (i < min n (suc k * g))
+
+covered : (n g i : ℕ) → zero < g → i < n →
+  (i / g < chunks n g) × writes n g (i / g) i
+covered zero g i pos hi = elim hi [ ]
+covered (suc n) g i pos hi =
+  let first = div-mul-le_self i g in
+  let last = (div-lt_iff_lt-mul pos).0 (lt-suc_self (i / g)) in
+  let bound = le_trans first (le_of_suc-le-suc hi) in
+  (suc-le-suc ((le-div_iff_mul-le pos).1 bound), (first, le-min hi last))
+
+owner : (n g k i : ℕ) → zero < g → writes n g k i → (i < n) × (k ≡ i / g)
+owner n g k i pos hit =
+  let lt = le_trans hit.1 (min-le_right n (suc k * g)) in
+  let above = (div-lt_iff_lt-mul pos).1 lt in
+  (le_trans hit.1 (min-le_left n (suc k * g)),
+   le_antisymm ((le-div_iff_mul-le pos).1 hit.0) (le_of_suc-le-suc above))
+
+disjoint : (n g k l i : ℕ) → zero < g → writes n g k i → writes n g l i → k ≡ l
+disjoint n g k l i pos hk hl = (owner n g k i pos hk).1 ∙ sym (owner n g l i pos hl).1
+
+count_bound : (n g : ℕ) → chunks n g ≤ n
+count_bound zero g = zero-le
+count_bound (suc n) g = suc-le-suc (div-le_self n g)
+
+-- In addition to all live claims there is one failed claim per worker.
+cursor_bound : (m a n g p : ℕ) → a + a ≤ m → n ≤ a → p ≤ chunks n g →
+  chunks n g + p ≤ m
+cursor_bound m a n g p room na pc =
+  let ca = le_trans (count_bound n g) na in
+  le_trans (add-le-add ca (le_trans pc ca)) room

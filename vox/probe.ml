@@ -18,6 +18,9 @@ let boundary () =
   if (a,b) <> (8,10) then failwith "tail";
   (`Assoc ["chunks",`Int count; "range",`List [`Int lo;`Int hi]; "changed",`Int changed])
 
+(* A minimal verified caller, checked in the native probe annotation. *)
+let indices ~jobs ~grain n = Parallel.init ~jobs ~grain n (fun i -> i)
+
 exception At of int
 
 let slots jobs =
@@ -25,7 +28,7 @@ let slots jobs =
   List.iter (fun n ->
     List.iter (fun grain ->
       let init f = Parallel.init ~jobs ~grain n f in
-      let a = init Fun.id in
+      let a = indices ~jobs ~grain n in
       if a <> Iarray.init n Fun.id then failwith "gather order";
       if n >= 4 then begin
         match init (fun i -> if i = 1 || i = n - 1 then raise (At i) else i) with

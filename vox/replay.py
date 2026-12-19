@@ -54,6 +54,15 @@ def term(tree, backend):
 def render(p, backend):
     if backend == "slots":
         return (TOOLS / "proofs/Slots.antt").read_bytes()
+    if backend == "init":
+        # Each proof fragment starts with one import paragraph. AnTT
+        # requires all imports before the first declaration in a module.
+        imports, bodies = [], []
+        for name in ("Claims", "Schedule", "Slots", "Init"):
+            header, _, body = (TOOLS / f"proofs/{name}.antt").read_bytes().partition(b"\n\n")
+            imports.append(header)
+            bodies.append(body)
+        return b"\n".join([*imports, render(p, "antt"), *bodies])
     template = (TOOLS / f"check.{backend}.in").read_text()
     if backend == "lean":
         template = Path("proofs/Scheduler.lean").read_text() + template
@@ -146,12 +155,26 @@ def replay(backend, jobs):
     start = time.monotonic()
     if backend == "lean":
         result = lean(root, source, jobs)
-    elif backend == "slots":
+    elif backend in ("slots", "init"):
         capture = json.loads((OUT / "capture.json").read_bytes())
         if capture["buildId"] != build or not capture["slots"] or not capture["slotProbe"]:
             raise ValueError("need the slot fragments and linked probe from this build")
-        result = antt(root, source, jobs, ["slots_ok", "duplicate", "missing", "leaked"])
-        result["scope"] = "sequential slot model"
+        claims = ["slots_ok", "duplicate", "missing", "leaked"]
+        scope = "sequential slot model"
+        exploration = None
+        if backend == "init":
+            if 2 * p["limit"] > p["maximum"]:
+                raise ValueError("target lacks room for terminal cursor increments")
+            import schedules
+            exploration = schedules.check(p)
+            print("Schedule exploration", exploration, flush=True)
+            claims.extend(["count_ok", "range_ok", "indexed", "disjoint",
+                           "cursor_safe", "fresh", "joined", "init_ok"])
+            scope = "projected traces of fresh workers with deterministic callbacks"
+        result = antt(root, source, jobs, claims)
+        result["scope"] = scope
+        if exploration:
+            result["schedules"] = exploration
     else:
         result = antt(root, source, jobs, ["count_ok", "range_ok"])
     name = "Vox.lean" if backend == "lean" else "Lib.antt"
@@ -161,13 +184,13 @@ def replay(backend, jobs):
     result.update(buildId=build, source=digest(source), log=digest((root / "log").read_bytes()),
                   directory=root.name, jobs=jobs, seconds=time.monotonic()-start)
     publish(root / "result.json", result)
-    print(backend, "replayed", result["axioms"], flush=True)
+    print(backend, "replayed", result.get("claims", []), "axioms", result["axioms"], flush=True)
     return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("backend", choices=["lean", "antt", "slots"])
+    parser.add_argument("backend", choices=["lean", "antt", "slots", "init"])
     parser.add_argument("-j", type=int, default=1)
     options = parser.parse_args()
     replay(options.backend, options.j)

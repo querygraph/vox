@@ -15,6 +15,8 @@ OUT = Path("_build/verified_oxcaml")
 SOURCE = Path("lib/parallel.ml")
 OBJECT = Path("lib/.leanox_core.objs/native/leanox_core__Parallel")
 TOOLS = Path("vox")
+CLIENT = TOOLS / "probe.ml"
+CLIENT_CMT = TOOLS / ".probe.eobjs/native/dune__exe__Probe.cmt"
 FLAGS = {"LEANOX_VOX": "1", "OCAMLPARAM": "_,bin-annot=1"}
 
 
@@ -45,7 +47,7 @@ def inspect(root, annotation, error=None, *, slots=False):
     exe = root / "_build/default" / TOOLS / "inspect.exe"
     cmd = [exe, root / SOURCE, annotation]
     if slots:
-        cmd.append("--slots")
+        cmd.extend(["--slots", root / CLIENT, root / "_build/default" / CLIENT_CMT])
     p = subprocess.run(cmd, capture_output=True, text=True)
     if error:
         if p.returncode != 1 or error not in p.stderr:
@@ -82,17 +84,19 @@ def capture(root, cmt, *, slots=False):
     files = [SOURCE, *(OBJECT.with_suffix(ext) for ext in (".cmt", ".cmx", ".o")),
              Path("lib/.leanox_core.objs/byte/leanox_core__Parallel.cmi"),
              TOOLS / "probe.exe", TOOLS / "inspect.exe"]
+    if slots:
+        files.extend([CLIENT_CMT, CLIENT_CMT.with_suffix(".o")])
     data["artifacts"] = {str(p): digest((tree / p).read_bytes()) for p in files}
     data["programId"] = identity({key: data[key] for key in
                                   ("unit", "definitions", "intBits", "arrayLimit")})
     return data
 
 
-def edit(root, before, after):
-    path = root / SOURCE
+def edit(root, before, after, source=SOURCE):
+    path = root / source
     text = path.read_text()
     if text.count(before) != 1:
-        raise ValueError("scheduler changed, review mutation: " + before)
+        raise ValueError("{source} changed, review mutation: " + before)
     path.write_text(text.replace(before, after))
 
 

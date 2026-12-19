@@ -20,11 +20,12 @@ This proves the extracted expressions under the stated assumptions.
 Use AnTT for the parallel library work and Lean for differential replay.
 The controlled latency comparison is still open.
 
-**V2 status.** `make vox-slots` passed. Both AnTT kernels checked the
-sequential slot model. The inspector recognizes allocation, fill and
-gather in the compiled initializer. Next connect the extracted arithmetic
-to unique ownership and prove that joining the workers permits a read.
-The dispatcher and the callback footprint remain open.
+**V2 status.** `make vox-slots` and `make vox-init` passed. Both
+AnTT kernels checked the slot model, unique chunk ownership, cursor
+bound and publication after join for fresh domains. The structural
+translation is trusted. The first checked client returns its index.
+Use `make vox-check JOBS=8` for the combined gates. Next prove worker
+reuse and shutdown in the actual dispatcher, then verify the reader.
 
 **Continuing LeanOx goal.** Implement all of Lean in OxCaml, close to
 slean on one thread and faster on many. Preserve Lean interoperability,

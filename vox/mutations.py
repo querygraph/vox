@@ -3,7 +3,7 @@ import json
 import subprocess
 
 import model
-from capture import SOURCE, TOOLS, build, edit, inspect
+from capture import CLIENT, SOURCE, TOOLS, build, edit, inspect
 
 
 def check(root, original, maximum):
@@ -50,9 +50,25 @@ def slots(root, original):
 
     store = "slots.(i) <- (try Ok (f i) with ex -> Error ex)"
     loop = "for i = start to stop - 1 do"
-    return {
+    start = original.index(b"let init ?pool")
+    region = original[start:original.index(b"let init_near_indexed", start)].decode()
+    join = region[region.index("List.iter Domain.join workers"):]
+    results = {
         "duplicate": reject(store, store + "; " + store, "expected exactly one store"),
         "missing": reject(loop, "for i = start to stop - 2 do", "expected inclusive stop - 1"),
         "leak": reject("(* Callbacks use libraries", "at_exit (fun () -> ignore slots); (* Callbacks use libraries",
                        "escaped writable alias"),
+        "increment": reject("Atomic.fetch_and_add cursor 1", "Atomic.fetch_and_add cursor 2",
+                            "expected unit increment"),
+        "range": reject("range ~grain n k in", "range ~grain n (k + 1) in",
+                        "expected range with original arguments"),
+        "early": reject(join, join.replace("List.iter Domain.join", "ignore"),
+                        "expected join of every worker"),
+        "escape": reject("(* Callbacks use libraries", "at_exit work; (* Callbacks use libraries",
+                         "expected dispatch before publication"),
     }
+    (root / SOURCE).write_bytes(original)
+    edit(root, "let indices ~jobs", "let shared = ref 0\nlet indices ~jobs", CLIENT)
+    edit(root, "(fun i -> i)", "(fun i -> incr shared; i)", CLIENT)
+    results["effect"] = inspect(root, build(root), "expected pure index callback", slots=True)
+    return results

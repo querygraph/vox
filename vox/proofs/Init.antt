@@ -1,0 +1,48 @@
+from std.Nat use zero-add, suc-add
+
+-- The real branch has p = min (chunks n g) (min jobs capacity).
+cursor_safe : (m a n g p k d : ℕ) (s : Phase) → a + a ≤ m → n ≤ a → p ≤ chunks n g →
+  {r : ℕ} → Trace (chunks n g) r p k d s → k ≤ m
+cursor_safe m a n g p k d s room na pc t =
+  le_trans (budget t).0 (cursor_bound m a n g d room na (le_trans (budget t).1 pc))
+
+indexed : (m a n g i : ℕ) → a ≤ m → n ≤ a → zero < g → g ≤ m → i < n →
+  count m a (g ∷ n ∷ []) countTree (chunks n g) ×
+  interval m a (g ∷ n ∷ (i / g) ∷ []) rangeTree ((i / g) * g) (stop n g ((i / g) * g)) ×
+  ((i / g) * g ≤ i) × (i < stop n g ((i / g) * g))
+indexed m a n g i am na pos gm hi =
+  let cover = covered n g i pos hi in
+  let endpoints = range_ok m a n g (i / g) am na pos gm cover.0 in
+  (count_ok m a n g am na pos gm, endpoints.0, cover.1.0,
+   le_trans cover.1.1 (le_of_eq (sym endpoints.3)))
+
+-- All projections observe the same final cursor. Forgetting the
+-- correlation between different slots admits more schedules.
+abbrev Joined : ℕ → ℕ → ℕ → ℕ → (ℕ → Phase) → Type 0
+Joined n g p k phases =
+  (i : ℕ) → i < n → Trace (chunks n g) (i / g) p k p (phases i)
+
+mod _ {A E : Type 0} (f : ℕ → Outcome A E) (phases : ℕ → Phase) where
+  abbrev readout : ℕ → Phase → Slot A E
+  readout i waiting = free
+  readout i held = free
+  readout i written = store free (f i)
+
+  abbrev snapshot : ℕ → ℕ → List (Slot A E)
+  snapshot i zero = []
+  snapshot i (suc len) = readout i (phases i) ∷ snapshot (suc i) len
+
+  mod _ {n g p k : ℕ} (pos : zero < g) (workers : zero < p)
+        (finished : Joined n g p k phases) where
+    complete : (i len : ℕ) → i + len ≤ n → snapshot i len ≡ fill f i len
+    complete i zero h = refl
+    complete i (suc len) h =
+      let hi = le_trans (suc-le-suc (le-add_right i len)) h in
+      let done = joined (finished i hi) (covered n g i pos hi).0 workers in
+      let rest = complete (suc i) len (le_trans (le_of_eq (suc-add i len)) h) in
+      ap (λ s. readout i s ∷ snapshot (suc i) len) done
+      ∙ ap (λ xs. store free (f i) ∷ xs) rest
+
+    init_ok : publish (freeze (snapshot zero n)) ≡ some (sequential f zero n)
+    init_ok = ap (λ xs. publish (freeze xs)) (complete zero n (le_of_eq (zero-add n)))
+              ∙ slots_ok f zero n

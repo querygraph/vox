@@ -17,7 +17,7 @@ class Evidence(unittest.TestCase):
     def test_previous_result(self):
         for field, corrupt in [
             ("intBits", 31), ("arrayLimit", 5), ("imports", {}),
-            ("definitions", []), ("artifacts", {}),
+            ("definitions", []), ("artifacts", {}), ("slots", {"worker": {}}),
         ]:
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, "build identities"):
                 replay.validate({**self.capture, field: corrupt}, self.model)
@@ -38,6 +38,13 @@ class Evidence(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "contract mismatch"):
             replay.checked_source("antt", self.program, antt.replace(
                 b"countTree (chunks n g)", b"countTree zero"))
+
+    def test_publication(self):
+        init = replay.render(self.program, "init")
+        for old, new in [(b"retires p d held = suc d < p", b"retires p d held = d < p"),
+                         (b"Joined n g p k phases", b"Joined n g zero k phases")]:
+            with self.assertRaisesRegex(ValueError, "contract mismatch"):
+                replay.checked_source("init", self.program, init.replace(old, new))
 
     def test_assumptions(self):
         for name in ["sorryAx", "unchecked"]:

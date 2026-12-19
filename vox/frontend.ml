@@ -33,3 +33,46 @@ let exported structure name =
   match List.find_map find structure.str_items with
   | Some impl -> id,uid,impl
   | None -> failwith ("no direct implementation for " ^ name)
+
+let matches id e =
+  match e.exp_desc with
+  | Texp_ident {path=Pident actual;_} -> Ident.same id actual
+  | _ -> false
+
+let path names = List.fold_left (fun p name -> Path.Pdot (p,name)) stdlib names
+
+let call fn e =
+  match e.exp_desc with
+  | Texp_apply ({exp_desc=Texp_ident {path=p;_};_},args,_,_,_,_) when Path.same p fn ->
+      List.map (function
+        | Types.Nolabel,Arg (a,_) -> a
+        | _ -> fail e.exp_loc "unexpected label on %s" (Path.name p)) args
+  | _ -> []
+
+let binding flag e =
+  match e.exp_desc with
+  | Texp_let (kind,[{vb_pat;vb_expr;_}],body) when flag = kind ->
+      binder vb_pat,vb_expr,body
+  | _ -> fail e.exp_loc "expected a single binding"
+
+let function_body e =
+  match e.exp_desc with
+  | Texp_function {params;body=Tfunction_body body;_} ->
+      List.map (fun p -> match p.fp_kind with
+        | Tparam_pat pat -> p.fp_arg_label,pat
+        | _ -> fail p.fp_loc "unexpected default argument") params,body
+  | _ -> fail e.exp_loc "expected a direct function"
+
+let sequence e =
+  match e.exp_desc with
+  | Texp_sequence (first,_,rest) -> first,rest
+  | _ -> fail e.exp_loc "expected sequencing"
+
+let refers fn e =
+  match e.exp_desc with
+  | Texp_ident {path;_} -> Path.same path fn
+  | _ -> false
+
+let integer n e = match e.exp_desc with
+  | Texp_constant (Const_int m) -> n = m
+  | _ -> false

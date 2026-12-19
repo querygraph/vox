@@ -462,7 +462,14 @@ vox-compare:
 	python3 -B vox/test_replay.py
 	python3 -B vox/compare.py -j $(JOBS) --rounds $(ROUNDS)
 
-.PHONY: vox-slots
-vox-slots:
+.PHONY: vox-slots vox-init
+vox-slots vox-init:
 	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --slots
-	python3 -B vox/replay.py slots -j $(JOBS)
+	python3 -B vox/replay.py $(@:vox-%=%) -j $(JOBS)
+
+.PHONY: vox-check
+vox-check:
+	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --mutations --slots
+	python3 -B vox/test_replay.py
+	python3 -B vox/replay.py lean -j $(JOBS)
+	python3 -B vox/replay.py init -j $(JOBS)

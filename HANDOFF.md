@@ -1,6 +1,22 @@
 # LeanOx development handoff
 
-## Resume · 2026-12-18 · Vox sequential slots
+## Resume · 2026-12-18 · Vox fresh domains
+
+On 5d8c74e plus this checkpoint, `make vox-init JOBS=2` and
+`make vox-check JOBS=8` passed. The combined gate checked 12,552
+compiled cases, eight slot and worker mutations, five evidence tests
+and 3,171 schedule states. Stock Lean replayed the arithmetic.
+Both AnTT kernels replayed twelve claims without axioms. Default
+`dune runtest --profile release -j 4` passed with LEANOX_MAX_DOMAINS=8.
+No live Vox jobs. Logs in _build/verified_oxcaml/ under init.log,
+check.log, lean-6cbfjdvd, init-1f_t91n1 and leanox-test.log. The separate
+native frontend failures below were outside these checks. Use the
+existing AnTT binaries in the V1 entry. Leave the user's bootstrap alone.
+Next prove dispatcher synchronization and reuse. The fixed structure
+translation, callback contract, successful fork and join, atomicity
+and visibility remain explicit assumptions.
+
+## Checkpoint · 2026-12-18 · Vox sequential slots
 
 On ccf06e4 plus this checkpoint, `make vox-slots JOBS=2` passed.
 See _build/verified_oxcaml/slots.log, slots-7u_nt2h_/log, capture.json and

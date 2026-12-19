@@ -1,0 +1,81 @@
+from std.Nat use le-add_right, le-suc, not-le_of_lt, lt_irrefl
+
+-- Project an execution onto any one slot. c is the number of chunks,
+-- r the unique chunk containing the slot, p the number of participants.
+-- The atomic cursor k counts all claims, including the d terminal misses.
+data Phase : Type 0 where
+  waiting : Phase
+  held : Phase
+  written : Phase
+
+-- The claimant cannot return until it has written this slot. Other
+-- workers may claim more work or retire while the claimant is delayed.
+abbrev retires : ℕ → ℕ → Phase → Type 0
+retires p d waiting = d < p
+retires p d held = suc d < p
+retires p d written = d < p
+
+data Trace (c r p : ℕ) : ℕ → ℕ → Phase → Type 0 where
+  beginBatch : Trace c r p zero zero waiting
+  other : {k d : ℕ} {s : Phase} → Trace c r p k d s → k < c →
+    (k < r) ⊎ (r < k) → Trace c r p (suc k) d s
+  claim : {d : ℕ} {s : Phase} → Trace c r p r d s → r < c → Trace c r p (suc r) d held
+  write : {k d : ℕ} → Trace c r p k d held → Trace c r p k d written
+  retire : {k d : ℕ} {s : Phase} → Trace c r p k d s → c ≤ k →
+    retires p d s → Trace c r p (suc k) (suc d) s
+
+mod _ {c r p : ℕ} where
+  budget : {k d : ℕ} {s : Phase} → Trace c r p k d s → (k ≤ c + d) × (d ≤ p)
+  budget beginBatch = (zero-le, zero-le)
+  budget (other t live diff) = (le_trans live (le-add_right c _), (budget t).1)
+  budget (claim t live) = (le_trans live (le-add_right c _), (budget t).1)
+  budget (write t) = budget t
+  budget (retire {s = waiting} t past allowed) = (suc-le-suc (budget t).0, allowed)
+  budget (retire {s = held} t past allowed) = (suc-le-suc (budget t).0, le_of_lt allowed)
+  budget (retire {s = written} t past allowed) = (suc-le-suc (budget t).0, allowed)
+
+  exhausted : {k d : ℕ} {s : Phase} → Trace c r p k d s → zero < d → c ≤ k
+  exhausted beginBatch pos = elim pos [ ]
+  exhausted (other t live diff) pos = le_trans (exhausted t pos) (le-suc _)
+  exhausted (claim t live) pos = le_trans (exhausted t pos) (le-suc _)
+  exhausted (write t) pos = exhausted t pos
+  exhausted (retire t past allowed) pos = le_trans past (le-suc _)
+
+  early : {k d : ℕ} → Trace c r p k d waiting → r < c → k ≤ r
+  early beginBatch live = zero-le
+  early (other t bound (inl before)) live = before
+  early (other t bound (inr after)) live = absurd (not-le_of_lt after (early t live))
+  early (retire t past allowed) live = absurd (not-le_of_lt live (le_trans past (early t live)))
+
+  active : {k d : ℕ} → Trace c r p k d held → zero < p → d < p
+  active (claim {d = zero} t live) pos = pos
+  active (claim {d = suc d} t live) pos = absurd (not-le_of_lt live (exhausted t (suc-le-suc zero-le)))
+  active (other t bound diff) pos = active t pos
+  active (retire t past allowed) pos = allowed
+
+  abbrev passed : ℕ → Phase → Type 0
+  passed k waiting = zero ≤ k
+  passed k held = r < k
+  passed k written = r < k
+
+  later : {k d : ℕ} {s : Phase} → Trace c r p k d s → passed k s
+  later beginBatch = zero-le
+  later (claim t live) = lt-suc_self _
+  later (write t) = later t
+  later (other {s = waiting} t bound diff) = zero-le
+  later (other {s = held} t bound diff) = le_trans (later t) (le-suc _)
+  later (other {s = written} t bound diff) = le_trans (later t) (le-suc _)
+  later (retire {s = waiting} t past allowed) = zero-le
+  later (retire {s = held} t past allowed) = le_trans (later t) (le-suc _)
+  later (retire {s = written} t past allowed) = le_trans (later t) (le-suc _)
+
+  fresh : {d : ℕ} {s : Phase} → Trace c r p r d s → s ≡ waiting
+  fresh {s = waiting} t = refl
+  fresh {s = held} t = absurd (lt_irrefl r (later t))
+  fresh {s = written} t = absurd (lt_irrefl r (later t))
+
+  joined : {k : ℕ} {s : Phase} → Trace c r p k p s → r < c → zero < p → s ≡ written
+  joined {s = waiting} t live pos =
+    absurd (not-le_of_lt live (le_trans (exhausted t pos) (early t live)))
+  joined {s = held} t live pos = absurd (lt_irrefl p (active t pos))
+  joined {s = written} t live pos = refl

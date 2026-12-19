@@ -79,16 +79,25 @@ let definition structure name =
               "body",expression env body]
   | _ -> failwith ("no direct implementation for " ^ name)
 
-let inspect source file ~slots =
+let annotation unit_name path source file =
   let info = Cmt_format.read_cmt file in
-  let unit_name = Compilation_unit.name_as_string info.cmt_modname in
-  if unit_name <> "Leanox_core__Parallel" then failwith ("wrong unit " ^ unit_name);
-  if info.cmt_sourcefile <> Some "lib/parallel.ml" ||
+  let actual = Compilation_unit.name_as_string info.cmt_modname in
+  if actual <> unit_name then failwith ("wrong unit " ^ actual);
+  if info.cmt_sourcefile <> Some path ||
      info.cmt_source_digest <> Some (Digest.file source)
-  then failwith "stale or mismatched source for Parallel";
-  let structure = match info.cmt_annots with
-    | Implementation s -> s
-    | _ -> failwith "expected complete implementation" in
+  then failwith ("stale or mismatched source for " ^ unit_name);
+  match info.cmt_annots with
+  | Implementation s -> info,s
+  | _ -> failwith "expected complete implementation"
+
+let inspect source file client =
+  let unit_name = "Leanox_core__Parallel" in
+  let info,structure = annotation unit_name "lib/parallel.ml" source file in
+  let slots = match client with
+    | None -> `Null
+    | Some (src,cmt) ->
+        let _,caller = annotation "Dune__exe__Probe" "vox/probe.ml" src cmt in
+        `Assoc ["worker",Worker.inspect structure;"client",Client.inspect caller] in
   let import x =
     Compilation_unit.Name.to_string (Import_info.name x),
     (match Import_info.crc x with Some s -> `String (Digest.to_hex s) | None -> `Null) in
@@ -96,10 +105,14 @@ let inspect source file ~slots =
           "argv",`List (List.map (fun s -> `String s) (Array.to_list info.cmt_args));
           "imports",`Assoc (List.map import (Array.to_list info.cmt_imports));
           "intBits",`Int Sys.int_size;"arrayLimit",`Int Sys.max_array_length;
-          "slots",(if slots then Slots.inspect structure else `Null);
+          "slots",slots;
           "definitions",`List (List.map (definition structure) ["chunks";"range"])]
 
 let () =
-  try Yojson.Safe.to_channel stdout (inspect Sys.argv.(1) Sys.argv.(2)
-        ~slots:(Array.length Sys.argv = 4 && Sys.argv.(3) = "--slots"))
+  try
+    let client = match Array.to_list Sys.argv with
+      | [_;_;_] -> None
+      | [_;_;_;"--slots";src;cmt] -> Some (src,cmt)
+      | _ -> failwith "expected source and annotation, optionally --slots and client pair" in
+    Yojson.Safe.to_channel stdout (inspect Sys.argv.(1) Sys.argv.(2) client)
   with Failure msg -> prerr_endline msg;exit 1

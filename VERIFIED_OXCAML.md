@@ -410,7 +410,7 @@ The controlled edit and proof-effort comparison remains open.
   private state, permissions and exceptions. Prove a sequential fill and
   gather, including freeze after the last write. Reject a duplicate write,
   an uninitialized slot and an escaping writable alias.
-- [ ] `make vox-init` adds atomic claims, fork and join. Specify the
+- [x] `make vox-init` adds atomic claims, fork and join. Specify the
   permitted callback footprint and prove the fresh-domain implementation
   satisfies the public contract. Test arbitrary claim orders, repeated
   failures at different indices, zero work, more workers than chunks and
@@ -424,16 +424,34 @@ The controlled edit and proof-effort comparison remains open.
   the next starts. Demonstrate that the original pure caller proof still
   checks unchanged.
 
-On 2026-12-18 both AnTT kernels replayed the sequential
-[slot model](vox/proofs/Slots.antt) without axioms. The
-[inspector](vox/slots.ml) recognizes the allocation, the loop body
-and endpoints and the ordered gather. Three rebuilt variants failed
-at those checks. The linked initializer produced the expected values
-and the least failing index at one and eight requested workers.
-The model treats the callback as a total function of the index
-returning a value or a recorded exception. The slot checks alone do
-not establish which chunks run, whether the work closure escapes,
-or when the results may be published.
+Run `make vox-check JOBS=8` with the V1 toolchain to reproduce the
+current gates on a single capture. It rebuilds the source mutations,
+checks evidence handling, replays arithmetic in Lean and runs both AnTT
+kernels on the combined arithmetic and initializer proofs. Each replay
+prints its own evidence directory in `_build/verified_oxcaml/`.
+
+On 2026-12-18 both AnTT kernels checked the
+[model of fresh domains](ARCHITECTURE.md#fresh-domains). Each allowed
+trace projects to a slot that starts free, has a unique claimant and is
+written by the time every worker has returned. The [publication theorem](vox/proofs/Init.antt)
+recovers sequential values or the least failing index. Successful
+resource acquisition, atomicity, join visibility and termination are
+assumptions. The cursor bound also requires `2*A ≤ M`, checked on the
+captured target. The serial branch calls `Iarray.init` directly.
+
+[Worker](vox/worker.ml) recognizes the fixed control flow by resolved
+identity in the native annotation. The correspondence between the
+recognized operations and the AnTT model is trusted. The only client
+currently recognized by [Client](vox/client.ml) uses an identity
+callback without a pool. The theorem allows any total deterministic
+callback returning a value or recorded exception. General callback
+effect inference and the reusable pool remain open.
+
+The linked tests used one and eight requested workers. The independent
+explorer visited 3,171 states across 128 configurations. In 45 it
+could delay the first write until all other participants retired.
+Eight rebuilt mutations were rejected, including a skipped join,
+a leaked worker closure and a callback writing shared state.
 
 ### V3 · Verify a useful application
 
@@ -463,8 +481,8 @@ or when the results may be published.
 - [ ] Add modular proofs over signatures and functors. Demonstrate two
   implementations of one signature with unchanged client proofs. Support
   more language features in the order real client failures demand.
-- [ ] Deliver `make vox-check` for clean replay and all negative cases,
-  and `make vox-bench JOBS=8` for paired measurements. Publish a
+- [ ] Extend `make vox-check` to every new client and negative case.
+  Add `make vox-bench JOBS=8` for paired measurements. Publish a
   replayable release, benchmark sources, raw samples,
   counterexamples, unsupported constructs and the remaining trusted base.
   Prioritize shrinking the typed-tree translation boundary before claiming
