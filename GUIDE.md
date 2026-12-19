@@ -341,6 +341,13 @@ The running total never exceeds the number of bytes processed so far.
 That observation proves a machine integer bound even in the worst case,
 where the entire input consists of one repeated byte.
 
+Now try a grain of seven. The first range contains `mississ`.
+The worker counts `miss` in one step and the three remaining letters
+one by one. It tests `hi - i >= 4` before computing `i + 4`. If the
+test passes, even the next cursor fits. The [traversal proof](vox/proofs/Traversal.antt)
+shows that this loop visits the same bytes in the same order as a
+one-byte scan, including at the end of a short range.
+
 ### Swap the implementation
 
 In your copy of `bins.ml`, change `Aurox.Scheduler.Pooled` to

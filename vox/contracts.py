@@ -64,14 +64,15 @@ histogram = Contract(
     "Aurox.Parallel, Aurox.Scheduler.S and Aurox.Histogram.Make over immutable byte strings",
     pool.claims + ("partition", "scheduler_code", "ranges_safe", "inline_ranges",
                    "fresh_ranges", "pooled_ranges", "write_bin", "other_bin", "frequency_bound",
-                   "private_bins", "checked_reduce", "private_access", "histogram_code", "histogram_ok"),
+                   "private_bins", "scan_steps", "walk_result", "checked_reduce",
+                   "private_access", "histogram_code", "histogram_ok"),
     pool.requires + ("aurox", "parallelProbe", "histogramProbe"),
-    pool.fragments + ("Ranges", "Bins", "Reduction", "Histogram", "Partition", "Adapters"),
+    pool.fragments + ("Ranges", "Bins", "Traversal", "Reduction", "Histogram", "Partition", "Adapters"),
     pool.assumptions + (
         "immutable string, 256 bins fit, length at most Sys.max_array_length, positive jobs and grain",
         "Char.code represents exactly one byte, standard array, string and iarray operations",
         "fresh allocations, private scratch, ownership transferred at return, one coordinator",
-        "typed range loops visit the specified keys once and module aliases preserve bindings"))
+        "typed cursor operations follow Walk, reduction visits 0 through 255, module aliases preserve bindings"))
 applications = Contract(
     "Parallel, string reader and Aurox scheduler and histogram",
     *(tuple(dict.fromkeys(left + right)) for left, right in (

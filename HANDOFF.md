@@ -1,6 +1,20 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Reproduce and verify the Aurox release archive
+## Resume · 2026-12-19 · Prove the four-byte scan and compare against the original loop
+
+The clean make vox-check JOBS=8 passed in 1m47 with 57 AnTT and
+3 Lean claims. Evidence a3fb4b65 in _build/verified_oxcaml,
+four-full.log, 711 native checks and 27 histogram mutations.
+Runtime controls and two twelve-pair repeats passed, four-native.log.
+Recomputed 32 summaries in runtime-ekwgp9ir. Eight-job time ratios
+against runtime-ze_vtei2 are 0.761 and 0.883. Object files and text
+match within each version. Linux switch 63516, guide-switch2.log in
+vox-ox9-0nxaq3pg. The Rattle driver reproduced with its lock file
+and the private Bazel server is shut down. Pending tools/vox_release.py
+proof archive and vox/bench/rattle comparison. Next run the release
+gate on the revised library and compare in Linux.
+
+## Checkpoint · 2026-12-19 · Reproduce and verify the Aurox release archive
 
 The first make vox-release JOBS=8 passed in 6m26 on the Mac.
 Logs under _build/verified_oxcaml/release-pair.log. Receipt ee9d7735,

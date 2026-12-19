@@ -8,11 +8,20 @@ module Make (Schedule : Scheduler.S) = struct
       if lo < 0 || hi < lo || hi > String.length input then
         invalid_arg "Aurox.Histogram: invalid range";
       let bins = Array.make 256 0 in
-      if lo < hi then
-        for i = lo to hi - 1 do
-          let key = Char.code (String.unsafe_get input i) in
-          Array.unsafe_set bins key (Array.unsafe_get bins key + 1)
-        done;
+      let add i =
+        let key = Char.code (String.unsafe_get input i) in
+        Array.unsafe_set bins key (Array.unsafe_get bins key + 1) in
+      (* Test the distance before adding to the cursor. Each recursive
+         call leaves exactly [i,hi) for the next iteration. *)
+      let rec scan i =
+        if hi - i >= 4 then begin
+          add i; add (i + 1); add (i + 2); add (i + 3);
+          scan (i + 4)
+        end else if i < hi then begin
+          add i;
+          scan (i + 1)
+        end in
+      scan lo;
       bins in
     let parts = Schedule.map_ranges ~jobs ~grain (String.length input) partial in
     let result = Array.make 256 0 in

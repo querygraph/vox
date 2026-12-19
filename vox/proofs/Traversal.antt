@@ -1,0 +1,55 @@
+from std.Nat use eq-sub_of_add-eq, le-add_left
+
+-- A step consumes exactly the bytes named by the cursor, in order.
+-- The distance test precedes every addition. Even the endpoint of a
+-- four-byte step fits, so the four read indices are strictly below hi.
+abbrev four : ℕ
+four = suc (suc (suc one))
+
+data Walk (hi : ℕ) : ℕ → Table → List ByteKey → Table → Type 0 where
+  stopScan : {i : ℕ} {t : Table} → i ≡ hi → Walk hi i t [] t
+  singleByte : {i : ℕ} {t : Table} {x : ByteKey} {xs : List ByteKey} {r : Table} →
+    hi - i < four → i < hi →
+    Walk hi (suc i) (increment t x) xs r → Walk hi i t (x ∷ xs) r
+  fourBytes : {i : ℕ} {t : Table} {a b c d : ByteKey} {xs : List ByteKey} {r : Table} →
+    four ≤ hi - i → i + four ≤ hi →
+    Walk hi (i + four) (increment (increment (increment (increment t a) b) c) d) xs r →
+    Walk hi i t (a ∷ b ∷ c ∷ d ∷ xs) r
+
+distance : (i n : ℕ) {hi : ℕ} → i + n ≡ hi → hi - i ≡ n
+distance i n h = sym (eq-sub_of_add-eq n i (add_comm n i ∙ h))
+
+-- Separate the three short tails from the recursive case. There is
+-- a derivation for every interval, including a nonzero empty suffix.
+short_step : (i hi : ℕ) (t : Table) (x : ByteKey) (xs : List ByteKey) →
+  i + suc (length xs) ≡ hi → suc (length xs) < four →
+  Walk hi (suc i) (increment t x) xs (scan (increment t x) xs) →
+  Walk hi i t (x ∷ xs) (scan t (x ∷ xs))
+short_step i hi t x xs h short rest =
+  singleByte (le_trans (suc-le-suc (le_of_eq (distance i _ h))) short)
+             (le_trans (suc-le-suc (le-add_right i (length xs))) (le_of_eq h)) rest
+
+scan_steps : (i hi : ℕ) (t : Table) (xs : List ByteKey) → i + length xs ≡ hi →
+  Walk hi i t xs (scan t xs)
+scan_steps i hi t [] h = stopScan h
+scan_steps i hi t (x ∷ []) h =
+  short_step i hi t x [] h (suc-le-suc (suc-le-suc zero-le)) (stopScan h)
+scan_steps i hi t (x ∷ y ∷ []) h =
+  short_step i hi t x (y ∷ []) h (suc-le-suc (suc-le-suc (suc-le-suc zero-le)))
+    (scan_steps (suc i) hi (increment t x) (y ∷ []) h)
+scan_steps i hi t (x ∷ y ∷ z ∷ []) h =
+  short_step i hi t x (y ∷ z ∷ []) h (le_refl four)
+    (scan_steps (suc i) hi (increment t x) (y ∷ z ∷ []) h)
+scan_steps i hi t (a ∷ b ∷ c ∷ d ∷ xs) h =
+  let n = length xs in
+  let next = add_assoc i four n ∙ ap (λ k. i + k) (add_comm four n) ∙ h in
+  let fits = le_trans (le-add_left four n) (le_of_eq (sym (distance i (n + four) h))) in
+  fourBytes fits (le_trans (le-add_right (i + four) n) (le_of_eq next))
+    (scan_steps (i + four) hi (increment (increment (increment (increment t a) b) c) d) xs next)
+
+-- Conversely, every completed traversal has the sequential result.
+walk_result : {hi i : ℕ} {t : Table} {xs : List ByteKey} {r : Table} →
+  Walk hi i t xs r → r ≡ scan t xs
+walk_result (stopScan end) = refl
+walk_result (singleByte short live rest) = walk_result rest
+walk_result (fourBytes fits safe rest) = walk_result rest

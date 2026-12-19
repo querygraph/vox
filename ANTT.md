@@ -2,8 +2,11 @@
 
 Review of [anthropics/rattle at 3237c149][release] against LeanOx
 `6de387a`, 2026-12-18. This review informed the
-[Vox plan](VERIFIED_OXCAML.md). The plan retains Lean
-compatibility and compares the two provers at V1.
+[Vox plan](VERIFIED_OXCAML.md). The initial review below predates
+the experiments. The [paired results](VOX_BENCHMARKS.md) now support
+using AnTT for library proofs while keeping Lean for comparison.
+See the [current implementation](GOAL.md) for the reader, histogram
+and release checks.
 
 **Try AnTT for checking pure OxCaml functions that we already ship.**
 Keep Lean as the authority for Lean declarations, Mathlib and

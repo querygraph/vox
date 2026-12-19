@@ -236,3 +236,64 @@ on every call. Neither result supports a general speed claim.
 | 8 | hot | 0.095 / 0.099 | 0.184 / 0.185 | 1.875 | 4.785 | 4.40 | 32.8 |
 | 36 | balanced | 0.092 / 0.103 | 0.211 / 0.219 | 2.074 | 4.730 | 6.08 | 36.3 |
 | 36 | hot | 0.097 / 0.108 | 0.209 / 0.218 | 2.113 | 4.735 | 6.24 | 36.8 |
+
+## Four-byte traversal on the Mac
+
+The [loop](aurox/histogram.ml) keeps one table per range. It tests
+the remaining distance once for each group of four. [Traversal](vox/proofs/Traversal.antt)
+accounts for the cursor and for tails of length zero through three.
+We timed the previous and new annotated executables in twelve paired
+rounds with the same workload, compiler and files. Only the histogram
+and its test changed among the recorded runtime sources.
+[The pairs](benchmarks/0.1.0/macos-traversal.json) identify both
+reports by digest. The harness calls the previous executable `plain`
+and the new one `observed` in this comparison.
+
+Each time is the minimum / median in seconds for 16 counts on a 16 MiB
+input after reading it once. The remaining columns are median within-pair
+ratios of new to old. Allocation is per count. At eight domains the
+new loop took 24% less time on balanced data and 12% less on a single
+repeated byte. All six comparisons retired about 35% fewer instructions.
+
+| Jobs | Work | Previous | Four-byte | Time | CPU time | Instr. | Allocation | Peak RSS |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | balanced | 0.596 / 0.783 | 0.376 / 0.460 | 0.635 | 0.652 | 0.641 | 1.000 | 1.000 |
+| 1 | hot | 0.660 / 0.724 | 0.552 / 0.593 | 0.820 | 0.844 | 0.641 | 1.000 | 0.999 |
+| 8 | balanced | 0.112 / 0.123 | 0.085 / 0.094 | 0.761 | 0.702 | 0.647 | 1.000 | 1.003 |
+| 8 | hot | 0.115 / 0.132 | 0.103 / 0.114 | 0.883 | 0.812 | 0.648 | 1.000 | 1.000 |
+| 36 | balanced | 0.137 / 0.158 | 0.128 / 0.142 | 0.910 | 0.708 | 0.646 | 1.000 | 0.991 |
+| 36 | hot | 0.137 / 0.167 | 0.132 / 0.142 | 0.916 | 0.804 | 0.647 | 1.000 | 0.988 |
+
+For a local comparison run `make vox-bench` on both revisions and use
+the experiment directories it printed. The tool checks the host,
+harness, binaries, run counts, input digests and answers.
+
+```sh
+PYTHONPATH=vox opam exec --switch=5.4.0+ox -- \
+  python3 -B tools/vox_repeat.py /path/to/new --previous /path/to/previous
+```
+
+### Release controls
+
+The [new six-pair report](benchmarks/0.1.0/macos-release.json)
+includes all five workloads at each worker count. All five pairs of
+objects and native interfaces matched. The executable instructions
+were identical. The host was busy, with a load average around 62 on
+36 hardware threads. The [twelve-pair repeats](benchmarks/0.1.0/macos-release-repeat.json)
+for the five ordinary versus annotated time ratios outside the 7.5%
+band ranged from 0.983 to 1.043. The 36-worker skew test still varied
+in retired instructions. Its repeated ratio was 0.918. These samples
+show the variability of the scheduler under load.
+
+C++ still won the complete application comparison. This table uses
+the same six paired rounds, units and CPU accounting as the original
+application table above.
+
+| Jobs | Work | C++ (s) | Vox (s) | Time | Instr. | Vox CPU | Vox peak MiB |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | balanced | 0.261 / 0.280 | 0.456 / 0.651 | 2.063 | 3.054 | 0.75 | 23.6 |
+| 1 | hot | 0.299 / 0.319 | 0.670 / 0.702 | 2.202 | 3.055 | 0.86 | 23.7 |
+| 8 | balanced | 0.097 / 0.100 | 0.156 / 0.160 | 1.582 | 3.100 | 3.66 | 32.7 |
+| 8 | hot | 0.098 / 0.108 | 0.164 / 0.170 | 1.670 | 3.101 | 3.93 | 32.8 |
+| 36 | balanced | 0.091 / 0.098 | 0.201 / 0.211 | 2.148 | 3.072 | 4.57 | 35.8 |
+| 36 | hot | 0.094 / 0.120 | 0.199 / 0.208 | 1.802 | 3.149 | 5.42 | 36.2 |

@@ -9,12 +9,12 @@ let reference s =
 
 (* This is a well-typed scheduler with no proof. Memory safety in the
    callback cannot rely on clients obeying a law the ML type omits. *)
-let try_range lo hi =
+let try_range input lo hi =
   let module Schedule = struct
     let map_ranges ~jobs:_ ~grain:_ _ f = [: f lo hi :]
   end in
   let module Count = Make (Schedule) in
-  Count.count ~jobs:1 ~grain:1 "abc"
+  Count.count ~jobs:1 ~grain:1 input
 
 let () =
   let cases = ref 0 in
@@ -32,8 +32,10 @@ let () =
         check "pooled" Pooled.count)
         [1;7;255;256;1024;max_int])
       [1;2;8] in
-  List.iter check ["";"a";"\000\255\000";String.init 256 Char.chr;
-                   String.make 1025 'a';String.init 4097 (fun i -> Char.chr ((i * 17) mod 256))];
+  let pattern n = String.init n (fun i -> Char.chr ((i * 17) mod 256)) in
+  for n = 0 to 9 do check (pattern n) done;
+  List.iter check ["a";"\000\255\000";String.init 256 Char.chr;
+                   String.make 1025 'a';pattern 4097];
   List.iter (fun count ->
     List.iter (fun (jobs,grain) ->
       match count ~jobs ~grain "abc" with
@@ -41,10 +43,16 @@ let () =
       | _ -> failwith "accepted invalid jobs or grain")
       [0,1;1,0;-1,2;2,-1]) [Fresh.count; Pooled.count];
   List.iter (fun (lo,hi) ->
-    match try_range lo hi with
+    match try_range "abc" lo hi with
     | exception Invalid_argument msg when msg = "Aurox.Histogram: invalid range" -> ()
     | _ -> failwith "accepted a malformed range")
     [-1,1;min_int,0;0,min_int;3,2;1,4;0,max_int];
-  if try_range 0 0 <> reference "" || try_range 3 3 <> reference "" then
-    failwith "empty range";
+  let input = pattern 17 in
+  for lo = 0 to String.length input do
+    for hi = lo to String.length input do
+      if try_range input lo hi <> reference (String.sub input lo (hi - lo)) then
+        failwith (Printf.sprintf "incorrect subrange [%d,%d)" lo hi);
+      incr cases
+    done
+  done;
   Printf.printf "%d histogram comparisons passed\n" !cases

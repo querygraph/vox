@@ -550,8 +550,8 @@ The Dune package `aurox` installs the `Aurox` library and `vox` command.
 `vox explain histogram_ok` and replay the current project with
 `vox check -j 8`. The full project has a `dune build @vox` alias.
 The [standalone package](aurox/README.md) has `dune build @aurox`.
-A complete check at the Vox root runs 55 AnTT claims and three Lean
-claims. The standalone package needs only AnTT for 38 claims.
+A complete check at the Vox root runs 57 AnTT claims and three Lean
+claims. The standalone package needs only AnTT for 40 claims.
 Use `vox verify` to check saved evidence for the current project.
 
 The [public interface](aurox/parallel.mli) exposes `init`, `chunks`,
@@ -572,10 +572,13 @@ It checks the bounds of every private increment and every reduction
 addition. The [translation and assumptions](ARCHITECTURE.md#aurox-histogram)
 explain exactly where this claim ends.
 
-The combined check includes 216 histogram comparisons at one, two
-and eight requested workers and 20 retyped mutations. It rejects a
-missing visit, an exchanged bound, an escaped writable reference, an
-aliased result and a swapped scheduler, among others.
+The [cursor proof](vox/proofs/Traversal.antt) connects four-byte steps
+and short tails to the sequential scan. The combined check includes
+540 histogram comparisons at one, two and eight requested workers,
+all 171 subranges of a 17-byte input and 27 retyped mutations. It
+rejects a duplicate visit, an out-of-range read, a skipped tail,
+an escaped writable reference, an aliased result and a swapped
+scheduler, among others.
 
 ## How we decide whether we are winning
 
@@ -608,6 +611,13 @@ between the ordinary and annotated builds. The linked instructions
 matched as well. C++ finished the histogram sooner at every tested
 job count. At eight jobs the full Vox application took 1.89 times as
 long on balanced input. This gives us a specific performance target.
+
+With the [four-byte traversal](VOX_BENCHMARKS.md#four-byte-traversal-on-the-mac)
+the eight-job application ratios fell to 1.58 on balanced input and
+1.67 on repeated bytes. Twelve pairs of old and new library calls
+showed 24% and 12% less elapsed time respectively with the same
+allocation to three decimal places. The direct comparison matters
+because the machine was busy.
 
 **Most beautiful.** Ask a new contributor to read the contract, explain
 the guarantee, diagnose the overflow and replace a scheduler without

@@ -1,14 +1,17 @@
 from std.List use length
 
--- The first six sites describe the private callback. The remaining
+-- The sites through handOff describe the private callback. The remaining
 -- sites describe the caller. The contract of the functor parameter is
 -- the only connection between them.
 data CountOp : Type 0 where
   checkRange : CountOp
   zeroPrivate : CountOp
-  visitBytes : CountOp
   readByte : CountOp
   incBin : CountOp
+  groupFits : CountOp
+  visitFour : CountOp
+  visitTail : CountOp
+  beginScan : CountOp
   handOff : CountOp
   awaitParts : CountOp
   zeroOutput : CountOp
@@ -22,26 +25,28 @@ countBody = @HISTOGRAM@
 
 data HistogramCode : List CountOp → Type 0 where
   privateThenReduce : HistogramCode
-    (checkRange ∷ zeroPrivate ∷ visitBytes ∷ readByte ∷ incBin ∷ handOff ∷ awaitParts ∷
-     zeroOutput ∷ foldParts ∷ eachKey ∷ addBin ∷ publishBins ∷ [])
+    (checkRange ∷ zeroPrivate ∷ readByte ∷ incBin ∷ groupFits ∷ visitFour ∷
+     visitTail ∷ beginScan ∷ handOff ∷ awaitParts ∷ zeroOutput ∷ foldParts ∷
+     eachKey ∷ addBin ∷ publishBins ∷ [])
 
 histogram_code : HistogramCode countBody
 histogram_code = privateThenReduce
 
 -- A scheduler is allowed to return an empty piece. The callback checks
--- signed endpoints before treating them as naturals, then only enters
--- the loop for lo < hi. Its last index hi-1 exists, and offset j gives
+-- signed endpoints before treating them as naturals. Every live cursor
+-- admits a bounded subtraction. An offset within that distance gives
 -- both a valid byte access and a valid slot for the increment.
 abbrev SafeAccess : ℕ → Type 0
 SafeAccess n = (lo hi j : ℕ) (x : ByteKey) →
   lo < hi → hi ≤ n → j < hi - lo →
-  (one ≤ hi) × (lo + j < n) × (x.0 < width)
+  (one ≤ hi) × (hi - lo ≤ hi) × (lo + j < n) × (x.0 < width)
 
 private_access : (n : ℕ) → SafeAccess n
 private_access n lo hi j x live bound inside =
   let visit = add-le-add (le_refl lo) inside in
-  let end = le_trans (le_of_eq (add-sub_of_le (le_of_lt live))) bound in
-  (le_trans (suc-le-suc zero-le) live, le_trans visit end, x.1)
+  let end = le_of_eq (add-sub_of_le (le_of_lt live)) in
+  (le_trans (suc-le-suc zero-le) live, le_trans (le-add_left _ lo) end,
+   le_trans visit (le_trans end bound), x.1)
 
 mod _ {E : Type 0} where
   abbrev partial : List ByteKey → Outcome Table E

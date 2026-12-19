@@ -23,7 +23,7 @@ scheduler_code : Schedules rangesBody freshBody pooledBody
 scheduler_code = byIndex
 
 -- Every invocation of partial has a nonempty interval. This justifies
--- hi-1 and all string accesses in the loop. The count fits an iarray.
+-- the initial cursor bounds for scan_steps. The count fits an iarray.
 ranges_safe : (m a n g : ℕ) → a ≤ m → n ≤ a → zero < g → g ≤ m →
   count m a (g ∷ n ∷ []) countTree (chunks n g) × (chunks n g ≤ a) ×
   ((i : ℕ) → i < chunks n g →

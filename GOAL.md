@@ -42,8 +42,8 @@ the explicit decoder and runtime assumptions. Native tests passed too.
 installs as a separate Dune package. The compiled signature, two
 implementations and both functor applications passed the native check.
 The client proof uses only the range-map contract. The combined gate
-passed 55 claims with both AnTT kernels, 216 histogram comparisons,
-168 array batches, 20 histogram mutations, three interface attacks
+passed 57 claims with both AnTT kernels, 711 histogram comparisons,
+168 array batches, 27 histogram mutations, three interface attacks
 and the stock Lean replay. Proof and object
 artifacts now publish as one [evidence bundle](ARCHITECTURE.md#release-evidence).
 Use `make vox-verify` to validate it against the current checkout.
@@ -62,8 +62,11 @@ The [runtime comparison](VOX_BENCHMARKS.md#matched-native-builds-on-the-developm
 passed at 1, 8 and 36 domains with byte-identical objects and executable
 text. C++ won the first application comparison. The first
 `make vox-release JOBS=8` passed with identical observations at one
-and eight jobs, plus a clean replay of the standalone archive. Verify
-the faster histogram loop, repeat the comparisons including Rattle,
+and eight jobs, plus a clean replay of the standalone archive. The
+four-byte loop now has a [traversal proof](vox/proofs/Traversal.antt).
+The [direct comparison](VOX_BENCHMARKS.md#four-byte-traversal-on-the-mac)
+showed 24% and 12% less time at eight domains with no extra tables.
+Complete the Linux comparison including Rattle,
 then [publish](FIRSTPAIR.md) the Guide and the Vermod comparison.
 Explore TypeSec's ordered disclosure decisions as a subsequent client.
 

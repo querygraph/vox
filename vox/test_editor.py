@@ -44,9 +44,9 @@ class Diagnostics(unittest.TestCase):
     def test_different_failures(self):
         source = editor.HISTOGRAM.source
         text = source.read_text()
-        _, issue = editor.diagnose(source, text=text.replace("hi - 1", "hi"))
+        _, issue = editor.diagnose(source, text=text.replace("add (i + 3)", "add (i + 4)"))
         self.assertEqual(issue.category, "unsupported")
-        self.assertIn("visitBytes", issue.message)
+        self.assertIn("visitFour", issue.message)
         _, syntax = editor.diagnose(source, text="let broken =")
         self.assertEqual(syntax.category, "typing")
         self.assertNotIn("inputs", syntax.detail)

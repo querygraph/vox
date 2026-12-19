@@ -62,15 +62,28 @@ let count schedule =
                call ">" [var "hi";call "String.length" [var "input"]]]] in
   let increment =
     let value = call "Array.unsafe_get" [var "bins";var "key"] in
+    fn [bind "index"] @@
     define "key" (event "readByte" (call "Char.code"
       [call "String.unsafe_get" [var "input";var "index"]])) @@
     event "incBin" (call "Array.unsafe_set" [var "bins";var "key";call "+" [value;int 1]]) in
+  let scan =
+    let offset = function
+      | 0 -> var "cursor"
+      | n -> call "+" [var "cursor";int n] in
+    let step n =
+      let visit k = invoke "add" [offset k] in
+      seq (List.init n visit @ [invoke "scan" [offset n]]) in
+    fn [bind "cursor"] @@
+    branch (event "groupFits" (call ">=" [call "-" [var "hi";var "cursor"];int 4]))
+      (event "visitFour" (step 4))
+      (Some (event "visitTail" (guard (call "<" [var "cursor";var "hi"]) (step 1)))) in
   let partial =
     fn [bind "lo";bind "hi"] @@
     before (event "checkRange" (guard outside (call "invalid_arg" [string]))) @@
     define "bins" (event "zeroPrivate" zeros) @@
-    seq [event "visitBytes" (guard (call "<" [var "lo";var "hi"])
-           (for_ "index" (var "lo") (call "-" [var "hi";int 1]) increment));
+    define "add" increment @@
+    recursive "scan" scan @@
+    seq [event "beginScan" (invoke "scan" [var "lo"]);
          event "handOff" (var "bins")] in
   let reduce = fn [bind "bins"] @@
     event "eachKey" (for_ "key" (int 0) (int 255) @@
