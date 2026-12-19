@@ -1,4 +1,5 @@
 """Capture one isolated release build. Native annotations are Dune side outputs."""
+import argparse
 import hashlib
 import json
 import os
@@ -90,6 +91,9 @@ def edit(root, before, after):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model", action="store_true")
+    args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     snapshot = inputs()
     with tempfile.TemporaryDirectory() as directory:
@@ -112,6 +116,10 @@ def main():
         data["inputs"] = {str(p): digest(b) for p, b in snapshot.items()}
         data["buildId"] = identity(data)
 
+        if args.model:
+            import model
+            comparison = model.compare(data, root / "_build/default/verified_oxcaml/probe.exe")
+
         old = root / "old.cmt"
         shutil.copyfile(cmt, old)
         edit(root, "1 + (n-1)", "2 + (n-1)")
@@ -132,6 +140,9 @@ def main():
         data["tests"] = dict(stale=stale, shadow=shadow, editedId=changed["programId"])
         data["measurements"] = samples
         publish(OUT / "capture.json", data)
+        if args.model:
+            publish(OUT / "model.json", comparison)
+            print(comparison["calls"], "compiled calls agree with model and specification")
         for d in data["definitions"]:
             print(d["name"], d["uid"], d["layout"], d["span"])
         print(data["probe"], samples, OUT / "capture.json")

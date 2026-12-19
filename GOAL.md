@@ -10,9 +10,9 @@ initializer and use its contract to verify the streaming reader.
 
 **Next milestone · V1.** `make vox-capture` passed on 2026-12-18 with
 OxCaml 5.4.0+ox. It reads the native annotations, tests the linked code
-and rejects a shadowed primitive and stale annotation. Decode that
-program independently, compare with compiled calls and prove the valid
-input contracts with AnTT and Lean. Capture alone gives no proof.
+and rejects a shadowed primitive and stale annotation. `make vox-model` passed
+12,552 compiled comparisons including the array and integer limits.
+Next prove the valid input contracts with AnTT and Lean. Capture alone gives no proof.
 
 **Continuing LeanOx goal.** Implement all of Lean in OxCaml, close to
 slean on one thread and faster on many. Preserve Lean interoperability,

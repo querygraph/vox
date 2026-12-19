@@ -322,7 +322,7 @@ snapshot boundary and measurement definitions.
 
 ### V1 · Check one implementation twice
 
-- [ ] `make vox-model` encodes just the V0 fragment. Decode it independently
+- [x] `make vox-model` encodes just the V0 fragment. Decode it independently
   in tests. Compare evaluation with compiled calls over small exhaustive
   domains, boundary values through `Sys.max_array_length`, very large
   grains and first, middle and last valid chunks. Never allocate an array

@@ -50,6 +50,14 @@ include linking and are diagnostics, not a performance comparison.
 The report identifies the build inputs and artifacts. It does not
 certify object code or authorize reuse after an edit.
 
+[The model](verified_oxcaml/model.py) independently checks arities,
+operand types and binder scope in the captured tree. The exceptional
+guard becomes a requirement that its condition be false. The evaluator
+checks the nonnegative fragment at each operation. It compares the
+result with the linked native probe and with the mathematical count and
+endpoints computed using unbounded integers. No boundary-sized arrays
+are allocated.
+
 ## Parallelism
 
 1. Native lexing identifies commands. Parsing uses a bounded set of domains. A syntactic dependency walk assigns each command a rank above every earlier declaration it references. Shadowed names can impose unnecessary ordering. Each layer elaborates against an immutable environment, then the coordinator publishes the new declarations. Each command has a disjoint sequence of term ids. The checker still enforces source visibility.

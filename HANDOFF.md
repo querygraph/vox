@@ -1,6 +1,14 @@
 # LeanOx development handoff
 
-## Resume · 2026-12-18 · V0 complete
+## Resume · 2026-12-18 · V1 model
+
+After abf8644, `make vox-model` passed 12,552 calls. The fresh model
+and capture share a build identity under _build/verified_oxcaml/
+(model.log, model.json and capture.json). No proof verdict yet. Next
+generate prover inputs from the model and check both contracts. Linux
+AnTT build session 52590 is still compiling. Paths below.
+
+## Checkpoint · 2026-12-18 · V0 complete
 
 `make vox-capture` passed. See `_build/verified_oxcaml/capture.json`.
 One loaded run took 11.78 s clean and 5.55 s after a literal edit,
