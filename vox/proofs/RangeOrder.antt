@@ -1,0 +1,60 @@
+from std.List use length
+
+-- A contiguous slice of this list denotes a range of callback
+-- outcomes. Values and failures both keep their original positions.
+mod _ {A E : Type 0} (f : ℕ → Outcome (Option A) E) (n k : ℕ) where
+  abbrev allRows : List (Outcome (Option A) E)
+  allRows = tabulate f zero n
+
+  abbrev expectedIds : Option (Outcome (List A) E)
+  expectedIds = gather_ids k (some (sequential f zero n))
+
+  range_order : (out : Option (Outcome (List (List (Option A))) E)) →
+    MapRanges allRows (runPart k) out →
+    SelectionCode selectionBody × (readParts k out ≡ expectedIds)
+  range_order out law =
+    (selection_code, bounded_ranges k k allRows out (le_refl k) law
+      ∙ ap (λ r. gather_ids k (some r)) (ordered f zero n))
+
+  mod _ (g : ℕ) where
+    abbrev inlineParts : Option (Outcome (List (List (Option A))) E)
+    inlineParts = some (sequential (callback allRows g (runPart k)) zero (chunks (length allRows) g))
+
+    inline_order : zero < g → readParts k inlineParts ≡ expectedIds
+    inline_order pos = (range_order inlineParts (inline_ranges allRows g (runPart k) pos)).1
+
+    mod _ (phases : ℕ → Phase) where
+      abbrev rangeParts : Option (Outcome (List (List (Option A))) E)
+      rangeParts = observed allRows g (runPart k) phases
+
+      fresh_order : (p ticket : ℕ) → zero < g → zero < p →
+        Joined (chunks (length allRows) g) one p ticket phases → readParts k rangeParts ≡ expectedIds
+      fresh_order p ticket pos workers finished =
+        let law = (fresh_ranges allRows g (runPart k) phases p ticket pos workers finished).1 in
+        (range_order rangeParts law).1
+
+      pooled_order : (extra ticket d : ℕ) → zero < g → Reports extra zero d →
+        ((i : ℕ) → i < chunks (length allRows) g →
+          Trace (chunks (chunks (length allRows) g) one) (i / one) (suc extra) ticket (suc d) (phases i)) →
+        readParts k rangeParts ≡ expectedIds
+      pooled_order extra ticket d pos receipts traces =
+        let law = (pooled_ranges allRows g (runPart k) phases extra ticket d pos receipts traces).1 in
+        (range_order rangeParts law).1
+
+-- The guard chooses an implementation. Whichever guard fired, the
+-- input to a worker must still come from the scheduler contract.
+-- A flat initializer is represented by its result after publication.
+mod _ {A E : Type 0} (f : ℕ → Outcome (Option A) E) (n k : ℕ) where
+  data Selected : Option (Outcome (List A) E) → Type 0 where
+    singleUse : Selected (some (runList k (tabulate f zero n) []))
+    onePerRange : (r : Outcome (List (Option A)) E) → r ≡ sequential f zero n →
+      Selected (readParts k (some (onValue (λ xs. xs ∷ []) r)))
+    manyPerRange : (parts : Option (Outcome (List (List (Option A))) E)) →
+      MapRanges (tabulate f zero n) (runPart k) parts → Selected (readParts k parts)
+
+  selection_result : (out : Option (Outcome (List A) E)) →
+    Selected out → out ≡ gather_ids k (some (sequential f zero n))
+  selection_result _ singleUse = (inline_sink f n k).1
+  selection_result _ (onePerRange r same) =
+    direct_part k r ∙ ap (λ t. gather_ids k (some t)) same
+  selection_result _ (manyPerRange parts law) = (range_order f n k parts law).1

@@ -57,7 +57,16 @@ For a total deterministic callback, this holds for every limit and
 every insertion of suppressed rows that preserves existing decisions.
 If a callback raises, the initializer's failure rule applies.
 
-Run `./vox explain search_hidden` for the precise statement. See the
+Each worker keeps at most `min limit width` decisions in a private
+buffer for an interval of `width` rows. The worker scans the rest
+even after the buffer fills, recording the first exception. The
+caller reads completed buffers in rank order. With one row per
+interval, the initializer already publishes each decision. With one
+available domain the same loop builds a list directly and reverses
+it once. `Parallel.capacity` is the scheduler's upper bound on
+participating domains.
+
+Run `./vox explain bounded_ranges` for the precise statement. See the
 [TypeSec example](https://github.com/querygraph/vox/tree/main/examples/typesec)
 for a disclosure policy that makes this order of operations matter.
 
@@ -117,11 +126,11 @@ ordered selection, negative cases and the proofs. The source tree links `paralle
 the single scheduler implementation. Use `make vox-package` at the Vox root to
 materialize it and bundle the verifier for a standalone installation. No LeanOx library is linked.
 
-This package checks 49 AnTT claims. The [Vox checkout](https://github.com/querygraph/vox)
+This package checks 68 AnTT claims. The [Vox checkout](https://github.com/querygraph/vox)
 also checks a [TypeSec search](https://github.com/querygraph/vox/tree/main/examples/typesec)
 that supplies a concrete decision function for `Ordered.filter_map`.
-Run `vox explain search_hidden` here for the collector's guarantee.
-Use `vox explain recall_hidden` at the Vox root for the policy-specific result.
+Run `vox explain packed_prefix` here for the collector's guarantee.
+Use `vox explain range_hidden` at the Vox root for the policy-specific result.
 
 Read [the assumptions](https://github.com/querygraph/vox/blob/main/ARCHITECTURE.md#aurox-histogram) before
 using the result. Verification covers the extracted operations on the

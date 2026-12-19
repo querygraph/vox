@@ -28,8 +28,8 @@ dispatcher test. The one-job replays used no extra worker.
 
 The compressed Aurox packages matched byte for byte across hosts.
 So did the compressed proof archives. The host-specific evidence
-IDs differ. Check the portable receipt fields, proof counts, source
-fingerprint and all paired results from this release with
+IDs differ. In a checkout of `v0.2.0`, check the portable receipt
+fields, proof counts, source fingerprint and paired results with
 `PYTHONPATH=vox:tools python3 -B benchmarks/verify_runtime.py`.
 
 To reproduce the archives from the release sources, set
@@ -45,8 +45,9 @@ TypeSec policy and a direct predicate on the same 131,072 rows.
 At eight jobs the table / predicate time ratio was 0.980 on mixed
 facts and 0.976 when every row reached clearance in the longer run.
 Both versions allocated about 3 MiB more per query than at one job.
-The next question is whether a different layout can avoid paying for
-an outcome at every position while preserving the first failure.
+[V6](VERIFIED_OXCAML.md#v6--bounded-ranges) tests a different layout
+that keeps only the earliest hits in each range and still reports
+the first failure.
 
 ## V5 histogram
 

@@ -58,27 +58,27 @@ let suppress reason r =
 
 exception Failed of int
 
-(* A test-only callback forces a later failure to be stored first.
-   With two workers, index 0 waits until the other worker has left
-   index 1 and started index 2. The actual recall callback is pure. *)
-let failures pool =
-  let parallel = Domain.recommended_domain_count () >= 2 &&
-    match Sys.getenv_opt "LEANOX_MAX_DOMAINS" with
-    | None -> true
-    | Some n -> int_of_string n >= 2 in
+(* Force the second range to publish its failure before the first
+   can raise. Starting the third interval witnesses publication.
+   Only this diagnostic callback coordinates with another worker. *)
+let failures pool ~grain ~limit =
+  let parallel = Aurox.Parallel.capacity >= 2 in
   let lock = Mutex.create () and ready = Condition.create () in
   let recorded = ref false in
-  let fail = function
-    | 0 ->
-        if parallel then Mutex.protect lock (fun () ->
-          while not !recorded do Condition.wait ready lock done);
-        raise (Failed 0)
-    | 1 -> raise (Failed 1)
-    | _ ->
-        Mutex.protect lock (fun () -> recorded := true; Condition.signal ready);
-        None in
-  match Aurox.Ordered.filter_map ~pool ~jobs:2 ~grain:1 ~limit:0 fail [: 0; 1; 2 :] with
-  | exception Failed 0 -> ()
+  let first = grain - 1 in
+  let fail i =
+    if i = first then begin
+      if parallel then Mutex.protect lock (fun () ->
+        while not !recorded do Condition.wait ready lock done);
+      raise (Failed i)
+    end;
+    if i = grain then raise (Failed i);
+    if i = 2 * grain then
+      Mutex.protect lock (fun () -> recorded := true; Condition.signal ready);
+    Some i in
+  let rows = Iarray.init (2 * grain + 1) Fun.id in
+  match Aurox.Ordered.filter_map ~pool ~jobs:2 ~grain ~limit fail rows with
+  | exception Failed i when i = first -> ()
   | _ -> failwith "failure order"
 
 let () =
@@ -92,7 +92,8 @@ let () =
   if premature witness <> [] || premature [: b; c :] <> ["B"] then failwith "bad witness";
   let batches = ref 0 and controls = ref 0 in
   Aurox.Parallel.with_pool (fun pool ->
-    failures pool;
+    failures pool ~grain:1 ~limit:0;
+    failures pool ~grain:4 ~limit:1;
     let duplicates = [: hidden; b; hidden; b; c :] in
     if search ~pool ~jobs:3 ~grain:1 ~limit:2 ~ceiling duplicates <> ["B";"B"] ||
        search ~pool ~jobs:3 ~grain:max_int ~limit:max_int ~ceiling duplicates

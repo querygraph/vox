@@ -3,22 +3,50 @@ from std.List use length, take, reverse, reverse-cons, append_assoc, append-nil
 data SelectOp : Type 0 where
   checkLimit : SelectOp
   rowCount : SelectOp
-  decideRows : SelectOp
   decideAt : SelectOp
   checkBudget : SelectOp
   finishIds : SelectOp
+  readPart : SelectOp
+  checkPart : SelectOp
+  nextPart : SelectOp
   readDecision : SelectOp
   passHidden : SelectOp
   takeVisible : SelectOp
   beginCollect : SelectOp
+  visitPart : SelectOp
+  tryRow : SelectOp
+  keepFirst : SelectOp
+  hasRoom : SelectOp
+  keepHit : SelectOp
+  advanceWrite : SelectOp
+  succeed : SelectOp
+  raiseFirst : SelectOp
+  singleDomain : SelectOp
+  emptyList : SelectOp
+  fillList : SelectOp
+  pushHit : SelectOp
+  returnList : SelectOp
+  onePerSlot : SelectOp
+  decideRows : SelectOp
+  readFlat : SelectOp
+  localBound : SelectOp
+  emptyPart : SelectOp
+  fillPart : SelectOp
+  returnPart : SelectOp
+  decideParts : SelectOp
+  readPartsArray : SelectOp
 
 abbrev selectionBody : List SelectOp
 selectionBody = @SELECTION@
 
 data SelectionCode : List SelectOp → Type 0 where
   orderedChoices : SelectionCode
-    (checkLimit ∷ rowCount ∷ decideRows ∷ decideAt ∷ checkBudget ∷ finishIds ∷
-     readDecision ∷ passHidden ∷ takeVisible ∷ beginCollect ∷ [])
+    (checkLimit ∷ rowCount ∷ decideAt ∷ checkBudget ∷ finishIds ∷
+     readPart ∷ checkPart ∷ nextPart ∷ readDecision ∷ passHidden ∷ takeVisible ∷ beginCollect ∷
+     visitPart ∷ tryRow ∷ keepFirst ∷ hasRoom ∷ keepHit ∷ advanceWrite ∷ succeed ∷ raiseFirst ∷
+     singleDomain ∷ emptyList ∷ fillList ∷ pushHit ∷ returnList ∷
+     onePerSlot ∷ decideRows ∷ readFlat ∷ localBound ∷ emptyPart ∷
+     fillPart ∷ returnPart ∷ decideParts ∷ readPartsArray ∷ [])
 
 selection_code : SelectionCode selectionBody
 selection_code = orderedChoices

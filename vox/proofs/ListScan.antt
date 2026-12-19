@@ -1,0 +1,57 @@
+from std.List use length, length-map, map, reverse
+
+-- The same visitor can prepend to a list. Only a successful visit
+-- reverses it. Even with no space left, later errors are observable.
+mod _ {A : Type 0} where
+  abbrev pushHits : ℕ → List (Option A) → List A → List A
+  pushHits k [] acc = acc
+  pushHits k (none ∷ xs) acc = pushHits k xs acc
+  pushHits zero (some x ∷ xs) acc = pushHits zero xs acc
+  pushHits (suc k) (some x ∷ xs) acc = pushHits k xs (x ∷ acc)
+
+mod _ {A E : Type 0} where
+  abbrev finishList : Option E → List A → Outcome (List A) E
+  finishList none acc = value (reverse acc)
+  finishList (some e) acc = raised e
+
+  abbrev runList : ℕ → List (Outcome (Option A) E) → List A → Outcome (List A) E
+  runList k xs acc = finishList (firstError none xs) (pushHits k (map asHit xs) acc)
+
+  list_scan : (k : ℕ) (xs : List (Outcome (Option A) E)) (acc : List A) →
+    runList k xs acc ≡ onValue (λ ys. collect k ys acc) (gather xs)
+  list_scan zero [] acc = refl
+  list_scan (suc k) [] acc = refl
+  list_scan k (raised e ∷ xs) acc =
+    ap (λ err. finishList err (pushHits k (map asHit xs) acc)) (first_kept e xs)
+  list_scan zero (value none ∷ xs) acc =
+    list_scan zero xs acc ∙ sym (on_cons (λ ys. collect zero ys acc) none (gather xs))
+  list_scan (suc k) (value none ∷ xs) acc =
+    list_scan (suc k) xs acc ∙ sym (on_cons (λ ys. collect (suc k) ys acc) none (gather xs))
+  list_scan zero (value (some x) ∷ xs) acc =
+    list_scan zero xs acc ∙ sym (on_cons (λ ys. collect zero ys acc) (some x) (gather xs))
+  list_scan (suc k) (value (some x) ∷ xs) acc =
+    list_scan k xs (x ∷ acc) ∙ sym (on_cons (λ ys. collect (suc k) ys acc) (some x) (gather xs))
+
+  list_result : (k : ℕ) (r : Outcome (List (Option A)) E) →
+    some (onValue (λ ys. collect k ys []) r) ≡ gather_ids k (some r)
+  list_result k (raised e) = refl
+  list_result k (value xs) = refl
+
+  -- The cells in Writes are a trace of calls to keep, with one
+  -- absent cell per unused place. The list case allocates no array.
+  -- Every call consumes a Some and advances the counter below k.
+  list_writes : (k : ℕ) (xs : List (Outcome (Option A) E)) →
+    let rows = map asHit xs in
+    Writes (length xs) k zero zero rows (packRows k rows)
+  list_writes k xs =
+    writes_pack (length xs) k zero zero k (map asHit xs)
+      (zero-add (length (map asHit xs)) ∙ length-map xs asHit) (zero-add k)
+
+  inline_sink : (f : ℕ → Outcome (Option A) E) (n k : ℕ) →
+    SelectionCode selectionBody × (some (runList k (tabulate f zero n) []) ≡
+      gather_ids k (some (sequential f zero n)))
+  inline_sink f n k =
+    (selection_code,
+     ap some (list_scan k (tabulate f zero n) [])
+     ∙ list_result k (gather (tabulate f zero n))
+     ∙ ap (λ r. gather_ids k (some r)) (ordered f zero n))

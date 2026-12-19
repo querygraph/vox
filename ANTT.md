@@ -1,6 +1,6 @@
 # AnTT and Lean in Vox
 
-## Decision for Vox 0.2.0
+## Decision for Vox
 
 Use AnTT for new Aurox proofs. Keep the stock Lean kernel for the
 independent arithmetic check and keep Lean as the source language for
@@ -24,6 +24,12 @@ ordered selection. The Lean replay checks three statements with its
 own axiom policy. Each kernel checks a specified proposition. Vox
 still relies on the translation of the native program and the stated
 runtime assumptions. See the [trust boundary](ARCHITECTURE.md#vox).
+
+The [bounded range implementation](vox/proofs/RangeOrder.antt)
+adds 21 AnTT claims to the full check. Its `selection_result` theorem
+relates three implementations to the original sequential observation,
+including failure. The updated library replays 68 claims by itself.
+Lean still checks the same arithmetic independently.
 
 ## Initial review
 

@@ -36,17 +36,33 @@ let direct ~pool ~jobs rows =
 
 let checked ~pool ~jobs rows = search ~pool ~jobs ~grain ~limit ~ceiling rows
 
+(* Compare libraries with the same callback. Printing a full answer
+   on every pass would mostly measure formatting, so compare every ID
+   to an independent list and report just the checked length. *)
+let paired mode jobs =
+  let facts, grain, limit = match String.split_on_char '-' mode with
+    | [facts; g; k] -> facts, int_of_string g, (if k = "all" then max_int else int_of_string k)
+    | _ -> invalid_arg "expected facts-grain-limit" in
+  let rows = candidates facts in
+  let expected = Oracle.reference ceiling limit rows in
+  let count = List.length expected in
+  Gc.full_major ();
+  fun pool ->
+    let ids = search ~pool ~jobs ~grain ~limit ~ceiling rows in
+    if ids <> expected then failwith "wrong ordered prefix";
+    Printf.printf "%d\n" count
+
 let workload side mode jobs =
-  let rows = candidates mode in
-  let query = match side with
-    | "predicate" -> direct
-    | "tables" -> checked
+  let run = match side with
+    | "paired" -> paired mode jobs
+    | "predicate" | "tables" ->
+        let rows = candidates mode in
+        let query = if side = "predicate" then direct else checked in
+        (fun pool -> List.iter print_endline (query ~pool ~jobs rows))
     | _ -> invalid_arg "recall variant" in
   fun runs ->
     Aurox.Parallel.with_pool (fun pool ->
-      for _ = 1 to runs do
-        List.iter print_endline (query ~pool ~jobs rows)
-      done)
+      for _ = 1 to runs do run pool done)
 
 let () =
   match Array.to_list Sys.argv with

@@ -523,14 +523,15 @@ vox-guide vox-typesec: vox-package
 vox-release: vox-guide
 	PYTHONPATH=vox opam exec --switch=$(SWITCH) -- python3 -B tools/vox_release.py -j $(JOBS)
 
-.PHONY: vox-bench vox-bench-apps vox-bench-recall vox-phases
+.PHONY: vox-bench vox-bench-apps vox-bench-recall vox-bench-ranges vox-phases
 VOX_RUNS ?= 16
 vox-phases:
 	PYTHONPATH=vox opam exec --switch=$(SWITCH) -- python3 -B benchmarks/histogram/measure.py \
 	  -j $(JOBS) --rounds $(ROUNDS) --runs $(VOX_RUNS)
 
-vox-bench-recall:
-	PYTHONPATH=vox:benchmarks opam exec --switch=$(SWITCH) -- python3 -B benchmarks/recall/measure.py \
+vox-bench-recall vox-bench-ranges:
+	PYTHONPATH=vox:benchmarks opam exec --switch=$(SWITCH) -- python3 -B \
+	  benchmarks/recall/$(if $(filter vox-bench-ranges,$@),ranges,measure).py \
 	  -j $(JOBS) --rounds $(ROUNDS) --runs $(VOX_RUNS)
 
 vox-bench vox-bench-apps:

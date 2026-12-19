@@ -554,9 +554,10 @@ The Dune package `aurox` installs the `Aurox` library and `vox` command.
 `vox explain histogram_ok` and replay the current project with
 `vox check -j 8`. The full project has a `dune build @vox` alias.
 The [standalone package](aurox/README.md) has `dune build @aurox`.
-A complete 0.2.0 check at the Vox root runs 81 AnTT claims and three
-Lean claims. The standalone package needs only AnTT for 49 claims.
-The 0.1.0 release checked 63 AnTT claims at the root and 46 in Aurox.
+The full V6 check runs 102 AnTT claims and three Lean claims.
+The standalone package needs only AnTT for 68 claims.
+Vox 0.2.0 checked 81 AnTT claims at the root and 49 in Aurox.
+The 0.1.0 release checked 63 at the root and 46 in Aurox.
 Use `vox verify` to check saved evidence for the current project.
 
 The [public interface](aurox/parallel.mli) exposes `init`, `chunks`,
@@ -593,11 +594,13 @@ Each decision returns a value or suppresses a row. The
 [proof](vox/proofs/Selection.antt) uses the array contract to gather the
 first visible results in order. Inserting suppressed decisions leaves
 the answer unchanged if existing decisions keep their values and order.
-The tests include 18,432 prefixes and thirteen changes to the native
-program that the inspector must reject.
+The 0.2.0 tests included 18,432 prefixes and thirteen changes to the
+native program that the inspector had to reject.
 
-The [selection proof](ARCHITECTURE.md#ordered-selection) assumes total
-decisions. V5 discharges that premise for the [TypeSec callback](examples/typesec/).
+The [insertion theorem](ARCHITECTURE.md#ordered-selection) assumes
+total decisions. V5 discharges that premise for the
+[TypeSec callback](examples/typesec/). V6 also checks the result of
+an arbitrary deterministic callback that can fail.
 Run `make vox-recall JOBS=8` to check the pinned tables and caller.
 With a sibling TypeSec clone, `make vox-typesec TYPESEC=../typesec`
 also matches the tables against upstream and links the installed package.
@@ -832,20 +835,20 @@ can scan once, provided the original arguments are valid.
 
 ### Acceptance tests
 
-- [ ] **Measure before changing the library.** Compare complete
+- [x] **Measure before changing the library.** Compare complete
   searches against the tagged implementation with identical inputs
   and worker lifetimes. Include one-row ranges, larger ranges,
   sparse and dense matches and an unrestricted limit. Measure
   allocations, peak memory, elapsed time and available instructions.
-- [ ] **Prove the reduction.** Show that limiting each range preserves
+- [x] **Prove the reduction.** Show that limiting each range preserves
   every global prefix up to the requested limit. Account for unused
   slots, partial final ranges, order and multiplicity. Include
   failures within and between ranges in the result type.
-- [ ] **Connect the loops to the proof.** Check the native bindings,
+- [x] **Connect the loops to the proof.** Check the native bindings,
   array accesses, callback, bounds and pool forwarding. Derive the
   result from the existing range and initializer contracts for
   inline, fresh and pooled calls. Carry it through TypeSec recall.
-- [ ] **Break it on purpose.** Test zero and maximum budgets, empty
+- [x] **Break it on purpose.** Test zero and maximum budgets, empty
   arrays, duplicates, delayed failures after the limit and recovery
   of the same pool. Reject wrong loop bounds, lost failures, changed
   budgets and a swapped range order in the verifier.
@@ -853,3 +856,40 @@ can scan once, provided the original arguments are valid.
   macOS and Linux at one and many jobs. Keep the 0.2.0 measurements
   reproducible. Publish the paired results with the source revisions
   and document any configurations that regress.
+
+### Reproduce the search
+
+Use a checkout with the history of the [0.2.0 tag](https://github.com/querygraph/vox/releases/tag/v0.2.0).
+Run the two benchmarks separately on an otherwise idle machine.
+
+```sh
+make vox-ordered JOBS=8
+make vox-recall JOBS=8
+aurox/vox explain selection_result
+aurox/vox explain range_hidden
+make vox-bench-ranges JOBS=8 ROUNDS=12 VOX_RUNS=16
+make vox-bench-recall JOBS=8 ROUNDS=12 VOX_RUNS=16
+```
+
+The [native loop](aurox/ordered.ml) takes the destination and its
+write operation separately. This avoids a small allocation in every
+range. On one domain the visitor builds the result list directly.
+Otherwise a single-row grain uses the initializer and larger grains
+use bounded private arrays. The caller still supplies a positive
+job count and grain. `Aurox.Parallel.capacity` reports the upper
+bound imposed by the machine and its configuration.
+
+The [ordered selection check](ARCHITECTURE.md#ordered-selection)
+replays 55 claims. The [TypeSec check](examples/typesec/) replays
+72 including those 55. `selection_result` derives the sequential
+observation for any of the three paths. `range_hidden` lets two
+searches make different choices. The typed inspector checks the
+visitor, both destinations and all collector steps. It rejects
+41 edits to the implementation. Native tests cover 18,432 prefixes
+and 90 combinations of pool, job count, grain and limit with
+competing errors and a subsequent successful call.
+
+The new proofs rely on the same translation and scheduling
+assumptions. The caller still supplies stable input and terminating
+callbacks. Memory exhaustion and observable callback side effects
+lie outside this contract.

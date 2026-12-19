@@ -1,6 +1,42 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Replay public 0.2.0 and set the bounded ranges milestone
+## Resume · 2026-12-19 · Prove bounded ordered search and keep the first failure
+
+V6 is ready for cross-host testing. Full inputs 290ff06d, evidence
+3ec3fc23, 102 AnTT claims without axioms and three Lean claims
+using the reviewed axiom policy. The shared visitor, typed checks,
+proofs, Guide, example and measurements are in this checkpoint.
+Passed make vox-typesec, vox-ordered, vox-recall, vox-check and
+vox-verify at eight jobs. See _build/verified_oxcaml/v6-gates3.log.
+The 14 negative equations, 16 evidence tests and 12 diagnostic
+tests passed. All 81 AnTT statements from v0.2.0 still occur.
+
+The first prototype skipped callbacks on a failure when asked
+for multiple jobs at capacity one. See v6-orders.log and
+v6-orders2.log. Giving one domain a single array fixed coverage
+but cost 1.22 times the original dense unrestricted time.
+See v6-mac-pairs.log and v6-first-macos-{ranges,policy}.json.
+A shared visitor and a list for one domain recovered that cost,
+v6-direct2.log and v6-visit-many.log. The partial setter still
+allocated six words per interval, v6-mac-pairs2.log and
+v6-second-macos-{ranges,policy}.json. An explicit destination
+eliminated this charge, v6-dest.log. The typed inspector found
+34 sites and rejected 41 edits. Four domain caps passed.
+
+The final Mac run has 780 library and 156 policy samples in
+v6-macos-{ranges,policy}.json. See v6-mac-pairs3.log, experiments
+ranges-bench-vhuqee6v and recall-bench-rxq11thm. At eight jobs and
+grain 512, limit eight, time ratios were 0.086 and 0.082 and
+allocations fell to 64.7 and 1056.7 KiB per call. At grain two
+the dense case used more peak memory despite lower allocations.
+The v0.2.0 checkout still verifies its recordings, v6-verify-v5.log.
+
+No benchmark process remains. Next run benchmarks/recall/retest.py
+with thin, noise and policy on those experiments. Repeat all five
+on the same Linux VM as V5, then run make vox-release JOBS=8 on
+both. Keep the previous tag unchanged. Use the existing rattle-build.
+
+## Checkpoint · 2026-12-19 · Replay public 0.2.0 and set the bounded ranges milestone
 
 GitHub latest v0.2.0 points at 3704fef7. The downloaded package
 and proof archive matched byte for byte after a fresh checkout

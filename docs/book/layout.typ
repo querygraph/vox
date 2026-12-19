@@ -80,7 +80,7 @@
   #v(55pt)
   #block(width:100%, fill:night, inset:(x:24pt, y:28pt))[
     #set text(font:sans,fill:white)
-    #sun(14pt) #h(5pt) #text(fill:gold)[#label("VERIFIED PARALLEL RECALL")]
+    #sun(14pt) #h(5pt) #text(fill:gold)[#label("BOUNDED RANGES")]
     #v(12pt)
     #text(size:39pt,weight:"bold")[$title$]
     #v(2pt)

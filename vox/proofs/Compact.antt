@@ -1,0 +1,127 @@
+from std.List use length, map, flatten, take
+
+-- The remaining capacity controls writes only. A callback can still
+-- raise when b is zero, so there is no early return in this scan.
+mod _ {A E : Type 0} where
+  abbrev scanPart : ℕ → List (Outcome (Option A) E) → Outcome (List (Option A)) E
+  scanPart b [] = value (emptyCells b)
+  scanPart b (raised e ∷ xs) = raised e
+  scanPart b (value none ∷ xs) = scanPart b xs
+  scanPart zero (value (some x) ∷ xs) = scanPart zero xs
+  scanPart (suc b) (value (some x) ∷ xs) = prepend (some x) (scanPart b xs)
+
+  -- Two projections of the same traversal. An exception contributes
+  -- no answer, and only the first exception fills the error cell.
+  abbrev asHit : Outcome (Option A) E → Option A
+  asHit (value x) = x
+  asHit (raised e) = none
+
+  abbrev firstError : Option E → List (Outcome (Option A) E) → Option E
+  firstError err [] = err
+  firstError err (value x ∷ xs) = firstError err xs
+  firstError none (raised e ∷ xs) = firstError (some e) xs
+  firstError (some d) (raised e ∷ xs) = firstError (some d) xs
+
+  abbrev reportPart : Option E → List (Option A) → Outcome (List (Option A)) E
+  reportPart none cells = value cells
+  reportPart (some e) cells = raised e
+
+  first_kept : (e : E) (xs : List (Outcome (Option A) E)) →
+    firstError (some e) xs ≡ some e
+  first_kept e [] = refl
+  first_kept e (value x ∷ xs) = first_kept e xs
+  first_kept e (raised d ∷ xs) = first_kept e xs
+
+  report_hit : (x : A) (err : Option E) (ys : List (Option A)) →
+    reportPart err (some x ∷ ys) ≡ prepend (some x) (reportPart err ys)
+  report_hit x none ys = refl
+  report_hit x (some e) ys = refl
+
+  eager_scan : (b : ℕ) (xs : List (Outcome (Option A) E)) →
+    reportPart (firstError none xs) (packRows b (map asHit xs)) ≡ scanPart b xs
+  eager_scan b [] = refl
+  eager_scan b (raised e ∷ xs) =
+    ap (λ err. reportPart err (packRows b (map asHit xs))) (first_kept e xs)
+  eager_scan b (value none ∷ xs) = eager_scan b xs
+  eager_scan zero (value (some x) ∷ xs) = eager_scan zero xs
+  eager_scan (suc b) (value (some x) ∷ xs) =
+    report_hit x (firstError none xs) (packRows b (map asHit xs))
+    ∙ ap (prepend (some x)) (eager_scan b xs)
+
+  abbrev runPart : ℕ → List (Outcome (Option A) E) → Outcome (List (Option A)) E
+  runPart k xs =
+    reportPart (firstError none xs) (packRows (min k (length xs)) (map asHit xs))
+
+  scan_part : (b : ℕ) (xs : List (Outcome (Option A) E)) →
+    scanPart b xs ≡ onValue (packRows b) (gather xs)
+  scan_part b [] = refl
+  scan_part b (raised e ∷ xs) = refl
+  scan_part b (value none ∷ xs) =
+    scan_part b xs ∙ sym (on_cons (packRows b) none (gather xs))
+  scan_part zero (value (some x) ∷ xs) =
+    scan_part zero xs ∙ sym (on_cons (packRows zero) (some x) (gather xs))
+  scan_part (suc b) (value (some x) ∷ xs) =
+    ap (prepend (some x)) (scan_part b xs)
+    ∙ pack_hit b x (gather xs)
+    ∙ sym (on_cons (packRows (suc b)) (some x) (gather xs))
+    where
+      pack_hit : (j : ℕ) (y : A) (r : Outcome (List (Option A)) E) →
+        prepend (some y) (onValue (packRows j) r) ≡
+        onValue (λ ys. some y ∷ packRows j ys) r
+      pack_hit j y (value ys) = refl
+      pack_hit j y (raised e) = refl
+
+  run_part : (k : ℕ) (xs : List (Outcome (Option A) E)) →
+    runPart k xs ≡ onValue (packed k) (gather xs)
+  run_part k xs =
+    eager_scan (min k (length xs)) xs ∙ scan_part (min k (length xs)) xs
+    ∙ same_width xs (λ n. packRows (min k n))
+
+  run_parts : (k : ℕ) (ps : List (List (Outcome (Option A) E))) →
+    gather (map (runPart k) ps) ≡ onValue (map (packed k)) (gather (map gather ps))
+  run_parts k [] = refl
+  run_parts k (xs ∷ ps) =
+    head_step (runPart k xs) (map (runPart k) ps)
+    ∙ ap (λ x. step x (gather (map (runPart k) ps))) (run_part k xs)
+    ∙ ap (step (onValue (packed k) (gather xs))) (run_parts k ps)
+    ∙ mapped_step (packed k) (gather xs) (gather (map gather ps))
+    ∙ ap (onValue (map (packed k))) (sym (head_step (gather xs) (map gather ps)))
+
+  abbrev readParts : ℕ → Option (Outcome (List (List (Option A))) E) → Option (Outcome (List A) E)
+  readParts j none = none
+  readParts j (some (raised e)) = some (raised e)
+  readParts j (some (value ps)) = some (value (collectParts j ps []))
+
+  read_flatten : (j : ℕ) (r : Outcome (List (List (Option A))) E) →
+    readParts j (some r) ≡ gather_ids j (some (onValue flatten r))
+  read_flatten j (raised e) = refl
+  read_flatten j (value ps) = ap (λ ids. some (value ids)) (collect_parts j ps [])
+
+  -- With one row per range the initializer already produces answers
+  -- in rank order. The outer container then has exactly one element.
+  direct_part : (j : ℕ) (r : Outcome (List (Option A)) E) →
+    readParts j (some (onValue (λ xs. xs ∷ []) r)) ≡ gather_ids j (some r)
+  unfolding flatten
+  direct_part j (raised e) = refl
+  direct_part j (value xs) =
+    ap (λ ids. some (value ids))
+      (collect_parts j (xs ∷ []) [] ∙ ap (λ ys. collect j ys []) (append-nil xs))
+
+  read_packed : (k j : ℕ) (r : Outcome (List (List (Option A))) E) → j ≤ k →
+    readParts j (some (onValue (map (packed k)) r)) ≡ readParts j (some r)
+  read_packed k j (raised e) bound = refl
+  read_packed k j (value ps) bound =
+    ap (λ ids. some (value ids))
+      (collect_parts j (map (packed k) ps) [] ∙ collect_ok j (flatten (map (packed k) ps)) []
+       ∙ packed_prefix k ps j bound
+       ∙ sym (collect_parts j ps [] ∙ collect_ok j (flatten ps) []))
+
+  bounded_ranges : (k j : ℕ) (xs : List (Outcome (Option A) E))
+    (out : Option (Outcome (List (List (Option A))) E)) →
+    j ≤ k → MapRanges xs (runPart k) out →
+    readParts j out ≡ gather_ids j (some (gather xs))
+  bounded_ranges k j xs out bound (ps,parts,observed) =
+    ap (readParts j) (observed ∙ ap some (run_parts k ps))
+    ∙ read_packed k j (gather (map gather ps)) bound
+    ∙ read_flatten j (gather (map gather ps))
+    ∙ ap (λ r. gather_ids j (some r)) (gather_ranges ps ∙ ap gather parts)

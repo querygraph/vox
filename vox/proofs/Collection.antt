@@ -1,0 +1,82 @@
+from std.List use length, length-map, reverse, flatten, append-nil, length-append
+from std.Nat use le-add_left, le-add_right, le-suc
+
+-- The native tail call has two cursors. The inner one visits cells
+-- in one part. At its end the outer one advances and resets the inner
+-- cursor. The residual budget and accumulator survive the transition.
+mod _ {A : Type 0} where
+  abbrev consumePart : ℕ → List (Option A) → List A → ℕ × List A
+  consumePart zero xs rev = (zero,rev)
+  consumePart (suc k) [] rev = (suc k,rev)
+  consumePart (suc k) (none ∷ xs) rev = consumePart (suc k) xs rev
+  consumePart (suc k) (some x ∷ xs) rev = consumePart k xs (x ∷ rev)
+
+  abbrev collectParts : ℕ → List (List (Option A)) → List A → List A
+  collectParts zero ps rev = reverse rev
+  collectParts (suc k) [] rev = reverse rev
+  collectParts (suc k) (p ∷ ps) rev =
+    let next = consumePart (suc k) p rev in collectParts next.0 ps next.1
+
+  consume_tail : (k : ℕ) (xs ys : List (Option A)) (rev : List A) →
+    collect (consumePart k xs rev).0 ys (consumePart k xs rev).1 ≡ collect k (xs ++ ys) rev
+  consume_tail zero xs ys rev = refl
+  consume_tail (suc k) [] ys rev = refl
+  consume_tail (suc k) (none ∷ xs) ys rev = consume_tail (suc k) xs ys rev
+  consume_tail (suc k) (some x ∷ xs) ys rev = consume_tail k xs ys (x ∷ rev)
+
+  collect_parts : (k : ℕ) (ps : List (List (Option A))) (rev : List A) →
+    collectParts k ps rev ≡ collect k (flatten ps) rev
+  unfolding flatten
+  collect_parts zero ps rev = refl
+  collect_parts (suc k) [] rev = refl
+  collect_parts (suc k) (p ∷ ps) rev =
+    let next = consumePart (suc k) p rev in
+    collect_parts next.0 ps next.1 ∙ consume_tail (suc k) p (flatten ps) rev
+
+  remaining : (k : ℕ) (xs : List (Option A)) (rev : List A) → (consumePart k xs rev).0 ≤ k
+  remaining zero xs rev = zero-le
+  remaining (suc k) [] rev = le_refl (suc k)
+  remaining (suc k) (none ∷ xs) rev = remaining (suc k) xs rev
+  remaining (suc k) (some x ∷ xs) rev = le_trans (remaining k xs (x ∷ rev)) (le-suc k)
+
+  abbrev PartsSafe : ℕ → ℕ → ℕ → ℕ → List (List (Option A)) → List A → Type 0
+  PartsSafe m n i zero ps rev = i ≤ n
+  PartsSafe m n i (suc k) [] rev = i ≡ n
+  PartsSafe m n i (suc k) (p ∷ ps) rev =
+    let next = consumePart (suc k) p rev in
+    (i < n) × (suc i ≤ m) × GatherSafe m (length p) zero (suc k) p ×
+    PartsSafe m n (suc i) next.0 ps next.1
+
+  parts_safe : (m n i k : ℕ) (ps : List (List (Option A))) (rev : List A) →
+    i + length ps ≡ n → n ≤ m → k ≤ m → length (flatten ps) ≤ m → PartsSafe m n i k ps rev
+  unfolding flatten
+  parts_safe m n i zero ps rev rows nm km cells =
+    le_trans (le-add_right i (length ps)) (le_of_eq rows)
+  parts_safe m n i (suc k) [] rev rows nm km cells = rows
+  parts_safe m n i (suc k) (p ∷ ps) rev rows nm km cells =
+    let next = consumePart (suc k) p rev in
+    let advance = suc-add i (length ps) ∙ rows in
+    let live = le_trans (le-add_right (suc i) (length ps)) (le_of_eq advance) in
+    let both = le_trans (le_of_eq (sym (length-append p (flatten ps)))) cells in
+    let here = le_trans (le-add_right (length p) (length (flatten ps))) both in
+    let tail = le_trans (le-add_left (length (flatten ps)) (length p)) both in
+    (live, le_trans live nm, collect_safe m (length p) zero (suc k) p (zero-add (length p)) here km,
+     parts_safe m n (suc i) next.0 ps next.1 advance nm (le_trans (remaining (suc k) p rev) km) tail)
+
+  packed_bound : (k : ℕ) (ps : List (List (Option A))) →
+    length (flatten (map (packed k) ps)) ≤ length (flatten ps)
+  unfolding flatten
+  packed_bound k [] = zero-le
+  packed_bound k (p ∷ ps) =
+    let size = le_trans (le_of_eq (pack_size (min k (length p)) p)) (min-le_right k (length p)) in
+    le_trans (le_of_eq (length-append (packed k p) (flatten (map (packed k) ps))))
+      (le_trans (add-le-add size (packed_bound k ps)) (le_of_eq (sym (length-append p (flatten ps)))))
+
+  packed_safe : (m k : ℕ) (ps : List (List (Option A))) →
+    length ps ≤ m → k ≤ m → length (flatten ps) ≤ m →
+    PartsSafe m (length (map (packed k) ps)) zero k (map (packed k) ps) []
+  packed_safe m k ps count km cells =
+    let width = length (map (packed k) ps) in
+    let fits = le_trans (le_of_eq (length-map ps (packed k))) count in
+    parts_safe m width zero k (map (packed k) ps) [] (zero-add width) fits km
+      (le_trans (packed_bound k ps) cells)

@@ -70,6 +70,8 @@ a new algorithm requires a translation and a reviewed proof.
 | `vox explain count` | Show the histogram contract, allowed effects and proof names |
 | `vox explain histogram_ok` | Show the exact reviewed kernel type |
 | `vox explain search_hidden` | Inspect the effect of inserting suppressed rows |
+| `vox explain selection_result` | Compare the list, direct slots and bounded ranges with the sequential result |
+| `vox explain range_hidden` | Check which changes to the TypeSec input preserve the visible prefix |
 | `vox diagnose lib/parallel.ml` | Retype a source file and report the first failed obligation |
 | `vox lsp` | Serve editor diagnostics on standard input and output |
 | `vox check -j 8` | Build, test and replay from scratch, then publish evidence |
@@ -116,7 +118,7 @@ not accept arbitrary OCaml sources or arbitrary proof sidecars.
 | `Parallel.init` and the scoped pool | Reentrant or concurrent submissions, escaped pool handles, asynchronous cancellation |
 | A string source and ordered record consumption | Channel I/O, correctness of the decoder and observable callback interference |
 | Two implementations of `Scheduler.S` and the histogram functor | Arbitrary new schedulers, coercions or effectful range callbacks |
-| [Ordered selection](../ARCHITECTURE.md#ordered-selection) under insertion of suppressed decisions | Observable callback effects or a ranking that changes between runs |
+| [Ordered selection](../ARCHITECTURE.md#ordered-selection) with private range buffers, preserved duplicates and least-index failure | Observable callback effects or a ranking that changes between runs |
 | [TypeSec recall](../ARCHITECTURE.md#typesec-recall) in the full Vox project, from the 52 match arms to the first permitted IDs | Truth of the facts, clearance authority, index, ranking, logs and timing |
 
 A different implementation can typecheck and still be outside the

@@ -8,11 +8,14 @@ plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
 **Active milestone · [V6, Bounded ranges](VERIFIED_OXCAML.md#v6--bounded-ranges).**
-At eight jobs the 0.2.0 collector allocates an extra 3 MiB per
-131,072 rows. Keep the first few answers of each range. A full
-buffer must still let a later failure reach the caller. Compare
-against the tag on sparse and dense results, including single-row
-ranges, before adopting the change. Keep the public interfaces stable.
+Four of five checks passed on macOS. The [visitor](aurox/ordered.ml)
+retains the earliest hits and the first failure. Existing callers
+keep their interface. `Aurox.Parallel.capacity` exposes the scheduler's
+domain cap. The full check passed 102 AnTT and three Lean claims.
+All 81 prior AnTT statements remain. The inspector rejects 41 edits
+to the collector. The [Guide example](examples/vox/prefix.ml) checks
+all three paths after a failure. Next verify the portable release
+and [comparisons](benchmarks/recall/) on macOS and Linux.
 
 **[V5, Verified Parallel Recall](VERIFIED_OXCAML.md#v5--verified-parallel-recall) · [Vox 0.2.0](https://github.com/querygraph/vox/releases/tag/v0.2.0).**
 All 27 acceptance items through V5 passed. Vox now checks the

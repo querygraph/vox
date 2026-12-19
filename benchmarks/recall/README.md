@@ -1,4 +1,69 @@
-# What does the policy cost?
+# Ordered search over 131,072 rows
+
+## Compare the two collectors
+
+The question for V6 is how much of the input needs to survive
+until the workers finish. [Vox 0.2.0](https://github.com/querygraph/vox/releases/tag/v0.2.0)
+allocates a slot and an outcome per candidate. [The current collector](../../aurox/ordered.ml)
+keeps at most the first *k* hits in each range for a request of *k*.
+A full range can still report a later error.
+
+[The comparison](ranges.py) uses Git to read the release library
+at `3704fef7d892e11decccb1a165d019f9a7040caa`. It builds the same
+[driver](driver.ml) and the same TypeSec callback twice with OxCaml
+and Dune in release mode. The ranking, independent answer and a
+major collection precede the timer. One process creates a pool,
+searches sixteen times, compares **every ID** with the reference
+on each pass, prints the checked length and closes the pool.
+Peak memory and instructions cover the whole process. Memprof
+runs in a separate process for one query.
+
+| Grain | Limit | Purpose |
+| ---: | ---: | --- |
+| 1 | 8 | One initializer slot per row on multiple domains |
+| 2 | 8 | Smallest case that shares a slot across rows |
+| 512 | 8 | 256 ranges and at most 2,048 stored hits |
+| 513 | 0 | A short final range and no results to keep |
+| 512 | `max_int` | Return all 2,048 or 65,536 matches |
+
+The two rankings are described below. One domain builds a list
+directly at every grain. An arbitrary callback can fail. [The
+separate tests](../../aurox/ordered_test.ml) count calls even after
+the first failure, check which one wins and reuse the pool.
+
+### Run the experiments
+
+Use an ordinary Git clone that contains the reference commit, the
+[development switch](../../GUIDE.md#build-and-run-vox) and
+`/usr/bin/time`. Run each command at the Vox root. Keep the machines
+free of other benchmarks and builds.
+
+```sh
+make vox-bench-ranges JOBS=8 ROUNDS=12 VOX_RUNS=16
+make vox-bench-recall JOBS=8 ROUNDS=12 VOX_RUNS=16
+```
+
+The first compares libraries and the second compares callbacks in
+the current library. Each prints an `Experiment` directory. Set
+`ranges` and `policy` to those two paths respectively. Use the
+original executables for the following controls.
+
+```sh
+export PYTHONPATH=vox:benchmarks
+python3 -B benchmarks/recall/retest.py thin "$ranges"
+python3 -B benchmarks/recall/retest.py noise "$ranges"
+python3 -B benchmarks/recall/retest.py policy "$policy"
+```
+
+The first repeats grains one and two for 24 pairs. The second uses
+the same bounded executable on both sides at grain one. The third
+lengthens each policy trial to 64 searches. Each report includes
+a digest of the original, the executable hashes, all samples and
+a fresh calculation of the paired statistics. One warmup pair
+per case is excluded. Order alternates in every subsequent round.
+
+## What does the policy cost?
+
 
 One executable runs the [pinned TypeSec policy](../../examples/typesec/verified.ml)
 and a [direct predicate](../../examples/typesec/test_recall.ml).
@@ -23,7 +88,7 @@ first pair from the statistics. The timer starts after creating
 the input. It includes starting and closing the pool, making all
 decisions, gathering the prefix and printing eight IDs per search.
 
-## Results on the development Mac
+### Vox 0.2.0 on the development Mac
 
 Each timing column shows minimum / median milliseconds for all sixteen
 queries. Time and Ins. give the median table / predicate ratio of
@@ -60,13 +125,13 @@ count. Going from one to eight jobs added about 3 MiB per query,
 even when very few rows passed. [Parallel.init](../../lib/parallel.ml)
 stores an outcome for every input before building the result array.
 At 131,072 rows, a word per slot plus a two-word outcome is 3 MiB
-on this machine. The collector needs only eight answers. A different
-layout for ordered selection needs its own test to see whether
-reducing these allocations would also improve elapsed time.
+on this machine. The collector needs only eight answers. The V6
+comparison above tests what happens when we change that layout.
 
-## Reproduce
+### Reproduce the Vox 0.2.0 measurements
 
-The [harness](measure.py) builds a private Dune project. It uses
+Use a separate checkout of [the tag](https://github.com/querygraph/vox/tree/v0.2.0).
+Its [harness](https://github.com/querygraph/vox/blob/v0.2.0/benchmarks/recall/measure.py) builds a private Dune project. It uses
 the predicate and list oracle from the actual test and the timing
 and Memprof functions from [the native driver](../../vox/bench/native.ml).
 The two commands in one run use the same executable. The report

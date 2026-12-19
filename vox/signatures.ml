@@ -58,11 +58,12 @@ let parallel s =
     | Tsig_attribute {attr_name={txt="ocaml.text";_};_} -> false
     | _ -> true) s.sig_items in
   match public with
-  | [decl;with_pool;init;chunks;range] ->
+  | [decl;capacity;with_pool;init;chunks;range] ->
       let pool = match decl.sig_desc with
         | Tsig_type (_, [{typ_id;typ_name={txt="pool";_};typ_params=[];typ_manifest=None;
                          typ_kind=Ttype_abstract;typ_cstrs=[];_}]) -> Atom (Path.Pident typ_id)
         | _ -> fail decl.sig_loc "expected an abstract pool" in
+      value "capacity" int capacity;
       value "with_pool" ((pool @-> Element) @-> Element) with_pool;
       value "init" (Arrow (Optional "pool",pool,config ((int @-> Element) @-> Iarray Element))) init;
       value "chunks" (grain (int @-> int)) chunks;

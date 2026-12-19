@@ -141,6 +141,12 @@ single edit, moving pool lifetime around the unchanged count loop.
 The [recall benchmark](benchmarks/recall/) compares callbacks in a
 single native executable. Its two variants share the same scheduler,
 ranked data, pool lifetime and limit.
+The [range comparison](benchmarks/recall/ranges.py) instead fixes
+the TypeSec callback and compiles the same driver twice. The control
+uses the public 0.2.0 library. The second build uses this checkout.
+Every query compares the entire list with the independent predicate.
+The timer includes that comparison and the printed count. It excludes
+construction of the ranking and reference list.
 These checks establish consistency of the recordings. They cannot
 authenticate a machine or attest to how a sample was taken.
 
@@ -469,30 +475,46 @@ and runtime remain trusted. File I/O and the CLI are outside the claim.
 
 ### Ordered selection
 
-[`Ordered.filter_map`](aurox/ordered.ml) turns a frozen candidate array
-into an ordered list of at most `limit` results. A single call to
-`Parallel.init` computes an option at each index. The collector scans
-the published array until the limit or the end. A suppressed value
-advances only the cursor. A visible value also consumes one unit of
-the remaining limit. The list is reversed once at the end. Decisions
-take space proportional to the input even when the limit is zero.
-This eager evaluation preserves the initializer's least-index failure
-rule for callbacks that raise.
+[`Ordered.filter_map`](aurox/ordered.ml) returns a prefix of the
+visible results in input order. Let a range contain `w` rows and
+the caller request `k` answers. Anything past the first `k` hits
+in this range already has `k` predecessors. Its value cannot enter
+the global prefix. Its evaluation can still raise an exception.
 
-The [inspector](vox/selection.ml) checks the typed bindings, argument
-order, option cases, recursion and final reversal. The
-[AnTT model](vox/proofs/Selection.antt) records the protocol.
-`collect_safe` bounds the cursor and the decrement, and `collect_ok`
-relates the reverse accumulator to a prefix of all visible values.
-`prefix_ok` uses the initializer's sequential observation. For two
-such observations, `search_hidden` gives equal answers at every limit
-if the second decision sequence comes from inserting `None` values
-into the first. The two runs can use different scheduling policies.
+With several domains and a grain of one, the initializer publishes
+one decision per slot. For wider ranges the scheduler publishes one
+buffer of `min k w` cells per range. A worker writes successive hits
+to its private buffer. Unused cells stay empty. Every callback runs,
+even for zero capacity. A separate cell records the first exception.
+The worker raises it after finishing its range, and the initializer
+selects the first failed range in rank order. With one available
+domain the same visitor prepends the first hits to a list, reversing
+it once on success. The single-domain test uses `Parallel.capacity`,
+the same runtime limit the scheduler uses. Invalid grains and job
+counts still reach the scheduler's checks.
 
-These results assume a total deterministic callback, immutable inputs,
-positive grain and job count, a nonnegative limit and the scheduler's
-resource assumptions. The translation, option and array operations and
-`List.rev` remain trusted.
+The collector treats a flat result as one immutable part. On the
+other path the buffers are mutable only during their private scan.
+The [typed inspector](vox/selection.ml) checks the two permitted
+length and read primitives, their arguments and every transition
+including the failure handler. It also checks the resolved scheduler
+and pool, capacity, bounds, cursors, budget and final reversal.
+
+| Obligation | AnTT argument |
+| --- | --- |
+| Preserve duplicates and the tail after a sparse range | [Packing](vox/proofs/Packing.antt) proves that every prefix up to the limit is unchanged, even when a part has fewer than the requested number of hits. |
+| Keep the write cursor inside its array | [Writes](vox/proofs/Writes.antt) derives the size and each legal transition from the original input slice. |
+| Supply a present hit to every list insertion | [ListScan](vox/proofs/ListScan.antt) reuses the write trace and proves the list visitor agrees with the original collector even after an exception. |
+| Read only published cells in rank order | [Collection](vox/proofs/Collection.antt) relates the two cursors to [the flat specification](vox/proofs/Selection.antt) and bounds the total number of cells by the input length. |
+| Report the least error even with a full buffer | [Outcomes](vox/proofs/Outcomes.antt) composes first failures across concatenated ranges. [Compact](vox/proofs/Compact.antt) proves the eager scan has the sequential observation. |
+| Run with or without worker reuse | [RangeOrder](vox/proofs/RangeOrder.antt) specializes [the scheduler proofs](vox/proofs/Adapters.antt) to the bounded scan. `selection_result` covers that case, direct slots and the list. |
+
+These results assume a terminating deterministic callback, immutable
+inputs, no observable side effects, positive grain and job count, a
+nonnegative limit and the scheduler's resource assumptions. The typed
+translation, standard option and array operations and `List.rev` remain
+trusted. Completion times, backtraces and memory exhaustion are outside
+the observation.
 
 ### TypeSec recall
 
@@ -533,7 +555,11 @@ traces to obtain the same observation. `InsertDenied` keeps every
 old row in order and permits insertion only when the independent
 predicate is false. `insertion_ok` turns that relation into
 `InsertHidden`, so `recall_hidden` gives equality of every returned
-prefix including duplicates.
+prefix including duplicates. [RecallRanges](vox/proofs/RecallRanges.antt)
+connects that same fact to the bounded collector. `range_recall`
+returns the specified prefix. `range_hidden` permits different
+partitions and different execution paths before and after inserting
+denied rows.
 
 The trusted translation relates the checked shapes to the model.
 The ranked snapshot, truth of the facts and authority of the caller's

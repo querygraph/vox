@@ -49,9 +49,12 @@ three answers. A sequential list operation gives the specification.
 A single-domain search on just the visible rows gives the control.
 Searches on all rows use one, two or eight requested domains and three
 grains. The test also runs the broken order of operations on A, B and C.
-At two or more available domains, a test callback forces index 1 to
-fail before index 0. Index 0's error wins. The same pool then returns
-both occurrences of B on a search with duplicate IDs.
+With at least two available domains, a diagnostic callback makes a
+later failure arrive first. At grain one and a zero limit, index 1
+fails before 0. At grain four and limit one, index 4 fails before 3.
+The first range has already filled its buffer. In both tests the
+lower index wins. The same pool then returns both occurrences of B
+on a search with duplicate IDs.
 
 ## Replay the proof
 
@@ -64,6 +67,7 @@ aurox/vox explain TypeSec.Verified.disclosure
 aurox/vox explain decision_iff
 aurox/vox explain Recall.search
 aurox/vox explain recall_hidden
+aurox/vox explain range_hidden
 ```
 
 1. [Policy](../../vox/proofs/Policy.antt) checks the answers extracted
@@ -77,6 +81,11 @@ aurox/vox explain recall_hidden
    contracts to return the first permitted IDs, preserving order
    and duplicates, inline and with fresh or pooled workers.
    Inserting any number of denied rows leaves every prefix unchanged.
+4. [RecallRanges](../../vox/proofs/RecallRanges.antt) carries the
+   result through the bounded implementation. The two searches may
+   use different paths, from one domain building a list to several
+   workers publishing compact buffers. See the [example with two
+   failures](../../GUIDE.md#when-a-full-answer-can-still-fail).
 
 Try a broken search policy without editing the file.
 

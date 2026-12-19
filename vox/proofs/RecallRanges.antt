@@ -1,0 +1,24 @@
+from std.List use List
+
+-- The client can use any of the three implementations. Even the two
+-- sides of an insertion can run on different machines, with different
+-- capacities, worker lifetimes and partitions.
+mod _ {A E : Type 0} where
+  range_recall : (c : Clearance) (rows : ℕ → Candidate A) (m n k : ℕ)
+    (out : Option (Outcome (List A) E)) →
+    n ≤ m → k ≤ m → Selected (callbackAt c rows) n k out →
+    out ≡ some (value (wanted c rows n k))
+  range_recall c rows m n k out nm km law =
+    selection_result (callbackAt c rows) n k out law
+    ∙ inline_recall c rows m n k nm km
+
+  range_hidden : (c : Clearance) (k n m : ℕ) (f g : ℕ → Candidate A)
+    (left right : Option (Outcome (List A) E)) →
+    Selected (callbackAt c f) n k left → Selected (callbackAt c g) m k right →
+    InsertDenied c (ranked f zero n) (ranked g zero m) →
+    left ≡ right
+  range_hidden c k n m f g left right a b edits =
+    selection_result (callbackAt c f) n k left a
+    ∙ recall_hidden c k n m f g (some (sequential (callbackAt c f) zero n))
+          (some (sequential (callbackAt c g) zero m)) refl refl edits
+    ∙ sym (selection_result (callbackAt c g) m k right b)

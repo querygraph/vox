@@ -1,0 +1,70 @@
+from std.List use length, take, flatten, map
+from std.Nat use le-suc, min-le_left, not-suc-le-zero
+
+-- A worker owns a zero-filled buffer. The list here starts at its
+-- first unused cell. Advancing the write cursor places one Some in
+-- front of the remaining cells. None stays in every unwritten cell.
+mod _ {A : Type 0} where
+  abbrev emptyCells : ℕ → List (Option A)
+  emptyCells zero = []
+  emptyCells (suc n) = none ∷ emptyCells n
+
+  abbrev packRows : ℕ → List (Option A) → List (Option A)
+  packRows b [] = emptyCells b
+  packRows b (none ∷ xs) = packRows b xs
+  packRows zero (some x ∷ xs) = packRows zero xs
+  packRows (suc b) (some x ∷ xs) = some x ∷ packRows b xs
+
+  abbrev packed : ℕ → List (Option A) → List (Option A)
+  packed k xs = packRows (min k (length xs)) xs
+
+  empty_end : (b : ℕ) (ys : List (Option A)) →
+    visible (emptyCells b ++ ys) ≡ visible ys
+  empty_end zero ys = refl
+  empty_end (suc b) ys = empty_end b ys
+
+  -- Preserve the tail when a part has fewer than j hits. Counting
+  -- only the answers of that part would lose this information.
+  local_prefix : (j b : ℕ) (xs ys : List (Option A)) →
+    min j (length xs) ≤ b →
+    take j (visible (packRows b xs ++ ys)) ≡ take j (visible (xs ++ ys))
+  local_prefix zero b xs ys fit = refl
+  local_prefix (suc j) b [] ys fit = ap (take (suc j)) (empty_end b ys)
+  local_prefix (suc j) b (none ∷ xs) ys fit =
+    let small = min-le_left (suc j) (length xs) in
+    let short = le_trans (min-le_right (suc j) (length xs)) (le-suc (length xs)) in
+    local_prefix (suc j) b xs ys (le_trans (le-min small short) fit)
+  local_prefix (suc j) zero (some x ∷ xs) ys fit = absurd (not-suc-le-zero fit)
+  local_prefix (suc j) (suc b) (some x ∷ xs) ys fit =
+    ap (λ rest. x ∷ rest) (local_prefix j b xs ys (le_of_suc-le-suc fit))
+
+  prefix_tail : (xs ys zs : List (Option A)) (j : ℕ) →
+    ((i : ℕ) → i ≤ j → take i (visible ys) ≡ take i (visible zs)) →
+    take j (visible (xs ++ ys)) ≡ take j (visible (xs ++ zs))
+  prefix_tail [] ys zs j agree = agree j (le_refl j)
+  prefix_tail (none ∷ xs) ys zs j agree = prefix_tail xs ys zs j agree
+  prefix_tail (some x ∷ xs) ys zs zero agree = refl
+  prefix_tail (some x ∷ xs) ys zs (suc j) agree =
+    ap (λ rest. x ∷ rest)
+      (prefix_tail xs ys zs j (λ i ij. agree i (le_trans ij (le-suc j))))
+
+  packed_prefix : (k : ℕ) (ps : List (List (Option A))) (j : ℕ) → j ≤ k →
+    take j (visible (flatten (map (packed k) ps))) ≡ take j (visible (flatten ps))
+  unfolding flatten
+  packed_prefix k [] j bound = refl
+  packed_prefix k (xs ∷ ps) j bound =
+    let fit = le-min (le_trans (min-le_left j (length xs)) bound) (min-le_right j (length xs)) in
+    local_prefix j (min k (length xs)) xs (flatten (map (packed k) ps)) fit
+    ∙ prefix_tail xs (flatten (map (packed k) ps)) (flatten ps) j
+        (λ i ij. packed_prefix k ps i (le_trans ij bound))
+
+mod _ {A : Type 0} where
+  empty_size : (b : ℕ) → length (emptyCells {A = A} b) ≡ b
+  empty_size zero = refl
+  empty_size (suc b) = ap suc (empty_size b)
+
+  pack_size : (b : ℕ) (xs : List (Option A)) → length (packRows b xs) ≡ b
+  pack_size b [] = empty_size b
+  pack_size b (none ∷ xs) = pack_size b xs
+  pack_size zero (some x ∷ xs) = pack_size zero xs
+  pack_size (suc b) (some x ∷ xs) = ap suc (pack_size b xs)

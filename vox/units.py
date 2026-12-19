@@ -53,7 +53,7 @@ class Unit:
     def inspect(self, root, kind, *, source=None, annotation=None, error=None, tree=None):
         tree = tree or root / "_build/default"
         cmd = [tree / "vox/inspect.exe", kind, source or root / self.source,
-               annotation or tree / self.file(".cmt")]
+               annotation or tree / self.annotation]
         p = subprocess.run(cmd, capture_output=True, text=True)
         if error:
             if p.returncode != 1 or error not in p.stderr:
@@ -184,19 +184,19 @@ def same_program(value):
 def capture_app(root, core):
     if (root / APP_PARALLEL.source).read_bytes() != (root / PARALLEL.source).read_bytes():
         raise ValueError("Aurox requires the same parallel implementation")
-    tree = root / "_build/default"
+
     def signature(unit, kind, compiled):
-        cmti = unit.file(".cmti")
-        crc = unit.inspect(root, kind, annotation=tree / cmti)
+        crc = unit.inspect(root, kind)
         if crc != compiled["imports"][compiled["unit"]]:
             raise ValueError(f"wrong interface for {unit.source}")
-        return crc, [unit.source, cmti]
+        return crc, [unit.source, unit.annotation]
 
     parallel, a = APP_PARALLEL.capture(root, "aurox")
     scheduler, b = SCHEDULER.capture(root, "scheduler")
     client, c = HISTOGRAM.capture(root, "histogram")
     ordered, f = ORDERED.capture(root, "ordered")
-    for base, user in ((parallel, scheduler), (scheduler, client), (parallel, ordered)):
+    for base, user in ((parallel, scheduler), (scheduler, client),
+                       (parallel, ordered), (scheduler, ordered)):
         name = base["unit"]
         if (not base["imports"].get(name) or base["imports"][name] != user["imports"].get(name)
                 or base["imports"]["Aurox"] != user["imports"]["Aurox"]):

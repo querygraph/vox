@@ -1,0 +1,71 @@
+from std.List use length, map, flatten
+
+-- Process the successful result while leaving the first error alone.
+mod _ {A B E : Type 0} where
+  abbrev onValue : (A → B) → Outcome A E → Outcome B E
+  onValue f (value x) = value (f x)
+  onValue f (raised e) = raised e
+
+mod _ {A B E : Type 0} where
+  on_cons : (f : List A → B) (x : A) (r : Outcome (List A) E) →
+    onValue f (prepend x r) ≡ onValue (λ xs. f (x ∷ xs)) r
+  on_cons f x (value xs) = refl
+  on_cons f x (raised e) = refl
+
+  -- One array slot per successful callback. Any observation that
+  -- depends on width can use the input interval length up front.
+  same_width : (xs : List (Outcome A E)) (f : ℕ → List A → B) →
+    onValue (f (length xs)) (gather xs) ≡ onValue (λ ys. f (length ys) ys) (gather xs)
+  same_width [] f = refl
+  same_width (raised e ∷ xs) f = refl
+  same_width (value x ∷ xs) f =
+    on_cons (f (suc (length xs))) x (gather xs)
+    ∙ same_width xs (λ n ys. f (suc n) (x ∷ ys))
+    ∙ sym (on_cons (λ ys. f (length ys) ys) x (gather xs))
+
+  mapped_step : (f : A → B) (x : Outcome A E) (tail : Outcome (List A) E) →
+    step (onValue f x) (onValue (map f) tail) ≡ onValue (map f) (step x tail)
+  mapped_step f (raised e) tail = refl
+  mapped_step f (value a) (raised e) = refl
+  mapped_step f (value a) (value xs) = refl
+
+mod _ {A E : Type 0} where
+  abbrev joinRows : Outcome (List A) E → Outcome (List A) E → Outcome (List A) E
+  joinRows (raised e) tail = raised e
+  joinRows (value xs) tail = onValue (λ ys. xs ++ ys) tail
+
+  join_empty : (tail : Outcome (List A) E) → joinRows (value []) tail ≡ tail
+  join_empty (value ys) = refl
+  join_empty (raised e) = refl
+
+  join_cons : (x : A) (r tail : Outcome (List A) E) →
+    joinRows (prepend x r) tail ≡ prepend x (joinRows r tail)
+  join_cons x (raised e) tail = refl
+  join_cons x (value xs) (raised e) = refl
+  join_cons x (value xs) (value ys) = refl
+
+  gather_append : (xs ys : List (Outcome A E)) →
+    joinRows (gather xs) (gather ys) ≡ gather (xs ++ ys)
+  gather_append [] ys = join_empty (gather ys)
+  gather_append (raised e ∷ xs) ys = refl
+  gather_append (value x ∷ xs) ys =
+    join_cons x (gather xs) (gather ys) ∙ ap (prepend x) (gather_append xs ys)
+
+  flatten_step : (x : Outcome (List A) E) (tail : Outcome (List (List A)) E) →
+    onValue flatten (step x tail) ≡ joinRows x (onValue flatten tail)
+  unfolding flatten
+  flatten_step (raised e) tail = refl
+  flatten_step (value xs) (raised e) = refl
+  flatten_step (value xs) (value ps) = refl
+
+  -- An earlier interval wins even when a later interval raises first
+  -- in wall-clock time. The inner gather chooses its least failing row.
+  gather_ranges : (ps : List (List (Outcome A E))) →
+    onValue flatten (gather (map gather ps)) ≡ gather (flatten ps)
+  unfolding flatten
+  gather_ranges [] = refl
+  gather_ranges (xs ∷ ps) =
+    ap (onValue flatten) (head_step (gather xs) (map gather ps))
+    ∙ flatten_step (gather xs) (gather (map gather ps))
+    ∙ ap (joinRows (gather xs)) (gather_ranges ps)
+    ∙ gather_append xs (flatten ps)

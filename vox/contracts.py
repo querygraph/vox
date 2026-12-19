@@ -61,36 +61,48 @@ reader = Contract(
         "buffers and per-index scratch are fresh, releasing a batch clears its records",
         "stateful consumer with deterministic transitions, no reentry, positive jobs",
         "string and scratch sizes fit the target, no allocation failure"))
+ranges = Contract(
+    "Consecutive input ranges over the Aurox scheduler",
+    pool.claims + ("partition", "scheduler_code", "ranges_safe", "inline_ranges",
+                   "fresh_ranges", "pooled_ranges"),
+    pool.requires + ("aurox", "parallelProbe"),
+    pool.fragments + ("Ranges", "Partition", "Adapters"),
+    pool.assumptions + ("fresh allocations, private scratch, ownership transferred at return, one coordinator",))
 histogram = Contract(
     "Aurox.Parallel, Aurox.Scheduler.S and Aurox.Histogram.Make over immutable byte strings",
-    pool.claims + ("partition", "scheduler_code", "ranges_safe", "inline_ranges",
-                   "fresh_ranges", "pooled_ranges", "write_bin", "other_bin", "frequency_bound",
-                   "private_bins", "group_bounds", "scan_steps", "walk_result", "checked_reduce",
-                   "private_access", "histogram_code", "histogram_ok", "reuse_code", "count_on_pool"),
-    pool.requires + ("aurox", "parallelProbe", "histogramProbe"),
-    pool.fragments + ("Ranges", "Bins", "Traversal", "Reduction", "Histogram", "Partition", "Adapters"),
-    pool.assumptions + (
+    ranges.claims + ("write_bin", "other_bin", "frequency_bound", "private_bins", "group_bounds",
+                     "scan_steps", "walk_result", "checked_reduce", "private_access",
+                     "histogram_code", "histogram_ok", "reuse_code", "count_on_pool"),
+    ranges.requires + ("histogramProbe",),
+    ranges.fragments + ("Bins", "Traversal", "Reduction", "Histogram", "Reuse"),
+    ranges.assumptions + (
         "immutable string, 256 bins fit, length at most Sys.max_array_length, positive jobs and grain",
         "Char.code represents exactly one byte, standard array, string and iarray operations",
-        "fresh allocations, private scratch, ownership transferred at return, one coordinator",
         "typed cursor operations follow Walk, reduction visits 0 through 255, module aliases preserve bindings"))
 ordered = Contract(
     "Aurox.Ordered.filter_map over a frozen array of candidates",
-    pool.claims + ("selection_code", "collect_ok", "collect_safe", "hidden_prefix",
-                   "prefix_ok", "search_hidden"),
-    pool.requires + ("aurox", "parallelProbe", "orderedProbe"),
-    pool.fragments + ("Selection",),
-    pool.assumptions + (
+    ranges.claims + ("selection_code", "collect_ok", "collect_safe", "hidden_prefix",
+                     "prefix_ok", "search_hidden", "local_prefix", "packed_prefix", "collect_parts",
+                     "packed_safe", "gather_ranges", "first_kept", "eager_scan", "run_part",
+                     "direct_part", "bounded_ranges", "range_writes", "list_scan", "list_writes",
+                     "inline_sink", "range_order", "inline_order", "fresh_order", "pooled_order",
+                     "selection_result"),
+    ranges.requires + ("orderedProbe",),
+    ranges.fragments + ("Selection", "Packing", "Collection", "Outcomes", "Compact", "Writes",
+                        "ListScan", "RangeOrder"),
+    ranges.assumptions + (
         "positive jobs and grain, nonnegative limit, input length at most the array limit",
-        "immutable rows, total deterministic callback, no externally visible effects",
-        "the typed traversal consumes decisions in index order and List.rev reverses its argument"))
+        "immutable rows, terminating deterministic callback outcomes, no externally visible effects",
+        "standard array and option operations, List.rev reverses its argument",
+        "the typed traversal projects to the scan, first error, guarded writes and collection cursors"))
 recall = Contract(
     "TypeSec policy tables, Recall.decide and Recall.search on a frozen ranking",
     ordered.claims + ("clearance_ok", "labels_ok", "verdict_ok", "disclosure_ok", "above_clearance",
                       "recall_code", "decision_ok", "decision_iff", "indexed_policy", "insertion_ok",
-                      "recall_ok", "recall_hidden", "inline_recall", "fresh_recall", "pooled_recall"),
+                      "recall_ok", "recall_hidden", "inline_recall", "fresh_recall", "pooled_recall",
+                      "range_recall", "range_hidden"),
     ordered.requires + ("recall", "recallProbe"),
-    ordered.fragments + ("Policy", "Recall", "RecallPrefix"),
+    ordered.fragments + ("Policy", "Recall", "RecallPrefix", "RecallRanges"),
     ordered.assumptions + (
         "a single frozen ranking, authoritative clearance and truthful row facts supplied by the caller",
         "the typed finite matches and record projections have their standard OxCaml semantics",
@@ -126,6 +138,14 @@ def negative_programs(contract, source):
         edits.append(("reuse_code", "forwardPool ∷ runCounter", "runCounter ∷ forwardPool"))
     if "Selection" in contract.fragments:
         edits.append(("selection_code", "passHidden ∷ takeVisible", "takeVisible ∷ takeVisible"))
+    if "Compact" in contract.fragments:
+        edits.append(("first_kept", "firstError (some d) (raised e ∷ xs) = firstError (some d) xs",
+                      "firstError (some d) (raised e ∷ xs) = firstError (some e) xs"))
+        edits.append(("eager_scan", "scanPart zero (value (some x) ∷ xs) = scanPart zero xs",
+                      "scanPart zero (value (some x) ∷ xs) = value []"))
+        edits.append(("collect_parts", "collectParts next.0 ps next.1", "collectParts (suc k) ps next.1"))
+    if "ListScan" in contract.fragments:
+        edits.append(("list_scan", "pushHits k xs (x ∷ acc)", "pushHits k xs acc"))
     if "Recall" in contract.fragments:
         edits.append(("recall_code", "searchOnly ∷ revealId", "hideId ∷ revealId"))
     if "Policy" in contract.fragments:

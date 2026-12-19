@@ -3,6 +3,11 @@
 type pool
 (** An abstract handle to workers owned by one coordinator. *)
 
+val capacity : int
+(** Upper bound on the number of domains in one batch, including
+    the caller. The scheduler reads [LEANOX_MAX_DOMAINS] once at
+    startup and respects the runtime's recommendation. *)
+
 val with_pool : (pool -> 'a) -> 'a
 (** [with_pool use] starts workers on demand and reuses them across
     consecutive batches. It joins them before returning or propagating

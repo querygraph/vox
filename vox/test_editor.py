@@ -79,6 +79,16 @@ class Diagnostics(unittest.TestCase):
         self.assertEqual(issue.category, "unsupported")
         self.assertIn("rowCount", issue.message)
 
+    def test_skipping_an_error_after_the_limit(self):
+        source = units.ORDERED.source
+        text = source.read_text().replace(
+            "try decide i", "try if !kept = size then None else decide i")
+        _, issue = editor.diagnose(source, text=text)
+        self.assertEqual(issue.category, "unsupported")
+        self.assertIn("tryRow", issue.message)
+        line, _ = issue.span[0]
+        self.assertIn("!kept = size", text.splitlines()[line - 1])
+
     @unittest.skipUnless(units.RECALL.source in editor.RULES, "requires the TypeSec example")
     def test_recall_policy_and_callback(self):
         source = units.VERIFIED.source

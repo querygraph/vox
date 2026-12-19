@@ -1,0 +1,70 @@
+from std.List use length, drop, length-map, length-take, length-drop, map
+from std.Nat use min-eq_left, sub-le, not-suc-le-zero, zero-sub, suc-sub-suc
+from std.Nat use suc-add, le-add_right
+
+-- hi is exclusive. The second cursor points to the first vacant cell.
+-- On a write both cursors advance. On a miss or after filling the
+-- buffer only the input cursor advances. The output describes the
+-- final contents from the write cursor onwards.
+mod _ {A : Type 0} where
+  data Writes (hi cap : ℕ) : ℕ → ℕ → List (Option A) → List (Option A) → Type 0 where
+    endPart : {i w b : ℕ} → i ≡ hi → w + b ≡ cap →
+      Writes hi cap i w [] (emptyCells b)
+    skipMiss : {i w : ℕ} {xs ys : List (Option A)} → i < hi →
+      Writes hi cap (suc i) w xs ys → Writes hi cap i w (none ∷ xs) ys
+    skipFull : {i w : ℕ} {xs ys : List (Option A)} (x : A) → i < hi → w ≡ cap →
+      Writes hi cap (suc i) w xs ys → Writes hi cap i w (some x ∷ xs) ys
+    storeHit : {i w : ℕ} {xs ys : List (Option A)} (x : A) → i < hi → w < cap →
+      Writes hi cap (suc i) (suc w) xs ys →
+      Writes hi cap i w (some x ∷ xs) (some x ∷ ys)
+
+  writes_pack : (hi cap i w b : ℕ) (xs : List (Option A)) →
+    i + length xs ≡ hi → w + b ≡ cap → Writes hi cap i w xs (packRows b xs)
+  writes_pack hi cap i w b [] rows space = endPart rows space
+  writes_pack hi cap i w b (none ∷ xs) rows space =
+    let next = suc-add i (length xs) ∙ rows in
+    skipMiss (le_trans (le-add_right (suc i) (length xs)) (le_of_eq next))
+      (writes_pack hi cap (suc i) w b xs next space)
+  writes_pack hi cap i w zero (some x ∷ xs) rows space =
+    let next = suc-add i (length xs) ∙ rows in
+    skipFull x (le_trans (le-add_right (suc i) (length xs)) (le_of_eq next)) space
+      (writes_pack hi cap (suc i) w zero xs next space)
+  writes_pack hi cap i w (suc b) (some x ∷ xs) rows space =
+    let next = suc-add i (length xs) ∙ rows in
+    let kept = suc-add w b ∙ space in
+    storeHit x (le_trans (le-add_right (suc i) (length xs)) (le_of_eq next))
+      (le_trans (le-add_right (suc w) b) (le_of_eq kept))
+      (writes_pack hi cap (suc i) (suc w) b xs next kept)
+
+-- After dropping the same initial segment, the requested window
+-- still fits inside the rest of the input.
+window_bound : (lo hi n : ℕ) → hi ≤ n → hi - lo ≤ n - lo
+window_bound zero hi n fits = fits
+window_bound (suc lo) zero n fits = le_trans (le_of_eq (zero-sub (suc lo))) zero-le
+window_bound (suc lo) (suc hi) zero fits = absurd (not-suc-le-zero fits)
+window_bound (suc lo) (suc hi) (suc n) fits =
+  le_trans (le_of_eq (suc-sub-suc hi lo))
+    (le_trans (window_bound lo hi n (le_of_suc-le-suc fits)) (le_of_eq (sym (suc-sub-suc n lo))))
+
+mod _ {A E : Type 0} where
+  -- The very same cells computed by runPart occur in Writes. The
+  -- input may include failures, which occupy an index like any hit.
+  range_writes : (a lo hi k : ℕ) (xs : List (Outcome (Option A) E)) →
+    lo ≤ hi → hi ≤ length xs → length xs ≤ a →
+    let part = slice xs lo hi in
+    let rows = map asHit part in
+    let cells = packRows (min k (length part)) rows in
+    (min k (hi - lo) ≤ a) × (length cells ≡ min k (hi - lo)) ×
+    Writes hi (min k (hi - lo)) lo zero rows cells
+  range_writes a lo hi k xs valid inside fits =
+    let part = slice xs lo hi in
+    let rows = map asHit part in
+    let cap = min k (hi - lo) in
+    let b = min k (length part) in
+    let len = length-take (hi - lo) (drop lo xs)
+            ∙ ap (min (hi - lo)) (length-drop lo xs)
+            ∙ min-eq_left (window_bound lo hi (length xs) inside) in
+    let last = ap (λ n. lo + n) (length-map part asHit ∙ len) ∙ add-sub_of_le valid in
+    let dim = ap (min k) len in
+    (le_trans (min-le_right k (hi - lo)) (le_trans (sub-le hi lo) (le_trans inside fits)),
+     pack_size b rows ∙ dim, writes_pack hi cap lo zero b rows last (zero-add b ∙ dim))

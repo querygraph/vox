@@ -16,6 +16,11 @@ checksums. Reuse a worker pool across byte counts or follow a
 [TypeSec search](examples/typesec/) from the policy tables to the
 first visible result. The full checkout includes the search example.
 
+On `main`, [bounded ranges](VERIFIED_OXCAML.md#v6--bounded-ranges)
+let each worker keep just the first few answers. [Run a search with
+two failures](GUIDE.md#when-a-full-answer-can-still-fail) to see
+why reaching the limit still leaves work to do.
+
 [Measurements and raw samples](VOX_BENCHMARKS.md) · [Vox 0.1.0 · Verified Parallel Arrays](https://github.com/querygraph/vox/releases/tag/v0.1.0)
 
 [Install and use Vox](vox/README.md) · [Design](VERIFIED_OXCAML.md) · [Aurox](aurox/README.md) · [Proofs](vox/proofs/) · [Trust and limitations](ARCHITECTURE.md#vox)
@@ -94,6 +99,7 @@ command. With [AnTT and Lean configured](vox/README.md#tools), run
 make vox-install
 opam exec --switch=5.4.0+ox -- vox explain count
 opam exec --switch=5.4.0+ox -- vox explain Recall.search
+opam exec --switch=5.4.0+ox -- vox explain selection_result
 opam exec --switch=5.4.0+ox -- vox check -j 8
 opam exec --switch=5.4.0+ox -- vox verify
 ```

@@ -26,6 +26,7 @@ def examples():
         "squares": "".join(f"{i} -> {i*i}\n" for i in range(10)) + "sum = 285\n",
         "errors": "first error = 5\nnext batch = 12 rows\n",
         "bins": "i 4\nm 1\np 2\ns 4\n",
+        "prefix": "limit 2 failed on C\nlimit 0 failed on C\nB, B\n",
     }
     for name, expected in cases.items():
         code = (directory / (name + ".ml")).read_text()
@@ -34,6 +35,12 @@ def examples():
             if code.count("Scheduler.Pooled") != 1:
                 raise ValueError("Update the scheduler exercise")
             run("fresh", code.replace("Scheduler.Pooled", "Scheduler.Fresh"), expected)
+        if name == "prefix":
+            if code.count("~jobs:3 ~grain:4") != 1:
+                raise ValueError("Update the ordered selection exercise")
+            flat = code.replace("~grain:4", "~grain:1")
+            run("flat", flat, expected)
+            run("single", flat.replace("~jobs:3", "~jobs:1"), expected)
 
 
 def installed(package, prefix):

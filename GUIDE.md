@@ -32,11 +32,12 @@ answer. There is no race to decide who gets to announce the error.
 Install the package `aurox`, open the module `Aurox` and run the command
 `vox`. The library works in an ordinary native executable.
 
-This edition, **Verified Parallel Arrays**, follows one small library
-from a caller’s point of view down to the bounds on a single addition.
-You’ll run three programs, break a calculation on purpose and replay
-the proofs. The second half of the book is the design document and
-build plan we use to develop Vox.
+This edition, **Bounded Ranges**, follows one small library from a
+caller’s point of view down to the bounds on a single addition.
+You’ll run four clients, break a calculation on purpose and replay
+the proofs. Then we’ll see how a search can use much less memory
+and still report the right error. The second half of the book is
+the design document and build plan we use to develop Vox.
 
 ### What you’re getting
 
@@ -172,9 +173,9 @@ single worker is a legal execution.
 
 ### Compile an ordinary client
 
-To keep compiler outputs outside the checkout, copy the three examples
-to a temporary directory. Keep `demo` set in this shell for the next two
-chapters.
+To keep compiler outputs outside the checkout, copy the four examples
+to a temporary directory. Keep `demo` set in this shell for the later
+examples.
 
 ```sh
 demo=$(mktemp -d)
@@ -589,8 +590,8 @@ a bundled `vox` driver and the reviewed `vox.json` contract.
 
 Copy that directory’s source files to a clean location and run
 `./vox check -j 8` there. The standalone check uses AnTT for the
-scheduler, histogram and ordered selection. Its 49 claims are a
-subset of the 81 AnTT claims at the Vox root. The root also checks
+scheduler, histogram and ordered selection. Its 68 claims are a
+subset of the 102 AnTT claims at the Vox root. The root also checks
 the streaming reader and TypeSec recall and runs the independent
 Lean comparison. Set the tool paths in the environment when using
 the Dune aliases. A private checkout configuration won’t travel into
@@ -669,7 +670,6 @@ Now make a second copy of B. Ask for two answers. A finishes last.
 | 2 | B | First | Reveal | B, B |
 | 3 | C | Second | Reveal | B, B |
 
-The collector sees the complete array after the workers finish.
 Read the last column from top to bottom. Both occurrences of B
 survive. A set of IDs would lose one. Taking the first two workers
 to finish would give B and C.
@@ -714,28 +714,125 @@ This theorem assumes total decisions and truthful facts. It says
 nothing about the time the search took or what the notebook wrote
 to a log.
 
-### What did we pay for the answer?
+### Where did three MiB go?
 
-Run the same search twice. Keep the rows, limit and pool lifetime fixed.
-Use the tables for one run and a direct Boolean test for the other.
+In [Vox 0.2.0](benchmarks/recall/README.md), a search for eight
+visible IDs among 131,072 rows allocated about three MiB more at
+eight jobs than at one. Why? Look at [the initializer](lib/parallel.ml).
+For each decision it needs a word for a slot and two for the outcome
+before it constructs the result array. On a 64-bit machine, that’s
+24 bytes per row. Multiply by 131,072 and you get exactly three MiB.
+
+We can ask the workers to publish fewer answers. Can they also stop
+reading earlier?
+
+## When a full answer can still fail
+
+Imagine three workers. Give the first four rows to one, the next
+four to another and the final row to the third. Suppress A again.
+Ask for two results.
+
+| Input ranks | Rows | First two visible IDs in this range |
+| --- | --- | --- |
+| 0 through 3 | A, B, B, C | B, B |
+| 4 through 7 | D, E, F, G | D, E |
+| 8 | H | H |
+
+C has two visible predecessors in its own range. Wherever that
+range starts in the input, C cannot enter the first two answers.
+F and G have the same property. Each worker can keep two answers
+and discard the rest. The coordinator reads the ranges in order and
+applies the limit once more. It gets B, B.
+
+Now suppose C and D are damaged. The first worker already has B, B
+when it reaches C. Stopping there would leave D as the only failure.
+Try [the fourth example](examples/vox/prefix.ml).
+
+```ocaml
+exception Bad of string
+
+let rows = [: "A"; "B"; "B"; "C"; "D"; "E"; "F"; "G"; "H" :]
+let read id = if id = "A" then None else Some id
+
+let broken = function
+  | ("C" | "D") as id -> raise (Bad id)
+  | id -> read id
+
+let () =
+  Aurox.Parallel.with_pool (fun pool ->
+    let search limit f =
+      Aurox.Ordered.filter_map ~pool ~jobs:3 ~grain:4 ~limit f rows in
+    List.iter (fun k ->
+      match search k broken with
+      | exception Bad id -> Printf.printf "limit %d failed on %s\n" k id
+      | _ -> failwith "expected a failure") [2; 0];
+    print_endline (String.concat ", " (search 2 read)))
+```
 
 ```sh
+(
+  cd "$demo"
+  ocamlfind ocamlopt -package aurox -linkpkg prefix.ml -o prefix
+  ./prefix
+)
+```
+
+```text
+limit 2 failed on C
+limit 0 failed on C
+B, B
+```
+
+The worker records its first exception and finishes the range.
+C wins both times because its input index is smaller than D’s.
+The third call reuses the same pool with a working reader.
+Change `~grain:4` to `~grain:1` and then change `~jobs:3` to
+`~jobs:1`. All three lines should stay the same.
+
+### Follow the three paths
+
+[The implementation](aurox/ordered.ml) uses the same visitor for
+two destinations. One domain prepends each hit to a list, then
+reverses it once. Several domains scanning wider ranges put hits
+into private arrays. Empty cells remain `None`. The last range
+above needs just one cell. With one row per range, a separate
+array for each row buys nothing. The ordinary initializer already
+gives us one slot per decision.
+
+```sh
+vox explain packed_prefix
+vox explain selection_result
+vox explain range_hidden
+```
+
+[`packed_prefix`](vox/proofs/Packing.antt) allows the coordinator
+to ask for any prefix up to the original limit. After finding one
+hit in a sparse range, it can ask the next range for just one more.
+[`selection_result`](vox/proofs/RangeOrder.antt) compares each of
+the three paths with a single sequential traversal. Its result can
+be a list or an exception. [`range_hidden`](vox/proofs/RecallRanges.antt)
+goes back to the TypeSec example. Even if one search runs on a
+single domain and the other uses a pool, adding rows the reader
+cannot see leaves the returned list unchanged.
+
+### Measure the change
+
+Run both experiments from the Vox root. The first builds two
+libraries, using Git to read the 0.2.0 sources. The second keeps
+the current library fixed and compares the policy tables with an
+independent Boolean test.
+
+```sh
+make vox-bench-ranges JOBS=8 ROUNDS=12 VOX_RUNS=16
 make vox-bench-recall JOBS=8 ROUNDS=12 VOX_RUNS=16
 ```
 
-On the [development Mac](benchmarks/recall/README.md), the two
-implementations allocated the same amount at eight jobs. The big
-change came from choosing eight jobs in the first place. For
-131,072 candidates, each version allocated about three more MiB
-than at one job. We asked for only eight IDs.
-
-Look again at [the initializer](lib/parallel.ml). It keeps a slot
-for each outcome before it constructs the result array. Count a
-word for the slot and two for its outcome. On a 64-bit machine,
-that is 24 bytes per candidate. Multiply by 131,072 and you can
-account for the difference. What would we need to prove if each
-worker returned just its own first eight answers? Remember the
-later failure that still has to reach the caller.
+Look for `mixed-512-8` in the first run. The grain is 512 and
+the limit is eight. A group of 512 rows contains exactly eight
+visible IDs. Across 256 ranges the workers can publish at most
+2,048 hits. Compare that with 131,072 per-row decisions. The
+[paired measurements](benchmarks/recall/README.md) include pool
+creation, the entire search and a check of every result.
 
 ## The boundary of a promise
 
