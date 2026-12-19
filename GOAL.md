@@ -11,10 +11,12 @@ Aurox names its ecosystem and its aurochs avatar.
 AnTT now interprets the projections and patterns in `Recall.decide`.
 Both kernels passed the 81 recall claims and rejected four changed
 decisions for the intended reasons. The [first project](examples/first/)
-also checks a handwritten law with the installed command. Finish
-the two-host measurements and replay. For 0.3.0, connect a running
-TypeSec demo through Vermod’s Rattle and Vox pair. Keep the
-existing Lean path available for comparison.
+also checks a handwritten law with the installed command.
+Vermod’s slean and LeanOx pair and its Rattle and Vox pair agree on
+all 52 TypeSec answers. The [agent](GUIDE.md#run-the-two-agents)
+uses Vox for authorized queries in a live TypeSec vault. Finish the
+two-host measurements and replay, publish the three manuals and
+check the released examples against the 0.3.0 package.
 Run `vox` as shown in the [quick start](README.md#try-it).
 The library remains `aurox`.
 

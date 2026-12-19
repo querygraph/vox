@@ -1,6 +1,27 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · V7 · Replay from the captured proof program
+## Resume · 2026-12-19 · V7 · An authorized query in a live vault
+
+In _build/verified_oxcaml, vm-paired-gate.log checked all three
+Rattle contracts and the closed program with 52 calls. Its altered
+function, wrong stamp and wrong Vox argument failed as intended.
+Vermod 9484a5e and Vox 7cca2ec are the sources of the TypeSec
+check in ts-paired-candidate.log. Both pairs agreed on 52 responses
+and both native files. The additional law passed with the 81 recall
+claims in both kernels. No axioms. See Vermod 4a6c90c for the manual.
+TypeSec bb77011 passed ts-vault-demo.log and ts-vault-snapshot.log
+on the installed library. Vox selects IDs and the vault rechecks
+each occurrence. The agent also tests the ordinary sequential vault.
+
+Mac 7cca2ec passed the corrected single-job archive gate. The
+multi-job and standalone checks continue in v7-mac-release2.log
+(session 61289). Linux v7-linux-release.log is running in the Vox
+container (session 21839). Wait for both before comparing the
+replay receipts. Recheck the aliases and repeat proof timing with
+no other scheduled proof job. The proof cost script and first
+recording remain uncommitted. Finish TypeSec and the manuals.
+
+## Checkpoint · 2026-12-19 · V7 · Replay from the captured proof program
 
 The first Mac release attempt on 3144230 passed one-job checking
 in 04a0d0e6 but the archive builder still called the old two-argument

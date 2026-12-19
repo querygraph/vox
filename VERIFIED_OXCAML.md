@@ -963,7 +963,7 @@ the prover. Keep the native implementation and policy file unchanged.
   independent rule and a user law. Link the exact native object that
   produced the checked annotation. Run without calling Lean. Reject
   a swapped input, wrong answer and false law in `make vox-first`.
-- [ ] Share a specification with Vermod. Check its three Rattle
+- [x] Share a specification with Vermod. Check its three Rattle
   contracts and the equivalent law over the typed OxCaml policy in
   AnTT. Exercise both languages on all 52 rows. Change a Rattle
   result and a search argument independently and reject both.
@@ -971,3 +971,27 @@ the prover. Keep the native implementation and policy file unchanged.
   redacted lookup with a content search that suppresses the same
   record. Check both paths against the released library and publish
   all three manuals.
+
+### Where the two pairs meet
+
+[Vermod’s memory request](https://github.com/querygraph/vermod/tree/9484a5e5cf72d64d06bd55fc7036d9dcd5ccc104/antt/memory)
+shares three polymorphic AnTT definitions between Rattle and Vox.
+Rattle proves the total functions and a second program that calls
+them on all 52 rows. Every mismatch in that program returns its
+one-based position. The contract requires zero. Changing row 49
+from suppression to redaction breaks the proof of `main`.
+
+Vox checks the same 52 matches in the typed OxCaml module, the
+arguments and branches in the search client, and the ordered
+result. An additional law connects all three matches to the shared
+definitions. TypeSec’s `--pair both` also runs the original slean
+and LeanOx pair. Both routes must reproduce the **same bytes** of
+the checked-in Rust and OxCaml policies.
+
+The application uses `Typesec_vox.create_vault` to select IDs in a
+real authorized query. The vault checks each occurrence against the
+same records before disclosing content. A missing candidate cannot
+be recovered by a proof about the remaining ranking. The store,
+authority, clock, metadata conversion and audit stay outside this
+theorem. The [worked example](GUIDE.md#from-a-typesec-agent-to-a-vox-proof)
+tests the boundary with public and internal readers.

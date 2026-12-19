@@ -1109,9 +1109,9 @@ word. That is why a content search has a stricter disclosure rule.
 ### Run the two agents
 
 Install this edition of `aurox` in your OxCaml switch as described
-earlier. From a sibling TypeSec checkout with its
+earlier. Use a sibling TypeSec 1.1.0 checkout with its
 [OxCaml dependencies](https://github.com/querygraph/typesec/blob/main/oxcaml/README.md)
-installed, run
+installed. From the Vox root, run
 
 ```sh
 (
@@ -1140,15 +1140,22 @@ Internal text search returned A
 Inline, fresh and pooled searches agree
 ```
 
-The agent checks that a wrong-space read stops before the store.
-For a permitted search its trusted store records the very same
-ranked candidates it returns to the vault. `Typesec_vox.freeze`
-copies identifiers, labels and five eligibility facts to an
-immutable array. The workers receive no note text. The example
-compares the parallel answer with the vault’s ordinary answer.
-This adapter belongs inside trusted code that already has access
-to the candidates. It grants no capability. Keep access checks,
-purpose, audit and clock selection with TypeSec.
+The agent builds a vault with `Typesec_vox.create_vault`. A
+wrong-space read stops before the store. For an authorized text
+query, the vault supplies the ranking and its exact visibility
+rules. `Typesec_vox.freeze` copies identifiers, labels and five
+eligibility facts to an immutable array. The workers receive no
+note text. Vox selects the IDs. The vault finds each occurrence in
+the same ranking, rechecks the facts and clearance, then returns
+the contents and records an audit event.
+
+The example compares the whole reply with a second vault using
+sequential selection. A faulty selector that requests a hidden
+record fails the vault check. One that simply omits B can still
+give an incomplete answer. This is why we prove prefix equality
+as well as the absence of hidden IDs. The proof begins with the
+ranking the store supplies. The choice of candidates, clocks,
+policy, capabilities and audit remain with TypeSec.
 
 ### Start with the wrong answer
 
