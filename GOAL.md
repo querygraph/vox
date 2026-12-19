@@ -59,7 +59,7 @@ In [six paired editor sessions](VOX_BENCHMARKS.md#time-to-a-useful-diagnostic)
 the median repeated repair fell from 779 to 392 ms. The first error
 in an empty workspace still took a median of 14 seconds under load.
 
-**First release target.** Vox 0.1.0, Verified Parallel Arrays. The
+**[Vox 0.1.0 · Verified Parallel Arrays](https://github.com/querygraph/vox/releases/tag/v0.1.0).** The
 initializer and abstract pool ship as `Aurox.Parallel`. The
 [Guide](GUIDE.md) contains the replay instructions. Run `make vox-guide`
 to compile all three programs with a private installation, swap the
@@ -88,8 +88,16 @@ twelve-pair repeat at eight jobs on balanced input, Vox took 2.74
 times the elapsed time of C++ and 2.72 times that of Rattle.
 The [two release builds](VOX_BENCHMARKS.md#reproducing-the-two-archives)
 on macOS and Debian agreed on the package and proof archive bytes.
-Next [publish](FIRSTPAIR.md) the Guide and Vermod comparison,
-tag the release and replay the public downloads from a clean checkout.
+[The Vox Guide](https://firstpair.org/read/vox/) includes the design,
+tested setup instructions and the TypeSec exercise. The
+[Vermod comparison](https://firstpair.org/read/vermod/#the-first-clerk-to-finish)
+shows how a Lean policy and ordered parallel selection fit together.
+
+**After V4.** Before changing the histogram again, separate the
+cost of reading the input, starting workers and counting bins. Use
+the same checks, counterexamples, measurements and reviewer exercise
+to judge the next change. The translation from typed trees to the
+model and the callback contracts remain explicit trust boundaries.
 
 **Continuing LeanOx goal.** Implement all of Lean in OxCaml, close to
 slean on one thread and faster on many. Preserve Lean interoperability,

@@ -1,6 +1,6 @@
 # Vox
 
-[![Aurox leaps across the sun over San Francisco as three friends watch from the Golden Gate Bridge](cover/vox-headboard.png)](VERIFIED_OXCAML.md)
+[![Aurox leaps across the sun over San Francisco as three friends watch from the Golden Gate Bridge](cover/vox-headboard.png)](https://firstpair.org/read/vox/)
 
 **Make OxCaml the fastest and most beautiful language in which to write verified parallel software.**
 
@@ -8,13 +8,19 @@ Vox checks parallel OxCaml programs with [AnTT](ANTT.md). Write the
 algorithm once, prove its contract and ship ordinary native code.
 Lean provides an independent check of the scheduler arithmetic.
 
+**[Read The Vox Guide](https://firstpair.org/read/vox/)** · [Chapters](https://firstpair.org/read/vox/chapters/) · [PDF](https://firstpair.org/vox/pdf/) · [EPUB](https://firstpair.org/vox/epub/)
+
+[Vox 0.1.0 · Verified Parallel Arrays](https://github.com/querygraph/vox/releases/tag/v0.1.0)
+includes the standalone Aurox package, replayable proof inputs and
+checksums. See the [measurements and raw samples](VOX_BENCHMARKS.md).
+
 [Install and use Vox](vox/README.md) · [Design](VERIFIED_OXCAML.md) · [Aurox](aurox/README.md) · [Proofs](vox/proofs/) · [Trust and limitations](ARCHITECTURE.md#vox)
 
 ## Try it
 
 [Aurox](cover/vox-cover.png) is the name of our aurochs and the
 ecosystem around Vox. Its first library builds immutable arrays
-in parallel and uses them to count bytes.
+in parallel, counts bytes and selects results in input order.
 With OxCaml 5.4.0+ox and Dune 3.20 or newer on your path, run
 
 ```sh
@@ -59,6 +65,16 @@ the input in order and that the caller sees the sequential result.
 Each worker owns a private table. The coordinator merges finished tables.
 The proof bounds every increment and addition by the input length.
 
+## Which note comes first?
+
+Ask for one visible note from a list of three. A is secret. B and C
+are visible. Even if C finishes first, the answer is B.
+`Aurox.Ordered.filter_map` counts visible results in input order.
+The [TypeSec example](examples/typesec/) tests a pinned disclosure
+policy and shows what goes wrong if the limit comes first.
+Read the [Vermod comparison](https://firstpair.org/read/vermod/#the-first-clerk-to-finish)
+to see a Lean policy and a Vox caller working together.
+
 ## Check the implementation
 
 Vox reads the typed program from the same native compilation that produced
@@ -73,6 +89,7 @@ command. With [AnTT and Lean configured](vox/README.md#tools), run
 make vox-install
 opam exec --switch=5.4.0+ox -- vox explain count
 opam exec --switch=5.4.0+ox -- vox check -j 8
+opam exec --switch=5.4.0+ox -- vox verify
 ```
 
 Try an unsafe rewrite with `aurox/vox diagnose --example overflow --run`.
@@ -81,7 +98,9 @@ where the contract requires one chunk. See the [editor guide](vox/README.md#edit
 
 You can also run `make vox-check JOBS=8` directly from the checkout.
 The current scope includes the scheduler, the string-backed reader
-used by [LeanOx](LEANOX.md) and the Aurox histogram.
+used by [LeanOx](LEANOX.md), the Aurox histogram and ordered
+selection. Run `make vox-release JOBS=8` to compare one and many
+domains and replay the standalone distribution.
 
 Vox is experimental. The proofs cover the extracted programs under
 [explicit assumptions](ARCHITECTURE.md#vox). We trust the compiler,

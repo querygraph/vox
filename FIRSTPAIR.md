@@ -55,6 +55,7 @@ publish_vox_guide() {
   npm run library:publish -- "$HOME/src/vox" \
     --title "The Vox Guide" \
     --kicker "Verified OxCaml with AnTT" \
+    --accent "#085978" \
     --description "If two parallel workers fail, which error does the caller see? Build a parallel array, reuse its workers and count bytes in OxCaml. Break a bound on purpose, then replay the proofs with AnTT and Lean. Includes the Vox design and build plan." \
     --source "https://github.com/querygraph/vox" \
     --tags "Vox,OxCaml,OCaml,Aurox,AnTT,Lean,Parallel programming,Formal verification" \
@@ -73,3 +74,11 @@ match the build. Open the [reader](https://firstpair.org/read/vox/),
 Check both shelves and the catalog’s cover, source URL and edition
 stamp. Verify that both repositories are clean and pushed. Use the
 public reader URL in the release README.
+
+## Published edition
+
+[The Vox Guide 0.1.0](https://firstpair.org/read/vox/) was built from
+[39967b5b](https://github.com/querygraph/vox/tree/39967b5b7dbcaee14c3b0826c4ca570eece50f5a).
+The PDF and EPUB carry the stamp `0.1.0-39967b5b`. The release
+README was updated after checking the public reader and the
+[Vermod comparison](https://firstpair.org/read/vermod/#the-first-clerk-to-finish).

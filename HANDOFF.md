@@ -1,6 +1,24 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Check imprint annotations before publishing
+## Resume · 2026-12-19 · Link both published books and prepare Vox 0.1.0
+
+The Vox Guide 0.1.0-39967b5b is live in First Pair 9ae870c.
+Verified Modules 1.1.0-a4abbad3 is live in 4aed695. Verified all
+37 hosted HTML pages and seven chapter assets against the builds.
+The PDFs, EPUBs, artwork and iCloud copies agree. Both books link
+to each other. The release README now points to the Guide and
+the comparison. The final catalog check includes 54 books with
+64 PDFs and EPUBs. The older Omnighost EPUB remains truncated on
+the server. Its cover entry matches the correct image in the
+valid local copy. It is separate from these editions.
+Logs in _build/verified_oxcaml/firstpair-art, including
+{vox,vermod}-{publish,all-readers,verified}.log, final-covers.log
+and vermod-release-test.log. Both site checks passed. No active
+builds. Mac release 7f2af5b7 matched clean Linux e70c0f83, 22 items
+implemented in the design. Next publish the tested archives in
+public/0.1.0, then replay the public tag with VOX_COMPARE_RELEASE.
+
+## Checkpoint · 2026-12-19 · Check imprint annotations before publishing
 
 Both Dune aliases and the installed package passed,
 final-installed.log. The unpacked archive reproduced the Guide’s
