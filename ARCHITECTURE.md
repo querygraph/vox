@@ -1,6 +1,6 @@
 # Implementation notes
 
-[Aurox](VERIFIED_OXCAML.md) describes the verifier
+[Vox](VERIFIED_OXCAML.md) describes the verifier
 for the OxCaml implementation, starting with the range arithmetic in
 [`Parallel`](lib/parallel.ml). The [current scheduler proof](proofs/Scheduler.lean)
 covers its mathematical model. The implementation below is unchanged.
@@ -28,9 +28,9 @@ The design follows slean's separate term store, checker, build scheduling and re
 | slean-rt | `runtime/runtime.ml`, `runtime/pretty.ml`, `lib/hash64.ml`, `runtime/driver.ml`, `runtime/bindings.ml` | Shared data, closures, arithmetic, formatting and hashing with a JSON driver or typed OCaml bindings |
 | slean-oracle | `test/dune`, `proofs/` | Reference source checking and independent replay |
 
-## Aurox · Verified OxCaml
+## Vox
 
-[Capture](aurox/capture.py) snapshots the library, project and
+[Capture](vox/capture.py) snapshots the library, project and
 verifier sources in a private directory. Dune usually creates a bytecode
 annotation before a separate native invocation. In this isolated release
 build `OCAMLPARAM=_,bin-annot=1` also produces a native annotation with
@@ -38,7 +38,7 @@ the object. Disable Dune cache and sandboxing here because the native
 annotation is an undeclared side output. Require a newly produced file
 each time. The ordinary build is unaffected.
 
-[Inspect](aurox/inspect.ml) checks the unit, source digest,
+[Inspect](vox/inspect.ml) checks the unit, source digest,
 exported identifier and UID against the defining pattern. Parameters
 are numbered in declaration order. A let prepends its value to the
 environment of its body. Locations are one-based lines and zero-based
@@ -50,7 +50,7 @@ include linking and are diagnostics, not a performance comparison.
 The report identifies the build inputs and artifacts. It does not
 certify object code or authorize reuse after an edit.
 
-[The model](aurox/model.py) independently checks arities,
+[The model](vox/model.py) independently checks arities,
 operand types and binder scope in the captured tree. The exceptional
 guard becomes a requirement that its condition be false. The evaluator
 checks the nonnegative fragment at each operation. It compares the
@@ -58,10 +58,10 @@ result with the linked native probe and with the mathematical count and
 endpoints computed using unbounded integers. No boundary-sized arrays
 are allocated.
 
-[Replay](aurox/replay.py) revalidates the capture and
+[Replay](vox/replay.py) revalidates the capture and
 reconstructs the program from it. Only data constructors and natural
-numbers enter the templates. [Lean](aurox/check.lean.in) and
-[AnTT](aurox/check.antt.in) define successful evaluation by
+numbers enter the templates. [Lean](vox/check.lean.in) and
+[AnTT](vox/check.antt.in) define successful evaluation by
 passing each result to a continuation. Addition and multiplication
 require an upper bound, subtraction requires ordered operands, and
 division requires a positive divisor. Subtraction, division and minimum
@@ -71,7 +71,7 @@ limits, including the recorded target.
 
 Stock Lean replays the generated module with leanchecker. These stock
 proofs depend on `Classical.choice`, `Quot.sound` and `propext`. Their
-policy is separate from Vermod's. [The Linux runner](aurox/antt.sh)
+policy is separate from Vermod's. [The Linux runner](vox/antt.sh)
 uses a private source tree, a fresh cache and two kernels. Its statements
 use unary naturals, with no native arithmetic or axioms. Both paths trust
 the templates, compiler, build recorder and extraction. The JSON results

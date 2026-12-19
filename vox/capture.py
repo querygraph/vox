@@ -14,8 +14,8 @@ import time
 OUT = Path("_build/verified_oxcaml")
 SOURCE = Path("lib/parallel.ml")
 OBJECT = Path("lib/.leanox_core.objs/native/leanox_core__Parallel")
-TOOLS = Path("aurox")
-FLAGS = {"LEANOX_AUROX": "1", "OCAMLPARAM": "_,bin-annot=1"}
+TOOLS = Path("vox")
+FLAGS = {"LEANOX_VOX": "1", "OCAMLPARAM": "_,bin-annot=1"}
 
 
 def digest(data):
@@ -58,9 +58,9 @@ def build(root, *, tools=False):
     tree = root / "_build/default"
     cmt = (tree / OBJECT).with_suffix(".cmt")
     cmt.unlink(missing_ok=True)
-    targets = ["lib/leanox_core.cmxa", "aurox/probe.exe"]
+    targets = ["lib/leanox_core.cmxa", "vox/probe.exe"]
     if tools:
-        targets.append("aurox/inspect.exe")
+        targets.append("vox/inspect.exe")
     subprocess.run(["dune", "build", "--profile=release", "--cache=disabled",
                     "--sandbox=none", *targets], cwd=root, check=True,
                    env={**os.environ, **FLAGS})
@@ -111,7 +111,7 @@ def main():
         data = capture(root, cmt)
         elapsed = time.monotonic() - start
         data["probe"] = json.loads(subprocess.check_output(
-            [root / "_build/default/aurox/probe.exe"]))
+            [root / "_build/default/vox/probe.exe"]))
         compiler = Path(shutil.which("ocamlopt.opt"))
         data["compiler"] = dict(version=subprocess.check_output(
             [compiler, "-version"], text=True).strip(),
@@ -123,7 +123,7 @@ def main():
 
         if args.model:
             import model
-            comparison = model.compare(data, root / "_build/default/aurox/probe.exe")
+            comparison = model.compare(data, root / "_build/default/vox/probe.exe")
 
         old = root / "old.cmt"
         shutil.copyfile(cmt, old)

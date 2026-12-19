@@ -444,25 +444,20 @@ bench-loops: build
 preview:
 	opam exec --switch=$(SWITCH) -- python3 -B tools/preview.py $(JOBS)
 
-.PHONY: aurox-capture
-aurox-capture:
-	opam exec --switch=$(SWITCH) -- python3 -B aurox/capture.py
+.PHONY: vox-capture
+vox-capture:
+	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py
 
-.PHONY: aurox-model
-aurox-model:
-	opam exec --switch=$(SWITCH) -- python3 -B aurox/capture.py --model
+.PHONY: vox-model
+vox-model:
+	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model
 
-.PHONY: aurox-lean aurox-antt
-aurox-lean aurox-antt: aurox-model
-	python3 -B aurox/replay.py $(@:aurox-%=%) -j $(JOBS)
+.PHONY: vox-lean vox-antt
+vox-lean vox-antt: vox-model
+	python3 -B vox/replay.py $(@:vox-%=%) -j $(JOBS)
 
-.PHONY: aurox-compare
-aurox-compare:
-	opam exec --switch=$(SWITCH) -- python3 -B aurox/capture.py --model --mutations
-	python3 -B aurox/test_replay.py
-	python3 -B aurox/compare.py -j $(JOBS) --rounds $(ROUNDS)
-
-# Keep the original design-document commands working.
-VOX_ALIASES = vox-capture vox-model vox-lean vox-antt vox-compare
-.PHONY: $(VOX_ALIASES)
-$(VOX_ALIASES): vox-%: aurox-%
+.PHONY: vox-compare
+vox-compare:
+	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --mutations
+	python3 -B vox/test_replay.py
+	python3 -B vox/compare.py -j $(JOBS) --rounds $(ROUNDS)

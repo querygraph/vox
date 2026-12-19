@@ -1,5 +1,5 @@
 
-namespace Aurox
+namespace Vox
 
 inductive NumTree where
   | lit (n : Nat)
@@ -111,4 +111,4 @@ theorem partition (M A m g i : Nat) (ha : A ≤ M) (hn : m+1 ≤ A)
 #print axioms count_ok
 #print axioms range_ok
 #print axioms partition
-end Aurox
+end Vox

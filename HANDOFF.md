@@ -1,6 +1,15 @@
 # LeanOx development handoff
 
-## Resume · 2026-12-18 · Aurox naming
+## Resume · 2026-12-18 · Vox
+
+Vox names the verifier. Aurox is its ecosystem and the name of its
+aurochs avatar. After 5b68b05 the working tree uses vox/ and make vox-*.
+The renamed build passed make vox-compare ROUNDS=1 JOBS=8, log
+_build/verified_oxcaml/vox-compare.log. No live Vox jobs. Uncommitted
+V2 drafts are in vox/proofs/Slots.antt and _build/verified_oxcaml/slots-dev.
+The user's separate bootstrap remains outside this task.
+
+## Checkpoint · 2026-12-18 · Aurox naming (superseded)
 
 The AnTT and OxCaml project is now Aurox. After 502c489 the rename
 passed `make aurox-compare JOBS=8 ROUNDS=1` (aurox-compare.log and

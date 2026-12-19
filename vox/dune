@@ -1,11 +1,11 @@
 (executable
  (name inspect)
  (modules inspect)
- (enabled_if (= %{env:LEANOX_AUROX=0} 1))
+ (enabled_if (= %{env:LEANOX_VOX=0} 1))
  (libraries compiler-libs.frontend yojson))
 
 (executable
  (name probe)
  (modules probe)
- (enabled_if (= %{env:LEANOX_AUROX=0} 1))
+ (enabled_if (= %{env:LEANOX_VOX=0} 1))
  (libraries leanox_core yojson))

@@ -27,8 +27,8 @@ else
   test "$status" = 1
   grep -q 'TypeMismatch: expected type .*Bit' negative
 fi
-echo '{"name":"aurox","mounts":{"std":"antt/lib"}}' >antt-project.json
+echo '{"name":"vox","mounts":{"std":"antt/lib"}}' >antt-project.json
 export ANTT_CACHE_DIR="$work/cache"
 "$antt" check -j "$jobs" src
-"$core" --kernel both -j "$jobs" --show aurox.count_ok --show aurox.range_ok "$ANTT_CACHE_DIR"
+"$core" --kernel both -j "$jobs" --show vox.count_ok --show vox.range_ok "$ANTT_CACHE_DIR"
 test "$binaries" = "$(sha256sum "$antt" "$core")"

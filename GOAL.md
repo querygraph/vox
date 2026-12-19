@@ -1,17 +1,18 @@
-# Aurox · The active goal
+# Vox · The active goal
 
 **Make OxCaml the fastest and most beautiful language in which to write
 verified parallel software.**
 
 [VERIFIED_OXCAML.md](VERIFIED_OXCAML.md) is the design and executable
-plan for Aurox, verified parallel programming with AnTT and OxCaml.
+plan for Vox, verified parallel programming with AnTT and OxCaml.
+Aurox names its ecosystem and its aurochs avatar.
 LeanOx is the first customer. Start with the actual implementation
 of `Parallel.chunks` and `Parallel.range`, then prove the parallel
 initializer and use its contract to verify the streaming reader.
 
-**V1 status.** `make aurox-capture` passed on 2026-12-18 with
+**V1 status.** `make vox-capture` passed on 2026-12-18 with
 OxCaml 5.4.0+ox. It reads the native annotations, tests the linked code
-and rejects a shadowed primitive and stale annotation. `make aurox-model` passed
+and rejects a shadowed primitive and stale annotation. `make vox-model` passed
 12,552 compiled comparisons including the array and integer limits.
 AnTT's two kernels and stock Lean replayed the valid-input count and
 range contracts at one and eight workers. The mutation suite passed.
