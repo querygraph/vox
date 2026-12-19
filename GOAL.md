@@ -58,7 +58,8 @@ initializer and abstract pool ship as `Aurox.Parallel`. The
 [Guide](GUIDE.md) contains the replay instructions. Run `make vox-guide`
 to compile all three programs with a private installation, swap the
 scheduler and prepare the manuscript with the design included.
-Measure runtime against ordinary builds and other languages, then
+The runtime controls passed a smoke run at 1, 8 and 36 domains with
+byte-identical objects and executable text. Measure six pairs, then
 [publish](FIRSTPAIR.md) the Guide and the Vermod comparison. Explore
 TypeSec's ordered disclosure decisions as a subsequent client.
 

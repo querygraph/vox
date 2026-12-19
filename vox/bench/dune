@@ -1,0 +1,5 @@
+(executable
+ (name native)
+ (enabled_if (= %{env:VOX_RUNTIME_BENCH=0} 1))
+ (libraries unix aurox leanox_core)
+ (ocamlopt_flags (:standard -O3)))

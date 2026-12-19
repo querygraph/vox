@@ -62,13 +62,13 @@ def fingerprint(snapshot):
     return {str(p): digest(b) for p, b in snapshot.items()}
 
 
-def build(root, *, tools=False, reader=False, histogram=False, quiet=False):
+def build(root, *, tools=False, reader=False, histogram=False, quiet=False, extra_targets=()):
     # Dune normally writes only a bytecode .cmt. Require the native sibling
     # produced by this invocation, never a previously cached side output.
     tree = root / "_build/default"
     cmt = tree / PARALLEL.file(".cmt")
     cmt.unlink(missing_ok=True)
-    targets = ["lib/leanox_core.cmxa", "vox/probe.exe"]
+    targets = ["lib/leanox_core.cmxa", "vox/probe.exe", *extra_targets]
     if reader:
         targets.append("vox/reader_test.exe")
     if histogram:

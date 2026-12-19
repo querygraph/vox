@@ -97,3 +97,43 @@ be warm. We used an x86-64 Colima guest on an Intel Xeon W-2191B,
 Linux 6.8.0-117-generic, 8 vCPUs and 47 GiB of RAM. The report pins
 Lean 4.37.0, Rattle 3237c149 and the generated sources. The scheduler
 and proof sources were from [ac898a5](https://github.com/querygraph/vox/tree/ac898a5).
+
+## Comparing native builds
+
+Run from the same checkout used for verification. Install a C++17
+compiler. On Linux also install GNU time and binutils. macOS uses
+`/usr/bin/time -l` and `otool`. The harness needs no proof binaries.
+
+```sh
+make vox-bench JOBS=8 ROUNDS=6 VOX_RUNS=16
+```
+
+Each cell has a warmup pair followed by the measured pairs in
+alternating order. The domain counts are one, the requested number
+and the runtime's recommended maximum, subject to CPU affinity and
+`LEANOX_MAX_DOMAINS`. Use `ROUNDS=1 VOX_RUNS=2` for a smoke test.
+Results are in `_build/verified_oxcaml/runtime.json`. Each metric
+has a minimum, median and median within-round ratio B/A. The
+[harness](vox/bench/runtime.py) retains both clean builds and the
+input files under the experiment directory printed at startup.
+
+The native comparison sets A to an ordinary Dune release build and
+B to the release built with native annotations and the inspector.
+It checks identical code before timing. Each timed process runs
+the same workload `VOX_RUNS` times. The workload clock starts after
+reading the input. CPU seconds divided by elapsed seconds give the
+average CPU use during the workload. Peak RSS and retired instructions
+cover the whole process. The [allocation profile](ARCHITECTURE.md#runtime-controls)
+is a separate single pass with the same input, after all timings for
+that cell. Each pair of samples also has a matching pair of profiles.
+
+The application comparison sets A to [C++](vox/bench/histogram.cpp)
+or a supplied Rattle program and B to Vox. This clock covers the
+entire process including reading a 16 MiB input once, starting and
+joining workers for each repetition and writing every bin. The
+C++ implementation divides the input among threads and uses four
+independent arrays per leaf to break long chains of increments to
+one address. Its results are tested against a sequential reference.
+It has no proof. All comparisons use a fixed balanced permutation and
+a second file containing only the same byte. Their hashes travel
+with the report.

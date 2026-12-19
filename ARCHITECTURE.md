@@ -93,6 +93,28 @@ public types and runs the independent kernel audits. The
 [experiment](VOX_BENCHMARKS.md) cannot update a verdict or the latest
 evidence pointer. Only the fresh release gate publishes evidence.
 
+### Runtime controls
+
+[The native driver](vox/bench/native.ml) links both Aurox and the
+string reader. The [build comparison](vox/bench/systems.py) gives
+two independent clean builds the same absolute compilation directory
+in sequence. DWARF records that path. The annotated build includes
+the benchmark in the single release capture invocation. A second
+Dune invocation can delete undeclared native annotations. The same
+inspector used by the release gate reads the annotations before the
+directory moves. A mismatch in any of five complete object files,
+their native interfaces or the executables’ text sections aborts
+the experiment.
+
+[Each trial](vox/bench/trials.py) checks the result, including every
+histogram bin. The reader preflight checks every record in order
+against a sequential decode. Time and allocation measurements run in
+different processes. Domains inherit a Memprof profile which counts
+observed words at sampling rate one. A check rejects counts too small
+to include the private tables. The profiler may miss final callbacks
+when a domain exits. A post-join snapshot of the GC counters missed
+most of the worker allocations on ox9 and is unsuitable here.
+
 ### Editor diagnostics
 
 [The editor](vox/editor.py) uses the same typed-tree inspector and

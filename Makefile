@@ -511,3 +511,10 @@ vox-guide: vox-package
 	$(DUNE) build --root $(VOX_PACKAGE) -j $(JOBS) --profile release frequencies.exe
 	opam exec --switch=$(SWITCH) -- python3 -B examples/vox/check.py --install $(VOX_PACKAGE)
 	python3 -B docs/book/prepare.py
+
+.PHONY: vox-bench vox-bench-apps
+VOX_RUNS ?= 16
+vox-bench vox-bench-apps:
+	PYTHONPATH=vox python3 -B -m unittest discover -s vox/bench
+	PYTHONPATH=vox opam exec --switch=$(SWITCH) -- python3 -B -m bench.runtime \
+	  -j $(JOBS) --rounds $(ROUNDS) --runs $(VOX_RUNS) $(if $(filter vox-bench-apps,$@),--applications-only)

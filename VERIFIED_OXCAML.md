@@ -533,8 +533,9 @@ integration tests exercise channels separately.
   implementations of one signature with unchanged client proofs. Support
   more language features in the order real client failures demand.
 - [x] Extend `make vox-check` to every new client and negative case.
-- [ ] Add `make vox-bench JOBS=8` for paired measurements. Publish a
-  replayable release, benchmark sources, raw samples,
+- [x] Add [`make vox-bench JOBS=8`](vox/bench/runtime.py) for paired
+  measurements. Require matching object files and executable text.
+- [ ] Publish a replayable release, benchmark sources, raw samples,
   counterexamples, unsupported constructs and the remaining trusted base.
   Prioritize shrinking the typed-tree translation boundary before claiming
   anything about machine code. An independent OxCaml AnTT kernel is a

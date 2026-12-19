@@ -1,6 +1,24 @@
 # Vox development handoff
 
-## Resume · 2026-12-18 · Build the Vox Guide from tested programs and the live design
+## Resume · 2026-12-19 · Compare ordinary and annotated native builds
+
+Baseline adf4c75. Eight benchmark regressions passed. The smoke run
+at 1, 8 and 36 requested domains passed 21 cells including C++,
+runtime-smoke.log and runtime-32u_h72_/report.json. Five full .cmx
+and .o pairs and linked text matched. Consecutive Dune calls pruned
+the annotations, fixed with one capture. Independent paths embedded in
+DWARF obscured the comparison, fixed with fresh trees at one path.
+The first complete binaries differed only in the Mach-O UUID and seven
+N_OSO symbol timestamps. gc_stats did not retain the full joined worker
+counts. Separate Memprof samples at rate one covered the 256 private
+tables and measured about 12.1 MB for the reader at each worker count.
+See runtime-alloc.log. Latest proof baseline deb31b13 predates the
+capture target change. Next run six pairs and repeat the release gate.
+Bazel 94004 in rattle-build, runtime-rattle.log, and the clean compiler
+install 63516 in vox-ox9-0nxaq3pg, guide-switch2.log, are still active.
+Logs are under _build/verified_oxcaml.
+
+## Checkpoint · 2026-12-18 · Build the Vox Guide from tested programs and the live design
 
 Vox 42abb74 plus the source manuscript, examples and book layout.
 The Guide test passed with its own temporary install and Findlib
