@@ -71,6 +71,47 @@ echo '----- Vox elaborated -----'
 "$core" --kernel both -j "$jobs" "$@" "$ANTT_CACHE_DIR" >checked || { cat checked; exit 1; }
 # The checked cache is private to this run. Test counterexamples only
 # after replay. They cannot contribute any declarations to its verdict.
+# A failed surface elaboration produces no runnable module. For changes
+# to the decision also check each kernel directly. Print the successful
+# module, check that text, then change only a constructor on the defining
+# line, keeping the theorem and its proof exactly as printed.
+if test -f reject/decisions; then
+  "$antt" print -j "$jobs" src/Lib.antt > clean.core.antt
+  mv cache/vox.oantt .
+  "$core" --kernel both -j "$jobs" cache clean.core.antt > clean
+  grep -qx passed clean
+  while read -r claim name before after; do
+    awk -v name="$name" -v a="$before" -v b="$after" '
+      function replace(s, old, new, i) {
+        i = index(s, old)
+        if (!i) return s
+        return substr(s, 1, i-1) new substr(s, i+length(old))
+      }
+      $1 == "\"vox." name "\"" && $2 == "=" {
+        n++
+        a = "\"" a "\""; b = "\"" b "\""
+        # The first token may be the only occurrence (false to true).
+        # The pair swaps instead when both occur in that definition.
+        if (!index($0, a)) exit 1
+        $0 = replace(replace(replace($0, a, "@swap@"), b, a), "@swap@", b)
+      }
+      { print }
+      END { if (n != 1) exit 1 }' clean.core.antt > changed.core.antt
+    for kernel in new proved; do
+      if "$core" --kernel "$kernel" -j "$jobs" cache changed.core.antt >negative 2>&1; then
+        echo "$kernel accepted invalid $claim" >&2
+        exit 1
+      else
+        status=$?
+        cat negative
+        test "$status" = 1
+        grep -Fq "TypeMismatch: in the check of \`vox.$claim.@unfolding\`" negative
+        echo "refused $kernel $claim"
+      fi
+    done
+  done <reject/decisions
+  mv vox.oantt cache/
+fi
 for bad in reject/*.antt; do
   test -f "$bad" || continue
   claim=$(basename "$bad" .antt)

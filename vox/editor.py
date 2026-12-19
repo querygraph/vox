@@ -7,8 +7,9 @@ import tempfile
 from capture import inputs, write_snapshot, build
 from diagnostics import Issue, START, typing
 import examples
+import decision
 import model
-from units import PARALLEL, APP_PARALLEL, EDITOR_RULES as RULES, VERIFIED
+from units import PARALLEL, APP_PARALLEL, EDITOR_RULES as RULES, VERIFIED, RECALL
 import tables
 import workspace
 
@@ -70,6 +71,8 @@ def diagnose(source, *, text=None, example=None, run=False, overlays=None, buffe
     try:
         reports = workspace.retype(snapshot, unit, kinds, text)
         error = tables.counterexample(reports[0]) if unit == VERIFIED else None
+        if unit == RECALL:
+            error = decision.counterexample(reports[0])
         if source.name == "parallel.ml":
             # Recheck the typed buffer first, even for a repeated edit.
             # Equal reports include the resolved expression trees, source

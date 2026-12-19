@@ -1,0 +1,70 @@
+from std.List use List
+from std.Bool use cond
+from std.Nat use beq
+
+-- A clause carries a list of alternatives and a right-hand side.
+-- Walk them in source order. A missing match is distinct from None
+-- returned by a branch. The proof checks all possible scrutinees.
+abbrev verdictTag : Verdict → ℕ
+verdictTag tsOutside = zero
+verdictTag tsQuarantined = one
+verdictTag tsInvalid = suc one
+verdictTag tsExpired = suc (suc one)
+verdictTag tsDenied = suc (suc (suc one))
+verdictTag tsVisible = suc (suc (suc (suc one)))
+
+abbrev disclosureTag : Disclosure → ℕ
+disclosureTag tsSuppress = zero
+disclosureTag tsRedact = one
+disclosureTag tsReveal = suc one
+
+mod _ {X : Type 0} (tag : X → ℕ) (key : X) where
+  abbrev matchesTag : List X → Bool
+  matchesTag [] = false
+  matchesTag (x ∷ xs) =
+    cond (beq true false (tag key) (tag x)) true (matchesTag xs)
+
+  mod _ {Y : Type 0} where
+    abbrev matchCase : List (List X × Y) → Option Y
+    matchCase [] = none
+    matchCase (arm ∷ rest) = cond (matchesTag arm.0) (some arm.1) (matchCase rest)
+
+data GateStep : Type 0 where
+  stopHere checkAccess : GateStep
+
+data IdStep : Type 0 where
+  giveId omitId : IdStep
+
+abbrev verdictCases : List (List Verdict × GateStep)
+verdictCases = @VERDICT_CASES@
+
+abbrev disclosureCases : List (List Disclosure × IdStep)
+disclosureCases = @DISCLOSURE_CASES@
+
+mod _ {A : Type 0} where
+  abbrev applyGate : Option GateStep → Option (Option A) → Option (Option A)
+  applyGate none tail = none
+  applyGate (some stopHere) tail = some none
+  applyGate (some checkAccess) tail = tail
+
+  abbrev applyReply : Option IdStep → A → Option (Option A)
+  applyReply none x = none
+  applyReply (some giveId) x = some (some x)
+  applyReply (some omitId) x = some none
+
+  matched_gate : (v : Verdict) (r : Option A) →
+    applyGate (matchCase verdictTag v verdictCases) (some r) ≡ some (passGate v r)
+  unfolding beq
+  matched_gate tsOutside r = refl
+  matched_gate tsQuarantined r = refl
+  matched_gate tsInvalid r = refl
+  matched_gate tsExpired r = refl
+  matched_gate tsDenied r = refl
+  matched_gate tsVisible r = refl
+
+  matched_reply : (d : Disclosure) (x : A) →
+    applyReply (matchCase disclosureTag d disclosureCases) x ≡ some (projectId x d)
+  unfolding beq
+  matched_reply tsSuppress x = refl
+  matched_reply tsRedact x = refl
+  matched_reply tsReveal x = refl

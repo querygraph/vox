@@ -1,6 +1,8 @@
 """Bind the tested TypeSec executable to these policy and collection units."""
 import json
 
+import decision
+import operands
 import tables
 from capture import digest
 from units import RECALL, RECALL_TEST, TYPESEC, VERIFIED, replace_once
@@ -18,7 +20,7 @@ def capture_recall(root, app):
     policy, a = VERIFIED.capture(root, "decisions")
     client, b = RECALL.capture(root, "recall")
     check_imports(app, policy, client)
-    failure = tables.counterexample(policy)
+    failure = tables.counterexample(policy) or decision.counterexample(client)
     if failure:
         raise failure
     pin = json.loads((root / TYPESEC / "policy.json").read_bytes())
@@ -51,6 +53,47 @@ def changed_answers(root, policy):
         yield claim, error.record()
 
 
+# Each row must be rejected for its own behavioral difference. An error
+# about some other input, or even a type error, is not a counterexample.
+WITNESSES = {
+    "projected_reason": ("verdict", "Outside", "Quarantined"),
+    "projected_action": ("disclosure", "Suppress", "Redact"),
+    "matched_gate": ("gates", "checkAccess", "stopHere"),
+    "matched_reply": ("replies", "omitId", "giveId"),
+    "expiry": ("verdict", "Denied", "Expired"),
+    "purpose": ("verdict", "Denied", "Visible"),
+    "clearance": ("labels", "Reveal", "Suppress"),
+}
+
+
+def changed_arguments(root, client):
+    text = (root / RECALL.source).read_bytes()
+    lines = text.splitlines(keepends=True)
+    def offset(point):
+        line, column = point
+        return sum(map(len, lines[:line - 1])) + column
+
+    # Use the native spans. The order of alternatives in a branch may
+    # change, and an identifier can also occur in a comment.
+    for claim, (key, change) in operands.CHANGES.items():
+        items = client["recall"]["operands"][key]
+        if key in operands.GROUPS:
+            items = [p for arm in items for p in arm["patterns"]]
+        places = {x["value"]: tuple(map(offset, x["span"])) for x in items}
+        replacements = {v: text[a:b] for v, (a, b) in places.items()}
+        replacements["true"] = b"true"
+        edited = text
+        for (start, end), v in sorted(((places[k], v) for k, v in change.items()), reverse=True):
+            edited = edited[:start] + replacements[v] + edited[end:]
+        actual, = RECALL.retype(root, ["recall"], client, edited.decode())
+        if operands.decode(actual) != operands.changed(operands.decode(client), claim):
+            raise ValueError("wrong retyped input for " + claim)
+        error = decision.counterexample(actual)
+        if not error:
+            raise ValueError("missed changed input for " + claim)
+        yield claim, error.record()
+
+
 def edits():
     policy = {
         "swapLabels": ("match a, b", "match b, a", "labels"),
@@ -59,11 +102,11 @@ def edits():
     }
     client = {
         "mutable": ("allowed : bool", "mutable allowed : bool", "expected immutable row.allowed"),
-        "scope": ("r.inside r.unrestricted", "r.unrestricted r.inside", "policyVerdict"),
-        "expiry": ("r.valid r.expired", "r.valid r.valid", "policyVerdict"),
-        "purpose": ("r.expired r.allowed", "r.expired r.inside", "policyVerdict"),
-        "clearance": ("labels r.level ceiling", "labels ceiling r.level", "policyLabels"),
-        "report": ("disclosure within false", "disclosure within true", "searchOnly"),
+        "guard": ("| Visible ->", "| Visible when r.allowed ->", "exhaustive match"),
+        "wildcard": ("| Visible ->", "| _ ->", "expected a constant"),
+        "partial": ("| Visible ->", "| Denied ->", "exhaustive match"),
+        "computed": ("disclosure within false", "disclosure within (not true)", "searchOnly"),
+        "wrongBinding": ("disclosure within false", "disclosure r.allowed false", "expected reference"),
         "stub": ("Suppress | Redact -> None", 'Suppress | Redact -> Some ""', "hideId"),
         "denied": ("Denied -> None", "Denied -> Some r.id", "rejectRow"),
         "projection": ("Some r.id", 'Some "constant"', "revealId"),
@@ -80,6 +123,7 @@ def edits():
 
 def rejections(root, data):
     results = dict(changed_answers(root, data["policy"]))
+    results.update(changed_arguments(root, data["client"]))
     for unit, kind, section, cases in edits():
         for name, (before, after, reason) in cases.items():
             results[name] = unit.reject(root, kind, data[section], [(before, after)], reason)
@@ -96,6 +140,13 @@ def check_rejections(results):
                       actual=list(after), path=str(VERIFIED.source))
         if not isinstance(issue, dict) or any(issue.get(k) != v for k, v in fields.items()):
             raise ValueError("missing policy counterexample " + claim)
+    expected.update(operands.CHANGES)
+    for name, (role, want, got) in WITNESSES.items():
+        issue = results.get(name)
+        fields = dict(code="V104", role=role, expected=want, actual=got, path=str(RECALL.source))
+        if (not isinstance(issue, dict) or not issue.get("inputs")
+                or any(issue.get(k) != v for k, v in fields.items())):
+            raise ValueError("missing decision counterexample " + name)
     for _, _, _, cases in edits():
         expected.update(cases)
         for name, (_, _, reason) in cases.items():

@@ -4,6 +4,7 @@ import operator
 import subprocess
 
 from program import protocols
+import operands
 import tables
 from diagnostics import Issue
 
@@ -93,7 +94,10 @@ def program(data):
     maximum = (1 << (data["intBits"] - 1)) - 1
     if not 0 < data["arrayLimit"] <= maximum:
         raise ValueError("invalid target")
-    client = {"tables": tables.decode(data["recall"]["policy"])} if "recall" in data else {}
+    client = {}
+    if "recall" in data:
+        client["tables"] = tables.decode(data["recall"]["policy"])
+        client["operands"] = operands.decode(data["recall"]["client"])
     return {**client, "maximum": maximum, "limit": data["arrayLimit"], "protocols": protocols(data),
             "chunks": decode(chunks["body"], 2, "int"),
             "range": decode(interval["body"], 3, "int#int")}

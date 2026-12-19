@@ -1,0 +1,63 @@
+from std.List use List
+
+mod _ {A : Type 0} where
+  abbrev evalDecision : Clearance → Candidate A → Option (Option A)
+  evalDecision c row =
+    applyGate (matchCase verdictTag (callVerdict gateInputs row) verdictCases)
+      (applyReply (matchCase disclosureTag (callDisclosure accessInputs c row) disclosureCases)
+        (identifier row))
+
+  source_decision : (c : Clearance) (row : Candidate A) →
+    evalDecision c row ≡ some (clientDecision c row)
+  source_decision c (candidate x l i u v e a) =
+    let row = candidate x l i u v e a in
+    let gate = callVerdict gateInputs row in
+    let access = callDisclosure accessInputs c row in
+    ap (applyGate (matchCase verdictTag gate verdictCases)) (matched_reply access x)
+    ∙ matched_gate gate (projectId x access)
+
+mod _ {A E : Type 0} where
+  -- The caller remains free to choose the error for a missing match.
+  -- Even an ID that occurs twice must be read at the right occurrence.
+  abbrev completeMatch : E → Option (Option A) → Outcome (Option A) E
+  completeMatch err none = raised err
+  completeMatch err (some answer) = value answer
+
+  mod _ (err : E) (c : Clearance) (rows : ℕ → Candidate A) where
+    abbrev sourceAt : ℕ → Outcome (Option A) E
+    sourceAt i = completeMatch err (evalDecision c (rows i))
+
+    source_total : (i : ℕ) → sourceAt i ≡ value (referenceId c (rows i))
+    source_total i =
+      ap (completeMatch err) (source_decision c (rows i))
+      ∙ ap value (decision_ok c (rows i))
+
+    source_order : (i n : ℕ) → sequential sourceAt i n ≡ sequential (callbackAt c rows) i n
+    source_order i zero = refl
+    source_order i (suc n) =
+      let same = ap (completeMatch err) (source_decision c (rows i)) in
+      ap (λ head. step head (sequential sourceAt (suc i) n)) same
+      ∙ ap (step (callbackAt c rows i)) (source_order (suc i) n)
+
+    via_source : (n k : ℕ) (out : Option (Outcome (List A) E)) → Selected sourceAt n k out →
+      out ≡ gather_ids k (some (sequential (callbackAt c rows) zero n))
+    via_source n k out law =
+      selection_result sourceAt n k out law
+      ∙ ap (λ r. gather_ids k (some r)) (source_order zero n)
+
+    source_recall : (m n k : ℕ) (out : Option (Outcome (List A) E)) →
+      n ≤ m → k ≤ m → Selected sourceAt n k out →
+      out ≡ some (value (wanted c rows n k))
+    source_recall m n k out nm km law =
+      via_source n k out law ∙ inline_recall c rows m n k nm km
+
+  source_hidden : (err : E) (c : Clearance) (k n m : ℕ) (f g : ℕ → Candidate A)
+    (left right : Option (Outcome (List A) E)) →
+    Selected (sourceAt err c f) n k left → Selected (sourceAt err c g) m k right →
+    InsertDenied c (ranked f zero n) (ranked g zero m) →
+    left ≡ right
+  source_hidden err c k n m f g left right a b edits =
+    via_source err c f n k left a
+    ∙ recall_hidden c k n m f g (some (sequential (callbackAt c f) zero n))
+          (some (sequential (callbackAt c g) zero m)) refl refl edits
+    ∙ sym (via_source err c g m k right b)

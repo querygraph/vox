@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 
 from capture import TOOLS, digest
+from operands import CORE_CHANGES
 
 LOCK = TOOLS / "contracts.lock.json"
 LEAN_COMMIT = "8ace68f13a4e75a6379035dc8cb6366221ca8c1d"
@@ -21,7 +22,7 @@ def proof_inputs():
     files = {str(p): digest(p.read_bytes()) for p in (
         Path("lean-toolchain"), Path("proofs/Scheduler.lean"),
         TOOLS / "contracts.py", TOOLS / "contracts.json", TOOLS / "antt.sh",
-        TOOLS / "tables.py", Path("examples/typesec/policy.json"),
+        TOOLS / "tables.py", TOOLS / "operands.py", Path("examples/typesec/policy.json"),
         *TOOLS.glob("check.*.in"), *(TOOLS / "proofs").glob("*.antt"))}
 
     client = Path(os.environ.get("VOX_AUROX", "aurox"))
@@ -98,6 +99,10 @@ def audit_antt(output, claims, negatives):
     for name in ["hole", "axiom", *negatives]:
         if output.splitlines().count("rejected " + name) != 1:
             raise ValueError("missing AnTT rejection for " + name)
+    required = [f"refused {kernel} {name}" for name in CORE_CHANGES if name in claims
+                for kernel in ("new", "proved")]
+    if re.findall(r"^refused .+$", output, re.M) != required:
+        raise ValueError("missing or unexpected independent kernel rejection")
     return audit_kernels(rest, claims)
 
 

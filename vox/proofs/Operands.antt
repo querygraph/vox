@@ -1,0 +1,52 @@
+from std.Bool use cond
+
+-- Operands are data. An immutable projection is determined by its
+-- resolved field on the input row. The clearance argument is separate.
+data Fact : Type 0 where
+  insideField unrestrictedField validField expiredField allowedField : Fact
+
+data LevelInput : Type 0 where
+  rowLevel callerLevel : LevelInput
+
+data GateArgs : Type 0 where
+  fiveFacts : Fact → Fact → Fact → Fact → Fact → GateArgs
+
+data AccessArgs : Type 0 where
+  compareLevels : LevelInput → LevelInput → Bool → AccessArgs
+
+abbrev gateInputs : GateArgs
+gateInputs = @GATE_INPUTS@
+
+abbrev accessInputs : AccessArgs
+accessInputs = @ACCESS_INPUTS@
+
+mod _ {A : Type 0} where
+  abbrev readFact : Fact → Candidate A → Bool
+  readFact insideField (candidate x l i u v e a) = i
+  readFact unrestrictedField (candidate x l i u v e a) = u
+  readFact validField (candidate x l i u v e a) = v
+  readFact expiredField (candidate x l i u v e a) = e
+  readFact allowedField (candidate x l i u v e a) = a
+
+  abbrev readLevel : LevelInput → Clearance → Candidate A → Clearance
+  readLevel rowLevel c (candidate x l i u v e a) = l
+  readLevel callerLevel c r = c
+
+  abbrev callVerdict : GateArgs → Candidate A → Verdict
+  callVerdict (fiveFacts w p q s t) r =
+    verdictTable (readFact w r) (readFact p r) (readFact q r) (readFact s r) (readFact t r)
+
+  abbrev callDisclosure : AccessArgs → Clearance → Candidate A → Disclosure
+  callDisclosure (compareLevels left right canReport) c r =
+    disclosureTable (labelsTable (readLevel left c r) (readLevel right c r)).0 canReport
+
+  -- These are stronger than equality of visible results. For example,
+  -- exchanging inside and unrestricted preserves their conjunction.
+  projected_reason : (x : A) (l : Clearance) (i u v e a : Bool) →
+    callVerdict gateInputs (candidate x l i u v e a) ≡ reason i u v e a
+  projected_reason x l i u v e a = verdict_ok i u v e a
+
+  projected_action : (c : Clearance) (x : A) (l : Clearance) (i u v e a : Bool) →
+    callDisclosure accessInputs c (candidate x l i u v e a) ≡ cond (within l c) tsReveal tsSuppress
+  projected_action c x l i u v e a =
+    ap (λ p. disclosureTable p.0 false) (labels_ok l c) ∙ disclosure_ok (within l c) false

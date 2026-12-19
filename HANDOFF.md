@@ -1,6 +1,22 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Record V6 results and use vox on PATH
+## Resume · 2026-12-19 · V7 · Interpret typed arguments and clauses
+
+In _build/verified_oxcaml, v7-recall.log passed 81 claims and
+v7-all2.log passed 111 AnTT and three Lean claims on macOS.
+v7-verify.log validated 1253ba15. First attempt 767psp_u exposed
+a test copying the annotated tuple type. Now the negative tests copy
+JSON or the input being changed. The independent printed-core
+checks rejected the intended four proofs once per kernel. All 102
+old statements are identical. v7-alt.log rebuilt a reordered match
+from scratch and verified precisely one changed equation, with the
+same 81 claims. V104 locates the wrong projection at 14:26.
+
+Next, add the first proof and externally supplied TypeSec policy
+path. Compare V6 and V7 proof cost with one and eight jobs. Test
+and publish 0.3.0 on both hosts. No library or scheduler changes.
+
+## Checkpoint · 2026-12-19 · Record V6 results and use vox on PATH
 
 V6 checks at cfbcef4 are complete. Linux and macOS built identical
 archive bytes at 290ff06d. v6-mac-release.log, v6-linux-release.log,

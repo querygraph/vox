@@ -71,7 +71,7 @@
       "requires": ["immutable row", "truthful policy facts", "authoritative clearance"],
       "effects": ["read row and evaluate TypeSec tables"],
       "ensures": "Return this row's ID exactly when it is in scope, unrestricted, valid, unexpired, purpose-allowed and within clearance.",
-      "claims": ["recall_code", "decision_ok", "decision_iff"]
+      "claims": ["recall_code", "decision_ok", "decision_iff", "projected_reason", "projected_action", "matched_gate", "matched_reply", "source_decision"]
     },
     {
       "binding": "Recall.search",
@@ -79,7 +79,7 @@
       "requires": ["Recall.decide preconditions", "one frozen ranking that fits in an array", "positive jobs and grain", "nonnegative limit", "one coordinator per pool"],
       "effects": ["parallel reads", "private list, range buffers or direct slots", "observe only the returned IDs, excluding timing and logs"],
       "ensures": "Return the first permitted IDs up to the limit in rank order, including duplicates. Inserting inaccessible rows leaves every such prefix unchanged.",
-      "claims": ["indexed_policy", "insertion_ok", "recall_ok", "recall_hidden", "inline_recall", "fresh_recall", "pooled_recall", "range_recall", "range_hidden"]
+      "claims": ["indexed_policy", "insertion_ok", "recall_ok", "recall_hidden", "inline_recall", "fresh_recall", "pooled_recall", "range_recall", "range_hidden", "source_total", "source_order", "source_recall", "source_hidden"]
     }
   ]
 }

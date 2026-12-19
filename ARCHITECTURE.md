@@ -545,13 +545,34 @@ The same three changes are retyped against the native interfaces
 and produce editor counterexamples. The editor has its own reference
 function and supplies no proof terms.
 
-[The client inspector](vox/recall_client.ml) checks the immutable fields
-by identity, the calls, argument order, alternatives, ID projection and
-all arguments of `filter_map`. [Recall](vox/proofs/Recall.antt) checks
-this operation sequence and derives the decision from the table
-equations. The callback returns this occurrence's ID exactly when
-all five checks pass and the row fits the clearance. An ID may occur
-on other rows too. The consumer takes a prefix **after** suppression.
+[The client inspector](vox/recall_client.ml) resolves field UIDs and
+lexical bindings. It recognizes the calls, branch bodies, ID projection
+and arguments of `filter_map`. It retains five Boolean projections, the
+two label arguments, reporting literal and constructor groups with
+their source spans. [The decoder](vox/operands.py) accepts only a
+closed alphabet and an exhaustive partition of each datatype. The
+terms in [Operands](vox/proofs/Operands.antt) interpret the projections
+and preserve both the reason and disclosure. Swapping two tests can
+preserve the final ID list and change a reason.
+
+[Patterns](vox/proofs/Patterns.antt) interprets clauses in source order.
+It checks every verdict and disclosure constructor, including Redact
+when the normal search policy suppresses it. The outer option represents
+a successful match. The inner option carries an ID or a refusal.
+[SourceRecall](vox/proofs/SourceRecall.antt) relates this interpreter to
+[Recall](vox/proofs/Recall.antt) for every input. It derives the total,
+ordered, prefix and hidden-insertion results for `Selected`, which covers
+all three collector paths. Repeated IDs preserve their occurrences.
+The consumer takes a prefix **after** suppression.
+
+The [editor](vox/decision.py) checks the argument lists and branch
+assignments independently. A witness names the first conflicting field
+or pattern and gives concrete call inputs. Seven well-typed mutations
+exercise these witnesses. Four also enter the proof checks. After a
+clean replay, Vox prints and rechecks the elaborated core module, then
+changes one named definition at a time. Each kernel must reject the
+corresponding proof with a type mismatch. The original proof term and
+statement stay fixed. Surface elaboration failures are tested separately.
 
 [RecallPrefix](vox/proofs/RecallPrefix.antt) relates the indexed
 callback to an independent specification over the original ranking.

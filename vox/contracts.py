@@ -4,6 +4,7 @@ The names here select statements to audit, not just declarations to
 elaborate. The exact statements live in the referenced proof modules.
 """
 from dataclasses import dataclass
+import operands
 import tables
 
 
@@ -100,12 +101,16 @@ recall = Contract(
     ordered.claims + ("clearance_ok", "labels_ok", "verdict_ok", "disclosure_ok", "above_clearance",
                       "recall_code", "decision_ok", "decision_iff", "indexed_policy", "insertion_ok",
                       "recall_ok", "recall_hidden", "inline_recall", "fresh_recall", "pooled_recall",
-                      "range_recall", "range_hidden"),
+                      "range_recall", "range_hidden", "projected_reason", "projected_action",
+                      "matched_gate", "matched_reply", "source_decision", "source_total",
+                      "source_order", "source_recall", "source_hidden"),
     ordered.requires + ("recall", "recallProbe"),
-    ordered.fragments + ("Policy", "Recall", "RecallPrefix", "RecallRanges"),
+    ordered.fragments + ("Policy", "Recall", "RecallPrefix", "RecallRanges",
+                         "Operands", "Patterns", "SourceRecall"),
     ordered.assumptions + (
         "a single frozen ranking, authoritative clearance and truthful row facts supplied by the caller",
-        "the typed finite matches and record projections have their standard OxCaml semantics",
+        "the translator preserves binding identity, call order, branch bodies and constructor names",
+        "immutable projections and exhaustive unguarded matches have standard OxCaml semantics",
         "only the ID sequence is observed, excluding timing, logs and the quality of the index"))
 
 
@@ -124,7 +129,7 @@ CONTRACTS = {"antt": arithmetic, "slots": slots, "init": init, "mailbox": mailbo
              "library": library, "recall": recall, "applications": applications}
 
 
-def negative_programs(contract, source):
+def negative_programs(contract, source, program):
     """Run these after clean replay. An unrelated elaboration failure is not a pass."""
     edits = []
     if "Pool" in contract.fragments:
@@ -151,6 +156,8 @@ def negative_programs(contract, source):
     if "Policy" in contract.fragments:
         for claim, name, args, before, after in tables.CHANGES:
             edits.append((claim, tables.equation(name, args, before), tables.equation(name, args, after)))
+    if "Operands" in contract.fragments:
+        edits.extend(operands.negative_edits(program["operands"]))
     for claim, before, after in edits:
         if before.encode() not in source:
             raise ValueError("missing negative program for " + claim)

@@ -14,6 +14,7 @@ from model import program
 from contracts import CONTRACTS, negative_programs
 import diagnostics
 import policy
+import operands
 import tables
 from policy import RATTLE, audit_lean
 
@@ -69,7 +70,7 @@ def render(p, backend):
             slot = "@" + key.upper() + "@"
             text = text.replace(slot, " ∷ ".join([*ops, "[]"]))
         if "Policy" in CONTRACTS[backend].fragments:
-            for slot, equations in tables.equations(p["tables"]):
+            for slot, equations in (*tables.equations(p["tables"]), *operands.equations(p["operands"])):
                 if text.count(slot) != 1:
                     raise ValueError("unexpected policy slot " + slot)
                 text = text.replace(slot, equations)
@@ -153,11 +154,13 @@ def bundle(checkout, files):
     return payload.getvalue(), digest(lib)
 
 
-def antt(root, source, jobs, contract):
+def antt(root, source, jobs, contract, program):
     claims = contract.claims
-    negatives = dict(negative_programs(contract, source))
+    negatives = dict(negative_programs(contract, source, program))
     checkout, command, frontend, checker = antt_tools()
     files = {"src/Lib.antt": source}
+    if "Operands" in contract.fragments:
+        files["reject/decisions"] = ("\n".join(operands.core_changes()) + "\n").encode()
     for claim, bad in negatives.items():
         files[f"reject/{claim}.antt"] = bad
         (root / f"reject-{claim}.antt").write_bytes(bad)
@@ -198,7 +201,7 @@ def replay(backend, jobs):
             print("Schedule exploration", exploration, flush=True)
         if "Histogram" in contract.fragments and p["limit"] < 256:
             raise ValueError("target cannot allocate 256 histogram bins")
-        result = antt(root, source, jobs, contract)
+        result = antt(root, source, jobs, contract, p)
         if "mailboxProbe" in contract.requires:
             result["probe"] = capture["mailboxProbe"]
         if exploration:

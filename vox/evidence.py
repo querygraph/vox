@@ -65,7 +65,7 @@ def replay_result(root, backend, program, build, jobs):
         contract = CONTRACTS[backend]
         claims = contract.claims
         axioms = []
-        mutants = dict(negative_programs(contract, source))
+        mutants = dict(negative_programs(contract, source, program))
         statements, dependencies = policy.audit_antt(output, claims, mutants)
         if (result["dependencyCounts"] != dependencies or result["kernels"] != ["new", "proved"]
                 or result["assumptions"] != list(contract.assumptions)

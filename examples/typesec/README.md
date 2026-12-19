@@ -8,6 +8,21 @@ if a worker decides C first or A disappears.
 
 ## Run it
 
+To see why the reason matters, swap the first two fields in an
+unsaved buffer. Run from the Vox checkout with `vox` on your path.
+
+```sh
+sed 's/r.inside r.unrestricted/r.unrestricted r.inside/' \
+  examples/typesec/recall.ml | vox diagnose examples/typesec/recall.ml --stdin
+```
+
+Expect exit 1 and `V104` on `r.unrestricted`. When a row is outside
+the scope and otherwise unrestricted, the call now reports Quarantined.
+Both versions omit the ID. A test that sees only IDs misses this edit.
+The independent [reason proof](../../vox/proofs/Operands.antt) preserves
+the first failing check. The [case proof](../../vox/proofs/Patterns.antt)
+checks every constructor even when the current policy never returns it.
+
 Use the [Vox development switch](../../GUIDE.md#build-and-run-vox).
 From the Vox root, put the local command on your path and run the
 compiled example on synthetic rows.

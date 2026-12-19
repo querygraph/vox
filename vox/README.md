@@ -184,6 +184,7 @@ The last case returns an empty interval for the single remaining item.
 | --- | --- |
 | V101, V102 | A valid input violates a bound or returns a different result |
 | V103 | The typed policy branch returns the wrong constructor or pair. The diagnostic gives the exact inputs and both answers. |
+| V104 | A call or pattern in `Recall.decide` changes a refusal reason, disclosure or branch result. Inspect the highlighted argument and concrete inputs. |
 | V201, V202 | Unsupported construct or compiler error |
 | V301 | Contract, policy or evidence mismatch |
 | V302 | Unsolved obligation in a generated proof, with the prover's context |

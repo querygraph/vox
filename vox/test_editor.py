@@ -104,8 +104,38 @@ class Diagnostics(unittest.TestCase):
         client = units.RECALL.source
         bad = client.read_text().replace("disclosure within false", "disclosure within true")
         _, issue = editor.diagnose(client, text=bad)
-        self.assertEqual(issue.category, "unsupported")
-        self.assertIn("searchOnly", issue.message)
+        self.assertEqual((issue.code, issue.category), ("V104", "counterexample"))
+        self.assertEqual(issue.detail, dict(role="disclosure", inputs=dict(level="Internal", ceiling="Public"),
+                                            expected="Suppress", actual="Redact"))
+        (line, col), (_, end) = issue.span
+        self.assertEqual(bad.splitlines()[line - 1][col:end], "true")
+        self.assertEqual(issue.lsp(bad)["data"]["actual"], "Redact")
+        bad = client.read_text().replace("r.inside r.unrestricted", "r.unrestricted r.inside")
+        _, issue = editor.diagnose(client, text=bad)
+        self.assertEqual(issue.code, "V104")
+        self.assertEqual(issue.detail["expected"], "Outside")
+        self.assertEqual(issue.detail["actual"], "Quarantined")
+        (line, col), (_, end) = issue.span
+        self.assertEqual(bad.splitlines()[line - 1][col:end], "r.unrestricted")
+
+    @unittest.skipUnless(units.RECALL.source in editor.RULES, "requires the TypeSec example")
+    def test_recall_alternatives(self):
+        source = units.RECALL.source
+        text = source.read_text()
+        good = text.replace("Outside | Quarantined", "Quarantined | Outside")
+        good = good.replace("let decide ceiling r =", "let decide ceiling candidate =")
+        good = good.replace(" r.", " candidate.")
+        self.assertIsNone(editor.diagnose(source, text=good)[1])
+        bad = text.replace("| Reveal ->", "| Redact ->").replace("Suppress | Redact", "Suppress | Reveal")
+        _, issue = editor.diagnose(source, text=bad)
+        self.assertEqual(issue.code, "V104")
+        self.assertEqual(issue.detail["inputs"], {"constructor": "Redact"})
+        self.assertEqual((issue.detail["actual"], issue.detail["expected"]), ("giveId", "omitId"))
+        (line, col), (_, end) = issue.span
+        self.assertEqual(bad.splitlines()[line - 1][col:end], "Redact")
+        duplicate = text.replace("Suppress | Redact", "Suppress | Redact | Suppress")
+        _, issue = editor.diagnose(source, text=duplicate)
+        self.assertEqual((issue.code, issue.category), ("V201", "unsupported"))
 
     def test_omitted_optional(self):
         source = units.ORDERED.source

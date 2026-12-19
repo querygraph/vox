@@ -8,11 +8,14 @@ plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
 **Active milestone · [V7, A policy decision as data](VERIFIED_OXCAML.md#v7--a-policy-decision-as-data).**
-The inspector currently recognizes the operands in `Recall.decide`.
-Have AnTT interpret the captured projections and constructor patterns
-itself. Detect a wrong reason or disclosure even when the ID sequence
-stays the same. Run `vox` with the checkout on your path as shown
-in the [quick start](README.md#try-it). The library remains `aurox`.
+AnTT now interprets the projections and patterns in `Recall.decide`.
+Both kernels passed the 81 recall claims and rejected four changed
+decisions for the intended reasons. Finish the two-host measurements
+and replay. For 0.3.0, show a first handwritten proof in the Guide
+and connect a running TypeSec demo through Vermod’s Rattle and Vox
+pair. Keep the existing Lean path available for comparison.
+Run `vox` as shown in the [quick start](README.md#try-it).
+The library remains `aurox`.
 
 **[V6, Bounded ranges](VERIFIED_OXCAML.md#v6--bounded-ranges).**
 All 32 checks through V6 passed. The [visitor](aurox/ordered.ml)

@@ -15,6 +15,7 @@ import diagnostics
 import evidence
 import policy
 import model
+import operands
 import recall
 import tables
 from capture import OUT
@@ -128,11 +129,49 @@ class Evidence(unittest.TestCase):
             self.assertEqual(row["outputs"], list(before))
             row["outputs"] = list(after)
             actual = replay.render(model.program(changed), "recall")
-            mutants = dict(replay.negative_programs(replay.CONTRACTS["recall"], source))
+            mutants = dict(replay.negative_programs(replay.CONTRACTS["recall"], source, self.program))
             self.assertNotEqual(actual, source)
             self.assertEqual(mutants[claim], actual)
             with self.assertRaisesRegex(ValueError, "contract mismatch"):
                 replay.checked_source("recall", self.program, actual)
+
+    def test_decision_vocabulary(self):
+        if "recall" not in self.capture:
+            self.skipTest("requires the TypeSec example")
+        for mutate in (
+            lambda d: d.update(extra=[]),
+            lambda d: d.update(facts="valid"),
+            lambda d: d["facts"].pop(),
+            lambda d: d["levels"].append("ceiling"),
+            lambda d: d.update(report=[True]),
+            lambda d: d.update(report=["false\nunchecked = refl"]),
+            lambda d: d["gates"][0]["patterns"].append("Reveal"),
+            lambda d: d["replies"][1]["patterns"].pop(),
+            lambda d: d["replies"][1]["patterns"].append("Reveal"),
+            lambda d: d["replies"][0].update(action="giveId\nextra = refl"),
+            lambda d: d["gates"][0].update(action="checkAccess"),
+        ):
+            p = deepcopy(self.model["program"])
+            mutate(p["operands"])
+            with self.assertRaises(ValueError):
+                replay.render(p, "recall")
+
+    def test_decision_mutations(self):
+        if "recall" not in self.capture:
+            self.skipTest("requires the TypeSec example")
+        source = replay.render(self.program, "recall")
+        mutants = dict(replay.negative_programs(replay.CONTRACTS["recall"], source, self.program))
+        for claim in operands.CORE_CHANGES:
+            p = dict(self.program, operands=operands.changed(self.program["operands"], claim))
+            changed = replay.render(p, "recall")
+            self.assertEqual(changed, mutants[claim])
+            diffs = sum(a != b for a, b in zip(source.splitlines(), changed.splitlines(), strict=True))
+            self.assertEqual(diffs, 1)
+            with self.assertRaisesRegex(ValueError, "contract mismatch"):
+                replay.checked_source("recall", self.program, changed)
+        with self.assertRaisesRegex(ValueError, "kernel rejection"):
+            policy.audit_antt("----- Vox kernel replay -----\nrejected hole\nrejected axiom\n",
+                              operands.CORE_CHANGES, [])
 
     def test_sites(self):
         if "pool" not in self.capture:

@@ -935,20 +935,20 @@ the prover. Keep the native implementation and policy file unchanged.
 
 ### Acceptance tests
 
-- [ ] Resolve the row and clearance binders by identity. Extract the
+- [x] Resolve the row and clearance binders by identity. Extract the
   five verdict operands, two label arguments, reporting mode, constructor
   patterns and returned option from the native annotation. Preserve
   source positions. Pass only closed, typed data to AnTT.
-- [ ] Prove the actual argument and branch behavior. Include the
+- [x] Prove the actual argument and branch behavior. Include the
   reason returned by the policy and the distinction between a
   suppressed and a redacted match, even when neither yields an ID.
   Derive the ordered and hidden-insertion theorems from the interpreted
   decision on all execution paths.
-- [ ] Accept a safe change to the pattern alternatives. Check the
+- [x] Accept a safe change to the pattern alternatives. Check the
   edited native client, replay its own model and compare it with the
   same independent predicate. Keep wrong bindings, guards, missing
   branches and unsupported computations outside the accepted fragment.
-- [ ] Feed a well-typed wrong projection and a wrong reporting mode
+- [x] Feed a well-typed wrong projection and a wrong reporting mode
   to the kernels. Require rejection for the intended claim. Show
   a concrete row and its expected and observed decisions in the
   editor, including a case that preserves the visible IDs.
