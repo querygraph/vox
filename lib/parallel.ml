@@ -73,6 +73,10 @@ let with_workers use =
       Dynarray.iter (fun (_,ready,_) -> Condition.signal ready) workers);
     Dynarray.iter (fun (worker,_,_) -> Domain.join worker) workers)
 
+(* The public Aurox signature hides this representation. Only with_pool
+   gives a client a dispatcher for init. *)
+type pool = int -> (unit -> unit) -> unit
+
 let with_pool use =
   with_workers (fun dispatch -> use (fun n work -> dispatch n ~main:work work))
 

@@ -292,8 +292,15 @@ against the very same release build.
 [Aurox](aurox/) builds independently. It compiles the same scheduler
 source under a different unit name. Capture compares both source files,
 their resolved arithmetic, worker and pool operations, target and spans.
-Only unit-specific UIDs can differ. The private scheduler is linked
-into Aurox and has no dependency on the LeanOx library.
+Only unit-specific UIDs can differ. Aurox has no dependency on the
+LeanOx library. [Parallel](aurox/parallel.mli) exports the reviewed
+initializer, range arithmetic and an abstract pool. It hides the
+dispatch closure and unrelated scheduling primitives.
+[Signature checks](vox/signatures.ml) require an abstract pool,
+the exact argument labels, result layouts and type identities in both
+public interfaces. The concrete handle cannot be forged by supplying
+a no-op closure in well-typed client code. Coordinator exclusivity
+and dynamic extent are caller obligations.
 
 [The module reader](vox/aurox.ml) checks the public and implementation
 forms of `Scheduler.S`, import digests, direct ascriptions, the functor
@@ -315,6 +322,11 @@ direct, fresh and pooled paths using the initializer results.
 any scheduler-specific premise. [Bins](vox/proofs/Bins.antt) models a
 table by its values at 256 finite indices. One update increments the
 selected cell, preserves all other cells and fits the machine bound.
+The functor checks each incoming range before any unchecked access,
+including when used with another scheduler. For nonempty ranges,
+`private_access` proves the bound for the string index and byte code.
+The table has exactly 256 cells. Its length and element ownership are
+checked in the typed loop. The public merge retains array checks.
 [Reduction](vox/proofs/Reduction.antt) checks each intermediate addition
 and proves equality to the frequency of each byte in the complete input,
 even when every byte has the same value. The grain and requested domain

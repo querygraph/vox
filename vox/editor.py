@@ -8,7 +8,7 @@ from capture import inputs, write_snapshot, build
 from diagnostics import Issue, START, typing
 import examples
 import model
-from units import PARALLEL, CLIENT, STREAM, SIGNATURE, SCHEDULER, HISTOGRAM, APP_PARALLEL
+from units import PARALLEL, CLIENT, STREAM, SIGNATURE, SCHEDULER, HISTOGRAM, APP_PARALLEL, API
 import workspace
 
 
@@ -17,6 +17,7 @@ RULES = {
     unit.source: (unit, kinds) for unit, kinds in (
         (PARALLEL, ("scheduler-body",)), (STREAM, ("stream",)), (CLIENT, ("client",)),
         (APP_PARALLEL, ("aurox",)), (SIGNATURE, ("signature",)),
+        (API, ("parallel-interface",)),
         (SCHEDULER, ("scheduler",)), (HISTOGRAM, ("histogram",)),
     )
 }

@@ -3,6 +3,22 @@
   "package": "aurox",
   "contracts": [
     {
+      "binding": "Aurox.Parallel.init",
+      "source": "parallel.mli",
+      "requires": ["positive jobs and grain", "0 <= n <= Sys.max_array_length", "deterministic terminating callback", "fresh domains or a live pool on its owning coordinator"],
+      "effects": ["read-only shared inputs", "private scratch", "no observable callback effects beyond values and exceptions"],
+      "ensures": "Return the sequential immutable array or raise the least-index exception after all workers have finished.",
+      "claims": ["count_ok", "range_ok", "indexed", "disjoint", "cursor_safe", "slots_ok", "joined", "init_ok", "pooled_init"]
+    },
+    {
+      "binding": "Aurox.Parallel.with_pool",
+      "source": "parallel.mli",
+      "requires": ["one coordinator", "synchronous non-overlapping batches", "no asynchronous cancellation"],
+      "effects": ["protected worker mailboxes", "join before returning or raising"],
+      "ensures": "Each batch finishes before the next starts. Shutdown joins all workers.",
+      "claims": ["pool_code", "all_returned", "reusable", "quiescent", "restart"]
+    },
+    {
       "binding": "Aurox.Scheduler.S.map_ranges",
       "source": "scheduler.mli",
       "requires": ["positive jobs and grain", "0 <= length <= Sys.max_array_length", "deterministic terminating callback"],
@@ -16,7 +32,7 @@
       "requires": ["Scheduler.S.map_ranges contract", "string length at most Sys.max_array_length", "space for 256 bins per range and the result"],
       "effects": ["read-only input", "one private table per range", "sequential reduction after publication"],
       "ensures": "For each of 256 byte codes return its exact number of occurrences. Every increment and reduction fits a machine integer.",
-      "claims": ["write_bin", "other_bin", "private_bins", "checked_reduce", "histogram_code", "histogram_ok"]
+      "claims": ["write_bin", "other_bin", "private_access", "private_bins", "checked_reduce", "histogram_code", "histogram_ok"]
     }
   ]
 }

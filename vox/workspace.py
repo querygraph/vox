@@ -12,7 +12,7 @@ import tempfile
 from capture import OUT, build, digest, fingerprint, identity, inputs, publish, write_snapshot
 import diagnostics
 from evidence import directory, read
-from units import APP_PARALLEL, CLIENT, HISTOGRAM, PARALLEL, SCHEDULER, SIGNATURE, STREAM
+from units import API, APP_PARALLEL, CLIENT, HISTOGRAM, PARALLEL, SCHEDULER, SIGNATURE, STREAM
 
 
 # Only for repeated diagnostics in one process. Approval and evidence
@@ -95,7 +95,7 @@ def published(out, current, source, compiler):
 def dependencies(root, tree):
     """Keep just the inspector, the input arguments and the typing environment."""
     yield tree / "vox/inspect.exe"
-    for unit in (PARALLEL, CLIENT, STREAM, APP_PARALLEL, SIGNATURE, SCHEDULER, HISTOGRAM):
+    for unit in (PARALLEL, CLIENT, STREAM, API, APP_PARALLEL, SIGNATURE, SCHEDULER, HISTOGRAM):
         yield tree / unit.file(".cmti" if unit.source.suffix == ".mli" else ".cmt")
     for folder in ("lib/.leanox_core.objs", "vox/.probe.eobjs", "aurox/.aurox.objs"):
         yield from (tree / folder / "byte").glob("*.cmi")

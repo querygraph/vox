@@ -13,7 +13,8 @@ Lean provides an independent check of the scheduler arithmetic.
 ## Try it
 
 [Aurox](cover/vox-cover.png) is the name of our aurochs and the
-ecosystem around Vox. Its first library counts bytes in parallel.
+ecosystem around Vox. Its first library builds immutable arrays
+in parallel and uses them to count bytes.
 With OxCaml 5.4.0+ox and Dune 3.20 or newer on your path, run
 
 ```sh
@@ -28,6 +29,19 @@ appears once, `o` twice and `z` once.
 6f  2
 7a  1
 ```
+
+## An immutable array
+
+```ocaml
+module P = Aurox.Parallel
+
+let squares = P.init ~jobs:8 ~grain:2 10 (fun i -> i * i)
+let sum = Iarray.fold_left ( + ) 0 squares
+```
+
+The sum is 285. Jobs may finish in any order. The result stays in
+index order. If several indices raise, the least index wins after the
+workers finish. See the [callback and pool contract](aurox/parallel.mli).
 
 ## One proof, two schedulers
 

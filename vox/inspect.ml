@@ -88,13 +88,13 @@ let annotation unit_name path source file =
   then failwith ("stale or mismatched source for " ^ unit_name);
   info
 
-let interface source file =
-  let info = annotation "Aurox__Scheduler" "aurox/scheduler.mli" source file in
+let interface unit_name path check source file =
+  let info = annotation unit_name path source file in
   match info.cmt_annots,info.cmt_interface_digest with
   | Interface s,Some crc ->
-      Aurox.interface s;
+      check s;
       `String (Digest.to_hex crc)
-  | _ -> failwith "expected complete scheduler interface"
+  | _ -> failwith ("expected complete interface for " ^ unit_name)
 
 let inspect kind source file =
   let unit_name,path = match kind with
@@ -146,7 +146,10 @@ let () =
           "argv",`List (List.map (fun arg -> `String arg) (Array.to_list args))])
     | _ :: "interfaces" :: files ->
         Yojson.Safe.to_channel stdout (`List (List.map interface_id files))
-    | [_;"signature";src;cmt] -> Yojson.Safe.to_channel stdout (interface src cmt)
+    | [_;"signature";src;cmt] -> Yojson.Safe.to_channel stdout
+        (interface "Aurox__Scheduler" "aurox/scheduler.mli" Signatures.scheduler src cmt)
+    | [_;"parallel-interface";src;cmt] -> Yojson.Safe.to_channel stdout
+        (interface "Aurox__Parallel" "aurox/parallel.mli" Signatures.parallel src cmt)
     | [_;kind;src;cmt] -> Yojson.Safe.to_channel stdout (inspect kind src cmt)
     | _ -> failwith "expected contract, source and annotation"
   with Failure msg -> prerr_endline msg;exit 1

@@ -1,9 +1,10 @@
 from std.List use length
 
--- The first five sites describe the private callback. The remaining
+-- The first six sites describe the private callback. The remaining
 -- sites describe the caller. The contract of the functor parameter is
 -- the only connection between them.
 data CountOp : Type 0 where
+  checkRange : CountOp
   zeroPrivate : CountOp
   visitBytes : CountOp
   readByte : CountOp
@@ -21,11 +22,26 @@ countBody = @HISTOGRAM@
 
 data HistogramCode : List CountOp → Type 0 where
   privateThenReduce : HistogramCode
-    (zeroPrivate ∷ visitBytes ∷ readByte ∷ incBin ∷ handOff ∷ awaitParts ∷
+    (checkRange ∷ zeroPrivate ∷ visitBytes ∷ readByte ∷ incBin ∷ handOff ∷ awaitParts ∷
      zeroOutput ∷ foldParts ∷ eachKey ∷ addBin ∷ publishBins ∷ [])
 
 histogram_code : HistogramCode countBody
 histogram_code = privateThenReduce
+
+-- A scheduler is allowed to return an empty piece. The callback checks
+-- signed endpoints before treating them as naturals, then only enters
+-- the loop for lo < hi. Its last index hi-1 exists, and offset j gives
+-- both a valid byte access and a valid slot for the increment.
+abbrev SafeAccess : ℕ → Type 0
+SafeAccess n = (lo hi j : ℕ) (x : ByteKey) →
+  lo < hi → hi ≤ n → j < hi - lo →
+  (one ≤ hi) × (lo + j < n) × (x.0 < width)
+
+private_access : (n : ℕ) → SafeAccess n
+private_access n lo hi j x live bound inside =
+  let visit = add-le-add (le_refl lo) inside in
+  let end = le_trans (le_of_eq (add-sub_of_le (le_of_lt live))) bound in
+  (le_trans (suc-le-suc zero-le) live, le_trans visit end, x.1)
 
 mod _ {E : Type 0} where
   abbrev partial : List ByteKey → Outcome Table E
@@ -45,11 +61,11 @@ mod _ {E : Type 0} where
   -- The premises bound the input and the two constant-size allocations.
   histogram_ok : (m a : ℕ) (xs : List ByteKey) (out : Option (Outcome (List Table) E)) →
     width ≤ a → a ≤ m → length xs ≤ a → (law : MapRanges xs partial out) →
-    HistogramCode countBody × (width ≤ m) × CanReduce m zeros law.0 ×
+    HistogramCode countBody × SafeAccess (length xs) × (width ≤ m) × CanReduce m zeros law.0 ×
     (finish out ≡ some (value (frequency xs)))
   histogram_ok m a xs out fits am na law =
     let bs = law.0 in
     let safe = checked_reduce m bs (le_trans (le_of_eq (ap length law.1)) (le_trans na am)) in
-    (histogram_code, le_trans fits am, safe.0,
+    (histogram_code, private_access (length xs), le_trans fits am, safe.0,
      ap finish (law.2 ∙ ap some (totals bs))
      ∙ ap (λ t. some (value t)) (safe.1 ∙ ap frequency law.1))

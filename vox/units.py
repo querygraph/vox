@@ -137,6 +137,7 @@ def aurox(name):
 
 
 APP_PARALLEL = aurox("Parallel")
+API = Unit(Path("aurox/parallel.mli"), Path("aurox/.aurox.objs/byte/aurox__Parallel"))
 SCHEDULER = aurox("Scheduler")
 HISTOGRAM = aurox("Histogram")
 SIGNATURE = Unit(Path("aurox/scheduler.mli"), Path("aurox/.aurox.objs/byte/aurox__Scheduler"))
@@ -156,8 +157,13 @@ def capture_app(root, core):
     if (root / APP_PARALLEL.source).read_bytes() != (root / PARALLEL.source).read_bytes():
         raise ValueError("Aurox requires the same parallel implementation")
     tree = root / "_build/default"
-    cmti = SIGNATURE.file(".cmti")
-    interface = SIGNATURE.inspect(root, "signature", annotation=tree / cmti)
+    def signature(unit, kind, compiled):
+        cmti = unit.file(".cmti")
+        crc = unit.inspect(root, kind, annotation=tree / cmti)
+        if crc != compiled["imports"][compiled["unit"]]:
+            raise ValueError(f"wrong interface for {unit.source}")
+        return crc, [unit.source, cmti]
+
     parallel, a = APP_PARALLEL.capture(root, "aurox")
     scheduler, b = SCHEDULER.capture(root, "scheduler")
     client, c = HISTOGRAM.capture(root, "histogram")
@@ -166,12 +172,12 @@ def capture_app(root, core):
         if (not base["imports"].get(name) or base["imports"][name] != user["imports"].get(name)
                 or base["imports"]["Aurox"] != user["imports"]["Aurox"]):
             raise ValueError(f"inconsistent imported interface for {name}")
-    if interface != scheduler["imports"][scheduler["unit"]]:
-        raise ValueError("wrong Scheduler.S interface")
+    api, d = signature(API, "parallel-interface", parallel)
+    interface, e = signature(SIGNATURE, "signature", scheduler)
     for key in ["definitions", "pool", "worker", "intBits", "arrayLimit"]:
         original = core["slots"] if key == "worker" else core
         if same_program(original[key]) != same_program(parallel[key]):
             raise ValueError(f"cannot reuse {key} on a different scheduler")
-    app = dict(interface=interface, parallel=parallel, scheduler=scheduler, client=client)
-    return app, [*a, *b, *c, SIGNATURE.source, cmti, Path("aurox/histogram_test.exe"),
+    app = dict(api=api, interface=interface, parallel=parallel, scheduler=scheduler, client=client)
+    return app, [*a, *b, *c, *d, *e, Path("aurox/parallel_test.exe"), Path("aurox/histogram_test.exe"),
                  Path("aurox/frequencies.exe"), Path("aurox/aurox.cmxa")]

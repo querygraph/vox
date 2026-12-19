@@ -1,6 +1,26 @@
 # Vox development handoff
 
-## Resume · 2026-12-18 · Vox Guide artwork checked
+## Resume · 2026-12-18 · Aurox public parallel arrays
+
+Vox f4c9c47 plus this change passed make vox-check JOBS=8, 79cf540a,
+55 AnTT claims in both kernels, three Lean claims. The installed client
+sums ten squares to 285. Both the isolated @aurox alias at eight workers
+and one-worker standalone replay passed 38 claims, 0f22ae71. Rejected
+forged pools, two signature edits and twenty histogram edits. Native
+tests cover 168 array batches, 216 histograms and adversarial slices.
+See _build/verified_oxcaml/api-{release,install,client,mutations}.log.
+
+Six alternating pairs vs f4c9c47, one warmup, 24 pooled counts of 8 MiB
+uniform bytes, grain 65536, release profile on a busy Intel Mac.
+At 1 worker min/median seconds 0.618/0.699 to 0.410/0.426. At 8,
+0.116/0.136 to 0.086/0.110. Median paired time ratios 0.631/0.848,
+retired instruction ratios 0.614/0.622, coordinator allocation ratios
+1.000/1.024, RSS ratios 0.997/1.005. The range guard and proof justify
+the private loop accesses. See api-final.log and api-final-runs.json.
+No Vox jobs running. Next commit supplied cover artwork separately.
+Continue with comparisons, the two guides and release controls.
+
+## Checkpoint · 2026-12-18 · Vox Guide artwork checked
 
 After a1df743 both portrait covers passed OCR for chiefscientist.org.
 Only the printed line at (181,1475), size 401 by 43, differs in decoded

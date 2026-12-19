@@ -41,8 +41,9 @@ the explicit decoder and runtime assumptions. Native tests passed too.
 installs as a separate Dune package. The compiled signature, two
 implementations and both functor applications passed the native check.
 The client proof uses only the range-map contract. The combined gate
-passed 54 claims with both AnTT kernels, 216 histogram comparisons,
-16 new negative cases and the stock Lean replay. Proof and object
+passed 55 claims with both AnTT kernels, 216 histogram comparisons,
+168 array batches, 20 histogram mutations, three interface attacks
+and the stock Lean replay. Proof and object
 artifacts now publish as one [evidence bundle](ARCHITECTURE.md#release-evidence).
 Use `make vox-verify` to validate it against the current checkout.
 The [aurox package](vox/README.md) provides the `Aurox` library and
@@ -51,8 +52,8 @@ Aurox client passed. `vox diagnose` and `vox lsp` report source spans,
 failed bounds and counterexamples. Add `--run` to reproduce a witness
 in the native scheduler.
 
-**First release target.** Vox 0.1.0, Verified Parallel Arrays. Expose
-the initializer and an abstract pool as `Aurox.Parallel`. Finish the
+**First release target.** Vox 0.1.0, Verified Parallel Arrays. The
+initializer and abstract pool ship as `Aurox.Parallel`. Finish the
 controlled proof comparison, measure paired runs and publish the replay
 instructions, the Vox Guide and a comparison in the Vermod book. Explore
 TypeSec's ordered disclosure decisions as a subsequent client.

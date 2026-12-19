@@ -86,7 +86,7 @@ def inspect(root, jobs, profile):
     backends = PROFILES[profile]
     if not all(capture.get(k) for k in CONTRACTS[backends[-1]].requires):
         raise ValueError("missing applications")
-    tests = ["slots", "pool", "histogram", "stale", "shadow"]
+    tests = ["slots", "pool", "api", "histogram", "stale", "shadow"]
     if profile == "vox":
         tests.append("reader")
     if not all(capture["tests"].get(k) for k in tests):

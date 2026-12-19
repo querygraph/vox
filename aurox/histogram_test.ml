@@ -7,6 +7,15 @@ let reference s =
     freq.(key) <- freq.(key) + 1) s;
   Iarray.of_array freq
 
+(* This is a well-typed scheduler with no proof. Memory safety in the
+   callback cannot rely on clients obeying a law the ML type omits. *)
+let try_range lo hi =
+  let module Schedule = struct
+    let map_ranges ~jobs:_ ~grain:_ _ f = [: f lo hi :]
+  end in
+  let module Count = Make (Schedule) in
+  Count.count ~jobs:1 ~grain:1 "abc"
+
 let () =
   let cases = ref 0 in
   let check s =
@@ -31,4 +40,11 @@ let () =
       | exception Invalid_argument _ -> ()
       | _ -> failwith "accepted invalid jobs or grain")
       [0,1;1,0;-1,2;2,-1]) [Fresh.count; Pooled.count];
+  List.iter (fun (lo,hi) ->
+    match try_range lo hi with
+    | exception Invalid_argument msg when msg = "Aurox.Histogram: invalid range" -> ()
+    | _ -> failwith "accepted a malformed range")
+    [-1,1;min_int,0;0,min_int;3,2;1,4;0,max_int];
+  if try_range 0 0 <> reference "" || try_range 3 3 <> reference "" then
+    failwith "empty range";
   Printf.printf "%d histogram comparisons passed\n" !cases

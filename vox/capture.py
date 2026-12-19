@@ -72,7 +72,7 @@ def build(root, *, tools=False, reader=False, histogram=False, quiet=False):
     if reader:
         targets.append("vox/reader_test.exe")
     if histogram:
-        targets.extend(["aurox/histogram_test.exe", "aurox/frequencies.exe"])
+        targets.extend(["aurox/parallel_test.exe", "aurox/histogram_test.exe", "aurox/frequencies.exe"])
     if tools:
         targets.append("vox/inspect.exe")
     budget = ["-j", os.environ["VOX_JOBS"]] if "VOX_JOBS" in os.environ else []
@@ -178,10 +178,11 @@ def main():
             data["readerProbe"] = {"passed": True, "capacity": data["slotProbe"][0]["capacity"]}
             print("Reader suite passed", flush=True)
         if args.histogram:
-            app = root / "_build/default/aurox/histogram_test.exe"
-            tests = subprocess.check_output([app], text=True, timeout=120).strip()
-            print(tests, flush=True)
-            data["histogramProbe"] = tests
+            for test in ("parallel", "histogram"):
+                app = root / f"_build/default/aurox/{test}_test.exe"
+                tests = subprocess.check_output([app], text=True, timeout=120).strip()
+                print(tests, flush=True)
+                data[test + "Probe"] = tests
         compiler = Path(shutil.which("ocamlopt.opt"))
         data["compiler"] = dict(version=subprocess.check_output(
             [compiler, "-version"], text=True).strip(),
@@ -215,6 +216,7 @@ def main():
         if args.reader:
             reader_tests = mutations.reader(root, data)
         if args.histogram:
+            api_tests = mutations.public_api(root)
             app_tests = mutations.histogram(root, data)
         retyped = time.monotonic() - start
         old = root / "old.cmt"
@@ -245,6 +247,7 @@ def main():
         if args.reader:
             data["tests"]["reader"] = reader_tests
         if args.histogram:
+            data["tests"]["api"] = api_tests
             data["tests"]["histogram"] = app_tests
         data["measurements"] = samples
         publish(OUT / "capture.json", data)

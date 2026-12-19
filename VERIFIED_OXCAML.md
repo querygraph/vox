@@ -232,7 +232,7 @@ worker, and the coordinator can read the result only after completion.
 Use OxCaml mode and layout information wherever the typed tree supports
 it. Every additional claim about aliasing or effects needs evidence.
 
-| Step in [`Parallel.init`](lib/parallel.ml#L79) | Invariant to establish |
+| Step in [`Parallel.init`](lib/parallel.ml#L83) | Invariant to establish |
 | --- | --- |
 | Allocate | Slots start unclaimed. No writable alias escapes. |
 | Claim | An atomic increment grants each live chunk at most once. Include the final unsuccessful increment of every worker in the overflow bound. |
@@ -542,9 +542,16 @@ The Dune package `aurox` installs the `Aurox` library and `vox` command.
 `vox explain histogram_ok` and replay the current project with
 `vox check -j 8`. The full project has a `dune build @vox` alias.
 The [standalone package](aurox/README.md) has `dune build @aurox`.
-A complete check at the Vox root runs 54 AnTT claims and three Lean
-claims. The standalone package needs only AnTT for 37 claims.
+A complete check at the Vox root runs 55 AnTT claims and three Lean
+claims. The standalone package needs only AnTT for 38 claims.
 Use `vox verify` to check saved evidence for the current project.
+
+The [public interface](aurox/parallel.mli) exposes `init`, `chunks`,
+`range` and `with_pool`. Only the coordinator may use the abstract
+pool, within its lifetime. The tests compare fresh and pooled arrays
+with sequential initialization, exercise competing failures and reuse
+the pool immediately after a failure. They also reject a forged pool
+and two changes to the reviewed interface.
 
 ### The first Aurox client
 
@@ -558,7 +565,7 @@ addition. The [translation and assumptions](ARCHITECTURE.md#aurox-histogram)
 explain exactly where this claim ends.
 
 The combined check includes 216 histogram comparisons at one, two
-and eight requested workers and 16 retyped mutations. It rejects a
+and eight requested workers and 20 retyped mutations. It rejects a
 missing visit, an exchanged bound, an escaped writable reference, an
 aliased result and a swapped scheduler, among others.
 

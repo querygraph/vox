@@ -3,11 +3,16 @@
 module Make (Schedule : Scheduler.S) = struct
   let count ~jobs ~grain input =
     let partial lo hi =
+      (* A third-party scheduler can pass any two ints. Check the whole
+         range once. A byte then indexes exactly one of the 256 bins. *)
+      if lo < 0 || hi < lo || hi > String.length input then
+        invalid_arg "Aurox.Histogram: invalid range";
       let bins = Array.make 256 0 in
-      for i = lo to hi - 1 do
-        let key = Char.code input.[i] in
-        bins.(key) <- bins.(key) + 1
-      done;
+      if lo < hi then
+        for i = lo to hi - 1 do
+          let key = Char.code (String.unsafe_get input i) in
+          Array.unsafe_set bins key (Array.unsafe_get bins key + 1)
+        done;
       bins in
     let parts = Schedule.map_ranges ~jobs ~grain (String.length input) partial in
     let result = Array.make 256 0 in

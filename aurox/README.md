@@ -1,4 +1,4 @@
-# Aurox byte histograms
+# Aurox parallel arrays and byte histograms
 
 Aurox is the Vox ecosystem. Its first library is an ordinary OxCaml
 package. It has its own Dune project and runs without a prover.
@@ -14,7 +14,33 @@ each nonzero bin, in byte order. The example emits 0a once, 6f twice
 and 7a once. Pass a file name to read a binary file. Omitting
 `--pooled` selects the fresh-domain scheduler.
 
-## The contract
+## Build an array and reuse workers
+
+```ocaml
+module P = Aurox.Parallel
+
+let sum =
+  P.with_pool (fun pool ->
+    let squares = P.init ~pool ~jobs:8 ~grain:2 10 (fun i -> i * i) in
+    let next = P.init ~pool ~jobs:8 ~grain:2 10 (fun i ->
+      Iarray.get squares i + 1) in
+    Iarray.fold_left ( + ) 0 next)
+```
+
+The first batch builds the squares in index order. The second reads
+that immutable array. The sum is 295. To run one batch on fresh domains,
+omit `~pool`. Each callback must be deterministic and terminate.
+It can read shared immutable data, use private scratch, return a value
+or raise. The least failing index determines the exception. Later
+indices may still run. Never rely on callback execution order.
+
+The [pool handle](parallel.mli) is abstract. Only the coordinator
+inside `with_pool` may submit work to it, one batch at a time. Keep
+the handle in that scope. The type hides its representation, while
+the caller is responsible for its lifetime and exclusive use.
+Run `./vox explain init` for the claims supporting this contract.
+
+## The histogram contract
 
 [Histogram.Make](histogram.ml) takes one argument satisfying
 [Scheduler.S](scheduler.mli). Its `count ~jobs ~grain input` returns a

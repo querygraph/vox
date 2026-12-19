@@ -1,8 +1,13 @@
 """A negative test only passes for its own specified failure."""
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+
 import examples
 import model
 from capture import SOURCE, TOOLS, build
-from units import CLIENT, HISTOGRAM, PARALLEL, SCHEDULER, STREAM
+from units import API, CLIENT, HISTOGRAM, PARALLEL, SCHEDULER, STREAM
 
 
 def check(root, original, maximum):
@@ -112,6 +117,34 @@ def reader(root, data):
     }
 
 
+def public_api(root):
+    # A function which never runs its argument used to have exactly
+    # the expected type. Check the public CMI from an external caller.
+    tree = root / "_build/default"
+    with tempfile.TemporaryDirectory() as tmp:
+        Path(tmp, "forge.ml").write_text(
+            "let fake _ _ = ()\n"
+            "let _ = Aurox.Parallel.init ~pool:fake ~jobs:2 ~grain:1 2 Fun.id\n")
+        p = subprocess.run(["ocamlopt.opt", "-I", tree / API.obj.parent, "-stop-after", "typing",
+                            "-c", "forge.ml"], cwd=tmp, capture_output=True, text=True)
+        if (p.returncode != 2 or "Aurox.Parallel.pool" not in p.stderr
+                or "value fake has type" not in p.stderr):
+            raise ValueError("expected abstract pool rejection: " + p.stderr)
+    info = json.loads(subprocess.check_output(
+        [tree / "vox/inspect.exe", "arguments", tree / API.file(".cmti")]))
+
+    def reject(before, after, error):
+        return API.reject(root, "parallel-interface", info, [(before, after)], error)
+
+    return {
+        "forge": p.stderr.strip(),
+        "expose": reject("type pool\n", "type pool = int -> (unit -> unit) -> unit\n",
+                         "expected an abstract pool"),
+        "different": reject("(int -> 'a) -> 'a iarray", "(int -> 'a) -> 'b iarray",
+                            "unexpected type or binding for init"),
+    }
+
+
 def histogram(root, data):
     def schedule(before, after, error):
         return SCHEDULER.reject(root, "scheduler", data["aurox"]["scheduler"],
@@ -128,13 +161,17 @@ def histogram(root, data):
         "pool": schedule("map ~pool ~jobs", "map ~jobs", "usePool"),
         "skip": schedule("f = map ~jobs ~grain length f", "f = [::]", "useFresh"),
         "private": count("let bins = Array.make 256 0", "let bins = Array.make 255 0", "zeroPrivate"),
+        "negative": count("lo < 0", "lo < -1", "checkRange"),
+        "far": count("hi > String.length input", "hi > max_int", "checkRange"),
+        "empty": count("if lo < hi", "if lo <= hi", "visitBytes"),
         "leak": count("      bins in", "      at_exit (fun () -> ignore bins); bins in",
                       "handOff"),
         "bound": count("hi - 1", "hi", "visitBytes"),
-        "index": count("input.[i]", "input.[lo]", "readByte"),
-        "key": count("bins.(key) <-", "bins.(0) <-", "incBin"),
-        "double": count("bins.(key) + 1", "bins.(key) + 2", "incBin"),
-        "length": count("String.length input", "String.length input - 1", "awaitParts"),
+        "index": count("unsafe_get input i", "unsafe_get input lo", "readByte"),
+        "key": count("unsafe_set bins key", "unsafe_set bins 0", "incBin"),
+        "read": count("unsafe_get bins key", "unsafe_get bins 256", "incBin"),
+        "double": count("key + 1)", "key + 2)", "incBin"),
+        "length": count("(String.length input) partial", "(String.length input - 1) partial", "awaitParts"),
         "alias": count("let result = Array.make 256 0", "let result = Iarray.get parts 0",
                        "zeroOutput"),
         "last": count("to 255", "to 254", "eachKey"),

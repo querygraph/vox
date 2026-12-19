@@ -61,11 +61,11 @@ reader = Contract(
         "stateful consumer with deterministic transitions, no reentry, positive jobs",
         "string and scratch sizes fit the target, no allocation failure"))
 histogram = Contract(
-    "Aurox.Scheduler.S and Aurox.Histogram.Make over immutable byte strings",
+    "Aurox.Parallel, Aurox.Scheduler.S and Aurox.Histogram.Make over immutable byte strings",
     pool.claims + ("partition", "scheduler_code", "ranges_safe", "inline_ranges",
                    "fresh_ranges", "pooled_ranges", "write_bin", "other_bin", "frequency_bound",
-                   "private_bins", "checked_reduce", "histogram_code", "histogram_ok"),
-    pool.requires + ("aurox", "histogramProbe"),
+                   "private_bins", "checked_reduce", "private_access", "histogram_code", "histogram_ok"),
+    pool.requires + ("aurox", "parallelProbe", "histogramProbe"),
     pool.fragments + ("Ranges", "Bins", "Reduction", "Histogram", "Partition", "Adapters"),
     pool.assumptions + (
         "immutable string, 256 bins fit, length at most Sys.max_array_length, positive jobs and grain",

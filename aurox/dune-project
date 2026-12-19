@@ -2,5 +2,5 @@
 (name aurox)
 (package
  (name aurox)
- (synopsis "Parallel byte histograms checked by Vox")
+ (synopsis "Parallel immutable arrays and byte histograms checked by Vox")
  (depends dune oxcaml))

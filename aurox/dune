@@ -1,7 +1,6 @@
 (library
  (public_name aurox)
  (modules parallel scheduler histogram)
- (private_modules parallel)
  (ocamlopt_flags (:standard -O3)))
 
 (executable
@@ -12,6 +11,11 @@
 (test
  (name histogram_test)
  (modules histogram_test)
+ (libraries aurox))
+
+(test
+ (name parallel_test)
+ (modules parallel_test)
  (libraries aurox))
 
 (install
