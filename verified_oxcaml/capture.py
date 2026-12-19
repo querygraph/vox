@@ -33,7 +33,9 @@ def publish(path, value):
 
 
 def inputs():
-    paths = [Path("dune-project"), TOOLS / "dune", *TOOLS.glob("*.ml"),
+    paths = [Path("dune-project"), Path("lean-toolchain"), Path("proofs/Scheduler.lean"),
+             *(p for p in TOOLS.iterdir() if p.is_file() and
+               (p.name == "dune" or p.suffix in {".ml", ".py", ".in", ".sh"})),
              *(p for p in Path("lib").rglob("*") if p.is_file())]
     return {path: path.read_bytes() for path in paths}
 
@@ -93,7 +95,10 @@ def edit(root, before, after):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", action="store_true")
+    parser.add_argument("--mutations", action="store_true")
     args = parser.parse_args()
+    if args.mutations and not args.model:
+        parser.error("--mutations needs --model")
     OUT.mkdir(parents=True, exist_ok=True)
     snapshot = inputs()
     with tempfile.TemporaryDirectory() as directory:
@@ -131,6 +136,10 @@ def main():
         stale = inspect(root, old, "stale or mismatched source")
         edit(root, "let range ~grain", "let min a _ = a\nlet range ~grain")
         shadow = inspect(root, build(root), "unsupported callee min ")
+        if args.mutations:
+            import mutations
+            comparison["mutations"] = mutations.check(root, snapshot[SOURCE],
+                                                      comparison["program"]["maximum"])
         if inputs() != snapshot:
             raise ValueError("inputs changed during capture")
         memory = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss

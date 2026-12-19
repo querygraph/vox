@@ -1,0 +1,114 @@
+
+namespace Vox
+
+inductive NumTree where
+  | lit (n : Nat)
+  | arg (i : Nat)
+  | limit
+  | add (x y : NumTree)
+  | sub (x y : NumTree)
+  | mul (x y : NumTree)
+  | div (x y : NumTree)
+  | minimum (x y : NumTree)
+
+inductive Test where
+  | lt (x y : NumTree)
+  | gt (x y : NumTree)
+  | eq (x y : NumTree)
+  | either (x y : Test)
+
+inductive Count where
+  | guard (test : Test) (body : Count)
+  | branch (test : Test) (yes no : NumTree)
+
+inductive Interval where
+  | bind (x : NumTree) (body : Interval)
+  | pair (x y : NumTree)
+
+-- Evaluate both operands before checking the operation. A continuation
+-- only receives a representable natural. Out-of-scope variables fail.
+def run (M A : Nat) (env : List Nat) : NumTree → (Nat → Prop) → Prop
+  | .lit n, k => n ≤ M ∧ k n
+  | .arg i, k => match env[i]? with | none => False | some n => n ≤ M ∧ k n
+  | .limit, k => A ≤ M ∧ k A
+  | .add x y, k => run M A env x fun a => run M A env y fun b => a + b ≤ M ∧ k (a + b)
+  | .sub x y, k => run M A env x fun a => run M A env y fun b => b ≤ a ∧ k (a - b)
+  | .mul x y, k => run M A env x fun a => run M A env y fun b => a * b ≤ M ∧ k (a * b)
+  | .div x y, k => run M A env x fun a => run M A env y fun b => 0 < b ∧ k (a / b)
+  | .minimum x y, k => run M A env x fun a => run M A env y fun b => k (min a b)
+
+def test (M A : Nat) (env : List Nat) : Test → Bool → Prop
+  | .lt x y, t => run M A env x fun a => run M A env y fun b => if t then a < b else b ≤ a
+  | .gt x y, t => run M A env x fun a => run M A env y fun b => if t then b < a else a ≤ b
+  | .eq x y, t => run M A env x fun a => run M A env y fun b => if t then a = b else a ≠ b
+  | .either x y, false => test M A env x false ∧ test M A env y false
+  | .either x y, true => test M A env x true ∨ (test M A env x false ∧ test M A env y true)
+
+def count (M A : Nat) (env : List Nat) : Count → Nat → Prop
+  | .guard t body, out => test M A env t false ∧ count M A env body out
+  | .branch t yes no, out =>
+      (test M A env t true ∧ run M A env yes (· = out)) ∨
+      (test M A env t false ∧ run M A env no (· = out))
+
+def interval (M A : Nat) (env : List Nat) : Interval → Nat × Nat → Prop
+  | .bind x body, out => run M A env x fun a => interval M A (a :: env) body out
+  | .pair x y, out => run M A env x fun a => run M A env y fun b => (a,b) = out
+
+-- Generated from the typed tree. Only constructors, indices and numerals.
+def countTree : Count := @COUNT@
+def rangeTree : Interval := @RANGE@
+
+open Leanox
+
+theorem count_ok (M A n g : Nat) (ha : A ≤ M) (hn : n ≤ A) (hg : 0 < g) (gm : g ≤ M) :
+    count M A [g,n] countTree (chunks n g) := by
+  have nm := Nat.le_trans hn ha
+  have one := Nat.le_trans hg gm
+  have positive : 1 ≤ g := hg
+  cases n with
+  | zero => simp [countTree, count, test, run, chunks, *]
+  | succ m =>
+    have bound := Nat.succ_le_succ (Nat.div_le_self m g)
+    have safe := Nat.le_trans bound nm
+    simp [countTree, count, test, run, chunks, Nat.add_comm 1, *]
+
+theorem range_ok (M A n g k : Nat) (ha : A ≤ M) (hn : n ≤ A) (hg : 0 < g) (gm : g ≤ M)
+    (hk : k < chunks n g) :
+    interval M A [g,n,k] rangeTree (bounds n g k) ∧
+    (bounds n g k).1 < (bounds n g k).2 ∧ (bounds n g k).2 ≤ n ∧
+    (bounds n g k).2 = min n ((k+1)*g) := by
+  have start : k * g < n := by
+    cases n with
+    | zero => exact absurd hk (Nat.not_lt_zero _)
+    | succ m => exact Nat.lt_succ_of_le ((Nat.le_div_iff_mul_le hg).mp (Nat.le_of_lt_succ hk))
+  have nm := Nat.le_trans hn ha
+  have prod := Nat.le_trans (Nat.le_of_lt start) nm
+  have km := Nat.le_trans (Nat.le_mul_of_pos_right k hg) prod
+  have pos := Nat.sub_pos_of_lt start
+  have upper := Nat.min_le_right g (n - k*g)
+  have lower : 0 < min g (n - k*g) := Nat.lt_min.mpr ⟨hg, pos⟩
+  have stop : k*g + min g (n - k*g) ≤ n := by omega
+  have clipped : k*g + min g (n - k*g) = min n ((k+1)*g) := by
+    rw [Nat.succ_mul]
+    omega
+  simp only [bounds, Nat.mul_comm g k]
+  refine ⟨?_, Nat.lt_add_of_pos_right lower, stop, clipped⟩
+  have last := Nat.le_trans stop nm
+  have remaining := Nat.le_of_lt start
+  simp [rangeTree, interval, run, gm, km, nm, prod, remaining, last]
+
+-- Relate the compiled outcome specification to the existing partition laws.
+theorem partition (M A m g i : Nat) (ha : A ≤ M) (hn : m+1 ≤ A)
+    (hg : 0 < g) (gm : g ≤ M) (hi : i < m+1) :
+    count M A [g,m+1] countTree (chunks (m+1) g) ∧
+    interval M A [g,m+1,i/g] rangeTree (bounds (m+1) g (i/g)) ∧
+    Writes (m+1) g (i/g) i ∧
+    ∀ k, Writes (m+1) g k i → i < m+1 ∧ k = i/g := by
+  obtain ⟨hk, hw⟩ := covered m g i hg hi
+  exact ⟨count_ok _ _ _ _ ha hn hg gm, (range_ok _ _ _ _ _ ha hn hg gm hk).1,
+    hw, fun k h => ⟨(owner _ _ _ _ hg h).1, disjoint _ _ _ _ _ hg h hw⟩⟩
+
+#print axioms count_ok
+#print axioms range_ok
+#print axioms partition
+end Vox

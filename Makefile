@@ -451,3 +451,13 @@ vox-capture:
 .PHONY: vox-model
 vox-model:
 	opam exec --switch=$(SWITCH) -- python3 -B verified_oxcaml/capture.py --model
+
+.PHONY: vox-lean vox-antt
+vox-lean vox-antt: vox-model
+	python3 -B verified_oxcaml/replay.py $(@:vox-%=%) -j $(JOBS)
+
+.PHONY: vox-compare
+vox-compare:
+	opam exec --switch=$(SWITCH) -- python3 -B verified_oxcaml/capture.py --model --mutations
+	python3 -B verified_oxcaml/test_replay.py
+	python3 -B verified_oxcaml/compare.py -j $(JOBS) --rounds $(ROUNDS)

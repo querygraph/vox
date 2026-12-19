@@ -1,0 +1,128 @@
+from std.Bool use Bool, false, true
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌, ◌≢◌
+from std.Nat use ℕ, zero, suc, one, ◌+◌, ◌-◌, ◌*◌, ◌/◌, ◌≤◌, ◌<◌, min,
+  zero-le, suc-le-suc, le_refl, le_trans, le_of_eq, le_of_lt, le_of_suc-le-suc,
+  add_comm, suc-ne-zero, div-le_self, div-mul-le_self, mul-le-mul_right,
+  le-mul_of_pos_right, add-sub_of_le, add-le-add, min-le_right, le-min,
+  sub-pos_iff_lt, add-lt-add_of_le_of_lt, add-min-add_right, min_comm, suc-mul
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev twiceNat : ℕ → ℕ
+twiceNat x = x + x
+
+data NumTree : Type 0 where
+  lit : ℕ → NumTree
+  arg : ℕ → NumTree
+  limit : NumTree
+  add : NumTree → NumTree → NumTree
+  sub : NumTree → NumTree → NumTree
+  mul : NumTree → NumTree → NumTree
+  div : NumTree → NumTree → NumTree
+  minimum : NumTree → NumTree → NumTree
+
+data Test : Type 0 where
+  lt : NumTree → NumTree → Test
+  gt : NumTree → NumTree → Test
+  eq : NumTree → NumTree → Test
+  either : Test → Test → Test
+
+data Count : Type 0 where
+  guard : Test → Count → Count
+  branch : Test → NumTree → NumTree → Count
+
+data Interval : Type 0 where
+  bind : NumTree → Interval → Interval
+  pair : NumTree → NumTree → Interval
+
+-- Successful evaluation must justify the safety of each executed operation.
+abbrev lookup : List ℕ → ℕ → (ℕ → Type 0) → Type 0
+lookup [] i k = ⊥
+lookup (x ∷ xs) zero k = k x
+lookup (x ∷ xs) (suc i) k = lookup xs i k
+
+abbrev run : ℕ → ℕ → List ℕ → NumTree → (ℕ → Type 0) → Type 0
+run m a env (lit n) k = (n ≤ m) × k n
+run m a env (arg i) k = lookup env i (λ n. (n ≤ m) × k n)
+run m a env limit k = (a ≤ m) × k a
+run m a env (add x y) k = run m a env x (λ u. run m a env y (λ v. (u + v ≤ m) × k (u + v)))
+run m a env (sub x y) k = run m a env x (λ u. run m a env y (λ v. (v ≤ u) × k (u - v)))
+run m a env (mul x y) k = run m a env x (λ u. run m a env y (λ v. (u * v ≤ m) × k (u * v)))
+run m a env (div x y) k = run m a env x (λ u. run m a env y (λ v. (zero < v) × k (u / v)))
+run m a env (minimum x y) k = run m a env x (λ u. run m a env y (λ v. k (min u v)))
+
+abbrev test : ℕ → ℕ → List ℕ → Test → Bool → Type 0
+test m a env (lt x y) false = run m a env x (λ u. run m a env y (λ v. v ≤ u))
+test m a env (lt x y) true = run m a env x (λ u. run m a env y (λ v. u < v))
+test m a env (gt x y) false = run m a env x (λ u. run m a env y (λ v. u ≤ v))
+test m a env (gt x y) true = run m a env x (λ u. run m a env y (λ v. v < u))
+test m a env (eq x y) false = run m a env x (λ u. run m a env y (λ v. u ≢ v))
+test m a env (eq x y) true = run m a env x (λ u. run m a env y (λ v. u ≡ v))
+test m a env (either x y) false = test m a env x false × test m a env y false
+test m a env (either x y) true = test m a env x true ⊎ (test m a env x false × test m a env y true)
+
+abbrev count : ℕ → ℕ → List ℕ → Count → ℕ → Type 0
+count m a env (guard t body) out = test m a env t false × count m a env body out
+count m a env (branch t x y) out =
+  (test m a env t true × run m a env x (λ u. u ≡ out)) ⊎
+  (test m a env t false × run m a env y (λ u. u ≡ out))
+
+abbrev interval : ℕ → ℕ → List ℕ → Interval → ℕ → ℕ → Type 0
+interval m a env (bind x body) lo hi = run m a env x (λ v. interval m a (v ∷ env) body lo hi)
+interval m a env (pair x y) lo hi = run m a env x (λ u. run m a env y (λ v. (u ≡ lo) × (v ≡ hi)))
+
+abbrev countTree : Count
+countTree = @COUNT@
+abbrev rangeTree : Interval
+rangeTree = @RANGE@
+
+abbrev chunks : ℕ → ℕ → ℕ
+chunks zero g = zero
+chunks (suc n) g = suc (n / g)
+
+count_ok : (m a n g : ℕ) → a ≤ m → n ≤ a → zero < g → g ≤ m →
+  count m a (g ∷ n ∷ []) countTree (chunks n g)
+count_ok m a zero g am na pos gm =
+  (( (gm, (le_trans pos gm, pos)), ((zero-le, (zero-le, zero-le)), (zero-le, (am, na))) ),
+   inl ((zero-le, (zero-le, refl)), (zero-le, refl)))
+count_ok m a (suc n) g am na pos gm =
+  let nm = le_trans na am in
+  let om = le_trans pos gm in
+  let same = add_comm one (n / g) in
+  let bound = le_trans (le_of_eq same) (le_trans (suc-le-suc (div-le_self n g)) nm) in
+  (( (gm, (om, pos)), ((nm, (zero-le, zero-le)), (nm, (am, na))) ),
+   inr ((nm, (zero-le, suc-ne-zero n)),
+        (om, (nm, (om, (suc-le-suc zero-le, (gm, (pos, (bound, same)))))))))
+
+live : (n g k : ℕ) → k < chunks n g → k * g < n
+live zero g k h = elim h [ ]
+live (suc n) g k h =
+  suc-le-suc (le_trans (mul-le-mul_right g (le_of_suc-le-suc h)) (div-mul-le_self n g))
+
+abbrev stop : ℕ → ℕ → ℕ → ℕ
+stop n g s = s + min g (n - s)
+
+clipped : (n g k : ℕ) → k * g ≤ n → stop n g (k * g) ≡ min n (suc k * g)
+clipped n g k h =
+  let s = k * g in
+  add_comm s (min g (n - s))
+  ∙ sym (add-min-add_right g (n - s) s)
+  ∙ min_comm (g + s) (n - s + s)
+  ∙ ap (λ x. min x (g + s)) (add_comm (n - s) s ∙ add-sub_of_le h)
+  ∙ ap (min n) (add_comm g s ∙ sym (suc-mul k g))
+
+range_ok : (m a n g k : ℕ) → a ≤ m → n ≤ a → zero < g → g ≤ m → k < chunks n g →
+  interval m a (g ∷ n ∷ k ∷ []) rangeTree (k * g) (stop n g (k * g)) ×
+  (k * g < stop n g (k * g)) × (stop n g (k * g) ≤ n) ×
+  (stop n g (k * g) ≡ min n (suc k * g))
+range_ok m a n g k am na pos gm hk =
+  let s = k * g in
+  let inside = live n g k hk in
+  let sn = le_of_lt inside in
+  let nm = le_trans na am in
+  let sm = le_trans sn nm in
+  let km = le_trans (le-mul_of_pos_right k pos) sm in
+  let low = le-min pos (sub-pos_iff_lt.1 inside) in
+  let hi = le_trans (add-le-add (le_refl s) (min-le_right g (n - s))) (le_of_eq (add-sub_of_le sn)) in
+  ((km, (gm, (sm, (sm, (sm, (gm, (nm, (sm, (sn, (le_trans hi nm, (refl, refl))))))))))),
+   add-lt-add_of_le_of_lt (le_refl s) low, hi, clipped n g k sn)

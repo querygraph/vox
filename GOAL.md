@@ -12,7 +12,12 @@ initializer and use its contract to verify the streaming reader.
 OxCaml 5.4.0+ox. It reads the native annotations, tests the linked code
 and rejects a shadowed primitive and stale annotation. `make vox-model` passed
 12,552 compiled comparisons including the array and integer limits.
-Next prove the valid input contracts with AnTT and Lean. Capture alone gives no proof.
+AnTT's two kernels and stock Lean replayed the valid-input count and
+range contracts at one and eight workers. The mutation suite passed.
+This proves the extracted expressions under the stated assumptions.
+Use AnTT for the parallel library work and Lean for differential replay.
+Next model sequential slot permissions and ordered exception gathering.
+The controlled latency comparison is still open.
 
 **Continuing LeanOx goal.** Implement all of Lean in OxCaml, close to
 slean on one thread and faster on many. Preserve Lean interoperability,

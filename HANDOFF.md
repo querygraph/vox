@@ -1,6 +1,29 @@
 # LeanOx development handoff
 
-## Resume · 2026-12-18 · V1 model
+## Resume · 2026-12-18 · V1 arithmetic replay
+
+`make vox-compare JOBS=8 ROUNDS=1` passed at one and eight workers
+on 193680a plus this checkpoint. Logs and generated sources under
+`_build/verified_oxcaml/` with compare.log and comparison.json. All
+12,552 compiled calls, source mutations, evidence tests and four
+kernel replay runs passed. This was a functional run. No speed verdict.
+Next adopt Aurox as the project name, then prove slot ownership and
+ordered gather. No live LeanOx processes or uncommitted experiment.
+Native frontend failures are unchanged.
+
+Use ANTT_CONTAINER=rattle-build, ANTT=/workspace/rattle/build/cargo/release/antt
+and ANTT_CORE=/tmp/leanox-vox.0nXAq3Pg/release/antt-core. The latter
+is temporary inside the Linux container. Use the existing bootstrap
+frontend. Do not interfere with the user's separate Rattle bootstrap.
+
+## Checkpoint · 2026-12-18 · AnTT setup
+
+Only antt-core was missing. Session 52590 produced it. Stopped the
+redundant frontend compile after successful replay with the existing
+frontend. See antt-release.log and antt-7iiiomvf/log. The offline
+attempt lacked mimalloc. Both setup sessions have ended.
+
+## Checkpoint · 2026-12-18 · V1 model
 
 After abf8644, `make vox-model` passed 12,552 calls. The fresh model
 and capture share a build identity under _build/verified_oxcaml/

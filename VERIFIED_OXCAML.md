@@ -322,16 +322,44 @@ snapshot boundary and measurement definitions.
 
 ### V1 · Check one implementation twice
 
+Use the pinned OxCaml switch and Lean toolchain above. Lean alone needs
+no container. For AnTT set `RATTLE` to a clone containing the pinned
+commit (default `~/src/rattle`). The runner archives the standard library
+from that commit. Set `ANTT` and `ANTT_CORE` to absolute paths on x86-64
+Linux. They can be in different directories. Both default to binaries
+under `$RATTLE/antt/target/release`. Set `ANTT_CONTAINER` only for an
+existing Docker container. The runner transfers the library and generated
+source through stdin and never runs the Rattle bootstrap.
+
+```sh
+export PATH="$HOME/.elan/bin:$PATH"
+make vox-lean
+# With both AnTT binaries available, exercise both paths on one capture.
+make vox-compare ROUNDS=1 JOBS=8
+```
+
+For a new Linux installation, build only missing binaries in the pinned
+`antt/` directory with `cargo build --release --locked -p antt-core`
+or `cargo build --release --locked -p antt`. The binaries and their
+toolchain are trusted. Their hashes are recorded. A source pin by itself
+does not verify how an executable was built.
+
+A single round is a functional check. Compare timings only on a quiet
+machine with comparable platforms. The clock includes prover startup,
+library transfer, smoke tests and replay. Results go to
+`_build/verified_oxcaml/comparison.json`. The referenced directories
+contain the exact generated sources, logs and successful reports.
+
 - [x] `make vox-model` encodes just the V0 fragment. Decode it independently
   in tests. Compare evaluation with compiled calls over small exhaustive
   domains, boundary values through `Sys.max_array_length`, very large
   grains and first, middle and last valid chunks. Never allocate an array
   proportional to a boundary value.
-- [ ] `make vox-antt` proves the count and interval contracts over that
+- [x] `make vox-antt` proves the count and interval contracts over that
   encoding on Linux. First check a tiny closed theorem and a deliberate
   type error to distinguish setup failures from rejected proofs. Archive
   both kernels' verdicts and the printed statement closure.
-- [ ] `make vox-lean` proves the same obligations in Lean and connects
+- [x] `make vox-lean` proves the same obligations in Lean and connects
   the results to `Leanox.chunks`, `Leanox.bounds`, `covered`, `owner` and
   `disjoint`. Record which assumptions each result requires.
 - [ ] `make vox-compare` runs the mutation suite below and compares proof
@@ -355,6 +383,20 @@ A negative run passes only for the intended reason. In particular a
 syntax error cannot count as detecting overflow. V1 is complete when a
 clean checkout can reproduce the positive and negative evidence without
 a hand-maintained transcription of either function.
+
+On 2026-12-18 one functional round at one and eight workers passed.
+Both AnTT kernels replayed 3,656 items, without axioms or native
+extensions. Stock Lean checked the same arithmetic and connected it to
+the partition proofs. Its axiom audit includes `Classical.choice` even
+for the stock `Leanox.owner` result. The separate Vermod policy is
+unchanged. The mutation tests include compiled counterexamples, checks
+of the evidence validator and a simulated interruption.
+
+Continue with AnTT for library proofs, keeping Lean for comparison and
+interoperability. The AnTT template has 128 lines and Lean 114 plus the
+existing scheduler file. The physical hosts, concurrent bootstrap and
+different replay procedures rule out a speed comparison from this run.
+The controlled edit and proof-effort comparison remains open.
 
 ### V2 · Verify a parallel library boundary
 

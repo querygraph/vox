@@ -58,6 +58,25 @@ result with the linked native probe and with the mathematical count and
 endpoints computed using unbounded integers. No boundary-sized arrays
 are allocated.
 
+[Replay](verified_oxcaml/replay.py) revalidates the capture and
+reconstructs the program from it. Only data constructors and natural
+numbers enter the templates. [Lean](verified_oxcaml/check.lean.in) and
+[AnTT](verified_oxcaml/check.antt.in) define successful evaluation by
+passing each result to a continuation. Addition and multiplication
+require an upper bound, subtraction requires ordered operands, and
+division requires a positive divisor. Subtraction, division and minimum
+preserve the operand bound. A guard must be false and only the chosen
+branch is evaluated. The theorems quantify over the array and integer
+limits, including the recorded target.
+
+Stock Lean replays the generated module with leanchecker. These stock
+proofs depend on `Classical.choice`, `Quot.sound` and `propext`. Their
+policy is separate from Vermod's. [The Linux runner](verified_oxcaml/antt.sh)
+uses a private source tree, a fresh cache and two kernels. Its statements
+use unary naturals, with no native arithmetic or axioms. Both paths trust
+the templates, compiler, build recorder and extraction. The JSON results
+describe one run and never serve as proof inputs for a later build.
+
 ## Parallelism
 
 1. Native lexing identifies commands. Parsing uses a bounded set of domains. A syntactic dependency walk assigns each command a rank above every earlier declaration it references. Shadowed names can impose unnecessary ordering. Each layer elaborates against an immutable environment, then the coordinator publishes the new declarations. Each command has a disjoint sequence of term ids. The checker still enforces source visibility.
