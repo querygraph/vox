@@ -1,12 +1,34 @@
-# AnTT alongside LeanOx
+# AnTT and Lean in Vox
+
+## Decision for Vox 0.1.0
+
+Use AnTT for new Aurox proofs. Keep the stock Lean kernel for the
+independent arithmetic check and keep Lean as the source language for
+Vermod. Existing Lean developments can continue using their original
+statements and tools. Vox introduces a different starting point for a
+library author who already has a native OxCaml implementation.
+
+The [paired experiment](VOX_BENCHMARKS.md#the-first-prover-decision)
+used the same two scheduler functions. With eight CPUs the median time
+after a proof-body edit was 0.817 seconds for AnTT and 4.250 seconds
+for Lean. The median paired ratio was 0.193. There was no reliable
+winner on the first run at eight CPUs, and Lean won the cold single-CPU
+trials. This is a result for these proof builds. Neither prover runs in
+the deployed library.
+
+The [release](VERIFIED_OXCAML.md#one-package-two-projects) checks 63
+claims with both AnTT kernels. The standalone Aurox distribution
+needs 46 of those, including the array initializer, histogram and
+ordered selection. The Lean replay checks three statements with its
+own axiom policy. Each kernel checks a specified proposition. Vox
+still relies on the translation of the native program and the stated
+runtime assumptions. See the [trust boundary](ARCHITECTURE.md#vox).
+
+## Initial review
 
 Review of [anthropics/rattle at 3237c149][release] against LeanOx
-`6de387a`, 2026-12-18. This review informed the
-[Vox plan](VERIFIED_OXCAML.md). The initial review below predates
-the experiments. The [paired results](VOX_BENCHMARKS.md) now support
-using AnTT for library proofs while keeping Lean for comparison.
-See the [current implementation](GOAL.md) for the reader, histogram
-and release checks.
+`6de387a`, 2026-12-18. The following proposal predates the experiments
+and informed the [Vox plan](VERIFIED_OXCAML.md).
 
 **Try AnTT for checking pure OxCaml functions that we already ship.**
 Keep Lean as the authority for Lean declarations, Mathlib and
@@ -33,7 +55,8 @@ results differed.
 | Mutation `(n + g - 1) / g` | −1 |
 
 Both formulas give 1 over the naturals. This is a negative test for a
-proposed verifier. The current code passed. I did not build AnTT or benchmark either prover.
+proposed verifier. The current code passed. At this point the
+experiment covered only the compiled arithmetic.
 
 1. Use the OxCaml compiler's typed tree for `chunks` and `range`. Recognize
    only the operations these functions use, by resolved identity. Reject

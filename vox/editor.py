@@ -8,20 +8,8 @@ from capture import inputs, write_snapshot, build
 from diagnostics import Issue, START, typing
 import examples
 import model
-from units import PARALLEL, CLIENT, STREAM, SIGNATURE, SCHEDULER, HISTOGRAM, ORDERED, APP_PARALLEL, API
+from units import PARALLEL, APP_PARALLEL, EDITOR_RULES as RULES
 import workspace
-
-
-# On one file we check every supported binding, in a stable order.
-RULES = {
-    unit.source: (unit, kinds) for unit, kinds in (
-        (PARALLEL, ("scheduler-body",)), (STREAM, ("stream",)), (CLIENT, ("client",)),
-        (APP_PARALLEL, ("aurox",)), (SIGNATURE, ("signature",)),
-        (API, ("parallel-interface",)),
-        (SCHEDULER, ("scheduler",)), (HISTOGRAM, ("histogram",)),
-        (ORDERED, ("ordered",)),
-    )
-}
 
 
 def project():
@@ -82,7 +70,14 @@ def diagnose(source, *, text=None, example=None, run=False, overlays=None, buffe
         reports = workspace.retype(snapshot, unit, kinds, text)
         error = None
         if source.name == "parallel.ml":
-            error = model.counterexample(reports[0], file=str(source))
+            # Recheck the typed buffer first, even for a repeated edit.
+            # Equal reports include the resolved expression trees, source
+            # positions and target limits. Only the sample loop is reusable.
+            report = reports[0]
+            if buffers is None or run or buffers.passing_arithmetic != report:
+                error = model.counterexample(report, file=str(source))
+                if buffers is not None and error is None:
+                    buffers.passing_arithmetic = report
             if error and run:
                 error = replay_case(snapshot, source, text, error)
     except Issue as e:

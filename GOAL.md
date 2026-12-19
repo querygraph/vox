@@ -52,7 +52,9 @@ The [aurox package](vox/README.md) provides the `Aurox` library and
 the `vox` CLI. Dune aliases for the complete project and a standalone
 Aurox client passed. `vox diagnose` and `vox lsp` report source spans,
 failed bounds and counterexamples. Add `--run` to reproduce a witness
-in the native scheduler.
+in the native scheduler. A cold editor now builds all nine supported
+units from the same list it uses to dispatch queries. The empty-cache
+test checks that a proof run is unnecessary for diagnostics.
 
 **First release target.** Vox 0.1.0, Verified Parallel Arrays. The
 initializer and abstract pool ship as `Aurox.Parallel`. The

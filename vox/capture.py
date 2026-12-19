@@ -75,11 +75,15 @@ def build(root, *, tools=False, reader=False, library=False, quiet=False, extra_
         targets.extend([*APP_TESTS.values(), "aurox/frequencies.exe"])
     if tools:
         targets.append("vox/inspect.exe")
+    build_targets(root, targets, quiet=quiet)
+    return cmt
+
+
+def build_targets(root, targets, *, quiet):
     budget = ["-j", os.environ["VOX_JOBS"]] if "VOX_JOBS" in os.environ else []
     subprocess.run(["dune", "build", *budget, "--root", ".", "--profile=release", "--cache=disabled",
                     "--sandbox=none", *targets], cwd=root, check=True,
                    env={**os.environ, **FLAGS}, capture_output=quiet, text=quiet)
-    return cmt
 
 
 def capture(root, *, slots=False, pool=False, reader=False, library=False):

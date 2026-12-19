@@ -9,10 +9,10 @@ import shutil
 import subprocess
 import tempfile
 
-from capture import OUT, build, digest, fingerprint, identity, inputs, publish, write_snapshot
+from capture import OUT, build_targets, digest, fingerprint, identity, inputs, publish, write_snapshot
 import diagnostics
 from evidence import directory, read
-from units import API, APP_PARALLEL, CLIENT, HISTOGRAM, PARALLEL, SCHEDULER, SIGNATURE, STREAM
+from units import EDITOR_RULES
 
 
 # Only for repeated diagnostics in one process. Approval and evidence
@@ -28,6 +28,9 @@ class Buffers:
     """
     def __init__(self):
         self.files = {}
+        # Only the editor owns this state. Keep a single complete report
+        # that passed the arithmetic examples, never a failing source span.
+        self.passing_arithmetic = None
 
     def snapshot(self):
         files = {}
@@ -69,8 +72,7 @@ class Workspace:
     tree: Path
 
     def retype(self, unit, kinds, text):
-        annot = unit.file(".cmti" if unit.source.suffix == ".mli" else ".cmt")
-        info = arguments(stamp(self.tree / "vox/inspect.exe"), stamp(self.tree / annot))
+        info = arguments(stamp(self.tree / "vox/inspect.exe"), stamp(self.tree / unit.annotation))
         return unit.retype(self.source, kinds, info, text, tree=self.tree)
 
 
@@ -95,8 +97,8 @@ def published(out, current, source, compiler):
 def dependencies(root, tree):
     """Keep just the inspector, the input arguments and the typing environment."""
     yield tree / "vox/inspect.exe"
-    for unit in (PARALLEL, CLIENT, STREAM, API, APP_PARALLEL, SIGNATURE, SCHEDULER, HISTOGRAM):
-        yield tree / unit.file(".cmti" if unit.source.suffix == ".mli" else ".cmt")
+    for unit, _ in EDITOR_RULES.values():
+        yield tree / unit.annotation
     for folder in ("lib/.leanox_core.objs", "vox/.probe.eobjs", "aurox/.aurox.objs"):
         yield from (tree / folder / "byte").glob("*.cmi")
     # Unit.retype uses the presence of a source interface to distinguish
@@ -122,7 +124,11 @@ def cached(cache, snapshot, source, current, version):
         root = tmp / "build"
         write_snapshot(root, snapshot)
         try:
-            build(root, tools=True, reader=True, library=True, quiet=True)
+            # Request the objects that produce the annotations, skipping
+            # application links and test executables on the editor path.
+            targets = [unit.file(".cmi" if source.suffix == ".mli" else ".cmx")
+                       for source, (unit, _) in EDITOR_RULES.items()]
+            build_targets(root, ["vox/inspect.exe", *targets], quiet=True)
         except subprocess.CalledProcessError as e:
             raise diagnostics.typing(source, e.stderr or e.stdout) from None
         ready = tmp / "ready"

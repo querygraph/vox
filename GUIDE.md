@@ -700,9 +700,10 @@ meaning of a security label? Which part depends on the order in
 which workers finish? A change to the label hierarchy could change
 who may read B. It leaves the rule for gathering decisions alone.
 
-Try the [executable comparison](https://github.com/querygraph/vermod/blob/6e3ce68722c7fcfae42b379d15356ce09debbce8/examples/recall/ordered_recall.ml).
-Find the generated disclosure function and the parallel call that
-uses it. A proof of the policy leaves the application free to put
+Try the [executable comparison](https://github.com/querygraph/vermod/blob/9fcd4f8c73fbb547e29eabeda0e4aebb821df9c1/examples/recall/ordered_recall.ml).
+Find the generated disclosure function. Compare the `first_match` caller
+with `matches`, which gives the limit to Aurox. A proof of the policy
+leaves the application free to put
 the limit in the wrong place. A proof of the gather operation leaves
 the policy free to reveal the wrong row. Neither proof tells us if
 the search index found every matching note. Those are three distinct

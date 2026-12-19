@@ -130,9 +130,18 @@ bounded evaluator as capture. It checks an unsaved buffer with the
 original include paths, module opens and explicit interface where one
 exists. The [workspace](vox/workspace.py) can read matching native
 interfaces or keep a single replaceable set of typing dependencies.
-An interface change or a different compiler forces a rebuild. The
-editor can reuse file metadata within a session. Release checks always
-read the source bytes again.
+An interface change or a different compiler forces a rebuild. One
+[list of supported sources](vox/units.py) drives dispatch, the
+initial Dune targets and the annotations retained by the editor.
+A new session can build just the inspector and the objects that
+produce those annotations. No application executable needs to run.
+
+Every edit is retyped and inspected. The server remembers the last
+complete scheduler report for which the arithmetic samples passed.
+An equal report, including the resolved operations, target limits and
+positions, can skip that sample loop. Errors are recomputed. These
+optimizations apply only to interactive diagnostics. Release checks
+read the source bytes again and run the full tests and proofs.
 
 [The evaluator](vox/model.py) checks a concrete path on valid inputs
 before reporting a witness. The overflow example highlights the

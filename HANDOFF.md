@@ -1,20 +1,37 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Rebuild both archives on independent hosts
+## Resume · 2026-12-19 · Retype every supported file before the first proof
 
-Vox e6b773b. Mac release passed in 6m35 with one job and eight,
-macos-release-final.log, receipt 6387aad4. Evidence e22a8add,
-54cf6d78, standalone b401c7e4. Reproduced e20d67a7 (Aurox) and
-849e05fe (proofs). All five README examples passed, test-readmes.log.
-Staged the two archives, receipt and checksums under public/0.1.0.
-Python 3.13 and 3.15 used different gzip defaults for identical tar
-payloads. Level six produced identical bytes in a Linux trial. Local
-comparison accepted both builds and rejected ten changed files or
-receipt fields. Draft layout passed, guide-review-layout.log.
-Linux switch session 63516 building ocamldoc, guide-switch2.log
-under _build/verified_oxcaml. Next pull the new release driver in
-the clean Linux clone, check both systems against the staged archives,
-measure the Linux workloads and publish Vox and Vermod.
+Public 60811f0 reproduced the pre-fix archives in a clean Mac
+clone, mac-compare-public.log, receipt e30c1f5f. Linux switch and
+Guide passed with OxCaml 5.4.0-ox9 and Dune 3.25.0, guide-switch2.log
+and linux-guide-check.log. Clean clone in vox-ox9-0nxaq3pg.
+The first empty-cache ordered.ml diagnostic failed V501 because its
+.cmt was omitted. Fixed the list at its source. All nine units passed
+from one clean workspace. Editor suite 10 tests passed, including
+repeated invalid edits and changed locations, editor-cache-tests.log.
+The old and corrected command logs are cold-ordered{,-fixed}.log.
+Mac release with the editor fix started, session 53272,
+editor-release.log. Old staged downloads and receipts are superseded.
+Baseline editor timing 14.112s to first diagnostic, median 0.385s for
+later errors and 0.763s for fixes under load, editor-before.json.
+Uncommitted tools/vox_review.py measures through the LSP pipe. Next
+compare both revisions, refresh both archives and run Linux release
+and measurements. All logs under _build/verified_oxcaml.
+
+## Checkpoint · 2026-12-19 · Measure the editor and test the published source
+
+Baseline 60811f0 with release receipt 6387aad4, inputs 24f71567.
+Public clone in the directory recorded by current-mac-source,
+session 11904, mac-compare-public.log. Linux compiler 5.4.0-ox9
+installed from the pinned opam repository. Dune 3.25.0 still building
+in vox-ox9-0nxaq3pg, session 63516, guide-switch2.log.
+Clean Linux clone at the same revision and downloads intact. Local
+changes to ANTT.md and Guide clarify the prover decision and link to
+Vermod 9fcd4f8. Editor trial with six fresh sessions and unsaved edits
+started, session 31573, review-editor.log. All logs under
+_build/verified_oxcaml. Check timings, then run the Guide on Linux and
+confirm both archives against the Mac before publishing.
 
 ## Checkpoint · 2026-12-19 · Reproduce native measurements and test the noise control
 

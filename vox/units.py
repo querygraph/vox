@@ -45,6 +45,10 @@ class Unit:
     def file(self, suffix):
         return self.obj.with_suffix(suffix)
 
+    @property
+    def annotation(self):
+        return self.file(".cmti" if self.source.suffix == ".mli" else ".cmt")
+
     def inspect(self, root, kind, *, source=None, annotation=None, error=None, tree=None):
         tree = tree or root / "_build/default"
         cmd = [tree / "vox/inspect.exe", kind, source or root / self.source,
@@ -143,6 +147,18 @@ HISTOGRAM = aurox("Histogram")
 ORDERED = aurox("Ordered")
 APP_TESTS = {name: Path(f"aurox/{name}_test.exe") for name in ("parallel", "histogram", "ordered")}
 SIGNATURE = Unit(Path("aurox/scheduler.mli"), Path("aurox/.aurox.objs/byte/aurox__Scheduler"))
+
+# The diagnostics dispatcher and its private native build cover the same
+# set of modules. Each source has a stable order of checks.
+EDITOR_RULES = {
+    unit.source: (unit, kinds) for unit, kinds in (
+        (PARALLEL, ("scheduler-body",)), (STREAM, ("stream",)), (CLIENT, ("client",)),
+        (APP_PARALLEL, ("aurox",)), (SIGNATURE, ("signature",)),
+        (API, ("parallel-interface",)),
+        (SCHEDULER, ("scheduler",)), (HISTOGRAM, ("histogram",)),
+        (ORDERED, ("ordered",)),
+    )
+}
 
 
 def same_program(value):

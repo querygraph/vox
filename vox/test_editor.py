@@ -1,6 +1,7 @@
 """Exercise the editor with the just-built interfaces, independent of a warm cache."""
 import io
 from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -9,12 +10,26 @@ import diagnostics
 import editor
 import examples
 import lsp
+import units
 import workspace
+
+
+class EmptyWorkspace(unittest.TestCase):
+    def test_open_without_a_previous_check(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(workspace, "OUT", Path(tmp)):
+            # No native evidence exists. A single editor build has to
+            # serve every supported file, including inferred interfaces.
+            with patch.object(workspace, "build_targets", wraps=workspace.build_targets) as build:
+                for source in editor.RULES:
+                    with self.subTest(source=source):
+                        self.assertIsNone(editor.diagnose(source)[1])
+                build.assert_called_once()
+            self.assertFalse((Path(tmp) / "latest.json").exists())
 
 
 class Diagnostics(unittest.TestCase):
     def setUp(self):
-        self.file = editor.PARALLEL.source
+        self.file = units.PARALLEL.source
         self.text = self.file.read_text()
         ws = workspace.Workspace(Path.cwd(), OUT / "native")
         using = patch.object(workspace, "published", return_value=ws)
@@ -24,10 +39,26 @@ class Diagnostics(unittest.TestCase):
     def test_valid(self):
         for source, (unit, _) in editor.RULES.items():
             if source.suffix == ".ml" and not (OUT / "native" / unit.file(".cmt")).exists():
-                self.assertEqual(source, editor.STREAM.source)
+                self.assertEqual(source, units.STREAM.source)
                 continue
             with self.subTest(source=source):
                 self.assertIsNone(editor.diagnose(source)[1])
+
+    def test_editor_reuses_only_passing_examples(self):
+        session = workspace.Buffers()
+        def check(text):
+            return editor.diagnose(self.file, text=text, buffers=session)[1]
+        broken = examples.apply(self.file, self.text, "overflow")
+        with patch.object(editor.model, "counterexample",
+                          wraps=editor.model.counterexample) as evaluate:
+            self.assertIsNone(check(self.text))
+            self.assertEqual(check(broken).code, "V101")
+            self.assertEqual(check(broken).code, "V101")
+            self.assertIsNone(check(self.text))
+            self.assertEqual(evaluate.call_count, 3)
+            self.assertEqual(check(examples.apply(self.file, self.text, "tail")).code, "V102")
+            self.assertIsNone(check("\n" + self.text))
+            self.assertEqual(evaluate.call_count, 5)
 
     def test_examples(self):
         for name, operation in [("overflow", "add"), ("underflow", "sub"), ("tail", None)]:
@@ -42,14 +73,14 @@ class Diagnostics(unittest.TestCase):
                 self.assertEqual(int(large), 2**(issue.detail["intBits"] - 1) - 1)
 
     def test_limit_before_suppression(self):
-        source = editor.ORDERED.source
+        source = units.ORDERED.source
         text = source.read_text().replace("Iarray.length rows", "min limit (Iarray.length rows)")
         _, issue = editor.diagnose(source, text=text)
         self.assertEqual(issue.category, "unsupported")
         self.assertIn("rowCount", issue.message)
 
     def test_omitted_optional(self):
-        source = editor.ORDERED.source
+        source = units.ORDERED.source
         text = source.read_text().replace("Parallel.init ?pool", "Parallel.init")
         _, issue = editor.diagnose(source, text=text)
         self.assertIn("decideRows", issue.message)
@@ -57,7 +88,7 @@ class Diagnostics(unittest.TestCase):
         self.assertEqual(text.splitlines()[line - 1][col:col+13], "Parallel.init")
 
     def test_different_failures(self):
-        source = editor.HISTOGRAM.source
+        source = units.HISTOGRAM.source
         text = source.read_text()
         _, issue = editor.diagnose(source, text=text.replace("add (i + 3)", "add (i + 4)"))
         self.assertEqual(issue.category, "unsupported")
@@ -75,7 +106,7 @@ class Diagnostics(unittest.TestCase):
         other = diagnostics.Issue("aurox/scheduler.mli", [[10, 5], [10, 8]], "V202",
                                   "typing", "broken signature")
         with patch.object(workspace, "retype", side_effect=other):
-            _, issue = editor.diagnose(editor.SCHEDULER.source)
+            _, issue = editor.diagnose(units.SCHEDULER.source)
         self.assertEqual(issue.span, diagnostics.START)
         self.assertEqual(issue.detail["dependency"]["span"], other.span)
 
