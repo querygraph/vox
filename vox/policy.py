@@ -94,6 +94,14 @@ def audit_antt(output, claims, negatives):
     _, marker, rest = output.partition("----- Vox kernel replay -----\n")
     if not marker or "warning:" in output:
         raise ValueError("missing or suspect AnTT replay")
+    for name in ["hole", "axiom", *negatives]:
+        if output.splitlines().count("rejected " + name) != 1:
+            raise ValueError("missing AnTT rejection for " + name)
+    return audit_kernels(rest, claims)
+
+
+def audit_kernels(rest, claims):
+    """Check a double replay, including every transitive trust summary."""
     if re.findall(r"^kernel: (\w+)$", rest, re.M) != ["new", "proved"]:
         raise ValueError("missing AnTT kernel")
     trusted = "native extensions enabled: none; items that took an answer from native code: 0"
@@ -101,8 +109,5 @@ def audit_antt(output, claims, negatives):
             or rest.count("-- it rests on ") != len(claims)
             or rest.count("not checked: 0 files with statements alone, 0 second files") != 2):
         raise ValueError("unexpected AnTT trust report")
-    for name in ["hole", "axiom", *negatives]:
-        if output.splitlines().count("rejected " + name) != 1:
-            raise ValueError("missing AnTT rejection for " + name)
     statements, closure = antt_statements(rest)
     return exact("antt", claims, statements), closure

@@ -18,7 +18,8 @@ AnTT's two kernels and stock Lean replayed the valid-input count and
 range contracts at one and eight workers. The mutation suite passed.
 This proves the extracted expressions under the stated assumptions.
 Use AnTT for the parallel library work and Lean for differential replay.
-The controlled latency comparison is still open.
+In [six paired rounds](VOX_BENCHMARKS.md), AnTT reduced the time to replay
+edits, while cold checks on one CPU favoured Lean.
 
 **V2 status.** `make vox-slots` and `make vox-init` passed. Both
 AnTT kernels checked the slot model, unique chunk ownership, cursor
@@ -53,8 +54,8 @@ failed bounds and counterexamples. Add `--run` to reproduce a witness
 in the native scheduler.
 
 **First release target.** Vox 0.1.0, Verified Parallel Arrays. The
-initializer and abstract pool ship as `Aurox.Parallel`. Finish the
-controlled proof comparison, measure paired runs and publish the replay
+initializer and abstract pool ship as `Aurox.Parallel`. Measure runtime
+against ordinary builds and other languages, then publish the replay
 instructions, the Vox Guide and a comparison in the Vermod book. Explore
 TypeSec's ordered disclosure decisions as a subsequent client.
 

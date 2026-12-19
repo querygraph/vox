@@ -86,6 +86,13 @@ use unary naturals, with no native arithmetic or axioms. Both paths trust
 the templates, compiler, build recorder and extraction. The JSON results
 describe one run and never serve as proof inputs for a later build.
 
+The [comparison driver](vox/compare.py) sends the same archive and
+arithmetic terms to one Linux machine. The frontend cache is scoped to
+one synthetic edit sequence. Each sample still checks the reviewed
+public types and runs the independent kernel audits. The
+[experiment](VOX_BENCHMARKS.md) cannot update a verdict or the latest
+evidence pointer. Only the fresh release gate publishes evidence.
+
 ### Editor diagnostics
 
 [The editor](vox/editor.py) uses the same typed-tree inspector and

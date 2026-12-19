@@ -340,8 +340,9 @@ source through stdin and never runs the Rattle bootstrap.
 ```sh
 export PATH="$HOME/.elan/bin:$PATH"
 make vox-lean
-# With both AnTT binaries available, exercise both paths on one capture.
-make vox-compare ROUNDS=1 JOBS=8
+# On the same Linux guest as AnTT, point to the pinned Lean distribution.
+export VOX_LEAN_BIN=/path/to/lean-4.37.0-linux/bin
+make vox-compare ROUNDS=6 JOBS=8
 ```
 
 For a new Linux installation, build only missing binaries in the pinned
@@ -350,11 +351,14 @@ or `cargo build --release --locked -p antt`. The binaries and their
 toolchain are trusted. Their hashes are recorded. A source pin by itself
 does not verify how an executable was built.
 
-A single round is a functional check. Compare timings only on a quiet
-machine with comparable platforms. The clock includes prover startup,
-library transfer, smoke tests and replay. Results go to
-`_build/verified_oxcaml/comparison.json`. The referenced directories
-contain the exact generated sources, logs and successful reports.
+The comparison needs a C compiler, `taskset`, Lean and `leanchecker`
+alongside AnTT on x86-64 Linux. If that host's default Lean is the
+pinned release, omit `VOX_LEAN_BIN`. A single round is a functional
+check. The clock includes frontend startup and independent kernel
+replay. It excludes transfer, negative controls and the warmup. See
+[Measurements](VOX_BENCHMARKS.md) for the protocol and results. Keep the
+generated sources and log beside the report named
+`_build/verified_oxcaml/comparison.json`.
 
 - [x] `make vox-model` encodes just the V0 fragment. Decode it independently
   in tests. Compare evaluation with compiled calls over small exhaustive
@@ -368,7 +372,7 @@ contain the exact generated sources, logs and successful reports.
 - [x] `make vox-lean` proves the same obligations in Lean and connects
   the results to `Leanox.chunks`, `Leanox.bounds`, `covered`, `owner` and
   `disjoint`. Record which assumptions each result requires.
-- [ ] `make vox-compare` runs the mutation suite below and compares proof
+- [x] `make vox-compare` runs the mutation suite below and compares proof
   size, manual interventions, clean replay and edit latency. Record the
   choice of prover. Keep AnTT if it materially simplifies client proofs or
   improves measured iteration time without weakening the accepted claim.
@@ -390,20 +394,21 @@ syntax error cannot count as detecting overflow. V1 is complete when a
 clean checkout can reproduce the positive and negative evidence without
 a hand-maintained transcription of either function.
 
-On 2026-12-18 one functional round at one and eight workers passed.
-Both AnTT kernels replayed 3,656 items, without axioms or native
-extensions. Stock Lean checked the same arithmetic and connected it to
-the partition proofs. Its axiom audit includes `Classical.choice` even
-for the stock `Leanox.owner` result. The separate Vermod policy is
-unchanged. The mutation tests include compiled counterexamples, checks
-of the evidence validator, real unapproved axioms and holes, a killed
-subprocess on timeout and a simulated interruption.
+The [six paired rounds](benchmarks/0.1.0/provers.json) support using
+AnTT for library proofs. On eight CPUs a cold check of the extracted
+program took similar time in the two systems. A proof body edit took
+0.82 seconds in AnTT and 4.25 in Lean at the median. The first AnTT
+pass could reuse declarations. Both AnTT kernels still replayed the
+entire edit, with no native extensions or axioms. Stock Lean checked
+the whole module on every invocation and connected the arithmetic to
+the partition proofs. Its axiom audit includes `Classical.choice`.
+Keep Lean as the independent arithmetic check and for interoperability.
+Vermod retains its own policy.
 
-Continue with AnTT for library proofs, keeping Lean for comparison and
-interoperability. The AnTT template has 128 lines and Lean 114 plus the
-existing scheduler file. The physical hosts, concurrent bootstrap and
-different replay procedures rule out a speed comparison from this run.
-The controlled edit and proof-effort comparison remains open.
+The mutation tests include compiled counterexamples, checks of the
+evidence validator, real unapproved axioms and holes, a killed
+subprocess on timeout and a simulated interruption. The release check
+uses fresh caches even when only one definition has changed.
 
 ### V2 · Verify a parallel library boundary
 

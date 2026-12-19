@@ -1,6 +1,23 @@
 # Vox development handoff
 
-## Resume · 2026-12-18 · Use the supplied Vox covers
+## Resume · 2026-12-18 · Choose AnTT for edit iteration and retain Lean for replay
+
+The controlled comparison on ac898a5 plus this harness finished in
+11m15. See VOX_BENCHMARKS.md and benchmarks/0.1.0/provers.json.
+The six pairs exclude warmups. Raw logs in _build/verified_oxcaml/
+comparison-mgpfbj1d. The stricter parser's four tests passed. Replaying
+all 140 samples reproduced every published number. All edits preserved
+the public types, both AnTT kernels ran each time. The release check
+passed at eight jobs with 55 AnTT claims and 3 Lean claims in 113s.
+after-prover-edit.log, evidence deb31b13, vox verify passed.
+Rattle's scratch histogram uses the running rattle-build compiler under
+/tmp/leanox-vox.0nXAq3Pg/runtime/program. Bazel session 94004,
+runtime-rattle.log. No restart of the user bootstrap. The live Rattle
+and Talmud covers matched the replacements and the iCloud originals.
+The untracked example clients are for the Guide. Next test the fresh
+Linux setup, compare native builds and publish the Guide and Vermod.
+
+## Checkpoint · 2026-12-18 · Use the supplied Vox covers
 
 All three images match the corresponding iCloud originals. Both
 portraits passed OCR and visual review for chiefscientist.org. Latest

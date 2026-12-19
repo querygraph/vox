@@ -458,8 +458,10 @@ vox-lean vox-antt: vox-model
 
 .PHONY: vox-compare
 vox-compare:
+	PYTHONPATH=vox python3 -B -m unittest discover -s vox/bench
 	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --mutations
 	python3 -B vox/test_replay.py
+	python3 -B vox/replay.py antt -j $(JOBS)
 	python3 -B vox/compare.py -j $(JOBS) --rounds $(ROUNDS)
 
 .PHONY: vox-slots vox-init

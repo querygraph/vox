@@ -134,32 +134,38 @@ def antt_tools():
     return checkout, command, frontend, checker
 
 
-def antt(root, source, jobs, contract):
-    claims = contract.claims
-    negatives = dict(negative_programs(contract, source))
-    checkout, command, frontend, checker = antt_tools()
+def bundle(checkout, files):
+    """Archive the standard library from Git with the exact experiment inputs."""
     lib = subprocess.check_output(["git", "-C", checkout, "archive", RATTLE,
                                    "antt/lib", "antt/third_party"])
     payload = io.BytesIO(lib)
     with tarfile.open(fileobj=payload, mode="a") as archive:
-        def add(path, content):
+        for path, content in files.items():
             file = tarfile.TarInfo(path)
             file.size = len(content)
             archive.addfile(file, io.BytesIO(content))
-        add("src/Lib.antt", source)
-        for claim, bad in negatives.items():
-            add(f"reject/{claim}.antt", bad)
-            (root / f"reject-{claim}.antt").write_bytes(bad)
+    return payload.getvalue(), digest(lib)
+
+
+def antt(root, source, jobs, contract):
+    claims = contract.claims
+    negatives = dict(negative_programs(contract, source))
+    checkout, command, frontend, checker = antt_tools()
+    files = {"src/Lib.antt": source}
+    for claim, bad in negatives.items():
+        files[f"reject/{claim}.antt"] = bad
+        (root / f"reject-{claim}.antt").write_bytes(bad)
+    payload, library = bundle(checkout, files)
     (root / "Lib.antt").write_bytes(source)
     script = (TOOLS / "antt.sh").read_text()
     show = [flag for claim in claims for flag in ("--show", "vox." + claim)]
     output = run([*command, "sh", "-c", script, "vox", frontend, checker, str(jobs), *show],
-                 root, payload=payload.getvalue())
+                 root, payload=payload)
     statements, closure = policy.audit_antt(output, claims, negatives)
     return dict(axioms=[], claims=claims, kernels=["new", "proved"], revision=RATTLE,
                 scope=contract.scope, assumptions=contract.assumptions, negatives=list(negatives),
                 statements=statements, dependencyCounts=closure,
-                binaries=output.splitlines()[:2], library=digest(lib))
+                binaries=output.splitlines()[:2], library=library)
 
 
 def replay(backend, jobs):
