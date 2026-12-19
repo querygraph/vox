@@ -92,6 +92,11 @@ on macOS and Debian agreed on the package and proof archive bytes.
 tested setup instructions and the TypeSec exercise. The
 [Vermod comparison](https://firstpair.org/read/vermod/#the-first-clerk-to-finish)
 shows how a Lean policy and ordered parallel selection fit together.
+On 2026-12-19 a fresh checkout of `v0.1.0` passed
+`make vox-release JOBS=8 VOX_COMPARE_RELEASE="$downloads"` against
+the public GitHub files. Both archives matched byte for byte. On
+Linux the downloaded package passed all 46 claims with a fresh
+cache. The tagged TypeSec exercise passed on Linux as well.
 
 **After V4.** Before changing the histogram again, separate the
 cost of reading the input, starting workers and counting bins. Use

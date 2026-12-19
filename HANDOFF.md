@@ -1,6 +1,38 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Link both published books and prepare Vox 0.1.0
+## Resume · 2026-12-19 · Reproduce Vox 0.1.0 from the public tag
+
+Public v0.1.0 is f0f434a6f10944cdfcb3a64bb2a553b61c6f8be0.
+All 22 items of the V0–V4 plan are complete. First Pair serves
+The Vox Guide 0.1.0-39967b5b and Verified Modules 1.1.0-a4abbad3.
+The release README and repository homepage lead to the Guide.
+No active tests, unresolved release failures or uncommitted
+experiments. The post-release commit changes status documents only.
+
+A clean clone of the tag compared all GitHub downloads in 7m59s.
+Release 16a135a7 matched all three Mac observations in 7f2af5b7.
+One and eight jobs agreed. At eight jobs seven workers made 368
+calls. Both archives matched Debian e70c0f83 byte for byte. The
+package digest starts 94d05dbc, proofs 849e05fe, inputs 6e678e82.
+Linux replayed the downloaded standalone verifier from an empty
+workspace and ran the tagged TypeSec tutorial. The Mac switch and
+downloaded command match. The installed vox doctor and vox verify
+passed in an ordinary shell at the project root.
+
+Logs in _build/verified_oxcaml: github-download.log, tag-replay.log,
+tag-cross-check.log, linux-public.log and linux-typesec-public.log.
+Anonymous downloads in github-0.1.0. The clean clone is recorded in
+current-tag-source. The isolated Debian test container is stopped.
+The existing Rattle container is running. Its temporary antt-core
+has a checked backup in bench-tools/antt-core-3237c149-x86_64-linux.
+The release used the existing Rattle frontend.
+
+Next reproduce the [published measurements](VOX_BENCHMARKS.md)
+with PYTHONPATH=vox python3 -B benchmarks/verify.py. The histogram
+is still behind both controls at eight jobs. Measure the contribution
+of each phase before changing the implementation or its proof.
+
+## Checkpoint · 2026-12-19 · Link both published books and prepare Vox 0.1.0
 
 The Vox Guide 0.1.0-39967b5b is live in First Pair 9ae870c.
 Verified Modules 1.1.0-a4abbad3 is live in 4aed695. Verified all
