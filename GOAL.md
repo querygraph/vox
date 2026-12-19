@@ -7,6 +7,13 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
+**Active milestone · [V6, Bounded ranges](VERIFIED_OXCAML.md#v6--bounded-ranges).**
+At eight jobs the 0.2.0 collector allocates an extra 3 MiB per
+131,072 rows. Keep the first few answers of each range. A full
+buffer must still let a later failure reach the caller. Compare
+against the tag on sparse and dense results, including single-row
+ranges, before adopting the change. Keep the public interfaces stable.
+
 **[V5, Verified Parallel Recall](VERIFIED_OXCAML.md#v5--verified-parallel-recall) · [Vox 0.2.0](https://github.com/querygraph/vox/releases/tag/v0.2.0).**
 All 27 acceptance items through V5 passed. Vox now checks the
 TypeSec decisions used by the parallel client. The independent
@@ -26,11 +33,8 @@ Both hosts also checked the standalone package's 49 AnTT claims.
 [The Vox Guide](https://firstpair.org/read/vox/) covers the working
 example, its assumptions and the plan through V5.
 
-**Next performance question.** At eight jobs the current gather
-allocates an extra 3 MiB per 131,072 rows. Measure returning ordered
-results by range. Preserve the least failure even after the limit,
-ordered duplicates, and the proof for every limit. Compare small
-and large grains and sparse and dense results before adopting a change.
+The [Vermod comparison](https://firstpair.org/read/vermod/#would-we-catch-a-wrong-stamp)
+shows a disclosure error that leaves the returned IDs unchanged.
 
 ## Completed foundation
 

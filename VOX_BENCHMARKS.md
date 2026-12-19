@@ -2,6 +2,14 @@
 
 ## V5 release replay
 
+[Public v0.2.0](https://github.com/querygraph/vox/releases/tag/v0.2.0)
+points to [3704fef7](https://github.com/querygraph/vox/tree/3704fef7d892e11decccb1a165d019f9a7040caa).
+The tag and the measured revision have the same proof and package
+inputs. After publication both machines downloaded the four assets
+and replayed the tag with `VOX_COMPARE_RELEASE` set. Both reproduced
+the two archives byte for byte. The Linux check used the public URLs
+without credentials.
+
 The [macOS receipt](benchmarks/0.2.0/macos-replay.json) and
 [Linux receipt](benchmarks/0.2.0/linux-replay.json) come from
 [752b9de](https://github.com/querygraph/vox/tree/752b9de8bd6b83fcc789ceb7bba0fead8812b24a).

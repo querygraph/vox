@@ -32,6 +32,7 @@ remove a real assumption from the previous one.
 | V3 · Application | Does the specification survive real buffer reuse, exceptions and overlapping batches? |
 | V4 · Release | Can someone outside LeanOx verify a fast program without knowing our scheduler? |
 | [V5 · Recall](#v5--verified-parallel-recall) | Which IDs does the caller actually receive when a hidden match comes first? |
+| [V6 · Bounded ranges](#v6--bounded-ranges) | Can a worker keep only its first few answers and still report a later error? |
 
 Run the [baseline](#start-here-today), then work down the
 [implementation checklist](#build-order).
@@ -812,3 +813,43 @@ For the next performance change, keep the old binary as a control
 until every correctness check and paired trial passes. Count setup,
 allocation and peak memory. An early answer in one range cannot
 cancel a later callback that could fail.
+
+## V6 · Bounded ranges
+
+Suppose we want the first eight visible notes. A ninth answer in
+one range already has eight earlier answers in that same range.
+It cannot change the result. A ninth **failure** can. Keep scanning
+after filling the local buffer. Report the exception at the least
+failing input index, even when the limit is zero.
+
+Use [Vox 0.2.0](https://github.com/querygraph/vox/releases/tag/v0.2.0)
+as the reference. Its caller uses an array of all the decisions.
+The cost of a parallel slot is three additional words per input.
+A range of width `w` needs at most `min limit w` private answers,
+plus one publication. A one-row range has no opportunity to share
+a slot. Keep the direct initializer for this case. A single job
+can scan once, provided the original arguments are valid.
+
+### Acceptance tests
+
+- [ ] **Measure before changing the library.** Compare complete
+  searches against the tagged implementation with identical inputs
+  and worker lifetimes. Include one-row ranges, larger ranges,
+  sparse and dense matches and an unrestricted limit. Measure
+  allocations, peak memory, elapsed time and available instructions.
+- [ ] **Prove the reduction.** Show that limiting each range preserves
+  every global prefix up to the requested limit. Account for unused
+  slots, partial final ranges, order and multiplicity. Include
+  failures within and between ranges in the result type.
+- [ ] **Connect the loops to the proof.** Check the native bindings,
+  array accesses, callback, bounds and pool forwarding. Derive the
+  result from the existing range and initializer contracts for
+  inline, fresh and pooled calls. Carry it through TypeSec recall.
+- [ ] **Break it on purpose.** Test zero and maximum budgets, empty
+  arrays, duplicates, delayed failures after the limit and recovery
+  of the same pool. Reject wrong loop bounds, lost failures, changed
+  budgets and a swapped range order in the verifier.
+- [ ] **Replay and compare.** Recheck the package and full project on
+  macOS and Linux at one and many jobs. Keep the 0.2.0 measurements
+  reproducible. Publish the paired results with the source revisions
+  and document any configurations that regress.

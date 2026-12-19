@@ -1,6 +1,30 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Publish The Vox Guide and prepare Vox 0.2.0
+## Resume · 2026-12-19 · Replay public 0.2.0 and set the bounded ranges milestone
+
+GitHub latest v0.2.0 points at 3704fef7. The downloaded package
+and proof archive matched byte for byte after a fresh checkout
+and one and eight job replays on macOS (f7718c50) and Linux
+(3805d36a), including the unpacked standalone package. Linux used
+unauthenticated downloads. Full inputs remain 5b663431. See
+_build/verified_oxcaml/v5-{github,public-mac,public-linux}.log
+and v5-download-path. Both checkouts stayed clean.
+The Vermod comparison and Spinoza tests passed against the installed
+library, v5-vermod-tests.log. Keep the tagged release available as
+a control, and retain the private vox-ox9-0nxaq3pg container.
+Vermod 1.2.0-227c678d is live on First Pair 5124c0b. Recipe,
+V103, 45 claims, public links and download digests checked. See
+v5-vermod-{vox,build,publish,live}.log under the same base.
+
+V6 prototypes are isolated under that directory. See v6-exp.py
+and v6-{first,grains,loops,hybrid}.log. Per-row buffers hurt
+grain one. Try v6-gather.ml with the direct initializer for
+grain one and the bounded buffer elsewhere. Session 46844 in
+v6-unbounded.log compares maximum limits. Each variant passed
+18,432 prefixes. Next prove the range observation including errors
+before changing the verified implementation. No outstanding failures.
+
+## Checkpoint · 2026-12-19 · Publish The Vox Guide and prepare Vox 0.2.0
 
 Guide 0.2.0-883c6eea passed the book validators and PDF review.
 First Pair 8437e91 pushed. Downloaded PDF and EPUB agree with
