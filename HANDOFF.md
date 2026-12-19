@@ -1,6 +1,21 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · V7 · From the authorized read to the frozen array
+## Resume · 2026-12-19 · V7 · Two diagrams for narrow screens
+
+The opening failure trace and the compiler diagram both fit at
+320 px without wrapping a column. The reader preserves alignment
+at higher zoom. The four-line and eighteen-line
+figures retained their alignment at six widths from 320 to 1366.
+See v7-diagram-preview.log in _build/verified_oxcaml. No changes
+to any example or proof since the passing v7-all-checked.log.
+
+Build and publish the updated 0.3.0 Guide with the 40 completed
+checks, download instructions and the measurements in 5e63042.
+Check the new imprint, links, chapters, live responsive diagrams,
+downloads and iCloud before updating FIRSTPAIR.md. The tagged
+release and the textpack retain their original source identities.
+
+## Checkpoint · 2026-12-19 · V7 · From the authorized read to the frozen array
 
 The two installed packages ran on the Mac and the Linux VM.
 For each machine the build and repeat have the same executable

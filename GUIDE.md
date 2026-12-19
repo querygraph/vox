@@ -14,11 +14,13 @@ program finds an error”. The result depends on the order of the input.
 It must stay the same when you change the number of workers, their
 speed or the size of the piece each worker takes.
 
-```text
-index       0  1  2  |  3  4  5  |  6  7  8  |  9 10 11
-outcome     .  .  .  |  .  .  x  |  .  .  .  |  .  .  x
-                              ^                       ^
-                              report this             may finish first
+Here four workers take three messages each. Each `x` marks a failure.
+
+```diagram
+0 1 2 | 3 4 5 | 6 7 8 | 9 10 11
+. . . | . . x | . . . | .  .  x
+            ^                 ^
+         report 5      fails first
 ```
 
 This is the promise behind `Aurox.Parallel.init`. On success it gives

@@ -112,27 +112,31 @@ in `_build/verified_oxcaml/capture.json`. Capture makes no proof claim.
 
 ### One program, two consumers
 
-```text
-.ml + .mli + dependencies + target + flags
-                    |
-         pinned OxCaml compiler
-                    |
-           typed implementation
-              /            \
-   native compilation       read selected definitions from .cmt
-              |                         |
-      object + interface       typed program + source map
-              |                         |
-              |             semantics + reviewed contract
-              |                         |
-              |               proof construction and replay
-              |                         |
-              +------ build record -----+
+```diagram
+    .ml + .mli + dependencies
+         + target + flags
+                |
+     pinned OxCaml compiler
+                |
+      typed implementation
+          /           \
+   compile            read .cmt
+      |                  |
+ object + .cmi     typed program
+      |            + source map
+      |                  |
+      |              semantics
+      |             + contract
+      |                  |
+      |           prove and replay
+      |                  |
+      +-- build record --+
 ```
 
 Use the typed implementation from the **same build** as the object.
-For a release, capture
-the compiler invocation, post-preprocessing inputs, imported interfaces,
+Vox reads the selected definitions from the compiler’s `.cmt` file
+and checks them against the reviewed contract. For a release,
+capture the compiler invocation, post-preprocessing inputs, imported interfaces,
 target constants and object together in an isolated build. Reject a
 missing, partial, mismatched or stale typed tree. A file digest identifies
 bytes. It cannot establish a semantic relationship between two files.

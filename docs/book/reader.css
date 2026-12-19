@@ -14,6 +14,22 @@ th { background: #08324a; color: white; }
 code { font: .9em Menlo, monospace; overflow-wrap: anywhere; }
 pre { background: #eff5fb; color: #102c36; padding: .75em; font-size: .87em; }
 pre, pre code, pre > code.sourceCode > span { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media screen {
+  pre.diagram { overflow-x: auto; }
+  pre.diagram code {
+    display: block;
+    width: max-content;
+    margin-inline: auto;
+    white-space: pre;
+    font-size: clamp(.78rem, 3.95vw, 1rem);
+    line-height: 1.4;
+  }
+  table { max-width: 100%; overflow-wrap: anywhere; }
+}
+@media screen and (max-width: 30em) {
+  body { padding: .85em; }
+  th, td { padding: .25em; }
+}
 @media (prefers-color-scheme: dark) { a { color: #ffca59; } }
 body#cover { margin: 0; padding: 0; max-width: none; text-align: center; }
 #cover-image svg { display: block; width: 100%; height: 100vh; }
