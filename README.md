@@ -10,18 +10,19 @@ Lean provides an independent check of the scheduler arithmetic.
 
 **[Read The Vox Guide](https://firstpair.org/read/vox/)** · [Chapters](https://firstpair.org/read/vox/chapters/) · [PDF](https://firstpair.org/vox/pdf/) · [EPUB](https://firstpair.org/vox/epub/)
 
-[Vox 0.2.0 · Verified Parallel Recall](https://github.com/querygraph/vox/releases/tag/v0.2.0)
-includes the standalone Aurox package, replayable proof inputs and
-checksums. Reuse a worker pool across byte counts or follow a
-[TypeSec search](examples/typesec/) from the policy tables to the
-first visible result. The full checkout includes the search example.
+[Vox 0.3.0 · Bounded Ranges](https://github.com/querygraph/vox/releases/tag/v0.3.0)
+ships the Aurox library, the `vox` command, replayable proof inputs
+and checksums. [Run a search with two failures](GUIDE.md#when-a-full-answer-can-still-fail)
+to see why a worker can stop saving results while it still has to
+check the rest of its range.
 
-On `main`, [bounded ranges](VERIFIED_OXCAML.md#v6--bounded-ranges)
-let each worker keep just the first few answers. [Run a search with
-two failures](GUIDE.md#when-a-full-answer-can-still-fail) to see
-why reaching the limit still leaves work to do.
+[Write a proof from scratch](GUIDE.md#getting-started-from-a-blank-directory)
+or [run a TypeSec agent](GUIDE.md#from-a-typesec-agent-to-a-vox-proof).
+Learn how Vox reads the arguments and patterns of an OxCaml
+decision and how [Vermod](https://firstpair.org/read/vermod/)
+checks the same policy in Rattle.
 
-[Measurements and raw samples](VOX_BENCHMARKS.md) · [Vox 0.1.0 · Verified Parallel Arrays](https://github.com/querygraph/vox/releases/tag/v0.1.0)
+[Measurements and raw samples](VOX_BENCHMARKS.md) · [Vox 0.2.0 · Verified Parallel Recall](https://github.com/querygraph/vox/releases/tag/v0.2.0) · [Vox 0.1.0 · Verified Parallel Arrays](https://github.com/querygraph/vox/releases/tag/v0.1.0)
 
 [Install and use Vox](vox/README.md) · [Design](VERIFIED_OXCAML.md) · [Aurox](aurox/README.md) · [Proofs](vox/proofs/) · [Trust and limitations](ARCHITECTURE.md#vox)
 

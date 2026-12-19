@@ -1,6 +1,28 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · V7 · Replay the new application proofs
+## Resume · 2026-12-19 · V7 · Bounded Ranges release candidate
+
+Checkpoint 03e2720 passed the archival checks. In
+_build/verified_oxcaml, v7-inputs-post-doc.log confirms the same
+0ae211e5 source and the same 111 AnTT claims after the manual edits.
+v7-readme-first.log ran the commands printed in examples/first.
+They produced Cleo with the Lean programs blocked. The release
+candidate remains 7cca2ec for the code and TypeSec replay.
+
+On Linux the agent tests passed from the two archives in a fresh
+prefix. The only additional library for these targets was re.
+See v7-lab-demo.log. The client runs with only system libraries.
+With Lean commands barred, the TypeSec AnTT check reproduced the
+same 52 answers, all six artifacts and 82 claims, no axioms. See
+ts-no-lean.log. TypeSec bf95f84 corrects an EPUB information page
+without changing the agent, proof tools or policies.
+
+The source and proof archives are ready in v7-public. Build and
+review the Guide from this pushed change. Recheck the downloads
+against the release gate on both hosts. Finish the three First
+Pair editions, the textpack and the final V7 delivery check.
+
+## Checkpoint · 2026-12-19 · V7 · Replay the new application proofs
 
 Vox 7cca2ec passed the Mac and Linux release checks at one and
 eight jobs, both standalone checks and the Dune aliases. In

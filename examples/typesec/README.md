@@ -50,6 +50,17 @@ from Git at that exact revision, compares every byte and compiles it with
 [recall.ml](recall.ml). Local edits in TypeSec stay out of the build.
 No vault, index or live user records are needed.
 
+TypeSec 1.1.0 uses the same table and the same search client inside
+[a vault](https://github.com/querygraph/typesec/tree/v1.1.0/oxcaml/vox).
+The labels in its espresso demonstration are Internal, Public and
+Public. At public clearance the first visible note is again B.
+Follow [the agent exercise](../../GUIDE.md#run-the-two-agents) to
+run the actual store, capability check, selector and audit. Then
+use [the two Vermod pairs](../../GUIDE.md#check-both-implementations-through-vermod)
+to compare the checked-in policies.
+
+The synthetic test here prints
+
 ```text
 512 policy cases, 2048 controls, 18432 ordered prefixes. Limit one returns B with or without A.
 ```
@@ -86,6 +97,7 @@ vox explain decision_iff
 vox explain Recall.search
 vox explain recall_hidden
 vox explain range_hidden
+vox explain source_hidden
 ```
 
 1. [Policy](../../vox/proofs/Policy.antt) checks the answers extracted
@@ -104,6 +116,12 @@ vox explain range_hidden
    use different paths, from one domain building a list to several
    workers publishing compact buffers. See the [example with two
    failures](../../GUIDE.md#when-a-full-answer-can-still-fail).
+5. [SourceRecall](../../vox/proofs/SourceRecall.antt) interprets the
+   [arguments](../../vox/proofs/Operands.antt) and
+   [patterns](../../vox/proofs/Patterns.antt) that the inspector read
+   from `Recall.decide`. The proof rules out a missing match and
+   connects this decision to the reference answer. `source_hidden`
+   then applies the insertion theorem to the actual search policy.
 
 Try a broken search policy without editing the file.
 

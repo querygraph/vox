@@ -57,9 +57,9 @@ publish_vox_guide() {
     --title "The Vox Guide" \
     --kicker "Verified OxCaml with AnTT" \
     --accent "#085978" \
-    --description "If two parallel workers fail, which error does the caller see? Build a parallel array, reuse its workers and count bytes in OxCaml. Follow a hidden TypeSec match through a search. Break a bound on purpose and replay proofs with AnTT and Lean. Includes the Vox design and build plan." \
+    --description "Build a verified parallel program from a blank directory. Write your first OxCaml decision and AnTT law, test a worker pool, and follow a hidden match through a TypeSec vault. Includes the Vox design, measurements and build plan." \
     --source "https://github.com/querygraph/vox" \
-    --tags "Vox,OxCaml,OCaml,Aurox,AnTT,Lean,TypeSec,Parallel programming,Formal verification" \
+    --tags "Vox,OxCaml,OCaml,Aurox,AnTT,Lean,Rattle,TypeSec,Parallel programming,Formal verification" \
     --lang en "$@"
 }
 publish_vox_guide --dry-run --no-build --no-smoke --no-deploy --no-icloud

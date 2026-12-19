@@ -1,7 +1,9 @@
 # Using Vox
 
 Run **`vox`** from the repository root. With Python 3.10 or newer,
-you can read the contracts directly from a checkout.
+you can read the contracts directly from a checkout. If you plan
+to build, activate the switch first with
+`eval "$(opam env --switch=5.4.0+ox --set-switch)"`.
 
 ```sh
 export PATH="$PWD/aurox:$PATH"
@@ -22,13 +24,11 @@ and the two Linux x86-64 executables built from that revision.
 The full Vox project also uses the [pinned Lean release](../lean-toolchain).
 The standalone Aurox project needs only AnTT for proofs.
 
-Activate the OxCaml switch before setting the checkout path. Set
-the paths to the tools you already have. AnTT runs on Linux or in
-an existing container.
+Set the paths to the tools you already have. AnTT runs on Linux
+or in an existing container. On a Linux host, omit the container
+line below.
 
 ```sh
-eval "$(opam env --switch=5.4.0+ox --set-switch)"
-export PATH="$PWD/aurox:$PATH"
 export RATTLE="$HOME/src/rattle"
 export ANTT=/path/on/linux/to/antt
 export ANTT_CORE=/path/on/linux/to/antt-core

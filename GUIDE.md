@@ -96,7 +96,7 @@ typed tree.
 ### Run before installing
 
 ```sh
-git clone https://github.com/querygraph/vox.git
+git clone --branch v0.3.0 https://github.com/querygraph/vox.git
 cd vox
 export PATH="$PWD/aurox:$PATH"
 vox --version
@@ -1109,9 +1109,18 @@ word. That is why a content search has a stricter disclosure rule.
 ### Run the two agents
 
 Install this edition of `aurox` in your OxCaml switch as described
-earlier. Use a sibling TypeSec 1.1.0 checkout with its
-[OxCaml dependencies](https://github.com/querygraph/typesec/blob/main/oxcaml/README.md)
-installed. From the Vox root, run
+earlier. These agents need Dune 3.22 or newer and the `re` library.
+From the Vox root, run the following commands. Skip the clone if
+you already have TypeSec 1.1.0 next to Vox.
+
+```sh
+opam install 'dune>=3.22' re
+git clone --branch v1.1.0 https://github.com/querygraph/typesec.git ../typesec
+```
+
+Building the [whole TypeSec package](https://github.com/querygraph/typesec/blob/v1.1.0/oxcaml/README.md)
+also needs the development libraries listed there. To try just the
+two agents, use the targets below. They run without a prover.
 
 ```sh
 (
@@ -1229,7 +1238,7 @@ the same Rust and OxCaml tables on these inputs.
 | slean and LeanOx | Lean functions and laws | LeanOx elaborates and checks the source. slean replays the export. Vermod generates the two host modules. |
 | Rattle and Vox | Total Rattle functions, shared AnTT definitions and an OxCaml caller | Rattle proves its contracts and a closed client. Vox checks the typed tables and the arguments, branches and parallel collection in the caller. |
 
-[Rattle and Vox setup](https://github.com/querygraph/vermod/blob/main/antt/README.md)
+[Rattle and Vox setup](https://github.com/querygraph/vermod/blob/9484a5e5cf72d64d06bd55fc7036d9dcd5ccc104/antt/README.md)
 requires the bootstrapped Rattle compiler and Bazel for the Rattle
 side. An existing compiler is enough. With the tools ready, go to
 the TypeSec root and run
@@ -1300,12 +1309,12 @@ correctness of the decoder remain separate questions.
 
 ### A different question for Vermod
 
-[Verified Modules](https://firstpair.org/read/vermod/) starts from a
-Lean function and its laws. The build generates Rust and OCaml
-implementations. Vox starts from the OxCaml implementation you will
-run. It extracts a model from the native compilation and checks the
-model against a reviewed claim. Both directions need a trustworthy
-translation.
+The first path in [Verified Modules](https://firstpair.org/read/vermod/)
+starts with a Lean function and its laws. The build generates Rust
+and OCaml implementations. In the second path, Vox starts with
+the OxCaml implementation you will run. It extracts a model from
+the native compilation and checks the model against a reviewed
+claim. Both directions need a trustworthy translation.
 
 Go back to the notebook. Which part of the answer depends on the
 meaning of a security label? Which part depends on the order in
