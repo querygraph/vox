@@ -35,8 +35,11 @@ remove a real assumption from the previous one.
 | [V6 · Bounded ranges](#v6--bounded-ranges) | Can a worker keep only its first few answers and still report a later error? |
 | [V7 · A policy decision as data](#v7--a-policy-decision-as-data) | Can a verifier catch a swapped field that preserves the IDs but changes the reason? |
 
-Run the [baseline](#start-here-today), then work down the
-[implementation checklist](#build-order).
+All 40 checks through V7 passed with [Vox 0.3.0](https://github.com/querygraph/vox/releases/tag/v0.3.0)
+and [TypeSec 1.1.0](https://github.com/querygraph/typesec/releases/tag/v1.1.0).
+Run the [baseline](#start-here-today), follow the
+[implementation checklist](#build-order) or
+[reproduce the public release](GUIDE.md#reproduce-a-release).
 
 ## What using it should feel like
 
@@ -927,14 +930,15 @@ hosts. Dense results sometimes increased peak memory. See the
 What if the caller passes `allowed` in place of `valid`? The type
 checker sees two Booleans. Swapping two positive tests can even
 preserve the set of visible IDs. It can still change the first
-reason for refusing a row. Vox should show the difference at the
-field in question and carry that same input into the proof.
+reason for refusing a row. Vox shows the difference at the
+field in question and carries that same input into the proof.
 
 V5 reads the answers from all 52 typed policy cases. The inspector
-knows the expected client projections and branch shapes. AnTT sees
-the order of calls, then reasons about a handwritten client. The next
-step is to interpret the client's actual operands and patterns inside
-the prover. Keep the native implementation and policy file unchanged.
+knows the expected client projections and branch shapes. In V5, AnTT
+sees the order of calls, then reasons about a handwritten client.
+In V7, AnTT interprets the actual operands and patterns of
+`Recall.decide`. The native implementation and policy file stayed
+the same.
 
 ### Acceptance tests
 
@@ -970,7 +974,7 @@ the prover. Keep the native implementation and policy file unchanged.
   contracts and the equivalent law over the typed OxCaml policy in
   AnTT. Exercise both languages on all 52 rows. Change a Rattle
   result and a search argument independently and reject both.
-- [ ] Use the pair in the TypeSec memory example. Compare a direct
+- [x] Use the pair in the TypeSec memory example. Compare a direct
   redacted lookup with a content search that suppresses the same
   record. Check both paths against the released library and publish
   all three manuals.
@@ -998,6 +1002,16 @@ be recovered by a proof about the remaining ranking. The store,
 authority, clock, metadata conversion and audit stay outside this
 theorem. The [worked example](GUIDE.md#from-a-typesec-agent-to-a-vox-proof)
 tests the boundary with public and internal readers.
+
+On both macOS and Linux, the [released agent](https://github.com/querygraph/typesec/tree/v1.1.0/oxcaml/examples/vox_memory)
+returned only a stub for a public lookup of A by ID. A public
+search for “espresso” returned B, with no stub and no lost place.
+The internal search returned A. Sequential, inline, fresh-worker
+and pooled runs agreed on the complete replies. The application
+ran without a prover. The [Vox Guide](https://firstpair.org/read/vox/#run-the-two-agents),
+[Verified Modules](https://firstpair.org/read/vermod/#one-rule-in-two-programs)
+and [TypeSec](https://firstpair.org/read/typesec/#does-a-hidden-match-take-a-place)
+follow this example from the two agents to the shared proof.
 
 ### What the two-host check established
 

@@ -78,6 +78,15 @@ public reader URL in the release README.
 
 ## Published editions
 
+[The Vox Guide 0.3.0](https://firstpair.org/read/vox/) shipped from
+[4ebed910](https://github.com/querygraph/vox/tree/4ebed9108afc381bb6c2203d893a597efea65b76).
+First Pair published `0.3.0-4ebed910` in `d12f1d3`, followed by
+the [Verified Modules comparison](https://firstpair.org/read/vermod/#one-rule-in-two-programs)
+in `1b1d8a3` and the [TypeSec example](https://firstpair.org/read/typesec/#does-a-hidden-match-take-a-place)
+in `42206e1`. Each PDF, EPUB and corresponding iCloud copy
+matched its build. The cards, covers, chapters and continuous
+readers passed the desktop and phone checks on both shelves.
+
 [The Vox Guide 0.2.0](https://firstpair.org/read/vox/) was built from
 [883c6eea](https://github.com/querygraph/vox/tree/883c6eea188b567fc2404a686308e39f4aa055d9).
 The PDF and EPUB carry the stamp `0.2.0-883c6eea`. First Pair

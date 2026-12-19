@@ -16,11 +16,13 @@ and checksums. [Run a search with two failures](GUIDE.md#when-a-full-answer-can-
 to see why a worker can stop saving results while it still has to
 check the rest of its range.
 
-[Write a proof from scratch](GUIDE.md#getting-started-from-a-blank-directory)
-or [run a TypeSec agent](GUIDE.md#from-a-typesec-agent-to-a-vox-proof).
-Learn how Vox reads the arguments and patterns of an OxCaml
-decision and how [Vermod](https://firstpair.org/read/vermod/)
-checks the same policy in Rattle.
+[Write a proof from scratch](https://firstpair.org/read/vox/#getting-started-from-a-blank-directory)
+or [run the two agents](https://firstpair.org/read/vox/#run-the-two-agents)
+in [TypeSec 1.1.0](https://github.com/querygraph/typesec/releases/tag/v1.1.0).
+Follow [the hidden espresso match](https://firstpair.org/read/typesec/#does-a-hidden-match-take-a-place)
+from the vault into the OxCaml decision. See how
+[Vermod checks the same policy](https://firstpair.org/read/vermod/#one-rule-in-two-programs)
+with slean and LeanOx or Rattle and Vox.
 
 [Measurements and raw samples](VOX_BENCHMARKS.md) · [Vox 0.2.0 · Verified Parallel Recall](https://github.com/querygraph/vox/releases/tag/v0.2.0) · [Vox 0.1.0 · Verified Parallel Arrays](https://github.com/querygraph/vox/releases/tag/v0.1.0)
 
@@ -99,8 +101,8 @@ are visible. Even if C finishes first, the answer is B.
 The [TypeSec example](examples/typesec/) follows a pinned decision
 table through the parallel search. Run `make vox-recall JOBS=8` to
 check why inserting a hidden match preserves every visible prefix.
-Read the [Vermod comparison](https://firstpair.org/read/vermod/#the-first-clerk-to-finish)
-to see a Lean policy and a Vox caller working together.
+The [Vermod comparison](https://firstpair.org/read/vermod/#the-first-clerk-to-finish)
+explains what the two paths prove and where the caller still has work to do.
 
 ## Check the implementation
 
@@ -136,6 +138,8 @@ The current scope includes the scheduler, the string-backed reader
 used by [LeanOx](LEANOX.md), the Aurox histogram, ordered selection
 and the TypeSec recall client. Run `make vox-release JOBS=8` to
 compare one and many domains and replay the standalone distribution.
+The [release walkthrough](GUIDE.md#reproduce-a-release) checks both
+archives against the public downloads.
 
 Vox is experimental. The proofs cover the extracted programs under
 [explicit assumptions](ARCHITECTURE.md#vox). We trust the compiler,

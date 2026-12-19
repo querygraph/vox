@@ -1,6 +1,31 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · V7 · Both public Vox archives reproduced
+## Resume · 2026-12-19 · V7 · The released TypeSec agent and all three manuals
+
+All 40 items through V7 passed. The public Aurox 0.3.0 and
+TypeSec 1.1.0 archives ran together on macOS and Linux.
+The scripts in the clean clients checked the direct lookup,
+suppressed search and audit, then matched complete replies.
+The Linux lab installed typesec.1.1.0 from the opam branch
+with tests and compiled an external agent there too. Rattle
+kept the same digest. See ts-public-pair.log, ts-public-linux.log
+and v7-type-opam-install.log in _build/verified_oxcaml.
+
+First Pair served the Vox Guide, Verified Modules 1.3.0 and
+TypeSec 1.1.0. Its b23706c commit keeps oversized diagrams
+within the screen. All three readers, both shelves and the
+versioned downloads passed. See v7-live-{vox,vermod,typesec}.log,
+v7-check-shelves-responsive.log and v7-art-final.log.
+The updated walkthrough passed make vox-guide vox-typesec
+JOBS=2 TYPESEC=../typesec in v7-guide-recheck.log.
+
+Next, measure the full query on the installed packages. The
+pilot of vault.ml in _build/verified_oxcaml passed its four
+smoke runs. Freeze and publish the Guide with the completed
+checklist and the instructions for comparing the downloads.
+There are no open proof failures or running release builds.
+
+## Checkpoint · 2026-12-19 · V7 · Both public Vox archives reproduced
 
 Fresh macOS and Linux clones of 4ebed910 reproduced the public
 Aurox and proof archives. The evidence directories start with

@@ -7,7 +7,16 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
-**Active milestone · [V7, A policy decision as data](VERIFIED_OXCAML.md#v7--a-policy-decision-as-data).**
+**Next measurement · An authorized query from start to finish.**
+The [collector measurements](benchmarks/recall/RESULTS.md) begin
+with an immutable array. A [TypeSec vault](https://github.com/querygraph/typesec/tree/v1.1.0/oxcaml/vox)
+first asks its store to rank records and converts them to that
+array. Time a full authorized search, the same search on an existing
+ranking, the conversion and the selection. Compare the complete
+reply against the sequential vault every time. Measure allocations
+and CPU time before deciding where a change could pay for itself.
+
+**[V7, A policy decision as data](VERIFIED_OXCAML.md#v7--a-policy-decision-as-data) · released.**
 AnTT now interprets the projections and patterns in `Recall.decide`.
 Both kernels passed the 81 recall claims and rejected four changed
 decisions for the intended reasons. The [first project](examples/first/)
@@ -18,8 +27,11 @@ uses Vox for authorized queries in a live TypeSec vault.
 The [two-host replay and proof measurements](VOX_BENCHMARKS.md#v7-proof-cost)
 are complete. Both hosts [reproduced the public downloads](VOX_BENCHMARKS.md#replaying-the-public-030-downloads)
 from [Vox 0.3.0](https://github.com/querygraph/vox/releases/tag/v0.3.0).
-39 of 40 checks through V7 passed. Finish the published TypeSec
-client check and the three First Pair editions.
+All 40 checks through V7 passed. The [TypeSec 1.1.0](https://github.com/querygraph/typesec/releases/tag/v1.1.0)
+agent ran from public packages on both hosts. First Pair serves
+[The Vox Guide](https://firstpair.org/read/vox/),
+[Verified Modules](https://firstpair.org/read/vermod/#one-rule-in-two-programs)
+and the [TypeSec manual](https://firstpair.org/read/typesec/#does-a-hidden-match-take-a-place).
 Run `vox` as shown in the [quick start](README.md#try-it).
 The library remains `aurox`.
 

@@ -855,16 +855,42 @@ a sandbox.
 
 ### Reproduce a release
 
-On a machine with at least two available domains, run the release
-check from the repository root.
+Use the checkout of `v0.3.0` from the build chapter. The release
+check needs both proving environments and at least two available
+domains. From the repository root, run the following commands to
+compare your build with the [public downloads](https://github.com/querygraph/vox/releases/tag/v0.3.0).
 
 ```sh
-make vox-release JOBS=8
+(
+  set -eu
+  downloads=$(mktemp -d "${TMPDIR:-/tmp}/vox-0.3.0.XXXXXXXX")
+  echo "$downloads"
+  url=https://github.com/querygraph/vox/releases/download/v0.3.0
+  for file in aurox-0.3.0.tar.gz vox-0.3.0-proofs.tar.gz receipt.json SHA256SUMS
+  do
+    curl -fsSL --retry 3 "$url/$file" -o "$downloads/$file"
+  done
+  (cd "$downloads" && shasum -a 256 -c SHA256SUMS)
+  make vox-release JOBS=8 VOX_COMPARE_RELEASE="$downloads"
+)
 cat _build/verified_oxcaml/releases/latest.json
 ```
 
+The first command prints a temporary directory and saves four files
+there. `shasum` checks the transfer. Vox compiles your checkout,
+replays the proofs and compares its own archives with the downloads.
+It reads the published receipt and hashes the two downloaded archives
+without running their contents. Look for two lines beginning with
+`Reproduced`. For a local check without downloads, run
+`make vox-release JOBS=8`.
+
 Compare the two entries in `full`. Their `observations` values must
-match. Look at `pool.calls` to see whether workers actually ran.
+match **on the same host**. When we compared the Mac and Linux
+records, the only fields that differed inside those observations
+were the hashes of the platform binaries for `lean` and
+`leanchecker`. The two archive hashes agreed across hosts.
+
+Look at `pool.calls` to see whether workers actually ran.
 The one-job run has zero worker calls because the caller does the
 work. The larger run must have some. The third entry, `standalone`,
 records a separate check of the unpacked Aurox archive. The receipt
@@ -1140,6 +1166,13 @@ redacted item.
 The second agent works with three records. Newer records rank
 first. It remembers C and B, asks for one public text match,
 then inserts the internal record A ahead of both and asks again.
+
+The reader already knows A’s ID. The agent calls
+`Vault.recall_ids_at` with that ID and checks that the only result
+is the same stub the reader saw in the listing. Now the agent asks
+for “espresso” instead. The reader gets B and **no stub**. The
+agent checks the audit event for each read, including the lookup
+that prints no line of its own.
 
 ```text
 Reader write denied
