@@ -361,7 +361,7 @@ source through stdin and never runs the Rattle bootstrap.
 ```sh
 export PATH="$HOME/.elan/bin:$PATH"
 make vox-lean
-# On the same Linux guest as AnTT, point to the pinned Lean distribution.
+# On AnTT's Linux host, point to the pinned Lean distribution.
 export VOX_LEAN_BIN=/path/to/lean-4.37.0-linux/bin
 make vox-compare ROUNDS=6 JOBS=8
 ```

@@ -868,7 +868,8 @@ compare your build with the [public downloads](https://github.com/querygraph/vox
   downloads=$(mktemp -d "${TMPDIR:-/tmp}/vox-0.3.0.XXXXXXXX")
   echo "$downloads"
   url=https://github.com/querygraph/vox/releases/download/v0.3.0
-  for file in aurox-0.3.0.tar.gz vox-0.3.0-proofs.tar.gz receipt.json SHA256SUMS
+  for file in aurox-0.3.0.tar.gz vox-0.3.0-proofs.tar.gz \
+              receipt.json SHA256SUMS
   do
     curl -fsSL --retry 3 "$url/$file" -o "$downloads/$file"
   done
@@ -1143,7 +1144,8 @@ you already have TypeSec 1.1.0 next to Vox.
 
 ```sh
 opam install 'dune>=3.22' re
-git clone --branch v1.1.0 https://github.com/querygraph/typesec.git ../typesec
+git clone --branch v1.1.0 \
+  https://github.com/querygraph/typesec.git ../typesec
 ```
 
 Building the [whole TypeSec package](https://github.com/querygraph/typesec/blob/v1.1.0/oxcaml/README.md)

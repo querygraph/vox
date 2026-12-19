@@ -1,6 +1,21 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · V7 · Two diagrams for narrow screens
+## Resume · 2026-12-19 · V7 · Copying commands from the Guide
+
+A long download loop left SHA256SUMS on its own line on page 22.
+Explicit continuations keep both this loop and the TypeSec clone
+under 69 columns. All 38 shell examples parse with sh, dash, bash
+and zsh. The download commands fetched the four public files used
+in both release replays and the anonymous checkout resolved to
+TypeSec 7bfeef2d. See _build/verified_oxcaml/v7-guide-commands.log.
+The running code and evidence in v7-all-checked.log are unchanged.
+
+Build the new Guide, check the commands extracted from the PDF and
+publish this revision through First Pair. The previous inspection
+in v7-vox-guide-audit.log and the six widths in v7-diagram-local.log
+passed before the line breaks. No experiment is running.
+
+## Checkpoint · 2026-12-19 · V7 · Two diagrams for narrow screens
 
 The opening failure trace and the compiler diagram both fit at
 320 px without wrapping a column. The reader preserves alignment
