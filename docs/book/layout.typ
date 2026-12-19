@@ -91,7 +91,8 @@
   #rule()
   #v(9pt)
   #text(font:sans,weight:"bold",fill:night)[$firstpair-publisher$] \
-  #link("$firstpair-publisher-url$")[firstpair.press]
+  // Pandoc escapes the second slash in a URL passed as Typst markup.
+  #link("$firstpair-publisher-url$".replace("\\/", "/"))[firstpair.press]
   #v(10pt)
   Version $firstpair-version$ \
   Source commit #text(font:"Menlo",size:9pt)[$firstpair-commit$]

@@ -1,6 +1,21 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Prepare the public guide and cross-platform release
+## Resume · 2026-12-19 · Check imprint annotations before publishing
+
+Both Dune aliases and the installed package passed,
+final-installed.log. The unpacked archive reproduced the Guide’s
+output and 46 standalone claims in release-walkthrough.log.
+The initial full Guide at 8bab75b passed its layout and art checks,
+but a URI inspection found a stray backslash in the PDF publisher link.
+Pandoc escapes markup inside the Typst template. Both books now
+handle the escaped slash. The validators rejected the old PDFs,
+press-negative-{vox,vermod}.log. Both mock imprints passed pdfinfo.
+Mac release 7f2af5b7, clean Debian release e70c0f83 and public/0.1.0
+unchanged. All paths under _build/verified_oxcaml. No live tests.
+Next rebuild the two books, verify all four formats and publish
+each in turn. Then tag and check the downloaded release.
+
+## Checkpoint · 2026-12-19 · Prepare the public guide and cross-platform release
 
 Mac release 7f2af5b7 and clean Debian release e70c0f83 passed at
 d0da11b. The package 94d05dbc and proofs 849e05fe in public/0.1.0
