@@ -147,6 +147,12 @@ uses the public 0.2.0 library. The second build uses this checkout.
 Every query compares the entire list with the independent predicate.
 The timer includes that comparison and the printed count. It excludes
 construction of the ranking and reference list.
+The [repeat driver](benchmarks/recall/retest.py) reuses the original
+executables. A [separate control](benchmarks/recall/two_rows.py)
+runs each of the two programs against itself on two-row ranges.
+The [recording checker](benchmarks/recall/verify_release.py) verifies
+the inputs, trial order, paired statistics, rendered tables and
+portable receipt fields offline in the matching release checkout.
 These checks establish consistency of the recordings. They cannot
 authenticate a machine or attest to how a sample was taken.
 

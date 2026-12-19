@@ -7,15 +7,23 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
-**Active milestone · [V6, Bounded ranges](VERIFIED_OXCAML.md#v6--bounded-ranges).**
-Four of five checks passed on macOS. The [visitor](aurox/ordered.ml)
+**Active milestone · [V7, A policy decision as data](VERIFIED_OXCAML.md#v7--a-policy-decision-as-data).**
+The inspector currently recognizes the operands in `Recall.decide`.
+Have AnTT interpret the captured projections and constructor patterns
+itself. Detect a wrong reason or disclosure even when the ID sequence
+stays the same. Run `vox` with the checkout on your path as shown
+in the [quick start](README.md#try-it). The library remains `aurox`.
+
+**[V6, Bounded ranges](VERIFIED_OXCAML.md#v6--bounded-ranges).**
+All 32 checks through V6 passed. The [visitor](aurox/ordered.ml)
 retains the earliest hits and the first failure. Existing callers
 keep their interface. `Aurox.Parallel.capacity` exposes the scheduler's
 domain cap. The full check passed 102 AnTT and three Lean claims.
 All 81 prior AnTT statements remain. The inspector rejects 41 edits
 to the collector. The [Guide example](examples/vox/prefix.ml) checks
-all three paths after a failure. Next verify the portable release
-and [comparisons](benchmarks/recall/) on macOS and Linux.
+all three paths after a failure. The archives matched on macOS and
+Linux. [3,620 measurements](benchmarks/recall/RESULTS.md) include
+controls and cases where the new version costs more.
 
 **[V5, Verified Parallel Recall](VERIFIED_OXCAML.md#v5--verified-parallel-recall) · [Vox 0.2.0](https://github.com/querygraph/vox/releases/tag/v0.2.0).**
 All 27 acceptance items through V5 passed. Vox now checks the

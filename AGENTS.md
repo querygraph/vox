@@ -5,6 +5,10 @@ Vox lives in querygraph/vox. Keep the design and executable plan in
 its examples, artwork or publication. The public package is `aurox`,
 its module is `Aurox` and the command is `vox`.
 
+Use `vox` for shell commands in user documentation. From the
+repository root, introduce `export PATH="$PWD/aurox:$PATH"` once.
+An unpacked package has the command in its root directory.
+
 Keep the active goal, status and next milestone current in `GOAL.md`.
 
 ## The goal

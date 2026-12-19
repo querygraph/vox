@@ -33,6 +33,7 @@ remove a real assumption from the previous one.
 | V4 · Release | Can someone outside LeanOx verify a fast program without knowing our scheduler? |
 | [V5 · Recall](#v5--verified-parallel-recall) | Which IDs does the caller actually receive when a hidden match comes first? |
 | [V6 · Bounded ranges](#v6--bounded-ranges) | Can a worker keep only its first few answers and still report a later error? |
+| [V7 · A policy decision as data](#v7--a-policy-decision-as-data) | Can a verifier catch a swapped field that preserves the IDs but changes the reason? |
 
 Run the [baseline](#start-here-today), then work down the
 [implementation checklist](#build-order).
@@ -45,6 +46,13 @@ the mathematical observation and the allowed effects. Dune checks the
 implementation against it. A caller uses the contract without opening
 the implementation. A proof author can inspect the exact proposition
 and use a prover directly when automation stops.
+
+Proof authorship follows the contract. The library maintainer owns
+the scheduler laws. The application maintainer owns the callback
+preconditions and the promised result. Vox supplies the mechanical
+cases it can derive from the program. A person or an AI assistant
+can write the remaining proof terms. Review the specification and
+its connection to the native code independently of who wrote the proof.
 
 Consider a caller that wants to decode independent records.
 
@@ -77,12 +85,15 @@ syntax, exhausted resources and a broken tool.
 
 ## Start here today
 
-From the repository root, check the mathematical model with stock
-Lean and capture the actual release implementation in an isolated build.
+From the repository root, put the local `vox` command on your path.
+Inspect a contract, check the mathematical model with stock Lean and
+capture the release implementation in an isolated build.
 
 ```sh
 set -eu
-export PATH="$HOME/.elan/bin:$PATH" LEANOX_CACHE=off
+export PATH="$PWD/aurox:$HOME/.elan/bin:$PATH" LEANOX_CACHE=off
+vox --version
+vox explain init
 lean --version
 lean proofs/Scheduler.lean
 make vox-capture
@@ -780,10 +791,10 @@ the TypeSec client in its public interface.
 
 ```sh
 make vox-recall JOBS=8
-aurox/vox explain decision_iff
-aurox/vox explain recall_hidden
-make vox-check JOBS=8
-make vox-verify
+vox explain decision_iff
+vox explain recall_hidden
+vox check -j 8
+vox verify
 make vox-bench-recall JOBS=8 ROUNDS=12 VOX_RUNS=16
 make vox-release JOBS=8
 ```
@@ -852,7 +863,7 @@ can scan once, provided the original arguments are valid.
   arrays, duplicates, delayed failures after the limit and recovery
   of the same pool. Reject wrong loop bounds, lost failures, changed
   budgets and a swapped range order in the verifier.
-- [ ] **Replay and compare.** Recheck the package and full project on
+- [x] **Replay and compare.** Recheck the package and full project on
   macOS and Linux at one and many jobs. Keep the 0.2.0 measurements
   reproducible. Publish the paired results with the source revisions
   and document any configurations that regress.
@@ -865,8 +876,8 @@ Run the two benchmarks separately on an otherwise idle machine.
 ```sh
 make vox-ordered JOBS=8
 make vox-recall JOBS=8
-aurox/vox explain selection_result
-aurox/vox explain range_hidden
+vox explain selection_result
+vox explain range_hidden
 make vox-bench-ranges JOBS=8 ROUNDS=12 VOX_RUNS=16
 make vox-bench-recall JOBS=8 ROUNDS=12 VOX_RUNS=16
 ```
@@ -893,3 +904,54 @@ The new proofs rely on the same translation and scheduling
 assumptions. The caller still supplies stable input and terminating
 callbacks. Memory exhaustion and observable callback side effects
 lie outside this contract.
+
+### Results of the comparison
+
+The [V6 implementation](https://github.com/querygraph/vox/tree/cfbcef499f2a88eca7baad7575591bea4a7eff04)
+passed the full one-job and eight-job checks on macOS and Linux.
+The standalone library replayed 68 claims. The source and proof
+archives from the two hosts each matched byte for byte.
+All 32 acceptance items through V6 passed.
+
+At eight jobs and a grain of 512, asking for eight IDs from a
+sparse ranking used about 65 KiB per search, down from 4,134 KiB.
+At a grain of one, the same search was slightly slower on both
+hosts. Dense results sometimes increased peak memory. See the
+[measurements and limitations](VOX_BENCHMARKS.md#v6-ordered-search).
+
+## V7 · A policy decision as data
+
+What if the caller passes `allowed` in place of `valid`? The type
+checker sees two Booleans. Swapping two positive tests can even
+preserve the set of visible IDs. It can still change the first
+reason for refusing a row. Vox should show the difference at the
+field in question and carry that same input into the proof.
+
+V5 reads the answers from all 52 typed policy cases. The inspector
+knows the expected client projections and branch shapes. AnTT sees
+the order of calls, then reasons about a handwritten client. The next
+step is to interpret the client's actual operands and patterns inside
+the prover. Keep the native implementation and policy file unchanged.
+
+### Acceptance tests
+
+- [ ] Resolve the row and clearance binders by identity. Extract the
+  five verdict operands, two label arguments, reporting mode, constructor
+  patterns and returned option from the native annotation. Preserve
+  source positions. Pass only closed, typed data to AnTT.
+- [ ] Prove the actual argument and branch behavior. Include the
+  reason returned by the policy and the distinction between a
+  suppressed and a redacted match, even when neither yields an ID.
+  Derive the ordered and hidden-insertion theorems from the interpreted
+  decision on all execution paths.
+- [ ] Accept a safe change to the pattern alternatives. Check the
+  edited native client, replay its own model and compare it with the
+  same independent predicate. Keep wrong bindings, guards, missing
+  branches and unsupported computations outside the accepted fragment.
+- [ ] Feed a well-typed wrong projection and a wrong reporting mode
+  to the kernels. Require rejection for the intended claim. Show
+  a concrete row and its expected and observed decisions in the
+  editor, including a case that preserves the visible IDs.
+- [ ] Repeat the full and standalone checks on macOS and Linux.
+  Measure the cost of the extra proof and explain exactly which
+  parts of the translator, compiler and runtime remain trusted.

@@ -1,8 +1,17 @@
 # Using Vox
 
-The **aurox** package provides the `Aurox` library and the `vox` command.
-Build the library on its own with OxCaml 5.4.0+ox and Dune 3.20 or
-newer. [Run the example](../aurox/README.md) without any prover.
+Run **`vox`** from the repository root. With Python 3.10 or newer,
+you can read the contracts directly from a checkout.
+
+```sh
+export PATH="$PWD/aurox:$PATH"
+vox --version
+vox explain count
+```
+
+The export applies to this shell. `command -v vox` shows which copy
+will run. The OCaml library is the `aurox` package. You can [run
+the example](../aurox/README.md) without a prover.
 
 ## Tools
 
@@ -13,18 +22,21 @@ and the two Linux x86-64 executables built from that revision.
 The full Vox project also uses the [pinned Lean release](../lean-toolchain).
 The standalone Aurox project needs only AnTT for proofs.
 
-From a clean Vox checkout, set the paths to the tools you already
-have. AnTT runs on Linux or in an existing container. For example,
+Activate the OxCaml switch before setting the checkout path. Set
+the paths to the tools you already have. AnTT runs on Linux or in
+an existing container.
 
 ```sh
+eval "$(opam env --switch=5.4.0+ox --set-switch)"
+export PATH="$PWD/aurox:$PATH"
 export RATTLE="$HOME/src/rattle"
 export ANTT=/path/on/linux/to/antt
 export ANTT_CORE=/path/on/linux/to/antt-core
 # Only for Docker, use the name of the running container.
 export ANTT_CONTAINER=my-linux-container
-aurox/vox doctor
-aurox/vox check -j 8
-aurox/vox verify
+vox doctor
+vox check -j 8
+vox verify
 ```
 
 The [setup notes](../VERIFIED_OXCAML.md#v1--check-one-implementation-twice)
@@ -37,25 +49,40 @@ variables take precedence. Use the environment for Dune's sandbox.
 
 ## Installation
 
+To use the command and link the library from other projects,
+install both into the switch. If another program already uses the
+name `vox`, check `type -a vox` before installing.
+
 ```sh
-make vox-package
 make vox-install
-opam exec --switch=5.4.0+ox -- vox explain count
+ocamlfind query aurox
+vox explain count
 ```
 
-The default prefix is the selected switch. Set `SWITCH` and
+In a new shell, activating the switch puts the installed command
+on your path. Set `SWITCH` and
 `VOX_PREFIX` to choose a different switch and destination, for example
-`make vox-install VOX_PREFIX="$PWD/_build/local"`. Check an existing
-`vox` on your path before installing. An unrelated OCaml voxel engine
-also uses that command.
+`make vox-install VOX_PREFIX="$PWD/_build/local"`.
+
+### Standalone package
 
 `make vox-package` writes a standalone Dune source package under
 `_build/verified_oxcaml/distribution/aurox`. It materializes the shared
 scheduler and bundles the proof driver, reviewed sources and templates
 into the executable Python archive `vox`. Copy the package sources,
-including that executable and `vox.json`, to another directory and run
-`./vox check -j 8` there. The same command in this directory's parent
-checks the larger project. The standalone driver checks the client's
+including that executable and `vox.json`, to another directory. From
+the copy, use the bundled command in a subshell.
+
+```sh
+(
+  export PATH="$PWD:$PATH"
+  vox check -j 8
+  vox verify
+)
+```
+
+At the Vox repository root the same commands check the full project.
+The standalone driver checks the client's
 files against the included library contract. It currently recognizes
 this scheduling signature, both implementations, the histogram functor
 and the ordered selection client. Adding

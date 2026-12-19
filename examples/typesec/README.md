@@ -9,10 +9,13 @@ if a worker decides C first or A disappears.
 ## Run it
 
 Use the [Vox development switch](../../GUIDE.md#build-and-run-vox).
-From the Vox root, run the compiled example on synthetic rows.
+From the Vox root, put the local command on your path and run the
+compiled example on synthetic rows.
 
 ```sh
-opam exec --switch=5.4.0+ox -- dune exec --profile release examples/typesec/test_recall.exe
+eval "$(opam env --switch=5.4.0+ox --set-switch)"
+export PATH="$PWD/aurox:$PATH"
+dune exec --profile release examples/typesec/test_recall.exe
 ```
 
 The [local policy](verified.ml) is the unmodified Apache-2.0 module
@@ -63,11 +66,11 @@ run these commands in the Vox tree.
 
 ```sh
 make vox-recall JOBS=8
-aurox/vox explain TypeSec.Verified.disclosure
-aurox/vox explain decision_iff
-aurox/vox explain Recall.search
-aurox/vox explain recall_hidden
-aurox/vox explain range_hidden
+vox explain TypeSec.Verified.disclosure
+vox explain decision_iff
+vox explain Recall.search
+vox explain recall_hidden
+vox explain range_hidden
 ```
 
 1. [Policy](../../vox/proofs/Policy.antt) checks the answers extracted
@@ -91,12 +94,12 @@ Try a broken search policy without editing the file.
 
 ```sh
 sed 's/false, false -> Suppress/false, false -> Redact/' examples/typesec/verified.ml |
-  aurox/vox diagnose examples/typesec/verified.ml --stdin
+  vox diagnose examples/typesec/verified.ml --stdin
 ```
 
 Expect exit status 1 and V103 on `Redact`. The replay also submits that
 wrong answer to AnTT and requires `disclosure_ok` to fail. Use
-`aurox/vox check -j 8` and `aurox/vox verify` for the full evidence.
+`vox check -j 8` and `vox verify` for the full evidence.
 
 The callback is total. Even a zero limit evaluates every decision.
 The caller supplies the truth of each fact, the clearance and the

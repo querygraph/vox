@@ -1,5 +1,86 @@
 # Measuring Vox
 
+## V6 ordered search
+
+The [paired trials](benchmarks/recall/RESULTS.md) compare the
+[bounded collector](https://github.com/querygraph/vox/tree/cfbcef499f2a88eca7baad7575591bea4a7eff04)
+with the [0.2.0 library](https://github.com/querygraph/vox/tree/3704fef7d892e11decccb1a165d019f9a7040caa).
+One process runs 16 searches on the same 131,072 rows, including
+pool creation and shutdown. Each result is compared in full with
+an independent reference. The table shows median paired time ratios
+at grain 512. A value below one favors bounded collection.
+
+| Host | Jobs | Sparse, first 8 | Dense, first 8 | Sparse, all | Dense, all |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| macOS | 1 | 0.638 | 0.424 | 0.629 | 0.693 |
+| macOS | 8 | 0.086 | 0.082 | 0.326 | 0.470 |
+| macOS | 36 | 0.115 | 0.098 | 0.308 | 0.512 |
+| Linux VM | 1 | 0.588 | 0.493 | 0.562 | 0.731 |
+| Linux VM | 8 | 0.173 | 0.146 | 0.392 | 0.485 |
+
+On both hosts at eight jobs, the sparse search for eight answers
+allocated **64.7 KiB**, down from 4,134.5 KiB. The dense search
+allocated 1,056.7 KiB, down from 5,126.5 KiB. The callback still
+creates the same visible results. Only its first few hits per range
+need a place in the output.
+
+### Where the change costs more
+
+One row per slot gives no sharing benefit on multiple domains.
+The eight-job sparse case was 4.8% slower on the Mac and 2.6%
+slower on Linux. Repeating 24 pairs gave 3.0% and 2.4%. Paired
+ratios for the same bounded executable on both sides were 0.995
+and 0.997 respectively. Allow for a small regression here.
+
+Two-row ranges improved elapsed time and allocation at eight jobs.
+On dense data they increased median paired peak memory by 15% on
+the Mac and 34% on Linux. The same effect appeared in the
+[repeats](benchmarks/recall/RESULTS.md). Returning every dense
+match on Linux also increased peak memory from 50.6 to 62.6 MiB.
+
+At 36 jobs the sparse two-row instruction ratio moved from 1.126
+to 1.521 on repeat. In a third comparison, between two runs of each
+binary against itself, the instruction ratio was 1.072. Both
+controls were within 1% of parity. Elapsed ratios were 0.650,
+0.787 and 0.653. The timing improvement survived each comparison.
+The size of the instruction cost varied substantially.
+
+### What the policy adds
+
+We also [compared callbacks](benchmarks/recall/README.md) in the same
+binary. At eight jobs, 64 searches on mixed facts took 1.001 times
+the direct predicate time on the Mac and 0.966 times on Linux.
+When every row reached clearance, the ratios were 1.218 and 1.028.
+At one job the dense case cost about a third more on both hosts.
+These are comparisons with a direct Boolean expression. The table
+functions also distinguish reasons for refusal and reporting modes.
+
+The Mac has 18 physical cores and 36 logical CPUs. The Linux VM
+has eight vCPUs. Both ran OxCaml 5.4.0+ox. Across the two machines
+there are 3,620 individual observations including warmups, repeats
+and identical-command controls. See [the method](benchmarks/recall/),
+[all results](benchmarks/recall/RESULTS.md) and [the recordings](benchmarks/0.3.0/).
+These results concern the measured library versions and workloads.
+They establish no general ranking of languages.
+
+### Replay the V6 checkpoint
+
+The [macOS](benchmarks/0.3.0/macos-replay.json) and
+[Linux](benchmarks/0.3.0/linux-replay.json) receipts record one and
+eight jobs on the full project and eight on the standalone package.
+Both hosts used seven workers in the eight-job dispatcher probe.
+The two hosts produced the same compressed source archive and
+the same proof archive. The proof replay at this checkpoint checked
+102 AnTT claims, three Lean claims and 14 negative AnTT programs.
+
+From this checkout, verify the recordings offline. The checker
+uses Git to read the 0.2.0 reference commit and compares the
+generated tables with the published Markdown.
+
+```sh
+PYTHONPATH=vox:benchmarks python3 -B benchmarks/recall/verify_release.py
+```
+
 ## V5 release replay
 
 [Public v0.2.0](https://github.com/querygraph/vox/releases/tag/v0.2.0)

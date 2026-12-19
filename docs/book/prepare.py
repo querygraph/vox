@@ -15,6 +15,14 @@ def check_programs(guide):
         raise ValueError("Use the TypeSec search once in GUIDE.md")
 
 
+def check_commands():
+    for file in ("README.md", "GUIDE.md", "VERIFIED_OXCAML.md", "vox/README.md",
+                 "aurox/README.md", "examples/typesec/README.md"):
+        text = Path(file).read_text()
+        if re.search(r"(?:^|[\s`])(?:aurox/|\./)vox(?=\s|`|$)", text, re.M):
+            raise ValueError(f"{file} should put the command on PATH and invoke vox directly")
+
+
 def source_link(revision, source, target):
     if target.startswith("https://"):
         return target
@@ -59,6 +67,7 @@ def chapters(revision, source):
 
 
 def main():
+    check_commands()
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     sources = ("GUIDE.md", "VERIFIED_OXCAML.md")
     sections = ["\n".join(chapters(revision, Path(source))).strip() for source in sources]

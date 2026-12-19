@@ -1,10 +1,12 @@
 # Aurox parallel arrays, ordered selection and byte histograms
 
-Aurox is the Vox ecosystem. Its first library is an ordinary OxCaml
-package. It has its own Dune project and runs without a prover.
-From this directory, with Dune 3.20 or newer and OxCaml 5.4.0+ox on PATH,
+`aurox` is the OCaml package. Import the module `Aurox` in code
+and run **`vox`** in the shell. From this package directory, put
+its command on your path. With Dune 3.20 or newer and OxCaml
+5.4.0+ox you can build and run the library without a prover.
 
 ```sh
+export PATH="$PWD:$PATH"
 dune build --root . --profile release @install @runtest frequencies.exe
 printf 'zoo\n' | _build/default/frequencies.exe -j 2 -g 1 --pooled
 ```
@@ -38,7 +40,7 @@ The [pool handle](parallel.mli) is abstract. Only the coordinator
 inside `with_pool` may submit work to it, one batch at a time. Keep
 the handle in that scope. The type hides its representation, while
 the caller is responsible for its lifetime and exclusive use.
-Run `./vox explain init` for the claims supporting this contract.
+Run `vox explain init` for the claims supporting this contract.
 
 ## Keep the first visible rows
 
@@ -66,7 +68,7 @@ available domain the same loop builds a list directly and reverses
 it once. `Parallel.capacity` is the scheduler's upper bound on
 participating domains.
 
-Run `./vox explain bounded_ranges` for the precise statement. See the
+Run `vox explain bounded_ranges` for the precise statement. See the
 [TypeSec example](https://github.com/querygraph/vox/tree/main/examples/typesec)
 for a disclosure policy that makes this order of operations matter.
 
@@ -106,7 +108,7 @@ let frequencies strings =
 
 `Pooled.count` owns one pool per call. `count_with_pool` takes a pool
 from the caller. Both create a fresh table for every range. Inspect
-the batch proof with `./vox explain count_on_pool`.
+the batch proof with `vox explain count_on_pool`.
 
 ## Replay
 
@@ -114,10 +116,10 @@ The [Vox tools](https://github.com/querygraph/vox/blob/main/vox/README.md)
 check this project with AnTT. From the Aurox package directory, run
 
 ```sh
-./vox doctor
-./vox explain count
-./vox check -j 8
-./vox verify
+vox doctor
+vox explain count
+vox check -j 8
+vox verify
 ```
 
 You can also use `dune build --root . @aurox`. This checks the typed signature,

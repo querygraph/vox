@@ -1,5 +1,13 @@
 # Ordered search over 131,072 rows
 
+[Results for every case](RESULTS.md) · [Analysis and limitations](../../VOX_BENCHMARKS.md#v6-ordered-search) · [Programs and sample records](../0.3.0/)
+
+At eight jobs and a grain of 512, the bounded collector used 8.6%
+of the previous time on sparse data on the Mac and 17.3% on the
+Linux VM. Both searches requested the first eight visible rows.
+With only one row per range, the new version was slightly slower.
+The results include these cases and repeats with identical commands.
+
 ## Compare the two collectors
 
 The question for V6 is how much of the input needs to survive
@@ -43,8 +51,10 @@ make vox-bench-ranges JOBS=8 ROUNDS=12 VOX_RUNS=16
 make vox-bench-recall JOBS=8 ROUNDS=12 VOX_RUNS=16
 ```
 
-The first compares libraries and the second compares callbacks in
-the current library. Each prints an `Experiment` directory. Set
+The first compares libraries. Its progress lines call the reference
+`plain` and the new version `observed`. The second compares the
+direct predicate with the tables in one executable, in that order.
+Each prints an `Experiment` directory. Set
 `ranges` and `policy` to those two paths respectively. Use the
 original executables for the following controls.
 
@@ -53,6 +63,8 @@ export PYTHONPATH=vox:benchmarks
 python3 -B benchmarks/recall/retest.py thin "$ranges"
 python3 -B benchmarks/recall/retest.py noise "$ranges"
 python3 -B benchmarks/recall/retest.py policy "$policy"
+# On the original Mac, check instruction variability at the largest job count.
+python3 -B benchmarks/recall/two_rows.py "$ranges"
 ```
 
 The first repeats grains one and two for 24 pairs. The second uses
@@ -61,6 +73,11 @@ lengthens each policy trial to 64 searches. Each report includes
 a digest of the original, the executable hashes, all samples and
 a fresh calculation of the paired statistics. One warmup pair
 per case is excluded. Order alternates in every subsequent round.
+
+After seeing a wide spread in the 36-job instruction counts at
+grain two, we repeated that comparison between two controls. The
+first uses the same 0.2.0 command on both sides. The last uses
+the same current command on both sides.
 
 ## What does the policy cost?
 

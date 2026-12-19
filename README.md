@@ -27,10 +27,18 @@ why reaching the limit still leaves work to do.
 
 ## Try it
 
-[Aurox](cover/vox-cover.png) is the name of our aurochs and the
-ecosystem around Vox. Its first library builds immutable arrays
-in parallel, counts bytes and selects results in input order.
-With OxCaml 5.4.0+ox and Dune 3.20 or newer on your path, run
+The command is **`vox`**. From the repository root, put the
+checkout’s command on your path for this shell. With Python 3.10
+or newer, you can inspect a contract before building anything.
+
+```sh
+export PATH="$PWD/aurox:$PATH"
+vox --version
+vox explain count
+```
+
+The OCaml package is `aurox` and the module is `Aurox`.
+With OxCaml 5.4.0+ox and Dune 3.20 or newer, try a byte count.
 
 ```sh
 (cd aurox && printf 'zoo\n' | dune exec --root . --profile release ./frequencies.exe -- -j 2 -g 1 --pooled)
@@ -87,28 +95,34 @@ to see a Lean policy and a Vox caller working together.
 
 ## Check the implementation
 
+**[Who writes the proofs?](GUIDE.md#who-writes-the-proofs)** A library
+author proves the contract once. A caller supplies the argument for
+their callback and any new guarantees. Vox reads the supported typed
+code, generates routine cases and replays the proofs. The native
+executable runs without a prover.
+
 Vox reads the typed program from the same native compilation that produced
 the object. With the [OxCaml switch](VERIFIED_OXCAML.md#build-order)
 installed, `make vox-model` compares the extracted scheduler arithmetic
 against compiled calls, including cases near the integer limit.
 
-The `aurox` package provides both the `Aurox` library and the `vox`
-command. With [AnTT and Lean configured](vox/README.md#tools), run
+With the checkout on your path and [AnTT and Lean configured](vox/README.md#tools),
+run these commands from the repository root.
 
 ```sh
-make vox-install
-opam exec --switch=5.4.0+ox -- vox explain count
-opam exec --switch=5.4.0+ox -- vox explain Recall.search
-opam exec --switch=5.4.0+ox -- vox explain selection_result
-opam exec --switch=5.4.0+ox -- vox check -j 8
-opam exec --switch=5.4.0+ox -- vox verify
+vox doctor
+vox explain Recall.search
+vox explain selection_result
+vox check -j 8
+vox verify
 ```
 
-Try an unsafe rewrite with `aurox/vox diagnose --example overflow --run`.
+Try an unsafe rewrite with `vox diagnose --example overflow --run`.
 It leaves the working tree alone. The compiled function returns `-1`
 where the contract requires one chunk. See the [editor guide](vox/README.md#editor).
 
-You can also run `make vox-check JOBS=8` directly from the checkout.
+To install the command and library in your opam switch, run
+[`make vox-install`](vox/README.md#installation).
 The current scope includes the scheduler, the string-backed reader
 used by [LeanOx](LEANOX.md), the Aurox histogram, ordered selection
 and the TypeSec recall client. Run `make vox-release JOBS=8` to

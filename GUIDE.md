@@ -98,6 +98,19 @@ typed tree.
 ```sh
 git clone https://github.com/querygraph/vox.git
 cd vox
+export PATH="$PWD/aurox:$PATH"
+vox --version
+vox explain count
+```
+
+The command is `vox`. The directory on your path is `aurox`, which
+also contains the OCaml library. The path above is absolute and
+lasts for this shell. From the checkout root, repeat the export in
+a new shell if you want to run the checkout’s version.
+
+Next, run the native byte counter.
+
+```sh
 (
   cd aurox
   dune build --root . --profile release @runtest frequencies.exe
@@ -121,8 +134,9 @@ run it again. A multibyte character contributes more than one byte.
 
 ### Install the library and the command
 
-Check `command -v vox` first if you already use a program by that
-name. The default destination is the selected opam switch.
+The four example programs link against the installed library.
+The default destination is the selected opam switch. If you already
+use a command named `vox`, inspect `type -a vox` before installing.
 
 ```sh
 make vox-install
@@ -132,7 +146,10 @@ vox explain Aurox.Parallel.init
 ```
 
 The installer builds and tests the package, then installs the OCaml
-library and the Python command together. The explanation comes from
+library and the Python command together. A new shell with this opam
+switch active can now run `vox` without the checkout path. Use
+`command -v vox` to see which copy your shell selects.
+The explanation comes from
 the reviewed contract. To check that the code in this checkout meets it,
 you’ll run the verifiers later in this guide.
 
@@ -454,6 +471,40 @@ evidence behind the library, we need the same source tree and the
 tools that can check it. Here is the route from a clean checkout to
 the first result you can independently inspect.
 
+### Who writes the proofs?
+
+When you call `Aurox.Parallel.init`, you inherit the library’s
+argument about the workers. You still have to show that your callback
+meets its requirements. In the squares example each multiplication
+fits because the largest index is nine. If the length comes from a
+file, that argument changes.
+
+The **library author** states the contract and supplies a reusable
+proof. For example, [the partition proof](vox/proofs/Partition.antt)
+explains why the ranges cover the input exactly once. Changing the
+way workers claim ranges puts that obligation back on the library
+author. The caller can keep using the same result if the contract
+still holds.
+
+The **application author** states the extra promise their program
+makes. In the TypeSec chapter we’ll ask why a secret match can
+never displace a visible one. A scheduler proof can tell us that
+results keep their order. It takes a [second argument](vox/proofs/RecallPrefix.antt)
+to show which rows are visible.
+
+**Vox** reads the typed program and generates routine proof cases.
+The [table generator](vox/tables.py) enumerates 52 inputs and proposes
+reflexivity for each. Each step succeeds only if the computed answer
+and the separately written rule reduce to the same term. For more
+involved claims, an author writes an induction or another argument in
+[AnTT](vox/proofs/). The [Lean arithmetic check](vox/check.lean.in)
+also uses existing [LeanOx lemmas](proofs/Scheduler.lean).
+
+An AI assistant can draft a proof, just as it can draft a function.
+The same review and kernel checks apply. A kernel can tell you that
+the proof establishes the statement. It takes a reviewer to notice
+that the statement promises less than a caller needs.
+
 ### Bring the tools together
 
 The root project checks Lean as well as AnTT. Install the
@@ -588,8 +639,18 @@ The full repository offers `make vox-check JOBS=8` and a sandboxed
 `_build/verified_oxcaml/distribution/aurox`. It includes the sources,
 a bundled `vox` driver and the reviewed `vox.json` contract.
 
-Copy that directory’s source files to a clean location and run
-`./vox check -j 8` there. The standalone check uses AnTT for the
+Copy that directory’s source files to a clean location. From the
+copy, select its bundled command and run the check in a subshell.
+
+```sh
+(
+  export PATH="$PWD:$PATH"
+  vox check -j 8
+  vox verify
+)
+```
+
+The standalone check uses AnTT for the
 scheduler, histogram and ordered selection. Its 68 claims are a
 subset of the 102 AnTT claims at the Vox root. The root also checks
 the streaming reader and TypeSec recall and runs the independent
@@ -833,6 +894,14 @@ visible IDs. Across 256 ranges the workers can publish at most
 2,048 hits. Compare that with 131,072 per-row decisions. The
 [paired measurements](benchmarks/recall/README.md) include pool
 creation, the entire search and a check of every result.
+
+At eight jobs on the development Mac, one sparse search allocated
+about 65 KiB, down from 4,134 KiB. On Linux the new version took
+17% of the previous elapsed time for the same group of searches.
+The grain matters. With one row per range the two versions still
+publish a slot for every row, and the new one was slightly slower
+on this workload. Try the comparison on your own ranking before
+choosing a grain.
 
 ## The boundary of a promise
 

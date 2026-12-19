@@ -1,6 +1,29 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Prove bounded ordered search and keep the first failure
+## Resume · 2026-12-19 · Record V6 results and use vox on PATH
+
+V6 checks at cfbcef4 are complete. Linux and macOS built identical
+archive bytes at 290ff06d. v6-mac-release.log, v6-linux-release.log,
+v6-aliases.log and v6-archive-audit.log in _build/verified_oxcaml.
+Evidence 082fdfc4 (Mac) and 01f74d51 (Linux) at eight jobs. The
+one-job and many-job observations agree on each host. Standalone
+68 claims. Mac directory 7eecf57a, Linux eebe1706. For recordings
+use receipt.json inside that directory. My first comparison used
+latest.json, which contains a host-specific directory pointer.
+Corrected the import and reran the unchanged comparison. Byte
+comparison by cmp and both portable receipts passed. First V6
+packages predate the documentation changes to the bundled README.
+The paired sample checker passed for 3,620 observations across the
+two hosts, including the two-row variance controls.
+Through PATH the checkout passed vox check -j 8 and vox verify,
+evidence ef2e00a4. An unpacked package checked and verified 9855ec3f.
+See v6-path*.log. V101 and V103 were the expected diagnostic examples.
+The Guide preparation and the V6 sample checker passed again.
+The public Guide and tag are still 0.2.0. Next, extract the actual
+typed policy operands as planned in V7. Rebuild the package and
+publish the updated Guide with the 0.3.0 check. No live Vox jobs.
+
+## Checkpoint · 2026-12-19 · Prove bounded ordered search and keep the first failure
 
 V6 is ready for cross-host testing. Full inputs 290ff06d, evidence
 3ec3fc23, 102 AnTT claims without axioms and three Lean claims

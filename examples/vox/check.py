@@ -2,6 +2,7 @@
 import argparse
 from pathlib import Path
 import os
+import shutil
 import subprocess
 import tempfile
 
@@ -56,7 +57,13 @@ def installed(package, prefix):
     folder = subprocess.check_output(["ocamlfind", "query", "aurox"], text=True).strip()
     if not Path(folder).samefile(prefix / "lib/aurox"):
         raise ValueError(f"ocamlfind selected the wrong Aurox package at {folder}")
-    command = prefix / "bin/vox"
+    # Test the documented command in a shell with this installation
+    # first on PATH. An older command may already be in the switch.
+    os.environ["PATH"] = str(prefix / "bin") + os.pathsep + os.environ["PATH"]
+    command = "vox"
+    found = shutil.which(command)
+    if not found or not Path(found).samefile(prefix / "bin/vox"):
+        raise ValueError(f"expected the installed vox command, found {found}")
     # Inside the checkout the launcher intentionally selects the local
     # driver. Exercise the installed copy in a directory of its own.
     release = subprocess.check_output(["ocamlfind", "query", "-format", "%v", "aurox"],
