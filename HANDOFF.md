@@ -1,6 +1,16 @@
 # Vox development handoff
 
-## Resume · 2026-12-18 · Editor feedback and native witnesses
+## Resume · 2026-12-18 · Vox Guide artwork checked
+
+After a1df743 both portrait covers passed OCR for chiefscientist.org.
+Only the printed line at (181,1475), size 401 by 43, differs in decoded
+pixels from the supplied artwork. Kept the wide banner unchanged.
+See _build/verified_oxcaml/cover-page.cjs for the comparison. First Pair,
+Vox and Vermod passed the Git publishing preflight. Latest verified
+code remains 9bd67f1b, no active processes. Next add the public
+initializer. Use the corrected artwork when building the guide.
+
+## Checkpoint · 2026-12-18 · Editor feedback and native witnesses
 
 After f28ba9e, make vox-check JOBS=8 passed in 97.40 s, evidence
 9bd67f1b verified. Six editor and eleven integrity tests passed, as
