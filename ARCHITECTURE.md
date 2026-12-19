@@ -50,6 +50,15 @@ include linking and are diagnostics, not a performance comparison.
 The report identifies the build inputs and artifacts. It does not
 certify object code or authorize reuse after an edit.
 
+[Units](vox/units.py) pairs each input with its native compiler arguments,
+interface, implementation annotation, object and source. Rejection tests
+that exercise only the inspector retype an isolated edit with the same
+compiler, imports and module opens. An explicit interface stays fixed.
+Without one, infer a new signature because an edit can change a value's
+portability. Require the intended inspector diagnostic. A failure in
+typing fails the test. The arithmetic counterexamples that actually run
+remain full native Dune builds.
+
 [The model](vox/model.py) independently checks arities,
 operand types and binder scope in the captured tree. The exceptional
 guard becomes a requirement that its condition be false. The evaluator

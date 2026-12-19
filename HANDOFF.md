@@ -1,6 +1,24 @@
 # LeanOx development handoff
 
-## Resume · 2026-12-18 · Vox mailbox model
+## Resume · 2026-12-18 · Vox native units
+
+Vox development is on vox-main, tracking vox/main. The previous
+verified baseline was 39cb9f7. make vox-check JOBS=8 passed in 76.74 s
+including 3.08 s for ten isolated inspector rejections, three compiled
+arithmetic mutations and the replay of 18 AnTT claims and Lean arithmetic.
+See _build/verified_oxcaml/unit-recheck.log and lean-jqu7_x4n,
+init-8vpcoc5p and mailbox-jtfkg0wu there. The failed unit-check.log
+prompted the fix to re-infer implicit signatures after a portability
+change. Release code and default build unchanged. No live Vox jobs.
+
+Next check the real pool. The scratch tree in dev-path keeps native
+annotations under annots. Existing Rattle binaries are in the V1 entry.
+For V1 controlled measurements a checksum-verified stock Linux Lean
+4.37.0 lives in /tmp/leanox-vox.0nXAq3Pg/lean-4.37.0-linux/bin in the
+same container. Wait for quiet CPUs before timing. Leave the user's
+bootstrap alone. Earlier native frontend failures remain separate.
+
+## Checkpoint · 2026-12-18 · Vox mailbox model
 
 After ea401f7, `make vox-check JOBS=8` passed on a single capture.
 The checker replayed twelve initializer and arithmetic claims and six

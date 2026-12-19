@@ -428,7 +428,8 @@ The controlled edit and proof-effort comparison remains open.
   checks unchanged.
 
 Run `make vox-check JOBS=8` with the V1 toolchain to reproduce the
-current gates on a single capture. It rebuilds the source mutations,
+current gates on a single capture. It builds and runs the arithmetic
+counterexamples, retypes the inspector rejection cases in isolation,
 checks evidence handling, replays arithmetic in Lean and runs both AnTT
 kernels on the combined arithmetic and initializer proofs and the
 separate mailbox model. The dispatcher probe requires capacity for at
@@ -455,7 +456,7 @@ effect inference and the reusable pool remain open.
 The linked tests used one and eight requested workers. The independent
 explorer visited 3,171 states across 128 configurations. In 45 it
 could delay the first write until all other participants retired.
-Eight rebuilt mutations were rejected, including a skipped join,
+Eight retyped mutations were rejected, including a skipped join,
 a leaked worker closure and a callback writing shared state.
 
 The [mailbox proof](vox/proofs/Mailbox.antt) establishes that every

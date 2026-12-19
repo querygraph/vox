@@ -3,14 +3,16 @@ import json
 import subprocess
 
 import model
-from capture import CLIENT, SOURCE, TOOLS, build, edit, inspect
+from capture import SOURCE, TOOLS, build, edit
+from units import CLIENT, PARALLEL
 
 
 def check(root, original, maximum):
     def mutant(before, after):
         (root / SOURCE).write_bytes(original)
         edit(root, before, after)
-        return model.program(inspect(root, build(root)))
+        build(root)
+        return model.program(PARALLEL.inspect(root, 'parallel'))
 
     def witness(p, args, changed, failure=None):
         exe = root / "_build/default" / TOOLS / "probe.exe"
@@ -35,19 +37,20 @@ def check(root, original, maximum):
     end = mutant("min grain (n - start)", "min grain (n - start) - 1")
     short = witness(end, [4, 9, 2], [8, 8])
 
-    (root / SOURCE).write_bytes(original)
-    edit(root, "let range ~grain", 'external foreign : int -> int -> int = "%addint"\nlet range ~grain')
-    edit(root, "min grain (n - start)", "foreign grain (n - start)")
-    denied = inspect(root, build(root), "unsupported callee foreign ")
-    return dict(overflow=overflow, underflow=underflow, tail=short, external=denied)
+    return dict(overflow=overflow, underflow=underflow, tail=short)
 
 
-def slots(root, original):
+def external(root, data):
+    edits = [("let range ~grain", 'external foreign : int -> int -> int = "%addint"\nlet range ~grain'),
+             ("min grain (n - start)", "foreign grain (n - start)")]
+    return PARALLEL.reject(root, "parallel", data, edits, "unsupported callee foreign ")
+
+
+def slots(root, data):
     def reject(before, after, error):
-        (root / SOURCE).write_bytes(original)
-        edit(root, before, after)
-        return inspect(root, build(root), error, slots=True)
+        return PARALLEL.reject(root, "worker", data, [(before, after)], error)
 
+    original = (root / SOURCE).read_bytes()
     store = "slots.(i) <- (try Ok (f i) with ex -> Error ex)"
     loop = "for i = start to stop - 1 do"
     start = original.index(b"let init ?pool")
@@ -67,8 +70,8 @@ def slots(root, original):
         "escape": reject("(* Callbacks use libraries", "at_exit work; (* Callbacks use libraries",
                          "expected dispatch before publication"),
     }
-    (root / SOURCE).write_bytes(original)
-    edit(root, "let indices ~jobs", "let shared = ref 0\nlet indices ~jobs", CLIENT)
-    edit(root, "(fun i -> i)", "(fun i -> incr shared; i)", CLIENT)
-    results["effect"] = inspect(root, build(root), "expected pure index callback", slots=True)
+    edits = [("let indices ~jobs", "let shared = ref 0\nlet indices ~jobs"),
+             ("(fun i -> i)", "(fun i -> incr shared; i)")]
+    results["effect"] = CLIENT.reject(root, "client", data["slots"]["client"], edits,
+                                      "expected pure index callback")
     return results

@@ -90,29 +90,29 @@ let annotation unit_name path source file =
   | Implementation s -> info,s
   | _ -> failwith "expected complete implementation"
 
-let inspect source file client =
-  let unit_name = "Leanox_core__Parallel" in
-  let info,structure = annotation unit_name "lib/parallel.ml" source file in
-  let slots = match client with
-    | None -> `Null
-    | Some (src,cmt) ->
-        let _,caller = annotation "Dune__exe__Probe" "vox/probe.ml" src cmt in
-        `Assoc ["worker",Worker.inspect structure;"client",Client.inspect caller] in
+let inspect kind source file =
+  let unit_name,path = match kind with
+    | "parallel" | "worker" -> "Leanox_core__Parallel","lib/parallel.ml"
+    | "client" -> "Dune__exe__Probe","vox/probe.ml"
+    | _ -> failwith ("unknown contract " ^ kind) in
+  let info,structure = annotation unit_name path source file in
   let import x =
     Compilation_unit.Name.to_string (Import_info.name x),
     (match Import_info.crc x with Some s -> `String (Digest.to_hex s) | None -> `Null) in
-  `Assoc ["unit",`String unit_name;
-          "argv",`List (List.map (fun s -> `String s) (Array.to_list info.cmt_args));
-          "imports",`Assoc (List.map import (Array.to_list info.cmt_imports));
-          "intBits",`Int Sys.int_size;"arrayLimit",`Int Sys.max_array_length;
-          "slots",slots;
-          "definitions",`List (List.map (definition structure) ["chunks";"range"])]
+  let fields = match kind with
+    | "parallel" | "worker" ->
+        let worker = if kind = "worker" then Worker.inspect structure else `Null in
+        ["worker",worker;
+         "definitions",`List (List.map (definition structure) ["chunks";"range"])]
+    | "client" -> ["caller",Client.inspect structure]
+    | _ -> assert false in
+  `Assoc (["unit",`String unit_name;
+           "argv",`List (List.map (fun s -> `String s) (Array.to_list info.cmt_args));
+           "imports",`Assoc (List.map import (Array.to_list info.cmt_imports));
+           "intBits",`Int Sys.int_size;"arrayLimit",`Int Sys.max_array_length] @ fields)
 
 let () =
-  try
-    let client = match Array.to_list Sys.argv with
-      | [_;_;_] -> None
-      | [_;_;_;"--slots";src;cmt] -> Some (src,cmt)
-      | _ -> failwith "expected source and annotation, optionally --slots and client pair" in
-    Yojson.Safe.to_channel stdout (inspect Sys.argv.(1) Sys.argv.(2) client)
+  try match Array.to_list Sys.argv with
+    | [_;kind;src;cmt] -> Yojson.Safe.to_channel stdout (inspect kind src cmt)
+    | _ -> failwith "expected contract, source and annotation"
   with Failure msg -> prerr_endline msg;exit 1

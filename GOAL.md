@@ -26,6 +26,8 @@ bound and publication after join for fresh domains. The structural
 translation is trusted. The first checked client returns its index.
 The abstract mailbox model covers completion counts and failure
 propagation. Use `make vox-check JOBS=8` for the combined gates.
+Vox development now tracks querygraph/vox on the local vox-main branch.
+The inspector checks the native caller and scheduler artifacts together.
 Next connect the model to the actual dispatcher, prove worker reuse
 and shutdown, then verify the reader.
 
