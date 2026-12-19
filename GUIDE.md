@@ -47,7 +47,8 @@ result or raise an exception. Index 11 may execute even if 5 fails, so
 a callback that sends an email is a poor fit.
 
 The verifier in this edition recognizes specific implementations of
-the array scheduler, a streaming reader and a histogram. A program
+the array scheduler, a streaming reader, a histogram and an operation
+that selects results in input order. A program
 that links the library can use the library’s contract. Its own
 callback and its use of the answer still need review. We’ll see
 where that distinction matters.
@@ -86,14 +87,15 @@ dune --version
 ocamlfind query compiler-libs.frontend
 ```
 
-Look for `5.4.0+ox` and Dune 3.20 or newer. The Mac build of this
-edition used Dune 3.22.2+ox. Vox reads compiler data structures. A different
-compiler with familiar source syntax can have a different typed tree.
+Look for `5.4.0+ox` and Dune 3.20 or newer. We used Dune 3.22.2+ox
+on the Mac and 3.25.0 on Linux. Vox reads compiler data structures.
+A different compiler with familiar source syntax can have a different
+typed tree.
 
 ### Run before installing
 
 ```sh
-git clone https://github.com/querygraph/vox.git
+git clone --branch v0.1.0 https://github.com/querygraph/vox.git
 cd vox
 (
   cd aurox
@@ -703,8 +705,8 @@ who may read B. It leaves the rule for gathering decisions alone.
 Try the [executable comparison](https://github.com/querygraph/vermod/blob/9fcd4f8c73fbb547e29eabeda0e4aebb821df9c1/examples/recall/ordered_recall.ml).
 Find the generated disclosure function. Compare the `first_match` caller
 with `matches`, which gives the limit to Aurox. A proof of the policy
-leaves the application free to put
-the limit in the wrong place. A proof of the gather operation leaves
+leaves the application free to put the limit in the wrong place.
+A proof of the gather operation leaves
 the policy free to reveal the wrong row. Neither proof tells us if
 the search index found every matching note. Those are three distinct
 questions a reviewer should be able to ask of the running system.

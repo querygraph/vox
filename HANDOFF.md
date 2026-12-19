@@ -1,6 +1,26 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Review cost and latency through the editor protocol
+## Resume · 2026-12-19 · Prepare the public guide and cross-platform release
+
+Mac release 7f2af5b7 and clean Debian release e70c0f83 passed at
+d0da11b. The package 94d05dbc and proofs 849e05fe in public/0.1.0
+match linux-final. Ten download tamper tests passed. Verified both
+receipts and 2,222 samples plus 196 editor responses in
+verify-0.1.0.log. Reports linux-runtime.log and linux-apps.log cover
+564 samples with matching inputs and all four executable hashes.
+Ordinary and annotated Linux executables match. At eight workers
+C++ and Rattle finished sooner in all histogram pairs.
+Mac install, the 512 policy cases and all five README snippets
+passed. Installed CLI and release command identical. Overflow
+reproduced V101, expected 1 versus compiled -1. Guide interior
+passed 32 pages in guide-latest.log. Dune @vox passed. Running the standalone
+alias and fast suite in 81431, final-installed.log. Independent unpacked
+archive run in 99448, release-walkthrough.log. Logs under
+_build/verified_oxcaml. No open code experiments. Next publish
+the Guide and Vermod, add their links to the README, publish
+v0.1.0 and replay the downloads from the tagged public checkout.
+
+## Checkpoint · 2026-12-19 · Review cost and latency through the editor protocol
 
 Public d0da11b, input fingerprint 6e678e82. Mac release 7f2af5b7
 passed at one and eight jobs, editor-release.log. Restaged the final

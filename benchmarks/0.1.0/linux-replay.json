@@ -1,0 +1,187 @@
+{
+  "archive": "aurox-0.1.0.tar.gz",
+  "calls": 12552,
+  "claims": {
+    "applications": 63,
+    "lean": 3,
+    "library": 46
+  },
+  "counterexamples": {
+    "external": "lib/parallel.ml:21:20: unsupported callee foreign (expected a resolved Stdlib primitive)",
+    "overflow": {
+      "args": [
+        4611686018427387903,
+        2
+      ],
+      "compiled": -1,
+      "diagnostic": {
+        "arrayLimit": 70368744177663,
+        "binding": "Parallel.chunks",
+        "category": "program",
+        "code": "V101",
+        "compiled": -1,
+        "expected": 1,
+        "goal": "required 0 <= 2 + 4611686018427387903 <= 4611686018427387903",
+        "inputs": {
+          "grain": 4611686018427387903,
+          "n": 2
+        },
+        "intBits": 63,
+        "maximum": 4611686018427387903,
+        "message": "Parallel.chunks with grain=4611686018427387903, n=2 on 63-bit int\n  add out of range: 4611686018427387905\n  required 0 <= 2 + 4611686018427387903 <= 4611686018427387903\n  compiled -1, specified 1",
+        "operands": [
+          2,
+          4611686018427387903
+        ],
+        "operation": "add",
+        "path": "lib/parallel.ml",
+        "reason": "add out of range: 4611686018427387905",
+        "span": [
+          [
+            16,
+            24
+          ],
+          [
+            16,
+            33
+          ]
+        ]
+      },
+      "reason": "add out of range: 4611686018427387905"
+    },
+    "tail": {
+      "args": [
+        4,
+        9,
+        2
+      ],
+      "compiled": [
+        8,
+        8
+      ],
+      "diagnostic": {
+        "arrayLimit": 70368744177663,
+        "binding": "Parallel.range",
+        "category": "program",
+        "code": "V102",
+        "compiled": [
+          8,
+          8
+        ],
+        "expected": [
+          8,
+          9
+        ],
+        "goal": "expected [8, 9]",
+        "inputs": {
+          "grain": 4,
+          "k": 2,
+          "n": 9
+        },
+        "intBits": 63,
+        "maximum": 4611686018427387903,
+        "message": "Parallel.range with grain=4, n=9, k=2 on 63-bit int\n  obtained [8, 8]\n  expected [8, 9]\n  compiled [8, 8], specified [8, 9]",
+        "model": [
+          8,
+          8
+        ],
+        "path": "lib/parallel.ml",
+        "reason": "endpoint mismatch",
+        "span": [
+          [
+            20,
+            11
+          ],
+          [
+            20,
+            44
+          ]
+        ]
+      },
+      "reason": "endpoint mismatch"
+    },
+    "underflow": {
+      "args": [
+        1,
+        0
+      ],
+      "compiled": 0,
+      "diagnostic": {
+        "arrayLimit": 70368744177663,
+        "binding": "Parallel.chunks",
+        "category": "program",
+        "code": "V101",
+        "compiled": 0,
+        "expected": 0,
+        "goal": "required 0 <= 0 - 1 <= 4611686018427387903 (nonnegative fragment)",
+        "inputs": {
+          "grain": 1,
+          "n": 0
+        },
+        "intBits": 63,
+        "maximum": 4611686018427387903,
+        "message": "Parallel.chunks with grain=1, n=0 on 63-bit int\n  sub out of range: -1\n  required 0 <= 0 - 1 <= 4611686018427387903 (nonnegative fragment)\n  compiled 0, specified 0",
+        "operands": [
+          0,
+          1
+        ],
+        "operation": "sub",
+        "path": "lib/parallel.ml",
+        "reason": "sub out of range: -1",
+        "span": [
+          [
+            16,
+            6
+          ],
+          [
+            16,
+            11
+          ]
+        ]
+      },
+      "reason": "sub out of range: -1"
+    }
+  },
+  "full": [
+    {
+      "capacity": 1,
+      "evidence": "1bcdcc7dc2c7ea7a149549ed50be2d3ab8969b7678ed2113241f3b41b01048bb",
+      "jobs": 1,
+      "observations": "eedd2555c774f60147b701dcd6f79d67059da75b1391a63b174a49b0f287e3a3",
+      "pool": {
+        "batches": 96,
+        "calls": 0,
+        "workers": 0
+      }
+    },
+    {
+      "capacity": 8,
+      "evidence": "beaf200a8e11940102532631ef44461fd8272a73ac15fb3bfa3567f3b8426384",
+      "jobs": 8,
+      "observations": "eedd2555c774f60147b701dcd6f79d67059da75b1391a63b174a49b0f287e3a3",
+      "pool": {
+        "batches": 96,
+        "calls": 368,
+        "workers": 7
+      }
+    }
+  ],
+  "proofs": {
+    "archive": "vox-0.1.0-proofs.tar.gz",
+    "sha256": "849e05fe4e5e2ca27ba1b4c7c95356e5086581f2dfcc24dddef88e207ba57e62"
+  },
+  "sha256": "94d05dbc49d332da9445c5205569650210087dd5b52553da94696e8114e274d1",
+  "source": "6e678e82767cd59e6f45c2a04c67dc497192affb8996aece9e7ba1f8384cd390",
+  "standalone": {
+    "capacity": 8,
+    "evidence": "b88e368d44c849a9cc0041fc0c568c340405f5adfd4600834200a71164b70817",
+    "jobs": 8,
+    "observations": "60fb9330036aa61b728d0fc1465e143afb12e35491887e537dd8de626ba0eca6",
+    "pool": {
+      "batches": 96,
+      "calls": 368,
+      "workers": 7
+    }
+  },
+  "version": "0.1.0"
+}

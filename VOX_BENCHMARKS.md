@@ -389,6 +389,102 @@ PYTHONPATH=vox opam exec --switch=5.4.0+ox -- \
   python3 -B tools/vox_repeat.py /path/to/run --same-binary --rounds 24
 ```
 
+## Full applications on Linux
+
+These runs used a Debian 13 container on the same Intel Mac. The
+Linux VM had eight virtual CPUs, shared with the host’s other work.
+We gave this container access to all eight and a memory limit of
+24 GiB. The C++ and Rattle programs ran beside the OxCaml executable
+in that container. Use the [Rattle build instructions](vox/bench/rattle/README.md)
+to set `VOX_RATTLE_HISTOGRAM`. The measured binary’s SHA-256 is
+`bea3aac3c682184f12027329268e78fabe89c931fb2d94e27b5fdbb4b5863b8a`.
+
+```sh
+make vox-bench JOBS=8 ROUNDS=6 VOX_RUNS=16
+make vox-bench-apps JOBS=8 ROUNDS=12 VOX_RUNS=16
+```
+
+The [first run](benchmarks/0.1.0/linux.json) used the same library
+sources, annotation flags, measurement code, input bytes and expected
+answers as the full Mac run. The [second run](benchmarks/0.1.0/linux-applications.json)
+repeated every application comparison with twice as many pairs.
+Each process reads 16 MiB and counts those bytes 16 times. Every
+execution has to return all 256 correct counts for each pass.
+
+The next table gives minimum and median seconds from the second
+run. Both ratios are medians of Vox time divided by the other
+program’s time in the same round. Below one favors Vox. The last
+two columns give the medians for the other program and Vox, in
+that order. CPU is process CPU time divided by elapsed time.
+The VM exposed no retired instruction counter.
+
+| Jobs | Input | Other | Other (s) | Vox (s) | 6 pairs | 12 pairs | CPU | Peak MiB |
+| ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | balanced | C++ | 0.227 / 0.263 | 0.438 / 0.464 | 1.944 | 1.836 | 1.00 / 1.00 | 19.19 / 25.88 |
+| 1 | balanced | Rattle | 0.253 / 0.272 | 0.481 / 0.580 | 1.905 | 2.091 | 1.00 / 1.00 | 16.12 / 25.88 |
+| 1 | hot | C++ | 0.242 / 0.277 | 0.636 / 0.722 | 2.476 | 2.675 | 1.00 / 1.00 | 19.25 / 25.88 |
+| 1 | hot | Rattle | 0.671 / 0.717 | 0.671 / 0.817 | 1.324 | 1.119 | 1.00 / 1.00 | 16.12 / 25.94 |
+| 8 | balanced | C++ | 0.112 / 0.127 | 0.328 / 0.345 | 4.096 | 2.741 | 3.21 / 3.47 | 19.38 / 30.98 |
+| 8 | balanced | Rattle | 0.125 / 0.143 | 0.315 / 0.402 | 2.427 | 2.717 | 3.18 / 3.35 | 16.25 / 31.05 |
+| 8 | hot | C++ | 0.126 / 0.137 | 0.366 / 0.415 | 2.908 | 2.880 | 3.34 / 3.60 | 19.38 / 30.87 |
+| 8 | hot | Rattle | 0.179 / 0.192 | 0.327 / 0.351 | 1.984 | 1.824 | 4.40 / 3.73 | 16.25 / 30.94 |
+
+At eight jobs the C++ and Rattle implementations finished sooner
+in every measured pair across both runs. On balanced input the second
+run put Vox at 2.74 times the elapsed time of C++ and 2.72 times
+that of Rattle. At one job on repeated bytes the gap with Rattle
+was smaller and individual pairs crossed over. The repeat used
+the same binaries as the first run, including C++ from GCC 14.2
+with `-O3 -march=native`.
+
+The largest swing was in the eight-job comparison with C++ on
+balanced input. The median Vox time fell from 0.582 to 0.345 s
+while C++ fell from 0.158 to 0.127 s. The guest had eight CPUs
+available but neither program sustained four on that input in
+the second run. These measurements establish a gap on this VM.
+They cannot say how much of the gap comes from starting workers,
+handling input or updating counters. The programs also make
+different guarantees. Only the Vox model has a theorem about
+each final bin. The Rattle driver permits panics and the C++
+implementation has no formal contract.
+
+### Identical objects on Linux
+
+Both builds passed the preflight. Each saw eight domains on the
+eight-job uniform and skewed workloads. The builds had identical
+`.cmx` and `.o` files for all six modules and identical linked
+instructions. The two complete executables were also byte-identical.
+All twelve median paired allocation ratios were exactly 1.
+The following table reports minimum and median seconds
+and the median within-pair time ratio. The remaining columns are
+medians for the annotated build, with allocation per call measured
+in a separate process.
+
+| Jobs | Work | Plain (s) | Vox (s) | Time | Vox CPU | Peak MiB | Allocated bytes |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | uniform | 0.711 / 0.785 | 0.702 / 0.764 | 0.958 | 1.00 | 9.7 | 525,016 |
+| 1 | skew | 0.671 / 0.750 | 0.577 / 0.802 | 1.021 | 1.00 | 9.7 | 525,016 |
+| 1 | ordered | 0.534 / 0.690 | 0.644 / 0.678 | 1.005 | 1.00 | 12.7 | 852,696 |
+| 1 | reader | 0.857 / 1.023 | 0.854 / 0.936 | 0.912 | 1.00 | 30.9 | 12,125,672 |
+| 1 | balanced | 0.430 / 0.444 | 0.419 / 0.482 | 1.026 | 1.00 | 25.9 | 549,040 |
+| 1 | hot | 0.746 / 0.826 | 0.726 / 0.771 | 0.968 | 1.00 | 26.0 | 549,048 |
+| 8 | uniform | 0.254 / 0.275 | 0.180 / 0.279 | 1.001 | 4.57 | 35.9 | 2,103,968 |
+| 8 | skew | 0.260 / 0.272 | 0.275 / 0.329 | 1.067 | 3.90 | 35.7 | 2,103,968 |
+| 8 | ordered | 0.239 / 0.251 | 0.230 / 0.246 | 0.990 | 4.10 | 37.6 | 2,431,648 |
+| 8 | reader | 0.569 / 0.591 | 0.573 / 0.591 | 1.013 | 3.28 | 25.0 | 12,137,584 |
+| 8 | balanced | 0.276 / 0.283 | 0.267 / 0.301 | 1.062 | 3.78 | 31.1 | 559,944 |
+| 8 | hot | 0.315 / 0.328 | 0.292 / 0.321 | 0.959 | 4.08 | 31.0 | 559,952 |
+
+The one-job reader was the only library comparison outside the
+7.5% band. Its paired ratio fell from 0.912 to 0.849 in a
+[12-pair repeat](benchmarks/0.1.0/linux-repeat.json). Median
+times in the repeat were 1.276 s for the plain build and 1.167 s
+for Vox. The minima were 0.936 and 0.909 s. Both allocated
+12,125,672 bytes per call. In [24 pairs of the same command](benchmarks/0.1.0/linux-noise.json)
+the median ratio was 1.013 and individual pairs ranged from
+0.602 to 1.522. With that variability and the same native code,
+the experiment gives us no reason to claim a reader speedup.
+
 ## What a contributor has to review
 
 The Vox checker recognizes the ordinary OxCaml implementation. The
@@ -468,6 +564,44 @@ VOX_JOBS=8 LEANOX_MAX_DOMAINS=8 PYTHONPATH=vox opam exec --switch=5.4.0+ox -- \
   python3 -B benchmarks/editor_trial.py --previous ../vox-before-editor
 ```
 
+## Reproducing the two archives
+
+Start with a clean checkout of [Vox 0.1.0](https://github.com/querygraph/vox/releases/tag/v0.1.0)
+and the [tools for replay](vox/README.md#tools). The release checks
+the full application at one and eight jobs, then checks the standalone
+package at eight. Each host must see the same results and logical
+inputs in both full checks. A worker besides the caller must have
+done work in each parallel run.
+
+Compare the [macOS receipt](benchmarks/0.1.0/macos-replay.json)
+and [Debian receipt](benchmarks/0.1.0/linux-replay.json). Both runs
+used [d0da11b](https://github.com/querygraph/vox/tree/d0da11b37db2a7848c1cd02222514c2f90a0441c),
+the same proof inputs as the tag. The Mac used Python 3.15 and Dune
+3.22.2. The Linux guest used Python 3.13 and Dune 3.25.0. Both used
+OxCaml 5.4.0+ox, Lean 4.37.0 and the same pair of Linux AnTT binaries.
+The Mac sent its AnTT checks to a container. The Debian checkout
+ran them locally. Each used a fresh proof cache.
+
+The two Aurox archives matched byte for byte. So did the two
+proof archives. The release includes the Mac receipt. Its portable
+fields agree with the Linux receipt. The evidence identifiers are
+local to each build. Comparing the inputs of the observation digests
+showed two host differences. The AnTT binaries have different paths
+but the same hashes. The native Lean binaries differ by platform.
+To compare a fresh build with the release, put all four downloads
+in one directory and run these commands.
+
+```sh
+downloads="$HOME/Downloads/vox-0.1.0"
+(cd "$downloads" && shasum -a 256 -c SHA256SUMS)
+make vox-release JOBS=8 VOX_COMPARE_RELEASE="$downloads"
+```
+
+The comparison reads the downloaded package without running its
+contents. As a negative test, we truncated each archive by one byte
+in a temporary copy and separately changed each of the eight portable
+receipt fields. The checker rejected all ten copies.
+
 ## Check the published samples
 
 From the repository root, use Python 3.10 or newer.
@@ -476,9 +610,9 @@ From the repository root, use Python 3.10 or newer.
 PYTHONPATH=vox python3 -B benchmarks/verify.py
 ```
 
-The [checker](benchmarks/verify.py) verifies pairing and warmup order
-for prover and native runs, checks the editor session lengths,
-recomputes every summary and checks the links between original runs,
-repeats, controls and the two revisions of the histogram. This checks
-the arithmetic on the published samples. Reproducing the experiments
+The [checker](benchmarks/verify.py) verifies the pairing and warmup
+order of prover and native runs. It checks editor session lengths
+and the two release receipts. It also recomputes every summary and
+checks how the original runs, repeats, controls and two revisions
+of the histogram relate to one another. Reproducing the experiments
 requires the toolchains described above.

@@ -539,7 +539,7 @@ integration tests exercise channels separately.
   measurements. Require matching object files and executable text.
 - [x] Run [`make vox-release JOBS=8`](tools/vox_release.py) to compare
   one and many domains and verify the standalone archive in isolation.
-- [ ] Publish a replayable release, benchmark sources, raw samples,
+- [x] Publish a [replayable release](https://github.com/querygraph/vox/releases/tag/v0.1.0), benchmark sources, raw samples,
   counterexamples, unsupported constructs and the remaining trusted base.
   Prioritize shrinking the typed-tree translation boundary before claiming
   anything about machine code. An independent OxCaml AnTT kernel is a
@@ -643,6 +643,18 @@ of one executable against itself varied widely. Recompute the
 [published statistics](benchmarks/verify.py) from the repository root
 with `PYTHONPATH=vox python3 -B benchmarks/verify.py`.
 
+The [Linux runs](VOX_BENCHMARKS.md#full-applications-on-linux)
+matched the entire executable between ordinary and annotated builds.
+On balanced input at eight jobs, the twelve-pair comparison put the
+Vox histogram at 2.74 times the elapsed time of C++ and 2.72 times
+that of Rattle. Closing this gap remains an engineering goal.
+
+The [editor trial](VOX_BENCHMARKS.md#time-to-a-useful-diagnostic)
+timed a real unsaved edit. The median first error took 14 seconds
+in an empty workspace. Repeating a known repair took 392 ms.
+The [review inventory](VOX_BENCHMARKS.md#what-a-contributor-has-to-review)
+counts 1,569 lines of AnTT input, including models and comments.
+
 ### What an independent reviewer can check
 
 **Most beautiful.** Ask a new contributor to read the contract, explain
@@ -684,7 +696,9 @@ The first check detects a transfer error. The second builds from
 source and hashes the downloads without executing them. It checks
 the source fingerprint, claim counts, arithmetic counterexamples
 and the bytes of both archives. It allows each host to keep its own
-evidence IDs and worker counts.
+evidence IDs and worker counts. The
+[Mac and Linux builds](VOX_BENCHMARKS.md#reproducing-the-two-archives)
+produced byte-identical archives.
 
 For a small review, pick one guarantee and follow it in both directions.
 For example, find `search_hidden` in the proof archive. Name the edit

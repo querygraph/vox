@@ -45,8 +45,8 @@ The client proof uses only the range-map contract. The combined gate
 passed 63 claims with both AnTT kernels, 711 histogram comparisons,
 168 array batches, 18,432 ordered prefixes, 27 histogram and thirteen
 selection mutations, three interface attacks and the stock Lean replay.
-Proof and object
-artifacts now publish as one [evidence bundle](ARCHITECTURE.md#release-evidence).
+Proof and object artifacts now publish as one
+[evidence bundle](ARCHITECTURE.md#release-evidence).
 Use `make vox-verify` to validate it against the current checkout.
 The [aurox package](vox/README.md) provides the `Aurox` library and
 the `vox` CLI. Dune aliases for the complete project and a standalone
@@ -82,9 +82,14 @@ tests the generated policy at a pinned revision. Policy correctness,
 the index and timing are separate obligations. Six pairs of native
 objects matched in [the release measurement](VOX_BENCHMARKS.md#the-complete-aurox-library-on-the-mac).
 The [offline checker](benchmarks/verify.py) reconstructs the paired
-summaries from individual samples. Complete the Linux
-comparison including [Rattle](vox/bench/rattle/README.md), then
-[publish](FIRSTPAIR.md) the Guide and the Vermod comparison.
+summaries from individual samples. The [Linux runs](VOX_BENCHMARKS.md#full-applications-on-linux)
+produced byte-identical ordinary and annotated executables. In the
+twelve-pair repeat at eight jobs on balanced input, Vox took 2.74
+times the elapsed time of C++ and 2.72 times that of Rattle.
+The [two release builds](VOX_BENCHMARKS.md#reproducing-the-two-archives)
+on macOS and Debian agreed on the package and proof archive bytes.
+Next [publish](FIRSTPAIR.md) the Guide and Vermod comparison,
+tag the release and replay the public downloads from a clean checkout.
 
 **Continuing LeanOx goal.** Implement all of Lean in OxCaml, close to
 slean on one thread and faster on many. Preserve Lean interoperability,

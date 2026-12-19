@@ -120,7 +120,11 @@ the chosen timing threshold. A further control runs the same annotated
 executable on both sides for cells still outside the band. The reports
 carry the previous file's digest. The [sample checker](benchmarks/verify.py)
 reconstructs the pair order, statistics and relationships between runs
-without building the toolchains. It checks consistency of the recordings.
+without building the toolchains. The Linux application repeat must use
+the same four executable hashes, host description, flags and input
+bytes. The checker compares the portable parts of both release receipts
+and ties them to the current side of the editor trial.
+It checks consistency of the recordings.
 It cannot authenticate a machine or attest to how a sample was taken.
 
 ### Editor diagnostics
