@@ -1,0 +1,75 @@
+"""Compile the Guide's complete programs against a separately installed package."""
+import argparse
+from pathlib import Path
+import os
+import subprocess
+import tempfile
+
+
+def run(name, source, expected):
+    with tempfile.TemporaryDirectory(prefix="vox-guide-") as folder:
+        file = Path(folder) / (name + ".ml")
+        file.write_text(source)
+        subprocess.run(["ocamlfind", "ocamlopt", "-package", "aurox", "-linkpkg",
+                        file.name, "-o", name], cwd=folder, check=True)
+        for jobs in (1, 8):
+            env = dict(os.environ, LEANOX_MAX_DOMAINS=str(jobs))
+            output = subprocess.check_output([file.with_suffix("")], env=env, text=True)
+            if output != expected:
+                raise ValueError(f"{name} with cap {jobs}: {output!r}")
+        print(f"Checked {name} at one and multiple domains")
+
+
+def examples():
+    directory = Path(__file__).resolve().parent
+    cases = {
+        "squares": "".join(f"{i} -> {i*i}\n" for i in range(10)) + "sum = 285\n",
+        "errors": "first error = 5\nnext batch = 12 rows\n",
+        "bins": "i 4\nm 1\np 2\ns 4\n",
+    }
+    for name, expected in cases.items():
+        code = (directory / (name + ".ml")).read_text()
+        run(name, code, expected)
+        if name == "bins":
+            if code.count("Scheduler.Pooled") != 1:
+                raise ValueError("Update the scheduler exercise")
+            run("fresh", code.replace("Scheduler.Pooled", "Scheduler.Fresh"), expected)
+
+
+def installed(package, prefix):
+    subprocess.run(["dune", "install", "--root", package, "--profile", "release",
+                    "--prefix", prefix, "aurox"], check=True)
+    # Expose the standard library (including threads) and this installation.
+    # A missing package cannot pass via an older copy in the switch.
+    stdlib = subprocess.check_output(["ocamlc", "-where"], text=True).strip()
+    config = prefix / "findlib.conf"
+    config.write_text(f'destdir="{prefix}/lib"\npath="{stdlib}{os.pathsep}{prefix}/lib"\n')
+    os.environ.pop("OCAMLPATH", None)
+    os.environ["OCAMLFIND_CONF"] = str(config)
+    folder = subprocess.check_output(["ocamlfind", "query", "aurox"], text=True).strip()
+    if not Path(folder).samefile(prefix / "lib/aurox"):
+        raise ValueError(f"ocamlfind selected the wrong Aurox package at {folder}")
+    command = prefix / "bin/vox"
+    subprocess.run([command, "--version"], check=True)
+    subprocess.run([command, "explain", "Aurox.Parallel.init"], check=True)
+    frequencies = package / "_build/default/frequencies.exe"
+    output = subprocess.check_output([frequencies, "-j", "2", "-g", "1", "--pooled"],
+                                     input=b"zoo\n")
+    if output != b"0a\t1\n6f\t2\n7a\t1\n":
+        raise ValueError(f"unexpected byte counts {output!r}")
+    examples()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--install", type=Path, help="test a package in a temporary prefix")
+    args = parser.parse_args()
+    if args.install:
+        with tempfile.TemporaryDirectory(prefix="guide-install-") as root:
+            installed(args.install, Path(root))
+    else:
+        examples()
+
+
+if __name__ == "__main__":
+    main()

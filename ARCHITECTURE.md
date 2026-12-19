@@ -145,6 +145,13 @@ No release trusts a prior elaboration cache.
 
 ### Aurox package and command
 
+The [Guide test](examples/vox/check.py) installs the package in a fresh
+prefix and exposes only that library and the compiler's standard library
+to each new client. The [book builder](docs/book/prepare.py) compares
+the complete source listings with the tested files. It binds links to
+the source revision recorded on the imprint and includes the design
+directly from `VERIFIED_OXCAML.md`.
+
 [The launcher](aurox/vox) selects the full Vox checkout or an Aurox
 project by its reviewed [contract sidecar](aurox/vox.json).
 [The standalone package](vox/pack.py) contains the same driver and

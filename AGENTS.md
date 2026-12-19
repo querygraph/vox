@@ -1,9 +1,19 @@
-# Working on LeanOx
+# Working on Vox
 
-The active goal, current status and next milestone are in `GOAL.md`;
-keep it current.
+Vox lives in querygraph/vox. Keep the design and executable plan in
+`VERIFIED_OXCAML.md`. Use `FIRSTPAIR.md` when working on the Vox Guide,
+its examples, artwork or publication. The public package is `aurox`,
+its module is `Aurox` and the command is `vox`.
+
+Keep the active goal, status and next milestone current in `GOAL.md`.
 
 ## The goal
+
+Make OxCaml the fastest and most beautiful language in which to write
+verified parallel software. Verify the programs we ship, expose their
+assumptions and keep the proof tools out of the native runtime.
+
+## Working on the LeanOx application
 
 All of Lean in OxCaml: the fastest and the most beautiful version of Lean
 at the same time, built on OxCaml's parallelism and ML's architecture

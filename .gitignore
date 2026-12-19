@@ -7,5 +7,7 @@ _ref/
 *.ir.sig
 
 /blog/dist/
+/docs/book/build/
+/docs/book/dist/
 tools/aot/gen/
 tools/aot/values/

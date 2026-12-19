@@ -505,3 +505,9 @@ vox-package:
 
 vox-install: vox-package
 	$(DUNE) install --root $(VOX_PACKAGE) --profile release --prefix "$(VOX_PREFIX)" aurox
+
+.PHONY: vox-guide
+vox-guide: vox-package
+	$(DUNE) build --root $(VOX_PACKAGE) -j $(JOBS) --profile release frequencies.exe
+	opam exec --switch=$(SWITCH) -- python3 -B examples/vox/check.py --install $(VOX_PACKAGE)
+	python3 -B docs/book/prepare.py

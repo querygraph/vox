@@ -54,9 +54,12 @@ failed bounds and counterexamples. Add `--run` to reproduce a witness
 in the native scheduler.
 
 **First release target.** Vox 0.1.0, Verified Parallel Arrays. The
-initializer and abstract pool ship as `Aurox.Parallel`. Measure runtime
-against ordinary builds and other languages, then publish the replay
-instructions, the Vox Guide and a comparison in the Vermod book. Explore
+initializer and abstract pool ship as `Aurox.Parallel`. The
+[Guide](GUIDE.md) contains the replay instructions. Run `make vox-guide`
+to compile all three programs with a private installation, swap the
+scheduler and prepare the manuscript with the design included.
+Measure runtime against ordinary builds and other languages, then
+[publish](FIRSTPAIR.md) the Guide and the Vermod comparison. Explore
 TypeSec's ordered disclosure decisions as a subsequent client.
 
 **Continuing LeanOx goal.** Implement all of Lean in OxCaml, close to

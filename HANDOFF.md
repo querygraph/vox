@@ -1,6 +1,23 @@
 # Vox development handoff
 
-## Resume · 2026-12-18 · Choose AnTT for edit iteration and retain Lean for replay
+## Resume · 2026-12-18 · Build the Vox Guide from tested programs and the live design
+
+Vox 42abb74 plus the source manuscript, examples and book layout.
+The Guide test passed with its own temporary install and Findlib
+configuration including only Aurox and the standard library, after
+adding the frequencies target and the threads package search path.
+See _build/verified_oxcaml/guide-package4.log. The PDF interior passed
+the geometry check in mock-layout4.log. The checked Intel Mac guard
+matches the installed source, guide-mac-patch.log. Corrected the opam
+overlay pin after afddc833 lacked ox9. The second clean Linux install
+at 5ff118a6 is compiling the initial OCaml stage. Session 63516,
+guide-switch2.log, vox-ox9-0nxaq3pg. Bazel core and std theorems in
+94004, runtime-rattle.log, /tmp/leanox-vox.0nXAq3Pg/runtime/program in
+rattle-build. Both runs are live. Last full gate deb31b13 predates
+the new Make target. Next verify the full book, implement paired
+native and cross-language controls, and replay before release.
+
+## Checkpoint · 2026-12-18 · Choose AnTT for edit iteration and retain Lean for replay
 
 The controlled comparison on ac898a5 plus this harness finished in
 11m15. See VOX_BENCHMARKS.md and benchmarks/0.1.0/provers.json.

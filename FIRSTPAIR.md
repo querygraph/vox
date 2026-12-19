@@ -1,0 +1,66 @@
+# The Vox Guide on First Pair
+
+slug: vox
+shelf: programming, querygraph
+default_edition: full
+
+## Source and publication
+
+Vox owns the [tutorial](GUIDE.md), [programs](examples/vox/),
+[design and build plan](VERIFIED_OXCAML.md), [cover and headboard](cover/),
+[book manifest](book.build.json) and [typesetting](docs/book/). Both
+portraits and the headboard should match the corresponding current
+files in `~/icloud/art`. Inspect the lettering at full resolution
+before any release. The author's address is `chiefscientist.org`.
+
+First Pair owns the builder, public [catalog](https://firstpair.org/),
+book readers, downloads, uploads and iCloud book delivery. Read
+`~/src/firstpair/AGENTS.md` before publishing. Use a clean, pushed
+commit of Vox and the standard First Pair toolchain.
+
+## Test and build
+
+Run from the Vox root with the [normal compiler setup](GUIDE.md).
+
+```sh
+make vox-guide
+"$HOME/src/firstpair/publishing/scripts/build-library-book.sh" --repo-root "$PWD"
+```
+
+The test installs an isolated copy of Aurox, compiles each program
+and checks its output. It also changes the histogram scheduler.
+The builder validates the excerpts and links, turns each tutorial
+section into a chapter and appends the design from the same revision.
+It checks the EPUB thumbnail and first page against the original PNG.
+Review the PDF, EPUB, continuous HTML and chapter reader under
+`docs/book/dist`. Keep generated files out of Git.
+
+## Publish
+
+Run a preflight on both Git checkouts and inspect the dry run.
+
+```sh
+cd "$HOME/src/firstpair"
+python3 publishing/scripts/git_publish_preflight.py . "$HOME/src/vox"
+publish_vox_guide() {
+  npm run library:publish -- "$HOME/src/vox" \
+    --title "The Vox Guide" \
+    --kicker "Verified OxCaml with AnTT" \
+    --description "If two parallel workers fail, which error does the caller see? Build a parallel array, reuse its workers and count bytes in OxCaml. Break a bound on purpose, then replay the proofs with AnTT and Lean. Includes the Vox design and build plan." \
+    --source "https://github.com/querygraph/vox" \
+    --tags "Vox,OxCaml,OCaml,Aurox,AnTT,Lean,Parallel programming,Formal verification" \
+    --lang en "$@"
+}
+publish_vox_guide --dry-run --no-build --no-smoke --no-deploy --no-icloud
+```
+
+With authorization to publish, run `publish_vox_guide --no-deploy`.
+The pushed First Pair commit deploys through its Git integration. The
+flag avoids a second production deployment from the local Vercel CLI.
+Confirm the published files and the versioned copies in `~/icloud/books`
+match the build. Open the [reader](https://firstpair.org/read/vox/),
+[chapters](https://firstpair.org/read/vox/chapters/),
+[PDF](https://firstpair.org/vox/pdf/) and [EPUB](https://firstpair.org/vox/epub/).
+Check both shelves and the catalog’s cover, source URL and edition
+stamp. Verify that both repositories are clean and pushed. Use the
+public reader URL in the release README.

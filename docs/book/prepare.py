@@ -1,0 +1,68 @@
+"""Prepare one reading edition from the tutorial and the current design."""
+from pathlib import Path
+import re
+import subprocess
+
+
+def check_programs(guide):
+    for name in ("squares", "errors", "bins"):
+        path = Path("examples/vox") / f"{name}.ml"
+        if guide.count("```ocaml\n" + path.read_text() + "```") != 1:
+            raise ValueError(f"Use the complete {path} once in GUIDE.md")
+
+
+def source_link(revision, source, target):
+    if target.startswith("https://"):
+        return target
+    name, _, fragment = target.partition("#")
+    path = Path(name) if name else source
+    if not path.exists() or not path.resolve().is_relative_to(Path.cwd()):
+        raise ValueError(f"{source} refers to a missing source path {target}")
+    if fragment:
+        text = path.read_text()
+        if fragment.startswith("L") and fragment[1:].isdecimal():
+            if not 1 <= int(fragment[1:]) <= len(text.splitlines()):
+                raise ValueError(f"Missing line {target}")
+        else:
+            headings = re.findall(r"^#+ (.+)$", text, re.M)
+            anchors = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
+            if fragment not in anchors:
+                raise ValueError(f"Missing heading {path}#{fragment}")
+    kind = "tree" if path.is_dir() else "blob"
+    suffix = f"#{fragment}" if fragment else ""
+    return f"https://github.com/querygraph/vox/{kind}/{revision}/{path}{suffix}"
+
+
+def chapters(revision, source):
+    body = source.read_text()
+    if source.name == "GUIDE.md":
+        check_programs(body)
+        # The publisher supplies the title and imprint.
+        title, body = body.split("\n", 1)
+        if title != "# The Vox Guide":
+            raise ValueError("Check the book title and metadata")
+    code = False
+    for line in body.splitlines():
+        if line.startswith("```"):
+            code = not code
+        elif not code:
+            line = re.sub(r"^#(?=#+ )", "", line)
+            line = re.sub(r"\]\(([^)]+)\)", lambda match:
+                          "](" + source_link(revision, source, match[1]) + ")", line)
+        yield line
+    if code:
+        raise ValueError(f"Unclosed code block in {source}")
+
+
+def main():
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    sources = ("GUIDE.md", "VERIFIED_OXCAML.md")
+    sections = ["\n".join(chapters(revision, Path(source))).strip() for source in sources]
+    out = Path("docs/book/build/vox.md")
+    out.parent.mkdir(exist_ok=True, parents=True)
+    out.write_text("\n\n".join(sections) + "\n")
+    print(f"Checked all three clients and source links in {out}")
+
+
+if __name__ == "__main__":
+    main()

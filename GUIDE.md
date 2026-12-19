@@ -1,0 +1,674 @@
+# The Vox Guide
+
+## Which failure wins?
+
+Twelve messages arrived in a queue. Message 5 is malformed. So is
+message 11. On your laptop the importer always points to 5. On the
+server, where several workers share the queue, a worker can reach 11
+while another is still decoding 4.
+
+Which message should the customer see?
+
+If you answer “5”, you have specified something stronger than “the
+program finds an error”. The result depends on the order of the input.
+It must stay the same when you change the number of workers, their
+speed or the size of the piece each worker takes.
+
+```text
+index       0  1  2  |  3  4  5  |  6  7  8  |  9 10 11
+outcome     .  .  .  |  .  .  x  |  .  .  .  |  .  .  x
+                              ^                       ^
+                              report this             may finish first
+```
+
+This is the promise behind `Aurox.Parallel.init`. On success it gives
+you an immutable array in index order. On failure it raises the
+exception at the least failing index, after the workers finish. It can
+make that promise because each callback has its own place to put its
+answer. There is no race to decide who gets to announce the error.
+
+**Vox** is a tool for checking parallel OxCaml programs with AnTT.
+**Aurox** is the name of our aurochs and of the ecosystem around Vox.
+Install the package `aurox`, open the module `Aurox` and run the command
+`vox`. The library works in an ordinary native executable.
+
+This edition, **Verified Parallel Arrays**, follows one small library
+from a caller’s point of view down to the bounds on a single addition.
+You’ll run three programs, break a calculation on purpose and replay
+the proofs. The second half of the book is the design document and
+build plan we use to develop Vox.
+
+### What you’re getting
+
+You can use the array initializer on your own data today. To rely on
+its result, give each callback a deterministic job that terminates.
+Read shared immutable input. Keep mutable scratch private. Return the
+result or raise an exception. Index 11 may execute even if 5 fails, so
+a callback that sends an email is a poor fit.
+
+The verifier in this edition recognizes specific implementations of
+the array scheduler, a streaming reader and a histogram. A program
+that links the library can use the library’s contract. Its own
+callback and its use of the answer still need review. We’ll see
+where that distinction matters.
+
+## Build and run Vox
+
+You need a 64-bit OxCaml switch. For the library examples, start with
+Git, Make, Python 3.10 or newer, opam, a working native C toolchain
+and the system development libraries requested by opam. The proof
+tools can wait until the replay chapter.
+
+### Set up the switch
+
+If you have the `5.4.0+ox` switch already, skip the creation step.
+On Intel macOS, read [the assembly note](docs/intel-mac.md) first.
+For a fresh opam installation, initialize opam first. In a POSIX
+shell, these commands select the OxCaml repository revision used for
+this edition.
+
+```sh
+repo=git+https://github.com/oxcaml/opam-repository.git
+rev=5ff118a6d20fc726ca45ec51f8b2d72428c096dd
+opam switch create 5.4.0+ox \
+  --repositories="vox-ox=$repo#$rev,default" \
+  --packages=ocaml-variants.5.4.0+ox,oxcaml-compiler.5.4.0-ox9
+```
+
+Select the switch in every new shell. Install the tools and libraries
+used by the native compiler and the inspector.
+
+```sh
+eval "$(opam env --switch=5.4.0+ox --set-switch)"
+opam install dune ocamlfind yojson zarith
+ocamlopt -version
+dune --version
+ocamlfind query compiler-libs.frontend
+```
+
+Look for `5.4.0+ox` and Dune 3.20 or newer. The Mac build of this
+edition used Dune 3.22.2+ox. Vox reads compiler data structures. A different
+compiler with familiar source syntax can have a different typed tree.
+
+### Run before installing
+
+```sh
+git clone https://github.com/querygraph/vox.git
+cd vox
+(
+  cd aurox
+  dune build --root . --profile release @runtest frequencies.exe
+  printf 'zoo\n' | _build/default/frequencies.exe -j 2 -g 1 --pooled
+)
+```
+
+The parentheses keep the rest of the session in the repository root.
+The output is sorted by byte value. The first column is hexadecimal
+and the second is decimal.
+
+```text
+0a	1
+6f	2
+7a	1
+```
+
+The first row comes from the newline. There are two letters `o`
+and one `z`. Change the text and predict what happens before you
+run it again. A multibyte character contributes more than one byte.
+
+### Install the library and the command
+
+Check `command -v vox` first if you already use a program by that
+name. The default destination is the selected opam switch.
+
+```sh
+make vox-install
+ocamlfind query aurox
+vox --version
+vox explain Aurox.Parallel.init
+```
+
+The installer builds and tests the package, then installs the OCaml
+library and the Python command together. The explanation comes from
+the reviewed contract. To check that the code in this checkout meets it,
+you’ll run the verifiers later in this guide.
+
+All subsequent commands start at the Vox repository root unless a
+step says otherwise. For the exact edition in your hands, check out
+the full source commit printed on the information page after the cover.
+
+## Ten squares
+
+Here is a complete client. You can type it into `squares.ml` or use
+[the example](examples/vox/squares.ml) in the repository.
+
+```ocaml
+module P = Aurox.Parallel
+
+let () =
+  let a = P.init ~jobs:4 ~grain:3 10 (fun i -> i * i) in
+  Iarray.iteri (fun i x -> Printf.printf "%d -> %d\n" i x) a;
+  Printf.printf "sum = %d\n" (Iarray.fold_left ( + ) 0 a)
+```
+
+`init` asks for four domains, including the calling domain. A **domain**
+is an OCaml execution context that can run in parallel with other
+domains. `grain` gives the maximum number of consecutive indices in one
+piece of work. With ten entries and a grain of three, there are four
+pieces.
+
+| Chunk | Indices | Output values |
+| --- | --- | --- |
+| 0 | 0, 1, 2 | 0, 1, 4 |
+| 1 | 3, 4, 5 | 9, 16, 25 |
+| 2 | 6, 7, 8 | 36, 49, 64 |
+| 3 | 9 | 81 |
+
+Each worker claims a chunk, evaluates its callbacks and comes back
+for more. The runtime can use fewer domains than requested. Even a
+single worker is a legal execution.
+
+### Compile an ordinary client
+
+To keep compiler outputs outside the checkout, copy the three examples
+to a temporary directory. Keep `demo` set in this shell for the next two
+chapters.
+
+```sh
+demo=$(mktemp -d)
+cp examples/vox/*.ml "$demo/"
+(
+  cd "$demo"
+  ocamlfind ocamlopt -package aurox -linkpkg squares.ml -o squares
+  ./squares
+)
+```
+
+The first line is `0 -> 0`, the last square is `9 -> 81`, and the sum
+is **285**. The two printing operations are in the coordinator after
+`init` returns. Moving a print into the callback would make the order
+of effects visible.
+
+Set `~grain:1`, then `~grain:100`, and compile again. The first version
+offers ten chunks to workers. The second has one chunk and takes the
+sequential path. Both have the same result. On ten elements the
+parallel overhead can easily cost more than the multiplications.
+
+### Find the end of a chunk
+
+The fourth chunk starts at `3 * 3`. The input has only one element
+left. Its upper endpoint is **10**, the first index outside the
+array. `P.range` returns an unboxed pair, written `#(lo, hi)` in
+OxCaml. Iterating from `lo` through `hi - 1` visits exactly the
+indices in that half-open interval. You must pass a valid chunk
+number. The [public signature](aurox/parallel.mli) spells out the
+argument bounds.
+
+For the empty input there are zero chunks. Any valid positive grain
+works, and the callback never runs. This case matters when we turn
+the arithmetic into a theorem.
+
+## Two errors and a second batch
+
+The [second example](examples/vox/errors.ml) is the queue from the
+opening page. We’ll give the importer a more demanding test. After
+the failed batch, use the same workers for another one.
+
+```ocaml
+module P = Aurox.Parallel
+exception Bad of int
+
+let decode i =
+  if i = 5 || i = 11 then raise (Bad i);
+  i
+
+let () =
+  P.with_pool (fun pool ->
+    let run f = P.init ~pool ~jobs:4 ~grain:3 12 f in
+    (match run decode with
+     | exception Bad i -> Printf.printf "first error = %d\n" i
+     | _ -> failwith "expected an error");
+    let good = run Fun.id in
+    Printf.printf "next batch = %d rows\n" (Iarray.length good))
+```
+
+```sh
+(
+  cd "$demo"
+  ocamlfind ocamlopt -package aurox -linkpkg errors.ml -o errors
+  ./errors
+)
+```
+
+```text
+first error = 5
+next batch = 12 rows
+```
+
+The `exception` pattern catches an exception raised while evaluating
+`run decode`. Catching it inside `with_pool` keeps the pool available.
+If it escapes `with_pool`, the pool closes and joins the workers
+before the exception reaches the caller.
+
+### What must happen before we can reuse a worker?
+
+Suppose the worker for indices 9 through 11 reports a failure first.
+The worker for 3 through 5 can still be running. Returning at this
+point could select the wrong failure. Reusing the storage now could
+also give the next batch a writer from the previous one.
+
+Think of each position as having three states.
+
+| State | Who can use the position? |
+| --- | --- |
+| Unclaimed | A worker can acquire its chunk. |
+| Owned | Only the worker that acquired it can write the outcome. |
+| Published | The coordinator can inspect the outcome once the batch ends. |
+
+These are states in the reasoning. The implementation needs no
+per-position lock. A worker takes a chunk number by an atomic increment.
+Two different numbers describe disjoint intervals. After the batch,
+the coordinator reads the outcomes in increasing order. In the
+single-domain path it can call the sequential initializer directly.
+
+The [pool](aurox/parallel.mli) has an abstract type. You can pass it
+to `init`, but you can’t hand the library a replacement dispatcher
+that quietly skips a job. Keep the handle inside `with_pool`. Only
+its coordinating domain may submit work, one batch at a time. The
+caller is responsible for those conditions. A worker can read the
+same immutable input as another worker. They must never write the
+same scratch buffer.
+
+### A stronger test
+
+Change the grain from 3 to 12. Failure 5 may prevent the sequential
+path from ever evaluating 11. You get the same two lines. Now change
+the first failing index to 0. The reported index should move to 0.
+The contract tells us which result is observable. It promises no
+particular list of callback invocations.
+
+## One histogram, two schedulers
+
+The [third example](examples/vox/bins.ml) uses the same pattern for
+counting bytes. `Histogram.Make` is a functor, an OCaml module that
+takes another module as an argument. Here the argument decides how
+to schedule the work.
+
+```ocaml
+module Count = Aurox.Histogram.Make (Aurox.Scheduler.Pooled)
+
+let () =
+  let counts = Count.count ~jobs:4 ~grain:2 "mississippi" in
+  Iarray.iteri (fun i n ->
+    if n > 0 then Printf.printf "%c %d\n" (Char.chr i) n
+  ) counts
+```
+
+```sh
+(
+  cd "$demo"
+  ocamlfind ocamlopt -package aurox -linkpkg bins.ml -o bins
+  ./bins
+)
+```
+
+```text
+i 4
+m 1
+p 2
+s 4
+```
+
+Two workers might both encounter `s`. If each reads a shared count
+of 2 and writes 3, we have lost an occurrence. Aurox gives each
+range its own table of 256 counters. The coordinator merges those
+tables after the workers finish.
+
+### Follow one byte
+
+Here is the entire calculation for the letter `s`.
+
+| Range | Bytes | Local count | Total after merging |
+| --- | --- | --- | --- |
+| [0, 2) | mi | 0 | 0 |
+| [2, 4) | ss | 2 | 2 |
+| [4, 6) | is | 1 | 3 |
+| [6, 8) | si | 1 | 4 |
+| [8, 10) | pp | 0 | 4 |
+| [10, 11) | i | 0 | 4 |
+
+The running total never exceeds the number of bytes processed so far.
+That observation proves a machine integer bound even in the worst case,
+where the entire input consists of one repeated byte.
+
+### Swap the implementation
+
+In your copy of `bins.ml`, change `Aurox.Scheduler.Pooled` to
+`Aurox.Scheduler.Fresh`. Recompile. Which line of the histogram
+proof has to change?
+
+None. Each scheduler satisfies the same [range contract](vox/proofs/Ranges.antt).
+Visit consecutive slices that together give back the input. Publish
+the results in slice order. The [histogram proof](vox/proofs/Histogram.antt)
+uses those facts. It never mentions the worker mailboxes.
+
+The [ML signature](aurox/scheduler.mli) describes the shape of a
+scheduler. A module of that shape can still skip a slice. A new
+implementation must establish the range contract before we can carry
+over the guarantee. This edition checks the two implementations
+included with Aurox.
+
+Run all the examples and the scheduler substitution in fresh temporary
+directories with a single command.
+
+```sh
+python3 -B examples/vox/check.py
+```
+
+The grain of two makes the arithmetic visible. The command-line
+histogram defaults to 65,536 bytes per range. At eight bytes per
+counter a private table occupies about 2 KiB before runtime overhead.
+Tiny grains can make the tables larger than the data you’re counting.
+
+## Break a formula
+
+We need one chunk per full group of `grain` elements, plus one more
+for any leftover elements. You might recognize this ceiling division
+formula.
+
+```ocaml
+(n + grain - 1) / grain
+```
+
+Try it when the input has two elements and the grain is the largest
+positive integer. The mathematical quotient is one. On a 63-bit
+OxCaml `int`, even the intermediate addition is too large.
+
+Vox includes a deliberate edit for this case. The following command
+uses a temporary copy of the implementation. Expect exit status 1.
+
+```sh
+vox diagnose --example overflow --run
+```
+
+Look for `V101`, the path and span of the addition, and a counterexample.
+On the target used for this edition, the key lines read
+
+```text
+add out of range: 4611686018427387905
+required 0 <= 2 + 4611686018427387903 <= 4611686018427387903
+compiled -1, specified 1
+```
+
+The last line is an observation from the edited native program.
+The model can calculate the bound without building a huge array.
+`--run` compiles the edit and calls the function with the witness.
+It doesn’t allocate an array of `max_int` elements.
+
+### Put the subtraction first
+
+```ocaml
+if n = 0 then 0 else 1 + (n - 1) / grain
+```
+
+Set aside the first element of a nonempty input. The quotient now
+counts how many more chunks have to begin. For a positive grain,
+`(n - 1) / grain` is at most `n - 1`, so adding one is safe.
+The separate empty case makes the subtraction safe too.
+
+Try the examples `underflow` and `tail` in place of `overflow`.
+The first removes the empty case. The second cuts one element off a
+range. A type error, a timeout or a failed proof search would tell us
+something different from a counterexample. Read the category as well
+as the exit code.
+
+### Bring the error into an editor
+
+An editor can start `vox lsp` at the project root and exchange language
+server messages over standard input and output. For a terminal test of
+the same unsaved-buffer path, run
+
+```sh
+sed 's@1 + (n-1) / grain@(n + grain - 1) / grain@' \
+  lib/parallel.ml | vox diagnose lib/parallel.ml --stdin --json
+```
+
+The JSON says `"proof": false`. The editor has checked an edit.
+Only a successful clean replay can produce release evidence.
+
+## Replay a proof from source
+
+The examples so far need no proof assistant at runtime. To examine the
+evidence behind the library, we need the same source tree and the
+tools that can check it. Here is the route from a clean checkout to
+the first result you can independently inspect.
+
+### Bring the tools together
+
+The root project checks Lean as well as AnTT. Install the
+[Lean toolchain manager](https://github.com/leanprover/elan) and
+make its binaries available in this shell. From the Vox root, run
+
+```sh
+export PATH="$HOME/.elan/bin:$PATH"
+elan toolchain install "$(cat lean-toolchain)"
+lean --version
+lean proofs/Scheduler.lean
+```
+
+This edition pins Lean 4.37.0. The final command checks the partition
+laws alone. The Vox replay later adds the connection to the compiled
+arithmetic.
+
+AnTT lives in [Rattle](https://github.com/anthropics/rattle). Vox uses
+its proof assistant and standalone checker. Keep a Git clone of that
+repository on the machine driving Vox. If you already have a clone,
+point `RATTLE` at it and check that it has the revision below. You
+can leave its current branch alone.
+
+```sh
+export RATTLE="$HOME/src/rattle"
+rev=3237c1496bb7566637d2bacf51c67d8c984d4e56
+# Only if this directory does not yet exist
+test -d "$RATTLE" || git clone \
+  https://github.com/anthropics/rattle.git "$RATTLE"
+git -C "$RATTLE" rev-parse --verify "$rev^{commit}"
+```
+
+The launcher archives the standard library directly from that commit.
+It needs executables called `antt` and `antt-core` on x86-64 Linux.
+You can reuse existing builds. If the binaries are missing, use a
+clean checkout of the specified revision on Linux with the Rust
+toolchain named by the upstream project.
+
+```sh
+(
+  set -eu
+  cd "$RATTLE/antt"
+  test "$(git rev-parse HEAD)" = "$rev"
+  cargo build --locked --release -p antt -p antt-core
+)
+```
+
+### Choose a Linux host
+
+For a local Linux build at the default paths, run
+
+```sh
+export ANTT="$RATTLE/antt/target/release/antt"
+export ANTT_CORE="$RATTLE/antt/target/release/antt-core"
+```
+
+On a Mac, use a running Linux container instead. Set the following
+values to match your container and the two paths **inside** it.
+Keep the host path in `RATTLE`.
+
+```sh
+export ANTT_CONTAINER=my-linux-container
+export ANTT=/opt/antt/bin/antt
+export ANTT_CORE=/opt/antt/bin/antt-core
+```
+
+A compiler bootstrap is unnecessary. The build sends the generated
+module and archived library over standard input. Each proof run gets
+a private directory. If one binary is already available, build only
+the missing package. Check paths first when a tool fails to start.
+
+### Check, then inspect
+
+```sh
+vox doctor
+vox check -j 8
+vox verify
+```
+
+`doctor` checks that the tools are present and reports their versions
+or locations. `check` takes a source snapshot, builds it, runs native
+tests and deliberate failures, checks the proofs and publishes a local
+evidence directory. The independent kernel checks must all finish.
+An interruption or resource limit cannot promote a partial run.
+
+`verify` checks the saved bundle against the checkout without rerunning
+the provers. A bundle contains a manifest, the source snapshot, native
+artifacts, captured program, generated proof inputs and logs. A reader
+who wants a fresh proof should run `check` from the source revision
+they reviewed. Hashes detect a changed artifact relative to a trusted
+reference. They cannot tell you whether to trust the author of the
+reference.
+
+For a shorter tour, look at three contracts.
+
+```sh
+vox explain Aurox.Parallel.init
+vox explain count
+vox explain histogram_ok
+```
+
+The first describes the contract for the immutable array. The second
+shows the conditions that the histogram client needs. The third prints
+the exact elaborated statement accepted for the theorem named
+`histogram_ok`. Read the [definition of the theorem](vox/proofs/Histogram.antt)
+beside it. `private_access` justifies a byte lookup inside a validated
+range. `checked_reduce` accounts for the sum of the finished bins.
+
+### Follow one operation
+
+Start at [`Parallel.chunks`](lib/parallel.ml#L14). A call to
+`make vox-model` leaves two useful files under
+`_build/verified_oxcaml/`.
+
+| File | Look for |
+| --- | --- |
+| `capture.json` | The compiler invocation, target, resolved bindings, source positions and hashes of artifacts from the native build |
+| `model.json` | A small expression tree, its limits and the results of comparing the model to compiled calls |
+
+In the tree, look for the zero test before the subtraction. That
+test tells the proof which path may use `n - 1`. A renamed local
+variable needn’t change the result. A new definition of `min` with the
+same spelling could change it. The inspector uses the compiler’s
+resolved identifiers. A comparison of source text alone would miss
+that distinction.
+
+### Change the scope
+
+The full repository offers `make vox-check JOBS=8` and a sandboxed
+`dune build @vox`. A package author who only wants Aurox can run
+`make vox-package` and use the generated directory under
+`_build/verified_oxcaml/distribution/aurox`. It includes the sources,
+a bundled `vox` driver and the reviewed `vox.json` contract.
+
+Copy that directory’s source files to a clean location and run
+`./vox check -j 8` there. The standalone check uses AnTT for the
+scheduler and histogram. It leaves out the Lean comparison and the
+streaming reader. Set the tool paths in the environment when using
+the Dune aliases. A private checkout configuration won’t travel into
+a sandbox.
+
+## The boundary of a promise
+
+Return to messages 5 and 11. Our array initializer can give each
+message a fixed position. A reader with a reusable buffer faces a
+harder question. Can it fill tomorrow’s batch while someone still
+has a reference to today’s bytes?
+
+The [streaming reader](lib/record_stream.ml) cuts a string on record
+boundaries. It gives workers blocks of complete records. A line
+longer than a block stays together. While the workers decode a new
+batch, the coordinator may still be consuming the previous one in
+order. The reader rotates storage only after the relevant borrowers
+have finished. It can overlap decoding and consumption without
+reordering the caller’s observations.
+
+Suppose an earlier record refers to an undefined name and a later
+one contains malformed JSON. If a worker raises as soon as it sees
+the bad JSON, the user can get the wrong diagnosis. The decoder
+instead represents a malformed record as a value. The coordinator
+encounters the earlier error first. The proof uses a total decoder
+with specified results and tracks the consumer’s state. It covers
+the string source. Channel reads, the meaning of JSON and the
+correctness of the decoder remain separate questions.
+
+### A different question for Vermod
+
+[Verified Modules](https://firstpair.org/read/vermod/) starts from a
+Lean function and its laws. The build generates Rust and OCaml
+implementations. Vox starts from the OxCaml implementation you will
+run. It extracts a model from the native compilation and checks the
+model against a reviewed claim. Both directions need a trustworthy
+translation.
+
+Consider a search limited to one visible note. A hidden row A precedes
+two visible rows B and C. A Vermod function can decide whether to
+reveal each row. Aurox can apply the decisions in parallel and
+preserve their positions. The application still has to take the first
+*visible* result. Taking position zero first and then applying the
+policy gives an empty result. A hidden row has changed the answer.
+
+Try the [executable comparison](https://github.com/querygraph/vermod/blob/6e3ce68722c7fcfae42b379d15356ce09debbce8/examples/recall/ordered_recall.ml)
+as a further exercise. The next useful TypeSec theorem is about
+inserting a suppressed row anywhere in an ordered input. The visible
+prefix should stay the same for every result limit. A theorem about
+returned IDs alone would leave timing, logging and the completeness
+of the search index open.
+
+### Read the trust statement
+
+The compiler and its native annotations, Vox’s translation, the proof
+tools and the runtime all matter. In particular, the scheduler model
+assumes atomic claims, visibility at synchronization, successful
+resource acquisition and a well-behaved callback. Both AnTT kernels
+check the selected claims without admitted axioms or native extensions.
+The Lean comparison reports its own axiom sets. A change to that list
+deserves review.
+
+A proof about an extracted model does not make the entire compiler,
+operating system or executable verified. Read the
+[architecture and assumptions](ARCHITECTURE.md#vox) before depending
+on a result. Check that the required operation is actually among the
+reviewed bindings. Keep the exact statement, the assumptions and the
+negative example together.
+
+### An exercise for the next contributor
+
+Hand a colleague the checkout and a working switch. Ask them to do
+four things before looking at an implementation.
+
+1. Use the public signature to predict which failure wins at 5 and 11.
+2. Run the overflow example. Name the first operation that exceeds the
+   target’s integer range and the inputs that trigger it.
+3. Change the scheduler in the histogram client. Rerun the client and
+   count the proof files they edited.
+4. Read the proof report. Identify one guarantee a caller gets and one
+   condition the caller must still supply.
+
+Record the time to the first useful error, anything they had to guess
+and the number of files changed. A good result is an explanation they
+can give to the next person. The automated examples test the mechanics.
+Only a reader can tell us where the explanation falls short.
+
+### The design we are building
+
+The following pages include the [design and executable plan](VERIFIED_OXCAML.md)
+from this edition’s source revision. Use the checkboxes as a record of
+what has been built. The ambition in the opening sentence is the goal
+against which we measure the work.
