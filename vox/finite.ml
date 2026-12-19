@@ -77,3 +77,10 @@ let inspect s =
         table s "verdict" (flags ["inside";"unrestricted";"valid";"expired";"allowed"]) [verdict];
         table s "disclosure" (flags ["within";"report"]) [disclosure]]
   | _ -> failwith "unexpected policy structure"
+
+(* The first project has just one pure, exhaustive Boolean function.
+   The role names are internal. Parameters can have any source spelling. *)
+let decision s =
+  match s.str_items with
+  | [_] -> snd (table s "keep" ["left",bits;"right",bits] [bits])
+  | _ -> failwith "expected a single binding for keep"

@@ -244,6 +244,29 @@ The archive leaves compiler paths, native artifacts and process logs in
 the original local evidence. Only then does the check publish a release
 receipt beside both archives and replace `releases/latest.json`.
 
+### An independent user law
+
+[The authoring command](vox/author.py) takes a fresh project and
+an unused output folder. The first reader accepts one exhaustive
+two-Boolean match. The inspector reads the native annotation from
+the same invocation that produced the object. It resolves both
+binders and reads four constructor answers. AnTT checks agreement
+with the author's formula at all four points, then checks the
+author's own theorem. The command checks the exact type of the
+agreement, reports the type chosen for the law, hashes the inputs
+and exports the linkable objects only after both kernels accept.
+The [test](examples/first/check.py) shadows Lean with failing
+executables and rejects three changes to the program or law.
+
+For `vox prove --recall`, the project supplies the real policy and
+caller. Vox runs the native probe, checks all the locked statements
+for recall and adds one user law. Vermod can read its full type and
+compare it to a separately reviewed statement. Each command emits a
+`vox-law-1` report. Custom statements never change the release lock
+or become the current result of `vox check`. The caller still reviews
+the specification, its connection to the outside world and the choice
+of application theorem. A digest records identity, not authorship.
+
 ### Aurox package and command
 
 The [Guide test](examples/vox/check.py) installs the package in a fresh

@@ -101,6 +101,8 @@ a new algorithm requires a translation and a reviewed proof.
 | `vox explain range_hidden` | Check which changes to the TypeSec input preserve the visible prefix |
 | `vox diagnose lib/parallel.ml` | Retype a source file and report the first failed obligation |
 | `vox lsp` | Serve editor diagnostics on standard input and output |
+| `vox prove "$project" --out "$report"` | Prove an exhaustive decision against your own rule and law |
+| `vox prove "$project" --recall --out "$report"` | Check the TypeSec policy and search client with an additional law |
 | `vox check -j 8` | Build, test and replay from scratch, then publish evidence |
 | `vox verify` | Compare the latest evidence with the checkout, offline |
 | `vox verify ID` | Verify a particular evidence directory against current inputs |
@@ -135,6 +137,14 @@ The `reject` subdirectories contain programs that must fail.
 For a fresh verdict, run the checks on the corresponding source tree.
 
 ## Supported programs
+
+For [your first project](../GUIDE.md#getting-started-from-a-blank-directory),
+use absolute paths for the project and a **new** output folder.
+Provide `decision.ml`, `Spec.antt` and `Law.antt`. The recall profile
+uses `verified.ml` and `recall.ml` in place of `decision.ml`.
+Each profile checks the author’s `law` in AnTT and reports its
+elaborated type. Review that statement against what your application
+needs. `vox verify` applies only to `vox check` evidence.
 
 This release checks specific modules in the two projects. It does
 not accept arbitrary OCaml sources or arbitrary proof sidecars.

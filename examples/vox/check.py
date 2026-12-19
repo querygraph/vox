@@ -85,11 +85,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--install", type=Path, help="test a package in a temporary prefix")
     parser.add_argument("--typesec", type=Path, help="also test the pinned TypeSec policy")
+    parser.add_argument("--first", type=int, help="prove the first program with this many jobs")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="guide-install-") as root:
         if args.install:
             installed(args.install, Path(root))
-        examples()
+        if args.first is not None:
+            script = Path(__file__).resolve().parents[1] / "first/check.py"
+            subprocess.run(["python3", "-B", script, str(args.first)], check=True)
+        else:
+            examples()
         if args.typesec:
             script = Path(__file__).resolve().parents[1] / "typesec/check.py"
             subprocess.run(["python3", "-B", script, args.typesec], check=True)

@@ -105,6 +105,7 @@ let inspect kind source file =
     | "histogram" -> "Aurox__Histogram","aurox/histogram.ml"
     | "ordered" -> "Aurox__Ordered","aurox/ordered.ml"
     | "decisions" -> "Dune__exe__Verified","examples/typesec/verified.ml"
+    | "decision" -> "Decision","decision.ml"
     | "recall" -> "Dune__exe__Recall","examples/typesec/recall.ml"
     | "client" -> "Dune__exe__Probe","vox/probe.ml"
     | _ -> failwith ("unknown contract " ^ kind) in
@@ -127,6 +128,7 @@ let inspect kind source file =
     | "histogram" -> Aurox.histogram structure
     | "ordered" -> ["selection",Selection.inspect structure]
     | "decisions" -> ["tables",Finite.inspect structure]
+    | "decision" -> ["decision",Finite.decision structure]
     | "recall" -> ["recall",Recall_client.inspect structure]
     | "client" -> ["caller",Client.inspect structure]
     | _ -> assert false in

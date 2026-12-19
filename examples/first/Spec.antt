@@ -1,0 +1,4 @@
+from std.Bool use not, ◌&&◌
+
+abbrev wanted : Bool → Bool → Bool
+wanted granted expired = granted && not expired

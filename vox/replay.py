@@ -154,12 +154,10 @@ def bundle(checkout, files):
     return payload.getvalue(), digest(lib)
 
 
-def antt(root, source, jobs, contract, program):
-    claims = contract.claims
-    negatives = dict(negative_programs(contract, source, program))
+def kernel_run(root, source, jobs, claims, negatives):
     checkout, command, frontend, checker = antt_tools()
     files = {"src/Lib.antt": source}
-    if "Operands" in contract.fragments:
+    if "projected_reason" in negatives:
         files["reject/decisions"] = ("\n".join(operands.core_changes()) + "\n").encode()
     for claim, bad in negatives.items():
         files[f"reject/{claim}.antt"] = bad
@@ -170,6 +168,13 @@ def antt(root, source, jobs, contract, program):
     show = [flag for claim in claims for flag in ("--show", "vox." + claim)]
     output = run([*command, "sh", "-c", script, "vox", frontend, checker, str(jobs), *show],
                  root, payload=payload)
+    return output, library
+
+
+def antt(root, source, jobs, contract, program):
+    claims = contract.claims
+    negatives = dict(negative_programs(contract, source, program))
+    output, library = kernel_run(root, source, jobs, claims, negatives)
     statements, closure = policy.audit_antt(output, claims, negatives)
     return dict(axioms=[], claims=claims, kernels=["new", "proved"], revision=RATTLE,
                 scope=contract.scope, assumptions=contract.assumptions, negatives=list(negatives),

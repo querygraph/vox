@@ -97,6 +97,14 @@ def diagnose(args, profile):
 
 
 def execute(args, profile):
+    if args.command == "prove":
+        import author
+        result = author.prove(args.project, args.out, args.jobs, is_recall=args.recall)
+        if not args.json:
+            print("AnTT kernels new and proved checked", len(result["claims"]), "claims without axioms.")
+            print("law", result["statements"]["law"])
+            print("Proof directory", result["directory"])
+        return 0, result
     if args.command == "diagnose":
         return diagnose(args, profile)
     if args.command == "explain":
@@ -139,6 +147,11 @@ def main():
     prove.add_argument("-j", "--jobs", type=int, default=8)
     prove.add_argument("--dune", action="store_true", help=argparse.SUPPRESS)
     prove.add_argument("--timeout", type=float, help="total check budget in seconds")
+    project = command("prove", "Check a local OxCaml decision, Spec.antt and Law.antt with both AnTT kernels.")
+    project.add_argument("project", type=Path, help="project directory, use an absolute path outside the checkout")
+    project.add_argument("--out", type=Path, help="new directory for the model, log and result")
+    project.add_argument("--recall", action="store_true", help="use verified.ml and recall.ml from a TypeSec project")
+    project.add_argument("-j", "--jobs", type=int, default=8)
     verify = command("verify", "Check saved evidence against current sources offline.")
     verify.add_argument("id", nargs="?", help="evidence ID (default: latest)")
     show = command("explain", "Read a public contract or the exact type of a claim.")
@@ -153,8 +166,10 @@ def main():
     args = parser.parse_args()
     profile = "aurox" if "VOX_AUROX" in os.environ else "vox"
     try:
-        if args.command in ("check", "doctor", "diagnose", "lsp"):
+        if args.command in ("check", "prove", "doctor", "diagnose", "lsp"):
             doctor.environment()
+        if args.command == "prove":
+            os.environ["VOX_JOBS"] = str(args.jobs)
         if args.command == "lsp":
             import lsp
             sys.exit(lsp.serve())

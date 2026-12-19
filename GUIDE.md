@@ -34,7 +34,7 @@ Install the package `aurox`, open the module `Aurox` and run the command
 
 This edition, **Bounded Ranges**, follows one small library from a
 caller’s point of view down to the bounds on a single addition.
-You’ll run four clients, break a calculation on purpose and replay
+You’ll write and prove a decision, run four more clients and replay
 the proofs. Then we’ll see how a search can use much less memory
 and still report the right error. The second half of the book is
 the design document and build plan we use to develop Vox.
@@ -59,7 +59,7 @@ where that distinction matters.
 You need a 64-bit OxCaml switch. For the library examples, start with
 Git, Make, Python 3.10 or newer, opam, a working native C toolchain
 and the system development libraries requested by opam. The proof
-tools can wait until the replay chapter.
+tools can wait until you want to check proofs yourself.
 
 ### Set up the switch
 
@@ -134,7 +134,7 @@ run it again. A multibyte character contributes more than one byte.
 
 ### Install the library and the command
 
-The four example programs link against the installed library.
+The example programs link against the installed library.
 The default destination is the selected opam switch. If you already
 use a command named `vox`, inspect `type -a vox` before installing.
 
@@ -156,6 +156,249 @@ you’ll run the verifiers later in this guide.
 All subsequent commands start at the Vox repository root unless a
 step says otherwise. For the exact edition in your hands, check out
 the full source commit printed on the information page after the cover.
+
+## Getting started from a blank directory
+
+A training site has one free seat. Ada's invitation has expired.
+Ben has no invitation. Cleo and Dana both qualify. We want the
+first eligible person in the queue, even if Dana's worker finishes
+first. Write the admission rule, prove it, then give it to the
+parallel library.
+
+| Who | What goes in the project |
+| --- | --- |
+| You, in OxCaml | The decision in `decision.ml` and the parallel caller in `main.ml` |
+| You, in AnTT | The independent rule in `Spec.antt` and the guarantee and proof in `Law.antt` |
+| Vox | A model read from the compiler, four proof cases, the assembled `Lib.antt` and a check report |
+| AnTT | An elaborated proof checked by two kernels |
+
+**Does Lean run in the background?** No Lean process runs in this
+exercise, in `vox prove --recall` or in the native application. When
+you check the library in its own Aurox package, `vox check` also uses
+AnTT alone. In the full Vox repository, `vox check` additionally calls
+Lean and `leanchecker` on three scheduler facts. We’ll revisit that
+difference in the replay chapter.
+
+### Configure AnTT once
+
+If you only want to run native clients, you can skip ahead to
+*Ten squares*. To write and check your own proof, keep the switch
+and the installed package from the previous chapter.
+
+AnTT lives in [Rattle](https://github.com/anthropics/rattle). Vox uses
+its proof assistant and standalone checker. Keep a Git clone of that
+repository on the machine driving Vox. If you already have a clone,
+point `RATTLE` at it and check that it has the revision below. You
+can leave its current branch alone.
+
+```sh
+export RATTLE="$HOME/src/rattle"
+rev=3237c1496bb7566637d2bacf51c67d8c984d4e56
+# Only if this directory does not yet exist
+test -d "$RATTLE" || git clone \
+  https://github.com/anthropics/rattle.git "$RATTLE"
+git -C "$RATTLE" rev-parse --verify "$rev^{commit}"
+```
+
+The launcher archives the standard library directly from that commit.
+It needs executables called `antt` and `antt-core` on x86-64 Linux.
+You can reuse existing builds. If the binaries are missing, use a
+clean checkout of the specified revision on Linux with the Rust
+toolchain named by the upstream project.
+
+```sh
+(
+  set -eu
+  cd "$RATTLE/antt"
+  test "$(git rev-parse HEAD)" = "$rev"
+  cargo build --locked --release -p antt -p antt-core
+)
+```
+
+### Choose a Linux host
+
+For a local Linux build at the default paths, run
+
+```sh
+export ANTT="$RATTLE/antt/target/release/antt"
+export ANTT_CORE="$RATTLE/antt/target/release/antt-core"
+```
+
+On a Mac, use a running Linux container instead. Set the following
+values to match your container and the two paths **inside** it.
+Keep the host path in `RATTLE`.
+
+```sh
+export ANTT_CONTAINER=my-linux-container
+export ANTT=/opt/antt/bin/antt
+export ANTT_CORE=/opt/antt/bin/antt-core
+```
+
+A compiler bootstrap is unnecessary. The build sends the generated
+module and archived library over standard input. Each proof run gets
+a private directory. If one binary is already available, build only
+the missing package. Check paths first when a tool fails to start.
+
+### Start with the decision
+
+Create a fresh folder. Use its absolute name throughout this exercise
+so the commands work with either the installed or the checkout driver.
+
+```sh
+demo=$(mktemp -d "${TMPDIR:-/tmp}/first-vox.XXXXXXXX")
+demo=$(cd "$demo" && pwd -P)
+printf '%s\n' "$demo"
+```
+
+Open that folder in your editor. Save the following as `decision.ml`.
+
+```ocaml
+let keep granted expired =
+  match granted, expired with
+  | false, false -> false
+  | false, true -> false
+  | true, false -> true
+  | true, true -> false
+```
+
+Read the two arguments in order. An invitation is necessary. An
+expired invitation is useless. The four cases give a small enough
+program that we can inspect every answer.
+
+For this first project, use exactly one function called `keep` with
+two Boolean parameters, an exhaustive match on the pair in the order
+shown and a literal Boolean in each branch. You may change parameter
+names and answers. The [typed reader](vox/finite.ml) checks which
+parameter each use refers to. An equivalent one-line expression is
+outside this reader’s current vocabulary.
+
+### State the rule independently
+
+Write `Spec.antt`. Start with the import and keep the blank line.
+
+```antt
+from std.Bool use not, ◌&&◌
+
+abbrev wanted : Bool → Bool → Bool
+wanted granted expired = granted && not expired
+```
+
+Read `→` from left to right. Give `wanted` two Booleans and it
+returns a Boolean. The formula uses conjunction and negation. It
+describes what you want without copying the table. Writing the same
+mistake in both files would still leave you with a valid proof of
+the wrong rule.
+
+Write `Law.antt`. The first line is a promise to the caller. The
+second line is your proof.
+
+```antt
+law : (expired : Bool) → keep false expired ≡ false
+law expired = agrees false expired
+```
+
+For either value of `expired`, a person without an invitation must
+be rejected. The symbol `≡` asks for equality. Vox will provide
+`agrees`, the equality of the observed decision and `wanted` for
+any two arguments. Supply `false` for the invitation. The formula
+`false && not expired` reduces to `false` even while the value of
+`expired` is unknown. That is why the one-line proof works.
+
+### Inspect what Vox wrote
+
+```sh
+vox prove "$demo" --out "$demo/checked" -j 4
+cat "$demo/checked/Lib.antt"
+```
+
+Vox compiles the file with native annotations and reads the typed
+match that produced the object file. You should see these generated
+definitions among your own lines.
+
+```antt
+abbrev keep : Bool → Bool → Bool
+keep false false = false
+keep false true = false
+keep true false = true
+keep true true = false
+```
+
+```antt
+agrees : (a b : Bool) → keep a b ≡ wanted a b
+agrees false false = refl
+agrees false true = refl
+agrees true false = refl
+agrees true true = refl
+```
+
+`refl` proves equality when the two sides compute to the same
+value. Look at `agrees true true`. The left side reads the final
+branch of your program. The right side computes `true && not true`.
+Both reduce to `false`. If the branch returned `true`, writing
+`refl` there would fail.
+
+A good run reports two claims, `agrees` and `law`, with no axioms.
+Inspect `checked/native.json` for the typed rows and
+`checked/result.json` for the elaborated statements, compiler
+artifacts and source digests. This is your project’s report. It
+doesn’t add a new law to the reviewed library contracts.
+
+### Run the checked decision in parallel
+
+Save this as `main.ml`.
+
+```ocaml
+let () =
+  let requests = [: ("Ada", true, true); ("Ben", false, false);
+                   ("Cleo", true, false); ("Dana", true, false) :] in
+  let names = Aurox.Ordered.filter_map ~jobs:2 ~grain:2 ~limit:1
+      (fun (name, granted, expired) ->
+         if Decision.keep granted expired then Some name else None)
+      requests in
+  List.iter print_endline names
+```
+
+The array between `[:` and `:]` is immutable. The callback returns
+one name or none. Two workers can process two rows each. The library
+takes the first result in input order. Link the object produced by
+the successful check.
+
+```sh
+(
+  set -eu
+  cd "$demo"
+  ocamlfind ocamlopt -package aurox -linkpkg -I checked \
+    checked/decision.cmx main.ml -o first
+  ./first
+)
+```
+
+You should see `Cleo`. AnTT proved the decision. The library supplies
+the order guarantee. You still have to read the few lines of
+`main.ml` that connect them. For instance, silently swapping the two
+arguments at the call site could invalidate the application while
+the theorem about `keep` remained true.
+
+### Make a mistake on purpose
+
+Edit the last case of `decision.ml` to return `true`. Leave the
+specification alone and choose a fresh output directory.
+
+```sh
+vox prove "$demo" --out "$demo/expired" -j 4
+```
+
+Find `agrees true true` in the reported model. That is the precise
+case that stopped reducing. Restore the decision and change the
+right side of the equality in `Law.antt` to `true`. Try again with
+`--out "$demo/claim"`. This time the four generated cases still
+work. Your proof of the extra law fails. A failed check leaves you
+the model and diagnostic when available. It publishes no result or
+linkable object and preserves your last successful directory.
+
+The [complete example](examples/first/) and `make vox-first JOBS=4`
+exercise these steps with the installed command, including the two
+independent mistakes and a swapped input.
 
 ## Ten squares
 
@@ -505,7 +748,7 @@ The same review and kernel checks apply. A kernel can tell you that
 the proof establishes the statement. It takes a reviewer to notice
 that the statement promises less than a caller needs.
 
-### Bring the tools together
+### Add the Lean comparison
 
 The root project checks Lean as well as AnTT. Install the
 [Lean toolchain manager](https://github.com/leanprover/elan) and
@@ -522,59 +765,11 @@ This edition pins Lean 4.37.0. The final command checks the partition
 laws alone. The Vox replay later adds the connection to the compiled
 arithmetic.
 
-AnTT lives in [Rattle](https://github.com/anthropics/rattle). Vox uses
-its proof assistant and standalone checker. Keep a Git clone of that
-repository on the machine driving Vox. If you already have a clone,
-point `RATTLE` at it and check that it has the revision below. You
-can leave its current branch alone.
-
-```sh
-export RATTLE="$HOME/src/rattle"
-rev=3237c1496bb7566637d2bacf51c67d8c984d4e56
-# Only if this directory does not yet exist
-test -d "$RATTLE" || git clone \
-  https://github.com/anthropics/rattle.git "$RATTLE"
-git -C "$RATTLE" rev-parse --verify "$rev^{commit}"
-```
-
-The launcher archives the standard library directly from that commit.
-It needs executables called `antt` and `antt-core` on x86-64 Linux.
-You can reuse existing builds. If the binaries are missing, use a
-clean checkout of the specified revision on Linux with the Rust
-toolchain named by the upstream project.
-
-```sh
-(
-  set -eu
-  cd "$RATTLE/antt"
-  test "$(git rev-parse HEAD)" = "$rev"
-  cargo build --locked --release -p antt -p antt-core
-)
-```
-
-### Choose a Linux host
-
-For a local Linux build at the default paths, run
-
-```sh
-export ANTT="$RATTLE/antt/target/release/antt"
-export ANTT_CORE="$RATTLE/antt/target/release/antt-core"
-```
-
-On a Mac, use a running Linux container instead. Set the following
-values to match your container and the two paths **inside** it.
-Keep the host path in `RATTLE`.
-
-```sh
-export ANTT_CONTAINER=my-linux-container
-export ANTT=/opt/antt/bin/antt
-export ANTT_CORE=/opt/antt/bin/antt-core
-```
-
-A compiler bootstrap is unnecessary. The build sends the generated
-module and archived library over standard input. Each proof run gets
-a private directory. If one binary is already available, build only
-the missing package. Check paths first when a tool fails to start.
+Use the AnTT settings from *Getting started from a blank directory*.
+For a full checkout, the Lean comparisons are `count_ok`, `range_ok`
+and `partition`. They check the number and endpoints of chunks and
+how the chunks cover an input. The library, application and command
+line programs link no proof assistant.
 
 ### Check, then inspect
 

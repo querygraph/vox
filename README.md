@@ -53,6 +53,14 @@ newline appears once, `o` twice and `z` once.
 7a	1
 ```
 
+## Your first proof
+
+[Start with an empty directory](GUIDE.md#getting-started-from-a-blank-directory).
+Write the admission rule in OxCaml. Express what counts as an
+invitation in AnTT, then use `vox prove` to check all four cases
+and a law of your own. Link the checked decision into a parallel
+program. The [worked example](examples/first/) needs no Lean.
+
 ## An immutable array
 
 ```ocaml

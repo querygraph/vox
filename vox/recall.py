@@ -157,6 +157,12 @@ def check_rejections(results):
         raise ValueError("unexpected recall rejection")
 
 
+def check_probe(summary):
+    if summary != ("512 policy cases, 2048 controls, 18432 ordered prefixes. "
+                   "Limit one returns B with or without A."):
+        raise ValueError("incomplete recall probe")
+
+
 def check_evidence(capture):
     data = capture["recall"]
     check_imports(capture["aurox"], data["policy"], data["client"])
@@ -164,7 +170,5 @@ def check_evidence(capture):
     if (pin != json.loads((TYPESEC / "policy.json").read_bytes())
             or pin["sha256"] != capture["inputs"][str(VERIFIED.source)]):
         raise ValueError("unreviewed TypeSec source")
-    if capture["recallProbe"] != ("512 policy cases, 2048 controls, 18432 ordered prefixes. "
-                                  "Limit one returns B with or without A."):
-        raise ValueError("incomplete recall probe")
+    check_probe(capture["recallProbe"])
     check_rejections(capture["tests"]["recall"])

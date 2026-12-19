@@ -93,9 +93,18 @@ def antt_statements(output):
 
 
 def audit_antt(output, claims, negatives):
+    statements, closure = checked_claims(output, claims, negatives)
+    return exact("antt", claims, statements), closure
+
+
+def checked_claims(output, claims, negatives):
+    """Audit execution and trust summaries. The caller owns the statement policy."""
     _, marker, rest = output.partition("----- Vox kernel replay -----\n")
-    if not marker or "warning:" in output:
-        raise ValueError("missing or suspect AnTT replay")
+    if not marker:
+        raise ValueError("missing AnTT replay")
+    for line in output.splitlines():
+        if "warning:" in line:
+            raise ValueError("AnTT warning during replay. " + line)
     for name in ["hole", "axiom", *negatives]:
         if output.splitlines().count("rejected " + name) != 1:
             raise ValueError("missing AnTT rejection for " + name)
@@ -103,10 +112,15 @@ def audit_antt(output, claims, negatives):
                 for kernel in ("new", "proved")]
     if re.findall(r"^refused .+$", output, re.M) != required:
         raise ValueError("missing or unexpected independent kernel rejection")
-    return audit_kernels(rest, claims)
+    return checked_types(rest, claims)
 
 
 def audit_kernels(rest, claims):
+    statements, closure = checked_types(rest, claims)
+    return exact("antt", claims, statements), closure
+
+
+def checked_types(rest, claims):
     """Check a double replay, including every transitive trust summary."""
     if re.findall(r"^kernel: (\w+)$", rest, re.M) != ["new", "proved"]:
         raise ValueError("missing AnTT kernel")
@@ -116,4 +130,6 @@ def audit_kernels(rest, claims):
             or rest.count("not checked: 0 files with statements alone, 0 second files") != 2):
         raise ValueError("unexpected AnTT trust report")
     statements, closure = antt_statements(rest)
-    return exact("antt", claims, statements), closure
+    if set(statements) != set(claims):
+        raise ValueError("incomplete kernel statement report")
+    return statements, closure

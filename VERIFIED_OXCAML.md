@@ -955,3 +955,19 @@ the prover. Keep the native implementation and policy file unchanged.
 - [ ] Repeat the full and standalone checks on macOS and Linux.
   Measure the cost of the extra proof and explain exactly which
   parts of the translator, compiler and runtime remain trusted.
+
+### A first proof outside the checkout
+
+- [x] Start from an empty directory. Use the installed command to
+  check a [two-input decision](examples/first/decision.ml), an
+  independent rule and a user law. Link the exact native object that
+  produced the checked annotation. Run without calling Lean. Reject
+  a swapped input, wrong answer and false law in `make vox-first`.
+- [ ] Share a specification with Vermod. Check its three Rattle
+  contracts and the equivalent law over the typed OxCaml policy in
+  AnTT. Exercise both languages on all 52 rows. Change a Rattle
+  result and a search argument independently and reject both.
+- [ ] Use the pair in the TypeSec memory example. Compare a direct
+  redacted lookup with a content search that suppresses the same
+  record. Check both paths against the released library and publish
+  all three manuals.

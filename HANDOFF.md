@@ -1,6 +1,24 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · V7 · Interpret typed arguments and clauses
+## Resume · 2026-12-19 · V7 · An installed first proof
+
+The installed command passed v7-first-installed.log. It printed Cleo,
+rejected the reversed pair with V201 and caught both the incorrect
+decision and the user law with V302. No Lean process was allowed.
+v7-first-guide.log checked the clients and excerpts. The initial
+external Vermod example passed 82 claims in v7-vm-proof2.log. A
+parameter name first collided with an AnTT constructor. The corrected
+shared specification also passed its Rattle contracts, theorem and
+typing checks in the Linux test container, vm/memory.log. Both use
+the existing 3237c14 tools. No compiler bootstrap.
+
+The V6 and V7 paired measurements are running on the Linux test
+machine in /home/vox/cost.7QDv6er6/proof.log. The new separate benchmark
+script, still under review, is outside the release inputs. Next
+repeat the external check using Vermod, then run the cross-platform
+release and standalone gates.
+
+## Checkpoint · 2026-12-19 · V7 · Interpret typed arguments and clauses
 
 In _build/verified_oxcaml, v7-recall.log passed 81 claims and
 v7-all2.log passed 111 AnTT and three Lean claims on macOS.

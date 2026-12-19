@@ -5,6 +5,11 @@ import subprocess
 
 
 def check_programs(guide):
+    for name in ("decision.ml", "Spec.antt", "Law.antt", "main.ml"):
+        path = Path("examples/first") / name
+        language = "ocaml" if path.suffix == ".ml" else "antt"
+        if guide.count(f"```{language}\n" + path.read_text() + "```") != 1:
+            raise ValueError(f"Use the complete {path} once in GUIDE.md")
     for name in ("squares", "errors", "bins", "prefix"):
         path = Path("examples/vox") / f"{name}.ml"
         if guide.count("```ocaml\n" + path.read_text() + "```") != 1:
@@ -74,7 +79,7 @@ def main():
     out = Path("docs/book/build/vox.md")
     out.parent.mkdir(exist_ok=True, parents=True)
     out.write_text("\n\n".join(sections) + "\n")
-    print(f"Checked the four clients, TypeSec search and source links in {out}")
+    print(f"Checked the first proof, four clients, TypeSec search and source links in {out}")
 
 
 if __name__ == "__main__":

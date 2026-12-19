@@ -10,10 +10,11 @@ Aurox names its ecosystem and its aurochs avatar.
 **Active milestone · [V7, A policy decision as data](VERIFIED_OXCAML.md#v7--a-policy-decision-as-data).**
 AnTT now interprets the projections and patterns in `Recall.decide`.
 Both kernels passed the 81 recall claims and rejected four changed
-decisions for the intended reasons. Finish the two-host measurements
-and replay. For 0.3.0, show a first handwritten proof in the Guide
-and connect a running TypeSec demo through Vermod’s Rattle and Vox
-pair. Keep the existing Lean path available for comparison.
+decisions for the intended reasons. The [first project](examples/first/)
+also checks a handwritten law with the installed command. Finish
+the two-host measurements and replay. For 0.3.0, connect a running
+TypeSec demo through Vermod’s Rattle and Vox pair. Keep the
+existing Lean path available for comparison.
 Run `vox` as shown in the [quick start](README.md#try-it).
 The library remains `aurox`.
 
