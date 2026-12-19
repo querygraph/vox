@@ -1,8 +1,9 @@
 # AnTT alongside LeanOx
 
 Review of [anthropics/rattle at 3237c149][release] against LeanOx
-`6de387a`, 2026-12-18. This is a proposal. The [Lean compatibility
-goal](GOAL.md) and build are unchanged.
+`6de387a`, 2026-12-18. This review informed the
+[Verified OxCaml plan](VERIFIED_OXCAML.md). The plan retains Lean
+compatibility and compares the two provers at V1.
 
 **Try AnTT for checking pure OxCaml functions that we already ship.**
 Keep Lean as the authority for Lean declarations, Mathlib and

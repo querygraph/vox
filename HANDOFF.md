@@ -1,5 +1,21 @@
 # LeanOx development handoff
 
+## Resume · 2026-12-18 · Verified OxCaml V0
+
+[VERIFIED_OXCAML.md](VERIFIED_OXCAML.md) is now the build plan. This
+documentation checkpoint follows `6d43ef6` on `native-frontend`. The
+baseline in [Start here today](VERIFIED_OXCAML.md#start-here-today)
+passed with stock Lean 4.37.0 and OxCaml 5.4.0+ox. The temporary build
+produced `parallel.cmt` and printed
+`bits=63 chunks=1 range=[0,2) changed=-1`. No retained experiments,
+live jobs or logs from this check. No AnTT run or implementation proof.
+
+Next rerun that block, then implement V0's `make vox-capture` under
+`verified_oxcaml/` against the actual release build. This target does
+not exist yet. Leave the shared LeanOx modules and Vermod pin alone.
+Native frontend work remains paused at the `keepDataGoal` differential
+described below. The previous test results and log locations still apply.
+
 ## Resume · 2026-12-18 · AnTT review
 
 [ANTT.md](ANTT.md) reviews anthropics/rattle at `3237c149` against

@@ -1,0 +1,478 @@
+# Verified OxCaml
+
+**Make OxCaml the fastest and most beautiful language in which to write
+verified parallel software.**
+
+Design and build plan · 2026-12-18 · [Active goal](GOAL.md) ·
+[Research behind the choice of provers](ANTT.md)
+
+Write the algorithm once, in ordinary OxCaml. State what clients can rely
+on at the module boundary. Prove why the implementation meets that
+contract for every allowed input and schedule. Ship the same native code
+that we measured.
+
+Our first customer is LeanOx. The first function is
+[`Parallel.chunks`](lib/parallel.ml#L14). The first parallel result is
+`Parallel.init` with the observable behavior of a sequential array
+initializer. The first application is a parallel reader that reports the
+same data or the same first error as a sequential reader. Each step must
+remove a real assumption from the previous one.
+
+| Milestone | The question that decides whether to continue |
+| --- | --- |
+| V0 · Capture | Can we identify exactly which code we are checking? |
+| V1 · Arithmetic | Can we detect an unsafe rewrite while proving the shipped formulas? |
+| V2 · Parallelism | Can a client use a sequential specification under every allowed schedule? |
+| V3 · Application | Does the specification survive real buffer reuse, exceptions and overlapping batches? |
+| V4 · Release | Can someone outside LeanOx verify a fast program without knowing our scheduler? |
+
+Run the [baseline](#start-here-today), then work down the
+[implementation checklist](#build-order).
+
+## What using it should feel like
+
+A library author writes a normal signature and an implementation. Alongside
+the signature lives a small contract that names the public operation,
+the mathematical observation and the allowed effects. Dune checks the
+implementation against it. A caller uses the contract without opening
+the implementation. A proof author can inspect the exact proposition
+and use a prover directly when automation stops.
+
+Consider a caller that wants to decode independent records.
+
+```ocaml
+let decode_batch ~jobs ~grain records =
+  Parallel.init ~jobs ~grain (Iarray.length records)
+    (fun i -> decode (Iarray.get records i))
+```
+
+The caller should prove once that `decode` reads frozen input, uses
+private scratch space and returns a value or a specified error. The
+library should discharge all reasoning about workers, chunks, coverage,
+ordering and publication. A change from static partitions to dynamic
+claims should require **zero changes to the caller's proof** if the
+contract still holds.
+
+An overflow diagnostic should give the author a case they can run.
+
+```text
+Parallel.chunks   cannot establish that n + grain fits in int
+  n = 2   grain = 4611686018427387903   target int_size = 63
+  required before division, on the branch n > 0
+  replay with the recorded input and target
+```
+
+Only print a counterexample after evaluating it against the failed
+obligation. Otherwise show the remaining goal, relevant hypotheses and
+source span. Distinguish a bad program, an incomplete proof, unsupported
+syntax, exhausted resources and a broken tool.
+
+## Start here today
+
+From the repository root, run this baseline on the development switch.
+It checks the mathematical model with stock Lean, compiles the actual
+OxCaml source with typed annotations, and exercises the boundary where
+a plausible rewrite overflows. It leaves the working tree untouched.
+
+```sh
+set -eu
+export PATH="$HOME/.elan/bin:$PATH" LEANOX_CACHE=off
+lean --version
+lean proofs/Scheduler.lean
+python3 - <<'PY'
+from pathlib import Path
+from shutil import copyfile
+from subprocess import run
+from tempfile import TemporaryDirectory
+
+with TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    copyfile("lib/parallel.ml", root / "parallel.ml")
+    (root / "probe.ml").write_text(r"""
+let () =
+  let g = max_int and n = 2 in
+  let count = Parallel.chunks ~grain:g n in
+  let #(lo, hi) = Parallel.range ~grain:g n 0 in
+  let changed = (n + g - 1) / g in
+  Printf.printf "bits=%d chunks=%d range=[%d,%d) changed=%d\n"
+    Sys.int_size count lo hi changed;
+  if (count, lo, hi, changed) <> (1, 0, 2, -1) then failwith "boundary";
+  if Parallel.chunks ~grain:g 0 <> 0 then failwith "empty";
+  let #(a, b) = Parallel.range ~grain:4 10 2 in
+  if (a, b) <> (8, 10) then failwith "tail"
+""")
+    run(["opam", "exec", "--switch=5.4.0+ox", "--", "ocamlopt",
+         "-bin-annot", "parallel.ml", "probe.ml", "-o", "probe"],
+        cwd=root, check=True)
+    if not (root / "parallel.cmt").is_file():
+        raise SystemExit("missing typed tree")
+    run(["./probe"], cwd=root, check=True)
+PY
+```
+
+Our 64-bit target prints `bits=63 chunks=1 range=[0,2) changed=-1`.
+The probe demonstrates the difference between two formulas that agree
+over natural numbers. [Existing comparisons](test/compiled_test.ml#L561)
+exercise many more inputs. Neither test proves the implementation.
+Once the first regression target exists, replace the inline probe with
+that command and keep one copy of the test.
+
+## Architecture
+
+### One program, two consumers
+
+```text
+.ml + .mli + dependencies + target + flags
+                    |
+         pinned OxCaml compiler
+                    |
+           typed implementation
+              /            \
+   native compilation       read selected definitions from .cmt
+              |                         |
+      object + interface       typed program + source map
+              |                         |
+              |             semantics + reviewed contract
+              |                         |
+              |               proof construction and replay
+              |                         |
+              +------ build record -----+
+```
+
+Use the typed implementation from the **same build** as the object.
+The temporary build above is only for discovery. For a release, capture
+the compiler invocation, post-preprocessing inputs, imported interfaces,
+target constants and object together in an isolated build. Reject a
+missing, partial, mismatched or stale typed tree. A file digest identifies
+bytes. It cannot establish a semantic relationship between two files.
+
+Keep the verifier in a new, opt-in `verified_oxcaml/` directory. Organize
+it around these interfaces, adding each when its first client lands.
+
+| Component | Owns | Must refuse |
+| --- | --- | --- |
+| `Frontend` | Compiler-version-specific typed nodes, resolved paths, layouts, modes and locations | Unknown descriptors, ambiguous primitives, implicit coercions it cannot explain |
+| `Program` | Small typed expression language, binders by identity, target profile, deterministic encoding | Ill-scoped or ill-typed expressions, unsupported operations |
+| `Contract` | Reviewed statement, preconditions, observations, effects, allowed assumptions, required exports | Missing exports, weakened obligations, unapproved assumptions |
+| `Proof` | Semantics, reusable lemmas, generated obligations, proof terms and fresh replay | Holes, unchecked admissions, missing conclusions |
+| `Evidence` | Build identity, exact checked statement, dependencies, diagnostics and verdict | Stale inputs, partial results, policy mismatch |
+
+Use one typed program representation and one source map across backends.
+Keep the logical rules inside each prover. A common verdict type is
+useful. A common theory of definitional equality would be a liability.
+
+At first, emit the program **as data** and prove a theorem about its
+evaluation. The prover must see the actual operations, branches and
+constants. An optimizer in the translator must never simplify away an
+operation whose safety is in question. As obligations grow, add a
+verification-condition generator with a proved implication from its
+conditions to the evaluation theorem. Until then, keep direct evaluation
+as the reference.
+
+### A contract follows a module
+
+Begin with a sidecar keyed by compilation unit and binding. Avoid new
+syntax until several real clients agree on what belongs in the interface.
+The following is the proposed human-readable contract, in mathematical
+notation. It is also the review checklist for the first theorem.
+
+```text
+target    M = max_int, A = Sys.max_array_length, 0 < A ≤ M
+inputs    0 ≤ n ≤ A, 1 ≤ g ≤ M
+count     C = ceil(n / g) over mathematical naturals
+
+chunks(g, n)
+  returns C with no exception or overflowing intermediate
+
+range(g, n, k)  requires 0 ≤ k < C
+  returns [k*g, min(n, (k+1)*g)) with no exception or overflow
+  establishes 0 ≤ first < stop ≤ n
+```
+
+The expression `(k+1)*g` belongs to the specification. Evaluating it
+as a machine integer could overflow. The code instead computes
+`start + min g (n - start)`. Prove `k*g < n` from the mathematical count,
+then `0 < n - start`, then `start + width ≤ n`. For nonempty input the
+count uses `1 + (n-1)/g ≤ n`. For empty input, no division or subtraction
+is needed. Prove that each live index belongs to exactly one interval
+using quotient and remainder. Exercise the zero, full and short final
+chunks separately.
+
+Model signed integers with mathematical values and a representability
+obligation **at each executed operation**. For this fragment prove
+nonnegative operands, positive divisors and ordered subtraction. Bind the
+target's integer width and array limit explicitly. A failed bound means
+we cannot claim overflow freedom, even when wrapping would give the
+expected final value. Add a separate semantics later for intentional
+modular arithmetic.
+
+The first reader needs parameters, local bindings, literals, comparisons,
+guard sequencing, short-circuit disjunction, conditionals, integer
+arithmetic, integer `min`, the array limit, `invalid_arg` and an unboxed
+pair. Check resolved primitive identities and types. Include the guard
+and prove its exceptional arm unreachable for valid inputs. Reject a
+shadowed operator or a call to an unknown external. For unspecified
+argument order, require pure total operands until all permitted orders
+can be modeled.
+
+### Provers and trust
+
+Use [AnTT](ANTT.md) first for the experiment. Run the same small program
+through Lean as a control and reuse [Scheduler.lean](proofs/Scheduler.lean)
+there. Lean remains the authority for Lean declarations, Mathlib and
+[Vermod](VERIFIED-MODULES.md). Its existing direction is from a proved
+Lean definition to generated host code. Here the input is an existing
+OxCaml implementation.
+
+- Pin [Rattle 3237c149](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56).
+  On x86-64 Linux build AnTT with overflow checks. Use a fixed source
+  snapshot, fresh private cache, no interfaces, holes, user axioms or
+  native extensions. Replay with both kernels and inspect the statement
+  closure using [`antt-core`](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt/docs/core-checker.md).
+  Keep AnTT experimental given its [known limitations](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt/docs/overview.md).
+- On the Lean path, replay with the pinned stock kernel, record actual
+  transitive axioms and enforce the allowlist. The existing scheduler
+  [request](vermod/requests/Scheduler.json) allows `propext` and
+  `Quot.sound`. Give new claims an explicit policy. Never enable IR
+  during checking or supply logical fallback bodies for runtime externs.
+- Require the exact reviewed proposition applied to the captured program
+  and target. A theorem with the right name, a reference to the function,
+  or a theorem about a second implementation is insufficient. Check
+  precondition satisfiability with witnesses. Review the definition
+  closure when it changes. Cross-prover agreement is differential evidence.
+
+**The initial claim ends at the extracted program.** We trust the
+compiler's typed tree, its reader, the correspondence of the formal
+semantics to OxCaml, the build recorder, prover dependencies and the
+target platform. Native code generation, runtime, GC and hardware remain
+outside the proof. Publish these assumptions beside each result. A proof
+about two functions cannot label an entire library verified.
+
+### From arithmetic to many domains
+
+Give a worker temporary exclusive permission to write one interval.
+The permission is proof data. The implementation still passes two
+integers. Frozen inputs can be shared, mutable scratch belongs to a
+worker, and the coordinator can read the result only after completion.
+Use OxCaml mode and layout information wherever the typed tree supports
+it. Every additional claim about aliasing or effects needs evidence.
+
+| Step in [`Parallel.init`](lib/parallel.ml#L79) | Invariant to establish |
+| --- | --- |
+| Allocate | Slots start unclaimed. No writable alias escapes. |
+| Claim | An atomic increment grants each live chunk at most once. Include the final unsuccessful increment of every worker in the overflow bound. |
+| Fill | Each slot changes once to a value or a recorded exception. Writes are disjoint. A callback cannot access another worker's mutable state. |
+| Complete | Every live chunk has finished before publication. Establish visibility separately for domain joins and for the reused pool's mutex and condition protocol. |
+| Gather | Read in index order. Return the sequential values or raise the exception at the least failing index. |
+
+For the initial parallel theorem assume successful resource acquisition,
+a correctly modeled atomic increment and join, terminating callbacks
+with deterministic outcomes, and no observable effects beyond their
+results. Exclude exception backtraces and allocation identity from the
+observation. Parallel evaluation may run callbacks after a lower index
+fails. A callback that writes a log would distinguish the two runs.
+
+Start with a fresh set of domains and the sequential fast path. Model
+`count ≤ chunks ≤ n` and prove the cursor can reach `chunks + count`
+without wrapping on the target, or require a checked alternative. Account
+for `n = 0`. Prove safety for every allowed interleaving. State progress
+separately under explicit scheduling assumptions. Extend to pooled workers
+only after proving the handoff between batches. The locality-aware
+`init_near_indexed` has different arithmetic and a different protocol.
+It needs a separate proof.
+
+### Keep checking parallel too
+
+The unit of work is a declaration or a mutually dependent group. Freeze
+inputs, schedule ready obligations across a single domain budget, keep
+scratch state private and emit diagnostics in source order. Avoid nested
+pools that multiply worker counts. Initially invalidate the entire
+dependent closure. Narrow invalidation only after differential tests
+show that fresh and incremental checks agree, including failed lookups,
+inlining, changed assumptions and memo hits.
+
+Each build records source and object hashes, tool revisions, imported
+interfaces, contracts, target, program, statements, assumptions and
+outcomes. Publish atomically after all required checks succeed. Preserve
+the last good result under its old identity. Never let a failed edit
+inherit it. Warm results help the editor. Release evidence comes from a
+clean replay.
+
+## What the public proof says
+
+For valid inputs and successful resource acquisition, let `outcome(i)`
+be the value or specified exception produced by the callback on index `i`.
+The caller supplies a proof that this outcome depends only on the index
+and the frozen input. The parallel library proves the following contract
+for each allowed execution that completes.
+
+1. If every outcome is a value, the returned immutable array has length
+   `n` and entry `i` is that value. This includes the empty array.
+2. Otherwise the call raises the exception of the least failing index.
+   No partially filled array is observable.
+3. On either exit, all permissions borrowed from the caller have been
+   returned. No worker retains access to the output or caller scratch.
+
+These are separate obligations. Getting the answer right once would
+miss a worker that keeps writing after the caller has recycled a buffer.
+For a stateful client, extend the callback contract with a family of
+pairwise disjoint regions and prove a postcondition for each region.
+Preserve the pure contract as a special case.
+
+## Build order
+
+The baseline above runs today. The targets below are **deliverables to
+implement** in order. Each target runs from the repository root, returns
+nonzero on an unexpected outcome and retains machine-readable results
+under `_build/verified_oxcaml/`. Each checkpoint includes tests, a commit,
+a handoff entry and updated status here. Keep the ordinary LeanOx build
+independent of AnTT.
+
+### V0 · Capture the real program
+
+- [ ] **First commit.** Add `verified_oxcaml/dune`, a small typed-tree
+  inspector and `make vox-capture`. Depend on the release build of
+  `leanox_core` and its actual `Parallel` annotations. Find the two named
+  definitions by binding identity. Print the node forms, resolved names,
+  source spans and result layouts. Record the compiler revision and
+  invocation. Check that the captured bindings belong to the intended
+  compilation unit. Produce no proof verdict yet.
+- [ ] Move the baseline probe into a test linked to `Leanox_core.Parallel`.
+  Save the unchanged result and the negative example. Add a fixture with
+  a locally rebound `min` and require a precise rejection. Edit a literal,
+  rebuild and require the program identity to change. Supply an older
+  annotation and require refusal.
+- [ ] Before expanding the reader, inventory unsupported nodes and measure
+  clean capture and one-function rebuild time, bytes read and peak memory.
+  If the build cannot pair annotations and objects reliably, fix build
+  capture before writing proofs.
+
+### V1 · Check one implementation twice
+
+- [ ] `make vox-model` encodes just the V0 fragment. Decode it independently
+  in tests. Compare evaluation with compiled calls over small exhaustive
+  domains, boundary values through `Sys.max_array_length`, very large
+  grains and first, middle and last valid chunks. Never allocate an array
+  proportional to a boundary value.
+- [ ] `make vox-antt` proves the count and interval contracts over that
+  encoding on Linux. First check a tiny closed theorem and a deliberate
+  type error to distinguish setup failures from rejected proofs. Archive
+  both kernels' verdicts and the printed statement closure.
+- [ ] `make vox-lean` proves the same obligations in Lean and connects
+  the results to `Leanox.chunks`, `Leanox.bounds`, `covered`, `owner` and
+  `disjoint`. Record which assumptions each result requires.
+- [ ] `make vox-compare` runs the mutation suite below and compares proof
+  size, manual interventions, clean replay and edit latency. Record the
+  choice of prover. Keep AnTT if it materially simplifies client proofs or
+  improves measured iteration time without weakening the accepted claim.
+  If its reliability or maintenance cost dominates, continue with Lean.
+  Remove duplicate experimental infrastructure after the comparison.
+
+| Deliberate change | What the test must observe |
+| --- | --- |
+| Replace ceiling division with `(n + g - 1) / g` | Failed intermediate bound with a reproducible witness |
+| Shorten the last interval by one | Endpoint mismatch, including a single-element tail |
+| Delete the zero case | Failure of arithmetic safety or count equality at zero |
+| Replace the conclusion with `True`, or exclude the failing input | Contract mismatch before accepting any proof |
+| Reuse yesterday's proof after a body, target or import change | Identity mismatch or fresh recheck |
+| Add an axiom, hole or an unsupported external | Explicit policy or extraction failure |
+| Interrupt a check or exhaust a limit | Inconclusive result and no publication |
+
+A negative run passes only for the intended reason. In particular a
+syntax error cannot count as detecting overflow. V1 is complete when a
+clean checkout can reproduce the positive and negative evidence without
+a hand-maintained transcription of either function.
+
+### V2 · Verify a parallel library boundary
+
+- [ ] `make vox-slots` extends the model with arrays, restricted loops,
+  private state, permissions and exceptions. Prove a sequential fill and
+  gather, including freeze after the last write. Reject a duplicate write,
+  an uninitialized slot and an escaping writable alias.
+- [ ] `make vox-init` adds atomic claims, fork and join. Specify the
+  permitted callback footprint and prove the fresh-domain implementation
+  satisfies the public contract. Test arbitrary claim orders, repeated
+  failures at different indices, zero work, more workers than chunks and
+  a worker delayed across completion. Reject early publication and a
+  callback that mutates shared state. Schedule exploration complements
+  the proof over arbitrary interleavings.
+- [ ] `make vox-pool` verifies the actual dispatch contract, including
+  synchronization, failure cleanup, worker reuse and shutdown. Require a
+  proof from each custom dispatcher. A function with the right ML type
+  could skip every worker. Check that a previous batch cannot write after
+  the next starts. Demonstrate that the original pure caller proof still
+  checks unchanged.
+
+### V3 · Verify a useful application
+
+- [ ] `make vox-reader` targets [Record_stream.iter](lib/record_stream.ml).
+  Start with the string source, a specified record decoder and a sequential
+  trace of emitted line numbers, values and errors. Give each block its
+  own scratch and output permissions. Prove that the two alternating
+  batches never reuse live storage and that draining and worker completion
+  precede reuse, including after failure. Model the custom pool's flush
+  of the previous batch even when this prevents the coordinator from
+  taking part in the next batch. Specify this failure separately from a
+  failure inside a callback.
+- [ ] Specify error priority explicitly. Test an earlier consumer failure
+  against a later malformed record both within and across batches. Extend
+  [reader_test.ml](test/reader_test.ml) with boundary splits, oversized
+  records, a short last batch and the inline single-worker path. If the
+  current ordering disagrees with the sequential contract, preserve the
+  counterexample and repair the implementation before claiming equivalence.
+  List the decoder and I/O assumptions until they have separate proofs.
+
+### V4 · Make it a language people choose
+
+- [ ] Package a Dune integration and editor diagnostics. Prove a second
+  application outside LeanOx, a parallel histogram with private mutable
+  bins and a checked reduction. Its proof must reuse the library contract
+  without depending on scheduler internals.
+- [ ] Add modular proofs over signatures and functors. Demonstrate two
+  implementations of one signature with unchanged client proofs. Support
+  more language features in the order real client failures demand.
+- [ ] Deliver `make vox-check` for clean replay and all negative cases,
+  and `make vox-bench JOBS=8` for paired measurements. Publish a
+  replayable release, benchmark sources, raw samples,
+  counterexamples, unsupported constructs and the remaining trusted base.
+  Prioritize shrinking the typed-tree translation boundary before claiming
+  anything about machine code. An independent OxCaml AnTT kernel is a
+  separate project, justified only by measured demand.
+
+## How we decide whether we are winning
+
+**Fastest.** Measure the program, the proof build and the edit loop
+separately. The runtime control is the same OxCaml code compiled with
+verification disabled. Compare object code and allocations. Verification
+should add no runtime operations. If a proof motivates a different
+algorithm, compare against the previous fastest version too.
+
+Use scheduler workloads with uniform and skewed costs, the reader on a
+fixed export and the histogram on uniform and highly concentrated keys.
+Check answers and errors before timing. Compare complete applications
+with competitive parallel implementations in other languages on the
+same machine, input bytes and resource budget. Include Rattle where it
+can express the workload. Report the guarantees each implementation
+actually has. Claim a speed lead only for the measured workloads.
+
+Run one, eight and the largest practical domain count. Record actual
+parallelism, hardware, revisions, flags and input hashes. Warm up, then
+alternate order for at least six paired rounds. Report minimum, median,
+paired time and instruction ratios, allocations and peak RSS. Investigate
+noise before accepting a regression or a win. Use [tools/ab.sh](tools/ab.sh)
+for Lean checker comparisons and its pairing method for new workloads.
+For proof builds also report cold replay, no-op rebuild, private-body edit,
+interface edit and the number of obligations invalidated.
+
+**Most beautiful.** Ask a new contributor to read the contract, explain
+the guarantee, diagnose the overflow and replace a scheduler without
+editing a client proof. Count duplicated definitions, handwritten proof
+and annotation lines, explicit assumptions, edits outside the changed
+module and time to the first useful error. Keep the examples with every
+release. A shorter proof bought by hiding an assumption fails review.
+
+**First release bar.** One command from a clean checkout checks the
+implementation, contracts, clients and negative cases. One and many
+domains agree on outputs and diagnostics. An independent reviewer can
+replay the evidence and name the remaining assumptions. A user ships
+ordinary OxCaml objects without a prover in the runtime.

@@ -1,5 +1,10 @@
 # Implementation notes
 
+[Verified OxCaml](VERIFIED_OXCAML.md) describes the planned verifier
+for the OxCaml implementation, starting with the range arithmetic in
+[`Parallel`](lib/parallel.ml). The [current scheduler proof](proofs/Scheduler.lean)
+covers its mathematical model. The implementation below is unchanged.
+
 The design follows slean's separate term store, checker, build scheduling and reference oracle. Leanox uses the mathematical content of the export as its interchange format. It currently has no Lean C ABI.
 
 | slean area | Leanox implementation | Status |

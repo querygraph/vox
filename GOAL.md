@@ -1,8 +1,25 @@
 # The active goal
 
-Implement the whole of Lean in OxCaml as LeanOx, with the most beautiful,
-DRY, parallel-native architecture: as fast as slean on one thread or close
-to it, and faster than slean on many threads.
+**Make OxCaml the fastest and most beautiful language in which to write
+verified parallel software.**
+
+[VERIFIED_OXCAML.md](VERIFIED_OXCAML.md) is the design and executable
+plan. LeanOx is the first customer. Start with the actual implementation
+of `Parallel.chunks` and `Parallel.range`, then prove the parallel
+initializer and use its contract to verify the streaming reader.
+
+**Next milestone · V0.** Capture the two bindings from the release
+build's typed tree, tie them to the compiled unit and reproduce the
+overflow mutation. The [baseline](VERIFIED_OXCAML.md#start-here-today)
+passed on 2026-12-18 with OxCaml 5.4.0+ox and Lean 4.37.0. No extractor
+or proof of the OxCaml implementation exists yet. Compare AnTT and Lean
+on the same extracted program at V1.
+
+**Continuing LeanOx goal.** Implement all of Lean in OxCaml, close to
+slean on one thread and faster on many. Preserve Lean interoperability,
+the existing proof checker and the branch ownership rules below. The
+native frontend work remains paused. Keep the verifier opt-in and
+isolated from the shared LeanOx modules.
 
 This file is kept current. When the goal, the status or the next milestone
 changes, update it in the same commit.
@@ -31,7 +48,7 @@ changes, update it in the same commit.
 
 `AGENTS.md` has the working practices (measurement, checkpoints).
 
-## Native frontend strategy on this branch
+## Native frontend strategy when resumed
 
 Build the native OxCaml frontend as the primary path here. Keep Lean’s
 compiled frontend as a differential oracle. The native path must produce
@@ -40,7 +57,7 @@ Keep version-specific syntax and imported tactic availability separate
 from proof construction. Add Mathlib tactics one supported form at a
 time with successful and failing examples checked against upstream.
 
-The immediate milestone is Lean 4.37.0 compatibility across snapshots,
+The frontend milestone is Lean 4.37.0 compatibility across snapshots,
 binary modules and native replay. Then share witness construction between
 Lean’s `exists` and Mathlib’s `use`. Measure coverage again on this pin.
 The 4.37 reader passed all 2,484 headers and checked 224,592 declarations
