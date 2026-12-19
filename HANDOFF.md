@@ -1,6 +1,26 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · V7 · Bounded Ranges release candidate
+## Resume · 2026-12-19 · V7 · Vox 0.3.0 and the error after the second match
+
+The public v0.3.0 release points to 4ebed910, with four downloads.
+See _build/verified_oxcaml/v7-fetch-assets.log for the release tag
+and SHA-256 checks. Fresh public replays are running at one and
+eight jobs. Follow v7-public-macos.log (36077) and
+v7-public-linux.log (89053, Vox lab). The two candidate replays,
+source archives and proof inputs matched before publication.
+
+The post under docs/blog/vox uses the original headboard. The
+command, V104 counterexample, first law and reader fragments
+passed in v7-blog-validate.log. Stamp from this pushed revision,
+verify the delivered textpack, then check the public readers.
+
+TypeSec 2ccc102 includes the PDF and EPUB stamped 1.1.0-59b22ccb.
+All eleven dry-run crates match their registry copies. See
+ts-cargo-dry2.log and ts-cargo-hashes2.log. The original sibling
+drift remains recorded for the TypeSec-only release. Verify the
+published pair and all three First Pair books for the last V7 box.
+
+## Checkpoint · 2026-12-19 · V7 · Bounded Ranges release candidate
 
 Checkpoint 03e2720 passed the archival checks. In
 _build/verified_oxcaml, v7-inputs-post-doc.log confirms the same
