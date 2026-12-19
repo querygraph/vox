@@ -1,6 +1,20 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · V7 · Vox 0.3.0 and the error after the second match
+## Resume · 2026-12-19 · V7 · Source-stamped Vox textpack
+
+The post and original headboard at 8b12112 produced
+docs/blog/vox/dist/vox.textpack (0.3.0-8b1211) with SHA-256
+a4c76af02838932b2b5f9d857227f6a3747652158c5c535590386e313f01ac9c.
+The payload fingerprint, words, asset and Git provenance match
+the pushed sources. Confirm the same bytes from the clean handoff
+and iCloud. See v7-blog-stamp.log in _build/verified_oxcaml.
+
+The v0.3.0 download checks are in editor diagnostics on macOS
+(36077, v7-public-macos.log) and Linux (89053, v7-public-linux.log).
+Check both exits before accepting the published replay. The final
+V7 item is still the cross-project publication check.
+
+## Checkpoint · 2026-12-19 · V7 · Vox 0.3.0 and the error after the second match
 
 The public v0.3.0 release points to 4ebed910, with four downloads.
 See _build/verified_oxcaml/v7-fetch-assets.log for the release tag
