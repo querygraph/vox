@@ -1,6 +1,25 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Check TypeSec from match arms to returned IDs
+## Resume · 2026-12-19 · Reproduce the 0.2.0 archives and complete the V5 plan
+
+Base 752b9de. All 27 items through V5 complete. Both make
+vox-release JOBS=8 checks passed, Mac 421e0311 and Debian 8c51e043.
+One and eight jobs agreed on each host. The two compressed archives
+are byte identical. Package starts bb0bcafb and proofs 1d8ab492.
+Inputs 5b663431, local full evidence 15133317. The installed vox
+reports 0.2.0 outside the checkout. Private installation exercises
+the bundled CLI and checks the installed Aurox version. See logs
+v5-{mac-release,linux-release,installed-test,install,rechecked}.log
+in _build/verified_oxcaml. Both sets of receipts and all paired
+samples passed the offline checks. No pending proof failures.
+
+The 752b9de Guide preview prompted two command line breaks, a new
+imprint heading, duplicate-ID table and timing exercise. Build and
+review the complete book from this pushed revision. The full Dune
+alias passed. Session 18270 in v5-aliases.log is finishing @aurox.
+Keep private Linux vox-ox9-0nxaq3pg for final checks.
+
+## Checkpoint · 2026-12-19 · Check TypeSec from match arms to returned IDs
 
 Base 8f42302. The 0.2.0 candidate includes TypeSec decisions
 from 6ba64579, the callback and ordered prefix for inline, fresh

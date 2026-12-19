@@ -1,5 +1,35 @@
 # Measuring Vox
 
+## V5 release replay
+
+The [macOS receipt](benchmarks/0.2.0/macos-replay.json) and
+[Linux receipt](benchmarks/0.2.0/linux-replay.json) come from
+[752b9de](https://github.com/querygraph/vox/tree/752b9de8bd6b83fcc789ceb7bba0fead8812b24a).
+Each host checked the full project at one and eight jobs, then
+unpacked and checked the standalone Aurox package at eight jobs.
+In every eight-job replay seven workers made 368 calls in the
+dispatcher test. The one-job replays used no extra worker.
+
+| Check | Result on each host |
+| --- | --- |
+| Full Vox | 81 claims with both AnTT kernels and no axioms, three Lean claims under the reviewed axiom policy |
+| Standalone Aurox | 49 AnTT claims, also present in the full proof |
+| Broken proof programs | 10 in the full project, 5 in the library |
+| TypeSec | 52 typed branches, 20 rejected edits, 512 combinations, 2,048 controls and 18,432 prefix checks |
+| Native arrays, histogram, generic collector | 168 batches, 715 comparisons and 18,432 prefixes |
+
+The compressed Aurox packages matched byte for byte across hosts.
+So did the compressed proof archives. The host-specific evidence
+IDs differ. Check the portable receipt fields, proof counts, source
+fingerprint and all paired results from this release with
+`PYTHONPATH=vox:tools python3 -B benchmarks/verify_runtime.py`.
+
+To reproduce the archives from the release sources, set
+`VOX_COMPARE_RELEASE` to a directory containing the four assets
+and run `make vox-release JOBS=8`. The checker builds the package
+and proofs locally and compares the downloaded bytes with those
+outputs. See the [tool setup](vox/README.md#tools).
+
 ## V5 policy comparison
 
 [456 samples](benchmarks/recall/README.md) compare the generated

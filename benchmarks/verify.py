@@ -131,12 +131,11 @@ def linux_applications(original, root=ROOT):
     cells("linux-applications", repeat, expected, original["runs"])
 
 
-def replays():
+def replays(root, source):
     """Compare archived observations within a host and portable fields across hosts."""
-    editor_run, _ = read("editor")
     portable = []
     for host in ("macos", "linux"):
-        receipt, _ = read(host + "-replay")
+        receipt, _ = read(host + "-replay", root)
         one, many = receipt.pop("full")
         package = receipt.pop("standalone")
         if [one["jobs"], many["jobs"], package["jobs"]] != [1, 8, 8]:
@@ -146,18 +145,19 @@ def replays():
         for run in (many, package):
             if run["capacity"] < 2 or min(run["pool"][k] for k in ("workers", "calls")) < 1:
                 raise ValueError(f"{host}: no parallel replay")
-        if receipt["source"] != editor_run["sources"]["current"]:
-            raise ValueError(f"{host}: editor and release sources differ")
+        if receipt["source"] != source or receipt["version"] != root.name:
+            raise ValueError(f"{host}: wrong release inputs or version")
         portable.append(receipt)
     if portable[0] != portable[1]:
         raise ValueError("the two release receipts disagree")
     print("replays: macOS and Linux agree on the portable fields")
+    return portable[0]
 
 
 if __name__ == "__main__":
     provers()
     editor()
-    replays()
+    replays(ROOT, read("editor")[0]["sources"]["current"])
     traversal()
     mac, _ = native("macos-library", NATIVE, ["cpp"])
     linux, _ = native("linux", NATIVE, ["cpp", "rattle"])

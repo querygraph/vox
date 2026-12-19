@@ -589,8 +589,10 @@ a bundled `vox` driver and the reviewed `vox.json` contract.
 
 Copy that directory’s source files to a clean location and run
 `./vox check -j 8` there. The standalone check uses AnTT for the
-scheduler, histogram and ordered selection. It leaves out the Lean comparison and the
-streaming reader. Set the tool paths in the environment when using
+scheduler, histogram and ordered selection. Its 49 claims are a
+subset of the 81 AnTT claims at the Vox root. The root also checks
+the streaming reader and TypeSec recall and runs the independent
+Lean comparison. Set the tool paths in the environment when using
 the Dune aliases. A private checkout configuration won’t travel into
 a sandbox.
 
@@ -645,7 +647,8 @@ enough earlier rows have passed.
 Run the example from the Vox checkout. Its policy tables are included.
 
 ```sh
-opam exec --switch=5.4.0+ox -- dune exec --profile release examples/typesec/test_recall.exe
+opam exec --switch=5.4.0+ox -- dune exec --profile release \
+  examples/typesec/test_recall.exe
 make vox-recall JOBS=8
 vox explain Recall.decide
 vox explain recall_hidden
@@ -656,6 +659,20 @@ It checks 512 combinations of labels and decisions. It then compares
 18,432 searches with 2,048 searches over visible rows alone. Try
 changing the example to apply the limit before the decision. The
 three-note test catches the mistake.
+
+Now make a second copy of B. Ask for two answers. A finishes last.
+
+| Rank | Note | Finishes | Decision | Answer so far in rank order |
+| ---: | --- | --- | --- | --- |
+| 0 | A | Fourth | Suppress | Empty |
+| 1 | B | Third | Reveal | B |
+| 2 | B | First | Reveal | B, B |
+| 3 | C | Second | Reveal | B, B |
+
+The collector sees the complete array after the workers finish.
+Read the last column from top to bottom. Both occurrences of B
+survive. A set of IDs would lose one. Taking the first two workers
+to finish would give B and C.
 
 ### Follow A through the proof
 
@@ -676,8 +693,9 @@ reporting. The [disclosure rule](vox/proofs/Policy.antt) gives
 Change that one answer in an unsaved buffer.
 
 ```sh
-sed 's/false, false -> Suppress/false, false -> Redact/' examples/typesec/verified.ml |
-  vox diagnose examples/typesec/verified.ml --stdin
+policy=examples/typesec/verified.ml
+sed 's/false, false -> Suppress/false, false -> Redact/' "$policy" |
+  vox diagnose "$policy" --stdin
 ```
 
 V103 points at `Redact` and gives the two arguments. In this client,
@@ -695,6 +713,29 @@ that reranks B and C when A appears needs a different argument.
 This theorem assumes total decisions and truthful facts. It says
 nothing about the time the search took or what the notebook wrote
 to a log.
+
+### What did we pay for the answer?
+
+Run the same search twice. Keep the rows, limit and pool lifetime fixed.
+Use the tables for one run and a direct Boolean test for the other.
+
+```sh
+make vox-bench-recall JOBS=8 ROUNDS=12 VOX_RUNS=16
+```
+
+On the [development Mac](benchmarks/recall/README.md), the two
+implementations allocated the same amount at eight jobs. The big
+change came from choosing eight jobs in the first place. For
+131,072 candidates, each version allocated about three more MiB
+than at one job. We asked for only eight IDs.
+
+Look again at [the initializer](lib/parallel.ml). It keeps a slot
+for each outcome before it constructs the result array. Count a
+word for the slot and two for its outcome. On a 64-bit machine,
+that is 24 bytes per candidate. Multiply by 131,072 and you can
+account for the difference. What would we need to prove if each
+worker returned just its own first eight answers? Remember the
+later failure that still has to reach the caller.
 
 ## The boundary of a promise
 

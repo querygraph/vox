@@ -236,7 +236,9 @@ receipt beside both archives and replace `releases/latest.json`.
 
 The [Guide test](examples/vox/check.py) installs the package in a fresh
 prefix and exposes only that library and the compiler's standard library
-to each new client. The [book builder](docs/book/prepare.py) compares
+to each new client. Running `vox` from that temporary prefix exercises
+the bundled driver, checks its version against the installed library
+and reads both scheduler and recall contracts. The [book builder](docs/book/prepare.py) compares
 the complete source listings with the tested files. It binds links to
 the source revision recorded on the imprint and includes the design
 directly from `VERIFIED_OXCAML.md`.

@@ -68,6 +68,7 @@
     [Follow one byte],
     [Choose a Linux host],
     [Follow one operation],
+    [Follow A through the proof],
     [Read the trust statement],
     [V4 · Make it a language people choose],
     [The first Aurox client],
@@ -79,7 +80,7 @@
   #v(55pt)
   #block(width:100%, fill:night, inset:(x:24pt, y:28pt))[
     #set text(font:sans,fill:white)
-    #sun(14pt) #h(5pt) #text(fill:gold)[#label("VERIFIED PARALLEL ARRAYS")]
+    #sun(14pt) #h(5pt) #text(fill:gold)[#label("VERIFIED PARALLEL RECALL")]
     #v(12pt)
     #text(size:39pt,weight:"bold")[$title$]
     #v(2pt)

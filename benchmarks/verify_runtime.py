@@ -3,9 +3,11 @@ from pathlib import Path
 
 from bench import trials
 from bench.runtime import harness
-from capture import digest
+from capture import digest, fingerprint, identity, inputs
+from contracts import CONTRACTS
 from histogram import race
-from verify import cells, linux_applications, native, read
+from policy import LEAN_CLAIMS
+from verify import cells, linux_applications, native, read, replays
 
 DATA = Path(__file__).resolve().parent / "0.2.0"
 
@@ -73,3 +75,7 @@ if __name__ == "__main__":
         if mac[field] != linux[field]:
             raise ValueError(f"macOS and Linux differ on {field}")
     linux_applications(linux, DATA)
+    receipt = replays(DATA, identity(fingerprint(inputs())))
+    expected = {key: len(CONTRACTS[key].claims) for key in ("applications", "library")}
+    if receipt["claims"] != dict(expected, lean=len(LEAN_CLAIMS)):
+        raise ValueError("wrong number of claims in the release")

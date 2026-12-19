@@ -50,8 +50,16 @@ def installed(package, prefix):
     if not Path(folder).samefile(prefix / "lib/aurox"):
         raise ValueError(f"ocamlfind selected the wrong Aurox package at {folder}")
     command = prefix / "bin/vox"
-    subprocess.run([command, "--version"], check=True)
-    subprocess.run([command, "explain", "Aurox.Parallel.init"], check=True)
+    # Inside the checkout the launcher intentionally selects the local
+    # driver. Exercise the installed copy in a directory of its own.
+    release = subprocess.check_output(["ocamlfind", "query", "-format", "%v", "aurox"],
+                                      text=True).strip()
+    version = subprocess.check_output([command, "--version"], cwd=prefix, text=True).strip()
+    if version != "vox " + release:
+        raise ValueError(f"installed {version} disagrees with Aurox {release}")
+    print(version)
+    subprocess.run([command, "explain", "Aurox.Parallel.init"], cwd=prefix, check=True)
+    subprocess.run([command, "explain", "Recall.search"], cwd=prefix, check=True)
     frequencies = package / "_build/default/frequencies.exe"
     output = subprocess.check_output([frequencies, "-j", "2", "-g", "1", "--pooled"],
                                      input=b"zoo\n")

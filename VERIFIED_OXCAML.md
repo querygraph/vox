@@ -753,7 +753,7 @@ parallel array to the caller’s list.
   512 cases and compare compiled searches with an independent sequential
   oracle, including empty input, repeats and simultaneous failures
   in the underlying initializer.
-- [ ] **Make it replayable.** Expose the new claims and assumptions
+- [x] **[Make it replayable](VOX_BENCHMARKS.md#v5-release-replay).** Expose the new claims and assumptions
   through `vox explain`. Include positive and deliberately broken inputs,
   installation, one- and many-domain replay, evidence validation and
   a runnable example. Keep the public V4 tag and samples reproducible.
@@ -793,3 +793,22 @@ does not assume that the two executions use identical schedules.
 Try the [broken disclosure rule](examples/typesec/README.md#replay-the-proof).
 Read the [paired results](benchmarks/histogram/RESULTS.md) alongside
 the [reproduction steps](benchmarks/histogram/README.md#paired-applications).
+
+### Results and remaining work
+
+Both hosts replayed the full project at one and eight jobs. Both
+produced the same [package and proof archive](VOX_BENCHMARKS.md#v5-release-replay).
+All 27 items through V5 are complete. This is a working verifier for
+the named programs. The two largest remaining questions concern the
+runtime and the trusted translation.
+
+| Observation | Next experiment |
+| --- | --- |
+| The eight-job Linux histogram took 1.24 times the C++ time on balanced bytes with a shared pool and 2.57 times with fresh workers. | Compare identical worker lifetimes and investigate private counters and reduction together. |
+| At eight jobs, 131,072 candidates cost about 3 MiB extra in the [recall measurement](benchmarks/recall/README.md). | Try publishing one ordered result per range. Check bounds, duplicates, zero and maximum limits and competing failures. |
+| The kernels check the generated model. The inspector still connects it to OxCaml. | Narrow that trust boundary with independently checked evidence for the translation of a match and its fields. |
+
+For the next performance change, keep the old binary as a control
+until every correctness check and paired trial passes. Count setup,
+allocation and peak memory. An early answer in one range cannot
+cancel a later callback that could fail.
