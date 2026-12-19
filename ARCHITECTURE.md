@@ -435,15 +435,20 @@ including when used with another scheduler. For nonempty ranges,
 The table has exactly 256 cells. Its length and element ownership are
 checked in the typed loop. The public merge retains array checks.
 
-[Traversal](vox/proofs/Traversal.antt) describes a cursor at the first
-unread byte. The loop tests the remaining distance before advancing.
-With four bytes left or more it visits offsets 0, 1, 2 and 3, then
-advances by four. A shorter nonempty suffix consumes one byte. The
-inspector binds the recursive calls, ordered offsets and increments
-to the original cursor and the same table. `scan_steps` constructs a
-complete execution for every input and starting offset. `walk_result`
-proves that every completed execution agrees with a one-byte scan.
-The reduction contract requires this traversal for each returned piece.
+[Traversal](vox/proofs/Traversal.antt) models two ascending loops.
+The first reads four keys at offsets 0 through 3 from `lo + 4 * j`
+and increments their bins in order. Equal keys still produce separate
+increments. The second handles the remaining zero to three bytes.
+`group_bounds` checks the division, every multiply, addition and byte
+index, including the start of an empty tail. The upper loop bounds
+are exclusive endpoints minus one. Zero gives the signed value −1
+and zero iterations. We trust the compiler's ascending loop semantics.
+
+The inspector checks simultaneous key bindings and resolves the uses
+of each distinct binding in order. `scan_steps` constructs a group
+and tail execution for every interval. `walk_result` proves that
+every completed execution agrees with a one-byte scan. The reduction
+contract requires this traversal for each returned piece.
 
 [Reduction](vox/proofs/Reduction.antt) checks each intermediate addition
 and proves equality to the frequency of each byte in the complete input,

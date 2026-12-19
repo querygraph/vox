@@ -574,10 +574,11 @@ It checks the bounds of every private increment and every reduction
 addition. The [translation and assumptions](ARCHITECTURE.md#aurox-histogram)
 explain exactly where this claim ends.
 
-The [cursor proof](vox/proofs/Traversal.antt) connects four-byte steps
-and short tails to the sequential scan. The combined check includes
+The [traversal proof](vox/proofs/Traversal.antt) connects complete groups
+of four and short tails to the sequential scan. The combined check includes
 540 histogram comparisons at one, two and eight requested workers,
-all 171 subranges of a 17-byte input and 27 retyped mutations. It
+all 171 subranges of a 17-byte input, four persistent-pool cases
+and 33 retyped mutations. It
 rejects a duplicate visit, an out-of-range read, a skipped tail,
 an escaped writable reference, an aliased result and a swapped
 scheduler, among others.

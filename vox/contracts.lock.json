@@ -7,21 +7,21 @@
   ],
   "rattle": "3237c1496bb7566637d2bacf51c67d8c984d4e56",
   "sources": {
-    "aurox/vox.json": "2413673531ac61b65b706350064c875f4b68066bbc0385a8dd894011405ae768",
+    "aurox/vox.json": "832e61e7fa08c1a08cb2cc263498c77a4ab9899da4e92098298c12374e95b058",
     "lean-toolchain": "32041a819f6cae66777e74d0192fe085aca70cf6933c88130ce8a5a15166341e",
     "proofs/Scheduler.lean": "eac7d7c212f3ce2a050b8f521cdc2ffeab3b8f100c4f6c205fedb2b64e8a211e",
     "vox/antt.sh": "d03fce1fe3f75b5b3b68e407a35be7c011481b5eb49912c6a791e918f72ee385",
     "vox/check.antt.in": "4f0ba2409ed1ad8a7c29292aa5c4f5e8fde2bb9ecac316dea25f0496ff2fcf31",
     "vox/check.lean.in": "590e9346021db9764e89aecf61aa260e80f2b21486fd438b454d8475379ff33f",
     "vox/contracts.json": "a53f2a67dfb61bdec96143dda399be7c28309c0c46c381ffbefb33158d744baa",
-    "vox/contracts.py": "f7574b091294e3f2a93ec5fa1b22b30ca6b0f8599fa0a9dbcdcfe137b94f5a37",
+    "vox/contracts.py": "9f3d20e60b32efeb14fac5afc101bcbef3bc101b563ee0346b0ab214606c1366",
     "vox/proofs/Adapters.antt": "eb48b367db046e8d78620ebf931b3056b332e3bd4d9c1fb4a71aca4e8d107ba0",
     "vox/proofs/Banks.antt": "a811d804d58b344fd74ff0bd1caa2677238bd800615628485e61b05fc313db5f",
     "vox/proofs/Bins.antt": "026989b1b004523eda4643b3e0eb6ee579fc40f37be47fa923c3ec9f824b904b",
     "vox/proofs/Blocks.antt": "01bdf429fc1c9b6e9093c65c7c24e14afa2da4f814d704b4e5aa8afb6c766601",
     "vox/proofs/Claims.antt": "342417150e2bd658619f326c5a4020ff2f85e53e245be96d65f7aa8c7fc4bbbc",
     "vox/proofs/Emission.antt": "1b38da39ba6f8f6d0d9a7bf238121e932299f14a0b56fca81fbb20af4360a19b",
-    "vox/proofs/Histogram.antt": "b83c5fc49c2e7aba24b1d7d2f2e27815683daef5fa0262826788549db5a78d71",
+    "vox/proofs/Histogram.antt": "e717e43bf0424154d6f23cbaf166d961efb00e8d687696e399728ffed537e9aa",
     "vox/proofs/Init.antt": "c2470f121b6a58345ee40b6fd0474e1cd6680e393d66bb6ae6dfb84df3fb8a84",
     "vox/proofs/Mailbox.antt": "452c56e7f26352de6efa491859c76a1e976d0763c9c0df66d91a8ebd1ac3686f",
     "vox/proofs/Partition.antt": "4da055ceca3a15e0fa7fd825f492707b1e2bf2d23e0c2209d841bed3800fa0ba",
@@ -33,7 +33,7 @@
     "vox/proofs/Selection.antt": "03f1dc0f7fed42fa1e33a3158201d5181050a1cf7bf61068be79980f8b99b323",
     "vox/proofs/Slots.antt": "24d0b52822539b6e07dbe153e066a3e6e310ec4c38ec2142da4d415a822b3612",
     "vox/proofs/Source.antt": "dec3b420b2a9ec6e6a91c7a898ecabb79bc931a2055223b0bab158547926213f",
-    "vox/proofs/Traversal.antt": "45d808c4e1ae41a730a5a30fc79b0465303cca55cf84849b1508ff173f3fb0f8"
+    "vox/proofs/Traversal.antt": "b389661f223ea2e2c0330c47aa3d14ec068be4061045a6a3b9ad9dabf56608e3"
   },
   "statements": {
     "antt": {
@@ -58,6 +58,7 @@
       "frequency_bound": "(xs : \"std.List.Defs.List\" {0} \"vox.ByteKey\") → (k : \"vox.ByteKey\") → \"std.Nat.◌≤◌\" (\"vox.frequency\" xs k) (\"std.List.Defs.length\" {0} \"vox.ByteKey\" xs)",
       "fresh": "(c : \"std.Nat.ℕ\") → (r : \"std.Nat.ℕ\") → (p : \"std.Nat.ℕ\") → (d : \"std.Nat.ℕ\") → (s : \"vox.Phase\") → \"vox.Trace\" c r p r d s → \"std.Path.◌≡◌\" {0} \"vox.Phase\" s \"vox.waiting\"",
       "fresh_ranges": "(X : Type 0) → (A : Type 0) → (E : Type 0) → (xs : \"std.List.Defs.List\" {0} X) → (g : \"std.Nat.ℕ\") → (f : \"std.List.Defs.List\" {0} X → \"vox.Outcome\" A E) → (phases : \"std.Nat.ℕ\" → \"vox.Phase\") → (p : \"std.Nat.ℕ\") → (k : \"std.Nat.ℕ\") → \"std.Nat.◌<◌\" \"std.Nat.zero\" g → \"std.Nat.◌<◌\" \"std.Nat.zero\" p → \"vox.Joined\" (\"vox.Calls.@abbrev\" X xs g) \"std.Nat.one\" p k phases → \"vox.Schedules\" \"vox.rangesBody\" \"vox.freshBody\" \"vox.pooledBody\" × \"vox.MapRanges\" X A E xs f (\"vox.observed\" X A E xs g f phases)",
+      "group_bounds": "(lo : \"std.Nat.ℕ\") → (hi : \"std.Nat.ℕ\") → \"std.Nat.◌≤◌\" lo hi → \"vox.GroupBounds\" lo hi",
       "hidden_prefix": "(A : Type 0) → (k : \"std.Nat.ℕ\") → (xs : \"std.List.Defs.List\" {0} (\"std.Option.Option\" {0} A)) → (ys : \"std.List.Defs.List\" {0} (\"std.Option.Option\" {0} A)) → \"vox.InsertHidden\" A xs ys → \"std.Path.◌≡◌\" {0} (\"std.List.Defs.List\" {0} A) (\"vox.collect\" A k xs \"std.List.Defs.[]\") (\"vox.collect\" A k ys \"std.List.Defs.[]\")",
       "histogram_code": "\"vox.HistogramCode\" \"vox.countBody\"",
       "histogram_ok": "(E : Type 0) → (m : \"std.Nat.ℕ\") → (a : \"std.Nat.ℕ\") → (xs : \"std.List.Defs.List\" {0} \"vox.ByteKey\") → (out : \"std.Option.Option\" {0} (\"vox.Outcome\" (\"std.List.Defs.List\" {0} \"vox.Table\") E)) → \"std.Nat.◌≤◌\" \"vox.width\" a → \"std.Nat.◌≤◌\" a m → \"std.Nat.◌≤◌\" (\"std.List.Defs.length\" {0} \"vox.ByteKey\" xs) a → (law : \"vox.MapRanges\" \"vox.ByteKey\" \"vox.Table\" E xs (\"vox.partial\" E) out) → \"vox.HistogramCode\" \"vox.countBody\" × \"vox.SafeAccess\" (\"std.List.Defs.length\" {0} \"vox.ByteKey\" xs) × \"std.Nat.◌≤◌\" \"vox.width\" m × \"vox.CanReduce\" m \"vox.zeros\" law.0 × \"std.Path.◌≡◌\" {0} (\"std.Option.Option\" {0} (\"vox.Outcome\" \"vox.Table\" E)) (\"vox.finish\" E out) (\"std.Option.some\" (\"vox.value\" (\"vox.frequency\" xs)))",

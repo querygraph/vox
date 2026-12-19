@@ -8,10 +8,9 @@ data CountOp : Type 0 where
   zeroPrivate : CountOp
   readByte : CountOp
   incBin : CountOp
-  groupFits : CountOp
+  groupCount : CountOp
   visitFour : CountOp
   visitTail : CountOp
-  beginScan : CountOp
   handOff : CountOp
   awaitParts : CountOp
   zeroOutput : CountOp
@@ -27,8 +26,8 @@ countBody = @HISTOGRAM@
 
 data HistogramCode : List CountOp → Type 0 where
   privateThenReduce : HistogramCode
-    (checkRange ∷ zeroPrivate ∷ readByte ∷ incBin ∷ groupFits ∷ visitFour ∷
-     visitTail ∷ beginScan ∷ handOff ∷ awaitParts ∷ zeroOutput ∷ foldParts ∷
+    (checkRange ∷ zeroPrivate ∷ readByte ∷ incBin ∷ groupCount ∷ visitFour ∷
+     visitTail ∷ handOff ∷ awaitParts ∷ zeroOutput ∷ foldParts ∷
      eachKey ∷ addBin ∷ publishBins ∷ [])
 
 histogram_code : HistogramCode countBody

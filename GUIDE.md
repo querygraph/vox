@@ -344,11 +344,12 @@ That observation proves a machine integer bound even in the worst case,
 where the entire input consists of one repeated byte.
 
 Now try a grain of seven. The first range contains `mississ`.
-The worker counts `miss` in one step and the three remaining letters
-one by one. It tests `hi - i >= 4` before computing `i + 4`. If the
-test passes, even the next cursor fits. The [traversal proof](vox/proofs/Traversal.antt)
-shows that this loop visits the same bytes in the same order as a
-one-byte scan, including at the end of a short range.
+The worker reads the four bytes of `miss`, adds one to each of their
+counters, then handles `iss` one letter at a time. Both occurrences
+of `s` in the first group increment the same counter. The number of
+full groups is `(hi - lo) / 4`. The [traversal proof](vox/proofs/Traversal.antt)
+shows that every read fits and that the tail begins at the first
+unread byte. The result agrees with a one-byte scan.
 
 ### Swap the implementation
 

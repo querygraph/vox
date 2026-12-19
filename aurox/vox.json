@@ -40,7 +40,7 @@
       "requires": ["Scheduler.S.map_ranges contract", "string length at most Sys.max_array_length", "space for 256 bins per range and the result"],
       "effects": ["read-only input", "one private table per range", "sequential reduction after publication"],
       "ensures": "For each of 256 byte codes return its exact number of occurrences. Every increment and reduction fits a machine integer.",
-      "claims": ["write_bin", "other_bin", "private_access", "private_bins", "scan_steps", "walk_result", "checked_reduce", "histogram_code", "histogram_ok"]
+      "claims": ["write_bin", "other_bin", "private_access", "private_bins", "group_bounds", "scan_steps", "walk_result", "checked_reduce", "histogram_code", "histogram_ok"]
     },
     {
       "binding": "Aurox.Histogram.count_with_pool",

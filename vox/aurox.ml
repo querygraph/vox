@@ -62,29 +62,31 @@ let count schedule =
                call ">" [var "hi";call "String.length" [var "input"]]]] in
   let increment =
     let value = call "Array.unsafe_get" [var "bins";var "key"] in
-    fn [bind "index"] @@
-    define "key" (event "readByte" (call "Char.code"
-      [call "String.unsafe_get" [var "input";var "index"]])) @@
+    fn [bind "key"] @@
     event "incBin" (call "Array.unsafe_set" [var "bins";var "key";call "+" [value;int 1]]) in
-  let scan =
-    let offset = function
-      | 0 -> var "cursor"
-      | n -> call "+" [var "cursor";int n] in
-    let step n =
-      let visit k = invoke "add" [offset k] in
-      seq (List.init n visit @ [invoke "scan" [offset n]]) in
-    fn [bind "cursor"] @@
-    branch (event "groupFits" (call ">=" [call "-" [var "hi";var "cursor"];int 4]))
-      (event "visitFour" (step 4))
-      (Some (event "visitTail" (guard (call "<" [var "cursor";var "hi"]) (step 1)))) in
+  let byte = fn [bind "index"] @@ event "readByte" (call "Char.code"
+    [call "String.unsafe_get" [var "input";var "index"]]) in
+  let start j = call "+" [var "lo";call "*" [int 4;var j]] in
+  let last n = call "-" [var n;int 1] in
+  let grouped =
+    let keys = ["a";"b";"c";"d"] in
+    let read k key =
+      let i = if k = 0 then var "cursor" else call "+" [var "cursor";int k] in
+      bind key,invoke "byte" [i] in
+    for_ "group" (int 0) (last "groups") @@
+    define "cursor" (start "group") @@
+    binds (List.mapi read keys) @@
+    seq (List.map (fun key -> invoke "add" [var key]) keys) in
+  let tail = for_ "index" (start "groups") (last "hi")
+    (invoke "add" [invoke "byte" [var "index"]]) in
   let partial =
     fn [bind "lo";bind "hi"] @@
     before (event "checkRange" (guard outside (call "invalid_arg" [string]))) @@
     define "bins" (event "zeroPrivate" zeros) @@
+    define "byte" byte @@
     define "add" increment @@
-    recursive "scan" scan @@
-    seq [event "beginScan" (invoke "scan" [var "lo"]);
-         event "handOff" (var "bins")] in
+    define "groups" (event "groupCount" (call "/" [call "-" [var "hi";var "lo"];int 4])) @@
+    seq [event "visitFour" grouped;event "visitTail" tail;event "handOff" (var "bins")] in
   let reduce = fn [bind "bins"] @@
     event "eachKey" (for_ "key" (int 0) (int 255) @@
       event "addBin" (call "Array.set" [var "result";var "key";call "+" [bin "result";bin "bins"]])) in

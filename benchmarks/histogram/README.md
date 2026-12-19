@@ -81,3 +81,24 @@ The last command rechecks the archived baseline against the 0.1.0
 source and input fingerprints, trial order, clock sums, worker bounds
 and all recorded statistics. No compiler or machine counters are
 needed for this step.
+
+## Paired applications
+
+Run `make vox-bench JOBS=8 ROUNDS=6 VOX_RUNS=16` in separate checkouts
+of the 0.1.0 tag and the grouped loop on the same host. Keep the two
+printed runtime directories. In the newer checkout run
+
+```sh
+PYTHONPATH=vox:tools python3 -B benchmarks/histogram/race.py \
+  /path/to/old-runtime /path/to/new-runtime --rounds 12
+```
+
+The driver checks the host, inputs, binaries, original library hashes
+and harness, then builds a third application that changes only pool
+lifetime. The library objects must match the fresh version byte for
+byte. The `race.json` file in the second directory pairs original,
+fresh and pooled counts. A seeded binary-valued file stresses inputs
+with unpredictable runs of two values. Timing an extra process per
+side captures the full application against C++ and, on Linux with
+`VOX_RATTLE_HISTOGRAM` set for both runs, Rattle. Allocation samples
+measure one separately profiled pass, including pool startup.

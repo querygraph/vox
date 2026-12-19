@@ -64,7 +64,7 @@ histogram = Contract(
     "Aurox.Parallel, Aurox.Scheduler.S and Aurox.Histogram.Make over immutable byte strings",
     pool.claims + ("partition", "scheduler_code", "ranges_safe", "inline_ranges",
                    "fresh_ranges", "pooled_ranges", "write_bin", "other_bin", "frequency_bound",
-                   "private_bins", "scan_steps", "walk_result", "checked_reduce",
+                   "private_bins", "group_bounds", "scan_steps", "walk_result", "checked_reduce",
                    "private_access", "histogram_code", "histogram_ok", "reuse_code", "count_on_pool"),
     pool.requires + ("aurox", "parallelProbe", "histogramProbe"),
     pool.fragments + ("Ranges", "Bins", "Traversal", "Reduction", "Histogram", "Partition", "Adapters"),

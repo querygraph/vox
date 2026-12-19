@@ -90,7 +90,7 @@ class Diagnostics(unittest.TestCase):
     def test_different_failures(self):
         source = units.HISTOGRAM.source
         text = source.read_text()
-        _, issue = editor.diagnose(source, text=text.replace("add (i + 3)", "add (i + 4)"))
+        _, issue = editor.diagnose(source, text=text.replace("byte (i + 3)", "byte (i + 4)"))
         self.assertEqual(issue.category, "unsupported")
         self.assertIn("visitFour", issue.message)
         _, syntax = editor.diagnose(source, text="let broken =")

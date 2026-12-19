@@ -1,6 +1,17 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Reuse the caller’s workers for each frequency table
+## Resume · 2026-12-19 · Check full groups and short tails
+
+Base 34fc57e. New GroupBounds, GroupScan and TailScan passed 66
+AnTT claims and 3 Lean claims in d021142b. Full native comparisons
+runtime-7x_8id9n and original runtime-hqqu58uo in _build/verified_oxcaml.
+First nine cells of v5-race-mac.log show 4–5% fewer instructions
+and unchanged allocations. Time ratios 0.908–1.039 under heavy load.
+Session 86331 still collecting pool and external pairs, then repeat
+noisy cells. TypeSec example and policy fixture are uncommitted for
+the next checkpoint. Run Linux and publish raw samples before V5 signoff.
+
+## Checkpoint · 2026-12-19 · Reuse the caller’s workers for each frequency table
 
 Base 76ebc02. Added Scheduler.map and Histogram.count_with_pool,
 checked the forwarding sites and composed count_on_pool. Both kernels
