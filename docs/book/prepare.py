@@ -15,6 +15,10 @@ def check_programs(guide):
         if guide.count("```ocaml\n" + path.read_text() + "```") != 1:
             raise ValueError(f"Use the complete {path} once in GUIDE.md")
     recall = Path("examples/typesec/recall.ml").read_text()
+    proof = Path("vox/proofs/SourceRecall.antt").read_text()
+    hidden = proof[proof.index("  source_hidden :"):]
+    if guide.count("```antt\n" + hidden.rstrip() + "\n```") != 1:
+        raise ValueError("Use the complete source_hidden proof in the TypeSec chapter")
     search = recall[recall.index("let search "):]
     if guide.count("```ocaml\n" + search + "```") != 1:
         raise ValueError("Use the TypeSec search once in GUIDE.md")

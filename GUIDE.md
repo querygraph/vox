@@ -847,7 +847,7 @@ copy, select its bundled command and run the check in a subshell.
 
 The standalone check uses AnTT for the
 scheduler, histogram and ordered selection. Its 68 claims are a
-subset of the 102 AnTT claims at the Vox root. The root also checks
+subset of the 111 AnTT claims at the Vox root. The root also checks
 the streaming reader and TypeSec recall and runs the independent
 Lean comparison. Set the tool paths in the environment when using
 the Dune aliases. A private checkout configuration won’t travel into
@@ -1097,6 +1097,175 @@ The grain matters. With one row per range the two versions still
 publish a slot for every row, and the new one was slightly slower
 on this workload. Try the comparison on your own ranking before
 choosing a grain.
+
+## From a TypeSec agent to a Vox proof
+
+The [TypeSec vault](https://github.com/querygraph/typesec) has two
+reasonable answers to a public reader. Ask for a listing. A stub
+can say that a record exists. Ask which notes contain *espresso*.
+A stub would now say that a particular hidden note contains that
+word. That is why a content search has a stricter disclosure rule.
+
+### Run the two agents
+
+Install this edition of `aurox` in your OxCaml switch as described
+earlier. From a sibling TypeSec checkout with its
+[OxCaml dependencies](https://github.com/querygraph/typesec/blob/main/oxcaml/README.md)
+installed, run
+
+```sh
+(
+  set -eu
+  cd ../typesec/oxcaml
+  dune exec examples/memory_agent/memory_agent.exe
+  TYPESEC_VOX=1 dune exec examples/vox_memory/vox_memory.exe
+  TYPESEC_VOX=1 dune runtest examples/vox_memory vox/test
+)
+```
+
+The first agent tries a write as a reader. TypeSec denies it.
+The keeper remembers “Alice prefers espresso”. An internal lookup
+returns the sentence. A public listing has zero hits and one
+redacted item.
+
+The second agent works with three records. Newer records rank
+first. It remembers C and B, asks for one public text match,
+then inserts the internal record A ahead of both and asks again.
+
+```text
+Reader write denied
+Public listing returned B, C and one redacted stub
+Public text search returned B, with or without A
+Internal text search returned A
+Inline, fresh and pooled searches agree
+```
+
+The agent checks that a wrong-space read stops before the store.
+For a permitted search its trusted store records the very same
+ranked candidates it returns to the vault. `Typesec_vox.freeze`
+copies identifiers, labels and five eligibility facts to an
+immutable array. The workers receive no note text. The example
+compares the parallel answer with the vault’s ordinary answer.
+This adapter belongs inside trusted code that already has access
+to the candidates. It grants no capability. Keep access checks,
+purpose, audit and clock selection with TypeSec.
+
+### Start with the wrong answer
+
+Try a mistake that keeps every returned ID the same. From the Vox
+checkout run
+
+```sh
+file=examples/typesec/recall.ml
+sed 's/disclosure within false/disclosure within true/' "$file" |
+  vox diagnose "$file" --stdin
+```
+
+The program now requests a stub. For an internal record under a
+public ceiling, `V104` reports that the rule requires `Suppress`
+and the caller gets `Redact`. Both branches in this caller discard
+the record. A test of the returned list cannot see the error.
+
+Vox extracts the actual field and parameter identities, reporting
+flag, groups of constructor alternatives and return branches from
+the native annotation. [The operand proofs](vox/proofs/Operands.antt)
+establish the refusal reason and disclosure separately.
+[The pattern proofs](vox/proofs/Patterns.antt) show how each
+possible constructor reaches a branch. They include the redaction
+case, even though the correct search never requests one.
+
+### Read an application proof
+
+Here is the end of [SourceRecall.antt](vox/proofs/SourceRecall.antt).
+The author wrote this proof once. Vox supplies the typed decision
+and the evidence that connects it to the native program.
+
+```antt
+  source_hidden : (err : E) (c : Clearance) (k n m : ℕ) (f g : ℕ → Candidate A)
+    (left right : Option (Outcome (List A) E)) →
+    Selected (sourceAt err c f) n k left → Selected (sourceAt err c g) m k right →
+    InsertDenied c (ranked f zero n) (ranked g zero m) →
+    left ≡ right
+  source_hidden err c k n m f g left right a b edits =
+    via_source err c f n k left a
+    ∙ recall_hidden c k n m f g (some (sequential (callbackAt c f) zero n))
+          (some (sequential (callbackAt c g) zero m)) refl refl edits
+    ∙ sym (via_source err c g m k right b)
+```
+
+Take the two input rankings `f` and `g`, with lengths `n` and
+`m`. Their common limit is `k`. The two `Selected` premises describe
+possible results from our parallel implementation. `InsertDenied`
+says that the second ranking comes from the first by inserting
+inaccessible occurrences. We must prove `left ≡ right`.
+
+Read the last three proof steps in order.
+
+1. `via_source` connects the first parallel answer to a simpler
+   reference search on `f`.
+2. `recall_hidden` shows that adding the inaccessible rows leaves
+   that reference answer alone.
+3. `sym` reverses the second `via_source` equality. We arrive at
+   the parallel answer on `g`.
+
+The symbol `∙` joins adjacent equalities. The two schedules need
+never agree. A different ranking of the old rows would break the
+middle step.
+
+### Check both implementations through Vermod
+
+Vermod offers two ways to check the memory decisions. Both give
+the same Rust and OxCaml tables on these inputs.
+
+| Path | What an author writes | What the check does |
+| --- | --- | --- |
+| slean and LeanOx | Lean functions and laws | LeanOx elaborates and checks the source. slean replays the export. Vermod generates the two host modules. |
+| Rattle and Vox | Total Rattle functions, shared AnTT definitions and an OxCaml caller | Rattle proves its contracts and a closed client. Vox checks the typed tables and the arguments, branches and parallel collection in the caller. |
+
+[Rattle and Vox setup](https://github.com/querygraph/vermod/blob/main/antt/README.md)
+requires the bootstrapped Rattle compiler and Bazel for the Rattle
+side. An existing compiler is enough. With the tools ready, go to
+the TypeSec root and run
+
+```sh
+python3 scripts/verify_modules.py --pair rattle-vox
+```
+
+Vermod makes a small Rattle program that would return the number
+of any mismatched row and requires a proof that its return value
+is always zero. This covers 16 pairs of labels, 32 combinations
+of eligibility facts and four disclosure cases. The OxCaml side
+uses `vox prove --recall` with the very same AnTT specification.
+The extra law says that all three observed tables obey it.
+In this run the two AnTT kernels check 81 recall claims and that
+one law. No Lean process runs. To compare the two paths, install
+the Lean tools as well and pass `--pair both`.
+
+### Which demo should we move next?
+
+The first row is working today. Each later row suggests a specific
+next proof. Some require new typed readers or a model of state.
+Keep a side effect outside a proof until the model accounts for it.
+
+| TypeSec example | Proposed boundary | First test of the promise |
+| --- | --- | --- |
+| `memory_agent` and `vox_memory` | Ordered content search on frozen metadata | Insert a hidden match before B. The public prefix stays fixed. |
+| `core_capability` | Permission implication on a fixed snapshot | A read permission alone cannot authorize a write. |
+| `rbac_agent` | Role expansion with a fixed policy | Add an unrelated role. The decision stays fixed. |
+| `odrl_agent` | The precedence of prohibitions in a fixed context | Try a grant and a matching prohibition together. |
+| `memory_consolidation` | Join of source labels on a proposed plan | Adding a more sensitive source cannot lower the output label. |
+| `graph_policy_schema` | Validation of a decoded policy | Delete a required field and reject the request. |
+| `company_graph_grust_sail` | Capability check before a graph update | A refused request produces no update plan. |
+| `provider_integrations` | Normalize a provider result | A missing decision cannot become an approval. |
+| `did_messaging` | Bind an authenticated sender to the policy subject | Supply a different subject and refuse the request. |
+| `typedid_agent_communications` | Decide a route from verified identity metadata | A recipient mismatch prevents delivery. |
+
+For the two messaging examples, authentication is an input to
+these proposed proofs. The examples would still rely on their
+identity and transport libraries. For all of them, copy the
+discipline of the first project. State the rule independently,
+name a change that should break it and check that the intended
+obligation fails.
 
 ## The boundary of a promise
 

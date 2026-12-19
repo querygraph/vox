@@ -1,6 +1,22 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · V7 · An installed first proof
+## Resume · 2026-12-19 · V7 · Replay from the captured proof program
+
+The first Mac release attempt on 3144230 passed one-job checking
+in 04a0d0e6 but the archive builder still called the old two-argument
+form of negative_programs. See v7-mac-release.log. Pass it the same
+program used by checked_source. Regeneration on 04a0d0e6 produced
+all 18 controls and the same ace6f7ad model. Adding a byte to the
+projected_action control in a private copy failed the archive test.
+The Guide now reproduces source_hidden and the two working agents.
+Vermod checked its 52-row client with an unconditional Rattle verdict
+and 82 Vox claims. The separate old pair and original clients passed.
+Next run v7-mac-release2.log and v7-linux-release.log at one and
+eight jobs, then verify the release receipts and Dune targets.
+Proof cost records and their separate analysis are still pending.
+The only Linux test environment for this work is the Vox container.
+
+## Checkpoint · 2026-12-19 · V7 · An installed first proof
 
 The installed command passed v7-first-installed.log. It printed Cleo,
 rejected the reversed pair with V201 and caught both the incorrect

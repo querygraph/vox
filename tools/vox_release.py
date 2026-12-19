@@ -61,7 +61,7 @@ def proof_files(root, manifest, model):
                   "negatives") if k in result}
         files[f"{base}/claims.json"] = encode(public)
         if backend != "lean":
-            for claim, bad in negative_programs(CONTRACTS[backend], data):
+            for claim, bad in negative_programs(CONTRACTS[backend], data, program):
                 if (directory / f"reject-{claim}.antt").read_bytes() != bad:
                     raise ValueError(f"changed negative example for {claim}")
                 files[f"{base}/reject/{claim}.antt"] = bad
