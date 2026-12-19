@@ -6,6 +6,7 @@
   (sandbox always)
   (source_tree vox)
   (source_tree aurox)
+  (source_tree examples/typesec)
   (source_tree lib)
   (env_var LEANOX_MAX_DOMAINS)
   dune Makefile dune-project lean-toolchain proofs/Scheduler.lean test/reader_test.ml

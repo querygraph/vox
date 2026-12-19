@@ -40,6 +40,46 @@
       "effects": ["reusable disjoint buffers", "one ordered consumer"],
       "ensures": "Deliver the same sequence of numbered results and the same first consumer error as sequential processing.",
       "claims": ["reader_code", "source_lines", "reuse_safe", "flush_failure", "reader_ok"]
+    },
+    {
+      "binding": "TypeSec.Verified.labels",
+      "source": "examples/typesec/verified.ml",
+      "requires": ["levels ordered Public, Internal, Sensitive, Secret"],
+      "effects": ["pure finite match"],
+      "ensures": "Test whether the first level is at most the second and return the greater of the two.",
+      "claims": ["clearance_ok", "labels_ok"]
+    },
+    {
+      "binding": "TypeSec.Verified.verdict",
+      "source": "examples/typesec/verified.ml",
+      "requires": ["truthful scope, quarantine, validity, expiry and purpose facts"],
+      "effects": ["pure finite match"],
+      "ensures": "Return the first failure in that order, or Visible when all five checks pass.",
+      "claims": ["verdict_ok"]
+    },
+    {
+      "binding": "TypeSec.Verified.disclosure",
+      "source": "examples/typesec/verified.ml",
+      "requires": ["correct clearance check", "report enabled only for authorized direct lookups"],
+      "effects": ["pure finite match"],
+      "ensures": "Reveal within clearance. Above clearance, suppress search matches and redact when direct reporting is enabled.",
+      "claims": ["disclosure_ok", "above_clearance"]
+    },
+    {
+      "binding": "Recall.decide",
+      "source": "examples/typesec/recall.ml",
+      "requires": ["immutable row", "truthful policy facts", "authoritative clearance"],
+      "effects": ["read row and evaluate TypeSec tables"],
+      "ensures": "Return this row's ID exactly when it is in scope, unrestricted, valid, unexpired, purpose-allowed and within clearance.",
+      "claims": ["recall_code", "decision_ok", "decision_iff"]
+    },
+    {
+      "binding": "Recall.search",
+      "source": "examples/typesec/recall.ml",
+      "requires": ["Recall.decide preconditions", "one frozen ranking that fits in an array", "positive jobs and grain", "nonnegative limit", "one coordinator per pool"],
+      "effects": ["parallel reads", "private decision slots", "observe only the returned IDs, excluding timing and logs"],
+      "ensures": "Return the first permitted IDs up to the limit in rank order, including duplicates. Inserting inaccessible rows leaves every such prefix unchanged.",
+      "claims": ["indexed_policy", "insertion_ok", "recall_ok", "recall_hidden", "inline_recall", "fresh_recall", "pooled_recall"]
     }
   ]
 }

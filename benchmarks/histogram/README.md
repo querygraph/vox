@@ -1,5 +1,9 @@
 # Where the histogram spends time
 
+[The release comparisons](RESULTS.md) measure the original loop,
+the grouped loop and reuse of the same workers across calls. The
+experiments below explain why we chose to expose pool lifetime.
+
 Reusing one pool over sixteen passes helped most at 36 domains.
 The direct version starts fresh workers for every pass. At 36 domains
 only 17.5 domains per pass on the median balanced run received any
@@ -102,3 +106,32 @@ with unpredictable runs of two values. Timing an extra process per
 side captures the full application against C++ and, on Linux with
 `VOX_RATTLE_HISTOGRAM` set for both runs, Rattle. Allocation samples
 measure one separately profiled pass, including pool startup.
+
+To reproduce the noise controls, set `new` to the second runtime
+directory. For the Linux application repeat, keep the same Rattle
+binary and eight-CPU budget.
+
+```sh
+PYTHONPATH=vox python3 -B tools/vox_repeat.py "$new" --rounds 12
+PYTHONPATH=vox python3 -B tools/vox_repeat.py "$new" --same-binary --rounds 24
+make vox-bench-apps JOBS=8 ROUNDS=12 VOX_RUNS=16
+```
+
+The first repeat selects native pairs more than 7.5% from parity.
+The second tests any remaining outliers with identical commands.
+The last command rebuilds the complete applications and retests
+both original inputs. See [how to use an existing Rattle compiler](../../vox/bench/rattle/).
+
+From this checkout, verify the [published samples](../0.2.0/)
+without building either compiler.
+
+```sh
+PYTHONPATH=vox python3 -B benchmarks/verify.py
+PYTHONPATH=vox python3 -B benchmarks/histogram/verify.py
+PYTHONPATH=vox:tools python3 -B benchmarks/verify_runtime.py
+```
+
+The last command checks both report digests against the paired
+samples, the source changes, binary identities, driver edit, input
+seed, warmup, order and statistics. It checks the consistency of
+the records. For independent measurements run the drivers again.

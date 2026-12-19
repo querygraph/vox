@@ -95,7 +95,7 @@ typed tree.
 ### Run before installing
 
 ```sh
-git clone --branch v0.1.0 https://github.com/querygraph/vox.git
+git clone https://github.com/querygraph/vox.git
 cd vox
 (
   cd aurox
@@ -642,13 +642,13 @@ decision, even with a limit of zero. This matters for cost and for
 errors. If a later callback raises, the search can fail even after
 enough earlier rows have passed.
 
-To try the example, use an existing TypeSec clone or run the first
-command once from the Vox checkout.
+Run the example from the Vox checkout. Its policy tables are included.
 
 ```sh
-git clone https://github.com/querygraph/typesec.git ../typesec
-make vox-typesec TYPESEC=../typesec
-vox explain search_hidden
+opam exec --switch=5.4.0+ox -- dune exec --profile release examples/typesec/test_recall.exe
+make vox-recall JOBS=8
+vox explain Recall.decide
+vox explain recall_hidden
 ```
 
 The test compiles a [pinned policy module](examples/typesec/README.md).
@@ -657,13 +657,44 @@ It checks 512 combinations of labels and decisions. It then compares
 changing the example to apply the limit before the decision. The
 three-note test catches the mistake.
 
-Read [`search_hidden`](vox/proofs/Selection.antt) from the last line
-up. The answers agree at every limit whenever each run meets the
-initializer contract and the only edits insert suppressed decisions.
-Existing decisions and their order must stay fixed. A search engine
-that reranks B and C when A appears would need a different argument.
-This theorem assumes total decisions. It says nothing about the time
-the search took or what the notebook wrote to a log.
+### Follow A through the proof
+
+Give A every advantage except clearance. It belongs to this space,
+is out of quarantine, is valid, has yet to expire and is allowed for
+this purpose. The first table we consult returns `Visible`. That
+sounds final. There is one more question. Can this reader see a
+secret note?
+
+The [label table](examples/typesec/verified.ml) compares A's level
+with the reader's. A secret note exceeds internal clearance. A direct
+lookup might acknowledge the note with a redacted stub. That stub
+would tell us A matched our search. So the search passes `false` for
+reporting. The [disclosure rule](vox/proofs/Policy.antt) gives
+`Suppress`, and the [callback](vox/proofs/Recall.antt) returns
+`None` before any limit is spent.
+
+Change that one answer in an unsaved buffer.
+
+```sh
+sed 's/false, false -> Suppress/false, false -> Redact/' examples/typesec/verified.ml |
+  vox diagnose examples/typesec/verified.ml --stdin
+```
+
+V103 points at `Redact` and gives the two arguments. In this client,
+both `Redact` and `Suppress` map to `None`. Our three-note test alone
+would miss the difference. The table has a stronger promise of its
+own. Vox checks the 52 branches against independent rules and asks
+AnTT to reject the changed disclosure equation.
+
+Read [`recall_hidden`](vox/proofs/RecallPrefix.antt) from the last
+line up. The premise is about the inserted rows themselves. Vox
+derives that each one yields `None`. Now the [collector's proof](vox/proofs/Selection.antt)
+applies. The two answers agree at every limit, including zero.
+Existing rows and their order must stay fixed. A search engine
+that reranks B and C when A appears needs a different argument.
+This theorem assumes total decisions and truthful facts. It says
+nothing about the time the search took or what the notebook wrote
+to a log.
 
 ## The boundary of a promise
 

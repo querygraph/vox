@@ -10,8 +10,8 @@ from compare import BACKENDS, PHASES, summary
 ROOT = Path(__file__).resolve().parent / "0.1.0"
 
 
-def read(name):
-    payload = (ROOT / (name + ".json")).read_bytes()
+def read(name, root=ROOT):
+    payload = (root / (name + ".json")).read_bytes()
     return json.loads(payload), digest(payload)
 
 
@@ -57,17 +57,17 @@ def application_cases(report, applications):
             for a in applications for w in HISTOGRAMS]
 
 
-def native(name, workloads, applications):
-    report, sha = read(name)
+def native(name, workloads, applications, root=ROOT):
+    report, sha = read(name, root)
     expected = [(PAIR, j, w) for j in report["workers"] for w in workloads]
     expected.extend(application_cases(report, applications))
     cells(name, report, expected, report["runs"])
-    repeat, repeated = read(name + "-repeat")
+    repeat, repeated = read(name + "-repeat", root)
     if repeat["original"] != sha:
         raise ValueError(f"{name}: repeat refers to a different report")
     cells(name + "-repeat", repeat, outliers(report, repeat["tolerance"]), report["runs"])
-    if outliers(repeat, repeat["tolerance"]):
-        noise, _ = read(name + "-noise")
+    if outliers(repeat, repeat["tolerance"]) or (root / (name + "-noise.json")).is_file():
+        noise, _ = read(name + "-noise", root)
         if (noise["original"] != repeated or noise["tolerance"] != repeat["tolerance"]
                 or noise["executables"] != dict.fromkeys(PAIR, report["executables"]["observed"])):
             raise ValueError(f"{name}: incorrect identical-command control")
@@ -121,8 +121,8 @@ def editor():
     print(f"editor: {2 * (rounds + 1)} sessions, {4 * (rounds + 1) * (edits + 1)} diagnostics")
 
 
-def linux_applications(original):
-    repeat, _ = read("linux-applications")
+def linux_applications(original, root=ROOT):
+    repeat, _ = read("linux-applications", root)
     def setup(report):
         return {k: v for k, v in report.items() if k not in ("rounds", "comparisons")}
     if setup(original) != setup(repeat) or repeat["rounds"] != 2 * original["rounds"]:

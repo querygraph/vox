@@ -117,6 +117,12 @@ ordered selection, negative cases and the proofs. The source tree links `paralle
 the single scheduler implementation. Use `make vox-package` at the Vox root to
 materialize it and bundle the verifier for a standalone installation. No LeanOx library is linked.
 
+This package checks 49 AnTT claims. The [Vox checkout](https://github.com/querygraph/vox)
+also checks a [TypeSec search](https://github.com/querygraph/vox/tree/main/examples/typesec)
+that supplies a concrete decision function for `Ordered.filter_map`.
+Run `vox explain search_hidden` here for the collector's guarantee.
+Use `vox explain recall_hidden` at the Vox root for the policy-specific result.
+
 Read [the assumptions](https://github.com/querygraph/vox/blob/main/ARCHITECTURE.md#aurox-histogram) before
 using the result. Verification covers the extracted operations on the
 supported target. The compiler, translations and runtime are trusted.

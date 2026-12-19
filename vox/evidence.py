@@ -10,6 +10,7 @@ import re
 from capture import digest, fingerprint, identity, inputs, publish
 from contracts import CONTRACTS, negative_programs
 import policy
+import recall
 import replay
 
 FORMAT = "vox-evidence-1"
@@ -108,9 +109,11 @@ def inspect(root, jobs, profile):
     worker_budget(capture, jobs, profile)
     tests = ["slots", "pool", "api", "histogram", "ordered", "stale", "shadow"]
     if profile == "vox":
-        tests.append("reader")
+        tests.extend(["reader", "recall"])
     if not all(capture["tests"].get(k) for k in tests):
         raise ValueError("missing inspector rejection tests")
+    if profile == "vox":
+        recall.check_evidence(capture)
     if set(report["mutations"]) != {"overflow", "underflow", "tail", "external"}:
         raise ValueError("missing arithmetic counterexamples")
     if inventory(root / "native") != capture["artifacts"]:

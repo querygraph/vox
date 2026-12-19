@@ -13,9 +13,15 @@ the verifier from generic ordered selection to the actual TypeSec
 decision and recall code. Preserve the independent 0.1.0 release.
 The [phase measurements](benchmarks/histogram/README.md) are complete.
 The checked `count_with_pool` shares workers across repeated counts.
-The grouped loop passes 66 combined AnTT claims and the three Lean
-checks. Continue the release comparisons on both hosts and extend
-the inspector to TypeSec.
+The [paired measurements](benchmarks/histogram/RESULTS.md) cover
+3,002 samples on macOS and Linux. The TypeSec inspector and
+[`make vox-recall JOBS=8`](examples/typesec/) passed 45 claims with
+both AnTT kernels and no axioms. That includes the three finite
+tables and inline, fresh and pooled searches. The complete eight-job
+gate replayed 81 AnTT claims, three Lean claims and ten negative
+programs. The [policy timings](benchmarks/recall/) include the cost
+of storing each decision. Next reproduce the 0.2.0 candidate at one
+and eight jobs, including the standalone project on both hosts.
 
 ## Completed foundation
 

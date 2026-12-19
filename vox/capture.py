@@ -12,7 +12,8 @@ import tempfile
 import time
 
 from diagnostics import Issue, typing
-from units import APP_TESTS, CLIENT, PARALLEL, STREAM, capture_app, replace_once
+from units import (APP_TESTS, CLIENT, CMI_FOLDERS, PARALLEL, RECALL_TEST, STREAM, TYPESEC,
+                   capture_app, replace_once)
 
 OUT = Path(os.environ.get("VOX_OUT", "_build/verified_oxcaml"))
 SOURCE = PARALLEL.source
@@ -37,6 +38,8 @@ def publish(path, value):
 def inputs(read=Path.read_bytes):
     paths = [Path("dune"), Path("Makefile"), Path("test/reader_test.ml"), Path("dune-project"), Path("lean-toolchain"), Path("proofs/Scheduler.lean"),
              Path("aurox/vox"),
+             *(TYPESEC / name for name in
+               ("dune", "policy.json", "verified.ml", "recall.ml", "test_recall.ml")),
              *(p for p in TOOLS.iterdir() if p.is_file() and
                (p.name == "dune" or p.suffix in {".ml", ".py", ".in", ".sh", ".json"})),
              *(TOOLS / "proofs").glob("*.antt"),
@@ -62,7 +65,7 @@ def fingerprint(snapshot):
     return {str(p): digest(b) for p, b in snapshot.items()}
 
 
-def build(root, *, tools=False, reader=False, library=False, quiet=False, extra_targets=()):
+def build(root, *, tools=False, reader=False, library=False, recall=False, quiet=False, extra_targets=()):
     # Dune normally writes only a bytecode .cmt. Require the native sibling
     # produced by this invocation, never a previously cached side output.
     tree = root / "_build/default"
@@ -73,6 +76,8 @@ def build(root, *, tools=False, reader=False, library=False, quiet=False, extra_
         targets.append("vox/reader_test.exe")
     if library:
         targets.extend([*APP_TESTS.values(), "aurox/frequencies.exe"])
+    if recall:
+        targets.append(RECALL_TEST)
     if tools:
         targets.append("vox/inspect.exe")
     build_targets(root, targets, quiet=quiet)
@@ -86,7 +91,7 @@ def build_targets(root, targets, *, quiet):
                    env={**os.environ, **FLAGS}, capture_output=quiet, text=quiet)
 
 
-def capture(root, *, slots=False, pool=False, reader=False, library=False):
+def capture(root, *, slots=False, pool=False, reader=False, library=False, recall=False):
     tree = root / "_build/default"
     data, files = PARALLEL.capture(root, "worker" if slots else "parallel")
     worker = data.pop("worker")
@@ -103,12 +108,16 @@ def capture(root, *, slots=False, pool=False, reader=False, library=False):
     if library:
         data["aurox"], artifacts = capture_app(root, data)
         files.extend(artifacts)
+    if recall:
+        from recall import capture_recall
+        data["recall"], artifacts = capture_recall(root, data["aurox"])
+        files.extend(artifacts)
     files.extend([TOOLS / "probe.exe", TOOLS / "inspect.exe"])
     if library:
         files.extend([Path("aurox/aurox.a"), Path("aurox/.aurox.objs/byte/aurox.cmi")])
     # Keep the project CMIs so that an editor can retype one changed
     # buffer against exactly this build, without rebuilding the library.
-    for folder in ("lib/.leanox_core.objs", "vox/.probe.eobjs", "aurox/.aurox.objs"):
+    for folder in CMI_FOLDERS:
         files.extend(p.relative_to(tree) for p in (tree / folder / "byte").glob("*.cmi"))
     data["artifacts"] = {str(p): digest((tree / p).read_bytes()) for p in set(files)}
     data["programId"] = identity({key: data[key] for key in
@@ -144,7 +153,10 @@ def main():
     parser.add_argument("--pool", action="store_true")
     parser.add_argument("--reader", action="store_true")
     parser.add_argument("--library", "--histogram", action="store_true")
+    parser.add_argument("--recall", action="store_true")
     args = parser.parse_args()
+    if args.recall:
+        args.library = True
     if args.reader or args.library:
         args.pool = True
     if args.pool:
@@ -158,10 +170,12 @@ def main():
         write_snapshot(root, snapshot)
         start = time.monotonic()
         try:
-            cmt = build(root, tools=True, reader=args.reader, library=args.library, quiet=True)
+            cmt = build(root, tools=True, reader=args.reader, library=args.library,
+                        recall=args.recall, quiet=True)
         except subprocess.CalledProcessError as e:
             raise typing(SOURCE, e.stderr or e.stdout) from None
-        data = capture(root, slots=args.slots, pool=args.pool, reader=args.reader, library=args.library)
+        data = capture(root, slots=args.slots, pool=args.pool, reader=args.reader,
+                       library=args.library, recall=args.recall)
         elapsed = time.monotonic() - start
         probe = root / "_build/default/vox/probe.exe"
         if args.model:
@@ -182,7 +196,8 @@ def main():
             data["readerProbe"] = {"passed": True, "capacity": data["slotProbe"][0]["capacity"]}
             print("Reader suite passed", flush=True)
         if args.library:
-            for test, executable in APP_TESTS.items():
+            clients = {**APP_TESTS, **({"recall": RECALL_TEST} if args.recall else {})}
+            for test, executable in clients.items():
                 app = root / "_build/default" / executable
                 tests = subprocess.check_output([app], text=True, timeout=120).strip()
                 print(tests, flush=True)
@@ -223,6 +238,9 @@ def main():
             api_tests = mutations.public_api(root)
             app_tests = mutations.histogram(root, data)
             ordered_tests = mutations.ordered(root, data)
+        if args.recall:
+            from recall import rejections
+            recall_tests = rejections(root, data["recall"])
         retyped = time.monotonic() - start
         old = root / "old.cmt"
         shutil.copyfile(cmt, old)
@@ -255,6 +273,8 @@ def main():
             data["tests"]["api"] = api_tests
             data["tests"]["histogram"] = app_tests
             data["tests"]["ordered"] = ordered_tests
+        if args.recall:
+            data["tests"]["recall"] = recall_tests
         data["measurements"] = samples
         publish(OUT / "capture.json", data)
         if args.model:

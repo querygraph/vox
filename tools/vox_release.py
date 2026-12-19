@@ -96,6 +96,7 @@ def check_project(root, executable, jobs, profile, *, out=None):
     probes["slots"] = [{k: sample[k] for k in ("jobs", "cases")} for sample in slots]
     if profile == "vox":
         probes["reader"] = True
+        probes["recall"] = capture["recallProbe"]
     # Program, clients, diagnostics and approved logical results must agree.
     # Build IDs, worker counts, time and per-build logs legitimately differ.
     diagnostics = {k: v for k, v in capture["tests"].items() if k != "editedId"}

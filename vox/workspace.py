@@ -12,7 +12,7 @@ import tempfile
 from capture import OUT, build_targets, digest, fingerprint, identity, inputs, publish, write_snapshot
 import diagnostics
 from evidence import directory, read
-from units import EDITOR_RULES
+from units import CMI_FOLDERS, EDITOR_RULES
 
 
 # Only for repeated diagnostics in one process. Approval and evidence
@@ -99,7 +99,7 @@ def dependencies(root, tree):
     yield tree / "vox/inspect.exe"
     for unit, _ in EDITOR_RULES.values():
         yield tree / unit.annotation
-    for folder in ("lib/.leanox_core.objs", "vox/.probe.eobjs", "aurox/.aurox.objs"):
+    for folder in CMI_FOLDERS:
         yield from (tree / folder / "byte").glob("*.cmi")
     # Unit.retype uses the presence of a source interface to distinguish
     # explicit signatures from ones inferred anew for each buffer.

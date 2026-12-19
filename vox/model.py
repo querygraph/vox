@@ -4,6 +4,7 @@ import operator
 import subprocess
 
 from program import protocols
+import tables
 from diagnostics import Issue
 
 # These are the only primitive instances with semantics below. In particular
@@ -92,7 +93,8 @@ def program(data):
     maximum = (1 << (data["intBits"] - 1)) - 1
     if not 0 < data["arrayLimit"] <= maximum:
         raise ValueError("invalid target")
-    return {"maximum": maximum, "limit": data["arrayLimit"], "protocols": protocols(data),
+    client = {"tables": tables.decode(data["recall"]["policy"])} if "recall" in data else {}
+    return {**client, "maximum": maximum, "limit": data["arrayLimit"], "protocols": protocols(data),
             "chunks": decode(chunks["body"], 2, "int"),
             "range": decode(interval["body"], 3, "int#int")}
 

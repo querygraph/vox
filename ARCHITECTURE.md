@@ -135,8 +135,14 @@ without building the toolchains. The Linux application repeat must use
 the same four executable hashes, host description, flags and input
 bytes. The checker compares the portable parts of both release receipts
 and ties them to the current side of the editor trial.
-It checks consistency of the recordings.
-It cannot authenticate a machine or attest to how a sample was taken.
+The [V5 checker](benchmarks/verify_runtime.py) uses those same pairing
+and repeat rules for the grouped loop. It binds the third driver to a
+single edit, moving pool lifetime around the unchanged count loop.
+The [recall benchmark](benchmarks/recall/) compares callbacks in a
+single native executable. Its two variants share the same scheduler,
+ranked data, pool lifetime and limit.
+These checks establish consistency of the recordings. They cannot
+authenticate a machine or attest to how a sample was taken.
 
 ### Editor diagnostics
 
@@ -484,9 +490,53 @@ into the first. The two runs can use different scheduling policies.
 These results assume a total deterministic callback, immutable inputs,
 positive grain and job count, a nonnegative limit and the scheduler's
 resource assumptions. The translation, option and array operations and
-`List.rev` remain trusted. The [TypeSec adapter](examples/typesec/)
-tests an independently generated decision function. Its classification,
-index, stable ranking, logging and timing are outside this proof.
+`List.rev` remain trusted.
+
+### TypeSec recall
+
+The [recall client](examples/typesec/recall.ml) instantiates the
+decision function. The full Vox check builds its test executable
+with the [pinned TypeSec module](examples/typesec/policy.json) and
+the same `Aurox.Ordered` interface. The [capture](vox/recall.py)
+checks both imported interface digests against the producing units.
+It records the native annotations, objects and executable. The
+standalone Aurox package stops at the generic collector.
+
+[Finite](vox/finite.ml) recognizes three closed variants and three
+exhaustive matches. For each input tuple it checks the typed pattern,
+in declaration order, and reads the actual constructors on the right.
+There are 16 label pairs, 32 combinations of five flags and four
+disclosure modes. [The decoder](vox/tables.py) accepts one answer per
+input and emits equations from a closed vocabulary. Only the arguments
+determine the corresponding reflexivity proof. [Policy](vox/proofs/Policy.antt)
+defines the meaning independently by level rank, priority of failures
+and a reporting flag. A changed answer must fail at its own theorem.
+The same three changes are retyped against the native interfaces
+and produce editor counterexamples. The editor has its own reference
+function and supplies no proof terms.
+
+[The client inspector](vox/recall_client.ml) checks the immutable fields
+by identity, the calls, argument order, alternatives, ID projection and
+all arguments of `filter_map`. [Recall](vox/proofs/Recall.antt) checks
+this operation sequence and derives the decision from the table
+equations. The callback returns this occurrence's ID exactly when
+all five checks pass and the row fits the clearance. An ID may occur
+on other rows too. The consumer takes a prefix **after** suppression.
+
+[RecallPrefix](vox/proofs/RecallPrefix.antt) relates the indexed
+callback to an independent specification over the original ranking.
+The inline case uses sequential evaluation. Fresh workers supply a
+joined trace. The pooled case uses the mailbox reports and per-index
+traces to obtain the same observation. `InsertDenied` keeps every
+old row in order and permits insertion only when the independent
+predicate is false. `insertion_ok` turns that relation into
+`InsertHidden`, so `recall_hidden` gives equality of every returned
+prefix including duplicates.
+
+The trusted translation relates the checked shapes to the model.
+The ranked snapshot, truth of the facts and authority of the caller's
+clearance are inputs. The result concerns the list of IDs. It does
+not certify an index, a ranking algorithm, a vault, logs or timing.
 
 ## Parallelism
 

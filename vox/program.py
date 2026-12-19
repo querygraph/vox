@@ -38,4 +38,8 @@ def protocols(capture):
         for section in ("histogram", "reuse"):
             programs[section] = sites("Histogram", "CountOp", app["client"][section])
         programs["selection"] = sites("Selection", "SelectOp", app["ordered"]["selection"])
+    if "recall" in capture:
+        for section in ("decision", "search"):
+            programs[section] = sites("Recall", "RecallOp",
+                                      capture["recall"]["client"]["recall"][section])
     return programs

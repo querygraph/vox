@@ -1,8 +1,76 @@
 # Measuring Vox
 
-The [V5 diagnostic](benchmarks/histogram/README.md) separates worker
-startup, counting, gathering, reduction and I/O for the histogram. The
-comparisons below record the original release.
+## V5 policy comparison
+
+[456 samples](benchmarks/recall/README.md) compare the generated
+TypeSec policy and a direct predicate on the same 131,072 rows.
+At eight jobs the table / predicate time ratio was 0.980 on mixed
+facts and 0.976 when every row reached clearance in the longer run.
+Both versions allocated about 3 MiB more per query than at one job.
+The next question is whether a different layout can avoid paying for
+an outcome at every position while preserving the first failure.
+
+## V5 histogram
+
+The [phase measurements](benchmarks/histogram/README.md) pointed to
+worker lifetime. At 36 jobs, the coordinator often spent longer
+joining the last workers than counting the bytes. Across repeated
+counts a caller can keep one pool open with
+[`count_with_pool`](aurox/histogram.ml). The grouped loop counts
+four keys at a time in the same table and handles a short tail.
+Both versions are covered by the [range and reduction proofs](vox/proofs/).
+
+These are medians of **paired time ratios** to the original 0.1.0
+fresh-worker implementation. All three inputs are 16 MiB. Each process
+performs sixteen counts. A ratio of 0.395 means 39.5% of the original
+time. The [full results](benchmarks/histogram/RESULTS.md) include one
+job, minimum and median times, instruction ratios, RSS and allocations.
+
+| Host | Jobs | Workers | Balanced | One byte repeated | Two symbols |
+| --- | ---: | --- | ---: | ---: | ---: |
+| macOS | 8 | Fresh | 1.033 | 0.975 | 0.957 |
+| macOS | 8 | Shared | 0.648 | 0.685 | 0.667 |
+| macOS | 36 | Fresh | 0.910 | 1.039 | 0.997 |
+| macOS | 36 | Shared | 0.339 | 0.429 | 0.285 |
+| Linux | 8 | Fresh | 0.949 | 1.026 | 0.954 |
+| Linux | 8 | Shared | 0.395 | 0.435 | 0.394 |
+
+The fresh loop retired 3.9–5.1% fewer instructions on the Mac while
+allocating the same amount. Its slowest paired result was a 3.9%
+regression on repeated bytes at 36 jobs. The shared pool cut peak RSS
+by about 11% there and 2% at eight jobs on Linux. A separate single
+pass including pool setup allocated 1.4% more at 36 jobs and 0.4%
+more at eight. There is no consistent reuse benefit at one job.
+
+### How far from the other applications?
+
+At eight jobs on Linux, the complete pooled application took 1.243,
+1.390 and 1.276 times the C++ time on the respective inputs above.
+Against Rattle the ratios were 1.234, 0.885 and 0.995. The other
+applications fork and join on each pass. For a comparison with the
+same worker lifetime, [fresh Vox](benchmarks/0.2.0/linux-applications.json)
+took 2.565 and 2.916 times the C++ time, and 2.296 and 1.689 times
+the Rattle time on balanced and repeated bytes. C++ uses four
+independent tables per leaf. Rattle permits panics. The Vox claim
+relates each returned count to the input. None of the comparisons
+establishes which language is fastest in general.
+
+### Noise controls
+
+The [Mac](benchmarks/0.2.0/macos.json) and [Linux](benchmarks/0.2.0/linux.json)
+trials each compared ordinary and annotated builds with identical
+library objects and executable text. Nine Mac and three Linux cells
+crossed the 7.5% threshold. After repeating each with twelve pairs,
+only the [Mac reader at eight jobs](benchmarks/0.2.0/macos-repeat.json)
+(0.911) and the [Linux skew at one and balanced at eight](benchmarks/0.2.0/linux-repeat.json)
+(1.116 and 0.915) remained outside. Running the same binary on both
+sides for 24 pairs gave [1.001](benchmarks/0.2.0/macos-noise.json),
+[0.968 and 1.017](benchmarks/0.2.0/linux-noise.json).
+
+The [replay commands](benchmarks/histogram/README.md#paired-applications)
+cover 3,002 runtime samples including warmups. The separate phase
+experiments have 568 samples. The sections below preserve the original
+0.1.0 results.
 
 ## The first prover decision
 

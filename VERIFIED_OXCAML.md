@@ -3,7 +3,7 @@
 **Make OxCaml the fastest and most beautiful language in which to write
 verified parallel software.**
 
-Design and build plan · 2026-12-18 · [Active goal](GOAL.md) ·
+Design and build plan · 2026-12-19 · [Active goal](GOAL.md) ·
 [Research behind the choice of provers](ANTT.md)
 
 **Vox combines AnTT and OxCaml.** AnTT checks contracts over programs
@@ -31,6 +31,7 @@ remove a real assumption from the previous one.
 | V2 · Parallelism | Can a client use a sequential specification under every allowed schedule? |
 | V3 · Application | Does the specification survive real buffer reuse, exceptions and overlapping batches? |
 | V4 · Release | Can someone outside LeanOx verify a fast program without knowing our scheduler? |
+| [V5 · Recall](#v5--verified-parallel-recall) | Which IDs does the caller actually receive when a hidden match comes first? |
 
 Run the [baseline](#start-here-today), then work down the
 [implementation checklist](#build-order).
@@ -552,8 +553,9 @@ The Dune package `aurox` installs the `Aurox` library and `vox` command.
 `vox explain histogram_ok` and replay the current project with
 `vox check -j 8`. The full project has a `dune build @vox` alias.
 The [standalone package](aurox/README.md) has `dune build @aurox`.
-A complete check at the Vox root runs 63 AnTT claims and three Lean
-claims. The standalone package needs only AnTT for 46 claims.
+A complete 0.2.0 check at the Vox root runs 81 AnTT claims and three
+Lean claims. The standalone package needs only AnTT for 49 claims.
+The 0.1.0 release checked 63 AnTT claims at the root and 46 in Aurox.
 Use `vox verify` to check saved evidence for the current project.
 
 The [public interface](aurox/parallel.mli) exposes `init`, `chunks`,
@@ -593,10 +595,11 @@ the answer unchanged if existing decisions keep their values and order.
 The tests include 18,432 prefixes and thirteen changes to the native
 program that the inspector must reject.
 
-Run [`make vox-typesec`](examples/typesec/README.md) to link a pinned
-TypeSec policy and exercise all 512 label and visibility combinations.
-The selection proof assumes total decisions. The policy, search index
-and timing are outside its [scope](ARCHITECTURE.md#ordered-selection).
+The [selection proof](ARCHITECTURE.md#ordered-selection) assumes total
+decisions. V5 discharges that premise for the [TypeSec callback](examples/typesec/).
+Run `make vox-recall JOBS=8` to check the pinned tables and caller.
+With a sibling TypeSec clone, `make vox-typesec TYPESEC=../typesec`
+also matches the tables against upstream and links the installed package.
 
 ## How we decide whether we are winning
 
@@ -730,18 +733,18 @@ parallel array to the caller’s list.
   scanning, reduction and output for the shipped histogram. Show where
   phases overlap. Compare fresh and reused workers on identical input.
   Keep a native control without instrumentation.
-- [ ] **Improve the measured bottleneck.** Preserve the 256 exact counts,
+- [x] **[Improve the measured bottleneck](VOX_BENCHMARKS.md#v5-histogram).** Preserve the 256 exact counts,
   all range guards, the reduction proof and both scheduler implementations.
   Check changed operations and their bounds in the model. Compare old
   and new builds in alternating pairs at one, eight and the available
   maximum. Report regressions, allocations and peak memory. Repeat the
   complete application against C++ and Rattle on the same Linux host.
-- [ ] **Check finite policy code.** Recognize the typed constructors,
+- [x] **[Check finite policy code](ARCHITECTURE.md#typesec-recall).** Recognize the typed constructors,
   matches and calls of the pinned TypeSec decision module and recall
   client. Bind the evidence to the native compilation. Reject changes
   to branches, argument order, labels and result projection. A source
   digest alone cannot establish what the code computes.
-- [ ] **Prove recall.** Check with both AnTT kernels that an ID is
+- [x] **[Prove recall](examples/typesec/README.md#replay-the-proof).** Check with both AnTT kernels that an ID is
   returned exactly when its scope, validity, expiry, purpose and
   clearance permit it. Account for quarantine and distinguish search
   suppression from direct-lookup redaction. Derive the ordered prefix
@@ -764,3 +767,29 @@ the integrity of the index, the ranking and the authority of the
 clearance. The observation is the returned sequence, including order
 and multiplicity. Timing, logs, resource exhaustion and effects of
 external services remain outside it. Use synthetic data for replay.
+
+### Replay the milestone
+
+With the [configured tools](vox/README.md#tools), run from the Vox
+checkout. The [standalone library](aurox/README.md) does not include
+the TypeSec client in its public interface.
+
+```sh
+make vox-recall JOBS=8
+aurox/vox explain decision_iff
+aurox/vox explain recall_hidden
+make vox-check JOBS=8
+make vox-verify
+make vox-bench-recall JOBS=8 ROUNDS=12 VOX_RUNS=16
+make vox-release JOBS=8
+```
+
+Start with the [proof of the captured tables](vox/proofs/Policy.antt).
+In [Recall](vox/proofs/Recall.antt), distinguish
+the claim for one occurrence from a promise about a returned ID. Two
+rows can share an ID. [RecallPrefix](vox/proofs/RecallPrefix.antt)
+preserves the order and multiplicity of allowed occurrences. It
+does not assume that the two executions use identical schedules.
+Try the [broken disclosure rule](examples/typesec/README.md#replay-the-proof).
+Read the [paired results](benchmarks/histogram/RESULTS.md) alongside
+the [reproduction steps](benchmarks/histogram/README.md#paired-applications).

@@ -4,6 +4,7 @@ The names here select statements to audit, not just declarations to
 elaborate. The exact statements live in the referenced proof modules.
 """
 from dataclasses import dataclass
+import tables
 
 
 @dataclass(frozen=True)
@@ -82,8 +83,18 @@ ordered = Contract(
     pool.assumptions + (
         "positive jobs and grain, nonnegative limit, input length at most the array limit",
         "immutable rows, total deterministic callback, no externally visible effects",
-        "the typed traversal consumes decisions in index order and List.rev reverses its argument",
-        "inserted rows are suppressed and the decisions for existing rows are unchanged"))
+        "the typed traversal consumes decisions in index order and List.rev reverses its argument"))
+recall = Contract(
+    "TypeSec policy tables, Recall.decide and Recall.search on a frozen ranking",
+    ordered.claims + ("clearance_ok", "labels_ok", "verdict_ok", "disclosure_ok", "above_clearance",
+                      "recall_code", "decision_ok", "decision_iff", "indexed_policy", "insertion_ok",
+                      "recall_ok", "recall_hidden", "inline_recall", "fresh_recall", "pooled_recall"),
+    ordered.requires + ("recall", "recallProbe"),
+    ordered.fragments + ("Policy", "Recall", "RecallPrefix"),
+    ordered.assumptions + (
+        "a single frozen ranking, authoritative clearance and truthful row facts supplied by the caller",
+        "the typed finite matches and record projections have their standard OxCaml semantics",
+        "only the ID sequence is observed, excluding timing, logs and the quality of the index"))
 
 
 def combine(scope, left, right):
@@ -94,10 +105,11 @@ def combine(scope, left, right):
 
 
 library = combine("Aurox scheduler, histogram and ordered selection", histogram, ordered)
-applications = combine("Parallel, string reader and Aurox library", reader, library)
+applications = combine("Parallel, string reader, Aurox library and TypeSec recall",
+                       combine("Native applications", reader, library), recall)
 CONTRACTS = {"antt": arithmetic, "slots": slots, "init": init, "mailbox": mailbox,
              "pool": pool, "reader": reader, "histogram": histogram, "ordered": ordered,
-             "library": library, "applications": applications}
+             "library": library, "recall": recall, "applications": applications}
 
 
 def negative_programs(contract, source):
@@ -114,6 +126,11 @@ def negative_programs(contract, source):
         edits.append(("reuse_code", "forwardPool ∷ runCounter", "runCounter ∷ forwardPool"))
     if "Selection" in contract.fragments:
         edits.append(("selection_code", "passHidden ∷ takeVisible", "takeVisible ∷ takeVisible"))
+    if "Recall" in contract.fragments:
+        edits.append(("recall_code", "searchOnly ∷ revealId", "hideId ∷ revealId"))
+    if "Policy" in contract.fragments:
+        for claim, name, args, before, after in tables.CHANGES:
+            edits.append((claim, tables.equation(name, args, before), tables.equation(name, args, after)))
     for claim, before, after in edits:
         if before.encode() not in source:
             raise ValueError("missing negative program for " + claim)

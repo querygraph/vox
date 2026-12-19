@@ -21,6 +21,7 @@ def proof_inputs():
     files = {str(p): digest(p.read_bytes()) for p in (
         Path("lean-toolchain"), Path("proofs/Scheduler.lean"),
         TOOLS / "contracts.py", TOOLS / "contracts.json", TOOLS / "antt.sh",
+        TOOLS / "tables.py", Path("examples/typesec/policy.json"),
         *TOOLS.glob("check.*.in"), *(TOOLS / "proofs").glob("*.antt"))}
 
     client = Path(os.environ.get("VOX_AUROX", "aurox"))

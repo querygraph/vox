@@ -1,0 +1,70 @@
+from std.Nat use dec_le
+from std.Bool use cond, not, ◌&&◌, decide as flag, So, decide_iff
+from std.Logic use ◌↔◌
+
+-- The table equations are decoded from the native match arms.
+-- Their specifications are independent of those equations. For
+-- each input tuple the only proof term emitted is reflexivity.
+data Clearance : Type 0 where
+  tsPublic tsInternal tsSensitive tsSecret : Clearance
+
+data Verdict : Type 0 where
+  tsOutside tsQuarantined tsInvalid tsExpired tsDenied tsVisible : Verdict
+
+data Disclosure : Type 0 where
+  tsSuppress tsRedact tsReveal : Disclosure
+
+abbrev rank : Clearance → ℕ
+rank tsPublic = zero
+rank tsInternal = one
+rank tsSensitive = suc one
+rank tsSecret = suc (suc one)
+
+abbrev within : Clearance → Clearance → Bool
+within x y = flag (dec_le (rank x) (rank y))
+
+clearance_ok : (x y : Clearance) → So (within x y) ↔ (rank x ≤ rank y)
+clearance_ok x y = decide_iff (dec_le (rank x) (rank y))
+
+abbrev labelsTable : Clearance → Clearance → Bool × Clearance
+@LABELS@
+
+labels_ok : (x y : Clearance) →
+  labelsTable x y ≡ (within x y, cond (within x y) y x)
+unfolding flag
+@LABELS_PROOF@
+
+abbrev verdictTable : Bool → Bool → Bool → Bool → Bool → Verdict
+@VERDICT@
+
+-- The first failing check determines the reason.
+abbrev reason : Bool → Bool → Bool → Bool → Bool → Verdict
+reason inside unrestricted valid expired allowed =
+  cond inside
+    (cond unrestricted
+      (cond valid (cond expired tsExpired (cond allowed tsVisible tsDenied)) tsInvalid)
+      tsQuarantined)
+    tsOutside
+
+verdict_ok : (i u v e a : Bool) → verdictTable i u v e a ≡ reason i u v e a
+@VERDICT_PROOF@
+
+abbrev disclosureTable : Bool → Bool → Disclosure
+@DISCLOSURE@
+
+disclosure_ok : (fits report : Bool) →
+  disclosureTable fits report ≡ cond fits tsReveal (cond report tsRedact tsSuppress)
+@DISCLOSURE_PROOF@
+
+-- Reporting a stub can be appropriate on direct lookup. A content
+-- search must suppress it, even when the record passes every other test.
+above_clearance : (x y : Clearance) → within x y ≡ false →
+  (disclosureTable (labelsTable x y).0 false ≡ tsSuppress) ×
+  (disclosureTable (labelsTable x y).0 true ≡ tsRedact)
+above_clearance x y high =
+  let no = ap (λ t. t.0) (labels_ok x y) ∙ high in
+  (ap (λ b. disclosureTable b false) no, ap (λ b. disclosureTable b true) no)
+
+abbrev eligible : Bool → Bool → Bool → Bool → Bool → Bool
+eligible inside unrestricted valid expired allowed =
+  inside && unrestricted && valid && not expired && allowed

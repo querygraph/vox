@@ -36,8 +36,9 @@ done
 
 The test installs an isolated copy of Aurox, compiles each program
 and checks its output. It also changes the histogram scheduler.
-The additional [recall test](examples/typesec/README.md) needs a
-TypeSec clone containing the pinned policy revision.
+The additional [cross-repository check](examples/typesec/README.md)
+needs a TypeSec clone containing the pinned policy revision. A regular
+`vox check` builds the local copy and needs no external TypeSec clone.
 The builder validates the excerpts and links, turns each tutorial
 section into a chapter and appends the design from the same revision.
 It checks the EPUB thumbnail and first page against the original PNG.
@@ -56,9 +57,9 @@ publish_vox_guide() {
     --title "The Vox Guide" \
     --kicker "Verified OxCaml with AnTT" \
     --accent "#085978" \
-    --description "If two parallel workers fail, which error does the caller see? Build a parallel array, reuse its workers and count bytes in OxCaml. Break a bound on purpose, then replay the proofs with AnTT and Lean. Includes the Vox design and build plan." \
+    --description "If two parallel workers fail, which error does the caller see? Build a parallel array, reuse its workers and count bytes in OxCaml. Follow a hidden TypeSec match through a search. Break a bound on purpose and replay proofs with AnTT and Lean. Includes the Vox design and build plan." \
     --source "https://github.com/querygraph/vox" \
-    --tags "Vox,OxCaml,OCaml,Aurox,AnTT,Lean,Parallel programming,Formal verification" \
+    --tags "Vox,OxCaml,OCaml,Aurox,AnTT,Lean,TypeSec,Parallel programming,Formal verification" \
     --lang en "$@"
 }
 publish_vox_guide --dry-run --no-build --no-smoke --no-deploy --no-icloud

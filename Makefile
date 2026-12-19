@@ -489,6 +489,11 @@ vox-histogram vox-ordered:
 	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --library
 	python3 -B vox/replay.py $(@:vox-%=%) -j $(JOBS)
 
+.PHONY: vox-recall
+vox-recall:
+	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --mutations --recall
+	python3 -B vox/replay.py recall -j $(JOBS)
+
 .PHONY: vox-check vox-verify
 vox-check:
 	opam exec --switch=$(SWITCH) -- python3 -B vox/cli.py check -j $(JOBS)
@@ -518,10 +523,14 @@ vox-guide vox-typesec: vox-package
 vox-release: vox-guide
 	PYTHONPATH=vox opam exec --switch=$(SWITCH) -- python3 -B tools/vox_release.py -j $(JOBS)
 
-.PHONY: vox-bench vox-bench-apps vox-phases
+.PHONY: vox-bench vox-bench-apps vox-bench-recall vox-phases
 VOX_RUNS ?= 16
 vox-phases:
 	PYTHONPATH=vox opam exec --switch=$(SWITCH) -- python3 -B benchmarks/histogram/measure.py \
+	  -j $(JOBS) --rounds $(ROUNDS) --runs $(VOX_RUNS)
+
+vox-bench-recall:
+	PYTHONPATH=vox:benchmarks opam exec --switch=$(SWITCH) -- python3 -B benchmarks/recall/measure.py \
 	  -j $(JOBS) --rounds $(ROUNDS) --runs $(VOX_RUNS)
 
 vox-bench vox-bench-apps:

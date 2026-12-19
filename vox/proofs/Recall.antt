@@ -1,0 +1,107 @@
+from std.Bool use and-eq-true_iff, false≢true
+from std.Option use none-ne-some
+
+-- The inspector checks the identities of all fields on a frozen row,
+-- the imported policy, the pattern alternatives, and the ID projection.
+data RecallOp : Type 0 where
+  policyVerdict : RecallOp
+  rejectRow : RecallOp
+  policyLabels : RecallOp
+  searchOnly : RecallOp
+  revealId : RecallOp
+  hideId : RecallOp
+  rankedSearch : RecallOp
+
+abbrev decisionBody : List RecallOp
+decisionBody = @DECISION@
+abbrev searchBody : List RecallOp
+searchBody = @SEARCH@
+
+data RecallCode : List RecallOp → List RecallOp → Type 0 where
+  policyThenPrefix : RecallCode
+    (policyVerdict ∷ rejectRow ∷ policyLabels ∷ searchOnly ∷ revealId ∷ hideId ∷ [])
+    (rankedSearch ∷ [])
+
+recall_code : RecallCode decisionBody searchBody
+recall_code = policyThenPrefix
+
+-- A is the ID type. The theorem neither compares IDs nor assumes
+-- uniqueness. The five facts are in the same order as in verdictTable.
+data Candidate (A : Type 0) : Type 0 where
+  candidate : A → Clearance → Bool → Bool → Bool → Bool → Bool → Candidate A
+
+mod _ {A : Type 0} where
+  abbrev projectId : A → Disclosure → Option A
+  projectId x tsReveal = some x
+  projectId x tsSuppress = none
+  projectId x tsRedact = none
+
+  abbrev passGate : Verdict → Option A → Option A
+  passGate tsOutside r = none
+  passGate tsQuarantined r = none
+  passGate tsInvalid r = none
+  passGate tsExpired r = none
+  passGate tsDenied r = none
+  passGate tsVisible r = r
+
+  abbrev clientDecision : Clearance → Candidate A → Option A
+  clientDecision c (candidate x level i u v e a) =
+    passGate (verdictTable i u v e a)
+             (projectId x (disclosureTable (labelsTable level c).0 false))
+
+  abbrev permitted : Clearance → Candidate A → Bool
+  permitted c (candidate x level i u v e a) = eligible i u v e a && within level c
+
+  abbrev identifier : Candidate A → A
+  identifier (candidate x level i u v e a) = x
+
+  abbrev referenceId : Clearance → Candidate A → Option A
+  referenceId c r = cond (permitted c r) (some (identifier r)) none
+
+  gate_ok : (i u v e a : Bool) (r : Option A) →
+    passGate (reason i u v e a) r ≡ cond (eligible i u v e a) r none
+  gate_ok false u v e a r = refl
+  gate_ok true false v e a r = refl
+  gate_ok true true false e a r = refl
+  gate_ok true true true true a r = refl
+  gate_ok true true true false false r = refl
+  gate_ok true true true false true r = refl
+
+  project_ok : (x : A) (b : Bool) →
+    projectId x (cond b tsReveal tsSuppress) ≡ cond b (some x) none
+  project_ok x false = refl
+  project_ok x true = refl
+
+  combine_checks : (x : A) (a b : Bool) →
+    cond a (cond b (some x) none) none ≡ cond (a && b) (some x) none
+  combine_checks x false b = refl
+  combine_checks x true b = refl
+
+  decision_ok : (c : Clearance) (r : Candidate A) → clientDecision c r ≡ referenceId c r
+  decision_ok c (candidate x level i u v e a) =
+    let action = disclosureTable (labelsTable level c).0 false in
+    let found = projectId x action in
+    let label = within level c in
+    let h = ap (λ t. disclosureTable t.0 false) (labels_ok level c)
+            ∙ disclosure_ok label false in
+    ap (λ verdict. passGate verdict found) (verdict_ok i u v e a)
+    ∙ gate_ok i u v e a found
+    ∙ ap (λ id. cond (eligible i u v e a) id none) (ap (projectId x) h ∙ project_ok x label)
+    ∙ combine_checks x (eligible i u v e a) label
+
+  returns_id : (x : A) (b : Bool) → (cond b (some x) none ≡ some x) ↔ So b
+  returns_id x true = (λ _. refl, λ _. refl)
+  returns_id x false = (λ h. absurd (none-ne-some x h), λ h. absurd (false≢true h))
+
+  -- This is the callback result before applying the requested limit.
+  decision_iff : (c : Clearance) (x : A) (level : Clearance) (i u v e a : Bool) →
+    (clientDecision c (candidate x level i u v e a) ≡ some x) ↔
+    (So (eligible i u v e a) × (rank level ≤ rank c))
+  decision_iff c x level i u v e a =
+    let row = candidate x level i u v e a in
+    let p = decision_ok c row in
+    let b = returns_id x (permitted c row) in
+    let both = and-eq-true_iff (eligible i u v e a) (within level c) in
+    let bound = clearance_ok level c in
+    (λ h. let all = both.0 (b.0 (sym p ∙ h)) in (all.0, bound.0 all.1),
+     λ h. p ∙ b.1 (both.1 (h.0, bound.1 h.1)))

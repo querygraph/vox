@@ -79,6 +79,24 @@ class Diagnostics(unittest.TestCase):
         self.assertEqual(issue.category, "unsupported")
         self.assertIn("rowCount", issue.message)
 
+    @unittest.skipUnless(units.RECALL.source in editor.RULES, "requires the TypeSec example")
+    def test_recall_policy_and_callback(self):
+        source = units.VERIFIED.source
+        wrong = source.read_text().replace("false, false -> Suppress", "false, false -> Redact")
+        _, issue = editor.diagnose(source, text=wrong)
+        self.assertEqual((issue.code, issue.detail["function"]), ("V103", "disclosure"))
+        self.assertEqual(issue.detail["inputs"], ["false", "false"])
+        self.assertEqual(issue.detail["expected"], ["Suppress"])
+        self.assertEqual(issue.detail["actual"], ["Redact"])
+        (line, col), (_, end) = issue.span
+        self.assertEqual(wrong.splitlines()[line - 1][col:end], "Redact")
+        self.assertEqual(issue.lsp(wrong)["data"]["actual"], ["Redact"])
+        client = units.RECALL.source
+        bad = client.read_text().replace("disclosure within false", "disclosure within true")
+        _, issue = editor.diagnose(client, text=bad)
+        self.assertEqual(issue.category, "unsupported")
+        self.assertIn("searchOnly", issue.message)
+
     def test_omitted_optional(self):
         source = units.ORDERED.source
         text = source.read_text().replace("Parallel.init ?pool", "Parallel.init")

@@ -14,6 +14,10 @@ Lean provides an independent check of the scheduler arithmetic.
 includes the standalone Aurox package, replayable proof inputs and
 checksums. See the [measurements and raw samples](VOX_BENCHMARKS.md).
 
+The [0.2.0 candidate](VERIFIED_OXCAML.md#v5--verified-parallel-recall)
+adds a shared pool for repeated counts and checks the TypeSec tables
+and recall client in the full Vox project.
+
 [Install and use Vox](vox/README.md) · [Design](VERIFIED_OXCAML.md) · [Aurox](aurox/README.md) · [Proofs](vox/proofs/) · [Trust and limitations](ARCHITECTURE.md#vox)
 
 ## Try it
@@ -70,8 +74,9 @@ The proof bounds every increment and addition by the input length.
 Ask for one visible note from a list of three. A is secret. B and C
 are visible. Even if C finishes first, the answer is B.
 `Aurox.Ordered.filter_map` counts visible results in input order.
-The [TypeSec example](examples/typesec/) tests a pinned disclosure
-policy and shows what goes wrong if the limit comes first.
+The [TypeSec example](examples/typesec/) follows a pinned decision
+table through the parallel search. Run `make vox-recall JOBS=8` to
+check why inserting a hidden match preserves every visible prefix.
 Read the [Vermod comparison](https://firstpair.org/read/vermod/#the-first-clerk-to-finish)
 to see a Lean policy and a Vox caller working together.
 
@@ -88,6 +93,7 @@ command. With [AnTT and Lean configured](vox/README.md#tools), run
 ```sh
 make vox-install
 opam exec --switch=5.4.0+ox -- vox explain count
+opam exec --switch=5.4.0+ox -- vox explain Recall.search
 opam exec --switch=5.4.0+ox -- vox check -j 8
 opam exec --switch=5.4.0+ox -- vox verify
 ```

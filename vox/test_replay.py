@@ -10,10 +10,13 @@ from unittest.mock import patch
 
 import replay
 import check
+import cli
 import diagnostics
 import evidence
 import policy
 import model
+import recall
+import tables
 from capture import OUT
 
 
@@ -66,6 +69,70 @@ class Evidence(unittest.TestCase):
                          (b"Joined n g p k phases", b"Joined n g zero k phases")]:
             with self.assertRaisesRegex(ValueError, "contract mismatch"):
                 replay.checked_source("init", self.program, init.replace(old, new))
+
+    def test_recall_evidence(self):
+        if "recall" not in self.capture:
+            self.skipTest("requires the TypeSec example")
+        recall.check_evidence(self.capture)
+        with self.assertRaisesRegex(ValueError, "recall probe"):
+            recall.check_evidence({**self.capture, "recallProbe": "passed"})
+        changed = deepcopy(self.capture)
+        changed["recall"]["origin"]["revision"] = "future"
+        with self.assertRaisesRegex(ValueError, "TypeSec source"):
+            recall.check_evidence(changed)
+        errors = self.capture["tests"]["recall"]
+        for name in errors:
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                recall.check_rejections({**errors, name: "unrelated failure"})
+
+    def test_explain_scope(self):
+        claims = cli.explain("search_hidden", "aurox", True)["statements"]
+        self.assertEqual(set(claims), {"search_hidden"})
+        with self.assertRaisesRegex(ValueError, "unknown contract"):
+            cli.explain("pooled_recall", "aurox", True)
+        for binding in ("TypeSec.Verified.labels", "TypeSec.Verified.verdict",
+                        "TypeSec.Verified.disclosure", "Recall.decide", "Recall.search"):
+            report = cli.explain(binding, "vox", True)
+            self.assertEqual(report["binding"], binding)
+            self.assertEqual(set(report["claims"]), set(report["statements"]))
+            self.assertTrue(all(c in replay.CONTRACTS["recall"].claims for c in report["claims"]))
+
+    def test_finite_matches(self):
+        if "recall" not in self.capture:
+            self.skipTest("requires the TypeSec example")
+        policy = self.capture["recall"]["policy"]
+        for name in tables.DOMAINS:
+            changed = deepcopy(policy)
+            rows = changed["tables"][name]["rows"]
+            rows[0], rows[1] = rows[1], rows[0]
+            with self.assertRaisesRegex(ValueError, "inputs"):
+                tables.decode(changed)
+            for bad in ([], ["true\nextra = refl"], [True], ["Unreviewed"]):
+                p = deepcopy(self.model["program"])
+                p["tables"][name][0] = bad
+                with self.subTest(name=name, bad=bad), self.assertRaises(ValueError):
+                    replay.render(p, "recall")
+            p = deepcopy(self.model["program"])
+            p["tables"][name].pop()
+            with self.assertRaises(ValueError):
+                replay.render(p, "recall")
+
+    def test_edit_changes_only_the_captured_equation(self):
+        if "recall" not in self.capture:
+            self.skipTest("requires the TypeSec example")
+        source = replay.render(self.program, "recall")
+        for claim, name, args, before, after in tables.CHANGES:
+            changed = deepcopy(self.capture)
+            rows = changed["recall"]["policy"]["tables"][name]["rows"]
+            row, = [row for row in rows if row["inputs"] == list(args)]
+            self.assertEqual(row["outputs"], list(before))
+            row["outputs"] = list(after)
+            actual = replay.render(model.program(changed), "recall")
+            mutants = dict(replay.negative_programs(replay.CONTRACTS["recall"], source))
+            self.assertNotEqual(actual, source)
+            self.assertEqual(mutants[claim], actual)
+            with self.assertRaisesRegex(ValueError, "contract mismatch"):
+                replay.checked_source("recall", self.program, actual)
 
     def test_sites(self):
         if "pool" not in self.capture:

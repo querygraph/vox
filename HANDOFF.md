@@ -1,6 +1,26 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · Check full groups and short tails
+## Resume · 2026-12-19 · Check TypeSec from match arms to returned IDs
+
+Base 8f42302. The 0.2.0 candidate includes TypeSec decisions
+from 6ba64579, the callback and ordered prefix for inline, fresh
+and pooled runs. 45 AnTT claims on make vox-recall JOBS=8. The
+combined check passed 81 axiom-free AnTT claims in both kernels,
+3 Lean claims, 10 negative proof programs, 20 new typed edits,
+16 evidence tests and 11 editor tests. A first test run tried to
+copy a typed expression without its span. The test now edits JSON.
+Offline evidence 3f13595d, inputs 5b663431. See v5-all2.log,
+v5-rc-full.log and v5-cli.log in _build/verified_oxcaml.
+v5-typesec.log verified the upstream source and installed examples.
+
+All 3002 paired runtime samples and 456 policy samples rechecked.
+The 24-pair repeat confirmed the one-domain all-clearance cost.
+Ordered results used about 3 MiB extra per 131072 candidates
+at eight jobs. No timing job running. Keep private Linux
+vox-ox9-0nxaq3pg for release. Next make vox-release JOBS=8 on
+both platforms. Verify the two archives, Guide and installed CLI.
+
+## Checkpoint · 2026-12-19 · Check full groups and short tails
 
 Base 34fc57e. New GroupBounds, GroupScan and TailScan passed 66
 AnTT claims and 3 Lean claims in d021142b. Full native comparisons

@@ -53,7 +53,7 @@ def check(out, jobs, timeout=None, profile="vox"):
     env["VOX_CHECK_SCOPE"] = profile
     for key in ("LEANOX_IR", "LEANOX_AOT", "VOX_AUROX"):
         env.pop(key, None)
-    extra = ["--reader"] if profile == "vox" else []
+    extra = ["--reader", "--recall"] if profile == "vox" else []
     commands = [
         ("Native capture", "vox/capture.py", "--model", "--mutations", *extra,
          "--library", "--keep-artifacts"),

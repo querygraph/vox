@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -70,7 +71,7 @@ class Unit:
                 or args[args.index("-o") + 1] != str(self.file(".cmx"))
                 or args[args.index("-impl") + 1] != str(self.source)
                 or "-stop-after" in args
-                or self.source.parent in (Path("lib"), Path("aurox")) and "-O3" not in args):
+                or self.source.parent in (Path("lib"), Path("aurox"), TYPESEC) and "-O3" not in args):
             raise ValueError(f"expected release native invocation for {self.source}")
         tree = root / "_build/default"
         if (tree / self.source).read_bytes() != (root / self.source).read_bytes():
@@ -147,6 +148,12 @@ HISTOGRAM = aurox("Histogram")
 ORDERED = aurox("Ordered")
 APP_TESTS = {name: Path(f"aurox/{name}_test.exe") for name in ("parallel", "histogram", "ordered")}
 SIGNATURE = Unit(Path("aurox/scheduler.mli"), Path("aurox/.aurox.objs/byte/aurox__Scheduler"))
+TYPESEC = Path("examples/typesec")
+RECALL_TEST = TYPESEC / "test_recall.exe"
+RECALL_OBJECTS = TYPESEC / ".test_recall.eobjs"
+VERIFIED = Unit(TYPESEC / "verified.ml", RECALL_OBJECTS / "native/dune__exe__Verified")
+RECALL = Unit(TYPESEC / "recall.ml", RECALL_OBJECTS / "native/dune__exe__Recall")
+CMI_FOLDERS = ("lib/.leanox_core.objs", "vox/.probe.eobjs", "aurox/.aurox.objs", RECALL_OBJECTS)
 
 # The diagnostics dispatcher and its private native build cover the same
 # set of modules. Each source has a stable order of checks.
@@ -159,6 +166,9 @@ EDITOR_RULES = {
         (ORDERED, ("ordered",)),
     )
 }
+if "VOX_AUROX" not in os.environ and os.getenv("VOX_CHECK_SCOPE") != "aurox":
+    EDITOR_RULES[VERIFIED.source] = (VERIFIED, ("decisions",))
+    EDITOR_RULES[RECALL.source] = (RECALL, ("recall",))
 
 
 def same_program(value):

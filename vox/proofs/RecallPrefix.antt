@@ -1,0 +1,101 @@
+from std.List use map, take
+from std.Path use subst
+
+-- The snapshot supplies the original ranking. Its valid indices are
+-- [0,n). A worker may finish at any position before a lower one.
+mod _ {A : Type 0} where
+  abbrev ranked : (ℕ → Candidate A) → ℕ → ℕ → List (Candidate A)
+  ranked rows i zero = []
+  ranked rows i (suc n) = rows i ∷ ranked rows (suc i) n
+
+  abbrev clientAt : Clearance → (ℕ → Candidate A) → ℕ → Option A
+  clientAt c rows i = clientDecision c (rows i)
+
+  indexed_policy : (c : Clearance) (rows : ℕ → Candidate A) (i n : ℕ) →
+    decisions (clientAt c rows) i n ≡ map (referenceId c) (ranked rows i n)
+  indexed_policy c rows i zero = refl
+  indexed_policy c rows i (suc n) =
+    ap (λ x. x ∷ decisions (clientAt c rows) (suc i) n) (decision_ok c (rows i))
+    ∙ ap (λ ys. referenceId c (rows i) ∷ ys) (indexed_policy c rows (suc i) n)
+
+  abbrev wanted : Clearance → (ℕ → Candidate A) → ℕ → ℕ → List A
+  wanted c rows n k = take k (visible (map (referenceId c) (ranked rows zero n)))
+
+  -- Insertion is constrained by the policy on the source row, before
+  -- any callback runs. Kept rows may be duplicates or be hidden too.
+  data InsertDenied (c : Clearance) : List (Candidate A) → List (Candidate A) → Type 0 where
+    editsEnd : InsertDenied c [] []
+    denyNew : {xs ys : List (Candidate A)} (r : Candidate A) →
+      permitted c r ≡ false → InsertDenied c xs ys → InsertDenied c xs (r ∷ ys)
+    retain : {xs ys : List (Candidate A)} (r : Candidate A) →
+      InsertDenied c xs ys → InsertDenied c (r ∷ xs) (r ∷ ys)
+
+  policy_edits : {c : Clearance} {xs ys : List (Candidate A)} →
+    InsertDenied c xs ys → InsertHidden (map (referenceId c) xs) (map (referenceId c) ys)
+  policy_edits editsEnd = originalEnd
+  policy_edits {c} (retain r rest) = keepRow (referenceId c r) (policy_edits rest)
+  policy_edits {c} (denyNew {xs} {ys} r hidden rest) =
+    let silent = ap (λ b. cond b (some (identifier r)) none) hidden in
+    subst (λ h. InsertHidden (map (referenceId c) xs) (h ∷ map (referenceId c) ys))
+          (sym silent) (hideRow (policy_edits rest))
+
+  insertion_ok : (c : Clearance) (left right : ℕ → Candidate A) (n m : ℕ) →
+    InsertDenied c (ranked left zero n) (ranked right zero m) →
+    InsertHidden (decisions (clientAt c left) zero n) (decisions (clientAt c right) zero m)
+  insertion_ok c left right n m edits =
+    let a = indexed_policy c left zero n in
+    let b = indexed_policy c right zero m in
+    subst (λ l. InsertHidden l (decisions (clientAt c right) zero m)) (sym a)
+      (subst (InsertHidden (map (referenceId c) (ranked left zero n))) (sym b) (policy_edits edits))
+
+mod _ {A E : Type 0} where
+  -- The right side contains only the independent policy and the
+  -- original ranking. Neither generated tables nor slots occur in it.
+  recall_ok : (c : Clearance) (rows : ℕ → Candidate A) (m n k : ℕ)
+    (out : Option (Outcome (List (Option A)) E)) →
+    n ≤ m → k ≤ m → out ≡ some (sequential (decide (clientAt c rows)) zero n) →
+    RecallCode decisionBody searchBody × SelectionCode selectionBody ×
+    GatherSafe m n zero k (decisions (clientAt c rows) zero n) ×
+    (gather_ids k out ≡ some (value (wanted c rows n k)))
+  recall_ok c rows m n k out nm km slots =
+    let p = prefix_ok (clientAt c rows) m n k out nm km slots in
+    (recall_code, p.0, p.1, p.2 ∙
+     ap (λ ds. some (value (take k (visible ds)))) (indexed_policy c rows zero n))
+
+  recall_hidden : (c : Clearance) (k n m : ℕ) (f g : ℕ → Candidate A)
+    (left right : Option (Outcome (List (Option A)) E)) →
+    left ≡ some (sequential (decide (clientAt c f)) zero n) →
+    right ≡ some (sequential (decide (clientAt c g)) zero m) →
+    InsertDenied c (ranked f zero n) (ranked g zero m) →
+    gather_ids k left ≡ gather_ids k right
+  recall_hidden c k n m f g left right a b edits =
+    search_hidden k n m (clientAt c f) (clientAt c g) left right a b
+      (insertion_ok c f g n m edits)
+
+  mod _ (c : Clearance) (rows : ℕ → Candidate A) where
+    abbrev callbackAt : ℕ → Outcome (Option A) E
+    callbackAt i = decide (clientAt c rows) i
+
+    abbrev decisionSlots : (ℕ → Phase) → ℕ → Option (Outcome (List (Option A)) E)
+    decisionSlots phases n = publish (freeze (snapshot callbackAt phases zero n))
+
+    inline_recall : (m n k : ℕ) → n ≤ m → k ≤ m →
+      gather_ids k (some (sequential callbackAt zero n)) ≡ some (value (wanted c rows n k))
+    inline_recall m n k nm km =
+      (recall_ok c rows m n k (some (sequential callbackAt zero n)) nm km refl).3
+
+    fresh_recall : (phases : ℕ → Phase) (m n k grain workers cursor : ℕ) →
+      n ≤ m → k ≤ m → zero < grain → zero < workers → Joined n grain workers cursor phases →
+      gather_ids k (decisionSlots phases n) ≡ some (value (wanted c rows n k))
+    fresh_recall phases m n k grain workers cursor nm km pos active finished =
+      let slots = init_ok callbackAt phases {n = n} {g = grain} {p = workers} {k = cursor}
+                  pos active finished in
+      (recall_ok c rows m n k (decisionSlots phases n) nm km slots).3
+
+    pooled_recall : (phases : ℕ → Phase) (m n k grain extra cursor d : ℕ) →
+      n ≤ m → k ≤ m → zero < grain → Reports extra zero d →
+      ((i : ℕ) → i < n → Trace (chunks n grain) (i / grain) (suc extra) cursor (suc d) (phases i)) →
+      gather_ids k (decisionSlots phases n) ≡ some (value (wanted c rows n k))
+    pooled_recall phases m n k grain extra cursor d nm km pos receipts traces =
+      let slots = (pooled_init callbackAt phases n grain extra cursor d pos receipts traces).2 in
+      (recall_ok c rows m n k (decisionSlots phases n) nm km slots).3

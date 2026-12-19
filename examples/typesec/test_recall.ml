@@ -14,15 +14,31 @@ let reference ceiling limit rows =
 
 let all_levels = [Public; Internal; Sensitive; Secret]
 
+let reason r =
+  if not r.inside then Outside
+  else if not r.unrestricted then Quarantined
+  else if not r.valid then Invalid
+  else if r.expired then Expired
+  else if not r.allowed then Denied
+  else Visible
+
 let audit_policy () =
   let checked = ref 0 in
   List.iter (fun ceiling ->
     List.iter (fun level ->
+      let within = rank level <= rank ceiling in
+      let join = if within then ceiling else level in
+      if labels level ceiling <> (within, join) then failwith "labels";
+      if disclosure within false <> (if within then Reveal else Suppress)
+         || disclosure within true <> (if within then Reveal else Redact)
+      then failwith "direct and search disclosure";
       for bits = 0 to 31 do
         let bit i = bits land (1 lsl i) <> 0 in
         let r = {id=string_of_int bits; level; inside=bit 0; unrestricted=bit 1;
                  valid=bit 2; expired=bit 3; allowed=bit 4} in
         let expected = if visible ceiling r then Some r.id else None in
+        if verdict r.inside r.unrestricted r.valid r.expired r.allowed <> reason r
+        then failwith "reason priority";
         if decide ceiling r <> expected then failwith "policy mismatch";
         incr checked
       done) all_levels) all_levels;
@@ -40,6 +56,31 @@ let suppress reason r =
   | 4 -> {r with allowed=false}
   | _ -> {r with level=Secret}
 
+exception Failed of int
+
+(* A test-only callback forces a later failure to be stored first.
+   With two workers, index 0 waits until the other worker has left
+   index 1 and started index 2. The actual recall callback is pure. *)
+let failures pool =
+  let parallel = Domain.recommended_domain_count () >= 2 &&
+    match Sys.getenv_opt "LEANOX_MAX_DOMAINS" with
+    | None -> true
+    | Some n -> int_of_string n >= 2 in
+  let lock = Mutex.create () and ready = Condition.create () in
+  let recorded = ref false in
+  let fail = function
+    | 0 ->
+        if parallel then Mutex.protect lock (fun () ->
+          while not !recorded do Condition.wait ready lock done);
+        raise (Failed 0)
+    | 1 -> raise (Failed 1)
+    | _ ->
+        Mutex.protect lock (fun () -> recorded := true; Condition.signal ready);
+        None in
+  match Aurox.Ordered.filter_map ~pool ~jobs:2 ~grain:1 ~limit:0 fail [: 0; 1; 2 :] with
+  | exception Failed 0 -> ()
+  | _ -> failwith "failure order"
+
 let () =
   let facts = audit_policy () in
   let ceiling = Internal in
@@ -51,6 +92,11 @@ let () =
   if premature witness <> [] || premature [: b; c :] <> ["B"] then failwith "bad witness";
   let batches = ref 0 and controls = ref 0 in
   Aurox.Parallel.with_pool (fun pool ->
+    failures pool;
+    let duplicates = [: hidden; b; hidden; b; c :] in
+    if search ~pool ~jobs:3 ~grain:1 ~limit:2 ~ceiling duplicates <> ["B";"B"] ||
+       search ~pool ~jobs:3 ~grain:max_int ~limit:max_int ~ceiling duplicates
+         <> ["B";"B";"C"] then failwith "multiplicity after failure";
     for n = 0 to 7 do
       for bits = 0 to (1 lsl n) - 1 do
         let rows = Iarray.init n (fun i ->

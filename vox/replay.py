@@ -14,6 +14,7 @@ from model import program
 from contracts import CONTRACTS, negative_programs
 import diagnostics
 import policy
+import tables
 from policy import RATTLE, audit_lean
 
 
@@ -67,6 +68,11 @@ def render(p, backend):
         for key, ops in p["protocols"].items():
             slot = "@" + key.upper() + "@"
             text = text.replace(slot, " ∷ ".join([*ops, "[]"]))
+        if "Policy" in CONTRACTS[backend].fragments:
+            for slot, equations in tables.equations(p["tables"]):
+                if text.count(slot) != 1:
+                    raise ValueError("unexpected policy slot " + slot)
+                text = text.replace(slot, equations)
         if "@" in text:
             raise ValueError("incomplete captured protocol for " + backend)
         return text.encode()

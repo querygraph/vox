@@ -1,6 +1,7 @@
 (executable
  (name inspect)
- (modules frontend signatures protocol aurox selection pool stream slots worker client inspect)
+ (modules frontend signatures protocol aurox selection finite recall_client
+          pool stream slots worker client inspect)
  (enabled_if (= %{env:LEANOX_VOX=0} 1))
  (libraries compiler-libs.frontend yojson))
 

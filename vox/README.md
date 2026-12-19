@@ -116,7 +116,8 @@ not accept arbitrary OCaml sources or arbitrary proof sidecars.
 | `Parallel.init` and the scoped pool | Reentrant or concurrent submissions, escaped pool handles, asynchronous cancellation |
 | A string source and ordered record consumption | Channel I/O, correctness of the decoder and observable callback interference |
 | Two implementations of `Scheduler.S` and the histogram functor | Arbitrary new schedulers, coercions or effectful range callbacks |
-| [Ordered selection](../ARCHITECTURE.md#ordered-selection) under insertion of suppressed decisions | [TypeSec](../examples/typesec/) policy correctness, ranking, logs and timing |
+| [Ordered selection](../ARCHITECTURE.md#ordered-selection) under insertion of suppressed decisions | Observable callback effects or a ranking that changes between runs |
+| [TypeSec recall](../ARCHITECTURE.md#typesec-recall) in the full Vox project, from the 52 match arms to the first permitted IDs | Truth of the facts, clearance authority, index, ranking, logs and timing |
 
 A different implementation can typecheck and still be outside the
 recognized program. For instance, the scheduler signature cannot
@@ -153,6 +154,7 @@ The last case returns an empty interval for the single remaining item.
 | Code | Meaning |
 | --- | --- |
 | V101, V102 | A valid input violates a bound or returns a different result |
+| V103 | The typed policy branch returns the wrong constructor or pair. The diagnostic gives the exact inputs and both answers. |
 | V201, V202 | Unsupported construct or compiler error |
 | V301 | Contract, policy or evidence mismatch |
 | V302 | Unsolved obligation in a generated proof, with the prover's context |

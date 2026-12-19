@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 from capture import OUT
+from contracts import library
 import check
 import doctor
 import diagnostics
@@ -30,6 +31,9 @@ def explain(name, profile, as_json):
     files = [Path("aurox/vox.json")]
     if profile == "vox":
         files.insert(0, Path("vox/contracts.json"))
+    else:
+        # The installed library replays only its own AnTT claims.
+        approved = {"antt": {key: approved["antt"][key] for key in library.claims}}
     items = [entry for f in files for entry in evidence.read(f)["contracts"]]
     for item in items:
         if not set(item["claims"]) <= approved["antt"].keys():

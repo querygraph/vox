@@ -8,7 +8,8 @@ from capture import inputs, write_snapshot, build
 from diagnostics import Issue, START, typing
 import examples
 import model
-from units import PARALLEL, APP_PARALLEL, EDITOR_RULES as RULES
+from units import PARALLEL, APP_PARALLEL, EDITOR_RULES as RULES, VERIFIED
+import tables
 import workspace
 
 
@@ -68,7 +69,7 @@ def diagnose(source, *, text=None, example=None, run=False, overlays=None, buffe
     unit, kinds = RULES[source]
     try:
         reports = workspace.retype(snapshot, unit, kinds, text)
-        error = None
+        error = tables.counterexample(reports[0]) if unit == VERIFIED else None
         if source.name == "parallel.ml":
             # Recheck the typed buffer first, even for a repeated edit.
             # Equal reports include the resolved expression trees, source
