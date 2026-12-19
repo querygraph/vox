@@ -1,6 +1,20 @@
 # LeanOx development handoff
 
-## Resume · 2026-12-18 · Verified OxCaml V0
+## Resume · 2026-12-18 · V0 complete
+
+`make vox-capture` passed. See `_build/verified_oxcaml/capture.json`.
+One loaded run took 11.78 s clean and 5.55 s after a literal edit,
+195,821,568 bytes largest child RSS, 9,547,028 snapshot bytes and
+345,893 native annotation bytes. The probe returned [0, 2) and the
+mutant count −1. The stale and shadow tests failed as intended. No
+production code changed. Next build `make vox-model` on these trees.
+
+Independent AnTT release build in rattle-build, session 52590, target
+/tmp/leanox-vox.0nXAq3Pg, log _build/verified_oxcaml/antt-release.log.
+The offline attempt missed mimalloc (antt-build.log). Check the process
+and log before restarting. Native frontend failures remain as below.
+
+## Plan · 2026-12-18 · Verified OxCaml V0
 
 [VERIFIED_OXCAML.md](VERIFIED_OXCAML.md) is now the build plan. This
 documentation checkpoint follows `6d43ef6` on `native-frontend`. The

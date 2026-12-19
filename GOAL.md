@@ -8,12 +8,11 @@ plan. LeanOx is the first customer. Start with the actual implementation
 of `Parallel.chunks` and `Parallel.range`, then prove the parallel
 initializer and use its contract to verify the streaming reader.
 
-**Next milestone · V0.** Capture the two bindings from the release
-build's typed tree, tie them to the compiled unit and reproduce the
-overflow mutation. The [baseline](VERIFIED_OXCAML.md#start-here-today)
-passed on 2026-12-18 with OxCaml 5.4.0+ox and Lean 4.37.0. No extractor
-or proof of the OxCaml implementation exists yet. Compare AnTT and Lean
-on the same extracted program at V1.
+**Next milestone · V1.** `make vox-capture` passed on 2026-12-18 with
+OxCaml 5.4.0+ox. It reads the native annotations, tests the linked code
+and rejects a shadowed primitive and stale annotation. Decode that
+program independently, compare with compiled calls and prove the valid
+input contracts with AnTT and Lean. Capture alone gives no proof.
 
 **Continuing LeanOx goal.** Implement all of Lean in OxCaml, close to
 slean on one thread and faster on many. Preserve Lean interoperability,

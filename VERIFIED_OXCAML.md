@@ -69,53 +69,22 @@ syntax, exhausted resources and a broken tool.
 
 ## Start here today
 
-From the repository root, run this baseline on the development switch.
-It checks the mathematical model with stock Lean, compiles the actual
-OxCaml source with typed annotations, and exercises the boundary where
-a plausible rewrite overflows. It leaves the working tree untouched.
+From the repository root, check the mathematical model with stock
+Lean and capture the actual release implementation in an isolated build.
 
 ```sh
 set -eu
 export PATH="$HOME/.elan/bin:$PATH" LEANOX_CACHE=off
 lean --version
 lean proofs/Scheduler.lean
-python3 - <<'PY'
-from pathlib import Path
-from shutil import copyfile
-from subprocess import run
-from tempfile import TemporaryDirectory
-
-with TemporaryDirectory() as tmp:
-    root = Path(tmp)
-    copyfile("lib/parallel.ml", root / "parallel.ml")
-    (root / "probe.ml").write_text(r"""
-let () =
-  let g = max_int and n = 2 in
-  let count = Parallel.chunks ~grain:g n in
-  let #(lo, hi) = Parallel.range ~grain:g n 0 in
-  let changed = (n + g - 1) / g in
-  Printf.printf "bits=%d chunks=%d range=[%d,%d) changed=%d\n"
-    Sys.int_size count lo hi changed;
-  if (count, lo, hi, changed) <> (1, 0, 2, -1) then failwith "boundary";
-  if Parallel.chunks ~grain:g 0 <> 0 then failwith "empty";
-  let #(a, b) = Parallel.range ~grain:4 10 2 in
-  if (a, b) <> (8, 10) then failwith "tail"
-""")
-    run(["opam", "exec", "--switch=5.4.0+ox", "--", "ocamlopt",
-         "-bin-annot", "parallel.ml", "probe.ml", "-o", "probe"],
-        cwd=root, check=True)
-    if not (root / "parallel.cmt").is_file():
-        raise SystemExit("missing typed tree")
-    run(["./probe"], cwd=root, check=True)
-PY
+make vox-capture
 ```
 
-Our 64-bit target prints `bits=63 chunks=1 range=[0,2) changed=-1`.
-The probe demonstrates the difference between two formulas that agree
-over natural numbers. [Existing comparisons](test/compiled_test.ml#L561)
-exercise many more inputs. Neither test proves the implementation.
-Once the first regression target exists, replace the inline probe with
-that command and keep one copy of the test.
+[The linked probe](verified_oxcaml/probe.ml) checks that two elements
+with grain `max_int` produce one interval [0, 2). The alternative
+`(n + grain - 1) / grain` gives −1 on this target. The inspector
+records the native compiler invocation and resolved expression trees
+in `_build/verified_oxcaml/capture.json`. Capture makes no proof claim.
 
 ## Architecture
 
@@ -140,7 +109,7 @@ that command and keep one copy of the test.
 ```
 
 Use the typed implementation from the **same build** as the object.
-The temporary build above is only for discovery. For a release, capture
+For a release, capture
 the compiler invocation, post-preprocessing inputs, imported interfaces,
 target constants and object together in an isolated build. Reject a
 missing, partial, mismatched or stale typed tree. A file digest identifies
@@ -321,8 +290,7 @@ Preserve the pure contract as a special case.
 
 ## Build order
 
-The baseline above runs today. The targets below are **deliverables to
-implement** in order. Each target runs from the repository root, returns
+Checked boxes record implemented work. Unchecked targets are planned. Each target runs from the repository root, returns
 nonzero on an unexpected outcome and retains machine-readable results
 under `_build/verified_oxcaml/`. Each checkpoint includes tests, a commit,
 a handoff entry and updated status here. Keep the ordinary LeanOx build
@@ -330,22 +298,27 @@ independent of AnTT.
 
 ### V0 · Capture the real program
 
-- [ ] **First commit.** Add `verified_oxcaml/dune`, a small typed-tree
+- [x] **First commit.** Add `verified_oxcaml/dune`, a small typed-tree
   inspector and `make vox-capture`. Depend on the release build of
   `leanox_core` and its actual `Parallel` annotations. Find the two named
   definitions by binding identity. Print the node forms, resolved names,
   source spans and result layouts. Record the compiler revision and
   invocation. Check that the captured bindings belong to the intended
   compilation unit. Produce no proof verdict yet.
-- [ ] Move the baseline probe into a test linked to `Leanox_core.Parallel`.
+- [x] Move the baseline probe into a test linked to `Leanox_core.Parallel`.
   Save the unchanged result and the negative example. Add a fixture with
   a locally rebound `min` and require a precise rejection. Edit a literal,
   rebuild and require the program identity to change. Supply an older
   annotation and require refusal.
-- [ ] Before expanding the reader, inventory unsupported nodes and measure
+- [x] Before expanding the reader, inventory unsupported nodes and measure
   clean capture and one-function rebuild time, bytes read and peak memory.
   If the build cannot pair annotations and objects reliably, fix build
   capture before writing proofs.
+
+V0 passed on 2026-12-18. The native annotations contain only the listed
+fragment in these two bindings. The inspector rejects all other forms.
+See [the implementation notes](ARCHITECTURE.md#verified-oxcaml) for the
+snapshot boundary and measurement definitions.
 
 ### V1 · Check one implementation twice
 

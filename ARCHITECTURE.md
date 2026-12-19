@@ -1,6 +1,6 @@
 # Implementation notes
 
-[Verified OxCaml](VERIFIED_OXCAML.md) describes the planned verifier
+[Verified OxCaml](VERIFIED_OXCAML.md) describes the verifier
 for the OxCaml implementation, starting with the range arithmetic in
 [`Parallel`](lib/parallel.ml). The [current scheduler proof](proofs/Scheduler.lean)
 covers its mathematical model. The implementation below is unchanged.
@@ -27,6 +27,28 @@ The design follows slean's separate term store, checker, build scheduling and re
 | slean-ir | `lib/lean_ir.ml`, `lib/lean_abi.ml`, `lib/lean_layout.ml`, `lib/lean_ir_encode.ml` | Generate interpreter code, read boxed function signatures and encode Lean compiler metadata |
 | slean-rt | `runtime/runtime.ml`, `runtime/pretty.ml`, `lib/hash64.ml`, `runtime/driver.ml`, `runtime/bindings.ml` | Shared data, closures, arithmetic, formatting and hashing with a JSON driver or typed OCaml bindings |
 | slean-oracle | `test/dune`, `proofs/` | Reference source checking and independent replay |
+
+## Verified OxCaml
+
+[Capture](verified_oxcaml/capture.py) snapshots the library, project and
+verifier sources in a private directory. Dune usually creates a bytecode
+annotation before a separate native invocation. In this isolated release
+build `OCAMLPARAM=_,bin-annot=1` also produces a native annotation with
+the object. Disable Dune cache and sandboxing here because the native
+annotation is an undeclared side output. Require a newly produced file
+each time. The ordinary build is unaffected.
+
+[Inspect](verified_oxcaml/inspect.ml) checks the unit, source digest,
+exported identifier and UID against the defining pattern. Parameters
+are numbered in declaration order. A let prepends its value to the
+environment of its body. Locations are one-based lines and zero-based
+byte columns. Paths must resolve to the supported global primitives.
+A complete reset and a literal edit measure build plus inspection time.
+Capture records snapshot and native annotation byte counts and the
+largest child RSS, excluding the Python process. The measurements
+include linking and are diagnostics, not a performance comparison.
+The report identifies the build inputs and artifacts. It does not
+certify object code or authorize reuse after an edit.
 
 ## Parallelism
 

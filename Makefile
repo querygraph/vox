@@ -443,3 +443,7 @@ bench-loops: build
 .PHONY: preview
 preview:
 	opam exec --switch=$(SWITCH) -- python3 -B tools/preview.py $(JOBS)
+
+.PHONY: vox-capture
+vox-capture:
+	opam exec --switch=$(SWITCH) -- python3 -B verified_oxcaml/capture.py
