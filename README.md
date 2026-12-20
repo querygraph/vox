@@ -74,6 +74,8 @@ vox prove examples/programs/shapes.ml
 vox prove examples/bounds/cursor.ml
 vox model examples/bounds/choice.ml --goal covered
 vox prove examples/bounds/choice.ml
+vox prove examples/parallel/samples.ml
+vox prove examples/parallel/pair.ml
 vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
 

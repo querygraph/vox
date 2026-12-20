@@ -63,6 +63,10 @@ up to the requested count and the runtime's capacity. The
 inputs, two names for one immutable array, a shorter second array,
 values at machine limits and both integer and string elements.
 
+[Compare native times and proof cost](../../benchmarks/programs/CALLBACKS.md).
+For these operations, one domain was faster than any of the
+fresh parallel configurations on both hosts.
+
 ## Reproduce a hidden overflow
 
 ```sh

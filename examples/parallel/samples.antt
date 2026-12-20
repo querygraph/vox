@@ -4,7 +4,8 @@ from std.Path use ◌≡◌
 use Code.Machine
 use Code.Parallel
 
-abbrev copied : {A : Type 0} → Machine.Buffer A → ℤ → Parallel.Reply A → Type 0
+abbrev copied :
+  {A : Type 0} → Machine.Buffer A → ℤ → Parallel.Reply A → Type 0
 copied a i = Parallel.ensures
   (λ x. (p : Machine.Index a.0 i) → x ≡ a.1 i p) ⊥
 
@@ -14,4 +15,5 @@ law_copy : (A : Type 0) (lo hi : ℤ) (a : Machine.Buffer A) →
 law_copy A lo hi a n =
   Parallel.verify (Code.copy lo hi a) (copied a) n
     (suc-le-suc zero-le) (suc-le-suc zero-le)
-    (λ i live. (live, λ p q. Machine.sameCell a i i p q (Machine.same i) (Machine.same i)))
+    (λ i live. (live, λ p q.
+      Machine.sameCell a i i p q (Machine.same i) (Machine.same i)))

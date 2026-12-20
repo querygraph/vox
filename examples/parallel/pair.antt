@@ -21,7 +21,8 @@ proof_covered lo hi l h cap u v a start stop =
                 ((step z, room), λ at_one.
                   total i z
                     (λ left. conflict miss
-                      (transportBit (sameCell a i z at_i at_z left live.0) hit))
+                      (transportBit
+                        (sameCell a i z at_i at_z left live.0) hit))
                     (λ right. transportBit
                       (sameCell a i one at_i at_one high right) hit)))))
           (λ _. refl)),

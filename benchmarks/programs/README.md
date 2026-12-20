@@ -12,6 +12,9 @@ running both implementations with a parallel client.
 [How much work per result?](BOUNDS.md) compares publishing one
 Boolean per cursor position with checking 256 positions at once.
 
+[How much work should a worker do?](CALLBACKS.md) times a checked
+callback with fresh workers, including the first failure.
+
 ## From edit to result
 
 [Raw Mac runs](data/check-mac.json) · [Raw Linux runs](data/check-linux.json)

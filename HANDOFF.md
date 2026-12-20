@@ -2,21 +2,43 @@
 
 ## Resume · 2026-12-20 · V12 · Parallel callbacks
 
-V12 passed four gates. main12b.log passed 163+3 and the vault
-on Mac (ac6b3ebe), sa12b.log passed 101 with AnTT alone (40ffae5a)
-and linux12a.log passed 163+3, vault and installed bounds before
-the Makefile addition (5e052ec8). clients12a.log and
-clients-linux12a.log passed make vox-parallel including the new
-Makefile. Both compiled clients matched direct builds and ran at
-capacities 1, 2, 4, 8. Both rejected 28 evidence and source edits
-and distinguished earlier and later hidden worker faults. No live
-sessions. All logs under _build/verified_oxcaml/dev-v8.
+V12 passed all five gates including the installed Mac tests.
+See _build/verified_oxcaml/dev-v8 for logs. main12b.log passed
+163+3 and vault on Mac (ac6b3ebe), sa12b.log passed 101 with AnTT
+alone (40ffae5a) and linux12b.log passed 163+3, verify and vault
+(a842085e). Both hosts passed the updated make vox-parallel with
+and without a signature, an authored law, a handwritten worker,
+28 source and evidence changes and two native clients on 1/2/4/8.
+clients12b.log passed the complete Mac installed suite including
+TypeSec. linux12b.log passed all five installed client suites.
+timeMac12a.log and timeLinux12a.log complete on b2dc659.
+The six files in benchmarks/programs/data have 340 observations.
+No active test processes. Render the revised Guide from the pushed commit.
 
-The original prototype remains isolated in dev-v8/p12. Continue
-in the actual tree. Next time samples and invalid separately on the
-Mac and guest and run the complete Linux suite from this commit.
-Rebuild and inspect the local First Pair Guide using the new
-chapter. Keep the shared Rattle build and LeanOx unchanged.
+V13 prototype in the isolated p13 archive. proof13b–e and g–m cover
+the window, signed saturation, modular round trips, binary constants
+with only target equalities and 18 parallel claims. mut13a rejects
+a bad carry and a bad cancellation. bad13a/b reproduce eight native
+failures. Complete the tests, check resource limits and promote
+the prototype only after V12. Rattle and LeanOx untouched.
+
+## Checkpoint · 2026-12-20 · V12 · Teach and measure callbacks
+
+All 65 checks through V12 passed. The installed [test](examples/parallel/check.py)
+now starts with the implementation alone. It checks six safety
+claims before the interface strengthens one claim and requests
+the copy law. The [Guide](GUIDE.md#put-the-parallel-call-in-your-module)
+includes both paths and an authored worker proof. Both installed
+packages reproduced the results after the typesetting edits.
+
+[340 observations](benchmarks/programs/CALLBACKS.md) at b2dc659
+cover five build modes and two native workloads. A repeated build
+took 12% of fresh proof time on Mac and 16% in Linux with four
+workers. All six linkable caller artifacts across the two systems
+matched independent builds. The fresh parallel jobs lost to one
+domain on both workloads. Allocation rose from 2 MiB to 8 MiB.
+The results compare complete calls, including fresh worker starts.
+The public release and First Pair edition remain 0.3.0.
 
 ## Checkpoint · 2026-12-20 · V12 · Prove a compiled parallel caller
 

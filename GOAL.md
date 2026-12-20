@@ -7,15 +7,25 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
-**[V12, Parallel callbacks](VERIFIED_OXCAML.md#v12--parallel-callbacks) · in progress.**
-Four checks passed. [Process readings](examples/parallel/) in
-an ordinary OxCaml module. Both AnTT kernels prove agreement with
+**[V13, Signed arithmetic](VERIFIED_OXCAML.md#v13--signed-arithmetic) · in progress.**
+Prove the guard on an array window and its computed index.
+Support checked and deliberately wrapping sums and differences,
+handwritten proofs and a runnable counterexample. An isolated
+prototype already passes the window and saturation proofs. Next
+exercise changes to the generated arithmetic, the target and
+the source, then test the installed package.
+
+**[V12, Parallel callbacks](VERIFIED_OXCAML.md#v12--parallel-callbacks) · complete on main.**
+All 65 checks through V12 passed. [Process readings](examples/parallel/)
+in an ordinary OxCaml module. Both AnTT kernels prove agreement with
 sequential results and the first failure for all admitted schedules.
 The [Guide](GUIDE.md#put-the-parallel-call-in-your-module) shows
 automatic verification, an authored law for an arbitrary element
 type and a proof of a generated worker obligation. Both installed
-packages passed 28 edit checks and two native clients. Next measure
-the proof and the cost of calling fresh workers.
+packages passed 28 edit checks and two native clients. Across
+[340 observations](benchmarks/programs/CALLBACKS.md), fresh workers
+cost more than they saved on these two short callbacks.
+The public release and published book remain 0.3.0.
 
 **[V11, Integers and array bounds](VERIFIED_OXCAML.md#v11--integers-and-array-bounds) · complete on main.**
 All 60 checks through V11 passed. [A cursor](examples/bounds/)

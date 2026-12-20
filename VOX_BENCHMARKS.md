@@ -1,5 +1,14 @@
 # Measuring Vox
 
+## V12 · Parallel callbacks
+
+[Measure a parallel call in a verified module](benchmarks/programs/CALLBACKS.md).
+A fresh proof of the readings example took a median 9.57 s on
+the Mac and 9.15 s in the Linux VM. Reusing the result took
+1.13 s and 1.52 s with four workers. Direct and checked native
+objects matched. For elementwise maxima and validation with
+early failure, one domain beat all the fresh parallel batches.
+
 ## V11 · Integer and array checks
 
 [The cursor](benchmarks/programs/BOUNDS.md) has seven generated

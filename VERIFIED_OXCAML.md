@@ -39,6 +39,7 @@ remove a real assumption from the previous one.
 | [V10 · Module interfaces](#v10--module-interfaces) | Can we change providers without changing the client's proof? |
 | [V11 · Integers and array bounds](#v11--integers-and-array-bounds) | Can a compiler prove that each executed operation is in range? |
 | [V12 · Parallel callbacks](#v12--parallel-callbacks) | Does my own callback give the same answer under every allowed schedule? |
+| [V13 · Signed arithmetic](#v13--signed-arithmetic) | Can I check both the guard and an index computed from two inputs? |
 
 All 40 checks through V7 passed with [Vox 0.3.0](https://github.com/querygraph/vox/releases/tag/v0.3.0)
 and [TypeSec 1.1.0](https://github.com/querygraph/typesec/releases/tag/v1.1.0).
@@ -1536,7 +1537,7 @@ worker encounters an error.
   the position of a failing callback and reproduce the witness
   in native code. Change the worker, interface, runtime object,
   proof and evidence separately. A stale result must fail.
-- [ ] **Teach and measure a parallel program.** Start with one
+- [x] **Teach and measure a parallel program.** Start with one
   file and compare checked and unverified builds. Include empty
   inputs, aliased reads and two failures in different chunks.
   Measure proof cost and execution at one, two, four and eight
@@ -1546,3 +1547,44 @@ Start with inline execution and fresh workers that finish normally.
 Make the boundary for cancellation explicit. A scheduler proof
 about completed work says nothing about asynchronous termination.
 Widen the language only with a separate rule for each new effect.
+
+[The Guide](GUIDE.md#put-the-parallel-call-in-your-module) walks
+through both [clients](examples/parallel/). A plain implementation
+gives six automatic safety proofs. Its signature asks for a Boolean
+postcondition and a seventh application claim by hand. See the
+[340 measurements](benchmarks/programs/CALLBACKS.md) for fresh and
+repeated builds and the cost of starting workers on each batch.
+
+## V13 · Signed arithmetic
+
+**Can I verify a window into an array?** A reader wants to
+fetch element `i` of the `length` elements starting at `start`.
+The machine must safely evaluate both the check for a valid
+window and the expression `start + i`. Prove that all operations
+fit, including intermediate results a later expression cancels.
+
+- [ ] **Capture both operands.** Support signed literals and
+  ordinary addition and subtraction, including nested expressions
+  and local calls. Preserve the target width, the compiler's
+  meaning for each literal and the exact operation selected by
+  `[@vox.wrap]`. Refuse a shadowed operator.
+- [ ] **Check the arithmetic.** Prove range obligations by
+  combining input bounds and path conditions. Have both AnTT
+  kernels check the combinations and the cancellations. Expose
+  the target facts each theorem needs. Keep the exact goal
+  available to a human when proof search stops.
+- [ ] **Find the first unsafe expression.** Produce a runnable
+  counterexample for an overflowing guard, an out-of-range
+  window and an incorrect claim about wrapping. Require an
+  independent replay to distinguish a real failure from a gap
+  in proof search. Test the same cases in the editor.
+- [ ] **Use the same operations in workers.** Check a window
+  and an operation that saturates at both signed limits. Compare
+  guarded, saturating and intentionally wrapping code with a
+  wider reference. Include empty arrays, aliasing and both
+  operand orders.
+- [ ] **Teach and measure.** Build from blank files with the
+  installed command on macOS and Linux. Exercise both proof
+  styles. Check the compiled objects against ordinary OxCaml,
+  then measure proof and native costs on both hosts. Keep the
+  previous programs as regression clients.

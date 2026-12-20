@@ -1603,7 +1603,8 @@ from std.Path use ◌≡◌
 use Code.Machine
 use Code.Parallel
 
-abbrev copied : {A : Type 0} → Machine.Buffer A → ℤ → Parallel.Reply A → Type 0
+abbrev copied :
+  {A : Type 0} → Machine.Buffer A → ℤ → Parallel.Reply A → Type 0
 copied a i = Parallel.ensures
   (λ x. (p : Machine.Index a.0 i) → x ≡ a.1 i p) ⊥
 
@@ -1613,7 +1614,8 @@ law_copy : (A : Type 0) (lo hi : ℤ) (a : Machine.Buffer A) →
 law_copy A lo hi a n =
   Parallel.verify (Code.copy lo hi a) (copied a) n
     (suc-le-suc zero-le) (suc-le-suc zero-le)
-    (λ i live. (live, λ p q. Machine.sameCell a i i p q (Machine.same i) (Machine.same i)))
+    (λ i live. (live, λ p q.
+      Machine.sameCell a i i p q (Machine.same i) (Machine.same i)))
 ```
 
 `copied` is our relation between an index and its result. A
@@ -1742,7 +1744,8 @@ proof_covered lo hi l h cap u v a start stop =
                 ((step z, room), λ at_one.
                   total i z
                     (λ left. conflict miss
-                      (transportBit (sameCell a i z at_i at_z left live.0) hit))
+                      (transportBit
+                        (sameCell a i z at_i at_z left live.0) hit))
                     (λ right. transportBit
                       (sameCell a i one at_i at_one high right) hit)))))
           (λ _. refl)),
@@ -1817,6 +1820,22 @@ with the installed command.
 cd -
 make vox-parallel JOBS=4
 ```
+
+### Is it worth starting workers?
+
+We [measured the program](benchmarks/programs/CALLBACKS.md)
+on 262,144 readings. Computing the larger reading and checking
+every answer took a median 4.27 ms inline on the Mac and
+4.12 ms in its Linux guest. Even the fastest fresh parallel
+run by median took 12.77 ms on the Mac and 14.46 ms in Linux.
+Each worker does very little per position. The extra work to
+start workers, share the input and gather answers outweighs
+the savings here. Use one domain for this job.
+
+The caller compiled to identical objects with and without
+proof checking. The wait for proofs happens during development.
+A fresh proof took about nine seconds on each host. Reusing a
+previous build with four workers took less than two seconds.
 
 ## Ten squares
 

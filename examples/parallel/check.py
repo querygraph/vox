@@ -18,11 +18,12 @@ READINGS = ["Code.safe_raise_one", "Code.safe_adjust", "Code.check_monotone",
             "Code.safe_peaks", "Code.safe_accept", "Code.safe_copy", "law_copy"]
 
 
-def prove(project, name, claims):
+def prove(project, name, claims, out=None):
+    out = out or name
     source = name + ".ml"
     model = project.vox("model", source)
-    result = project.vox("prove", source, "--out", name, "-j", project.jobs)
-    folder = project.root / name
+    result = project.vox("prove", source, "--out", out, "-j", project.jobs)
+    folder = project.root / out
     if (model["proof"] or result["format"] != "vox-parallel-1"
             or model["parallel"] != result["parallel"]
             or result["claims"] != claims + SCHEDULER
@@ -31,17 +32,23 @@ def prove(project, name, claims):
             or result["kernels"] != ["new", "proved"] or result["axioms"]
             or not (folder / "Code.antt").read_text().startswith(model["code"])
             or any((folder / p).read_text() != s for p, s in model["support"].items())
-            or result != project.vox("verify", "--module", source, name)):
+            or result != project.vox("verify", "--module", source, out)):
         raise ValueError("inconsistent client, scheduler or replay")
     saved = json.loads((folder / "native.json").read_bytes())
     for key, digest in saved["parallel"]["objects"].items():
         if result["native"][key] != digest:
             raise ValueError("runtime mismatch in " + key)
-    print(name, len(claims), "client claims and 12 scheduler claims passed.", flush=True)
+    print(out, len(claims), "client claims and 12 scheduler claims passed.", flush=True)
     return result
 
 
 def readings(project):
+    safety = [claim.replace("check_", "safe_") for claim in READINGS if claim.startswith("Code.")]
+    initial = prove(project, "samples", safety, out="initial")
+    if initial["parallel"]["calls"]["monotone"]["requiresTrue"]:
+        raise ValueError("safety was mistaken for a Boolean contract")
+    for name in ("samples.mli", "samples.antt"):
+        shutil.copyfile(HERE / name, project.root / name)
     result = prove(project, "samples", READINGS)
     calls = result["parallel"]["calls"]
     if (not calls["monotone"]["requiresTrue"] or calls["peaks"]["lengthParameter"] != 0
@@ -154,9 +161,8 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vox-parallel-") as tmp:
         project = Project(Path(tmp), sys.argv[1])
         project.env.pop("OCAMLPARAM", None)
-        for path in HERE.iterdir():
-            if path.suffix in (".ml", ".mli", ".antt"):
-                shutil.copyfile(path, project.root / path.name)
+        for name in ("samples.ml", "pair.ml", "pair.antt", "main.ml"):
+            shutil.copyfile(HERE / name, project.root / name)
         readings(project)
         handwritten(project)
         native(project)
