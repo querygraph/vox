@@ -29,7 +29,8 @@ exception at the least failing index, after the workers finish. It can
 make that promise because each callback has its own place to put its
 answer. There is no race to decide who gets to announce the error.
 
-**Vox** is a tool for checking parallel OxCaml programs with AnTT.
+**Vox** checks parallel OxCaml programs with AnTT. This edition
+uses [Vox 0.4.0](https://github.com/querygraph/vox/releases/tag/v0.4.0).
 **Aurox** is the name of our aurochs and of the ecosystem around Vox.
 Install the package `aurox`, open the module `Aurox` and run the command
 `vox`. The library works in an ordinary native executable.

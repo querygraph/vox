@@ -26,6 +26,10 @@ pre, pre code, pre > code.sourceCode > span { white-space: pre-wrap; overflow-wr
   }
   table { max-width: 100%; overflow-wrap: anywhere; }
 }
+/* The fixed First Pair link needs its own row on a tablet. */
+@media screen and (min-width: 641px) and (max-width: 65em) {
+  body > .firstpair-library-link { position: static; margin-bottom: 1rem; }
+}
 @media screen and (max-width: 30em) {
   body { padding: .85em; }
   th, td { padding: .25em; }

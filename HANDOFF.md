@@ -2,9 +2,11 @@
 
 ## Resume · 2026-12-20 · Vox 0.4.0 · A Module of Your Own
 
-The Guide link and screen tests passed. Use the release
-commit for a fresh book build and verify the links at their
-public addresses. Both 0.4.0 replays are testing bounds.
+The source archives match on both hosts. Both runs have
+reached the project tests. See release4a and release4b. If
+the Mac's default TypeSec 1.0.0 is seen in make vox-vault,
+repeat the vault test with the existing TypeSec 1.1.0 prefix
+in v7-ts-stage/installed-release-prefix. No global install.
 
 Both clean clones point to f1942be5. From 19:14 UTC, Dec 20
 make vox-release JOBS=8 on the Mac (10279, release4a.log)
@@ -22,12 +24,17 @@ and iCloud copies. Test the post's destination links after both
 publications. Leave publication of the post to the author. Keep
 V22 and later labs out of the release.
 
-p36 is an experiment in reading alternatives and aliases.
-pattern36a confirmed shared compiler identities. demo36a got
-V302 on ready and sent. Generate cases for finite fields
-tested in the source and carry them into induction. demo36b
-then passed the two automatic properties and two authored laws
-for parcel.ml and verified offline. Tests and review remain.
+The p36 lab passed tests36a (203 tests), demo36c, installed36a
+and pilot36a with the 0.4.0 package in its temporary prefix.
+Three hand laws and two generated properties cover a parcel.
+The first matching alternative selects the left address. Swapping
+the arms or discarding the address while stamping fails AnTT.
+The native witness reproduced an unstamped West. The client
+ran 66,430 batches with two defaults. In the pilot, reusing
+marked parcels saved 24 allocated bytes per item. Test on the
+guest and run isolated measurements before any public claims.
+All p22 through p36 test folders now use 0.4.0. The p35 Guide
+also passed preparation against the new book builder.
 
 In the p35 lab tests35a passed 193 tests. pilot35a checked
 six targets with both drivers, including three sharing wire.antt.
@@ -54,6 +61,22 @@ not change public support until promoted and tested.
 
 Use the existing tools in vox-ox9-0nxaq3pg, Rattle 3237c149.
 The public package and Guide are at 0.3.0 until 0.4.0 ships.
+
+## Checkpoint · 2026-12-20 · Tablet chapter links
+
+The First Pair library link obscured the counter heading
+when following its anchor on a 768 px tablet. The fixed
+control overlapped text between 641 and 960 px in the eight
+widths tested. Give it space in the document when both margins
+are too narrow. overlay4 compared the shipped reader style
+with this change at 320 through 1,280 px. Include the release
+link in the opening chapter so the browser edition also tells
+the reader which version to use.
+
+stage4inputs checked all 429 captured release inputs and
+the archive made from the installed distribution. macOS and
+Linux produced an identical 2,233,754 byte archive. Adding
+the new reader files left the archive unchanged.
 
 ## Checkpoint · 2026-12-20 · Read the Guide on a phone
 
