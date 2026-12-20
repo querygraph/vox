@@ -2,9 +2,9 @@
 
 ## Resume · 2026-12-20 · Vox 0.4.0 · A Module of Your Own
 
-Stamp docs/blog/vox/post.md from this pushed commit. The
-canonical post covers Vox 0.4.0. blog4trial and blog4limitb
-passed. No blog post has been published.
+Deliver the checked textpack vox (0.4.0-d03a54).textpack
+to ~/icloud/blogs and confirm it has uploaded.
+Keep it unpublished.
 
 Both clean clones point to f1942be5. From 19:14 UTC, Dec 20
 make vox-release JOBS=8 on the Mac (10279, release4a.log)
@@ -52,6 +52,16 @@ not change public support until promoted and tested.
 
 Use the existing tools in vox-ox9-0nxaq3pg, Rattle 3237c149.
 The public package and Guide are at 0.3.0 until 0.4.0 ships.
+
+## Checkpoint · 2026-12-20 · Vox 0.4.0 announcement textpack
+
+The Omnighost textpack version 0.4.0-d03a54 records source
+d03a54e61720da4bc03e0c032b561f325f2c3e49. Recomputed the
+payload SHA-256 from its exact Markdown, original headboard,
+publishing fields and Git version. It matched. The three
+members passed unzip -t. The stable archive has SHA-256
+bce65cc5eaf704f516f36947e781e50d43a3a4b357efa2e4407dbeaa816d36ae.
+Deliver the clean pushed handoff to iCloud for author publication.
 
 ## Checkpoint · 2026-12-20 · The verified counter that stood still
 
