@@ -9,6 +9,7 @@ import unittest
 from capture import OUT
 import diagnostics
 import lower
+import module_api
 import user_program
 
 
@@ -19,17 +20,19 @@ class Translation(unittest.TestCase):
         self.work = Path(directory.name)
         self.file = self.work / "user_input.ml"
 
-    def inspect(self, source, *, replaced=None):
-        self.file.write_text(source)
-        subprocess.run(["ocamlopt.opt", "-O3", "-bin-annot", "-c", self.file.name],
+    def inspect(self, source, *, replaced=None, interface=False):
+        file = self.file.with_suffix(".mli") if interface else self.file
+        file.write_text(source)
+        subprocess.run(["ocamlopt.opt", "-O3", "-bin-annot", "-c", file.name],
                        cwd=self.work, capture_output=True, check=True)
         if replaced is not None:
-            self.file.write_text(replaced)
+            file.write_text(replaced)
         reader = (OUT / "native/vox/inspect.exe").resolve()
-        run = subprocess.run([reader, "module", self.file, self.file.with_suffix(".cmt")],
+        kind, extension = ("module-interface", ".cmti") if interface else ("module", ".cmt")
+        run = subprocess.run([reader, kind, file, file.with_suffix(extension)],
                              cwd=self.work, text=True, capture_output=True)
         if run.returncode:
-            raise diagnostics.unsupported(self.file.name, run.stderr)
+            raise diagnostics.unsupported(file.name, run.stderr)
         return json.loads(run.stdout)["declarations"]
 
     def model(self, source):
@@ -38,6 +41,35 @@ class Translation(unittest.TestCase):
     def test_stale_cmt(self):
         with self.assertRaisesRegex(diagnostics.Issue, "stale or mismatched source"):
             self.inspect("let flip = fun a -> not a", replaced="let flip a = a")
+
+    def test_stale_cmti(self):
+        with self.assertRaisesRegex(diagnostics.Issue, "stale or mismatched source"):
+            self.inspect("val flip : bool -> bool", replaced="val flip : bool -> bool [@@vox.law]",
+                         interface=True)
+
+    def test_signature(self):
+        signature = self.inspect("""type 't bag = Bag of 't
+val unpack : 'z bag -> 'z [@@vox.law]
+val holds : bool -> bool [@@vox.check]
+""", interface=True)
+        implementation = self.inspect("""type 'a bag = Bag of 'a
+let unpack (Bag a) = a
+let hidden x = not x
+let holds b = hidden (hidden b) = b [@@vox.check]""")
+        report = dict(declarations=implementation, signature=dict(declarations=signature))
+        data = module_api.declarations(self.file.name, report)
+        rendered = lower.render(self.file.name, data, 2).decode()
+        self.assertIn("abbrev hidden ", rendered)
+        self.assertIn("abbrev pub unpack ", rendered)
+        self.assertEqual(rendered.count(" = refl"), 2)
+        self.assertEqual(data[-1]["check_file"], "user_input.mli")
+        with self.assertRaisesRegex(diagnostics.Issue, "requires law_unpack"):
+            user_program.targets("user_input.antt", None, report)
+        with self.assertRaisesRegex(diagnostics.Issue, "exported function hidden"):
+            user_program.targets("user_input.antt", b"law_hidden : x", report)
+        signature.pop()
+        with self.assertRaisesRegex(diagnostics.Issue, "export a property"):
+            module_api.declarations(self.file.name, report)
 
     def test_shadowing(self):
         data = self.inspect("let apply x y = let x = not y in x || y")

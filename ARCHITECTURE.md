@@ -248,16 +248,33 @@ receipt beside both archives and replace `releases/latest.json`.
 
 The [standalone command](vox/cli.py) uses the caller's working
 directory for the application and a fresh directory for the
-compiler. [The driver](vox/user_program.py) selects the native
+compiler. [The builder](vox/module_build.py) selects the native
 5.4.0+ox compiler. One invocation with `-O3 -bin-annot` creates
-the interface, typed implementation and native object together.
+the typed implementation and native object together.
 Vox checks the invocation, filename, compilation unit, source
 digest and compiler identity. It checks the digests of the compiled
 interfaces against the imports recorded in the typed tree. The
 authoring path builds this same reader as bytecode with debugging
 information disabled. See [the comparison](benchmarks/programs/).
-It accepts an inferred interface
-here. An adjacent `.mli` requires another unit of verification.
+
+Without a signature, the implementation also produces the interface.
+With an adjacent `.mli`, compile it first and compare the signature
+digest to the self imports of the `.cmti` and `.cmt`. Verify those
+imports against the same `.cmi` before and after compiling the
+implementation. [Read the signature](vox/pure_signature.ml) using
+the same numbered type variables and resolved data paths as the
+implementation. [Match the full types](vox/module_api.py), rejecting
+specialization. A hidden helper becomes a private AnTT abbreviation.
+The proof can use the exported function by computation but cannot
+import its helper. The current fragment admits explicit variants
+and positional function signatures. It makes no representation
+independence claim.
+
+[Proof requests](vox/markers.ml) on a public `val` may name a
+finite property or require an authored law. A repeated finite
+request on the implementation contributes just one obligation.
+The location in the public signature takes precedence. A missing
+authored theorem is an error even when every finite check passes.
 
 [Pure_types](vox/pure_types.ml) resolves the paths of Booleans,
 options, lists and local algebraic types. It numbers type

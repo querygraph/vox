@@ -12,46 +12,6 @@ type context = {
   mutable slots : Ident.t list;
 }
 
-(* An unrecognized annotation must not turn a request for a proof
-   into an unchecked function, even if another claim succeeds. *)
-let vox a =
-  a.Parsetree.attr_name.txt = "vox" ||
-  String.starts_with ~prefix:"vox." a.attr_name.txt
-
-let annotation binding =
-  match List.filter vox binding.vb_attributes with
-  | [] -> `Null
-  | [{attr_name={txt="vox.check";_};attr_payload=PStr [];attr_loc;_}] -> span attr_loc
-  | a::_ -> fail a.attr_loc "expected one [@@vox.check] without a payload"
-
-let check_annotations source structure =
-  (* Some attributes on local bindings do not survive in the typed
-     traversal. Match their source positions against the top-level
-     typed bindings before deriving a single obligation. No term or
-     type comes from this extra, syntactic pass. *)
-  let key a =
-    let loc = a.Parsetree.attr_loc in
-    loc.loc_start.pos_cnum,loc.loc_end.pos_cnum,a.attr_name.txt in
-  let allowed = List.concat_map (fun item -> match item.str_desc with
-    | Tstr_value (_,[binding]) -> List.filter vox binding.vb_attributes
-    | _ -> []) structure.str_items in
-  let expected = List.map key allowed in
-  let found = ref [] in
-  let base = Ast_iterator.default_iterator in
-  let attribute self a =
-    if vox a then begin
-      if not (List.mem (key a) expected) then
-        fail a.attr_loc "put [@@vox.check] on a top-level function binding";
-      found := key a :: !found
-    end;
-    base.attribute self a in
-  let iter = {base with attribute} in
-  let buffer = Lexing.from_string (In_channel.with_open_bin source In_channel.input_all) in
-  Location.init buffer source;
-  iter.structure iter (Parse.implementation buffer);
-  if List.sort compare expected <> List.sort compare !found then
-    failwith "Vox attributes disagree with the typed module"
-
 let node loc ty op fields : Yojson.Safe.t =
   `Assoc (["op",`String op; "type",ty; "span",span loc] @ fields)
 
@@ -179,12 +139,15 @@ let definition families functions flag binding =
         ["cases",`List (List.map branch fc_cases)] in
   fn, `Assoc (["kind",`String "function"; "name",`String name;
                "uid",`String (Format.asprintf "%a" Shape.Uid.print uid);
-               "span",span loc; "recursive",`Bool recursive; "check",annotation binding;
+               "span",span loc; "recursive",`Bool recursive; "check",fst (Markers.request ~interface:false binding.vb_attributes);
                "arity",`Int (Data.arity types); "inputs",`List inputs; "output",output;
                "params",`List patterns] @ code)
 
 let inspect source structure =
-  check_annotations source structure;
+  let attributes = List.concat_map (fun item -> match item.str_desc with
+    | Tstr_value (_,[binding]) -> binding.vb_attributes
+    | _ -> []) structure.str_items in
+  Markers.check ~interface:false source attributes;
   let rec read families functions = function
     | [] -> if functions = [] then failwith "expected at least one function" else []
     | item :: rest ->

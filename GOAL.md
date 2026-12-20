@@ -7,11 +7,18 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
+**[V10, Module interfaces](VERIFIED_OXCAML.md#v10--module-interfaces) · in progress.**
+The first of five checks passed. The [signal interface](examples/programs/signals.mli)
+requires two Boolean proofs and an authored law. Private helpers
+remain usable in computation. Read [the walkthrough](GUIDE.md#put-a-proof-request-on-the-public-interface).
+Next use a public operation and its law from another compilation unit.
+Swap implementations behind its interface and keep the client proof fixed.
+
 **[V9, A module of your own](VERIFIED_OXCAML.md#v9--a-module-of-your-own) · complete on main.**
 Both projects introduce new data types, programs and AnTT laws
 without changing the verifier. All 50 acceptance checks through
-V9 passed. Next check explicit interfaces and calls between
-modules. Then grow to machine arithmetic, ownership and effects.
+V9 passed. The longer plan includes checked calls between units,
+machine arithmetic, ownership and effects.
 
 The [two programs](examples/programs/) now share a translator.
 Ask for cases in ordinary OxCaml or add a handwritten AnTT proof

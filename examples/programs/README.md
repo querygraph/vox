@@ -55,7 +55,13 @@ another machine’s files. Use a fresh proof for that.
 
 ## What the reader understands
 
-- Standalone implementations with inferred interfaces, named
+- Ordinary implementations with inferred interfaces or adjacent
+  [explicit signatures](signals.mli). A `val` can carry the request
+  `[@@vox.check]` or require a corresponding `law_f` in AnTT with
+  `[@@vox.law]`. Expose the full type of each exported function.
+  The signature can hide helper functions. Omit the `.mli` for
+  the first two steps of the tutorial.
+- Named
   positional functions, Boolean and polymorphic data, ordinary
   variants with positional fields, lists, options and products.
 - Local bindings, constructors, exhaustive patterns, conditionals,

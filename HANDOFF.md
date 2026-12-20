@@ -1,33 +1,37 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V9 · A module of your own
+## Resume · 2026-12-20 · V10 · Module interfaces
 
-V9 complete in querygraph/vox on main. 50 checks through V9.
-The latest development command accepts ordinary .ml files plus
-either [@@vox.check] or a companion .antt file, or both. V9 uses
-inferred interfaces. An explicit .mli is next. The published
-package and First Pair book remain 0.3.0. Leave LeanOx alone.
+V10 has its first of five checks. The changes add explicit .mli
+support to the shared reader and driver. The signal example now
+checks both finite obligations plus a required named law from
+the interface. An .mli may hide a private helper. No cross-unit
+calls yet. Next check a client against a public operation and law.
 
-Mac complete9b.log passed vox check -j 8 and vox verify with
-ad677804, plus the vault tests and diagnostics. programs5.log
-and linuxPack9.log passed 5 user laws, 14 faulty programs, 12
-offline edits, the native parallel example and the old decision
-client. install9.log passed the original Guide, TypeSec and first
-project tests. All logs under _build/verified_oxcaml/dev-v8.
-The earlier programs1/2/4 and complete9 logs were superseded
-after improving diagnostics, finding misplaced source attributes,
-allowing external project verification and using the captured
-reader during regression tests.
+On the Mac, reader10b.log passed all 8 translation tests.
+suite10a.log passed the installed command, 21 faulty programs,
+17 evidence and source edits and native runs on 1, 2, 4, 8 domains.
+complete10a.log passed the repository build and replay (2eb62c82),
+diagnostics and TypeSec vault. Guide sources pass prepare.py.
+No live builds or outstanding failures. Next repeat on Linux.
+Logs under _build/verified_oxcaml/dev-v8. Use the existing
+vox-ox9-0nxaq3pg only. The published book and release remain
+0.3.0. Do not change LeanOx, rattle-build or Rattle here.
 
-readerCost1, readerLinux1, forestMac1 and forestLinux1 recorded
-the tool comparison and checked native runs. Data and instructions
-in benchmarks/programs. Both checked objects matched their direct
-native builds. Use only vox-ox9-0nxaq3pg, verified against the ID
-in _build/verified_oxcaml/linux-vox-id. Never rebuild Rattle here.
+## Checkpoint · 2026-12-20 · V10 · Explicit public signatures
 
-sa9.log is checking a standalone package with no Lean on PATH.
-Next run the pinned Linux archive and render the Guide locally.
-Do not update the public version as part of these checks.
+Read typed .mli files and check their interface digests and type
+shapes. Expose just the public names, keep the elementary case
+budget across a whole module and require an authored law when the
+signature requests it. Test that a false case points to the public
+val and that a private name, missing proof, altered annotation,
+signature specialization or changed interface cannot pass unnoticed.
+
+V9's clean Linux archive 6034d47 passed full-linux9.log with
+794bd06d. The standalone package passed sa9.log with 14c25a33.
+render9.log built the development Guide. Inspected pages 12–15
+and compared the five code blocks in EPUB, single-page and chapter
+HTML to the examples. These checks did not publish a new edition.
 
 ## Checkpoint · 2026-12-20 · V9 · A module of your own
 

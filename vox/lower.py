@@ -82,7 +82,8 @@ def variant(d):
     params = parameters(d)
     name = d["name"]
     inputs = "".join(f" ({p} : Type 0)" for p in params)
-    yield f"pub data {name}{inputs} : Type 0 where"
+    access = "pub " if d.get("public", True) else ""
+    yield f"{access}data {name}{inputs} : Type 0 where"
     for c in d["constructors"]:
         result = app(name, params)
         signature = " → ".join([*map(render_type, c["fields"]), result])
@@ -207,7 +208,8 @@ def function(d, error, comparisons):
     name = d["name"]
     implicit = [f"{{{p} : Type 0}}" for p in parameters(d)]
     signature = " → ".join([*implicit, *map(render_type, d["inputs"]), render_type(d["output"])])
-    yield f"abbrev pub {name} : {signature}"
+    access = "pub " if d.get("public", True) else ""
+    yield f"abbrev {access}{name} : {signature}"
     for params, body, position, original in equations(d, error):
         if [p["type"] for p in params] != d["inputs"] or body["type"] != d["output"]:
             error(body, "clause disagrees with its signature")

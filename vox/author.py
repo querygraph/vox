@@ -15,6 +15,8 @@ from contracts import negative_programs, recall
 import diagnostics
 import lower
 import model
+import module_api
+import module_build
 import policy
 from recall import check_probe
 import replay
@@ -61,10 +63,9 @@ def sources(project, is_recall):
         if is_recall:
             raise ValueError("--recall needs a project directory")
         law = project.with_suffix(".antt")
-        code = user_program.source(project)
-        # Avoid a collision with Code.antt or Lib.antt, including on macOS.
-        files = {"source/" + project.name: code}
-        if law.exists():
+        # Keep user input separate from Code.antt and Lib.antt, including on macOS.
+        files = user_program.source(project)
+        if law.is_symlink() or law.exists():
             files["source/" + law.name] = law.read_bytes()
         return files
     implementations = ["verified.ml", "recall.ml"] if is_recall else ["decision.ml"]
@@ -87,7 +88,7 @@ def assemble(root, data, is_recall):
         terms = [base, spec, law]
         claims = (*recall.claims, "law")
     else:
-        report, native = user_program.compile_unit(root, "decision.ml", data["decision.ml"], "decision")
+        report, native = module_build.Build(root).unit("decision.ml", data["decision.ml"], "decision")
         body, cases = boolean(report["decision"]["rows"])
         terms = [HEADER, body, spec, cases, law]
         claims = ("agrees", "law")
@@ -123,7 +124,7 @@ def prove(project, folder, jobs, *, is_recall=False, budget=4096):
         try:
             if module:
                 code, report, native = user_program.translate(
-                    root, project.name, original["source/" + project.name], budget)
+                    root, project.name, original, budget)
                 law = project.with_suffix(".antt").name
                 text = original.get("source/" + law)
                 targets = user_program.targets(law, text, report)
@@ -196,7 +197,8 @@ def verify_module(project, folder):
         raise ValueError("expected a completed module proof directory")
     folder = folder.resolve()
     original = sources(project, False)
-    objects = {project.stem + ext for ext in user_program.EXTENSIONS}
+    explicit = "source/" + project.name + "i" in original
+    objects = set(module_build.objects(project.name, explicit))
     expected = {"result.json", "native.json", "log", "Code.antt", "Lib.antt", *objects, *original}
     actual = set()
     for f in folder.rglob("*"):
@@ -215,10 +217,13 @@ def verify_module(project, folder):
     code = (folder / "Code.antt").read_bytes()
     law = project.with_suffix(".antt").name
     text = original.get("source/" + law)
+    if ("signature" in report) != explicit:
+        raise ValueError("typed signature does not match source files")
+    declarations = module_api.declarations(project.name, report)
     targets = user_program.targets(law, text, report)
     source = user_program.main_module(text)
     if ((folder / "Lib.antt").read_bytes() != source
-            or code != lower.render(project.name, report["declarations"], code.count(b"\n"))):
+            or code != lower.render(project.name, declarations, code.count(b"\n"))):
         raise ValueError("edited generated AnTT")
     output = log.decode()
     claims = list(targets)

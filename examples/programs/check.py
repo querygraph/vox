@@ -42,6 +42,9 @@ class Project:
         if model["proof"] or model["capture"]["unit"] != name.capitalize():
             raise ValueError("a model must identify the unit without claiming proof")
         out = self.root / folder
+        extensions = [".o", ".cmt", ".cmi", ".cmx"]
+        if (self.root / (name + ".mli")).exists():
+            extensions.append(".cmti")
         result = self.vox("prove", name + ".ml", "-j", self.jobs, "--out", folder)
         if (result != json.loads((out / "result.json").read_bytes())
                 or result["format"] != "vox-module-1" or result["project"] != "module"
@@ -53,7 +56,7 @@ class Project:
                 or model["code"] != (out / "Code.antt").read_text()
                 or result["model"] != digest(out / "Lib.antt")
                 or result["log"] != digest(out / "log")
-                or set(result["native"]) != {name + ext for ext in (".o", ".cmt", ".cmi", ".cmx")}
+                or set(result["native"]) != {name + ext for ext in extensions}
                 or any(digest(out / k) != v for k, v in (result["sources"] | result["native"]).items())):
             raise ValueError("the result does not bind the models, statements, sources and objects")
         for claim, fn in result["targets"].items():
@@ -64,11 +67,8 @@ class Project:
             raise ValueError("offline result differs from proof")
         print(name, "passed", ", ".join(result["claims"]), flush=True)
 
-    def tamper(self, source, folder):
-        for file in [source + ".ml", source + ".antt", *(
-            folder + "/" + f for f in ("Code.antt", "Lib.antt", "log", "native.json",
-                                         "result.json", source + ".cmx", source + ".cmi", source + ".o",
-                                         source + ".cmt", "source/" + source + ".ml"))]:
+    def edits(self, source, folder, files):
+        for file in files:
             path = self.root / file
             original = path.read_bytes()
             try:
@@ -84,7 +84,13 @@ class Project:
             finally:
                 path.write_bytes(original)
         self.vox("verify", "--module", source + ".ml", folder)
-        print("Offline verification rejected all 12 source and evidence edits.", flush=True)
+
+    def tamper(self, source, folder):
+        saved = ["Code.antt", "Lib.antt", "log", "native.json", "result.json",
+                 *(source + ext for ext in (".cmx", ".cmi", ".o", ".cmt")), "source/" + source + ".ml"]
+        files = [source + ".ml", source + ".antt", *(folder + "/" + f for f in saved)]
+        self.edits(source, folder, files)
+        print(f"Offline verification rejected all {len(files)} source and evidence edits.", flush=True)
 
     def reject(self, name, reason, code, *more):
         folder = self.root / reason
@@ -112,6 +118,66 @@ def native(root):
         if output != "c\na\nd\n":
             raise ValueError(f"wrong native observation at capacity {jobs}")
     print("Native results in input order at capacities 1, 2, 4, 8.", flush=True)
+
+
+def interfaces(project, expected):
+    name = "signals"
+    ml, mli, proof = (name + suffix for suffix in (".ml", ".mli", ".antt"))
+    source = (HERE / ml).read_text().replace(" [@@vox.check]", "")
+    signature = (HERE / mli).read_text()
+    law = (HERE / proof).read_text()
+    project.write(ml, source)
+    project.write(mli, signature)
+
+    project.prove(name, "public", expected)
+    folder = project.root / "public"
+    saved = json.loads((folder / "native.json").read_bytes())
+    unit = saved["unit"]
+    api = saved["signature"]
+    crc = api["digest"]
+    if (api["unit"] != unit or
+            any(x["imports"][unit] != crc or x["interfaces"][unit] != digest(folder / "signals.cmi")
+                for x in (api, saved)) or
+            {d["name"] for d in api["declarations"]} != {"aspect", "drive", "cycles", "hold_blocks"}):
+        raise ValueError("compiled interface differs from public declarations")
+    if b"pub advance " in (folder / "Code.antt").read_bytes():
+        raise ValueError("made a private helper public")
+
+    project.edits(name, "public", [mli, "public/source/" + mli, "public/signals.cmti"])
+    (project.root / mli).unlink()
+    project.vox("verify", "--module", ml, "public", status=1)
+    project.write(mli, signature)
+    project.write(ml, (HERE / ml).read_text())
+    project.vox("verify", "--module", ml, "mixed", status=1)
+    project.write(ml, source)
+    print("Rejected five signature edits, additions and removals.", flush=True)
+
+    def failure(reason, code, path):
+        result = project.reject(name, reason, code)
+        if result["path"] != path:
+            raise ValueError(f"wrong location for {reason}: {result}")
+        return result
+
+    (project.root / proof).unlink()
+    failure("missing-law", "V301", mli)
+    project.write(proof, law.replace("aspect, drive", "aspect, drive, advance")
+                  .replace("≡ drive a commands", "≡ drive (advance true true a) commands"))
+    failure("private-helper", "V302", proof)
+    project.write(proof, law)
+    project.write(ml, source.replace("enabled && not held", "enabled || not held"))
+    fault = failure("signature-check", "V302", mli)
+    if fault.get("goal") != "hold_blocks true Stop" or fault["span"][0][0] != 5:
+        raise ValueError("missing failed case or wrong marker")
+    project.write(ml, source)
+    project.write(mli, signature.replace("cycles : aspect", "cycles : bool"))
+    project.reject(name, "signature-type", "V202")
+    project.write(mli, signature.replace("@@vox.law", "@@vox.laws"))
+    failure("signature-typo", "V201", mli)
+    project.write(mli, signature.replace("val cycles : aspect", "val cycles : (aspect [@vox.check])"))
+    failure("nested-signature", "V201", mli)
+    project.write(ml, source + "\nlet identity x = x\n")
+    project.write(mli, signature + "\nval identity : bool -> bool\n")
+    failure("specialization", "V201", mli)
 
 
 def check(project):
@@ -172,6 +238,7 @@ law_mirror t _ = refl
         project.reject("broken", name, "V201")
     project.write("broken.ml", "let bad x = if x then true else None\n")
     project.reject("broken", "ill-typed", "V202")
+    interfaces(project, [*automatic, "law_drive"])
 
 
 if __name__ == "__main__":

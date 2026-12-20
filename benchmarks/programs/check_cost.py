@@ -17,7 +17,7 @@ FIELDS = ("seconds", "cpu", "peakBytes", "instructions")
 
 
 def prepare(root, sources, mode):
-    target = Path("vox/user_program.py")
+    target = Path("vox/module_build.py")
     marker = b'READER = "vox/inspect.bc"'
     if sources[target].count(marker) != 1 or mode not in CHOICES:
         raise ValueError("check the reader choice")
@@ -58,8 +58,12 @@ def collect(root, rounds):
     machine = systems.machine()
     sources = capture.inputs()
     tools = {k: prepare(root / k, sources, k) for k in CHOICES}
-    client = (HERE / "signals.ml").resolve()
-    files = [client, client.with_suffix(".antt")]
+    # Repeat the V9 workload with the inferred interface, even when
+    # the examples directory also contains a V10 signature.
+    files = [HERE / "signals.ml", HERE / "signals.antt"]
+    client = root / "signals.ml"
+    for file in files:
+        (root / file.name).write_bytes(file.read_bytes())
     original = {p.name: capture.digest(p.read_bytes()) for p in files}
     summary, measurements = {}, []
     for step in ("model", "prove"):

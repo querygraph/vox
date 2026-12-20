@@ -36,6 +36,7 @@ remove a real assumption from the previous one.
 | [V7 · A policy decision as data](#v7--a-policy-decision-as-data) | Can a verifier catch a swapped field that preserves the IDs but changes the reason? |
 | [V8 · Verified first matches](#v8--verified-first-matches) | How soon can a reader stop, and which revision did it see? |
 | [V9 · A module of your own](#v9--a-module-of-your-own) | Can a new author verify a new program without changing Vox? |
+| [V10 · Module interfaces](#v10--module-interfaces) | Can we change providers without changing the client's proof? |
 
 All 40 checks through V7 passed with [Vox 0.3.0](https://github.com/querygraph/vox/releases/tag/v0.3.0)
 and [TypeSec 1.1.0](https://github.com/querygraph/typesec/releases/tag/v1.1.0).
@@ -1368,3 +1369,37 @@ it assumes about finite input values, compiler behavior and resources.
 A proof of the entire program also needs the boundary through which it
 reads and publishes those values. Preserve that distinction at each
 step.
+
+## V10 · Module interfaces
+
+**Can the next team change an implementation without repairing the
+client's proof?** Give the caller the same boundary that OxCaml does.
+Keep definitions in `.ml` and put the public operations in `.mli`.
+Allow a signature to request a finite proof or to require a named
+law in a companion `.antt`. A statement about a provider is useful
+to a separate caller only when we can say exactly which statement
+the caller used and check that this provider proves it.
+
+- [x] **Read an explicit interface.** Compile the adjacent `.mli`
+  first. Check its typed signature, imported interfaces and identity
+  against the native build of the `.ml`. Keep inferred signatures
+  working. Refuse an unaccounted attribute, a mismatched signature
+  or a missing requested proof. Keep private helpers private.
+- [ ] **Link two checked units.** Resolve an ordinary qualified call
+  to an operation in a checked signature by compiler identity.
+  Bind the exact imported interface and the native objects used
+  by the caller. Reject an unrelated object with the same basename.
+- [ ] **Use a law without seeing a body.** Prove a client theorem
+  parametrically over its required operations and laws. Instantiate
+  it with two implementations of one interface. Preserve the
+  client source and proof byte for byte. Break one implementation
+  without breaking its type and see the provider proof fail.
+- [ ] **Rebuild the right program.** Include a reproducible build
+  rule. Edit the signature, implementation, proof and tool inputs
+  separately. Catch a stale result before linking. Never let an
+  unsupported construct or failed proof publish a successful result.
+- [ ] **Teach and measure the boundary.** Start in a blank directory,
+  build both versions, run the checked client on several domains
+  and measure proof cost separately from native execution. Keep
+  the old clients and the two V9 tutorials passing on macOS and
+  Linux with the standalone command and both AnTT kernels.

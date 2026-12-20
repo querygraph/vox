@@ -1,0 +1,42 @@
+(* The native compiler has checked inclusion. Preserve its explicit
+   signature too, so the proof boundary can be narrower than the body. *)
+open Typedtree
+open Frontend
+module Data = Pure_types
+
+let value families v =
+  if v.val_prim <> [] then fail v.val_loc "expected a function, not an external";
+  let scope = Data.scope families in
+  let read t = Data.signature scope t.ctyp_loc t.ctyp_type in
+  let rec arrows t =
+    match t.ctyp_desc with
+    | Ttyp_arrow (Nolabel,a,_,b,_) ->
+        let arg = read a in
+        let inputs,output = arrows b in
+        arg :: inputs,output
+    | Ttyp_arrow _ -> fail t.ctyp_loc "expected positional arguments"
+    | _ -> [],read t in
+  let inputs,output = arrows v.val_desc in
+  if inputs = [] then fail v.val_loc "expected a function signature";
+  let check,law = Markers.request ~interface:true v.val_attributes in
+  `Assoc ["kind",`String "function"; "name",`String v.val_name.txt;
+          "uid",`String (Format.asprintf "%a" Shape.Uid.print v.val_val.val_uid);
+          "span",span v.val_loc; "check",check; "law",law;
+          "arity",`Int (Data.arity scope); "inputs",`List inputs; "output",output]
+
+let inspect source signature =
+  let items = Signatures.public signature in
+  let attributes = List.concat_map (fun item -> match item.sig_desc with
+    | Tsig_value v -> v.val_attributes
+    | _ -> []) items in
+  Markers.check ~interface:true source attributes;
+  let rec read families = function
+    | [] -> []
+    | item :: rest ->
+        match item.sig_desc with
+        | Tsig_type (_,[d]) ->
+            let f,code = Data.declaration families d in
+            code :: read (f :: families) rest
+        | Tsig_value v -> value families v :: read families rest
+        | _ -> fail item.sig_loc "expected one variant or function per declaration" in
+  `List (read Data.builtins items)

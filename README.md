@@ -61,6 +61,8 @@ newline appears once, `o` twice and `z` once.
 **On the development branch** you can check ordinary OxCaml files.
 Mark Boolean properties with `[@@vox.check]` to ask for proofs by
 cases. For a law over recursive data, write a companion `.antt` file.
+An [optional `.mli`](GUIDE.md#put-a-proof-request-on-the-public-interface)
+can hide helpers and require specific checks or a named law.
 Follow [the new Guide chapter](GUIDE.md#a-module-of-your-own)
 or [run the complete examples](examples/programs/). With the switch
 and [AnTT tools configured](GUIDE.md#configure-antt-once), try

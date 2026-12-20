@@ -147,7 +147,11 @@ For a fresh verdict, run the checks on the corresponding source tree.
 
 For [your own module](../examples/programs/), use an ordinary
 `.ml` file. See [the Guide](../GUIDE.md#a-module-of-your-own)
-for automatic properties and handwritten AnTT. `--cases N`
+for automatic properties and handwritten AnTT. If a same-stem
+`.mli` exists, the native compiler builds it first. A `val`
+can request a finite proof with `[@@vox.check]` or require an
+authored theorem named `law_f` for `f` with `[@@vox.law]`.
+`--cases N`
 sets a budget for exhaustive proofs, 4,096 by default.
 Paths are relative to the invoking directory. In `--json`
 output, a model includes `proof: false`. A successful module

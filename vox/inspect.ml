@@ -96,6 +96,25 @@ let interface unit_name path check source file =
       `String (Digest.to_hex crc)
   | _ -> failwith ("expected complete interface for " ^ unit_name)
 
+let report unit_name (info : Cmt_format.cmt_infos) fields =
+  let import x =
+    Compilation_unit.Name.to_string (Import_info.name x),
+    (match Import_info.crc x with Some s -> `String (Digest.to_hex s) | None -> `Null) in
+  `Assoc (["unit",`String unit_name;
+           "argv",`List (List.map (fun s -> `String s) (Array.to_list info.cmt_args));
+           "imports",`Assoc (List.map import (Array.to_list info.cmt_imports));
+           "intBits",`Int Sys.int_size;"arrayLimit",`Int Sys.max_array_length] @ fields)
+
+let module_interface source file =
+  let path = Filename.basename source in
+  let unit_name = String.capitalize_ascii (Filename.chop_suffix path ".mli") in
+  let info = annotation unit_name path source file in
+  match info.cmt_annots,info.cmt_interface_digest with
+  | Interface s,Some crc ->
+      report unit_name info ["digest",`String (Digest.to_hex crc);
+                             "declarations",Pure_signature.inspect source s]
+  | _ -> failwith ("expected complete interface for " ^ unit_name)
+
 let inspect kind source file =
   let unit_name,path = match kind with
     | "parallel" | "worker" | "pool" | "scheduler-body" -> "Leanox_core__Parallel","lib/parallel.ml"
@@ -120,9 +139,6 @@ let inspect kind source file =
   let structure = match info.cmt_annots with
     | Implementation s -> s
     | _ -> failwith "expected complete implementation" in
-  let import x =
-    Compilation_unit.Name.to_string (Import_info.name x),
-    (match Import_info.crc x with Some s -> `String (Digest.to_hex s) | None -> `Null) in
   let fields = match kind with
     | "parallel" | "worker" | "aurox" | "scheduler-body" ->
         let definitions = List.map (definition structure) ["chunks";"range"] in
@@ -144,10 +160,7 @@ let inspect kind source file =
     | "recall" -> ["recall",Recall_client.inspect structure]
     | "client" -> ["caller",Client.inspect structure]
     | _ -> assert false in
-  `Assoc (["unit",`String unit_name;
-           "argv",`List (List.map (fun s -> `String s) (Array.to_list info.cmt_args));
-           "imports",`Assoc (List.map import (Array.to_list info.cmt_imports));
-           "intBits",`Int Sys.int_size;"arrayLimit",`Int Sys.max_array_length] @ fields)
+  report unit_name info fields
 
 let interface_id file =
   let info = Cmi_format.read_cmi_lazy file in
@@ -166,6 +179,7 @@ let () =
           "argv",`List (List.map (fun arg -> `String arg) (Array.to_list args))])
     | _ :: "interfaces" :: files ->
         Yojson.Safe.to_channel stdout (`List (List.map interface_id files))
+    | [_;"module-interface";src;cmti] -> Yojson.Safe.to_channel stdout (module_interface src cmti)
     | [_;"signature";src;cmt] -> Yojson.Safe.to_channel stdout
         (interface "Aurox__Scheduler" "aurox/scheduler.mli" Signatures.scheduler src cmt)
     | [_;"snapshot-interface";src;cmt] -> Yojson.Safe.to_channel stdout

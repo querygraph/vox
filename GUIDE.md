@@ -518,6 +518,47 @@ to mention the compiled `drive`. It cannot tell you whether that
 conclusion is useful. For instance, an equation repeating the same
 expression on both sides can be true and tell us very little.
 
+### Put a proof request on the public interface
+
+Someone using the signal need only know the states, how to run a
+list of commands and the two properties. Save this as `signals.mli`
+beside the other two files.
+
+```ocaml
+type aspect = Stop | Wait | Go
+
+val drive : aspect -> (bool * bool) list -> aspect [@@vox.law]
+val cycles : aspect -> bool [@@vox.check]
+val hold_blocks : bool -> aspect -> bool [@@vox.check]
+```
+
+Remove the two `[@@vox.check]` attributes from `signals.ml`.
+Leave the Boolean functions in place. The interface now asks
+Vox to prove them. If the same check appears on both the
+implementation and the signature, Vox checks it once.
+
+```sh
+vox model signals.ml
+vox prove signals.ml --out public
+vox verify --module signals.ml public
+```
+
+Find `advance` and `drive` in `public/Code.antt`. Both functions
+still do their work. Only `drive` has `pub`. The handwritten proof
+can import it and compute with it. Trying to import `advance`
+from the same file now fails.
+
+The `[@@vox.law]` on `drive` requires a checked `law_drive` in
+`signals.antt`. Temporarily rename that file and try a fresh
+proof. The two automatic checks would pass by themselves. Vox
+points to the interface and refuses to publish a result without
+the requested theorem. Restore the file before continuing.
+
+This marker fixes the name of the law. Read the actual statement
+in `signals.antt` to decide whether it says what you need. The
+published interface to a client and the computational steps a
+proof uses to establish a law have different jobs.
+
 ### When we need induction
 
 A file browser stores its panes in a tree. Split a pane and a

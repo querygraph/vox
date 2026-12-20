@@ -38,8 +38,10 @@ def proofs(file, declarations, budget):
     """Build cases for every marked predicate, or fail the entire check."""
     domains = enumerations(declarations)
     for d in marked(declarations):
+        location = d.get("check_file", file)
+
         def fail(reason):
-            raise Issue(file, d["check"], "V201", "unsupported", reason)
+            raise Issue(location, d["check"], "V201", "unsupported", reason)
 
         if d["output"] != ["data", "bool"]:
             fail("[@@vox.check] requires a Boolean property")
@@ -51,7 +53,7 @@ def proofs(file, declarations, budget):
             count *= len(options)
             rows.append(options)
         if count > budget:
-            raise Issue(file, d["check"], "V402", "resource",
+            raise Issue(location, d["check"], "V402", "resource",
                         f"{d['name']} needs {count} cases with {budget} remaining, raise --cases or write a proof")
         budget -= count
         yield d, product(*rows)

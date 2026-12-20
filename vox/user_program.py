@@ -1,9 +1,6 @@
 """A pure OxCaml file and the author's separate AnTT module."""
-import json
-import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import tempfile
 
@@ -11,10 +8,8 @@ import capture
 import derive
 import diagnostics
 import lower
-from units import import_digests
-
-READER = "vox/inspect.bc"
-EXTENSIONS = (".cmi", ".cmx", ".o", ".cmt")
+import module_api
+import module_build
 
 
 def main_module(laws):
@@ -24,51 +19,17 @@ def main_module(laws):
 def source(file):
     if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*\.ml", file.name):
         raise ValueError("expected a simple OxCaml filename, for example shapes.ml")
-    if file.with_suffix(".mli").exists():
-        raise ValueError("this command checks a standalone .ml file with its inferred interface")
-    return file.read_bytes()
+    files = {"source/" + file.name: file.read_bytes()}
+    interface = file.with_suffix(".mli")
+    if interface.is_symlink() or interface.exists():
+        files["source/" + interface.name] = interface.read_bytes()
+    return files
 
 
-def compile_unit(root, name, contents, kind):
-    """Build the object and CMT together, away from any existing interface."""
-    capture.build_targets(root, [READER], quiet=True)
-    work = root / "client"
-    work.mkdir()
-    file = work / name
-    file.write_bytes(contents)
-    compiler = shutil.which("ocamlopt.opt")
-    if not compiler:
-        raise ValueError("expected ocamlopt.opt from the 5.4.0+ox switch")
-    compiler = Path(compiler).resolve()
-    env = os.environ.copy()
-    env.pop("OCAMLPARAM", None)
-    version = subprocess.check_output([compiler, "-version"], env=env, text=True).strip()
-    if version != "5.4.0+ox":
-        raise ValueError(f"expected OxCaml 5.4.0+ox, got {version}")
-    digest = capture.digest(compiler.read_bytes())
-    command = [str(compiler), "-O3", "-bin-annot", "-c", name]
-    result = subprocess.run(command, cwd=work, capture_output=True, env=env, text=True)
-    if result.returncode:
-        raise diagnostics.typing(name, result.stderr)
-    inspector = root / "_build/default" / READER
-    cmt = file.with_suffix(".cmt")
-    report = subprocess.run([inspector, kind, file, cmt], cwd=work, capture_output=True, text=True)
-    if report.returncode:
-        raise diagnostics.unsupported(name, report.stderr)
-    data = json.loads(report.stdout)
-    if (data["argv"] != command or capture.digest(compiler.read_bytes()) != digest
-            or file.read_bytes() != contents):
-        raise ValueError("changed compiler, invocation or source")
-    data["compiler"] = dict(version=version, sha256=digest)
-    stdlib = Path(subprocess.check_output([compiler, "-where"], env=env, text=True).strip())
-    data["interfaces"] = import_digests(inspector, data, [stdlib], self_cmi=file.with_suffix(".cmi"))
-    native = {p.name: p.read_bytes() for p in (file.with_suffix(ext) for ext in EXTENSIONS)}
-    return data, native
-
-
-def translate(root, name, text, budget):
-    report, native = compile_unit(root, name, text, "module")
-    code = lower.render(name, report["declarations"], budget)
+def translate(root, name, files, budget):
+    key = "source/" + name
+    report, native = module_build.Build(root).unit(name, files[key], signature=files.get(key + "i"))
+    code = lower.render(name, module_api.declarations(name, report), budget)
     return code, report, native
 
 
@@ -84,12 +45,14 @@ def model(file, budget):
             raise RuntimeError(error.stderr or str(error)) from error
     if contents != source(file) or inputs != capture.inputs():
         raise ValueError("changed model inputs")
-    return dict(proof=False, code=code.decode(), capture=report, automatic=derive.targets(report["declarations"]))
+    return dict(proof=False, code=code.decode(), capture=report, automatic=derive.targets(module_api.declarations(file.name, report)),
+                required=[name for name, _ in module_api.required(file.with_suffix(".antt").name, report)])
 
 
 def targets(name, laws, report):
-    exported = {d["name"] for d in report["declarations"] if d["kind"] == "function"}
-    result = derive.targets(report["declarations"])
+    public = module_api.declarations(Path(name).with_suffix(".ml").name, report)
+    exported = {d["name"] for d in public if d["kind"] == "function" and d.get("public", True)}
+    result = derive.targets(public)
     automatic = len(result)
     # A convention for selecting declarations to present to the kernels.
     # The actual statement comes exclusively from the checked object.
@@ -102,6 +65,9 @@ def targets(name, laws, report):
             raise diagnostics.Issue(name, [[line, match.start(1)], [line, match.end(1)]],
                                     "V301", "contract", f"expected one law for exported function {function}")
         result[claim] = function
+    for claim, problem in module_api.required(name, report):
+        if claim not in result:
+            raise problem
     if laws is not None and len(result) == automatic:
         raise ValueError(f"write at least one law_function : ... in {name} naming an exported function")
     if not result:
@@ -151,16 +117,18 @@ def locate(failure, file, folder, report):
         return failure
     issues = []
     generated = (folder / "Code.antt").read_text().split("\n")
+    implementation = Path(file).with_suffix(".ml")
+    properties = derive.marked(module_api.declarations(implementation, report))
     for case in re.finditer(r"^src/Code\.antt:(\d+):(\d+): (.+)$", text, re.M):
         line = int(case[1])
         if not 1 <= line <= len(generated):
             continue
         row = generated[line - 1]
-        for d in derive.marked(report["declarations"]):
+        for d in properties:
             if row.startswith(f"check_{d['name']} ") and row.endswith(" = refl"):
                 goal = row.removeprefix("check_").removesuffix(" = refl")
                 issues.append(diagnostics.Issue(
-                    Path(file).with_suffix(".ml"), d["check"], "V302", "proof",
+                    d.get("check_file", implementation), d["check"], "V302", "proof",
                     f"AnTT could not prove {goal} ≡ true. {case[3]}", prover="AnTT", goal=goal))
     if isinstance(failure, diagnostics.Issue):
         issues.append(local_issue(file, failure))
