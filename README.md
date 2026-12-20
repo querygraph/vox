@@ -78,6 +78,10 @@ vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 A second library implementation can supply the same law and leave
 the client proof unchanged. [Run both versions](examples/circuit/)
 or start with an automatic check that requires only OxCaml files.
+Use [`vox build`](GUIDE.md#build-the-checked-client-after-an-edit)
+to link the checked objects from a build rule. See the
+[measurements](benchmarks/programs/INTERFACES.md) for the costs
+of a fresh proof, a repeat build and native execution.
 
 This path accepts a [pure subset](examples/programs/#what-the-reader-understands)
 with user-defined types, pattern matching, polymorphism and structural

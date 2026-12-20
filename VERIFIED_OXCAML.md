@@ -1398,8 +1398,27 @@ the caller used and check that this provider proves it.
   rule. Edit the signature, implementation, proof and tool inputs
   separately. Catch a stale result before linking. Never let an
   unsupported construct or failed proof publish a successful result.
-- [ ] **Teach and measure the boundary.** Start in a blank directory,
+- [x] **Teach and measure the boundary.** Start in a blank directory,
   build both versions, run the checked client on several domains
   and measure proof cost separately from native execution. Keep
   the old clients and the two V9 tutorials passing on macOS and
   Linux with the standalone command and both AnTT kernels.
+
+### V10 results
+
+[Write the circuit from scratch](GUIDE.md#a-proof-that-survives-a-change-of-library)
+or run the [installed suite](examples/circuit/) with
+`make vox-circuit JOBS=4`. Use `vox build circuit.ml --using polarity.ml`
+to get the path to the checked pair. The AnTT kernels check the
+adapter's law, the parametric theorem and its application. The
+standalone command needs no Lean. The client runs 8,190 cases on
+one, two, four and eight domains with each implementation.
+
+[Ten build rounds and twelve execution rounds](benchmarks/programs/INTERFACES.md)
+on each host separate checking from using the checked code. On
+the Mac the first build took a median 9.44 s and a repeat 0.96 s.
+The Linux guest took 9.84 s and 1.25 s. A change to either module
+still needs a full proof. Both pairs of checked native objects
+matched independent builds byte for byte. The best batch medians
+used eight domains on the Mac and four in the VM. The parallel
+versions consumed more CPU and memory.

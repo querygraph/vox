@@ -418,6 +418,15 @@ A caller must link the returned files before any further edits.
 The cache is at project granularity. Changing one provider currently
 rechecks the parametric theorem even when its text is identical.
 
+[Measure the build and the application separately](benchmarks/programs/INTERFACES.md).
+The build driver requires agreement on every generated module,
+checked statement and native file across fresh proofs and repeats.
+The execution driver compares the direct compiler output to the
+checked object files before linking them. The route and tree
+experiments share one [batch runner](benchmarks/programs/runner.ml).
+Include the worker pool in the allocation profile. Time the
+warmed loop separately.
+
 ### An independent user law
 
 [The authoring command](vox/author.py) takes a fresh project and

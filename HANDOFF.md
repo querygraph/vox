@@ -2,29 +2,44 @@
 
 ## Resume · 2026-12-20 · V10 · Module interfaces
 
-V10 checks 1–4 passed on the Mac. The build rule is vox build
-FILE.ml [--using DEP.ml]. It prints the checked directory only.
-Try make -C examples/circuit run with the development command on
-PATH. See installed10c.log for the installed suite, including the
-same-path tool change, simultaneous publication and native rule.
+V10 complete on main. V10d adds the measurements,
+reproduction commands and Guide updates. Code at 97bd780
+passed with 4ac2e6be (complete10c.log, Mac) and 5b44ce71
+(full-linux10c.log, clean archive) on Linux, each with 163
+AnTT claims, no axioms, and three Lean cross-checks. The Mac
+standalone passed with a34aba46 (sa10c.log, 101, no Lean).
+type10c.log exercised the Guide and pinned TypeSec. installed10c.log
+and full-linux10c.log passed the circuit suite, including edits
+to tools, proofs and source, concurrent builds and the native
+Makefile. type10c.log and docs/book/prepare.py passed.
 
-V10b passed a clean Linux archive in full-linux10b.log with
-966414ac, a full Mac check and diagnostics in complete10b.log
-with b4cdc779 and three installed clients in clients10b.log.
-render10b.log built the 70-page local Guide at guide-c8c62fcf.
-All 16 examples matched their rendered code blocks. Inspected
-PDF pages 17–20. No change to the published 0.3.0 edition.
+No failures or live tests. Next render the Guide locally from
+this clean push. Keep the public 0.3.0 edition unchanged. Then
+start machine integers on ordinary OxCaml files. Working
+prototypes under _build/verified_oxcaml/dev-v8 (also the log
+directory). wp11b/log checks safety and monotonicity of a
+guarded increment. array11a/log checks a guarded polymorphic
+lookup with both kernels. Neither uses a new compiler build.
+Use only vox-ox9-0nxaq3pg with the ID in linux-vox-id. Keep
+LeanOx and rattle-build untouched.
 
-Uncommitted benchmark drivers under benchmarks/programs. Mac
-buildMac10.log measured ten interleaved rounds and nativeMac10.log
-both adapters. The experiment and build inputs are those at this
-checkpoint. Recordings are build-mac.1.json, inverting-mac.1.json
-and straight-mac.1.json. No live processes or pending failures.
-Next run the same drivers on the Linux archive and recheck the
-two full packages before publishing the comparisons and Guide
-sources. Logs under _build/verified_oxcaml/dev-v8. Use only
-vox-ox9-0nxaq3pg, verified against linux-vox-id. Do not change
-LeanOx, rattle-build or the Rattle toolchain.
+## Checkpoint · 2026-12-20 · V10 · Measure both sides of the interface
+
+[All 340 trials](benchmarks/programs/INTERFACES.md) use the
+same driver. buildMac10.log and nativeMac10.log cover macOS.
+linuxBench10.log runs entirely in its eight-vCPU Linux guest.
+The median cost of an intact four-worker build was 0.963 seconds
+and 1.252 seconds respectively. On the Mac an inverting batch
+went from a median 4.098 ms direct to 1.667 ms on eight domains.
+In the guest the lowest median was 2.928 ms on four domains.
+Higher CPU and allocation cost on both. Both native libraries
+and both builds of the client matched direct compilations.
+
+The standalone and full builds passed, including V9, both V10
+providers, an automatic linked proof and the old TypeSec clients.
+All 55 steps through V10 passed on main. See complete10c.log, sa10c.log,
+full-linux10c.log, installed10c.log and type10c.log in
+_build/verified_oxcaml/dev-v8. This checkpoint leaves the release unchanged.
 
 ## Checkpoint · 2026-12-20 · V10 · Build the checked client
 

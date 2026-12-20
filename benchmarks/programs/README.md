@@ -6,6 +6,10 @@ boundary. During development, how long do you wait for a model
 and a checked proof? In production, does the executable pay for
 that proof?
 
+See also [two modules, three theorems, one native program](INTERFACES.md)
+for the cost of checking library calls, reusing a build and
+running both implementations with a parallel client.
+
 ## From edit to result
 
 [Raw Mac runs](data/check-mac.json) · [Raw Linux runs](data/check-linux.json)

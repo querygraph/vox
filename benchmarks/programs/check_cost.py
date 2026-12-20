@@ -28,21 +28,25 @@ def prepare(root, sources, mode):
     return command
 
 
-def run(host, command, operation, client, output):
+def timed(host, command, arguments):
     timer = ["/usr/bin/time", *(["-l"] if host == "Darwin" else ["-f", "peak %M"])]
-    args = [command, operation, client, "--json"]
-    if operation == "prove":
-        args.extend(["-j", "4", "--out", output])
     env = dict(os.environ, LC_ALL="C", VOX_JOBS="4")
     env.pop("PYTHONPATH", None)
     begin, cpu = time.perf_counter(), trials.usage()
-    result = subprocess.run([*timer, *args], cwd=command.parents[1], capture_output=True,
-                            env=env, timeout=180)
+    result = subprocess.run([*timer, command, *arguments, "--json"], cwd=command.parents[1],
+                            capture_output=True, env=env, timeout=180)
     elapsed, used = time.perf_counter() - begin, trials.usage() - cpu
     if result.returncode:
-        raise ValueError(f"failed {operation}: {result.stdout[:1300]} {result.stderr[:500]}")
+        raise ValueError(f"failed {arguments[0]}: {result.stdout[:1300]} {result.stderr[:500]}")
     counters = trials.parse_metrics(result.stderr.decode(), host, True)
-    fields = json.loads(result.stdout)
+    return dict(seconds=elapsed, cpu=used, **counters), json.loads(result.stdout)
+
+
+def run(host, command, operation, client, output):
+    args = [operation, client]
+    if operation == "prove":
+        args.extend(["-j", "4", "--out", output])
+    metrics, fields = timed(host, command, args)
     if operation == "model":
         if fields["proof"]:
             raise ValueError("a model was marked as proved")
@@ -51,7 +55,7 @@ def run(host, command, operation, client, output):
         if fields["axioms"] or fields["kernels"] != ["new", "proved"]:
             raise ValueError("incomplete proof")
         record = {k: fields[k] for k in ("code", "model", "targets", "statements", "capture")}
-    return dict(seconds=elapsed, cpu=used, **counters), capture.identity(record)
+    return metrics, capture.identity(record)
 
 
 def collect(root, rounds):

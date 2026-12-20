@@ -958,6 +958,21 @@ the same `--using` argument. It checks consistency against the
 local sources and saved evidence without probing the current
 compilers or running a prover.
 
+How much time does the second build save? With the inverting
+adapter, the median first build took 9.44 seconds on our Mac.
+The repeat took 0.96 seconds with four workers. In a Linux VM
+on the same machine those times were 9.84 and 1.25 seconds.
+Changing the adapter requires a full check again.
+
+The application has a different cost. We ran every route of
+length fourteen starting at both levels, a batch of 32,768
+calls. The median fell from 4.10 ms in the serial loop to
+1.67 ms on eight domains on the Mac. In the VM the best median
+was 2.93 ms on four domains, down from 4.44 ms. The faster
+batches used more CPU time and memory. [Try it on your machine](benchmarks/programs/INTERFACES.md)
+with either adapter. The experiment checks that the object
+files match a direct OxCaml build byte for byte.
+
 ```sh
 cd -
 ```
