@@ -246,7 +246,7 @@ def main(here=None):
             os.environ["VOX_JOBS"] = str(args.jobs)
         if args.command == "lsp":
             import lsp
-            sys.exit(lsp.serve())
+            sys.exit(lsp.serve(origin=origin))
         status, data = execute(args, profile)
     except KeyboardInterrupt:
         sys.exit("Vox interrupted. Check inconclusive.")

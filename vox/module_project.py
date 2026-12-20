@@ -75,8 +75,8 @@ class Project:
             objects.extend(names(self.provider))
         return set(objects)
 
-    def compile(self, root, files):
-        build = module_build.Build(root)
+    def compile(self, root, files, *, inspector=None):
+        build = module_build.Build(root, inspector=inspector)
 
         def unit(file):
             key = "source/" + file.name
@@ -102,20 +102,25 @@ class Project:
         return lower.render(self.file.name, body, imports=ops), code, link
 
     @contextmanager
-    def inspect(self, overrides=None):
-        inputs = capture.inputs()
+    def inspect(self, overrides=None, readers=None):
+        snapshot = readers.snapshot if readers else capture.inputs
+        inputs = snapshot()
         contents = self.sources(laws=False, overrides=overrides)
         with tempfile.TemporaryDirectory(prefix="vox-model-") as scratch:
             root = Path(scratch).resolve()
-            capture.write_snapshot(root, inputs)
+            if not readers:
+                capture.write_snapshot(root, inputs)
             try:
-                report, artifacts = self.compile(root, contents)
+                inspector = readers.get(inputs) if readers else None
+                report, artifacts = self.compile(root, contents, inspector=inspector)
             except subprocess.CalledProcessError as error:
                 raise RuntimeError(error.stderr or str(error)) from error
             try:
                 yield root, report, artifacts
             finally:
-                if contents != self.sources(laws=False, overrides=overrides) or inputs != capture.inputs():
+                if readers:
+                    readers.validate()
+                if contents != self.sources(laws=False, overrides=overrides) or inputs != snapshot():
                     raise ValueError("changed model inputs")
 
     def model(self, limit):
@@ -152,8 +157,10 @@ class Project:
                 program = machine.Module(self.file.name, report, body)
                 targets = user_program.targets(law, text, report, generated=program.automatic)
                 return Proof(program.prove(text, budget), targets, None, program)
-            targets = user_program.targets(law, text, report)
+            # Report an unsupported operation before asking the author
+            # for a theorem about a program we cannot translate.
             code = lower.render(self.file.name, body, budget)
+            targets = user_program.targets(law, text, report)
             return Proof({"Code.antt": code, "Lib.antt": user_program.main_module(text)}, targets, None)
         code, provider, link = self.translate(report, budget)
         modules = link.render(report, report["provider"], files, budget)

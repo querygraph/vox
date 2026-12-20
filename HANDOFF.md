@@ -2,20 +2,52 @@
 
 ## Resume · 2026-12-20 · V11 · Integers and array bounds
 
-V11 checks 1–4 passed. At the Mac checkout run make vox-bounds
-JOBS=4 with the pinned tools. Logs under _build/verified_oxcaml/dev-v8.
-installed11c.log passed the cursor, the private helper, the user's
-stronger law, 65,536 checks at each of 1, 2, 4 and 8 domains,
-17 edits and four forged target values. Eight concrete failures
-and a V302 without a false witness. reader11e.log passed 19
-groups. smoke11c.log passed final CLI argument and paired-unit
-regressions. No live tests or outstanding failures.
+V11 four checks complete. On 0396edc full-linux11c.log passed
+the full check and verify with a440c5bd, the vault, bounds
+and first clients. An older program test then failed because
+the missing-law diagnosis masked a shadowed primitive. Fixed
+at source in module_project.py. reader11f.log exercises this
+as a separate test. Linux 65401 in /home/vox/vox-v9.LxigRXIu
+runs the editor test and both V9 and V10 installed clients
+from the edited source (linux11d.log). See that result before
+starting another Linux run.
 
-Next run the installed client on Linux, measure checking versus
-native calls and update the Guide. Last full checks on 97bd780,
-Mac 4ac2e6be, Linux 5b44ce71, standalone a34aba46. Last local
-Guide 45e52d23. Only use vox-ox9-0nxaq3pg with the ID from
-linux-vox-id. Keep LeanOx and rattle-build unchanged.
+On Mac, editorPair11d.log and editors11d/trials.json have
+twenty interleaved pairs. editor11e.log and lsp11b.log passed
+open, edit, signature, close and cursor checks. The earlier
+editor11d.log omitted the final clearing notification in the
+test expectation. No failure outstanding on Mac. All logs
+under _build/verified_oxcaml/dev-v8.
+
+Next connect sem11b/log to repeated reads in a single module.
+The prototype checks totality and uniqueness of a read with
+both AnTT kernels. Then finish the V11 Guide, measurements
+and full checks. Only use vox-ox9-0nxaq3pg with the ID in
+linux-vox-id. Leave LeanOx and rattle-build unchanged.
+
+## Checkpoint · 2026-12-20 · V11 · Check the open module
+
+The language server retypes ordinary implementation buffers,
+uses unsaved signatures and clears diagnostics when a file
+closes. It never runs a witness. A session keeps a private
+reader and the current compiler configuration. Proof builds
+still use fresh objects and direct digest checks.
+
+Twenty paired full-text changes with identical diagnostics
+took 0.819 s minimum and 0.857 s median with inspector reuse
+alone. Reusing the configuration and compiler digest made that
+0.285 and 0.299 s. Median paired ratio 0.347. Alternate order
+and alternate successful and failing pairs. This measured
+time from sending the edit to receiving the response on the
+development Mac, with each server already open. See profile11d.log,
+profile11e.log, editorPair11d.log and editors11d/trials.json
+under _build/verified_oxcaml/dev-v8.
+
+full-linux11c.log caught a V301 where a V201 should appear
+first. The direct regression in reader11f.log passes, along
+with ten prior module groups, nine machine groups and the
+independent buffer test. The latter also passed on Linux.
+The older installed suites are running again in linux11d.log.
 
 ## Checkpoint · 2026-12-20 · V11 · Show the failed operation
 

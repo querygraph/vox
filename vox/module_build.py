@@ -23,29 +23,48 @@ def objects(name, explicit):
     return [Path(name).with_suffix(ext).name for ext in extensions]
 
 
+def reader(root):
+    capture.build_targets(root, [READER], quiet=True)
+    return root / "_build/default" / READER
+
+
+def native():
+    binary = shutil.which("ocamlopt.opt")
+    if not binary:
+        raise ValueError("expected ocamlopt.opt from the 5.4.0+ox switch")
+    return Path(binary).resolve()
+
+
+def environment():
+    env = os.environ.copy()
+    env.pop("OCAMLPARAM", None)
+    return env
+
+
+def compiler_info(compiler):
+    output = subprocess.check_output([compiler, "-config"], env=environment(), text=True)
+    config = dict(line.split(": ", 1) for line in output.splitlines() if ": " in line)
+    version = config["version"]
+    if version != "5.4.0+ox":
+        raise ValueError(f"expected OxCaml 5.4.0+ox, got {version}")
+    return config
+
+
 class Build:
-    def __init__(self, root):
-        capture.build_targets(root, [READER], quiet=True)
-        self.reader = root / "_build/default" / READER
+    def __init__(self, root, *, inspector=None):
+        self.reader = inspector.tool if inspector else reader(root)
         self.work = root / "client"
         self.work.mkdir()
-        compiler = shutil.which("ocamlopt.opt")
-        if not compiler:
-            raise ValueError("expected ocamlopt.opt from the 5.4.0+ox switch")
-        self.compiler = Path(compiler).resolve()
-        self.env = os.environ.copy()
-        self.env.pop("OCAMLPARAM", None)
-        version = self.query("-version")
-        if version != "5.4.0+ox":
-            raise ValueError(f"expected OxCaml 5.4.0+ox, got {version}")
-        self.int_bits = int(self.query("-config-var", "int_size"))
-        self.identity = dict(version=version, sha256=capture.digest(self.compiler.read_bytes()))
-        self.stdlib = Path(self.query("-where"))
+        self.compiler = native()
+        self.env = environment()
+        self.digest = inspector.digest if inspector else lambda f: capture.digest(f.read_bytes())
+        before = self.digest(self.compiler)
+        config = inspector.config if inspector else compiler_info(self.compiler)
+        self.int_bits = int(config["int_size"])
+        self.identity = dict(version=config["version"], sha256=before)
+        self.stdlib = Path(config["standard_library"])
         self.resolved = {}
         self.artifacts = {}
-
-    def query(self, *options):
-        return subprocess.check_output([self.compiler, *options], env=self.env, text=True).strip()
 
     def compile(self, file, contents, kind):
         file.write_bytes(contents)
@@ -74,7 +93,7 @@ class Build:
             public = self.compile(file.with_suffix(".mli"), signature, "module-interface")
         data = self.compile(file, contents, kind)
         native = {key: (self.work / key).read_bytes() for key in objects(name, signature is not None)}
-        if capture.digest(self.compiler.read_bytes()) != self.identity["sha256"]:
+        if self.digest(self.compiler) != self.identity["sha256"]:
             raise ValueError("changed compiler")
         if any((self.work / key).read_bytes() != saved for key, saved in self.artifacts.items()):
             raise ValueError("changed object while compiling a dependency")

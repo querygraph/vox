@@ -1,6 +1,8 @@
 """Static module diagnostics, with a separate opt-in native witness run."""
 from pathlib import Path
+import os
 import subprocess
+import tempfile
 
 import capture
 import derive
@@ -10,6 +12,46 @@ import machine
 import machine_types
 import module_api
 import module_project
+import module_build
+import workspace
+
+
+class Readers:
+    """Only editor requests can reuse this private reader and configuration.
+
+    Check the compiler and reader stamps before and after the request.
+    Each application still gets a new directory, build and import check.
+    """
+    def __init__(self, folder, buffers):
+        self.tool = folder / "inspect.bc"
+        self.snapshot = buffers.snapshot
+        self.inputs = self.identity = None
+
+    def digest(self, compiler):
+        return workspace.file_digest(workspace.stamp(compiler))
+
+    def key(self):
+        return (workspace.stamp(self.tool) if self.tool.is_file() else None,
+                workspace.stamp(module_build.native()), os.environ.get("OCAMLLIB"))
+
+    def get(self, inputs):
+        if inputs != self.inputs or self.key() != self.identity:
+            compiler = module_build.native()
+            initial = workspace.stamp(compiler)
+            with tempfile.TemporaryDirectory(dir=self.tool.parent) as temp:
+                scratch = Path(temp)
+                capture.write_snapshot(scratch, inputs)
+                config = module_build.compiler_info(compiler)
+                module_build.reader(scratch).replace(self.tool)
+            identity = self.key()
+            if identity[1] != initial:
+                raise ValueError("changed compiler during editor setup")
+            self.config, self.inputs, self.identity = config, inputs, identity
+        return self
+
+    def validate(self):
+        if self.key() != self.identity:
+            raise ValueError("changed tools during editor diagnosis")
 
 
 def literal(value):
@@ -85,7 +127,9 @@ def replay(root, file, program, report, artifacts, issue):
     issue.message += f" Native call produced {observed[-1]}."
 
 
-def diagnose(file, *, text=None, signature=None, run=False, limit=4096):
+def diagnose(file, *, text=None, signature=None, run=False, limit=4096, readers=None):
+    if readers and run:
+        raise ValueError("editor diagnostics cannot request native replay")
     project = module_project.Project(file)
     disk = text is None
     if disk:
@@ -95,7 +139,7 @@ def diagnose(file, *, text=None, signature=None, run=False, limit=4096):
         overrides[file.with_suffix(".mli")] = signature.encode()
     error = None
     try:
-        with project.inspect(overrides) as (root, report, artifacts):
+        with project.inspect(overrides, readers) as (root, report, artifacts):
             body = module_api.declarations(file.name, report)
             budget = derive.Budget(limit)
             if machine_types.uses(body):

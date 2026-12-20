@@ -12,7 +12,9 @@ Four of five checks passed. [A cursor](examples/bounds/)
 now has seven generated proofs and a stronger postcondition
 written by hand. Both AnTT kernels check every executed step
 and a guarded immutable lookup. Eight [witnesses](examples/bounds/#reproduce-an-overflow)
-replay against native code. Next teach the new path and
+replay against native code. [The editor](vox/README.md#editor)
+now reports the same witness for an unsaved implementation.
+Next teach the new path and
 measure its checking and execution costs on both hosts.
 
 **[V10, Module interfaces](VERIFIED_OXCAML.md#v10--module-interfaces) · complete on main.**

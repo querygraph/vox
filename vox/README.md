@@ -211,12 +211,20 @@ reusing a proof.
 
 ## Editor
 
-Set the language server command to `vox lsp`, with the checkout or
-standalone package as the working directory. The server accepts full
-document changes. It checks the scheduler, its signature, the histogram
+Set the language server command to `vox lsp`, with your workspace
+as the working directory. The standalone command works in a blank
+project. The server accepts full document changes. Open an ordinary
+`.ml` file and try `let f i = i + 1`. The diagnostic points to the
+addition and gives a failing input. Add a guard and watch it clear.
+An open companion `.mli` supplies the signature, even before saving.
+It rechecks the implementation when the interface changes or closes.
+Only the reader and compiler configuration are reusable. The editor
+recompiles each edit and never runs the application.
+
+In the checkout it also checks the scheduler, its signature, the histogram
 and, in the checkout, the index client and string reader. It retypes
 edits with OxCaml. The first query may need to build the dependencies.
-The server never runs the edited application. Diagnostics are advisory.
+Diagnostics are advisory.
 An empty list of diagnostics says nothing about kernel acceptance.
 
 Reproduce the same feedback without an editor using

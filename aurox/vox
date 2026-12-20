@@ -37,7 +37,7 @@ def launch(work):
     module = command == "verify" and any(arg.split("=", 1)[0] == "--module" for arg in sys.argv[2:])
     if command == "diagnose" and any(arg.endswith(".ml") for arg in sys.argv[2:]):
         module = True
-    if not client and not project and not module and command in ("check", "verify", "diagnose", "lsp"):
+    if not client and not project and not module and command in ("check", "verify", "diagnose"):
         sys.exit("Run vox in a Vox checkout or an Aurox project containing vox.json.")
     sys.path.insert(0, str(home / "vox"))
     sys.dont_write_bytecode = True

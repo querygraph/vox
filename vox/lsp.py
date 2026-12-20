@@ -2,10 +2,12 @@
 import json
 from pathlib import Path
 import sys
+import tempfile
 from urllib.parse import unquote, urlsplit
 
 import diagnostics
 import editor
+import module_diagnostic
 import workspace
 
 
@@ -31,27 +33,108 @@ def write(stream, **message):
     stream.flush()
 
 
-def document(uri):
+def document(uri, origin):
     path = urlsplit(uri)
     if path.scheme != "file" or path.netloc not in ("", "localhost"):
         return None
-    try:
-        source = editor.logical(Path(unquote(path.path)))
-    except ValueError:
+    file = Path(unquote(path.path))
+    if not file.is_absolute() or file.suffix not in (".ml", ".mli"):
         return None
-    return source if source in editor.RULES else None
+    try:
+        reviewed = editor.logical(file)
+        if reviewed in editor.RULES:
+            return reviewed
+    except ValueError:
+        pass
+    # The editor supplies the buffer. Only look up companions within
+    # the user's workspace, and never run the module.
+    try:
+        folder = file.parent.resolve()
+    except (OSError, RuntimeError, ValueError):
+        return None
+    if folder.is_relative_to(origin):
+        return folder / file.name
 
 
-def serve(reader=None, writer=None):
+class Documents:
+    def __init__(self, folder, origin, writer):
+        self.open = {}
+        self.buffers = workspace.Buffers()
+        self.readers = module_diagnostic.Readers(folder, self.buffers)
+        self.origin, self.writer = origin, writer
+
+    def publish(self, source, issue):
+        uri, version, text = self.open[source]
+        items = [issue.lsp(text)] if issue else []
+        write(self.writer, method="textDocument/publishDiagnostics",
+              params=dict(uri=uri, version=version, diagnostics=items))
+
+    def update(self, method, params):
+        doc = params["textDocument"]
+        uri = doc["uri"]
+        source = document(uri, self.origin)
+        if not source:
+            return
+        if method == "textDocument/didClose":
+            if source not in self.open:
+                return
+            self.publish(source, None)
+            del self.open[source]
+        elif method == "textDocument/didOpen":
+            self.open[source] = uri, doc["version"], doc["text"]
+        elif source not in self.open:
+            return
+        elif method == "textDocument/didChange":
+            if doc["version"] <= self.open[source][1]:
+                return
+            self.open[source] = uri, doc["version"], params["contentChanges"][-1]["text"]
+        if source.is_absolute():
+            self.check_module(source.with_suffix(".ml"))
+        elif source in self.open:
+            self.check_reviewed(source)
+
+    def check_module(self, file):
+        interface = file.with_suffix(".mli")
+        signature = self.open.get(interface)
+        if file not in self.open:
+            if signature:
+                self.publish(interface, None)
+            return
+        dependency = None
+        try:
+            _, issue = module_diagnostic.diagnose(file, text=self.open[file][2],
+                                                  signature=signature[2] if signature else None,
+                                                  readers=self.readers)
+            if issue and "dependency" in issue.detail:
+                record = issue.detail["dependency"]
+                dependency = diagnostics.Issue(**record)
+        except (RuntimeError, ValueError, OSError, KeyError, TypeError) as e:
+            issue = diagnostics.Issue(file, diagnostics.START, "V501", "tool", str(e))
+        if signature:
+            self.publish(interface, dependency)
+        self.publish(file, issue)
+
+    def check_reviewed(self, source):
+        buffers = {path: content for path, (_, _, content) in self.open.items()
+                   if not path.is_absolute()}
+        try:
+            _, issue = editor.diagnose(source, text=buffers[source], overlays=buffers,
+                                       buffers=self.buffers)
+        except (RuntimeError, ValueError, OSError, KeyError) as e:
+            issue = diagnostics.Issue(source, diagnostics.START, "V501", "tool", str(e))
+        self.publish(source, issue)
+
+
+def serve(reader=None, writer=None, *, origin=None):
     reader = reader or sys.stdin.buffer
     writer = writer or sys.stdout.buffer
-    docs = {}
-    sources = workspace.Buffers()
-    shutdown = False
+    with tempfile.TemporaryDirectory(prefix="vox-editor-") as folder:
+        docs = Documents(Path(folder), (origin or editor.project()).resolve(), writer)
+        return dispatch(reader, writer, docs)
 
-    def publish(uri, version, diagnostics):
-        write(writer, method="textDocument/publishDiagnostics",
-              params=dict(uri=uri, version=version, diagnostics=diagnostics))
+
+def dispatch(reader, writer, docs):
+    shutdown = False
 
     while (msg := read(reader)) is not None:
         method = msg.get("method")
@@ -70,32 +153,5 @@ def serve(reader=None, writer=None):
             write(writer, id=msg["id"], error=dict(code=-32601, message="Unsupported request"))
         elif not shutdown and method in ("textDocument/didOpen", "textDocument/didChange",
                                          "textDocument/didSave", "textDocument/didClose"):
-            doc = params["textDocument"]
-            uri = doc["uri"]
-            source = document(uri)
-            if not source:
-                continue
-            if method == "textDocument/didClose":
-                if source in docs:
-                    version, _ = docs.pop(source)
-                    publish(uri, version, [])
-                continue
-            if method == "textDocument/didOpen":
-                version, text = doc["version"], doc["text"]
-            elif source not in docs:
-                continue
-            elif method == "textDocument/didChange":
-                version = doc["version"]
-                if version <= docs[source][0]:
-                    continue
-                text = params["contentChanges"][-1]["text"]
-            else:
-                version, text = docs[source]
-            docs[source] = version, text
-            buffers = {path: content for path, (_, content) in docs.items()}
-            try:
-                _, issue = editor.diagnose(source, text=text, overlays=buffers, buffers=sources)
-            except (RuntimeError, ValueError, OSError, KeyError) as e:
-                issue = diagnostics.Issue(source, diagnostics.START, "V501", "tool", str(e))
-            publish(uri, version, [issue.lsp(text)] if issue else [])
+            docs.update(method, params)
     return 0 if shutdown else 1

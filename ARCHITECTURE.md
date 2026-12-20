@@ -477,6 +477,26 @@ on the concrete operands. This does not identify which instructions
 the optimizer retained. The [installed tests](examples/bounds/check.py)
 use the CLI from an empty directory with traps for Lean commands.
 
+### Ordinary editor buffers
+
+[The language server](vox/lsp.py) distinguishes known repository
+units from ordinary workspace files. Versioned full-text changes
+can supply both implementation and signature. Recheck the current
+implementation when an open interface changes or closes. Publish
+the exact diagnostic on a faulty signature and describe the
+dependency from the implementation. Ignore older changes and
+unrelated workspace paths. Map UTF-8 byte columns to UTF-16
+positions before publication.
+
+Build one [private inspector](vox/module_diagnostic.py) for the
+session. Check its identity and the compiler file stamp on entry
+and exit. Rebuild when the tool, compiler or driver inputs change.
+Use the single compiler configuration query for version, integer
+width and standard library. A fresh directory still isolates each
+typed program, native object and imported interface check. Reuse
+applies only to diagnostics. A proof, build or explicit native
+replay reads the tool bytes without this editor cache.
+
 ### Local module builds
 
 [`vox build`](vox/module_cache.py) selects an immutable result by

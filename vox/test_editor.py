@@ -10,12 +10,76 @@ import diagnostics
 import editor
 import examples
 import lsp
+import module_build
+import module_diagnostic
 import units
 import ranked
 import queries
 import snapshot
 import batch
 import workspace
+
+
+class ModuleBuffers(unittest.TestCase):
+    def test_signature_and_unsaved_edits(self):
+        incoming, outgoing = io.BytesIO(), io.BytesIO()
+        unsafe = "let step i = (* 🦬 *) i + 1"
+        corrected = "let step i = if i < max_int then i + 1 else i"
+        with tempfile.TemporaryDirectory(prefix="vox-open-") as tmp:
+            root = Path(tmp).resolve()
+            ml = (root / "walk.ml").as_uri()
+            api = ml + "i"
+
+            def send(method, uri, version=None, text=None):
+                doc = dict(uri=uri, version=version)
+                params = dict(textDocument=doc)
+                if method == "didOpen":
+                    doc["text"] = text
+                if method == "didChange":
+                    params["contentChanges"] = [dict(text=text)]
+                lsp.write(incoming, method="textDocument/" + method, params=params)
+
+            lsp.write(incoming, id=1, method="initialize", params={})
+            send("didOpen", (root.parent / "outside.ml").as_uri(), 1, unsafe)
+            send("didOpen", ml, 1, unsafe)
+            send("didChange", ml, 2, corrected)
+            send("didChange", ml, 1, unsafe)
+            send("didOpen", api, 1, "val step : int -> int [@@vox.typo]")
+            send("didChange", api, 2, "val step : int -> int")
+            send("didClose", api)
+            send("didClose", ml)
+            lsp.write(incoming, id=2, method="shutdown")
+            lsp.write(incoming, method="exit")
+            incoming.seek(0)
+            with patch.object(module_build, "reader", wraps=module_build.reader) as reader, \
+                 patch.object(module_diagnostic, "replay") as run:
+                self.assertEqual(lsp.serve(incoming, outgoing, origin=root), 0)
+                reader.assert_called_once()
+                run.assert_not_called()
+            self.assertEqual(list(root.iterdir()), [])
+
+        outgoing.seek(0)
+        self.assertEqual(lsp.read(outgoing)["id"], 1)
+
+        def result(uri, version, codes):
+            record = lsp.read(outgoing)["params"]
+            self.assertEqual((record["uri"], record["version"]), (uri, version))
+            self.assertEqual([d["code"] for d in record["diagnostics"]], codes)
+            return record["diagnostics"]
+
+        d, = result(ml, 1, ["V110"])
+        self.assertEqual(d["range"]["start"]["character"], len(unsafe[:-5].encode("utf-16-le")) // 2)
+        self.assertNotIn("native", d["data"])
+        result(ml, 2, [])
+        result(api, 1, ["V201"])
+        result(ml, 2, ["V201"])
+        result(api, 2, [])
+        result(ml, 2, [])
+        result(api, 2, [])
+        result(ml, 2, [])  # Closing the interface rechecks the implementation.
+        result(ml, 2, [])  # Closing the implementation clears it.
+        self.assertEqual(lsp.read(outgoing)["id"], 2)
+        self.assertIsNone(lsp.read(outgoing))
 
 
 class EmptyWorkspace(unittest.TestCase):

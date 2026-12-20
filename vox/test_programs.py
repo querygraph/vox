@@ -11,6 +11,7 @@ import derive
 import diagnostics
 import lower
 import module_api
+import module_project
 import user_program
 
 
@@ -160,6 +161,13 @@ let stable a b = (a && b) = (b && a) [@@vox.check]""")
         ]:
             with self.subTest(program=program), self.assertRaises(diagnostics.Issue):
                 self.model(program)
+
+    def test_unsupported_before_missing_law(self):
+        source = "let not a = a\nlet f a = not a"
+        report = dict(declarations=self.inspect(source))
+        with self.assertRaises(diagnostics.Issue) as error:
+            module_project.Project(self.file).proof({}, report, 20)
+        self.assertEqual(error.exception.code, "V201")
 
     def test_connection(self):
         targets = {"law_foo": "foo"}
