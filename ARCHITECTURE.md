@@ -450,6 +450,32 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### Result predicates on data
+
+[Interface reconciliation](vox/module_api.py) precedes
+[contract binding](vox/machine_contract.py) for both the
+arithmetic and the algebraic path. Each predicate refers to
+one earlier function by compiler identity. Validate the entire
+argument list, with the result as a final argument. Resolve
+requests on private definitions too. A public predicate check
+requires both the operation and the predicate in the signature.
+
+For a total algebraic function, the [same application](vox/derive.py)
+feeds the theorem and the optional native probe. The check of
+`f` under `ensures p` has the form `p x (f x) ≡ true` with the
+same type substitution in both calls. Data with no arithmetic
+requires no machine model. At this milestone preconditions,
+integer and buffer operations still use the machine path.
+
+The [proof audit](vox/user_program.py) checks that a generated
+contract concludes an equality to true with the expected
+predicate and compiled operation. An authored replacement has
+to use the exact emitted type. A postcondition may be too weak
+for the application. [The columns example](examples/columns/)
+adds an independent equality that constrains the reconstructed
+values. A condition on a private operation remains part of
+proof replay, but cannot be used as an external native probe.
+
 ### Pure callbacks
 
 The [typed reader](vox/pure_types.ml) admits a unary positional

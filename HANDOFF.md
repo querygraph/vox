@@ -1,89 +1,55 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · Vox 0.4.0 · A Module of Your Own
+## Resume · 2026-12-20 · V22 · Postconditions over data
 
-Vox 0.4.0 released from 0ad1c29d at 23:07 UTC, 2026-12-20.
-First Pair 35bc886, library link fix 18ec0b3. iCloud upload
-confirmed for the EPUB, PDF and the unpublished author textpack.
-The tag remains at V21. Work after V21 belongs on main only.
+V22 implementation checkpoint on main, four checks through the
+postcondition and its uses. main22a, sa22a and linux22a passed.
+The Mac and standalone driver have the same input ID, 616e308a.
+Mac evidence 9f2b0664, standalone 8d5a8025, Linux b597770d.
+Next compare the installed examples on both machines before
+benchmarking split and reconstruction.
 
-Logs below _build/verified_oxcaml/dev-v8. The public download
-and Git checkout passed downloads4, readback4clone and
-install4download, including both TypeSec 1.1.0 agents.
-livePost4 passed the announcement against the published CLI
-with Lean disabled. First Pair local smoke passed. Production reader passed
-65 resources, browser checks and the 15 blog links after 18ec0b3. Author publishes the post.
+Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
-Long run releasePDF4.log (75633) since 23:07 UTC, Dec 20.
-A clean checkout under $(cat reader4.root)/vox follows the
-release comparison commands extracted from the PDF. Let all
-suites finish. First check the session and the log before
-restarting. No builds on SUSE or in rattle-build. Keep the
-Mac checkout release4-verified and the guest directory in
-release4d.project for later benchmark prefixes.
+Vox 0.4.0 at 0ad1c29d and First Pair 35bc886 plus 18ec0b3
+are public. All download, agent, iCloud, browser and post checks
+passed. The author publishes the announcement.
 
-p38 lab now uses Dial to avoid the driver module Meter.
-pilot38b passed. installed38c.log (3262) running on the final
-exercise in isolation. tests38c passed 221 tests. The earlier
-settingsFix28a and fault38b confirm the corrected buffer
-arguments in the p28 through p38 probes. Workbook labs
-installed34a and installed35a passed 44 targets and used the
-same three after a proof edit, with 41 reused. The p22 through
-p38 Guide draft passed preparation. None of these labs affects
-the release files.
+Long run releasePDF4.log (75633) from Dec 20, 23:07 UTC follows
+the commands copied from the public PDF in a clean checkout under
+$(cat reader4.root)/vox. Let all examples and replays finish.
+Keep the Aurox prefixes in release4-verified and the guest
+checkout in release4d.project for measurements. Use only the
+Vox container for proof runs.
 
-Scratch p37 adds pure guards. tests37c passed 213 tests.
-demo37b ran both kernels on Shift. Removing the Vacant
-arm broke the domain check even though it would give
-the same result. guards37g checked overlapping tuples,
-false guards, ordered fallbacks and checked calls. The lab
-works outside the release. installed37b passed 66,430
-queues, two long waits and all four checked claims. pilot37a
-passed for the two ways to find the first ticket.
+Remaining labs are separate from main. Check p23 and later
+with the full group of clients before promoting each. p38 now
+uses Dial. pilot38b and installed38c passed, with 32 checked
+claims and five failures reproduced natively. p28 through p38
+keep the worker's scheduling arguments out of a predicate's
+call. settingsFix28a and fault38b passed. All 44 targets in
+installed34a and installed35a compiled. A change to one shared
+proof rebuilt three, then reverting it reused all 44. The p38
+Guide draft passed preparation. No later code in v0.4.0.
 
-Archived 5.4 GiB of generated files from 40 of our older
-V8 to V21 guest scratch builds under dev-v8 in
-colima-labs-through-v21/artifacts.tar.zst. Archive integrity,
-file contents and hash list checked before removing those
-build outputs. Toolchain, source and release trees retained.
+## Checkpoint · 2026-12-20 · V22 · State a result condition on data
 
-The p36 lab passed tests36a (203 tests), demo36c, installed36a
-and pilot36a with the 0.4.0 package in its temporary prefix.
-Three hand laws and two generated properties cover a parcel.
-The first matching alternative selects the left address. Swapping
-the arms or discarding the address while stamping fails AnTT.
-The native witness reproduced an unstamped West. The client
-ran 66,430 batches with two defaults. In the pilot, reusing
-marked parcels saved 24 allocated bytes per item. Test on the
-guest and run isolated measurements before any public claims.
-All p22 through p36 test folders now use 0.4.0. The p35 Guide
-also passed preparation against the new book builder.
+Resolve the named condition in the effective interface, including
+the order, identity, full type and visibility of the predicate.
+Use one expression for the generated goal and the optional replay
+on the native result. Preserve the result condition in a project
+report and in the offline audit. The length proof for split uses
+two structural cases. The separate law recovers every row and
+catches an exchange of two keys that preserves the lengths.
 
-In the p35 lab tests35a passed 193 tests. pilot35a checked
-six targets with both drivers, including three sharing wire.antt.
-Same link bytes, statements and proof dependencies. Concurrent,
-single observations 65.422 s shared vs 91.854 separate on cold,
-40.834 vs 51.618 on edit. These are smoke tests. Match the full
-workbook in isolation before drawing conclusions. The combined
-p35 Guide and 1,139 internal links validate.
-
-Scratch projects under _build/verified_oxcaml/dev-v8 have
-exercises through p34. See the earlier checkpoints for p22
-through p32. p33 passed tests33d, installed33b, pilot33a,
-linked33c, large33b and limits33b. The binary column change
-cut the cancellation proof from over 80 MB to 1.32 MB. AnTT
-rejected the wrong scale in corrupt33b.
-
-trace34a built and verified all 44 workbook modules on the
-Mac with two jobs in 384.74 s. 161 of 201 functions have a
-direct claim. 137 generated claims, 10 hand proofs and 24 laws.
-The caller passed with 1, 2, 4 and 8 domains. The 44 reader
-builds consumed 276.4 worker seconds. Test the installed workbook
-and compare sharing the reader during one invocation. Labs do
-not change public support until promoted and tested.
-
-Use the existing tools in vox-ox9-0nxaq3pg, Rattle 3237c149.
-The public package and Guide are at 0.3.0 until 0.4.0 ships.
+Mac main22a and Linux linux22a checked the full project with both
+AnTT kernels and Lean, then verified the saved evidence and TypeSec
+1.1.0 vault. sa22a checked all 101 claims with the unpacked driver.
+Private and polymorphic examples passed in priv22a and edge22a.
+The installed Linux example checked the hand replacement, rejected
+a wrong length and a wrong association, detected a stale predicate
+and ran 21,845 short tables and a 1,024-row input. Finish with
+all installed clients and paired timings on both hosts.
 
 ## Checkpoint · 2026-12-20 · Publish A Module of Your Own
 

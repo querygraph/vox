@@ -1959,21 +1959,21 @@ Use an ordinary Boolean function to describe how inputs and
 a non-Boolean result are related. Derive and check a proof
 about the actual operation, including structural recursion.
 
-- [ ] **Resolve a named predicate.** Check `[@@vox.ensures f]`
+- [x] **Resolve a named predicate.** Check `[@@vox.ensures f]`
   in a pure implementation or signature. Share name and type
   resolution with arithmetic contracts. Check all arguments,
   the result argument and type variables. A public function's
   predicate must be public. Reject forward references.
-- [ ] **Use the actual answer.** Apply the predicate to the
+- [x] **Use the actual answer.** Apply the predicate to the
   inputs and the compiled function's result in the generated
   theorem. Prove a structural case for all input lists. Let
   the author take the exact goal into AnTT or add a stronger
   law. Verify public and hidden helpers.
-- [ ] **Explain a failure.** Point to the result condition.
+- [x] **Explain a failure.** Point to the result condition.
   With permission to run, test the same predicate on the native
   output. Reject a different law even when the postcondition
   still holds. Fail on an edited predicate identity.
-- [ ] **Keep every use checked.** Reuse a local result and
+- [x] **Keep every use checked.** Reuse a local result and
   expose the named condition with the rest of the proof record.
   Repeat the tests for machine checks, imports, callbacks,
   ordinary data and a parallel client.

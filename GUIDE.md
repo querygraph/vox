@@ -29,8 +29,11 @@ exception at the least failing index, after the workers finish. It can
 make that promise because each callback has its own place to put its
 answer. There is no race to decide who gets to announce the error.
 
-**Vox** checks parallel OxCaml programs with AnTT. This edition
-uses [Vox 0.4.0](https://github.com/querygraph/vox/releases/tag/v0.4.0).
+**Vox** checks parallel OxCaml programs with AnTT.
+The [published Guide](https://firstpair.org/read/vox/) uses
+[Vox 0.4.0](https://github.com/querygraph/vox/releases/tag/v0.4.0).
+This development edition includes newer features. Follow it
+with the checkout of `main` and its own `vox` command.
 **Aurox** is the name of our aurochs and of the ecosystem around Vox.
 Install the package `aurox`, open the module `Aurox` and run the command
 `vox`. The library works in an ordinary native executable.
@@ -56,6 +59,7 @@ builds its own small project.
 | Which fields changed? | [An immutable badge](GUIDE.md#two-flags-with-the-same-type) |
 | Can Vox do structural induction? | [A photo album](GUIDE.md#can-vox-do-induction-for-me) |
 | Can I combine two higher-order calls? | [One pass or two](GUIDE.md#can-one-pass-replace-two) |
+| What can I promise about the result? | [Splitting columns](GUIDE.md#what-belongs-in-the-result) |
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -132,7 +136,7 @@ and can’t find the examples, check the parent directories
 for a `dune-project` file.
 
 ```sh
-git clone --branch v0.4.0 https://github.com/querygraph/vox.git
+git clone --branch main https://github.com/querygraph/vox.git
 cd vox
 export PATH="$PWD/aurox:$PATH"
 vox --version
@@ -4399,6 +4403,182 @@ The proof lets us choose either version for the same
 answer. It takes an experiment to tell which one is faster
 for a particular input and machine.
 
+## What belongs in the result?
+
+A table holds a key and a value in every row. A client needs
+two columns instead. We want the signature of the operation
+to promise that both columns have one entry per row.
+That promise is a **postcondition**. It is a statement about
+the value a function returns.
+
+### Write a predicate on inputs and output
+
+With [AnTT configured](GUIDE.md#configure-antt-once), start
+a new project.
+
+```sh
+work=$(mktemp -d "${TMPDIR:-/tmp}/vox-columns.XXXXXXXX")
+cd "$work"
+```
+
+Write `columns.ml`.
+
+```ocaml
+let rec same_length xs ys =
+  match xs with
+  | [] -> (match ys with [] -> true | _ :: _ -> false)
+  | _ :: xs ->
+      (match ys with [] -> false | _ :: ys -> same_length xs ys)
+
+let aligned (rows : ('a * 'b) list) ((keys, values) : 'a list * 'b list) =
+  same_length rows keys && same_length rows values
+
+let rec split = function
+  | [] -> [], []
+  | (key, value) :: rows ->
+      let keys, values = split rows in
+      key :: keys, value :: values
+
+let rec join keys values =
+  match keys with
+  | [] -> []
+  | key :: keys ->
+      (match values with
+       | [] -> []
+       | value :: values -> (key, value) :: join keys values)
+```
+
+The operation is `split`. The function `aligned` takes the
+original input, followed by the actual pair of lists that
+`split` produces. It checks the length of each column.
+Its type annotations tell the compiler that the key type is
+the same in the rows and in the first column, and likewise
+for the values in the second column.
+
+Write `columns.mli`.
+
+```ocaml
+val aligned : ('a * 'b) list -> 'a list * 'b list -> bool
+val split : ('a * 'b) list -> 'a list * 'b list
+  [@@vox.ensures aligned] [@@vox.law]
+val join : 'a list -> 'b list -> ('a * 'b) list
+```
+
+The signature asks for two things. The first request,
+`[@@vox.ensures aligned]`, names the predicate. The second,
+`[@@vox.law]`, asks for another theorem whose statement we
+will supply ourselves. A caller needs to see `aligned` to
+know what the first promise means. The helper `same_length`
+can stay private.
+
+```sh
+vox model columns.ml
+vox model columns.ml --goal split --cases 0
+```
+
+### Understand the generated statement
+
+Look for `contract_split` in the first output. Here is the
+mathematical content with the type arguments left implicit.
+
+```antt
+(rows : List (A × B)) → aligned rows (split rows) ≡ true
+```
+
+The general statement quantifies over both types. It uses
+the **actual result** of `split rows`. If we instead asked for
+`aligned rows columns` for arbitrary columns, the statement
+would be false. If we claimed only that some suitable columns
+exist, we could never hold this implementation to account.
+
+The generated proof uses two cases. Two empty lists satisfy
+the requirement for an empty table. A row at the front adds
+one element to each column. The remaining obligation is
+exactly the theorem about the rest of the table.
+
+To do that step yourself, the second command prints the
+`Code.Goal_split` template. You can append these three lines
+to the companion we write next.
+
+```antt
+proof_split : Code.Goal_split
+proof_split A B [] = refl
+proof_split A B ((k, v) ∷ rows) = proof_split A B rows
+```
+
+With those lines, `vox prove columns.ml --cases 0` works.
+Leave them out for the first run to try automatic induction.
+
+### Keep the keys with the right values
+
+Two lists of the right length can still describe a different
+table. For example, exchanging `oak` and `elm` but keeping both
+counts could assign a count to the wrong tree.
+
+A stronger promise is that reconstructing the table always
+gives the original list of rows. Save this in `columns.antt`.
+
+```antt
+from Code use split, join
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌, refl, ap
+
+mod _ {A B : Type 0} where
+  law_split : (rows : List (A × B)) →
+    join (split rows).0 (split rows).1 ≡ rows
+  law_split [] = refl
+  law_split ((k, v) ∷ rows) =
+    ap (λ rest. (k, v) ∷ rest) (law_split rows)
+```
+
+`.0` and `.1` select the first and second columns in AnTT.
+For each row, the program puts the key on the left and the
+value on the right. Joining them puts back the very same pair.
+Use `ap` to put it in front of the equality for the remaining
+rows. This proves the order and association of the entries
+even when a key occurs more than once.
+
+```sh
+vox prove columns.ml --out checked --cases 2
+vox verify --module columns.ml checked
+```
+
+Look for `Code.contract_split` and `law_split`. The
+[installed test](examples/columns/check.py) changes the join
+to exchange two keys. The generated length proof still passes.
+The law fails. It also removes a value during splitting. The
+postcondition catches that mistake on a table with just one row.
+
+### Run it with duplicate keys
+
+Save `main.ml`.
+
+```ocaml
+let () =
+  let rows = ["oak", 4; "elm", 2; "oak", 7] in
+  let keys, values = Columns.split rows in
+  assert (Columns.aligned rows (keys, values));
+  assert (Columns.join keys values = rows);
+  Printf.printf "%s = %s\n" (String.concat ", " keys)
+    (String.concat ", " (List.map string_of_int values))
+```
+
+```sh
+dir=$(vox build columns.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/columns.cmx" main.ml -o table &&
+./table
+```
+
+The output is `oak, elm, oak = 4, 2, 7`. The first and last
+keys are equal. Each retains its own count. The client calls
+`aligned` explicitly as an example. The attribute itself adds
+no runtime check. Return to the checkout to run the tests.
+
+```sh
+cd -
+make vox-columns JOBS=4
+```
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use
@@ -4858,7 +5038,14 @@ a sandbox.
 
 ### Reproduce a release
 
-Use the checkout of `v0.4.0` from the build chapter. The release
+In a fresh directory, check out the release you want to reproduce.
+
+```sh
+git clone --branch v0.4.0 https://github.com/querygraph/vox.git
+cd vox
+```
+
+The release
 check needs both proving environments and at least two available
 domains. From the repository root, run the following commands to
 compare your build with the [public downloads](https://github.com/querygraph/vox/releases/tag/v0.4.0).

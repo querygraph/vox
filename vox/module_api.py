@@ -16,7 +16,11 @@ def shape(d):
 
 
 def declarations(file, report):
-    """Apply the public signature without changing the captured CMT."""
+    """Bind names in the effective interface without changing the captured CMT."""
+    return list(machine_contract.bind(file, visible(file, report)))
+
+
+def visible(file, report):
     body = report["declarations"]
     if "signature" not in report:
         return body
@@ -59,6 +63,15 @@ def callbacks(declarations):
         positions = [i for i, ty in enumerate(d.get("inputs", ()), start=1) if ty[0] == "arrow"]
         if positions:
             result[d["name"]] = dict(positions=positions, requires=["pure", "total", "deterministic"])
+    return result
+
+
+def data_conditions(declarations):
+    result = {}
+    if args := callbacks(declarations):
+        result["callbacks"] = args
+    if rules := machine_contract.summary(declarations):
+        result["contracts"] = rules
     return result
 
 

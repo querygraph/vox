@@ -38,12 +38,37 @@ def compare(family, tags):
         yield f"{name} _ _ = false"
 
 
+def requested(d):
+    return d.get("check") is not None or "ensures" in d
+
+
 def marked(declarations):
-    return [d for d in declarations if d["kind"] == "function" and d["check"] is not None]
+    return [d for d in declarations if d["kind"] == "function" and requested(d)]
+
+
+def claim(d):
+    return ("contract_" if "ensures" in d else "check_") + d["name"]
 
 
 def targets(declarations):
-    return {"Code.check_" + d["name"]: d["name"] for d in marked(declarations)}
+    return {"Code." + claim(d): d["name"] for d in marked(declarations)}
+
+
+def marker(file, d):
+    if "ensures" in d:
+        rule = d["ensures"]
+        return rule.get("file", file), rule["span"]
+    return d.get("check_file", file), d["check"]
+
+
+def application(d, args, *, unit="", head=None):
+    """The Boolean observation, shared by the theorem and its native replay."""
+    def call(name):
+        return " ".join([(head(name) if head else unit + name), *args])
+    value = call(d["name"])
+    if "ensures" in d:
+        return f"{call(d['ensures']['name'])} ({value})"
+    return value
 
 
 class Budget:
@@ -57,12 +82,12 @@ def proofs(file, declarations, budget, *, split=None, manual=()):
         budget = Budget(budget)
     domains = enumerations(declarations)
     for d in marked(declarations):
-        location = d.get("check_file", file)
+        location, span = marker(file, d)
 
         def fail(reason):
-            raise Issue(location, d["check"], "V201", "unsupported", reason)
+            raise Issue(location, span, "V201", "unsupported", reason)
 
-        if d["output"] != ["data", "bool"]:
+        if "ensures" not in d and d["output"] != ["data", "bool"]:
             fail("[@@vox.check] requires a Boolean property")
         if d["name"] in manual:
             yield d, None
@@ -79,7 +104,7 @@ def proofs(file, declarations, budget, *, split=None, manual=()):
             rows.append(options)
         if count > budget.remaining:
             noun = "case" if count == 1 else "cases"
-            raise Issue(location, d["check"], "V402", "resource",
+            raise Issue(location, span, "V402", "resource",
                         f"{d['name']} needs {count} {noun} with {budget.remaining} remaining. "
                         "Raise --cases or write a proof.")
         budget.remaining -= count

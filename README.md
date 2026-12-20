@@ -77,6 +77,11 @@ newline appears once, `o` twice and `z` once.
 
 ## Verify a module of your own
 
+**Development after 0.4.0.** Use this checkout and its `vox`
+command to try [result predicates on data](examples/columns/).
+For the examples in the published Guide, use the
+[0.4.0 tag](https://github.com/querygraph/vox/tree/v0.4.0).
+
 Vox 0.4.0 checks ordinary OxCaml files.
 With the switch and [AnTT configured](GUIDE.md#configure-antt-once),
 run `vox check examples/records/badge.ml`. The [file report](GUIDE.md#who-proved-what)
@@ -132,6 +137,8 @@ vox prove examples/records/badge.ml
 vox prove examples/album/album.ml
 vox model examples/pipeline/pipeline.ml --goal keeps_length
 vox prove examples/pipeline/pipeline.ml
+vox model examples/columns/columns.ml --goal split
+vox prove examples/columns/columns.ml
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml
 vox prove examples/parallel/samples.ml
@@ -144,6 +151,11 @@ vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
 
 </details>
+
+[What belongs in the result?](GUIDE.md#what-belongs-in-the-result)
+Name a result predicate in [a signature](examples/columns/columns.mli).
+Ask Vox to prove a relation between a table and both columns
+of the actual result. Then add a stronger round-trip theorem.
 
 [Can one pass replace two?](GUIDE.md#can-one-pass-replace-two)
 Write [a polymorphic map](examples/pipeline/) and verify the

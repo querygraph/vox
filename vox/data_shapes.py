@@ -99,7 +99,7 @@ def inductions(declarations, families):
         if not used:
             continue
         earlier[d["name"]] = used
-        if d["check"] is None:
+        if not derive.requested(d):
             continue
         for i in sorted(used):
             ty = d["inputs"][i]

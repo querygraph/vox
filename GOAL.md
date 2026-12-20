@@ -15,9 +15,10 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V22, Postconditions over data](VERIFIED_OXCAML.md#v22--postconditions-over-data) · in progress.**
-[Specify the answer of a data operation](VERIFIED_OXCAML.md#v22--postconditions-over-data).
-Put the predicate in the signature and prove it by induction.
-Check whether splitting and rejoining a table restores its rows.
+[Split a list of pairs](GUIDE.md#what-belongs-in-the-result)
+and ask for both output lengths in a signature. The generated
+induction and a separate reconstruction law pass. Compare the
+installed examples and measure both clients next.
 
 **[V21, Pure callbacks](VERIFIED_OXCAML.md#v21--pure-callbacks) · complete on main.**
 All 110 checks through V21 passed. [Pass a function to a traversal](GUIDE.md#can-one-pass-replace-two).

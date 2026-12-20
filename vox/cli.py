@@ -230,8 +230,8 @@ def execute(args, profile):
                 for line in goal["goal"].splitlines():
                     print("--", line)
                 print(goal["template"], end="")
-            if "callbacks" in result:
-                goal = dict(goal, callbacks=result["callbacks"])
+            import module_api
+            goal = dict(goal, **module_api.conditions(result))
             return 0, dict(proof=False, function=args.goal, **goal)
         if not args.json:
             callbacks(result, "-- ")

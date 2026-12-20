@@ -123,7 +123,7 @@ class Module:
         seen.update("finish_" + d["name"] for d in declarations if d.get("body", {}).get("op") == "init")
         for d in declarations:
             lower.declare(d, seen, reader.error)
-            d = machine_contract.resolve(file, direct(d), reader.functions)
+            d = direct(d)
             body = reader.function(d)
             if body.op == "init":
                 d = dict(d, task=parallel.call(d, body))
@@ -131,7 +131,7 @@ class Module:
         self.wraps = reader.wraps
         self.extra = parallel.contract(self.functions)
         self.support = {"Code/Machine.antt": LIBRARY.read_bytes()}
-        self.contracts = machine_contract.summary(self.functions)
+        self.contracts = machine_contract.summary(declarations)
         if self.contracts:
             self.extra["contracts"] = self.contracts
         if self.contracts or (provider and provider.contracts):

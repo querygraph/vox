@@ -19,6 +19,17 @@ def interface(file, d, path, spec):
     return d
 
 
+def bind(file, declarations):
+    """Resolve contracts once after signature inclusion for either translation."""
+    earlier = {}
+    for d in declarations:
+        if d["kind"] == "function":
+            if any(key in d for key in KEYS):
+                d = resolve(file, d, earlier)
+            earlier[d["name"]] = d
+        yield d
+
+
 def resolve(file, d, earlier):
     # The compiler preserves the attribute payload but it does not
     # typecheck it as a call. Resolve a single local name here. The
@@ -41,7 +52,7 @@ def resolve(file, d, earlier):
             fail("Use one result predicate or [@@vox.check].")
         if name not in earlier:
             fail("Define the predicate earlier in the implementation.")
-        pred, _ = earlier[name]
+        pred = earlier[name]
         if d.get("public", True) and not pred.get("public", True):
             fail("Export the predicate in the signature.")
         if any(k in pred for k in KEYS):
@@ -59,9 +70,6 @@ def describe(contracts):
         yield " ".join([name, *(f"{k} {clauses[k]['name']}" for k in KEYS if k in clauses)])
 
 
-def summary(functions):
-    result = {}
-    for name, (d, _) in functions.items():
-        if any(key in d for key in KEYS):
-            result[name] = {key: d[key] for key in KEYS if key in d}
-    return result
+def summary(declarations):
+    return {d["name"]: {key: d[key] for key in KEYS if key in d}
+            for d in declarations if any(key in d for key in KEYS)}

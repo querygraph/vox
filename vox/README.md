@@ -194,6 +194,14 @@ output, a model includes `proof: false`. A successful module
 check identifies the generated Code module, each theorem and
 its target in `vox-module-1`. See [the trusted translation](../ARCHITECTURE.md#authored-oxcaml-modules).
 
+Use `[@@vox.ensures p]` to [specify the result](../examples/columns/)
+of a total algebraic operation. Define `p` earlier in the module
+with the same argument types followed by the result type and
+return a Boolean. A public operation requires a public predicate.
+Vox checks `p args (f args)` on all inputs, including an induction
+step where applicable. `vox model FILE.ml --goal f` gives its exact
+statement. Keep pure postconditions in one compilation unit.
+
 For a [pure higher-order module](../examples/pipeline/),
 supply one positional argument to each callback. Pass an earlier
 unary function, a local function or an anonymous function with

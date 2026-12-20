@@ -67,6 +67,8 @@ def calls(unit, declarations, limit=64):
         return out
 
     for d in derive.marked(declarations):
+        if not d.get("public", True):
+            continue
         args = (("data", "bool"),) * d["arity"]
         inputs = [specialize(ty, args) for ty in d["inputs"]]
         tried = set()
@@ -85,7 +87,7 @@ def search(file, unit, declarations, run):
     checks = []
     examples = []
     for d, inputs in calls(unit, declarations):
-        call = " ".join([unit + "." + d["name"], *inputs])
+        call = derive.application(d, inputs, unit=unit + ".")
         checks.append(f'let () = if not ({call}) then (print_endline "{len(checks)}"; exit 0)')
         examples.append((d, call, inputs))
     if not examples:

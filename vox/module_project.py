@@ -24,13 +24,13 @@ class Proof:
     link: module_link.Link | None
     arithmetic: machine.Module | None = None
     written: dict | None = None
-    callbacks: dict | None = None
+    conditions: dict | None = None
 
     def audit(self, statements):
         if self.arithmetic:
             machine_link.audit(self.arithmetic, self.targets, statements)
         elif self.link is None:
-            user_program.audit(self.targets, statements)
+            user_program.audit(self.targets, statements, (self.conditions or {}).get("contracts"))
         else:
             self.link.audit(statements)
 
@@ -47,8 +47,8 @@ class Proof:
             return dict(**common, format="vox-link-1", modules=capture.fingerprint(self.files),
                         client=self.link.client, provider=self.link.provider,
                         operations=self.link.arguments(), hypotheses=self.link.hypotheses())
-        if self.callbacks:
-            common["callbacks"] = self.callbacks
+        if self.conditions:
+            common.update(self.conditions)
         if self.written:
             common["written"] = self.written
         return dict(**common, format="vox-module-1", code=capture.digest(self.files["Code.antt"]))
@@ -164,9 +164,9 @@ class Project:
             manual = set(automatic.values())
         code, provider, link = self.translate(report, budget, manual=manual)
         if not link:
-            if conditions := module_api.callbacks(body):
-                record["callbacks"] = conditions
-            record["goals"] = {d["name"]: lower.goal(d) for d in derive.marked(body)}
+            record.update(module_api.data_conditions(body))
+            record["goals"] = {d["name"]: lower.goal(d) for d in derive.marked(body)
+                               if d.get("public", True)}
             record["written"] = lower.written(body, manual)
             automatic = {claim: fn for claim, fn in automatic.items() if fn not in manual}
         record.update(code=code.decode(), automatic=automatic)
@@ -196,7 +196,7 @@ class Project:
             targets = user_program.targets(law, text, report, generated=derive.targets(body))
             written = lower.written(body, authored)
             return Proof({"Code.antt": code, "Lib.antt": user_program.main_module(text)},
-                         targets, None, written=written, callbacks=module_api.callbacks(body))
+                         targets, None, written=written, conditions=module_api.data_conditions(body))
         code, provider, link = self.translate(report, budget)
         modules = link.render(report, report["provider"], files, budget)
         modules.update({"Client.antt": code, "Link/Provider/Code.antt": provider})

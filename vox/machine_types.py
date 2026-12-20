@@ -18,7 +18,9 @@ def option(ty):
 
 def uses(node):
     if isinstance(node, dict):
-        return ("requires" in node or "ensures" in node or any(map(uses, node.values())))
+        # Only a precondition restricts calls to a total data function.
+        # A pure result predicate is itself a universal property.
+        return "requires" in node or any(map(uses, node.values()))
     if isinstance(node, list):
         return node == INT or array(node) or any(map(uses, node))
     return False

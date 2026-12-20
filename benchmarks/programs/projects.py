@@ -88,12 +88,17 @@ ONCE = Program(Path("examples/pipeline"), ("pipeline",),
                ["Code.check_keeps_length", "law_once"], "fusion.ml", [1024, 256], ("once",))
 TWICE = replace(ONCE, arguments_at_run=("twice",))
 
+SPLIT = Program(Path("examples/columns"), ("columns",),
+                ["Code.contract_split", "law_split"], "tables.ml", [1024, 256], ("split",))
+JOIN = replace(SPLIT, arguments_at_run=("join",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
-          "badges": BADGES, "album": ALBUM, "once": ONCE}
+          "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
              "bump": BUMP, "correct": CORRECT, "counts": COUNTS, "selected": SELECTED,
              "reserve": RESERVE, "stock": STOCK, "badges": BADGES, "closed": CLOSED,
-             "album": ALBUM, "spine": SPINE, "once": ONCE, "twice": TWICE}
+             "album": ALBUM, "spine": SPINE, "once": ONCE, "twice": TWICE,
+             "split": SPLIT, "join": JOIN}

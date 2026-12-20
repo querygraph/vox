@@ -287,7 +287,7 @@ def predicate(d, *, explicit):
     types = parameters(d)
     binders = [f"({a} : Type 0)" if explicit else f"{{{a} : Type 0}}" for a in types]
     binders.extend(f"({var} : {render_type(ty)})" for var, ty in zip(variables, d["inputs"], strict=True))
-    expr = " ".join([specialize(d["name"], types), *variables])
+    expr = derive.application(d, variables, head=lambda name: specialize(name, types))
     return " → ".join([*binders, f"{expr} ≡ true"])
 
 
@@ -307,7 +307,7 @@ def written(declarations, manual):
 
 
 def proof(d, rows):
-    name = "check_" + d["name"]
+    name = derive.claim(d)
     yield f"pub {name} : {predicate(d, explicit=False)}"
     for head, rhs in clauses(d, rows, name, explicit=False):
         yield f"{head} = {rhs}"
@@ -366,7 +366,9 @@ def render(file, declarations, budget=4096, *, imports=(), manual=(), symbolic=T
     for d in declarations:
         if machine_types.uses(d):
             error(d, "machine operations require safety obligations")
-    seen = {prefix + d["name"] for d in derive.marked(declarations) for prefix in ("check_", "Goal_")}
+        if "ensures" in d and "uid" not in d["ensures"]:
+            error(d, "resolve the result predicate against its interface first")
+    seen = {name for d in derive.marked(declarations) for name in (derive.claim(d), "Goal_" + d["name"])}
     data_records.validate(declarations, error)
     parts = []
     domains = derive.enumerations(declarations)

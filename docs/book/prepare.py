@@ -17,7 +17,7 @@ def check_programs(guide):
         language = "ocaml" if path.suffix == ".ml" else "antt"
         if guide.count(f"```{language}\n" + path.read_text() + "```") != 1:
             raise ValueError(f"Use the complete {path} once in GUIDE.md")
-    for project in ("programs", "circuit", "circuit/automatic", "bounds", "parallel", "arithmetic", "station", "data", "optional", "contracts", "dispatch", "records", "album", "pipeline"):
+    for project in ("programs", "circuit", "circuit/automatic", "bounds", "parallel", "arithmetic", "station", "data", "optional", "contracts", "dispatch", "records", "album", "pipeline", "columns"):
         for path in (Path("examples") / project).iterdir():
             if path.suffix in (".ml", ".mli", ".antt"):
                 language = "antt" if path.suffix == ".antt" else "ocaml"
@@ -105,7 +105,7 @@ def main():
     out = Path("docs/book/build/vox.md")
     out.parent.mkdir(exist_ok=True, parents=True)
     out.write_text("\n\n".join(sections) + "\n")
-    print(f"Checked the counter, authored modules, array proofs, parallel workers, signed arithmetic, project builds, data properties, optional readings, named contracts, stock imports, immutable records, structural induction, pure callbacks, four clients, TypeSec search and source links in {out}")
+    print(f"Checked the counter, authored modules, array proofs, parallel workers, signed arithmetic, project builds, data properties, optional readings, named contracts, stock imports, immutable records, structural induction, pure callbacks, data postconditions, four clients, TypeSec search and source links in {out}")
 
 
 if __name__ == "__main__":

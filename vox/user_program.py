@@ -105,7 +105,7 @@ def exact(name, function, statement, namespace="Code"):
         raise ValueError(f"{name} must have exactly the generated type Code.Goal_{function}")
 
 
-def audit(targets, statements):
+def audit(targets, statements, contracts=None):
     for claim, fn in targets.items():
         if claim.startswith("proof_"):
             exact(claim, fn, statements[claim])
@@ -114,6 +114,13 @@ def audit(targets, statements):
         symbol = fn if "." in fn else "Code." + fn
         if not body.startswith('"std.Path.◌≡◌" ') or f'"vox.{symbol}"' not in body:
             raise ValueError(f"{claim} must conclude an equality mentioning the compiled {fn}")
+        if claim.startswith("Code.contract_"):
+            rule = (contracts or {}).get(fn, {}).get("ensures")
+            if not rule:
+                raise ValueError(f"missing result predicate for {fn}")
+            prefix = '"std.Path.◌≡◌" {0} "std.Bool.Bool" ("vox.Code.' + rule["name"] + '" '
+            if not body.startswith(prefix) or not body.endswith(' "std.Bool.true"'):
+                raise ValueError(f"{claim} must prove the declared result predicate")
 
 
 def case_issues(implementation, row, reason, properties, *, standalone=False):
@@ -121,12 +128,14 @@ def case_issues(implementation, row, reason, properties, *, standalone=False):
         return
     head = row.partition(" = Prim.simp ")[0]
     for d in properties:
-        if row.startswith(f"check_{d['name']} ") and (row.endswith(" = refl") or row != head):
-            goal = re.sub(r" \{A[₀-₉]+ = A[₀-₉]+\}", "",
-                          head.removeprefix("check_").removesuffix(" = refl"))
+        claim = derive.claim(d)
+        if row.startswith(claim + " ") and (row.endswith(" = refl") or row != head):
+            args = re.sub(r" \{A[₀-₉]+ = A[₀-₉]+\}", "",
+                          head.removeprefix(claim).removesuffix(" = refl")).strip()
+            goal = derive.application(d, [args])
             hint = f" Run vox model {implementation} --goal {d['name']} for the full goal." if standalone else ""
             yield diagnostics.Issue(
-                d.get("check_file", implementation), d["check"], "V302", "proof",
+                *derive.marker(implementation, d), "V302", "proof",
                 f"AnTT could not prove {goal} ≡ true. {reason}{hint}",
                 prover="AnTT", goal=goal, function=d["name"])
 
