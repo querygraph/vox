@@ -7,7 +7,9 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
-**Next · Machine integers and array bounds.** Prove that each
+**[V11, Integers and array bounds](VERIFIED_OXCAML.md#v11--integers-and-array-bounds) · in progress.**
+The first check passed. Read integer expressions and immutable
+array lookups with `vox model FILE.ml`. Next prove that each
 executed operation in ordinary OxCaml stays within the captured
 target's limits. Start with a guarded increment, a discarded
 intermediate that wraps and an immutable array lookup.

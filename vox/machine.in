@@ -1,0 +1,112 @@
+from std.Bool use Bool, true, false, cond
+from std.Int use ℤ, pos, negsuc, suc_ℤ, pred_ℤ, ◌+ℤ◌, ◌-ℤ◌, +ℤ_assoc, +ℤ_comm,
+  pos-+ℤ-pos, suc_ℤ-+ℤ, pred_ℤ-+ℤ, +ℤ-neg_ℤ_cancel, suc-pred, pred-suc, +ℤ_idl
+from std.Nat use ℕ, zero, suc, ◌+◌, suc-ne-zero
+from std.Path use ◌≡◌, refl, ap, sym, ◌∙◌
+
+-- A proof of x ≤ y exhibits the natural distance from x to y.
+abbrev pub Le : ℤ → ℤ → Type 0
+Le x y = (i : ℕ) × (x +ℤ pos i ≡ y)
+
+pub same : (x : ℤ) → Le x x
+same x = (zero, refl)
+
+pub step : (x : ℤ) → Le x (suc_ℤ x)
+step x = (suc zero, refl)
+
+pub before : {x y z : ℤ} → Le x y → Le y z → Le x z
+before {x} (i, p) (j, q) =
+  (i + j, ap (λ k. x +ℤ k) (sym (pos-+ℤ-pos i j)) ∙
+    sym (+ℤ_assoc x (pos i) (pos j)) ∙
+    ap (λ k. k +ℤ pos j) p ∙ q)
+
+pub raise : {x y : ℤ} → Le x y → Le (suc_ℤ x) (suc_ℤ y)
+raise {x} (i, p) = (i, suc_ℤ-+ℤ x (pos i) ∙ ap suc_ℤ p)
+
+pub lower : {x y : ℤ} → Le x y → Le (pred_ℤ x) (pred_ℤ y)
+lower {x} (i, p) = (i, pred_ℤ-+ℤ x (pos i) ∙ ap pred_ℤ p)
+
+pub back : (x : ℤ) → Le (pred_ℤ x) x
+back x = (suc zero, suc-pred x)
+
+pub unpred : (x : ℤ) → Le (suc_ℤ (pred_ℤ x)) x
+unpred x = (zero, suc-pred x)
+
+pub pred : (x : ℤ) → Le x (suc_ℤ (pred_ℤ x))
+pred x = (zero, sym (suc-pred x))
+
+pub unsuc : (x : ℤ) → Le (pred_ℤ (suc_ℤ x)) x
+unsuc x = (zero, pred-suc x)
+
+pub succ : (x : ℤ) → Le x (pred_ℤ (suc_ℤ x))
+succ x = (zero, sym (pred-suc x))
+
+cancel : (m n k : ℤ) → m +ℤ k ≡ n +ℤ k → m ≡ n
+cancel m n k p = sym (+ℤ-neg_ℤ_cancel m k) ∙ ap (λ a. a -ℤ k) p ∙ +ℤ-neg_ℤ_cancel n k
+
+magnitude : ℤ → ℕ
+magnitude (pos n) = n
+magnitude (negsuc n) = suc n
+
+pub impossible : {A : Type 0} {x : ℤ} → Le (suc_ℤ x) x → A
+unfolding magnitude
+impossible {x = x} (i, p) = absurd (suc-ne-zero i (ap magnitude
+  (cancel (pos (suc i)) (pos zero) x
+    (sym (+ℤ_comm x (pos (suc i))) ∙ sym (suc_ℤ-+ℤ x (pos i)) ∙ p ∙ sym (+ℤ_idl x)))))
+
+
+-- A program consumes a desired result property. Each instruction
+-- contributes the condition needed for its own execution.
+abbrev pub Calc : Type 0 → Type 1
+Calc A = (A → Type 0) → Type 0
+
+abbrev pub Fits : ℤ → ℤ → ℤ → Type 0
+Fits lo hi i = Le lo i × Le i hi
+
+abbrev pub Index : ℤ → ℤ → Type 0
+Index n i = Le (pos zero) i × Le (suc_ℤ i) n
+
+abbrev pub Buffer : Type 0 → Type 0
+Buffer A = (n : ℤ) × ((i : ℤ) → Index n i → A)
+
+mod _ {A : Type 0} where
+  abbrev pub value : A → Calc A
+  value x k = k x
+
+  abbrev pub bind : {B : Type 0} → Calc A → (A → Calc B) → Calc B
+  bind e f k = e (λ x. f x k)
+
+  abbrev pub choose : Calc Bool → Calc A → Calc A → Calc A
+  choose e t f k = e (λ b. cond b (t k) (f k))
+
+  abbrev pub size : Calc (Buffer A) → Calc ℤ
+  size a k = a (λ buf. k buf.0)
+
+  abbrev pub read : Calc (Buffer A) → Calc ℤ → Calc A
+  read a e k = a (λ buf. e (λ i. Index buf.0 i × ((p : Index buf.0 i) → k (buf.1 i p))))
+
+abbrev pub inc : ℤ → ℤ → Calc ℤ → Calc ℤ
+inc lo hi e k = e (λ x. Fits lo hi (suc_ℤ x) × k (suc_ℤ x))
+
+abbrev pub dec : ℤ → ℤ → Calc ℤ → Calc ℤ
+dec lo hi e k = e (λ x. Fits lo hi (pred_ℤ x) × k (pred_ℤ x))
+
+abbrev pub less : Calc ℤ → Calc ℤ → Calc Bool
+less a b k = a (λ x. b (λ y. (Le (suc_ℤ x) y → k true) × (Le y x → k false)))
+
+abbrev pub atMost : Calc ℤ → Calc ℤ → Calc Bool
+atMost a b k = a (λ x. b (λ y. (Le x y → k true) × (Le (suc_ℤ y) x → k false)))
+
+abbrev pub equal : Calc ℤ → Calc ℤ → Calc Bool
+equal a b k = a (λ x. b (λ y.
+  (Le x y → Le y x → k true) × (Le (suc_ℤ x) y → k false) × (Le (suc_ℤ y) x → k false)))
+
+abbrev pub wrapInc : ℤ → ℤ → Calc ℤ → Calc ℤ
+wrapInc lo hi e k = e (λ x. (Le (suc_ℤ x) hi → k (suc_ℤ x)) × (Le hi x → k lo))
+
+abbrev pub wrapDec : ℤ → ℤ → Calc ℤ → Calc ℤ
+wrapDec lo hi e k = e (λ x. (Le (suc_ℤ lo) x → k (pred_ℤ x)) × (Le x lo → k hi))
+
+pub both : (b : Bool) (P Q : Type 0) → P → Q → cond b P Q
+both true P Q p q = p
+both false P Q p q = q

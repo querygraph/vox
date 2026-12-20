@@ -38,13 +38,14 @@ class Build:
         version = self.query("-version")
         if version != "5.4.0+ox":
             raise ValueError(f"expected OxCaml 5.4.0+ox, got {version}")
+        self.int_bits = int(self.query("-config-var", "int_size"))
         self.identity = dict(version=version, sha256=capture.digest(self.compiler.read_bytes()))
         self.stdlib = Path(self.query("-where"))
         self.resolved = {}
         self.artifacts = {}
 
-    def query(self, option):
-        return subprocess.check_output([self.compiler, option], env=self.env, text=True).strip()
+    def query(self, *options):
+        return subprocess.check_output([self.compiler, *options], env=self.env, text=True).strip()
 
     def compile(self, file, contents, kind):
         file.write_bytes(contents)
@@ -78,6 +79,8 @@ class Build:
         if any((self.work / key).read_bytes() != saved for key, saved in self.artifacts.items()):
             raise ValueError("changed object while compiling a dependency")
         self.artifacts.update(native)
+        if self.int_bits != data["intBits"]:
+            raise ValueError("native compiler and reader disagree on integer width")
         data["compiler"] = self.identity
         if signature is not None:
             unit = data["unit"]

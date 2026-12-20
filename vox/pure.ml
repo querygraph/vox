@@ -11,6 +11,7 @@ type context = {
   functions : fn list;
   provider : string option;
   mutable slots : Ident.t list;
+  wraps : Parsetree.attribute list ref;
 }
 
 let node loc ty op fields : Yojson.Safe.t =
@@ -41,15 +42,19 @@ let rec pattern ctx (p : pattern) =
       item "construct" (Data.constructor ctx.types.families loc desc fields)
   | _ -> fail loc "expected a variable, wildcard, product or constructor pattern"
 
+let primitives =
+  let names = ["not",1; "&&",2; "||",2; "=",2; "<>",2; "<",2; "<=",2;
+               ">",2; ">=",2; "+",2; "-",2; "Iarray.length",1; "Iarray.get",2] in
+  List.map (fun (name,n) -> Frontend.path (String.split_on_char '.' name),name,n) names
+
 let callee ctx loc path uid count =
   let arity name expected =
     if count <> expected then fail loc "expected %d arguments to %s" expected name in
   match List.find_opt (fun fn -> Path.same path (Path.Pident fn.id)) ctx.functions with
   | Some fn -> arity fn.name fn.arity; "call",fn.name,[]
   | None ->
-      let known = ["not",1; "&&",2; "||",2; "=",2] in
-      match List.find_opt (fun (name,_) -> Path.same path (Frontend.path [name])) known with
-      | Some (name,n) -> arity name n; "primitive",name,[]
+      match List.find_opt (fun (p,_,_) -> Path.same path p) primitives with
+      | Some (_,name,n) -> arity name n; "primitive",name,[]
       | None ->
           match ctx.provider,path with
           | Some unit_name,Path.Pdot (base,name)
@@ -64,6 +69,9 @@ let rec expression ctx e =
   let item = node loc (Data.read ctx.types loc e.exp_type) in
   let read = expression ctx in
   match e.exp_desc with
+  | Texp_constant (Const_int n) -> item "integer" ["value",`Int n]
+  | Texp_ident {path=p;_} when Path.same p (path ["min_int"]) -> item "min_int" []
+  | Texp_ident {path=p;_} when Path.same p (path ["max_int"]) -> item "max_int" []
   | Texp_ident {path=Pident id;_} ->
       begin match List.find_index (Ident.same id) ctx.slots with
       | Some i -> item "var" ["slot",`Int i]
@@ -81,8 +89,13 @@ let rec expression ctx e =
         | Types.Nolabel,Arg (a,_) -> read a
         | _ -> fail loc "expected a full positional application" in
       let extra = match op,name,args with
-        | "primitive","=",(_,Arg (a,_))::_ ->
-            ["family",`String (Data.enumeration ctx.types loc a.exp_type)]
+        | "primitive",("=" | "<>" | "<" | "<=" | ">" | ">="),(_,Arg (a,_))::_ ->
+            let family =
+              if Data.integer a.exp_type then "int"
+              else if name = "=" then Data.enumeration ctx.types loc a.exp_type
+              else fail loc "this comparison requires integer operands" in
+            ["family",`String family]
+        | "primitive",_,_ -> Markers.wrap ctx.wraps name e.exp_attributes
         | _ -> origin in
       item op (["name",`String name; "args",`List (List.map arg args)] @ extra)
   | Texp_ifthenelse (test,yes,Some no) ->
@@ -109,7 +122,7 @@ and clause ctx p rhs =
   let pat = pattern ctx p in
   `Assoc ["pattern",pat; "body",expression ctx rhs]
 
-let definition provider families functions flag binding =
+let definition wraps provider families functions flag binding =
   let loc = binding.vb_loc in
   let id,uid = match binding.vb_pat.pat_desc with
     | Tpat_var {id;uid;_} when binding.vb_pat.pat_extra = [] -> id,uid
@@ -123,7 +136,7 @@ let definition provider families functions flag binding =
     | _ -> fail loc "expected a function definition for %s" name in
   let fn = {name; id; arity=Typedtree.function_arity params body} in
   let types = Data.scope families in
-  let ctx = {types; provider; functions=(if recursive then fn :: functions else functions); slots=[]} in
+  let ctx = {types; provider; wraps; functions=(if recursive then fn :: functions else functions); slots=[]} in
   let param p = match p.fp_arg_label,p.fp_kind,p.fp_partial with
     | Types.Nolabel,Tparam_pat pat,Total -> pat
     | _ -> fail p.fp_loc "expected a total, positional function parameter" in
@@ -154,7 +167,7 @@ let inspect ?provider source structure =
   let attributes = List.concat_map (fun item -> match item.str_desc with
     | Tstr_value (_,[binding]) -> binding.vb_attributes
     | _ -> []) structure.str_items in
-  Markers.check ~interface:false source attributes;
+  let wraps = ref [] in
   let rec read families functions = function
     | [] -> if functions = [] then failwith "expected at least one function" else []
     | item :: rest ->
@@ -163,7 +176,9 @@ let inspect ?provider source structure =
             let f,code = Data.declaration families d in
             code :: read (f :: families) functions rest
         | Tstr_value (flag,[binding]) ->
-            let fn,code = definition provider families functions flag binding in
+            let fn,code = definition wraps provider families functions flag binding in
             code :: read families (fn :: functions) rest
         | _ -> fail item.str_loc "expected one variant or function per declaration" in
-  `List (read Data.builtins [] structure.str_items)
+  let declarations = read Data.builtins [] structure.str_items in
+  Markers.check ~interface:false source (attributes @ !wraps);
+  `List declarations

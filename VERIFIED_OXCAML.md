@@ -37,6 +37,7 @@ remove a real assumption from the previous one.
 | [V8 · Verified first matches](#v8--verified-first-matches) | How soon can a reader stop, and which revision did it see? |
 | [V9 · A module of your own](#v9--a-module-of-your-own) | Can a new author verify a new program without changing Vox? |
 | [V10 · Module interfaces](#v10--module-interfaces) | Can we change providers without changing the client's proof? |
+| [V11 · Integers and array bounds](#v11--integers-and-array-bounds) | Can a compiler prove that each executed operation is in range? |
 
 All 40 checks through V7 passed with [Vox 0.3.0](https://github.com/querygraph/vox/releases/tag/v0.3.0)
 and [TypeSec 1.1.0](https://github.com/querygraph/typesec/releases/tag/v1.1.0).
@@ -1422,3 +1423,47 @@ still needs a full proof. Both pairs of checked native objects
 matched independent builds byte for byte. The best batch medians
 used eight domains on the Mac and four in the VM. The parallel
 versions consumed more CPU and memory.
+
+## V11 · Integers and array bounds
+
+**Can I ask for a useful proof just by compiling my own module?**
+Take an index from an untrusted caller. Increment it only when
+there is room. Read the next element of an immutable array only
+when that element exists. A later subtraction can conceal overflow
+and a discarded result can conceal a failing access. Require an
+obligation for every operation the program evaluates.
+
+- [x] **Read the machine operations.** From the same native typed
+  tree resolve integer literals, target limits, comparisons,
+  guarded successors and predecessors, local bindings and immutable
+  reads. Reject unsupported calls, misplaced markers and shadowed
+  primitives. Capture the target integer width and array limit.
+- [ ] **Prove the executed path.** Generate a safety theorem per
+  operation-bearing function, including helpers, without asking
+  the programmer to write a proof. Discharge it with AnTT terms.
+  Treat short-circuit operators as control flow. Distinguish
+  explicit modular arithmetic from the default checked contract.
+  Check both kernels and fail on a bad intermediate even if it
+  cannot affect the answer.
+- [ ] **Check a real lookup.** Prove both bounds on the actual
+  immutable array, accept a guarded next element, and reject an
+  off-by-one and a check on the wrong array. Write one stronger
+  postcondition in AnTT and one in OxCaml. Require the user's
+  laws in addition to the generated safety obligations.
+- [ ] **Explain a failure at the source.** Give the operation,
+  violated obligation and concrete inputs when a witness is
+  available. Confirm overflow and the failing access in a native
+  executable. Keep an unsupported expression, an open goal and a
+  witnessed failure distinct. Reject edits to code, annotations,
+  evidence and the target record.
+- [ ] **Teach and measure.** Start with a blank file. Compare
+  the checked program with a direct native build, including
+  edge values, empty inputs and parallel calls. Test the installed
+  package on macOS and Linux. Regress the earlier proof paths and
+  measure checking separately from execution.
+
+Begin with signed unit steps and guarded reads. Admit further
+arithmetic only with an explicit meaning and proof rule. The
+operation model and its translation from the typed tree are
+reviewable parts of the trust boundary. Kernel checking covers
+the generated propositions. Keep those propositions visible.

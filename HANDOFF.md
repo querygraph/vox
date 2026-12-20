@@ -1,27 +1,42 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V10 · Module interfaces
+## Resume · 2026-12-20 · V11 · Integers and array bounds
 
-V10 complete on main. V10d adds the measurements,
-reproduction commands and Guide updates. Code at 97bd780
-passed with 4ac2e6be (complete10c.log, Mac) and 5b44ce71
-(full-linux10c.log, clean archive) on Linux, each with 163
-AnTT claims, no axioms, and three Lean cross-checks. The Mac
-standalone passed with a34aba46 (sa10c.log, 101, no Lean).
-type10c.log exercised the Guide and pinned TypeSec. installed10c.log
-and full-linux10c.log passed the circuit suite, including edits
-to tools, proofs and source, concurrent builds and the native
-Makefile. type10c.log and docs/book/prepare.py passed.
+V10 complete on main at 45e52d2. Mac 4ac2e6be, Linux
+5b44ce71, standalone a34aba46. The 72-page local Guide
+passed on the clean push (render10d.log). Checked all 16
+source blocks in EPUB, HTML and chapter pages. Reviewed the
+PDF's adapter, induction and build sections. Art matches iCloud.
+Local files in _build/verified_oxcaml/dev-v8/guide-45e52d23.
+The public 0.3.0 Guide is unchanged. All logs are under
+_build/verified_oxcaml/dev-v8.
 
-No failures or live tests. Next render the Guide locally from
-this clean push. Keep the public 0.3.0 edition unchanged. Then
-start machine integers on ordinary OxCaml files. Working
-prototypes under _build/verified_oxcaml/dev-v8 (also the log
-directory). wp11b/log checks safety and monotonicity of a
-guarded increment. array11a/log checks a guarded polymorphic
-lookup with both kernels. Neither uses a new compiler build.
-Use only vox-ox9-0nxaq3pg with the ID in linux-vox-id. Keep
-LeanOx and rattle-build untouched.
+V11 check 1 passed. A model is a preview only. Try vox model
+_build/verified_oxcaml/dev-v8/machine11.ml --json. reader11b.log
+passed all 13 groups. trial11a/log replays the model. refuse11a.log
+confirms that the ordinary renderer cannot bypass machine safety.
+The V9 signal checks passed with the same reader. No live tests.
+Next generate signed order certificates. Scratch wp11b/log and
+array11a/log show the required types. Use vox-ox9-0nxaq3pg with
+the ID from linux-vox-id. Leave LeanOx, rattle-build and the
+existing Rattle compiler alone.
+
+## Checkpoint · 2026-12-20 · V11 · Capture every operation
+
+The file reader preserves checked and modular unit steps,
+comparisons, immutable length and index operations, strict
+bindings and short-circuit control flow. vox model emits the
+predicate transformer from that capture. The display still
+says proof=false. No proof or build can take the algebraic
+shortcut through one of these expressions.
+
+The Mac reader passed 13 groups, including 16 invalid machine
+programs. Both kernels checked eight model definitions in
+trial11a/log. Scratch examples wp11b and array11a prove guarded
+increment, monotonicity and a polymorphic lookup. The generator
+must now construct those terms. Logs in _build/verified_oxcaml/dev-v8.
+The existing signal program passed both kernels and offline
+verification in refuse11a.log.
 
 ## Checkpoint · 2026-12-20 · V10 · Measure both sides of the interface
 

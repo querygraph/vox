@@ -16,6 +16,15 @@ let request ~interface attributes =
   | a::_ when interface -> fail a.attr_loc "expected [@@vox.check] or [@@vox.law] without a payload"
   | a::_ -> fail a.attr_loc "expected one [@@vox.check] without a payload"
 
+let wrap seen name attributes =
+  match List.filter vox attributes with
+  | [] -> []
+  | [({attr_name={txt="vox.wrap";_};attr_payload=PStr [];attr_loc;_} as a)]
+      when name = "+" || name = "-" ->
+      seen := a :: !seen;
+      ["wrap",span attr_loc]
+  | a::_ -> fail a.attr_loc "expected one [@vox.wrap] on integer + or -"
+
 let check ~interface source attributes =
   let key a =
     let loc = a.Parsetree.attr_loc in

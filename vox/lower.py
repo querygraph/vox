@@ -7,6 +7,7 @@ import re
 from textwrap import indent
 
 import derive
+import machine_types
 from diagnostics import Issue
 
 IMPORTS = {
@@ -37,7 +38,7 @@ CONSTRUCTORS = {"[]": "[]", "::": "◌∷◌", "Some": "some", "None": "none",
                 "false": "false", "true": "true"}
 PRIMITIVES = {"not": "not", "&&": "◌&&◌", "||": "◌||◌"}
 RESERVED = {*TYPES, *TYPES.values(), *CONSTRUCTORS, *CONSTRUCTORS.values(),
-            "cond", "not", "yes", "no", "refl", "Prim", "Type",
+            "int", "iarray", "cond", "not", "yes", "no", "refl", "Prim", "Type",
             "pub", "abbrev", "data", "mod", "where", "elim", "use", "from",
             "mutual", "record", "axiom", "infix", "prefix", "postfix", "open"}
 
@@ -238,10 +239,21 @@ def proof(d, rows):
         yield f"check_{name} {' '.join(row)} = refl"
 
 
+def declare(d, seen, error):
+    for item in [d, *d.get("constructors", [])]:
+        name = item["name"]
+        if name in seen or name in RESERVED or not re.fullmatch("[a-zA-Z][a-zA-Z0-9_]*", name):
+            error(item, f"choose a distinct, unreserved name for {name} using letters, digits and _")
+        seen.add(name)
+
+
 def render(file, declarations, budget=4096, *, imports=()):
     def error(node, reason):
         raise Issue(file, node["span"], "V201", "unsupported", reason)
 
+    for d in declarations:
+        if machine_types.uses(d):
+            error(d, "machine operations require safety obligations")
     seen = {"check_" + d["name"] for d in derive.marked(declarations)}
     parts = []
     domains = derive.enumerations(declarations)
@@ -249,11 +261,7 @@ def render(file, declarations, budget=4096, *, imports=()):
     arguments = {d["name"]: indexed("op", i) for i, d in enumerate(imports)}
     types = []
     for d in declarations:
-        for item in [d, *d.get("constructors", [])]:
-            name = item["name"]
-            if name in seen or name in RESERVED or not re.fullmatch("[a-zA-Z][a-zA-Z0-9_]*", name):
-                error(item, f"choose a distinct, unreserved name for {name} using letters, digits and _")
-            seen.add(name)
+        declare(d, seen, error)
         if d["kind"] == "data":
             part = "\n".join(variant(d))
             if imports:

@@ -10,6 +10,7 @@ from capture import OUT
 import derive
 import diagnostics
 import lower
+import machine
 import module_api
 import user_program
 
@@ -38,6 +39,55 @@ class Translation(unittest.TestCase):
 
     def model(self, source):
         return lower.render(self.file.name, self.inspect(source)).decode()
+
+    def machine(self, source):
+        ds = self.inspect(source)
+        return machine.Module(self.file.name, dict(intBits=31, arrayLimit=4000), ds)
+
+    def test_signed_machine(self):
+        result = self.machine("""let up i = if i < max_int then i + 1 else i
+let down i = if i > min_int then i - 1 else i
+let circular i = (i + 1 [@vox.wrap])
+let ok i = up i >= i [@@vox.check]
+let earlier xs i d =
+  if i > 0 && i <= Iarray.length xs then Iarray.get xs (i - 1) else d""").model()
+        self.assertEqual(result["target"], dict(intBits=31, arrayLimit=4000,
+                                                minimum=-(2**30), maximum=2**30 - 1))
+        self.assertEqual(set(result["automatic"]), {"Code.safe_up", "Code.safe_down",
+                         "Code.safe_circular", "Code.check_ok", "Code.safe_earlier"})
+        for op in ["inc", "dec", "wrapInc", "choose", "read", "size", "bind"]:
+            self.assertIn("Machine." + op, result["code"])
+        self.assertIn("Index buf.0 i", result["support"]["Code/Machine.antt"])
+
+    def test_machine_resolution(self):
+        cases = [
+            "let f a i = Array.get a i",
+            "let f a i = Iarray.unsafe_get a i",
+            "let f x y = x + y",
+            "let ( + ) a b = a - b\nlet f x = x + 1",
+            "let ( < ) a b = a > b\nlet f x = x < 0",
+            "let f (x : bool) = x <= true",
+            "let f x = if x = 0 then failwith \"zero\" else x",
+            "let f i = i + 1 [@@vox.check]",
+            "let f i = (i < 0 [@vox.wrap])",
+            "let f i = i + (1 [@vox.wrap])",
+            "let f i = (i + 1 [@vox.wrap x])",
+            "let f i = (i + 1 [@vox.wrap] [@vox.wrap])",
+            "let f i = i + 1 [@@vox.wrap]",
+            "let f i = (i + 1 [@vox.typo])",
+            "let f i = Int.succ i",
+            "type int = A | B\nlet f x = x + 1",
+        ]
+        for source in cases:
+            with self.subTest(source=source), self.assertRaises(diagnostics.Issue):
+                self.machine(source)
+
+    def test_local_maximum_and_unused_values(self):
+        data = self.machine("let f (max_int : int) = let _ = max_int + 1 in false")
+        body = data.functions["f"][1]
+        self.assertEqual((body.op, body.args[0].op, body.args[0].args[0].op),
+                         ("bind", "inc", "var"))
+        self.assertIn("Machine.bind (Machine.inc", data.code())
 
     def test_stale_cmt(self):
         with self.assertRaisesRegex(diagnostics.Issue, "stale or mismatched source"):

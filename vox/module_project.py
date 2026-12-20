@@ -7,6 +7,8 @@ import tempfile
 import capture
 import derive
 import lower
+import machine
+import machine_types
 import module_api
 import module_build
 import module_link
@@ -105,11 +107,15 @@ class Project:
         if contents != self.sources(laws=False) or inputs != capture.inputs():
             raise ValueError("changed model inputs")
         budget = derive.Budget(limit)
-        code, provider, link = self.translate(report, budget)
         body = module_api.declarations(self.file.name, report)
+        law = self.file.with_suffix(".antt").name
+        record = dict(proof=False, capture=report,
+                      required=[name for name, _ in module_api.required(law, report)])
+        if not self.provider and machine_types.uses(body):
+            return dict(**record, **machine.Module(self.file.name, report, body).model())
+        code, provider, link = self.translate(report, budget)
         automatic = derive.targets(body)
-        record = dict(proof=False, code=code.decode(), capture=report, automatic=automatic,
-                      required=[name for name, _ in module_api.required(self.file.with_suffix(".antt").name, report)])
+        record.update(code=code.decode(), automatic=automatic)
         if link:
             # Charge linked finite obligations to the same budget, although
             # only the abstract program appears in the printed model.

@@ -389,6 +389,44 @@ and check the reported failure locations. They also exercise two
 operations out of a larger signature with no handwritten law.
 The native driver that enumerates routes is outside the proof.
 
+### Signed arithmetic and immutable reads
+
+The [typed traversal](vox/pure.ml) resolves the standard operator,
+`min_int`, `max_int` and `Iarray` paths while compiler identities
+are available. A local called max_int still denotes its own slot.
+An explicit [wrap attribute](vox/markers.ml) has to occur exactly
+once on a supported arithmetic operation. The native compiler and
+reader must agree on integer width. The typed report supplies
+the array limit. Unsupported targets and operations fail closed.
+
+[Normalize](vox/machine_ir.py) local bindings, short-circuit
+operators, signed comparisons, unit shifts and reads into one
+small expression language. Use [the same terms](vox/machine.py)
+for a model and a proof. Even a dead binding becomes a strict
+`bind`. Both operands of a comparison must be safe. Their order
+in the model is immaterial under total, effect-free evaluation.
+Neither order nor the first failure of an unsafe expression is
+specified by a successful theorem.
+
+[Machine](vox/machine.in) defines a computation returning A as
+a function from a desired result property to a precondition.
+Each checked operation adds a conjunct about its own result.
+Comparisons require the continuation on both branches, each
+under the corresponding order hypothesis. A conditional evaluates
+the selected continuation. A wrapping unit shift at the limit
+returns the opposite endpoint. A buffer has a length and a
+function on **valid** indices. Empty buffers therefore work even
+for uninhabited element types. A read requires a proof of both
+index bounds and establishes the continuation for every choice
+of that proof.
+
+Signed order is witnessed by a natural distance. Reason about
+arbitrary bounds satisfying the target constraints to avoid
+expanding machine constants into unary integers. The native
+representation, compiler, typed traversal, translation and these
+semantics remain trusted. A checked model gives no independent
+proof of the compiler or of those definitions.
+
 ### Local module builds
 
 [`vox build`](vox/module_cache.py) selects an immutable result by

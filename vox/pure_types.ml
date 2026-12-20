@@ -13,6 +13,8 @@ type family = {
 
 let builtins = [
   {path=Predef.path_bool; name="bool"; arity=0; constructors=["false",0; "true",0]};
+  {path=Predef.path_int; name="int"; arity=0; constructors=[]};
+  {path=Predef.path_iarray; name="iarray"; arity=1; constructors=[]};
   {path=Predef.path_list; name="list"; arity=1; constructors=["[]",0; "::",2]};
   {path=Predef.path_option; name="option"; arity=1; constructors=["None",0; "Some",1]};
 ]
@@ -60,11 +62,16 @@ let rec read ?(introduce=false) s loc ty : Yojson.Safe.t =
 
 let signature s loc ty = read ~introduce:true s loc ty
 
+let integer ty =
+  match Types.get_desc ty with
+  | Tconstr (path,[],_) -> Path.same path Predef.path_int
+  | _ -> false
+
 let enumeration s loc ty =
   match Types.get_desc ty with
   | Tconstr (path,[],_) ->
       let f = family s.families loc path in
-      if List.for_all (fun (_,arity) -> arity = 0) f.constructors then f.name
+      if f.constructors <> [] && List.for_all (fun (_,arity) -> arity = 0) f.constructors then f.name
       else fail loc "equality requires a variant without fields"
   | _ -> fail loc "equality requires bool or a closed enumeration"
 
