@@ -27,7 +27,7 @@ Run from the Vox root with the [normal compiler setup](GUIDE.md).
 
 ```sh
 make vox-guide
-make vox-first vox-programs vox-circuit vox-bounds vox-parallel vox-arithmetic vox-station vox-data vox-optional vox-contracts vox-dispatch vox-records
+make vox-first vox-programs vox-circuit vox-bounds vox-parallel vox-arithmetic vox-station vox-data vox-optional vox-contracts vox-dispatch vox-records vox-album
 make vox-typesec TYPESEC=../typesec
 for f in vox-cover.png vox-cover-smooth.png vox-headboard.png; do
   cmp "cover/$f" "$HOME/icloud/art/$f" || exit 1

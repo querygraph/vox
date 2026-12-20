@@ -1,6 +1,8 @@
 """Machine types need a proof about every executed operation, even a
 local value discarded before returning a Boolean result.
 """
+import type_instance
+
 INT = ["data", "int"]
 BOOL = ["data", "bool"]
 MAYBE_INT = ["data", "option", INT]
@@ -68,20 +70,7 @@ def core(ty):
 
 def instance(fn, inputs, output):
     """Check one uniform scalar substitution across the entire application."""
-    seen = {}
-
-    def same(pattern, actual):
-        if pattern[0] == "param":
-            return scalar(actual) and seen.setdefault(pattern[1], actual) == actual
-        if array(pattern) or option(pattern):
-            return pattern[:2] == actual[:2] and same(pattern[2], actual[2])
-        return pattern == actual
-
-    if (len(inputs) == len(fn["inputs"])
-            and all(same(a, b) for a, b in zip(fn["inputs"], inputs))
-            and same(fn["output"], output)):
-        return tuple(seen[i] for i in range(fn["arity"]))
-    return None
+    return type_instance.arguments(fn, inputs, output, admissible=scalar)
 
 
 def render(ty):

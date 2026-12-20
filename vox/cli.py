@@ -135,19 +135,38 @@ def assumptions(result, file):
     conditions(result)
 
 
-def execute(args, profile):
-    if args.command == "check" and args.project is not None:
-        import file_check
+def check_sources(args):
+    import file_check
+
+    def show(report, file):
+        file_check.show(report)
+        checked = report["evidence"]
+        assumptions(checked, file)
+        for assumption in checked.get("parallel", {}).get("assumptions", []):
+            print("Assumes", assumption)
+        print("Proof directory", checked["directory"])
+
+    if args.project.is_dir():
+        if args.using:
+            raise ValueError("list each provider in vox.project.json for a project check")
+        result = file_check.project(args.project, args.cases, args.jobs)
+        if not args.json:
+            project = result["project"]
+            for name, report in zip(project["modules"], result["checks"], strict=True):
+                print("Target", name)
+                show(report, args.project / name)
+            print("Link directory", project["directory"])
+    else:
         root = args.origin / "_build" / "vox"
         result = file_check.check(args.project, args.using, root, args.cases, args.jobs)
         if not args.json:
-            file_check.show(result)
-            checked = result["evidence"]
-            assumptions(checked, args.project)
-            for assumption in checked.get("parallel", {}).get("assumptions", []):
-                print("Assumes", assumption)
-            print("Proof directory", checked["directory"])
-        return 0, result
+            show(result, args.project)
+    return 0, result
+
+
+def execute(args, profile):
+    if args.command == "check" and args.project is not None:
+        return check_sources(args)
     if args.command == "verify" and args.project is not None:
         import project_build
         dest = args.origin / args.id if args.id else None
@@ -258,12 +277,12 @@ def main(here=None):
         p.add_argument("--json", action="store_true", help="emit machine-readable output")
         return p
 
-    suite = command("check", "Check one OxCaml file or replay the whole verification suite.")
-    suite.add_argument("project", type=Path, nargs="?", metavar="FILE.ml",
-                       help="show claims by function, using the local build store")
-    suite.add_argument("--cases", type=int, help="case budget for FILE.ml (default 4096)")
+    suite = command("check", "Check an OxCaml file or project. Omit the path for the full suite.")
+    suite.add_argument("project", type=Path, nargs="?", metavar="FILE.ml|DIR",
+                       help="show claims by function for one file or a vox.project.json directory")
+    suite.add_argument("--cases", type=int, help="case budget per target (default 4096)")
     suite.add_argument("--dune", action="store_true", help=argparse.SUPPRESS)
-    suite.add_argument("--timeout", type=float, help="total suite budget in seconds (without FILE.ml)")
+    suite.add_argument("--timeout", type=float, help="total suite budget in seconds (without a path)")
     model = command("model", "Print AnTT for an OxCaml module and read its adjacent .mli if present.")
     model.add_argument("project", type=Path, metavar="FILE.ml")
     model.add_argument("--goal", metavar="FUNCTION",
@@ -317,15 +336,17 @@ def main(here=None):
                 raise ValueError("provide the proof folder after --module FILE.ml")
             args.module = origin / args.module
             args.folder = origin / args.id
-        single = args.command == "check" and args.project is not None
-        if single:
-            if args.project.suffix != ".ml" or args.dune or args.timeout is not None:
-                raise ValueError("use check FILE.ml without --dune or --timeout")
+        sources = args.command == "check" and args.project is not None
+        if sources:
+            if args.dune or args.timeout is not None:
+                raise ValueError("use check FILE.ml or check DIR without --dune or --timeout")
+            if args.project.suffix != ".ml" and not (origin / args.project).is_dir():
+                raise ValueError("provide a .ml file or a directory containing vox.project.json")
             if args.cases is None:
                 args.cases = 4096
         elif args.command == "check" and (args.using is not None or args.cases is not None):
             raise ValueError("--using and --cases require a caller FILE.ml")
-        if single or args.command in ("model", "prove", "build"):
+        if sources or args.command in ("model", "prove", "build"):
             if args.cases < 0:
                 raise ValueError("expected a nonnegative case budget")
             # The launcher operates in the checkout or the unpacked tool
@@ -335,7 +356,7 @@ def main(here=None):
                 args.out = origin / args.out
         if args.command in ("check", "prove", "build", "model", "doctor", "diagnose", "lsp"):
             doctor.environment()
-        if single or args.command in ("prove", "build"):
+        if sources or args.command in ("prove", "build"):
             os.environ["VOX_JOBS"] = str(args.jobs)
         if args.command == "lsp":
             import lsp

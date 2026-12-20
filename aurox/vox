@@ -37,7 +37,8 @@ def launch(work):
     module = command == "verify" and any(
         arg.split("=", 1)[0] in ("--module", "--project") for arg in sys.argv[2:])
     if command in ("check", "diagnose") and any(
-            arg.endswith(".ml") or arg in ("--help", "-h") for arg in sys.argv[2:]):
+            arg.endswith(".ml") or arg in ("--help", "-h")
+            or command == "check" and (here / arg).is_dir() for arg in sys.argv[2:]):
         module = True
     if not client and not project and not module and command in ("check", "verify", "diagnose"):
         sys.exit("Run vox in a Vox checkout or an Aurox project containing vox.json.")

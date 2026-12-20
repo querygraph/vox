@@ -34,6 +34,11 @@ lists of every finite length. The [implementation](pack.ml) and
 signature compile unchanged with just OxCaml. The [client](main.ml)
 and [native tests](tests/native.ml) sit outside the proof.
 
+The [installed test](check.py) also tries automatic induction
+on `full` before requiring the extra law. It uses three cases.
+Compare it with the two recursive calls in a
+[binary tree proof](../album/).
+
 For a concrete failure, edit only the copy sent to the compiler.
 Use `--run` only with code you trust.
 

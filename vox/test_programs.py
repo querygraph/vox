@@ -123,7 +123,7 @@ let rec item c = match c with End x -> x | More next -> item next
 let pick default = function None -> default | Some c -> item c
 """)
         self.assertIn("(chain A₀) → A₀", code)
-        self.assertIn("pick x₀ (some x₁) = (item x₁)", code)
+        self.assertIn("pick {A₀ = A₀} x₀ (some x₁) = (item {A₀ = A₀} x₁)", code)
         with self.assertRaisesRegex(diagnostics.Issue, "strict part"):
             self.model("let rec f xs = match xs with [] -> false | _ :: rest -> f xs")
 

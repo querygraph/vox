@@ -18,6 +18,12 @@ def shares(keys, root, jobs):
 
 
 def build(folder, out, budget, jobs):
+    result, _ = checked(folder, out, budget, jobs)
+    return result
+
+
+def checked(folder, out, budget, jobs):
+    """Keep the per-target evidence available for a single project report."""
     if jobs < 1:
         raise ValueError("expected positive jobs")
     plan = project_manifest.read(folder)
@@ -53,9 +59,10 @@ def build(folder, out, budget, jobs):
     dest = store.assemble(root, report, objects)
     plan.validate(snapshot)
     capture.publish(store.selection(folder, root), dest.name)
-    return dict(**report, directory=str(dest),
-                built=[p.file.name for (p, _, _), fresh in results if fresh],
-                reused=[p.file.name for (p, _, _), fresh in results if not fresh])
+    result = dict(**report, directory=str(dest),
+                  built=[p.file.name for (p, _, _), fresh in results if fresh],
+                  reused=[p.file.name for (p, _, _), fresh in results if not fresh])
+    return result, entries
 
 
 def verify(folder, dest):

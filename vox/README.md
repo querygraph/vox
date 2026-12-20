@@ -120,6 +120,7 @@ The name and implementation of the new function belong to its author.
 | `vox check catalog.ml --using shelf.ml` | Include both sides of a library boundary |
 | `vox prove shapes.ml --out checked` | Check marked properties and any laws in shapes.antt |
 | `vox build circuit.ml --using polarity.ml` | Print a checked object directory, validating a previous local build when possible |
+| `vox check .` | Show claims in manifest order, including each client's provider |
 | `vox build .` | Check the modules in vox.project.json and return one native directory |
 | `vox verify --project .` | Check the last selected project and all its link objects offline |
 | `vox verify --module shapes.ml checked` | Validate this saved module result against local sources offline |
@@ -172,9 +173,11 @@ Vox tries each outer constructor while leaving fields arbitrary.
 In an [immutable record](../examples/records/) it also splits
 direct Boolean and enumeration fields. A change to the order
 of fields in a literal has no effect.
-The empty and nonempty cases cover a list of any length. If
-reflexivity cannot solve the inductive step, use `vox model
-FILE.ml --goal f`. That command also works with `--cases 0`.
+When a property reaches a recursive definition, Vox can also
+try [structural induction on one argument](../examples/album/).
+For instance, a list of options needs three cases. The two
+nonempty cases use the theorem on the tail. If the proof
+needs a different argument, use `vox model FILE.ml --goal f`. That command also works with `--cases 0`.
 A `proof_f` in the companion replaces the automatic cases for
 that function. The generated goal still comes from OxCaml.
 

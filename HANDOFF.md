@@ -1,38 +1,61 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V19 · Immutable records
+## Resume · 2026-12-20 · V20 · Structural induction
 
-V19 is complete on main at 65ee8e94 plus the report here.
-The release and the First Pair edition remain 0.3.0.
-Both hosts passed all twelve installed sets and the
-measurements are complete. No sessions are active.
-Render the Guide and inspect proof_closed in the PDF,
-EPUB and both HTML editions. Move p20 into the checkout
-for canonical, standalone and Linux checks.
+main20a, sa20a and linux20a passed on the V20 sources.
+The Mac and Linux checked 163 AnTT application claims
+without axioms, the three Lean scheduler claims and the
+vault. The standalone command checked 101 library claims.
+Linux used /home/vox/vox-v9.J7L9rhmU. The installed album
+checked all 34,491 layouts and a 1,500-level spine there.
+Next run the installed suites, then time the two layouts.
+tests33c and radix21a passed. large33a (1121) is running.
 
-Logs and lab projects live in _build/verified_oxcaml/dev-v8.
-Look for <run>.log. Use only vox-ox9-0nxaq3pg with Rattle
-3237c149. The p20 through p32 prototypes passed their own
-exercises and pilots. The combined Guide preview passes.
-Run the full checks as each stage moves to main.
+V19 finished at f509d7a0. Local render19b passed. The PDF
+has 136 pages and the 81 sources match the EPUB and both
+HTML layouts. The release and First Pair remain at 0.3.0.
 
-p20 onward includes the project report. pr20a and station20a
-passed for the greenhouse manifest. tests32b (182) and
-installed32b passed. The latter rechecks records with three
-integers, after tri32a found that the product needs indices
-.0, .1, .2. tri32b passed. pilot32b fixed the driver stem
-conflict. course32a assembled 43 targets, checked all the
-claims, verified offline, reused every module and linked
-one caller. The report showed 194 functions, 154 with direct
-claims, 10 exact hand proofs and 24 separate laws.
+Logs and scratch projects live in _build/verified_oxcaml/dev-v8.
+Use only vox-ox9-0nxaq3pg, Rattle 3237c149. The p21 through
+p32 exercises and pilots passed before the shared numeral fix.
+Check the new V21 regression in examples/dispatch/check.py.
+course32a assembled 43 targets and linked one caller, with
+194 definitions, 154 with direct claims, 10 exact hand
+proofs and 24 independent laws.
 
-The p33 lab adds multiplication by an integer literal.
-trial33a showed a hidden overflow in 0 * (x + 1). full33a
-rejected a specialized signature for channel. The fix keeps
-the element type polymorphic. full33b passed all 31 claims
-and tests33a passed 186 cases. The installed example, pilot,
-larger factors and Guide are still to check. No lab jobs
-are active.
+The p33 prototype now requires an equality to multiplication
+alongside each sequence of checked additions. trial33b found
+the opaque definition of one, fixed with the left unit law.
+trial33c and full33c passed, corrupt33a rejected a wrong
+digit, installed33a checked 31 claims, all 65,536 offsets
+and 78 batch settings. tests33b found a missing products flag
+in the pure provider. linked33a failed because two opaque
+binary blocks differed. linked33b passed with the shared
+radix. Repeat the installed and reader tests after the fix.
+The public package and the First Pair Guide remain 0.3.0.
+
+## Checkpoint · 2026-12-20 · V20 · Structural induction
+
+main20a, sa20a and linux20a passed on the V20 sources.
+The Mac and Linux checked 163 AnTT application claims
+without axioms, the three Lean scheduler claims and the
+vault. The standalone command checked 101 library claims.
+Linux used /home/vox/vox-v9.J7L9rhmU. The installed album
+checked all 34,491 layouts and a 1,500-level spine there.
+
+Use the typed instance of each call when finding which
+argument drives the recursion. For the last row of the
+album proof both children supply the hypotheses. A blank
+tile produces a compiled witness. A reversed spread still
+passes completeness but fails the author's rendering law.
+
+vox check . reports the proofs for each entry of a project
+in manifest order. It shares the build and offline audit
+with vox build . and vox verify --project . respectively.
+pr20a and station20a covered project reuse, 26 edits and
+provider proofs in each context. render19b passed, including
+all 81 sources in each electronic text and a visual check
+of PDF pages 72 and 73.
 
 ## Checkpoint · 2026-12-20 · V19 · Checking the fields of 262,144 badges
 

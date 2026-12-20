@@ -8,9 +8,10 @@ plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
 **[V20, Structural induction](VERIFIED_OXCAML.md#v20--structural-induction) · in progress.**
-Ask Vox to [prove a property of every tree](VERIFIED_OXCAML.md#v20--structural-induction).
-Compare the generated induction with a law about preserving
-the layout. Show which proofs a whole project uses.
+[Get an induction proof from one OxCaml file](GUIDE.md#can-vox-do-induction-for-me).
+Read the claims across a project with `vox check .`.
+Four checks passed. Test all the installed programs and
+compare balanced albums with the same tiles in a long spine.
 
 **[V19, Immutable records](VERIFIED_OXCAML.md#v19--immutable-records) · complete on main.**
 All 100 checks through V19 passed. [Read an ordinary OxCaml file](GUIDE.md#who-proved-what)

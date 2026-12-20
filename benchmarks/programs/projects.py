@@ -80,11 +80,16 @@ BADGES = Program(Path("examples/records"), ("badge",),
                  "badges.ml", [1024, 256], ("all",))
 CLOSED = replace(BADGES, arguments_at_run=("closed",))
 
+ALBUM = Program(Path("examples/album"), ("album",),
+                ["Code.check_filled", "law_fill"], "pages.ml", [1024, 8], ("balanced",))
+SPINE = replace(ALBUM, expected=[1024, 255], arguments_at_run=("spine",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
-          "badges": BADGES}
+          "badges": BADGES, "album": ALBUM}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
              "bump": BUMP, "correct": CORRECT, "counts": COUNTS, "selected": SELECTED,
-             "reserve": RESERVE, "stock": STOCK, "badges": BADGES, "closed": CLOSED}
+             "reserve": RESERVE, "stock": STOCK, "badges": BADGES, "closed": CLOSED,
+             "album": ALBUM, "spine": SPINE}

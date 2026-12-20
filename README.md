@@ -76,8 +76,8 @@ lists the automatic properties, the exact goal completed in
 [Which files do I write?](ANTT.md#where-do-i-write-a-proof)
 Start with `.ml`. Add `.mli` for an interface and `.antt` for hand proofs.
 Mark Boolean properties with `[@@vox.check]` to ask for proofs by
-cases. For induction, take the exact goal into a companion `.antt`
-file. You can write additional theorems there too.
+cases or structural induction. Take over the exact goal in a
+companion `.antt` file or write additional theorems there.
 An [optional `.mli`](GUIDE.md#put-a-proof-request-on-the-public-interface)
 can hide helpers and require specific checks or a named law.
 Follow [the new Guide chapter](GUIDE.md#a-module-of-your-own)
@@ -115,6 +115,7 @@ vox model examples/contracts/index.ml --goal read
 vox prove examples/contracts/index.ml
 vox prove examples/contracts/counts.ml
 vox prove examples/records/badge.ml
+vox prove examples/album/album.ml
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml
 vox prove examples/parallel/samples.ml
@@ -127,6 +128,11 @@ vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
 
 </details>
+
+[Can Vox do induction for me?](GUIDE.md#can-vox-do-induction-for-me)
+Start with [one OxCaml file](examples/album/album.ml). Prove that
+every photo album has all its tiles filled. See what it takes to
+keep the right photos on the right pages.
 
 [How can a correct proof lose all the readings?](GUIDE.md#how-can-a-correct-proof-lose-all-the-readings)
 Start with two [automatic proofs](examples/data/channel.ml) for any
@@ -189,7 +195,9 @@ to link the checked objects from a build rule. See the
 of a fresh proof, a repeat build and native execution.
 
 [Rebuild the greenhouse station](GUIDE.md#which-proofs-survive-an-edit).
-Run `vox build examples/station --json` to see which checks Vox
+Run `vox check examples/station` to see the claims and handwritten
+proofs for each target in manifest order. Run
+`vox build examples/station --json` to see which checks Vox
 reuses across an edit. A [project file](examples/station/vox.project.json)
 lists the modules you want to check and their direct dependencies.
 The build returns one directory of [linkable objects](examples/station/).

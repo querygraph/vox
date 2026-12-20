@@ -57,6 +57,8 @@ between a function and its callers with a public contract.
 from two files and check the pair each team will ship.
 [Catch a field swap](GUIDE.md#two-flags-with-the-same-type)
 and check what survives an update to an immutable record.
+[Try automatic induction on a tree](GUIDE.md#can-vox-do-induction-for-me)
+and inspect the generated proof of the recursive step.
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -2301,13 +2303,22 @@ Leave those companions out of the list.
 
 ```sh
 vox build lamp.ml --using wire.ml -j 4
-vox build . --json -j 4
+vox check . -j 4
 vox verify --project .
 ```
 
-In the JSON, look at `built` and `reused`. The project reuses
-the lamp proof from the first command. It has to check the fan
-and the sensor. The two checks can run concurrently. Each of
+Read the report under each target in manifest order. The fan
+and the lamp both use the law at `wire.antt:5`. The lamp reuses
+the proof from the first command. The fan and sensor are new
+and can run concurrently. The display program `main.ml` below
+does not appear in the manifest, so this report makes no claim
+about it.
+
+Run `vox check . --json` to see `project.built` and
+`project.reused`. Each entry in `checks` is the same report
+you would get for that file alone, with the provider named by
+the manifest. On this second run all three targets should be
+reusable. Each of
 the first two entries includes `Link.Provider.law_level`.
 The sensor includes three claims on our functions and twelve on
 the scheduler. Each entry has its own list of checked claims.
@@ -2414,7 +2425,7 @@ Would that be enough?
 Start at the repository root with
 [AnTT configured](GUIDE.md#configure-antt-once). Take a new
 directory. Every executable line in this chapter is OxCaml.
-We’ll write AnTT only when we need induction.
+We’ll compare a generated induction with one we write by hand.
 
 ```sh
 work=$(mktemp -d "${TMPDIR:-/tmp}/vox-data.XXXXXXXX")
@@ -2533,10 +2544,13 @@ val contents : 'a option list -> 'a list
 vox prove pack.ml
 ```
 
-Expect V302 at the request in `pack.mli`. The empty list works.
-A nonempty list has a head and a tail. The checker cannot
-reduce `full` to true for an unknown head and an arbitrary tail.
-The next step is to reason about the smaller list.
+Expect both kernels to accept `Code.check_full`. Look at
+`vox model pack.ml`. There are three cases. The list can be
+empty, start with `None` or start with `Some x`. Each nonempty
+case uses the same theorem for the tail. We’ll see how Vox
+[chooses an induction](GUIDE.md#can-vox-do-induction-for-me)
+on another data type later. First let’s reproduce this one
+ourselves and find out what it leaves open.
 
 ### Take the goal into AnTT
 
@@ -3879,6 +3893,217 @@ resident memory down to 51.9 MiB from 72.9 MiB.
 
 Vox checked the badge functions. The benchmark supplies
 the parallel loop. The executable uses neither proof assistant.
+
+## Can Vox do induction for me?
+
+You have a photo album whose pages can contain other pages.
+A missing photo should be filled with a default. Every album
+that finishes printing must be complete. Can we prove this
+for all possible layouts in an ordinary OxCaml file?
+
+### Start with one file
+
+With [AnTT configured](GUIDE.md#configure-antt-once), make a
+directory for this chapter.
+
+```sh
+work=$(mktemp -d "${TMPDIR:-/tmp}/vox-album.XXXXXXXX")
+cd "$work"
+```
+
+Write `album.ml`. A page is either a single tile or an ordered
+pair of pages. For an album in progress, the tile holds an
+optional value. The value itself can be anything.
+
+```ocaml
+type 'a page = Tile of 'a | Spread of 'a page * 'a page
+
+let rec fill fallback = function
+  | Tile None -> Tile (Some fallback)
+  | Tile (Some x) -> Tile (Some x)
+  | Spread (l, r) -> Spread (fill fallback l, fill fallback r)
+
+let rec complete = function
+  | Tile None -> false
+  | Tile (Some _) -> true
+  | Spread (l, r) -> complete l && complete r
+
+let filled fallback page = complete (fill fallback page)
+[@@vox.check]
+
+let rec render fallback = function
+  | Tile None -> Tile fallback
+  | Tile (Some x) -> Tile x
+  | Spread (l, r) -> Spread (render fallback l, render fallback r)
+```
+
+Read the two traversals separately. The printer fills holes
+with `fill`. The inspector checks for gaps with `complete`.
+They come together in `filled`. We wrote this property and
+asked Vox to prove it. There is no interface or companion yet.
+
+```sh
+vox model album.ml
+vox prove album.ml --out automatic --cases 3
+vox verify --module album.ml automatic
+```
+
+### Why are three cases enough?
+
+Read the equations for `check_filled` in `automatic/Code.antt`.
+They cover the entire type.
+
+| Case | Reason |
+| --- | --- |
+| A tile with no photo | Filling it inserts the fallback. |
+| A tile with a photo | The photo stays in place. |
+| A spread | Filling the left and right pages gives two complete pages. |
+
+The last row is the induction step. Vox supplies two
+recursive calls to AnTT's `simp`, one for each immediate
+child. The fallback stays the same. AnTT checks that those
+calls are on smaller pages, that every shape is covered and
+that the two facts together give the required result. We get
+a theorem for every finite page and all possible photo types.
+
+Here the first argument is the fallback. The second drives
+the induction. Vox follows the calls in `filled` to see which
+argument the program recurses on. For a list the corresponding
+smaller value is its tail. This is how Vox can now handle the
+[missing readings](GUIDE.md#how-can-a-correct-proof-lose-all-the-readings)
+without our hand proof of `full`.
+
+Try `vox prove album.ml --out small --cases 2`. The budget
+limits the number of proof cases. It never limits the size of
+an album in the theorem. You can still use
+`vox model album.ml --goal filled --cases 0` to start
+`proof_filled` by hand.
+
+### Skip a page
+
+Save the working file with `cp album.ml album.saved`. Change
+the last case of `fill` to return the original right page.
+
+```ocaml
+  | Spread (l, r) -> Spread (fill fallback l, r)
+```
+
+```sh
+vox prove album.ml --out skipped
+vox diagnose album.ml --run
+```
+
+The first command reports V302 on the spread. The second
+gives a failing native call. A spread with two empty tiles
+suffices. The inspector can still see the empty one on the
+right. Only run native examples on code you trust.
+
+### Print the wrong album
+
+Replace that same line again. This time fill both pages
+and reverse them.
+
+```ocaml
+  | Spread (l, r) -> Spread (fill fallback r, fill fallback l)
+```
+
+Run `vox prove album.ml --out swapped`. **The proof passes.**
+Each page is complete. The statement never asked whether the
+order was correct.
+
+Write `album.mli`. We can require a second property as a
+condition of using this interface.
+
+```ocaml
+type 'a page = Tile of 'a | Spread of 'a page * 'a page
+
+val fill : 'a -> 'a option page -> 'a option page [@@vox.law]
+val complete : 'a option page -> bool
+val filled : 'a -> 'a option page -> bool [@@vox.check]
+val render : 'a -> 'a option page -> 'a page
+```
+
+Try `vox prove album.ml`. It should report a missing `law_fill`.
+
+The function `render` describes the intended printout directly.
+It removes the option layer and chooses the default in a single
+step. Rendering a filled page should give precisely the same tree
+as rendering its input with the same fallback. Write `album.antt`.
+
+```antt
+from Code use page, Tile, Spread, fill, render
+from std.Option use Option, none, some
+from std.Path use ◌≡◌, refl, ap₂
+
+mod _ {A : Type 0} where
+  law_fill : (d : A) (p : page (Option A)) →
+    render d (fill d p) ≡ render d p
+  law_fill d (Tile none) = refl
+  law_fill d (Tile (some x)) = refl
+  law_fill d (Spread l r) =
+    ap₂ Spread (law_fill d l) (law_fill d r)
+```
+
+The first two clauses hold by computation. In the third clause
+we use `ap₂`. Given a function of two arguments, equal inputs
+on the left and equal inputs on the right give equal outputs.
+Here the function is the `Spread` constructor.
+
+Run `vox prove album.ml` again. Now AnTT rejects the proof
+because we put the right page on the left. Restore the original.
+
+```sh
+cp album.saved album.ml
+vox prove album.ml --out checked
+vox verify --module album.ml checked
+```
+
+Read the two claims in the output. Vox supplied the proof of
+`Code.check_filled`. We supplied the statement and proof of
+`law_fill`. Both refer to the same implementation of `fill`.
+
+### See the printout
+
+Save this program in `main.ml`.
+
+```ocaml
+open Album
+
+let rec show = function
+  | Tile name -> name
+  | Spread (l, r) -> "(" ^ show l ^ ", " ^ show r ^ ")"
+
+let () =
+  let album =
+    Spread (Tile (Some "oak"), Spread (Tile None, Tile (Some "pine"))) in
+  let with_photos = fill "sky" album in
+  Printf.printf "complete %b -> %b\n" (complete album) (complete with_photos);
+  print_endline (show (render "unused" with_photos))
+```
+
+```sh
+dir=$(vox build album.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/album.cmx" main.ml -o album &&
+./album
+```
+
+```text
+complete false -> true
+(oak, (sky, pine))
+```
+
+The placeholder “unused” is deliberately different. If filling
+worked, the renderer never needs it.
+
+The [installed test](examples/album/check.py) uses two defaults
+on every layout of up to six tiles holding a Boolean or a gap.
+It also checks a deeply nested album, byte equality with direct
+compilation and the two mistakes above. Run it from the checkout.
+
+```sh
+cd -
+make vox-album JOBS=4
+```
 
 ## Ten squares
 

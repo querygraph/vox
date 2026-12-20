@@ -1,7 +1,6 @@
 """Start with an installed Vox, two ordinary modules and a blank directory."""
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 import tempfile
 
@@ -19,23 +18,10 @@ def source(name):
 
 
 def native(project, directory):
-    direct = project.root / "ordinary"
-    direct.mkdir()
-    for file in ("channel.ml", "pack.mli", "pack.ml"):
-        shutil.copyfile(project.root / file, direct / file)
-        subprocess.run(["ocamlopt.opt", "-O3", "-bin-annot", "-c", file], cwd=direct, check=True)
-    for unit in ("channel", "pack"):
-        for ext in (".o", ".cmx", ".cmi"):
-            if (direct / (unit + ext)).read_bytes() != (directory / (unit + ext)).read_bytes():
-                raise ValueError(f"direct compilation differs in {unit}{ext}")
-    for name, expected in [("main", "full true, values oak, oak\n"),
-                           ("native", "all 9841 short lists and two extra cases passed\n")]:
-        subprocess.run(["ocamlopt.opt", "-O3", "-args0", directory / "link.args0",
-                        name + ".ml", "-o", name], cwd=project.root, check=True)
-        reply = subprocess.check_output(["./" + name], cwd=project.root, text=True, timeout=30)
-        if reply != expected:
-            raise ValueError(reply)
-        print(reply.strip(), flush=True)
+    project.run_plain(directory, ["channel", "pack"], [
+        ("main", "full true, values oak, oak\n"),
+        ("native", "all 9841 short lists and two extra cases passed\n"),
+    ], project=True)
 
 
 def counterexample(project, file, change, call):
@@ -67,9 +53,11 @@ let spine = function [] -> true | _ :: _ -> true [@@vox.check]
 def induction(project):
     plain = source("pack.mli").replace(" [@@vox.law]", "")
     project.write("pack.mli", plain)
-    issue = project.reject("pack", "automatic", "V302")
-    if (issue["path"] != "pack.mli" or issue["function"] != "full" or "∷" not in issue["goal"]):
-        raise ValueError("expected the unsolved list case at the public property")
+    project.prove("pack", "automatic", ["Code.check_full"])
+    code = (project.root / "automatic/Code.antt").read_text()
+    if code.count(" = Prim.simp ") != 2:
+        raise ValueError("expected induction with both optional heads")
+    project.reject("pack", "short", "V402", "--cases", "2")
     goal = project.vox("model", "pack.ml", "--goal", "full", "--cases", "0")
     if (goal["proof"] or goal["function"] != "full" or "List (Option A₀)" not in goal["goal"]
             or goal["template"] != "proof_full : Code.Goal_full\nproof_full A₀ p₀ = ?\n"):

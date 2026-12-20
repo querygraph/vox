@@ -92,18 +92,38 @@ class Project:
         self.edits(source, folder, files)
         print(f"Offline verification rejected all {len(files)} source and evidence edits.", flush=True)
 
+    def compare_objects(self, checked, units):
+        with tempfile.TemporaryDirectory(dir=self.root) as tmp:
+            fresh = Path(tmp)
+            for unit in units:
+                for suffix in (".mli", ".ml"):
+                    name = unit + suffix
+                    if suffix == ".mli" and not (self.root / name).exists():
+                        continue
+                    shutil.copyfile(self.root / name, fresh / name)
+                    subprocess.run(["ocamlopt.opt", "-O3", "-bin-annot", "-c", name], cwd=fresh, check=True)
+                for suffix in (".cmi", ".cmx", ".o"):
+                    if digest(fresh / (unit + suffix)) != digest(checked / (unit + suffix)):
+                        raise ValueError(f"native mismatch in {unit}{suffix}")
+
+    def run_plain(self, checked, units, expected, *, project=False):
+        """Link ordinary OxCaml clients outside the proof, with no runtime library."""
+        self.compare_objects(checked, units)
+        if project:
+            args = ["-args0", checked / "link.args0"]
+        else:
+            args = ["-I", checked, *(checked / (unit + ".cmx") for unit in units)]
+        for name, output in expected:
+            subprocess.run(["ocamlopt.opt", "-O3", *args, name + ".ml", "-o", name],
+                           cwd=self.root, check=True)
+            answer = subprocess.check_output(["./" + name], cwd=self.root, text=True, timeout=30)
+            if answer != output:
+                raise ValueError(f"wrong output for {name}: {answer}")
+            print(answer.strip(), flush=True)
+
     def run_native(self, folder, units, expected):
         checked = self.root / folder
-        fresh = self.root / (folder + "-ordinary")
-        fresh.mkdir()
-        for unit in units:
-            for suffix in (".mli", ".ml"):
-                name = unit + suffix
-                shutil.copyfile(self.root / name, fresh / name)
-                subprocess.run(["ocamlopt.opt", "-O3", "-bin-annot", "-c", name], cwd=fresh, check=True)
-            for suffix in (".cmi", ".cmx", ".o"):
-                if digest(fresh / (unit + suffix)) != digest(checked / (unit + suffix)):
-                    raise ValueError(f"native mismatch in {unit}{suffix}")
+        self.compare_objects(checked, units)
         subprocess.run(["ocamlfind", "ocamlopt", "-O3", "-package", "aurox", "-linkpkg",
                         "-I", checked, *(checked / (unit + ".cmx") for unit in units),
                         "main.ml", "-o", "run"], cwd=self.root, check=True)

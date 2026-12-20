@@ -20,8 +20,32 @@ CLAIMS = {"fan.ml": ["Link.Provider.law_level", "Link.check_cooling"],
 MANIFEST = "vox.project.json"
 
 
+def check(project, expected):
+    report = project.vox("check", ".", "-j", project.jobs)
+    if report["format"] != "vox-project-check-1" or not report["proof"]:
+        raise ValueError("expected a checked project")
+    result = report["project"]
+    for file, item in zip(TARGETS, report["checks"], strict=True):
+        units = item["files"]
+        if (units[-1]["file"] != file or item["reused"] != (file not in expected)
+                or item["key"] != result["modules"][file]["key"]
+                or item["evidence"]["claims"] != CLAIMS[file]):
+            raise ValueError("inconsistent report for " + file)
+        if file in SHARED:
+            provider, _ = units
+            law, = provider["functions"][0]["claims"]
+            if law["file"] != "wire.antt" or law["origin"] != "companion":
+                raise ValueError("missing the source of the shared law")
+    print("Checked all three targets and both uses of wire.antt.", flush=True)
+    return verified(project, result, expected)
+
+
 def build(project, expected, *options):
     result = project.vox("build", ".", "-j", project.jobs, *options)
+    return verified(project, result, expected)
+
+
+def verified(project, result, expected):
     reused = [unit for unit in TARGETS if unit not in expected]
     if (result.pop("built") != expected or result.pop("reused") != reused
             or result["format"] != "vox-project-1" or result["link"] != LINK
@@ -84,6 +108,7 @@ def edits(project, baseline):
     print("A clean project reproduced the incremental project.", flush=True)
 
     project.write("wire.ml", "let level x = x && false\n")
+    reject(project, "V302", "check", ".", "-j", project.jobs)
     reject(project, "V302", "build", ".", "-j", project.jobs)
     project.write("wire.ml", "let level (bit : bool) = bit\n")
     if project.vox("verify", "--project", ".") != straight:
@@ -106,6 +131,7 @@ def damaged(project, report):
             reject(project, "V301", "verify", "--project", ".")
             if file.name in ("wire.cmx", "link.args0", "Code.antt"):
                 reject(project, "V301", "build", ".", "-j", project.jobs)
+                reject(project, "V301", "check", ".", "-j", project.jobs)
         finally:
             file.write_bytes(data)
     extra = directory / "unused.cmi"
@@ -131,7 +157,11 @@ def run(project):
             shutil.copyfile(source, project.root / source.name)
     shutil.copyfile(HERE / "tests/native.ml", project.root / "native.ml")
     original = project.vox("build", "lamp.ml", "--using", "wire.ml", "-j", project.jobs)
-    baseline = build(project, ["fan.ml", "sensor.ml"])
+    baseline = check(project, ["fan.ml", "sensor.ml"])
+    if check(project, []) != baseline:
+        raise ValueError("project report changed on reuse")
+    reject(project, "V301", "check", ".", "--using", "wire.ml")
+    reject(project, "V301", "check", ".", "--timeout", "1")
     if original["reused"] or original["key"] != baseline["modules"]["lamp.ml"]["key"]:
         raise ValueError("expected reuse across file and directory commands")
     if build(project, [], "-j", "1") != baseline:

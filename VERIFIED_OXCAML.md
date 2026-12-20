@@ -1866,21 +1866,21 @@ Choose a default photo for each empty tile. Prove that every
 tile is filled. Then ask whether the algorithm also respected
 the layout and the choice of photos.
 
-- [ ] **Read the recursive argument.** Use the typed application
+- [x] **Read the recursive argument.** Use the typed application
   to specialize each polymorphic helper. Follow the argument
   that drives recursion through calls and local bindings. A
   second list argument can have a different element type.
-- [ ] **Generate induction.** For one recursive input, split
+- [x] **Generate induction.** For one recursive input, split
   direct constructors and open the nonrecursive fields one
   level. Apply the same theorem to each immediate child and
   let AnTT check the recursive proof. Count before expanding.
-- [ ] **Keep authors in control.** Keep the exact goal available
+- [x] **Keep authors in control.** Keep the exact goal available
   with a zero case budget. Accept a hand proof in its place.
   Recheck the readings list automatically and by hand. Require
   an additional law on the public interface when requested.
   Show the proof source for each function in a whole
   project with `vox check .`.
-- [ ] **Distinguish two defects.** Report the incomplete branch
+- [x] **Distinguish two defects.** Report the incomplete branch
   and reproduce a compiled counterexample for a skipped page.
   Keep the proof of completeness for a reversed layout. Reject
   that change when the order law is present.

@@ -312,7 +312,7 @@ requires an authored relation.
 
 [The predicate](vox/lower.py) binds all type parameters and inputs,
 applies the actual function and requires equality with true. Try
-reflexivity in each case and have both kernels check coverage.
+reflexivity or structural induction. Both kernels check coverage.
 Alternatively, use the same predicate with explicit type parameters
 in an exported `Code.Goal_f`. The user's `proof_f` must have that
 exact type in the checked object. Even an extra premise of the
@@ -412,6 +412,44 @@ and check the reported failure locations. They also exercise two
 operations out of a larger signature with no handwritten law.
 The native driver that enumerates routes is outside the proof.
 
+### Induction over one input
+
+The [argument matcher](vox/type_instance.py) reads the types
+of every argument and the result. Require one consistent
+assignment to the type variables. Supply those arguments to
+the generated polymorphic functions. For example, an anonymous
+pair at a generic call now has an expected product type before
+the elaborator inspects the pair. The machine fragment retains
+its restriction to scalar substitutions.
+
+The [case planner](vox/data_shapes.py) knows which argument
+a recursive definition matches. Propagate that information
+through calls to earlier functions and through local bindings.
+Try induction on the first such input with a directly recursive
+constructor. A candidate direct child must have the same type
+constructor and the same parameter variables in the same order.
+Keep the other inputs fixed.
+
+Open each constructor of that family, then open the outer
+constructor of each nonrecursive field. Count the alternatives
+for each field, multiply within a constructor and sum across
+constructors. Charge these cases and the other inputs before
+forming their products. Arbitrary payloads and recursive
+children remain variables. A list of options takes three cases.
+A [page of optional tiles](examples/album/) also takes three.
+
+Use reflexivity for base cases. In a step, offer the same
+theorem on each immediate child to AnTT's `simp`. The induction
+strategy can miss a proof. Both kernels check the resulting
+term and the recursion. They see the same property as before.
+A refused proof points back to the requested Boolean property.
+The [manual path](examples/data/pack.antt) keeps its exact
+generated statement and needs no automatic case budget.
+Properties with changing accumulators or a need for
+simultaneous induction may need a stronger lemma. The
+parametric proof of a linked provider still has its own
+interface rules.
+
 ### Immutable records
 
 The [data reader](vox/pure_types.ml) records the nominal type,
@@ -452,6 +490,13 @@ for source order and visibility and the saved companion for
 the lines of authored proofs. It checks their identities
 against the evidence before displaying them. An unknown target
 or a changed capture fails the command.
+
+`vox check DIR` consumes the entries of the same
+[project build](vox/project_build.py) that publishes the link
+directory. Report each target in manifest order. Include a
+shared provider in each proof context. A matching native object
+can be linked once even when separate proofs depend on it. No
+report of success escapes a failed project build.
 
 Private definitions and functions without their own claims
 remain visible. A helper can contribute to a proof about

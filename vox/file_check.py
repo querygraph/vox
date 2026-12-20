@@ -5,6 +5,7 @@ from pathlib import Path
 import capture
 import module_api
 import module_cache
+import project_build
 import user_program
 
 
@@ -73,10 +74,22 @@ def files(file, provider, evidence):
     return units
 
 
-def check(file, provider, root, cases, jobs):
-    evidence, fresh, key = module_cache.checked(file, provider, root, cases, jobs)
+def entry(file, provider, evidence, fresh, key):
     return dict(format="vox-file-check-1", proof=True, reused=not fresh, key=key,
                 files=files(file, provider, evidence), evidence=evidence)
+
+
+def check(file, provider, root, cases, jobs):
+    return entry(file, provider, *module_cache.checked(file, provider, root, cases, jobs))
+
+
+def project(folder, cases, jobs):
+    """Report each provider in the proof context of the client that used it."""
+    result, entries = project_build.checked(folder, None, cases, jobs)
+    fresh = set(result["built"])
+    checks = [entry(p.file, p.provider, proof, p.file.name in fresh, capture.identity(key))
+              for p, key, proof in entries]
+    return dict(format="vox-project-check-1", proof=True, project=result, checks=checks)
 
 
 def describe(item):

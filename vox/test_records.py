@@ -28,7 +28,7 @@ class Records(Capture):
         self.assertEqual([p["op"] for p in left["params"][0]["args"]], ["any", "bind", "any"])
         code = lower.render(self.file.name, rows, 4).decode()
         self.assertIn("Make_item : A₀ → Bool → Bool → (item A₀)", code)
-        self.assertIn("make x₀ x₁ x₂ = (Make_item x₀ x₁ x₂)", code)
+        self.assertIn("make {A₀ = A₀} x₀ x₁ x₂ = (Make_item x₀ x₁ x₂)", code)
         self.assertIn("check_verify (Make_item v₀x₀ true false)", code)
         self.assertEqual(code.count(" = refl"), 4)
         self.assertIn("item A₀", lower.goal(verify)["goal"])

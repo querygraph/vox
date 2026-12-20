@@ -2,7 +2,6 @@
 import json
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 import tempfile
 
@@ -111,33 +110,15 @@ def break_program(project):
 
 
 def link(project):
-    command = ["ocamlopt.opt", "-O3"]
-    root = project.root
-    direct = root / "direct"
-    direct.mkdir()
-    for suffix in (".mli", ".ml"):
-        name = "badge" + suffix
-        shutil.copyfile(root / name, direct / name)
-        subprocess.run([*command, "-bin-annot", "-c", name], cwd=direct, check=True)
     first = project.vox("build", "badge.ml", "-j", project.jobs)
     second = project.vox("build", "badge.ml", "-j", "1")
     checked = Path(first["directory"])
     if first["reused"] or not second["reused"] or second["directory"] != str(checked):
         raise ValueError("inconsistent build selection")
-    for suffix in (".o", ".cmi", ".cmx"):
-        name = "badge" + suffix
-        if (direct / name).read_bytes() != (checked / name).read_bytes():
-            raise ValueError("different direct object " + name)
-    for client, expected in [
+    project.run_plain(checked, ["badge"], [
         ("main", "before true false, after false\nAlice, Bob, Alice\nnew owner 42\n"),
         ("native", "12 badges and 22621 lists passed\n"),
-    ]:
-        subprocess.run([*command, "-I", checked, checked / "badge.cmx", client + ".ml", "-o", client],
-                       cwd=root, check=True)
-        answer = subprocess.check_output(["./" + client], cwd=root, text=True, timeout=30)
-        if answer != expected:
-            raise ValueError("unexpected output " + answer)
-        print(answer.strip(), flush=True)
+    ])
 
 
 if __name__ == "__main__":

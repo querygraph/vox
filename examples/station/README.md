@@ -14,6 +14,7 @@ make vox-station JOBS=4
 
 ```sh
 cd examples/station
+vox check . -j 4
 dir=$(vox build . -j 4) &&
 vox verify --project . "$dir" &&
 ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o station &&
@@ -22,6 +23,11 @@ ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o station &&
 
 Expect `hot true, fan true, lamp true`.
 The [manifest](vox.project.json) lists three checked roots.
+Look under both `fan.ml` and `lamp.ml` for the same proof
+in `wire.antt`. The sensor has its own properties and
+scheduler claims. `main.ml` is an ordinary caller outside
+the proof. Checking, building and verifying all use the same
+local results.
 
 | Target | Reads | What it proves |
 | --- | --- | --- |

@@ -7,8 +7,10 @@ import re
 from textwrap import indent
 
 import data_records
+from data_shapes import CONSTRUCTORS, Shapes, Step, app, constructor, indexed, product
 import derive
 import machine_types
+import type_instance
 from diagnostics import Issue
 
 IMPORTS = {
@@ -35,34 +37,11 @@ def prelude(body):
 
 
 TYPES = {"bool": "Bool", "list": "List", "option": "Option"}
-CONSTRUCTORS = {"[]": "[]", "::": "◌∷◌", "Some": "some", "None": "none",
-                "false": "false", "true": "true"}
 PRIMITIVES = {"not": "not", "&&": "◌&&◌", "||": "◌||◌"}
 RESERVED = {*TYPES, *TYPES.values(), *CONSTRUCTORS, *CONSTRUCTORS.values(),
             "int", "iarray", "cond", "not", "yes", "no", "refl", "Prim", "Type",
             "pub", "abbrev", "data", "mod", "where", "elim", "use", "from",
             "mutual", "record", "axiom", "infix", "prefix", "postfix", "open"}
-
-
-def indexed(letter, i):
-    # These binders cannot collide with any admitted source name.
-    return letter + str(i).translate(str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉"))
-
-
-def app(head, args):
-    return "(" + " ".join([head, *args]) + ")" if args else head
-
-
-def product(args):
-    return "(" + ", ".join(args) + ")"
-
-
-def constructor(node, args):
-    name = node["name"]
-    if name == "::":
-        x, xs = args
-        return f"({x} ∷ {xs})"
-    return app(CONSTRUCTORS.get(name, name), args)
 
 
 def render_type(ty, namespace=""):
@@ -126,7 +105,8 @@ def equations(d, error):
 
 
 class Clause:
-    def __init__(self, name, position, error, comparisons, imports):
+    def __init__(self, name, position, error, comparisons, imports, functions):
+        self.functions = functions
         self.imports = imports
         self.name = name
         self.position = position
@@ -202,7 +182,11 @@ class Clause:
                 arg = e["args"][self.position]
                 if arg.get("slot") not in self.smaller:
                     self.error(arg, "recursive call must use a strict part of the matched argument")
-            return app(e["name"], args)
+            fn = self.functions[e["name"]]
+            values = type_instance.arguments(fn, [a["type"] for a in e["args"]], e["type"])
+            if values is None:
+                self.error(e, "call does not match the full type of its function")
+            return app(specialize(e["name"], map(render_type, values)), args)
         if op == "construct":
             return constructor(e, args)
         if op == "tuple":
@@ -226,7 +210,8 @@ class Clause:
         result = self.expression(body, scope)
         if original is not None and original["slot"] in self.used:
             result = f"(let {alias} = {patterns[self.position]} in {result})"
-        return " ".join([self.name, *patterns, "=", result])
+        head = specialize(self.name, parameters(self.functions[self.name]))
+        return " ".join([head, *patterns, "=", result])
 
 
 def arrow(d):
@@ -234,7 +219,7 @@ def arrow(d):
     return " → ".join([*implicit, *map(render_type, d["inputs"]), render_type(d["output"])])
 
 
-def function(d, error, comparisons, imports):
+def function(d, error, comparisons, imports, functions):
     name = d["name"]
     signature = arrow(d)
     access = "pub " if d.get("public", True) else ""
@@ -242,7 +227,8 @@ def function(d, error, comparisons, imports):
     for params, body, position, original in equations(d, error):
         if [p["type"] for p in params] != d["inputs"] or body["type"] != d["output"]:
             error(body, "clause disagrees with its signature")
-        yield Clause(name, position, error, comparisons, imports).render(params, body, original)
+        clause = Clause(name, position, error, comparisons, imports, functions)
+        yield clause.render(params, body, original)
 
 
 def specialize(name, types):
@@ -278,31 +264,18 @@ def proof(d, rows):
     name = "check_" + d["name"]
     yield f"pub {name} : {predicate(d, explicit=False)}"
     for row in rows:
-        yield f"{name} {' '.join(row)} = refl"
-
-
-def split(declarations, domains):
-    """Expose an outer shape, keeping recursive tails and opaque fields arbitrary."""
-    families = derive.families(declarations)
-    records = {d["name"]: d for d in declarations if "labels" in d}
-
-    def cases(index, ty):
-        def variables(n):
-            return [indexed("v", index) + indexed("x", i) for i in range(n)]
-
-        if ty[0] == "param":
-            return 1, variables(1)
-        if ty[0] == "tuple":
-            return 1, [product(variables(len(ty) - 1))]
-        if ty[0] == "data" and ty[1] in records:
-            record = records[ty[1]]
-            names = variables(len(record["labels"]))
-            return data_records.cases(record, ty[2:], names, domains, constructor)
-        if ty[0] == "data" and ty[1] in families:
-            rows = [constructor({"name": tag}, variables(len(fields))) for tag, fields in families[ty[1]]]
-            return len(rows), rows
-        return 0, []
-    return cases
+        args = list(row)
+        head, rhs = name, "refl"
+        for i, value in enumerate(row):
+            if isinstance(value, Step):
+                args[i] = value.pattern
+                if value.children:
+                    head = specialize(name, parameters(d))
+                    calls = [app(head, [*args[:i], child, *args[i+1:]]) for child in value.children]
+                    rules = calls[0] if len(calls) == 1 else product(calls)
+                    rhs = "Prim.simp " + rules
+                break
+        yield f"{head} {' '.join(args)} = {rhs}"
 
 
 def declare(d, seen, error):
@@ -327,6 +300,7 @@ def render(file, declarations, budget=4096, *, imports=(), manual=(), symbolic=T
     compared = set()
     arguments = {d["name"]: indexed("op", i) for i, d in enumerate(imports)}
     types = []
+    functions = {}
     for d in declarations:
         declare(d, seen, error)
         if d["kind"] == "data":
@@ -336,7 +310,8 @@ def render(file, declarations, budget=4096, *, imports=(), manual=(), symbolic=T
                 continue
         elif d["kind"] == "function":
             needed = set()
-            part = "\n".join(function(d, error, needed, arguments))
+            functions[d["name"]] = d
+            part = "\n".join(function(d, error, needed, arguments, functions))
             for family in sorted(needed - compared):
                 parts.append("\n".join(derive.compare(family, domains[family])))
             compared.update(needed)
@@ -351,7 +326,7 @@ def render(file, declarations, budget=4096, *, imports=(), manual=(), symbolic=T
         block = indent("\n\n".join(parts), "  ")
         parts = [*types, f"mod _ {params} where\n{block}"]
     else:
-        shapes = split(declarations, domains) if symbolic else None
+        shapes = Shapes(declarations, domains) if symbolic else None
         for d, rows in derive.proofs(file, declarations, budget, split=shapes, manual=manual):
             parts.append(goal(d)["goal"] if rows is None else "\n".join(proof(d, rows)))
     body = "\n\n".join(parts)

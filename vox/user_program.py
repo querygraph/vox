@@ -117,9 +117,13 @@ def audit(targets, statements):
 
 
 def case_issues(implementation, row, reason, properties, *, standalone=False):
+    if reason.startswith("note:"):
+        return
+    head = row.partition(" = Prim.simp ")[0]
     for d in properties:
-        if row.startswith(f"check_{d['name']} ") and row.endswith(" = refl"):
-            goal = row.removeprefix("check_").removesuffix(" = refl")
+        if row.startswith(f"check_{d['name']} ") and (row.endswith(" = refl") or row != head):
+            goal = re.sub(r" \{A[₀-₉]+ = A[₀-₉]+\}", "",
+                          head.removeprefix("check_").removesuffix(" = refl"))
             hint = f" Run vox model {implementation} --goal {d['name']} for the full goal." if standalone else ""
             yield diagnostics.Issue(
                 d.get("check_file", implementation), d["check"], "V302", "proof",
