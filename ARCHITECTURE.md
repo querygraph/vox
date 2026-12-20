@@ -741,7 +741,7 @@ against replacement by a party that can also rewrite the records.
 It assumes a stable machine, operating system, tool installation,
 dynamic libraries and search paths for the duration of a command.
 A caller must link the returned files before any further edits.
-The cache is at project granularity. Changing one provider currently
+The cache key covers a file or a pair. Changing one provider
 rechecks the parametric theorem even when its text is identical.
 
 [Measure the build and the application separately](benchmarks/programs/INTERFACES.md).
@@ -752,6 +752,58 @@ checked object files before linking them. The route and tree
 experiments share one [batch runner](benchmarks/programs/runner.ml).
 Include the worker pool in the allocation profile. Time the
 warmed loop separately.
+
+### Several checked roots
+
+A [manifest](vox/project_manifest.py) contains one ordered
+`modules` list. An entry selects a file or a file with a single
+provider. Restrict entries to ordinary filenames in the project
+directory. Reject repeated JSON keys, ambiguous case, duplicate
+targets and transitive provider dependencies. Look up the same
+optional interfaces and proofs as for a direct file command.
+The project owns no compiler or prover flags.
+
+[Take a snapshot](vox/project_build.py) of all selected sources,
+including the shared provider in each of its clients. Fingerprint
+the current tools once for the lookup. The key for one target is
+exactly its single-file key. Give the available jobs to targets
+that need new proofs, splitting the Dune and AnTT budgets between
+them. Queue work beyond the requested concurrency. Replaying one
+changed client can use every requested job. Fresh entries recheck
+their tools before publication. A hit still audits the inputs,
+generated terms, object bytes and claims. Keep the reporting order
+independent of completion order.
+
+[Assemble](vox/project_store.py) just the linkable objects, the
+argument file and the project record. Determine the link order
+from the manifest, with a provider or scheduler before the first
+client that uses it. Require identical interface, optimizer
+metadata and object bytes for each shared unit. Copy the bytes
+after checking them against the audited records. Reconstruct the
+NUL-terminated arguments from the actual directory and the
+verified order. Use absolute names. An ordinary `ocamlopt.opt`
+can consume the file with `-args0` even if a directory contains
+spaces. The launcher itself is a native test, outside the proof.
+
+The digest of the project record selects an immutable result under
+`projects/`. Check the result even if another process won the
+rename. Check the manifest and input digests again before replacing
+the selection for this project. A failed attempt can leave valid
+individual module results for the next build. It cannot select an
+incomplete program. The same trusted local store assumptions apply.
+Use a fresh store to replay everything.
+
+Offline verification starts from this record and reconstructs
+every target from the current source, driver and policy and the
+recorded tool identity. Require the same toolchain throughout,
+check the original module evidence and reassemble the expected
+record. Compare the complete set of files, arguments and object
+digests. The [editor](vox/lsp.py) uses the last local selection
+only for stale source hints. An in-memory edit to a provider,
+signature or companion rechecks its open clients, including the
+client's own unsaved buffers. Keep unsupported operations, typing
+errors, concrete failures and open goals ahead of a stale warning.
+Neither a hint nor the absence of a hint proves anything.
 
 ### An independent user law
 

@@ -24,8 +24,8 @@ def objects(name, explicit):
     return [Path(name).with_suffix(ext).name for ext in extensions]
 
 
-def reader(root):
-    capture.build_targets(root, [READER], quiet=True)
+def reader(root, jobs=None):
+    capture.build_targets(root, [READER], quiet=True, jobs=jobs)
     return root / "_build/default" / READER
 
 
@@ -52,10 +52,11 @@ def compiler_info(compiler):
 
 
 class Build:
-    def __init__(self, root, *, inspector=None):
+    def __init__(self, root, *, inspector=None, jobs=None):
+        self.jobs = jobs
         self.root = root
         self.inputs = inspector.inputs if inspector else None
-        self.reader = inspector.tool if inspector else reader(root)
+        self.reader = inspector.tool if inspector else reader(root, jobs)
         self.work = root / "client"
         self.work.mkdir()
         self.compiler = native()
@@ -82,7 +83,7 @@ class Build:
                 and not self.resolved):
             # Only a request to make the dependency available. A typed
             # call must still resolve to the actual signature UID below.
-            runtime, objects = parallel_runtime.build(self.root, self.inputs, self.reader)
+            runtime, objects = parallel_runtime.build(self.root, self.inputs, self.reader, self.jobs)
             if file.stem.lower() in {s.lower() for s in parallel_runtime.STEMS}:
                 raise ValueError("choose a unit name distinct from Aurox and its scheduler")
             for name, binary in objects.items():

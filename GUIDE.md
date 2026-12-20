@@ -45,6 +45,8 @@ and see which parts of the proof you can keep.
 complete it yourself in AnTT.
 [Catch a guard that overflows](GUIDE.md#how-far-does-a-window-reach)
 and compare two ways to handle a signed limit.
+[Rebuild a greenhouse controller](GUIDE.md#which-proofs-survive-an-edit)
+and see which checks you can reuse after an edit.
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -2135,6 +2137,235 @@ the signed adjustments took under four milliseconds by median on
 each system. Starting and joining fresh parallel workers for this
 batch took over eleven milliseconds even in the fastest parallel
 configuration on each system. For these small jobs use one domain.
+
+## Which proofs survive an edit?
+
+There’s a temperature sensor in the greenhouse. One controller
+turns the fan on and another lights a warning lamp. Both send
+their commands through a wire that carries a low voltage for
+“on”. If we switch to a board that uses a high voltage for “on”,
+which proofs should we have to do again?
+
+Start at the development checkout with Vox on your path and
+[AnTT configured](GUIDE.md#configure-antt-once). Use the files
+in [the station](examples/station/) or follow along from scratch.
+
+```sh
+project=$(mktemp -d "${TMPDIR:-/tmp}/vox-station.XXXXXXXX")
+cd "$project"
+```
+
+### A shared dependency
+
+Write `wire.ml`. We use the same operation to encode a command
+and to decode the signal at the other end of the wire.
+
+```ocaml
+let level bit = not bit
+```
+
+In `wire.mli`, require a law about that operation.
+
+```ocaml
+val level : bool -> bool [@@vox.law]
+```
+
+The law in `wire.antt` allows either polarity. A round trip
+must recover the original bit.
+
+```antt
+from Code use level
+from std.Bool use Bool, true, false
+from std.Path use ◌≡◌, refl
+
+pub law_level : (b : Bool) → level (level b) ≡ b
+law_level true = refl
+law_level false = refl
+```
+
+Write the first client in `fan.ml`. In automatic mode the fan
+should follow the temperature decision. In override mode the
+fan should always be on.
+
+```ocaml
+type mode = Auto | Override
+
+let drive mode hot =
+  match mode with
+  | Auto -> Wire.level hot
+  | Override -> Wire.level true
+
+let cooling mode hot =
+  let on = Wire.level (drive mode hot) in
+  match mode with
+  | Auto -> on = hot
+  | Override -> on
+[@@vox.check]
+```
+
+The second client, `lamp.ml`, lights the lamp if a sensor fails
+or the temperature is high.
+
+```ocaml
+let drive hot fault = Wire.level (hot || fault)
+
+let visible hot fault =
+  let lit = Wire.level (drive hot fault) in
+  (not fault || lit) && (not hot || lit)
+[@@vox.check]
+```
+
+Read `visible` carefully. It says the lamp must be lit on a fault
+and it must be lit when the reading is high. A lamp that is
+always on meets both conditions. If you also need it to go dark
+when everything is fine, include that in the property.
+
+### An independent calculation
+
+Write `sensor.ml`. We need to identify hot readings in a batch.
+We also want to know that every reading that reaches a higher
+threshold reaches the lower one.
+
+```ocaml
+let at_least x (threshold : int) = x >= threshold
+
+let hot readings threshold =
+  Aurox.Parallel.init ~jobs:8 ~grain:1024 (Iarray.length readings)
+    (fun i -> at_least (Iarray.get readings i) threshold)
+
+let ordered readings low high =
+  Aurox.Parallel.init ~jobs:8 ~grain:1024 (Iarray.length readings)
+    (fun i ->
+      let x = Iarray.get readings i in
+      high < low || not (at_least x high) || at_least x low)
+[@@vox.check]
+```
+
+The type on `threshold` tells OxCaml we want integer order.
+The two calls use the same function to decide what counts as
+hot. When `high < low` the property is vacuous. In the other
+case, either `x` falls short of `high` or it reaches `low`.
+The Boolean array in `ordered` makes that implication executable
+at every position.
+
+### Choose the modules to check
+
+Save this list as `vox.project.json`.
+
+```json
+{
+  "modules": [
+    {"file": "fan.ml", "using": "wire.ml"},
+    {"file": "lamp.ml", "using": "wire.ml"},
+    "sensor.ml"
+  ]
+}
+```
+
+Each entry names a complete proof we could check on its own.
+The first two correspond to `--using wire.ml`. Vox checks each
+client against the provider's public signature and connects the
+proof to the compiled provider. The last entry stands alone.
+Write each same-stem interface or proof beside its implementation.
+Leave those companions out of the list.
+
+```sh
+vox build lamp.ml --using wire.ml -j 4
+vox build . --json -j 4
+vox verify --project .
+```
+
+In the JSON, look at `built` and `reused`. The project reuses
+the lamp proof from the first command. It has to check the fan
+and the sensor. The two checks can run concurrently. Each of
+the first two entries includes `Link.Provider.law_level`.
+The sensor includes three claims on our functions and twelve on
+the scheduler. Each entry has its own list of checked claims.
+Both copies of the wire must have identical native objects to
+share one place in the link order.
+
+### Run it
+
+Write `main.ml`. We leave this small launcher outside the list.
+It chooses the input and the observation we want to print.
+
+```ocaml
+let () =
+  let readings = Iarray.of_list [18; 23; 41] in
+  let samples = Sensor.hot readings 30 in
+  let hot = Iarray.get samples 2 in
+  let fan = Wire.level (Fan.drive Fan.Auto hot) in
+  let lamp = Wire.level (Lamp.drive hot false) in
+  Printf.printf "hot %b, fan %b, lamp %b\n" hot fan lamp
+```
+
+```sh
+dir=$(vox build . -j 4)
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o station
+./station
+```
+
+```text
+hot true, fan true, lamp true
+```
+
+`vox build .` prints one directory when all checks succeed.
+It now reuses all three proofs. The `-args0` option reads a list
+of arguments separated by zero bytes. It includes the directory
+of native interfaces followed by the objects in link order. You
+can see that order in the `link` field of `project.json` in the
+same directory. The launcher and its wiring are tested by this
+run. There is no theorem for the entire executable.
+
+### Change the board
+
+Change the line in `wire.ml` to the following.
+
+```ocaml
+let level (bit : bool) = bit
+```
+
+```sh
+vox verify --project .
+```
+
+Expect exit status 1 and `V304`. The previously successful project
+uses different source. The editor can give you this warning for
+the open clients even before you save the change. Save it and
+rebuild.
+
+```sh
+vox build . --json -j 4
+dir=$(vox build . -j 4)
+vox verify --project . "$dir"
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o station
+./station
+```
+
+This time both the fan and the lamp need fresh proofs. Vox can
+reuse the sensor. The signal on the wire has changed, yet the
+bit at the other end is the same. The launcher prints the same
+three answers.
+
+Try `let level bit = bit && false`. It still has the right
+type. `vox build .` should now exit with status 1 and `V302`.
+A round trip starting from true loses its value. The last
+successful directory remains intact. Always check that a build
+succeeds before linking. In a script use `set -e` or join the
+build and the link commands with `&&`.
+
+Vox currently supports independent modules and clients of a
+single provider in one directory. A provider can serve several
+clients. It cannot itself import another checked provider in
+this format. Use [the local store](ARCHITECTURE.md#local-module-builds)
+on a machine you trust. Offline verification compares the
+saved result with the source and driver. Use a fresh store
+to replay the proofs with the installed tools.
+
+```sh
+cd -
+make vox-station JOBS=4
+```
 
 ## Ten squares
 

@@ -8,12 +8,13 @@ plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
 **[V14, Project builds](VERIFIED_OXCAML.md#v14--project-builds) · in progress.**
-Build a station with one sensor and two controllers. Change the
-wire they share. Keep the sensor proof, rebuild the controllers
-and check the native client again. A prototype reuses single-file
-results in a project and checks clients against unsaved provider
-edits. Test the installed command, the aggregate link and proof
-cost at several job counts.
+[Build a greenhouse station](GUIDE.md#which-proofs-survive-an-edit).
+Change the wire that two controllers share. Keep the sensor proof,
+rebuild the controllers and check the native client again. The
+project shares its results with single-file builds. The editor
+checks clients against unsaved provider edits. Four of five checks
+passed. Measure clean and incremental builds on both hosts and
+record the cost of different job counts.
 
 **[V13, Signed arithmetic](VERIFIED_OXCAML.md#v13--signed-arithmetic) · complete on main.**
 All 70 checks through V13 passed. [Reproduce an overflow](GUIDE.md#how-far-does-a-window-reach)

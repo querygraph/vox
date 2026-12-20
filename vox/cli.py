@@ -115,6 +115,13 @@ def diagnose(args, profile):
 
 
 def execute(args, profile):
+    if args.command == "verify" and args.project is not None:
+        import project_build
+        dest = args.origin / args.id if args.id else None
+        result = project_build.verify(args.origin / args.project, dest)
+        if not args.json:
+            print("Consistent project", result["directory"])
+        return 0, result
     if args.command == "verify" and args.module is not None:
         import author
         result = author.verify_module(args.module, args.folder, args.using)
@@ -122,8 +129,15 @@ def execute(args, profile):
             print("Consistent with", args.module, "and its proof inputs.")
         return 0, result
     if args.command == "build":
-        import module_cache
-        result = module_cache.build(args.project, args.using, args.out, args.cases, args.jobs)
+        if args.project.is_dir():
+            if args.using:
+                raise ValueError("list each provider in vox.project.json for a project build")
+            import project_build
+            result = project_build.build(args.project, args.out, args.cases, args.jobs)
+        else:
+            import module_cache
+            root = args.out or args.origin / "_build" / "vox"
+            result = module_cache.build(args.project, args.using, root, args.cases, args.jobs)
         if not args.json:
             print(result["directory"])
         return 0, result
@@ -223,8 +237,9 @@ def main(here=None):
     project.add_argument("--out", type=Path, help="new directory for the model, log and result")
     project.add_argument("--recall", action="store_true", help="use verified.ml and recall.ml from a TypeSec project")
     build = command("build", "Return a verified native directory, reusing a consistent local proof.")
-    build.add_argument("project", type=Path, metavar="FILE.ml")
-    build.add_argument("--out", type=Path, default=Path("_build/vox"), help="local build store")
+    build.add_argument("project", type=Path, metavar="FILE.ml|DIR",
+                       help="one module or a directory containing vox.project.json")
+    build.add_argument("--out", type=Path, help="local build store (default _build/vox)")
     for c in (project, build):
         c.add_argument("-j", "--jobs", type=int, default=8)
     for c in (model, project, build):
@@ -232,7 +247,10 @@ def main(here=None):
                        help="budget for cases, machine proof paths and copies of a bound (default 4096)")
     verify = command("verify", "Check saved evidence against current sources offline.")
     verify.add_argument("id", nargs="?", help="evidence ID (default latest), or proof folder with --module")
-    verify.add_argument("--module", type=Path, metavar="FILE.ml", help="check a saved module proof")
+    target = verify.add_mutually_exclusive_group()
+    target.add_argument("--module", type=Path, metavar="FILE.ml", help="check a saved module proof")
+    target.add_argument("--project", type=Path, metavar="DIR",
+                        help="verify a project link directory (default last successful build)")
     for c in (model, project, build, verify):
         c.add_argument("--using", type=Path, metavar="PROVIDER.ml",
                        help="compile a provider with its .mli and check calls against it")

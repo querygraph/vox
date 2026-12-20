@@ -84,8 +84,10 @@ def build(root, *, tools=False, reader=False, library=False, recall=False, quiet
     return cmt
 
 
-def build_targets(root, targets, *, quiet, flags=FLAGS):
-    budget = ["-j", os.environ["VOX_JOBS"]] if "VOX_JOBS" in os.environ else []
+def build_targets(root, targets, *, quiet, flags=FLAGS, jobs=None):
+    if jobs is None:
+        jobs = os.environ.get("VOX_JOBS")
+    budget = ["-j", str(jobs)] if jobs is not None else []
     subprocess.run(["dune", "build", *budget, "--root", ".", "--profile=release", "--cache=disabled",
                     "--sandbox=none", *targets], cwd=root, check=True,
                    env={**os.environ, **flags}, capture_output=quiet, text=quiet)

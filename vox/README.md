@@ -110,6 +110,8 @@ The name and implementation of the new function belong to its author.
 | `vox model shapes.ml` | Inspect generated AnTT for a native module, without proving anything |
 | `vox prove shapes.ml --out checked` | Check marked properties and any laws in shapes.antt |
 | `vox build circuit.ml --using polarity.ml` | Print a checked object directory, validating a previous local build when possible |
+| `vox build .` | Check the modules in vox.project.json and return one native directory |
+| `vox verify --project .` | Check the last selected project and all its link objects offline |
 | `vox verify --module shapes.ml checked` | Validate this saved module result against local sources offline |
 | `vox prove "$project" --out "$report"` | Prove an exhaustive decision against your own rule and law |
 | `vox prove "$project" --recall --out "$report"` | Check the TypeSec policy and search client with an additional law |
@@ -204,12 +206,40 @@ result, including the operations and theorem arguments in order.
 The [two-unit example](../GUIDE.md#a-proof-that-survives-a-change-of-library)
 shows how to check it and link both objects.
 
-`vox build` stores complete results under `_build/vox` in the
+For one file, `vox build` stores complete results under `_build/vox` in the
 calling directory. Set `--out DIR` to choose another build store.
 Use `--json` for the directory, key, claims and reuse decision.
 A fresh `vox prove` always needs a new proof directory. The
 [build rule](../examples/circuit/Makefile) requires the development
 command and a trusted local store.
+
+For a [directory of modules](../examples/station/) run
+`vox build .` beside `vox.project.json`. Its `modules` list
+contains filenames or entries such as
+`{"file":"lamp.ml","using":"wire.ml"}`. Use simple names within
+one directory. One provider can serve several clients. The
+current rule supports one direct provider per client. Give it an
+explicit signature. Omit launchers and independent tests you
+do not intend to check.
+
+The default store is `_build/vox` under the project directory.
+Each target uses its own `--cases` budget. The `-j` budget is
+shared among independent proofs. A successful build prints one
+native directory. Use `--json` to see per-module claims, link
+order, and the lists `built` and `reused`. For example, in
+`examples/station` run
+
+```sh
+dir=$(vox build . -j 4) &&
+vox verify --project . "$dir" &&
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o station
+```
+
+`vox verify --project .` uses the last successful selection in
+the default local store. With `--out`, give verification the
+printed directory explicitly. Verification rechecks all module
+records and link objects offline. Use `vox build` to compare the
+installed tools, or a new store to replay all proofs.
 
 For [the admission project](../GUIDE.md#a-decision-with-an-independent-rule),
 use absolute paths for the project and a **new** output folder.
@@ -217,7 +247,8 @@ Provide `decision.ml`, `Spec.antt` and `Law.antt`. The recall profile
 uses `verified.ml` and `recall.ml` in place of `decision.ml`.
 Each profile checks the author’s `law` in AnTT and reports its
 elaborated type. Review that statement against what your application
-needs. Without `--module`, `vox verify` applies to `vox check` evidence.
+needs. Without `--module` or `--project`, `vox verify` applies to
+`vox check` evidence.
 
 For the separate `vox check` command these are the reviewed
 library and application contracts.
@@ -247,7 +278,10 @@ addition and gives a failing input. Add a guard and watch it clear.
 An open companion `.mli` supplies the signature, even before saving.
 It rechecks the implementation when the interface changes or closes.
 An open `.antt` file can supply a pending `proof_f` declaration.
-The editor reports V303 for this until the declaration is removed.
+The editor can report V303 for a supplied proof. In a project,
+a change from the last locally selected sources can produce
+a V304 warning instead. Edits to a provider also recheck
+the open clients listed in `vox.project.json`.
 Only a proof run checks the term.
 Only the reader and compiler configuration are reusable. The editor
 recompiles each edit and never runs the application.

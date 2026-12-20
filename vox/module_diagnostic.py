@@ -13,6 +13,8 @@ import machine_types
 from machine_example import publication
 import module_api
 import module_project
+import project_manifest
+import project_store
 import parallel_runtime
 import module_build
 import workspace
@@ -178,23 +180,48 @@ def static(program, budget, companion):
     return pending
 
 
+def stale(plan, project, overrides):
+    if not plan or project.file not in plan.targets:
+        return None
+    dest = project_store.latest(plan.folder)
+    if dest is None:
+        return None
+    sources = capture.fingerprint(project.sources(partial=True, overrides=overrides))
+    return project_store.changed(plan, project_store.record(dest), project.file, sources)
+
+
 def diagnose(file, *, text=None, signature=None, companion=None, run=False, limit=4096, readers=None,
-             max_elements=1_048_576):
+             max_elements=1_048_576, overlays=None, plan=None):
     if readers and run:
         raise ValueError("editor diagnostics cannot request native replay")
-    project = module_project.Project(file)
+    if plan is None and readers is None:
+        plan = project_manifest.read(file.parent, optional=True)
+    target = plan.targets.get(file) if plan else None
+    project = target or module_project.Project(file)
+    if target:
+        project_manifest.check_paths(target)
     disk = text is None
     if disk:
         text = file.read_bytes().decode()
-    overrides = {file: text.encode()}
+    overrides = dict(overlays or {})
+    overrides[file] = text.encode()
     if signature is not None:
         overrides[file.with_suffix(".mli")] = signature.encode()
+    if companion is not None:
+        overrides[file.with_suffix(".antt")] = companion.encode()
+    warning = stale(plan, project, overrides)
+    if warning and project.provider:
+        for dep in (project.provider, project.provider.with_suffix(".mli")):
+            if dep not in overrides and not dep.is_file():
+                return text, warning
     error = None
     try:
         with project.inspect(overrides, readers) as (root, report, artifacts):
             body = module_api.declarations(file.name, report)
             budget = derive.Budget(limit)
-            if machine_types.uses(body):
+            if project.provider:
+                project.preview(report, limit)
+            elif machine_types.uses(body):
                 program = machine.Module(file.name, report, body)
                 try:
                     if companion is None:
@@ -213,6 +240,8 @@ def diagnose(file, *, text=None, signature=None, companion=None, run=False, limi
         raise ValueError("changed source during diagnosis")
     if error and error.path != file.name:
         error = Issue(file.name, START, error.code, error.category,
-                      f"Cannot check this file while its signature fails. {error}",
+                      f"Cannot check this file while {error.path} fails. {error}",
                       dependency=error.record())
+    if error is None or error.category == "manual":
+        return text, warning or error
     return text, error

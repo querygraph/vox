@@ -11,17 +11,21 @@ def main_module(laws):
     return b"mod Code\n" + laws if laws is not None else b"pub mod Code\n"
 
 
-def source(file, overrides=None):
-    if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*\.ml", file.name):
+FILENAME = re.compile(r"[a-zA-Z][a-zA-Z0-9_]*\.ml")
+
+
+def source(file, overrides=None, *, laws=False, partial=False):
+    if not FILENAME.fullmatch(file.name):
         raise ValueError("expected a simple OxCaml filename, for example shapes.ml")
-
-    def read(path):
-        return overrides[path] if overrides and path in overrides else path.read_bytes()
-
-    files = {"source/" + file.name: read(file)}
-    interface = file.with_suffix(".mli")
-    if interface.is_symlink() or interface.exists() or (overrides and interface in overrides):
-        files["source/" + interface.name] = read(interface)
+    files = {}
+    suffixes = (".ml", ".mli", ".antt") if laws else (".ml", ".mli")
+    for suffix in suffixes:
+        path = file.with_suffix(suffix)
+        name = "source/" + path.name
+        if overrides and path in overrides:
+            files[name] = overrides[path]
+        elif (not partial and path == file) or path.is_symlink() or path.exists():
+            files[name] = path.read_bytes()
     return files
 
 

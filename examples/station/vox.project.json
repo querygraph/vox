@@ -1,0 +1,7 @@
+{
+  "modules": [
+    {"file": "fan.ml", "using": "wire.ml"},
+    {"file": "lamp.ml", "using": "wire.ml"},
+    "sensor.ml"
+  ]
+}

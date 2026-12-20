@@ -1,0 +1,7 @@
+from Code use level
+from std.Bool use Bool, true, false
+from std.Path use ◌≡◌, refl
+
+pub law_level : (b : Bool) → level (level b) ≡ b
+law_level true = refl
+law_level false = refl

@@ -1,31 +1,42 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V13 · Signed arithmetic
+## Resume · 2026-12-20 · V14 · Project builds
 
-V13 complete at b5668af plus these results. All 70 checks
-passed. Logs in _build/verified_oxcaml/dev-v8. Mac main13b
-7e4435a2 (163+3 and vault), sa13b a1366df4 (101 AnTT alone)
-and clients13b passed. Linux linux13b 83c97bc9 passed source,
-vault and installed suites. timeMac13a and timeLinux13a each
-finished 170 observations in sequence. data13 copied the Linux
-results. Driver 846e57a35e agreed in all six data files.
-Render all local editions from this clean pushed source.
-The public release and First Pair book remain at 0.3.0.
+V14 program built and checked on both hosts. Logs and the
+isolated V15 prototype live in _build/verified_oxcaml/dev-v8.
+See the checkpoint below. The working tree contains no new
+release. Next run the full installed suites in clients14d.log
+and linux14b.log, then project_cost.py separately on each host.
+Record the paired results before completing V14.
 
-V14 project prototype in dev-v8/p14. clients14b passed an
-installed checkout and 25 damaged records. clients14c.log (62639)
-adds link.args0, removed sources and a directory with spaces.
-project14a, edits14a and wrong14a exercised five targets, two
-clients of one provider and retention of the last good project.
-Integrate the changes after checking the station again. Time
-project_cost.py on each host in isolation.
-
-V15 research isolated in dev-v8/p15 from p14. shape15a passed
-a manual proof by induction with --cases 0. shape15b needed
-a named implicit argument. shape15c passed a polymorphic
+V15 prototype separate in dev-v8/p15. shape15a proves the list
+case by hand even with --cases 0. shape15c checks a polymorphic
 variant, tuple, list, option and opaque parameter. premise15a
-rejected a vacuous conditional proof. Next cover hole locations,
-case budgets, editor overlays and incremental builds.
+rejected the vacuous argument. pack15a and neg15b distinguish
+removing gaps from preserving elements. Exercise editor, kernels,
+saved proofs and installed command before integration.
+
+## Checkpoint · 2026-12-20 · V14 · Build and link projects
+
+The station has one parallel sensor and two clients of one
+wire. The manifest reuses the single-file cache and splits
+the jobs across misses. Publish one link directory and a local
+selection only after the evidence, repeated objects and original
+sources agree. Test project replay, priority of editor issues,
+unsaved dependencies and recovery after failure.
+
+Mac main14a (af633b77), standalone sa14a (d2adbc02) and Linux
+linux14a (1f92d172) passed. Both full runs include the three
+Lean checks, 163 AnTT claims without axioms, the vault and
+replay of the evidence. The standalone run has 101
+AnTT claims without axioms. The two installed station runs
+(clients14c and linux14a) checked native clients at capacities
+1, 2, 4 and 8. Clean rebuilds reproduced the incremental result.
+Each rejected 26 evidence edits and four deletions. The cost14a
+smoke run kept statements, tools and objects fixed on all paths.
+V13 render13b produced 99 pages and 39 matching excerpts across
+the EPUB and two HTML editions. Inspected PDF pages 39 and 41–43.
+No change to the public edition.
 
 ## Checkpoint · 2026-12-20 · V13 · Measure arithmetic and plan V14
 

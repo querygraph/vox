@@ -53,20 +53,16 @@ class Project:
         if provider and file.stem.casefold() == provider.stem.casefold():
             raise ValueError("choose distinct compilation units for the provider and caller")
 
-    def sources(self, *, laws=True, overrides=None):
-        # Keep user input separate from Code.antt and Lib.antt, including
-        # on case-insensitive filesystems. Refuse dangling companions.
+    def sources(self, *, laws=True, overrides=None, partial=False):
+        # Keep user input separate from Code.antt and Lib.antt. Allow
+        # missing files only for comparisons against an earlier build.
         def read(file):
-            files = user_program.source(file, overrides)
-            law = file.with_suffix(".antt")
-            if laws and (law.is_symlink() or law.exists()):
-                files["source/" + law.name] = law.read_bytes()
-            return files
+            return user_program.source(file, overrides, laws=laws, partial=partial)
 
         files = read(self.file)
         if self.provider:
             files.update(read(self.provider))
-            if "source/" + self.provider.name + "i" not in files:
+            if not partial and "source/" + self.provider.name + "i" not in files:
                 raise ValueError("--using needs an implementation and its explicit .mli")
         return files
 
@@ -81,8 +77,8 @@ class Project:
             objects.extend(parallel_runtime.FILES)
         return set(objects)
 
-    def compile(self, root, files, *, inspector=None):
-        build = module_build.Build(root, inspector=inspector)
+    def compile(self, root, files, *, inspector=None, jobs=None):
+        build = module_build.Build(root, inspector=inspector, jobs=jobs)
 
         def unit(file):
             key = "source/" + file.name

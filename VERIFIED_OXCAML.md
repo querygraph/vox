@@ -1618,22 +1618,22 @@ with several checked modules. Edit a function, its signature,
 a provider shared by two clients or a handwritten proof. Report
 what changed, recheck the affected calls and reuse the rest.
 
-- [ ] **Select the program.** Let `vox build .` read a short
+- [x] **Select the program.** Let `vox build .` read a short
   list of modules and provider relationships from `vox.project.json`.
   Keep a single source of truth for `.ml`, `.mli` and `.antt`
   discovery, native compilation, imported identities and proof
   replay. Reject ambiguous units and invalid dependencies.
-- [ ] **Reuse a checked result.** Share the local store with a
+- [x] **Reuse a checked result.** Share the local store with a
   single-file build. Split the requested jobs among independent
   checks. Compare unchanged, edited and clean builds. An edit
   to a provider must invalidate every dependent pair. The
   statement of an unrelated module must stay unchanged.
-- [ ] **Link once.** Give an ordinary native client one directory
+- [x] **Link once.** Give an ordinary native client one directory
   to link. Require identical objects for repeated providers and
   runtime units. Verify the project offline, including every
   original proof and each link object. A failing build must
   leave the last successful selection alone.
-- [ ] **Explain an edit.** Distinguish an unsupported operation,
+- [x] **Explain an edit.** Distinguish an unsupported operation,
   a concrete failure, a remaining goal and a stale proof. Use
   unsaved provider buffers when checking clients in the editor.
   Never award a proof on the strength of an editor diagnostic.

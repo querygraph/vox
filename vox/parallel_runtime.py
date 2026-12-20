@@ -19,12 +19,12 @@ LINK = [unit + ".cmx" for unit in STEMS]
 FLAGS = dict(capture.FLAGS, OCAMLPARAM="_,bin-annot=1,g=0")
 
 
-def build(root, inputs, reader):
+def build(root, inputs, reader, jobs):
     if inputs is not None:  # An editor may already have a private reader.
         capture.write_snapshot(root, inputs)
     if (root / APP_PARALLEL.source).read_bytes() != (root / PARALLEL.source).read_bytes():
         raise ValueError("Aurox and the scheduler source disagree")
-    capture.build_targets(root, ["aurox/aurox.cmxa"], quiet=True, flags=FLAGS)
+    capture.build_targets(root, ["aurox/aurox.cmxa"], quiet=True, flags=FLAGS, jobs=jobs)
     # Read these before another Dune invocation. Native annotations
     # written as side effects are not tracked as build targets.
     implementation, _ = APP_PARALLEL.capture(root, "aurox", reader=reader)

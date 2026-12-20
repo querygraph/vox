@@ -8,6 +8,7 @@ from urllib.parse import unquote, urlsplit
 import diagnostics
 import editor
 import module_diagnostic
+import project_manifest
 import workspace
 
 
@@ -89,11 +90,26 @@ class Documents:
                 return
             self.open[source] = uri, doc["version"], params["contentChanges"][-1]["text"]
         if source.is_absolute():
-            self.check_module(source.with_suffix(".ml"))
+            self.check_clients(source.with_suffix(".ml"))
         elif source in self.open:
             self.check_reviewed(source)
 
-    def check_module(self, file):
+    def check_clients(self, unit):
+        try:
+            plan = project_manifest.read(unit.parent, optional=True)
+        except (ValueError, OSError) as exc:
+            for file in self.open:
+                if file.parent == unit.parent and file.suffix == ".ml":
+                    self.publish(file, diagnostics.Issue(file.name, diagnostics.START,
+                                 "V301", "contract", f"{project_manifest.FILE} {exc}"))
+            return
+        self.check_module(unit, plan)
+        if plan:
+            for file, target in plan.targets.items():
+                if target.provider == unit and file in self.open:
+                    self.check_module(file, plan)
+
+    def check_module(self, file, plan):
         interface = file.with_suffix(".mli")
         signature = self.open.get(interface)
         proof = self.open.get(file.with_suffix(".antt"))
@@ -103,13 +119,25 @@ class Documents:
             return
         dependency = None
         try:
+            overlays = {}
+            target = plan.targets.get(file) if plan else None
+            if target and target.provider:
+                for suffix in (".ml", ".mli", ".antt"):
+                    p = target.provider.with_suffix(suffix)
+                    if p in self.open:
+                        overlays[p] = self.open[p][2].encode()
             _, issue = module_diagnostic.diagnose(file, text=self.open[file][2],
+                                                  plan=plan, overlays=overlays,
                                                   signature=signature[2] if signature else None,
                                                   companion=proof[2] if proof else None,
                                                   readers=self.readers)
             if issue and "dependency" in issue.detail:
                 record = issue.detail["dependency"]
-                dependency = diagnostics.Issue(**record)
+                source = file.parent / record["path"]
+                if source == interface:
+                    dependency = diagnostics.Issue(**record)
+                elif source in self.open and source.with_suffix(".ml") not in self.open:
+                    self.publish(source, diagnostics.Issue(**record))
         except (RuntimeError, ValueError, OSError, KeyError, TypeError) as e:
             issue = diagnostics.Issue(file, diagnostics.START, "V501", "tool", str(e))
         if signature:

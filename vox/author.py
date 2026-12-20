@@ -122,7 +122,7 @@ def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None)
         capture.write_snapshot(root, snapshot)
         try:
             if module:
-                report, native = module.compile(root, original)
+                report, native = module.compile(root, original, jobs=jobs)
                 package = module.proof(original, report, budget)
                 source = package.files["Lib.antt"]
                 claims, negatives = tuple(package.targets), {}

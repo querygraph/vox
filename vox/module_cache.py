@@ -12,13 +12,20 @@ import module_tools
 import policy
 
 
-def inputs(project, budget, jobs):
+def driver():
+    return dict(driver=capture.identity(capture.fingerprint(capture.inputs())),
+                policy=capture.identity(policy.reviewed()), rattle=policy.RATTLE)
+
+
+def key_for(project, budget, sources, environment):
     return dict(format="vox-build-1", module=project.file.name,
                 using=project.provider.name if project.provider else None, cases=budget,
-                sources=capture.fingerprint(project.sources()),
-                driver=capture.identity(capture.fingerprint(capture.inputs())),
-                policy=capture.identity(policy.reviewed()), rattle=policy.RATTLE,
-                toolchain=module_tools.identity(jobs))
+                sources=sources, **environment)
+
+
+def inputs(project, budget, jobs):
+    return key_for(project, budget, capture.fingerprint(project.sources()),
+                   dict(**driver(), toolchain=module_tools.identity(jobs)))
 
 
 def consistent(proof, key, path):
@@ -54,25 +61,43 @@ def publish(project, key, dest, jobs):
         return True
 
 
+def receipt(dest):
+    proof = dest / "proof"
+    path = dest / "inputs.json"
+    if (any(p.is_symlink() for p in (dest, proof, path))
+            or not path.is_file() or not proof.is_dir()):
+        raise ValueError("changed build record or incomplete local build")
+    record = json.loads(path.read_bytes())
+    if not isinstance(record, dict) or capture.identity(record) != dest.name:
+        raise ValueError("changed build record or incomplete local build")
+    return record
+
+
+def audit(project, dest, key):
+    if receipt(dest) != key:
+        raise ValueError("different build inputs")
+    proof = dest / "proof"
+    result = author.verify_module(project.file, proof, project.provider)
+    consistent(result, key, proof)
+    if capture.fingerprint(project.sources()) != key["sources"]:
+        raise ValueError("source changed during local verification")
+    return result
+
+
+def obtain(project, root, key, jobs):
+    dest = root / capture.identity(key)
+    fresh = False
+    if not dest.exists() and not dest.is_symlink():
+        fresh = publish(project, key, dest, jobs)
+    return audit(project, dest, key), fresh
+
+
 def build(file, provider, root, budget, jobs):
     if jobs < 1:
         raise ValueError("expected positive jobs")
     project = module_project.Project(file, provider)
     key = inputs(project, budget, jobs)
-    name = capture.identity(key)
     root.mkdir(parents=True, exist_ok=True)
-    dest = root.resolve() / name
-    fresh = False
-    if not dest.exists() and not dest.is_symlink():
-        fresh = publish(project, key, dest, jobs)
-    proof = dest / "proof"
-    receipt = dest / "inputs.json"
-    if (any(p.is_symlink() for p in (dest, proof, receipt))
-            or not receipt.is_file() or not proof.is_dir()
-            or json.loads(receipt.read_bytes()) != key):
-        raise ValueError("changed build record or incomplete local build")
-    result = author.verify_module(file, proof, provider)
-    consistent(result, key, proof)
-    if capture.fingerprint(project.sources()) != key["sources"]:
-        raise ValueError("source changed during local verification")
-    return dict(directory=str(proof), key=name, reused=not fresh, claims=result["claims"])
+    result, fresh = obtain(project, root.resolve(), key, jobs)
+    return dict(directory=result["directory"], key=capture.identity(key),
+                reused=not fresh, claims=result["claims"])

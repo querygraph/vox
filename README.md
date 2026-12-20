@@ -115,6 +115,12 @@ to link the checked objects from a build rule. See the
 [measurements](benchmarks/programs/INTERFACES.md) for the costs
 of a fresh proof, a repeat build and native execution.
 
+[Rebuild the greenhouse station](GUIDE.md#which-proofs-survive-an-edit).
+Run `vox build examples/station --json` to see which checks Vox
+reuses across an edit. A [project file](examples/station/vox.project.json)
+lists the modules you want to check and their direct dependencies.
+The build returns one directory of [linkable objects](examples/station/).
+
 This path accepts a [pure subset](examples/programs/#what-the-reader-understands)
 with user-defined types, pattern matching, polymorphism and structural
 recursion. It generates AnTT from the same compilation that produced
