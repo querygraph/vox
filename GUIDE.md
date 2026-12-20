@@ -34,12 +34,15 @@ answer. There is no race to decide who gets to announce the error.
 Install the package `aurox`, open the module `Aurox` and run the command
 `vox`. The library works in an ordinary native executable.
 
-Start with a [module of your own](GUIDE.md#a-module-of-your-own).
+Start with [a counter in two lines](GUIDE.md#getting-started-from-a-blank-directory).
+Or choose a [module of your own](GUIDE.md#a-module-of-your-own).
 Write a signal controller in ordinary OxCaml. Ask Vox to prove two
 properties for every state. Then write a proof by induction over
 trees whose leaves can be values of any type.
 [Change a library](GUIDE.md#a-proof-that-survives-a-change-of-library)
 and see which parts of the proof you can keep.
+[Pick up an open goal](GUIDE.md#finish-an-open-goal) and
+complete it yourself in AnTT.
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -60,12 +63,13 @@ Read shared immutable input. Keep mutable scratch private. Return the
 result or raise an exception. Index 11 may execute even if 5 fails, so
 a callback that sends an email is a poor fit.
 
-The verifier in this edition recognizes specific implementations of
-the array scheduler, a streaming reader, a histogram and an operation
-that selects results in input order. A program
-that links the library can use the library’s contract. Its own
-callback and its use of the answer still need review. We’ll see
-where that distinction matters.
+Vox accepts a growing subset of ordinary OxCaml. The following
+chapters use new modules with their own data types, functions and
+laws. For the array scheduler, streaming reader, histogram and
+ordered search, Vox also checks specific library implementations.
+A program can rely on a library's contract when it meets its
+conditions. Its callback and its use of the answer still need
+review. We’ll see where that distinction matters.
 
 ## Build and run Vox
 
@@ -172,18 +176,26 @@ the full source commit printed on the information page after the cover.
 
 ## Getting started from a blank directory
 
-A training site has one free seat. Ada's invitation has expired.
-Ben has no invitation. Cleo and Dana both qualify. We want the
-first eligible person in the queue, even if Dana's worker finishes
-first. Write the admission rule, prove it, then give it to the
-parallel library.
+A counter displays 41. Pressing the button should change it to 42.
+At the largest number the machine can store, the display should
+stay put. How do we know the button can never take the counter
+backwards?
 
-| Who | What goes in the project |
+Start with **one ordinary OxCaml file**. This is the development
+version of Vox. Use the checkout or the package built from it.
+With the published 0.3.0 package, follow the setup here and go
+to [the independent rule](GUIDE.md#a-decision-with-an-independent-rule).
+
+| File | What you write |
 | --- | --- |
-| You, in OxCaml | The decision in `decision.ml` and the parallel caller in `main.ml` |
-| You, in AnTT | The independent rule in `Spec.antt` and the guarantee and proof in `Law.antt` |
-| Vox | A model read from the compiler, four proof cases, the assembled `Lib.antt` and a check report |
-| AnTT | An elaborated proof checked by two kernels |
+| `counter.ml` | Executable functions. You can also mark a Boolean function as a property for Vox to prove. |
+| `counter.mli` | Optional public declarations and proof requests. Skip it for now. |
+| `counter.antt` | Optional proofs. We can prove everything in this first example automatically. |
+
+Vox reads the compiler’s typed version of your program, generates
+AnTT definitions and tries to construct proof terms. AnTT checks
+those terms with two kernels. You can inspect what they checked,
+then link the native object from that same compilation.
 
 **Does Lean run in the background?** No Lean process runs in this
 exercise, in the file commands `vox model`, `vox prove` and
@@ -253,6 +265,133 @@ module and archived library over standard input. Each proof run gets
 a private directory. If one binary is already available, build only
 the missing package. Check paths first when a tool fails to start.
 
+### Ask for one proof and get two
+
+Create a working directory. You can use whichever editor you
+already use for OxCaml.
+
+```sh
+lab=$(mktemp -d "${TMPDIR:-/tmp}/vox-counter.XXXXXXXX")
+cd "$lab"
+```
+
+Save these two lines as `counter.ml`.
+
+```ocaml
+let advance i = if i < max_int then i + 1 else i
+let forward i = i <= advance i [@@vox.check]
+```
+
+Read the first line as a program. With room to spare, add one.
+Otherwise return the input. The second line is also a program.
+`forward 41` returns a Boolean. The attribute `[@@vox.check]`
+asks a much larger question. Can we prove that `forward i`
+returns true **for every machine integer**?
+
+```sh
+vox model counter.ml
+vox prove counter.ml --out counted
+vox verify --module counter.ml counted
+```
+
+The first command lets you inspect the translation before any
+proof. The second compiles, proves and saves the result in a
+new directory. The third checks the saved files against the
+sources offline. A fresh proof needs another output directory.
+
+Look for two names in the output of `vox prove`.
+
+* **`Code.safe_advance`** is the proof Vox asked for. The addition
+  has to fit in a signed integer every time it executes. The guard
+  supplies the upper bound. At `max_int` execution skips the addition.
+* **`Code.check_forward`** is the proof you asked for. On one branch
+  the result is larger. On the other it is equal. The proof covers
+  negative inputs too.
+
+Open `counted/Code.antt`. Find `advance` and the proof of
+`safe_advance`. The definition describes how a caller's desired
+result turns into obligations on the input. The proof supplies
+those obligations on both branches. In `counted/Code/Machine.antt`,
+`inc` requires the mathematical successor to fit between the
+two signed limits. `counted/result.json` records the target,
+the checked statements and the exact files. Leave the generated
+files alone. The next check will regenerate them.
+
+### Run the checked code
+
+Write `launch.ml` in the same directory.
+
+```ocaml
+let () =
+  Printf.printf "41 becomes %d\n" (Counter.advance 41);
+  Printf.printf "stays at the limit = %b\n"
+    (Counter.advance max_int = max_int)
+```
+
+```sh
+ocamlopt -I counted counted/counter.cmx launch.ml -o counter
+./counter
+```
+
+```text
+41 becomes 42
+stays at the limit = true
+```
+
+This links the object Vox saved. The launcher is ordinary client
+code. No prover runs when you press the button. Try returning
+`i` on both branches of `advance`. The display now sticks at 41.
+**Both proofs would still pass.** We need another property to specify
+that the counter must move when there is room. Restore the working
+version before continuing.
+
+### See what an error looks like
+
+Suppose someone removes the guard and subtracts one after
+incrementing. Send this buffer to Vox without saving it.
+
+```sh
+printf '%s\n' 'let bad i = i + 1 - 1 = i [@@vox.check]' |
+  vox diagnose --module bad.ml --stdin --run
+```
+
+Expect status 1 and `V110`. At `max_int` the first addition
+wraps to `min_int`. The subtraction wraps back. The native
+function actually returns true. The check on the first step
+still fails. An equality at the end cannot justify an earlier
+overflow.
+
+By default `vox diagnose` validates a proposed counterexample
+against the typed program. `--run` also calls the compiled function
+and checks the operands of the overflowing operation separately.
+The optimizer can remove the intermediate computation. Only ask
+for execution on code you trust. An editor running `vox lsp`
+in this directory can show the witness without executing the
+application.
+
+```sh
+cd -
+```
+
+Next, [write a rule independently](GUIDE.md#a-decision-with-an-independent-rule),
+[work with trees](GUIDE.md#a-module-of-your-own), or
+[finish an open goal yourself](GUIDE.md#finish-an-open-goal).
+
+## A decision with an independent rule
+
+A training site has one free seat. Ada's invitation has expired.
+Ben has no invitation. Cleo and Dana both qualify. We want the
+first eligible person in the queue, even if Dana's worker finishes
+first. Write the admission rule, prove it, then give it to the
+parallel library.
+
+| Who | What goes in the project |
+| --- | --- |
+| You, in OxCaml | The decision in `decision.ml` and the parallel caller in `main.ml` |
+| You, in AnTT | The independent rule in `Spec.antt` and the guarantee and proof in `Law.antt` |
+| Vox | A model read from the compiler, four proof cases, the assembled `Lib.antt` and a check report |
+| AnTT | An elaborated proof checked by two kernels |
+
 ### Start with the decision
 
 Create a fresh folder. Use its absolute name throughout this exercise
@@ -279,12 +418,13 @@ Read the two arguments in order. An invitation is necessary. An
 expired invitation is useless. The four cases give a small enough
 program that we can inspect every answer.
 
-For this first project, use exactly one function called `keep` with
+For this directory-based example, use one function called `keep` with
 two Boolean parameters, an exhaustive match on the pair in the order
 shown and a literal Boolean in each branch. You may change parameter
 names and answers. The [typed reader](vox/finite.ml) checks which
-parameter each use refers to. An equivalent one-line expression is
-outside this reader’s current vocabulary.
+parameter each use refers to. This reader expects that particular
+form. The file-based command in [the next chapter](GUIDE.md#a-module-of-your-own)
+accepts functions and types of your own choosing.
 
 ### State the rule independently
 
@@ -977,6 +1117,369 @@ files match a direct OxCaml build byte for byte.
 cd -
 ```
 
+## Follow a cursor to the boundary
+
+You are reading an immutable array. The caller gives you a
+position and asks for the **next** element. A position can be
+negative, the last one in the array, or even `max_int`. You
+want a fallback value whenever there is no current element
+or no next one.
+
+Use the development command and the [AnTT setup](GUIDE.md#configure-antt-once)
+from the first chapter. Start with a fresh directory.
+
+```sh
+lab=$(mktemp -d "${TMPDIR:-/tmp}/vox-cursor.XXXXXXXX")
+cd "$lab"
+```
+
+Here is `cursor.ml`. The first three functions let you move one
+step or test a step. The next reads a neighbor. The last three
+describe movement on a ring.
+
+```ocaml
+let advance i =
+  if i < max_int then i + 1 else i
+
+let retreat i =
+  if i > min_int then i - 1 else i
+
+let forward i = advance i >= i
+
+let next items i fallback =
+  let n = Iarray.length items in
+  if 0 <= i && i < n - 1 then Iarray.get items (i + 1)
+  else fallback
+
+let cycle i = (i + 1 [@vox.wrap])
+let previous i = (i - 1 [@vox.wrap])
+let reversible i = previous (cycle i) = i
+```
+
+### Check the guard on the array you read
+
+Take an array of length three. At position one, read position two.
+At position two, return the fallback. If the array is empty,
+`n - 1` is −1 and the read is unreachable. All those cases get
+the right answer with the same guard.
+
+Why bother with `i < n - 1`? Writing `i + 1 < n` would perform
+the addition **before** we have a reason to believe it fits.
+At `max_int` that comparison can send us into the body with a
+negative index. Vox asks about the operations in the guard as well
+as those in the selected branch.
+
+The function `cycle` makes a different promise. Its `[@vox.wrap]`
+attribute asks for ordinary signed wraparound at that particular
+addition. At the largest integer `cycle` returns the smallest one.
+The subtraction in `previous` has its own marker. Without it, the
+step back from the smallest integer would fail. Each marker is
+visible in the proof report.
+
+Save the following interface as `cursor.mli`.
+
+```ocaml
+val advance : int -> int [@@vox.law]
+val retreat : int -> int
+val forward : int -> bool [@@vox.check]
+val next : 'a iarray -> int -> 'a -> 'a
+val cycle : int -> int
+val reversible : int -> bool [@@vox.check]
+```
+
+The interface asks for two properties written in OxCaml and
+a separate law for `advance`. It keeps `previous` private. Run
+`vox model cursor.ml` before writing the law. Look for `advance`
+and `Machine.inc`. The model can be read even though the
+companion is still missing.
+
+### Ask for more than safety
+
+Our first counter could stand still and meet its specification.
+This next law also limits the distance the counter can travel.
+It says that, given an input between `lo` and `hi`, the output
+`y` is at least `i`, at most its mathematical successor and
+at most `hi`. A jump of two can no longer pass unnoticed.
+Write `cursor.antt`.
+
+```antt
+from std.Int use ℤ, suc_ℤ
+from Code.Machine use Le, before, step, same
+from Code use advance
+
+law_advance : (lo hi i : ℤ) → Le lo i → Le i hi →
+  advance lo hi i (λ y. Le i y × Le y (suc_ℤ i) × Le y hi)
+law_advance lo hi i lower upper =
+  (λ room. ((before lower (step i), room),
+            (step i, same (suc_ℤ i), room)),
+   λ full. (same i, step i, upper))
+```
+
+There are two parts to the proof term. Read the first with
+`room`, the fact that there is room for the next integer. Use
+the lower input bound and the step from `i` to its successor
+to prove that the addition stays in range. Use the same facts
+to show the three inequalities about the result. When the
+counter is full, `advance` returns `i`, so equality with itself,
+the one-step inequality and the old upper bound suffice.
+
+This still allows a stationary counter. To rule it out, ask
+for exactly the movement you intend. To try it in a separate file, save the first
+line of `counter.ml` and these two more lines in `moves.ml`.
+
+```ocaml
+let moves i = i = max_int || advance i = i + 1
+[@@vox.check]
+```
+
+Short-circuit evaluation matters. At the largest integer the
+left side is true, so the addition on the right never runs.
+Run `vox prove moves.ml`. Then replace `then i + 1` with
+`then i` and run it again. Expect a counterexample at `i = 0`.
+Now check the original cursor and its separate law.
+
+```sh
+vox prove cursor.ml --out checked
+vox verify --module cursor.ml checked
+```
+
+Expect eight claims. Vox wrote seven proofs. One checks the
+private helper. Two prove the marked Boolean properties. You
+supplied the eighth, `law_advance`. Compare `checked/Code.antt`
+and `checked/Lib.antt`. The first file comes from the compiler
+and proof search. The second imports that code and contains
+your proof.
+
+### Run at both ends of the signed range
+
+Save this native test as `main.ml`. It computes expected values
+with 64-bit arithmetic, wide enough to hold the successor and
+predecessor of any signed OxCaml `int` on this target.
+
+```ocaml
+(* The client is an independent native test. Use wider arithmetic
+   for the reference so the boundary belongs to the data. *)
+let arrays =
+  Iarray.init 128 (fun n -> Iarray.init n (fun k -> 1000 * n + k))
+
+let index n = function
+  | 0 -> min_int
+  | 1 -> min_int + 1
+  | 2 -> max_int - 1
+  | 3 -> max_int
+  | 4 -> n - 1
+  | 5 -> n
+  | 6 -> n + 1
+  | 7 -> n - 2
+  | k -> k - 260
+
+let check slot =
+  let n = slot mod 128 in
+  let i = index n (slot / 128) in
+  let next = Int64.succ (Int64.of_int i) in
+  let prev = Int64.pred (Int64.of_int i) in
+  let after = Int64.min (Int64.of_int max_int) next in
+  let before = Int64.max (Int64.of_int min_int) prev in
+  let neighbor =
+    if next > 0L && next < Int64.of_int n then 1000 * n + Int64.to_int next
+    else -1 in
+  Cursor.advance i = Int64.to_int after &&
+  Cursor.retreat i = Int64.to_int before &&
+  Cursor.forward i && Cursor.reversible i &&
+  Cursor.cycle i = Int64.to_int next &&
+  Cursor.next (Iarray.get arrays n) i (-1) = neighbor
+
+let () =
+  let results = Aurox.Parallel.init ~jobs:8 ~grain:128 65_536 check in
+  if not (Iarray.for_all Fun.id results) then failwith "bad cursor";
+  Printf.printf "%d cursor checks passed\n" (Iarray.length results)
+```
+
+```sh
+ocamlfind ocamlopt -O3 -package aurox -linkpkg -I checked \
+  checked/cursor.cmx main.ml -o run
+./run
+```
+
+Expect `65536 cursor checks passed`. This client exercises the
+checked functions on several domains. The proof is about the
+functions in `cursor.ml`. The caller still owns the choice of
+test inputs and comparison with the independent calculation.
+
+### Can the second read disagree?
+
+Write `arrays.ml` beside the cursor. This module is independent
+and needs no proof file.
+
+```ocaml
+let lookup table i =
+  if 0 <= i && i < Iarray.length table then Iarray.get table i
+  else -1
+
+let follow table i = lookup table (lookup table i)
+
+let same_slot table i j =
+  i <> j || lookup table i = lookup table j
+[@@vox.check]
+
+let same_tag (flags : bool iarray) i j =
+  let n = Iarray.length flags in
+  if 0 <= i && i < n && 0 <= j && j < n then
+    let a = Iarray.get flags i in
+    let b = Iarray.get flags j in
+    a = b || i <> j
+  else true
+[@@vox.check]
+
+let with_sentinel items = Iarray.length items + 1
+```
+
+```sh
+vox prove arrays.ml --out reads
+vox verify --module arrays.ml reads
+```
+
+In `follow`, the result of the first read becomes the next index.
+Even a valid cell can contain a negative integer. The second
+lookup must check its own bounds.
+
+Read `same_tag` carefully. It looks at the two cells *before*
+it compares the indices. If the flags disagree, the indices must
+differ. Vox uses the fact that any two valid reads of one immutable
+array at equal indices agree. The theorem would fail for two
+arbitrary arrays.
+
+In `reads/Code.antt`, find `safe_with_sentinel`. The proof needs
+one extra assumption. The maximum array length plus one must still
+fit in a signed integer. Vox records this in the checked statement
+and compares it to the limits captured from the target.
+
+### Finish an open goal
+
+We have two switches on the front panel. We want to prove that
+if the selected switch is on, at least one of the two is on.
+Use `choice.ml` to write that implication. The tests at the
+top check that both switches exist and the index selects one
+of them.
+
+```ocaml
+let covered flags i =
+  if 0 <= i && i <= 1 && 1 < Iarray.length flags then
+    if Iarray.get flags i then
+      Iarray.get flags 0 || Iarray.get flags 1
+    else true
+  else true
+[@@vox.check]
+```
+
+```sh
+vox prove choice.ml --out first-attempt
+```
+
+Expect `V302`. Vox knows the bounds on `i`. It can read each
+cell safely. Its automatic search leaves the question of which
+of two switches was selected open. That is different from the
+overflow with a reproducible input. Now supply the missing
+argument without changing the program or weakening the question.
+
+```sh
+vox model choice.ml --goal covered >choice.antt
+cat choice.antt
+vox prove choice.ml --out unfinished
+```
+
+This second deliberate failure prints the AnTT context at the
+`?`. Both attempts exit with status 1 and neither publishes a
+linkable object. The comments in the template show what Vox
+requires. The last two lines give a declaration and a place
+to write the proof. Keep the type `Code.Goal_covered` intact.
+We can rename the local arguments to make the reasoning easier
+to read. Replace the contents of `choice.antt` with this proof.
+
+```antt
+from std.Int use ℤ, pos, suc_ℤ
+from std.Nat use zero
+from std.Path use refl
+from Code.Machine use step, same, before, raise, total, split,
+  conflict, sameCell, transportBit
+
+abbrev z : ℤ
+z = pos zero
+abbrev one : ℤ
+one = suc_ℤ z
+
+proof_covered : Code.Goal_covered
+proof_covered lo hi _ _ cap _ _ a _ _ i _ _ =
+  (λ low. (λ high. (λ room.
+    ((low, before (raise high) room), λ at_i.
+      split (a.1 i at_i)
+        (λ hit.
+          ((same z, before (step one) room), λ at_z.
+            split (a.1 z at_z) (λ _. refl) (λ miss.
+              ((step z, room), λ at_one.
+                total i z
+                  (λ left. conflict miss
+                    (transportBit (sameCell a i z at_i at_z left low) hit))
+                  (λ right. transportBit
+                    (sameCell a i one at_i at_one high right) hit)))))
+        (λ _. refl)),
+    λ _. refl), λ _. refl), λ _. refl)
+```
+
+Follow just the interesting path. We have `low` and `high`
+showing that `i` lies between zero and one and `room` showing
+that both indices exist. The selected cell is true, witnessed by
+`hit`. Reading the first switch gives false, witnessed by `miss`.
+We must now show the second switch is on.
+
+`total i z` separates two cases. If `i` is at most zero, it is
+zero by `low`. The observation `hit` contradicts `miss`. Otherwise
+`i` is at least one and therefore one by `high`. The observation
+`hit` belongs to the second switch. In each case `sameCell`
+proves the two reads agree and `transportBit` carries an observed
+value across that equality.
+
+```sh
+vox prove choice.ml --out complete
+vox verify --module choice.ml complete
+```
+
+Look for `proof_covered`. Vox wrote the entire proposition.
+You wrote the argument that proves it. If you try assuming
+the proposition and giving it back unchanged, you have proved
+an implication with an extra hypothesis. Vox rejects that
+type even when AnTT accepts the implication.
+
+| You want to… | Write… |
+| --- | --- |
+| Protect every executed arithmetic step and array read | The guarded program in `.ml` |
+| State a Boolean property | A function marked `[@@vox.check]` in the implementation or signature |
+| Finish the generated goal for `f` | `proof_f : Code.Goal_f` in the companion |
+| Add a theorem with a different statement | `law_f` in the companion |
+
+The editor marks a supplied term with the informational code
+`V303`. Only `vox prove` or a fresh `vox build` runs both AnTT
+kernels on the term. Ordinary files, hand proofs and native
+execution here need no Lean.
+
+```sh
+cd -
+make vox-bounds JOBS=4
+```
+
+The installed package test also tries an axiom, a weakened proof,
+a changed lookup, a guard on a different array and edits to the
+saved target. You can inspect [the examples](examples/bounds/)
+and [the assumptions](ARCHITECTURE.md#signed-arithmetic-and-immutable-reads).
+
+This arithmetic fragment accepts one module with an optional
+signature. It supports signed unit steps, comparisons, local
+calls, conditionals and immutable array reads. Arithmetic on
+arbitrary operands, mutable arrays and combinations with recursive
+data still need translation rules. An unsupported construct
+produces `V201`. Do not infer anything about it from another
+function that happens to pass.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use
@@ -1313,6 +1816,10 @@ results keep their order. It takes a [second argument](vox/proofs/RecallPrefix.a
 to show which rows are visible.
 
 **Vox** reads the typed program and generates routine proof cases.
+For machine operations Vox also generates proof obligations even
+without a marker. [An open goal](GUIDE.md#finish-an-open-goal)
+can be completed in a companion file with `proof_f` for function
+`f`. A separate `law_f` can state an additional property.
 The [table generator](vox/tables.py) enumerates 52 inputs and proposes
 reflexivity for each. Each step succeeds only if the computed answer
 and the separately written rule reduce to the same term. For more

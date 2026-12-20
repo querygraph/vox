@@ -468,6 +468,15 @@ For example, `Iarray.length a + 1` needs `suc_ℤ cap₀ ≤ hi₀`.
 Never add a premise about a particular program argument to make
 an open safety obligation disappear.
 
+The [counter](examples/bounds/counter.ml) demonstrates why
+these two kinds of checks are different. An unchanged value
+fits and can never go backwards. Demanding a step whenever
+there is room catches that implementation. The [native timing
+driver](benchmarks/programs/positions.ml) checks the actual
+steps, including the endpoints, against a wider reference.
+It can publish each answer separately or conjoin each group
+before publication.
+
 ### Completing a generated obligation by hand
 
 The `--goal` template, generated AnTT definition and reported

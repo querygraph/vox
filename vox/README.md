@@ -194,7 +194,7 @@ A fresh `vox prove` always needs a new proof directory. The
 [build rule](../examples/circuit/Makefile) requires the development
 command and a trusted local store.
 
-For [your first project](../GUIDE.md#getting-started-from-a-blank-directory),
+For [the admission project](../GUIDE.md#a-decision-with-an-independent-rule),
 use absolute paths for the project and a **new** output folder.
 Provide `decision.ml`, `Spec.antt` and `Law.antt`. The recall profile
 uses `verified.ml` and `recall.ml` in place of `decision.ml`.

@@ -2,22 +2,33 @@
 
 ## Resume · 2026-12-20 · V11 · Integers and array bounds
 
-V11 four checks complete. On Mac reader11h.log passed the 11
-program groups, 12 machine groups and editor session. Tests
-neg11g.log and smoke11f.log include a polymorphic hand proof,
-an attempted premise and the source column of an AnTT hole.
-installed11f.log passed with 14 checked claims in three files,
-eight native failure replays and 65,536 native cases at each
-domain count. Existing proof script and contract lock unchanged.
-Prior Linux full-linux11c and linux11d covered V9 through V11d.
-Logs under _build/verified_oxcaml/dev-v8. No active tests.
+Mac full check, verify, vault and diagnostics passed on eef198f.
+main11f.log records evidence 03f670db, 163 application claims
+without axioms plus three Lean scheduler cross-checks. Vault
+matched 1,412 replies and 1,019 batch slots. reader11h.log
+passed 24 groups and installed11f.log passed three independent
+machine projects. Standalone sa11f.log
+passed on 93557998 with 101 AnTT claims and no Lean. Logs under _build/verified_oxcaml/dev-v8.
 
-Working copy adds benchmark inputs under benchmarks/programs.
-positions11a.log ran the initial tiny test on Mac. Per-slot
-outputs cost more on many domains. Next compare a batch that
-needs only one answer per group. Then run the full checks,
-measurements and V11 Guide. Use only vox-ox9-0nxaq3pg with
-the ID in linux-vox-id, leave LeanOx and rattle-build alone.
+The Guide now starts with the two-line counter.
+counter11a.log linked and ran the exact introductory program.
+moves11.log checked movement and rejected stationary at zero.
+groups11a.log tested both widths on 1/2/4/8 with objects equal
+to direct compilation. No active runs. Next render the Guide,
+install and run all clients on both hosts, and time each host separately. Use
+only vox-ox9-0nxaq3pg with the ID in linux-vox-id. Leave LeanOx
+and rattle-build alone.
+
+## Checkpoint · 2026-12-20 · V11 · Start the book with one file
+
+First prove the counter, run it and find a weak requirement
+that an unmoving counter meets. The next arithmetic chapter
+goes from a checked neighbor to an explicit wrapping step and
+a hand proof of a generated goal. Include each complete file
+in the book and test the commands from an isolated installation.
+The performance harness shares its claim checks and compiler
+inputs with earlier workloads. Compare per-position publication
+with combining answers in groups of 256 on the same inputs.
 
 ## Checkpoint · 2026-12-20 · V11 · A hand proof of the generated goal
 

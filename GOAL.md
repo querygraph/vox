@@ -19,7 +19,10 @@ and nested reads and target-specific room for an extra element.
 [A two-way choice](examples/bounds/#finish-an-open-goal-in-antt)
 starts with an open goal. Use `vox model choice.ml --goal covered`
 to write the missing proof in a companion.
-Next teach the new path and measure checking and execution on both hosts.
+Start the [new Guide](GUIDE.md#getting-started-from-a-blank-directory)
+with two lines and [follow a cursor](GUIDE.md#follow-a-cursor-to-the-boundary)
+through the full workflow. Next complete the installed checks
+and measure verification and execution on both hosts.
 
 **[V10, Module interfaces](VERIFIED_OXCAML.md#v10--module-interfaces) · complete on main.**
 All 55 checks through V10 passed. The [signal interface](examples/programs/signals.mli)

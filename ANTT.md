@@ -7,7 +7,7 @@ independent arithmetic check. [Vermod](https://firstpair.org/read/vermod/)
 supports two paths. Authors of Lean definitions can keep the original
 slean and LeanOx pair. For the TypeSec memory policy, Rattle and Vox
 check native implementations against shared definitions in AnTT.
-The [first project](GUIDE.md#getting-started-from-a-blank-directory)
+The [admission project](GUIDE.md#a-decision-with-an-independent-rule)
 begins with a handwritten OxCaml decision and uses no Lean.
 
 The [paired experiment](VOX_BENCHMARKS.md#the-first-prover-decision)

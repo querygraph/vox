@@ -2,7 +2,7 @@
 
 Ada’s invitation has expired. Ben has none. Cleo and Dana both
 qualify. A worker can see Dana first, but the program must print
-`Cleo`. [Start from a blank directory](../../GUIDE.md#getting-started-from-a-blank-directory)
+`Cleo`. [Write the decision](../../GUIDE.md#a-decision-with-an-independent-rule)
 to write the example yourself, or run the four files here.
 
 | File | What you write |

@@ -1,4 +1,4 @@
-"""Link verified recursive modules into a parallel native client."""
+"""Link verified modules into a parallel native client."""
 import argparse
 import json
 import os
@@ -10,42 +10,33 @@ import tempfile
 
 import capture
 from bench import systems, trials
+from projects import WORKLOADS
 
 HERE = Path("benchmarks/programs")
 TIMING = Path("benchmarks/first")
 JOBS = (0, 1, 2, 4, 8)
-WORKLOADS = {"forest": [1024, 8], "inverting": [32768, 14], "straight": [32768, 14]}
 
 
 def prove(root, workload):
     directory = root / "application"
     directory.mkdir()
-    if workload == "forest":
-        driver = HERE / "forest.ml"
-        units = ("shapes",)
-        claims = ["law_mirror", "law_rightmost"]
-        examples = Path("examples/programs")
-    else:
-        driver = HERE / "routes.ml"
-        units = ("polarity", "circuit")
-        claims = ["Link.Provider.law_convert", "Proof.law_restored", "Link.linked_restored"]
-        examples = Path("examples/circuit")
+    program = WORKLOADS[workload]
+    driver, units = HERE / program.driver, program.units
     for unit in units:
         for suffix in (".ml", ".mli", ".antt"):
-            source = examples / (unit + suffix)
+            source = program.folder / (unit + suffix)
             if source.is_file():
                 shutil.copyfile(source, directory / source.name)
     if workload == "straight":
         (directory / "polarity.ml").write_text("let convert (b : bool) = b\n")
-    inputs = [directory / (units[-1] + ".ml")]
-    if len(units) == 2:
-        inputs.extend(["--using", directory / "polarity.ml"])
+    inputs = program.arguments(directory)
     checked = root / "proof"
     proof = json.loads(subprocess.check_output(
         ["vox", "prove", *inputs, "--out", checked, "--json", "-j", "4"]))
     repeated = json.loads(subprocess.check_output(
         ["vox", "verify", "--module", *inputs, checked, "--json"]))
-    if proof != repeated or proof["claims"] != claims or proof["axioms"]:
+    if (proof != repeated or proof["claims"] != program.claims
+            or proof["axioms"] or proof["kernels"] != ["new", "proved"]):
         raise ValueError("missing proof")
     return directory, driver, units, proof
 
@@ -94,11 +85,15 @@ def executable(root, workload):
                         harness=capture.fingerprint({p: p.read_bytes() for p in [*shared, native]}))
 
 
-def sample(binary, cpu, rounds, repetitions, expected):
+def sample(binary, cpu, rounds, repetitions, program):
+    def run(jobs, count):
+        return [binary, str(jobs), str(count), *program.arguments_at_run]
+
+    expected = program.expected
     profiles = {}
     rows = []
     for jobs in JOBS:
-        proc = subprocess.run([binary, str(jobs), "0"], capture_output=True, check=True, timeout=120)
+        proc = subprocess.run(run(jobs, 0), capture_output=True, check=True, timeout=120)
         if trials.integers(proc.stdout) != expected:
             raise ValueError("bad allocation check")
         match = re.fullmatch(rb"allocated ([1-9]\d*)\n", proc.stderr)
@@ -109,7 +104,7 @@ def sample(binary, cpu, rounds, repetitions, expected):
         shift = index // 2 % len(JOBS)
         order = JOBS[shift:] + JOBS[:shift]
         for jobs in (reversed(order) if index % 2 else order):
-            metrics = trials.measure(cpu, [binary, str(jobs), str(repetitions)], expected, False)
+            metrics = trials.measure(cpu, run(jobs, repetitions), expected, False)
             rows.append(dict(side=jobs, round=index + 1, metrics=metrics))
             print(index + 1, jobs, round(metrics["seconds"] * 1e3 / repetitions, 3), flush=True)
     summary = {str(j): trials.summarize(rows, (0, j), rounds) for j in JOBS[1:]}
@@ -127,10 +122,10 @@ if __name__ == "__main__":
         parser.error("choose a new file, a positive even round count and positive runs")
     machine = systems.machine()
     with tempfile.TemporaryDirectory(prefix="vox-trees-") as directory:
-        expected = WORKLOADS[args.program]
+        program = WORKLOADS[args.program]
         binary, build = executable(Path(directory).resolve(), args.program)
-        result = sample(binary, machine["system"], args.rounds, args.runs, expected)
+        result = sample(binary, machine["system"], args.rounds, args.runs, program)
     with args.output.open("x") as out:
         json.dump(dict(**result, build=build, rounds=args.rounds, runs=args.runs,
-                       host=machine, expected=expected), out, indent=2, sort_keys=True)
+                       host=machine, expected=program.expected, arguments=program.arguments_at_run), out, indent=2, sort_keys=True)
         out.write("\n")

@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -14,10 +15,32 @@ CLAIMS = {"Code.safe_" + n for n in SAFE} | {
     "Code.check_forward", "Code.check_reversible", "law_advance"}
 
 
+def counter(project):
+    model = project.vox("model", "counter.ml")
+    result = project.vox("prove", "counter.ml", "--out", "counted", "-j", project.jobs)
+    if (model["proof"] or model["required"] or result["kernels"] != ["new", "proved"]
+            or result["axioms"] or result["claims"] != ["Code.safe_advance", "Code.check_forward"]
+            or result != project.vox("verify", "--module", "counter.ml", "counted")):
+        raise ValueError("unexpected first example")
+    subprocess.run(["ocamlopt", "-I", "counted", "counted/counter.cmx", "launch.ml", "-o", "counter"],
+                   cwd=project.root, check=True)
+    actual = subprocess.check_output(["./counter"], cwd=project.root, text=True)
+    if actual != "41 becomes 42\nstays at the limit = true\n":
+        raise ValueError(f"wrong output for the counter: {actual}")
+    print(actual, end="", flush=True)
+    line = (HERE / "counter.ml").read_text().splitlines()[0]
+    step = line + "\nlet moves i = i = max_int || advance i = i + 1\n[@@vox.check]\n"
+    project.write("moves.ml", step)
+    moves = project.vox("prove", "moves.ml", "--out", "movement", "-j", project.jobs)
+    if moves["claims"] != ["Code.safe_advance", "Code.check_moves"]:
+        raise ValueError("missing movement theorem")
+    project.write("moves.ml", step.replace("then i + 1", "then i"))
+    failed = project.reject("moves", "stationary", "V110")
+    if failed["inputs"] != [0] or failed["function"] != "moves":
+        raise ValueError("missed the stationary counter")
+
+
 def cursor(project):
-    for path in HERE.iterdir():
-        if path.suffix in (".ml", ".mli", ".antt"):
-            shutil.copyfile(path, project.root / path.name)
     model = project.vox("model", "cursor.ml")
     result = project.vox("prove", "cursor.ml", "--out", "checked", "-j", project.jobs)
     folder = project.root / "checked"
@@ -172,6 +195,10 @@ def failures(project):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vox-bounds-") as tmp:
         project = Project(Path(tmp), sys.argv[1])
+        for path in HERE.iterdir():
+            if path.suffix in (".ml", ".mli", ".antt"):
+                shutil.copyfile(path, project.root / path.name)
+        counter(project)
         cursor(project)
         arrays(project)
         choice(project)

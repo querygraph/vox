@@ -1,9 +1,10 @@
 ## Integers and array bounds
 
-Start with this complete `counter.ml`.
+Start with [this complete `counter.ml`](counter.ml).
 
 ```ocaml
 let advance i = if i < max_int then i + 1 else i
+let forward i = i <= advance i [@@vox.check]
 ```
 
 With the development command on your path and
@@ -15,7 +16,9 @@ vox prove counter.ml --out checked
 vox verify --module counter.ml checked
 ```
 
-No proof marker is needed. In `checked/Code.antt` look for
+Vox requests a safety proof for `advance` on its own. The
+`[@@vox.check]` asks for a second proof that `forward` always
+returns true. In `checked/Code.antt` look for
 `advance` and `safe_advance`. The former turns a desired result
 property into obligations. The latter proves that every executed
 step and the result fit the signed range. This includes the

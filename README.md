@@ -102,8 +102,13 @@ the earlier project format below.
 
 ## Your first proof
 
-[Start with an empty directory](GUIDE.md#getting-started-from-a-blank-directory).
-Write the admission rule in OxCaml. Express what counts as an
+[Start with two lines of OxCaml](GUIDE.md#getting-started-from-a-blank-directory)
+and run the resulting program with `ocamlopt`. The
+[development Guide](GUIDE.md#finish-an-open-goal) also shows how
+to complete a generated obligation by hand.
+
+With the 0.3.0 release, [write the admission rule](GUIDE.md#a-decision-with-an-independent-rule)
+in OxCaml. Express what counts as an
 invitation in AnTT, then use `vox prove` to check all four cases
 and a law of your own. Link the checked decision into a parallel
 program. The [worked example](examples/first/) needs no Lean.
