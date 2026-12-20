@@ -11,6 +11,7 @@ import tempfile
 from uuid import uuid4
 
 import capture
+from cli import VERSION
 from bench import systems, trials
 from projects import WORKLOADS
 
@@ -58,8 +59,8 @@ def runtime(program, directory, checked, proof):
                     shutil.copyfile(checked / name, directory / name)
         return "unix", dict(runtime=objects)
     version = systems.command("ocamlfind", "query", "-format", "%v", "aurox")
-    if version != "0.3.0":
-        raise ValueError("use the installed Aurox 0.3.0 package")
+    if version != VERSION:
+        raise ValueError(f"use the installed Aurox {VERSION} package")
     mode = Path(systems.command("ocamlfind", "query", "aurox"))
     return "unix,aurox", dict(aurox=version, archive=capture.digest((mode / "aurox.a").read_bytes()))
 

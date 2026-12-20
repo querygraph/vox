@@ -282,8 +282,8 @@ For one file, `vox build` stores complete results under `_build/vox` in the
 calling directory. Set `--out DIR` to choose another build store.
 Use `--json` for the directory, key, claims and reuse decision.
 A fresh `vox prove` always needs a new proof directory. The
-[build rule](../examples/circuit/Makefile) requires the development
-command and a trusted local store.
+[build rule](../examples/circuit/Makefile) requires Vox 0.4.0
+and a trusted local store.
 
 For a [directory of modules](../examples/station/) run
 `vox build .` beside `vox.project.json`. Its `modules` list

@@ -28,16 +28,26 @@ def counter(project):
     if actual != "41 becomes 42\nstays at the limit = true\n":
         raise ValueError(f"wrong output for the counter: {actual}")
     print(actual, end="", flush=True)
-    line = (HERE / "counter.ml").read_text().splitlines()[0]
-    step = line + "\nlet moves i = i = max_int || advance i = i + 1\n[@@vox.check]\n"
-    project.write("moves.ml", step)
-    moves = project.vox("prove", "moves.ml", "--out", "movement", "-j", project.jobs)
-    if moves["claims"] != ["Code.safe_advance", "Code.check_moves"]:
-        raise ValueError("missing movement theorem")
-    project.write("moves.ml", step.replace("then i + 1", "then i"))
-    failed = project.reject("moves", "stationary", "V110")
-    if failed["inputs"] != [0] or failed["function"] != "moves":
+    source = (HERE / "counter.ml").read_text()
+    stopped = source.replace("then i + 1", "then i")
+    project.write("counter.ml", stopped)
+    weak = project.vox("check", "counter.ml", "-j", project.jobs)
+    if weak["evidence"]["claims"] != result["claims"]:
+        raise ValueError("a stationary counter should still pass both weak checks")
+
+    rule = "let moves i = i = max_int || advance i = i + 1\n[@@vox.check]\n"
+    project.write("counter.ml", stopped + rule)
+    rejected = project.vox("check", "counter.ml", "-j", project.jobs, status=1)
+    issue, = rejected["diagnostics"]
+    witness, = project.vox("diagnose", "--module", "counter.ml", "--run", status=1)["diagnostics"]
+    if (issue["inputs"] != [0] or issue["function"] != "moves" or issue["code"] != "V110"
+            or witness["data"]["inputs"] != [0] or witness["data"]["native"] != {"value": False}):
         raise ValueError("missed the stationary counter")
+    project.write("counter.ml", source + rule)
+    moves = project.vox("check", "counter.ml", "-j", project.jobs)
+    if moves["evidence"]["claims"] != [*result["claims"], "Code.check_moves"]:
+        raise ValueError("missing movement theorem")
+    print("The two original claims allowed a stationary counter. The third rejected it at zero.")
 
 
 def cursor(project):

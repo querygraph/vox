@@ -50,6 +50,10 @@ remove a real assumption from the previous one.
 | [V21 · Pure callbacks](#v21--pure-callbacks) | Can we replace two traversals by one for arbitrary functions? |
 | [V22 · Postconditions over data](#v22--postconditions-over-data) | Can my signature say what a data operation returns? |
 
+[Vox 0.4.0](https://github.com/querygraph/vox/releases/tag/v0.4.0)
+covers all 110 checks through V21. Check
+[an ordinary OxCaml file](GUIDE.md#getting-started-from-a-blank-directory)
+or [a project](GUIDE.md#which-proofs-survive-an-edit).
 All 40 checks through V7 passed with [Vox 0.3.0](https://github.com/querygraph/vox/releases/tag/v0.3.0)
 and [TypeSec 1.1.0](https://github.com/querygraph/typesec/releases/tag/v1.1.0).
 Run the [baseline](#start-here-today), follow the
@@ -605,8 +609,10 @@ The Dune package `aurox` installs the `Aurox` library and `vox` command.
 `vox explain histogram_ok` and replay the current project with
 `vox check -j 8`. The full project has a `dune build @vox` alias.
 The [standalone package](aurox/README.md) has `dune build @aurox`.
-The full V7 check runs 111 AnTT claims and three Lean claims.
-The standalone package needs only AnTT for 68 claims. V6 checked
+Vox 0.4.0 checks 163 AnTT claims and three Lean scheduler facts.
+The standalone package checks 101 of the AnTT claims without Lean.
+Vox 0.3.0 checked 111 AnTT claims at the root and 68 in the package.
+V6 checked
 102 AnTT claims in the full project.
 Vox 0.2.0 checked 81 AnTT claims at the root and 49 in Aurox.
 The 0.1.0 release checked 63 at the root and 46 in Aurox.
@@ -1074,8 +1080,8 @@ affect the result if every decision is pure and total. By contrast,
 a late exception in the existing eager API can still change what its
 caller observes.
 
-Use the development checkout for this milestone. The published 0.3.0
-package is the baseline. No change to the default vault or existing
+Use the 0.4.0 checkout for this milestone. The 0.3.0 package
+is the baseline. No change to the default vault or existing
 exception contract is needed.
 
 - [x] **Prove the stopping rule.** Capture
@@ -1338,7 +1344,7 @@ vox prove shapes.ml --out checked -j 4
 
 ### What the two programs establish
 
-The [development Guide](GUIDE.md#a-module-of-your-own) starts with
+The [Guide](GUIDE.md#a-module-of-your-own) starts with
 a signal controller and proves that it cycles and that a hold blocks
 a transition. Two properties cover nine cases automatically.
 An additional AnTT law handles arbitrary remaining commands.

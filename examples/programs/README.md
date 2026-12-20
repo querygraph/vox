@@ -1,7 +1,7 @@
 # Check your own program
 
-These examples need the **development** command. The published
-Aurox 0.3.0 command accepts a [decision project](../first/).
+These examples use Vox 0.4.0. For Vox 0.3.0, try
+the [decision project](../first/).
 The [Guide chapter](../../GUIDE.md#a-module-of-your-own) starts
 from a blank directory and explains each proof.
 

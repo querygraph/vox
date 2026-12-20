@@ -80,7 +80,7 @@
   #v(55pt)
   #block(width:100%, fill:night, inset:(x:24pt, y:28pt))[
     #set text(font:sans,fill:white)
-    #sun(14pt) #h(5pt) #text(fill:gold)[#label("BOUNDED RANGES")]
+    #sun(14pt) #h(5pt) #text(fill:gold)[#label("A MODULE OF YOUR OWN")]
     #v(12pt)
     #text(size:39pt,weight:"bold")[$title$]
     #v(2pt)

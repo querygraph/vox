@@ -1,6 +1,6 @@
 # Check a client against a replaceable operation
 
-Use the [development command](../../README.md#verify-a-module-of-your-own)
+Use the [Vox command](../../README.md#verify-a-module-of-your-own)
 and [AnTT tools](../../GUIDE.md#configure-antt-once).
 The [walkthrough](../../GUIDE.md#a-proof-that-survives-a-change-of-library)
 starts with an empty directory. To use the files here, begin

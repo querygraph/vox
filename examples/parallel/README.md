@@ -1,7 +1,7 @@
 # A worker of your own
 
 [Follow the new chapter](../../GUIDE.md#put-the-parallel-call-in-your-module)
-from an empty directory. The development command takes ordinary
+from an empty directory. Vox 0.4.0 takes ordinary
 OxCaml source and builds the scheduler it needs. Use the
 [compiler and AnTT setup](../../GUIDE.md#configure-antt-once) from
 the Guide. From the repository root, run

@@ -87,7 +87,7 @@ on a search with duplicate IDs.
 
 ## Read only the first permitted matches
 
-The V8 development checkout also supports a [list reader](ranked.ml).
+Vox 0.4.0 also supports a [list reader](ranked.ml).
 A store that already has the complete ranking can supply three things
 to `Ranked.search`.
 

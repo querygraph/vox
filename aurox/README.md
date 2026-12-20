@@ -16,6 +16,37 @@ each nonzero bin, in byte order. The example emits 0a once, 6f twice
 and 7a once. Pass a file name to read a binary file. Omitting
 `--pooled` selects the fresh-domain scheduler.
 
+## Verify your own file
+
+Use the [Vox Guide](https://firstpair.org/read/vox/) to
+[configure AnTT](https://firstpair.org/read/vox/#configure-antt-once).
+With this package's `vox` on your path, start in a new directory.
+Save two lines as `counter.ml`.
+
+```ocaml
+let advance i = if i < max_int then i + 1 else i
+let forward i = i <= advance i [@@vox.check]
+```
+
+```sh
+vox check counter.ml
+vox model counter.ml --goal advance
+vox prove counter.ml --out counted
+vox verify --module counter.ml counted
+```
+
+The first command checks the safety of the addition and proves that
+the counter never moves backwards. The second prints the precise
+safety goal. To take over that proof, complete the template in
+`counter.antt` and check the file again. The third command asks
+both AnTT kernels for a fresh check and writes a new directory
+containing sources, proofs and linkable objects. The last checks
+the saved evidence offline. These commands use no Lean.
+
+You can put proof requests in an optional `.mli` and add
+other laws in `.antt`. Try [writing a proof by hand](https://firstpair.org/read/vox/#finish-an-open-goal)
+or [checking a whole project](https://firstpair.org/read/vox/#which-proofs-survive-an-edit).
+
 ## Build an array and reuse workers
 
 ```ocaml
@@ -191,7 +222,7 @@ ordered selection, negative cases and the proofs. The source tree links `paralle
 the single scheduler implementation. Use `make vox-package` at the Vox root to
 materialize it and bundle the verifier for a standalone installation. No LeanOx library is linked.
 
-This package checks 68 AnTT claims. The [Vox checkout](https://github.com/querygraph/vox)
+This package checks 101 AnTT claims. The [Vox checkout](https://github.com/querygraph/vox)
 also checks a [TypeSec search](https://github.com/querygraph/vox/tree/main/examples/typesec)
 that supplies a concrete decision function for `Ordered.filter_map`.
 Run `vox explain packed_prefix` here for the collector's guarantee.

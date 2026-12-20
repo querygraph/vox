@@ -2,7 +2,7 @@
 
 ## Where do I write a proof?
 
-With [the development build](GUIDE.md#build-and-run-vox),
+With [Vox 0.4.0](GUIDE.md#build-and-run-vox),
 write these two lines in `counter.ml`.
 
 ```ocaml
@@ -105,17 +105,22 @@ runtime assumptions. See the [trust boundary](ARCHITECTURE.md#vox).
 The [bounded range implementation](vox/proofs/RangeOrder.antt)
 adds 21 AnTT claims to the full check. Its `selection_result` theorem
 relates three implementations to the original sequential observation,
-including failure. The updated library replays 68 claims by itself.
+including failure. That version of the library replayed 68 claims by itself.
 Lean still checks the same arithmetic independently.
 
-In 0.3.0, the [typed caller](vox/proofs/SourceRecall.antt) adds
-nine further claims. The root project checks 111 AnTT and three
+In 0.3.0, the [typed caller](vox/proofs/SourceRecall.antt) added
+nine further claims. The root project checked 111 AnTT and three
 Lean claims. The [Vermod path](GUIDE.md#check-both-implementations-through-vermod)
 selects the 81 claims needed for recall and adds a separate user
 law. Its 82 claims overlap the root set. The user law ties the
 typed policy tables to the same specification as the Rattle
 functions. Rattle checks a closed client against every table row.
 Neither a Lean installation nor a Lean export enters this path.
+
+Vox 0.4.0 checks 163 AnTT claims at the root. They include
+the 101 claims checked in standalone Aurox. The three Lean
+scheduler facts stay in the full root check. A file or project
+of your own adds its own named claims. See [the file report](GUIDE.md#who-proved-what).
 
 ## Initial review
 

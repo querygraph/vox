@@ -145,7 +145,10 @@ memory budget or hardware and the choice can change too.
 ## Repeat
 
 Use the [compiler and AnTT setup](../../GUIDE.md#build-and-run-vox)
-and an installed Aurox 0.3.0. Run from a development checkout.
+and install the Aurox version from the same checkout. Run from
+its root. For a historical comparison use the source revision
+and package recorded with that measurement. The measurements
+through V21 used Aurox 0.3.0.
 Both scripts refuse existing destinations.
 
 ```sh

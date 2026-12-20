@@ -7,6 +7,12 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
+**[Vox 0.4.0 · A Module of Your Own](https://github.com/querygraph/vox/releases/tag/v0.4.0)**
+covers the 110 checks through V21. Start with
+[the two-line counter](GUIDE.md#getting-started-from-a-blank-directory)
+or [read the Guide on First Pair](https://firstpair.org/read/vox/).
+[Reproduce the two archives](GUIDE.md#reproduce-a-release).
+
 **[V22, Postconditions over data](VERIFIED_OXCAML.md#v22--postconditions-over-data) · in progress.**
 [Specify the answer of a data operation](VERIFIED_OXCAML.md#v22--postconditions-over-data).
 Put the predicate in the signature and prove it by induction.
@@ -18,7 +24,6 @@ A single mapping gives the same list as two when the
 callbacks are pure, total and deterministic. Ask for
 [a draft with one hole per case](GUIDE.md#ask-vox-for-the-individual-cases)
 and take over the proof. [Compare time and allocation](benchmarks/programs/FUSION.md).
-The release and published Guide remain 0.3.0.
 
 **[V20, Structural induction](VERIFIED_OXCAML.md#v20--structural-induction) · complete on main.**
 All 105 checks through V20 passed. [Ask for an induction proof](GUIDE.md#can-vox-do-induction-for-me)
@@ -26,7 +31,6 @@ in an ordinary OxCaml file. Use `vox check .` to see the
 claims in a project. Both systems checked the two album
 proofs and ran 34,491 layouts and a spine 1,500 spreads
 deep. [Keep the same leaves and change the shape](benchmarks/programs/INDUCTION.md).
-The release and the published Guide remain 0.3.0.
 
 **[V19, Immutable records](VERIFIED_OXCAML.md#v19--immutable-records) · complete on main.**
 All 100 checks through V19 passed. [Read an ordinary OxCaml file](GUIDE.md#who-proved-what)
@@ -34,14 +38,12 @@ and see each automatic property, exact hand proof or author's
 law in `vox check badge.ml`. The tests rejected two swapped
 flags and a missing owner. Both hosts checked 12 badges
 and 22,621 lists. [Compare two batch checks](benchmarks/programs/RECORDS.md).
-The release and published Guide remain 0.3.0.
 
 **[V18, Contracts across files](VERIFIED_OXCAML.md#v18--contracts-across-files) · complete on main.**
 All 95 checks through V18 passed. [Follow a call through an interface](GUIDE.md#what-if-another-team-owns-the-library).
 The same catalog and dispatch worker ran with two stock
 libraries on both hosts. Six native calls reproduced broken
 preconditions. [Measure the cost of the pair](benchmarks/programs/IMPORTS.md).
-The release and published Guide remain 0.3.0.
 
 **[V17, Named contracts](VERIFIED_OXCAML.md#v17--named-contracts) · complete on main.**
 All 90 checks through V17 passed. [Who has to check the input?](GUIDE.md#who-has-to-check-the-input)
@@ -49,15 +51,13 @@ Declare what callers must supply and what they get back.
 The installed clients checked 26 claims on each host and
 replayed eight failures, including a safe read of the wrong
 cell. [Compare proof cost and execution](benchmarks/programs/CONTRACTS.md).
-The release and published Guide remain 0.3.0.
 
 **[V16, Options in checked arithmetic](VERIFIED_OXCAML.md#v16--options-in-checked-arithmetic) · complete on main.**
 All 85 checks through V16 passed. [Find the right reading](GUIDE.md#which-reading-did-we-get)
 when both a missing value and an overflow return `None`.
 The installed clients caught a wrong cell and replayed eight
 failing inputs. [The comparisons](benchmarks/programs/OPTIONS.md)
-include two native parallel calls. The release and published
-Guide remain 0.3.0.
+include two native parallel calls.
 
 **[V15, Properties over data](VERIFIED_OXCAML.md#v15--properties-over-data) · complete on main.**
 All 80 checks through V15 passed. [Keep the readings in order](GUIDE.md#how-can-a-correct-proof-lose-all-the-readings).
@@ -65,8 +65,7 @@ Generate cases for user-defined data, ask for an exact proof
 obligation, then add an independent law. A program that deletes
 all the readings meets the first specification. The second catches
 it. [Compare verification and execution](benchmarks/programs/DATA.md)
-on the Mac and Linux guest. The release and published Guide
-remain 0.3.0.
+on the Mac and Linux guest.
 
 **[V14, Project builds](VERIFIED_OXCAML.md#v14--project-builds) · complete on main.**
 All 75 checks through V14 passed.
@@ -75,8 +74,7 @@ Change the wire that two controllers share. Keep the sensor proof,
 rebuild the controllers and check the native client again. The
 editor checks clients against unsaved provider edits. On both
 hosts [a change to the shared proof](benchmarks/programs/PROJECTS.md)
-cost more than a change to just the lamp. The public release and
-book remain 0.3.0.
+cost more than a change to just the lamp.
 
 **[V13, Signed arithmetic](VERIFIED_OXCAML.md#v13--signed-arithmetic) · complete on main.**
 All 70 checks through V13 passed. [Reproduce an overflow](GUIDE.md#how-far-does-a-window-reach)
@@ -86,7 +84,7 @@ integer proof by hand. The installed commands passed 23 claims and
 rejected 32 changes on each host.
 [The measurements](benchmarks/programs/ARITHMETIC.md) include
 fresh proof, local reuse, offline verification and execution with
-up to eight domains. The public release and book remain 0.3.0.
+up to eight domains.
 
 **[V12, Parallel callbacks](VERIFIED_OXCAML.md#v12--parallel-callbacks) · complete on main.**
 All 65 checks through V12 passed. [Process readings](examples/parallel/)
@@ -98,7 +96,6 @@ type and a proof of a generated worker obligation. Both installed
 packages passed 28 edit checks and two native clients. Across
 [340 observations](benchmarks/programs/CALLBACKS.md), fresh workers
 cost more than they saved on these two short callbacks.
-The public release and published book remain 0.3.0.
 
 **[V11, Integers and array bounds](VERIFIED_OXCAML.md#v11--integers-and-array-bounds) · complete on main.**
 All 60 checks through V11 passed. [A cursor](examples/bounds/)
@@ -117,7 +114,6 @@ with two lines and [follow a cursor](GUIDE.md#follow-a-cursor-to-the-boundary)
 through the full workflow. The installed checks passed on both
 hosts. [340 observations](benchmarks/programs/BOUNDS.md) show
 why it helps to group the checks before publishing each result.
-The current public release and published book remain 0.3.0.
 
 **[V10, Module interfaces](VERIFIED_OXCAML.md#v10--module-interfaces) · complete on main.**
 All 55 checks through V10 passed. The [signal interface](examples/programs/signals.mli)
@@ -144,7 +140,7 @@ walks through both. The Mac and Linux packages checked five distinct
 laws with both kernels, rejected 14 changes and detected another
 12 offline. [Proof and execution measurements](benchmarks/programs/)
 include a byte comparison of the verified and ordinary native
-objects. The published release remains 0.3.0.
+objects.
 
 **V8 · Verified first matches complete on main.** Give a total decision
 a separate, early-stopping traversal. Check its values and exact
@@ -175,7 +171,7 @@ the policy with the batch result. [3,168 trials and 198 profiles](benchmarks/fir
 cover single reads, groups, cold requests, updates and competing
 readers. Both hosts show a large gain on sparse reads with the
 ranked store and a large cost for writes. Keep the default stable.
-All 45 acceptance tests through V8 passed on the development branch.
+All 45 acceptance tests through V8 passed.
 
 **[V7, A policy decision as data](VERIFIED_OXCAML.md#v7--a-policy-decision-as-data) · released.**
 AnTT now interprets the projections and patterns in `Recall.decide`.

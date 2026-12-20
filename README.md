@@ -10,14 +10,19 @@ Lean provides an independent check of the scheduler arithmetic.
 
 **[Read The Vox Guide](https://firstpair.org/read/vox/)** · [Chapters](https://firstpair.org/read/vox/chapters/) · [PDF](https://firstpair.org/vox/pdf/) · [EPUB](https://firstpair.org/vox/epub/)
 
-**[Development Guide](GUIDE.md#getting-started-from-a-blank-directory)** ·
-[Which files do I write?](ANTT.md#where-do-i-write-a-proof) ·
-[Examples on main](#verify-a-module-of-your-own)
+**[Vox 0.4.0 · A Module of Your Own](https://github.com/querygraph/vox/releases/tag/v0.4.0)**
 
-The development chapters use this checkout. Start with an
-ordinary `.ml` file, ask Vox to generate a proof, and take
-over an exact goal in `.antt`. The First Pair links above
-open the released edition.
+Start with [two lines of OxCaml](https://firstpair.org/read/vox/#getting-started-from-a-blank-directory).
+Run `vox check counter.ml` to see which properties Vox proved.
+Add an optional `.mli` to specify a public contract or an
+`.antt` file to supply your own proof. Follow
+[one pass or two](https://firstpair.org/read/vox/#can-one-pass-replace-two)
+to prove an optimization for every list and every pair of pure,
+total, deterministic callbacks.
+
+[Guide in this checkout](GUIDE.md#getting-started-from-a-blank-directory) ·
+[Which files do I write?](ANTT.md#where-do-i-write-a-proof) ·
+[Examples](#verify-a-module-of-your-own)
 
 [Vox 0.3.0 · Bounded Ranges](https://github.com/querygraph/vox/releases/tag/v0.3.0)
 ships the Aurox library, the `vox` command, replayable proof inputs
@@ -67,7 +72,7 @@ newline appears once, `o` twice and `z` once.
 
 ## Verify a module of your own
 
-**On the development branch** you can check ordinary OxCaml files.
+Vox 0.4.0 checks ordinary OxCaml files.
 With the switch and [AnTT configured](GUIDE.md#configure-antt-once),
 run `vox check examples/records/badge.ml`. The [file report](GUIDE.md#who-proved-what)
 lists the automatic properties, the exact goal completed in
@@ -216,17 +221,17 @@ The build returns one directory of [linkable objects](examples/station/).
 This path accepts a [pure subset](examples/programs/#what-the-reader-understands)
 with user-defined types, pattern matching, polymorphism and structural
 recursion. It generates AnTT from the same compilation that produced
-the linkable native objects. The public 0.3.0 release and book use
-the earlier project format below.
+the linkable native objects. You can also check the earlier
+decision project below.
 
 ## Your first proof
 
 [Start with two lines of OxCaml](GUIDE.md#getting-started-from-a-blank-directory)
 and run the resulting program with `ocamlopt`. The
-[development Guide](GUIDE.md#finish-an-open-goal) also shows how
+[Guide](GUIDE.md#finish-an-open-goal) also shows how
 to complete a generated obligation by hand.
 
-With the 0.3.0 release, [write the admission rule](GUIDE.md#a-decision-with-an-independent-rule)
+For a separate specification, [write the admission rule](GUIDE.md#a-decision-with-an-independent-rule)
 in OxCaml. Express what counts as an
 invitation in AnTT, then use `vox prove` to check all four cases
 and a law of your own. Link the checked decision into a parallel
@@ -272,7 +277,7 @@ check why inserting a hidden match preserves every visible prefix.
 The [Vermod comparison](https://firstpair.org/read/vermod/#the-first-clerk-to-finish)
 explains what the two paths prove and where the caller still has work to do.
 
-**In development for [V8](VERIFIED_OXCAML.md#v8--verified-first-matches)**,
+For a [verified prefix](VERIFIED_OXCAML.md#v8--verified-first-matches),
 [`Aurox.First.select`](aurox/first.ml) stops at the last requested hit
 in a stable list. Its decision must be pure, deterministic and total.
 Run `vox explain select` in this checkout. The eager operation still

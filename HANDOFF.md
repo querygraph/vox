@@ -1,20 +1,14 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V21 · Pure callbacks
+## Resume · 2026-12-20 · Vox 0.4.0 · A Module of Your Own
 
-V21 is complete. Next prepare the 0.4.0 candidate.
-
-The V21 code 8292bb42 passed all 14 installed exercises on
-both hosts. clients21c, linux21b and Mac TypeSec passed.
-Both systems included the shared literal 5 across the two
-modules and 29,524 short lists, both defaults and the list
-of length 1,024. See _build/verified_oxcaml/dev-v8.
-rc4draft is an isolated 0.4.0 rehearsal. rc4trial reproduced
-the Guide counter, a stuck button, V110 at zero, the repair
-and proof_advance from ANTT.md with Lean blocked. rc4trialb
-passed the stronger equality check in the revised exercise.
-Both covers show chiefscientist.org and all three originals
-match iCloud byte for byte.
+Candidate for V8 through V21. Last measured code 8292bb42.
+V21 finished in 2545f19. All 14 installed examples passed on
+both hosts. See clients21c and linux21b under
+_build/verified_oxcaml/dev-v8. The counter exercise passed in
+rc4trialb. Run make vox-release JOBS=8 from separate clean
+macOS and Linux clones of this code. Keep the downloads empty
+until the two copies agree.
 
 Publish 0.4.0 through V21 once the replays match. Build the Guide
 from the release revision, publish via First Pair, verify live
@@ -54,6 +48,24 @@ not change public support until promoted and tested.
 
 Use the existing tools in vox-ox9-0nxaq3pg, Rattle 3237c149.
 The public package and Guide are at 0.3.0 until 0.4.0 ships.
+
+## Checkpoint · 2026-12-20 · Vox 0.4.0 · A Module of Your Own
+
+The candidate includes V8 through V21, plus the 0.3.0 baseline.
+Give the standalone reader and the checkout one version. Use
+the release compiler for file checks, optional proof companions
+and an audited project. Repeat the new counter exercise from the
+package. Returning 41 at 41 preserved both original theorems.
+The missing movement rule detected the mistake with V110 on
+zero and --run confirmed it. Restoring the increment satisfies
+the new rule. rc4trial and rc4trialb passed. The package test
+also replayed the hand term in ANTT.md with Lean blocked.
+
+Both covers show chiefscientist.org. The artwork matches the
+three originals. Use the installed release tests and both archive
+replays on macOS and Linux before tagging. Keep the 0.4.0
+announcement separate from the live blog. The new versioned
+textpack is for the author's publication.
 
 ## Checkpoint · 2026-12-20 · V21 · One pass over the readings
 

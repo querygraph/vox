@@ -1,7 +1,7 @@
 # A greenhouse station
 
 Read [Which proofs survive an edit?](../../GUIDE.md#which-proofs-survive-an-edit).
-From the development checkout, [set up AnTT](../../GUIDE.md#configure-antt-once)
+From the Vox checkout, [set up AnTT](../../GUIDE.md#configure-antt-once)
 and put Vox on your path. Start here to run the complete test
 with an installed package.
 

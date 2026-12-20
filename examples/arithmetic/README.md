@@ -1,7 +1,7 @@
 # How far does a window reach?
 
 Start with the [Guide](../../GUIDE.md#how-far-does-a-window-reach).
-From a development checkout, [configure AnTT](../../GUIDE.md#configure-antt-once)
+From the Vox checkout, [configure AnTT](../../GUIDE.md#configure-antt-once)
 and put Vox on your path.
 
 ```sh

@@ -7,7 +7,7 @@ let advance i = if i < max_int then i + 1 else i
 let forward i = i <= advance i [@@vox.check]
 ```
 
-With the development command on your path and
+With the Vox command on your path and
 [AnTT configured](../../GUIDE.md#configure-antt-once), run
 
 ```sh
@@ -112,7 +112,7 @@ that the proof was supplied. Use `vox prove` for the kernel check.
 
 ## Reproduce an overflow
 
-From any directory with the development `vox` on your path, use an
+From any directory with `vox` on your path, use an
 unsaved buffer to make an error intentional.
 
 ```sh

@@ -125,7 +125,7 @@ typed tree.
 ### Run before installing
 
 ```sh
-git clone --branch v0.3.0 https://github.com/querygraph/vox.git
+git clone --branch v0.4.0 https://github.com/querygraph/vox.git
 cd vox
 export PATH="$PWD/aurox:$PATH"
 vox --version
@@ -193,10 +193,10 @@ At the largest number the machine can store, the display should
 stay put. How do we know the button can never take the counter
 backwards?
 
-Start with **one ordinary OxCaml file**. This is the development
-version of Vox. Use the checkout or the package built from it.
-With the published 0.3.0 package, follow the setup here and go
-to [the independent rule](GUIDE.md#a-decision-with-an-independent-rule).
+Start with **one ordinary OxCaml file**. Use Vox 0.4.0 or
+later for this exercise. Run `vox --version` in your shell.
+With the older 0.3.0 package, try
+[the independent rule](GUIDE.md#a-decision-with-an-independent-rule).
 
 | File | What you write |
 | --- | --- |
@@ -369,11 +369,48 @@ stays at the limit = true
 ```
 
 This links the object Vox saved. The launcher is ordinary client
-code. No prover runs when you press the button. Try returning
-`i` on both branches of `advance`. The display now sticks at 41.
-**Both proofs would still pass.** We need another property to specify
-that the counter must move when there is room. Restore the working
-version before continuing.
+code. No prover runs when you press the button.
+
+### A counter that stays at 41
+
+Try a mistake that still passes both checks. In the first line
+of `counter.ml`, replace `then i + 1` with `then i`. Leave the
+second line alone. Run `vox check counter.ml` again. The addition
+can no longer overflow. Returning the input always satisfies
+`i <= advance i`. The counter can stay at 41 forever.
+
+Ask for the missing property. Append these lines to the file.
+
+```ocaml
+let moves i = i = max_int || advance i = i + 1
+[@@vox.check]
+```
+
+```sh
+vox check counter.ml
+vox diagnose --module counter.ml --run
+```
+
+Both commands should fail with `V110`. At input zero the
+counter returns zero. The new property requires one. The
+second command also calls the compiled function on that
+input. Use `--run` only on code you trust.
+
+Restore `then i + 1` and run `vox check counter.ml` again.
+Vox now proves all three claims. The order of the two tests
+in `moves` matters. At the largest integer, `||` skips the
+addition on the right. For every smaller integer the result
+must be exactly one greater. The original `forward` property
+rules out a jump backwards at the limit.
+
+The executable you built earlier still contains its original
+object code. To link the current version, run
+
+```sh
+dir=$(vox build counter.ml) &&
+ocamlopt -I "$dir" "$dir/counter.cmx" launch.ml -o counter &&
+./counter
+```
 
 ### See what an error looks like
 
@@ -591,8 +628,7 @@ we start in, three steps should take us back to it. A hold should
 block a step even if the signal is enabled. Can we check both rules
 without writing any AnTT?
 
-Use a development build of Vox from this checkout. This chapter
-adds file-based verification after the 0.3.0 release. Follow the
+Use Vox 0.4.0 or later. Follow the
 [installation](GUIDE.md#install-the-library-and-the-command) and
 [AnTT setup](GUIDE.md#configure-antt-once) above. You can try
 `vox model` with just the OxCaml tools. Start in a new directory.
@@ -856,7 +892,7 @@ The answer depends on one law. Applying the adapter twice must
 restore the original bit. A circuit designer can use that law
 without knowing how the adapter works.
 
-Use the development build and the AnTT setup from the previous
+Use Vox and the AnTT setup from the previous
 chapter. Start in a fresh directory. You choose the module names. Keep each
 implementation, interface and proof together under one stem.
 
@@ -1156,7 +1192,7 @@ negative, the last one in the array, or even `max_int`. You
 want a fallback value whenever there is no current element
 or no next one.
 
-Use the development command and the [AnTT setup](GUIDE.md#configure-antt-once)
+Use `vox` and the [AnTT setup](GUIDE.md#configure-antt-once)
 from the first chapter. Start with a fresh directory.
 
 ```sh
@@ -1535,7 +1571,7 @@ Which one will the caller hear about?
 
 In the cursor exercise the test harness called the scheduler.
 This time **the file you give to Vox contains the parallel call**.
-Use the development checkout, with the [compiler and command on
+Use the Vox checkout, with the [compiler and command on
 your path](GUIDE.md#build-and-run-vox) and [AnTT configured](GUIDE.md#configure-antt-once).
 
 ```sh
@@ -1876,7 +1912,7 @@ Suppose I send you the start and length of a window into an
 array. You want to fetch an element within that window. What
 can go wrong before you even read the first element?
 
-Start at the root of the development checkout with Vox on
+Start at the root of the Vox checkout with the command on
 your path and [AnTT configured](GUIDE.md#configure-antt-once).
 
 ```sh
@@ -2174,7 +2210,7 @@ their commands through a wire that carries a low voltage for
 “on”. If we switch to a board that uses a high voltage for “on”,
 which proofs should we have to do again?
 
-Start at the development checkout with Vox on your path and
+Start at the Vox checkout with the command on your path and
 [AnTT configured](GUIDE.md#configure-antt-once). Use the files
 in [the station](examples/station/) or follow along from scratch.
 
@@ -4806,8 +4842,8 @@ copy, select its bundled command and run the check in a subshell.
 ```
 
 The standalone check uses AnTT for the
-scheduler, histogram and ordered selection. Its 68 claims are a
-subset of the 111 AnTT claims at the Vox root. The root also checks
+scheduler, histogram, ordered selection and prefix search. Its
+101 claims are a subset of the 163 AnTT claims at the Vox root. The root also checks
 the streaming reader and TypeSec recall and runs the independent
 Lean comparison. Set the tool paths in the environment when using
 the Dune aliases. A private checkout configuration won’t travel into
@@ -4815,18 +4851,18 @@ a sandbox.
 
 ### Reproduce a release
 
-Use the checkout of `v0.3.0` from the build chapter. The release
+Use the checkout of `v0.4.0` from the build chapter. The release
 check needs both proving environments and at least two available
 domains. From the repository root, run the following commands to
-compare your build with the [public downloads](https://github.com/querygraph/vox/releases/tag/v0.3.0).
+compare your build with the [public downloads](https://github.com/querygraph/vox/releases/tag/v0.4.0).
 
 ```sh
 (
   set -eu
-  downloads=$(mktemp -d "${TMPDIR:-/tmp}/vox-0.3.0.XXXXXXXX")
+  downloads=$(mktemp -d "${TMPDIR:-/tmp}/vox-0.4.0.XXXXXXXX")
   echo "$downloads"
-  url=https://github.com/querygraph/vox/releases/download/v0.3.0
-  for file in aurox-0.3.0.tar.gz vox-0.3.0-proofs.tar.gz \
+  url=https://github.com/querygraph/vox/releases/download/v0.4.0
+  for file in aurox-0.4.0.tar.gz vox-0.4.0-proofs.tar.gz \
               receipt.json SHA256SUMS
   do
     curl -fsSL --retry 3 "$url/$file" -o "$downloads/$file"
@@ -4847,9 +4883,9 @@ without running their contents. Look for two lines beginning with
 
 Compare the two entries in `full`. Their `observations` values must
 match **on the same host**. When we compared the Mac and Linux
-records, the only fields that differed inside those observations
-were the hashes of the platform binaries for `lean` and
-`leanchecker`. The two archive hashes agreed across hosts.
+records, we compared portable inputs, claims and both archive
+hashes. Evidence identifiers and compiler binaries can differ
+across hosts. Both archives must match byte for byte.
 
 Look at `pool.calls` to see whether workers actually ran.
 The one-job run has zero worker calls because the caller does the

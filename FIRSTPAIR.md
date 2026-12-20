@@ -58,7 +58,7 @@ publish_vox_guide() {
     --title "The Vox Guide" \
     --kicker "Verified OxCaml with AnTT" \
     --accent "#085978" \
-    --description "Build a verified parallel program from a blank directory. Write your first OxCaml decision and AnTT law, test a worker pool, and follow a hidden match through a TypeSec vault. Includes the Vox design, measurements and build plan." \
+    --description "Check your own OxCaml file with Vox. Begin with a two-line counter, ask for a proof by induction and write a stronger law in AnTT. Verify a parallel worker, follow a TypeSec query through a vault and measure an optimization that removes a list traversal. Includes the design and build plan." \
     --source "https://github.com/querygraph/vox" \
     --tags "Vox,OxCaml,OCaml,Aurox,AnTT,Lean,Rattle,TypeSec,Parallel programming,Formal verification" \
     --lang en "$@"
@@ -79,7 +79,7 @@ public reader URL in the release README.
 
 ## Published editions
 
-The [current Guide](https://firstpair.org/read/vox/) is
+The previous 0.3.0 edition of [the Guide](https://firstpair.org/read/vox/) was
 [`0.3.0-a0128813`](https://github.com/querygraph/vox/tree/a0128813a42bf1533dd0c7d8de348c254a42abb6).
 First Pair published it in `a19e06b`. It adds the 40 completed checks,
 the [release replay](https://firstpair.org/read/vox/#reproduce-a-release)
