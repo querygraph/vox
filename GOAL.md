@@ -7,12 +7,20 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
-**Next · [V9, A module of your own](VERIFIED_OXCAML.md#v9--a-module-of-your-own).**
-Make Vox a general-purpose way to verify OxCaml. The first test
-is two independent projects with new data types, programs and
-AnTT laws without changing the verifier. Start with structural
-recursion and a native parallel client. Then grow to checked calls
-between modules, machine arithmetic, ownership and effects.
+**[V9, A module of your own](VERIFIED_OXCAML.md#v9--a-module-of-your-own) · complete on main.**
+Both projects introduce new data types, programs and AnTT laws
+without changing the verifier. All 50 acceptance checks through
+V9 passed. Next check explicit interfaces and calls between
+modules. Then grow to machine arithmetic, ownership and effects.
+
+The [two programs](examples/programs/) now share a translator.
+Ask for cases in ordinary OxCaml or add a handwritten AnTT proof
+by induction. [The new chapter](GUIDE.md#a-module-of-your-own)
+walks through both. The Mac and Linux packages checked five distinct
+laws with both kernels, rejected 14 changes and detected another
+12 offline. [Proof and execution measurements](benchmarks/programs/)
+include a byte comparison of the verified and ordinary native
+objects. The published release remains 0.3.0.
 
 **V8 · Verified first matches complete on main.** Give a total decision
 a separate, early-stopping traversal. Check its values and exact

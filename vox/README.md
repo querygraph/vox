@@ -85,8 +85,9 @@ At the Vox repository root the same commands check the full project.
 The standalone driver checks the client's
 files against the included library contract. It currently recognizes
 this scheduling signature, both implementations, the histogram functor,
-eager selection, immutable publication and batches of first matches. Adding
-a new algorithm requires a translation and a reviewed proof.
+eager selection, immutable publication and batches of first matches.
+`vox prove FILE.ml` provides a separate route for new pure programs.
+The name and implementation of the new function belong to its author.
 
 ## Commands
 
@@ -104,6 +105,9 @@ a new algorithm requires a translation and a reviewed proof.
 | `vox explain range_hidden` | Check which changes to the TypeSec input preserve the visible prefix |
 | `vox diagnose lib/parallel.ml` | Retype a source file and report the first failed obligation |
 | `vox lsp` | Serve editor diagnostics on standard input and output |
+| `vox model shapes.ml` | Inspect generated AnTT for a native module, without proving anything |
+| `vox prove shapes.ml --out checked` | Check marked properties and any laws in shapes.antt |
+| `vox verify --module shapes.ml checked` | Validate this saved module result against local sources offline |
 | `vox prove "$project" --out "$report"` | Prove an exhaustive decision against your own rule and law |
 | `vox prove "$project" --recall --out "$report"` | Check the TypeSec policy and search client with an additional law |
 | `vox check -j 8` | Build, test and replay from scratch, then publish evidence |
@@ -141,16 +145,25 @@ For a fresh verdict, run the checks on the corresponding source tree.
 
 ## Supported programs
 
+For [your own module](../examples/programs/), use an ordinary
+`.ml` file. See [the Guide](../GUIDE.md#a-module-of-your-own)
+for automatic properties and handwritten AnTT. `--cases N`
+sets a budget for exhaustive proofs, 4,096 by default.
+Paths are relative to the invoking directory. In `--json`
+output, a model includes `proof: false`. A successful module
+check identifies the generated Code module, each theorem and
+its target in `vox-module-1`. See [the trusted translation](../ARCHITECTURE.md#authored-oxcaml-modules).
+
 For [your first project](../GUIDE.md#getting-started-from-a-blank-directory),
 use absolute paths for the project and a **new** output folder.
 Provide `decision.ml`, `Spec.antt` and `Law.antt`. The recall profile
 uses `verified.ml` and `recall.ml` in place of `decision.ml`.
 Each profile checks the author’s `law` in AnTT and reports its
 elaborated type. Review that statement against what your application
-needs. `vox verify` applies only to `vox check` evidence.
+needs. Without `--module`, `vox verify` applies to `vox check` evidence.
 
-This release checks specific modules in the two projects. It does
-not accept arbitrary OCaml sources or arbitrary proof sidecars.
+For the separate `vox check` command these are the reviewed
+library and application contracts.
 
 | Checked | Outside this release |
 | --- | --- |

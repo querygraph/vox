@@ -95,12 +95,25 @@ def diagnose(args, profile):
 
 
 def execute(args, profile):
+    if args.command == "verify" and args.module is not None:
+        import author
+        result = author.verify_module(args.module, args.folder)
+        if not args.json:
+            print("Consistent with", args.module, "and its proof inputs.")
+        return 0, result
+    if args.command == "model":
+        import user_program
+        result = user_program.model(args.project, args.cases)
+        if not args.json:
+            print(result["code"], end="")
+        return 0, result
     if args.command == "prove":
         import author
-        result = author.prove(args.project, args.out, args.jobs, is_recall=args.recall)
+        result = author.prove(args.project, args.out, args.jobs, is_recall=args.recall, budget=args.cases)
         if not args.json:
             print("AnTT kernels new and proved checked", len(result["claims"]), "claims without axioms.")
-            print("law", result["statements"]["law"])
+            for claim in result.get("targets", ["law"]):
+                print(claim, result["statements"][claim])
             print("Proof directory", result["directory"])
         return 0, result
     if args.command == "diagnose":
@@ -131,7 +144,7 @@ def execute(args, profile):
     return 0, result
 
 
-def main():
+def main(here=None):
     parser = argparse.ArgumentParser(prog="vox", description="Verify parallel OxCaml programs.")
     parser.add_argument("--version", action="version", version="vox " + VERSION)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -145,13 +158,19 @@ def main():
     prove.add_argument("-j", "--jobs", type=int, default=8)
     prove.add_argument("--dune", action="store_true", help=argparse.SUPPRESS)
     prove.add_argument("--timeout", type=float, help="total check budget in seconds")
-    project = command("prove", "Check a local OxCaml decision, Spec.antt and Law.antt with both AnTT kernels.")
-    project.add_argument("project", type=Path, help="project directory, use an absolute path outside the checkout")
+    model = command("model", "Print AnTT for a standalone OxCaml module without checking a proof.")
+    model.add_argument("project", type=Path, metavar="FILE.ml")
+    project = command("prove", "Check FILE.ml with its companion FILE.antt, or a decision project.")
+    project.add_argument("project", type=Path, help="source file or project directory")
     project.add_argument("--out", type=Path, help="new directory for the model, log and result")
     project.add_argument("--recall", action="store_true", help="use verified.ml and recall.ml from a TypeSec project")
     project.add_argument("-j", "--jobs", type=int, default=8)
+    for c in (model, project):
+        c.add_argument("--cases", type=int, default=4096,
+                       help="total budget for [@@vox.check] cases (default 4096)")
     verify = command("verify", "Check saved evidence against current sources offline.")
-    verify.add_argument("id", nargs="?", help="evidence ID (default: latest)")
+    verify.add_argument("id", nargs="?", help="evidence ID (default latest), or proof folder with --module")
+    verify.add_argument("--module", type=Path, metavar="FILE.ml", help="check a saved module proof")
     show = command("explain", "Read a public contract or the exact type of a claim.")
     show.add_argument("name", nargs="?", help="binding or theorem, for example count or histogram_ok")
     command("doctor", "Locate the pinned compilers and replay tools.")
@@ -165,7 +184,21 @@ def main():
     args = parser.parse_args()
     profile = "aurox" if "VOX_AUROX" in os.environ else "vox"
     try:
-        if args.command in ("check", "prove", "doctor", "diagnose", "lsp"):
+        origin = here or Path.cwd()
+        if args.command == "verify" and args.module is not None:
+            if not args.id:
+                raise ValueError("provide the proof folder after --module FILE.ml")
+            args.module = origin / args.module
+            args.folder = origin / args.id
+        if args.command in ("model", "prove"):
+            if args.cases < 0:
+                raise ValueError("expected a nonnegative case budget")
+            # The launcher operates in the checkout or the unpacked tool
+            # tree. All project and output paths belong to the caller.
+            args.project = origin / args.project
+            if getattr(args, "out", None) is not None:
+                args.out = origin / args.out
+        if args.command in ("check", "prove", "model", "doctor", "diagnose", "lsp"):
             doctor.environment()
         if args.command == "prove":
             os.environ["VOX_JOBS"] = str(args.jobs)
@@ -177,9 +210,11 @@ def main():
         sys.exit("Vox interrupted. Check inconclusive.")
     except diagnostics.Issue as exc:
         status = 2 if exc.category == "tool" else 1
-        data = dict(diagnostics=[diagnostics.wire(exc.record())], proof=False)
+        issues = [exc, *exc.related]
+        data = dict(diagnostics=[diagnostics.wire(issue.record()) for issue in issues], proof=False)
         if not getattr(args, "json", False):
-            print(exc, file=sys.stderr)
+            for issue in issues:
+                print(issue, file=sys.stderr)
     except (ValueError, RuntimeError, KeyError, TypeError, OSError) as exc:
         if isinstance(exc, TimeoutError):
             code, category = "V401", "timeout"

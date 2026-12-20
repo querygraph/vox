@@ -1,6 +1,8 @@
 (executable
  (name inspect)
- (modules frontend signatures protocol aurox selection first snapshot finite recall_client ranked queries
+ (modes byte exe)
+ (ocamlc_flags (:standard -no-g))
+ (modules frontend pure_types pure signatures protocol aurox selection first snapshot finite recall_client ranked queries
           pool stream slots worker client inspect)
  (enabled_if (= %{env:LEANOX_VOX=0} 1))
  (libraries compiler-libs.frontend yojson))

@@ -1,36 +1,51 @@
 # Vox development handoff
 
-## Resume · 2026-12-19 · V8 · Verified first matches
+## Resume · 2026-12-20 · V9 · A module of your own
 
-Base 41a5d63 on vox/main passed 163 AnTT claims, 32 controls and
-three Lean comparisons for all V8 logic. 1,412 single TypeSec
-replies, 1,019 grouped responses, 1,033 edits and 2,056 rankings
-checked. Evidence ad83403a on macOS and 777eb308 in Linux. All
-new logs under _build/verified_oxcaml/dev-v8. Use only the existing
-vox-ox9-0nxaq3pg container with its pinned AnTT binaries. No
-release changes and no rebuild of Rattle.
+V9 complete in querygraph/vox on main. 50 checks through V9.
+The latest development command accepts ordinary .ml files plus
+either [@@vox.check] or a companion .antt file, or both. V9 uses
+inferred interfaces. An explicit .mli is next. The published
+package and First Pair book remain 0.3.0. Leave LeanOx alone.
 
-matrix-mac.log and matrix-linux.log finished 1,584 timed runs and
-99 profiles each with matching source and trial order, using
-the phase-correct clock and paced bursts. The new batch client
-is in examples/typesec, data in benchmarks/first.
-ab-bounds, linux-bounds and linux-noise record the earlier direct
-comparison. clockproof1.log and linux-bounds.log passed 12,393
-projections. Preserve the timings. Both hosts share a physical
-Xeon so runs were sequential.
+Mac complete9b.log passed vox check -j 8 and vox verify with
+ad677804, plus the vault tests and diagnostics. programs5.log
+and linuxPack9.log passed 5 user laws, 14 faulty programs, 12
+offline edits, the native parallel example and the old decision
+client. install9.log passed the original Guide, TypeSec and first
+project tests. All logs under _build/verified_oxcaml/dev-v8.
+The earlier programs1/2/4 and complete9 logs were superseded
+after improving diagnostics, finding misplaced source attributes,
+allowing external project verification and using the captured
+reader during regression tests.
 
-Both archived recordings pass report.py and the CSV byte comparison.
-This completes all 45 checks through V8. Retain the published vault
-default. Next use V9 to verify new OxCaml modules from outside Vox.
+readerCost1, readerLinux1, forestMac1 and forestLinux1 recorded
+the tool comparison and checked native runs. Data and instructions
+in benchmarks/programs. Both checked objects matched their direct
+native builds. Use only vox-ox9-0nxaq3pg, verified against the ID
+in _build/verified_oxcaml/linux-vox-id. Never rebuild Rattle here.
 
-V9 prototype is staged outside Git under the path in generic.project.
-The first authoring experiment passed module-b.log after a mismatch
-of function annotations and an unused import were fixed. generic1.log
-passed three signal claims (including two automatic ones) and two tree
-laws. Uncommitted in the staging archive are the generic inspector,
-attribute checking, CLI, Guide and examples/programs. See programs1.log
-for the installed client checks in progress. Retest these on Linux
-after moving reviewed sources to the primary Vox checkout.
+sa9.log is checking a standalone package with no Lean on PATH.
+Next run the pinned Linux archive and render the Guide locally.
+Do not update the public version as part of these checks.
+
+## Checkpoint · 2026-12-20 · V9 · A module of your own
+
+The new authoring path reads a complete typed OxCaml module and
+emits a separate Code.antt. It handles variants, products, lists,
+options, polymorphism and direct structural recursion. A marked
+Boolean predicate generates cases. A companion file can prove
+laws by induction. Both kernels audit each named theorem. The
+application can link the native objects from the same build. New
+offline verification rechecks the input files, saved capture,
+generated source, replay, statements and object identities.
+
+The Mac and Linux Guide examples use one translator for a signal
+controller and a polymorphic tree. Both installed commands passed
+the proof and rejection suites with no Lean invocation. The former
+decision path still works. The first reader uses bytecode after
+six paired trials on each host. The application remains native.
+See benchmarks/programs and ARCHITECTURE.md for data and scope.
 
 ## Checkpoint · 2026-12-19 · V8 · End-to-end comparisons
 

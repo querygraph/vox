@@ -1,0 +1,179 @@
+"""Run the published command surface in a blank, isolated client."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+
+
+def digest(file):
+    return hashlib.sha256(file.read_bytes()).hexdigest()
+
+
+class Project:
+    def __init__(self, root, jobs):
+        self.root = root
+        self.jobs = jobs
+        self.env = os.environ.copy()
+        self.env.pop("OCAMLFIND_CONF", None)
+        self.env["PATH"] = str(root) + os.pathsep + self.env["PATH"]
+        for name in ("lean", "lake", "leanchecker"):
+            exe = root / name
+            exe.write_text("#!/bin/sh\necho invoked > unexpected-lean\nexit 47\n")
+            exe.chmod(0o755)
+
+    def write(self, name, text):
+        (self.root / name).write_text(text)
+
+    def vox(self, *args, status=0):
+        p = subprocess.run(["vox", *args, "--json"], cwd=self.root, env=self.env,
+                           capture_output=True, text=True, timeout=180)
+        if p.returncode != status or (self.root / "unexpected-lean").exists():
+            raise ValueError(f"unexpected result for {args}: {p.returncode} {p.stdout[:1400]} {p.stderr[-900:]}")
+        return json.loads(p.stdout)
+
+    def prove(self, name, folder, expected):
+        model = self.vox("model", name + ".ml")
+        if model["proof"] or model["capture"]["unit"] != name.capitalize():
+            raise ValueError("a model must identify the unit without claiming proof")
+        out = self.root / folder
+        result = self.vox("prove", name + ".ml", "-j", self.jobs, "--out", folder)
+        if (result != json.loads((out / "result.json").read_bytes())
+                or result["format"] != "vox-module-1" or result["project"] != "module"
+                or result["kernels"] != ["new", "proved"] or result["axioms"]
+                or set(result["claims"]) != set(expected)
+                or set(result["targets"]) != set(expected)
+                or set(result["statements"]) != set(expected)
+                or result["code"] != digest(out / "Code.antt")
+                or model["code"] != (out / "Code.antt").read_text()
+                or result["model"] != digest(out / "Lib.antt")
+                or result["log"] != digest(out / "log")
+                or set(result["native"]) != {name + ext for ext in (".o", ".cmt", ".cmi", ".cmx")}
+                or any(digest(out / k) != v for k, v in (result["sources"] | result["native"]).items())):
+            raise ValueError("the result does not bind the models, statements, sources and objects")
+        for claim, fn in result["targets"].items():
+            if f'"vox.Code.{fn}"' not in result["statements"][claim]:
+                raise ValueError(f"missing reference to {fn}")
+        verified = self.vox("verify", "--module", name + ".ml", folder)
+        if result != verified:
+            raise ValueError("offline result differs from proof")
+        print(name, "passed", ", ".join(result["claims"]), flush=True)
+
+    def tamper(self, source, folder):
+        for file in [source + ".ml", source + ".antt", *(
+            folder + "/" + f for f in ("Code.antt", "Lib.antt", "log", "native.json",
+                                         "result.json", source + ".cmx", source + ".cmi", source + ".o",
+                                         source + ".cmt", "source/" + source + ".ml"))]:
+            path = self.root / file
+            original = path.read_bytes()
+            try:
+                if file.endswith(".json"):
+                    data = json.loads(original)
+                    data["extra"] = "unaccounted"
+                    path.write_text(json.dumps(data))
+                else:
+                    path.write_bytes(original + b" ")
+                bad = self.vox("verify", "--module", source + ".ml", folder, status=1)
+                if bad.get("code") != "V301":
+                    raise ValueError(f"unexpected result for changed {file}: {bad}")
+            finally:
+                path.write_bytes(original)
+        self.vox("verify", "--module", source + ".ml", folder)
+        print("Offline verification rejected all 12 source and evidence edits.", flush=True)
+
+    def reject(self, name, reason, code, *more):
+        folder = self.root / reason
+        result = self.vox("prove", name + ".ml", "--out", reason, "-j", self.jobs, *more, status=1)
+        problems = result.get("diagnostics", [result])
+        fault = problems[0]
+        if reason == "false-check" and [p["path"] for p in problems] != ["signals.ml", "signals.antt"]:
+            raise ValueError(f"expected both the automatic and handwritten failures: {problems}")
+        if (fault.get("code") != code or (folder / "result.json").exists()):
+            raise ValueError(f"wrong rejection for {reason}: {result}")
+        if any(folder.glob("*.o")) or any(folder.glob("*.cmx")):
+            raise ValueError(f"published a native object after {reason}")
+        print("Rejected", reason, code, flush=True)
+        return fault
+
+
+def native(root):
+    shutil.copyfile(HERE / "main.ml", root / "main.ml")
+    subprocess.run(["ocamlfind", "ocamlopt", "-O3", "-package", "aurox", "-linkpkg",
+                    "-I", "checked", "checked/shapes.cmx", "main.ml", "-o", "forest"],
+                   cwd=root, check=True)
+    for jobs in (1, 2, 4, 8):
+        output = subprocess.check_output(["./forest"], cwd=root, text=True,
+                                         env=dict(os.environ, LEANOX_MAX_DOMAINS=str(jobs)))
+        if output != "c\na\nd\n":
+            raise ValueError(f"wrong native observation at capacity {jobs}")
+    print("Native results in input order at capacities 1, 2, 4, 8.", flush=True)
+
+
+def check(project):
+    def reset(name):
+        shutil.copyfile(HERE / name, project.root / name)
+
+    for name in ("shapes.ml", "shapes.antt", "signals.ml"):
+        reset(name)
+    project.prove("shapes", "checked", ["law_mirror", "law_rightmost"])
+    project.tamper("shapes", "checked")
+    native(project.root)
+    proof = project.root / "checked/result.json"
+    old = digest(proof)
+    project.vox("prove", "shapes.ml", "--out", "checked", status=2)
+    if digest(proof) != old:
+        raise ValueError("overwrote previous proof")
+    automatic = ["Code.check_cycles", "Code.check_hold_blocks"]
+    project.prove("signals", "automatic", automatic)
+    reset("signals.antt")
+    project.prove("signals", "mixed", [*automatic, "law_drive"])
+
+    # Differentiate a broken theorem from an unsupported recursive call.
+    shapes = (HERE / "shapes.ml").read_text()
+    project.write("shapes.ml", shapes.replace("mirror right, mirror left", "mirror right, mirror right"))
+    fault = project.reject("shapes", "lost-subtree", "V302")
+    if fault["path"] != "shapes.antt":
+        raise ValueError("expected an AnTT source location")
+    project.write("shapes.ml", shapes.replace("mirror right, mirror left", "mirror t, mirror left"))
+    project.reject("shapes", "nondecreasing", "V201")
+    reset("shapes.ml")
+    project.write("shapes.antt", """from vox.Code use tree, mirror
+from std.Path use ◌≡◌, refl
+
+law_mirror : {A : Type 0} → (t : tree A) → mirror t ≡ t → t ≡ t
+law_mirror t _ = refl
+""")
+    project.reject("shapes", "premise-only", "V301")
+    reset("shapes.antt")
+
+    signals = (HERE / "signals.ml").read_text()
+    project.write("signals.ml", signals.replace("enabled && not held", "enabled || not held"))
+    fault = project.reject("signals", "false-check", "V302")
+    if fault["path"] != "signals.ml" or "hold_blocks" not in fault.get("goal", ""):
+        raise ValueError("expected an OxCaml property location and the failed case")
+    reset("signals.ml")
+    project.reject("signals", "budget", "V402", "--cases", "8")
+    for name, bad in [
+        ("misspelled-attribute", "let f (a : bool) = true [@@vox.chek]"),
+        ("nested-attribute", "let f a = let b = not a [@@vox.check] in b"),
+        ("partial", "let f = function true -> true"),
+        ("effect", "let f x = print_endline x"),
+        ("shadowed", "let not a = a\nlet f a = not a"),
+        ("unknown-operation", "let f x = Sys.opaque_identity (not x)"),
+        ("unknown-domain", "let f _ = true [@@vox.check]"),
+        ("wrong-result", "let f a = Some (not a) [@@vox.check]"),
+    ]:
+        project.write("broken.ml", bad + "\n")
+        project.reject("broken", name, "V201")
+    project.write("broken.ml", "let bad x = if x then true else None\n")
+    project.reject("broken", "ill-typed", "V202")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="vox-programs-") as tmp:
+        check(Project(Path(tmp), sys.argv[1]))

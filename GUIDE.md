@@ -34,10 +34,13 @@ answer. There is no race to decide who gets to announce the error.
 Install the package `aurox`, open the module `Aurox` and run the command
 `vox`. The library works in an ordinary native executable.
 
-This edition, **Bounded Ranges**, follows one small library from a
-caller’s point of view down to the bounds on a single addition.
-You’ll write and prove a decision, run four more clients and replay
-the proofs. Then we’ll see how a search can use much less memory
+Start with a [module of your own](GUIDE.md#a-module-of-your-own).
+Write a signal controller in ordinary OxCaml. Ask Vox to prove two
+properties for every state. Then write a proof by induction over
+trees whose leaves can be values of any type.
+
+You can also follow the parallel library down to the bounds on
+a single addition. We'll see how a search can use much less memory
 and still report the right error. The second half of the book is
 the design document and build plan we use to develop Vox.
 
@@ -401,6 +404,225 @@ linkable object and preserves your last successful directory.
 The [complete example](examples/first/) and `make vox-first JOBS=4`
 exercise these steps with the installed command, including the two
 independent mistakes and a swapped input.
+
+## A module of your own
+
+A signal cycles through Stop, Wait and Go. No matter which state
+we start in, three steps should take us back to it. A hold should
+block a step even if the signal is enabled. Can we check both rules
+without writing any AnTT?
+
+Use a development build of Vox from this checkout. This chapter
+adds file-based verification after the 0.3.0 release. Follow the
+[installation](GUIDE.md#install-the-library-and-the-command) and
+[AnTT setup](GUIDE.md#configure-antt-once) above. You can try
+`vox model` with just the OxCaml tools. Start in a new directory.
+
+```sh
+lab=$(mktemp -d "${TMPDIR:-/tmp}/my-vox.XXXXXXXX")
+cd "$lab"
+```
+
+### Ask for a proof in OxCaml
+
+Create `signals.ml`. Give `drive` a starting state and a list of
+commands. Each command has two flags, enabled and held. The last
+two functions express properties we want checked for every input.
+
+```ocaml
+type aspect = Stop | Wait | Go
+
+let next a =
+  match a with
+  | Stop -> Wait
+  | Wait -> Go
+  | Go -> Stop
+
+let advance enabled held current =
+  let ready = enabled && not held in
+  if ready then next current else current
+
+let rec drive start = function
+  | [] -> start
+  | (enabled, held) :: rest ->
+      let later = advance enabled held start in
+      drive later rest
+
+let cycles a = next (next (next a)) = a [@@vox.check]
+
+let hold_blocks enabled a = advance enabled true a = a [@@vox.check]
+```
+
+The file is ordinary OxCaml. You can call `cycles Go` at runtime.
+The attribute `[@@vox.check]` also asks Vox to prove that this
+Boolean function always returns true. Each input must be a
+Boolean or a variant with a finite list of constant constructors.
+
+```sh
+vox model signals.ml
+vox prove signals.ml --out automatic
+cat automatic/Code.antt
+```
+
+Vox compiles the file once in a temporary directory. From that
+compilation it gets a native object and a typed tree. The tree
+distinguishes names that happen to have the same spelling.
+In the generated file find `next` and then `check_cycles`. The
+first describes what the code does. The second asks a question
+about it. The three cases come from the constructors of
+`aspect`. The expected answer comes from the word **true** in
+the meaning of the attribute. Both AnTT kernels check the result.
+The second property has six cases. Check two claims, nine cases
+in all, without writing a proof file.
+
+Change `enabled && not held` to `enabled || not held` and run
+`vox prove signals.ml --out mistake`. Think about an enabled
+signal that is on hold. The new `advance` takes a step. The proof
+of `hold_blocks` fails. Look at the failed case, undo the change
+and use a fresh output directory for the next check.
+
+### Prove a law about a list of any length
+
+There are infinitely many possible command lists. We can still
+prove that inserting a held command at the front has no effect.
+Create `signals.antt` beside `signals.ml`.
+
+```antt
+from vox.Code use aspect, drive
+from std.Bool use Bool, true
+from std.List use List, ◌∷◌
+from std.Path use ◌≡◌, refl
+
+law_drive : (a : aspect) (commands : List (Bool × Bool)) →
+  drive a ((true, true) ∷ commands) ≡ drive a commands
+law_drive a commands = refl
+```
+
+`vox.Code` contains your translated definitions. The letter `a`
+stands for an arbitrary state. The argument `commands` stands for
+an arbitrary finite list. On the left, `drive` takes one step,
+`advance` leaves the state alone and the remaining call is exactly
+the expression on the right. This is why `refl` works. No sampling
+of lists and no induction are needed here.
+
+```sh
+vox prove signals.ml --out mixed
+cat mixed/Lib.antt
+```
+
+The two automatic properties still run. The third claim is your
+law. A function can have a proof even when you cannot enumerate
+its inputs. If you wrote `law_drive` about some unrelated
+function, Vox would refuse the result. It requires the conclusion
+to mention the compiled `drive`. It cannot tell you whether that
+conclusion is useful. For instance, an equation repeating the same
+expression on both sides can be true and tell us very little.
+
+### When we need induction
+
+A file browser stores its panes in a tree. Split a pane and a
+leaf becomes a branch with two children. A mirror exchanges left
+and right at **every** split. The leaf could hold a filename,
+a number or even another tree. Its type stays a parameter.
+Write `shapes.ml` in the same directory.
+
+```ocaml
+type 'a tree =
+  | Leaf of 'a
+  | Branch of 'a tree * 'a tree
+
+let rec mirror t =
+  match t with
+  | Leaf x -> Leaf x
+  | Branch (left, right) -> Branch (mirror right, mirror left)
+
+let rec leftmost = function
+  | Leaf x -> x
+  | Branch (left, _) -> leftmost left
+
+let rightmost t = leftmost (mirror t)
+```
+
+Run `vox model shapes.ml`. Each recursive call of `mirror` uses
+one of the two children. This gives us the shape of the proof.
+Mirroring a leaf twice leaves it alone. Mirroring a branch twice
+puts the two children back in the original positions, each still
+mirrored twice. Apply the same law to the smaller left tree and
+then to the smaller right tree. Write `shapes.antt`.
+
+```antt
+from vox.Code use tree, Leaf, Branch, mirror, leftmost, rightmost
+from std.Path use ◌≡◌, refl, ap, ◌∙◌
+
+mod _ {A : Type 0} where
+  law_mirror : (t : tree A) → mirror (mirror t) ≡ t
+  law_mirror (Leaf x) = refl
+  law_mirror (Branch l r) =
+    ap (λ x. Branch x (mirror (mirror r))) (law_mirror l) ∙
+    ap (Branch l) (law_mirror r)
+
+  law_rightmost : (t : tree A) → rightmost (mirror t) ≡ leftmost t
+  law_rightmost t = ap leftmost (law_mirror t)
+```
+
+`ap` carries an equality through a function. First vary the left
+child while fixing the right child. Then fix the restored left
+child and vary the right. The middle dot joins the two equalities.
+This proves the result for trees of every finite depth. The second
+law reuses the first by applying `leftmost` to its two sides.
+
+```sh
+vox prove shapes.ml --out checked
+vox verify --module shapes.ml checked
+```
+
+The second command compares the saved report with your local files
+without running a prover. It detects edits after a successful run.
+For a result supplied by someone else, run the proof yourself.
+
+Try substituting `mirror right` for `mirror left` in the branch.
+The program still has the same type, yet a branch with different
+children loses one child. Check again with `--out lost`. The same
+proof fails. Restore the source. A failed attempt keeps diagnostics
+and publishes no linkable object.
+
+### Use the result on several domains
+
+Save this caller as `main.ml`.
+
+```ocaml
+let () =
+  let open Shapes in
+  let tree = Branch (Leaf "a", Branch (Leaf "b", Leaf "c")) in
+  let trees = [: tree; mirror tree; Leaf "d" :] in
+  let ends = Aurox.Parallel.init ~jobs:3 ~grain:1 (Iarray.length trees)
+    (fun i -> rightmost (Iarray.get trees i)) in
+  Iarray.iter print_endline ends
+```
+
+```sh
+ocamlfind ocamlopt -package aurox -linkpkg -I checked \
+  checked/shapes.cmx main.ml -o forest
+./forest
+cd -
+```
+
+Expect three lines, `c`, `a` and `d`. The compiler links the exact
+object whose typed tree was checked. The proof of `mirror` holds for
+the mathematical tree. The library supplies the order of results.
+You still owe the argument that the caller provided the right
+trees, length and indices, and that each call has enough stack
+and memory. Each of those three responsibilities can go wrong
+independently.
+
+The file path accepts a growing pure subset of OxCaml. For
+example, it refuses mutation, exceptions, unrecognized calls,
+missing match arms and unrestricted recursion. The compiler,
+the translation and the representation of finite immutable data
+remain trusted. Neither a Lean process nor an AnTT process runs
+in the resulting executable. Run `make vox-programs JOBS=4` at
+the root to exercise the [complete projects](examples/programs/)
+with the standalone command.
 
 ## Ten squares
 

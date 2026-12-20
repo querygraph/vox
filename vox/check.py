@@ -59,6 +59,7 @@ def check(out, jobs, timeout=None, profile="vox"):
          "--library", "--keep-artifacts"),
         ("Evidence and negative controls", "vox/test_replay.py", "-v"),
         ("Editor diagnostics", "vox/test_editor.py", "-v"),
+        ("Authored modules", "vox/test_programs.py", "-v"),
         *(("Kernel replay " + b, "vox/replay.py", b, "-j", str(jobs)) for b in evidence.PROFILES[profile]),
     ]
     try:

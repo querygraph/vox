@@ -165,9 +165,12 @@ def bundle(checkout, files):
     return payload.getvalue(), digest(lib)
 
 
-def kernel_run(root, source, jobs, claims, negatives):
+def kernel_run(root, source, jobs, claims, negatives, *, code=None):
     checkout, command, frontend, checker = antt_tools()
     files = {"src/Lib.antt": source}
+    if code is not None:
+        files["src/Code.antt"] = code
+        (root / "Code.antt").write_bytes(code)
     if "projected_reason" in negatives:
         files["reject/decisions"] = ("\n".join(operands.core_changes()) + "\n").encode()
     for claim, bad in negatives.items():

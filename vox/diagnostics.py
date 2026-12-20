@@ -15,6 +15,7 @@ class Issue(Exception):
         self.category = category
         self.message = message
         self.detail = detail
+        self.related = []
         super().__init__(message)
 
     def record(self):
@@ -77,7 +78,7 @@ def proof(root, output):
     line, col = map(int, loc.groups())
     text = output[loc.end():]
     # Stop before another theorem or a tool's status summary.
-    goal = re.split(r"\n(?:src/Lib\.antt:|antt-project\.json:|Vox\.lean:|['@]?Vox\.)",
+    goal = re.split(r"\n(?:src/(?:Lib|Code)\.antt:|antt-project\.json:|Vox\.lean:|['@]?Vox\.)",
                     text, maxsplit=1)[0].strip()
     if not re.search(r"unsolved goals|[tT]ype ?[mM]ismatch|tactic .*failed|⊢|Unsolved", goal):
         return None

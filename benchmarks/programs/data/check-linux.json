@@ -1,0 +1,329 @@
+{
+  "client": {
+    "signals.antt": "aeb29fde8b3be36861d042d717554a0270dc3edf1b1d066f88259828215f983a",
+    "signals.ml": "9ca5f92c0894fb84c7efe7980b24fc3899ddd99bc4648de6c379db4c8729c16f"
+  },
+  "host": {
+    "compiler": "5.4.0+ox",
+    "compilerSha256": "a2cc8c1b9620bfef153e0581cd4bb8c4c76777e945e0e23c35152225e62a48b9",
+    "cpu": "Intel(R) Xeon(R) W-2191B CPU @ 2.30GHz",
+    "cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "dune": "3.25.0",
+    "machine": "x86_64",
+    "memoryBytes": 50513829888,
+    "ocamlrunparam": "",
+    "physical": null,
+    "python": "3.13.5",
+    "release": "6.8.0-117-generic",
+    "system": "Linux"
+  },
+  "measurements": [
+    {
+      "cpu": 16.220463,
+      "instructions": null,
+      "operation": "model",
+      "pair": 0,
+      "peakBytes": 164040704,
+      "reader": "exe",
+      "seconds": 7.941978363000089
+    },
+    {
+      "cpu": 6.623097999999999,
+      "instructions": null,
+      "operation": "model",
+      "pair": 0,
+      "peakBytes": 121425920,
+      "reader": "bc",
+      "seconds": 3.7015937570104143
+    },
+    {
+      "cpu": 6.423739000000001,
+      "instructions": null,
+      "operation": "model",
+      "pair": 1,
+      "peakBytes": 121434112,
+      "reader": "bc",
+      "seconds": 3.441558805992827
+    },
+    {
+      "cpu": 16.670943999999995,
+      "instructions": null,
+      "operation": "model",
+      "pair": 1,
+      "peakBytes": 164179968,
+      "reader": "exe",
+      "seconds": 8.09793886099942
+    },
+    {
+      "cpu": 16.483275000000006,
+      "instructions": null,
+      "operation": "model",
+      "pair": 2,
+      "peakBytes": 163520512,
+      "reader": "exe",
+      "seconds": 8.043096397988847
+    },
+    {
+      "cpu": 6.489039999999989,
+      "instructions": null,
+      "operation": "model",
+      "pair": 2,
+      "peakBytes": 121552896,
+      "reader": "bc",
+      "seconds": 3.4854125499987276
+    },
+    {
+      "cpu": 6.372256000000007,
+      "instructions": null,
+      "operation": "model",
+      "pair": 3,
+      "peakBytes": 121307136,
+      "reader": "bc",
+      "seconds": 3.4356412870110944
+    },
+    {
+      "cpu": 16.278258000000008,
+      "instructions": null,
+      "operation": "model",
+      "pair": 3,
+      "peakBytes": 163778560,
+      "reader": "exe",
+      "seconds": 7.904333487997064
+    },
+    {
+      "cpu": 16.364094999999992,
+      "instructions": null,
+      "operation": "model",
+      "pair": 4,
+      "peakBytes": 164438016,
+      "reader": "exe",
+      "seconds": 7.974177441006759
+    },
+    {
+      "cpu": 6.474059000000011,
+      "instructions": null,
+      "operation": "model",
+      "pair": 4,
+      "peakBytes": 121503744,
+      "reader": "bc",
+      "seconds": 3.506806814009906
+    },
+    {
+      "cpu": 6.457710999999989,
+      "instructions": null,
+      "operation": "model",
+      "pair": 5,
+      "peakBytes": 121303040,
+      "reader": "bc",
+      "seconds": 3.4750124359998154
+    },
+    {
+      "cpu": 16.298365999999987,
+      "instructions": null,
+      "operation": "model",
+      "pair": 5,
+      "peakBytes": 164171776,
+      "reader": "exe",
+      "seconds": 7.950642230993253
+    },
+    {
+      "cpu": 20.769554000000028,
+      "instructions": null,
+      "operation": "prove",
+      "pair": 0,
+      "peakBytes": 164175872,
+      "reader": "exe",
+      "seconds": 11.0988275300042
+    },
+    {
+      "cpu": 10.941397999999992,
+      "instructions": null,
+      "operation": "prove",
+      "pair": 0,
+      "peakBytes": 128024576,
+      "reader": "bc",
+      "seconds": 6.464710952001042
+    },
+    {
+      "cpu": 10.957514000000003,
+      "instructions": null,
+      "operation": "prove",
+      "pair": 1,
+      "peakBytes": 128163840,
+      "reader": "bc",
+      "seconds": 6.51110302300367
+    },
+    {
+      "cpu": 20.874056999999993,
+      "instructions": null,
+      "operation": "prove",
+      "pair": 1,
+      "peakBytes": 164306944,
+      "reader": "exe",
+      "seconds": 10.983589071998722
+    },
+    {
+      "cpu": 20.79555099999999,
+      "instructions": null,
+      "operation": "prove",
+      "pair": 2,
+      "peakBytes": 164044800,
+      "reader": "exe",
+      "seconds": 11.093990905006649
+    },
+    {
+      "cpu": 10.83695400000002,
+      "instructions": null,
+      "operation": "prove",
+      "pair": 2,
+      "peakBytes": 128290816,
+      "reader": "bc",
+      "seconds": 6.511457505999715
+    },
+    {
+      "cpu": 10.96955299999999,
+      "instructions": null,
+      "operation": "prove",
+      "pair": 3,
+      "peakBytes": 128286720,
+      "reader": "bc",
+      "seconds": 6.64207729199552
+    },
+    {
+      "cpu": 21.154158999999993,
+      "instructions": null,
+      "operation": "prove",
+      "pair": 3,
+      "peakBytes": 164302848,
+      "reader": "exe",
+      "seconds": 11.149541603997932
+    },
+    {
+      "cpu": 20.70560599999999,
+      "instructions": null,
+      "operation": "prove",
+      "pair": 4,
+      "peakBytes": 164573184,
+      "reader": "exe",
+      "seconds": 11.063494033005554
+    },
+    {
+      "cpu": 10.876837000000023,
+      "instructions": null,
+      "operation": "prove",
+      "pair": 4,
+      "peakBytes": 128684032,
+      "reader": "bc",
+      "seconds": 6.464498037996236
+    },
+    {
+      "cpu": 10.784020999999996,
+      "instructions": null,
+      "operation": "prove",
+      "pair": 5,
+      "peakBytes": 128159744,
+      "reader": "bc",
+      "seconds": 6.484034221997717
+    },
+    {
+      "cpu": 20.745713000000023,
+      "instructions": null,
+      "operation": "prove",
+      "pair": 5,
+      "peakBytes": 164044800,
+      "reader": "exe",
+      "seconds": 11.056151197000872
+    }
+  ],
+  "rounds": 6,
+  "sources": "b08a9c41f600ffc1556cd16937836f41e5579bb156e96406fd7f21236b1f6f71",
+  "summary": {
+    "model": {
+      "identity": "15897bc5348e94aceff7e65b1050a55ed5054842a02b9007254d4e1d3083f97b",
+      "metrics": {
+        "cpu": {
+          "a": {
+            "median": 16.33123049999999,
+            "min": 16.220463
+          },
+          "b": {
+            "median": 6.465885,
+            "min": 6.372256000000007
+          },
+          "ratio": 0.39465002218454004
+        },
+        "instructions": null,
+        "peakBytes": {
+          "a": {
+            "median": 164106240.0,
+            "min": 163520512
+          },
+          "b": {
+            "median": 121430016.0,
+            "min": 121303040
+          },
+          "ratio": 0.7399292395767609
+        },
+        "seconds": {
+          "a": {
+            "median": 7.962409836000006,
+            "min": 7.904333487997064
+          },
+          "b": {
+            "median": 3.4802124929992715,
+            "min": 3.4356412870110944
+          },
+          "ratio": 0.43586302527496174
+        }
+      }
+    },
+    "prove": {
+      "identity": "e84bfd6be7d891aede45bc508c11f90f31c1d67840a1e0cc410c6b00fcc45c48",
+      "metrics": {
+        "cpu": {
+          "a": {
+            "median": 20.78255250000001,
+            "min": 20.70560599999999
+          },
+          "b": {
+            "median": 10.909117500000008,
+            "min": 10.784020999999996
+          },
+          "ratio": 0.5230267158383308
+        },
+        "instructions": null,
+        "peakBytes": {
+          "a": {
+            "median": 164239360.0,
+            "min": 164044800
+          },
+          "b": {
+            "median": 128225280.0,
+            "min": 128024576
+          },
+          "ratio": 0.7810213478384238
+        },
+        "seconds": {
+          "a": {
+            "median": 11.078742469006102,
+            "min": 10.983589071998722
+          },
+          "b": {
+            "median": 6.497568622500694,
+            "min": 6.464498037996236
+          },
+          "ratio": 0.5866997487421111
+        }
+      }
+    }
+  }
+}

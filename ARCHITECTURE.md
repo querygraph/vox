@@ -244,6 +244,85 @@ The archive leaves compiler paths, native artifacts and process logs in
 the original local evidence. Only then does the check publish a release
 receipt beside both archives and replace `releases/latest.json`.
 
+### Authored OxCaml modules
+
+The [standalone command](vox/cli.py) uses the caller's working
+directory for the application and a fresh directory for the
+compiler. [The driver](vox/user_program.py) selects the native
+5.4.0+ox compiler. One invocation with `-O3 -bin-annot` creates
+the interface, typed implementation and native object together.
+Vox checks the invocation, filename, compilation unit, source
+digest and compiler identity. It checks the digests of the compiled
+interfaces against the imports recorded in the typed tree. The
+authoring path builds this same reader as bytecode with debugging
+information disabled. See [the comparison](benchmarks/programs/).
+It accepts an inferred interface
+here. An adjacent `.mli` requires another unit of verification.
+
+[Pure_types](vox/pure_types.ml) resolves the paths of Booleans,
+options, lists and local algebraic types. It numbers type
+parameters within each declaration. [Pure](vox/pure.ml) visits the
+whole typed structure in order. It resolves names with compiler
+identities, numbers local binders and accepts only direct calls
+of the right arity to known functions and a few primitives.
+One separate parse compares the source positions of **all** Vox
+attributes against the top-level typed bindings. This catches
+misplaced or silently dropped requests. Only the compiler's typed
+implementation supplies expressions and types.
+
+[The translator](vox/lower.py) assigns fresh names distinct from
+admitted source identifiers, emits a closed AnTT module and
+rechecks binder scope. A top-level match on a parameter becomes
+ordered clauses. If the original parameter is also used, rebuild it
+from the pattern in that clause. Only calls on a strictly smaller
+pattern component at the same argument position can be recursive.
+AnTT checks the resulting definitions for coverage and termination.
+Conditionals and short-circuit Boolean operators denote their
+values in a pure total fragment. The proof observes neither
+allocation nor branch cost.
+
+[Case generation](vox/derive.py) enumerates inhabitants of each
+input type for a marked Boolean function. The expected result in
+each proof is always `true`. A finite equality on nullary tags
+uses identical-tag cases and a negative default. Source variants
+with payloads are outside this equality translation. When the
+total requested cases exceed the chosen budget, the process fails
+without checking a prefix. Larger domains can use authored AnTT
+proofs, including induction over polymorphic data.
+
+`vox model` emits the generated declarations and makes no proof
+claim. For `vox prove`, the generated `Code.antt` and imported
+`Lib.antt` live in distinct modules. Optional handwritten laws
+cannot extend the generated program's lexical scope. A signature
+named `law_f` selects the exported function `f`. The elaborated
+conclusion in the kernel report must contain the exact qualified
+reference `vox.Code.f` in a path equality. A mention confined to
+a premise is insufficient. This guards the connection at a basic
+level. The user must review preconditions, possible vacuity and
+the actual conclusion.
+
+[Publication](vox/author.py) rechecks the sources, generated files,
+tool inputs and captured report after replay. A `vox-module-1`
+result identifies the sources, native artifacts, generated modules,
+two kernels, trusted library, statements and dependency counts. A
+failed attempt never supplies a result file. `vox verify --module`
+checks the file inventory, input and object hashes, regenerates
+the equations from the saved capture and audits the saved replay.
+This checks consistency of local work. Re-prove on a trusted host
+to authenticate an externally supplied result. The project checks
+are independent of the fixed scheduler and TypeSec statement lock.
+The [acceptance tests](examples/programs/check.py) use a fresh
+installed command, remove Lean from the proof path and link the
+exact tree object into a parallel client.
+
+This is a trusted translation from a compiler tree to mathematical
+equations. It assumes the compiler, extractor, printer, runtime,
+finite well-founded input values and sufficient native resources.
+Cyclic values, stack exhaustion, exceptions, mutable aliases,
+unmodeled library calls and observable effects are outside this
+claim. In particular a proof about a worker does not establish
+that the surrounding program supplied it the correct data.
+
 ### An independent user law
 
 [The authoring command](vox/author.py) takes a fresh project and

@@ -1,0 +1,12 @@
+from vox.Code use tree, Leaf, Branch, mirror, leftmost, rightmost
+from std.Path use ◌≡◌, refl, ap, ◌∙◌
+
+mod _ {A : Type 0} where
+  law_mirror : (t : tree A) → mirror (mirror t) ≡ t
+  law_mirror (Leaf x) = refl
+  law_mirror (Branch l r) =
+    ap (λ x. Branch x (mirror (mirror r))) (law_mirror l) ∙
+    ap (Branch l) (law_mirror r)
+
+  law_rightmost : (t : tree A) → rightmost (mirror t) ≡ leftmost t
+  law_rightmost t = ap leftmost (law_mirror t)

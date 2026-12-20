@@ -1,5 +1,14 @@
 # Measuring Vox
 
+## V9 · New programs
+
+The [authoring measurements](benchmarks/programs/) trace a signal
+controller through a clean check and a tree program through a native
+build. On both hosts a smaller inspector cut the time to see a
+model by about half. The checked object and the independently
+compiled object were byte-identical. The tree workload had its
+best median on eight domains on Mac and four in the Linux guest.
+
 ## V8 · First matches
 
 See [the results](benchmarks/first/RESULTS.md) and the [reproduction instructions](benchmarks/first/).

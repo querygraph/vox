@@ -1,0 +1,111 @@
+# What does it cost to check a new module?
+
+The programs in [the Guide](../../GUIDE.md#a-module-of-your-own)
+use ordinary OxCaml. This experiment measures both sides of the
+boundary. During development, how long do you wait for a model
+and a checked proof? In production, does the executable pay for
+that proof?
+
+## From edit to result
+
+[Raw Mac runs](data/check-mac.json) · [Raw Linux runs](data/check-linux.json)
+
+Build two versions of the **reader** from the same sources.
+Both read the same native compiler's typed tree. The native reader
+links the compiler frontend into a ~30 MB executable. A bytecode
+build with debug information increased that to ~123 MB. Using
+`-no-g` for the bytecode reader brings it down to ~6.9 MB. Keep
+the bytecode reader without debug information on the authoring path.
+The library capture still uses its native inspector. These choices
+affect the tool used to read a program. Both use the same
+`ocamlopt.opt -O3 -bin-annot` to compile the application.
+
+Each version gets six fresh builds in alternating order. The
+[driver](check_cost.py) compares the complete typed capture and
+model for [signals.ml](../../examples/programs/signals.ml).
+For `prove`, compare both generated modules, the capture identity,
+target bindings and actual statements from the checked objects.
+Each replay must pass both AnTT kernels with no axioms.
+
+Minimum / median elapsed seconds per invocation. The last four
+columns are median within-round ratios of bytecode to native for
+elapsed time, process CPU time, peak RSS and retired instructions.
+
+| Host | Command | Native | Bytecode | Time | CPU | Peak | Instructions |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mac | model | 6.87 / 7.04 | 3.38 / 3.54 | .507 | .382 | .567 | .994 |
+| Mac | prove | 10.08 / 10.22 | 6.76 / 6.83 | .671 | .399 | .693 | .993 |
+| Linux | model | 7.90 / 7.96 | 3.44 / 3.48 | .436 | .395 | .740 | — |
+| Linux | prove | 10.98 / 11.08 | 6.46 / 6.50 | .587 | .523 | .781 | — |
+
+The two hosts share a physical Xeon. Linux runs in an eight-vCPU VM.
+They ran at separate times. Mac invokes AnTT in that VM. CPU and
+memory figures from the Mac process tree omit the work inside the
+VM. The time command's instruction counter has limited coverage of
+child processes. Only elapsed time covers waiting for every phase.
+These development runs used driver input fingerprint `b08a9c41f600…`,
+before the subsequent interface digest and offline result checks.
+Repeat measurements when changing the driver.
+
+## Run the native application
+
+[Raw Mac runs](data/trees-mac.json) · [Raw Linux runs](data/trees-linux.json)
+
+Compile [shapes.ml](../../examples/programs/shapes.ml), check the
+two user laws and verify the result offline. In a separate directory
+compile the same source with the same flags directly. On each host
+the `.cmi`, `.cmx` and `.o` files were **byte-identical**. The object
+comparison answers the runtime overhead question for this example.
+The proof tools are absent from the link. The measurements below
+compare execution plans for that one checked object.
+
+The [client](forest.ml) constructs 1,024 distinct binary trees of
+depth eight. Mirror each tree. Independently compare every leaf and
+branch to the input, visiting the opposite children. An incorrect
+answer aborts the run. Every timed operation includes this check
+of 523,264 nodes. The theorem about mirroring twice alone would
+also hold for a function that returned the input unchanged.
+
+Use `Iarray.init` as the serial reference. The other plans run
+`Aurox.Parallel.init` with grain eight, with a standing pool for two
+or more domains. Twelve rounds each rotate the first variant between
+pairs, reversing order on the second run. Each measurement includes
+24 batches after warmup and major collection. Each allocation
+profile runs one batch in a separate process, including pool creation.
+Time, CPU and instructions compare with the direct serial reference
+in the same round. Elapsed and CPU columns are milliseconds per
+batch. RSS is the median process peak, including setup.
+
+| Host | Domains | Min / median | CPU | Bytes allocated | MiB | Time ratio | CPU ratio | Instructions |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mac | Serial | 2.840 / 3.119 | 3.118 | 6,275,080 | 20.5 | 1 | 1 | 1 |
+| Mac | 1 | 2.784 / 3.234 | 3.233 | 6,275,080 | 20.5 | 1.004 | 1.004 | 1.000 |
+| Mac | 2 | 1.476 / 1.575 | 3.091 | 6,301,208 | 29.4 | .512 | 1.006 | 1.206 |
+| Mac | 4 | .884 / .912 | 3.441 | 6,302,728 | 43.1 | .293 | 1.104 | 1.416 |
+| Mac | 8 | .601 / .608 | 4.226 | 6,305,768 | 58.1 | .197 | 1.366 | 2.166 |
+| Linux | Serial | 3.509 / 3.808 | 3.807 | 6,275,080 | 22.5 | 1 | 1 | — |
+| Linux | 1 | 3.694 / 3.866 | 3.864 | 6,275,080 | 22.5 | 1.020 | 1.021 | — |
+| Linux | 2 | 2.014 / 2.179 | 4.034 | 6,301,208 | 31.2 | .569 | 1.082 | — |
+| Linux | 4 | 1.312 / 1.445 | 4.568 | 6,302,728 | 45.4 | .377 | 1.197 | — |
+| Linux | 8 | 1.722 / 2.006 | 5.958 | 6,305,768 | 58.9 | .545 | 1.562 | — |
+
+Eight domains on Mac and four on the VM minimize the observed
+median. The Mac's eight-domain run uses 37% more paired CPU time
+and almost triples the process peak relative to serial. The
+extra domains are a tradeoff for latency. Change the size, grain,
+memory budget or hardware and the choice can change too.
+
+## Repeat
+
+Use the [compiler and AnTT setup](../../GUIDE.md#build-and-run-vox)
+and an installed Aurox 0.3.0. Run from a development checkout.
+Both scripts refuse existing destinations.
+
+```sh
+set -eu
+export PATH="$PWD/aurox:$PATH"
+export PYTHONPATH="$PWD/vox" LEANOX_MAX_DOMAINS=8
+out=$(mktemp -d "${TMPDIR:-/tmp}/vox-cost.XXXXXXXX")
+python3 -B benchmarks/programs/check_cost.py "$out/check.json"
+python3 -B benchmarks/programs/trees.py "$out/trees.json"
+```

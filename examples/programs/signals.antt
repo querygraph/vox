@@ -1,0 +1,8 @@
+from vox.Code use aspect, drive
+from std.Bool use Bool, true
+from std.List use List, ◌∷◌
+from std.Path use ◌≡◌, refl
+
+law_drive : (a : aspect) (commands : List (Bool × Bool)) →
+  drive a ((true, true) ∷ commands) ≡ drive a commands
+law_drive a commands = refl

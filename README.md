@@ -56,6 +56,27 @@ newline appears once, `o` twice and `z` once.
 7a	1
 ```
 
+## Verify a module of your own
+
+**On the development branch** you can check ordinary OxCaml files.
+Mark Boolean properties with `[@@vox.check]` to ask for proofs by
+cases. For a law over recursive data, write a companion `.antt` file.
+Follow [the new Guide chapter](GUIDE.md#a-module-of-your-own)
+or [run the complete examples](examples/programs/). With the switch
+and [AnTT tools configured](GUIDE.md#configure-antt-once), try
+
+```sh
+vox model examples/programs/signals.ml
+vox prove examples/programs/signals.ml
+vox prove examples/programs/shapes.ml
+```
+
+This path accepts a [pure subset](examples/programs/#what-the-reader-understands)
+with user-defined types, pattern matching, polymorphism and structural
+recursion. It generates AnTT from the same compilation that produced
+the linkable native objects. The public 0.3.0 release and book use
+the earlier project format below.
+
 ## Your first proof
 
 [Start with an empty directory](GUIDE.md#getting-started-from-a-blank-directory).

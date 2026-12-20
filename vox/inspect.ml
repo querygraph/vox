@@ -107,6 +107,9 @@ let inspect kind source file =
     | "first" -> "Aurox__First","aurox/first.ml"
     | "ordered" -> "Aurox__Ordered","aurox/ordered.ml"
     | "decisions" -> "Dune__exe__Verified","examples/typesec/verified.ml"
+    | "module" ->
+        let path = Filename.basename source in
+        String.capitalize_ascii (Filename.chop_suffix path ".ml"),path
     | "decision" -> "Decision","decision.ml"
     | "queries" -> "Dune__exe__Queries","examples/typesec/queries.ml"
     | "ranked" -> "Dune__exe__Ranked","examples/typesec/ranked.ml"
@@ -134,6 +137,7 @@ let inspect kind source file =
     | "first" -> First.inspect structure
     | "ordered" -> ["selection",Selection.inspect structure]
     | "decisions" -> ["tables",Finite.inspect structure]
+    | "module" -> ["declarations",Pure.inspect source structure]
     | "decision" -> ["decision",Finite.decision structure]
     | "ranked" -> ["ranked",Ranked.inspect structure]
     | "queries" -> ["queries",Queries.inspect structure]

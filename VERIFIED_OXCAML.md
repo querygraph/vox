@@ -3,7 +3,7 @@
 **Make OxCaml the fastest and most beautiful language in which to write
 verified parallel software.**
 
-Design and build plan · 2026-12-19 · [Active goal](GOAL.md) ·
+Design and build plan · 2026-12-20 · [Active goal](GOAL.md) ·
 [Research behind the choice of provers](ANTT.md)
 
 **Vox combines AnTT and OxCaml.** AnTT checks contracts over programs
@@ -1253,41 +1253,88 @@ OxCaml compiler. Their repository owns the data, functions, theorems
 and proofs. No example name, expected answer or proof about that
 program belongs in Vox.
 
-The unit of work is a source file and a companion AnTT file with the
-same stem. Keep effects at a boundary. First make an ordinary pure
-OxCaml function useful inside an existing parallel program. Later
-check the calling code and the boundary too.
+Keep ordinary `.ml` and `.mli` as the language of the program.
+Start with an implementation and its inferred interface. Let
+the author name a property in OxCaml and ask for automatic checking.
+When a proof needs induction, dependent types or auxiliary lemmas,
+let them add a same-stem `.antt` file. The source of truth for the
+implementation is the typed native compilation in either case.
+A custom extension is unnecessary for these workflows.
+
+| You write | Vox supplies | AnTT checks |
+| --- | --- | --- |
+| A pure implementation in `.ml` | Types, equations, binding resolution and source locations | Well-typed definitions and termination when replayed |
+| A Boolean function with `[@@vox.check]` | A universal theorem about the result and a proof attempt for every combination of arguments | Every case reduces to true |
+| A statement and proof in `.antt` | A module containing the extracted functions the proof can import | The author's exact theorem and its dependencies |
+
+The current automatic prover accepts Boolean and closed enumeration
+inputs. It checks a total case budget before constructing each set
+of clauses. A budget failure is inconclusive. The general proof
+path can talk about an unbounded family of finite values.
+Keep effects at a boundary. First use an ordinary pure function
+inside an existing parallel program. Later check the caller too.
 
 ```sh
 vox model shapes.ml
 vox prove shapes.ml --out checked -j 4
 ```
 
-- [ ] **Read definitions by identity.** Take the complete typed
+- [x] **Read definitions by identity.** Take the complete typed
   implementation of a fresh native build. Admit user-defined
   algebraic data, Boolean decisions, products, lists, bindings,
   exhaustive matches and calls to earlier definitions. Keep scopes,
   source locations and resolved primitives. Reject unsupported code
   at the source, including shadowed operators and effects.
-- [ ] **Check unbounded input.** Derive equations for structural
+- [x] **Check unbounded input.** Derive equations for structural
   recursion. Let the author prove a property by induction over every
   finite input. Demonstrate that changing a recursive call can
   preserve the types and still break that exact proof.
-- [ ] **Give the law to the caller.** Print just the generated
+- [x] **Give the law to the caller.** Print just the generated
   model for review. Check the separate handwritten contract with
   both AnTT kernels. Show the elaborated statement and which
   compiled definition it mentions. Reject a disconnected claim,
   an assumption, missing proof or changed input. Publish linkable
   objects only after successful replay.
-- [ ] **Teach two unrelated programs.** Start from a blank directory,
+- [x] **Teach two unrelated programs.** Start from a blank directory,
   take one program through its first failed proof and repair, and
   check a second project with no changes to the driver. Include a
   parallel native client. Show exactly what the application, library
   and human each promise.
-- [ ] **Leave the checkout.** Exercise both projects using the
+- [x] **Leave the checkout.** Exercise both projects using the
   standalone package on macOS and Linux. Run without Lean on the
   application path. Keep the released decision and TypeSec projects
   working. Measure the cost of checking and the native program.
+
+### What the two programs establish
+
+The [development Guide](GUIDE.md#a-module-of-your-own) starts with
+a signal controller and proves that it cycles and that a hold blocks
+a transition. Two properties cover nine cases automatically.
+An additional AnTT law handles arbitrary remaining commands.
+A second program defines its own polymorphic tree. Two handwritten
+proofs establish involution of mirroring and a relation between
+the two extreme leaves. Both projects use the [same command](vox/user_program.py).
+
+```sh
+make vox-programs JOBS=4
+make vox-first JOBS=4
+```
+
+The installed package on each host checked those five distinct
+laws with both kernels, without axioms or Lean, rejected 14
+negative programs and caught 12 changes to saved inputs and
+evidence. The [tree object](benchmarks/programs/) matched the direct
+native build byte for byte. On Mac, the median for mirroring and
+checking 1,024 small trees dropped from 3.12 ms serially to 0.61 ms
+on eight domains. On the Linux guest it dropped from 3.81 ms to
+1.45 ms on four domains. The costs in CPU and memory are real.
+These runs use finite data, enough stack and memory, and a separately
+tested parallel caller. The trust boundary includes the compiler
+and the [typed translation](ARCHITECTURE.md#authored-oxcaml-modules).
+
+The next unit of progress is a boundary between files. A client
+should be able to depend on one operation and its law, without
+relying on the provider's private declarations.
 
 ### How this grows into a language
 

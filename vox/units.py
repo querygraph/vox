@@ -24,14 +24,21 @@ def interfaces(tree, info):
     args = info["argv"]
     paths = [tree / folder for flag, folder in zip(args, args[1:]) if flag == "-I"]
     paths.append(Path(subprocess.check_output(["ocamlopt.opt", "-where"], text=True).strip()))
+    return import_digests(tree / "vox/inspect.exe", info, paths)
+
+
+def import_digests(reader, info, paths, *, self_cmi=None):
     files = []
     for name in info["imports"]:
         filename = name[0].lower() + name[1:] + ".cmi"
-        candidates = [d / filename for d in paths if (d / filename).is_file()]
+        if name == info["unit"] and self_cmi is not None:
+            candidates = [self_cmi]
+        else:
+            candidates = [d / filename for d in paths if (d / filename).is_file()]
         if not candidates:
             raise ValueError(f"missing imported interface {name} in {info['unit']}")
         files.append(candidates[0])
-    digests = json.loads(subprocess.check_output([tree / "vox/inspect.exe", "interfaces", *files]))
+    digests = json.loads(subprocess.check_output([reader, "interfaces", *files]))
     if digests != [[name, crc] for name, crc in info["imports"].items()]:
         raise ValueError("imported interface mismatch in " + info["unit"])
     return {name: hashlib.sha256(p.read_bytes()).hexdigest()
