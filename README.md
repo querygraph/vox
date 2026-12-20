@@ -71,7 +71,13 @@ and [AnTT tools configured](GUIDE.md#configure-antt-once), try
 vox model examples/programs/signals.ml
 vox prove examples/programs/signals.ml
 vox prove examples/programs/shapes.ml
+vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
+
+[Check two modules together](GUIDE.md#a-proof-that-survives-a-change-of-library).
+A second library implementation can supply the same law and leave
+the client proof unchanged. [Run both versions](examples/circuit/)
+or start with an automatic check that requires only OxCaml files.
 
 This path accepts a [pure subset](examples/programs/#what-the-reader-understands)
 with user-defined types, pattern matching, polymorphism and structural

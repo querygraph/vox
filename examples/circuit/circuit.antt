@@ -1,0 +1,17 @@
+from std.Bool use Bool, true, false, not
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌, ap, ◌∙◌, refl
+from vox.Client use trip, restored
+
+mod _ (convert : Bool → Bool)
+      (cancel : (b : Bool) → convert (convert b) ≡ b) where
+  back : (b : Bool) (path : List Bool) → trip convert b path ≡ b
+  back b [] = refl
+  back b (false ∷ rest) = back b rest
+  back b (true ∷ rest) =
+    ap convert (back (convert b) rest) ∙ cancel b
+
+  pub law_restored :
+    (b : Bool) (path : List Bool) → restored convert b path ≡ true
+  law_restored true path = back true path
+  law_restored false path = ap not (back false path)

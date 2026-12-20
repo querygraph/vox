@@ -158,6 +158,13 @@ output, a model includes `proof: false`. A successful module
 check identifies the generated Code module, each theorem and
 its target in `vox-module-1`. See [the trusted translation](../ARCHITECTURE.md#authored-oxcaml-modules).
 
+Use `--using provider.ml` on `model`, `prove` and `verify --module`
+to compile an implementation with an explicit `.mli` as a dependency.
+A [linked project](../examples/circuit/) produces a `vox-link-1`
+result, including the operations and theorem arguments in order.
+The [two-unit example](../GUIDE.md#a-proof-that-survives-a-change-of-library)
+shows how to check it and link both objects.
+
 For [your first project](../GUIDE.md#getting-started-from-a-blank-directory),
 use absolute paths for the project and a **new** output folder.
 Provide `decision.ml`, `Spec.antt` and `Law.antt`. The recall profile

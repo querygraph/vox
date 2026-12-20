@@ -1,0 +1,132 @@
+"""A direct file project, optionally with a separately verified dependency."""
+from dataclasses import dataclass
+from pathlib import Path
+import subprocess
+import tempfile
+
+import capture
+import derive
+import lower
+import module_api
+import module_build
+import module_link
+import user_program
+
+
+@dataclass
+class Proof:
+    files: dict
+    targets: dict
+    link: module_link.Link | None
+
+    def audit(self, statements):
+        if self.link is None:
+            user_program.audit(self.targets, statements)
+        else:
+            self.link.audit(statements)
+
+    def fields(self, output):
+        common = dict(targets=self.targets, log=capture.digest(output.encode()))
+        if self.link is not None:
+            return dict(**common, format="vox-link-1", modules=capture.fingerprint(self.files),
+                        client=self.link.client, provider=self.link.provider,
+                        operations=self.link.arguments(), hypotheses=self.link.hypotheses())
+        return dict(**common, format="vox-module-1", code=capture.digest(self.files["Code.antt"]))
+
+
+class Project:
+    def __init__(self, file, provider=None):
+        self.file, self.provider = file, provider
+        if provider and file.stem.casefold() == provider.stem.casefold():
+            raise ValueError("choose distinct compilation units for the provider and caller")
+
+    def sources(self, *, laws=True):
+        # Keep user input separate from Code.antt and Lib.antt, including
+        # on case-insensitive filesystems. Refuse dangling companions.
+        def read(file):
+            files = user_program.source(file)
+            law = file.with_suffix(".antt")
+            if laws and (law.is_symlink() or law.exists()):
+                files["source/" + law.name] = law.read_bytes()
+            return files
+
+        files = read(self.file)
+        if self.provider:
+            files.update(read(self.provider))
+            if "source/" + self.provider.name + "i" not in files:
+                raise ValueError("--using needs an implementation and its explicit .mli")
+        return files
+
+    def objects(self, files):
+        def names(file):
+            return module_build.objects(file.name, "source/" + file.name + "i" in files)
+
+        objects = names(self.file)
+        if self.provider:
+            objects.extend(names(self.provider))
+        return set(objects)
+
+    def compile(self, root, files):
+        build = module_build.Build(root)
+
+        def unit(file):
+            key = "source/" + file.name
+            report, _ = build.unit(file.name, files[key], signature=files.get(key + "i"))
+            return report
+
+        if self.provider:
+            provider = unit(self.provider)
+        caller = unit(self.file)
+        if self.provider:
+            caller["provider"] = provider
+        return caller, build.artifacts
+
+    def translate(self, report, budget):
+        body = module_api.declarations(self.file.name, report)
+        if not self.provider:
+            return lower.render(self.file.name, body, budget), None, None
+        provider = report["provider"]
+        exports = module_api.declarations(self.provider.name, provider)
+        code = lower.render(self.provider.name, exports, budget)
+        ops = module_api.operations(self.file.name, report, provider)
+        link = module_link.Link(self.file.name, self.provider.name, ops)
+        return lower.render(self.file.name, body, imports=ops), code, link
+
+    def model(self, limit):
+        inputs = capture.inputs()
+        contents = self.sources(laws=False)
+        with tempfile.TemporaryDirectory(prefix="vox-model-") as scratch:
+            root = Path(scratch).resolve()
+            capture.write_snapshot(root, inputs)
+            try:
+                report, _ = self.compile(root, contents)
+            except subprocess.CalledProcessError as error:
+                raise RuntimeError(error.stderr or str(error)) from error
+        if contents != self.sources(laws=False) or inputs != capture.inputs():
+            raise ValueError("changed model inputs")
+        budget = derive.Budget(limit)
+        code, provider, link = self.translate(report, budget)
+        body = module_api.declarations(self.file.name, report)
+        automatic = derive.targets(body)
+        record = dict(proof=False, code=code.decode(), capture=report, automatic=automatic,
+                      required=[name for name, _ in module_api.required(self.file.with_suffix(".antt").name, report)])
+        if link:
+            # Charge linked finite obligations to the same budget, although
+            # only the abstract program appears in the printed model.
+            list(derive.proofs(self.file.name, body, budget))
+            record.update(operations=link.arguments(), hypotheses=link.hypotheses(),
+                          automatic={f"Link.check_{n}": n for n in automatic.values()},
+                          providerCode=provider.decode())
+        return record
+
+    def proof(self, files, report, limit):
+        budget = derive.Budget(limit)
+        code, provider, link = self.translate(report, budget)
+        if link is None:
+            law = self.file.with_suffix(".antt").name
+            text = files.get("source/" + law)
+            targets = user_program.targets(law, text, report)
+            return Proof({"Code.antt": code, "Lib.antt": user_program.main_module(text)}, targets, None)
+        modules = link.render(report, report["provider"], files, budget)
+        modules.update({"Client.antt": code, "Link/Provider/Code.antt": provider})
+        return Proof(modules, link.targets, link)

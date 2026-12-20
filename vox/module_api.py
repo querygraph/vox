@@ -53,3 +53,43 @@ def required(file, report):
             name = "law_" + item["name"]
             yield name, Issue(Path(file).with_suffix(".mli"), item["law"], "V301", "contract",
                               f"the signature requires {name} in {file}")
+
+
+def imports(node):
+    if isinstance(node, dict):
+        if node.get("op") == "import":
+            yield node
+        for item in node.values():
+            yield from imports(item)
+    elif isinstance(node, list):
+        for item in node:
+            yield from imports(item)
+
+
+def operations(file, caller, provider):
+    """Resolve the caller's actual external paths against this one signature.
+
+    The compiler assigned each value its UID in the provider's .cmti. The
+    implementation has different, private IDs. Never match on spelling alone.
+    """
+    unit, signature = provider["unit"], provider["signature"]
+    if (caller["imports"].get(unit) != signature["digest"]
+            or caller["interfaces"].get(unit) != signature["interfaces"][unit]
+            or caller["compiler"] != provider["compiler"]):
+        raise ValueError(f"{caller['unit']} must import the checked {unit} interface")
+    functions = {d["name"]: d for d in signature["declarations"] if d["kind"] == "function"}
+    used = set()
+    for call in imports(caller["declarations"]):
+        name = call["name"]
+        spec = functions.get(name)
+        if not spec or call["unit"] != unit or call["uid"] != spec["uid"]:
+            raise Issue(file, call["span"], "V301", "contract",
+                        f"no matching declaration for {unit}.{name} in the verified interface")
+        if (spec["arity"] or spec["inputs"] != [x["type"] for x in call["args"]]
+                or spec["output"] != call["type"]):
+            raise Issue(file, call["span"], "V201", "unsupported",
+                        f"expected a full call to a monomorphic {unit}.{name}")
+        used.add(name)
+    if not used:
+        raise ValueError(f"no checked calls to {unit}")
+    return [f for name, f in functions.items() if name in used]

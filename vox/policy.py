@@ -88,7 +88,7 @@ def antt_statements(output):
     # Each --show emits the name and its elaborated type on one line,
     # immediately followed by the trust summary of that very declaration.
     matches = re.findall(
-        r'^"vox\.((?:Code\.)?\w+)" : (.+)\n-- it rests on (\d+) other items?; '
+        r'^"vox\.((?:\w+\.)*\w+)" : (.+)\n-- it rests on (\d+) other items?; '
         r'items that took an answer from native code: 0; axioms: none$', output, re.M)
     statements = unique(((name, body) for name, body, _ in matches), "AnTT statement")
     return statements, {name: int(n) for name, _, n in matches}

@@ -1,0 +1,7 @@
+from Code use convert
+from std.Bool use Bool, true, false
+from std.Path use ◌≡◌, refl
+
+pub law_convert : (b : Bool) → convert (convert b) ≡ b
+law_convert true = refl
+law_convert false = refl

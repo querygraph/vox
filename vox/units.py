@@ -27,12 +27,14 @@ def interfaces(tree, info):
     return import_digests(tree / "vox/inspect.exe", info, paths)
 
 
-def import_digests(reader, info, paths, *, self_cmi=None):
+def import_digests(reader, info, paths, *, self_cmi=None, resolved=None):
     files = []
     for name in info["imports"]:
         filename = name[0].lower() + name[1:] + ".cmi"
         if name == info["unit"] and self_cmi is not None:
             candidates = [self_cmi]
+        elif resolved and name in resolved:
+            candidates = [resolved[name]]
         else:
             candidates = [d / filename for d in paths if (d / filename).is_file()]
         if not candidates:

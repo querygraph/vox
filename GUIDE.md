@@ -665,6 +665,260 @@ in the resulting executable. Run `make vox-programs JOBS=4` at
 the root to exercise the [complete projects](examples/programs/)
 with the standalone command.
 
+## A proof that survives a change of library
+
+A wire carries one bit. An adapter can invert the bit or leave it
+alone. A signal passes a series of adapters on the way out, then
+passes the same ones in reverse order on the way back. Can we
+guarantee that the signal returns unchanged?
+
+The answer depends on one law. Applying the adapter twice must
+restore the original bit. A circuit designer can use that law
+without knowing how the adapter works.
+
+Use the development build and the AnTT setup from the previous
+chapter. Start in a fresh directory. You choose the module names. Keep each
+implementation, interface and proof together under one stem.
+
+```sh
+work=$(mktemp -d "${TMPDIR:-/tmp}/circuit.XXXXXXXX")
+cd "$work"
+```
+
+### Start with an automatic proof
+
+First try a simpler problem. A library offers three Boolean
+operations. The client uses two. Save the public operations as
+`bits.mli`.
+
+```ocaml
+val mask : bool -> bool -> bool
+val untouched : bool -> bool
+val invert : bool -> bool
+```
+
+Save the implementation as `bits.ml`. The definitions appear
+in a different order.
+
+```ocaml
+let invert x = not x
+let mask a b = a && b
+let untouched (b : bool) = b
+```
+
+In `wave.ml`, decide whether an output can be high. A high output
+requires the switch to be on and the inverted input to be high.
+The last line states both implications.
+
+```ocaml
+type state = On | Off
+let has = function On -> true | Off -> false
+let correct s b =
+  let a = Bits.invert b in
+  let both = Bits.mask (has s) a in
+  (not both || a) && (not both || has s) [@@vox.check]
+```
+
+```sh
+vox model wave.ml --using bits.ml
+vox prove wave.ml --using bits.ml --out wave
+cat wave/Link.antt
+```
+
+Find the two parameters of the generated model. The first
+stands for `mask`, the second for `invert`. Signature order
+determines their order. The compiler tells Vox precisely which
+operation each call uses, even though `invert` is called first.
+There is no parameter for `untouched`. The theorem in
+`Link.antt` applies the client to the two compiled operations.
+AnTT computes the four combinations of switch state and input.
+You wrote only OxCaml.
+
+### Check the adapter
+
+Now give the circuit its library. Save this one-line interface
+as `polarity.mli`. The marker requires a named theorem.
+
+```ocaml
+val convert : bool -> bool [@@vox.law]
+```
+
+Save the inverting adapter as `polarity.ml`.
+
+```ocaml
+let convert b = not b
+```
+
+The theorem in `polarity.antt` specifies that two conversions
+cancel. The two equations prove it for the two possible inputs.
+
+```antt
+from Code use convert
+from std.Bool use Bool, true, false
+from std.Path use ◌≡◌, refl
+
+pub law_convert : (b : Bool) → convert (convert b) ≡ b
+law_convert true = refl
+law_convert false = refl
+```
+
+```sh
+vox prove polarity.ml --out adapter
+```
+
+This library can be verified independently. The relative import
+`from Code` finds its own generated definitions when the library
+is used inside a larger project. The `pub` on the theorem allows
+the code that joins the two proofs to use it.
+
+### Prove the circuit once
+
+In `circuit.mli`, expose the round trip and a Boolean test of
+its result.
+
+```ocaml
+val trip : bool -> bool list -> bool
+val restored : bool -> bool list -> bool [@@vox.law]
+```
+
+Save the implementation as `circuit.ml`. Each entry in the list
+describes a position on the route. A true entry means there is
+an adapter. A false entry is a plain wire. The inner conversion
+happens on the way out. The outer conversion happens on the way
+back.
+
+```ocaml
+let rec trip level = function
+  | [] -> level
+  | true :: rest ->
+      Polarity.convert (trip (Polarity.convert level) rest)
+  | false :: rest -> trip level rest
+
+let restored level path =
+  if level then trip level path else not (trip level path)
+```
+
+A finite list can have any length. This time there is no last
+test case. Use induction in `circuit.antt`.
+
+```antt
+from std.Bool use Bool, true, false, not
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌, ap, ◌∙◌, refl
+from vox.Client use trip, restored
+
+mod _ (convert : Bool → Bool)
+      (cancel : (b : Bool) → convert (convert b) ≡ b) where
+  back : (b : Bool) (path : List Bool) → trip convert b path ≡ b
+  back b [] = refl
+  back b (false ∷ rest) = back b rest
+  back b (true ∷ rest) =
+    ap convert (back (convert b) rest) ∙ cancel b
+
+  pub law_restored :
+    (b : Bool) (path : List Bool) → restored convert b path ≡ true
+  law_restored true path = back true path
+  law_restored false path = ap not (back false path)
+```
+
+The `mod _` line asks us to assume an arbitrary operation and
+a proof that using it twice cancels. The name `cancel` is local
+to this proof. There is no reference to `Polarity` here.
+
+An empty route leaves the bit alone. A plain wire lets us use
+the proof for the shorter route. For an adapter, start the
+shorter route with the converted bit. By induction we get that
+same converted bit back. Apply the outside conversion to both
+sides with `ap`. The middle dot joins this equality to the
+adapter law. We have recovered the original bit.
+
+The last two lines translate this result back into the Boolean
+test in OxCaml. In particular, when the original bit is false,
+the test negates the returned bit.
+
+```sh
+vox model circuit.ml --using polarity.ml
+vox prove circuit.ml --using polarity.ml --out inverted
+vox verify --module circuit.ml --using polarity.ml inverted
+cat inverted/Link.antt
+```
+
+Read the three statements reported by Vox.
+
+| Statement | What it establishes |
+| --- | --- |
+| `Link.Provider.law_convert` | Two applications of this adapter cancel. |
+| `Proof.law_restored` | For every operation satisfying that law, the test holds for every bit and every finite route. |
+| `Link.linked_restored` | The test holds for these two compiled modules. |
+
+Vox generated the last proof by supplying the first theorem and
+its operation to the second. The adapter lives in a private
+module. The client proof cannot inspect its body. If the adapter
+offers only the true statement that `convert b` equals itself,
+AnTT cannot use it to prove that two conversions cancel.
+
+### Run both versions
+
+Save the following driver as `main.ml`. The path function reads
+successive bits until it reaches the leading one. The integers
+from 1 through 4,095 enumerate every route of length zero through
+eleven once. Each route runs at both initial levels.
+
+```ocaml
+let rec path n =
+  if n = 1 then []
+  else (n land 1 = 1) :: path (n lsr 1)
+
+let () =
+  let paths = (1 lsl 12) - 1 in
+  let results = Aurox.Parallel.init ~jobs:8 ~grain:64 (2 * paths)
+      (fun i ->
+        let level = i land 1 = 1 in
+        let wires = path (1 + i / 2) in
+        Circuit.trip level wires = level && Circuit.restored level wires) in
+  Iarray.iter (fun ok -> if not ok then failwith "lost signal") results;
+  Printf.printf "false becomes %b, %d round trips passed\n"
+    (Polarity.convert false) (Iarray.length results)
+```
+
+```sh
+run_circuit() {
+  checked="$1"
+  ocamlfind ocamlopt -O3 -package aurox -linkpkg -I "$checked" \
+    "$checked/polarity.cmx" "$checked/circuit.cmx" main.ml -o run
+  ./run
+}
+run_circuit inverted
+```
+
+Expect `false becomes true, 8190 round trips passed`. Replace
+only the implementation, leaving both proof files untouched.
+
+```sh
+printf '%s\n' 'let convert (b : bool) = b' > polarity.ml
+vox prove circuit.ml --using polarity.ml --out straight
+cmp inverted/Proof.antt straight/Proof.antt
+cmp inverted/Client.antt straight/Client.antt
+run_circuit straight
+cd -
+```
+
+Now false stays false. All 8,190 round trips still pass. The two
+comparisons are silent because the client equations and proof
+are identical. Each build checked its own objects.
+
+Try a third adapter that always returns false. Its OxCaml type
+is correct. Its proof fails for true. A failed build supplies
+no objects to link.
+
+The proof covers the pure circuit for every finite route. The
+native driver exercises the boundary with the parallel library.
+It still needs enough stack and memory, and it is responsible
+for enumerating the right inputs and inspecting the results.
+Run `make vox-circuit JOBS=4` at the repository root to exercise
+[the full project](examples/circuit/), including the faulty
+versions.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

@@ -115,7 +115,7 @@ let module_interface source file =
                              "declarations",Pure_signature.inspect source s]
   | _ -> failwith ("expected complete interface for " ^ unit_name)
 
-let inspect kind source file =
+let inspect ?provider kind source file =
   let unit_name,path = match kind with
     | "parallel" | "worker" | "pool" | "scheduler-body" -> "Leanox_core__Parallel","lib/parallel.ml"
     | "stream" -> "Leanox_core__Record_stream","lib/record_stream.ml"
@@ -153,7 +153,7 @@ let inspect kind source file =
     | "first" -> First.inspect structure
     | "ordered" -> ["selection",Selection.inspect structure]
     | "decisions" -> ["tables",Finite.inspect structure]
-    | "module" -> ["declarations",Pure.inspect source structure]
+    | "module" -> ["declarations",Pure.inspect ?provider source structure]
     | "decision" -> ["decision",Finite.decision structure]
     | "ranked" -> ["ranked",Ranked.inspect structure]
     | "queries" -> ["queries",Queries.inspect structure]
@@ -186,6 +186,8 @@ let () =
         (interface "Aurox__Snapshot" "aurox/snapshot.mli" Signatures.snapshot src cmt)
     | [_;"parallel-interface";src;cmt] -> Yojson.Safe.to_channel stdout
         (interface "Aurox__Parallel" "aurox/parallel.mli" Signatures.parallel src cmt)
+    | [_;"module";src;cmt;provider] ->
+        Yojson.Safe.to_channel stdout (inspect ~provider "module" src cmt)
     | [_;kind;src;cmt] -> Yojson.Safe.to_channel stdout (inspect kind src cmt)
     | _ -> failwith "expected contract, source and annotation"
   with Failure msg -> prerr_endline msg;exit 1

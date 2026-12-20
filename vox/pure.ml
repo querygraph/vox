@@ -9,6 +9,7 @@ type fn = { id : Ident.t; name : string; arity : int }
 type context = {
   types : Data.scope;
   functions : fn list;
+  provider : string option;
   mutable slots : Ident.t list;
 }
 
@@ -40,16 +41,22 @@ let rec pattern ctx (p : pattern) =
       item "construct" (Data.constructor ctx.types.families loc desc fields)
   | _ -> fail loc "expected a variable, wildcard, product or constructor pattern"
 
-let callee ctx loc path count =
+let callee ctx loc path uid count =
   let arity name expected =
     if count <> expected then fail loc "expected %d arguments to %s" expected name in
   match List.find_opt (fun fn -> Path.same path (Path.Pident fn.id)) ctx.functions with
-  | Some fn -> arity fn.name fn.arity; "call",fn.name
+  | Some fn -> arity fn.name fn.arity; "call",fn.name,[]
   | None ->
       let known = ["not",1; "&&",2; "||",2; "=",2] in
       match List.find_opt (fun (name,_) -> Path.same path (Frontend.path [name])) known with
-      | Some (name,n) -> arity name n; "primitive",name
-      | None -> fail loc "unsupported callee %s in a pure module" (Path.name path)
+      | Some (name,n) -> arity name n; "primitive",name,[]
+      | None ->
+          match ctx.provider,path with
+          | Some unit_name,Path.Pdot (base,name)
+            when Path.same base (Path.Pident (Ident.create_persistent unit_name)) ->
+              "import",name,["unit",`String unit_name;
+                             "uid",`String (Format.asprintf "%a" Shape.Uid.print uid)]
+          | _ -> fail loc "unsupported callee %s in a pure module" (Path.name path)
 
 let rec expression ctx e =
   annotations e.exp_extra;
@@ -67,16 +74,16 @@ let rec expression ctx e =
       item "construct" (Data.constructor ctx.types.families loc desc fields)
   | Texp_tuple (xs,_) ->
       item "tuple" ["args",`List (List.map read (Protocol.unlabelled loc xs))]
-  | Texp_apply ({exp_desc=Texp_ident {path;_};exp_extra;exp_loc;_},args,_,_,_,_) ->
+  | Texp_apply ({exp_desc=Texp_ident {path;desc;_};exp_extra;exp_loc;_},args,_,_,_,_) ->
       annotations exp_extra;
-      let op,name = callee ctx exp_loc path (List.length args) in
+      let op,name,origin = callee ctx exp_loc path desc.val_uid (List.length args) in
       let arg = function
         | Types.Nolabel,Arg (a,_) -> read a
         | _ -> fail loc "expected a full positional application" in
       let extra = match op,name,args with
         | "primitive","=",(_,Arg (a,_))::_ ->
             ["family",`String (Data.enumeration ctx.types loc a.exp_type)]
-        | _ -> [] in
+        | _ -> origin in
       item op (["name",`String name; "args",`List (List.map arg args)] @ extra)
   | Texp_ifthenelse (test,yes,Some no) ->
       item "if" ["args",`List (List.map read [test;yes;no])]
@@ -102,7 +109,7 @@ and clause ctx p rhs =
   let pat = pattern ctx p in
   `Assoc ["pattern",pat; "body",expression ctx rhs]
 
-let definition families functions flag binding =
+let definition provider families functions flag binding =
   let loc = binding.vb_loc in
   let id,uid = match binding.vb_pat.pat_desc with
     | Tpat_var {id;uid;_} when binding.vb_pat.pat_extra = [] -> id,uid
@@ -116,7 +123,7 @@ let definition families functions flag binding =
     | _ -> fail loc "expected a function definition for %s" name in
   let fn = {name; id; arity=Typedtree.function_arity params body} in
   let types = Data.scope families in
-  let ctx = {types; functions=(if recursive then fn :: functions else functions); slots=[]} in
+  let ctx = {types; provider; functions=(if recursive then fn :: functions else functions); slots=[]} in
   let param p = match p.fp_arg_label,p.fp_kind,p.fp_partial with
     | Types.Nolabel,Tparam_pat pat,Total -> pat
     | _ -> fail p.fp_loc "expected a total, positional function parameter" in
@@ -143,7 +150,7 @@ let definition families functions flag binding =
                "arity",`Int (Data.arity types); "inputs",`List inputs; "output",output;
                "params",`List patterns] @ code)
 
-let inspect source structure =
+let inspect ?provider source structure =
   let attributes = List.concat_map (fun item -> match item.str_desc with
     | Tstr_value (_,[binding]) -> binding.vb_attributes
     | _ -> []) structure.str_items in
@@ -156,7 +163,7 @@ let inspect source structure =
             let f,code = Data.declaration families d in
             code :: read (f :: families) functions rest
         | Tstr_value (flag,[binding]) ->
-            let fn,code = definition families functions flag binding in
+            let fn,code = definition provider families functions flag binding in
             code :: read families (fn :: functions) rest
         | _ -> fail item.str_loc "expected one variant or function per declaration" in
   `List (read Data.builtins [] structure.str_items)

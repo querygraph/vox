@@ -97,21 +97,24 @@ def diagnose(args, profile):
 def execute(args, profile):
     if args.command == "verify" and args.module is not None:
         import author
-        result = author.verify_module(args.module, args.folder)
+        result = author.verify_module(args.module, args.folder, args.using)
         if not args.json:
             print("Consistent with", args.module, "and its proof inputs.")
         return 0, result
     if args.command == "model":
-        import user_program
-        result = user_program.model(args.project, args.cases)
+        import module_project
+        result = module_project.Project(args.project, args.using).model(args.cases)
         if not args.json:
             print(result["code"], end="")
         return 0, result
     if args.command == "prove":
         import author
-        result = author.prove(args.project, args.out, args.jobs, is_recall=args.recall, budget=args.cases)
+        result = author.prove(args.project, args.out, args.jobs, is_recall=args.recall,
+                              budget=args.cases, provider=args.using)
         if not args.json:
-            print("AnTT kernels new and proved checked", len(result["claims"]), "claims without axioms.")
+            count = len(result["claims"])
+            noun = "claim" if count == 1 else "claims"
+            print(f"AnTT kernels new and proved checked {count} {noun} without axioms.")
             for claim in result.get("targets", ["law"]):
                 print(claim, result["statements"][claim])
             print("Proof directory", result["directory"])
@@ -171,6 +174,9 @@ def main(here=None):
     verify = command("verify", "Check saved evidence against current sources offline.")
     verify.add_argument("id", nargs="?", help="evidence ID (default latest), or proof folder with --module")
     verify.add_argument("--module", type=Path, metavar="FILE.ml", help="check a saved module proof")
+    for c in (model, project, verify):
+        c.add_argument("--using", type=Path, metavar="PROVIDER.ml",
+                       help="compile a provider with its .mli and check calls against it")
     show = command("explain", "Read a public contract or the exact type of a claim.")
     show.add_argument("name", nargs="?", help="binding or theorem, for example count or histogram_ok")
     command("doctor", "Locate the pinned compilers and replay tools.")
@@ -185,6 +191,10 @@ def main(here=None):
     profile = "aurox" if "VOX_AUROX" in os.environ else "vox"
     try:
         origin = here or Path.cwd()
+        if getattr(args, "using", None) is not None:
+            if args.command == "verify" and args.module is None:
+                raise ValueError("--using requires --module for offline verification")
+            args.using = origin / args.using
         if args.command == "verify" and args.module is not None:
             if not args.id:
                 raise ValueError("provide the proof folder after --module FILE.ml")

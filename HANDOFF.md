@@ -2,21 +2,41 @@
 
 ## Resume · 2026-12-20 · V10 · Module interfaces
 
-V10 has its first of five checks. The changes add explicit .mli
-support to the shared reader and driver. The signal example now
-checks both finite obligations plus a required named law from
-the interface. An .mli may hide a private helper. No cross-unit
-calls yet. Next check a client against a public operation and law.
+V10 checks 1–3 passed in development. Run make vox-circuit JOBS=4
+to check ordinary calls to a provider, an abstract theorem, a closed
+application with two interchangeable implementations and an example
+that needs no proof files. The installed suite clients10b.log also
+passed the V9 examples and the original first project. The ten reader
+tests passed in reader10c.log. Full Mac check, offline consistency,
+diagnostics and TypeSec vault passed in complete10b.log with b4cdc779.
+Linux passed full-linux10a.log for 1425111 with 1c330c7d. Guide
+example checks passed. No live runs or outstanding failures.
 
-On the Mac, reader10b.log passed all 8 translation tests.
-suite10a.log passed the installed command, 21 faulty programs,
-17 evidence and source edits and native runs on 1, 2, 4, 8 domains.
-complete10a.log passed the repository build and replay (2eb62c82),
-diagnostics and TypeSec vault. Guide sources pass prepare.py.
-No live builds or outstanding failures. Next repeat on Linux.
 Logs under _build/verified_oxcaml/dev-v8. Use the existing
-vox-ox9-0nxaq3pg only. The published book and release remain
-0.3.0. Do not change LeanOx, rattle-build or Rattle here.
+vox-ox9-0nxaq3pg only. The published book and release remain 0.3.0.
+Do not change LeanOx, rattle-build or Rattle. Next run the complete
+Linux package, implement a change-sensitive build rule and measure
+the native path and proof cost separately.
+
+## Checkpoint · 2026-12-20 · V10 · A replaceable provider
+
+Resolve monomorphic foreign calls by persistent path, UID, interface
+identity and type. Emit a client parameterized over the used operations
+in signature order. Instantiate the caller's proof in a separate AnTT
+module which alone can see the concrete provider. Both kernels check
+the resulting equality to true. For a finite request they can check
+the closed cases directly. Bind both inputs, all generated files, both
+native units and the assumptions and applications to a vox-link-1
+receipt. Keep ordinary modules and decision projects working.
+
+In the circuit example an inverting and a straight-through adapter
+satisfy the same theorem. Both produced objects identical to ordinary
+compilation. Both passed 8,190 round trips at 1, 2, 4 and 8 domains.
+Reject a weak theorem even if it is true, a constant provider, a client
+that only crosses once, a private import, a false finite case, a
+missing interface and a depleted budget. The installed tests also
+rejected 31 offline edits. The automatic example used precisely two
+of three operations, selected by the compiler. See clients10b.log.
 
 ## Checkpoint · 2026-12-20 · V10 · Explicit public signatures
 

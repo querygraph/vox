@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 from capture import OUT
+import derive
 import diagnostics
 import lower
 import module_api
@@ -70,6 +71,38 @@ let holds b = hidden (hidden b) = b [@@vox.check]""")
         signature.pop()
         with self.assertRaisesRegex(diagnostics.Issue, "export a property"):
             module_api.declarations(self.file.name, report)
+
+    def test_provider_identities(self):
+        # Two operations of the same type. Signature order, rather than
+        # order of calls or spelling alone, determines the parameters.
+        boolean = ["data", "bool"]
+        signature = dict(unit="Wire", digest="crc", interfaces={"Wire": "interface"},
+                         declarations=[
+                             dict(kind="function", name=x, uid=i, arity=0, inputs=[boolean], output=boolean)
+                             for i, x in enumerate(("outer", "unused", "inner"))])
+        provider = dict(unit="Wire", signature=signature, compiler="same")
+        calls = [dict(op="import", name=name, uid=i, unit="Wire", type=boolean, span=diagnostics.START,
+                      args=[dict(type=boolean)]) for name, i in (("inner", 2), ("outer", 0))]
+        client = dict(unit="Client", imports={"Wire": "crc"}, interfaces={"Wire": "interface"},
+                      compiler="same", declarations=calls)
+        used = module_api.operations(self.file.name, client, provider)
+        self.assertEqual([d["name"] for d in used], ["outer", "inner"])
+        for edit in (dict(uid=0), dict(unit="Other"), dict(name="outer"), dict(args=[]),
+                     dict(type=["data", "option", boolean])):
+            changed = dict(client, declarations=[dict(calls[0], **edit)])
+            with self.subTest(edit=edit), self.assertRaises(diagnostics.Issue):
+                module_api.operations(self.file.name, changed, provider)
+        for change in (dict(imports={"Wire": "old"}), dict(interfaces={"Wire": "wrong"}),
+                       dict(compiler="other")):
+            with self.subTest(edit=change), self.assertRaises(ValueError):
+                module_api.operations(self.file.name, dict(client, **change), provider)
+
+    def test_cumulative_cases(self):
+        data = self.inspect("let tautology b = b || not b [@@vox.check]")
+        budget = derive.Budget(3)
+        lower.render("provider.ml", data, budget)
+        with self.assertRaisesRegex(diagnostics.Issue, "2 cases with 1 remaining"):
+            lower.render("client.ml", data, budget)
 
     def test_shadowing(self):
         data = self.inspect("let apply x y = let x = not y in x || y")

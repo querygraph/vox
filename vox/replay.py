@@ -165,12 +165,19 @@ def bundle(checkout, files):
     return payload.getvalue(), digest(lib)
 
 
-def kernel_run(root, source, jobs, claims, negatives, *, code=None):
+def kernel_run(root, source, jobs, claims, negatives, *, modules=None):
     checkout, command, frontend, checker = antt_tools()
     files = {"src/Lib.antt": source}
-    if code is not None:
-        files["src/Code.antt"] = code
-        (root / "Code.antt").write_bytes(code)
+    if modules is not None:
+        if modules["Lib.antt"] != source:
+            raise ValueError("changed root module")
+        for name, text in modules.items():
+            if name == "Lib.antt":
+                continue
+            files["src/" + name] = text
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(text)
     if "projected_reason" in negatives:
         files["reject/decisions"] = ("\n".join(operands.core_changes()) + "\n").encode()
     for claim, bad in negatives.items():

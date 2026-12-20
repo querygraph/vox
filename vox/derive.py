@@ -34,8 +34,15 @@ def targets(declarations):
     return {"Code.check_" + d["name"]: d["name"] for d in marked(declarations)}
 
 
+class Budget:
+    def __init__(self, limit):
+        self.remaining = limit
+
+
 def proofs(file, declarations, budget):
     """Build cases for every marked predicate, or fail the entire check."""
+    if isinstance(budget, int):
+        budget = Budget(budget)
     domains = enumerations(declarations)
     for d in marked(declarations):
         location = d.get("check_file", file)
@@ -52,8 +59,8 @@ def proofs(file, declarations, budget):
             options = domains[ty[1]]
             count *= len(options)
             rows.append(options)
-        if count > budget:
+        if count > budget.remaining:
             raise Issue(location, d["check"], "V402", "resource",
-                        f"{d['name']} needs {count} cases with {budget} remaining, raise --cases or write a proof")
-        budget -= count
+                        f"{d['name']} needs {count} cases with {budget.remaining} remaining, raise --cases or write a proof")
+        budget.remaining -= count
         yield d, product(*rows)

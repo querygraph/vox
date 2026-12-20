@@ -87,12 +87,14 @@ def main():
     parser.add_argument("--typesec", type=Path, help="also test the pinned TypeSec policy")
     parser.add_argument("--first", type=int, help="prove the first program with this many jobs")
     parser.add_argument("--programs", type=int, help="check authored modules with this many jobs")
+    parser.add_argument("--circuit", type=int, help="check a client and a replaceable provider")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="guide-install-") as root:
         if args.install:
             installed(args.install, Path(root))
-        if args.first is not None or args.programs is not None:
-            for example, jobs in (("first", args.first), ("programs", args.programs)):
+        demos = {"first": args.first, "programs": args.programs, "circuit": args.circuit}
+        if any(jobs is not None for jobs in demos.values()):
+            for example, jobs in demos.items():
                 if jobs is not None:
                     script = Path(__file__).resolve().parents[1] / example / "check.py"
                     subprocess.run(["python3", "-B", script, str(jobs)], check=True)

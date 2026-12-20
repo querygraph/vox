@@ -10,11 +10,12 @@ def check_programs(guide):
         language = "ocaml" if path.suffix == ".ml" else "antt"
         if guide.count(f"```{language}\n" + path.read_text() + "```") != 1:
             raise ValueError(f"Use the complete {path} once in GUIDE.md")
-    for path in Path("examples/programs").iterdir():
-        if path.suffix in (".ml", ".mli", ".antt"):
-            language = "antt" if path.suffix == ".antt" else "ocaml"
-            if guide.count(f"```{language}\n" + path.read_text() + "```") != 1:
-                raise ValueError(f"Use the complete {path} once in GUIDE.md")
+    for project in ("programs", "circuit", "circuit/automatic"):
+        for path in (Path("examples") / project).iterdir():
+            if path.suffix in (".ml", ".mli", ".antt"):
+                language = "antt" if path.suffix == ".antt" else "ocaml"
+                if guide.count(f"```{language}\n" + path.read_text() + "```") != 1:
+                    raise ValueError(f"Use the complete {path} once in GUIDE.md")
     for name in ("squares", "errors", "bins", "prefix"):
         path = Path("examples/vox") / f"{name}.ml"
         if guide.count("```ocaml\n" + path.read_text() + "```") != 1:

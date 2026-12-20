@@ -4,6 +4,7 @@ There is no answer table. Each clause comes from one typed body. The
 generated module is closed before the author's file imports it.
 """
 import re
+from textwrap import indent
 
 import derive
 from diagnostics import Issue
@@ -62,15 +63,18 @@ def constructor(node, args):
     return app(CONSTRUCTORS.get(name, name), args)
 
 
-def render_type(ty):
+def render_type(ty, namespace=""):
+    def field(t):
+        return render_type(t, namespace)
+
     tag, *args = ty
     if tag == "param":
         return indexed("A", *args)
     if tag == "tuple":
-        return "(" + " × ".join(map(render_type, args)) + ")"
+        return "(" + " × ".join(map(field, args)) + ")"
     if tag == "data":
         name, *fields = args
-        return app(TYPES.get(name, name), list(map(render_type, fields)))
+        return app(TYPES.get(name, namespace + name), list(map(field, fields)))
     raise ValueError("unexpected type in pure module")
 
 
@@ -120,7 +124,8 @@ def equations(d, error):
 
 
 class Clause:
-    def __init__(self, name, position, error, comparisons):
+    def __init__(self, name, position, error, comparisons, imports):
+        self.imports = imports
         self.name = name
         self.position = position
         self.error = error
@@ -172,6 +177,10 @@ class Clause:
                 branches.append(f"{pat} ↦ {rhs}")
             return f"(elim {subject} [ {' | '.join(branches)} ])"
         args = [self.expression(arg, scope) for arg in e["args"]]
+        if op == "import":
+            if e["name"] not in self.imports:
+                self.error(e, "call has no verified dependency")
+            return app(self.imports[e["name"]], args)
         if op == "call":
             if e["name"] == self.name:
                 arg = e["args"][self.position]
@@ -204,16 +213,20 @@ class Clause:
         return " ".join([self.name, *patterns, "=", result])
 
 
-def function(d, error, comparisons):
-    name = d["name"]
+def arrow(d):
     implicit = [f"{{{p} : Type 0}}" for p in parameters(d)]
-    signature = " → ".join([*implicit, *map(render_type, d["inputs"]), render_type(d["output"])])
+    return " → ".join([*implicit, *map(render_type, d["inputs"]), render_type(d["output"])])
+
+
+def function(d, error, comparisons, imports):
+    name = d["name"]
+    signature = arrow(d)
     access = "pub " if d.get("public", True) else ""
     yield f"abbrev {access}{name} : {signature}"
     for params, body, position, original in equations(d, error):
         if [p["type"] for p in params] != d["inputs"] or body["type"] != d["output"]:
             error(body, "clause disagrees with its signature")
-        yield Clause(name, position, error, comparisons).render(params, body, original)
+        yield Clause(name, position, error, comparisons, imports).render(params, body, original)
 
 
 def proof(d, rows):
@@ -225,7 +238,7 @@ def proof(d, rows):
         yield f"check_{name} {' '.join(row)} = refl"
 
 
-def render(file, declarations, budget=4096):
+def render(file, declarations, budget=4096, *, imports=()):
     def error(node, reason):
         raise Issue(file, node["span"], "V201", "unsupported", reason)
 
@@ -233,6 +246,8 @@ def render(file, declarations, budget=4096):
     parts = []
     domains = derive.enumerations(declarations)
     compared = set()
+    arguments = {d["name"]: indexed("op", i) for i, d in enumerate(imports)}
+    types = []
     for d in declarations:
         for item in [d, *d.get("constructors", [])]:
             name = item["name"]
@@ -240,17 +255,28 @@ def render(file, declarations, budget=4096):
                 error(item, f"choose a distinct, unreserved name for {name} using letters, digits and _")
             seen.add(name)
         if d["kind"] == "data":
-            lines = variant(d)
+            part = "\n".join(variant(d))
+            if imports:
+                types.append(part)
+                continue
         elif d["kind"] == "function":
             needed = set()
-            lines = list(function(d, error, needed))
+            part = "\n".join(function(d, error, needed, arguments))
             for family in sorted(needed - compared):
                 parts.append("\n".join(derive.compare(family, domains[family])))
             compared.update(needed)
         else:
             error(d, "expected a type or function")
-        parts.append("\n".join(lines))
-    for d, rows in derive.proofs(file, declarations, budget):
-        parts.append("\n".join(proof(d, rows)))
+        parts.append(part)
+    if imports:
+        # Local data types stay independent of the operations. The
+        # caller and its recursive functions receive only those operations
+        # that the captured implementation actually invoked.
+        params = " ".join(f"({arguments[d['name']]} : {arrow(d)})" for d in imports)
+        block = indent("\n\n".join(parts), "  ")
+        parts = [*types, f"mod _ {params} where\n{block}"]
+    else:
+        for d, rows in derive.proofs(file, declarations, budget):
+            parts.append("\n".join(proof(d, rows)))
     body = "\n\n".join(parts)
     return ("\n\n".join(filter(None, [prelude(body), body])) + "\n").encode()

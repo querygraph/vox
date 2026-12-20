@@ -13,10 +13,9 @@ import tempfile
 import capture
 from contracts import negative_programs, recall
 import diagnostics
-import lower
 import model
-import module_api
 import module_build
+import module_project
 import policy
 from recall import check_probe
 import replay
@@ -58,16 +57,9 @@ def compile_recall(root):
     return data, program
 
 
-def sources(project, is_recall):
-    if project.suffix == ".ml" and not project.is_dir():
-        if is_recall:
-            raise ValueError("--recall needs a project directory")
-        law = project.with_suffix(".antt")
-        # Keep user input separate from Code.antt and Lib.antt, including on macOS.
-        files = user_program.source(project)
-        if law.is_symlink() or law.exists():
-            files["source/" + law.name] = law.read_bytes()
-        return files
+def sources(project, is_recall, module):
+    if module:
+        return module.sources()
     implementations = ["verified.ml", "recall.ml"] if is_recall else ["decision.ml"]
     return {name: (project / name).read_bytes() for name in [*implementations, "Spec.antt", "Law.antt"]}
 
@@ -97,14 +89,20 @@ def assemble(root, data, is_recall):
     return source, claims, negatives, report, native
 
 
-def prove(project, folder, jobs, *, is_recall=False, budget=4096):
+def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None):
     if jobs < 1:
         raise ValueError("expected positive jobs")
     reviewed = policy.reviewed()
-    original = sources(project, is_recall)
-    module = project.suffix == ".ml" and not project.is_dir()
+    module = None
+    if project.suffix == ".ml" and not project.is_dir():
+        if is_recall:
+            raise ValueError("--recall needs a project directory")
+        module = module_project.Project(project, provider)
+    elif provider:
+        raise ValueError("--using requires an OxCaml file")
+    original = sources(project, is_recall, module)
     kind = "module" if module else "recall" if is_recall else "decision"
-    code = targets = None
+    package = None
     inputs = capture.inputs()
     snapshot = inputs.copy()
     if is_recall:
@@ -123,36 +121,38 @@ def prove(project, folder, jobs, *, is_recall=False, budget=4096):
         capture.write_snapshot(root, snapshot)
         try:
             if module:
-                code, report, native = user_program.translate(
-                    root, project.name, original, budget)
-                law = project.with_suffix(".antt").name
-                text = original.get("source/" + law)
-                targets = user_program.targets(law, text, report)
-                source = user_program.main_module(text)
-                claims, negatives = tuple(targets), {}
+                report, native = module.compile(root, original)
+                package = module.proof(original, report, budget)
+                source = package.files["Lib.antt"]
+                claims, negatives = tuple(package.targets), {}
             else:
                 source, claims, negatives, report, native = assemble(root, original, is_recall)
         except subprocess.CalledProcessError as error:
             raise RuntimeError(error.stderr or str(error)) from error
     capture.publish(folder / "native.json", report)
     try:
-        output, library = replay.kernel_run(folder, source, jobs, claims, negatives, code=code)
+        output, library = replay.kernel_run(folder, source, jobs, claims, negatives,
+                                             modules=package.files if package else None)
     except (diagnostics.Issue, RuntimeError) as exc:
         if module:
-            issue = user_program.locate(exc, law, folder, report)
+            if package.link:
+                issue = package.link.locate(exc, folder, report)
+            else:
+                law = project.with_suffix(".antt").name
+                issue = user_program.locate(exc, law, folder, report)
             if issue is not exc:
                 raise issue from exc
         raise
     statements, deps = policy.checked_claims(output, claims, negatives)
     if module:
-        user_program.audit(targets, statements)
+        package.audit(statements)
     elif is_recall:
         policy.exact("antt", recall.claims, {k: statements[k] for k in recall.claims})
     elif statements["agrees"] != AGREES:
         raise ValueError("unexpected type for the generated agreement")
-    if (original != sources(project, is_recall)
+    if (original != sources(project, is_recall, module)
             or any((folder / k).read_bytes() != v for k, v in original.items())
-            or (code is not None and (folder / "Code.antt").read_bytes() != code)
+            or (package and any((folder / k).read_bytes() != v for k, v in package.files.items()))
             or inputs != capture.inputs() or policy.reviewed() != reviewed
             or (folder / "Lib.antt").read_bytes() != source
             or (folder / "log").read_bytes() != output.encode()
@@ -163,77 +163,73 @@ def prove(project, folder, jobs, *, is_recall=False, budget=4096):
     for name, data in native.items():
         (folder / name).write_bytes(data)
     result = verdict(kind, folder, original, inputs, native, report, source, library,
-                     claims, statements, deps, output, code=code, targets=targets)
+                     claims, statements, deps, output, package=package)
     # A directory left by a failed run has no result. Never reuse it.
     capture.publish(folder / "result.json", result)
     return result
 
 
 def verdict(kind, folder, original, inputs, native, report, source, library,
-            claims, statements, deps, output, *, code=None, targets=None):
-    module = kind == "module"
-    result = dict(format="vox-module-1" if module else "vox-law-1", project=kind,
+            claims, statements, deps, output, *, package=None):
+    result = dict(format="vox-law-1", project=kind,
                   directory=str(folder), sources=capture.fingerprint(original),
                   driver=capture.identity(capture.fingerprint(inputs)),
                   native=capture.fingerprint(native), capture=capture.identity(report),
                   model=capture.digest(source), rattle=policy.RATTLE, library=library,
                   kernels=["new", "proved"], axioms=[], claims=claims, statements=statements,
                   dependencies=deps, binaries=output.splitlines()[:2])
-    if module:
-        result.update(code=capture.digest(code), targets=targets, log=capture.digest(output.encode()))
+    if package:
+        result.update(package.fields(output))
     return result
 
 
-def verify_module(project, folder):
-    """Check saved work against local inputs without invoking any toolchain.
-
-    As for library evidence this is an integrity check on a trusted
-    host. It does not authenticate a verdict from someone else.
-    """
+def verify_module(project, folder, provider=None):
+    """Check local integrity without running a compiler or prover."""
     policy.reviewed()
     if project.suffix != ".ml" or not project.is_file():
         raise ValueError("provide the original OxCaml file with --module")
     if not folder.is_dir() or not (folder / "result.json").is_file():
         raise ValueError("expected a completed module proof directory")
     folder = folder.resolve()
-    original = sources(project, False)
-    explicit = "source/" + project.name + "i" in original
-    objects = set(module_build.objects(project.name, explicit))
-    expected = {"result.json", "native.json", "log", "Code.antt", "Lib.antt", *objects, *original}
+    module = module_project.Project(project, provider)
+    original = module.sources()
+    objects = module.objects(original)
     actual = set()
     for f in folder.rglob("*"):
         if f.is_symlink():
             raise ValueError("unexpected link in module evidence")
         if f.is_file():
             actual.add(str(f.relative_to(folder)))
-    if actual != expected:
-        raise ValueError("different set of source or evidence files")
-    if any((folder / file).read_bytes() != value for file, value in original.items()):
-        raise ValueError("edited OxCaml source or AnTT law since proof")
+    if not set(original) <= actual or any((folder / file).read_bytes() != v for file, v in original.items()):
+        raise ValueError("edited OxCaml source, signature or AnTT law since proof")
     result = json.loads((folder / "result.json").read_bytes())
     report = json.loads((folder / "native.json").read_bytes())
-    native = {name: (folder / name).read_bytes() for name in objects}
-    log = (folder / "log").read_bytes()
-    code = (folder / "Code.antt").read_bytes()
-    law = project.with_suffix(".antt").name
-    text = original.get("source/" + law)
-    if ("signature" in report) != explicit:
-        raise ValueError("typed signature does not match source files")
-    declarations = module_api.declarations(project.name, report)
-    targets = user_program.targets(law, text, report)
-    source = user_program.main_module(text)
-    if ((folder / "Lib.antt").read_bytes() != source
-            or code != lower.render(project.name, declarations, code.count(b"\n"))):
+    if (not isinstance(report, dict) or not isinstance(result, dict)
+            or ("provider" in report) != bool(provider)
+            or ("signature" in report) != ("source/" + project.name + "i" in original)
+            or capture.identity(report) != result.get("capture")):
+        raise ValueError("different captured module or signature")
+    # Each generated finite case occupies a line in the saved bundle.
+    # Bound reconstruction by it, even for a nondefault --cases limit.
+    total = sum((folder / path).read_bytes().count(b"\n") for path in actual
+                if path.endswith(".antt") and path not in original)
+    package = module.proof(original, report, total)
+    expected = {"result.json", "native.json", "log", *package.files, *objects, *original}
+    if actual != expected:
+        raise ValueError("different set of source or evidence files")
+    if any((folder / filename).read_bytes() != data for filename, data in package.files.items()):
         raise ValueError("edited generated AnTT")
-    output = log.decode()
-    claims = list(targets)
+    native = {name: (folder / name).read_bytes() for name in objects}
+    output = (folder / "log").read_bytes().decode()
+    claims = list(package.targets)
     statements, deps = policy.checked_claims(output, claims, {})
-    user_program.audit(targets, statements)
+    package.audit(statements)
     library = result.get("library")
     if not isinstance(library, str) or not re.fullmatch("[a-f0-9]{64}", library):
         raise ValueError("invalid pinned library identity")
-    saved = verdict("module", folder, original, capture.inputs(), native, report, source, library,
-                    claims, statements, deps, output, code=code, targets=targets)
+    saved = verdict("module", folder, original, capture.inputs(), native, report,
+                    package.files["Lib.antt"], library, claims, statements, deps, output,
+                    package=package)
     if result != saved:
         raise ValueError("stale source, object, tool input or proof report")
     return result

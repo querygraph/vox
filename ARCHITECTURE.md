@@ -340,6 +340,55 @@ unmodeled library calls and observable effects are outside this
 claim. In particular a proof about a worker does not establish
 that the surrounding program supplied it the correct data.
 
+### Checked calls between units
+
+[`--using`](vox/module_project.py) currently takes one other
+implementation with an explicit signature. Copy the caller and
+provider inputs into a fresh project. Build the provider first and
+keep its native outputs under their own, distinct names. The caller
+sees the same compiler, working directory and provider interface.
+After compiling it, check the retained bytes of every dependency.
+
+[The reader](vox/pure.ml) accepts a nonlocal operation only under
+the requested persistent path. [Resolve its UID](vox/module_api.py)
+against the public value declaration from the typed signature.
+Compare the imported CRC and interface bytes to the verified CMI.
+Check arity, argument and result types. For now, imported functions
+must be monomorphic, with types that both compilation units already
+understand. Select used operations in signature order. Local variant
+declarations stay independent of them.
+
+[Lower the caller](vox/lower.py) under a parameter for each selected
+operation. The native program still uses ordinary direct calls.
+[Connect the proofs](vox/module_link.py) in separate AnTT modules.
+
+| Module | Contents and visibility |
+| --- | --- |
+| `Client` | Generated caller definitions under the operation parameters |
+| `Proof` | Optional author proof over those parameters and their required laws |
+| `Link.Provider.Code` | Generated provider, including any finite checks |
+| `Link.Provider` | Provider laws importing the generated definitions |
+| `Link` | Generated applications of the caller proof to the actual operations and theorems, or finite cases for the concrete caller |
+
+The provider is private to `Link`. The caller proof cannot name
+it. `Link` passes the used operations, followed by marked laws
+for those operations in the same order. The kernels check that
+these terms have exactly the types the caller requires. A linked
+property is currently a monomorphic Boolean function. Vox
+generates its universal equality to true. This discharges the
+hypotheses for that provider without interpreting the author's
+proof text. The automatic path uses the same closed goal. It
+charges both sides of the boundary to one case budget.
+
+A `vox-link-1` result covers both native units, both interfaces,
+all original and generated files, the abstract and concrete
+theorems, and the replay log. The [installed tests](examples/circuit/check.py)
+replace the provider behind a fixed signature, compare the
+generated caller and its proof byte for byte, edit both units
+and check the reported failure locations. They also exercise two
+operations out of a larger signature with no handwritten law.
+The native driver that enumerates routes is outside the proof.
+
 ### An independent user law
 
 [The authoring command](vox/author.py) takes a fresh project and

@@ -1385,11 +1385,11 @@ the caller used and check that this provider proves it.
   against the native build of the `.ml`. Keep inferred signatures
   working. Refuse an unaccounted attribute, a mismatched signature
   or a missing requested proof. Keep private helpers private.
-- [ ] **Link two checked units.** Resolve an ordinary qualified call
+- [x] **Link two checked units.** Resolve an ordinary qualified call
   to an operation in a checked signature by compiler identity.
   Bind the exact imported interface and the native objects used
   by the caller. Reject an unrelated object with the same basename.
-- [ ] **Use a law without seeing a body.** Prove a client theorem
+- [x] **Use a law without seeing a body.** Prove a client theorem
   parametrically over its required operations and laws. Instantiate
   it with two implementations of one interface. Preserve the
   client source and proof byte for byte. Break one implementation
