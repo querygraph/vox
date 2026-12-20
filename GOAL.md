@@ -8,13 +8,15 @@ plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
 **[V10, Module interfaces](VERIFIED_OXCAML.md#v10--module-interfaces) · in progress.**
-Three of five checks passed. The [signal interface](examples/programs/signals.mli)
+Four of five checks passed. The [signal interface](examples/programs/signals.mli)
 requires two Boolean proofs and an authored law. Private helpers
 remain usable in computation. Read [the walkthrough](GUIDE.md#put-a-proof-request-on-the-public-interface).
 The [circuit](examples/circuit/) uses a public operation through
 a separate compilation unit. Two providers satisfy one abstract
 proof by induction. A weaker theorem fails at the point of use.
-Next add the rebuild rule and measure verification and execution.
+The [build rule](examples/circuit/Makefile) reuses an intact local
+result and catches source, tool and evidence changes. Next measure
+verification and execution separately.
 
 **[V9, A module of your own](VERIFIED_OXCAML.md#v9--a-module-of-your-own) · complete on main.**
 Both projects introduce new data types, programs and AnTT laws

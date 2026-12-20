@@ -1394,7 +1394,7 @@ the caller used and check that this provider proves it.
   it with two implementations of one interface. Preserve the
   client source and proof byte for byte. Break one implementation
   without breaking its type and see the provider proof fail.
-- [ ] **Rebuild the right program.** Include a reproducible build
+- [x] **Rebuild the right program.** Include a reproducible build
   rule. Edit the signature, implementation, proof and tool inputs
   separately. Catch a stale result before linking. Never let an
   unsupported construct or failed proof publish a successful result.

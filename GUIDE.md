@@ -38,6 +38,14 @@ Start with a [module of your own](GUIDE.md#a-module-of-your-own).
 Write a signal controller in ordinary OxCaml. Ask Vox to prove two
 properties for every state. Then write a proof by induction over
 trees whose leaves can be values of any type.
+[Change a library](GUIDE.md#a-proof-that-survives-a-change-of-library)
+and see which parts of the proof you can keep.
+
+Your program stays in `.ml`. An optional `.mli` says what another
+module can use and which proofs it requires. A companion `.antt`
+lets you give an argument by hand. Vox generates the AnTT equations
+from the same typed program that produced the native objects.
+You can inspect them at any time with `vox model`.
 
 You can also follow the parallel library down to the bounds on
 a single addition. We'll see how a search can use much less memory
@@ -178,7 +186,8 @@ parallel library.
 | AnTT | An elaborated proof checked by two kernels |
 
 **Does Lean run in the background?** No Lean process runs in this
-exercise, in `vox prove --recall` or in the native application. When
+exercise, in the file commands `vox model`, `vox prove` and
+`vox build`, in `vox prove --recall` or in the native application. When
 you check the library in its own Aurox package, `vox check` also uses
 AnTT alone. In the full Vox repository, `vox check` additionally calls
 Lean and `leanchecker` on three scheduler facts. We’ll revisit that
@@ -900,7 +909,6 @@ vox prove circuit.ml --using polarity.ml --out straight
 cmp inverted/Proof.antt straight/Proof.antt
 cmp inverted/Client.antt straight/Client.antt
 run_circuit straight
-cd -
 ```
 
 Now false stays false. All 8,190 round trips still pass. The two
@@ -918,6 +926,41 @@ for enumerating the right inputs and inspecting the results.
 Run `make vox-circuit JOBS=4` at the repository root to exercise
 [the full project](examples/circuit/), including the faulty
 versions.
+
+### Build the checked client after an edit
+
+During development, ask for the directory containing the checked
+objects. In the directory with `circuit.ml` and `polarity.ml`,
+run the following. Restore a working adapter first if you tried
+the faulty one.
+
+```sh
+set -eu
+checked=$(vox build circuit.ml --using polarity.ml)
+ocamlfind ocamlopt -O3 -package aurox -linkpkg -I "$checked" \
+  "$checked/polarity.cmx" "$checked/circuit.cmx" main.ml -o run
+./run
+vox build circuit.ml --using polarity.ml --json
+```
+
+On the first run Vox checks the project and creates a directory
+in `_build/vox`. Use the returned path in your build rule. The
+second run checks the same inputs, the current tools and the saved
+evidence. Look for `"reused": true`. An edit to the code, interface
+or proof selects a different directory. A failed check stops the
+shell before the link command. With the supplied [Makefile](examples/circuit/Makefile)
+you can simply run `make run`.
+
+Keep this store local and trusted. For someone else's work, use
+`vox prove` to check a fresh build. When you want to inspect
+your own saved result offline, use `vox verify --module` with
+the same `--using` argument. It checks consistency against the
+local sources and saved evidence without probing the current
+compilers or running a prover.
+
+```sh
+cd -
+```
 
 ## Ten squares
 

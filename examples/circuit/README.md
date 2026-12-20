@@ -39,6 +39,13 @@ cd -
   assumes the compiler, translation, terminating immutable inputs
   and sufficient resources. It does not verify the driver.
 
+For the short build path use `make -C examples/circuit run` from the
+repository root. The rule uses `vox build` to check or reuse both
+modules, then links them and runs the test. Local entries under
+`_build/vox` bind the source code, signature, proof, driver, compiler
+and prover. Treat the store as trusted local build output. Use
+`vox prove` for fresh evidence.
+
 Run `make vox-circuit JOBS=4` from the repository root. This
 installs the package in a new prefix and exercises the working
 and [faulty programs](check.py). See [the architecture](../../ARCHITECTURE.md#checked-calls-between-units)

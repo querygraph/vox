@@ -389,6 +389,35 @@ and check the reported failure locations. They also exercise two
 operations out of a larger signature with no handwritten law.
 The native driver that enumerates routes is outside the proof.
 
+### Local module builds
+
+[`vox build`](vox/module_cache.py) selects an immutable result by
+content. Its inputs include the caller and provider roles, all
+sources and companions, the total automatic case budget, the
+driver snapshot, the reviewed policy and the [tool identities](vox/module_tools.py).
+Read the compiler configuration, executable and assembler paths,
+the reader packages and compiled interfaces, the AnTT frontend
+and core executable hashes and the pinned standard library. A
+small pool overlaps independent reads. Worker count and timestamps
+do not determine which theorem holds.
+
+On a miss, prove in a private sibling directory, compare the inputs
+again and check the result offline. Set the directory recorded in
+the verdict to its final absolute path before a single directory
+rename. A simultaneous winner has to pass the same audit. On
+a hit, require the exact build record. Recheck the captured native
+compiler identity, generated terms, statements, claimed trust,
+current sources and all object digests before returning a path.
+A damaged entry is an error. A failed attempt supplies no path.
+
+The store is local to a trusted builder. It offers no authenticity
+against replacement by a party that can also rewrite the records.
+It assumes a stable machine, operating system, tool installation,
+dynamic libraries and search paths for the duration of a command.
+A caller must link the returned files before any further edits.
+The cache is at project granularity. Changing one provider currently
+rechecks the parametric theorem even when its text is identical.
+
 ### An independent user law
 
 [The authoring command](vox/author.py) takes a fresh project and

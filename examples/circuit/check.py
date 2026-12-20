@@ -10,6 +10,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from programs.check import Project, digest
+import rebuild
 
 USING = ("--using", "polarity.ml")
 CLAIMS = ["Link.Provider.law_convert", "Proof.law_restored", "Link.linked_restored"]
@@ -162,4 +163,7 @@ def operations(project):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vox-circuit-") as tmp:
-        check(Circuit(Path(tmp), sys.argv[1]))
+        app = Circuit(Path(tmp), sys.argv[1])
+        check(app)
+        rebuild.exercise(app)
+        rebuild.rule(app)

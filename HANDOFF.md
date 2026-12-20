@@ -2,21 +2,51 @@
 
 ## Resume · 2026-12-20 · V10 · Module interfaces
 
-V10 checks 1–3 passed in development. Run make vox-circuit JOBS=4
-to check ordinary calls to a provider, an abstract theorem, a closed
-application with two interchangeable implementations and an example
-that needs no proof files. The installed suite clients10b.log also
-passed the V9 examples and the original first project. The ten reader
-tests passed in reader10c.log. Full Mac check, offline consistency,
-diagnostics and TypeSec vault passed in complete10b.log with b4cdc779.
-Linux passed full-linux10a.log for 1425111 with 1c330c7d. Guide
-example checks passed. No live runs or outstanding failures.
+V10 checks 1–4 passed on the Mac. The build rule is vox build
+FILE.ml [--using DEP.ml]. It prints the checked directory only.
+Try make -C examples/circuit run with the development command on
+PATH. See installed10c.log for the installed suite, including the
+same-path tool change, simultaneous publication and native rule.
 
-Logs under _build/verified_oxcaml/dev-v8. Use the existing
-vox-ox9-0nxaq3pg only. The published book and release remain 0.3.0.
-Do not change LeanOx, rattle-build or Rattle. Next run the complete
-Linux package, implement a change-sensitive build rule and measure
-the native path and proof cost separately.
+V10b passed a clean Linux archive in full-linux10b.log with
+966414ac, a full Mac check and diagnostics in complete10b.log
+with b4cdc779 and three installed clients in clients10b.log.
+render10b.log built the 70-page local Guide at guide-c8c62fcf.
+All 16 examples matched their rendered code blocks. Inspected
+PDF pages 17–20. No change to the published 0.3.0 edition.
+
+Uncommitted benchmark drivers under benchmarks/programs. Mac
+buildMac10.log measured ten interleaved rounds and nativeMac10.log
+both adapters. The experiment and build inputs are those at this
+checkpoint. Recordings are build-mac.1.json, inverting-mac.1.json
+and straight-mac.1.json. No live processes or pending failures.
+Next run the same drivers on the Linux archive and recheck the
+two full packages before publishing the comparisons and Guide
+sources. Logs under _build/verified_oxcaml/dev-v8. Use only
+vox-ox9-0nxaq3pg, verified against linux-vox-id. Do not change
+LeanOx, rattle-build or the Rattle toolchain.
+
+## Checkpoint · 2026-12-20 · V10 · Build the checked client
+
+Use content identities of the live tools, imported libraries, driver,
+role assignments, source snapshots and case limit for local reuse.
+Reconstruct every generated proof and recheck all stored evidence
+before returning a path. Check the input identities again after a
+fresh proof. Commit an entire verified result by one directory rename.
+Recheck a concurrent winner in place. Keep the local trust requirement
+explicit. This does not authenticate a third-party build.
+
+invalidate10c.log and installed10c.log exercised a timestamp-only
+change, altered proof, object and receipt, signature, implementation
+and theorem edits, a failing provider, same-path same-size same-date
+tool changes and two concurrent builds. The standalone Makefile
+linked the checked pair and passed all 8,190 native examples.
+cache10a.log was an early test before the parser was wired up.
+cache10b.log passed. Ten paired timings are ready to compare with
+Linux. The previous tree harness and the shared inline loop had
+identical allocations, paired wall ratios 1.008 serial and 1.006
+on eight domains and instruction ratios 0.999 and 0.984 over 32
+rounds. See cost-control/ab/inline.json.
 
 ## Checkpoint · 2026-12-20 · V10 · A replaceable provider
 

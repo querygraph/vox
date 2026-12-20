@@ -101,6 +101,12 @@ def execute(args, profile):
         if not args.json:
             print("Consistent with", args.module, "and its proof inputs.")
         return 0, result
+    if args.command == "build":
+        import module_cache
+        result = module_cache.build(args.project, args.using, args.out, args.cases, args.jobs)
+        if not args.json:
+            print(result["directory"])
+        return 0, result
     if args.command == "model":
         import module_project
         result = module_project.Project(args.project, args.using).model(args.cases)
@@ -167,14 +173,18 @@ def main(here=None):
     project.add_argument("project", type=Path, help="source file or project directory")
     project.add_argument("--out", type=Path, help="new directory for the model, log and result")
     project.add_argument("--recall", action="store_true", help="use verified.ml and recall.ml from a TypeSec project")
-    project.add_argument("-j", "--jobs", type=int, default=8)
-    for c in (model, project):
+    build = command("build", "Return a verified native directory, reusing a consistent local proof.")
+    build.add_argument("project", type=Path, metavar="FILE.ml")
+    build.add_argument("--out", type=Path, default=Path("_build/vox"), help="local build store")
+    for c in (project, build):
+        c.add_argument("-j", "--jobs", type=int, default=8)
+    for c in (model, project, build):
         c.add_argument("--cases", type=int, default=4096,
                        help="total budget for [@@vox.check] cases (default 4096)")
     verify = command("verify", "Check saved evidence against current sources offline.")
     verify.add_argument("id", nargs="?", help="evidence ID (default latest), or proof folder with --module")
     verify.add_argument("--module", type=Path, metavar="FILE.ml", help="check a saved module proof")
-    for c in (model, project, verify):
+    for c in (model, project, build, verify):
         c.add_argument("--using", type=Path, metavar="PROVIDER.ml",
                        help="compile a provider with its .mli and check calls against it")
     show = command("explain", "Read a public contract or the exact type of a claim.")
@@ -200,7 +210,7 @@ def main(here=None):
                 raise ValueError("provide the proof folder after --module FILE.ml")
             args.module = origin / args.module
             args.folder = origin / args.id
-        if args.command in ("model", "prove"):
+        if args.command in ("model", "prove", "build"):
             if args.cases < 0:
                 raise ValueError("expected a nonnegative case budget")
             # The launcher operates in the checkout or the unpacked tool
@@ -208,9 +218,9 @@ def main(here=None):
             args.project = origin / args.project
             if getattr(args, "out", None) is not None:
                 args.out = origin / args.out
-        if args.command in ("check", "prove", "model", "doctor", "diagnose", "lsp"):
+        if args.command in ("check", "prove", "build", "model", "doctor", "diagnose", "lsp"):
             doctor.environment()
-        if args.command == "prove":
+        if args.command in ("prove", "build"):
             os.environ["VOX_JOBS"] = str(args.jobs)
         if args.command == "lsp":
             import lsp

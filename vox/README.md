@@ -107,6 +107,7 @@ The name and implementation of the new function belong to its author.
 | `vox lsp` | Serve editor diagnostics on standard input and output |
 | `vox model shapes.ml` | Inspect generated AnTT for a native module, without proving anything |
 | `vox prove shapes.ml --out checked` | Check marked properties and any laws in shapes.antt |
+| `vox build circuit.ml --using polarity.ml` | Print a checked object directory, validating a previous local build when possible |
 | `vox verify --module shapes.ml checked` | Validate this saved module result against local sources offline |
 | `vox prove "$project" --out "$report"` | Prove an exhaustive decision against your own rule and law |
 | `vox prove "$project" --recall --out "$report"` | Check the TypeSec policy and search client with an additional law |
@@ -158,12 +159,19 @@ output, a model includes `proof: false`. A successful module
 check identifies the generated Code module, each theorem and
 its target in `vox-module-1`. See [the trusted translation](../ARCHITECTURE.md#authored-oxcaml-modules).
 
-Use `--using provider.ml` on `model`, `prove` and `verify --module`
+Use `--using provider.ml` on `model`, `prove`, `build` and `verify --module`
 to compile an implementation with an explicit `.mli` as a dependency.
 A [linked project](../examples/circuit/) produces a `vox-link-1`
 result, including the operations and theorem arguments in order.
 The [two-unit example](../GUIDE.md#a-proof-that-survives-a-change-of-library)
 shows how to check it and link both objects.
+
+`vox build` stores complete results under `_build/vox` in the
+calling directory. Set `--out DIR` to choose another build store.
+Use `--json` for the directory, key, claims and reuse decision.
+A fresh `vox prove` always needs a new proof directory. The
+[build rule](../examples/circuit/Makefile) requires the development
+command and a trusted local store.
 
 For [your first project](../GUIDE.md#getting-started-from-a-blank-directory),
 use absolute paths for the project and a **new** output folder.
