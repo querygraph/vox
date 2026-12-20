@@ -1,5 +1,22 @@
 # Measuring Vox
 
+## V11 · Integer and array checks
+
+[The cursor](benchmarks/programs/BOUNDS.md) has seven generated
+proofs and a handwritten law. Fresh proof took a median 6.05 s
+on the Mac. The object files matched direct compilation on both
+hosts. For 262,144 positions, publishing every Boolean cost more
+with multiple workers than in a direct loop. Combining 256 checks
+per result brought a 5.78× speedup over grouped serial execution
+on eight domains on the Mac and 2.80× on four in the VM.
+
+## V10 · Interfaces
+
+[Check two modules against one contract](benchmarks/programs/INTERFACES.md).
+Reusing an unchanged pair took a median 0.96 s on Mac and 1.25 s
+in the Linux VM. Independent builds matched the checked objects.
+The circuit used the same client proof for both providers.
+
 ## V9 · New programs
 
 The [authoring measurements](benchmarks/programs/) trace a signal

@@ -1306,6 +1306,18 @@ checked functions on several domains. The proof is about the
 functions in `cursor.ml`. The caller still owns the choice of
 test inputs and comparison with the independent calculation.
 
+**How much work should one result represent?** In this example
+we only need to know whether every check passed. We can keep one
+Boolean per position, or test a group and return one Boolean for
+the whole group. With 262,144 positions on the development Mac,
+publishing a Boolean per position took 6.06 ms serially and
+9.42 ms on eight domains. Combining 256 checks per Boolean took
+2.57 ms serially and 0.45 ms on eight domains. These are medians
+with a pool for the parallel runs. Grouping helps because this
+caller can discard the individual answers. A caller that needs
+every answer has a different contract. See the
+[measurements and code](benchmarks/programs/BOUNDS.md).
+
 ### Can the second read disagree?
 
 Write `arrays.ml` beside the cursor. This module is independent

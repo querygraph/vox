@@ -9,6 +9,8 @@ that proof?
 See also [two modules, three theorems, one native program](INTERFACES.md)
 for the cost of checking library calls, reusing a build and
 running both implementations with a parallel client.
+[How much work per result?](BOUNDS.md) compares publishing one
+Boolean per cursor position with checking 256 positions at once.
 
 ## From edit to result
 

@@ -7,8 +7,15 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
-**[V11, Integers and array bounds](VERIFIED_OXCAML.md#v11--integers-and-array-bounds) · in progress.**
-Four of five checks passed. [A cursor](examples/bounds/)
+**[V12, Parallel callbacks](VERIFIED_OXCAML.md#v12--parallel-callbacks) · in progress.**
+Put the scheduler call in an ordinary OxCaml module and prove
+that its callback gives the same results and first failure in
+every admitted schedule. Begin by binding the actual native
+implementation and interface to the typed call. Keep authored
+proofs in an optional `.antt` beside the `.ml` and `.mli`.
+
+**[V11, Integers and array bounds](VERIFIED_OXCAML.md#v11--integers-and-array-bounds) · complete on main.**
+All 60 checks through V11 passed. [A cursor](examples/bounds/)
 now has seven generated proofs and a stronger postcondition
 written by hand. Both AnTT kernels check every executed step
 and a guarded immutable lookup. Eight [witnesses](examples/bounds/#reproduce-an-overflow)
@@ -21,8 +28,10 @@ starts with an open goal. Use `vox model choice.ml --goal covered`
 to write the missing proof in a companion.
 Start the [new Guide](GUIDE.md#getting-started-from-a-blank-directory)
 with two lines and [follow a cursor](GUIDE.md#follow-a-cursor-to-the-boundary)
-through the full workflow. Next complete the installed checks
-and measure verification and execution on both hosts.
+through the full workflow. The installed checks passed on both
+hosts. [340 observations](benchmarks/programs/BOUNDS.md) show
+why it helps to group the checks before publishing each result.
+The current public release and published book remain 0.3.0.
 
 **[V10, Module interfaces](VERIFIED_OXCAML.md#v10--module-interfaces) · complete on main.**
 All 55 checks through V10 passed. The [signal interface](examples/programs/signals.mli)

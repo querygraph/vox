@@ -531,6 +531,13 @@ on the concrete operands. This does not identify which instructions
 the optimizer retained. The [installed tests](examples/bounds/check.py)
 use the CLI from an empty directory with traps for Lean commands.
 
+The [cursor experiment](benchmarks/programs/BOUNDS.md) tests
+the compilation boundary separately. It requires byte-identical
+interfaces, compiler metadata for native linking and machine code
+from a direct build and a checked build. Its client can combine
+success bits locally. Changing how many bits get published changes
+the cost of the application without changing the cursor's proof.
+
 ### Ordinary editor buffers
 
 [The language server](vox/lsp.py) distinguishes known repository

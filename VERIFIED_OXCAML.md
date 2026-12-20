@@ -38,6 +38,7 @@ remove a real assumption from the previous one.
 | [V9 · A module of your own](#v9--a-module-of-your-own) | Can a new author verify a new program without changing Vox? |
 | [V10 · Module interfaces](#v10--module-interfaces) | Can we change providers without changing the client's proof? |
 | [V11 · Integers and array bounds](#v11--integers-and-array-bounds) | Can a compiler prove that each executed operation is in range? |
+| [V12 · Parallel callbacks](#v12--parallel-callbacks) | Does my own callback give the same answer under every allowed schedule? |
 
 All 40 checks through V7 passed with [Vox 0.3.0](https://github.com/querygraph/vox/releases/tag/v0.3.0)
 and [TypeSec 1.1.0](https://github.com/querygraph/typesec/releases/tag/v1.1.0).
@@ -46,6 +47,23 @@ Run the [baseline](#start-here-today), follow the
 [reproduce the public release](GUIDE.md#reproduce-a-release).
 
 ## What using it should feel like
+
+Keep the executable language **ordinary OxCaml**. A new project
+starts with a `.ml` file. An optional `.mli` states its public
+interface. Both can carry requests such as `[@@vox.check]`.
+Use the compiler's typed program for translation, so the meaning
+of a name comes from the same compilation that made the object.
+
+The plan needs no separate `.vox` dialect. A supported operation
+can create its own obligation. For example, an immutable array
+read needs a proof that its index is in range. The author supplies
+the intended behavior, such as “advancing never moves backwards.”
+Vox generates AnTT and tries to construct a proof. Where that
+stops, take the exact obligation from `vox model file.ml --goal f`
+and give its proof in `file.antt`. Keep authored proofs separate
+from generated files so rebuilding preserves the author's work.
+An uncovered construct must produce a diagnostic. A successful
+check must say exactly which properties and assumptions it covers.
 
 A library author writes a normal signature and an implementation. Alongside
 the signature lives a small contract that names the public operation,
@@ -1456,7 +1474,7 @@ obligation for every operation the program evaluates.
   executable. Keep an unsupported expression, an open goal and a
   witnessed failure distinct. Reject edits to code, annotations,
   evidence and the target record.
-- [ ] **Teach and measure.** Start with a blank file. Compare
+- [x] **Teach and measure.** Start with a blank file. Compare
   the checked program with a direct native build, including
   edge values, empty inputs and parallel calls. Test the installed
   package on macOS and Linux. Regress the earlier proof paths and
@@ -1467,3 +1485,64 @@ arithmetic only with an explicit meaning and proof rule. The
 operation model and its translation from the typed tree are
 reviewable parts of the trust boundary. Kernel checking covers
 the generated propositions. Keep those propositions visible.
+
+### V11 results
+
+Start at [a two-line program](GUIDE.md#getting-started-from-a-blank-directory)
+or run `make vox-bounds JOBS=4`. On each host the installed
+package proved the cursor’s seven obligations and a stronger
+handwritten law. It checked nested array reads, replayed eight
+witnesses in native code and let the author finish an open
+goal by hand. The checked and direct builds agreed in 65,536
+cases on one, two, four and eight domains.
+
+[340 measurements](benchmarks/programs/BOUNDS.md) separate
+proof cost from native execution. A fresh proof took a median
+6.05 s on Mac and 6.58 s in the Linux VM. A repeat build with
+four workers took 1.01 s and 1.52 s. The native cursor objects
+matched direct compilation byte for byte. Publishing a Boolean
+per position lost time when workers ran in parallel. Combining
+256 answers per result gave a paired speedup of 5.78× on eight
+domains on Mac and 2.80× on four in Linux compared with the
+same grouping in a direct loop. The parallel client in this
+experiment is tested separately from the proved cursor.
+
+## V12 · Parallel callbacks
+
+**What if my own function calls the scheduler?** Move the
+parallel call into an ordinary `.ml` file. Give a worker a
+position in an immutable input. Check its arithmetic, the values
+it can read and what it can return or raise. Require the proof
+to cover every position that might run, even after another
+worker encounters an error.
+
+- [ ] **Find the operation.** Compile the caller with the actual
+  Aurox implementation and signature. Resolve
+  `Aurox.Parallel.init` by path, declaration identity and imported
+  interface. Bind those native objects, the length, jobs, grain,
+  callback and captures to the evidence. Reject a lookalike.
+- [ ] **Prove the callback.** Supply the position bounds, infer
+  the reads and prove each executed step in the captured code.
+  Support pure helpers and aliases of immutable inputs. Check a
+  Boolean postcondition for every element. Permit an exact
+  handwritten proof when automatic search stops.
+- [ ] **Prove publication order.** Derive a unique outcome for
+  each in-range position. Show that every admitted schedule
+  returns the sequential array or the same first failure.
+  Keep the reviewed scheduler statements fixed. Require both
+  AnTT kernels and report the assumptions.
+- [ ] **Enforce the boundary.** Refuse mutation, hidden effects,
+  unchecked sharing, unsupported pools and cancellation. Show
+  the position of a failing callback and reproduce the witness
+  in native code. Change the worker, interface, runtime object,
+  proof and evidence separately. A stale result must fail.
+- [ ] **Teach and measure a parallel program.** Start with one
+  file and compare checked and unverified builds. Include empty
+  inputs, aliased reads and two failures in different chunks.
+  Measure proof cost and execution at one, two, four and eight
+  domains. Check the installed package on macOS and Linux.
+
+Start with inline execution and fresh workers that finish normally.
+Make the boundary for cancellation explicit. A scheduler proof
+about completed work says nothing about asynchronous termination.
+Widen the language only with a separate rule for each new effect.

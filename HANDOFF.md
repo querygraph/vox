@@ -1,23 +1,34 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V11 · Integers and array bounds
+## Resume · 2026-12-20 · V12 · Parallel callbacks
 
-The full 93b901b source check and vault passed on Mac and Linux,
-with 163 AnTT claims and three scheduler cross-checks (03f670db,
-527ad905). sa11f.log passed 101 library claims with AnTT alone.
-25 of 25 example files match both HTML readers and the EPUB,
-and PDF pages 12–13 and 27–32 look good in guide-93b901b1.
-All logs are in _build/verified_oxcaml/dev-v8.
+V11 is complete on main. 41c47e4 passed 163 AnTT claims,
+three Lean comparisons and the TypeSec vault on Mac and Linux
+(8ffeb442 and 1c698884). See main11h.log and full-linux11h.log.
+sa11h.log passed 101 with AnTT alone. allInst11h.log passed
+TypeSec, Guide and four installed clients. Linux full-linux11h
+repeated the bounds checks after all four passed on 93b901b.
+timingMac11a.log and timingLinux11a.log finished 340 observations,
+one driver 88e54f03. Logs under _build/verified_oxcaml/dev-v8.
 
-Mac allInst11g.log passed TypeSec and then lost part of the
-AnTT context on a deliberate hole. Reproduced in merge11f.log
-and fixed by separating diagnostic streams. independent11h.log
-passed 16 of 16. holes11h.log passed the Unicode regression.
-Mac allInst11h.log (47994) now runs the installed package with
-the fix. Linux full-linux11g.log (90471) continues on 93b901b
-in /home/vox/vox-v8.ljCNKdQi. Complete the fixed source checks
-and measurements on each host, then close V11. Keep builds on
-the Mac and vox-ox9-0nxaq3pg, leave LeanOx and rattle-build alone.
+V12 work is isolated in dev-v8/p12 from 41c47e4. After the
+scope errors in bridge12a and a strict warning in bridge12b,
+bridge12c.log passed 15 statements. full12a.log passed 17 and
+offline verification of demo/whole.ml, including a polymorphic
+copy, checked Boolean array and two explicit failure branches.
+Review these changes and exercise negative cases before moving
+them into the tree. Next rebuild the local Guide on the pushed
+revision. No live sessions or changes to the shared Rattle build.
+
+## Checkpoint · 2026-12-20 · V11 · Time the checked cursor and plan V12
+
+The [report](benchmarks/programs/BOUNDS.md) records verification
+and native costs, including the loss when every cheap position
+publishes a separate bit. The Mac's grouped eight-domain client
+took 0.445 ms per batch. In Linux the best median was 1.018 ms
+on four domains. Each version links a checked object identical
+to the independently compiled one. All 60 gates through V11
+passed. The next five concern a parallel call in an authored file.
 
 ## Checkpoint · 2026-12-20 · V11 · Keep the full context of each hole
 

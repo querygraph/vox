@@ -84,6 +84,8 @@ limits how far the cursor can move. When automatic search leaves
 a goal open, [finish that exact proof in AnTT](examples/bounds/#finish-an-open-goal-in-antt).
 Vox generates the proposition from your `.ml` file and checks the
 term you write in the adjacent `.antt` file.
+[See how the cost changes](benchmarks/programs/BOUNDS.md) when
+a parallel client groups those checks.
 
 [Check two modules together](GUIDE.md#a-proof-that-survives-a-change-of-library).
 A second library implementation can supply the same law and leave
