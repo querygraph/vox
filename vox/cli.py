@@ -121,6 +121,9 @@ def execute(args, profile):
             count = len(result["claims"])
             noun = "claim" if count == 1 else "claims"
             print(f"AnTT kernels new and proved checked {count} {noun} without axioms.")
+            for step in result.get("wraps", []):
+                line, col = step["span"][0]
+                print(f"{args.project.name}:{line}:{col+1} uses explicit modular arithmetic.")
             for claim in result.get("targets", ["law"]):
                 print(claim, result["statements"][claim])
             print("Proof directory", result["directory"])
@@ -180,7 +183,7 @@ def main(here=None):
         c.add_argument("-j", "--jobs", type=int, default=8)
     for c in (model, project, build):
         c.add_argument("--cases", type=int, default=4096,
-                       help="total budget for [@@vox.check] cases (default 4096)")
+                       help="total budget for finite cases or machine proof paths (default 4096)")
     verify = command("verify", "Check saved evidence against current sources offline.")
     verify.add_argument("id", nargs="?", help="evidence ID (default latest), or proof folder with --module")
     verify.add_argument("--module", type=Path, metavar="FILE.ml", help="check a saved module proof")

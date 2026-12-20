@@ -1,4 +1,4 @@
-from std.Bool use Bool, true, false, cond
+from std.Bool use Bool, true, false, cond, false≢true
 from std.Int use ℤ, pos, negsuc, suc_ℤ, pred_ℤ, ◌+ℤ◌, ◌-ℤ◌, +ℤ_assoc, +ℤ_comm,
   pos-+ℤ-pos, suc_ℤ-+ℤ, pred_ℤ-+ℤ, +ℤ-neg_ℤ_cancel, suc-pred, pred-suc, +ℤ_idl
 from std.Nat use ℕ, zero, suc, ◌+◌, suc-ne-zero
@@ -35,8 +35,8 @@ unpred x = (zero, suc-pred x)
 pub pred : (x : ℤ) → Le x (suc_ℤ (pred_ℤ x))
 pred x = (zero, sym (suc-pred x))
 
-pub unsuc : (x : ℤ) → Le (pred_ℤ (suc_ℤ x)) x
-unsuc x = (zero, pred-suc x)
+pub unsucc : (x : ℤ) → Le (pred_ℤ (suc_ℤ x)) x
+unsucc x = (zero, pred-suc x)
 
 pub succ : (x : ℤ) → Le x (pred_ℤ (suc_ℤ x))
 succ x = (zero, sym (pred-suc x))
@@ -107,6 +107,9 @@ wrapInc lo hi e k = e (λ x. (Le (suc_ℤ x) hi → k (suc_ℤ x)) × (Le hi x �
 abbrev pub wrapDec : ℤ → ℤ → Calc ℤ → Calc ℤ
 wrapDec lo hi e k = e (λ x. (Le (suc_ℤ lo) x → k (pred_ℤ x)) × (Le x lo → k hi))
 
-pub both : (b : Bool) (P Q : Type 0) → P → Q → cond b P Q
-both true P Q p q = p
-both false P Q p q = q
+pub split : (b : Bool) {P Q : Type 0} → (b ≡ true → P) → (b ≡ false → Q) → cond b P Q
+split true p q = p refl
+split false p q = q refl
+
+pub conflict : {A : Type 0} {b : Bool} → b ≡ false → b ≡ true → A
+conflict p q = absurd (false≢true (sym p ∙ q))

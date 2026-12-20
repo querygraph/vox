@@ -26,6 +26,7 @@ class Reader:
     def __init__(self, file):
         self.file = file
         self.functions = {}
+        self.wraps = []
 
     def error(self, e, reason):
         raise Issue(self.file, e["span"], "V201", "unsupported", reason)
@@ -93,6 +94,7 @@ class Reader:
                 self.error(e, "expected an integer step by one")
             step = "inc" if (name == "+") == (y.atom == 1) else "dec"
             if "wrap" in e:
+                self.wraps.append(dict(operation=step, span=e["span"], attribute=e["wrap"]))
                 step = "wrap" + step.title()
             return Expr(step, e, (x,))
         if name in ("Iarray.length", "Iarray.get"):
@@ -104,6 +106,9 @@ class Reader:
             return Expr("choose", e, (*args, no))
         if name == "||":
             return Expr("choose", e, (args[0], yes, args[1]))
+        if e.get("family") == "bool" and name == "=":
+            x, y = args
+            return Expr("choose", e, (x, y, Expr("choose", e, (y, no, yes))))
         if e.get("family") == "int":
             if name in (">", ">="):
                 args = args[::-1]

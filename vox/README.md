@@ -159,6 +159,15 @@ output, a model includes `proof: false`. A successful module
 check identifies the generated Code module, each theorem and
 its target in `vox-module-1`. See [the trusted translation](../ARCHITECTURE.md#authored-oxcaml-modules).
 
+For [machine operations](../examples/bounds/), `vox prove`
+requires a safety proof even when the module contains no
+annotations. Signed unit steps are checked by default.
+`[@vox.wrap]` on one step requests modular arithmetic there.
+`vox model FILE.ml --json` shows the program, supporting AnTT
+definitions, target and wrapping sites. `vox-machine-1` records
+the checked obligations. The case budget applies to the execution
+paths of the proof. This fragment uses one compilation unit.
+
 Use `--using provider.ml` on `model`, `prove`, `build` and `verify --module`
 to compile an implementation with an explicit `.mli` as a dependency.
 A [linked project](../examples/circuit/) produces a `vox-link-1`

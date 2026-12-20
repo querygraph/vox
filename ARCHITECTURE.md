@@ -427,6 +427,30 @@ representation, compiler, typed traversal, translation and these
 semantics remain trusted. A checked model gives no independent
 proof of the compiler or of those definitions.
 
+The [goal](vox/machine_goal.py) quantifies over each mathematical
+input and assumes its representation invariant. For an integer
+array require the invariant at **all valid cells**. The checked
+predicate demands a representable scalar result. A Boolean
+`[@@vox.check]` asks for truth in addition to the obligations
+inside the computation. A companion law can supply a different
+postcondition. The auditor checks that its conclusion applies
+the named function, and checks the generated conclusions against
+the expected binders and result predicates.
+
+[Proof search](vox/machine_proof.py) symbolically follows those
+terms. At a comparison it adds order hypotheses separately for
+each continuation. A negative cycle in the [difference constraints](vox/machine_order.py)
+yields a term for the impossibility of that branch. Otherwise,
+a shortest path supplies a chain of inequalities. Each edge is
+transported to the required offset. Each cancellation, such as
+`pred (succ x)`, has an explicit justification in the term.
+No graph search or arithmetic decision is an oracle for AnTT.
+A case budget bounds the number of paths. Rebuild those proofs
+from the captured inputs on offline verification. A
+`vox-machine-1` verdict includes both generated modules, the
+actual capture, wrapping sites, statements and checksums as well
+as the handwritten input, if any.
+
 ### Local module builds
 
 [`vox build`](vox/module_cache.py) selects an immutable result by

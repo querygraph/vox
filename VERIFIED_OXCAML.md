@@ -1438,14 +1438,14 @@ obligation for every operation the program evaluates.
   guarded successors and predecessors, local bindings and immutable
   reads. Reject unsupported calls, misplaced markers and shadowed
   primitives. Capture the target integer width and array limit.
-- [ ] **Prove the executed path.** Generate a safety theorem per
+- [x] **Prove the executed path.** Generate a safety theorem per
   operation-bearing function, including helpers, without asking
   the programmer to write a proof. Discharge it with AnTT terms.
   Treat short-circuit operators as control flow. Distinguish
   explicit modular arithmetic from the default checked contract.
   Check both kernels and fail on a bad intermediate even if it
   cannot affect the answer.
-- [ ] **Check a real lookup.** Prove both bounds on the actual
+- [x] **Check a real lookup.** Prove both bounds on the actual
   immutable array, accept a guarded next element, and reject an
   off-by-one and a check on the wrong array. Write one stronger
   postcondition in AnTT and one in OxCaml. Require the user's

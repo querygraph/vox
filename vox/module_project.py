@@ -20,15 +20,21 @@ class Proof:
     files: dict
     targets: dict
     link: module_link.Link | None
+    arithmetic: machine.Module | None = None
 
     def audit(self, statements):
-        if self.link is None:
+        if self.arithmetic:
+            self.arithmetic.audit(self.targets, statements)
+        elif self.link is None:
             user_program.audit(self.targets, statements)
         else:
             self.link.audit(statements)
 
     def fields(self, output):
         common = dict(targets=self.targets, log=capture.digest(output.encode()))
+        if self.arithmetic:
+            return dict(**common, format="vox-machine-1", modules=capture.fingerprint(self.files),
+                        target=self.arithmetic.target, wraps=self.arithmetic.wraps)
         if self.link is not None:
             return dict(**common, format="vox-link-1", modules=capture.fingerprint(self.files),
                         client=self.link.client, provider=self.link.provider,
@@ -127,12 +133,18 @@ class Project:
 
     def proof(self, files, report, limit):
         budget = derive.Budget(limit)
-        code, provider, link = self.translate(report, budget)
-        if link is None:
+        if not self.provider:
             law = self.file.with_suffix(".antt").name
             text = files.get("source/" + law)
+            body = module_api.declarations(self.file.name, report)
+            if machine_types.uses(body):
+                program = machine.Module(self.file.name, report, body)
+                targets = user_program.targets(law, text, report, generated=program.automatic)
+                return Proof(program.prove(text, budget), targets, None, program)
             targets = user_program.targets(law, text, report)
+            code = lower.render(self.file.name, body, budget)
             return Proof({"Code.antt": code, "Lib.antt": user_program.main_module(text)}, targets, None)
+        code, provider, link = self.translate(report, budget)
         modules = link.render(report, report["provider"], files, budget)
         modules.update({"Client.antt": code, "Link/Provider/Code.antt": provider})
         return Proof(modules, link.targets, link)

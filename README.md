@@ -71,8 +71,14 @@ and [AnTT tools configured](GUIDE.md#configure-antt-once), try
 vox model examples/programs/signals.ml
 vox prove examples/programs/signals.ml
 vox prove examples/programs/shapes.ml
+vox prove examples/bounds/cursor.ml
 vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
+
+[Check a signed integer step or an immutable array read](examples/bounds/).
+For these operations Vox generates safety obligations on its own.
+An additional [handwritten law](examples/bounds/cursor.antt)
+limits how far the cursor can move.
 
 [Check two modules together](GUIDE.md#a-proof-that-survives-a-change-of-library).
 A second library implementation can supply the same law and leave

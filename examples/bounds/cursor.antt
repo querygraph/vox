@@ -1,0 +1,10 @@
+from std.Int use ℤ, suc_ℤ
+from Code.Machine use Le, before, step, same
+from Code use advance
+
+law_advance : (lo hi i : ℤ) → Le lo i → Le i hi →
+  advance lo hi i (λ y. Le i y × Le y (suc_ℤ i) × Le y hi)
+law_advance lo hi i lower upper =
+  (λ room. ((before lower (step i), room),
+            (step i, same (suc_ℤ i), room)),
+   λ full. (same i, step i, upper))

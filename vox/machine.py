@@ -6,8 +6,11 @@ satisfying the displayed ordering, including the recorded target.
 from pathlib import Path
 
 import lower
+from machine_goal import Goal
 from machine_ir import Reader, slot
-from machine_types import render, target
+from machine_proof import Solver
+from machine_types import HI, LO, ZERO, claim, render, target
+import user_program
 
 LIBRARY = Path(__file__).with_name("machine.in")
 HEADER = """pub mod Machine
@@ -15,9 +18,6 @@ from std.Bool use Bool, false, true
 from std.Int use ℤ, pos as pos₀, suc_ℤ, pred_ℤ
 from std.Nat use zero as zero₀
 from std.Path use ◌≡◌, refl"""
-
-LO, HI, CAP = "lo₀", "hi₀", "cap₀"
-ZERO = "(pos₀ zero₀)"
 
 
 def expression(e):
@@ -47,11 +47,6 @@ def expression(e):
     return f"(Machine.value {v})"
 
 
-def claim(d):
-    prefix = "check_" if d["check"] else "safe_"
-    return "Code." + prefix + d["name"]
-
-
 def function(d, body):
     access = "pub " if d.get("public", True) else ""
     types = [f"{{{a} : Type 0}}" for a in lower.parameters(d)]
@@ -74,11 +69,29 @@ class Module:
             lower.declare(d, seen, reader.error)
             body = reader.function(d)
             self.functions[d["name"]] = d, body
+        self.wraps = reader.wraps
         self.automatic = {claim(d): name for name, (d, _) in self.functions.items()}
 
     def code(self):
         return "\n\n".join([HEADER, *(function(d, body) for d, body in self.functions.values())]) + "\n"
 
     def model(self):
-        return dict(target=self.target, code=self.code(), automatic=self.automatic,
+        return dict(target=self.target, wraps=self.wraps, code=self.code(), automatic=self.automatic,
                     support={"Code/Machine.antt": LIBRARY.read_text()})
+
+    def prove(self, text, budget):
+        solver = Solver(self, budget)
+        proofs = [solver.theorem(name) for name in self.functions]
+        code = self.code() + "\n" + "\n\n".join(proofs) + "\n"
+        return {"Lib.antt": user_program.main_module(text),
+                "Code.antt": code.encode(), "Code/Machine.antt": LIBRARY.read_bytes()}
+
+    def audit(self, targets, statements):
+        for name, function in targets.items():
+            end = user_program.conclusion(statements[name])
+            if name in self.automatic:
+                d, _ = self.functions[function]
+                if end != Goal(d).expected:
+                    raise ValueError(f"incorrect checked predicate for {function}")
+            elif not end.startswith(f'"vox.Code.{function}" '):
+                raise ValueError(f"{name} must conclude a postcondition on the compiled {function}")

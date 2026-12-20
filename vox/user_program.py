@@ -21,10 +21,10 @@ def source(file):
     return files
 
 
-def targets(name, laws, report, *, allow_empty=False):
+def targets(name, laws, report, *, allow_empty=False, generated=None):
     public = module_api.declarations(Path(name).with_suffix(".ml").name, report)
     exported = {d["name"] for d in public if d["kind"] == "function" and d.get("public", True)}
-    result = derive.targets(public)
+    result = derive.targets(public) if generated is None else generated.copy()
     automatic = len(result)
     # A convention for selecting declarations to present to the kernels.
     # The actual statement comes exclusively from the checked object.

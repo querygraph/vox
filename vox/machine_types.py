@@ -48,3 +48,12 @@ def render(ty):
     if array(ty):
         return f"(Machine.Buffer {render(ty[2])})"
     raise ValueError("unsupported machine type")
+
+
+LO, HI, CAP = "lo₀", "hi₀", "cap₀"
+ZERO = "(pos₀ zero₀)"
+
+
+def claim(d):
+    prefix = "check_" if d["check"] else "safe_"
+    return "Code." + prefix + d["name"]
