@@ -11,6 +11,10 @@ checks a channel with generated cases and a list processor with
 two hand proofs. [Read the protocol](PROTOCOL.md) to interpret
 the timing, instruction and allocation columns.
 
+[How expensive is a missing reading?](OPTIONS.md)
+compares returning an optional answer with checking that answer
+for each input. Both workers run on the same array.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

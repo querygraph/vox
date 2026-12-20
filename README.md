@@ -10,6 +10,15 @@ Lean provides an independent check of the scheduler arithmetic.
 
 **[Read The Vox Guide](https://firstpair.org/read/vox/)** · [Chapters](https://firstpair.org/read/vox/chapters/) · [PDF](https://firstpair.org/vox/pdf/) · [EPUB](https://firstpair.org/vox/epub/)
 
+**[Development Guide](GUIDE.md#getting-started-from-a-blank-directory)** ·
+[Which files do I write?](ANTT.md#where-do-i-write-a-proof) ·
+[Examples on main](#verify-a-module-of-your-own)
+
+The development chapters use this checkout. Start with an
+ordinary `.ml` file, ask Vox to generate a proof, and take
+over an exact goal in `.antt`. The First Pair links above
+open the released edition.
+
 [Vox 0.3.0 · Bounded Ranges](https://github.com/querygraph/vox/releases/tag/v0.3.0)
 ships the Aurox library, the `vox` command, replayable proof inputs
 and checksums. [Run a search with two failures](GUIDE.md#when-a-full-answer-can-still-fail)
@@ -69,14 +78,27 @@ can hide helpers and require specific checks or a named law.
 Follow [the new Guide chapter](GUIDE.md#a-module-of-your-own)
 or [run the complete examples](examples/programs/). With the switch
 and [AnTT tools configured](GUIDE.md#configure-antt-once), try
+one example from the checkout root.
+
+```sh
+vox model examples/data/pack.ml --goal full
+vox prove examples/data/pack.ml --cases 0
+```
+
+The first command prints the statement Vox extracted from the
+signature. The second checks the two
+[proofs in the companion](examples/data/pack.antt). See
+[the whole exercise](GUIDE.md#how-can-a-correct-proof-lose-all-the-readings)
+to write those files yourself.
+
+<details>
+<summary>Commands for the other examples</summary>
 
 ```sh
 vox model examples/programs/signals.ml
 vox prove examples/programs/signals.ml
 vox prove examples/programs/shapes.ml
 vox prove examples/data/channel.ml
-vox model examples/data/pack.ml --goal full
-vox prove examples/data/pack.ml --cases 0
 vox prove examples/bounds/cursor.ml
 vox model examples/bounds/choice.ml --goal covered
 vox prove examples/bounds/choice.ml
@@ -91,6 +113,8 @@ vox model examples/arithmetic/share.ml --goal indivisible
 vox prove examples/arithmetic/share.ml
 vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
+
+</details>
 
 [How can a correct proof lose all the readings?](GUIDE.md#how-can-a-correct-proof-lose-all-the-readings)
 Start with two [automatic proofs](examples/data/channel.ml) for any

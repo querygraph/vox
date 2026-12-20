@@ -1,5 +1,13 @@
 # Measuring Vox
 
+## V16 · Options in checked arithmetic
+
+[Measure optional readings](benchmarks/programs/OPTIONS.md).
+A fresh proof including compilation took a median 9.373 s on the
+Mac and 12.038 s on Linux. At eight domains,
+returning the answers took a median 24.255 ms versus 15.570 ms
+directly on the Mac and 57.001 ms versus 13.448 ms in Linux. [See what is timed](benchmarks/programs/PROTOCOL.md).
+
 ## V15 · Properties over data
 
 [Compare generated cases and handwritten induction](benchmarks/programs/DATA.md).

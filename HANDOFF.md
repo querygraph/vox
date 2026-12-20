@@ -2,25 +2,43 @@
 
 ## Resume · 2026-12-20 · V16 · Options in checked arithmetic
 
-V16 optional arithmetic integrated, 84 of 85 checks through V16.
-The code, installed package and both native clients passed.
-Evidence below. Next run the installed Guide, TypeSec and the
-previous programs on Mac and a clean Linux archive. Then collect
-paired native results for bump and correct, on one system at a
-time. Logs under _build/verified_oxcaml/dev-v8. Only use
-vox-ox9-0nxaq3pg. Rattle stays at 3237c149.
+V16 complete on measured e0a34dcd. No timing job active.
+Render the Guide from the next clean commit. Then promote
+V17 named contracts from p17 and check Mac, standalone and
+Linux clients. All logs in _build/verified_oxcaml/dev-v8.
+Use only vox-ox9-0nxaq3pg and pinned Rattle 3237c149.
 
-Experimental p17 through p22 are independent of this commit.
-V17 fixed a missed witness by separating two array reads. V18
-checks workers against a selected library, V19 adds records and
-V20 induction. Each has a pilot and installed client. V21 uses
-Tpoly (ty,[]) on a callback domain. After edge21a/b, give every
-local binding its actual type. edge21c passed six proofs, tests21e
-passed all 107 focused checks. installed21b verified both kinds of
-induction, rejected reordered output and ran 29524 short lists at
-two defaults. full22a proved the postcondition of a data function
-and a companion law in the columns example. At 14:59 UTC tests22a
-(87080) checks earlier callers in isolation.
+Experiments p17 to p23 have passing pilots and installed
+clients. V23 includes a three-case proof of a nested match
+and a native failure for a discarded call. In p24, full24a
+rejected an overly general type for close. After typing
+its list element, full24b passed all 20 claims and linked
+a native client. tests24a (8532) and installed24a (96090)
+are independent of the main tree. In p25 a compiler tuple
+needed the expression after its sort, and a public signature
+can request the scheduler before the implementation.
+full25c (24368) is testing both fixes for reusable workers.
+Check logs before starting any more experiments.
+
+## Checkpoint · 2026-12-20 · V16 · Measure optional readings
+
+Measure e0a34dcd. Mac clients16c and Linux linux16b passed
+the installed clients. The latter also replayed the full tree.
+Both covered arithmetic, indexing, failures in parallel workers,
+missing values, manual obligations and local builds. Eight
+native examples reproduced their faults on each host.
+
+timeMac16a and timeLinux16a ran separately. All 340 measurements
+identified the same driver 06543df470. Checked both pairs
+independently, passed six report tests and checked 502 local
+links. See [the results](benchmarks/programs/OPTIONS.md).
+Median fresh proof 9.373 and 12.038 seconds. With four jobs
+reuse took 1.109 and 1.942 seconds. Even the fastest run
+using two or more domains lost to the slowest direct run
+on each host for these two workloads. The standalone object
+comparisons were byte-identical. V16 complete, 85 checks.
+Make the development Guide easy to find beside the public
+edition. Next follow a named predicate into a worker.
 
 ## Checkpoint · 2026-12-20 · V16 · Optional values, arithmetic and array cells
 

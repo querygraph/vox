@@ -7,14 +7,19 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
-**[V16, Options in checked arithmetic](VERIFIED_OXCAML.md#v16--options-in-checked-arithmetic) · in progress.**
-[Which reading did we get?](GUIDE.md#which-reading-did-we-get)
-The installed package proved safe arithmetic on optional
-readings, rejected a lookup that returned the wrong cell and
-replayed eight failing inputs. Two native clients matched at
-capacities 1, 2, 4 and 8 on both hosts. Four checks have
-passed. Verify the complete collection of examples and measure
-the two parallel workloads.
+**[V17, Named contracts](VERIFIED_OXCAML.md#v17--named-contracts) · in progress.**
+[Name the predicate](VERIFIED_OXCAML.md#v17--named-contracts)
+that makes a call safe and the one that checks its answer.
+Use them in a signature, a sequential client and a parallel
+worker.
+
+**[V16, Options in checked arithmetic](VERIFIED_OXCAML.md#v16--options-in-checked-arithmetic) · complete on main.**
+All 85 checks through V16 passed. [Find the right reading](GUIDE.md#which-reading-did-we-get)
+when both a missing value and an overflow return `None`.
+The installed clients caught a wrong cell and replayed eight
+failing inputs. [The comparisons](benchmarks/programs/OPTIONS.md)
+include two native parallel calls. The release and published
+Guide remain 0.3.0.
 
 **[V15, Properties over data](VERIFIED_OXCAML.md#v15--properties-over-data) · complete on main.**
 All 80 checks through V15 passed. [Keep the readings in order](GUIDE.md#how-can-a-correct-proof-lose-all-the-readings).

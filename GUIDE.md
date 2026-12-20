@@ -2993,6 +2993,19 @@ cd -
 make vox-optional JOBS=4
 ```
 
+### What does the check cost?
+
+A [fresh proof of this module](benchmarks/programs/OPTIONS.md)
+took a median 9.373 seconds on the Mac and 12.038 seconds in
+the Linux VM. Reusing the local build with four jobs took
+1.109 and 1.942 seconds respectively.
+
+We also timed the compiled program on 262,144 readings. The
+two calls used the same input. One returned optional readings.
+The other checked each answer. On both hosts the
+direct loop won every round against two or more domains. Each parallel batch paid
+for starting its workers and waiting for them to finish.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

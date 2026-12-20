@@ -43,6 +43,7 @@ remove a real assumption from the previous one.
 | [V14 · Project builds](#v14--project-builds) | Which proofs survive an edit to a shared library? |
 | [V15 · Properties over data](#v15--properties-over-data) | Can I complete the exact property Vox tried to prove for my own data? |
 | [V16 · Options in checked arithmetic](#v16--options-in-checked-arithmetic) | Can the same function be safe and precise about absence? |
+| [V17 · Named contracts](#v17--named-contracts) | Which inputs may I pass, and what answer do I get back? |
 
 All 40 checks through V7 passed with [Vox 0.3.0](https://github.com/querygraph/vox/releases/tag/v0.3.0)
 and [TypeSec 1.1.0](https://github.com/querygraph/typesec/releases/tag/v1.1.0).
@@ -1718,7 +1719,47 @@ workers whose input already contains gaps.
   and a property falsified by an absent input. Reject unsupported
   patterns and mismatched proofs. Retain complete module and
   project replay.
-- [ ] **Teach and measure.** Link an installed client, compare
+- [x] **Teach and measure.** Link an installed client, compare
   the bytes with direct compilation and test signed limits on
   macOS and Linux. Measure proof, reuse and native execution
   with one to eight available domains.
+
+[The installed example](examples/optional/) checked sixteen
+claims, rejected a wrong-cell implementation and reproduced
+eight native failures on each host. The checked objects matched
+direct compilation. [All 340 observations](benchmarks/programs/OPTIONS.md)
+cover the command line and two parallel operations on the
+same input. Fresh workers were slower than a direct loop
+on both operations at every multi-domain capacity tested.
+
+## V17 · Named contracts
+
+**Which inputs may I pass, and what answer do I get back?**
+State a precondition or a result property using ordinary
+OxCaml predicates. Use the same rule for a local call inside a
+worker and a sequential call. Expose all assumptions at the
+public boundary.
+
+- [ ] **Declare the rule.** Read `[@@vox.requires valid]` and
+  `[@@vox.ensures selected]` from implementations and signatures.
+  Resolve each predicate to an earlier definition, check its
+  entire type and reject hidden restrictions on exported calls.
+- [ ] **Prove the definition.** Prove safety under the stated
+  condition. Check the predicate itself for safe evaluation.
+  Give the result predicate the original arguments and the
+  computed answer. Include the condition in the actual kernel
+  statement and the generated goal available to an author.
+- [ ] **Prove the caller.** Require a proof for each reached call,
+  even when its result is discarded or it runs inside a parallel
+  callback. Keep exception order and all scheduler assumptions.
+  Never insert checks in the native executable.
+- [ ] **Show a failed promise.** Diagnose a missing guard,
+  a stationary increment and a safe read at the wrong position.
+  With explicit permission to run, repeat the call and evaluate
+  an exported predicate with the same concrete arguments. Show
+  the conditions in the proof and project reports.
+- [ ] **Teach and measure.** Compare two definitions with
+  different obligations on the same input. Prove one contract
+  by hand and the others automatically. Test an installed client
+  at multiple capacities on both hosts. Compare direct and
+  checked native objects, proof costs and execution time.

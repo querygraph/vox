@@ -47,3 +47,8 @@ The tests exercise two native clients at domain capacities
 reject damaged proof inputs and run concrete failure cases.
 See [the proof rules](../../ARCHITECTURE.md#optional-machine-values)
 and [the source of the option lemmas](../../vox/choice.in).
+
+[Compare building and checking the answers](../../benchmarks/programs/OPTIONS.md)
+with a fresh set of workers per batch. The client compares
+every optional result with a separate reference using 64-bit
+arithmetic.
