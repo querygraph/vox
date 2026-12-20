@@ -108,6 +108,7 @@ let inspect kind source file =
     | "ordered" -> "Aurox__Ordered","aurox/ordered.ml"
     | "decisions" -> "Dune__exe__Verified","examples/typesec/verified.ml"
     | "decision" -> "Decision","decision.ml"
+    | "queries" -> "Dune__exe__Queries","examples/typesec/queries.ml"
     | "ranked" -> "Dune__exe__Ranked","examples/typesec/ranked.ml"
     | "recall" -> "Dune__exe__Recall","examples/typesec/recall.ml"
     | "client" -> "Dune__exe__Probe","vox/probe.ml"
@@ -135,6 +136,7 @@ let inspect kind source file =
     | "decisions" -> ["tables",Finite.inspect structure]
     | "decision" -> ["decision",Finite.decision structure]
     | "ranked" -> ["ranked",Ranked.inspect structure]
+    | "queries" -> ["queries",Queries.inspect structure]
     | "recall" -> ["recall",Recall_client.inspect structure]
     | "client" -> ["caller",Client.inspect structure]
     | _ -> assert false in

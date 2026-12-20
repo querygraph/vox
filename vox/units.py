@@ -157,6 +157,7 @@ RECALL_OBJECTS = TYPESEC / ".test_recall.eobjs"
 VERIFIED = Unit(TYPESEC / "verified.ml", RECALL_OBJECTS / "native/dune__exe__Verified")
 RECALL = Unit(TYPESEC / "recall.ml", RECALL_OBJECTS / "native/dune__exe__Recall")
 RANKED = Unit(TYPESEC / "ranked.ml", RECALL_OBJECTS / "native/dune__exe__Ranked")
+QUERIES = Unit(TYPESEC / "queries.ml", RECALL_OBJECTS / "native/dune__exe__Queries")
 CMI_FOLDERS = ("lib/.leanox_core.objs", "vox/.probe.eobjs", "aurox/.aurox.objs", RECALL_OBJECTS)
 
 # The diagnostics dispatcher and its private native build cover the same
@@ -174,6 +175,7 @@ EDITOR_RULES = {
 if "VOX_AUROX" not in os.environ and os.getenv("VOX_CHECK_SCOPE") != "aurox":
     EDITOR_RULES[VERIFIED.source] = (VERIFIED, ("decisions",))
     EDITOR_RULES[RECALL.source] = (RECALL, ("recall",))
+    EDITOR_RULES[QUERIES.source] = (QUERIES, ("queries",))
     EDITOR_RULES[RANKED.source] = (RANKED, ("ranked",))
 
 

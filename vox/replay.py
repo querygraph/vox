@@ -16,6 +16,7 @@ import diagnostics
 import policy
 import first
 import batch
+import queries
 import ranked
 import snapshot
 import operands
@@ -73,7 +74,7 @@ def render(p, backend):
         for key, ops in p["protocols"].items():
             slot = "@" + key.upper() + "@"
             text = text.replace(slot, " ∷ ".join([*ops, "[]"]))
-        for rule in (first.RULE, ranked.RULE, snapshot.RULE, batch.RULE):
+        for rule in (first.RULE, ranked.RULE, snapshot.RULE, batch.RULE, queries.RULE):
             if rule.fragment in CONTRACTS[backend].fragments:
                 for slot, value in rule.equations(p[rule.fragment.lower()]):
                     if text.count(slot) != 1:

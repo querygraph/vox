@@ -1197,3 +1197,30 @@ full replies with individual reads on a fixed ranking and check the
 order of audits. The change in observable behavior is intentional.
 All authorized members see one physical read or the same store error.
 Each member keeps its own retention time.
+
+### Can two readers use the same clock?
+
+The first reader asks for one public record just before A expires.
+The second asks for one just after it expires. Both see the same
+list A, B. If both use the first reader's expiry check, the second
+reader incorrectly gets A. The correct answers are A and B.
+
+[`Queries.search`](examples/typesec/queries.ml) accepts an immutable
+view of projected facts. Share a row only when its facts agree for
+all readers. Otherwise provide one entry per authorized request.
+The [proof](vox/proofs/Queries.antt) follows both the index into
+that array and the clearance passed into `Recall.decide`. It uses
+the compiled policy and the three scheduler laws to show that each
+slot contains its own permitted prefix.
+
+```sh
+vox explain Queries.search
+make vox-queries JOBS=8
+sed 's/Iarray.get rows i/Iarray.get rows 0/' examples/typesec/queries.ml |
+  vox diagnose examples/typesec/queries.ml --stdin
+```
+
+Expect `V109` at the substituted zero and exit status 1. The check
+proves which facts were used. The calling vault must establish that
+those facts are truthful, that each timed array covers the group and
+that each reader may use the supplied clearance.

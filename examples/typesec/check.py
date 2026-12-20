@@ -18,7 +18,7 @@ def check(checkout):
     code = subprocess.check_output(["git", "-C", checkout, "show", blob])
     if hashlib.sha256(code).hexdigest() != pin["sha256"] or code != (HERE / "verified.ml").read_bytes():
         raise ValueError("unexpected TypeSec policy module")
-    modules = ["verified.ml", "recall.ml", "ranked.ml", "test_recall.ml"]
+    modules = ["verified.ml", "recall.ml", "ranked.ml", "queries.ml", "test_recall.ml"]
     with tempfile.TemporaryDirectory(prefix="vox-recall-") as folder:
         root = Path(folder)
         (root / "verified.ml").write_bytes(code)

@@ -1,5 +1,5 @@
 (executable
  (name test_recall)
- (modules verified recall ranked test_recall)
+ (modules verified recall ranked queries test_recall)
  (libraries aurox)
  (ocamlopt_flags (:standard -O3)))

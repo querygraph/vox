@@ -10,10 +10,11 @@ import examples
 import first
 import batch
 import ranked
+import queries
 import snapshot as publication
 import decision
 import model
-from units import PARALLEL, APP_PARALLEL, EDITOR_RULES as RULES, VERIFIED, RECALL, FIRST, RANKED, SNAPSHOT
+from units import PARALLEL, APP_PARALLEL, EDITOR_RULES as RULES, VERIFIED, RECALL, FIRST, RANKED, SNAPSHOT, QUERIES
 import tables
 import workspace
 
@@ -79,6 +80,8 @@ def diagnose(source, *, text=None, example=None, run=False, overlays=None, buffe
             error = first.counterexample(reports[0]) or batch.counterexample(reports[0])
         if unit == SNAPSHOT:
             error = publication.counterexample(reports[0])
+        if unit == QUERIES:
+            error = queries.counterexample(reports[0])
         if unit == RANKED:
             error = ranked.counterexample(reports[0])
         if unit == RECALL:

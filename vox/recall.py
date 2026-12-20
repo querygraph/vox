@@ -3,15 +3,18 @@ import json
 
 import decision
 import ranked
+import queries
 import operands
 import tables
 from capture import digest
-from units import RANKED, RECALL, RECALL_TEST, TYPESEC, VERIFIED, check_import, replace_once
+from units import QUERIES, RANKED, RECALL, RECALL_TEST, TYPESEC, VERIFIED, check_import, replace_once
 
 
-def check_imports(app, policy, client, reader):
+def check_imports(app, policy, client, reader, grouped):
     for base, user in ((policy, client), (app["ordered"], client),
-                       (client, reader), (app["first"], reader)):
+                       (client, reader), (app["first"], reader),
+                       (policy, grouped), (client, grouped), (app["first"], grouped),
+                       (app["snapshot"], grouped), (app["parallel"], grouped)):
         check_import(base, user, "recall")
 
 
@@ -19,15 +22,16 @@ def capture_recall(root, app):
     policy, a = VERIFIED.capture(root, "decisions")
     client, b = RECALL.capture(root, "recall")
     reader, d = RANKED.capture(root, "ranked")
-    check_imports(app, policy, client, reader)
+    grouped, e = QUERIES.capture(root, "queries")
+    check_imports(app, policy, client, reader, grouped)
     failure = (tables.counterexample(policy) or decision.counterexample(client)
-               or ranked.counterexample(reader))
+               or ranked.counterexample(reader) or queries.counterexample(grouped))
     if failure:
         raise failure
     pin = json.loads((root / TYPESEC / "policy.json").read_bytes())
     if digest((root / VERIFIED.source).read_bytes()) != pin["sha256"]:
         raise ValueError("the generated module differs from the reviewed TypeSec revision")
-    return dict(policy=policy, client=client, ranked=reader, origin=pin), [*a, *b, *d, RECALL_TEST]
+    return dict(policy=policy, client=client, ranked=reader, queries=grouped, origin=pin), [*a, *b, *d, *e, RECALL_TEST]
 
 
 def output(values):
@@ -121,12 +125,15 @@ def edits():
     yield VERIFIED, "decisions", "policy", policy
     yield RECALL, "recall", "client", client
     yield RANKED, "ranked", "ranked", ranked.DENIED
+    yield QUERIES, "queries", "queries", queries.DENIED
 
 
 def rejections(root, data):
     results = dict(changed_answers(root, data["policy"]))
     results.update(changed_arguments(root, data["client"]))
     results.update(ranked.changes(root, data["ranked"]))
+    results.update(queries.RULE.changes(root, QUERIES, "queries", data["queries"], queries.EDITS,
+                                        queries.decode, queries.counterexample, prefix="queries_"))
     for unit, kind, section, cases in edits():
         for name, (before, after, reason) in cases.items():
             results[name] = unit.reject(root, kind, data[section], [(before, after)], reason)
@@ -143,6 +150,8 @@ def check_rejections(results):
                       actual=list(after), path=str(VERIFIED.source))
         if not isinstance(issue, dict) or any(issue.get(k) != v for k, v in fields.items()):
             raise ValueError("missing policy counterexample " + claim)
+    queries.RULE.check_changes(QUERIES.source, results, "V109", prefix="queries_")
+    expected.update("queries_" + key for key in queries.EXPECTED)
     ranked.check_rejections(results)
     expected.update("ranked_" + key for key in ranked.EXPECTED)
     expected.update(operands.CHANGES)
@@ -163,14 +172,17 @@ def check_rejections(results):
 
 
 def check_probe(summary):
-    if summary != ("512 policy cases, 2048 controls, 18432 ordered prefixes, 3092 ranked reads. "
+    if summary != ("512 policy cases, 2048 controls, 18432 ordered prefixes, 3092 ranked reads, "
+                   "1376 grouped requests. "
                    "Limit one returns B with or without A."):
         raise ValueError("incomplete recall probe")
 
 
 def check_evidence(capture):
     data = capture["recall"]
-    check_imports(capture["aurox"], data["policy"], data["client"], data["ranked"])
+    check_imports(capture["aurox"], data["policy"], data["client"], data["ranked"], data["queries"])
+    if queries.decode(data["queries"]) != queries.EXPECTED:
+        raise ValueError("unexpected grouped program")
     if ranked.decode(data["ranked"]) != ranked.EXPECTED:
         raise ValueError("unexpected ranked program")
     pin = data["origin"]

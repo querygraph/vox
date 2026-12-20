@@ -489,8 +489,8 @@ vox-histogram vox-ordered vox-snapshot vox-batch:
 	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --library
 	python3 -B vox/replay.py $(@:vox-%=%) -j $(JOBS)
 
-.PHONY: vox-recall vox-ranked
-vox-recall vox-ranked:
+.PHONY: vox-recall vox-ranked vox-queries
+vox-recall vox-ranked vox-queries:
 	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --mutations --recall
 	python3 -B vox/replay.py $(@:vox-%=%) -j $(JOBS)
 

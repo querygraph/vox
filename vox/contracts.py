@@ -6,6 +6,7 @@ elaborate. The exact statements live in the referenced proof modules.
 from dataclasses import dataclass
 import first
 import batch
+import queries
 import ranked
 import snapshot
 import operands
@@ -165,14 +166,25 @@ searches = combine("Aurox.First.batch on one acquired view",
               "request count fits an array, Iarray.length and Iarray.get have standard indexed semantics",
               "Parallel.init has positive jobs and grain and any pool has one live coordinator")))
 
+grouped_read = combine("Queries.search on per-reader facts",
+    combine("TypeSec policy and batch search", recall, searches),
+    Contract("Per-request policy",
+             ("queries_clock", "queries_ceiling", "queries_bounds", "queries_decision",
+              "queries_each", "queries_order", "queries_inline", "queries_fresh", "queries_pooled"),
+             fragments=("Queries",),
+             assumptions=("Iarray.mapi supplies each request with its original index",
+                          "each Timed row has one fact per request, Shared rows agree for all readers",
+                          "authorized clearances and facts match the request and its retention clock")))
+
 library = combine("Aurox scheduler, histogram, ordered selection and first matches",
                   combine("Eager library", histogram, ordered), searches)
 applications = combine("Parallel, string reader, Aurox library and TypeSec recall",
-                       combine("Native applications", reader, library), ranked_read)
+                       combine("Native applications", reader, library),
+                       combine("Recall clients", ranked_read, grouped_read))
 CONTRACTS = {"antt": arithmetic, "slots": slots, "init": init, "mailbox": mailbox,
              "pool": pool, "reader": reader, "histogram": histogram, "ordered": ordered,
              "first": selection, "snapshot": publication, "batch": searches, "ranked": ranked_read,
-             "library": library, "recall": recall,
+             "library": library, "recall": recall, "queries": grouped_read,
              "applications": applications}
 
 
@@ -196,6 +208,8 @@ def negative_programs(contract, source, program):
         edits.extend(batch.RULE.negative_edits(program["batch"]))
     if "Snapshot" in contract.fragments:
         edits.extend(snapshot.RULE.negative_edits(program["snapshot"]))
+    if "Queries" in contract.fragments:
+        edits.extend(queries.RULE.negative_edits(program["queries"]))
     if "Ranked" in contract.fragments:
         edits.extend(ranked.RULE.negative_edits(program["ranked"]))
     if "Compact" in contract.fragments:

@@ -20,6 +20,7 @@ import model
 import operands
 import recall
 import ranked
+import queries
 import snapshot
 import batch
 import tables
@@ -166,6 +167,33 @@ class Evidence(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Snapshot probe"):
             snapshot.check_evidence({**self.capture, "snapshotProbe": "ok"})
         self.assertIn("snapshot_no_aba", cli.explain("Snapshot.publish", "aurox", True)["claims"])
+
+    def test_query_facts(self):
+        if "recall" not in self.capture:
+            self.skipTest("requires the grouped reader")
+        source = replay.render(self.program, "queries")
+        contract = replay.CONTRACTS["queries"]
+        negatives = dict(replay.negative_programs(contract, source, self.program))
+        for role in queries.EXPECTED:
+            changed = {**self.program, "queries": queries.RULE.alternate(role)}
+            self.assertEqual(replay.render(changed, "queries"), negatives["queries_" + role])
+            changed["queries"][role] = "unverified"
+            with self.assertRaisesRegex(ValueError, "unknown Queries.decide"):
+                replay.render(changed, "queries")
+            damaged = deepcopy(self.capture)
+            del damaged["tests"]["recall"]["queries_" + role]
+            with self.assertRaisesRegex(ValueError, "missing Queries.decide"):
+                recall.check_evidence(damaged)
+        for dep in ("Dune__exe__Recall", "Dune__exe__Verified", "Aurox__First",
+                    "Aurox__Snapshot", "Aurox__Parallel"):
+            damaged = deepcopy(self.capture)
+            damaged["recall"]["queries"]["interfaces"][dep] = "0" * 64
+            with self.assertRaisesRegex(ValueError, "inconsistent recall import"):
+                recall.check_evidence(damaged)
+        changed = deepcopy(self.capture["recall"]["queries"])
+        changed["queries"]["search"]["events"].clear()
+        with self.assertRaisesRegex(ValueError, "prepare a batch"):
+            queries.decode(changed)
 
     def test_ranked_operands(self):
         if "recall" not in self.capture:

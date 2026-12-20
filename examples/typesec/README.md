@@ -62,7 +62,7 @@ to compare the checked-in policies.
 The synthetic test here prints
 
 ```text
-512 policy cases, 2048 controls, 18432 ordered prefixes. Limit one returns B with or without A.
+512 policy cases, 2048 controls, 18432 ordered prefixes, 3092 ranked reads, 1376 grouped requests. Limit one returns B with or without A.
 ```
 
 [The test](test_recall.ml) checks the generated decision functions against
@@ -189,7 +189,7 @@ native example with a single coordinator.
    OxCaml effect. The coordinator converts the records to immutable
    facts. It keeps distinct facts for expiring records because
    each vault call took its own retention time.
-3. `First.batch` searches those facts for IDs. Workers get neither
+3. [`Queries.search`](queries.ml) uses `First.batch` to find IDs. Workers get neither
    stored contents nor the capability, audit sink or continuation.
 4. The caller resumes the vault in order. It rechecks every occurrence
    on the same snapshot and releases each successful reply with its
@@ -208,6 +208,22 @@ or recover from a transient failure. Use individual reads when the
 caller needs that behavior. The proof covers the scheduler, policy
 decision and stable selection. The handler, storage, clocks and
 audit are tested integration code.
+
+To check the worker binding, run the focused proof and then give the
+editor a change that uses the first request's facts for the whole group.
+
+```sh
+make vox-queries JOBS=8
+vox explain Queries.search
+sed 's/Iarray.get rows i/Iarray.get rows 0/' examples/typesec/queries.ml |
+  vox diagnose examples/typesec/queries.ml --stdin
+```
+
+The last command should report `V109` at zero and exit 1. For a
+record that expires between two requests, the first request can
+receive its ID and the second must skip it. The [AnTT proof](../../vox/proofs/Queries.antt)
+checks the selected facts against each reader's clearance. The
+coordinator owes the contents and length of every `Timed` array.
 
 ## Replay the proof
 

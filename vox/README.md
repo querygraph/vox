@@ -202,6 +202,7 @@ The last case returns an empty interval for the single remaining item.
 | V106 | A ranked query reads a refused payload or drops an approved payload. Check the highlighted match arm. |
 | V107 | A stale update could win, or a successful update could retain the old token. Check the expected and replacement operands. |
 | V108 | A batch request uses the wrong index or limit. Check the input lookup and the call to `select`. |
+| V109 | A grouped read uses the wrong retention facts or clearance. Inspect the request index and the argument to `Recall.decide`. |
 | V201, V202 | Unsupported construct or compiler error |
 | V301 | Contract, policy or evidence mismatch |
 | V302 | Unsolved obligation in a generated proof, with the prover's context |

@@ -2,15 +2,35 @@
 
 ## Resume · 2026-12-19 · V8 · Verified first matches
 
-Four V8 acceptance steps passed. Checkout evidence 92cae438 covers
-154 AnTT statements and three Lean comparisons. Package 2f0d61d2
-checked 101 claims without Lean. See check6.log, sa3.log,
-focus-batch.log, bclient4.log and bdocs.log in
-_build/verified_oxcaml/dev-v8. No check is running. The only lab is
-vox-ox9-0nxaq3pg. Next connect the compiled per-reader projection to
-the TypeSec decision and measure whole operations with writers.
-Use make vox-vault with the TypeSec 1.1.0 prefix recorded in
-_build/verified_oxcaml/v7-ts-stage. The vault remains opt-in.
+The per-request policy now has 163 AnTT statements and 32 negative
+programs in the full proof. Three Lean comparisons remain separate.
+Mac checkout evidence ad83403a is under checks in
+_build/verified_oxcaml/dev-v8. Logs include check7.log, bclient4.log,
+install-q.log and focus-queries.log. The installed clients passed
+and the focused proof replayed 123 declarations. No check is running.
+Next check a clean Linux copy on vox-ox9-0nxaq3pg, the only lab, and
+measure the full authorized reads, query batches and writer costs.
+
+## Checkpoint · 2026-12-19 · V8 · Whose clock applies
+
+The optional grouped vault now links the Queries native object
+from the same capture as the policy, list reader and scheduler.
+The typed reader checks the immutable row variants, mapping from
+requests to decisions and call to First.batch. Two operands determine
+the facts index and the actual clearance. Nine additional claims
+connect each request with the permitted prefix under every scheduler.
+All prior declarations are unchanged. V109 points at either changed
+operand. Six structural edits fail at their own source locations.
+qmut1 tried a nonexistent Iarray.rev. qmut2 reverses through a list,
+so the edit reaches the reader and fails as intended.
+
+The public command checked 1,376 grouped projections, including an
+expiry boundary. The optional vault matched all 1,019 individual
+read slots plus the earlier 1,412 comparisons and store tests. The
+installed library, pinned TypeSec code, examples and Guide sources
+passed. Validity of the facts supplied by the caller, current policy
+and clocks, native effect handling and ordered audit remain explicit
+requirements on the application. No release changed.
 
 ## Checkpoint · 2026-12-19 · V8 · A batch reads one ranking
 

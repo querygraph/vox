@@ -6,6 +6,7 @@ import subprocess
 from program import protocols
 import first
 import batch
+import queries
 import ranked
 import snapshot
 import operands
@@ -104,6 +105,7 @@ def program(data):
         client["first"] = first.decode(data["aurox"]["first"])
         client["batch"] = batch.decode(data["aurox"]["first"])
     if "recall" in data:
+        client["queries"] = queries.decode(data["recall"]["queries"])
         client["ranked"] = ranked.decode(data["recall"]["ranked"])
         client["tables"] = tables.decode(data["recall"]["policy"])
         client["operands"] = operands.decode(data["recall"]["client"])

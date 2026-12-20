@@ -15,23 +15,17 @@ type search = { visibility : M.Visibility.t; level : Verified.level; count : int
 (* A batch fixes space, purpose, validity and quarantine policy. Each
    vault call takes its own retention time. Share facts across requests
    only when the record has no expiration time. *)
-type facts = Shared of Recall.row | Timed of Recall.row iarray
-
 let prepare searches row =
   let project search = Vault_adapter.facts search.visibility row in
   match M.Record.expires_at_of row with
-  | None -> Shared (project (Iarray.get searches 0))
-  | Some _ -> Timed (Iarray.map project searches)
-
-let decide i level = function
-  | Shared row -> Recall.decide level row
-  | Timed rows -> Recall.decide level (Iarray.get rows i)
+  | None -> Queries.Shared (project (Iarray.get searches 0))
+  | Some _ -> Queries.Timed (Iarray.map project searches)
 
 let select ?pool ~jobs ~grain rows searches =
   let facts = if Iarray.length searches = 0 then [] else List.map (prepare searches) rows in
   let view = S.acquire (S.create facts) in
-  let requests = Iarray.mapi (fun i s -> s.count, decide i s.level) searches in
-  Aurox.First.batch ?pool ~jobs ~grain view requests
+  let requests = Iarray.map (fun s -> s.count, s.level) searches in
+  Queries.search ?pool ~jobs ~grain view requests
 
 (* The first authorized query acquires the ranking. A refusal never
    reaches this function. Even a failed read is shared within the group. *)

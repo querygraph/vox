@@ -1,0 +1,95 @@
+from std.List use map, take
+
+-- A timed occurrence has one projected row per request. The index
+-- function is observed only on the valid prefix of the native array.
+data Observation (A : Type 0) : Type 0 where
+  sharedFacts : Candidate A → Observation A
+  timedFacts : (ℕ → Candidate A) → Observation A
+
+abbrev chosenClock : ℕ → ℕ
+chosenClock i = @QUERIES_CLOCK@
+abbrev chosenCeiling : Clearance → Clearance
+chosenCeiling c = @QUERIES_CEILING@
+
+queries_clock : (i : ℕ) → chosenClock i ≡ i
+queries_clock i = refl
+queries_ceiling : (c : Clearance) → chosenCeiling c ≡ c
+queries_ceiling c = refl
+queries_bounds : (i n : ℕ) → i < n → chosenClock (requestIndex i) < n
+queries_bounds i n hi = batch_bounds i n hi
+
+mod _ {A : Type 0} where
+  abbrev factsFor : ℕ → Observation A → Candidate A
+  factsFor i (sharedFacts r) = r
+  factsFor i (timedFacts getRow) = getRow i
+
+  abbrev queryDecision : ℕ → Clearance → Observation A → Option A
+  queryDecision i c r = clientDecision (chosenCeiling c) (factsFor (chosenClock i) r)
+
+  abbrev wantedDecision : ℕ → Clearance → Observation A → Option A
+  wantedDecision i c r = referenceId c (factsFor i r)
+
+  -- The source match has a branch, and its ID is exactly the one
+  -- permitted for this reader, at this reader's time and clearance.
+  queries_decision : (i : ℕ) (c : Clearance) (r : Observation A) →
+    (evalDecision (chosenCeiling c) (factsFor (chosenClock i) r) ≡ some (queryDecision i c r)) ×
+    (queryDecision i c r ≡ wantedDecision i c r)
+  queries_decision i c r =
+    (source_decision c (factsFor i r), decision_ok c (factsFor i r))
+
+  sameDecisions : (i : ℕ) (c : Clearance) (rows : List (Observation A)) →
+    map (queryDecision i c) rows ≡ map (wantedDecision i c) rows
+  sameDecisions i c [] = refl
+  sameDecisions i c (r ∷ rs) =
+    ap (λ id. id ∷ map (queryDecision i c) rs) (queries_decision i c r).1
+    ∙ ap (λ tail. wantedDecision i c r ∷ tail) (sameDecisions i c rs)
+
+  mod _ (s : Versions (List (Observation A))) (ask : ℕ → ℕ × Clearance) where
+    abbrev prepareQuery : ℕ → ℕ × (Observation A → Option A)
+    prepareQuery i = ((ask i).0, queryDecision i (ask i).1)
+
+    abbrev permittedAnswer : ℕ → List A
+    permittedAnswer i =
+      take (ask i).0 (visible (map (wantedDecision i (ask i).1) (currentValue s)))
+
+    answerOk : (i : ℕ) → answerAt s prepareQuery i ≡ permittedAnswer i
+    answerOk i =
+      ap (λ ys. take (ask i).0 (visible ys)) (sameDecisions i (ask i).1 (currentValue s))
+
+    abbrev permittedAnswers : ℕ → ℕ → List (List A)
+    permittedAnswers i zero = []
+    permittedAnswers i (suc n) = permittedAnswer i ∷ permittedAnswers (suc i) n
+
+    queries_order : (i n : ℕ) → answersFrom s prepareQuery i n ≡ permittedAnswers i n
+    queries_order i zero = refl
+    queries_order i (suc n) =
+      ap (λ ids. ids ∷ answersFrom s prepareQuery (suc i) n) (answerOk i)
+      ∙ ap (λ tail. permittedAnswer i ∷ tail) (queries_order (suc i) n)
+
+    mod _ (ops : List (Ticket × List (Observation A))) where
+      queries_each : (i : ℕ) → runSearch s prepareQuery ops i ≡ permittedAnswer i
+      queries_each i = batch_answer s prepareQuery ops i ∙ answerOk i
+
+      mod _ {E : Type 0} where
+        abbrev groupResult : ℕ → Option (Outcome (List (List A)) E)
+        groupResult n = some (value (permittedAnswers zero n))
+
+        queries_inline : (n : ℕ) →
+          some (sequential (runRequest s prepareQuery ops) zero n) ≡ groupResult n
+        queries_inline n =
+          batch_inline s prepareQuery ops n
+          ∙ ap (λ ids. some (value ids)) (queries_order zero n)
+
+        mod _ (phases : ℕ → Phase) where
+          queries_fresh : (n g p k : ℕ) → zero < g → zero < p → Joined n g p k phases →
+            batchOutput s prepareQuery ops phases n ≡ groupResult n
+          queries_fresh n g p k pos workers finished =
+            batch_fresh s prepareQuery ops phases n g p k pos workers finished
+            ∙ ap (λ ids. some (value ids)) (queries_order zero n)
+
+          queries_pooled : (n g extra k d : ℕ) → zero < g → Reports extra zero d →
+            ((i : ℕ) → i < n → Trace (chunks n g) (i / g) (suc extra) k (suc d) (phases i)) →
+            batchOutput s prepareQuery ops phases n ≡ groupResult n
+          queries_pooled n g extra k d pos receipts traces =
+            batch_pooled s prepareQuery ops phases n g extra k d pos receipts traces
+            ∙ ap (λ ids. some (value ids)) (queries_order zero n)

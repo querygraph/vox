@@ -12,9 +12,9 @@ sys.path.insert(0, str(ROOT / "vox"))
 
 from capture import OUT, digest
 import evidence
-from units import RANKED, RECALL, VERIFIED
+from units import QUERIES, RANKED, RECALL, VERIFIED
 
-CLIENTS = (VERIFIED, RECALL, RANKED)
+CLIENTS = (VERIFIED, RECALL, RANKED, QUERIES)
 
 
 def checked_bundle(identifier=None):

@@ -764,6 +764,25 @@ This adapter requires a fixed query, validity, target and purpose.
 It shares one store result, including an error. The selector wiring
 and time projection are separately tested at this boundary.
 
+The worker takes the [Queries](examples/typesec/queries.ml)
+representation. `Shared` contains a single immutable Recall.row.
+`Timed` contains one per authorized request. The [reader](vox/queries.ml)
+recognizes the two constructors, type arguments, typed match,
+`Iarray.mapi`, the reference to Recall.decide and the call to
+First.batch. It extracts the index used in the timed lookup and
+the clearance passed to the policy. Both operands can be deliberately
+changed for V109.
+
+[Queries](vox/proofs/Queries.antt) lifts `source_decision` to these
+observations. A missing match cannot count as a refusal. For each
+entry the answer equals the independent permitted ID, followed by
+the prefix law for this reader. `queries_order` rewrites every
+request in an arbitrary range. Inline, fresh and pooled results
+all agree with this specification. The proof assumes a complete
+array of correctly projected facts for every Timed row and agreement
+across readers for every Shared row. The native tests use alternating
+expiry even when successive readers have the same clearance.
+
 ## Parallelism
 
 1. Native lexing identifies commands. Parsing uses a bounded set of domains. A syntactic dependency walk assigns each command a rank above every earlier declaration it references. Shadowed names can impose unnecessary ordering. Each layer elaborates against an immutable environment, then the coordinator publishes the new declarations. Each command has a disjoint sequence of term ids. The checker still enforces source visibility.

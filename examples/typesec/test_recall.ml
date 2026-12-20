@@ -124,7 +124,43 @@ let failures pool ~grain ~limit =
   | exception Failed i when i = first -> ()
   | _ -> failwith "failure order"
 
+(* Independent oracle by request. Swapping just the clocks changes the
+   winner even for two requests at the same clearance and limit. *)
+let test_queries () =
+  let module S = Aurox.Snapshot in
+  let module Q = Queries in
+  let total = ref 0 in
+  let live = row "fresh" Public in
+  let expired = {live with expired = true} in
+  let run ?pool jobs n =
+    let decisions = Iarray.init n (fun i -> if i mod 2 = 0 then live else expired) in
+    let secret = row "secret" Secret and other = row "later" Public in
+    let rows = Q.[Shared secret; Timed decisions; Shared other; Shared other] in
+    let store = S.create rows in
+    let view = S.acquire store in
+    if not (S.publish store ~seen:view []) then failwith "replace search facts";
+    let requests = Iarray.init n (fun i ->
+        match i mod 7 with
+        | 0 | 1 -> 1, Public
+        | 2 -> 0, Secret
+        | 3 -> 3, Secret
+        | 4 -> 4, Sensitive
+        | 5 -> max_int, Public
+        | _ -> 2, Internal) in
+    let ids = Q.search ?pool ~jobs ~grain:2 view requests in
+    let expected = Iarray.mapi (fun i (k, c) ->
+        let timed = if i mod 2 = 0 then live else expired in
+        reference c k [: secret; timed; other; other :]) requests in
+    if ids <> expected then failwith "reader used the wrong time, rank or clearance";
+    total := !total + n in
+  Aurox.Parallel.with_pool (fun pool ->
+    List.iter (fun jobs ->
+      List.iter (fun n -> run jobs n; run ~pool jobs n) [0;1;2;7;33;129])
+      [1;2;4;8]);
+  !total
+
 let () =
+  let grouped = test_queries () in
   let facts = audit_policy () in
   let ranked = test_ranked () in
   let ceiling = Internal in
@@ -161,5 +197,5 @@ let () =
         done
       done
     done);
-  Printf.printf "%d policy cases, %d controls, %d ordered prefixes, %d ranked reads. Limit one returns B with or without A.\n"
-    facts !controls !batches ranked
+  Printf.printf "%d policy cases, %d controls, %d ordered prefixes, %d ranked reads, %d grouped requests. Limit one returns B with or without A.\n"
+    facts !controls !batches ranked grouped

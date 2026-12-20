@@ -89,6 +89,15 @@
       "ensures": "Return exactly the first permitted matching payloads in order. A query miss or policy refusal skips the reveal callback. With ID projection the result agrees with eager search on the same matches.",
       "claims": ["ranked_miss", "ranked_denied", "ranked_granted", "ranked_action", "no_payload",
                  "ranked_decision", "ranked_prefix", "ranked_visits", "ranked_hidden", "ranked_eager"]
+    },
+    {
+      "binding": "Queries.search",
+      "source": "examples/typesec/queries.ml",
+      "requires": ["the First.batch contract", "one immutable ranking", "authorized clearance per request", "one correct Timed entry per request", "Shared facts agree across requests"],
+      "effects": ["immutable facts and IDs only", "one decision per visited occurrence"],
+      "ensures": "Each answer contains its own first permitted IDs on the same revision. Expiration and clearance come from the request being answered.",
+      "claims": ["queries_clock", "queries_ceiling", "queries_bounds", "queries_decision",
+                 "queries_each", "queries_order", "queries_inline", "queries_fresh", "queries_pooled"]
     }
   ]
 }

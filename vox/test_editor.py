@@ -12,6 +12,7 @@ import examples
 import lsp
 import units
 import ranked
+import queries
 import snapshot
 import batch
 import workspace
@@ -167,6 +168,18 @@ class Diagnostics(unittest.TestCase):
         for before, after, _ in ranked.DENIED.values():
             _, issue = editor.diagnose(source, text=original.replace(before, after))
             self.assertEqual(issue.code, "V201")
+
+    @unittest.skipUnless(units.QUERIES.source in editor.RULES, "requires the grouped reader")
+    def test_queries(self):
+        source = units.QUERIES.source
+        original = source.read_text()
+        for role, (before, after) in queries.EDITS.items():
+            _, issue = editor.diagnose(source, text=original.replace(before, after))
+            self.assertEqual((issue.code, issue.detail["role"]), ("V109", role))
+        for before, after, reason in queries.DENIED.values():
+            _, issue = editor.diagnose(source, text=original.replace(before, after))
+            self.assertEqual(issue.code, "V201")
+            self.assertIn(reason, issue.message)
 
     def test_batch_edits(self):
         source = units.FIRST.source
