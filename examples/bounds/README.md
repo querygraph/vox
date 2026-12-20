@@ -52,6 +52,28 @@ round-trip theorem includes both endpoints. Remove the marker
 or weaken the guard in `advance` to `i <= max_int`. The native
 compiler can still build the code, but a fresh proof fails.
 
+## Follow an index twice
+
+[The second module](arrays.ml) can be checked independently.
+
+```sh
+vox prove arrays.ml --out checked-arrays
+vox verify --module arrays.ml checked-arrays
+```
+
+`lookup` returns −1 on a miss. In `follow`, a value from the table
+becomes the next index. The guard has to work a second time even
+when the first read succeeded. In `same_tag` the two reads happen
+*before* the comparison that can establish equality of the indices.
+They must agree on equal indices because the array is immutable.
+Equal indices into different arrays have no such guarantee.
+
+Read `safe_with_sentinel` in `checked-arrays/Code.antt`. One extra
+premise says that even the maximum array length plus one fits.
+Vox checks that relation against the reported target. A machine
+where the maximum array length equals `max_int` would fail this
+check. The other four proofs do not require that extra premise.
+
 ## Reproduce an overflow
 
 From any directory with the development `vox` on your path, use an

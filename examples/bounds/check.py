@@ -59,6 +59,20 @@ def cursor(project):
     project.reject("cursor", "budget", "V402", "--cases", "1")
 
 
+def arrays(project):
+    result = project.vox("prove", "arrays.ml", "--out", "arrays", "-j", project.jobs)
+    claims = {"Code.safe_lookup", "Code.safe_follow", "Code.check_same_slot",
+              "Code.check_same_tag", "Code.safe_with_sentinel"}
+    extra = '("std.Int.suc_ℤ" cap₀) hi₀'
+    if (result["kernels"] != ["new", "proved"] or result["axioms"]
+            or set(result["claims"]) != claims
+            or extra not in result["statements"]["Code.safe_with_sentinel"]
+            or extra in result["statements"]["Code.safe_lookup"]
+            or result != project.vox("verify", "--module", "arrays.ml", "arrays")):
+        raise ValueError("invalid array proofs or target hypotheses")
+    print("Checked nested reads, equal cells and the target array limit.", flush=True)
+
+
 def failures(project):
     # Deliberately check the natively observed value, even when wrapping
     # is hidden by a later step and the final equality succeeds.
@@ -94,7 +108,12 @@ def failures(project):
         if name == "wrong-array" and [a["length"] for a in data["inputs"][:2]] != [1, 0]:
             raise ValueError("failed to separate the guard and read")
         print(name, "replayed", actual, flush=True)
-    project.write("bad.ml", "let f a = Iarray.length a < max_int [@@vox.check]\n")
+    project.write("bad.ml", """let f a i =
+  if Iarray.length a - 1 = 1 && 0 <= i && i < Iarray.length a then
+    not (Iarray.get a 0 && Iarray.get a 1) || Iarray.get a i
+  else true
+[@@vox.check]
+""")
     error = project.reject("bad", "open", "V302")
     if "inputs" in error:
         raise ValueError("an open symbolic goal has no native witness here")
@@ -106,4 +125,5 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vox-bounds-") as tmp:
         project = Project(Path(tmp), sys.argv[1])
         cursor(project)
+        arrays(project)
         failures(project)

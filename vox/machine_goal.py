@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 
 from lower import indexed, parameters
+import machine_limits
 from machine_order import Term, Order, Fact
 from machine_types import LO, HI, CAP, ZERO, INT, array, claim, render
 
@@ -23,7 +24,9 @@ def bounds(lo, x, hi, premise):
 
 
 class Goal:
-    def __init__(self, d):
+    def __init__(self, d, target):
+        self.anchors = {LO: target["minimum"], HI: target["maximum"], ZERO: 0}
+        self.required = {}
         self.name = claim(d).removeprefix("Code.")
         self.types = [f"{{{a} : Type 0}}" for a in parameters(d)]
         self.binders, self.arguments, self.facts, self.inputs = [], [], [], []
@@ -32,6 +35,7 @@ class Goal:
         self.less(LOW, ORIGIN.shift(-1))
         self.less(ORIGIN.shift(1), HIGH)
         if any(map(array, d["inputs"])):
+            self.anchors[CAP] = target["arrayLimit"]
             self.parameter(CAP, "ℤ")
             self.less(ORIGIN, LIMIT)
             self.less(LIMIT, HIGH)
@@ -48,7 +52,7 @@ class Goal:
         elif d["output"] == INT:
             post = f"(Machine.Fits {LO} {HI})"
         fn = " ".join([d["name"], LO, HI, *self.arguments, post])
-        self.statement = " →\n  ".join([*self.types, fn])
+        self.result = fn
         # Compare the conclusion printed by the core checker, including
         # all implicit arguments and the result predicate.
         if d["check"]:
@@ -91,7 +95,26 @@ class Goal:
             return Buffer(x, cells)
         return x
 
+    def refine(self, order, missing=None):
+        relation = machine_limits.refine(order, self.anchors, missing)
+        if not relation:
+            return order
+        a, b = relation
+        # Independently validate the proposed hypothesis. Only the
+        # captured limits and zero can acquire extra assumptions.
+        if self.anchors[a.base] + a.offset > self.anchors[b.base] + b.offset:
+            raise ValueError("unjustified machine limit hypothesis")
+        if relation not in self.required:
+            proof = self.premise(f"Machine.Le {a} {b}")
+            self.required[relation] = Fact(a, b, proof)
+        return order.extend(self.required[relation])
+
+    def prove(self, order, a, b):
+        proof = order.prove(a, b)
+        return proof or self.refine(order, (a, b)).prove(a, b)
+
     def theorem(self, proof):
+        statement = " →\n  ".join([*self.types, self.result])
         lhs = " ".join([self.name, *self.binders])
-        text = f"pub {self.name} : {self.statement}\n{lhs} =\n  {proof.lstrip()}"
+        text = f"pub {self.name} : {statement}\n{lhs} =\n  {proof.lstrip()}"
         return "\n".join(line.rstrip() for line in text.splitlines())

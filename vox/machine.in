@@ -1,6 +1,7 @@
+from std.HLevel use Σ_prop, Σ_prop_path
 from std.Bool use Bool, true, false, cond, false≢true
 from std.Int use ℤ, pos, negsuc, suc_ℤ, pred_ℤ, ◌+ℤ◌, ◌-ℤ◌, +ℤ_assoc, +ℤ_comm,
-  pos-+ℤ-pos, suc_ℤ-+ℤ, pred_ℤ-+ℤ, +ℤ-neg_ℤ_cancel, suc-pred, pred-suc, +ℤ_idl
+  ℤ_set, -ℤ-+ℤ_cancel, pos-+ℤ-pos, suc_ℤ-+ℤ, pred_ℤ-+ℤ, +ℤ-neg_ℤ_cancel, suc-pred, pred-suc, +ℤ_idl
 from std.Nat use ℕ, zero, suc, ◌+◌, suc-ne-zero
 from std.Path use ◌≡◌, refl, ap, sym, ◌∙◌
 
@@ -113,3 +114,44 @@ split false p q = q refl
 
 pub conflict : {A : Type 0} {b : Bool} → b ≡ false → b ≡ true → A
 conflict p q = absurd (false≢true (sym p ∙ q))
+
+-- A comparison covers all signed inputs, including opposite signs.
+distance : {A : Type 0} → (x y d : ℤ) → d +ℤ x ≡ y →
+  (Le x y → A) → (Le (suc_ℤ y) x → A) → A
+distance x y (pos n) eq le gt = le (n, +ℤ_comm x (pos n) ∙ eq)
+distance x y (negsuc n) eq le gt =
+  gt (n, suc_ℤ-+ℤ y (pos n) ∙
+    ap (λ z. z +ℤ pos (suc n)) (sym eq ∙ +ℤ_comm (negsuc n) x) ∙
+    -ℤ-+ℤ_cancel x (pos (suc n)))
+
+pub total : {A : Type 0} → (x y : ℤ) → (Le x y → A) → (Le (suc_ℤ y) x → A) → A
+total x y = distance x y (y -ℤ x) (-ℤ-+ℤ_cancel y x)
+
+pub antisymmetric : {x y : ℤ} → Le x y → Le y x → x ≡ y
+antisymmetric (zero, p) q = p
+antisymmetric {x} (suc i, p) q =
+  impossible {x = x} (before (i, suc_ℤ-+ℤ x (pos i) ∙ p) q)
+
+leProp : (x y : ℤ) → IsProp (Le x y)
+unfolding magnitude
+leProp x y (i, p) (j, q) = Σ_prop_path (λ n. ℤ_set (x +ℤ pos n) y)
+  (ap magnitude (cancel (pos i) (pos j) x
+    (+ℤ_comm (pos i) x ∙ p ∙ sym q ∙ +ℤ_comm x (pos j))))
+
+indexProp : (n i : ℤ) → IsProp (Index n i)
+indexProp n i = Σ_prop (leProp (pos zero) i) (λ _. leProp (suc_ℤ i) n)
+
+pub sameCell : {A : Type 0} → (a : Buffer A) (i j : ℤ) (p : Index a.0 i) (q : Index a.0 j) →
+  Le i j → Le j i → a.1 i p ≡ a.1 j q
+sameCell a i j p q u v =
+  ap (λ x. a.1 x.0 x.1)
+    (Σ_prop_path (indexProp a.0) {u = (i, p)} {v = (j, q)} (antisymmetric u v))
+
+pub via : {x y : ℤ} → x ≡ y → Le x y
+via p = (zero, p)
+
+pub reverse : {x y : ℤ} → x ≡ y → Le y x
+reverse p = (zero, sym p)
+
+pub transportBit : {a b c : Bool} → a ≡ b → a ≡ c → b ≡ c
+transportBit eq bit = sym eq ∙ bit

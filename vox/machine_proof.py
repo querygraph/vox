@@ -4,24 +4,13 @@ Interpret the same expression constructors as Machine. A continuation
 takes the symbolic value and the branch assumptions. Every returned
 string must elaborate against the generated program in both kernels.
 """
-from dataclasses import dataclass
-
 from diagnostics import Issue
 from lower import indexed
 from machine_example import counterexample
-from machine_goal import Goal, LOW, HIGH, ORIGIN, bounds
-from machine_order import Term, Fact, Order
+from machine_goal import Goal, LOW, HIGH, ORIGIN
+from machine_order import Fact
+from machine_path import Branch
 from machine_types import INT
-
-
-@dataclass(frozen=True)
-class Branch:
-    order: Order
-    bits: dict
-    cells: tuple = ()
-
-    def extend(self, *facts):
-        return Branch(self.order.extend(*facts), self.bits, self.cells)
 
 
 def bind(pattern, value, env):
@@ -50,7 +39,7 @@ class Solver:
 
     def theorem(self, name):
         self.fn, _ = self.module.functions[name]
-        self.goal = Goal(self.fn)
+        self.goal = Goal(self.fn, self.module.target)
         path = Branch(self.goal.order, {})
         proof = self.call(name, self.goal.inputs, path, self.result)
         return self.goal.theorem(proof)
@@ -80,7 +69,7 @@ class Solver:
     def interval(self, e, path, lo, x, hi, reason):
         proofs = []
         for a, b in [(lo, x), (x, hi)]:
-            proof = path.order.prove(a, b)
+            proof = self.goal.prove(path.order, a, b)
             if not proof:
                 self.fail(e, path, reason, (a, b))
             proofs.append(proof)
@@ -93,9 +82,12 @@ class Solver:
         if self.fn["check"]:
             if value is True:
                 return self.leaf("refl")
-            bit = path.bits.get(value)
+            bit = path.bit(value)
             if bit and bit[0]:
                 return self.leaf(bit[1])
+            contrary = self.goal.refine(path.order).contradiction()
+            if contrary:
+                return self.leaf(contrary)
             self.fail(self.fn["body"], path, "a true result on this path")
         if self.fn["output"] == INT:
             return self.leaf(self.fits(self.fn["body"], path, value))
@@ -104,7 +96,7 @@ class Solver:
     def assume(self, path, inequalities, value, k):
         facts = [Fact(a, b, self.fresh()) for a, b in inequalities]
         path = path.extend(*facts)
-        contrary = path.order.contradiction()
+        contrary = path.contradiction()
         proof = self.leaf(contrary) if contrary else k(value, path)
         for fact in reversed(facts):
             proof = lam(fact.proof, proof)
@@ -116,12 +108,12 @@ class Solver:
 
         def branch(bit, k):
             p = self.fresh()
-            known = path.bits.get(value)
+            known = path.bit(value)
             if known and known[0] != bit:
                 args = (known[1], p) if bit else (p, known[1])
                 proof = self.leaf(f"(Machine.conflict {args[0]} {args[1]})")
             else:
-                proof = k(Branch(path.order, {**path.bits, value: (bit, p)}, path.cells))
+                proof = k(path.record(value, bit, p))
             return lam(p, proof)
 
         return f"(Machine.split {value} {branch(True, yes)} {branch(False, no)})"
@@ -164,17 +156,13 @@ class Solver:
             return k(args[0].length, path)
         if op == "read":
             a, i = args
-            positive = path.order.prove(ORIGIN, i)
-            inside = path.order.prove(i.shift(1), a.length)
+            positive = self.goal.prove(path.order, ORIGIN, i)
+            inside = self.goal.prove(path.order, i.shift(1), a.length)
             if not positive or not inside:
                 missing = (i.shift(1), a.length) if positive else (ORIGIN, i)
                 self.fail(e.source, path, "0 <= index < Iarray.length", missing)
             p = self.fresh()
-            cell = f"({a.name}.1 {i} {p})"
-            if a.cells:
-                cell = Term(cell)
-                path = path.extend(*bounds(LOW, cell, HIGH, f"({a.cells} {i} {p})"))
-            path = Branch(path.order, path.bits, (*path.cells, (a, i, cell)))
+            cell, path = path.read(a, i, p)
             return pair(pair(positive, inside), lam(p, k(cell, path)))
         if op in ("inc", "dec"):
             x = args[0].shift(1 if op == "inc" else -1)

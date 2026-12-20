@@ -60,7 +60,7 @@ def inputs(target, goal, path, missing):
     buffers = [x for x in goal.inputs if isinstance(x, Buffer)]
     integers = [x for x in goal.inputs if isinstance(x, Term)]
     variables = [a.length.base for a in buffers] + [x.base for x in integers]
-    variables.extend(x.base for _, _, x in path.cells if isinstance(x, Term))
+    variables.extend(c.value.base for c in path.cells if isinstance(c.value, Term))
     values = valuation(target, path.order, missing, variables)
     if not values:
         return None
@@ -68,11 +68,11 @@ def inputs(target, goal, path, missing):
     def scalar(x):
         if isinstance(x, Term):
             return values[x.base] + x.offset
-        return path.bits.get(x, (False, None))[0]
+        return (path.bit(x) or (False, None))[0]
 
     contents = {a.name: {} for a in buffers}
-    for a, i, x in path.cells:
-        index = scalar(i)
+    for cell in path.cells:
+        a, x, index = cell.array, cell.value, scalar(cell.index)
         if not 0 <= index < scalar(a.length):
             return None
         if contents[a.name].setdefault(index, scalar(x)) != scalar(x):

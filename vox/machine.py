@@ -91,7 +91,7 @@ class Module:
             end = user_program.conclusion(statements[name])
             if name in self.automatic:
                 d, _ = self.functions[function]
-                if end != Goal(d).expected:
+                if end != Goal(d, self.target).expected:
                     raise ValueError(f"incorrect checked predicate for {function}")
             elif not end.startswith(f'"vox.Code.{function}" '):
                 raise ValueError(f"{name} must conclude a postcondition on the compiled {function}")

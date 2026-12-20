@@ -116,18 +116,92 @@ let cell a i =
                 self.machine("let f " + program).prove(None, derive.Budget(100))
             self.assertEqual(error.exception.detail["inputs"], expected)
 
-    def test_unwitnessed_goal(self):
-        # The general statement allows cap = hi. The captured target
-        # used here precludes that case. Never report a native failure.
+    def test_same_index(self):
+        source = """let stable a =
+  Iarray.length a = 0 || Iarray.get a 0 = (Iarray.get a 0 : int)
+[@@vox.check]
+
+let congruent (a : int iarray) i j =
+  if i >= 0 && i < Iarray.length a && j >= 0 && j < Iarray.length a then
+    let first = Iarray.get a i in
+    let second = Iarray.get a j in
+    i <> j || first = second
+  else true
+[@@vox.check]
+
+let tags (a : bool iarray) i j =
+  if i >= 0 && i < Iarray.length a && j >= 0 && j < Iarray.length a then
+    let first = Iarray.get a i in
+    let second = Iarray.get a j in
+    i <> j || first = second
+  else true
+[@@vox.check]
+
+let later (a : bool iarray) i j =
+  if i >= 0 && i < Iarray.length a && j >= 0 && j < Iarray.length a then
+    let first = Iarray.get a i in
+    let second = Iarray.get a j in
+    first = second || i <> j
+  else true
+[@@vox.check]
+
+let nest (a : int iarray) i =
+  if i >= 0 && i < Iarray.length a then
+    let j = Iarray.get a i in
+    if j >= 0 && j < Iarray.length a then
+      let k = Iarray.get a i in
+      Iarray.get a j = Iarray.get a k
+    else true
+  else true
+[@@vox.check]"""
+        module = self.machine(source)
+        terms = module.prove(None, derive.Budget(500))["Code.antt"]
+        for proof in (b"sameCell", b"transportBit", b"conflict"):
+            self.assertIn(b"Machine." + proof, terms)
+        # Distinct buffers with the same index may hold different data.
         with self.assertRaises(diagnostics.Issue) as error:
-            self.machine("let f a = Iarray.length a < max_int [@@vox.check]").prove(None, derive.Budget(20))
+            self.machine("""let f a b =
+  Iarray.length a = 0 || Iarray.length b = 0 ||
+  Iarray.get a 0 = (Iarray.get b 0 : bool) [@@vox.check]""").prove(None, derive.Budget(100))
+        self.assertEqual(error.exception.code, "V110")
+        a, b = error.exception.detail["inputs"]
+        self.assertNotEqual(a["cells"], b["cells"])
+
+    def test_limit_facts(self):
+        source = """let before_max a = Iarray.length a < max_int [@@vox.check]
+let one_more a = Iarray.length a + 1
+let two_more a = Iarray.length a + 1 + 1
+let below_zero a = Iarray.length a - 1 - 1 - 1
+let pos i = if i < 0 then 0 else 1 + 1 + 1
+let end_is_safe a = two_more a > Iarray.length a [@@vox.check]"""
+        m = self.machine(source)
+        code = m.prove(None, derive.Budget(100))["Code.antt"].decode()
+        self.assertIn("Machine.Le (suc_ℤ cap₀) hi₀", code)
+        # A hypothetical target can have no headroom. Inspect a
+        # sparse witness without allocating the array.
+        target = dict(intBits=31, arrayLimit=2**30 - 1)
+        ds = self.inspect("let f a = Iarray.length a + 1")
+        with self.assertRaises(diagnostics.Issue) as error:
+            machine.Module(self.file.name, target, ds).prove(None, derive.Budget(20))
+        self.assertEqual(error.exception.code, "V110")
+        self.assertEqual(error.exception.detail["inputs"][0]["length"], 2**30 - 1)
+
+    def test_unwitnessed_goal(self):
+        # Both cells are true on the disputed path. The solver
+        # does not yet split an unknown index into {0,1}.
+        with self.assertRaises(diagnostics.Issue) as error:
+            self.machine("""let f a i =
+  if Iarray.length a - 1 = 1 && 0 <= i && i < Iarray.length a then
+    not (Iarray.get a 0 && Iarray.get a 1) || Iarray.get a i
+  else true
+[@@vox.check]""").prove(None, derive.Budget(100))
         self.assertEqual(error.exception.code, "V302")
         self.assertNotIn("inputs", error.exception.detail)
 
     def test_machine_audit(self):
         m = self.machine("let move i = if i > min_int then i - 1 else i")
         check = "Code.safe_move"
-        good = machine.Goal(m.functions["move"][0]).expected
+        good = machine.Goal(m.functions["move"][0], m.target).expected
         m.audit(m.automatic, {check:good})
         for bad in (good.replace("Fits", "Le"), good.replace("move", "moved"), good + " → T"):
             with self.assertRaisesRegex(ValueError, "predicate"):

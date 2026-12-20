@@ -14,6 +14,8 @@ written by hand. Both AnTT kernels check every executed step
 and a guarded immutable lookup. Eight [witnesses](examples/bounds/#reproduce-an-overflow)
 replay against native code. [The editor](vox/README.md#editor)
 now reports the same witness for an unsaved implementation.
+[Five further proofs](examples/bounds/arrays.ml) cover repeated
+and nested reads and target-specific room for an extra element.
 Next teach the new path and
 measure its checking and execution costs on both hosts.
 

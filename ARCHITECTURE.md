@@ -451,6 +451,23 @@ from the captured inputs on offline verification. A
 actual capture, wrapping sites, statements and checksums as well
 as the handwritten input, if any.
 
+The [branch](vox/machine_path.py) remembers immutable reads.
+Prove index equality by antisymmetry and transport the read across
+that equality. In AnTT the proof of validity is part of the argument
+to the buffer. `indexProp` proves any two such witnesses equal.
+Revisit reads when a later comparison establishes equality, including
+when one read is itself an index. Distinct buffers stay independent.
+A discrepancy between two Boolean observations of the same slot
+closes a branch only with the two conflicting proofs.
+
+When a general statement would be too strong, [derive a sufficient
+relation](vox/machine_limits.py) among zero, the two signed limits
+and the maximum array length. Independently evaluate it on the
+captured target, then make it an explicit premise of the theorem.
+For example, `Iarray.length a + 1` needs `suc_ℤ cap₀ ≤ hi₀`.
+Never add a premise about a particular program argument to make
+an open safety obligation disappear.
+
 ### A counterexample is a separate result
 
 An unproved order goal gives a candidate branch and the negated

@@ -2,28 +2,31 @@
 
 ## Resume · 2026-12-20 · V11 · Integers and array bounds
 
-V11 four checks complete. On 0396edc full-linux11c.log passed
-the full check and verify with a440c5bd, the vault, bounds
-and first clients. An older program test then failed because
-the missing-law diagnosis masked a shadowed primitive. Fixed
-at source in module_project.py. reader11f.log exercises this
-as a separate test. Linux 65401 in /home/vox/vox-v9.LxigRXIu
-runs the editor test and both V9 and V10 installed clients
-from the edited source (linux11d.log). See that result before
-starting another Linux run.
+V11 four checks passed. No active builds. reader11g.log
+and installed11e.log passed on macOS with 22 groups, both
+kernels, eight cursor claims, five array claims, 65,536 native
+cases per domain count and eight native counterexamples.
+Linux rerun linux11d.log passed the editor, V9 and V10 clients
+on 4b802ca after a diagnostic regression in full-linux11c.log.
+That earlier Linux run passed check, verify (a440c5bd), vault,
+bounds and first. Recheck all paths on current main before
+marking the final gate. Logs under _build/verified_oxcaml/dev-v8.
 
-On Mac, editorPair11d.log and editors11d/trials.json have
-twenty interleaved pairs. editor11e.log and lsp11b.log passed
-open, edit, signature, close and cursor checks. The earlier
-editor11d.log omitted the final clearing notification in the
-test expectation. No failure outstanding on Mac. All logs
-under _build/verified_oxcaml/dev-v8.
+Next allow a companion to discharge an open machine obligation
+against exactly the generated type. Then finish the V11 Guide,
+measurements and full checks. Only use vox-ox9-0nxaq3pg with
+the ID in linux-vox-id. Leave LeanOx and rattle-build unchanged.
 
-Next connect sem11b/log to repeated reads in a single module.
-The prototype checks totality and uniqueness of a read with
-both AnTT kernels. Then finish the V11 Guide, measurements
-and full checks. Only use vox-ox9-0nxaq3pg with the ID in
-linux-vox-id. Leave LeanOx and rattle-build unchanged.
+## Checkpoint · 2026-12-20 · V11 · Equal indices and target limits
+
+Prove that a buffer returns the same element when valid indices
+are equal. Reconcile repeated and nested reads even when the
+equality appears later in the program. Use an extra, visible
+relation between signed limits only when it holds on the captured
+target. The installed test checks all five claims in arrays.ml
+and rejects an open goal without inventing a witness. A simulated
+31-bit target with no headroom fails the sentinel increment.
+Linux reran the V9 and V10 clients through the previous checkpoint.
 
 ## Checkpoint · 2026-12-20 · V11 · Check the open module
 
