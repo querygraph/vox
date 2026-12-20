@@ -36,8 +36,10 @@ def companions(module):
 def holes(modules, names, jobs):
     checkout, command, frontend, _ = replay.antt_tools()
     payload, _ = replay.bundle(checkout, {"src/" + k: v for k, v in modules.items()})
+    # AnTT writes all goals to stdout. Docker forwards stderr
+    # separately and may deliver progress between lines of a goal.
     run = subprocess.run([*command, "sh", "-c", GOALS, "vox", frontend, str(jobs)],
-                         input=payload, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                         input=payload, capture_output=True)
     if run.returncode != 1:
         return
     text = run.stdout.decode(errors="replace")

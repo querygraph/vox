@@ -501,7 +501,9 @@ continues checking for concrete failures even with a companion.
 After the normal proof check rejects an unfinished term, an
 [isolated diagnostic run](vox/module_feedback.py) prints the
 local context of each hole at the original file and byte column.
-Its output has no role in admission or verification.
+Read the goal from standard output alone. A transport can interleave
+progress on standard error between the heading and local bindings.
+The diagnostic output has no role in admission or verification.
 
 ### A counterexample is a separate result
 

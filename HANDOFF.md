@@ -2,22 +2,31 @@
 
 ## Resume · 2026-12-20 · V11 · Integers and array bounds
 
-Mac full check, verify, vault and diagnostics passed on eef198f.
-main11f.log records evidence 03f670db, 163 application claims
-without axioms plus three Lean scheduler cross-checks. Vault
-matched 1,412 replies and 1,019 batch slots. reader11h.log
-passed 24 groups and installed11f.log passed three independent
-machine projects. Standalone sa11f.log
-passed on 93557998 with 101 AnTT claims and no Lean. Logs under _build/verified_oxcaml/dev-v8.
+The full 93b901b source check and vault passed on Mac and Linux,
+with 163 AnTT claims and three scheduler cross-checks (03f670db,
+527ad905). sa11f.log passed 101 library claims with AnTT alone.
+25 of 25 example files match both HTML readers and the EPUB,
+and PDF pages 12–13 and 27–32 look good in guide-93b901b1.
+All logs are in _build/verified_oxcaml/dev-v8.
 
-The Guide now starts with the two-line counter.
-counter11a.log linked and ran the exact introductory program.
-moves11.log checked movement and rejected stationary at zero.
-groups11a.log tested both widths on 1/2/4/8 with objects equal
-to direct compilation. No active runs. Next render the Guide,
-install and run all clients on both hosts, and time each host separately. Use
-only vox-ox9-0nxaq3pg with the ID in linux-vox-id. Leave LeanOx
-and rattle-build alone.
+Mac allInst11g.log passed TypeSec and then lost part of the
+AnTT context on a deliberate hole. Reproduced in merge11f.log
+and fixed by separating diagnostic streams. independent11h.log
+passed 16 of 16. holes11h.log passed the Unicode regression.
+Mac allInst11h.log (47994) now runs the installed package with
+the fix. Linux full-linux11g.log (90471) continues on 93b901b
+in /home/vox/vox-v8.ljCNKdQi. Complete the fixed source checks
+and measurements on each host, then close V11. Keep builds on
+the Mac and vox-ox9-0nxaq3pg, leave LeanOx and rattle-build alone.
+
+## Checkpoint · 2026-12-20 · V11 · Keep the full context of each hole
+
+Two of sixteen Docker runs delivered module totals between
+the name of a hole and its local binders. AnTT reports the
+two on different streams. Parse standard output alone for
+goals and keep the totals separate. All sixteen new runs
+returned the full 1,925-character goal. Test two holes with
+Unicode in scope and compare the byte locations.
 
 ## Checkpoint · 2026-12-20 · V11 · Start the book with one file
 

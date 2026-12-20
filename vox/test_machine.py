@@ -1,10 +1,13 @@
 """Exercise machine contracts over typed native input."""
+import subprocess
 import unittest
+from unittest.mock import patch
 
 import derive
 import diagnostics
 import machine
 import module_project
+import module_feedback
 from test_programs import Capture
 
 
@@ -198,6 +201,32 @@ let end_is_safe a = two_more a > Iarray.length a [@@vox.check]"""
 [@@vox.check]""").prove(None, derive.Budget(100))
         self.assertEqual(error.exception.code, "V302")
         self.assertNotIn("inputs", error.exception.detail)
+
+    def test_hole_locations(self):
+        # The compiler emits byte columns and AnTT counts characters.
+        # Its progress reports on stderr can arrive inside a goal if
+        # a transport combines the two streams.
+        source = "mod Code\nproof_f α = ?\nproof_g β = ?\n"
+        output = ("src/Lib.antt:2:13: goal ? in `proof_f`\n"
+                  "    α : Bool\n  ⊢ true ≡ true\n"
+                  "src/Lib.antt:3:13: goal ? in `proof_g`\n"
+                  "    β : Bool\n  ⊢ false ≡ false\n")
+        totals = "src/Lib.antt: 2 with holes (2 holes)\n"
+
+        def run(*args, **kwargs):
+            self.assertTrue(kwargs.get("capture_output"))
+            return subprocess.CompletedProcess(args, 1, output.encode(), totals.encode())
+
+        with patch("replay.antt_tools", return_value=(None, [], "antt", None)), \
+             patch("replay.bundle", return_value=(b"", None)), \
+             patch("subprocess.run", side_effect=run):
+            issues = list(module_feedback.holes({"Lib.antt": source.encode()},
+                                                {"Lib.antt": ("demo.antt", 1)}, 1))
+        self.assertEqual([i.span[0] for i in issues], [[1, 13], [2, 13]])
+        self.assertIn("⊢ true ≡ true", issues[0].detail["goal"])
+        self.assertIn("⊢ false ≡ false", issues[1].detail["goal"])
+        self.assertNotIn("proof_g", issues[0].detail["goal"])
+        self.assertNotIn("holes", issues[1].detail["goal"])
 
     def test_manual_proof(self):
         report = dict(intBits=63, arrayLimit=100, declarations=self.inspect(

@@ -111,7 +111,7 @@ def choice(project):
     line, column = hole["span"][0]
     if (hole["path"] != "choice.antt" or "⊢" not in hole["goal"]
             or goal["template"].encode().splitlines()[line - 1][column:] != b"?"):
-        raise ValueError("expected AnTT's goal at the actual hole")
+        raise ValueError(f"expected AnTT's goal at the actual hole, got {hole}")
     project.write("choice.antt", """proof_covered : Code.Goal_covered → Code.Goal_covered
 proof_covered assumed = assumed
 """)
