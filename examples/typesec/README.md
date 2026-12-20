@@ -130,9 +130,9 @@ make vox-vault
 ```
 
 The [test driver](vault/check.py) verifies the complete local manifest,
-checks the archived traversal against its native object and links the
+checks every object in the native archive and links the
 captured policy, decision and list reader to the [vault
-adapter](vault/vault_adapter.ml). Only the adapter and tests are compiled
+adapter](vault/vault_adapter.ml). Only the client examples and tests are compiled
 at this step. Every test uses local fixtures. The ordinary TypeSec
 vault and the new reader must agree on 1,412 replies, store calls and
 audit histories, including invalid authority, failed store access, empty
@@ -140,12 +140,38 @@ results, redactions and repeated occurrences. A separate test fixes
 validity and advances the retention clock through a record's expiration.
 
 This adapter uses the public `Vault.create_with_content_search` hook.
-The store still filters and sorts the entire query. Early selection
+The default store still filters and sorts the entire query. Early selection
 avoids converting every result to policy facts. The proof covers
 the checked reader. Authorization, physical storage, timestamps, the
 conversion of records to facts and audit delivery remain trusted.
 Use the [benchmarks](../../VOX_BENCHMARKS.md) when deciding whether it
 pays to prepare an ordered view for reuse.
+
+### One revision for lookup and ranking
+
+Use the optional [ranked store](vault/ranked_store.ml) at the same
+trusted boundary. Here `engine` is your normal TypeSec policy engine.
+
+```ocaml
+let store = Ranked_store.create ()
+let vault = Vault_adapter.create store |> Typesec_memory.Vault.with_policy engine
+```
+
+Each query captures one immutable pair of tables. The ID table
+supports lookup. The ranking orders observations by time and breaks
+ties by descending ID. A replacement removes the old rank when the
+time changes. Each update publishes both tables with one
+`Aurox.Snapshot.publish`. Two simultaneous writers can conflict. The
+loser retries only the pure map edit. The default `Store.make` batch
+is sequential. An error leaves the successful prefix in place.
+
+`make vox-vault` also [compares the store](vault/test_store.ml) to
+`Store.in_memory` on 1,033 edits and 2,056 rankings. One test
+overwrites a record after the query and before the vault returns.
+The first reader gets its original content. A later reader sees the
+replacement under the same ID. The native tests check the ranking
+and integration. AnTT covers publication and selection under the
+[documented assumptions](../../aurox/snapshot.mli).
 
 ## Replay the proof
 

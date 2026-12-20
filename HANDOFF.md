@@ -2,16 +2,41 @@
 
 ## Resume · 2026-12-19 · V8 · Verified first matches
 
-Ranked.search and its full local evidence are checked. No uncommitted
-experiments or active jobs at this checkpoint. The private Vox lab
-is up and available. Keep using the preserved AnTT binaries there.
-See the checkpoint below for logs, evidence and the tested scope.
-Rerun with vox check -j 8, vox verify and make vox-vault in a switch
-with typesec.memory 1.1.0.
+V8 has its first three acceptance steps. Checkout evidence c0dc6536
+passed 146 AnTT and three Lean comparisons. Package evidence feda8656
+passed all 93 library claims with AnTT alone. The logs in
+_build/verified_oxcaml/dev-v8 are check5.log, sa2.log and
+focus-snap.log. The focused snapshot replay passed 26 claims. The
+TypeSec 1.1.0 client uses an isolated prefix. The sole lab is
+vox-ox9-0nxaq3pg, without mounts. No check is running. Next pass
+one acquired view to independent searches through Parallel.init
+and compare them with full filtering on one, two, four and eight
+domains.
 
-Next give concurrent readers one immutable, atomically acquired view.
-Use a fresh identity even for equal data, reject stale publication and
-compare real writes, failed batches, removals and retained versions.
+## Checkpoint · 2026-12-19 · V8 · One immutable revision
+
+Snapshot.acquire selects a fresh identity at a single outer load.
+A conditional publication accepts exactly the current token. The
+typed reader checks the aliases, both loads, abstract signature and
+publication. Two compiled edits produce V107 and both kernels reject
+their equations. The 134 earlier declarations remain identical.
+Twelve new ones include preservation by an arbitrary finite history,
+permanent rejection of old writers and first matches on a held list.
+
+snapnat2.log passed with one, two, four and eight domains. The last
+run committed 8,192 increments despite contention. The new public
+TypeSec backend passed 1,033 differential changes and 2,056 rankings.
+Replacing a record after query but before release gave the old
+reader the original payload. All 1,412 vault observations still match.
+Physical indexing, projection, authorization and audit are tested
+client obligations. The original store stays the default.
+
+snapnat1 needed portable callbacks, sdev1 an explicit product on
+ite, check4 the Dune wrapper for external optimization. All three
+are resolved. check5 compares every object in the staged native
+archive. The independent package ran Dune's release tests, checked
+93 statements, verified offline and diagnosed a traversal edit.
+No release or published edition changed.
 
 ## Checkpoint · 2026-12-19 · V8 · Deciding before payload access
 

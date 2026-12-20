@@ -91,6 +91,29 @@ the decision reads stable. Use `Ordered.filter_map` when failures
 from later rows must reach the caller. Run `vox explain select` for
 the contract and `vox explain visit_minimal` for its stopping rule.
 
+## Keep an immutable revision
+
+```ocaml
+module S = Aurox.Snapshot
+
+let store = S.create [1; 4; 6]
+let old = S.acquire store
+let changed = S.publish store ~seen:old [1; 6]
+let stale = S.publish store ~seen:old [1; 5]
+let before = S.read old
+let after = S.read (S.acquire store)
+```
+
+Here `changed` is true, `stale` is false, `before` is still
+`[1; 4; 6]` and `after` is `[1; 6]`. A successful replacement always
+gets a fresh identity, even if the value is equal. Keep the entire
+value immutable. To retry after a conflict, acquire a new view and
+compute the update again. Keep side effects out of the retry.
+A retained view keeps its data alive. Release old views when done.
+
+Run `vox explain Snapshot.publish` for the atomicity assumptions
+and `vox explain snapshot_select` for what the list reader observes.
+
 ## The histogram contract
 
 [Histogram.Make](histogram.ml) takes one argument satisfying

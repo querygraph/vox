@@ -1,6 +1,6 @@
 (library
  (public_name aurox)
- (modules parallel scheduler histogram ordered first)
+ (modules parallel scheduler histogram ordered first snapshot)
  (ocamlopt_flags (:standard -O3)))
 
 (executable
@@ -26,6 +26,11 @@
 (test
  (name first_test)
  (modules first_test)
+ (libraries aurox))
+
+(test
+ (name snapshot_test)
+ (modules snapshot_test)
  (libraries aurox))
 
 (install

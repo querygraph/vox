@@ -42,3 +42,15 @@ let record ?(where = space) ?(edit = Fun.id) label text =
   Option.get (Result.get_ok (store.get id))
 
 let ids hits = List.map (fun (r : Recall.recalled) -> r.id) hits
+
+(* Use the public persistence format to place real records in a chosen
+   order, including multiple observations at the same instant. *)
+let observed ~id ~time row =
+  let replace = function
+    | "id", _ -> "id", Json.String id
+    | "observed_at", _ -> "observed_at", Json.String (Time.to_string time)
+    | field -> field in
+  match Record.stored_to_json row with
+  | Json.Object fields ->
+      Result.get_ok (Record.stored_of_json (Json.Object (List.map replace fields)))
+  | _ -> failwith "expected a stored object"

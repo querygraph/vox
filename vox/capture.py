@@ -114,7 +114,11 @@ def capture(root, *, slots=False, pool=False, reader=False, library=False, recal
         files.extend(artifacts)
     files.extend([TOOLS / "probe.exe", TOOLS / "inspect.exe"])
     if library:
-        files.extend([Path("aurox/aurox.a"), Path("aurox/.aurox.objs/byte/aurox.cmi")])
+        # External native clients need Dune's wrapper as well as the
+        # individual units. Keep its object for the archive comparison.
+        wrapper = Path("aurox/.aurox.objs/native/aurox")
+        files.extend([Path("aurox/aurox.a"), Path("aurox/.aurox.objs/byte/aurox.cmi"),
+                      wrapper.with_suffix(".cmx"), wrapper.with_suffix(".o")])
     # Keep the project CMIs so that an editor can retype one changed
     # buffer against exactly this build, without rebuilding the library.
     for folder in CMI_FOLDERS:
@@ -238,6 +242,8 @@ def main():
             api_tests = mutations.public_api(root)
             app_tests = mutations.histogram(root, data)
             ordered_tests = mutations.ordered(root, data)
+            import snapshot as publication
+            snapshot_tests = publication.rejections(root, data["aurox"])
             import first_checks
             first_tests = first_checks.rejections(root, data["aurox"]["first"])
         if args.recall:
@@ -276,6 +282,7 @@ def main():
             data["tests"]["histogram"] = app_tests
             data["tests"]["ordered"] = ordered_tests
             data["tests"]["first"] = first_tests
+            data["tests"]["snapshot"] = snapshot_tests
         if args.recall:
             data["tests"]["recall"] = recall_tests
         data["measurements"] = samples

@@ -1059,7 +1059,7 @@ exception contract is needed.
   TypeSec policy and prove that suppressing a hidden note preserves
   the answer. Keep authority, filtering, expiry and the release of
   content explicit. Compare complete replies to an independent reader.
-- [ ] **Publish one immutable revision.** Identify the instant each
+- [x] **Publish one immutable revision.** Identify the instant each
   read and update takes effect. Prove that a reader holding a view
   cannot mix versions. Exercise stale writers, replacement, removal,
   ties, aborted updates and retained views.
@@ -1123,3 +1123,38 @@ complete replies, calls and audits using the verified native
 objects. This checks the boundary by experiment. The proof begins
 with a truthful projection, an authorized clearance and a fixed
 ranking.
+
+### Which version did the reader see?
+
+A reader acquires a view of A, B, C. The next writer deletes B and
+another writer restores B. A search on the original view still sees
+A, B, C. A writer using that same view must fail, even though the
+current list is equal to the first one.
+
+[`Snapshot.acquire`](aurox/snapshot.mli) fixes the revision at a
+single atomic load. `Snapshot.publish` compares that view with the
+current cell and installs a fresh cell on success, in one atomic
+operation. Keep every object reachable from a published value
+immutable. Use a fresh view to retry a pure edit. A retry must never
+repeat an audit, a payment or any other externally visible action.
+
+The [proof](vox/proofs/Snapshot.antt) assumes that atomic loads and
+conditional writes take effect at a single instant, that published
+initialization is visible and that a live cell keeps its identity.
+It shows that after any finite series of attempts, a retained view
+still yields its original value and the same first matches. Successful
+updates invalidate old writer tokens permanently. The native program
+uses no version counter. Eight competing writers exercise these laws
+on a machine with eight available domains.
+
+```sh
+vox explain Snapshot.publish
+vox explain snapshot_select
+make vox-snapshot JOBS=8
+```
+
+The [optional TypeSec store](examples/typesec/vault/ranked_store.ml)
+publishes an ID map and a time ranking in one value. Its tests cover
+replacement, removal, equal timestamps, a partially applied batch
+and a write between query and payload release. Map ordering, matching,
+the clock and the authorized use of the result stay outside the proof.

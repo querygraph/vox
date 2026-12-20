@@ -9,9 +9,10 @@ from diagnostics import Issue, START, typing
 import examples
 import first
 import ranked
+import snapshot as publication
 import decision
 import model
-from units import PARALLEL, APP_PARALLEL, EDITOR_RULES as RULES, VERIFIED, RECALL, FIRST, RANKED
+from units import PARALLEL, APP_PARALLEL, EDITOR_RULES as RULES, VERIFIED, RECALL, FIRST, RANKED, SNAPSHOT
 import tables
 import workspace
 
@@ -75,6 +76,8 @@ def diagnose(source, *, text=None, example=None, run=False, overlays=None, buffe
         error = tables.counterexample(reports[0]) if unit == VERIFIED else None
         if unit == FIRST:
             error = first.counterexample(reports[0])
+        if unit == SNAPSHOT:
+            error = publication.counterexample(reports[0])
         if unit == RANKED:
             error = ranked.counterexample(reports[0])
         if unit == RECALL:

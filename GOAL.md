@@ -23,9 +23,12 @@ sequential selection as the default for this workload.
 The [traversal](aurox/first.ml), [AnTT proof](vox/proofs/First.antt)
 and [TypeSec specialization](examples/typesec/ranked.ml) now pass.
 The public [vault integration](examples/typesec/vault) compares
-1,412 complete observations. It still pays to filter and sort the
-whole query. Next publish one immutable revision for concurrent
-readers, prove what a read observes, and measure the cost to writers.
+1,412 complete observations. [Snapshot](aurox/snapshot.mli) now
+publishes a single immutable revision. Both kernels checked the
+[retained view proof](vox/proofs/Snapshot.antt). An optional
+[TypeSec store](examples/typesec/vault/ranked_store.ml) matched the
+reference on 1,033 edits and 2,056 rankings. Next run independent
+requests on one acquired view and measure the cost to writers.
 
 **[V7, A policy decision as data](VERIFIED_OXCAML.md#v7--a-policy-decision-as-data) · released.**
 AnTT now interprets the projections and patterns in `Recall.decide`.

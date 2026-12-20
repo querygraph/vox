@@ -20,6 +20,7 @@ import model
 import operands
 import recall
 import ranked
+import snapshot
 import tables
 from capture import OUT
 
@@ -115,6 +116,30 @@ class Evidence(unittest.TestCase):
         events.append(events[-1])
         with self.assertRaises(ValueError):
             first.decode(tree)
+
+    def test_snapshot_protocol(self):
+        snapshot.check_evidence(self.capture)
+        source = replay.render(self.program, "snapshot")
+        contract = replay.CONTRACTS["snapshot"]
+        negatives = dict(replay.negative_programs(contract, source, self.program))
+        for role in snapshot.EXPECTED:
+            mutated = {**self.program, "snapshot": snapshot.RULE.alternate(role)}
+            self.assertEqual(replay.render(mutated, "snapshot"), negatives["snapshot_" + role])
+            mutated["snapshot"][role] = ["newView"]
+            with self.assertRaisesRegex(ValueError, "unknown Snapshot.publish"):
+                replay.render(mutated, "snapshot")
+        for name in self.capture["tests"]["snapshot"]:
+            damaged = deepcopy(self.capture)
+            del damaged["tests"]["snapshot"][name]
+            with self.subTest(missing=name), self.assertRaisesRegex(ValueError, "Snapshot controls"):
+                snapshot.check_evidence(damaged)
+        damaged = deepcopy(self.capture)
+        damaged["aurox"]["viewApi"] = "wrong"
+        with self.assertRaisesRegex(ValueError, "Snapshot interface"):
+            snapshot.check_evidence(damaged)
+        with self.assertRaisesRegex(ValueError, "Snapshot probe"):
+            snapshot.check_evidence({**self.capture, "snapshotProbe": "ok"})
+        self.assertIn("snapshot_no_aba", cli.explain("Snapshot.publish", "aurox", True)["claims"])
 
     def test_ranked_operands(self):
         if "recall" not in self.capture:

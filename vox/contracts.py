@@ -6,6 +6,7 @@ elaborate. The exact statements live in the referenced proof modules.
 from dataclasses import dataclass
 import first
 import ranked
+import snapshot
 import operands
 import tables
 
@@ -107,6 +108,17 @@ selection = Contract(
     ("finite stable input and nonnegative representable limit, sufficient allocation",
      "the decision is total, deterministic and effect-free, List.rev reverses its argument",
      "typed evaluation follows firstWalk, logical visits count calls to the decision"))
+publication = Contract(
+    "Aurox.Snapshot acquisition and conditional publication",
+    selection.claims + ("snapshot_expected", "snapshot_created", "snapshot_fresh", "snapshot_commit",
+                        "snapshot_current", "snapshot_foreign", "snapshot_stale", "snapshot_step",
+                        "snapshot_history", "snapshot_read", "snapshot_no_aba", "snapshot_select"),
+    selection.requires + ("snapshotProbe",), selection.fragments + ("Snapshot",),
+    selection.assumptions + (
+        "immutable reachable values and fresh identity for each new atomic cell",
+        "linearizable Atomic.get and Atomic.compare_and_set with physical identity and publication visibility",
+        "one ghost ordinal per successful installation, foreign views have distinct identities",
+        "the abstract interface protects inner cells, no unsafe casts or reconstruction of views"))
 recall = Contract(
     "TypeSec policy tables, Recall.decide and Recall.search on a frozen ranking",
     ordered.claims + ("clearance_ok", "labels_ok", "verdict_ok", "disclosure_ok", "above_clearance",
@@ -143,12 +155,12 @@ ranked_read = combine("Ranked.search on a frozen, authorized ranking",
                           "only reveal projects a payload and it returns the approved value for that occurrence")))
 
 library = combine("Aurox scheduler, histogram, ordered selection and first matches",
-                  combine("Eager library", histogram, ordered), selection)
+                  combine("Eager library", histogram, ordered), publication)
 applications = combine("Parallel, string reader, Aurox library and TypeSec recall",
                        combine("Native applications", reader, library), ranked_read)
 CONTRACTS = {"antt": arithmetic, "slots": slots, "init": init, "mailbox": mailbox,
              "pool": pool, "reader": reader, "histogram": histogram, "ordered": ordered,
-             "first": selection, "ranked": ranked_read, "library": library, "recall": recall,
+             "first": selection, "snapshot": publication, "ranked": ranked_read, "library": library, "recall": recall,
              "applications": applications}
 
 
@@ -168,6 +180,8 @@ def negative_programs(contract, source, program):
         edits.append(("selection_code", "passHidden ∷ takeVisible", "takeVisible ∷ takeVisible"))
     if "First" in contract.fragments:
         edits.extend(first.RULE.negative_edits(program["first"]))
+    if "Snapshot" in contract.fragments:
+        edits.extend(snapshot.RULE.negative_edits(program["snapshot"]))
     if "Ranked" in contract.fragments:
         edits.extend(ranked.RULE.negative_edits(program["ranked"]))
     if "Compact" in contract.fragments:

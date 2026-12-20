@@ -1,0 +1,129 @@
+from std.Nat use ℕ_discrete, le-suc, not-le_of_lt
+from std.Logic use ite, if_pos, if_neg
+from std.List use map, take
+
+-- Project a linearization onto one store. Distinct installations get
+-- distinct ghost names. The runtime uses a fresh cell, never an integer.
+-- A foreign handle cannot compare equal to a cell made by this store.
+data Ticket : Type 0 where
+  issuedView : ℕ → Ticket
+  foreignView : Ticket
+
+abbrev expectedToken : Ticket → ℕ → Ticket
+expectedToken seen n = @SNAPSHOT_EXPECTED@
+
+snapshot_expected : (seen : Ticket) (n : ℕ) → expectedToken seen n ≡ seen
+snapshot_expected seen n = refl
+
+-- Only slots up to and including the current one are meaningful.
+-- This logical table accounts for arbitrary retained views. The
+-- implementation keeps no history and readers retain only their cell.
+abbrev Versions : Type 0 → Type 0
+Versions A = ℕ × (ℕ → A)
+
+mod _ {A : Type 0} where
+  abbrev startStore : A → Versions A
+  startStore x = (zero, λ _. x)
+
+  abbrev currentValue : Versions A → A
+  currentValue s = s.1 s.0
+
+  snapshot_created : (x : A) → currentValue (startStore x) ≡ x
+  snapshot_created x = refl
+
+  abbrev appendView : Versions A → A → Versions A
+  appendView s x =
+    (suc s.0, λ i. ite (ℕ_discrete i (suc s.0)) x (s.1 i))
+
+  abbrev proposal : Versions A → A → Versions A
+  proposal s x = @SNAPSHOT_FRESH@
+
+  snapshot_fresh : (s : Versions A) (x : A) → proposal s x ≡ appendView s x
+  snapshot_fresh s x = refl
+
+  -- compareView is one native compare-and-set. No operation can be
+  -- interposed between the test of identity and the installation.
+  abbrev compareView : Versions A → Ticket → A → Versions A × Bool
+  compareView s foreignView x = (s, false)
+  compareView s (issuedView i) x =
+    ite (ℕ_discrete i s.0) (proposal s x, true) (s, false)
+
+  abbrev tryPublish : Versions A → Ticket → A → Versions A × Bool
+  tryPublish s seen x = compareView s (expectedToken seen s.0) x
+
+  snapshot_commit : (s : Versions A) (x : A) →
+    tryPublish s (issuedView s.0) x ≡ (appendView s x, true)
+  snapshot_commit s x = if_pos (ℕ_discrete s.0 s.0) refl (proposal s x, true) (s, false)
+
+  snapshot_current : (s : Versions A) (x : A) →
+    currentValue (tryPublish s (issuedView s.0) x).0 ≡ x
+  snapshot_current s x =
+    ap (λ result. currentValue result.0) (snapshot_commit s x)
+    ∙ if_pos (ℕ_discrete (suc s.0) (suc s.0)) refl x (s.1 (suc s.0))
+
+  snapshot_foreign : (s : Versions A) (x : A) → tryPublish s foreignView x ≡ (s, false)
+  snapshot_foreign s x = refl
+
+  snapshot_stale : (s : Versions A) (x : A) (i : ℕ) → i ≢ s.0 →
+    tryPublish s (issuedView i) x ≡ (s, false)
+  snapshot_stale s x i stale =
+    if_neg (ℕ_discrete i s.0) stale (proposal s x, true) (s, false)
+
+  -- Every atomic step leaves all acquired pointers readable and stable.
+  abbrev Preserved : Versions A → Versions A → Type 0
+  Preserved s t = (s.0 ≤ t.0) × ((i : ℕ) → i ≤ s.0 → t.1 i ≡ s.1 i)
+
+  reflexiveView : (s : Versions A) → Preserved s s
+  reflexiveView s = (le_refl s.0, λ i h. refl)
+
+  preserveCell : (s : Versions A) (x : A) → Preserved s (appendView s x)
+  preserveCell s x = (le-suc s.0, old)
+    where
+      old : (i : ℕ) → i ≤ s.0 → (appendView s x).1 i ≡ s.1 i
+      old i live =
+        if_neg (ℕ_discrete i (suc s.0))
+          (λ same. not-le_of_lt (suc-le-suc live) (le_of_eq (sym same))) x (s.1 i)
+
+  snapshot_step : (s : Versions A) (seen : Ticket) (x : A) →
+    Preserved s (tryPublish s seen x).0
+  snapshot_step s foreignView x = reflexiveView s
+  snapshot_step s (issuedView i) x = cases (ℕ_discrete i s.0)
+    where
+      cases : (d : Dec (i ≡ s.0)) →
+        Preserved s (ite {C = Versions A × Bool} d (proposal s x, true) (s, false)).0
+      cases (yes ok) = preserveCell s x
+      cases (no stale) = reflexiveView s
+
+  abbrev afterUpdates : Versions A → List (Ticket × A) → Versions A
+  afterUpdates s [] = s
+  afterUpdates s (op ∷ ops) = afterUpdates (tryPublish s op.0 op.1).0 ops
+
+  snapshot_history : (s : Versions A) (ops : List (Ticket × A)) →
+    Preserved s (afterUpdates s ops)
+  snapshot_history s [] = reflexiveView s
+  snapshot_history s (op ∷ ops) =
+    let firstStep = snapshot_step s op.0 op.1 in
+    let rest = snapshot_history (tryPublish s op.0 op.1).0 ops in
+    (le_trans firstStep.0 rest.0,
+     λ i h. rest.1 i (le_trans h firstStep.0) ∙ firstStep.1 i h)
+
+  snapshot_read : (s : Versions A) (ops : List (Ticket × A)) →
+    (afterUpdates s ops).1 s.0 ≡ currentValue s
+  snapshot_read s ops = (snapshot_history s ops).1 s.0 (le_refl s.0)
+
+  -- After one successful publication the old pointer cannot succeed
+  -- again, even if a later update restores exactly its former value.
+  snapshot_no_aba : (s : Versions A) (x y : A) (ops : List (Ticket × A)) →
+    let finalState = afterUpdates (appendView s x) ops in
+    tryPublish finalState (issuedView s.0) y ≡ (finalState, false)
+  snapshot_no_aba s x y ops =
+    let newer = (snapshot_history (appendView s x) ops).0 in
+    snapshot_stale (afterUpdates (appendView s x) ops) y s.0
+      (λ same. not-le_of_lt newer (le_of_eq (sym same)))
+
+mod _ {A R : Type 0} (f : R → Option A) where
+  snapshot_select : (s : Versions (List R)) (ops : List (Ticket × List R)) (k : ℕ) →
+    (firstWalk f k [] ((afterUpdates s ops).1 s.0)).0 ≡ take k (visible (map f (currentValue s)))
+  snapshot_select s ops k =
+    ap (λ rows. (firstWalk f k [] rows).0) (snapshot_read s ops)
+    ∙ direct_prefix f k (currentValue s)

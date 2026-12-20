@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / "vox"))
 
 from capture import OUT, digest
 import evidence
-from units import FIRST, RANKED, RECALL, VERIFIED
+from units import RANKED, RECALL, VERIFIED
 
 CLIENTS = (VERIFIED, RECALL, RANKED)
 
@@ -52,9 +52,14 @@ def link(work, bundle, sources, output):
     for unit in CLIENTS:
         stage(unit.file(".cmx"))
         stage(unit.file(".o"))
-    member = FIRST.file(".o")
-    if subprocess.check_output(["ar", "-p", archive, member.name]) != stage(member).read_bytes():
-        raise ValueError("different Aurox.First object in the archive")
+    objects = sorted((native / "aurox/.aurox.objs/native").glob("*.o"))
+    names = subprocess.check_output(["ar", "-t", archive], text=True).splitlines()
+    if sorted(n for n in names if n.endswith(".o")) != [p.name for p in objects]:
+        raise ValueError("different object list in the Aurox archive")
+    for member in objects:
+        content = subprocess.check_output(["ar", "-p", archive, member.name])
+        if content != stage(member.relative_to(native)).read_bytes():
+            raise ValueError("different archive member " + member.name)
     for source in sources:
         shutil.copyfile(source, work / source.name)
     for name in ("typesec", "typesec.memory"):
@@ -76,8 +81,9 @@ def main():
     print("Vox evidence", bundle.name, flush=True)
     with tempfile.TemporaryDirectory(prefix="vox-vault-") as tmp:
         work = Path(tmp).resolve()
-        binary = link(work, bundle, [HERE / "vault_adapter.ml", HERE / "fixture.ml",
-                                     HERE / "test_vault.ml"], "test_vault")
+        sources = ("vault_adapter.ml", "fixture.ml", "ranked_store.ml",
+                   "test_store.ml", "test_vault.ml")
+        binary = link(work, bundle, [HERE / name for name in sources], "test_vault")
         subprocess.run([binary], cwd=work, check=True, timeout=120)
 
 

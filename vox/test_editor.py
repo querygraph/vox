@@ -12,6 +12,7 @@ import examples
 import lsp
 import units
 import ranked
+import snapshot
 import workspace
 
 
@@ -165,6 +166,18 @@ class Diagnostics(unittest.TestCase):
         for before, after, _ in ranked.DENIED.values():
             _, issue = editor.diagnose(source, text=original.replace(before, after))
             self.assertEqual(issue.code, "V201")
+
+    def test_snapshot_edits(self):
+        source = units.SNAPSHOT.source
+        for role, (before, after) in snapshot.EDITS.items():
+            _, issue = editor.diagnose(source, text=source.read_text().replace(before, after))
+            self.assertEqual((issue.code, issue.detail["role"]), ("V107", role))
+        for source, changes in [(source, snapshot.DENIED), (units.VIEW_API.source, snapshot.INTERFACE)]:
+            for name, (before, after, reason) in changes.items():
+                with self.subTest(name=name):
+                    _, issue = editor.diagnose(source, text=source.read_text().replace(before, after))
+                    self.assertEqual(issue.code, "V201")
+                    self.assertIn(reason, issue.message)
 
     def test_omitted_optional(self):
         source = units.ORDERED.source

@@ -22,7 +22,7 @@ def proof_inputs():
     files = {str(p): digest(p.read_bytes()) for p in (
         Path("lean-toolchain"), Path("proofs/Scheduler.lean"),
         TOOLS / "contracts.py", TOOLS / "contracts.json", TOOLS / "antt.sh",
-        TOOLS / "choices.py", TOOLS / "first.py", TOOLS / "ranked.py",
+        TOOLS / "choices.py", TOOLS / "first.py", TOOLS / "ranked.py", TOOLS / "snapshot.py",
         TOOLS / "tables.py", TOOLS / "operands.py", Path("examples/typesec/policy.json"),
         *TOOLS.glob("check.*.in"), *(TOOLS / "proofs").glob("*.antt"))}
 

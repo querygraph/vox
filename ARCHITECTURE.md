@@ -602,6 +602,30 @@ counter is assumed. The proof relies on the typed traversal, standard
 list semantics, a total pure decision, successful allocation and a
 stable input. It makes no bound on time spent inside the decision.
 
+### Keeping an acquired view
+
+[`Snapshot`](aurox/snapshot.mli) hides the representations of a store
+and a view. Each store holds one atomic pointer to a fresh cell. The
+cell is itself an atomic initialized exactly once. Its identity
+distinguishes equal values. The [typed reader](vox/snapshot.ml)
+checks the private aliases, constructor, two loads and one conditional
+publication. The signature check rules out an exported write to a
+view. The caller still owes immutability of the reachable data.
+
+The outer load fixes the read. The compare-and-set fixes either
+outcome of a publication. In [AnTT](vox/proofs/Snapshot.antt) a
+store's successful installations have distinct natural numbers and
+a foreign view has a separate case. The logical table of old values
+lets `snapshot_history` quantify over every retained view and every
+finite sequence of attempts. `snapshot_no_aba` excludes a second
+success from the same token even after restoring the old value.
+`snapshot_select` connects a held view to the first matches of its
+original list. The runtime stores no sequence number and retains old
+cells only while referenced. This model assumes linearizable atomic
+operations with publication visibility, fresh identities and normal
+garbage collector reachability. It proves neither scheduler fairness
+nor progress of any particular writer.
+
 ### TypeSec recall
 
 The [recall client](examples/typesec/recall.ml) instantiates the
@@ -700,6 +724,14 @@ after rechecking each visible occurrence against that same list.
 The adapter is a tested boundary. Correct facts, clearance and time,
 the ordering supplied by the store, and audit remain assumptions.
 The proof makes no claim about a query's own access to record content.
+
+[Ranked_store](examples/typesec/vault/ranked_store.ml) offers a
+second persistence implementation using the same public Store.t. A
+read captures the ID map and time index in one load. An edit rebuilds
+only the changed paths and retries from the current view on conflict.
+The store shares TypeSec's matching predicate. Independent tests
+compare its order and updates to Store.in_memory, including the
+sequential default batch and a write during a vault read.
 
 ## Parallelism
 

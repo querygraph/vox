@@ -69,6 +69,39 @@
       "ensures": "Return the first requested hits in input order, including duplicates. Stop at the shortest sufficient prefix, or visit every row if too few match.",
       "claims": ["first_miss", "first_hit", "first_keep", "first_bound", "first_full", "first_empty",
                  "direct_collect", "direct_prefix", "direct_visits", "visit_bound", "visit_enough", "visit_minimal", "visit_short"]
+    },
+    {
+      "binding": "Aurox.Snapshot.create",
+      "source": "snapshot.mli",
+      "requires": ["the value and all reachable data remain immutable"],
+      "effects": ["allocate a fresh store and a private identity"],
+      "ensures": "The initial view contains the supplied value.",
+      "claims": ["snapshot_created"]
+    },
+    {
+      "binding": "Aurox.Snapshot.acquire",
+      "source": "snapshot.mli",
+      "requires": ["immutable published values", "linearizable atomic load"],
+      "effects": ["load the current view once"],
+      "ensures": "Select the current revision at the atomic load. Later publications leave all acquired views stable.",
+      "claims": ["snapshot_step", "snapshot_history"]
+    },
+    {
+      "binding": "Aurox.Snapshot.read",
+      "source": "snapshot.mli",
+      "requires": ["an acquired view", "immutable reachable data", "only the public interface accesses the cells"],
+      "effects": ["retain the value for the lifetime of the view", "load only that view"],
+      "ensures": "Return the value from acquisition even after intervening publications. First.select on this list answers for that same revision.",
+      "claims": ["snapshot_read", "snapshot_select"]
+    },
+    {
+      "binding": "Aurox.Snapshot.publish",
+      "source": "snapshot.mli",
+      "requires": ["a complete immutable replacement", "fresh allocation", "linearizable physical compare-and-set with publication visibility"],
+      "effects": ["allocate one new view", "one conditional update of the store"],
+      "ensures": "Install a new revision exactly when the supplied view is current. Stale and foreign views fail without changing the store. Reusing a previous value never revives its token.",
+      "claims": ["snapshot_expected", "snapshot_fresh", "snapshot_commit", "snapshot_current",
+                 "snapshot_foreign", "snapshot_stale", "snapshot_no_aba"]
     }
   ]
 }
