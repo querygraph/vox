@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from diagnostics import Issue
 from lower import indexed
-from machine_types import BOOL, INT, array, scalar
+from machine_types import BOOL, INT, array, instance, option, value
 
 
 @dataclass(frozen=True)
@@ -16,6 +16,7 @@ class Expr:
     source: dict
     args: tuple = ()
     atom: object = None
+    types: tuple = ()
 
 
 def slot(p):
@@ -29,6 +30,18 @@ def visit(expr):
     yield expr
     for child in expr.args:
         yield from visit(child)
+
+
+def direct(d):
+    """The typed tree represents a final function pattern as an implicit match."""
+    if "cases" not in d:
+        return d
+    # All slots in a compiler capture are integers.
+    field = dict(slot="arg", type=d["inputs"][-1], span=d["span"])
+    param = dict(op="bind", name="arg", **field)
+    body = dict(op="match", subject=dict(op="var", **field), span=d["span"],
+                cases=d["cases"], type=d["output"])
+    return dict(d, params=[*d["params"], param], body=body)
 
 
 class Reader:
@@ -54,8 +67,8 @@ class Reader:
         if task and not array(d["output"]):
             self.error(d, "expected an immutable parallel result")
         result = d["output"][2] if task else d["output"]
-        if not scalar(result):
-            self.error(d, "return an integer, a Boolean or a parameter value")
+        if not value(result):
+            self.error(d, "return a scalar or an option containing a scalar")
         if d["check"] and result != BOOL:
             raise Issue(d.get("check_file", self.file), d["check"], "V201", "unsupported",
                         "[@@vox.check] requires a Boolean property")
@@ -96,6 +109,8 @@ class Reader:
             return Expr("choose", e, (self.read(b, scope), self.reply(t, scope), self.reply(f, scope)))
         if e["op"] == "let":
             return self.local(e, scope, self.reply)
+        if e["op"] == "match":
+            return self.match(e, scope, self.reply)
         return Expr("success", e, (self.read(e, scope),))
 
     def local(self, e, scope, follow):
@@ -109,10 +124,30 @@ class Reader:
         if p["op"] not in ("bind", "any"):
             self.error(p, "expected a variable or wildcard")
         ty = p["type"]
-        if not (scalar(ty) or (array(ty) and scalar(ty[2]))):
-            self.error(p, "expected a scalar or an immutable array of scalars")
+        if not value(ty[2] if array(ty) else ty):
+            self.error(p, "expected a scalar or optional scalar, directly or in an immutable array")
         if p["op"] == "bind":
             scope[p["slot"]] = ty
+
+    def match(self, e, scope, follow):
+        if not option(e["subject"]["type"]) or not value(e["subject"]["type"]):
+            self.error(e, "expected an option of a scalar in this match")
+        arg = self.read(e["subject"], scope)
+        choices = {}
+        for case in e["cases"]:
+            pat = case["pattern"]
+            if (pat["op"] != "construct" or pat["family"] != "option"
+                    or pat["name"] in choices):
+                self.error(pat, "use one None and one Some case")
+            choices[pat["name"]] = case
+        if set(choices) != {"None", "Some"}:
+            self.error(e, "expected an exhaustive option match")
+        payload, = choices["Some"]["pattern"]["args"]
+        inner = scope.copy()
+        self.bind(payload, inner)
+        no = follow(choices["None"]["body"], scope)
+        yes = follow(choices["Some"]["body"], inner)
+        return Expr("match", e, (arg, no, yes), payload)
 
     def read(self, e, scope):
         op = e["op"]
@@ -122,6 +157,8 @@ class Reader:
             return Expr("var", e, atom=e["slot"])
         if op == "let":
             return self.local(e, scope, self.read)
+        if op == "match":
+            return self.match(e, scope, self.read)
         if op == "init":
             self.error(e, "return Parallel.init directly, without nesting or cancellation")
         if op == "invalid_arg":
@@ -137,6 +174,10 @@ class Reader:
             return Expr(op, e)
         if op == "construct" and e["family"] == "bool":
             return Expr("bool", e, atom=e["name"] == "true")
+        if op == "construct" and e["family"] == "option":
+            if not value(e["type"]):
+                self.error(e, "an option must contain a scalar")
+            return Expr("option", e, tuple(self.read(a, scope) for a in e["args"]))
         if op not in ("if", "primitive", "call"):
             self.error(e, "expected a scalar expression, a local call or an immutable array read")
         args = tuple(self.read(a, scope) for a in e["args"])
@@ -145,9 +186,10 @@ class Reader:
         name = e["name"]
         if op == "call":
             fn = self.functions.get(name)
-            if not fn or array(fn["output"]) or fn["inputs"] != [a["type"] for a in e["args"]] or fn["output"] != e["type"]:
-                self.error(e, "expected a full local call without type specialization")
-            return Expr("call", e, args, name)
+            types = instance(fn, [a["type"] for a in e["args"]], e["type"]) if fn else None
+            if types is None or array(fn["output"]):
+                self.error(e, "expected a full local call with consistent scalar types")
+            return Expr("call", e, args, name, types)
         if name == "~-":
             name, args = "-", (Expr("int", e, atom=0), args[0])
         if name in ("+", "-"):

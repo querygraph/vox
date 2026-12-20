@@ -80,6 +80,9 @@ vox prove examples/data/pack.ml --cases 0
 vox prove examples/bounds/cursor.ml
 vox model examples/bounds/choice.ml --goal covered
 vox prove examples/bounds/choice.ml
+vox model examples/optional/lookup.ml --goal step
+vox prove examples/optional/lookup.ml
+vox prove examples/optional/readings.ml
 vox prove examples/parallel/samples.ml
 vox prove examples/parallel/pair.ml
 vox prove examples/arithmetic/window.ml
@@ -95,6 +98,12 @@ element type. Then [finish a proof](examples/data/pack.antt) for
 lists of any length. See why a second theorem belongs in the public
 [interface](examples/data/pack.mli) and how to find an actual
 failing input with `vox diagnose FILE.ml --run`.
+
+[Which reading did we get?](GUIDE.md#which-reading-did-we-get)
+Distinguish an absent reading from the number zero. See why a
+safe [array lookup](examples/optional/) needs a law about the
+requested index. Then run a batch with both missing readings
+and an integer at the limit.
 
 [Check a signed integer step or an immutable array read](examples/bounds/).
 For these operations Vox generates safety obligations on its own.

@@ -54,8 +54,15 @@ CHANNEL = Program(Path("examples/data"), ("channel",),
 PACK = Program(Path("examples/data"), ("pack",),
                ["proof_full", "law_compact"], "packets.ml", [1024, 256])
 
+BUMP = Program(Path("examples/optional"), ("readings",),
+               ["Code.safe_bump", "Code.safe_batch", "Code.check_correct", "Code.safe_require",
+                *SCHEDULER],
+               "optional.ml", [262144, 0], ("0",), RUNTIME)
+CORRECT = replace(BUMP, expected=[262144, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
-          "channel": CHANNEL, "pack": PACK}
+          "channel": CHANNEL, "pack": PACK, "bump": BUMP}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
-             "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK}
+             "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
+             "bump": BUMP, "correct": CORRECT}

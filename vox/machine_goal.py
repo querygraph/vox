@@ -1,12 +1,13 @@
 """State the checked contract for a machine function, including its inputs."""
 from dataclasses import dataclass
+from itertools import product
 
-from lower import indexed, parameters
+from lower import indexed, parameters, specialize
 import machine_certificate as certificate
 import machine_digits as digits
 import machine_limits
 from machine_order import Term, Order, Fact
-from machine_types import LO, HI, CAP, ZERO, INT, array, claim, render
+from machine_types import LO, HI, CAP, ZERO, INT, array, claim, core, option, render, valid
 
 LOW, HIGH, LIMIT, ORIGIN = map(Term, (LO, HI, CAP, ZERO))
 
@@ -15,6 +16,7 @@ LOW, HIGH, LIMIT, ORIGIN = map(Term, (LO, HI, CAP, ZERO))
 class Buffer:
     name: str
     cells: str | None
+    optional: bool = False
 
     @property
     def length(self):
@@ -23,6 +25,11 @@ class Buffer:
 
 def bounds(lo, x, hi, premise):
     return Fact(lo, x, premise + ".0"), Fact(x, hi, premise + ".1")
+
+
+@dataclass(frozen=True)
+class Optional:
+    value: object = None
 
 
 class Goal:
@@ -36,6 +43,7 @@ class Goal:
         self.name = claim(d).removeprefix("Code.")
         self.types = [f"{{{a} : Type 0}}" for a in self.parameters]
         self.binders, self.arguments, self.facts, self.inputs = [], [], [], []
+        self.options = {}
         self.parameter(LO, "ℤ")
         self.parameter(HI, "ℤ")
         self.less(LOW, ORIGIN.shift(-1))
@@ -57,9 +65,9 @@ class Goal:
         if d["check"]:
             post = "(λ b. b ≡ true)"
             actual = '(λ b. "std.Path.◌≡◌" {0} "std.Bool.Bool" b "std.Bool.true")'
-        elif self.output == INT:
-            post = f"(Machine.Fits {LO} {HI})"
-            actual = f'("vox.Code.Machine.Fits" {LO} {HI})'
+        elif condition := valid(self.output):
+            post = f"({condition} {LO} {HI})"
+            actual = f'("vox.Code.{condition}" {LO} {HI})'
         else:
             post = "(λ _. Unit {0})"
             actual = '(λ x. "Prim.Unit" {0})'
@@ -67,7 +75,7 @@ class Goal:
         # Compare the conclusion printed by the core checker, including
         # all implicit arguments and the result predicate.
         head = f'"vox.Code.{self.function}"'
-        call = " ".join([self.function, LO, HI, *self.arguments])
+        call = " ".join([specialize(self.function, self.parameters), LO, HI, *self.arguments])
         compiled = " ".join([head, *self.parameters, LO, HI, *self.arguments])
         if self.task:
             allow_error = d["task"]["failures"] and not d["check"]
@@ -77,8 +85,7 @@ class Goal:
             self.buffer = next(x for p, x in zip(d["params"], self.inputs)
                                if p.get("slot") == source)
             self.result = "Parallel.Verified " + self.plan
-            kind = render(self.output)
-            ty = {"Bool": '"std.Bool.Bool"', "ℤ": '"std.Int.ℤ"'}.get(kind, kind)
+            ty = core(self.output)
             error_type = '("Prim.Unit" {0})' if allow_error else '"Prim.⊥"'
             self.expected = (f'"vox.Code.Parallel.Verified" {ty} ({compiled}) '
                              f'("vox.Code.Parallel.result" {ty} {actual} {error_type})')
@@ -106,16 +113,37 @@ class Goal:
             self.less(LOW, value)
             self.less(value, HIGH)
             return value
+        if option(ty):
+            premise = self.premise(f"Choice.valid {LO} {HI} {x}") if ty[2] == INT else None
+            self.options[x] = len(self.inputs), premise
+            return Optional()
         if array(ty):
             length = Term(x + ".0")
             self.less(ORIGIN, length)
             self.less(length, LIMIT)
             cells = None
-            if ty[2] == INT:
+            if condition := valid(ty[2]):
                 cells = self.premise(f"((j : ℤ) (w : Machine.Index {length} j) → "
-                                     f"Machine.Fits {LO} {HI} ({x}.1 j w))")
-            return Buffer(x, cells)
+                                     f"{condition} {LO} {HI} ({x}.1 j w))")
+            return Buffer(x, cells, option(ty[2]))
         return x
+
+    def cases(self):
+        """Specialize only the outer option. Payloads remain arbitrary."""
+        if not self.options:
+            yield {}, self.inputs, self.order
+            return
+        for bits in product((False, True), repeat=len(self.options)):
+            patterns, inputs, facts = {}, self.inputs.copy(), []
+            for name, present in zip(self.options, bits, strict=True):
+                pos, premise = self.options[name]
+                patterns[name] = f"(some {name})" if present else "none"
+                if present:
+                    x = Term(name) if premise else name
+                    inputs[pos] = Optional(x)
+                    if premise:
+                        facts.extend(bounds(LOW, x, HIGH, premise))
+            yield patterns, inputs, self.order.extend(*facts)
 
     def limit(self, x):
         if x not in self.limits:
@@ -189,8 +217,11 @@ class Goal:
         template = f"{proof} : Code.{goal}\n{lhs} ={rhs}\n"
         return dict(goal=signature, template=template)
 
-    def theorem(self, proof):
-        statement = self.statement()
-        lhs = " ".join([self.name, *self.binders])
-        text = f"pub {self.name} : {statement}\n{lhs} =\n  {proof.lstrip()}"
-        return "\n".join(line.rstrip() for line in text.splitlines())
+    def theorem(self, clauses):
+        # A later path can add a proved limit premise to every clause.
+        lines = [f"pub {self.name} : {self.statement()}"]
+        head = specialize(self.name, self.parameters)
+        for patterns, proof in clauses:
+            lhs = " ".join([head, *(patterns.get(x, x) for x in self.binders)])
+            lines.append(f"{lhs} =\n  {proof.lstrip()}")
+        return "\n".join(line.rstrip() for line in "\n".join(lines).splitlines())

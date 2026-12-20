@@ -190,6 +190,14 @@ paths of the proof and to the number of times one bound can
 occur in a linear certificate. This fragment uses one compilation
 unit.
 
+[Optional values](../examples/optional/) can carry a signed integer,
+Boolean or type parameter. Use `None`, `Some x` and an exhaustive
+match with one branch for each constructor. The argument of
+`Some` can be a variable or wildcard in a pattern. The same values
+can appear in immutable arrays or as worker results. Every `Some`
+construction evaluates its payload. Every read still needs both
+index bounds. No special value of the payload means absence.
+
 Use `vox model FILE.ml --goal f` to start a [handwritten
 proof](../examples/bounds/#finish-an-open-goal-in-antt). Copy
 the template into `FILE.antt` and fill the `?`. The two prefixes

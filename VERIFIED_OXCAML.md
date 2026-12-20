@@ -1699,21 +1699,21 @@ the array and `Some x` inside. Pass that answer through a checked
 helper and reason about its payload. Extend this to parallel
 workers whose input already contains gaps.
 
-- [ ] **Carry the value.** Construct and match options in
+- [x] **Carry the value.** Construct and match options in
   ordinary OxCaml. Support integer, Boolean and arbitrary scalar
   payloads. Check each executed operation, including the
   calculation inside a discarded `Some`. Never treat absence
   as zero or as a failure of the worker.
-- [ ] **Specify the result.** Prove automatically that a lookup
+- [x] **Specify the result.** Prove automatically that a lookup
   returns a value precisely at the valid indices. Take one
   generated goal into AnTT. Prove a separate public law that
   identifies the returned value at every valid position.
-- [ ] **Read a shared cell.** Relate repeated reads even if the
+- [x] **Read a shared cell.** Relate repeated reads even if the
   equality of their indices is learned later. Prove a parallel
   operation over optional integers and distinguish results,
   absence and the first exception. Keep the scheduler statements
   and their assumptions fixed.
-- [ ] **Break the program.** Obtain native witnesses for
+- [x] **Break the program.** Obtain native witnesses for
   out-of-range access, discarded and returned overflows,
   and a property falsified by an absent input. Reject unsupported
   patterns and mismatched proofs. Retain complete module and

@@ -1,0 +1,23 @@
+from std.Int use ℤ
+from std.Option use none, some
+from std.Path use ◌≡◌, ap
+from Code.Machine use Buffer, Index, before, same, sameCell, impossible, step
+
+proof_step : Code.Goal_step
+proof_step lo hi _ _ none _ = tt
+proof_step lo hi _ _ (some x) ok =
+  ((λ _ _. tt),
+   (λ room.
+     ((before ok.0 (step x), room),
+      (before ok.0 (step x), room))),
+   λ past. impossible (before past ok.1))
+
+law_lookup : {A : Type 0} → (lo hi : ℤ) (xs : Buffer A) (i : ℤ) →
+  (at : Index xs.0 i) →
+  Code.lookup lo hi xs i (λ answer. answer ≡ some (xs.1 i at))
+law_lookup lo hi xs i at =
+  ((λ low.
+    ((λ high. ((low, high), λ w.
+       ap (λ x. some x) (sameCell xs i i w at (same i) (same i)))),
+      λ past. impossible (before at.1 past))),
+   λ negative. impossible (before negative at.0))

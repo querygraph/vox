@@ -499,6 +499,51 @@ steps, including the endpoints, against a wider reference.
 It can publish each answer separately or conjoin each group
 before publication.
 
+### Optional machine values
+
+Give an argument of type `int option` a single premise,
+[Choice.valid](vox/choice.in). It reduces to a pair of signed
+bounds for a present integer and to unit for absence. Require
+the same condition on results. For an array place this premise
+on each **valid** cell. A missing cell at a valid index is
+distinct from an out-of-range read.
+
+The [machine reader](vox/machine_ir.py) resolves one case for
+each constructor. A `function` clause becomes the same match on
+a fresh final argument. Validate each local call with one
+consistent scalar substitution across parameters and result,
+including variables that occur only in the result. Spell out
+implicit arguments in the generated AnTT. This prevents a bare
+`None` from leaving the choice of element type open. Construction
+is strict. The proof for `Some (x + 1)` has to justify the
+addition even if the continuation ignores the answer.
+
+[Proof search](vox/machine_proof.py) splits on optional inputs
+and observes a read with its **equation**. An absent branch
+assumes that this cell equals `none`. A present branch assumes
+it equals `some y` for an arbitrary `y`. The two directions
+`Choice.get` and `Choice.put` show that proving the continuation
+on both branches is equivalent to proving it on that cell.
+They provide the worker's actual deterministic value as well.
+No unwrapping operation invents a value for an absent input.
+
+[Branch facts](vox/machine_path.py) retain the array, index,
+proof of bounds, tag equation and optional payload. When the
+indices are provably equal, `Machine.sameCell` identifies the
+observations. `Choice.different` rules out mixed tags.
+`Choice.agree` transports an equality to the two present values.
+This works even if the indices become equal after both reads.
+[Cell](examples/optional/cell.ml) exercises the latter order.
+Sparse [witnesses](vox/machine_values.py) preserve the tag and
+use an ordinary native match in the opt-in probe.
+
+The same compiler can also produce programs over lists and
+user-defined variants for [constructor proofs](examples/data/).
+The arithmetic fragment accepts scalars, one layer of option
+and immutable arrays of either. It does not yet support
+arbitrary aggregates, recursive machine functions or partial
+matches.
+
 ### Arithmetic on two operands
 
 [Window.get](examples/arithmetic/window.ml) needs both

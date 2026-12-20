@@ -1,5 +1,6 @@
 """Link verified modules into a parallel native client."""
 import argparse
+from dataclasses import replace
 import json
 import os
 from pathlib import Path
@@ -7,6 +8,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from uuid import uuid4
 
 import capture
 from bench import systems, trials
@@ -103,50 +105,88 @@ def executable(root, workload):
                         harness=capture.fingerprint({p: p.read_bytes() for p in [*shared, native]}))
 
 
-def sample(binary, cpu, rounds, repetitions, program):
-    def run(jobs, count):
-        command = [binary, str(jobs), str(count), *program.arguments_at_run]
-        if program.runtime:
-            return ["env", f"LEANOX_MAX_DOMAINS={max(1, jobs)}", *command]
-        return command
+def command(binary, program, jobs, count):
+    args = [binary, str(jobs), str(count), *program.arguments_at_run]
+    if program.runtime:
+        return ["env", f"LEANOX_MAX_DOMAINS={max(1, jobs)}", *args]
+    return args
 
-    expected = program.expected
+
+def allocation(binary, program):
     profiles = {}
-    rows = []
     for jobs in JOBS:
-        proc = subprocess.run(run(jobs, 0), capture_output=True, check=True, timeout=120)
-        if trials.integers(proc.stdout) != expected:
+        proc = subprocess.run(command(binary, program, jobs, 0), capture_output=True, check=True, timeout=120)
+        if trials.integers(proc.stdout) != program.expected:
             raise ValueError("bad allocation check")
         match = re.fullmatch(rb"allocated ([1-9]\d*)\n", proc.stderr)
         if not match:
             raise ValueError("missing allocation profile")
         profiles[str(jobs)] = int(match[1])
+    return profiles
+
+
+def compatible(first, second):
+    # A pair changes only runtime arguments, never the source or driver.
+    a, b = WORKLOADS[first], WORKLOADS[second]
+    return ("straight" not in (first, second) and a.arguments_at_run != b.arguments_at_run
+            and replace(a, arguments_at_run=b.arguments_at_run, expected=b.expected) == b)
+
+
+def schedule(names, rounds):
     for index in range(rounds):
         shift = index // 2 % len(JOBS)
         order = JOBS[shift:] + JOBS[:shift]
         for jobs in (reversed(order) if index % 2 else order):
-            metrics = trials.measure(cpu, run(jobs, repetitions), expected, False)
-            rows.append(dict(side=jobs, round=index + 1, metrics=metrics))
-            print(index + 1, jobs, round(metrics["seconds"] * 1e3 / repetitions, 3), flush=True)
-    summary = {str(j): trials.summarize(rows, (0, j), rounds) for j in JOBS[1:]}
-    return dict(allocation=profiles, measurements=rows, summary=summary)
+            for name in (reversed(names) if index % 2 else names):
+                yield index + 1, jobs, name
+
+
+def sample(binary, cpu, rounds, repetitions, names):
+    results = {name: dict(allocation=allocation(binary, WORKLOADS[name]), measurements=[])
+               for name in names}
+    if len(names) == 2:
+        pair = dict(id=uuid4().hex, workloads=names)
+        for data in results.values():
+            data["pair"] = pair
+    for sequence, (index, jobs, name) in enumerate(schedule(names, rounds)):
+        program = WORKLOADS[name]
+        run = command(binary, program, jobs, repetitions)
+        metrics = trials.measure(cpu, run, program.expected, False)
+        results[name]["measurements"].append(dict(side=jobs, round=index, sequence=sequence, metrics=metrics))
+        print(index, name, jobs, round(metrics["seconds"] * 1e3 / repetitions, 3), flush=True)
+    for data in results.values():
+        rows = data["measurements"]
+        data["summary"] = {str(j): trials.summarize(rows, (0, j), rounds) for j in JOBS[1:]}
+    return results
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--program", choices=WORKLOADS, default="forest")
+    parser.add_argument("--pair", nargs=2, metavar=("WORKLOAD", "FILE"),
+                        help="alternate two argument sets using one checked executable")
     parser.add_argument("--rounds", type=int, default=12)
     parser.add_argument("--runs", type=int, default=16)
     args = parser.parse_args()
-    if args.output.exists() or args.rounds < 2 or args.rounds % 2 or args.runs < 1:
-        parser.error("choose a new file, a positive even round count and positive runs")
+    outputs = {args.program: args.output}
+    if args.pair:
+        name, path = args.pair
+        if name not in WORKLOADS or not compatible(args.program, name):
+            parser.error("choose two different sets of arguments to the same program")
+        outputs[name] = Path(path)
+    paths = {p.resolve() for p in outputs.values()}
+    if (len(paths) != len(outputs) or any(p.exists() for p in paths)
+            or args.rounds < 2 or args.rounds % 2 or args.runs < 1):
+        parser.error("choose new files, a positive even round count and positive runs")
     machine = systems.machine()
     with tempfile.TemporaryDirectory(prefix="vox-trees-") as directory:
-        program = WORKLOADS[args.program]
         binary, build = executable(Path(directory).resolve(), args.program)
-        result = sample(binary, machine["system"], args.rounds, args.runs, program)
-    with args.output.open("x") as out:
-        json.dump(dict(**result, build=build, rounds=args.rounds, runs=args.runs,
-                       host=machine, expected=program.expected, arguments=program.arguments_at_run), out, indent=2, sort_keys=True)
-        out.write("\n")
+        results = sample(binary, machine["system"], args.rounds, args.runs, list(outputs))
+    for name, file in outputs.items():
+        program = WORKLOADS[name]
+        with file.open("x") as out:
+            json.dump(dict(**results[name], build=dict(build, workload=name), rounds=args.rounds,
+                           runs=args.runs, host=machine, expected=program.expected,
+                           arguments=program.arguments_at_run), out, indent=2, sort_keys=True)
+            out.write("\n")

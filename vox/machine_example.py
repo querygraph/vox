@@ -50,7 +50,22 @@ class Evaluator:
         if op == "integer":
             return e["value"]
         if op == "construct":
+            if e["family"] == "option":
+                if e["name"] == "None":
+                    return dict(tag="None")
+                return dict(tag="Some", value=self.eval(e["args"][0], env))
             return e["name"] == "true"
+        if op == "match":
+            item = self.eval(e["subject"], env)
+            for case in e["cases"]:
+                pattern = case["pattern"]
+                if pattern["name"] == item["tag"]:
+                    inner = env.copy()
+                    for field in pattern["args"]:
+                        if field["op"] == "bind":
+                            inner[field["slot"]] = item["value"]
+                    return self.eval(case["body"], inner)
+            raise ValueError("missing option branch")
         if op == "var":
             return env[e["slot"]]
         if op == "let":
@@ -129,6 +144,10 @@ def publication(module, fn, witness):
 def show(value, target):
     if isinstance(value, bool):
         return str(value).lower()
+    if isinstance(value, dict) and "tag" in value:
+        if value["tag"] == "None":
+            return "None"
+        return f"Some ({show(value['value'], target)})"
     if isinstance(value, dict):
         cells = ", ".join(f"{c['index']} = {show(c['value'], target)}" for c in value["cells"])
         suffix = f", {cells}" if cells else ""
@@ -140,8 +159,8 @@ def show(value, target):
     return str(value)
 
 
-def counterexample(module, goal, fn, operation, path, missing, reason):
-    witness = inputs(module.target, goal, path, missing)
+def counterexample(module, goal, args, fn, operation, path, missing, reason):
+    witness = inputs(module.target, goal, args, path, missing)
     if witness is None:
         return None
     run = Evaluator(module)

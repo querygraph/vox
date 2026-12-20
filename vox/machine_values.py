@@ -3,7 +3,7 @@
 Search uses mathematical integers. It is never a proof. The caller
 must still replay a proposed assignment against the captured function.
 """
-from machine_goal import LOW, HIGH, LIMIT, ORIGIN, Buffer
+from machine_goal import Optional, LOW, HIGH, LIMIT, ORIGIN, Buffer
 import machine_linear
 from machine_order import Fact, Term
 from machine_parallel import POSITION
@@ -58,9 +58,10 @@ def valuation(target, order, missing, variables):
         return {x: -k for x, k in values.items()}
 
 
-def inputs(target, goal, path, missing):
-    buffers = [x for x in goal.inputs if isinstance(x, Buffer)]
-    integers = [x for x in goal.inputs if isinstance(x, Term)]
+def inputs(target, goal, args, path, missing):
+    buffers = [x for x in args if isinstance(x, Buffer)]
+    scalars = (x.value if isinstance(x, Optional) else x for x in args)
+    integers = [x for x in scalars if isinstance(x, Term)]
     variables = [a.length.base for a in buffers] + [x.base for x in integers]
     if goal.task:
         variables.append(POSITION)
@@ -81,19 +82,25 @@ def inputs(target, goal, path, missing):
             return machine_linear.value(x, values)
         return (path.bit(x) or (False, None))[0]
 
+    def option(x):
+        return dict(tag="None") if x is None else dict(tag="Some", value=scalar(x))
+
     contents = {a.name: {} for a in buffers}
     for cell in path.cells:
         a, x, index = cell.array, cell.value, scalar(cell.index)
         if not 0 <= index < scalar(a.length):
             return None
-        if contents[a.name].setdefault(index, scalar(x)) != scalar(x):
+        result = option(x) if a.optional else scalar(x)
+        if contents[a.name].setdefault(index, result) != result:
             return None
 
     def argument(x):
+        if isinstance(x, Optional):
+            return option(x.value)
         if not isinstance(x, Buffer):
             return scalar(x)
-        default = 0 if x.cells else False
+        default = option(None) if x.optional else (0 if x.cells else False)
         cells = [dict(index=i, value=v) for i, v in sorted(contents[x.name].items()) if v != default]
         return dict(length=scalar(x.length), default=default, cells=cells)
 
-    return [argument(x) for x in goal.inputs], values.get(POSITION)
+    return [argument(x) for x in args], values.get(POSITION)

@@ -16,6 +16,31 @@ class PublishedTables(unittest.TestCase):
         self.assertEqual(native[0][4], "1.00×")
         self.assertEqual(native[-1][-1], "—")
 
+    def test_schedule(self):
+        from trees import JOBS, compatible, schedule
+        self.assertFalse(compatible("inverting", "straight"))
+        self.assertFalse(compatible("channel", "pack"))
+        self.assertFalse(compatible("adjust", "adjust"))
+        self.assertTrue(compatible("adjust", "monotone"))
+        names = ["adjust", "monotone"]
+        groups = {n: [] for n in names}
+        steps = list(schedule(names, 12))
+        self.assertEqual(steps[:4], [(1, 0, names[0]), (1, 0, names[1]), (1, 1, names[0]), (1, 1, names[1])])
+        self.assertEqual(steps[2 * len(JOBS)], (2, 8, names[1]))
+        for seq, (index, jobs, name) in enumerate(steps):
+            groups[name].append(dict(side=jobs, round=index, sequence=seq))
+        pairs = {}
+        for name in names:
+            trial = dict(pair=dict(id="session", workloads=names), runs=16, rounds=12,
+                         build=dict(executable="same"), host={}, measurements=groups[name])
+            report.check_pair(trial, name, pairs)
+        trial["pair"] = dict(id="other", workloads=names)
+        with self.assertRaisesRegex(ValueError, "mixed"):
+            report.check_pair(trial, name, pairs)
+        trial["measurements"][2]["sequence"] += 1
+        with self.assertRaisesRegex(ValueError, "position"):
+            report.check_pair(trial, name, pairs)
+
     def test_order(self):
         data = report.read(self.root, "mac", "build-adjust")
         rows = data["measurements"]

@@ -65,12 +65,23 @@ def literal(value):
         return str(value).lower()
     if type(value) is int:
         return f"({value})"
+    if isinstance(value, dict) and value.get("tag") in ("None", "Some"):
+        return "None" if value["tag"] == "None" else f"(Some {literal(value['value'])})"
     if isinstance(value, dict):
         branch = literal(value["default"])
         for cell in value["cells"]:
             branch = f"if i = {cell['index']} then {literal(cell['value'])} else {branch}"
         return f"(Iarray.init {value['length']} (fun i -> {branch}))"
     raise ValueError("unsupported witness value")
+
+
+def observed_value(outcome):
+    if "exception" in outcome:
+        return outcome["exception"]
+    value = outcome["value"]
+    if isinstance(value, dict) and value.get("tag") in ("None", "Some"):
+        return "None" if value["tag"] == "None" else "Some " + str(value["value"]).lower()
+    return str(value).lower()
 
 
 def probe(unit, function, details, outcome):
@@ -88,7 +99,9 @@ def probe(unit, function, details, outcome):
     if "position" in fault:
         call = f"Iarray.get ({call}) {fault['position']}"
         result = result[2]
-    fmt = "%d" if result == machine_types.INT else "%b"
+    optional = machine_types.option(result)
+    payload = result[2] if optional else result
+    fmt = "%d" if payload == machine_types.INT else "%b"
     if fault["kind"] == "overflow":
         # The optimizer can remove discarded arithmetic. Replay the
         # operands separately too, without instrumenting the function.
@@ -97,7 +110,12 @@ def probe(unit, function, details, outcome):
         x = f"Sys.opaque_identity {literal(operand)}"
         term = f"-({x})" if op == "~-" else f'{x} {op} {literal(fault["right"])}'
         lines.append(f'  Printf.printf "%d\\n" ({term});')
-    lines.append(f'  try Printf.printf "{fmt}\\n" ({call})')
+    if optional:
+        lines.extend([f"  try match {call} with",
+                      '    | None -> print_endline "None"',
+                      f'    | Some x -> Printf.printf "Some {fmt}\\n" x'])
+    else:
+        lines.append(f'  try Printf.printf "{fmt}\\n" ({call})')
     if "message" in outcome:
         lines.extend(['  with Invalid_argument s ->',
                       '    print_endline "Invalid_argument";',
@@ -140,7 +158,7 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
                     "native replay needs a function exported by the signature")
     # A short symbolic input can represent an array much larger
     # than memory. Bound only the optional allocation and scan.
-    size = sum(x["length"] for x in details["inputs"] if isinstance(x, dict))
+    size = sum(x["length"] for x in details["inputs"] if isinstance(x, dict) and "length" in x)
     if "task" in fn:
         size += details["inputs"][fn["task"]["lengthParameter"]]["length"]
     if size > max_elements:
@@ -154,7 +172,7 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
     expected = [f"{target['intBits']} {target['arrayLimit']}"]
     if details["fault"]["kind"] == "overflow":
         expected.append(str(details["fault"]["wrapped"]))
-    answer = outcome.get("exception") or str(outcome["value"]).lower()
+    answer = observed_value(outcome)
     expected.append(answer)
     if "message" in outcome:
         expected.append(bytes(outcome["message"]).hex())

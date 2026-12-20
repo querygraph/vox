@@ -8,13 +8,13 @@ from diagnostics import Issue
 from lower import indexed
 from machine_example import counterexample
 from machine_certificate import Large
-from machine_goal import Goal, LOW, HIGH, ORIGIN, bounds
+from machine_goal import Goal, LOW, HIGH, ORIGIN, Optional, bounds
 from machine_order import Fact, Term
 from machine_parallel import POSITION
 from machine_path import Branch
 from machine_digits import literal, constant
 from machine_limits import endpoint
-from machine_types import INT
+from machine_types import INT, MAYBE_INT
 
 
 def bind(pattern, value, env):
@@ -56,13 +56,16 @@ class Solver:
         self.fn, _ = self.module.functions[name]
         copies = self.copies if name in self.module.linear else None
         self.goal = Goal(self.fn, self.module.target, copies=copies)
-        path = Branch(self.goal.order, {})
+        clauses = []
         try:
-            proof = self.call(name, self.goal.inputs, path, self.result)
+            for patterns, args, order in self.goal.cases():
+                self.arguments = args
+                proof = self.call(name, args, Branch(order, {}), self.result)
+                clauses.append((patterns, proof))
         except Large as error:
             raise Issue(self.module.file, self.fn["span"], "V402", "resource",
                         f"this arithmetic proof needs {error} copies of a bound, raise --cases") from None
-        return self.goal.theorem(proof)
+        return self.goal.theorem(clauses)
 
     def call(self, name, arguments, path, k):
         fn, body = self.module.functions[name]
@@ -80,7 +83,7 @@ class Solver:
         return "\n    " + proof
 
     def fail(self, e, path, reason, missing=None):
-        error = counterexample(self.module, self.goal, self.fn, e, path, missing, reason)
+        error = counterexample(self.module, self.goal, self.arguments, self.fn, e, path, missing, reason)
         if error:
             raise error
         name = self.fn["name"]
@@ -113,6 +116,10 @@ class Solver:
             if contrary:
                 return self.leaf(contrary)
             self.fail(self.fn["body"], path, "a true result on this path")
+        if self.goal.output == MAYBE_INT:
+            if value.value is None:
+                return self.leaf("tt")
+            return self.leaf(self.fits(self.fn["body"], path, value.value))
         if self.goal.output == INT:
             return self.leaf(self.fits(self.fn["body"], path, value))
         return self.leaf("tt")
@@ -181,6 +188,18 @@ class Solver:
             def resume(x, p):
                 return self.eval(body, bind(e.source["pattern"], x, env), p, k)
             return self.eval(value, env, path, Binding(resume))
+        if op == "option":
+            if not e.args:
+                return k(Optional(), path)
+            return self.eval(e.args[0], env, path, lambda v, p: k(Optional(v), p))
+        if op == "match":
+            subject, no, yes = e.args
+
+            def branch(item, p):
+                if item.value is None:
+                    return self.eval(no, env, p, k)
+                return self.eval(yes, bind(e.atom, item.value, env), p, k)
+            return self.eval(subject, env, path, branch)
         if op == "choose":
             test, yes, no = e.args
 
@@ -247,6 +266,16 @@ class Solver:
             out = f"(Linear.within {LOW} {HIGH} {x} {checked} {lam(h, out)})"
         return f"(let {x} = {z} in {out})"
 
+    def observe(self, array, index, valid, path, k):
+        def case(payload):
+            eq = self.fresh()
+            cell, current = path.read(array, index, valid, tag=eq, payload=payload)
+            contrary = current.contradiction()
+            return lam(eq, self.leaf(contrary) if contrary else k(cell, current))
+
+        value = self.fresh()
+        return pair(case(None), lam(value, case(value)))
+
     def apply(self, e, args, path, k):
         op = e.op
         if op == "call":
@@ -261,8 +290,12 @@ class Solver:
                 missing = (i.shift(1), a.length) if positive else (ORIGIN, i)
                 self.fail(e.source, path, "0 <= index < Iarray.length", missing)
             p = self.fresh()
-            cell, path = path.read(a, i, p)
-            return pair(pair(positive, inside), lam(p, k(cell, path)))
+            if a.optional:
+                post = self.observe(a, i, p, path, k)
+            else:
+                cell, path = path.read(a, i, p)
+                post = k(cell, path)
+            return pair(pair(positive, inside), lam(p, post))
         if op in ("inc", "dec"):
             x = args[0].shift(1 if op == "inc" else -1)
             proof = self.fits(e.source, path, x)

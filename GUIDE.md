@@ -49,6 +49,8 @@ and compare two ways to handle a signed limit.
 and see which checks you can reuse after an edit.
 [Preserve every reading](GUIDE.md#how-can-a-correct-proof-lose-all-the-readings)
 with a proof about lists of any length.
+[Ask for a particular reading](GUIDE.md#which-reading-did-we-get)
+and prove what happens when a worker finds no answer.
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -2699,6 +2701,297 @@ host. A native client used a pool of workers to compact 1,024
 lists of 256 readings each. The client checked every output
 against its input. You can change the proof without putting
 an interpreter or a prover in that loop.
+
+## Which reading did we get?
+
+A display asks a sensor for reading `i`. A negative index or
+one past the end should give `None`. At a real position we need
+the reading **at that position**. If the display asks for a
+successor, a reading of `max_int` has no successor on this machine.
+The number zero is a perfectly good reading.
+
+Start from the repository root with
+[AnTT configured](GUIDE.md#configure-antt-once).
+
+```sh
+work=$(mktemp -d "${TMPDIR:-/tmp}/vox-optional.XXXXXXXX")
+cd "$work"
+```
+
+### Two reasons to return None
+
+Write `lookup.ml`. The first function can read an array of any
+element type. Only `step`, `advances`, `next` and `safe` need to
+know what integers are.
+
+```ocaml
+let lookup xs i =
+  if i >= 0 && i < Iarray.length xs then Some (Iarray.get xs i) else None
+
+let present = function None -> false | Some _ -> true
+
+let exact xs i =
+  present (lookup xs i) = (0 <= i && i < Iarray.length xs)
+
+let step = function
+  | None -> None
+  | Some x -> if x = max_int then None else Some (x + 1)
+
+let advances x =
+  match step (Some x) with
+  | None -> x = max_int
+  | Some y -> y > x
+
+let next xs i =
+  match lookup xs i with
+  | None -> None
+  | Some x -> step (Some x)
+
+let safe xs i =
+  let item = lookup xs i in
+  match next xs i with
+  | None -> (match item with None -> true | Some x -> x = max_int)
+  | Some y -> (match item with None -> false | Some x -> y > x)
+```
+
+The two matches inside `safe` compare the result with a second
+read of the same array. Why should the two reads agree? The
+model gives each array a length and a function from valid
+positions to elements. The function is fixed for this call.
+Other code must respect immutability.
+
+Write `lookup.mli`. Keep `present` private. Ask for automatic
+proofs of three properties and reserve a separate law for
+`lookup`. We’ll find out why the first property needs help.
+
+```ocaml
+val lookup : 'a iarray -> int -> 'a option [@@vox.law]
+val exact : 'a iarray -> int -> bool [@@vox.check]
+val step : int option -> int option
+val advances : int -> bool [@@vox.check]
+val next : int iarray -> int -> int option
+val safe : int iarray -> int -> bool [@@vox.check]
+```
+
+```sh
+vox model lookup.ml --goal step
+```
+
+Vox generates a goal even for a function with no marker.
+Open the output at `Choice.valid`. A present input has to fit
+the target. For `None` there is no integer to bound. A present
+result must fit too. The calculation under `Some` has to be
+safe even if the next expression discards the entire option.
+
+### Write one proof and one law
+
+Vox can prove the bounds on `step` itself. Here we take over
+the same goal to see what the compiler asks. Put both declarations
+and their imports in `lookup.antt`.
+
+```antt
+from std.Int use ℤ
+from std.Option use none, some
+from std.Path use ◌≡◌, ap
+from Code.Machine use Buffer, Index, before, same, sameCell, impossible, step
+
+proof_step : Code.Goal_step
+proof_step lo hi _ _ none _ = tt
+proof_step lo hi _ _ (some x) ok =
+  ((λ _ _. tt),
+   (λ room.
+     ((before ok.0 (step x), room),
+      (before ok.0 (step x), room))),
+   λ past. impossible (before past ok.1))
+
+law_lookup : {A : Type 0} → (lo hi : ℤ) (xs : Buffer A) (i : ℤ) →
+  (at : Index xs.0 i) →
+  Code.lookup lo hi xs i (λ answer. answer ≡ some (xs.1 i at))
+law_lookup lo hi xs i at =
+  ((λ low.
+    ((λ high. ((low, high), λ w.
+       ap (λ x. some x) (sameCell xs i i w at (same i) (same i)))),
+      λ past. impossible (before at.1 past))),
+   λ negative. impossible (before negative at.0))
+```
+
+Read `proof_step` from the left. An absent input needs no
+arithmetic. For a present `x`, the comparison with `max_int`
+gives us three cases.
+
+1. Equality returns `None`.
+2. Below the limit, `room` already bounds the successor above.
+   Transitivity gives its lower bound. Supply both facts for
+   the addition and again for the returned payload.
+3. A value above the limit contradicts the bound `ok.1` on the input.
+
+`law_lookup` has a different job. Give it any element type
+`A`, array `xs`, position `i` and evidence `at` that the position
+is valid. The answer must be `some (xs.1 i at)`. In the successful
+branch the program has its own evidence `w` for the read.
+`sameCell` shows the answer is independent of which proof of
+validity we used. `ap` lifts that equality through `some`.
+The remaining branches contradict the supplied position.
+
+```sh
+vox prove lookup.ml --out checked
+vox verify --module lookup.ml checked
+```
+
+### A wrong program that always finds something
+
+Save `lookup.ml`. In the first line that reads a cell, replace
+`Iarray.get xs i` with `Iarray.get xs 0`. Keep the guard and
+all the other functions.
+
+```sh
+vox prove lookup.ml --out wrong
+```
+
+The guard makes position zero safe whenever the function reads.
+The Boolean `exact` still gives the right answer. It asks only
+whether an element came back. Even `safe` uses the same broken
+lookup on both sides. The handwritten law fails because the
+initial position and the requested one can differ. Restore
+the original `lookup.ml` before going on.
+
+### Learn the indices are equal after reading
+
+Write `cell.ml`. This time the array itself can contain empty
+slots. Notice when the program compares `i` and `j`.
+
+```ocaml
+let inside (xs : int option iarray) i = i >= 0 && i < Iarray.length xs
+
+let same (xs : int option iarray) i j =
+  if inside xs i && inside xs j then
+    let a = Iarray.get xs i in
+    let b = Iarray.get xs j in
+    i <> j ||
+    (match a with
+     | None -> (match b with None -> true | Some _ -> false)
+     | Some x -> (match b with None -> false | Some y -> x = y))
+  else true
+[@@vox.check]
+```
+
+```sh
+vox prove cell.ml
+```
+
+Only the path with equal indices reaches the matches. Two empty
+slots agree. Two occupied slots at the same position must have
+the same payload. The mixed cases are impossible. Proving that
+fact takes both the index equality and the observed constructors.
+A proof about the bounds alone could never rule them out.
+
+### Absence and failure in parallel
+
+Write `readings.ml`. Compare `batch` and `require`. The first
+preserves the positions of missing answers. The second rejects
+the batch if a reading is missing or too large.
+
+```ocaml
+let bump = function
+  | None -> None
+  | Some x -> if x < max_int then Some (x + 1) else None
+
+let batch readings =
+  Aurox.Parallel.init ~jobs:8 ~grain:256 (Iarray.length readings)
+    (fun i -> bump (Iarray.get readings i))
+
+let correct readings =
+  Aurox.Parallel.init ~jobs:8 ~grain:256 (Iarray.length readings)
+    (fun i ->
+      let item = Iarray.get readings i in
+      match bump item with
+      | None -> (match item with None -> true | Some x -> x = max_int)
+      | Some y -> (match item with None -> false | Some x -> y = x + 1))
+[@@vox.check]
+
+let require readings =
+  Aurox.Parallel.init ~jobs:8 ~grain:256 (Iarray.length readings)
+    (fun i ->
+      match Iarray.get readings i with
+      | None -> invalid_arg "missing"
+      | Some x -> if x < max_int then x + 1 else invalid_arg "limit")
+```
+
+```sh
+vox prove readings.ml
+```
+
+`correct` asks for a true result at every position. The proofs
+also cover the order of publication under the scheduler
+assumptions. If the input contains `None` followed by `Some max_int`,
+`batch` returns two absent results. `require` raises
+`Invalid_argument "missing"` even if the second worker sees the
+limit first.
+
+Try an error in a separate `bad.ml`. This function throws away
+the option. Is its calculation safe?
+
+```ocaml
+let discard x = let _ = Some (x + 1) in None
+```
+
+```sh
+vox diagnose bad.ml --run
+```
+
+Expect V110 at `max_int`. The result of the native call is
+`None`. The optimizer can remove the unused addition. Vox
+also runs the operation on the reported operands to check
+the wrap. We asked for safety of the source expression.
+
+### Run the display
+
+Write `vox.project.json` and `main.ml`. This unverified display
+uses two of the three checked modules.
+
+```json
+{
+  "modules": ["lookup.ml", "cell.ml", "readings.ml"]
+}
+```
+
+```ocaml
+let show = function None -> "absent" | Some x -> string_of_int x
+
+let () =
+  let xs = Iarray.of_list [41; max_int] in
+  Printf.printf "%s, %s, %s\n"
+    (show (Lookup.next xs 0)) (show (Lookup.next xs 1)) (show (Lookup.next xs 2));
+  let data = Iarray.of_list [Some 41; None; Some max_int] in
+  let answers = Readings.batch data in
+  Iarray.iter (fun item -> print_endline (show item)) answers
+```
+
+```sh
+dir=$(vox build . -j 4) &&
+vox verify --project . "$dir" &&
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o display &&
+./display
+```
+
+```text
+42, absent, absent
+42
+absent
+absent
+```
+
+The first line reads, increments and displays three positions.
+The second line starts the batch result. Return to the repository
+and run the [installed test](examples/optional/check.py). It
+temporarily removes the value law to check that the weaker
+contract admits the bad lookup, then restores the law and
+requires rejection.
+
+```sh
+cd -
+make vox-optional JOBS=4
+```
 
 ## Ten squares
 

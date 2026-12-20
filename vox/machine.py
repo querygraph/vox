@@ -9,9 +9,9 @@ import lower
 import machine_digits as digits
 import machine_parallel as parallel
 from machine_goal import Goal
-from machine_ir import BINARY, Reader, slot
+from machine_ir import BINARY, Reader, direct, slot, visit
 from machine_proof import Solver
-from machine_types import HI, LO, claim, render, target
+from machine_types import HI, LO, array, claim, option, render, target
 import user_program
 
 LIBRARY = Path(__file__).with_name("machine.in")
@@ -34,6 +34,21 @@ def expression(e, impl="Machine", position=None):
         v = LO if op == "min_int" else HI
     else:
         args = [expression(arg, impl, position) for arg in e.args]
+        if op == "read" and option(e.source["type"]):
+            read = lower.app(impl + ".read", args)
+            view = "(Choice.observe u₀)"
+            if impl == "Checked":
+                # Show the worker has exactly this cell as its answer.
+                view = ("(Choice.observe u₀, λ _ _. (u₀, λ p. "
+                        "(Choice.get u₀ p, Choice.put u₀ p)))")
+            return f"({impl}.bind {read} (λ u₀. {view}))"
+        if op == "option":
+            if not args:
+                return f"({impl}.value (Choice.absent {render(e.source['type'][2])}))"
+            return f"({impl}.bind {args[0]} (λ u₀. {impl}.value (some u₀)))"
+        if op == "match":
+            x = slot(e.atom)
+            return f"({impl}.bind {args[0]} (λ u₀. Choice.branch u₀ {args[1]} (λ {x}. {args[2]})))"
         if op == "failure":
             return parallel.failure(position, e.atom)
         if op == "success":
@@ -43,7 +58,8 @@ def expression(e, impl="Machine", position=None):
             return f"({impl}.bind {args[0]} (λ {x}. {args[1]}))"
         if op == "call":
             xs = [lower.indexed("a", i) for i in range(len(args))]
-            term = lower.app(e.atom if impl == "Machine" else parallel.run(e.atom), [LO, HI, *xs])
+            name = e.atom if impl == "Machine" else parallel.run(e.atom)
+            term = lower.app(lower.specialize(name, map(render, e.types)), [LO, HI, *xs])
             for x, a in reversed(list(zip(xs, args))):
                 term = f"({impl}.bind {a} (λ {x}. {term}))"
             return term
@@ -63,8 +79,9 @@ def function(d, body, checked):
     name = d["name"]
 
     def define(label, ty, value, visibility=access):
+        head = lower.specialize(label, lower.parameters(d))
         return (f"abbrev {visibility}{label} : {args} → {ty}\n"
-                f"{label} {params} =\n  {value}")
+                f"{head} {params} =\n  {value}")
 
     if body.op == "init":
         return define(name, "Parallel.Plan " + render(d["output"][2]),
@@ -78,7 +95,8 @@ def function(d, body, checked):
     # unique result for use by the scheduler.
     helper = parallel.run(name)
     program = define(helper, "Checked.Program " + result, expression(body, "Checked"), "")
-    return program + "\n\n" + define(name, "Machine.Calc " + result, f"({helper} {params}).0")
+    invoked = lower.specialize(helper, lower.parameters(d))
+    return program + "\n\n" + define(name, "Machine.Calc " + result, f"({invoked} {params}).0")
 
 
 class Module:
@@ -93,6 +111,7 @@ class Module:
         seen.update("finish_" + d["name"] for d in declarations if d.get("body", {}).get("op") == "init")
         for d in declarations:
             lower.declare(d, seen, reader.error)
+            d = direct(d)
             body = reader.function(d)
             if body.op == "init":
                 d = dict(d, task=parallel.call(d, body))
@@ -100,6 +119,12 @@ class Module:
         self.wraps = reader.wraps
         self.extra = parallel.contract(self.functions)
         self.support = {"Code/Machine.antt": LIBRARY.read_bytes()}
+        self.options = any(
+            any(option(t[2] if array(t) else t) for t in d["inputs"])
+            or any(node.op in ("option", "match") for node in visit(body))
+            for d, body in self.functions.values())
+        if self.options:
+            self.support["Code/Choice.antt"] = LIBRARY.with_name("choice.in").read_bytes()
         self.linear = reader.linear
         if self.linear:
             self.support["Code/Digits.antt"] = digits.library(self.target, reader.literals)
@@ -110,6 +135,8 @@ class Module:
 
     def code(self):
         header = HEADER
+        if self.options:
+            header += "\npub mod Choice\nfrom std.Option use Option, none, some"
         if self.linear:
             header += "\npub mod Linear\npub mod Digits"
         if self.parallel:

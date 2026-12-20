@@ -14,13 +14,13 @@ ADJUST = ["Code.safe_add", "Code.safe_reverse", "Code.safe_plus", "Code.safe_min
           "Code.check_undo", "Code.safe_shift", "Code.check_monotone"]
 
 
-def scalar(project, name, claims):
+def scalar(project, name, claims, support=("Machine", "Digits", "Linear")):
     source = name + ".ml"
     model = project.vox("model", source)
     out = project.root / name
     result = project.vox("prove", source, "--out", name, "-j", project.jobs)
     if (model["proof"] or model["target"] != result["target"] or model["wraps"] != result["wraps"]
-            or set(model["support"]) != {"Code/" + m + ".antt" for m in ("Machine", "Digits", "Linear")}
+            or set(model["support"]) != {"Code/" + m + ".antt" for m in support}
             or any((out / p).read_text() != s for p, s in model["support"].items())
             or not (out / "Code.antt").read_text().startswith(model["code"])
             or result["format"] != "vox-machine-1" or result["claims"] != claims

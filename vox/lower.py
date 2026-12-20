@@ -230,13 +230,17 @@ def function(d, error, comparisons, imports):
         yield Clause(name, position, error, comparisons, imports).render(params, body, original)
 
 
+def specialize(name, types):
+    return " ".join([name, *(f"{{{indexed('A', i)} = {a}}}" for i, a in enumerate(types))])
+
+
 def predicate(d, *, explicit):
     """One statement for a generated check and its authored replacement."""
     variables = [indexed("p", i) for i in range(len(d["inputs"]))]
     types = parameters(d)
     binders = [f"({a} : Type 0)" if explicit else f"{{{a} : Type 0}}" for a in types]
     binders.extend(f"({var} : {render_type(ty)})" for var, ty in zip(variables, d["inputs"], strict=True))
-    expr = " ".join([d["name"], *(f"{{{a} = {a}}}" for a in types), *variables])
+    expr = " ".join([specialize(d["name"], types), *variables])
     return " → ".join([*binders, f"{expr} ≡ true"])
 
 

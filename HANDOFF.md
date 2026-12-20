@@ -1,31 +1,47 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V15 · Properties over data
+## Resume · 2026-12-20 · V16 · Options in checked arithmetic
 
-V15 complete. Measured 54eeaa89. Eight Mac and Linux example
-suites, full project, standalone and native TypeSec client passed.
-All 80 checks through V15 done. Logs in _build/verified_oxcaml/dev-v8.
-Next build a local Guide with the chapter on data. Then bring up
-options in checked arithmetic from p16, starting with vox check
-and an isolated installed client on Mac and the Linux VM.
-Keep Rattle at 3237c149. Use only vox-ox9-0nxaq3pg.
+V16 optional arithmetic integrated, 84 of 85 checks through V16.
+The code, installed package and both native clients passed.
+Evidence below. Next run the installed Guide, TypeSec and the
+previous programs on Mac and a clean Linux archive. Then collect
+paired native results for bump and correct, on one system at a
+time. Logs under _build/verified_oxcaml/dev-v8. Only use
+vox-ox9-0nxaq3pg. Rattle stays at 3237c149.
 
-The p16 through p21 directories are private experiments, separate
-from the checked branch. Two-round timings are correctness tests.
-Prior pilots, standalone examples and focused tests passed for
-V16–V20. See earlier checkpoints below. V17's original index case
-missed an example until the search separated two array reads.
-V20 now tracks aliases and proves the three constructor cases of
-pack's property automatically. tests20b and chg20b passed 97 checks
-and the edited installed clients. A V21 prototype supports pure
-unary callbacks. tests21b and full21a failed on the nested Tpoly
-in OxCaml arrow inputs. Read only an empty quantifier list.
-full21b checked both the generated length property and the
-handwritten fusion law. Its native program printed off, on, on.
-At 14:51 UTC tests21c (10260), installed21a (3670), pilot21a
-(49728) and pilot16b (78811) are checking the changes. Check
-the live handles before restarting. Keep these private until
-the full checks and docs are ready.
+Experimental p17 through p22 are independent of this commit.
+V17 fixed a missed witness by separating two array reads. V18
+checks workers against a selected library, V19 adds records and
+V20 induction. Each has a pilot and installed client. V21 uses
+Tpoly (ty,[]) on a callback domain. After edge21a/b, give every
+local binding its actual type. edge21c passed six proofs, tests21e
+passed all 107 focused checks. installed21b verified both kinds of
+induction, rejected reordered output and ran 29524 short lists at
+two defaults. full22a proved the postcondition of a data function
+and a companion law in the columns example. At 14:59 UTC tests22a
+(87080) checks earlier callers in isolation.
+
+## Checkpoint · 2026-12-20 · V16 · Optional values, arithmetic and array cells
+
+Extend the typed data path to options of signed integers, Booleans
+and arbitrary scalar types. A payload is evaluated even when thrown
+away. Match a constructor before using the value. Preserve equality
+of observations on repeated reads, including an index equality
+learned later. The parallel proof uses the same scheduler contract.
+
+Full Mac main16a f0f95c2e and Linux linux16a ce48afa4 checked 163
+AnTT claims without axioms and the three Lean facts. Both passed
+TypeSec 1.1.0. The Mac standalone check sa16a 707cfe39 verified
+101 claims without Lean. installed16b matches the working reader
+and optional client exactly. It and linux16a verified the lookup
+law, both cell claims and the 16 worker and scheduler claims,
+replayed eight V110 failures, rejected an unsafe edit and
+demonstrated why an in-bounds result can still be wrong.
+Both clients matched at 1, 2, 4 and 8 available domains.
+pilot16b exercised a single executable with two argument sets
+at two rounds for correctness. Six report tests passed. Guide
+assembly and 1005 local links passed. Public book remains 0.3.0.
 
 ## Checkpoint · 2026-12-20 · V15 · Measure generated and handwritten proofs
 

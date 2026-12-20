@@ -145,13 +145,14 @@ native results for eight counterexamples.
 
 This example uses one compilation unit with an optional signature
 and companion. Arguments can be signed integers, Booleans, type
-parameters and immutable arrays of those scalars. Return a scalar.
-Use variables, strict local bindings, `if`, short-circuit operators,
-signed comparisons, unit shifts, `Iarray.length`, `Iarray.get`
-and earlier local functions at their original types. This first
-version uses literals −1, 0 and 1, plus `min_int` and `max_int`.
-Mixing these operations with recursive data, patterns or separate
-providers needs more translation rules.
+parameters, options of these scalars and immutable arrays of
+either. See [optional readings](../optional/) for construction,
+exhaustive matches and polymorphic calls. This program uses
+strict bindings, short-circuit operators, signed comparisons,
+unit shifts, `Iarray.length` and `Iarray.get`. See [signed
+arithmetic](../arithmetic/) for larger literals and sums of two
+variables. Mixing arithmetic with recursive data needs further
+translation rules.
 
 Each checked execution path consumes a case from `--cases`. The
 default budget is 4,096. An unsupported program, exhausted search

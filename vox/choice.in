@@ -1,0 +1,42 @@
+from std.Int use ℤ
+from std.Option use Option, none, some, none-ne-some, some-injective
+from std.Path use ◌≡◌, refl, subst, sym, ◌∙◌
+from vox.Code.Machine use Calc, Fits
+
+abbrev pub absent : (A : Type 0) → Option A
+absent _ = none
+
+-- Eliminate a value into either Calc or Checked.Program, preserving
+-- the same constructor and payload in the worker and its safety proof.
+abbrev pub branch : {A : Type 0} {B : Type 1} → Option A → B → (A → B) → B
+branch none z _ = z
+branch (some x) _ f = f x
+
+abbrev pub valid : ℤ → ℤ → Option ℤ → Type 0
+valid _ _ none = Unit {0}
+valid lo hi (some x) = Fits lo hi x
+
+mod _ {A : Type 0} where
+  -- A reader must discharge the remainder with the constructor it
+  -- actually observed. These two directions connect it to the value.
+  abbrev pub observe : Option A → Calc (Option A)
+  observe x k = (x ≡ none → k none) × ((y : A) → x ≡ some y → k (some y))
+
+  pub get : (x : Option A) (P : Option A → Type 0) → observe x P → P x
+  get none _ h = h.0 refl
+  get (some y) _ h = h.1 y refl
+
+  pub put : (x : Option A) (P : Option A → Type 0) → P x → observe x P
+  put _ P h = ((λ p. subst P p h), λ _ p. subst P p h)
+
+  pub different : {B : Type 0} {x y : Option A} {v : A} →
+    x ≡ y → x ≡ none → y ≡ some v → B
+  different {v = v} eq p q = absurd (none-ne-some v (sym p ∙ eq ∙ q))
+
+  pub agree : {x y : Option A} {v w : A} →
+    x ≡ y → x ≡ some v → y ≡ some w → v ≡ w
+  agree {v = v} {w = w} eq p q = some-injective v w (sym p ∙ eq ∙ q)
+
+pub bounded : {lo hi : ℤ} {x : Option ℤ} {y : ℤ} →
+  valid lo hi x → x ≡ some y → Fits lo hi y
+bounded {lo} {hi} h p = subst (valid lo hi) p h

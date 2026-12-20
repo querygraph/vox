@@ -7,7 +7,7 @@ from pathlib import Path
 from bench import trials
 from build_cost import OPERATIONS
 from projects import BUILDS, WORKLOADS
-from trees import JOBS
+from trees import JOBS, compatible
 
 SYSTEMS = {"mac": ("Darwin", "Mac"), "linux": ("Linux", "Linux VM")}
 COMMANDS = {"prove": "prove", "cold": "first build", "serial": "repeat, 1 worker",
@@ -80,6 +80,23 @@ def read(root, host, name):
     return data
 
 
+def check_pair(data, name, pairs):
+    """Independently reconstruct which member should have run first at each capacity."""
+    info = data.get("pair")
+    if info is None:
+        return
+    first, second = info["workloads"]
+    if not compatible(first, second) or name not in (first, second):
+        raise ValueError("invalid comparison workloads")
+    who = int(name == second)
+    for i, row in enumerate(data["measurements"]):
+        if row["sequence"] != 2 * i + (who ^ (i // len(JOBS) % 2)):
+            raise ValueError(f"unexpected position in paired run of {name}")
+    trial = info, data["runs"], data["rounds"], data["build"]["executable"], data["host"]
+    if pairs.setdefault((first, second), trial) != trial:
+        raise ValueError("mixed paired experiments")
+
+
 def tables(root, programs, workloads, systems):
     drivers = set()
     build, native = [], []
@@ -91,9 +108,10 @@ def tables(root, programs, workloads, systems):
                 raise ValueError(f"unexpected build for {name}")
             drivers.add(data["sources"])
             build.extend((label, name, *row) for row in builds(data))
-        compiled = {}
+        compiled, pairs = {}, {}
         for name in workloads:
             data, program = read(root, host, name), WORKLOADS[name]
+            check_pair(data, name, pairs)
             proof = data["build"]
             if (proof["workload"] != name or data["expected"] != program.expected
                     or tuple(data["arguments"]) != program.arguments_at_run

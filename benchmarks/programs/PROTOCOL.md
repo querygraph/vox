@@ -39,7 +39,7 @@ ratios. Lower means less time, CPU, peak memory or instructions.
 ## Execute the object
 
 The [native driver](trees.py) obtains a fresh proof for each
-workload, verifies the evidence and independently compiles the
+executable, verifies the evidence and independently compiles the
 same files with `ocamlopt.opt -O3 -bin-annot`. Compare the
 `.cmi`, `.cmx` and `.o` files before timing. Link the objects
 from the verified build into the [client](runner.ml). The
@@ -51,6 +51,14 @@ sequential baseline. One domain uses the library inline.
 The remaining samples use capacities of two, four and eight.
 A program report states when workers start and which result
 checks are timed.
+
+When a command uses `--pair`, two choices of arguments run
+back to back for every domain count. Both use one executable.
+Switch which comes first in alternate rounds. Require the same
+checked code, driver and runtime. A pair of files records a
+common experiment identifier and the sequence number of each
+process. Reported speedups still compare a configuration with
+its own direct baseline.
 
 The [harness](runner.ml) prepares the inputs, exercises one
 warm-up batch and runs a major collection. A timed loop then

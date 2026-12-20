@@ -8,10 +8,13 @@ plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
 **[V16, Options in checked arithmetic](VERIFIED_OXCAML.md#v16--options-in-checked-arithmetic) · in progress.**
-[Check an optional lookup](VERIFIED_OXCAML.md#v16--options-in-checked-arithmetic).
-Prove that an index is valid exactly when a value comes back,
-then identify which reading it is. Include a parallel operation
-on inputs with gaps.
+[Which reading did we get?](GUIDE.md#which-reading-did-we-get)
+The installed package proved safe arithmetic on optional
+readings, rejected a lookup that returned the wrong cell and
+replayed eight failing inputs. Two native clients matched at
+capacities 1, 2, 4 and 8 on both hosts. Four checks have
+passed. Verify the complete collection of examples and measure
+the two parallel workloads.
 
 **[V15, Properties over data](VERIFIED_OXCAML.md#v15--properties-over-data) · complete on main.**
 All 80 checks through V15 passed. [Keep the readings in order](GUIDE.md#how-can-a-correct-proof-lose-all-the-readings).
