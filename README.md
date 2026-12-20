@@ -76,6 +76,10 @@ vox model examples/bounds/choice.ml --goal covered
 vox prove examples/bounds/choice.ml
 vox prove examples/parallel/samples.ml
 vox prove examples/parallel/pair.ml
+vox prove examples/arithmetic/window.ml
+vox prove examples/arithmetic/adjust.ml
+vox model examples/arithmetic/share.ml --goal indivisible
+vox prove examples/arithmetic/share.ml
 vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
 
@@ -95,6 +99,12 @@ may read and return. The proof covers all admitted schedules,
 including when two workers fail. Write the relation between each
 input and output in AnTT, or mark a Boolean worker and ask Vox to
 prove every answer true.
+
+[Check a window into an array](GUIDE.md#how-far-does-a-window-reach)
+and run a counterexample where the guard itself overflows.
+Prove that two wrapping operations undo each other and
+that adding a nonnegative adjustment to each reading never
+lowers it. [Try both proof styles](examples/arithmetic/).
 
 [Check two modules together](GUIDE.md#a-proof-that-survives-a-change-of-library).
 A second library implementation can supply the same law and leave

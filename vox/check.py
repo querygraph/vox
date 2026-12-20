@@ -61,6 +61,7 @@ def check(out, jobs, timeout=None, profile="vox"):
         ("Editor diagnostics", "vox/test_editor.py", "-v"),
         ("Authored modules", "vox/test_programs.py", "-v"),
         ("Machine operations", "vox/test_machine.py", "-v"),
+        ("Signed arithmetic", "vox/test_arithmetic.py", "-v"),
         ("Parallel callers", "vox/test_parallel.py", "-v"),
         *(("Kernel replay " + b, "vox/replay.py", b, "-j", str(jobs)) for b in evidence.PROFILES[profile]),
     ]

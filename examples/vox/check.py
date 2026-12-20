@@ -90,12 +90,13 @@ def main():
     parser.add_argument("--circuit", type=int, help="check a client and a replaceable provider")
     parser.add_argument("--bounds", type=int, help="check the cursor and native counterexamples")
     parser.add_argument("--parallel", type=int, help="prove parallel callbacks and replay their failures")
+    parser.add_argument("--arithmetic", type=int, help="check windows, signed sums and hand proofs")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="guide-install-") as root:
         if args.install:
             installed(args.install, Path(root))
         demos = {"first": args.first, "programs": args.programs, "circuit": args.circuit,
-                 "bounds": args.bounds, "parallel": args.parallel}
+                 "bounds": args.bounds, "parallel": args.parallel, "arithmetic": args.arithmetic}
         if any(jobs is not None for jobs in demos.values()):
             for example, jobs in demos.items():
                 if jobs is not None:

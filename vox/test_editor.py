@@ -52,6 +52,12 @@ class ModuleBuffers(unittest.TestCase):
             send("didChange", ml, 3, unsafe)
             send("didChange", proof, 2, "")
             send("didClose", proof)
+            send("didChange", ml, 4, "let fits n i len = i >= 0 && len >= 0 && i + len <= n")
+            send("didChange", ml, 5, "let fits n i len = 0 <= i && i <= n && len >= 0 && len <= n - i")
+            send("didChange", ml, 6, "let get a s i = let n = Iarray.length a in "
+                 "if s >= 0 && s <= n && i >= 0 && i <= n - s then Iarray.get a (s + i) else 0")
+            send("didChange", ml, 7, "let positive x y = y < 0 || (x + y [@vox.wrap]) >= x [@@vox.check]")
+            send("didChange", ml, 8, "let bad x = -x")
             send("didClose", ml)
             lsp.write(incoming, id=2, method="shutdown")
             lsp.write(incoming, method="exit")
@@ -88,7 +94,16 @@ class ModuleBuffers(unittest.TestCase):
         result(ml, 3, ["V110"])
         result(proof, 2, [])
         result(ml, 3, ["V110"])
-        result(ml, 3, [])  # Closing the implementation clears it.
+        guard, = result(ml, 4, ["V110"])
+        self.assertEqual(guard["data"]["fault"]["operator"], "+")
+        result(ml, 5, [])
+        lookup, = result(ml, 6, ["V110"])
+        self.assertEqual(lookup["data"]["fault"]["kind"], "bounds")
+        wrapped, = result(ml, 7, ["V110"])
+        self.assertEqual(wrapped["data"]["fault"]["kind"], "property")
+        negation, = result(ml, 8, ["V110"])
+        self.assertEqual(negation["data"]["fault"]["operator"], "~-")
+        result(ml, 8, [])  # Closing the implementation clears it.
         self.assertEqual(lsp.read(outgoing)["id"], 2)
         self.assertIsNone(lsp.read(outgoing))
 

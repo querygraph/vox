@@ -22,8 +22,20 @@ def slot(p):
     return indexed("x", p["slot"]) if p["op"] == "bind" else "_"
 
 
+BINARY = ("add", "sub", "wrapAdd", "wrapSub")
+
+
+def visit(expr):
+    yield expr
+    for child in expr.args:
+        yield from visit(child)
+
+
 class Reader:
-    def __init__(self, file):
+    def __init__(self, file, target):
+        self.target = target
+        self.linear = set()
+        self.literals = set()
         self.file = file
         self.functions = {}
         self.wraps = []
@@ -48,6 +60,13 @@ class Reader:
             raise Issue(d.get("check_file", self.file), d["check"], "V201", "unsupported",
                         "[@@vox.check] requires a Boolean property")
         body = (self.init if task else self.read)(d["body"], scope)
+        # Compute this per function. Unrelated later definitions
+        # must leave the goal of a handwritten proof unchanged.
+        for node in visit(body):
+            if (node.op in BINARY or (node.op == "int" and abs(node.atom) > 1)
+                    or (node.op == "call" and node.atom in self.linear)):
+                self.linear.add(d["name"])
+                break
         self.functions[d["name"]] = d
         return body
 
@@ -108,9 +127,12 @@ class Reader:
         if op == "invalid_arg":
             self.error(e, "invalid_arg is supported only as a callback outcome")
         if op == "integer":
-            if e["value"] not in (-1, 0, 1):
-                self.error(e, "use -1, 0, 1, min_int or max_int in a unit step")
-            return Expr("int", e, atom=e["value"])
+            n = e["value"]
+            if type(n) is not int or not self.target["minimum"] <= n <= self.target["maximum"]:
+                self.error(e, "integer literal outside the captured target")
+            if abs(n) > 1:
+                self.literals.add(n)
+            return Expr("int", e, atom=n)
         if op in ("min_int", "max_int"):
             return Expr(op, e)
         if op == "construct" and e["family"] == "bool":
@@ -126,17 +148,22 @@ class Reader:
             if not fn or array(fn["output"]) or fn["inputs"] != [a["type"] for a in e["args"]] or fn["output"] != e["type"]:
                 self.error(e, "expected a full local call without type specialization")
             return Expr("call", e, args, name)
+        if name == "~-":
+            name, args = "-", (Expr("int", e, atom=0), args[0])
         if name in ("+", "-"):
             x, y = args
-            if name == "+" and x.op == "int" and y.op != "int":
+            if name == "+" and x.op == "int" and y.op != "int" and abs(x.atom) == 1:
                 x, y = y, x
-            if y.op != "int" or y.atom == 0:
-                self.error(e, "expected an integer step by one")
-            step = "inc" if (name == "+") == (y.atom == 1) else "dec"
+            if y.op == "int" and abs(y.atom) == 1:
+                step = "inc" if (name == "+") == (y.atom == 1) else "dec"
+                args = (x,)
+            else:
+                step = "add" if name == "+" else "sub"
             if "wrap" in e:
-                self.wraps.append(dict(operation=step, span=e["span"], attribute=e["wrap"]))
+                operation = "neg" if e["name"] == "~-" else step
+                self.wraps.append(dict(operation=operation, span=e["span"], attribute=e["wrap"]))
                 step = "wrap" + step.title()
-            return Expr(step, e, (x,))
+            return Expr(step, e, args)
         if name in ("Iarray.length", "Iarray.get"):
             return Expr("size" if name == "Iarray.length" else "read", e, args)
         yes, no = Expr("bool", e, atom=True), Expr("bool", e, atom=False)

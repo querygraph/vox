@@ -229,7 +229,7 @@ def main(here=None):
         c.add_argument("-j", "--jobs", type=int, default=8)
     for c in (model, project, build):
         c.add_argument("--cases", type=int, default=4096,
-                       help="total budget for finite cases or machine proof paths (default 4096)")
+                       help="budget for cases, machine proof paths and copies of a bound (default 4096)")
     verify = command("verify", "Check saved evidence against current sources offline.")
     verify.add_argument("id", nargs="?", help="evidence ID (default latest), or proof folder with --module")
     verify.add_argument("--module", type=Path, metavar="FILE.ml", help="check a saved module proof")

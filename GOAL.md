@@ -8,12 +8,12 @@ plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
 **[V13, Signed arithmetic](VERIFIED_OXCAML.md#v13--signed-arithmetic) · in progress.**
-Prove the guard on an array window and its computed index.
-Support checked and deliberately wrapping sums and differences,
-handwritten proofs and a runnable counterexample. An isolated
-prototype already passes the window and saturation proofs. Next
-exercise changes to the generated arithmetic, the target and
-the source, then test the installed package.
+The [window and adjustment](examples/arithmetic/) now pass
+on both hosts. Start with a guard that overflows. Check a
+corrected version, two parallel calls and an integer proof by
+hand. The installed command accepted 23 claims and rejected
+32 source, target and evidence changes. Next measure proof
+and execution costs and check the new Guide chapter.
 
 **[V12, Parallel callbacks](VERIFIED_OXCAML.md#v12--parallel-callbacks) · complete on main.**
 All 65 checks through V12 passed. [Process readings](examples/parallel/)

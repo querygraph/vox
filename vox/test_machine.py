@@ -35,7 +35,7 @@ let earlier xs i d =
         cases = [
             "let f a i = Array.get a i",
             "let f a i = Iarray.unsafe_get a i",
-            "let f x y = x + y",
+            "let f x y = x * y",
             "let ( + ) a b = a - b\nlet f x = x + 1",
             "let ( < ) a b = a > b\nlet f x = x < 0",
             "let f (x : bool) = x <= true",

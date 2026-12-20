@@ -163,12 +163,16 @@ its target in `vox-module-1`. See [the trusted translation](../ARCHITECTURE.md#a
 
 For [machine operations](../examples/bounds/), `vox prove`
 requires a safety proof even when the module contains no
-annotations. Signed unit steps are checked by default.
-`[@vox.wrap]` on one step requests modular arithmetic there.
+annotations. Signed literals, addition, subtraction and
+negation are supported. By default each intermediate result
+must fit. `[@vox.wrap]` on one operation requests modular
+arithmetic there. [Check a window and a parallel adjustment](../examples/arithmetic/).
 `vox model FILE.ml --json` shows the program, supporting AnTT
 definitions, target and wrapping sites. `vox-machine-1` records
 the checked obligations. The case budget applies to the execution
-paths of the proof. This fragment uses one compilation unit.
+paths of the proof and to the number of times one bound can
+occur in a linear certificate. This fragment uses one compilation
+unit.
 
 Use `vox model FILE.ml --goal f` to start a [handwritten
 proof](../examples/bounds/#finish-an-open-goal-in-antt). Copy
@@ -177,8 +181,9 @@ serve different purposes. A top-level `proof_f : Code.Goal_f`
 supplies a term for the generated obligation on `f`. A `law_f`
 asks for an additional theorem of the author's choosing. The
 generated goal describes all targets meeting its displayed
-premises. An automatic proof can also specialize the theorem
-with a condition checked against the actual target limits.
+premises. For general sums and differences, the template
+includes the exact target limits. An automatic proof can use
+just the limit facts it needs.
 
 For [parallel workers](../examples/parallel/), the same file
 can return an `Aurox.Parallel.init` over an input array's length.

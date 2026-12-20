@@ -40,3 +40,32 @@ def refine(order, anchors, missing=None):
     if candidates:
         _, x, y, weight = min(candidates)
         return Term(x).shift(max(-weight, 0)), Term(y).shift(max(weight, 0))
+
+
+def endpoint(order, anchors, term, upper):
+    """Suggest a numeric bound for a value used in later expressions.
+
+    Only reuse it after proving it. Keep abstract machine bounds
+    out of the calculation so portable code stays generic.
+    """
+    from machine_linear import atoms
+    from machine_types import LO, HI, CAP
+
+    value = 0
+    for x, weight in atoms(term):
+        if x is None:
+            value += weight
+            continue
+        larger = upper == (weight > 0)
+        candidates = []
+        for k, number in anchors.items():
+            if k in (LO, HI, CAP):
+                continue
+            a, b = (x, k) if larger else (k, x)
+            d = distance(order.paths[0], a, b)
+            if d is not None:
+                candidates.append(number + d if larger else number - d)
+        if not candidates:
+            return None
+        value += weight * (min(candidates) if larger else max(candidates))
+    return value

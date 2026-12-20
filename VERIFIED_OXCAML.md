@@ -1563,22 +1563,22 @@ The machine must safely evaluate both the check for a valid
 window and the expression `start + i`. Prove that all operations
 fit, including intermediate results a later expression cancels.
 
-- [ ] **Capture both operands.** Support signed literals and
+- [x] **Capture both operands.** Support signed literals and
   ordinary addition and subtraction, including nested expressions
   and local calls. Preserve the target width, the compiler's
   meaning for each literal and the exact operation selected by
   `[@vox.wrap]`. Refuse a shadowed operator.
-- [ ] **Check the arithmetic.** Prove range obligations by
+- [x] **Check the arithmetic.** Prove range obligations by
   combining input bounds and path conditions. Have both AnTT
   kernels check the combinations and the cancellations. Expose
   the target facts each theorem needs. Keep the exact goal
   available to a human when proof search stops.
-- [ ] **Find the first unsafe expression.** Produce a runnable
+- [x] **Find the first unsafe expression.** Produce a runnable
   counterexample for an overflowing guard, an out-of-range
   window and an incorrect claim about wrapping. Require an
   independent replay to distinguish a real failure from a gap
   in proof search. Test the same cases in the editor.
-- [ ] **Use the same operations in workers.** Check a window
+- [x] **Use the same operations in workers.** Check a window
   and an operation that saturates at both signed limits. Compare
   guarded, saturating and intentionally wrapping code with a
   wider reference. Include empty arrays, aliasing and both

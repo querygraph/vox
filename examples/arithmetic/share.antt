@@ -1,0 +1,31 @@
+from std.Bool use cond, true, false
+from std.Int use ℤ, pos, suc_ℤ
+from std.Nat use zero
+from std.Path use ◌≡◌, refl, subst
+from Code.Machine use value, equal, sub, step, back,
+  before, impossible, total, antisymmetric
+
+abbrev z : ℤ
+z = pos zero
+abbrev one : ℤ
+one = suc_ℤ z
+
+abbrev inside : ℤ → ℤ → ℤ → Type 0
+inside lo hi x =
+  equal (value x) (sub lo hi (value one) (value x))
+    (λ b. cond b (false ≡ true) (true ≡ true))
+
+proof_indivisible : Code.Goal_indivisible
+proof_indivisible lo hi low high x _ _ _ _ =
+  let lowZero = before low (back z) in
+  ((λ a. ((λ b.
+    total x z
+      (λ c. subst (inside lo hi) (antisymmetric a c)
+        ((before lowZero (step z), high),
+         ((λ _ bad. impossible {x = z} bad),
+          (λ _. refl), λ _. refl)))
+      (λ c. subst (inside lo hi) (antisymmetric c b)
+        ((lowZero, before (step z) high),
+         ((λ bad _. impossible {x = z} bad),
+          (λ _. refl), λ _. refl)))),
+    λ _. refl)), λ _. refl)

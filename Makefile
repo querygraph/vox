@@ -515,7 +515,7 @@ vox-package:
 vox-install: vox-package
 	$(DUNE) install --root $(VOX_PACKAGE) --profile release --prefix "$(VOX_PREFIX)" aurox
 
-VOX_EXAMPLES = vox-first vox-programs vox-circuit vox-bounds vox-parallel
+VOX_EXAMPLES = vox-first vox-programs vox-circuit vox-bounds vox-parallel vox-arithmetic
 .PHONY: vox-guide vox-typesec $(VOX_EXAMPLES)
 TYPESEC ?= $(HOME)/src/typesec
 vox-guide vox-typesec $(VOX_EXAMPLES): vox-package

@@ -1,26 +1,37 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V12 · Parallel callbacks
+## Resume · 2026-12-20 · V13 · Signed arithmetic
 
-V12 passed all five gates including the installed Mac tests.
-See _build/verified_oxcaml/dev-v8 for logs. main12b.log passed
-163+3 and vault on Mac (ac6b3ebe), sa12b.log passed 101 with AnTT
-alone (40ffae5a) and linux12b.log passed 163+3, verify and vault
-(a842085e). Both hosts passed the updated make vox-parallel with
-and without a signature, an authored law, a handwritten worker,
-28 source and evidence changes and two native clients on 1/2/4/8.
-clients12b.log passed the complete Mac installed suite including
-TypeSec. linux12b.log passed all five installed client suites.
-timeMac12a.log and timeLinux12a.log complete on b2dc659.
-The six files in benchmarks/programs/data have 340 observations.
-No active test processes. Render the revised Guide from the pushed commit.
+V12 cb08331 pushed. Guide render12b verified 93 pages and all
+32 examples in the two HTML readers and EPUB. V13 arithmetic
+passes four of five gates. See _build/verified_oxcaml/dev-v8.
+Mac main13b (7e4435a2, 163+3 and vault), sa13b (a1366df4, 101
+AnTT alone), clients13a, clients-linux13a and guide-ex13 passed.
+The earlier Linux source with the old Makefile passed linux13a
+(7926189c). binders13a proved many1, digits and unary. mut13b
+rejected a changed carry and a changed linear combination.
+drivers13a ran four native clients in all five configurations.
+clients13b.log (40392) is running all installed Mac suites.
+Run a fresh Linux check, then time adjust and monotone on each
+host separately. Verify the clean rendered book. No new tag
+or public edition.
 
-V13 prototype in the isolated p13 archive. proof13b–e and g–m cover
-the window, signed saturation, modular round trips, binary constants
-with only target equalities and 18 parallel claims. mut13a rejects
-a bad carry and a bad cancellation. bad13a/b reproduce eight native
-failures. Complete the tests, check resource limits and promote
-the prototype only after V12. Rattle and LeanOx untouched.
+## Checkpoint · 2026-12-20 · V13 · Check sums and differences
+
+[Window](examples/arithmetic/window.ml) computes a safe index.
+[Adjust](examples/arithmetic/adjust.ml) combines signed limits,
+saturation, two marked wrapping operations, arrays and parallel
+computations. [Share](examples/arithmetic/share.antt) proves the
+integer case that rational search leaves open. The [chapter](GUIDE.md#how-far-does-a-window-reach)
+starts with an overflowing guard and links the three checked units.
+
+Both installed commands passed 23 claims, 32 edits, six native
+counterexamples, 65,536 pairs, 12,096 windows and 42 batches at
+1/2/4/8. Both kernels checked the arithmetic certificates. Search
+agreed with elimination on 3,000 small systems during development.
+Sharing named intermediate results avoided copying expressions at
+each use. The repeated doubling probe at zero fell from over 14 MiB
+to about 52 KiB. Keep an exact goal available for manual proofs.
 
 ## Checkpoint · 2026-12-20 · V12 · Teach and measure callbacks
 

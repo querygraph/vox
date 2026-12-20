@@ -4,7 +4,8 @@ Search uses mathematical integers. It is never a proof. The caller
 must still replay a proposed assignment against the captured function.
 """
 from machine_goal import LOW, HIGH, LIMIT, ORIGIN, Buffer
-from machine_order import Term
+import machine_linear
+from machine_order import Fact, Term
 from machine_parallel import POSITION
 
 
@@ -64,13 +65,20 @@ def inputs(target, goal, path, missing):
     if goal.task:
         variables.append(POSITION)
     variables.extend(c.value.base for c in path.cells if isinstance(c.value, Term))
-    values = valuation(target, path.order, missing, variables)
+    if path.order.linear:
+        facts = path.order.facts
+        if missing:
+            a, b = missing
+            facts = (*facts, Fact(b.shift(1), a, ""))
+        _, values = machine_linear.search(facts, goal.anchors, variables)
+    else:
+        values = valuation(target, path.order, missing, variables)
     if not values:
         return None
 
     def scalar(x):
         if isinstance(x, Term):
-            return values[x.base] + x.offset
+            return machine_linear.value(x, values)
         return (path.bit(x) or (False, None))[0]
 
     contents = {a.name: {} for a in buffers}

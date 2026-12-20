@@ -1,6 +1,6 @@
 from std.HLevel use Σ_prop, Σ_prop_path
 from std.Bool use Bool, true, false, cond, false≢true
-from std.Int use ℤ, pos, negsuc, suc_ℤ, pred_ℤ, ◌+ℤ◌, ◌-ℤ◌, +ℤ_assoc, +ℤ_comm,
+from std.Int use ℤ, pos, negsuc, neg_ℤ, suc_ℤ, pred_ℤ, ◌+ℤ◌, ◌-ℤ◌, +ℤ_assoc, +ℤ_comm,
   ℤ_set, -ℤ-+ℤ_cancel, pos-+ℤ-pos, suc_ℤ-+ℤ, pred_ℤ-+ℤ, +ℤ-neg_ℤ_cancel, suc-pred, pred-suc, +ℤ_idl
 from std.Nat use ℕ, zero, suc, ◌+◌, suc-ne-zero
 from std.Path use ◌≡◌, refl, ap, sym, ◌∙◌
@@ -107,6 +107,45 @@ wrapInc lo hi e k = e (λ x. (Le (suc_ℤ x) hi → k (suc_ℤ x)) × (Le hi x �
 
 abbrev pub wrapDec : ℤ → ℤ → Calc ℤ → Calc ℤ
 wrapDec lo hi e k = e (λ x. (Le (suc_ℤ lo) x → k (pred_ℤ x)) × (Le x lo → k hi))
+
+-- Binary arithmetic uses mathematical integers until the caller
+-- has supplied a bound or explicitly selected modular behavior.
+abbrev pub plus : ℤ → ℤ → ℤ
+plus x y = x +ℤ y
+
+abbrev pub minus : ℤ → ℤ → ℤ
+minus x y = x -ℤ y
+
+abbrev pub negative : ℤ → ℤ
+negative = neg_ℤ
+
+abbrev pub checked : ℤ → ℤ → ℤ → Calc ℤ
+checked lo hi z k = Fits lo hi z × k z
+
+abbrev pub add : ℤ → ℤ → Calc ℤ → Calc ℤ → Calc ℤ
+add lo hi a b = bind a (λ x. bind b (λ y. checked lo hi (plus x y)))
+
+abbrev pub sub : ℤ → ℤ → Calc ℤ → Calc ℤ → Calc ℤ
+sub lo hi a b = bind a (λ x. bind b (λ y. checked lo hi (minus x y)))
+
+-- Both operands are machine integers. Crossing either boundary
+-- by a sum or difference needs exactly one correction by hi-lo+1.
+abbrev pub below : ℤ → ℤ → ℤ → ℤ
+below lo hi z = suc_ℤ (plus (minus z lo) hi)
+
+abbrev pub above : ℤ → ℤ → ℤ → ℤ
+above lo hi z = pred_ℤ (plus (minus z hi) lo)
+
+abbrev pub wrap : ℤ → ℤ → ℤ → Calc ℤ
+wrap lo hi z =
+  choose (less (value z) (value lo)) (value (below lo hi z))
+    (choose (less (value hi) (value z)) (value (above lo hi z)) (value z))
+
+abbrev pub wrapAdd : ℤ → ℤ → Calc ℤ → Calc ℤ → Calc ℤ
+wrapAdd lo hi a b = bind a (λ x. bind b (λ y. wrap lo hi (plus x y)))
+
+abbrev pub wrapSub : ℤ → ℤ → Calc ℤ → Calc ℤ → Calc ℤ
+wrapSub lo hi a b = bind a (λ x. bind b (λ y. wrap lo hi (minus x y)))
 
 pub split : (b : Bool) {P Q : Type 0} → (b ≡ true → P) → (b ≡ false → Q) → cond b P Q
 split true p q = p refl

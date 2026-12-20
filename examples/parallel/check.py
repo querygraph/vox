@@ -97,7 +97,7 @@ def handwritten(project):
                 raise ValueError("different scheduler builds in two clients")
 
 
-def native(project):
+def compare(project, runtime, callers):
     root = project.root
     ordinary = root / "direct"
     ordinary.mkdir()
@@ -105,8 +105,8 @@ def native(project):
     # optimizer metadata. It cannot see the first caller's objects.
     for stem in RUNTIME:
         for ext in (".cmi", ".cmx"):
-            shutil.copyfile(root / "samples" / (stem + ext), ordinary / (stem + ext))
-    for name in ("samples", "pair"):
+            shutil.copyfile(root / runtime / (stem + ext), ordinary / (stem + ext))
+    for name in callers:
         for ext in (".mli", ".ml"):
             unit = name + ext
             if (root / unit).is_file():
@@ -117,19 +117,28 @@ def native(project):
             unit = name + ext
             if (root / name / unit).read_bytes() != (ordinary / unit).read_bytes():
                 raise ValueError("different native object for " + unit)
-    shutil.copyfile(HERE / "tests/native.ml", root / "native.ml")
-    command = ["ocamlopt.opt", "-O3", "-I", "samples",
-               "samples/aurox.cmx", "samples/aurox__Parallel.cmx", "samples/samples.cmx"]
-    for client, extras, expected in [
-        ("main", [], "first 42, last at limit true\nnegative reading\nmissing reading\n"),
-        ("native", ["-I", "pair", "pair/pair.cmx"], "empty, edges, aliases, polymorphism and pairs passed\n"),
-    ]:
-        subprocess.run([*command, *extras, client + ".ml", "-o", client], cwd=root, check=True)
-        for n in (1, 2, 4, 8):
-            env = dict(project.env, LEANOX_MAX_DOMAINS=str(n))
-            output = subprocess.check_output(["./" + client], cwd=root, env=env, text=True, timeout=60)
-            if output != expected:
-                raise ValueError(f"wrong result at capacity {n}: {output}")
+
+
+def run(project, runtime, callers, client, expected):
+    command = ["ocamlopt.opt", "-O3", "-I", runtime,
+               *(runtime + "/" + unit + ".cmx" for unit in RUNTIME)]
+    for name in callers:
+        command.extend(["-I", name, f"{name}/{name}.cmx"])
+    subprocess.run([*command, client + ".ml", "-o", client], cwd=project.root, check=True)
+    for n in (1, 2, 4, 8):
+        env = dict(project.env, LEANOX_MAX_DOMAINS=str(n))
+        output = subprocess.check_output(["./" + client], cwd=project.root, env=env, text=True, timeout=60)
+        if output != expected:
+            raise ValueError(f"wrong result at capacity {n}: {output}")
+
+
+def native(project):
+    compare(project, "samples", ("samples", "pair"))
+    shutil.copyfile(HERE / "tests/native.ml", project.root / "native.ml")
+    run(project, "samples", ["samples"], "main",
+        "first 42, last at limit true\nnegative reading\nmissing reading\n")
+    run(project, "samples", ["samples", "pair"], "native",
+        "empty, edges, aliases, polymorphism and pairs passed\n")
     print("Byte-identical builds. Both clients passed at capacities 1, 2, 4, 8.", flush=True)
 
 

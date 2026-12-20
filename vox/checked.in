@@ -95,6 +95,28 @@ abbrev pub wrapDec : ℤ → ℤ → Program ℤ → Program ℤ
 wrapDec lo hi e = bind e (λ x.
   (Machine.wrapDec lo hi (Machine.value x), test lo x (pred_ℤ x) hi))
 
+-- Use the same result predicate and modular correction as Machine.
+abbrev pub checked : ℤ → ℤ → ℤ → Program ℤ
+checked lo hi z = (Machine.checked lo hi z, λ P ok.
+  (z, λ Q. ((λ h. h.1), λ q. (ok.0, q))))
+
+abbrev pub add : ℤ → ℤ → Program ℤ → Program ℤ → Program ℤ
+add lo hi a b = bind a (λ x. bind b (λ y. checked lo hi (Machine.plus x y)))
+
+abbrev pub sub : ℤ → ℤ → Program ℤ → Program ℤ → Program ℤ
+sub lo hi a b = bind a (λ x. bind b (λ y. checked lo hi (Machine.minus x y)))
+
+abbrev pub wrap : ℤ → ℤ → ℤ → Program ℤ
+wrap lo hi z =
+  choose (less (value z) (value lo)) (value (Machine.below lo hi z))
+    (choose (less (value hi) (value z)) (value (Machine.above lo hi z)) (value z))
+
+abbrev pub wrapAdd : ℤ → ℤ → Program ℤ → Program ℤ → Program ℤ
+wrapAdd lo hi a b = bind a (λ x. bind b (λ y. wrap lo hi (Machine.plus x y)))
+
+abbrev pub wrapSub : ℤ → ℤ → Program ℤ → Program ℤ → Program ℤ
+wrapSub lo hi a b = bind a (λ x. bind b (λ y. wrap lo hi (Machine.minus x y)))
+
 mod _ (x y : ℤ) where
   abbrev Comparison : Type 0
   Comparison = (Le x y × Le y x) ⊎ (Le (suc_ℤ x) y ⊎ Le (suc_ℤ y) x)

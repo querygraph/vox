@@ -43,6 +43,8 @@ trees whose leaves can be values of any type.
 and see which parts of the proof you can keep.
 [Pick up an open goal](GUIDE.md#finish-an-open-goal) and
 complete it yourself in AnTT.
+[Catch a guard that overflows](GUIDE.md#how-far-does-a-window-reach)
+and compare two ways to handle a signed limit.
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -1485,10 +1487,11 @@ saved target. You can inspect [the examples](examples/bounds/)
 and [the assumptions](ARCHITECTURE.md#signed-arithmetic-and-immutable-reads).
 
 This arithmetic fragment accepts one module with an optional
-signature. It supports signed unit steps, comparisons, local
-calls, conditionals and immutable array reads. Arithmetic on
-arbitrary operands, mutable arrays and combinations with recursive
-data still need translation rules. An unsupported construct
+signature. It supports signed addition, subtraction, negation,
+comparisons, local calls, conditionals and immutable array reads.
+[Check a window](GUIDE.md#how-far-does-a-window-reach) to see
+larger expressions. Multiplication, mutable arrays and combinations
+with recursive data still need translation rules. An unsupported construct
 produces `V201`. Do not infer anything about it from another
 function that happens to pass.
 
@@ -1836,6 +1839,287 @@ The caller compiled to identical objects with and without
 proof checking. The wait for proofs happens during development.
 A fresh proof took about nine seconds on each host. Reusing a
 previous build with four workers took less than two seconds.
+
+## How far does a window reach?
+
+Suppose I send you the start and length of a window into an
+array. You want to fetch an element within that window. What
+can go wrong before you even read the first element?
+
+Start at the root of the development checkout with Vox on
+your path and [AnTT configured](GUIDE.md#configure-antt-once).
+
+```sh
+project=$(mktemp -d "${TMPDIR:-/tmp}/vox-window.XXXXXXXX")
+cd "$project"
+```
+
+Write the obvious test in `guard.ml`.
+
+```ocaml
+let fits a start len =
+  0 <= start && 0 <= len && start + len <= Iarray.length a
+```
+
+Ask Vox to find a failing input and run the function on it.
+
+```sh
+vox diagnose --module guard.ml --run
+```
+
+Expect `V110` and exit status 1. Try to predict the answer on
+the empty array with `start = 1` and `len = max_int`. Both inputs
+are nonnegative. Their sum wraps to `min_int`, which is less
+than zero. **The compiled function returns true.** The check
+itself let an impossible window through.
+
+### Get the order of the tests right
+
+Write `window.ml`. The first function returns a value supplied
+by the caller if the window or the offset is invalid.
+
+```ocaml
+let get a start len i absent =
+  let n = Iarray.length a in
+  if 0 <= start && start <= n &&
+     0 <= len && len <= n - start && 0 <= i && i < len
+  then Iarray.get a (start + i)
+  else absent
+
+let clamp x = if x < 0 then 0 else if x > 255 then 255 else x
+
+let byte x =
+  let y = clamp x in
+  y >= 0 && y < 256
+[@@vox.check]
+```
+
+First establish that `start` lies between zero and `n`. That
+makes `n - start` safe. Next compare `len` with that much
+space. Finally, `i < len` gives us `start + i < n`. All three
+steps depend on short-circuit evaluation. For a window of
+length zero the last pair of tests can never succeed.
+
+```sh
+vox model window.ml
+vox prove window.ml --out window -j 4
+vox verify --module window.ml window
+```
+
+Read `window/Code.antt`. Vox wrote the definitions and three
+proofs. `safe_get` covers the arithmetic and the read for any
+element type. `safe_clamp` says the result fits in an integer.
+Only `check_byte` requires the narrower range we wanted.
+Remove `[@@vox.check]` and Vox will still check that running
+`byte` is safe, even if the comparison returns false.
+
+### Choose what happens at a limit
+
+For a reading, you might want to stop at the last representable
+value. For a reversible change you might want to wrap. Both
+policies fit in the same file. Write `adjust.ml`.
+
+```ocaml
+let add x delta =
+  if delta > 0 then
+    if x > max_int - delta then max_int else x + delta
+  else
+    if x < min_int - delta then min_int else x + delta
+
+let reverse x =
+  if x = min_int then max_int else -x
+
+let plus x y = (x + y [@vox.wrap])
+let minus x y = (x - y [@vox.wrap])
+let undo x y = minus (plus x y) y = x
+
+let shift readings deltas =
+  Aurox.Parallel.init ~jobs:8 ~grain:1024 (Iarray.length readings)
+    (fun i ->
+      let x = Iarray.get readings i in
+      if i < Iarray.length deltas then add x (Iarray.get deltas i)
+      else x)
+
+let monotone readings delta =
+  Aurox.Parallel.init ~jobs:8 ~grain:1024 (Iarray.length readings)
+    (fun i ->
+      let x = Iarray.get readings i in
+      delta < 0 || add x delta >= x)
+```
+
+In `add`, the sign of the adjustment determines which end can
+overflow. That test also keeps the subtraction in the guard
+safe. In `reverse`, one integer has no positive counterpart
+that fits. We give that input a separate answer.
+
+On each marked operation in `plus` and `minus` Vox models
+the native wrap. The attribute changes the proof obligation.
+It adds no runtime branch. In `shift`, a missing adjustment
+leaves the old reading in place. We can check that all reads
+and arithmetic are safe just from this file.
+
+Ask for two more properties in `adjust.mli`.
+
+```ocaml
+val add : int -> int -> int
+val reverse : int -> int
+val plus : int -> int -> int
+val minus : int -> int -> int
+val undo : int -> int -> bool [@@vox.check]
+val shift : int iarray -> int iarray -> int iarray
+val monotone : int iarray -> int -> bool iarray [@@vox.check]
+```
+
+```sh
+vox prove adjust.ml --out adjust -j 4
+vox verify --module adjust.ml adjust
+```
+
+Look for `check_undo` and `check_monotone` among the seven
+claims on this module. The first says that adding and then
+subtracting the same value recovers the original for **every**
+pair of machine integers. The second says every output bit is
+true. For a negative adjustment the first half of the
+disjunction suffices. Otherwise, even a reading at the upper
+limit cannot decrease.
+
+The same run checks twelve scheduler claims. The schedule
+guarantee for `shift` relates the output to running its worker
+in index order. A worker that always returned zero would still
+be safe. To rule that out you would have to state what each
+output should be, as we did for the copying worker.
+
+### An integer is never half of one
+
+For a final example put this property in `share.ml`.
+
+```ocaml
+let indivisible x =
+  if 0 <= x && x <= 1 then x <> 1 - x else true
+[@@vox.check]
+```
+
+```sh
+vox prove share.ml --out open
+```
+
+Expect `V302` and exit status 1. To make the comparison false,
+`x` would have to equal `1 - x`. Vox tries to combine the
+inequalities on this path into a contradiction. Those same
+inequalities have a perfectly good solution over the rationals,
+namely one half. There is no machine integer to run as a
+counterexample. Here is where you can help.
+
+```sh
+vox model share.ml --goal indivisible > share.antt
+cat share.antt
+```
+
+The printed goal gives you the signed limits, enough room for
+zero and one, an input between the limits and two equalities
+identifying the target. You can ignore the last two equalities.
+The argument works for every such pair of limits. Keep
+`Code.Goal_indivisible` as the type. Replace the template in
+`share.antt` with this proof.
+
+```antt
+from std.Bool use cond, true, false
+from std.Int use ℤ, pos, suc_ℤ
+from std.Nat use zero
+from std.Path use ◌≡◌, refl, subst
+from Code.Machine use value, equal, sub, step, back,
+  before, impossible, total, antisymmetric
+
+abbrev z : ℤ
+z = pos zero
+abbrev one : ℤ
+one = suc_ℤ z
+
+abbrev inside : ℤ → ℤ → ℤ → Type 0
+inside lo hi x =
+  equal (value x) (sub lo hi (value one) (value x))
+    (λ b. cond b (false ≡ true) (true ≡ true))
+
+proof_indivisible : Code.Goal_indivisible
+proof_indivisible lo hi low high x _ _ _ _ =
+  let lowZero = before low (back z) in
+  ((λ a. ((λ b.
+    total x z
+      (λ c. subst (inside lo hi) (antisymmetric a c)
+        ((before lowZero (step z), high),
+         ((λ _ bad. impossible {x = z} bad),
+          (λ _. refl), λ _. refl)))
+      (λ c. subst (inside lo hi) (antisymmetric c b)
+        ((lowZero, before (step z) high),
+         ((λ bad _. impossible {x = z} bad),
+          (λ _. refl), λ _. refl)))),
+    λ _. refl)), λ _. refl)
+```
+
+Read the argument from `total x z`. The guards gave us
+`a`, a proof that zero is at most `x`, and `b`, a proof that
+`x` is at most one. Integer order gives two cases.
+
+* If `x ≤ 0`, then `antisymmetric a c` identifies zero with
+  `x`. Prove the statement at zero and use `subst` to carry
+  it to `x`. The difference is one.
+* Otherwise `1 ≤ x`, and `antisymmetric c b` identifies one
+  with `x`. This time the difference is zero.
+
+In each case the first pair proves the subtraction fits
+and `impossible` rules out equality. The final two `refl`
+terms handle the paths that skip the subtraction altogether.
+Try reversing the arguments to the first `antisymmetric`.
+The equality will point the wrong way for `subst` and the
+checker will reject the proof. Restore the order shown here.
+
+```sh
+vox prove share.ml --out share -j 4
+vox verify --module share.ml share
+```
+
+This time look for `proof_indivisible`. The proof is yours.
+Vox supplied its type from the compiled definition. Both AnTT
+kernels checked the term against that type. You can rebuild
+without losing your proof because it lives beside the source.
+
+### Put the three modules together
+
+Use `main.ml` as a small native client. The proofs end at the
+three module boundaries. We test the client by running it.
+
+```ocaml
+let () =
+  let readings = Iarray.of_list [max_int; 20; min_int] in
+  let deltas = Iarray.of_list [1; 22; -1] in
+  let result = Adjust.shift readings deltas in
+  Printf.printf "middle %d, ends saturated %b, no half %b\n"
+    (Window.get result 1 2 0 (-1))
+    (Iarray.get result 0 = max_int && Iarray.get result 2 = min_int)
+    (Share.indivisible 1)
+```
+
+```sh
+ocamlopt.opt -O3 -I window -I adjust -I share \
+  window/window.cmx adjust/aurox.cmx adjust/aurox__Parallel.cmx \
+  adjust/adjust.cmx share/share.cmx main.ml -o run
+./run
+```
+
+```text
+middle 42, ends saturated true, no half true
+```
+
+All three modules use ordinary OxCaml objects. You need no
+Lean installation for any of the steps in this chapter, and
+the executable needs neither proof assistant. To repeat the
+exercise with an installed command and compare the results
+against a wider integer type, run the [complete tests](examples/arithmetic/).
+
+```sh
+cd -
+make vox-arithmetic JOBS=4
+```
 
 ## Ten squares
 

@@ -20,7 +20,7 @@ let wrap seen name attributes =
   match List.filter vox attributes with
   | [] -> []
   | [({attr_name={txt="vox.wrap";_};attr_payload=PStr [];attr_loc;_} as a)]
-      when name = "+" || name = "-" ->
+      when name = "+" || name = "-" || name = "~-" ->
       seen := a :: !seen;
       ["wrap",span attr_loc]
   | a::_ -> fail a.attr_loc "expected one [@vox.wrap] on integer + or -"

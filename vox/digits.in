@@ -1,0 +1,113 @@
+from vox.Code.Machine use Le
+from std.Int use ℤ, pos, suc_ℤ, neg_ℤ, ◌+ℤ◌, ◌-ℤ◌, +ℤ_assoc,
+  +ℤ_comm, +ℤ_invl, +ℤ-neg_ℤ_cancel, pos-+ℤ-pos
+from std.Nat use ℕ, zero, suc, ◌+◌, zero-add, suc-add, add_assoc, add_left_comm
+from std.Path use ◌≡◌, refl, ap, sym, ◌∙◌
+
+-- Do not expand a machine constant into a unary numeral. Only the
+-- zero case needs to compute so leading zeroes cost no proof steps.
+pub block : ℕ → ℕ
+block n = suc n + suc n
+
+abbrev pub twice : ℕ → ℕ
+twice zero = zero
+twice (suc n) = block n
+
+double : (n : ℕ) → twice n ≡ n + n
+unfolding block
+double zero = refl
+double (suc n) = refl
+
+distribute : (a b : ℕ) → twice a + twice b ≡ twice (a + b)
+distribute a b =
+  ap (λ n. n + twice b) (double a) ∙
+  ap (λ n. a + a + n) (double b) ∙
+  add_assoc a a (b + b) ∙
+  ap (λ n. a + n) (add_left_comm a b b) ∙
+  sym (add_assoc a b (a + b)) ∙ sym (double (a + b))
+
+carry : (n : ℕ) → suc (suc (twice n)) ≡ twice (suc n)
+carry n = ap (λ k. suc (suc k)) (double n) ∙
+  sym (ap suc (suc-add n n)) ∙ sym (double (suc n))
+
+-- A column records a+b=c. Carry in is represented by incrementing
+-- the second argument. The rule for each column calls just one
+-- rule for the higher bits.
+pub data Sum (a b c : ℕ) : Type 0 where
+  done : a + b ≡ c → Sum a b c
+
+pub left : (a : ℕ) → Sum a zero a
+left a = done refl
+
+pub right : (b : ℕ) → Sum zero b b
+right b = done (zero-add b)
+
+increment : {a b c : ℕ} → Sum a b c → Sum a (suc b) (suc c)
+increment (done p) = done (ap suc p)
+
+move : {a b c : ℕ} → Sum a (suc b) c → Sum (suc a) b c
+move {a} {b} (done p) = done (suc-add a b ∙ p)
+
+mod _ {a b c : ℕ} where
+  pub even : Sum a b c → Sum (twice a) (twice b) (twice c)
+  even (done p) = done (distribute a b ∙ ap twice p)
+
+  pub oddRight : Sum a b c → Sum (twice a) (suc (twice b)) (suc (twice c))
+  oddRight h = increment (even h)
+
+  pub oddLeft : Sum a b c → Sum (suc (twice a)) (twice b) (suc (twice c))
+  oddLeft h = move (oddRight h)
+
+  pub two : Sum a (suc b) c → Sum (twice a) (suc (suc (twice b))) (twice c)
+  two (done p) = done (ap (λ k. twice a + k) (carry b) ∙
+    distribute a (suc b) ∙ ap twice p)
+
+  pub both : Sum a (suc b) c → Sum (suc (twice a)) (suc (twice b)) (twice c)
+  both h = move (two h)
+
+  pub three : Sum a (suc b) c → Sum (suc (twice a)) (suc (suc (twice b))) (suc (twice c))
+  three h = increment (both h)
+
+-- Split the remaining signed constants into two unsigned totals.
+-- Parts x a b means x = a - b. Even when a literal has 63 bits,
+-- none of its proofs has to count to its value.
+pub data Parts (x : ℤ) (a b : ℕ) : Type 0 where
+  balance : x +ℤ pos b ≡ pos a → Parts x a b
+
+pub natural : (a : ℕ) → Parts (pos a) a zero
+natural a = balance refl
+
+pub swap : {x : ℤ} {a b : ℕ} → Parts x a b → Parts (neg_ℤ x) b a
+swap {x} {a} {b} (balance p) = balance (
+  ap (λ k. neg_ℤ x +ℤ k) (sym p) ∙
+  sym (+ℤ_assoc (neg_ℤ x) x (pos b)) ∙
+  ap (λ k. k +ℤ pos b) (+ℤ_invl x) ∙ +ℤ_comm (pos zero) (pos b))
+
+pub replace : {x y : ℤ} {a b : ℕ} → x ≡ y → Parts y a b → Parts x a b
+replace {b = b} eq (balance p) = balance (ap (λ k. k +ℤ pos b) eq ∙ p)
+
+shuffle : (x y z w : ℤ) → (x +ℤ y) +ℤ (z +ℤ w) ≡ (x +ℤ z) +ℤ (y +ℤ w)
+shuffle x y z w = +ℤ_assoc x y (z +ℤ w) ∙
+  ap (λ k. x +ℤ k) (sym (+ℤ_assoc y z w) ∙
+    ap (λ k. k +ℤ w) (+ℤ_comm y z) ∙ +ℤ_assoc z y w) ∙
+  sym (+ℤ_assoc x z (y +ℤ w))
+
+pub join : {x y : ℤ} {a b c d m n : ℕ} → Parts x a b → Parts y c d →
+  Sum a c m → Sum b d n → Parts (x +ℤ y) m n
+join {x} {y} {a} {b} {c} {d} (balance p) (balance q) (done i) (done j) =
+  balance (ap (λ k. (x +ℤ y) +ℤ k) (sym (pos-+ℤ-pos b d ∙ ap pos j)) ∙
+    shuffle x y (pos b) (pos d) ∙
+    ap (λ k. k +ℤ (y +ℤ pos d)) p ∙ ap (λ k. pos a +ℤ k) q ∙
+    pos-+ℤ-pos a c ∙ ap pos i)
+
+cancel : (x y k : ℤ) → x +ℤ k ≡ y +ℤ k → x ≡ y
+cancel x y k p =
+  sym (+ℤ-neg_ℤ_cancel x k) ∙ ap (λ j. j -ℤ k) p ∙ +ℤ-neg_ℤ_cancel y k
+
+pub positive : {x : ℤ} {a b gap : ℕ} → Parts x a b →
+  Sum b (suc gap) a → Le (suc_ℤ (pos zero)) x
+positive {x} {a} {b} {gap} (balance p) (done q) =
+  (gap, cancel (pos (suc zero) +ℤ pos gap) x (pos b) (
+    ap (λ k. k +ℤ pos b) (+ℤ_comm (pos (suc zero)) (pos gap)) ∙
+    +ℤ_comm (pos (suc gap)) (pos b) ∙
+    pos-+ℤ-pos b (suc gap) ∙ ap pos q ∙ sym p))

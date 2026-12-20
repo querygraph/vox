@@ -400,7 +400,7 @@ reader must agree on integer width. The typed report supplies
 the array limit. Unsupported targets and operations fail closed.
 
 [Normalize](vox/machine_ir.py) local bindings, short-circuit
-operators, signed comparisons, unit shifts and reads into one
+operators, signed comparisons, arithmetic and reads into one
 small expression language. Use [the same terms](vox/machine.py)
 for a model and a proof. Even a dead binding becomes a strict
 `bind`. Both operands of a comparison must be safe. Their order
@@ -447,7 +447,7 @@ transported to the required offset. Each cancellation, such as
 No graph search or arithmetic decision is an oracle for AnTT.
 A case budget bounds the number of paths. Rebuild those proofs
 from the captured inputs on offline verification. A
-`vox-machine-1` verdict includes both generated modules, the
+`vox-machine-1` verdict includes the generated modules, the
 actual capture, wrapping sites, statements and checksums as well
 as the handwritten input, if any.
 
@@ -477,6 +477,53 @@ steps, including the endpoints, against a wider reference.
 It can publish each answer separately or conjoin each group
 before publication.
 
+### Arithmetic on two operands
+
+[Window.get](examples/arithmetic/window.ml) needs both
+`len ≤ n - start` and `i < len` to justify a read at `start + i`.
+Keep these equations in the model, including the subtraction in
+the guard. Each executed intermediate result needs its own proof.
+Unary negation becomes subtraction from zero. A signed addition
+or subtraction of two representable operands needs at most one
+correction by `hi - lo + 1` when marked `[@vox.wrap]`. Branch on
+both endpoints and check the result in the selected branch.
+The [parallel interpretation](vox/checked.in) supplies uniqueness
+for the same operations inside a callback.
+
+For a goal `a ≤ b` add `b + 1 ≤ a` and look for a contradiction.
+The [dual simplex search](vox/machine_linear.py) uses exact
+rationals, Bland's pivot rule and one slack per inequality. An
+impossible row gives nonnegative integer multipliers after
+clearing denominators. Try symbolic bounds first, then the
+captured constants. In the latter case name each limit the
+certificate uses and expose its equality to the actual value.
+
+[Construct](vox/machine_certificate.py) a tree of additions of
+nonpositive differences. [Linear.Fold](vox/linear.in) justifies
+distributing each negation and cancelling opposite occurrences
+in this tree. The remaining sum must be strictly positive.
+[Digits.Parts](vox/digits.in) represents a difference of natural
+numbers. [Generate](vox/machine_digits.py) an addition proof with
+one carry per binary column. `Linear.finish` closes the impossible
+case. A wrong multiplier, carry or cancellation has to survive
+both kernels. The search itself contributes no axiom.
+
+At a local binding or call, name an intermediate result once
+in the term. Reuse its bounds in the continuation. A proposed
+tighter [endpoint](vox/machine_limits.py) needs its own proof
+before `Linear.remember` can make it available. This avoids
+copying a tree of sums each time its result is used. The
+`--cases` budget bounds execution paths and the multiplicity
+of any bound in one certificate. The verifier reconstructs the
+term even when the author chose a different budget.
+
+A rational solution can fall between integers. For
+[Share.indivisible](examples/arithmetic/share.ml) the false
+branch would require `x = 1 - x`. The rational value one half
+leaves search open. Report V302 and accept a [case split by
+hand](examples/arithmetic/share.antt). Only a concrete integer
+assignment that fails on independent evaluation earns V110.
+
 ### Completing a generated obligation by hand
 
 The `--goal` template, generated AnTT definition and reported
@@ -486,8 +533,12 @@ exported machine function `f`, a companion declaration named
 module. Its body includes every premise and the exact program and
 postcondition. Polymorphic parameters become explicit inside the
 type abbreviation. The author's text enters a separate module.
-Its proof needs no extra hypotheses, including no assumptions
-specific to the target. AnTT checks this stronger, general goal.
+For functions that use the linear arithmetic rules, including
+through a helper, the goal supplies equalities to the captured
+signed limits and, for arrays, the capacity. These premises
+are available even to a proof that does not use them. A function
+using only unit steps keeps the earlier general goal. Adding an
+unrelated arithmetic function leaves that statement unchanged.
 
 [The auditor](vox/machine.py) requires exactly one discharge per
 function and compares the **entire** kernel type of a supplied
@@ -511,7 +562,9 @@ An unproved order goal gives a candidate branch and the negated
 inequality. [Anchor](vox/machine_values.py) the mathematical
 variables at zero, the two actual integer limits and the native
 array capacity. Use difference constraints in both directions to
-choose feasible small lengths and inputs near zero. A sparse list
+choose feasible small lengths and inputs near zero. For linear
+goals try nearby integers and recheck every original inequality.
+A sparse list
 of exceptions to a default value represents each immutable array.
 If the same element would need two values, withhold the candidate.
 

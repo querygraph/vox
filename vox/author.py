@@ -213,8 +213,9 @@ def verify_module(project, folder, provider=None):
             or capture.identity(report) != result.get("capture")):
         raise ValueError("different captured module or signature")
     objects = module.objects(original, report)
-    # Each generated finite case occupies a line in the saved bundle.
-    # Bound reconstruction by it, even for a nondefault --cases limit.
+    # Each finite case, machine proof path and copy of a bound in
+    # a linear certificate occupies a line. This bounds reconstruction
+    # even if the caller used a nondefault --cases limit.
     total = sum((folder / path).read_bytes().count(b"\n") for path in actual
                 if path.endswith(".antt") and path not in original)
     package = module.proof(original, report, total)

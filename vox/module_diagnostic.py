@@ -90,8 +90,10 @@ def probe(unit, function, details, outcome):
         # The optimizer can remove discarded arithmetic. Replay the
         # operands separately too, without instrumenting the function.
         op = fault["operator"]
-        lines.append(f'  Printf.printf "%d\\n" (Sys.opaque_identity {literal(fault["left"])} '
-                     f'{op} {literal(fault["right"])});')
+        operand = fault["operand"] if op == "~-" else fault["left"]
+        x = f"Sys.opaque_identity {literal(operand)}"
+        term = f"-({x})" if op == "~-" else f'{x} {op} {literal(fault["right"])}'
+        lines.append(f'  Printf.printf "%d\\n" ({term});')
     lines.append(f'  try Printf.printf "{fmt}\\n" ({call})')
     if "message" in outcome:
         lines.extend(['  with Invalid_argument s ->',

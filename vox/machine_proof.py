@@ -7,10 +7,13 @@ string must elaborate against the generated program in both kernels.
 from diagnostics import Issue
 from lower import indexed
 from machine_example import counterexample
-from machine_goal import Goal, LOW, HIGH, ORIGIN
+from machine_certificate import Large
+from machine_goal import Goal, LOW, HIGH, ORIGIN, bounds
 from machine_order import Fact, Term
 from machine_parallel import POSITION
 from machine_path import Branch
+from machine_digits import literal, constant
+from machine_limits import endpoint
 from machine_types import INT
 
 
@@ -29,10 +32,21 @@ def lam(name, body):
     return f"(λ {name}. {body})"
 
 
+class Binding:
+    """The next step binds a value to a local or a parameter."""
+
+    def __init__(self, resume):
+        self.resume = resume
+
+    def __call__(self, value, path):
+        return self.resume(value, path)
+
+
 class Solver:
     def __init__(self, module, budget):
         self.module, self.budget = module, budget
         self.names = 0
+        self.copies = budget.remaining
 
     def fresh(self):
         self.names += 1
@@ -40,9 +54,14 @@ class Solver:
 
     def theorem(self, name):
         self.fn, _ = self.module.functions[name]
-        self.goal = Goal(self.fn, self.module.target)
+        copies = self.copies if name in self.module.linear else None
+        self.goal = Goal(self.fn, self.module.target, copies=copies)
         path = Branch(self.goal.order, {})
-        proof = self.call(name, self.goal.inputs, path, self.result)
+        try:
+            proof = self.call(name, self.goal.inputs, path, self.result)
+        except Large as error:
+            raise Issue(self.module.file, self.fn["span"], "V402", "resource",
+                        f"this arithmetic proof needs {error} copies of a bound, raise --cases") from None
         return self.goal.theorem(proof)
 
     def call(self, name, arguments, path, k):
@@ -148,7 +167,10 @@ class Solver:
         if op == "var":
             return k(env[e.atom], path)
         if op == "int":
-            return k(ORIGIN.shift(e.atom), path)
+            value = literal(e.atom)
+            if abs(e.atom) > 1:
+                self.goal.anchors[value.base] = e.atom
+            return k(value, path)
         if op == "bool":
             return k(e.atom, path)
         if op in ("min_int", "max_int"):
@@ -158,7 +180,7 @@ class Solver:
 
             def resume(x, p):
                 return self.eval(body, bind(e.source["pattern"], x, env), p, k)
-            return self.eval(value, env, path, resume)
+            return self.eval(value, env, path, Binding(resume))
         if op == "choose":
             test, yes, no = e.args
 
@@ -170,8 +192,60 @@ class Solver:
         def collect(args, p):
             if len(args) == len(e.args):
                 return self.apply(e, args, p, k)
-            return self.eval(e.args[len(args)], env, p, lambda v, q: collect([*args, v], q))
+
+            def resume(v, q):
+                return collect([*args, v], q)
+            return self.eval(e.args[len(args)], env, p, Binding(resume) if op == "call" else resume)
         return collect([], path)
+
+    def share(self, z, path, k, checked=None):
+        # Name the actual computed value once. The same name can
+        # occur in several later operations without copying its tree.
+        if k == self.result:
+            if checked:
+                return self.leaf(f"(Linear.final {checked})")
+            return k(z, path)
+        if not isinstance(k, Binding):
+            post = k(z, path)
+            return pair(checked, post) if checked else post
+        x = Term(self.fresh())
+        facts, hints = [], []
+        if checked:
+            h = self.fresh()
+            facts.extend(bounds(LOW, x, HIGH, h))
+        known = []
+        for upper in (False, True):
+            n = endpoint(path.order, self.goal.anchors, z, upper)
+            if n is None:
+                continue
+            t = constant(n)
+            if abs(n) > 1:
+                self.goal.anchors[t.base] = n
+            try:
+                proof = path.order.prove(z, t) if upper else path.order.prove(t, z)
+            except Large as error:
+                # Postpone the resource diagnostic until the continuation
+                # uses this proof. The choice of facts must stay the same
+                # when offline verification rebuilds with another budget.
+                proof = error
+            if proof:
+                p = self.fresh() + "h"
+                a, b = (x, t) if upper else (t, x)
+                hints.append((a, b, p, proof))
+                facts.append(Fact(a, b, p))
+                known.append(n)
+        if len(known) != 2 or known[0] != known[1]:
+            same = f"(Machine.same {x})"
+            facts.extend((Fact(x, z, same), Fact(z, x, same)))
+        out = k(x, path.extend(*facts))
+        for a, b, p, proof in reversed(hints):
+            if p in out:
+                if isinstance(proof, Large):
+                    raise proof
+                out = f"(Linear.remember {a} {b} {proof} {lam(p, out)})"
+        if checked:
+            out = f"(Linear.within {LOW} {HIGH} {x} {checked} {lam(h, out)})"
+        return f"(let {x} = {z} in {out})"
 
     def apply(self, e, args, path, k):
         op = e.op
@@ -191,7 +265,10 @@ class Solver:
             return pair(pair(positive, inside), lam(p, k(cell, path)))
         if op in ("inc", "dec"):
             x = args[0].shift(1 if op == "inc" else -1)
-            return pair(self.fits(e.source, path, x), k(x, path))
+            proof = self.fits(e.source, path, x)
+            if x.tree:
+                return self.share(x, path, k, proof)
+            return pair(proof, k(x, path))
 
         def branch(value, *facts):
             return self.assume(path, facts, value, k)
@@ -202,6 +279,22 @@ class Solver:
         if op == "wrapDec":
             return pair(branch(x.shift(-1), (LOW.shift(1), x)), branch(HIGH, (x, LOW)))
         y = args[1]
+        if op in ("add", "sub", "wrapAdd", "wrapSub"):
+            z = x.combine("plus" if op in ("add", "wrapAdd") else "minus", y)
+            if op in ("add", "sub"):
+                proof = self.fits(e.source, path, z)
+                return self.share(z, path, k, proof)
+            below = z.combine("minus", LOW).combine("plus", HIGH).shift(1)
+            above = z.combine("minus", HIGH).combine("plus", LOW).shift(-1)
+
+            def resume(value, p):
+                return self.share(value, p, k)
+
+            def upper(value, p):
+                return pair(self.assume(p, [(HIGH.shift(1), z)], above, resume),
+                            self.assume(p, [(z, HIGH)], z, resume))
+            return pair(self.assume(path, [(z.shift(1), LOW)], below, resume),
+                        self.assume(path, [(LOW, z)], z, upper))
         if op == "less":
             return pair(branch(True, (x.shift(1), y)), branch(False, (y, x)))
         if op == "atMost":

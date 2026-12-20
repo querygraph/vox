@@ -1,0 +1,79 @@
+from vox.Code.Machine use Le, Fits, before, impossible, via, reverse
+from std.Int use ℤ, pos, suc_ℤ, neg_ℤ, ◌+ℤ◌, ◌-ℤ◌,
+  +ℤ_assoc, +ℤ_comm, +ℤ_idl, +ℤ_invr, +ℤ_invl, neg_ℤ-neg_ℤ, neg_ℤ-+ℤ
+from std.Nat use zero
+from std.Path use ◌≡◌, refl, ap, sym, ◌∙◌
+
+-- A proof by contradiction is a positive sum of nonpositive differences.
+abbrev z : ℤ
+z = pos zero
+
+abbrev pub Bound : ℤ → Type 0
+Bound x = Le x z
+
+translate : (c : ℤ) {x y : ℤ} → Le x y → Le (c +ℤ x) (c +ℤ y)
+translate c {x} (n, e) = (n, +ℤ_assoc c x (pos n) ∙ ap (λ k. c +ℤ k) e)
+
+-- A final arithmetic operation and its returned value need the
+-- same bounds. Let the checker share their proof.
+pub final : {A : Type 0} → A → A × A
+final p = (p, p)
+
+-- Preserve the result of a computed expression and its bounds
+-- when a continuation refers to the result more than once.
+pub within : {A : Type 0} (lo hi x : ℤ) →
+  Fits lo hi x → (Fits lo hi x → A) → Fits lo hi x × A
+within lo hi x bounds k = (bounds, k bounds)
+
+pub remember : {A : Type 0} (x y : ℤ) → Le x y → (Le x y → A) → A
+remember x y p k = k p
+
+pub difference : {x y : ℤ} → Le x y → Bound (x -ℤ y)
+difference {x} {y} h =
+  before (via (+ℤ_comm x (neg_ℤ y)))
+    (before (translate (neg_ℤ y) h) (via (+ℤ_invl y)))
+
+pub sum : {x y : ℤ} → Bound x → Bound y → Bound (x +ℤ y)
+sum {x} p q = before (translate x q) p
+
+-- Fold x y t gives the result t of collecting the terms of x
+-- into a running sum y. Every emitted instruction is a path.
+pub data Fold (x y t : ℤ) : Type 0 where
+  done : x +ℤ y ≡ t → Fold x y t
+
+path : {x y t : ℤ} → Fold x y t → x +ℤ y ≡ t
+path (done p) = p
+
+pub keep : (x y : ℤ) → Fold x y (x +ℤ y)
+keep x y = done refl
+
+pub skip : (y : ℤ) → Fold z y y
+skip y = done (+ℤ_idl y)
+
+pub push : {a b c r t : ℤ} → Fold b c r → Fold a r t → Fold (a +ℤ b) c t
+push {a} {b} {c} p q =
+  done (+ℤ_assoc a b c ∙ ap (λ k. a +ℤ k) (path p) ∙ path q)
+
+pub distribute : (a b : ℤ) {c t : ℤ} →
+  Fold (neg_ℤ a +ℤ neg_ℤ b) c t → Fold (neg_ℤ (a +ℤ b)) c t
+distribute a b {c} p = done (ap (λ k. k +ℤ c) (neg_ℤ-+ℤ a b) ∙ path p)
+
+pub twiceNeg : {a c t : ℤ} → Fold a c t → Fold (neg_ℤ (neg_ℤ a)) c t
+twiceNeg {a} {c} p = done (ap (λ k. k +ℤ c) (neg_ℤ-neg_ℤ a) ∙ path p)
+
+pub cancel : (a t : ℤ) → Fold a (neg_ℤ a +ℤ t) t
+cancel a t = done (sym (+ℤ_assoc a (neg_ℤ a) t) ∙
+  ap (λ k. k +ℤ t) (+ℤ_invr a) ∙ +ℤ_idl t)
+
+pub cancelNeg : (a t : ℤ) → Fold (neg_ℤ a) (a +ℤ t) t
+cancelNeg a t = done (sym (+ℤ_assoc (neg_ℤ a) a t) ∙
+  ap (λ k. k +ℤ t) (+ℤ_invl a) ∙ +ℤ_idl t)
+
+pub pass : (b : ℤ) {x y t : ℤ} → Fold x y t → Fold x (b +ℤ y) (b +ℤ t)
+pass b {x} {y} p = done (sym (+ℤ_assoc x b y) ∙
+  ap (λ k. k +ℤ y) (+ℤ_comm x b) ∙
+  +ℤ_assoc b x y ∙ ap (λ k. b +ℤ k) (path p))
+
+pub finish : {A : Type 0} {x t : ℤ} →
+  Bound x → Fold x z t → Le (suc_ℤ z) t → A
+finish p q r = impossible {x = z} (before r (before (reverse (path q)) p))

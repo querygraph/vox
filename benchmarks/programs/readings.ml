@@ -34,16 +34,4 @@ let reject direct =
     | exception Invalid_argument message ->
         if message <> "negative reading" then failwith "wrong failure"
 
-let () =
-  let jobs = int_of_string Sys.argv.(1) in
-  let runs = int_of_string Sys.argv.(2) in
-  let workload = int_of_string Sys.argv.(3) in
-  if Aurox.Parallel.capacity <> max 1 jobs then invalid_arg "worker capacity";
-  let batch = (if workload = 0 then peaks else reject) (jobs = 0) in
-  (if runs = 0 then Meter.allocations (fun _ -> batch ())
-   else begin
-     batch ();
-     Gc.full_major ();
-     Timing.span (fun () -> for _ = 1 to runs do batch () done)
-   end);
-  Printf.printf "%d\n%d\n" size workload
+let () = Runner.fresh ~size peaks reject

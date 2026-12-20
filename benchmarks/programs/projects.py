@@ -33,13 +33,23 @@ CURSOR = Program(Path("examples/bounds"), ("cursor",),
                   "Code.check_reversible", "law_advance"], "positions.ml", [262144, 128], ("1",))
 GROUPED = replace(CURSOR, expected=[1024, 128], arguments_at_run=("256",))
 
+SCHEDULER = ["Code.Parallel." + n for n in init.claims]
+RUNTIME = ("aurox", "aurox__Parallel")
+
 SAMPLES = Program(Path("examples/parallel"), ("samples",),
                   ["Code.safe_raise_one", "Code.safe_adjust", "Code.check_monotone",
                    "Code.safe_peaks", "Code.safe_accept", "Code.safe_copy", "law_copy",
-                   *("Code.Parallel." + n for n in init.claims)],
-                  "readings.ml", [262144, 0], ("0",), ("aurox", "aurox__Parallel"))
+                   *SCHEDULER],
+                  "readings.ml", [262144, 0], ("0",), RUNTIME)
 INVALID = replace(SAMPLES, expected=[262144, 1], arguments_at_run=("1",))
 
-BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES}
+ADJUST = Program(Path("examples/arithmetic"), ("adjust",),
+                 ["Code.safe_add", "Code.safe_reverse", "Code.safe_plus", "Code.safe_minus",
+                  "Code.check_undo", "Code.safe_shift", "Code.check_monotone", *SCHEDULER],
+                 "adjustments.ml", [262144, 0], ("0",), RUNTIME)
+MONOTONE = replace(ADJUST, expected=[262144, 1], arguments_at_run=("1",))
+
+BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
-             "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID}
+             "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
+             "adjust": ADJUST, "monotone": MONOTONE}

@@ -4,6 +4,7 @@ import re
 
 import contracts
 import lower
+from machine_ir import visit
 import parallel_runtime
 import policy
 import replay
@@ -46,12 +47,6 @@ def audit(statements):
         expected = reviewed[name].replace('"vox.', '"vox.Code.Parallel.')
         if statements.get(claim) != expected:
             raise ValueError(f"unreviewed scheduler statement {claim}")
-
-
-def visit(expression):
-    yield expression
-    for child in expression.args:
-        yield from visit(child)
 
 
 def call(fn, body):

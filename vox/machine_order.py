@@ -4,7 +4,7 @@ Keep the spelling of each successor and predecessor. Two opposite
 steps cancel mathematically, but AnTT needs a path to transport the
 inequality. Only the search algorithm can forget those steps.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
 
 
@@ -12,13 +12,19 @@ from functools import cached_property
 class Term:
     base: str
     steps: str = ""
+    tree: tuple = field(default=(), compare=False, repr=False)
 
     @property
     def offset(self):
         return self.steps.count("+") - self.steps.count("-")
 
     def shift(self, amount):
-        return Term(self.base, self.steps + shifts(amount))
+        return Term(self.base, self.steps + shifts(amount), self.tree)
+
+    def combine(self, op, other):
+        if op not in ("plus", "minus"):
+            raise ValueError(op)
+        return Term(f"(Machine.{op} {self} {other})", tree=(op, self, other))
 
     def __str__(self):
         term = self.base
@@ -107,11 +113,12 @@ def replay(start, end, path):
 
 
 class Order:
-    def __init__(self, *facts):
+    def __init__(self, *facts, linear=None):
         self.facts = facts
+        self.linear = linear
 
     def extend(self, *facts):
-        return Order(*self.facts, *facts)
+        return Order(*self.facts, *facts, linear=self.linear)
 
     @cached_property
     def paths(self):
@@ -143,6 +150,8 @@ class Order:
             x = Term(var)
             proof = replay(x.shift(1), x, route)
             return f"(Machine.impossible {{x = {x}}} {proof})"
+        if self.linear:
+            return self.linear(self)
 
     def prove(self, a, b):
         if a.base == b.base and a.offset <= b.offset:
@@ -153,4 +162,7 @@ class Order:
         route = self.paths[0].get(a.base, {}).get(b.base)
         if route and route[0] <= b.offset - a.offset:
             return replay(a, b, route[1])
-        return self.contradiction()
+        if self.paths[1]:
+            return self.contradiction()
+        if self.linear:
+            return self.linear(self, (a, b))

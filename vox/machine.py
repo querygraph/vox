@@ -6,11 +6,12 @@ satisfying the displayed ordering, including the recorded target.
 from pathlib import Path
 
 import lower
+import machine_digits as digits
 import machine_parallel as parallel
 from machine_goal import Goal
-from machine_ir import Reader, slot
+from machine_ir import BINARY, Reader, slot
 from machine_proof import Solver
-from machine_types import HI, LO, ZERO, claim, render, target
+from machine_types import HI, LO, claim, render, target
 import user_program
 
 LIBRARY = Path(__file__).with_name("machine.in")
@@ -24,7 +25,7 @@ from std.Path use ◌≡◌, refl"""
 def expression(e, impl="Machine", position=None):
     op = e.op
     if op == "int":
-        v = {-1: f"(pred_ℤ {ZERO})", 0: ZERO, 1: f"(suc_ℤ {ZERO})"}[e.atom]
+        v = digits.literal(e.atom)
     elif op == "bool":
         v = "true" if e.atom else "false"
     elif op == "var":
@@ -46,7 +47,7 @@ def expression(e, impl="Machine", position=None):
             for x, a in reversed(list(zip(xs, args))):
                 term = f"({impl}.bind {a} (λ {x}. {term}))"
             return term
-        if op in ("inc", "dec", "wrapInc", "wrapDec"):
+        if op in ("inc", "dec", "wrapInc", "wrapDec") or op in BINARY:
             args = [LO, HI, *args]
         return lower.app(impl + "." + op, args)
     return f"({impl}.value {v})"
@@ -84,7 +85,7 @@ class Module:
     def __init__(self, file, report, declarations):
         self.file = file
         self.target = target(report)
-        reader = Reader(file)
+        reader = Reader(file, self.target)
         self.functions = {}
         # Use the same name rules as a pure algebraic module. Reserve
         # every generated declaration before reading the first body.
@@ -99,12 +100,22 @@ class Module:
         self.wraps = reader.wraps
         self.extra = parallel.contract(self.functions)
         self.support = {"Code/Machine.antt": LIBRARY.read_bytes()}
+        self.linear = reader.linear
+        if self.linear:
+            self.support["Code/Digits.antt"] = digits.library(self.target, reader.literals)
+            self.support["Code/Linear.antt"] = LIBRARY.with_name("linear.in").read_bytes()
         self.parallel = parallel.support(file, report, reader.sites)
         self.support.update(self.parallel)
         self.automatic = {claim(d): name for name, (d, _) in self.functions.items()}
 
     def code(self):
-        header = HEADER + ("\n" + parallel.IMPORTS if self.parallel else "")
+        header = HEADER
+        if self.linear:
+            header += "\npub mod Linear\npub mod Digits"
+        if self.parallel:
+            header += "\n" + parallel.IMPORTS
+        elif self.linear:
+            header += "\nfrom std.Nat use suc as suc₀"
         functions = (function(d, body, bool(self.parallel)) for d, body in self.functions.values())
         return "\n\n".join([header, *functions]) + "\n"
 
@@ -112,7 +123,12 @@ class Module:
         d, _ = self.functions[name]
         if not d.get("public", True):
             raise ValueError(f"the proof must name an exported function, got {name}")
-        return Goal(d, self.target).manual()
+        goal = Goal(d, self.target)
+        if name in self.linear:
+            for key in digits.NAMES:
+                if key in goal.anchors:
+                    goal.limit(key)
+        return goal.manual()
 
     def model(self):
         goals = {n: self.goal(n) for n, (d, _) in self.functions.items() if d.get("public", True)}

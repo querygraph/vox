@@ -2,6 +2,8 @@
 from dataclasses import dataclass
 
 from lower import indexed, parameters
+import machine_certificate as certificate
+import machine_digits as digits
 import machine_limits
 from machine_order import Term, Order, Fact
 from machine_types import LO, HI, CAP, ZERO, INT, array, claim, render
@@ -24,9 +26,11 @@ def bounds(lo, x, hi, premise):
 
 
 class Goal:
-    def __init__(self, d, target):
+    def __init__(self, d, target, *, copies=None):
+        self.copies = copies
         self.anchors = {LO: target["minimum"], HI: target["maximum"], ZERO: 0}
         self.required = {}
+        self.limits = {}
         self.function = d["name"]
         self.parameters = parameters(d)
         self.name = claim(d).removeprefix("Code.")
@@ -47,7 +51,7 @@ class Goal:
             self.parameter(x, render(ty))
             self.arguments.append(x)
             self.inputs.append(self.value(ty, x))
-        self.order = Order(*self.facts)
+        self.order = Order(*self.facts, linear=self.linear if copies is not None else None)
         self.task = array(d["output"])
         self.output = d["output"][2] if self.task else d["output"]
         if d["check"]:
@@ -113,7 +117,23 @@ class Goal:
             return Buffer(x, cells)
         return x
 
+    def limit(self, x):
+        if x not in self.limits:
+            self.limits[x] = self.premise(f"{x} ≡ Digits.{digits.NAMES[x]}")
+        return self.limits[x]
+
+    def positive(self, terms):
+        exact = {**self.anchors, certificate.ONE: 1}
+        return digits.positive(terms, exact, self.limit)
+
+    def linear(self, order, missing=None):
+        return certificate.derive(order, self.anchors, self.positive, self.copies, missing)
+
     def refine(self, order, missing=None):
+        if order.linear:
+            # Specialization in this fragment uses only checked
+            # equalities to the captured limits.
+            return order
         relation = machine_limits.refine(order, self.anchors, missing)
         if not relation:
             return order
@@ -129,7 +149,9 @@ class Goal:
 
     def prove(self, order, a, b):
         proof = order.prove(a, b)
-        return proof or self.refine(order, (a, b)).prove(a, b)
+        if proof or order.linear:
+            return proof
+        return self.refine(order, (a, b)).prove(a, b)
 
     def certify(self):
         count = self.order.prove(ORIGIN, self.buffer.length)

@@ -78,17 +78,18 @@ class Evaluator:
             return x or read(1)
         if name == "Iarray.length":
             return x["length"]
-        y = read(1)
+        y = None if name == "~-" else read(1)
         if name == "Iarray.get":
             if not 0 <= y < x["length"]:
                 self.errors.append((e, dict(kind="bounds", index=y, length=x["length"])))
                 raise Outside
             return next((c["value"] for c in x["cells"] if c["index"] == y), x["default"])
-        if name in ("+", "-"):
-            exact = x + y if name == "+" else x - y
+        if name in ("+", "-", "~-"):
+            exact = -x if name == "~-" else x + y if name == "+" else x - y
             native = self.lo + (exact - self.lo) % (self.hi - self.lo + 1)
             if native != exact and "wrap" not in e:
-                self.errors.append((e, dict(kind="overflow", left=x, operator=name, right=y,
+                operands = dict(operand=x) if name == "~-" else dict(left=x, right=y)
+                self.errors.append((e, dict(kind="overflow", operator=name, **operands,
                                             mathematical=exact, wrapped=native)))
             return native
         return COMPARISON[name](x, y)
@@ -157,8 +158,9 @@ def counterexample(module, goal, fn, operation, path, missing, reason):
         if fault["kind"] == "raised":
             problem = "the checked callback raises Invalid_argument"
         elif fault["kind"] == "overflow":
-            problem = (f"{fault['left']} {fault['operator']} {fault['right']} "
-                       f"wraps to {fault['wrapped']}")
+            op = fault["operator"]
+            term = f"-({fault['operand']})" if op == "~-" else f"{fault['left']} {op} {fault['right']}"
+            problem = f"{term} wraps to {fault['wrapped']}"
         elif fault["kind"] == "bounds":
             problem = f"index {fault['index']} is outside an array of length {fault['length']}"
         else:
