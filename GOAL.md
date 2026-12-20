@@ -7,7 +7,14 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
-**V8 · Verified first matches in progress.** Give a total decision
+**Next · [V9, A module of your own](VERIFIED_OXCAML.md#v9--a-module-of-your-own).**
+Make Vox a general-purpose way to verify OxCaml. The first test
+is two independent projects with new data types, programs and
+AnTT laws without changing the verifier. Start with structural
+recursion and a native parallel client. Then grow to checked calls
+between modules, machine arithmetic, ownership and effects.
+
+**V8 · Verified first matches complete on main.** Give a total decision
 a separate, early-stopping traversal. Check its values and exact
 visit count, tie it to the typed TypeSec policy, then read one
 immutable ranking across a batch of independent searches. Compare
@@ -32,8 +39,11 @@ now covers inline, fresh and pooled execution. The [client](examples/typesec/vau
 matched 1,019 individual replies and audit histories. The compiled
 [Queries](examples/typesec/queries.ml) worker uses its own retention
 facts and clearance in each slot. Nine more AnTT statements connect
-the policy with the batch result. Next measure the whole operation
-and its cost to writers before selecting a default.
+the policy with the batch result. [3,168 trials and 198 profiles](benchmarks/first/RESULTS.md)
+cover single reads, groups, cold requests, updates and competing
+readers. Both hosts show a large gain on sparse reads with the
+ranked store and a large cost for writes. Keep the default stable.
+All 45 acceptance tests through V8 passed on the development branch.
 
 **[V7, A policy decision as data](VERIFIED_OXCAML.md#v7--a-policy-decision-as-data) · released.**
 AnTT now interprets the projections and patterns in `Recall.decide`.

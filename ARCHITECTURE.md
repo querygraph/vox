@@ -757,7 +757,11 @@ sequential default batch and a write during a vault read.
 independent reads of the same content query. Each read enters the
 normal TypeSec policy engine. A native effect pauses its selector.
 The coordinator keeps the continuations, store records and authority.
-It prepares per-reader facts for rows subject to expiry. Workers
+It prepares per-reader facts only where retention answers differ.
+An all-expired deadline bounds earlier deadlines. An all-live
+deadline bounds later ones. These inclusive comparisons use the
+TypeSec 1.1.0 rule that a deadline expires at equality. Both bounds
+are discarded at the end of this call. Workers
 return only IDs from metadata. The coordinator resumes the original
 vault reads in order, or discontinues pending reads on an exception.
 This adapter requires a fixed query, validity, target and purpose.
@@ -782,6 +786,9 @@ all agree with this specification. The proof assumes a complete
 array of correctly projected facts for every Timed row and agreement
 across readers for every Shared row. The native tests use alternating
 expiry even when successive readers have the same clearance.
+[Whole-vault measurements](benchmarks/first/) compare independent
+and grouped reads with shorter serial prefixes. They isolate the
+cost to writers with paced updates and sustained blocks.
 
 ## Parallelism
 

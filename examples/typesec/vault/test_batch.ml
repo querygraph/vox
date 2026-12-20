@@ -36,9 +36,46 @@ let expiration expired other =
       [: search Time.unix_epoch; search at :] in
   require "wrong retention clock" (results = [: [Record.id expired]; [Record.id other] :])
 
+(* Inspect all facts against independent calls, including repeated
+   deadlines, equality and clocks ordered differently from the requests.
+   A shared timestamp cannot justify sharing any other record field. *)
+let clock_groups () =
+  let instant i = Time.add_nanos at i in
+  let deadlines = List.init 7 (fun i ->
+    let level = if i mod 2 = 0 then Label.Internal else Public in
+    record ~edit:(Record.expires_at (instant i)) level "match date") in
+  let tied = record ~edit:(Record.expires_at (instant 3)) Secret "match tie" in
+  let unseen = record ~where:other Public "match elsewhere" in
+  let rows = [unseen; tied] @ deadlines @ (tied :: List.rev deadlines) in
+  let search i =
+    let visibility = Visibility.create ~space_id:(Space.resource_id space) ~purpose:None
+        ~valid_at:Time.unix_epoch ~retention_at:(instant i) ~include_quarantined:false in
+    B.{ visibility; level = Verified.Internal; count = 2 } in
+  let count = ref 0 in
+  for a = -1 to 7 do
+    for b = -1 to 7 do
+      for c = -1 to 7 do
+        let group = [: search a; search b; search c :] in
+        List.iter2 (fun row chosen ->
+          let actual = Iarray.map (fun (s : B.search) ->
+              Vault_adapter.facts s.visibility row) group in
+          let first = Iarray.get actual 0 in
+          let equal = Iarray.for_all ((=) first) actual in
+          begin match chosen with
+          | Queries.Shared r -> require "different facts were shared" (equal && r = first)
+          | Timed entries -> require "wrong per-reader facts" (not equal && entries = actual)
+          end;
+          incr count) rows (B.prepare group rows)
+      done
+    done
+  done;
+  require "missing expiry cases" (!count = 729 * List.length rows);
+  Printf.printf "%d record projections matched across three retention clocks.\n" !count
+
 exception Stop
 
 let () =
+  clock_groups ();
   let data = Ranked_store.create () in
   let first = observed ~id:"a" ~time:at (record Public "match A") in
   let hidden = observed ~id:"b" ~time:at (record Secret "match B") in

@@ -1,5 +1,15 @@
 # Measuring Vox
 
+## V8 · First matches
+
+See [the results](benchmarks/first/RESULTS.md) and the [reproduction instructions](benchmarks/first/).
+The ranked store and direct selector take 1.38 ms on Mac and
+1.80 ms in the Linux VM for the median sparse read, against 6.07
+and 7.52 ms in the ordinary TypeSec 1.1.0 vault. Repeated writes
+to an old record cost about 7.5–7.8 times as much. Grouping helps
+with a shared view and expensive scans. Test a serial reader that
+reuses a legal prefix too. It won the hidden group on both systems.
+
 ## What does a full TypeSec read cost?
 
 The [vault experiment](benchmarks/recall/VAULT.md) measures the

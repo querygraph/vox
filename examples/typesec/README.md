@@ -187,8 +187,12 @@ native example with a single coordinator.
    share that result, even when it is a store error.
 2. The public selector pauses each authorized read with a local
    OxCaml effect. The coordinator converts the records to immutable
-   facts. It keeps distinct facts for expiring records because
-   each vault call took its own retention time.
+   facts. Each vault call supplies its own retention time. For a
+   deadline, test the readers for agreement. An earlier deadline
+   than one already expired for everyone is also expired. A later
+   deadline than one still live for everyone is also live. Share
+   one projection on agreement and keep each reader's facts on
+   disagreement. These bounds live for a single batch.
 3. [`Queries.search`](queries.ml) uses `First.batch` to find IDs. Workers get neither
    stored contents nor the capability, audit sink or continuation.
 4. The caller resumes the vault in order. It rechecks every occurrence
@@ -201,6 +205,9 @@ denials, a physical read failure, two readers straddling expiry,
 a concurrent replacement and an exception from the audit sink.
 An all-denied group must make zero store calls. The tests observe
 the coordinator's domain in the policy, store and audit callbacks.
+A separate 12,393 projections cover all 729 triples of nine clock
+readings over 17 rows. See the [read and write measurements](../../benchmarks/first/)
+before deciding whether to group requests.
 
 This example assumes one stable policy and trusted, immutable input
 for the group. Repeated live reads can observe different revisions

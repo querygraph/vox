@@ -13,16 +13,38 @@ type request = {
 type search = { visibility : M.Visibility.t; level : Verified.level; count : int }
 
 (* A batch fixes space, purpose, validity and quarantine policy. Each
-   vault call takes its own retention time. Share facts across requests
-   only when the record has no expiration time. *)
-let prepare searches row =
-  let project search = Vault_adapter.facts search.visibility row in
-  match M.Record.expires_at_of row with
-  | None -> Queries.Shared (project (Iarray.get searches 0))
-  | Some _ -> Queries.Timed (Iarray.map project searches)
+   authorized read takes its own retention time. A record with deadline d
+   is expired for reader i exactly when d <= that reader's clock.
+
+   Confirm a common answer at a deadline by checking every reader.
+   Any earlier deadline is then also expired for everyone, or any later
+   deadline is live for everyone. No ordering of the clocks is needed.
+   Keep both bounds local to this batch. *)
+let prepare searches rows =
+  if Iarray.length searches = 0 then []
+  else
+    let first = Iarray.get searches 0 in
+    let expired_through = ref None and live_from = ref None in
+    let shared row deadline expired =
+      match !expired_through, !live_from with
+      | Some d, _ when M.Time.le deadline d -> true
+      | _, Some d when M.Time.le d deadline -> true
+      | _ ->
+        if Iarray.for_all (fun s ->
+            (M.Visibility.facts s.visibility row).expired = expired) searches then begin
+          if expired then expired_through := Some deadline else live_from := Some deadline;
+          true
+        end else false in
+    List.map (fun row ->
+      let project search = Vault_adapter.facts search.visibility row in
+      let facts = project first in
+      match M.Record.expires_at_of row with
+      | None -> Queries.Shared facts
+      | Some d when shared row d facts.expired -> Queries.Shared facts
+      | Some _ -> Queries.Timed (Iarray.map project searches)) rows
 
 let select ?pool ~jobs ~grain rows searches =
-  let facts = if Iarray.length searches = 0 then [] else List.map (prepare searches) rows in
+  let facts = prepare searches rows in
   let view = S.acquire (S.create facts) in
   let requests = Iarray.map (fun s -> s.count, s.level) searches in
   Queries.search ?pool ~jobs ~grain view requests

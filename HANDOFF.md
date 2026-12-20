@@ -2,14 +2,53 @@
 
 ## Resume · 2026-12-19 · V8 · Verified first matches
 
-The per-request policy now has 163 AnTT statements and 32 negative
-programs in the full proof. Three Lean comparisons remain separate.
-Mac checkout evidence ad83403a is under checks in
-_build/verified_oxcaml/dev-v8. Logs include check7.log, bclient4.log,
-install-q.log and focus-queries.log. The installed clients passed
-and the focused proof replayed 123 declarations. No check is running.
-Next check a clean Linux copy on vox-ox9-0nxaq3pg, the only lab, and
-measure the full authorized reads, query batches and writer costs.
+Base 41a5d63 on vox/main passed 163 AnTT claims, 32 controls and
+three Lean comparisons for all V8 logic. 1,412 single TypeSec
+replies, 1,019 grouped responses, 1,033 edits and 2,056 rankings
+checked. Evidence ad83403a on macOS and 777eb308 in Linux. All
+new logs under _build/verified_oxcaml/dev-v8. Use only the existing
+vox-ox9-0nxaq3pg container with its pinned AnTT binaries. No
+release changes and no rebuild of Rattle.
+
+matrix-mac.log and matrix-linux.log finished 1,584 timed runs and
+99 profiles each with matching source and trial order, using
+the phase-correct clock and paced bursts. The new batch client
+is in examples/typesec, data in benchmarks/first.
+ab-bounds, linux-bounds and linux-noise record the earlier direct
+comparison. clockproof1.log and linux-bounds.log passed 12,393
+projections. Preserve the timings. Both hosts share a physical
+Xeon so runs were sequential.
+
+Both archived recordings pass report.py and the CSV byte comparison.
+This completes all 45 checks through V8. Retain the published vault
+default. Next use V9 to verify new OxCaml modules from outside Vox.
+
+V9 prototype is staged outside Git under the path in generic.project.
+The first authoring experiment passed module-b.log after a mismatch
+of function annotations and an unused import were fixed. generic1.log
+passed three signal claims (including two automatic ones) and two tree
+laws. Uncommitted in the staging archive are the generic inspector,
+attribute checking, CLI, Guide and examples/programs. See programs1.log
+for the installed client checks in progress. Retest these on Linux
+after moving reviewed sources to the primary Vox checkout.
+
+## Checkpoint · 2026-12-19 · V8 · End-to-end comparisons
+
+The independent stores, shared queries, prepared selectors and
+contending writer all passed on macOS and in the private Vox VM.
+Each ran 12 paired rounds of 132 cases with 99 separate allocation
+profiles. Archive the raw samples and checked CSVs with the source.
+The Linux clock alone could exceed an isolated write. Measure
+blocks and paced bursts alongside singles. Keep the new reader
+and store optional. The persistent store speeds sparse reads and
+costs 7.5–7.8 times as much for repeated updates.
+
+A separate comparison motivated two local bounds for retention
+deadlines. The caller shares answers only across agreement. The
+TypeSec fixture matched 12,393 projections on both hosts. The
+strong serial reuse control wins a hidden-only group when a shorter
+prefix is safe. See benchmarks/first/RESULTS.md for all limitations.
+Added the V9 acceptance plan for checking user programs.
 
 ## Checkpoint · 2026-12-19 · V8 · Whose clock applies
 

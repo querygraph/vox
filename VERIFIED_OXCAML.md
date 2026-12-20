@@ -35,6 +35,7 @@ remove a real assumption from the previous one.
 | [V6 · Bounded ranges](#v6--bounded-ranges) | Can a worker keep only its first few answers and still report a later error? |
 | [V7 · A policy decision as data](#v7--a-policy-decision-as-data) | Can a verifier catch a swapped field that preserves the IDs but changes the reason? |
 | [V8 · Verified first matches](#v8--verified-first-matches) | How soon can a reader stop, and which revision did it see? |
+| [V9 · A module of your own](#v9--a-module-of-your-own) | Can a new author verify a new program without changing Vox? |
 
 All 40 checks through V7 passed with [Vox 0.3.0](https://github.com/querygraph/vox/releases/tag/v0.3.0)
 and [TypeSec 1.1.0](https://github.com/querygraph/typesec/releases/tag/v1.1.0).
@@ -1067,7 +1068,7 @@ exception contract is needed.
   revision and a result in request order on one domain, fresh workers
   and a reusable pool. Workers see only the facts needed for pure
   decisions. Keep authority, payload release and audit on the caller.
-- [ ] **Measure the whole operation.** Compare with the released
+- [x] **Measure the whole operation.** Compare with the released
   path and the improved direct reader, including cold misses, updates
   and contention. Measure one, two, four and eight domains, allocation,
   memory, CPU, tail latency and the effect on writers. Require a
@@ -1224,3 +1225,99 @@ Expect `V109` at the substituted zero and exit status 1. The check
 proves which facts were used. The calling vault must establish that
 those facts are truthful, that each timed array covers the group and
 that each reader may use the supplied clearance.
+
+### Keep the default, measure the mix
+
+[All 3,168 timed trials and 198 allocation profiles](benchmarks/first/RESULTS.md)
+passed on macOS and an eight-vCPU Linux VM. Compare the whole
+authorized read. On sparse data the ranked reader cuts the median
+from 6.07 to 1.38 ms and from 7.52 to 1.80 ms respectively. The
+cost shows up on updates. Writing the old row repeatedly took
+7.5 to 7.8 times as long with persistent maps.
+
+For equal clearances, descending limits and no deadlines a serial
+reader can reuse the previous prefix. A group with expired records
+cannot rely on that shortcut. The coordinator can often establish
+agreement once and reuse a projection. Compare [individual calls
+and complete groups](benchmarks/first/README.md) before choosing a
+store, a selector and a number of domains. Keep both new paths
+optional.
+
+## V9 · A module of your own
+
+**Can someone verify a program we have never seen?** The first
+`decision.ml` project accepts four rows and knows the name `keep`.
+An engineer adding a new packet format or a scientist transforming
+a tree should be able to start with an empty directory and a stock
+OxCaml compiler. Their repository owns the data, functions, theorems
+and proofs. No example name, expected answer or proof about that
+program belongs in Vox.
+
+The unit of work is a source file and a companion AnTT file with the
+same stem. Keep effects at a boundary. First make an ordinary pure
+OxCaml function useful inside an existing parallel program. Later
+check the calling code and the boundary too.
+
+```sh
+vox model shapes.ml
+vox prove shapes.ml --out checked -j 4
+```
+
+- [ ] **Read definitions by identity.** Take the complete typed
+  implementation of a fresh native build. Admit user-defined
+  algebraic data, Boolean decisions, products, lists, bindings,
+  exhaustive matches and calls to earlier definitions. Keep scopes,
+  source locations and resolved primitives. Reject unsupported code
+  at the source, including shadowed operators and effects.
+- [ ] **Check unbounded input.** Derive equations for structural
+  recursion. Let the author prove a property by induction over every
+  finite input. Demonstrate that changing a recursive call can
+  preserve the types and still break that exact proof.
+- [ ] **Give the law to the caller.** Print just the generated
+  model for review. Check the separate handwritten contract with
+  both AnTT kernels. Show the elaborated statement and which
+  compiled definition it mentions. Reject a disconnected claim,
+  an assumption, missing proof or changed input. Publish linkable
+  objects only after successful replay.
+- [ ] **Teach two unrelated programs.** Start from a blank directory,
+  take one program through its first failed proof and repair, and
+  check a second project with no changes to the driver. Include a
+  parallel native client. Show exactly what the application, library
+  and human each promise.
+- [ ] **Leave the checkout.** Exercise both projects using the
+  standalone package on macOS and Linux. Run without Lean on the
+  application path. Keep the released decision and TypeSec projects
+  working. Measure the cost of checking and the native program.
+
+### How this grows into a language
+
+Use the same typed representation for a small sole author and a
+library that downstream projects import. Extend the language by a
+construct, with its type rule, evaluation, proof obligation and a
+program that requires it. Keep the existing scheduler and TypeSec
+checks as regression clients. A new application must not require
+a new inspector.
+
+1. Add signature contracts, checked calls across compilation units
+   and a build rule that detects a changed implementation, interface,
+   theorem or toolchain. Demand the smallest possible interface from
+   a dependency. Prove a client against that interface, then swap
+   implementations while keeping the client proof unchanged.
+2. Model machine integers and array access from the captured target.
+   Prove bounds before each operation and distinguish checked from
+   intentionally modular arithmetic. Start with a range that reaches
+   `max_int` and a failed check whose input can be run natively.
+3. Carry purity, ownership, locality, footprint and failure conditions
+   through higher-order calls. Connect an author's function to a
+   parallel combinator, prove its result and error order for every
+   allowed schedule and check aliasing and cancellation at the caller.
+4. Make project verification incremental. In the editor, report an
+   unsupported operation, open goal and stale dependency separately.
+   Compare clean and incremental replays on real projects. Measure
+   cold and steady native performance on many domains.
+
+A proof of a mathematical function needs a precise statement of what
+it assumes about finite input values, compiler behavior and resources.
+A proof of the entire program also needs the boundary through which it
+reads and publishes those values. Preserve that distinction at each
+step.
