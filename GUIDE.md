@@ -125,6 +125,12 @@ typed tree.
 
 ### Run before installing
 
+Start in a directory outside any existing Dune project.
+The next command creates `vox` there. The TypeSec chapter
+will put `typesec` beside it. If Dune enters another project
+and can’t find the examples, check the parent directories
+for a `dune-project` file.
+
 ```sh
 git clone --branch v0.4.0 https://github.com/querygraph/vox.git
 cd vox

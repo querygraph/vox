@@ -2,19 +2,23 @@
 
 ## Resume · 2026-12-20 · Vox 0.4.0 · A Module of Your Own
 
-The source archives match on both hosts. Both runs have
-reached the project tests. See release4a and release4b. If
-the Mac's default TypeSec 1.0.0 is seen in make vox-vault,
-repeat the vault test with the existing TypeSec 1.1.0 prefix
-in v7-ts-stage/installed-release-prefix. No global install.
-
-Both clean clones point to f1942be5. From 19:14 UTC, Dec 20
-make vox-release JOBS=8 on the Mac (10279, release4a.log)
+Both clean clones of f1942be5 passed all 14 installed suites.
+They are replaying full checks. From 19:14 UTC on Dec 20,
+make vox-release JOBS=8 on macOS (10279, release4a.log)
 and Linux (14032, release4b.log). Paths below
-_build/verified_oxcaml/dev-v8. The second working directory
-is in release4b.project. The jobs include offline verification
-and the vault tests. The Mac also runs TypeSec. Check the two
-receipts and archives before a public tag.
+_build/verified_oxcaml/dev-v8. The second directory is in
+release4b.project. Both include offline verification and
+vault checks. The Mac also runs TypeSec. If its default
+TypeSec 1.0.0 prevents the additional vault test, use the
+existing 1.1.0 prefix under v7-ts-stage/installed-release-prefix.
+No change to the machine's installed packages.
+
+The PDF commands tagged v1.1.0 matched GUIDE.md. Both
+agents and the Vault tests passed in pdf4TypeSecB.log,
+with a temporary Aurox 0.4.0. The first test nested the
+clone below another Dune root, which hid the examples.
+The Guide now starts outside any Dune workspace. The
+independent workspace is recorded in reader4.root.
 
 The unpublished announcement is in ~/icloud/blogs as
 vox (0.4.0-d03a54).textpack. Copy and upload verified.
@@ -23,6 +27,20 @@ from the release revision, publish via First Pair, verify live
 and iCloud copies. Test the post's destination links after both
 publications. Leave publication of the post to the author. Keep
 V22 and later labs out of the release.
+
+Scratch p37 adds pure guards. tests37b passed 212 tests.
+demo37b ran both kernels on Shift. Removing the Vacant
+arm broke the domain check even though it would give
+the same result. guards37g checked overlapping tuples,
+false guards, ordered fallbacks and checked calls. The lab
+works outside the release. Recheck the new guard tests
+with the finite field changes.
+
+Archived 5.4 GiB of generated files from 40 of our older
+V8 to V21 guest scratch builds under dev-v8 in
+colima-labs-through-v21/artifacts.tar.zst. Archive integrity,
+file contents and hash list checked before removing those
+build outputs. Toolchain, source and release trees retained.
 
 The p36 lab passed tests36a (203 tests), demo36c, installed36a
 and pilot36a with the 0.4.0 package in its temporary prefix.
@@ -61,6 +79,22 @@ not change public support until promoted and tested.
 
 Use the existing tools in vox-ox9-0nxaq3pg, Rattle 3237c149.
 The public package and Guide are at 0.3.0 until 0.4.0 ships.
+
+## Checkpoint · 2026-12-20 · Read the instructions from the PDF
+
+Compared five groups of shell commands in the typeset PDF against
+the source, including the checksum loop and both TypeSec commands.
+Cloned the public TypeSec v1.1.0 tag at 7bfeef2. Installed Aurox
+0.4.0 under a temporary prefix. Dune selected the enclosing project
+when the two checkouts were nested in the test tree. In a clean
+parent directory the commands ran without edits. Documented the
+starting directory before the clone.
+
+Reader writes failed, the public listing showed one stub and the
+search found B regardless of the new internal A. Internal search
+returned A. All three worker strategies agreed. The TypeSec tests
+passed. The temporary checkout and its log are in reader4.root
+and pdf4TypeSecB.log under dev-v8.
 
 ## Checkpoint · 2026-12-20 · Tablet chapter links
 
