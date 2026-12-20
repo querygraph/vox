@@ -13,7 +13,7 @@ import policy
 import recall
 import first_checks
 import batch
-from units import check_app_imports
+from units import APP_TESTS, check_app_imports
 import snapshot
 import replay
 
@@ -101,6 +101,21 @@ def worker_budget(capture, jobs, profile):
     if profile == "vox" and capture["readerProbe"] != dict(capacity=capacity, passed=True):
         raise ValueError("inconsistent reader probe")
     return capacity
+
+
+def client_probes(capture, profile):
+    """Compare checked client behavior across different native capacities."""
+    probes = {k: capture[k] for k in ["probe", *(name + "Probe" for name in APP_TESTS)]}
+    # Keep the exact writer and update totals in each run record.
+    # Like the reader probe, this one depends on native capacity.
+    # Require the complete observation for this run before comparing.
+    snapshot.check_evidence(capture)
+    probes["snapshotProbe"] = True
+    probes["slots"] = [{k: sample[k] for k in ("jobs", "cases")} for sample in capture["slotProbe"]]
+    if profile == "vox":
+        probes["reader"] = True
+        probes["recall"] = capture["recallProbe"]
+    return probes
 
 
 def inspect(root, jobs, profile):

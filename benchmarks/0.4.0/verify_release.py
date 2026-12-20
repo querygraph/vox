@@ -25,6 +25,14 @@ def verify(downloads):
         if single["capacity"] != 1 or single["pool"]["workers"] or single["pool"]["calls"]:
             raise ValueError("unexpected worker in the single-job run")
         for run in [*record["full"], record["standalone"]]:
+            capacity = run["capacity"]
+            if type(capacity) is not int or not 1 <= capacity <= run["jobs"]:
+                raise ValueError("wrong capacity for this job budget")
+            writers = min(8, capacity)
+            expected = (f"{writers} snapshot writers, {1024 * writers} committed updates. "
+                        "Retained views stayed stable.")
+            if run["snapshot"] != expected:
+                raise ValueError("wrong Snapshot observation for this capacity")
             if (run["pool"]["batches"] != 96 or not all(
                     re.fullmatch("[0-9a-f]{64}", run[field]) for field in ("observations", "evidence"))):
                 raise ValueError("incomplete worker or replay evidence")

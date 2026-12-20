@@ -4896,8 +4896,14 @@ across hosts. Both archives must match byte for byte.
 
 Look at `pool.calls` to see whether workers actually ran.
 The one-job run has zero worker calls because the caller does the
-work. The larger run must have some. The third entry, `standalone`,
-records a separate check of the unpacked Aurox archive. The receipt
+work. The larger run must have some. Read `snapshot` beside it.
+Each writer makes 1,024 updates. Eight writers should commit
+8,192 updates while each old view keeps its value. Vox checks
+the exact total for the available writers before comparing
+the results of the two runs.
+
+The third entry, `standalone`, records a separate check of the
+unpacked Aurox archive. The receipt
 also gives both archives’ SHA-256 digests. Unpack the proof archive
 and look at `vox/applications/Lib.antt`. Find `countBody`, then
 compare it with `vox/applications/reject/histogram_code.antt`.

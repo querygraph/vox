@@ -2,23 +2,13 @@
 
 ## Resume · 2026-12-20 · Vox 0.4.0 · A Module of Your Own
 
-Both clean clones of f1942be5 passed all 14 installed suites.
-They are replaying full checks. From 19:14 UTC on Dec 20,
-make vox-release JOBS=8 on macOS (10279, release4a.log)
-and Linux (14032, release4b.log). Paths below
-_build/verified_oxcaml/dev-v8. The second directory is in
-release4b.project. Both include offline verification and
-vault checks. The Mac also runs TypeSec. If its default
-TypeSec 1.0.0 prevents the additional vault test, use the
-existing 1.1.0 prefix under v7-ts-stage/installed-release-prefix.
-No change to the machine's installed packages.
-
-The PDF commands tagged v1.1.0 matched GUIDE.md. Both
-agents and the Vault tests passed in pdf4TypeSecB.log,
-with a temporary Aurox 0.4.0. The first test nested the
-clone below another Dune root, which hid the examples.
-The Guide now starts outside any Dune workspace. The
-independent workspace is recorded in reader4.root.
+The first pair of clean runs ended after the full one-job
+and eight-job checks. Mac release4a.log (10279) and Linux
+release4b.log (14032) both exited on the snapshot probe
+comparison. See below. No tag or release made. Start new clean
+clones at the fix and rerun both complete release commands.
+The Mac vault check uses TypeSec 1.1.0 under v7-ts-stage.
+Paths below _build/verified_oxcaml/dev-v8.
 
 The unpublished announcement is in ~/icloud/blogs as
 vox (0.4.0-d03a54).textpack. Copy and upload verified.
@@ -28,13 +18,14 @@ and iCloud copies. Test the post's destination links after both
 publications. Leave publication of the post to the author. Keep
 V22 and later labs out of the release.
 
-Scratch p37 adds pure guards. tests37b passed 212 tests.
+Scratch p37 adds pure guards. tests37c passed 213 tests.
 demo37b ran both kernels on Shift. Removing the Vacant
 arm broke the domain check even though it would give
 the same result. guards37g checked overlapping tuples,
 false guards, ordered fallbacks and checked calls. The lab
-works outside the release. Recheck the new guard tests
-with the finite field changes.
+works outside the release. installed37b passed 66,430
+queues, two long waits and all four checked claims. pilot37a
+passed for the two ways to find the first ticket.
 
 Archived 5.4 GiB of generated files from 40 of our older
 V8 to V21 guest scratch builds under dev-v8 in
@@ -79,6 +70,26 @@ not change public support until promoted and tested.
 
 Use the existing tools in vox-ox9-0nxaq3pg, Rattle 3237c149.
 The public package and Guide are at 0.3.0 until 0.4.0 ships.
+
+## Checkpoint · 2026-12-20 · Compare snapshots at different capacities
+
+All 14 installed suites and both full proof checks passed in
+each clone of f1942be5. Both comparisons then failed. Each
+serial test reported 1,024 commits by a single writer. Each
+parallel test reported 8,192 by eight writers. This was the
+only difference between the compared probes. Each old view
+stayed stable. The test deliberately performs 1,024 updates
+per writer.
+
+Apply the existing reviewed Snapshot check before comparing
+the result. Keep the original line alongside pool activity in
+each run record. The archived-replay validator independently
+checks the totals. Both sets of saved observations now match.
+A wrong writer count, one lost update or an unstable view still
+fails. See oldProbes4.log and oldProbes4linux.log. Add tests at
+capacities 1, 2, 8 and 16 including unrelated changes. The
+reviewed contract and proof inputs are unchanged. Start from
+new captures because the verifier and tests changed.
 
 ## Checkpoint · 2026-12-20 · Read the instructions from the PDF
 

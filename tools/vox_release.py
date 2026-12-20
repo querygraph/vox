@@ -15,9 +15,8 @@ from capture import OUT, digest, fingerprint, identity, inputs, publish
 from cli import VERSION
 from contracts import CONTRACTS, negative_programs
 import doctor
-from evidence import read, worker_budget
+from evidence import client_probes, read, worker_budget
 import replay
-from units import APP_TESTS
 
 
 def write_archive(destination, prefix, files, *, executable=None):
@@ -87,16 +86,11 @@ def check_project(root, executable, jobs, profile, *, out=None):
     manifest = read(path / "manifest.json")
     capture = read(path / "capture.json")
     model = read(path / "model.json")
-    slots = capture["slotProbe"]
     capacity = worker_budget(capture, jobs, profile)
     pool = capture["mailboxProbe"]
     if jobs > 1 and not (pool["workers"] > 0 and pool["calls"] > 0):
         raise ValueError("multi-domain release tests require at least two available domains")
-    probes = {k: capture[k] for k in ["probe", *(name + "Probe" for name in APP_TESTS)]}
-    probes["slots"] = [{k: sample[k] for k in ("jobs", "cases")} for sample in slots]
-    if profile == "vox":
-        probes["reader"] = True
-        probes["recall"] = capture["recallProbe"]
+    probes = client_probes(capture, profile)
     # Program, clients, diagnostics and approved logical results must agree.
     # Build IDs, worker counts, time and per-build logs legitimately differ.
     diagnostics = {k: v for k, v in capture["tests"].items() if k != "editedId"}
@@ -111,7 +105,7 @@ def check_project(root, executable, jobs, profile, *, out=None):
                         calls=model["calls"], counterexamples=model["mutations"],
                         inspector=diagnostics, probes=probes, proofs=proofs)
     record = dict(evidence=report["evidence"], jobs=jobs, capacity=capacity, pool=pool,
-                  observations=identity(observations))
+                  snapshot=capture["snapshotProbe"], observations=identity(observations))
     return record, observations, proof_files(path, manifest, model)
 
 

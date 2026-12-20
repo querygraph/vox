@@ -168,6 +168,28 @@ class Evidence(unittest.TestCase):
             snapshot.check_evidence({**self.capture, "snapshotProbe": "ok"})
         self.assertIn("snapshot_no_aba", cli.explain("Snapshot.publish", "aurox", True)["claims"])
 
+    def test_release_probes(self):
+        profile = "vox" if "recall" in self.capture else "aurox"
+        ref = evidence.client_probes(self.capture, profile)
+        self.assertIs(ref["snapshotProbe"], True)
+        sample = deepcopy(self.capture)
+        for capacity, writers, total in [(1, 1, 1024), (2, 2, 2048), (8, 8, 8192), (16, 8, 8192)]:
+            with self.subTest(capacity=capacity):
+                for slot in sample["slotProbe"]:
+                    slot["capacity"] = capacity
+                text = f"{writers} snapshot writers, {total} committed updates. Retained views stayed stable."
+                sample["snapshotProbe"] = text
+                self.assertEqual(evidence.client_probes(sample, profile), ref)
+                for bad in (text.replace(f"{writers} snapshot", "0 snapshot"),
+                            text.replace(str(total), str(total - 1)),
+                            text.replace("stayed stable", "changed")):
+                    sample["snapshotProbe"] = bad
+                    with self.assertRaisesRegex(ValueError, "Snapshot probe"):
+                        evidence.client_probes(sample, profile)
+        sample["snapshotProbe"] = text
+        sample["orderedProbe"] += " changed"
+        self.assertNotEqual(evidence.client_probes(sample, profile), ref)
+
     def test_query_facts(self):
         if "recall" not in self.capture:
             self.skipTest("requires the grouped reader")
