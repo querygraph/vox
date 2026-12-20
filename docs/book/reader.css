@@ -30,6 +30,39 @@ pre, pre code, pre > code.sourceCode > span { white-space: pre-wrap; overflow-wr
   body { padding: .85em; }
   th, td { padding: .25em; }
 }
-@media (prefers-color-scheme: dark) { a { color: #ffca59; } }
+@media screen {
+  :root {
+    --vox-keyword: #12623b;
+    --vox-value: #8c350e;
+    --vox-type: #4f3b8d;
+    --vox-text: #0d5675;
+    --vox-comment: #455e6e;
+  }
+  /* Keep a short shell option such as --run together on a phone. */
+  pre code span.at { display: inline-block; max-width: 100%; }
+  pre code span[class] { color: inherit; }
+  pre code span:is(.kw, .cf, .bu, .ot) { color: var(--vox-keyword); }
+  pre code span:is(.at, .dv, .pp, .fl, .cn) { color: var(--vox-value); }
+  pre code span:is(.dt, .fu, .va) { color: var(--vox-type); }
+  pre code span:is(.ch, .st) { color: var(--vox-text); }
+  pre code span.co { color: var(--vox-comment); }
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    background: #081e2a;
+    color: #edf4f7;
+    --vox-keyword: #7ce4b9;
+    --vox-value: #ffcc8f;
+    --vox-type: #dcc5ff;
+    --vox-text: #83ddf5;
+    --vox-comment: #b5c7d1;
+  }
+  a { color: #ffca59; }
+  th { background: #144662; }
+  td { border-color: #426071; }
+  blockquote { color: #ffebc6; background: #392e1d; }
+  pre { background: #133545; color: #eff8fc; }
+}
 body#cover { margin: 0; padding: 0; max-width: none; text-align: center; }
 #cover-image svg { display: block; width: 100%; height: 100vh; }

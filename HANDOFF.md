@@ -2,9 +2,9 @@
 
 ## Resume · 2026-12-20 · Vox 0.4.0 · A Module of Your Own
 
-Build and inspect the Guide with 76 links kept within the
-book. The book and blog work since f1942be5 leaves every
-release archive input unchanged.
+The Guide link and screen tests passed. Use the release
+commit for a fresh book build and verify the links at their
+public addresses. Both 0.4.0 replays are testing bounds.
 
 Both clean clones point to f1942be5. From 19:14 UTC, Dec 20
 make vox-release JOBS=8 on the Mac (10279, release4a.log)
@@ -54,6 +54,25 @@ not change public support until promoted and tested.
 
 Use the existing tools in vox-ox9-0nxaq3pg, Rattle 3237c149.
 The public package and Guide are at 0.3.0 until 0.4.0 ships.
+
+## Checkpoint · 2026-12-20 · Read the Guide on a phone
+
+r4guide at b76f45b9 passed 294 example comparisons in each
+of the three readers, cover checks, PDF layout and version
+validation. The merged PDF has 205 destinations. Moving 76
+links inside the book converted 79 clickable rectangles.
+The annotation count stayed at 656. In the browser, the link
+from the first question opened chapter 4. Run inspect4b with
+the chapter path ending in a slash.
+
+The dark preference used to give gold links on white paper.
+Set both foreground and background for the reading page, links,
+tables, code and callouts. In inspect4d on the isolated reader,
+link and code contrast was at least 6.21 in light mode and
+7.43 in dark mode. Both diagrams fit at 320, 390 and 1280 px.
+The copyable text for all examples matched, including a shell
+option that wrapped as one word at 320 px. Retest the public
+pages on deployment.
 
 ## Checkpoint · 2026-12-20 · Keep the Guide navigable offline
 
