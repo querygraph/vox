@@ -1,5 +1,13 @@
 # Measuring Vox
 
+## V15 · Properties over data
+
+[Compare generated cases and handwritten induction](benchmarks/programs/DATA.md).
+A fresh check of the list program took a median 7.55 s
+on the Mac and 6.66 s in Linux. Its fastest pooled run by median
+used eight domains on the Mac and four in the VM. Read the
+[protocol and counter limits](benchmarks/programs/PROTOCOL.md).
+
 ## V14 · Project builds
 
 [Measure a clean build, a repeat and two edits](benchmarks/programs/PROJECTS.md).

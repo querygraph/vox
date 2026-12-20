@@ -7,12 +7,20 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
-**[V15, Properties over data](VERIFIED_OXCAML.md#v15--properties-over-data) · in progress.**
-[Check a property of your own data](GUIDE.md#how-can-a-correct-proof-lose-all-the-readings).
-Vox generates cases for algebraic data and lets you take over
-the exact goal. A second law catches a correct but inadequate
-specification. The installed tests passed on the Mac and Linux
-VM. Four checks passed. Measure both programs on both hosts.
+**[V16, Options in checked arithmetic](VERIFIED_OXCAML.md#v16--options-in-checked-arithmetic) · in progress.**
+[Check an optional lookup](VERIFIED_OXCAML.md#v16--options-in-checked-arithmetic).
+Prove that an index is valid exactly when a value comes back,
+then identify which reading it is. Include a parallel operation
+on inputs with gaps.
+
+**[V15, Properties over data](VERIFIED_OXCAML.md#v15--properties-over-data) · complete on main.**
+All 80 checks through V15 passed. [Keep the readings in order](GUIDE.md#how-can-a-correct-proof-lose-all-the-readings).
+Generate cases for user-defined data, ask for an exact proof
+obligation, then add an independent law. A program that deletes
+all the readings meets the first specification. The second catches
+it. [Compare verification and execution](benchmarks/programs/DATA.md)
+on the Mac and Linux guest. The release and published Guide
+remain 0.3.0.
 
 **[V14, Project builds](VERIFIED_OXCAML.md#v14--project-builds) · complete on main.**
 All 75 checks through V14 passed.

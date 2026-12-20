@@ -2684,6 +2684,22 @@ cd -
 make vox-data JOBS=4
 ```
 
+### What did the two proofs cost?
+
+For [the experiment](benchmarks/programs/DATA.md) we checked
+`channel.ml` and `pack.ml` separately. A fresh check of `pack`
+took a median 7.55 seconds on the Mac and 6.66
+seconds in the Linux VM. Each check includes compilation.
+Asking for an unchanged local build with four jobs took
+1.06 and 1.32 seconds respectively.
+
+We also asked OxCaml to compile the same source directly.
+The linkable object files were byte for byte identical on each
+host. A native client used a pool of workers to compact 1,024
+lists of 256 readings each. The client checked every output
+against its input. You can change the proof without putting
+an interpreter or a prover in that loop.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

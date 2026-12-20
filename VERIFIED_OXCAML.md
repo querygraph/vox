@@ -42,6 +42,7 @@ remove a real assumption from the previous one.
 | [V13 · Signed arithmetic](#v13--signed-arithmetic) | Can I check both the guard and an index computed from two inputs? |
 | [V14 · Project builds](#v14--project-builds) | Which proofs survive an edit to a shared library? |
 | [V15 · Properties over data](#v15--properties-over-data) | Can I complete the exact property Vox tried to prove for my own data? |
+| [V16 · Options in checked arithmetic](#v16--options-in-checked-arithmetic) | Can the same function be safe and precise about absence? |
 
 All 40 checks through V7 passed with [Vox 0.3.0](https://github.com/querygraph/vox/releases/tag/v0.3.0)
 and [TypeSec 1.1.0](https://github.com/querygraph/typesec/releases/tag/v1.1.0).
@@ -1677,7 +1678,47 @@ stronger `law_f` alongside that exact goal.
 - [x] **Work in the editor and a project.** Distinguish a pending
   proof from kernel acceptance, locate holes in the companion,
   and invalidate the affected module if its proof changes.
-- [ ] **Teach and measure.** Build and link the programs with
+- [x] **Teach and measure.** Build and link the programs with
   an installed package on macOS and Linux. Compare direct and
   checked objects and measure the costs of the generated cases
   and the inductive proof.
+
+[The readings example](examples/data/) demonstrates seven
+generated cases and two proofs by induction. The installed
+package on both hosts reproduced a failing input and rejected
+the weaker proof after we required order preservation.
+[The 440 observations](benchmarks/programs/DATA.md) include
+compilation and proof replay, local reuse and a native client
+that checked the payload of each reading.
+
+## V16 · Options in checked arithmetic
+
+**Can the same function be safe and precise about absence?**
+Read an immutable array at a signed index. Return `None` outside
+the array and `Some x` inside. Pass that answer through a checked
+helper and reason about its payload. Extend this to parallel
+workers whose input already contains gaps.
+
+- [ ] **Carry the value.** Construct and match options in
+  ordinary OxCaml. Support integer, Boolean and arbitrary scalar
+  payloads. Check each executed operation, including the
+  calculation inside a discarded `Some`. Never treat absence
+  as zero or as a failure of the worker.
+- [ ] **Specify the result.** Prove automatically that a lookup
+  returns a value precisely at the valid indices. Take one
+  generated goal into AnTT. Prove a separate public law that
+  identifies the returned value at every valid position.
+- [ ] **Read a shared cell.** Relate repeated reads even if the
+  equality of their indices is learned later. Prove a parallel
+  operation over optional integers and distinguish results,
+  absence and the first exception. Keep the scheduler statements
+  and their assumptions fixed.
+- [ ] **Break the program.** Obtain native witnesses for
+  out-of-range access, discarded and returned overflows,
+  and a property falsified by an absent input. Reject unsupported
+  patterns and mismatched proofs. Retain complete module and
+  project replay.
+- [ ] **Teach and measure.** Link an installed client, compare
+  the bytes with direct compilation and test signed limits on
+  macOS and Linux. Measure proof, reuse and native execution
+  with one to eight available domains.

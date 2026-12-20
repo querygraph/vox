@@ -2,32 +2,46 @@
 
 ## Resume · 2026-12-20 · V15 · Properties over data
 
-V15 code checked on top of dcf0f1a3. See the checkpoint below.
-Logs in _build/verified_oxcaml/dev-v8. Next run the installed
-Mac Guide and TypeSec clients and all installed programs on
-a clean archive on Linux, then measure channel and pack with
-build_cost.py and trees.py, one host at a time.
+V15 complete. Measured 54eeaa89. Eight Mac and Linux example
+suites, full project, standalone and native TypeSec client passed.
+All 80 checks through V15 done. Logs in _build/verified_oxcaml/dev-v8.
+Next build a local Guide with the chapter on data. Then bring up
+options in checked arithmetic from p16, starting with vox check
+and an isolated installed client on Mac and the Linux VM.
+Keep Rattle at 3237c149. Use only vox-ox9-0nxaq3pg.
 
-V16–V19 pilots pilot16a to pilot19a passed at two rounds for
-correctness only. installed16b, installed18a and installed19a
-passed. installed17b could not find a witness with two distinct
-cells. Updated the diagnostic search in p17–p20. index17a
-confirmed the native result for [0, -1] at index 1. installed17c
-(89596) and tests17d (54646) started 14:09 UTC. The p20 hand
-experiments seed20a (lists) and sprout20a (branching trees)
-passed, next try generating that proof in the typed renderer.
+The p16 through p21 directories are private experiments, separate
+from the checked branch. Two-round timings are correctness tests.
+Prior pilots, standalone examples and focused tests passed for
+V16–V20. See earlier checkpoints below. V17's original index case
+missed an example until the search separated two array reads.
+V20 now tracks aliases and proves the three constructor cases of
+pack's property automatically. tests20b and chg20b passed 97 checks
+and the edited installed clients. A V21 prototype supports pure
+unary callbacks. tests21b and full21a failed on the nested Tpoly
+in OxCaml arrow inputs. Read only an empty quantifier list.
+full21b checked both the generated length property and the
+handwritten fusion law. Its native program printed off, on, on.
+At 14:51 UTC tests21c (10260), installed21a (3670), pilot21a
+(49728) and pilot16b (78811) are checking the changes. Check
+the live handles before restarting. Keep these private until
+the full checks and docs are ready.
 
-V16–V19 live separately in p16 through p19. full16a needed
-a type on a pair. Inline it. The payload bound test needs an
-actual value returned from the array. Counter comparisons must
-take ints and an identity mutation must preserve the contract
-type. Updated later copies too. tests16c/17c/18c/19c passed
-48/60/70/77 focused tests. full16b (8+2+16), full17a (6+3+17),
-full18a (10+22) and full19a (7 and native demonstration) passed
-on Mac with both kernels. Revise the Guide from the final
-prototype files before each promotion. Preserve the pre-change
-copies before-15 through before-19. RATTLE is pinned at 3237c149
-in vox-ox9-0nxaq3pg. No action on the other container.
+## Checkpoint · 2026-12-20 · V15 · Measure generated and handwritten proofs
+
+Measured 54eeaa89 in timeMac15a and timeLinux15a after clients15c
+and linux15b passed. Each host compiled both programs from scratch
+and checked every native object. All 440 observations and an
+independent reconstruction of each paired summary passed.
+Five tests cover the reporting tool. The Mac's best time for pack
+was at eight domains (4.76× paired speedup). The guest did best
+at four (2.25×). Working at eight more than doubled peak memory on
+the guest relative to the direct run. In these two workflows
+local reuse took less than a quarter of the fresh proof time for
+pack on both hosts. Offline verification is a consistency check.
+See benchmarks/programs/DATA.md. Guide assembly and all 438 local
+links across changed files passed. V16 turns to optional payloads
+in signed arithmetic, immutable arrays and parallel workers.
 
 ## Checkpoint · 2026-12-20 · V15 · Properties over data
 

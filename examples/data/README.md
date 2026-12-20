@@ -53,3 +53,8 @@ rejects a weakened proof and a stale companion, compiles both
 units directly for comparison and tests the linked program.
 It also proves a deliberately faulty implementation against the
 weaker contract and shows which extra theorem exposes the bug.
+
+[Measure both modules](../../benchmarks/programs/DATA.md) as
+separate programs. The parallel client checks the payload and
+order of each result. Compare direct compilation with the
+objects emitted by `vox prove`.
