@@ -11,6 +11,7 @@ import editor
 import examples
 import lsp
 import units
+import ranked
 import workspace
 
 
@@ -151,6 +152,19 @@ class Diagnostics(unittest.TestCase):
         duplicate = text.replace("Suppress | Redact", "Suppress | Redact | Suppress")
         _, issue = editor.diagnose(source, text=duplicate)
         self.assertEqual((issue.code, issue.category), ("V201", "unsupported"))
+
+    @unittest.skipUnless(units.RANKED.source in editor.RULES, "requires the ranked reader")
+    def test_ranked_payload(self):
+        source = units.RANKED.source
+        original = source.read_text()
+        self.assertIsNone(editor.diagnose(source, text=original.replace("facts", "candidate"))[1])
+        for role, (before, after) in ranked.EDITS.items():
+            _, issue = editor.diagnose(source, text=original.replace(before, after))
+            self.assertEqual((issue.code, issue.detail["role"]), ("V106", role))
+            self.assertNotEqual(issue.detail["expected"], issue.detail["actual"])
+        for before, after, _ in ranked.DENIED.values():
+            _, issue = editor.diagnose(source, text=original.replace(before, after))
+            self.assertEqual(issue.code, "V201")
 
     def test_omitted_optional(self):
         source = units.ORDERED.source

@@ -4,8 +4,8 @@ There is no source-text substitution by the client. Only the choices in
 TERMS may appear in the rendered program, one per named position.
 """
 from itertools import product
-from pathlib import Path
 
+from choices import Choices
 from diagnostics import Issue
 from units import FIRST
 
@@ -18,52 +18,11 @@ SHAPE = ("nonnegative", "whenFull", "full", "whenEmpty", "empty", "choose",
 EXPECTED = dict(full="restoreOrder", empty="restoreOrder", miss="sameQuota",
                 hit="spendOne", keep="keepHit")
 
-
-def sites(unit):
-    fields = {}
-    for role, event in zip(SHAPE, unit["first"]["events"], strict=True):
-        if role in TERMS:
-            if event["op"] not in TERMS[role]:
-                raise ValueError("invalid First.select operand " + role)
-            fields[role] = event
-        elif event["op"] != role:
-            raise ValueError("expected First.select operation " + role)
-    return fields
+RULE = Choices("First", "First.select", SHAPE, TERMS, EXPECTED)
 
 
 def decode(unit):
-    return {role: event["op"] for role, event in sites(unit).items()}
-
-
-def equations(fields):
-    if fields.keys() != TERMS.keys():
-        raise ValueError("wrong First.select operands")
-    for role, options in TERMS.items():
-        if fields[role] not in options:
-            raise ValueError("unknown First.select operand " + role)
-        yield "@FIRST_" + role.upper() + "@", options[fields[role]]
-
-
-def alternate(role):
-    other, = TERMS[role].keys() - {EXPECTED[role]}
-    return {**EXPECTED, role: other}
-
-
-def negative_edits(fields):
-    # Generate the very same equations as for each retyped control.
-    if fields != EXPECTED:
-        raise ValueError("unexpected First.select baseline")
-    template = Path("vox/proofs/First.antt").read_text()
-
-    def line(role, values):
-        slot = "@FIRST_" + role.upper() + "@"
-        row, = (s for s in template.splitlines() if slot in s)
-        for key, term in equations(values):
-            row = row.replace(key, term)
-        return row
-
-    for role in TERMS:
-        yield "first_" + role, line(role, fields), line(role, alternate(role))
+    return RULE.decode(unit["first"]["events"])
 
 
 def evaluate(fields, limit, rows):
@@ -91,7 +50,7 @@ def counterexample(unit):
             got = evaluate(fields, limit, rows)
             if got != expected:
                 role = next(r for r in TERMS if fields[r] != EXPECTED[r])
-                span = sites(unit)[role]["span"]
+                span = RULE.sites(unit["first"]["events"])[role]["span"]
                 return Issue(FIRST.source, span, "V105", "counterexample",
                              f"First.select uses {fields[role]} for {role}. "
                              f"With limit {limit} and decisions {list(rows)}, "

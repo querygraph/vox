@@ -56,6 +56,49 @@ let suppress reason r =
   | 4 -> {r with allowed=false}
   | _ -> {r with level=Secret}
 
+
+(* Observe reads with test counters. Production callbacks are pure.
+   Project the query first, and fail if a forbidden payload is touched. *)
+let check_ranked ceiling limit rows =
+  let visited = ref [] and opened = ref [] in
+  let project (i, matches, r) =
+    visited := i :: !visited;
+    if matches then Some r else None in
+  let reveal (i, matches, r) =
+    if not (matches && visible ceiling r) then failwith "forbidden payload";
+    opened := i :: !opened;
+    i, r.id in
+  let expected = List.filter_map (fun (i, matches, r) ->
+      if matches && visible ceiling r then Some (i, r.id) else None) rows
+    |> List.take limit in
+  let n = if limit = 0 then 0 else if List.length expected < limit then List.length rows
+    else fst (List.hd (List.rev expected)) + 1 in
+  let actual = Ranked.search ~limit ~ceiling ~project ~reveal rows in
+  if actual <> expected || List.rev !opened <> List.map fst expected ||
+     List.rev !visited <> List.init n Fun.id then failwith "ranked payload or visit order"
+
+let test_ranked () =
+  let count = ref 0 in
+  let run ceiling limit rows =
+    check_ranked ceiling limit rows;
+    incr count in
+  let pub = row "duplicate" Public and high = row "secret" Secret in
+  let expired = {pub with expired=true} in
+  let rows = [0,true,high; 1,false,pub; 2,true,expired; 3,true,pub; 4,true,pub] in
+  List.iter (fun ceiling ->
+    List.iter (fun limit -> run ceiling limit rows) [0;1;2;3;max_int]) all_levels;
+  let random = Random.State.make [| 7; 67 |] in
+  let draw bound = Random.State.int random bound in
+  for n = 0 to 127 do
+    let rows = List.init n (fun i ->
+        let r = row (string_of_int (draw 4)) (List.nth all_levels (draw 4)) in
+        i, draw 3 <> 0, if draw 2 = 0 then suppress (draw 5) r else r) in
+    List.iter (fun ceiling ->
+      List.iter (fun limit -> run ceiling limit rows)
+        [0;1;2;8;n;max_int]) all_levels
+  done;
+  !count
+
 exception Failed of int
 
 (* Force the second range to publish its failure before the first
@@ -83,6 +126,7 @@ let failures pool ~grain ~limit =
 
 let () =
   let facts = audit_policy () in
+  let ranked = test_ranked () in
   let ceiling = Internal in
   let hidden = row "A" Secret and b = row "B" Internal and c = row "C" Public in
   let witness = [: hidden; b; c :] in
@@ -117,5 +161,5 @@ let () =
         done
       done
     done);
-  Printf.printf "%d policy cases, %d controls, %d ordered prefixes. Limit one returns B with or without A.\n"
-    facts !controls !batches
+  Printf.printf "%d policy cases, %d controls, %d ordered prefixes, %d ranked reads. Limit one returns B with or without A.\n"
+    facts !controls !batches ranked

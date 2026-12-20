@@ -85,6 +85,68 @@ The first range has already filled its buffer. In both tests the
 lower index wins. The same pool then returns both occurrences of B
 on a search with duplicate IDs.
 
+## Read only the first permitted matches
+
+The V8 development checkout also supports a [list reader](ranked.ml).
+A store that already has the complete ranking can supply three things
+to `Ranked.search`.
+
+1. `ceiling` comes from a trusted authorization decision.
+2. `project row` returns `None` for a query miss, or `Some facts`
+   for a match in this request. The projection must be pure, total
+   and limited to the information needed to make the decision.
+3. `reveal row` returns the permitted result. This callback runs only
+   when `Recall.decide` accepts that occurrence. For the vault example
+   it returns a record ID. The vault then checks the ID against the
+   same ranking before reading its content.
+
+The list and callbacks must stay stable throughout a read. Apply a
+new time, purpose and clearance for the next request. A reader that
+must report failures from the whole list should keep the eager path.
+
+```sh
+make vox-ranked JOBS=8
+vox explain Ranked.search
+vox explain no_payload
+sed 's/None -> None/None -> Some (reveal row)/' \
+  examples/typesec/ranked.ml |
+  vox diagnose examples/typesec/ranked.ml --stdin
+```
+
+The deliberately wrong example gets `V106`. In the three independent
+kernel tests, each changed action must fail its own equation. Six more
+edits try to access the payload before the query, bypass the decision,
+replace its input or callback, change the budget or reverse the order.
+
+### Check the public TypeSec vault
+
+Use a switch with `typesec.memory` 1.1.0 available to `ocamlfind`.
+From a checkout with AnTT configured, build current local evidence
+and run the extra integration test.
+
+```sh
+vox check -j 8
+make vox-vault
+```
+
+The [test driver](vault/check.py) verifies the complete local manifest,
+checks the archived traversal against its native object and links the
+captured policy, decision and list reader to the [vault
+adapter](vault/vault_adapter.ml). Only the adapter and tests are compiled
+at this step. Every test uses local fixtures. The ordinary TypeSec
+vault and the new reader must agree on 1,412 replies, store calls and
+audit histories, including invalid authority, failed store access, empty
+results, redactions and repeated occurrences. A separate test fixes
+validity and advances the retention clock through a record's expiration.
+
+This adapter uses the public `Vault.create_with_content_search` hook.
+The store still filters and sorts the entire query. Early selection
+avoids converting every result to policy facts. The proof covers
+the checked reader. Authorization, physical storage, timestamps, the
+conversion of records to facts and audit delivery remain trusted.
+Use the [benchmarks](../../VOX_BENCHMARKS.md) when deciding whether it
+pays to prepare an ordered view for reuse.
+
 ## Replay the proof
 
 With the [proof tools](../../GUIDE.md#replay-a-proof-from-source) available,

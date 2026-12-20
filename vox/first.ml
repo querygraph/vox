@@ -11,19 +11,10 @@ let miss_pat = pat_ctor Predef.path_option "None" []
 let hit_pat = pat_ctor Predef.path_option "Some" [bind "hit"]
 let done_ = call "List.rev" [var "rev"]
 
-let pick choices ctx e =
-  let rec find = function
-    | [] -> fail e.exp_loc "unrecognized loop operand"
-    | (name,rule) :: next ->
-        match rule ctx e with
-        | () -> ctx.record name e.exp_loc
-        | exception Failure _ -> find next
-  in find choices
-
-let count = pick ["sameQuota",var "left";"spendOne",call "-" [var "left";int 1]]
-let push = pick ["keepHit",ctor Predef.path_list "::" [var "hit";var "rev"];
+let count = choice ["sameQuota",var "left";"spendOne",call "-" [var "left";int 1]]
+let push = choice ["keepHit",ctor Predef.path_list "::" [var "hit";var "rev"];
                  "loseHit",var "rev"]
-let restore = pick ["restoreOrder",done_;"reverseOrder",var "rev"]
+let restore = choice ["restoreOrder",done_;"reverseOrder",var "rev"]
 let decision =
   cases (event "choose" (invoke "decide" [var "row"])) [
     miss_pat,event "onMiss" (invoke "scan" [count;var "rev";var "tail"]);

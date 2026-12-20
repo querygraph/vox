@@ -673,6 +673,34 @@ The ranked snapshot, truth of the facts and authority of the caller's
 clearance are inputs. The result concerns the list of IDs. It does
 not certify an index, a ranking algorithm, a vault, logs or timing.
 
+### Early access to a ranked result
+
+The [ranked client](examples/typesec/ranked.ml) accepts arbitrary
+physical rows. Projection yields no candidate on a query miss and
+the existing immutable Recall.row on a match. Only a successful
+`Recall.decide` can enter the branch calling `reveal`. The typed
+reader checks every argument and the binding passed to First.select.
+It records each payload action. The checked imports of Recall and
+First must agree on the interface CRC and file digest.
+
+The [AnTT model](vox/proofs/Ranked.antt) distinguishes a missing
+decision, a refusal and a permitted projection. `ranked_action` rules
+out the missing decision and proves when the program requests the
+payload. `ranked_prefix` and `ranked_visits` replace the compiled
+decision in both components of firstWalk with the independent
+predicate. `ranked_eager` relates the ID specialization to any
+accepted eager execution on the same matches. This last statement
+requires the bounded array preconditions of the eager contract.
+
+The [vault adapter](examples/typesec/vault/vault_adapter.ml) uses
+TypeSec's unmodified 1.1.0 interface. The vault authorizes and the
+store filters before invoking the selector. The selector visits
+records as needed and returns IDs. Only the vault releases content,
+after rechecking each visible occurrence against that same list.
+The adapter is a tested boundary. Correct facts, clearance and time,
+the ordering supplied by the store, and audit remain assumptions.
+The proof makes no claim about a query's own access to record content.
+
 ## Parallelism
 
 1. Native lexing identifies commands. Parsing uses a bounded set of domains. A syntactic dependency walk assigns each command a rank above every earlier declaration it references. Shadowed names can impose unnecessary ordering. Each layer elaborates against an immutable environment, then the coordinator publishes the new declarations. Each command has a disjoint sequence of term ids. The checker still enforces source visibility.

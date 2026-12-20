@@ -2,17 +2,43 @@
 
 ## Resume · 2026-12-19 · V8 · Verified first matches
 
-V8 is in development. The first traversal and the stable V7 baseline
-are checked. See the checkpoint below for evidence. Logs are under
-_build/verified_oxcaml/dev-v8, including the standalone run paths in
-sa1.project and sa1.log. No active jobs or remaining failed checks.
-The private Vox lab vox-ox9-0nxaq3pg is running for the next replay.
-Use the existing AnTT tools there. No shared compiler bootstrap.
+Ranked.search and its full local evidence are checked. No uncommitted
+experiments or active jobs at this checkpoint. The private Vox lab
+is up and available. Keep using the preserved AnTT binaries there.
+See the checkpoint below for logs, evidence and the tested scope.
+Rerun with vox check -j 8, vox verify and make vox-vault in a switch
+with typesec.memory 1.1.0.
 
-Next connect the typed TypeSec decision to early selection. Start
-with an immutable ranking, one authorized context and a pure projection,
-then check the payload boundary. Reproduce this checkpoint with
-vox check -j 8 and vox verify before changing capture inputs.
+Next give concurrent readers one immutable, atomically acquired view.
+Use a fresh identity even for equal data, reject stale publication and
+compare real writes, failed batches, removals and retained versions.
+
+## Checkpoint · 2026-12-19 · V8 · Deciding before payload access
+
+Ranked.search uses the compiled Recall.decide and First.select. The
+reader checks the actual imports and the two functions. Three extracted
+actions determine whether a miss, a refusal or a grant can call reveal.
+The model separates a missing decision from a refusal. A miss or a
+refusal cannot call reveal. For ID results, the old and new paths
+agree. Existing eager failures and all 124 earlier statement types
+are unchanged. There are 134 AnTT claims without native answers or
+axioms and three separate Lean comparison claims.
+
+The tests cover 3,092 ranked reads and six structural controls. Three
+compiled changes produce V106 and fail the expected equations. The
+real TypeSec 1.1.0 integration linked the evidence objects, including
+an archive member check. The public replies, calls and audits agreed
+in 1,412 comparisons, with separate checks around retention expiry.
+The ordinary store still supplies all query matches.
+
+See _build/verified_oxcaml/dev-v8/check3.log, type-package1.log and
+checks/evidence/4c5af8ad4943c2e28b794675bc0b46f2d7b51c8c97042ab7d8a61486064600f4.
+The tests used a private OCAMLPATH. Findlib also saw an older default
+installation. The driver insists on TypeSec 1.1.0 and links Aurox
+from the verified archive. The developer proofs in kranked1 fixed
+the name collision in rdev1. An incremental test build lacked the
+native CMT, so the check uses a fresh tree. The corrected local test
+binding is in ranked-native3. No TypeSec sources were modified.
 
 ## Checkpoint · 2026-12-19 · V8 · First matches on a stable list
 

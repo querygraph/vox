@@ -80,6 +80,15 @@
       "effects": ["parallel reads", "private list, range buffers or direct slots", "observe only the returned IDs, excluding timing and logs"],
       "ensures": "Return the first permitted IDs up to the limit in rank order, including duplicates. Inserting inaccessible rows leaves every such prefix unchanged.",
       "claims": ["indexed_policy", "insertion_ok", "recall_ok", "recall_hidden", "inline_recall", "fresh_recall", "pooled_recall", "range_recall", "range_hidden", "source_total", "source_order", "source_recall", "source_hidden"]
+    },
+    {
+      "binding": "Ranked.search",
+      "source": "examples/typesec/ranked.ml",
+      "requires": ["one immutable ranking", "authorized clearance", "metadata projection returning truthful facts for this request", "total pure project and reveal", "nonnegative limit"],
+      "effects": ["project only visited occurrences", "reveal only an admitted occurrence", "no logs or observable callback effects"],
+      "ensures": "Return exactly the first permitted matching payloads in order. A query miss or policy refusal skips the reveal callback. With ID projection the result agrees with eager search on the same matches.",
+      "claims": ["ranked_miss", "ranked_denied", "ranked_granted", "ranked_action", "no_payload",
+                 "ranked_decision", "ranked_prefix", "ranked_visits", "ranked_hidden", "ranked_eager"]
     }
   ]
 }

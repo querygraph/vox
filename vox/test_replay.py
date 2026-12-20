@@ -19,6 +19,7 @@ import policy
 import model
 import operands
 import recall
+import ranked
 import tables
 from capture import OUT
 
@@ -93,7 +94,7 @@ class Evidence(unittest.TestCase):
         self.assertEqual(set(negatives), {"first_" + key for key in first.TERMS})
         for role in first.TERMS:
             with self.subTest(role=role):
-                alternate = {**self.program, "first": first.alternate(role)}
+                alternate = {**self.program, "first": first.RULE.alternate(role)}
                 changed = replay.render(alternate, "first")
                 self.assertEqual(changed, negatives["first_" + role])
                 with self.assertRaisesRegex(ValueError, "contract mismatch"):
@@ -114,6 +115,33 @@ class Evidence(unittest.TestCase):
         events.append(events[-1])
         with self.assertRaises(ValueError):
             first.decode(tree)
+
+    def test_ranked_operands(self):
+        if "recall" not in self.capture:
+            self.skipTest("requires the ranked reader")
+        source = replay.render(self.program, "ranked")
+        contract = replay.CONTRACTS["ranked"]
+        negatives = dict(replay.negative_programs(contract, source, self.program))
+        for role in ranked.EXPECTED:
+            mutated = {**self.program, "ranked": ranked.RULE.alternate(role)}
+            self.assertEqual(replay.render(mutated, "ranked"), negatives["ranked_" + role])
+            mutated["ranked"][role] = "skipPayload\nforged = refl"
+            with self.assertRaisesRegex(ValueError, "unknown Ranked.choose"):
+                replay.render(mutated, "ranked")
+        for dep in ("Aurox__First", "Dune__exe__Recall"):
+            changed = deepcopy(self.capture)
+            changed["recall"]["ranked"]["interfaces"][dep] = "0" * 64
+            with self.assertRaisesRegex(ValueError, "inconsistent recall import"):
+                recall.check_evidence(changed)
+        changed = deepcopy(self.capture["recall"]["ranked"])
+        changed["ranked"]["search"]["events"].clear()
+        with self.assertRaisesRegex(ValueError, "First.select"):
+            ranked.decode(changed)
+        summary = cli.explain("Ranked.search", "vox", True)
+        self.assertEqual(set(summary["claims"]), set(summary["statements"]))
+        self.assertIn("no_payload", summary["claims"])
+        with self.assertRaisesRegex(ValueError, "unknown contract"):
+            cli.explain("Ranked.search", "aurox", True)
 
     def test_recall_evidence(self):
         if "recall" not in self.capture:

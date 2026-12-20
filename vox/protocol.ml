@@ -20,6 +20,15 @@ let event name rule ctx e =
   ctx.record name e.exp_loc;
   explain name rule ctx e
 
+let choice choices ctx e =
+  let rec find = function
+    | [] -> fail e.exp_loc "unrecognized operand"
+    | (name,rule) :: next ->
+        match rule ctx e with
+        | () -> ctx.record name e.exp_loc
+        | exception Failure _ -> find next
+  in find choices
+
 let check ?(locals=[]) uid (rule : rule) expr =
   let events = ref [] in
   let record name loc =

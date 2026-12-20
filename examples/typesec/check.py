@@ -18,13 +18,14 @@ def check(checkout):
     code = subprocess.check_output(["git", "-C", checkout, "show", blob])
     if hashlib.sha256(code).hexdigest() != pin["sha256"] or code != (HERE / "verified.ml").read_bytes():
         raise ValueError("unexpected TypeSec policy module")
+    modules = ["verified.ml", "recall.ml", "ranked.ml", "test_recall.ml"]
     with tempfile.TemporaryDirectory(prefix="vox-recall-") as folder:
         root = Path(folder)
         (root / "verified.ml").write_bytes(code)
-        for name in ("recall.ml", "test_recall.ml"):
+        for name in modules[1:]:
             shutil.copyfile(HERE / name, root / name)
         subprocess.run(["ocamlfind", "ocamlopt", "-O3", "-linkpkg", "-package", "aurox",
-                        "verified.ml", "recall.ml", "test_recall.ml", "-o", "test_recall"],
+                        *modules, "-o", "test_recall"],
                        cwd=root, check=True)
         subprocess.run([root / "test_recall"], cwd=root, check=True, timeout=120)
 

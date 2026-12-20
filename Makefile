@@ -489,10 +489,14 @@ vox-histogram vox-ordered:
 	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --library
 	python3 -B vox/replay.py $(@:vox-%=%) -j $(JOBS)
 
-.PHONY: vox-recall
-vox-recall:
+.PHONY: vox-recall vox-ranked
+vox-recall vox-ranked:
 	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --mutations --recall
-	python3 -B vox/replay.py recall -j $(JOBS)
+	python3 -B vox/replay.py $(@:vox-%=%) -j $(JOBS)
+
+.PHONY: vox-vault
+vox-vault:
+	opam exec --switch=$(SWITCH) -- python3 -B examples/typesec/vault/check.py
 
 .PHONY: vox-check vox-verify
 vox-check:

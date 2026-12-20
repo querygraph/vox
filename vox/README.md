@@ -198,6 +198,7 @@ The last case returns an empty interval for the single remaining item.
 | V103 | The typed policy branch returns the wrong constructor or pair. The diagnostic gives the exact inputs and both answers. |
 | V104 | A call or pattern in `Recall.decide` changes a refusal reason, disclosure or branch result. Inspect the highlighted argument and concrete inputs. |
 | V105 | The first-match code loses a hit, spends the wrong budget or reverses the result. Inspect the decision sequence and the limit. |
+| V106 | A ranked query reads a refused payload or drops an approved payload. Check the highlighted match arm. |
 | V201, V202 | Unsupported construct or compiler error |
 | V301 | Contract, policy or evidence mismatch |
 | V302 | Unsolved obligation in a generated proof, with the prover's context |

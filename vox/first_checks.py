@@ -19,7 +19,7 @@ DENIED = {
     "eager_callback": ("if left = 0 then", "if left < 0 then", "expected resolved Stdlib.="),
     "handler": ("match decide row with", "match (try decide row with _ -> None) with",
                 "expected direct application (choose)"),
-    "change_step": ("(left - 1)", "(left - 2)", "unrecognized loop operand"),
+    "change_step": ("(left - 1)", "(left - 2)", "unrecognized operand"),
     "reverse_pending": ("match pending with", "match List.rev pending with", "expected reference to pending"),
 }
 STALE = "stale or mismatched source for Aurox__First"
@@ -40,7 +40,7 @@ def rejections(root, unit):
         source = replace_once(FIRST.source, text, *edit)
         changed, = FIRST.retype(root, ["first"], unit, source)
         issue = first.counterexample(changed)
-        if first.decode(changed) != first.alternate(role) or not issue:
+        if first.decode(changed) != first.RULE.alternate(role) or not issue:
             raise ValueError("unexpected traversal mutation " + role)
         results[role] = issue.record()
     check_rejections(results)
@@ -60,7 +60,7 @@ def check_rejections(results):
         inputs = item["inputs"]
         rows, limit = inputs["decisions"], inputs["limit"]
         expected = [x for x in rows if x is not None][:limit]
-        actual = first.evaluate(first.alternate(role), limit, rows)
+        actual = first.evaluate(first.RULE.alternate(role), limit, rows)
         if (item["code"] != "V105" or item["role"] != role or item["path"] != str(FIRST.source)
                 or not item["span"] or expected == actual or expected != item["expected"]
                 or actual != item["actual"]):

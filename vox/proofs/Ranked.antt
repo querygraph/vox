@@ -1,0 +1,126 @@
+from std.Bool use cond
+from std.List use map, take
+
+-- Capture whether each branch actually projects a payload. A missing
+-- match in the policy has a different meaning from returning None.
+data PayloadAction : Type 0 where
+  skipPayload readPayload noDecision : PayloadAction
+
+abbrev onQueryMiss : PayloadAction
+onQueryMiss = @RANKED_MISS@
+abbrev onRefusal : PayloadAction
+onRefusal = @RANKED_DENIED@
+abbrev onPermit : PayloadAction
+onPermit = @RANKED_GRANTED@
+
+ranked_miss : onQueryMiss ≡ skipPayload
+ranked_miss = refl
+ranked_denied : onRefusal ≡ skipPayload
+ranked_denied = refl
+ranked_granted : onPermit ≡ readPayload
+ranked_granted = refl
+
+mod _ {A : Type 0} where
+  abbrev afterPolicy : Option (Option A) → PayloadAction
+  afterPolicy none = noDecision
+  afterPolicy (some none) = onRefusal
+  afterPolicy (some (some x)) = onPermit
+
+  abbrev compiledAccess : Clearance → Option (Candidate A) → PayloadAction
+  compiledAccess c none = onQueryMiss
+  compiledAccess c (some r) = afterPolicy (evalDecision c r)
+
+  abbrev mayRead : Clearance → Option (Candidate A) → Bool
+  mayRead c none = false
+  mayRead c (some r) = permitted c r
+
+  access_of_id : (x : A) (allow : Bool) →
+    afterPolicy (some (cond allow (some x) none)) ≡ cond allow readPayload skipPayload
+  access_of_id x false = ranked_denied
+  access_of_id x true = ranked_granted
+
+  ranked_action : (c : Clearance) (facts : Option (Candidate A)) →
+    compiledAccess c facts ≡ cond (mayRead c facts) readPayload skipPayload
+  ranked_action c none = ranked_miss
+  ranked_action c (some r) =
+    ap afterPolicy (source_decision c r ∙ ap some (decision_ok c r))
+    ∙ access_of_id (identifier r) (permitted c r)
+
+  no_payload : (c : Clearance) (facts : Option (Candidate A)) →
+    mayRead c facts ≡ false → compiledAccess c facts ≡ skipPayload
+  no_payload c facts silent =
+    ranked_action c facts ∙ ap (λ b. cond b readPayload skipPayload) silent
+
+mod _ {A R P : Type 0} (c : Clearance) (project : R → Option (Candidate A))
+    (reveal : R → P) where
+  abbrev payload : PayloadAction → R → Option P
+  payload skipPayload row = none
+  payload readPayload row = some (reveal row)
+  payload noDecision row = none
+
+  abbrev chooseRanked : R → Option P
+  chooseRanked r = payload (compiledAccess c (project r)) r
+
+  abbrev wantedPayload : R → Option P
+  wantedPayload r = cond (mayRead c (project r)) (some (reveal r)) none
+
+  ranked_decision : (r : R) → chooseRanked r ≡ wantedPayload r
+  ranked_decision r =
+    ap (λ action. payload action r) (ranked_action c (project r))
+    ∙ finish (mayRead c (project r))
+    where
+      finish : (b : Bool) →
+        payload (cond b readPayload skipPayload) r ≡ cond b (some (reveal r)) none
+      finish false = refl
+      finish true = refl
+
+  ranked_map : (rows : List R) → map chooseRanked rows ≡ map wantedPayload rows
+  ranked_map [] = refl
+  ranked_map (r ∷ rs) =
+    ap (λ v. v ∷ map chooseRanked rs) (ranked_decision r)
+    ∙ ap (λ xs. wantedPayload r ∷ xs) (ranked_map rs)
+
+  abbrev rankedRead : ℕ → List R → List P
+  rankedRead k rows = (firstWalk chooseRanked k [] rows).0
+
+  ranked_prefix : (k : ℕ) (rows : List R) →
+    rankedRead k rows ≡ take k (visible (map wantedPayload rows))
+  ranked_prefix k rows =
+    direct_prefix chooseRanked k rows ∙ ap (λ xs. take k (visible xs)) (ranked_map rows)
+
+  ranked_visits : (k : ℕ) (rows : List R) →
+    (firstWalk chooseRanked k [] rows).1 ≡ visits k (map wantedPayload rows)
+  ranked_visits k rows =
+    direct_visits chooseRanked k [] rows ∙ ap (visits k) (ranked_map rows)
+
+  -- A hidden occurrence can be inserted at any physical position.
+  -- No assumption of unique identifiers, rows or payloads is needed.
+  suppress_one : (xs ys : List R) (x : R) → mayRead c (project x) ≡ false →
+    visible (map wantedPayload (xs ++ (x ∷ ys))) ≡ visible (map wantedPayload (xs ++ ys))
+  suppress_one [] ys x hidden =
+    ap (λ b. visible (cond b (some (reveal x)) none ∷ map wantedPayload ys)) hidden
+  suppress_one (r ∷ rs) ys x hidden =
+    add (wantedPayload r) _ _ (suppress_one rs ys x hidden)
+    where
+      add : (v : Option P) (a b : List (Option P)) →
+        visible a ≡ visible b → visible (v ∷ a) ≡ visible (v ∷ b)
+      add none a b same = same
+      add (some p) a b same = ap (λ zs. p ∷ zs) same
+
+  ranked_hidden : (k : ℕ) (xs ys : List R) (x : R) → mayRead c (project x) ≡ false →
+    rankedRead k (xs ++ (x ∷ ys)) ≡ rankedRead k (xs ++ ys)
+  ranked_hidden k xs ys x hidden =
+    ranked_prefix k (xs ++ (x ∷ ys))
+    ∙ ap (take k) (suppress_one xs ys x hidden)
+    ∙ sym (ranked_prefix k (xs ++ ys))
+
+mod _ {A E : Type 0} where
+  -- For an already matched list, projection is the identity on facts.
+  -- Compare the early answer with any accepted V7 execution.
+  ranked_eager : (err : E) (c : Clearance) (f : ℕ → Candidate A)
+      (m n k : ℕ) (out : Option (Outcome (List A) E)) →
+    n ≤ m → k ≤ m → Selected (sourceAt err c f) n k out →
+    out ≡ some (value (rankedRead c some identifier k (ranked f zero n)))
+  ranked_eager err c f m n k out nm km law =
+    source_recall err c f m n k out nm km law
+    ∙ ap (λ xs. some (value xs)) (sym (ranked_prefix c some identifier k (ranked f zero n)))

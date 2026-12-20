@@ -5,6 +5,7 @@ elaborate. The exact statements live in the referenced proof modules.
 """
 from dataclasses import dataclass
 import first
+import ranked
 import operands
 import tables
 
@@ -121,7 +122,7 @@ recall = Contract(
         "a single frozen ranking, authoritative clearance and truthful row facts supplied by the caller",
         "the translator preserves binding identity, call order, branch bodies and constructor names",
         "immutable projections and exhaustive unguarded matches have standard OxCaml semantics",
-        "only the ID sequence is observed, excluding timing, logs and the quality of the index"))
+        "the eager recall theorem observes the ID sequence, excluding timing, logs and the quality of the index"))
 
 
 def combine(scope, left, right):
@@ -131,13 +132,24 @@ def combine(scope, left, right):
                     union(left.fragments, right.fragments), union(left.assumptions, right.assumptions))
 
 
+ranked_read = combine("Ranked.search on a frozen, authorized ranking",
+    combine("Policy and stopping rule", recall, selection),
+    Contract("Payload access",
+             ("ranked_miss", "ranked_denied", "ranked_granted", "ranked_action", "no_payload",
+              "ranked_decision", "ranked_prefix", "ranked_visits", "ranked_hidden", "ranked_eager"),
+             fragments=("Ranked",),
+             assumptions=("pure total projection and payload function on one immutable revision",
+                          "query matching and record facts agree with this request, authority and time",
+                          "only reveal projects a payload and it returns the approved value for that occurrence")))
+
 library = combine("Aurox scheduler, histogram, ordered selection and first matches",
                   combine("Eager library", histogram, ordered), selection)
 applications = combine("Parallel, string reader, Aurox library and TypeSec recall",
-                       combine("Native applications", reader, library), recall)
+                       combine("Native applications", reader, library), ranked_read)
 CONTRACTS = {"antt": arithmetic, "slots": slots, "init": init, "mailbox": mailbox,
              "pool": pool, "reader": reader, "histogram": histogram, "ordered": ordered,
-             "first": selection, "library": library, "recall": recall, "applications": applications}
+             "first": selection, "ranked": ranked_read, "library": library, "recall": recall,
+             "applications": applications}
 
 
 def negative_programs(contract, source, program):
@@ -155,7 +167,9 @@ def negative_programs(contract, source, program):
     if "Selection" in contract.fragments:
         edits.append(("selection_code", "passHidden ∷ takeVisible", "takeVisible ∷ takeVisible"))
     if "First" in contract.fragments:
-        edits.extend(first.negative_edits(program["first"]))
+        edits.extend(first.RULE.negative_edits(program["first"]))
+    if "Ranked" in contract.fragments:
+        edits.extend(ranked.RULE.negative_edits(program["ranked"]))
     if "Compact" in contract.fragments:
         edits.append(("first_kept", "firstError (some d) (raised e ∷ xs) = firstError (some d) xs",
                       "firstError (some d) (raised e ∷ xs) = firstError (some e) xs"))

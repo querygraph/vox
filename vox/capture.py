@@ -39,7 +39,7 @@ def inputs(read=Path.read_bytes):
     paths = [Path("dune"), Path("Makefile"), Path("test/reader_test.ml"), Path("dune-project"), Path("lean-toolchain"), Path("proofs/Scheduler.lean"),
              Path("aurox/vox"),
              *(TYPESEC / name for name in
-               ("dune", "policy.json", "verified.ml", "recall.ml", "test_recall.ml")),
+               ("dune", "policy.json", "verified.ml", "recall.ml", "ranked.ml", "test_recall.ml")),
              *(p for p in TOOLS.iterdir() if p.is_file() and
                (p.name == "dune" or p.suffix in {".ml", ".py", ".in", ".sh", ".json"})),
              *(TOOLS / "proofs").glob("*.antt"),

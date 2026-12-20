@@ -1055,7 +1055,7 @@ exception contract is needed.
   negative limit, hidden prefixes, a long input and an untouched tail.
   Keep the late-error test of the eager API. Require changed operands
   to fail at their own claims.
-- [ ] **Use the real decision.** Apply the rule to the captured
+- [x] **Use the real decision.** Apply the rule to the captured
   TypeSec policy and prove that suppressing a hidden note preserves
   the answer. Keep authority, filtering, expiry and the release of
   content explicit. Compare complete replies to an independent reader.
@@ -1102,3 +1102,24 @@ A successful `vox check` also compiles the edit, generates its AnTT
 equation and requires rejection of `first_miss`. The same check runs
 for the four other operands. Regular clients call the native library
 without loading either prover.
+
+### Connecting the policy
+
+The [ranked reader](examples/typesec/ranked.ml) uses the same
+`Recall.decide` as V7. The caller projects the current row into
+either a query miss or the facts that matter for this request.
+AnTT checks that the extracted action calls `reveal` exactly when
+a visited row matches and the independent predicate permits it.
+The decision uses the row label, the caller's clearance and all
+five visibility facts. A missed pattern has its own meaning in
+the proof, so it cannot masquerade as a deliberate refusal.
+
+With [TypeSec 1.1.0](examples/typesec/README.md#check-the-public-typesec-vault),
+the projection uses `Visibility.facts` and the requested result
+is an ID. The vault authorizes first and rechecks every proposed
+occurrence before returning its content. The store still supplies
+all ranked matches. A successful `make vox-vault` compares the
+complete replies, calls and audits using the verified native
+objects. This checks the boundary by experiment. The proof begins
+with a truthful projection, an authorized clearance and a fixed
+ranking.

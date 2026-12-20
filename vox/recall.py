@@ -2,31 +2,35 @@
 import json
 
 import decision
+import ranked
 import operands
 import tables
 from capture import digest
-from units import RECALL, RECALL_TEST, TYPESEC, VERIFIED, replace_once
+from units import RANKED, RECALL, RECALL_TEST, TYPESEC, VERIFIED, replace_once
 
 
-def check_imports(app, policy, client):
-    for base in (policy, app["ordered"]):
+def check_imports(app, policy, client, reader):
+    for base, user in ((policy, client), (app["ordered"], client),
+                       (client, reader), (app["first"], reader)):
         name = base["unit"]
-        if (not base["imports"].get(name) or base["imports"][name] != client["imports"].get(name)
-                or base["interfaces"][name] != client["interfaces"].get(name)):
+        if (not base["imports"].get(name) or base["imports"][name] != user["imports"].get(name)
+                or base["interfaces"][name] != user["interfaces"].get(name)):
             raise ValueError(f"inconsistent recall import for {name}")
 
 
 def capture_recall(root, app):
     policy, a = VERIFIED.capture(root, "decisions")
     client, b = RECALL.capture(root, "recall")
-    check_imports(app, policy, client)
-    failure = tables.counterexample(policy) or decision.counterexample(client)
+    reader, d = RANKED.capture(root, "ranked")
+    check_imports(app, policy, client, reader)
+    failure = (tables.counterexample(policy) or decision.counterexample(client)
+               or ranked.counterexample(reader))
     if failure:
         raise failure
     pin = json.loads((root / TYPESEC / "policy.json").read_bytes())
     if digest((root / VERIFIED.source).read_bytes()) != pin["sha256"]:
         raise ValueError("the generated module differs from the reviewed TypeSec revision")
-    return dict(policy=policy, client=client, origin=pin), [*a, *b, RECALL_TEST]
+    return dict(policy=policy, client=client, ranked=reader, origin=pin), [*a, *b, *d, RECALL_TEST]
 
 
 def output(values):
@@ -119,11 +123,13 @@ def edits():
     }
     yield VERIFIED, "decisions", "policy", policy
     yield RECALL, "recall", "client", client
+    yield RANKED, "ranked", "ranked", ranked.DENIED
 
 
 def rejections(root, data):
     results = dict(changed_answers(root, data["policy"]))
     results.update(changed_arguments(root, data["client"]))
+    results.update(ranked.changes(root, data["ranked"]))
     for unit, kind, section, cases in edits():
         for name, (before, after, reason) in cases.items():
             results[name] = unit.reject(root, kind, data[section], [(before, after)], reason)
@@ -140,6 +146,8 @@ def check_rejections(results):
                       actual=list(after), path=str(VERIFIED.source))
         if not isinstance(issue, dict) or any(issue.get(k) != v for k, v in fields.items()):
             raise ValueError("missing policy counterexample " + claim)
+    ranked.check_rejections(results)
+    expected.update("ranked_" + key for key in ranked.EXPECTED)
     expected.update(operands.CHANGES)
     for name, (role, want, got) in WITNESSES.items():
         issue = results.get(name)
@@ -158,14 +166,16 @@ def check_rejections(results):
 
 
 def check_probe(summary):
-    if summary != ("512 policy cases, 2048 controls, 18432 ordered prefixes. "
+    if summary != ("512 policy cases, 2048 controls, 18432 ordered prefixes, 3092 ranked reads. "
                    "Limit one returns B with or without A."):
         raise ValueError("incomplete recall probe")
 
 
 def check_evidence(capture):
     data = capture["recall"]
-    check_imports(capture["aurox"], data["policy"], data["client"])
+    check_imports(capture["aurox"], data["policy"], data["client"], data["ranked"])
+    if ranked.decode(data["ranked"]) != ranked.EXPECTED:
+        raise ValueError("unexpected ranked program")
     pin = data["origin"]
     if (pin != json.loads((TYPESEC / "policy.json").read_bytes())
             or pin["sha256"] != capture["inputs"][str(VERIFIED.source)]):

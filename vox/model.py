@@ -5,6 +5,7 @@ import subprocess
 
 from program import protocols
 import first
+import ranked
 import operands
 import tables
 from diagnostics import Issue
@@ -99,6 +100,7 @@ def program(data):
     if "aurox" in data:
         client["first"] = first.decode(data["aurox"]["first"])
     if "recall" in data:
+        client["ranked"] = ranked.decode(data["recall"]["ranked"])
         client["tables"] = tables.decode(data["recall"]["policy"])
         client["operands"] = operands.decode(data["recall"]["client"])
     return {**client, "maximum": maximum, "limit": data["arrayLimit"], "protocols": protocols(data),
