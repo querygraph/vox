@@ -21,10 +21,14 @@ IMPORTS = {
 }
 
 
+def tokens(body):
+    return set(re.split(r"[(),\s]+", body))
+
+
 def prelude(body):
     # No wildcard imports or unused names. Names emitted by the renderer
     # are atomic and separated only by whitespace, parentheses and commas.
-    used = set(re.split(r"[(),\s]+", body))
+    used = tokens(body)
     for op in ("∷", "≡"):
         if op in used:
             used.add("◌" + op + "◌")
@@ -51,12 +55,18 @@ def render_type(ty, namespace=""):
     tag, *args = ty
     if tag == "param":
         return indexed("A", *args)
+    if tag == "arrow":
+        return "(" + " → ".join(map(field, args)) + ")"
     if tag == "tuple":
         return "(" + " × ".join(map(field, args)) + ")"
     if tag == "data":
         name, *fields = args
         return app(TYPES.get(name, namespace + name), list(map(field, fields)))
     raise ValueError("unexpected type in pure module")
+
+
+def binding(name, ty, value, body):
+    return f"(let {name} : {render_type(ty)} = {value} in {body})"
 
 
 def parameters(d):
@@ -90,7 +100,7 @@ def equations(d, error):
         body = d["body"]
         subject = body.get("subject", {})
         positions = [i for i, p in enumerate(params)
-                     if p["op"] == "bind" and subject.get("slot") == p["slot"]]
+                     if p["op"] == "bind" and subject.get("op") == "var" and subject["slot"] == p["slot"]]
         if not positions:
             if d["recursive"]:
                 error(body, "a recursive function must match directly on one argument")
@@ -136,14 +146,55 @@ class Clause:
             return constructor(p, args)
         self.error(p, "unsupported pattern")
 
+    def variable(self, e, scope, ty):
+        slot = e["slot"]
+        if scope.get(slot) != ty:
+            self.error(e, "unbound or polymorphic local variable")
+        self.used.add(slot)
+        return indexed("x", slot)
+
+    def eliminate(self, subject, cases, scope):
+        branches = []
+        for case in cases:
+            inner = scope.copy()
+            pat = self.pattern(case["pattern"], inner)
+            rhs = self.expression(case["body"], inner)
+            if len(cases) == 1 and case["pattern"]["op"] in ("bind", "any", "tuple"):
+                return binding(pat, case["pattern"]["type"], subject, rhs)
+            branches.append(f"{pat} ↦ {rhs}")
+        return f"(elim {subject} [ {' | '.join(branches)} ])"
+
+    def abstraction(self, e, scope):
+        if e["op"] == "lambda" and e["pattern"]["op"] in ("bind", "any"):
+            inner = scope.copy()
+            param = self.pattern(e["pattern"], inner)
+            body = self.expression(e["body"], inner)
+        else:
+            self.blanks += 1
+            param = indexed("w", self.blanks)
+            body = self.eliminate(param, e.get("cases", [e]), scope)
+        return f"(λ {param}. {body})"
+
+    def instance(self, e, inputs, result):
+        fn = self.functions[e["name"]]
+        values = type_instance.arguments(fn, inputs, result)
+        if values is None:
+            self.error(e, "call does not match the full type of its function")
+        return specialize(e["name"], map(render_type, values))
+
     def expression(self, e, scope):
         op = e["op"]
         if op == "var":
-            slot = e["slot"]
-            if scope.get(slot) != e["type"]:
-                self.error(e, "unbound or polymorphic local variable")
-            self.used.add(slot)
-            return indexed("x", slot)
+            return self.variable(e, scope, e["type"])
+        if op in ("lambda", "lambda_cases"):
+            return self.abstraction(e, scope)
+        if op == "negation":
+            return "not"
+        if op == "reference":
+            if e["name"] == self.name:
+                self.error(e, "a recursive function must be called directly on a strict part")
+            _, domain, result = e["type"]
+            return "(" + self.instance(e, [domain], result) + ")"
         if op in ("record", "field"):
             # Introduce a single case for a read or functional update.
             # Its fresh binders are separate from source variables.
@@ -162,17 +213,15 @@ class Clause:
             value = self.expression(e["value"], scope)
             inner = scope.copy()
             var = self.pattern(e["pattern"], inner)
-            return f"(let {var} = {value} in {self.expression(e['body'], inner)})"
+            return binding(var, e["value"]["type"], value, self.expression(e["body"], inner))
         if op == "match":
             subject = self.expression(e["subject"], scope)
-            branches = []
-            for case in e["cases"]:
-                inner = scope.copy()
-                pat = self.pattern(case["pattern"], inner)
-                rhs = self.expression(case["body"], inner)
-                branches.append(f"{pat} ↦ {rhs}")
-            return f"(elim {subject} [ {' | '.join(branches)} ])"
+            return self.eliminate(subject, e["cases"], scope)
         args = [self.expression(arg, scope) for arg in e["args"]]
+        if op == "apply":
+            arg, = e["args"]
+            fn = self.variable(e, scope, ["arrow", arg["type"], e["type"]])
+            return app(fn, args)
         if op == "import":
             if e["name"] not in self.imports:
                 self.error(e, "call has no verified dependency")
@@ -180,13 +229,10 @@ class Clause:
         if op == "call":
             if e["name"] == self.name:
                 arg = e["args"][self.position]
-                if arg.get("slot") not in self.smaller:
+                if arg["op"] != "var" or arg["slot"] not in self.smaller:
                     self.error(arg, "recursive call must use a strict part of the matched argument")
-            fn = self.functions[e["name"]]
-            values = type_instance.arguments(fn, [a["type"] for a in e["args"]], e["type"])
-            if values is None:
-                self.error(e, "call does not match the full type of its function")
-            return app(specialize(e["name"], map(render_type, values)), args)
+            head = self.instance(e, [a["type"] for a in e["args"]], e["type"])
+            return app(head, args)
         if op == "construct":
             return constructor(e, args)
         if op == "tuple":
@@ -209,7 +255,7 @@ class Clause:
             alias = self.pattern(original, scope)
         result = self.expression(body, scope)
         if original is not None and original["slot"] in self.used:
-            result = f"(let {alias} = {patterns[self.position]} in {result})"
+            result = binding(alias, original["type"], patterns[self.position], result)
         head = specialize(self.name, parameters(self.functions[self.name]))
         return " ".join([head, *patterns, "=", result])
 
@@ -263,19 +309,46 @@ def written(declarations, manual):
 def proof(d, rows):
     name = "check_" + d["name"]
     yield f"pub {name} : {predicate(d, explicit=False)}"
+    for head, rhs in clauses(d, rows, name, explicit=False):
+        yield f"{head} = {rhs}"
+
+
+def clauses(d, rows, name, *, explicit):
     for row in rows:
         args = list(row)
-        head, rhs = name, "refl"
+        head = " ".join([name, *parameters(d)]) if explicit else name
+        rhs = "refl"
         for i, value in enumerate(row):
             if isinstance(value, Step):
                 args[i] = value.pattern
                 if value.children:
-                    head = specialize(name, parameters(d))
+                    if not explicit:
+                        head = specialize(name, parameters(d))
                     calls = [app(head, [*args[:i], child, *args[i+1:]]) for child in value.children]
                     rules = calls[0] if len(calls) == 1 else product(calls)
                     rhs = "Prim.simp " + rules
                 break
-        yield f"{head} {' '.join(args)} = {rhs}"
+        yield f"{head} {' '.join(args)}", rhs
+
+
+def split_goal(file, declarations, name, limit):
+    """Draft clauses for a companion. The suggestions have not run in AnTT."""
+    others = {d["name"] for d in derive.marked(declarations) if d["name"] != name}
+    shapes = Shapes(declarations, derive.enumerations(declarations))
+    selected = derive.proofs(file, declarations, derive.Budget(limit), split=shapes, manual=others)
+    d, rows = next((d, rows) for d, rows in selected if d["name"] == name)
+    label = "proof_" + name
+    lines = [f"{label} : Code.Goal_{name}"]
+    for lhs, suggestion in clauses(d, rows, label, explicit=True):
+        lines.append(f"{lhs} = ?  -- Try {suggestion}")
+    body = "\n".join(lines) + "\n"
+    used = tokens(body)
+    imports = [prelude(body)]
+    tags = [c["name"] for t in declarations for c in t.get("constructors", [])
+            if c["name"] in used]
+    if tags:
+        imports.append("from Code use " + ", ".join(tags))
+    return "\n".join([*imports, "", "-- Unchecked suggestions. Replace each ? with a proof.", body])
 
 
 def declare(d, seen, error):

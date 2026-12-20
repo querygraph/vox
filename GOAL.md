@@ -8,10 +8,10 @@ plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
 **[V21, Pure callbacks](VERIFIED_OXCAML.md#v21--pure-callbacks) · in progress.**
-[Pass a function to a traversal](VERIFIED_OXCAML.md#v21--pure-callbacks).
-Prove that one pass gives the same complete list as two
-passes. Expose the assumptions on the callback and offer
-a case-by-case draft for someone taking over a proof.
+[Compose two callbacks](GUIDE.md#can-one-pass-replace-two) and
+[ask for a proof draft](GUIDE.md#ask-vox-for-the-individual-cases).
+The first four checks passed. Next test all installed examples
+and compare time and allocation for one pass and two on both hosts.
 
 **[V20, Structural induction](VERIFIED_OXCAML.md#v20--structural-induction) · complete on main.**
 All 105 checks through V20 passed. [Ask for an induction proof](GUIDE.md#can-vox-do-induction-for-me)

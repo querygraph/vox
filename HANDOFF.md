@@ -1,46 +1,48 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V20 · Structural induction
+## Resume · 2026-12-20 · V21 · Pure callbacks
 
-V20 finished at 6e26b6ff and the report here. Installed
-clients20c and linux20b passed all 13 sets. timeMac20a
-and timeLinux20a passed. Render the Guide and check law_fill
-in the PDF, EPUB and HTML editions. Promote p21 after the
-render.
+Four checks passed. Run all installed examples and measure
+both native paths on both systems. No live jobs. Logs in
+_build/verified_oxcaml/dev-v8.
 
-The p21 draft has --split for a data goal. draft21a passed
-the completed album and callback proofs. The first reader
-test command used an absent out-tests21a path. Retried with
-out-tests21d and all 9 passed in split21readerb.log.
-album21a (11330) rejected the incomplete template with V302
-and is finishing the installed checks.
+Scratch projects under _build/verified_oxcaml/dev-v8 have
+exercises through p34. See the earlier checkpoints for p22
+through p32. p33 passed tests33d, installed33b, pilot33a,
+linked33c, large33b and limits33b. The binary column change
+cut the cancellation proof from over 80 MB to 1.32 MB. AnTT
+rejected the wrong scale in corrupt33b.
 
-Logs and scratch projects live in _build/verified_oxcaml/dev-v8.
-Use only vox-ox9-0nxaq3pg, Rattle 3237c149. The p21 through
-p32 exercises and pilots passed before the shared numeral fix.
-linked33a exposed two opaque binary blocks for the same
-number. linked33b and radix21a passed with the fix on p21
-through p33. Check the V21 installed regression in dispatch.
+trace34a built and verified all 44 workbook modules on the
+Mac with two jobs in 384.74 s. 161 of 201 functions have a
+direct claim. 137 generated claims, 10 hand proofs and 24 laws.
+The caller passed with 1, 2, 4 and 8 domains. The 44 reader
+builds consumed 276.4 worker seconds. Test the installed workbook
+and compare sharing the reader during one invocation. Labs do
+not change public support until promoted and tested.
 
-In the p33 lab the translator must now prove the actual
-integer product. corrupt33b changed a digit and AnTT rejected
-the resulting double for triple. large33a was stopped after
-check_neither alone took over 80 MB. Binary reduction in
-machine_certificate and linear.in cut the whole unit from
-81,738,567 to 1,323,415 bytes. large33b passed both kernels
-and offline. limits33a exceeded Python's stack. Iterating
-over the scale now checks guards at both extreme 63-bit
-factors. limits33b passed including offline. tests33d passed
-188 tests, installed33b checked 31 claims plus cancellation
-of factors 257 and -257, all 65,536 offsets and 78 settings.
-linked33c and trial33d passed. Pilot the timings before promoting. No release beyond 0.3.0.
+Use the existing tools in vox-ox9-0nxaq3pg, Rattle 3237c149.
+Public package and First Pair stay at 0.3.0.
 
-course32a built and audited the first 43 workbook modules.
-The p34 lab adds vox check . --summary, an installer test
-and 44 targets. smoke34a tested assembly, the new caller at
-1, 2, 4 and 8 domains against the 43 old modules and hand
-proof positions. The combined Guide source validates.
-Test the entire installed workbook next.
+## Checkpoint · 2026-12-20 · V21 · Callbacks and proof drafts
+
+Read pure unary functions and their closures. Keep assumptions
+about callers visible through offline inspection. Prove the
+length property by induction and the full result of replacing
+two traversals by one in law_once. Show data cases with
+vox model --goal f --split and require an actual term in each.
+Share binary numeral definitions across machine imports.
+
+main21a and linux21a passed the canonical checks with 163
+AnTT claims, no AnTT axioms, both controls on request selection
+and three Lean scheduler facts. Both hosts passed offline and
+vault checks. sa21a passed with 101 standalone claims.
+linux21a in /home/vox/vox-v9.5JZmQzog passed 29,524 short
+lists and length 1,024 with both defaults. draft21a completed
+both drafts. album21a rejected open cases and accepted the
+completed installed proof. radix21a passed the shared literal
+test. V20 ended at cf9a9d36 with a 141-page local Guide and
+all 85 sources matched in the EPUB and both HTML layouts.
 
 ## Checkpoint · 2026-12-20 · V20 · The same induction at two depths
 

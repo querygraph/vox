@@ -147,7 +147,9 @@ class Module:
         if self.linear:
             if provider:
                 self.literals.update(provider.literals)
-            self.support["Code/Digits.antt"] = digits.library(self.target, self.literals)
+            name = "Code/Digits.antt"
+            share = bool(provider and name in provider.support)
+            self.support[name] = digits.library(self.target, self.literals, shared=share)
             self.support["Code/Linear.antt"] = LIBRARY.with_name("linear.in").read_bytes()
         self.parallel = parallel.support(file, report, reader.sites)
         if for_workers:

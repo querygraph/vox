@@ -91,6 +91,7 @@ def main():
     parser.add_argument("--bounds", type=int, help="check the cursor and native counterexamples")
     parser.add_argument("--parallel", type=int, help="prove parallel callbacks and replay their failures")
     parser.add_argument("--station", type=int, help="check a project with a shared provider")
+    parser.add_argument("--pipeline", type=int, help="check pure callbacks and list fusion")
     parser.add_argument("--album", type=int, help="check induction on a tree")
     parser.add_argument("--records", type=int, help="check immutable record operations")
     parser.add_argument("--dispatch", type=int, help="check calls across a stock interface")
@@ -106,7 +107,7 @@ def main():
                  "bounds": args.bounds, "parallel": args.parallel, "arithmetic": args.arithmetic,
                  "station": args.station, "data": args.data, "optional": args.optional,
                  "contracts": args.contracts, "dispatch": args.dispatch, "records": args.records,
-                 "album": args.album}
+                 "album": args.album, "pipeline": args.pipeline}
         if any(jobs is not None for jobs in demos.values()):
             for example, jobs in demos.items():
                 if jobs is not None:

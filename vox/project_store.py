@@ -7,6 +7,7 @@ import re
 import tempfile
 
 import capture
+import module_api
 from diagnostics import Issue, START
 from project_manifest import FILE, unique
 
@@ -81,9 +82,7 @@ def describe(plan, budget, entries):
         name = project.file.name
         modules[name] = dict(key=capture.identity(key), using=key["using"],
                              sources=key["sources"], claims=proof["claims"])
-        for field in ("contracts", "dependency"):
-            if field in proof:
-                modules[name][field] = proof[field]
+        modules[name].update(module_api.conditions(proof))
         order = list(proof.get("parallel", {}).get("runtime", []))
         if project.provider:
             order.append(project.provider.with_suffix(".cmx").name)

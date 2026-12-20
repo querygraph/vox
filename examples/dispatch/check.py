@@ -165,6 +165,27 @@ def share(project, catalog, dispatch):
     print("Two providers and two native clients passed at capacities 1, 2, 4, 8.", flush=True)
 
 
+def literals(project):
+    # A provider and its caller must give the same meaning to
+    # repeated binary constants, even when both modules use them.
+    project.write("crate.ml", """let room x = x <= max_int - 5
+let more x = x + 5
+""")
+    project.write("crate.mli", """val room : int -> bool
+val more : int -> int [@@vox.requires room]
+""")
+    project.write("cart.ml", """let f x = if Crate.room x then Crate.more x else x
+let expected x = x > max_int - 5 || f x = x + 5 [@@vox.check]
+""")
+    args = ["cart.ml", "--using", "crate.ml"]
+    proof = project.vox("prove", *args, "-j", project.jobs, "--out", "cart")
+    if (proof != project.vox("verify", "--module", *args, "cart")
+            or proof["kernels"] != ["new", "proved"] or proof["axioms"]
+            or "Code.check_expected" not in proof["claims"]):
+        raise ValueError("failed to share a signed literal across the two units")
+    print("Shared literal 5 checked across both modules", flush=True)
+
+
 def check(project):
     for name in ("shelf.ml", "shelf.mli", "shelf.antt", "catalog.ml", "catalog.mli",
                  "catalog.antt", "dispatch.ml", "main.ml", "tests/native.ml"):
@@ -175,6 +196,7 @@ def check(project):
     changes(project)
     wrong_calls(project)
     share(project, catalog, dispatch)
+    literals(project)
 
 
 if __name__ == "__main__":

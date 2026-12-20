@@ -7,6 +7,7 @@ import tempfile
 
 import author
 import capture
+import module_api
 import module_project
 import module_tools
 import policy
@@ -106,7 +107,5 @@ def build(file, provider, root, budget, jobs):
     result, fresh, key = checked(file, provider, root, budget, jobs)
     report = dict(directory=result["directory"], key=key,
                   reused=not fresh, claims=result["claims"])
-    for field in ("contracts", "dependency"):
-        if field in result:
-            report[field] = result[field]
+    report.update(module_api.conditions(result))
     return report

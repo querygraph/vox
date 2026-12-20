@@ -1,0 +1,10 @@
+from Code use twice, once
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌, refl, ap
+
+mod _ {A B C : Type 0} where
+  law_once : (f : A → B) (g : B → C) (xs : List A) →
+    once f g xs ≡ twice f g xs
+  law_once f g [] = refl
+  law_once f g (x ∷ xs) =
+    ap (λ ys. g (f x) ∷ ys) (law_once f g xs)

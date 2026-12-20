@@ -24,6 +24,7 @@ class Proof:
     link: module_link.Link | None
     arithmetic: machine.Module | None = None
     written: dict | None = None
+    callbacks: dict | None = None
 
     def audit(self, statements):
         if self.arithmetic:
@@ -46,6 +47,8 @@ class Proof:
             return dict(**common, format="vox-link-1", modules=capture.fingerprint(self.files),
                         client=self.link.client, provider=self.link.provider,
                         operations=self.link.arguments(), hypotheses=self.link.hypotheses())
+        if self.callbacks:
+            common["callbacks"] = self.callbacks
         if self.written:
             common["written"] = self.written
         return dict(**common, format="vox-module-1", code=capture.digest(self.files["Code.antt"]))
@@ -103,6 +106,12 @@ class Project:
             return lower.render(self.file.name, body, budget, manual=manual), None, None
         provider = report["provider"]
         exports = module_api.declarations(self.provider.name, provider)
+        for file, declarations in [(self.file, body), (self.provider, exports)]:
+            for d in declarations:
+                if any(ty[0] == "arrow" for ty in d.get("inputs", ())):
+                    from diagnostics import Issue
+                    raise Issue(file.name, d["span"], "V201", "unsupported",
+                                "keep higher-order functions in a single module without --using")
         code = lower.render(self.provider.name, exports, budget, symbolic=False)
         ops = module_api.operations(self.file.name, report, provider)
         link = module_link.Link(self.file.name, self.provider.name, ops)
@@ -155,6 +164,8 @@ class Project:
             manual = set(automatic.values())
         code, provider, link = self.translate(report, budget, manual=manual)
         if not link:
+            if conditions := module_api.callbacks(body):
+                record["callbacks"] = conditions
             record["goals"] = {d["name"]: lower.goal(d) for d in derive.marked(body)}
             record["written"] = lower.written(body, manual)
             automatic = {claim: fn for claim, fn in automatic.items() if fn not in manual}
@@ -185,7 +196,7 @@ class Project:
             targets = user_program.targets(law, text, report, generated=derive.targets(body))
             written = lower.written(body, authored)
             return Proof({"Code.antt": code, "Lib.antt": user_program.main_module(text)},
-                         targets, None, written=written)
+                         targets, None, written=written, callbacks=module_api.callbacks(body))
         code, provider, link = self.translate(report, budget)
         modules = link.render(report, report["provider"], files, budget)
         modules.update({"Client.antt": code, "Link/Provider/Code.antt": provider})

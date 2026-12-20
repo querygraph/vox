@@ -1,0 +1,13 @@
+-- Do not expand a machine constant into a unary numeral. Only the
+-- zero case needs to compute so leading zeroes cost no proof steps.
+pub block : ℕ → ℕ
+block n = suc n + suc n
+
+abbrev pub twice : ℕ → ℕ
+twice zero = zero
+twice (suc n) = block n
+
+pub double : (n : ℕ) → twice n ≡ n + n
+unfolding block
+double zero = refl
+double (suc n) = refl

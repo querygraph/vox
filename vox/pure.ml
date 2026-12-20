@@ -27,7 +27,7 @@ let rec pattern ctx (p : pattern) =
     | (Tpat_constraint _ | Tpat_inspected_type _),_,_ -> ()
     | _,loc,_ -> fail loc "unsupported pattern annotation") p.pat_extra;
   let loc = p.pat_loc in
-  let item = node loc (Data.read ctx.types loc p.pat_type) in
+  let item = node loc (Data.read ~callback:true ctx.types loc p.pat_type) in
   let read = pattern ctx in
   match p.pat_desc with
   | Tpat_any -> item "any" []
@@ -74,20 +74,45 @@ let callee ctx loc path uid count =
                              "uid",`String (Format.asprintf "%a" Shape.Uid.print uid)]
           | _ -> fail loc "unsupported callee %s in a pure module" (Path.name path)
 
+let variable ctx path =
+  match path with
+  | Path.Pident id -> List.find_index (Ident.same id) ctx.slots
+  | _ -> None
+
+let argument p = match p.fp_arg_label,p.fp_kind,p.fp_partial with
+  | Types.Nolabel,Tparam_pat pat,Total -> pat
+  | _ -> fail p.fp_loc "expected a total, positional function parameter"
+
+let rec product_pattern (p : pattern) =
+  match p.pat_desc with
+  | Tpat_var _ | Tpat_any -> true
+  | Tpat_tuple fields -> List.for_all (fun (_,p) -> product_pattern p) fields
+  | _ -> false
+
 let rec expression ctx e =
   annotations e.exp_extra;
   let loc = e.exp_loc in
-  let item = node loc (Data.read ctx.types loc e.exp_type) in
+  let item = node loc (Data.read ~callback:true ctx.types loc e.exp_type) in
   let read = expression ctx in
   match e.exp_desc with
   | Texp_constant (Const_int n) -> item "integer" ["value",`Int n]
   | Texp_ident {path=p;_} when Path.same p (path ["min_int"]) -> item "min_int" []
   | Texp_ident {path=p;_} when Path.same p (path ["max_int"]) -> item "max_int" []
-  | Texp_ident {path=Pident id;_} ->
-      begin match List.find_index (Ident.same id) ctx.slots with
+  | Texp_ident {path=p;_} when Path.same p (path ["not"]) -> item "negation" []
+  | Texp_ident {path=(Pident id as p);_} ->
+      begin match variable ctx p with
       | Some i -> item "var" ["slot",`Int i]
-      | None -> fail loc "unbound value %s" (Ident.name id)
+      | None ->
+          match List.find_opt (fun fn -> Ident.same id fn.id) ctx.functions with
+          | Some fn when fn.arity = 1 -> item "reference" ["name",`String fn.name]
+          | _ -> fail loc "expected a local value or unary function %s" (Ident.name id)
       end
+  | Texp_function {params=[p];body=Tfunction_body e;_} ->
+      let param = pattern ctx (argument p) in
+      item "lambda" ["pattern",param; "body",read e]
+  | Texp_function {params=[];body=Tfunction_cases {fc_cases;fc_partial=Total;fc_exp_extra;_};_} ->
+      annotations (List.map (fun extra -> extra,loc,[]) fc_exp_extra);
+      item "lambda_cases" ["cases",`List (List.map (branch ctx) fc_cases)]
   | Texp_record {fields;extended_expression;_} ->
       let f = Data.record_family ctx.types.families loc e.exp_type in
       if Array.length fields <> List.length f.labels then fail loc "wrong field count";
@@ -126,7 +151,10 @@ let rec expression ctx e =
       item "invalid_arg" (Parallel_call.failure annotations loc msg)
   | Texp_apply ({exp_desc=Texp_ident {path;desc;_};exp_extra;exp_loc;_},args,_,_,_,_) ->
       annotations exp_extra;
-      let op,name,origin = callee ctx exp_loc path desc.val_uid (List.length args) in
+      let op,name,origin = match variable ctx path with
+        | Some slot when List.length args = 1 -> "apply",Path.name path,["slot",`Int slot]
+        | Some _ -> fail exp_loc "a callback expects a single argument"
+        | None -> callee ctx exp_loc path desc.val_uid (List.length args) in
       let arg = function
         | Types.Nolabel,Arg (a,_) -> read a
         | _ -> fail loc "expected a full positional application" in
@@ -145,11 +173,9 @@ let rec expression ctx e =
   | Texp_let (Nonrecursive,[{vb_pat=p;vb_expr=value;_}],body) ->
       let value = read value in
       let pat = pattern ctx p in
-      begin match p.pat_desc with
-      | Tpat_var _ | Tpat_any ->
-          item "let" ["pattern",pat; "value",value; "body",read body]
-      | _ -> fail p.pat_loc "use an exhaustive match to unpack a local value"
-      end
+      if not (product_pattern p) then
+        fail p.pat_loc "use an exhaustive match to unpack a local value";
+      item "let" ["pattern",pat; "value",value; "body",read body]
   | Texp_match (arg,_,cases,[],Total) ->
       let branch c =
         match c.c_lhs.pat_desc,c.c_guard,c.c_cont with
@@ -163,6 +189,10 @@ let rec expression ctx e =
 and clause ctx p rhs =
   let pat = pattern ctx p in
   `Assoc ["pattern",pat; "body",expression ctx rhs]
+
+and branch ctx c =
+  if c.c_guard <> None || c.c_cont <> None then fail c.c_lhs.pat_loc "expected a plain case";
+  clause ctx c.c_lhs c.c_rhs
 
 let definition wraps provider families functions flag binding =
   let loc = binding.vb_loc in
@@ -179,26 +209,20 @@ let definition wraps provider families functions flag binding =
   let fn = {name; id; arity=Typedtree.function_arity params body} in
   let types = Data.scope families in
   let ctx = {types; provider; wraps; functions=(if recursive then fn :: functions else functions); slots=[]} in
-  let param p = match p.fp_arg_label,p.fp_kind,p.fp_partial with
-    | Types.Nolabel,Tparam_pat pat,Total -> pat
-    | _ -> fail p.fp_loc "expected a total, positional function parameter" in
-  let pats = List.map param params in
+  let pats = List.map argument params in
   let rest,result = match body with
     | Tfunction_body e -> [],e.exp_type
     | Tfunction_cases {fc_partial=Total;fc_cases=c::_;fc_ret_type;fc_exp_extra;_} ->
         annotations (List.map (fun extra -> extra,loc,[]) fc_exp_extra);
         [c.c_lhs],fc_ret_type
     | Tfunction_cases _ -> fail loc "expected an exhaustive function" in
-  let inputs = List.map (fun p -> Data.signature types p.pat_loc p.pat_type) (pats @ rest) in
+  let inputs = List.map (fun p -> Data.parameter types p.pat_loc p.pat_type) (pats @ rest) in
   let output = Data.signature types loc result in
   let patterns = List.map (pattern ctx) pats in
   let code = match body with
     | Tfunction_body e -> ["body",expression ctx e]
     | Tfunction_cases {fc_cases;_} ->
-        let branch c =
-          if c.c_guard <> None || c.c_cont <> None then fail c.c_lhs.pat_loc "expected a plain case";
-          clause ctx c.c_lhs c.c_rhs in
-        ["cases",`List (List.map branch fc_cases)] in
+        ["cases",`List (List.map (branch ctx) fc_cases)] in
   let requests = Markers.request ~interface:false binding.vb_attributes in
   fn, `Assoc (["kind",`String "function"; "name",`String name;
                "uid",`String (Format.asprintf "%a" Shape.Uid.print uid);

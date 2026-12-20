@@ -116,7 +116,15 @@ def diagnose(args, profile):
     return (1 if issue and issue.category != "manual" else 0), data
 
 
+def callbacks(result, prefix="", *, stream=None):
+    for name, spec in result.get("callbacks", {}).items():
+        for i in spec["positions"]:
+            conditions = ", ".join(spec["requires"])
+            print(f"{prefix}{name} assumes argument {i} is {conditions}.", file=stream)
+
+
 def conditions(result, prefix=""):
+    callbacks(result, prefix)
     if dependency := result.get("dependency"):
         conditions(dependency, prefix + dependency["unit"] + ".")
         for step in dependency["wraps"]:
@@ -194,21 +202,39 @@ def execute(args, profile):
             root = args.out or args.origin / "_build" / "vox"
             result = module_cache.build(args.project, args.using, root, args.cases, args.jobs)
         if not args.json:
+            # stdout is a single directory used in shell substitutions.
+            callbacks(result, stream=sys.stderr)
+            for file, entry in result.get("modules", {}).items():
+                callbacks(entry, file + " ", stream=sys.stderr)
             print(result["directory"])
         return 0, result
     if args.command == "model":
         import module_project
+        if args.split and (not args.goal or args.using):
+            raise ValueError("--split requires --goal FUNCTION on one OxCaml data module")
         result = module_project.Project(args.project, args.using).model(args.cases, goals_only=args.goal is not None)
         if args.goal is not None:
             goal = result.get("goals", {}).get(args.goal)
             if not goal:
                 raise ValueError(f"expected a generated obligation on an exported function, got {args.goal}")
+            if args.split:
+                import lower
+                import module_api
+                if "target" in result:
+                    raise ValueError("use --goal without --split for machine or parallel operations")
+                file = args.project.name
+                body = module_api.declarations(file, result["capture"])
+                goal = dict(goal, template=lower.split_goal(file, body, args.goal, args.cases))
             if not args.json:
+                callbacks(result, "-- ")
                 for line in goal["goal"].splitlines():
                     print("--", line)
                 print(goal["template"], end="")
+            if "callbacks" in result:
+                goal = dict(goal, callbacks=result["callbacks"])
             return 0, dict(proof=False, function=args.goal, **goal)
         if not args.json:
+            callbacks(result, "-- ")
             print(result["code"], end="")
         return 0, result
     if args.command == "prove":
@@ -285,6 +311,8 @@ def main(here=None):
     suite.add_argument("--timeout", type=float, help="total suite budget in seconds (without a path)")
     model = command("model", "Print AnTT for an OxCaml module and read its adjacent .mli if present.")
     model.add_argument("project", type=Path, metavar="FILE.ml")
+    model.add_argument("--split", action="store_true",
+                       help="draft a clause per case for a data goal, with unchecked suggestions")
     model.add_argument("--goal", metavar="FUNCTION",
                        help="print an exact proof template for an exported obligation")
     project = command("prove", "Check FILE.ml with optional FILE.mli and FILE.antt, or a decision project.")

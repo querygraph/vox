@@ -15,6 +15,7 @@ export PATH="$PWD/aurox:$PATH"
 work=$(mktemp -d "${TMPDIR:-/tmp}/vox-album.XXXXXXXX")
 cp examples/album/album.ml "$work/"
 vox prove "$work/album.ml" --out "$work/automatic" --cases 3
+vox model "$work/album.ml" --goal filled --split
 cp examples/album/album.mli examples/album/album.antt examples/album/main.ml "$work/"
 cd "$work"
 vox prove album.ml --out checked

@@ -4,19 +4,7 @@ from std.Int use ℤ, pos, suc_ℤ, neg_ℤ, ◌+ℤ◌, ◌-ℤ◌, +ℤ_assoc,
 from std.Nat use ℕ, zero, suc, ◌+◌, zero-add, suc-add, add_assoc, add_left_comm
 from std.Path use ◌≡◌, refl, ap, sym, ◌∙◌
 
--- Do not expand a machine constant into a unary numeral. Only the
--- zero case needs to compute so leading zeroes cost no proof steps.
-pub block : ℕ → ℕ
-block n = suc n + suc n
-
-abbrev pub twice : ℕ → ℕ
-twice zero = zero
-twice (suc n) = block n
-
-double : (n : ℕ) → twice n ≡ n + n
-unfolding block
-double zero = refl
-double (suc n) = refl
+@radix@
 
 distribute : (a b : ℕ) → twice a + twice b ≡ twice (a + b)
 distribute a b =

@@ -38,6 +38,14 @@ def calls(unit, declarations, limit=64):
 
     @cache
     def values(ty, depth):
+        if ty[0] == "arrow":
+            # Instantiate an abstract input only for a bounded native probe.
+            domain, result = ty[1:]
+            examples = ["(fun x -> x)"] if domain == result else []
+            if domain == result == ("data", "bool"):
+                examples.append("(fun x -> not x)")
+            examples.extend("(fun _ -> " + x + ")" for x in values(result, depth))
+            return examples[:limit]
         if ty[0] == "tuple":
             choices = [(None, ty[1:])]
             args = ()

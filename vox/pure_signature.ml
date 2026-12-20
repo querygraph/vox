@@ -11,7 +11,7 @@ let value families v =
   let rec arrows t =
     match t.ctyp_desc with
     | Ttyp_arrow (Nolabel,a,_,b,_) ->
-        let arg = read a in
+        let arg = Data.parameter scope a.ctyp_loc a.ctyp_type in
         let inputs,output = arrows b in
         arg :: inputs,output
     | Ttyp_arrow _ -> fail t.ctyp_loc "expected positional arguments"

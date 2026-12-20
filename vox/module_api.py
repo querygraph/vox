@@ -50,6 +50,22 @@ def declarations(file, report):
     return result
 
 
+def callbacks(declarations):
+    """Conditions on callers outside the translated module, by argument position."""
+    result = {}
+    for d in declarations:
+        if not d.get("public", True):
+            continue
+        positions = [i for i, ty in enumerate(d.get("inputs", ()), start=1) if ty[0] == "arrow"]
+        if positions:
+            result[d["name"]] = dict(positions=positions, requires=["pure", "total", "deterministic"])
+    return result
+
+
+def conditions(proof):
+    return {key: proof[key] for key in ("contracts", "dependency", "callbacks") if key in proof}
+
+
 def required(file, report):
     for item in report.get("signature", {}).get("declarations", []):
         if item.get("law"):

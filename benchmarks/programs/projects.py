@@ -84,12 +84,16 @@ ALBUM = Program(Path("examples/album"), ("album",),
                 ["Code.check_filled", "law_fill"], "pages.ml", [1024, 8], ("balanced",))
 SPINE = replace(ALBUM, expected=[1024, 255], arguments_at_run=("spine",))
 
+ONCE = Program(Path("examples/pipeline"), ("pipeline",),
+               ["Code.check_keeps_length", "law_once"], "fusion.ml", [1024, 256], ("once",))
+TWICE = replace(ONCE, arguments_at_run=("twice",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
-          "badges": BADGES, "album": ALBUM}
+          "badges": BADGES, "album": ALBUM, "once": ONCE}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
              "bump": BUMP, "correct": CORRECT, "counts": COUNTS, "selected": SELECTED,
              "reserve": RESERVE, "stock": STOCK, "badges": BADGES, "closed": CLOSED,
-             "album": ALBUM, "spine": SPINE}
+             "album": ALBUM, "spine": SPINE, "once": ONCE, "twice": TWICE}

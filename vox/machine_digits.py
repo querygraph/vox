@@ -48,8 +48,21 @@ def definitions(target, literals):
         yield f"abbrev pub {name} : ℤ\n{name} = {value}"
 
 
-def library(target, literals):
-    base = Path(__file__).with_name("digits.in").read_text()
+# A closed block is an opaque constant. A proof about a provider
+# must use the same block when it reasons about that provider's
+# literals. Share just the radix and keep each unit's own digits.
+SHARED = """from vox.Provider.Code.Digits use twice as shared, double as shared-double
+
+abbrev pub twice : ℕ → ℕ
+twice = shared
+
+pub double : (n : ℕ) → twice n ≡ n + n
+double = shared-double"""
+
+
+def library(target, literals, *, shared=False):
+    radix = SHARED if shared else Path(__file__).with_name("radix.in").read_text().rstrip()
+    base = Path(__file__).with_name("digits.in").read_text().replace("@radix@", radix)
     return (base + "\n" + "\n\n".join(definitions(target, literals)) + "\n").encode()
 
 

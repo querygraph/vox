@@ -162,6 +162,10 @@ let enabled (xs : bool iarray) = read xs 0
         package = self.proof(report)
         for prefix in ("", "Provider/"):
             self.assertIn(b"magnitude5", package.files[prefix + "Code/Digits.antt"])
+        self.assertIn(b"pub block", package.files["Provider/Code/Digits.antt"])
+        client = package.files["Code/Digits.antt"]
+        self.assertNotIn(b"pub block", client)
+        self.assertIn(b"from vox.Provider.Code.Digits use twice", client)
 
 
 if __name__ == "__main__":

@@ -120,6 +120,7 @@ The name and implementation of the new function belong to its author.
 | `vox check catalog.ml --using shelf.ml` | Include both sides of a library boundary |
 | `vox prove shapes.ml --out checked` | Check marked properties and any laws in shapes.antt |
 | `vox build circuit.ml --using polarity.ml` | Print a checked object directory, validating a previous local build when possible |
+| `vox model FILE.ml --goal f --split` | Draft one open clause per case of a data goal. Check the completed companion with `vox prove` |
 | `vox check .` | Show claims in manifest order, including each client's provider |
 | `vox build .` | Check the modules in vox.project.json and return one native directory |
 | `vox verify --project .` | Check the last selected project and all its link objects offline |
@@ -192,6 +193,16 @@ Paths are relative to the invoking directory. In `--json`
 output, a model includes `proof: false`. A successful module
 check identifies the generated Code module, each theorem and
 its target in `vox-module-1`. See [the trusted translation](../ARCHITECTURE.md#authored-oxcaml-modules).
+
+For a [pure higher-order module](../examples/pipeline/),
+supply one positional argument to each callback. Pass an earlier
+unary function, a local function or an anonymous function with
+a total body. A public callback argument requires a pure, total
+and deterministic function. Check the `callbacks` in the JSON
+record for the affected functions and argument positions. Those
+conditions follow a reused build. The printed directory remains
+the sole standard output of `vox build`. It prints the conditions
+on standard error. Keep these programs in a single module.
 
 For [machine operations](../examples/bounds/), `vox prove`
 requires a safety proof even when the module contains no

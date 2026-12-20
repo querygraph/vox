@@ -1908,23 +1908,23 @@ Write an ordinary polymorphic `map`. Use it once with a composition
 and twice with separate functions. Prove when callers may choose
 either version.
 
-- [ ] **Read higher-order types.** Support a unary positional
+- [x] **Read higher-order types.** Support a unary positional
   callback in a parameter. Preserve its type variables, including
   those introduced only in its result. Translate a named helper,
   an anonymous function, an exhaustive set of cases and a
   closure that captures an immutable value.
-- [ ] **Show the assumption.** A function supplied by an outside
+- [x] **Show the assumption.** A function supplied by an outside
   caller must be pure, deterministic and total. List each
   affected argument in the model, proof, build and offline
   record. Verify internal callback bodies. Reject effects,
   unhandled cases and recursion through an escaped reference.
-- [ ] **Prove composition.** Generate the list induction that
+- [x] **Prove composition.** Generate the list induction that
   establishes length. Allow a hand term at that exact type. Draft each case
   with `vox model file.ml --goal f --split`. Require every
   hole to be closed.
   Check a separate law for the complete result of composition
   across three arbitrary types. Use both AnTT kernels.
-- [ ] **Break the implementation.** Exhibit a concrete callback
+- [x] **Break the implementation.** Exhibit a concrete callback
   and list on which the length property fails. Reject a change
   in order even when length holds. Reject a saved result with
   a missing caller assumption. Keep project reuse working.

@@ -38,6 +38,20 @@ class Induction(Capture):
         self.assertNotIn("check_all", written)
         self.assertIn(lower.goal(rows[-1])["goal"], written)
 
+    def test_draft(self):
+        rows = self.inspect(TREE)
+        text = lower.split_goal(self.file.name, rows, "ok", 4)
+        self.assertIn("from Code use Leaf, Pair", text)
+        self.assertIn("proof_ok : Code.Goal_ok", text)
+        self.assertIn("= ?  -- Try Prim.simp", text)
+        self.assertEqual(text.count("(proof_ok "), 2)
+        data = self.inspect(COVER)
+        with self.assertRaisesRegex(Issue, "all needs 3 cases"):
+            lower.split_goal(self.file.name, data, "all", 2)
+        proof = lower.split_goal(self.file.name, data, "all", 3)
+        self.assertIn("from std.List use [], ◌∷◌", proof)
+        self.assertIn("proof_all A₀ [] = ?  -- Try refl", proof)
+
     def test_two_children(self):
         code = self.model(TREE)
         step, = (s for s in code.splitlines() if " = Prim.simp " in s)

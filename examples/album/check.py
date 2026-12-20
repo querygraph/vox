@@ -9,6 +9,29 @@ sys.path.insert(0, str(HERE.parent))
 from programs.check import Project
 
 
+def draft(project, goal):
+    args = ["model", "album.ml", "--goal", "filled", "--split"]
+    problem = project.vox(*args, "--cases", "2", status=1)
+    if problem["diagnostics"][0]["code"] != "V402":
+        raise ValueError("a draft must still obey the case budget")
+    result = project.vox(*args, "--cases", "3")
+    proof = result["template"]
+    if (result["proof"] or result["goal"] != goal["goal"] or proof.count(" = ?") != 3
+            or "from Code use Tile, Spread" not in proof or proof.count("(proof_filled ") != 2):
+        raise ValueError("expected three unfinished clauses and both child hypotheses")
+    project.write("album.antt", proof)
+    project.reject("album", "unfinished", "V302", "--cases", "0")
+    # This example needs only the suggested terms. The kernels
+    # decide whether they actually close each clause.
+    project.write("album.antt", proof.replace(" = ?  -- Try ", " = "))
+    checked = project.vox("prove", "album.ml", "--cases", "0", "--out", "draft", "-j", project.jobs)
+    if (checked["statements"] != {"proof_filled": '"vox.Code.Goal_filled"'}
+            or checked != project.vox("verify", "--module", "album.ml", "draft")):
+        raise ValueError("the completed draft did not prove the requested statement")
+    (project.root / "album.antt").unlink()
+    print("Completed and replayed the three clauses of proof_filled.", flush=True)
+
+
 def automatic(project):
     text = (HERE / "album.ml").read_text()
     project.write("album.ml", text)
@@ -23,6 +46,7 @@ def automatic(project):
     goal = project.vox("model", "album.ml", "--goal", "filled", "--cases", "0")
     if "page (Option A₀)" not in goal["goal"] or "Code.Goal_filled" not in goal["template"]:
         raise ValueError("lost the polymorphic goal")
+    draft(project, goal)
 
     skipped = text.replace(", fill fallback r)", ", r)")
     project.write("album.ml", skipped)

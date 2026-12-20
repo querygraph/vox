@@ -11,7 +11,7 @@ def arguments(fn, inputs, output, *, admissible=None):
             return seen.setdefault(template[1], actual) == actual
         if template[0] != actual[0] or len(template) != len(actual):
             return False
-        first = 1 if template[0] == "tuple" else 2
+        first = 1 if template[0] in ("tuple", "arrow") else 2
         return (template[:first] == actual[:first] and
                 all(match(x, y) for x, y in zip(template[first:], actual[first:], strict=True)))
 

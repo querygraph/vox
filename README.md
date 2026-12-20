@@ -74,16 +74,20 @@ lists the automatic properties, the exact goal completed in
 `badge.antt` and the author's independent laws.
 
 [Which files do I write?](ANTT.md#where-do-i-write-a-proof)
-Start with `.ml`. Add `.mli` for an interface and `.antt` for hand proofs.
-Mark Boolean properties with `[@@vox.check]` to ask for proofs by
-cases or structural induction. Take over the exact goal in a
-companion `.antt` file or write additional theorems there.
-An [optional `.mli`](GUIDE.md#put-a-proof-request-on-the-public-interface)
-can hide helpers and require specific checks or a named law.
-Follow [the new Guide chapter](GUIDE.md#a-module-of-your-own)
-or [run the complete examples](examples/programs/). With the switch
-and [AnTT tools configured](GUIDE.md#configure-antt-once), try
-one example from the checkout root.
+
+| File | What you write |
+| --- | --- |
+| `album.ml` | Ordinary OxCaml. Mark a Boolean property with `[@@vox.check]` for cases or structural induction. |
+| [Optional `album.mli`](GUIDE.md#put-a-proof-request-on-the-public-interface) | The public interface. Hide helpers and require checks or laws. |
+| [Optional `album.antt`](GUIDE.md#ask-vox-for-the-individual-cases) | A proof at an exact generated type or a further law you state yourself. |
+
+Try `vox model examples/album/album.ml --goal filled --split`.
+Vox drafts the three cases with holes and suggested terms.
+Only checking the completed proof establishes the theorem.
+
+Follow [the introductory chapter](GUIDE.md#a-module-of-your-own)
+or [run the complete examples](examples/programs/). For a
+worked example with two proofs, run these at the checkout root.
 
 ```sh
 vox model examples/data/pack.ml --goal full
@@ -116,6 +120,8 @@ vox prove examples/contracts/index.ml
 vox prove examples/contracts/counts.ml
 vox prove examples/records/badge.ml
 vox prove examples/album/album.ml
+vox model examples/pipeline/pipeline.ml --goal keeps_length
+vox prove examples/pipeline/pipeline.ml
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml
 vox prove examples/parallel/samples.ml
@@ -128,6 +134,11 @@ vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
 
 </details>
+
+[Can one pass replace two?](GUIDE.md#can-one-pass-replace-two)
+Write [a polymorphic map](examples/pipeline/) and verify the
+effect of composing two functions. Check which assumptions
+the caller owes when it supplies its own callbacks.
 
 [Can Vox do induction for me?](GUIDE.md#can-vox-do-induction-for-me)
 Start with [one OxCaml file](examples/album/album.ml). Prove that

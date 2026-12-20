@@ -44,6 +44,14 @@ This checks the same obligation as before. To demand something
 stronger, add a separate
 `law_advance`. [Try both proof styles](GUIDE.md#follow-a-cursor-to-the-boundary).
 
+For an induction over data you can take over one clause
+at a time. Try `vox model examples/album/album.ml --goal filled --split`
+in the checkout. Vox works out the patterns and recursive
+arguments. It leaves a hole and a suggestion on each line.
+You choose the terms. Read [the album exercise](GUIDE.md#ask-vox-for-the-individual-cases)
+to check the completed proof. The command that drafts it never
+edits the companion.
+
 Why keep the `.ml` extension? The [Rattle reference](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/REFERENCE.md#a-crate)
 puts contracts with the program in `.rt` files, accepts `.rs` for
 code without contracts and gives AnTT its own directories for

@@ -40,7 +40,7 @@ type scope = {
 let scope families = {families; params=[]}
 let arity s = List.length s.params
 
-let rec read ?(introduce=false) s loc ty : Yojson.Safe.t =
+let rec read ?(introduce=false) ?(callback=false) s loc ty : Yojson.Safe.t =
   let field = read ~introduce s loc in
   match Types.get_desc ty with
   | Tvar _ ->
@@ -57,11 +57,19 @@ let rec read ?(introduce=false) s loc ty : Yojson.Safe.t =
       let f = family s.families loc path in
       if List.length args <> f.arity then fail loc "unexpected parameters to %s" f.name;
       `List (`String "data" :: `String f.name :: List.map field args)
+  | Tarrow ((Nolabel,_,_),a,b,_) when callback ->
+      (* Only a single positional argument. No function-valued fields
+         or results. Number the domain variables before the codomain. *)
+      let domain = match Types.get_desc a with
+        | Tpoly (ty,[]) -> field ty
+        | _ -> fail loc "expected a monomorphic callback argument" in
+      `List [`String "arrow"; domain; field b]
   | Ttuple xs ->
       `List (`String "tuple" :: List.map field (Protocol.unlabelled loc xs))
   | _ -> fail loc "expected a type parameter, product or algebraic data type"
 
 let signature s loc ty = read ~introduce:true s loc ty
+let parameter s loc ty = read ~introduce:true ~callback:true s loc ty
 
 let integer ty =
   match Types.get_desc ty with

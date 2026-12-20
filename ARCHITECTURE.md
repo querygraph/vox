@@ -450,6 +450,36 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### Pure callbacks
+
+The [typed reader](vox/pure_types.ml) admits a unary positional
+arrow at the outer level of an argument. Its domain and codomain
+are data. The compiler represents its argument with an empty
+quantifier list. Reject local quantification, nested arrows and
+function-valued fields and results. The [expression reader](vox/pure.ml)
+distinguishes a local slot, a named unary function and a direct
+call by resolved identity. A named function in callback position
+must come from an earlier definition. A recursive call still
+needs a direct, strictly smaller argument.
+
+[Translation](vox/lower.py) checks both sides of the arrow under
+one substitution. A lambda can refer to existing slots. Each
+case gets a fresh scope and a fresh internal name for its subject.
+Products use typed let bindings. A general callback remains an
+arbitrary AnTT function, including in a recursive use of an
+induction hypothesis. [Native probes](vox/data_example.py) can
+try identity, Boolean negation and constant functions. They never
+restrict the proof to those choices.
+
+External arguments must satisfy the same mathematical interpretation.
+[Public metadata](vox/module_api.py) identifies one-based positions
+and preserves the requirements through proof replay, cached builds
+and projects. A hidden helper receives only callbacks from within
+the translated module. The type checker does not certify arbitrary
+external functions as total or effect free. This extension is
+limited to a single algebraic module. The scheduler's restricted
+worker language retains its own evaluation rules.
+
 ### Immutable records
 
 The [data reader](vox/pure_types.ml) records the nominal type,
@@ -754,6 +784,30 @@ the arguments in the client and the guard and body in the
 provider. Native replay links the exact provider before the
 client and calls the exported predicate in the qualified
 module. The editor performs no native replay.
+
+### Taking over an induction
+
+The [lowering](vox/lower.py) uses one clause generator for
+the automatic theorem and the optional companion draft.
+Automatic claims bind the type parameters implicitly.
+An authored `proof_f` has type `Code.Goal_f`, with explicit
+parameters in every clause and recursive call. Generate
+the imports from the patterns and suggested terms. Leave
+each right side open. Charge only the target's cases to the
+draft budget. No draft changes the result of a check unless
+the author puts a proof in the companion.
+
+### Shared integer literals
+
+A binary [radix](vox/radix.in) keeps large literals small.
+Its doubling block is opaque, so separate definitions in a
+provider and its client can denote mathematically equal
+integers that fail to match by computation. When a provider
+uses binary digits, [import its doubling function and
+proof](vox/machine_digits.py) in the client. Each module can
+still choose its own literals. The [installed test](examples/dispatch/check.py)
+uses five both in the provider's limit and the caller's
+postcondition. Check the entire pair in both kernels.
 
 ### Arithmetic on two operands
 

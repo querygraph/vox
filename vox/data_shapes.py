@@ -120,7 +120,7 @@ class Shapes:
         def variables(n):
             return [prefix + indexed("x", i) for i in range(n)]
 
-        if ty[0] == "param":
+        if ty[0] in ("param", "arrow"):
             return [prefix]
         if ty[0] == "tuple":
             return [product(variables(len(ty) - 1))]

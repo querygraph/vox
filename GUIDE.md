@@ -34,31 +34,27 @@ answer. There is no race to decide who gets to announce the error.
 Install the package `aurox`, open the module `Aurox` and run the command
 `vox`. The library works in an ordinary native executable.
 
+### Choose your first project
+
 Start with [a counter in two lines](GUIDE.md#getting-started-from-a-blank-directory).
-Or choose a [module of your own](GUIDE.md#a-module-of-your-own).
-Write a signal controller in ordinary OxCaml. Ask Vox to prove two
-properties for every state. Then write a proof by induction over
-trees whose leaves can be values of any type.
-[Change a library](GUIDE.md#a-proof-that-survives-a-change-of-library)
-and see which parts of the proof you can keep.
-[Pick up an open goal](GUIDE.md#finish-an-open-goal) and
-complete it yourself in AnTT.
-[Catch a guard that overflows](GUIDE.md#how-far-does-a-window-reach)
-and compare two ways to handle a signed limit.
-[Rebuild a greenhouse controller](GUIDE.md#which-proofs-survive-an-edit)
-and see which checks you can reuse after an edit.
-[Preserve every reading](GUIDE.md#how-can-a-correct-proof-lose-all-the-readings)
-with a proof about lists of any length.
-[Ask for a particular reading](GUIDE.md#which-reading-did-we-get)
-and prove what happens when a worker finds no answer.
-[Divide the responsibility](GUIDE.md#who-has-to-check-the-input)
-between a function and its callers with a public contract.
-[Call a stock library](GUIDE.md#what-if-another-team-owns-the-library)
-from two files and check the pair each team will ship.
-[Catch a field swap](GUIDE.md#two-flags-with-the-same-type)
-and check what survives an update to an immutable record.
-[Try automatic induction on a tree](GUIDE.md#can-vox-do-induction-for-me)
-and inspect the generated proof of the recursive step.
+Then choose the question closest to your program. Each chapter
+builds its own small project.
+
+| Your question | Project |
+| --- | --- |
+| Can I prove a rule for every state of my own type? | [A signal controller](GUIDE.md#a-module-of-your-own) |
+| Can another implementation satisfy the same proof? | [Two circuits](GUIDE.md#a-proof-that-survives-a-change-of-library) |
+| How do I finish a goal the checker leaves open? | [A cursor at a boundary](GUIDE.md#finish-an-open-goal) |
+| Do I get the same answer under every scheduler? | [A parallel worker](GUIDE.md#put-the-parallel-call-in-your-module) |
+| Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
+| Which proofs survive a library edit? | [A greenhouse controller](GUIDE.md#which-proofs-survive-an-edit) |
+| Is the property strong enough to keep every value? | [A list of readings](GUIDE.md#how-can-a-correct-proof-lose-all-the-readings) |
+| Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
+| Who checks a precondition? | [A counter service](GUIDE.md#who-has-to-check-the-input) |
+| Can a worker call another team's library? | [A stock reservation](GUIDE.md#what-if-another-team-owns-the-library) |
+| Which fields changed? | [An immutable badge](GUIDE.md#two-flags-with-the-same-type) |
+| Can Vox do structural induction? | [A photo album](GUIDE.md#can-vox-do-induction-for-me) |
+| Can I combine two higher-order calls? | [One pass or two](GUIDE.md#can-one-pass-replace-two) |
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -3979,6 +3975,46 @@ an album in the theorem. You can still use
 `vox model album.ml --goal filled --cases 0` to start
 `proof_filled` by hand.
 
+### Ask Vox for the individual cases
+
+Suppose you want to take over just this proof. Start with
+the working `album.ml` and no companion or interface yet.
+
+```sh
+vox model album.ml --goal filled --split > sketch.antt
+cat sketch.antt
+```
+
+The declaration is `proof_filled : Code.Goal_filled`.
+You get three equations. Each has a `?` where AnTT needs a
+proof and a comment with a suggested term. The same case
+analysis powers the automatic proof. The draft leaves the
+choice of term to you. Vox does no proof checking during
+`model`. It leaves your existing files alone.
+
+In the first two equations, replace the hole by `refl`.
+The definition of `complete` computes to true after `fill`.
+In the last equation try the suggested `Prim.simp` term.
+It uses the same fallback and a hypothesis about each
+smaller page. Copy the term after `-- Try` into the hole.
+Keep the imports at the top.
+
+```sh
+cp sketch.antt album.antt
+vox prove album.ml --cases 0 --out mine
+vox verify --module album.ml mine
+mv album.antt finished.antt
+```
+
+The case budget can now be zero because you supplied all
+the equations. If you leave a hole, the proof fails.
+The last command sets your version aside so the next
+experiment can try the automatic proof again.
+
+Use `--split` for a case analysis in one data module.
+Use plain `--goal` for the unsplit question, including
+machine safety and parallel worker goals.
+
 ### Skip a page
 
 Save the working file with `cp album.ml album.saved`. Change
@@ -4121,6 +4157,187 @@ its own album sequentially.
 The induction covers every finite depth. It gives no
 guarantee that the machine has enough stack space for
 a particular album.
+
+## Can one pass replace two?
+
+Suppose one function reads an optional switch setting and
+another turns a setting into a label. You could read the
+whole list first and label every result in a separate pass.
+Or you could make a label as soon as you read a setting.
+Do the answers agree for every list?
+
+### Write a function that takes a function
+
+With [AnTT configured](GUIDE.md#configure-antt-once), work
+in a new directory.
+
+```sh
+work=$(mktemp -d "${TMPDIR:-/tmp}/vox-pipeline.XXXXXXXX")
+cd "$work"
+```
+
+Write `pipeline.ml`. Its `map` is ordinary OxCaml.
+
+```ocaml
+let rec map f = function
+  | [] -> []
+  | x :: xs -> f x :: map f xs
+
+let rec same_length xs ys =
+  match xs with
+  | [] -> (match ys with [] -> true | _ :: _ -> false)
+  | _ :: xs ->
+      (match ys with [] -> false | _ :: ys -> same_length xs ys)
+
+let keeps_length f xs = same_length xs (map f xs)
+
+let twice f g xs = map g (map f xs)
+
+let once f g xs = map (fun x -> g (f x)) xs
+
+let invert x = not x
+
+let inverted xs = map invert xs
+
+let defaults d xs = map (function None -> d | Some x -> x) xs
+```
+
+The name `f` in the first clause of `map` stands for a
+function supplied by the caller. Each occurrence of `f x`
+uses that same function. In `once`, the anonymous function
+closes over both `f` and `g`. In `inverted` the callback is
+a named definition in this file. In `defaults` it is a
+pattern match with access to `d`.
+
+Write `pipeline.mli`.
+
+```ocaml
+val map : ('a -> 'b) -> 'a list -> 'b list
+val keeps_length : ('a -> 'b) -> 'a list -> bool [@@vox.check]
+val twice : ('a -> 'b) -> ('b -> 'c) -> 'a list -> 'c list
+val once : ('a -> 'b) -> ('b -> 'c) -> 'a list -> 'c list [@@vox.law]
+val inverted : bool list -> bool list
+val defaults : 'a -> 'a option list -> 'a list
+```
+
+In `('a -> 'b) -> 'a list -> 'b list`, the first pair of
+parentheses matters. The first argument is itself a function.
+We can give it any input type and an entirely different output
+type. The result of `f` becomes the input of `g`.
+
+```sh
+vox model pipeline.ml
+vox model pipeline.ml --goal keeps_length
+```
+
+Vox reads the types from this compilation. Look for the check
+on an empty list and the step on a head and a tail. The proof
+uses the result on the tail **with the same function**. It
+works without knowing the value that `f` returns. The second
+command prints the exact theorem and a proof template in case
+you want to do that induction by hand.
+
+### Which functions can I supply?
+
+The model has a comment about each public function argument.
+`once` has two such arguments. Each must be pure, total and
+deterministic on its inputs. In particular it must return a
+value, have no side effects and give the same answer whenever
+given the same input.
+
+Take two elements `x` and `y`. In two passes both calls to
+`f` finish before either call to `g`. In one pass the callbacks
+are composed at each element. An effect such as appending to
+a log could expose the difference. A raised exception could
+change which call fails first. OxCaml's function type alone
+does not exclude those behaviors.
+
+Vox translates each supported local callback body. A library
+cannot inspect every future caller. If you supply a function
+from unchecked code, those obligations are yours. We keep
+the conditions with the proof, including in a cached build.
+Use `--json` and inspect `callbacks` for argument positions,
+counting from one.
+
+### Prove that the elements agree
+
+If you replace `f x ::` with `f x :: f x ::` in `map`, even the
+one-element list `[false]` with the identity function grows
+to two elements. Restore the original program for the proof.
+There is a subtler problem. Exchanging the first two results
+would preserve length.
+
+The interface asks for `law_once`. Decide what it should say.
+We want the complete list from `once` to equal the complete
+list from `twice`. Save this as `pipeline.antt`.
+
+```antt
+from Code use twice, once
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌, refl, ap
+
+mod _ {A B C : Type 0} where
+  law_once : (f : A → B) (g : B → C) (xs : List A) →
+    once f g xs ≡ twice f g xs
+  law_once f g [] = refl
+  law_once f g (x ∷ xs) =
+    ap (λ ys. g (f x) ∷ ys) (law_once f g xs)
+```
+
+The letters `A`, `B` and `C` stand for the original, intermediate
+and final types. Neither traversal changes an empty list. When
+there is a head `x`, both programs produce `g (f x)` at the
+front. The recursive proof says the remaining lists agree.
+`ap` takes this equality through the function that attaches
+the same head to each tail.
+
+```sh
+vox prove pipeline.ml --cases 2 --out checked
+vox verify --module pipeline.ml checked
+```
+
+The two claims are `Code.check_keeps_length` and `law_once`.
+Vox supplied the first proof. You supplied the second. Both
+kernels checked them.
+
+### Run the native program
+
+Enter `main.ml`. This client supplies the two concrete functions.
+The words are intentionally inverted because the label describes
+the **next** action for a switch.
+
+```ocaml
+let () =
+  let readings = [Some true; None; Some false] in
+  let use_reading = function None -> false | Some x -> x in
+  let label x = if x then "off" else "on" in
+  let labels = Pipeline.once use_reading label readings in
+  assert (Pipeline.keeps_length use_reading readings);
+  assert (Pipeline.twice use_reading label readings = labels);
+  assert (Pipeline.inverted (Pipeline.defaults false readings) =
+          [false; true; true]);
+  print_endline (String.concat ", " labels)
+```
+
+```sh
+dir=$(vox build pipeline.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/pipeline.cmx" main.ml -o pipeline &&
+./pipeline
+```
+
+Expect `off, on, on`. The middle setting is missing and the client
+supplies `false`. The caller chose the one-pass implementation.
+Having a proof of the equality gives you permission to choose.
+Vox does not rewrite the native program for you.
+
+From the checkout, run the [installed checks](examples/pipeline/check.py)
+for both kinds of induction, a deliberately reordered result,
+the one-element counterexample and 29,524 short input lists.
+
+```sh
+cd -
+make vox-pipeline JOBS=4
+```
 
 ## Ten squares
 

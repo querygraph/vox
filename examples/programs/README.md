@@ -67,6 +67,9 @@ another machine’s files. Use a fresh proof for that.
 - Local bindings, constructors, exhaustive patterns, conditionals,
   resolved `not`, `&&`, `||`, equality on Booleans and closed
   variants without fields, and full calls to earlier functions.
+- [Pure unary callbacks](../pipeline/), named functions and
+  closures over immutable data. A caller that supplies an
+  abstract callback owes purity, termination and determinism.
 - Direct structural recursion on a matched argument. Each recursive
   call must pass a strictly smaller bound part at that position.
   Use `function` or an outer `match` on one parameter.
