@@ -1,15 +1,27 @@
-"""Finite proof search. Enumerate inputs only. AnTT computes the answers."""
+"""Proof by cases. Split inputs only. AnTT computes the answers."""
 from itertools import product
 
 from diagnostics import Issue
 
 
-def enumerations(declarations):
-    result = {"bool": ("false", "true")}
+def families(declarations):
+    element = ["param", 0]
+    shapes = {
+        "bool": [("false", []), ("true", [])],
+        "list": [("[]", []), ("::", [element, ["data", "list", element]])],
+        "option": [("None", []), ("Some", [element])],
+    }
     for d in declarations:
-        if d["kind"] == "data" and not d["arity"] and all(not c["fields"] for c in d["constructors"]):
-            result[d["name"]] = tuple(c["name"] for c in d["constructors"])
-    return result
+        if d["kind"] == "data":
+            shapes[d["name"]] = [(c["name"], c["fields"]) for c in d["constructors"]]
+    return shapes
+
+
+def enumerations(declarations):
+    generic = {d["name"] for d in declarations if d["kind"] == "data" and d["arity"]}
+    return {name: tuple(tag for tag, _ in choices)
+            for name, choices in families(declarations).items()
+            if name not in generic and all(not fields for _, fields in choices)}
 
 
 def equality(family):
@@ -39,8 +51,8 @@ class Budget:
         self.remaining = limit
 
 
-def proofs(file, declarations, budget):
-    """Build cases for every marked predicate, or fail the entire check."""
+def proofs(file, declarations, budget, *, split=None, manual=()):
+    """Specialize every marked property or request a proof of its whole type."""
     if isinstance(budget, int):
         budget = Budget(budget)
     domains = enumerations(declarations)
@@ -52,15 +64,22 @@ def proofs(file, declarations, budget):
 
         if d["output"] != ["data", "bool"]:
             fail("[@@vox.check] requires a Boolean property")
+        if d["name"] in manual:
+            yield d, None
+            continue
         rows, count = [], 1
-        for ty in d["inputs"]:
-            if len(ty) != 2 or ty[0] != "data" or ty[1] not in domains:
+        for i, ty in enumerate(d["inputs"]):
+            options = domains.get(ty[1]) if len(ty) == 2 and ty[0] == "data" else None
+            if not options and split:
+                options = split(i, ty)
+            if not options:
                 fail("automatic cases need bool or enumerations without fields, use an AnTT law here")
-            options = domains[ty[1]]
             count *= len(options)
             rows.append(options)
         if count > budget.remaining:
+            noun = "case" if count == 1 else "cases"
             raise Issue(location, d["check"], "V402", "resource",
-                        f"{d['name']} needs {count} cases with {budget.remaining} remaining, raise --cases or write a proof")
+                        f"{d['name']} needs {count} {noun} with {budget.remaining} remaining. "
+                        "Raise --cases or write a proof.")
         budget.remaining -= count
         yield d, product(*rows)

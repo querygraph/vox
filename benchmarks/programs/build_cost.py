@@ -10,7 +10,7 @@ from check_cost import timed
 from projects import BUILDS
 
 OPERATIONS = ("prove", "cold", "warm", "serial", "verify")
-PROOF = ("format", "sources", "driver", "capture", "targets", "modules", "claims", "statements",
+PROOF = ("format", "sources", "driver", "capture", "targets", "claims", "statements",
          "kernels", "axioms", "library", "binaries")
 
 
@@ -32,10 +32,14 @@ def collect(root, rounds, name):
                 or record["claims"] != program.claims or result["claims"] != record["claims"]):
             raise ValueError("wrong proof")
         native = {p: v for p, v in record["native"].items() if p.endswith((".o", ".cmx", ".cmi"))}
-        keys = (("operations", "hypotheses") if len(program.units) == 2
-                else ("target", "wraps", "written"))
-        if program.runtime:
-            keys = (*keys, "parallel")
+        if record["format"] == "vox-module-1":
+            keys = ("code", "model", *(("written",) if "written" in record else ()))
+        elif len(program.units) == 2:
+            keys = ("modules", "operations", "hypotheses")
+        else:
+            keys = ("modules", "target", "wraps", "written")
+            if program.runtime:
+                keys = (*keys, "parallel")
         current = {k: record[k] for k in (*PROOF, *keys)}
         fingerprints.add(capture.identity(dict(current, native=native)))
         if len(fingerprints) != 1:

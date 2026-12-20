@@ -62,7 +62,8 @@ newline appears once, `o` twice and `z` once.
 [Which files do I write?](ANTT.md#where-do-i-write-a-proof)
 Start with `.ml`. Add `.mli` for an interface and `.antt` for hand proofs.
 Mark Boolean properties with `[@@vox.check]` to ask for proofs by
-cases. For a law over recursive data, write a companion `.antt` file.
+cases. For induction, take the exact goal into a companion `.antt`
+file. You can write additional theorems there too.
 An [optional `.mli`](GUIDE.md#put-a-proof-request-on-the-public-interface)
 can hide helpers and require specific checks or a named law.
 Follow [the new Guide chapter](GUIDE.md#a-module-of-your-own)
@@ -73,6 +74,9 @@ and [AnTT tools configured](GUIDE.md#configure-antt-once), try
 vox model examples/programs/signals.ml
 vox prove examples/programs/signals.ml
 vox prove examples/programs/shapes.ml
+vox prove examples/data/channel.ml
+vox model examples/data/pack.ml --goal full
+vox prove examples/data/pack.ml --cases 0
 vox prove examples/bounds/cursor.ml
 vox model examples/bounds/choice.ml --goal covered
 vox prove examples/bounds/choice.ml
@@ -84,6 +88,13 @@ vox model examples/arithmetic/share.ml --goal indivisible
 vox prove examples/arithmetic/share.ml
 vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
+
+[How can a correct proof lose all the readings?](GUIDE.md#how-can-a-correct-proof-lose-all-the-readings)
+Start with two [automatic proofs](examples/data/channel.ml) for any
+element type. Then [finish a proof](examples/data/pack.antt) for
+lists of any length. See why a second theorem belongs in the public
+[interface](examples/data/pack.mli) and how to find an actual
+failing input with `vox diagnose FILE.ml --run`.
 
 [Check a signed integer step or an immutable array read](examples/bounds/).
 For these operations Vox generates safety obligations on its own.

@@ -162,10 +162,7 @@ class Module:
                 if end != Goal(d, self.target).expected:
                     raise ValueError(f"incorrect checked predicate for {function}")
             elif name.startswith("proof_"):
-                # Compare the entire type. An extra premise could make
-                # the conclusion vacuous, even if it names our goal.
-                if statements[name] != f'"vox.Code.Goal_{function}"':
-                    raise ValueError(f"{name} must have exactly the generated type Code.Goal_{function}")
+                user_program.exact(name, function, statements[name])
             elif "task" in self.functions[function][0]:
                 if not parallel.law(end, function):
                     raise ValueError(f"{name} must conclude Parallel.Verified on the compiled {function}")

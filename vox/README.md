@@ -103,7 +103,7 @@ The name and implementation of the new function belong to its author.
 | `vox explain search_hidden` | Inspect the effect of inserting suppressed rows |
 | `vox explain selection_result` | Compare the list, direct slots and bounded ranges with the sequential result |
 | `vox explain range_hidden` | Check which changes to the TypeSec input preserve the visible prefix |
-| `vox model FILE.ml --goal f` | Print a template for the machine obligation on exported function `f` |
+| `vox model FILE.ml --goal f` | Print a template for the generated obligation on exported function `f` |
 | `vox diagnose --module FILE.ml` | Typecheck a file or stdin and look for machine counterexamples |
 | `vox diagnose lib/parallel.ml` | Retype a source file and report the first failed obligation |
 | `vox lsp` | Serve editor diagnostics on standard input and output |
@@ -154,10 +154,24 @@ For [your own module](../examples/programs/), use an ordinary
 `.ml` file. See [the Guide](../GUIDE.md#a-module-of-your-own)
 for automatic properties and handwritten AnTT. If a same-stem
 `.mli` exists, the native compiler builds it first. A `val`
-can request a finite proof with `[@@vox.check]` or require an
+can request a Boolean proof with `[@@vox.check]` or require an
 authored theorem named `law_f` for `f` with `[@@vox.law]`.
-`--cases N`
-sets a budget for exhaustive proofs, 4,096 by default.
+The total case budget (`--cases N`) defaults to 4,096.
+For a standalone property over [algebraic data](../examples/data/),
+Vox tries each outer constructor while leaving fields arbitrary.
+The empty and nonempty cases cover a list of any length. If
+reflexivity cannot solve the inductive step, use `vox model
+FILE.ml --goal f`. That command also works with `--cases 0`.
+A `proof_f` in the companion replaces the automatic cases for
+that function. The generated goal still comes from OxCaml.
+
+On trusted code, `vox diagnose FILE.ml --run` can search for a
+failing call. It tries up to 64 calls per data property with up
+to three layers of constructors with fields and Booleans for
+free type parameters. A successful sample is inconclusive. This
+search never runs during proof checking or editor requests.
+Checks through `--using` still use the [linked proof rules](../examples/circuit/).
+
 Paths are relative to the invoking directory. In `--json`
 output, a model includes `proof: false`. A successful module
 check identifies the generated Code module, each theorem and
@@ -181,8 +195,8 @@ proof](../examples/bounds/#finish-an-open-goal-in-antt). Copy
 the template into `FILE.antt` and fill the `?`. The two prefixes
 serve different purposes. A top-level `proof_f : Code.Goal_f`
 supplies a term for the generated obligation on `f`. A `law_f`
-asks for an additional theorem of the author's choosing. The
-generated goal describes all targets meeting its displayed
+asks for an additional theorem of the author's choosing. For
+machine arithmetic the goal describes all targets meeting its displayed
 premises. For general sums and differences, the template
 includes the exact target limits. An automatic proof can use
 just the limit facts it needs.
@@ -322,7 +336,7 @@ The last case returns an empty interval for the single remaining item.
 | V201, V202 | Unsupported construct or compiler error |
 | V301 | Contract, policy or evidence mismatch |
 | V302 | Open obligation, proof error or unfinished AnTT term |
-| V303 | A companion supplies a proof for a machine obligation. An informational note, pending kernel checking |
+| V303 | A companion supplies a proof for a generated goal. An informational note, pending kernel checking |
 | V401, V501 | Timeout or tool failure, with no verdict |
 
 Only `check` runs the complete proof and publication steps. Its diagnostics

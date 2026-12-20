@@ -70,15 +70,20 @@ another machine’s files. Use a fresh proof for that.
 - Direct structural recursion on a matched argument. Each recursive
   call must pass a strictly smaller bound part at that position.
   Use `function` or an outer `match` on one parameter.
-- For `[@@vox.check]`, a Boolean result and a finite product of
-  Boolean or closed enumeration inputs. By default the total case
-  budget is 4,096 per invocation. Set `--cases N` explicitly for
-  larger products. If the budget runs out the whole check fails.
+- For `[@@vox.check]`, a Boolean result. Standalone modules can
+  [use arbitrary payloads](../data/). Vox splits one outer
+  constructor per input. For lists, expect `[]` and `head :: tail`.
+  For `--using`, automatic inputs are Booleans or closed variants
+  without fields. The total case budget defaults to 4,096.
+  Set `--cases N` for larger products. A budget failure leaves
+  the check open. For induction in a standalone module, take
+  `vox model FILE.ml --goal f` into `FILE.antt`.
 - Use distinct names from ASCII letters, digits and underscores,
   starting with a letter. Avoid collisions with imported AnTT
   names. Unsupported constructs are errors. In particular, calling
-  arbitrary library functions, sharing mutable values, machine
-  arithmetic, effects and general recursion require more semantics.
+  arbitrary library functions, sharing mutable values, effects
+  and general recursion require more semantics. For [machine
+  arithmetic](../arithmetic/), Vox uses a separate model.
 
 See [the trusted boundary](../../ARCHITECTURE.md#authored-oxcaml-modules).
 Run `make vox-programs JOBS=4` to install the command in an isolated

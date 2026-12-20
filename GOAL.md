@@ -8,11 +8,11 @@ plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
 **[V15, Properties over data](VERIFIED_OXCAML.md#v15--properties-over-data) · in progress.**
-Use the same command to ask for a proof about a list and a
-signed computation. Let an author take over the exact open
-goal, keep a separate law and find a counterexample in the
-native program. Compare finite proof search with a list
-induction and measure both on macOS and Linux.
+[Check a property of your own data](GUIDE.md#how-can-a-correct-proof-lose-all-the-readings).
+Vox generates cases for algebraic data and lets you take over
+the exact goal. A second law catches a correct but inadequate
+specification. The installed tests passed on the Mac and Linux
+VM. Four checks passed. Measure both programs on both hosts.
 
 **[V14, Project builds](VERIFIED_OXCAML.md#v14--project-builds) · complete on main.**
 All 75 checks through V14 passed.

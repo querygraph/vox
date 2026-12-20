@@ -49,7 +49,13 @@ ADJUST = Program(Path("examples/arithmetic"), ("adjust",),
                  "adjustments.ml", [262144, 0], ("0",), RUNTIME)
 MONOTONE = replace(ADJUST, expected=[262144, 1], arguments_at_run=("1",))
 
-BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST}
+CHANNEL = Program(Path("examples/data"), ("channel",),
+                  ["Code.check_agrees", "Code.check_available"], "channels.ml", [1024, 256])
+PACK = Program(Path("examples/data"), ("pack",),
+               ["proof_full", "law_compact"], "packets.ml", [1024, 256])
+
+BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
+          "channel": CHANNEL, "pack": PACK}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
-             "adjust": ADJUST, "monotone": MONOTONE}
+             "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK}

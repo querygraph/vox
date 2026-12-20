@@ -47,6 +47,8 @@ complete it yourself in AnTT.
 and compare two ways to handle a signed limit.
 [Rebuild a greenhouse controller](GUIDE.md#which-proofs-survive-an-edit)
 and see which checks you can reuse after an edit.
+[Preserve every reading](GUIDE.md#how-can-a-correct-proof-lose-all-the-readings)
+with a proof about lists of any length.
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -608,8 +610,9 @@ let hold_blocks enabled a = advance enabled true a = a [@@vox.check]
 
 The file is ordinary OxCaml. You can call `cycles Go` at runtime.
 The attribute `[@@vox.check]` also asks Vox to prove that this
-Boolean function always returns true. Each input must be a
-Boolean or a variant with a finite list of constant constructors.
+Boolean function always returns true. Here every input is a
+Boolean or a variant with just three constant constructors.
+[Later we’ll let the constructors carry values](GUIDE.md#which-readings-can-we-use).
 
 ```sh
 vox model signals.ml
@@ -2372,6 +2375,314 @@ The lamp edit took a median 7.47 s on the Mac. Editing the
 wire's proof took 8.90 s. An unchanged build took 1.05 s.
 The measurement checks that the same native objects and proof
 statements come out of both kinds of edit.
+
+## How can a correct proof lose all the readings?
+
+Suppose two sensors watch the same tree. One message says “oak”,
+the next is missing, and the two sensors disagree about a third.
+A fourth message says “oak” again. We should deliver both readings
+in order. Can we prove that the delivery list contains no gaps?
+Would that be enough?
+
+Start at the repository root with
+[AnTT configured](GUIDE.md#configure-antt-once). Take a new
+directory. Every executable line in this chapter is OxCaml.
+We’ll write AnTT only when we need induction.
+
+```sh
+work=$(mktemp -d "${TMPDIR:-/tmp}/vox-data.XXXXXXXX")
+cd "$work"
+```
+
+### Which readings can we use?
+
+Write `channel.ml`. A sample has one of three shapes. Its actual
+reading could be a name, an integer or a record. We can decide
+whether to use a reading without inspecting its contents.
+
+```ocaml
+type 'a sample = Missing | Reading of 'a | Conflict of 'a * 'a
+
+let usable = function Reading _ -> true | Missing -> false | Conflict _ -> false
+
+let value = function Reading x -> Some x | Missing -> None | Conflict _ -> None
+
+let present = function None -> false | Some _ -> true
+
+let agrees sample = usable sample = present (value sample)
+[@@vox.check]
+
+let prefer x y = match x with None -> y | Some _ -> x
+
+let available x y = present (prefer x y) = (present x || present y)
+[@@vox.check]
+```
+
+The two functions `usable` and `value` give independent answers.
+We ask Vox to prove that a sample is usable exactly when we can
+get a value out of it. The second request asks whether we have
+a reading after consulting the fallback.
+
+```sh
+vox model channel.ml
+vox prove channel.ml --out automatic
+```
+
+Look at the end of `automatic/Code.antt`. You’ll find these
+three equations.
+
+```antt
+check_agrees Missing = refl
+check_agrees (Reading v₀x₀) = refl
+check_agrees (Conflict v₀x₀ v₀x₁) = refl
+```
+
+For `Reading v₀x₀` the left side computes to true because
+`usable` sees a `Reading`. The right side computes to true because
+`value` wraps the same reading in `Some`. The equality reduces to
+true, so reflexivity (`refl`) finishes this case. The variables
+stand for arbitrary values. Even two equal values in a `Conflict`
+produce no reading. We let the sender decide when to report a
+conflict.
+
+`available` takes two options. Vox checks four combinations of
+`None` and `Some`. The whole file took seven cases. Try
+`vox prove channel.ml --cases 6` to see the budget run out at
+the second request. This is a resource diagnostic, V402.
+
+Here is another way to fail. Feed an unsaved edit to the native
+diagnostic. Use `--run` only on trusted programs.
+
+```sh
+sed 's/Reading _ -> true/Reading _ -> false/' channel.ml |
+  vox diagnose channel.ml --stdin --run
+```
+
+V110 reports that `Channel.agrees (Channel.Reading false)`
+returned false. Try it on paper. The edited `usable` refuses the
+reading. `value` still returns `Some false`. A reading can be
+present and carry the value `false`.
+
+The optional native search tries small inputs, using Booleans
+for free type variables. It can miss a failure. Only a successful
+proof covers arbitrary inputs.
+
+### Remove the gaps
+
+Write `pack.ml`. `compact` drops each missing entry. `ready`
+tests whether any are left. The property `full` runs the
+operation and checks the result. For later, `contents` lists
+just the payloads, stripping away the `Some` tags.
+
+```ocaml
+let rec compact = function
+  | [] -> []
+  | None :: rest -> compact rest
+  | Some x :: rest -> Some x :: compact rest
+
+let rec ready = function
+  | [] -> true
+  | None :: _ -> false
+  | Some _ :: rest -> ready rest
+
+let full xs = ready (compact xs)
+
+let rec contents = function
+  | [] -> []
+  | None :: rest -> contents rest
+  | Some x :: rest -> x :: contents rest
+```
+
+Start `pack.mli` with three declarations. Put the proof request
+on the public property. `ready` remains private.
+
+```ocaml
+val compact : 'a option list -> 'a option list
+val full : 'a option list -> bool [@@vox.check]
+val contents : 'a option list -> 'a list
+```
+
+```sh
+vox prove pack.ml
+```
+
+Expect V302 at the request in `pack.mli`. The empty list works.
+A nonempty list has a head and a tail. The checker cannot
+reduce `full` to true for an unknown head and an arbitrary tail.
+The next step is to reason about the smaller list.
+
+### Take the goal into AnTT
+
+```sh
+vox model pack.ml --goal full --cases 0
+```
+
+Vox can print the goal before trying a single case. The first
+two lines of the output are comments. The last two are a template
+for your file.
+
+```antt
+-- abbrev pub Goal_full : Type 1
+-- Goal_full = (A₀ : Type 0) → (p₀ : (List (Option A₀))) → full {A₀ = A₀} p₀ ≡ true
+proof_full : Code.Goal_full
+proof_full A₀ p₀ = ?
+```
+
+Read this from left to right. Choose any element type `A₀` and
+any list `p₀` of optional elements of that type. Applying `full`
+to that list must give `true`.
+
+Copy the last two lines to `pack.antt`. Run `vox diagnose pack.ml`
+to see an informational V303. The editor can tell that you’ve
+started the proof. Run `vox prove pack.ml` to have AnTT locate
+the hole, print the variables in scope and show what remains.
+
+Replace those two lines with the following proof. The symbol `∷`
+is AnTT’s list constructor. It plays the role of `::` in OxCaml.
+
+```antt
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌, refl, ap
+from Code use compact, contents
+
+proof_full : Code.Goal_full
+proof_full A [] = refl
+proof_full A (none ∷ xs) = proof_full A xs
+proof_full A ((some x) ∷ xs) = proof_full A xs
+```
+
+The empty list works by computation. On `none ∷ xs`, `compact`
+discards the head. On `some x ∷ xs`, `compact` keeps the head
+and `ready` steps past it. Both cases need exactly the proof for
+`xs`. The recursive call is justified because the tail is smaller.
+
+```sh
+vox prove pack.ml --cases 0 --out gapless
+vox verify --module pack.ml gapless
+```
+
+You supplied the whole proof of the one requested goal. There
+were no automatic cases to charge. A theorem of type
+`Code.Goal_full → Code.Goal_full` would be easy to write by
+returning its argument. Vox compares the type that the kernels
+checked with the requested type and rejects that extra premise.
+
+### Try to fool the specification
+
+Run `cp pack.ml pack.saved`. Change **only** the definition of
+`compact` in `pack.ml` to this one.
+
+```ocaml
+let rec compact (xs : 'a option list) : 'a option list =
+  match xs with
+  | [] -> []
+  | None :: rest -> compact rest
+  | Some _ :: rest -> compact rest
+```
+
+Run `vox prove pack.ml`. **Both kernels accept the proof.**
+This implementation drops every entry, so there is never a gap.
+We forgot to ask where the readings went.
+
+Replace `pack.mli` with the complete interface. It now requires
+a theorem named `law_compact`. Omit that theorem and Vox reports
+V301 at the declaration.
+
+```ocaml
+val compact : 'a option list -> 'a option list [@@vox.law]
+val full : 'a option list -> bool [@@vox.check]
+val contents : 'a option list -> 'a list
+```
+
+Here is the complete `pack.antt`. Keep the first proof. Add an
+equality of lists that says exactly what to preserve.
+
+```antt
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌, refl, ap
+from Code use compact, contents
+
+proof_full : Code.Goal_full
+proof_full A [] = refl
+proof_full A (none ∷ xs) = proof_full A xs
+proof_full A ((some x) ∷ xs) = proof_full A xs
+
+mod _ {A : Type 0} where
+  law_compact : (xs : List (Option A)) →
+    contents (compact xs) ≡ contents xs
+  law_compact [] = refl
+  law_compact (none ∷ xs) = law_compact xs
+  law_compact ((some x) ∷ xs) =
+    ap (λ ys. x ∷ ys) (law_compact xs)
+```
+
+The new proof handles the empty and missing cases as before.
+In the final clause, the inductive hypothesis equates the two
+lists of payloads for the tail. `ap` applies the same function
+to both sides of that equality. The function `λ ys. x ∷ ys`
+puts `x` back at the front. That step preserves both order and
+multiplicity.
+
+Run `vox prove pack.ml` again while the bad definition is still
+in place. AnTT points to `ap`. The proof put `x` back, but
+`compact` discarded it. Restore the original `pack.ml`. Check
+both claims.
+
+```sh
+cp pack.saved pack.ml
+vox prove pack.ml --cases 0 --out complete
+vox verify --module pack.ml complete
+```
+
+`proof_full` is an answer to the exact question Vox generated.
+`law_compact` is a question and answer you supplied yourself.
+Review its statement. The `[@@vox.law]` request enforces the
+presence of a checked theorem about `compact`. It cannot decide
+which facts your customers need.
+
+### Deliver the readings
+
+Write `vox.project.json` to check both modules together.
+
+```json
+{
+  "modules": ["channel.ml", "pack.ml"]
+}
+```
+
+Write the ordinary client `main.ml`. Its list traversal, formatting
+and output are outside the two checked modules.
+
+```ocaml
+open Channel
+
+let () =
+  let samples = [Reading "oak"; Missing; Conflict ("ash", "elm"); Reading "oak"] in
+  let values = List.map value samples in
+  let packed = Pack.compact values in
+  Printf.printf "full %b, values %s\n" (Pack.full values)
+    (String.concat ", " (Pack.contents packed))
+```
+
+```sh
+dir=$(vox build . -j 4) &&
+vox verify --project . "$dir" &&
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o readings &&
+./readings
+```
+
+Expect `full true, values oak, oak`. The duplicate survived.
+Change a comment in `pack.antt` and run `vox build . --json`.
+Only `pack.ml` needs a new proof. Return to the repository
+and run the [installed test](examples/data/check.py) for the
+whole exercise.
+
+```sh
+cd -
+make vox-data JOBS=4
+```
 
 ## Ten squares
 

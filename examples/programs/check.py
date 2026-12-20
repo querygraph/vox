@@ -253,7 +253,7 @@ law_mirror t _ = refl
         ("effect", "let f x = print_endline x"),
         ("shadowed", "let not a = a\nlet f a = not a"),
         ("unknown-operation", "let f x = Sys.opaque_identity (not x)"),
-        ("unknown-domain", "let f _ = true [@@vox.check]"),
+        ("mutable-cell", "let f x = let r = ref x in !r [@@vox.check]"),
         ("wrong-result", "let f a = Some (not a) [@@vox.check]"),
     ]:
         project.write("broken.ml", bad + "\n")

@@ -1,0 +1,17 @@
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌, refl, ap
+from Code use compact, contents
+
+proof_full : Code.Goal_full
+proof_full A [] = refl
+proof_full A (none ∷ xs) = proof_full A xs
+proof_full A ((some x) ∷ xs) = proof_full A xs
+
+mod _ {A : Type 0} where
+  law_compact : (xs : List (Option A)) →
+    contents (compact xs) ≡ contents xs
+  law_compact [] = refl
+  law_compact (none ∷ xs) = law_compact xs
+  law_compact ((some x) ∷ xs) =
+    ap (λ ys. x ∷ ys) (law_compact xs)

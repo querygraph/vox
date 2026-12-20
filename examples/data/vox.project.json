@@ -1,0 +1,3 @@
+{
+  "modules": ["channel.ml", "pack.ml"]
+}

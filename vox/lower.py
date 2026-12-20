@@ -230,13 +230,54 @@ def function(d, error, comparisons, imports):
         yield Clause(name, position, error, comparisons, imports).render(params, body, original)
 
 
-def proof(d, rows):
-    name = d["name"]
+def predicate(d, *, explicit):
+    """One statement for a generated check and its authored replacement."""
     variables = [indexed("p", i) for i in range(len(d["inputs"]))]
-    args = " ".join(f"({var} : {render_type(ty)})" for var, ty in zip(variables, d["inputs"]))
-    yield f"pub check_{name} : {args} → {name} {' '.join(variables)} ≡ true"
+    types = parameters(d)
+    binders = [f"({a} : Type 0)" if explicit else f"{{{a} : Type 0}}" for a in types]
+    binders.extend(f"({var} : {render_type(ty)})" for var, ty in zip(variables, d["inputs"], strict=True))
+    expr = " ".join([d["name"], *(f"{{{a} = {a}}}" for a in types), *variables])
+    return " → ".join([*binders, f"{expr} ≡ true"])
+
+
+def goal(d):
+    name = d["name"]
+    label, proof = "Goal_" + name, "proof_" + name
+    level = 1 if d["arity"] else 0
+    text = f"abbrev pub {label} : Type {level}\n{label} = {predicate(d, explicit=True)}"
+    variables = [indexed("p", i) for i in range(len(d["inputs"]))]
+    head = " ".join([proof, *parameters(d), *variables])
+    return dict(goal=text, template=f"{proof} : Code.{label}\n{head} = ?\n")
+
+
+def written(declarations, manual):
+    return {"proof_" + d["name"]: goal(d)["goal"] for d in derive.marked(declarations)
+            if d["name"] in manual}
+
+
+def proof(d, rows):
+    name = "check_" + d["name"]
+    yield f"pub {name} : {predicate(d, explicit=False)}"
     for row in rows:
-        yield f"check_{name} {' '.join(row)} = refl"
+        yield f"{name} {' '.join(row)} = refl"
+
+
+def split(declarations):
+    """Expose one constructor, keeping all payloads and recursive tails arbitrary."""
+    families = derive.families(declarations)
+
+    def cases(index, ty):
+        def variables(n):
+            return [indexed("v", index) + indexed("x", i) for i in range(n)]
+
+        if ty[0] == "param":
+            return variables(1)
+        if ty[0] == "tuple":
+            return [product(variables(len(ty) - 1))]
+        if ty[0] == "data" and ty[1] in families:
+            return [constructor({"name": tag}, variables(len(fields))) for tag, fields in families[ty[1]]]
+        return []
+    return cases
 
 
 def declare(d, seen, error):
@@ -247,14 +288,14 @@ def declare(d, seen, error):
         seen.add(name)
 
 
-def render(file, declarations, budget=4096, *, imports=()):
+def render(file, declarations, budget=4096, *, imports=(), manual=(), symbolic=True):
     def error(node, reason):
         raise Issue(file, node["span"], "V201", "unsupported", reason)
 
     for d in declarations:
         if machine_types.uses(d):
             error(d, "machine operations require safety obligations")
-    seen = {"check_" + d["name"] for d in derive.marked(declarations)}
+    seen = {prefix + d["name"] for d in derive.marked(declarations) for prefix in ("check_", "Goal_")}
     parts = []
     domains = derive.enumerations(declarations)
     compared = set()
@@ -284,7 +325,8 @@ def render(file, declarations, budget=4096, *, imports=()):
         block = indent("\n\n".join(parts), "  ")
         parts = [*types, f"mod _ {params} where\n{block}"]
     else:
-        for d, rows in derive.proofs(file, declarations, budget):
-            parts.append("\n".join(proof(d, rows)))
+        shapes = split(declarations) if symbolic else None
+        for d, rows in derive.proofs(file, declarations, budget, split=shapes, manual=manual):
+            parts.append(goal(d)["goal"] if rows is None else "\n".join(proof(d, rows)))
     body = "\n\n".join(parts)
     return ("\n\n".join(filter(None, [prelude(body), body])) + "\n").encode()

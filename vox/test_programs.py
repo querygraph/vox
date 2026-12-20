@@ -153,7 +153,6 @@ let stable a b = (a && b) = (b && a) [@@vox.check]""")
             "let (&&) a b = a\nlet decide a b = a && b",
             "let f a = a + 1",
             "let f a = Some a = None",
-            "let f a = match a with None -> false | Some _ -> true [@@vox.check]",
             "type a = X of bool\nlet f x = x = X true",
             "let f a = Stdlib.Sys.opaque_identity (not a)",
             "let f a = Obj.magic a",

@@ -58,6 +58,10 @@ class ModuleBuffers(unittest.TestCase):
                  "if s >= 0 && s <= n && i >= 0 && i <= n - s then Iarray.get a (s + i) else 0")
             send("didChange", ml, 7, "let positive x y = y < 0 || (x + y [@vox.wrap]) >= x [@@vox.check]")
             send("didChange", ml, 8, "let bad x = -x")
+            send("didChange", ml, 9, "let full = function [] -> true | _ :: _ -> true [@@vox.check]")
+            send("didOpen", proof, 1, "proof_full : Code.Goal_full\nproof_full A xs = ?")
+            send("didChange", proof, 2, "")
+            send("didClose", proof)
             send("didClose", ml)
             lsp.write(incoming, id=2, method="shutdown")
             lsp.write(incoming, method="exit")
@@ -103,7 +107,13 @@ class ModuleBuffers(unittest.TestCase):
         self.assertEqual(wrapped["data"]["fault"]["kind"], "property")
         negation, = result(ml, 8, ["V110"])
         self.assertEqual(negation["data"]["fault"]["operator"], "~-")
-        result(ml, 8, [])  # Closing the implementation clears it.
+        result(ml, 9, [])
+        hint, = result(ml, 9, ["V303"])
+        self.assertEqual((hint["severity"], hint["data"]["goal"]), (3, "Code.Goal_full"))
+        result(ml, 9, [])
+        result(proof, 2, [])
+        result(ml, 9, [])
+        result(ml, 9, [])  # Closing the implementation clears it.
         self.assertEqual(lsp.read(outgoing)["id"], 2)
         self.assertIsNone(lsp.read(outgoing))
 

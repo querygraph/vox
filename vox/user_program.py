@@ -39,6 +39,18 @@ def requests(laws):
             yield (*match.groups(), span)
 
 
+def companion(file, overrides=None):
+    law = file.with_suffix(".antt")
+    if overrides and law in overrides:
+        return overrides[law].decode()
+    return law.read_text() if law.is_file() and not law.is_symlink() else ""
+
+
+def manual(companion):
+    """Names only. The kernels and statement audit still have to check the proof."""
+    return {fn for _, kind, fn, _ in requests(companion) if kind == "proof"}
+
+
 def targets(name, laws, report, *, allow_empty=False, generated=None):
     public = module_api.declarations(Path(name).with_suffix(".ml").name, report)
     exported = {d["name"] for d in public if d["kind"] == "function" and d.get("public", True)}
@@ -46,8 +58,9 @@ def targets(name, laws, report, *, allow_empty=False, generated=None):
     names = {fn: key for key, fn in result.items()} if generated is not None else {}
     found = False
     for claim, kind, function, span in requests((laws or b"").decode()):
-        if kind == "proof" and generated is None:
-            continue
+        if kind == "proof" and function not in names:
+            raise diagnostics.Issue(name, span, "V301", "contract",
+                                    f"no generated obligation for {function} in this module")
         if claim in result or function not in exported:
             raise diagnostics.Issue(name, span, "V301", "contract",
                                     f"expected one {kind} for exported function {function}")
@@ -86,21 +99,32 @@ def conclusion(statement):
     return statement[start:].strip()
 
 
+def exact(name, function, statement):
+    # An extra premise could make a proof vacuous even if its conclusion names our goal.
+    if statement != f'"vox.Code.Goal_{function}"':
+        raise ValueError(f"{name} must have exactly the generated type Code.Goal_{function}")
+
+
 def audit(targets, statements):
     for claim, fn in targets.items():
+        if claim.startswith("proof_"):
+            exact(claim, fn, statements[claim])
+            continue
         body = conclusion(statements[claim])
         symbol = fn if "." in fn else "Code." + fn
         if not body.startswith('"std.Path.◌≡◌" ') or f'"vox.{symbol}"' not in body:
             raise ValueError(f"{claim} must conclude an equality mentioning the compiled {fn}")
 
 
-def case_issues(implementation, row, reason, properties):
+def case_issues(implementation, row, reason, properties, *, standalone=False):
     for d in properties:
         if row.startswith(f"check_{d['name']} ") and row.endswith(" = refl"):
             goal = row.removeprefix("check_").removesuffix(" = refl")
+            hint = f" Run vox model {implementation} --goal {d['name']} for the full goal." if standalone else ""
             yield diagnostics.Issue(
                 d.get("check_file", implementation), d["check"], "V302", "proof",
-                f"AnTT could not prove {goal} ≡ true. {reason}", prover="AnTT", goal=goal)
+                f"AnTT could not prove {goal} ≡ true. {reason}{hint}",
+                prover="AnTT", goal=goal, function=d["name"])
 
 
 def local_issue(file, failure):
@@ -127,7 +151,7 @@ def locate(failure, file, folder, report):
         if not 1 <= line <= len(generated):
             continue
         row = generated[line - 1]
-        issues.extend(case_issues(implementation, row, case[3], properties))
+        issues.extend(case_issues(implementation, row, case[3], properties, standalone=True))
     if isinstance(failure, diagnostics.Issue):
         issues.append(local_issue(file, failure))
     else:

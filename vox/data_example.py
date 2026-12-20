@@ -1,0 +1,91 @@
+"""Look for a small falsifying native call when the author requests --run.
+
+This is a bounded search for examples. Its output never enters a proof,
+a build or an editor request. Only call after lower.render has validated
+the program and every identifier in it.
+"""
+from functools import cache
+from itertools import islice, product
+
+import derive
+from diagnostics import Issue
+
+
+def specialize(ty, args):
+    if ty[0] == "param":
+        return args[ty[1]]
+    return tuple(specialize(t, args) if isinstance(t, (list, tuple)) else t for t in ty)
+
+
+def expression(unit, name, fields):
+    if name == "::":
+        x, xs = fields
+        return f"({x} :: {xs})"
+    if name is None:
+        return "(" + ", ".join(fields) + ")"
+    tag = name if name in ("None", "Some", "true", "false", "[]") else unit + "." + name
+    if not fields:
+        return tag
+    value = fields[0] if len(fields) == 1 else "(" + ", ".join(fields) + ")"
+    return f"({tag} {value})"
+
+
+def calls(unit, declarations, limit=64):
+    """Try smaller inputs first. Instantiate each free type variable at bool."""
+    shapes = derive.families(declarations)
+
+    @cache
+    def values(ty, depth):
+        if ty[0] == "tuple":
+            choices = [(None, ty[1:])]
+            args = ()
+        else:
+            choices = shapes[ty[1]]
+            args = ty[2:]
+        out = []
+        for tag, fields in choices:
+            if fields and depth == 0:
+                continue
+            streams = [values(specialize(field, args), depth - 1) for field in fields]
+            for group in islice(product(*streams), limit - len(out)):
+                out.append(expression(unit, tag, group))
+            if len(out) == limit:
+                break
+        return out
+
+    for d in derive.marked(declarations):
+        args = (("data", "bool"),) * d["arity"]
+        inputs = [specialize(ty, args) for ty in d["inputs"]]
+        tried = set()
+        for depth in range(4):
+            if len(tried) == limit:
+                break
+            for row in product(*(values(ty, depth) for ty in inputs)):
+                if row not in tried:
+                    tried.add(row)
+                    yield d, row
+                    if len(tried) == limit:
+                        break
+
+
+def search(file, unit, declarations, run):
+    checks = []
+    examples = []
+    for d, inputs in calls(unit, declarations):
+        call = " ".join([unit + "." + d["name"], *inputs])
+        checks.append(f'let () = if not ({call}) then (print_endline "{len(checks)}"; exit 0)')
+        examples.append((d, call, inputs))
+    if not examples:
+        return None
+    checks.append('let () = print_endline "done"')
+    output = run("\n".join(checks) + "\n")
+    if output == ["done"]:
+        return None
+    if (len(output) != 1 or not output[0].isdecimal()
+            or not 0 <= int(output[0]) < len(examples)):
+        raise ValueError("unexpected native data probe output")
+    d, call, inputs = examples[int(output[0])]
+    return Issue(file, d["span"], "V110", "counterexample",
+                 f"{call} returned false. The property requires true.",
+                 function=d["name"], call=call, inputs=list(inputs),
+                 fault=dict(kind="property"), native=dict(value=False))

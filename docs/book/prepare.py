@@ -10,15 +10,15 @@ def check_programs(guide):
         language = "ocaml" if path.suffix == ".ml" else "antt"
         if guide.count(f"```{language}\n" + path.read_text() + "```") != 1:
             raise ValueError(f"Use the complete {path} once in GUIDE.md")
-    for project in ("programs", "circuit", "circuit/automatic", "bounds", "parallel", "arithmetic", "station"):
+    for project in ("programs", "circuit", "circuit/automatic", "bounds", "parallel", "arithmetic", "station", "data"):
         for path in (Path("examples") / project).iterdir():
             if path.suffix in (".ml", ".mli", ".antt"):
                 language = "antt" if path.suffix == ".antt" else "ocaml"
                 if guide.count(f"```{language}\n" + path.read_text() + "```") != 1:
                     raise ValueError(f"Use the complete {path} once in GUIDE.md")
-    plan = Path("examples/station/vox.project.json")
-    if guide.count("```json\n" + plan.read_text() + "```") != 1:
-        raise ValueError(f"Use the complete {plan} once in GUIDE.md")
+        plan = Path("examples") / project / "vox.project.json"
+        if plan.exists() and guide.count("```json\n" + plan.read_text() + "```") != 1:
+            raise ValueError(f"Use the complete {plan} once in GUIDE.md")
     for name in ("squares", "errors", "bins", "prefix"):
         path = Path("examples/vox") / f"{name}.ml"
         if guide.count("```ocaml\n" + path.read_text() + "```") != 1:
@@ -92,7 +92,7 @@ def main():
     out = Path("docs/book/build/vox.md")
     out.parent.mkdir(exist_ok=True, parents=True)
     out.write_text("\n\n".join(sections) + "\n")
-    print(f"Checked the counter, authored modules, array proofs, parallel workers, signed arithmetic, project builds, four clients, TypeSec search and source links in {out}")
+    print(f"Checked the counter, authored modules, array proofs, parallel workers, signed arithmetic, project builds, data properties, four clients, TypeSec search and source links in {out}")
 
 
 if __name__ == "__main__":

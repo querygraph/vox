@@ -143,11 +143,11 @@ def execute(args, profile):
         return 0, result
     if args.command == "model":
         import module_project
-        result = module_project.Project(args.project, args.using).model(args.cases)
+        result = module_project.Project(args.project, args.using).model(args.cases, goals_only=args.goal is not None)
         if args.goal is not None:
             goal = result.get("goals", {}).get(args.goal)
             if not goal:
-                raise ValueError(f"expected an exported machine function, got {args.goal}")
+                raise ValueError(f"expected a generated obligation on an exported function, got {args.goal}")
             if not args.json:
                 for line in goal["goal"].splitlines():
                     print("--", line)
@@ -231,7 +231,7 @@ def main(here=None):
     model = command("model", "Print AnTT for an OxCaml module and read its adjacent .mli if present.")
     model.add_argument("project", type=Path, metavar="FILE.ml")
     model.add_argument("--goal", metavar="FUNCTION",
-                       help="print a companion proof template for an exported machine function")
+                       help="print an exact proof template for an exported obligation")
     project = command("prove", "Check FILE.ml with optional FILE.mli and FILE.antt, or a decision project.")
     project.add_argument("project", type=Path, help="source file or project directory")
     project.add_argument("--out", type=Path, help="new directory for the model, log and result")
@@ -263,7 +263,7 @@ def main(here=None):
     scan.add_argument("--stdin", action="store_true", help="read the complete unsaved buffer")
     scan.add_argument("--example", choices=sorted(examples.CHANGES | examples.FIRST_EXAMPLES),
                       help="try a source edit in memory")
-    scan.add_argument("--run", action="store_true", help="replay an arithmetic witness in native code")
+    scan.add_argument("--run", action="store_true", help="replay an arithmetic witness or try small data inputs in native code")
     scan.add_argument("--max-elements", default=1_048_576, type=int,
                       help="maximum total input and result array lengths for --module --run (1048576)")
     sub.add_parser("lsp", help="Serve editor diagnostics on stdio.")

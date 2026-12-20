@@ -60,6 +60,7 @@ def check(out, jobs, timeout=None, profile="vox"):
         ("Evidence and negative controls", "vox/test_replay.py", "-v"),
         ("Editor diagnostics", "vox/test_editor.py", "-v"),
         ("Authored modules", "vox/test_programs.py", "-v"),
+        ("Properties over data", "vox/test_properties.py", "-v"),
         ("Machine operations", "vox/test_machine.py", "-v"),
         ("Signed arithmetic", "vox/test_arithmetic.py", "-v"),
         ("Project builds", "vox/test_projects.py", "-v"),

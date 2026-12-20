@@ -271,10 +271,10 @@ and positional function signatures. It makes no representation
 independence claim.
 
 [Proof requests](vox/markers.ml) on a public `val` may name a
-finite property or require an authored law. A repeated finite
+Boolean property or require an authored law. A repeated property
 request on the implementation contributes just one obligation.
 The location in the public signature takes precedence. A missing
-authored theorem is an error even when every finite check passes.
+authored theorem is an error even when every automatic check passes.
 
 [Pure_types](vox/pure_types.ml) resolves the paths of Booleans,
 options, lists and local algebraic types. It numbers type
@@ -298,14 +298,36 @@ Conditionals and short-circuit Boolean operators denote their
 values in a pure total fragment. The proof observes neither
 allocation nor branch cost.
 
-[Case generation](vox/derive.py) enumerates inhabitants of each
-input type for a marked Boolean function. The expected result in
-each proof is always `true`. A finite equality on nullary tags
-uses identical-tag cases and a negative default. Source variants
-with payloads are outside this equality translation. When the
-total requested cases exceed the chosen budget, the process fails
-without checking a prefix. Larger domains can use authored AnTT
-proofs, including induction over polymorphic data.
+[Case generation](vox/derive.py) uses one outer constructor per
+input for a marked Boolean function. A tuple supplies one shape,
+an option two and a variant one per constructor. All fields stay
+arbitrary, including the tail of a list. A bare type parameter
+remains universally quantified. Preserve the implicit type
+arguments even when they cannot be inferred. Enumerate the
+Cartesian product of the shapes. Charge it before constructing
+any clauses. A finite equality on nullary tags uses identical-tag
+cases and a negative default. Equality on arbitrary payloads
+requires an authored relation.
+
+[The predicate](vox/lower.py) binds all type parameters and inputs,
+applies the actual function and requires equality with true. Try
+reflexivity in each case and have both kernels check coverage.
+Alternatively, use the same predicate with explicit type parameters
+in an exported `Code.Goal_f`. The user's `proof_f` must have that
+exact type in the checked object. Even an extra premise of the
+same type invalidates the result. Keep the generated declaration
+in `written` in the result. A template can be requested before
+case generation, even when there is no budget. [Run both forms](examples/data/).
+For a linked proof the client and provider still use finite
+automatic inputs and abstract authored laws.
+
+[Native sampling](vox/data_example.py) uses the same constructor
+shapes after a successful translation. Only an explicit `--run`
+can invoke it. Instantiate free variables at bool, enumerate
+bounded calls, link the captured object and ask the client to
+report the first failing call by number. A diagnostic shows the
+actual typed call. No observation from this process feeds the
+proof or the editor.
 
 `vox model` emits the generated declarations and makes no proof
 claim. For `vox prove`, the generated `Code.antt` and imported

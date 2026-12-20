@@ -1290,9 +1290,10 @@ A custom extension is unnecessary for these workflows.
 | A Boolean function with `[@@vox.check]` | A universal theorem about the result and a proof attempt for every combination of arguments | Every case reduces to true |
 | A statement and proof in `.antt` | A module containing the extracted functions the proof can import | The author's exact theorem and its dependencies |
 
-The current automatic prover accepts Boolean and closed enumeration
-inputs. It checks a total case budget before constructing each set
-of clauses. A budget failure is inconclusive. The general proof
+In V9 automatic cases cover Booleans and closed enumeration
+inputs. [V15](#v15--properties-over-data) also keeps arbitrary
+fields in constructor cases. Vox checks a total case budget
+before constructing each set of clauses. A budget failure is inconclusive. The general proof
 path can talk about an unbounded family of finite values.
 Keep effects at a boundary. First use an ordinary pure function
 inside an existing parallel program. Later check the caller too.
@@ -1661,19 +1662,19 @@ Use the same `[@@vox.check]` and `proof_f : Code.Goal_f` for
 properties over data as for signed arithmetic. Preserve a
 stronger `law_f` alongside that exact goal.
 
-- [ ] **Give the author a goal.** From a Boolean function in an
+- [x] **Give the author a goal.** From a Boolean function in an
   implementation or signature, print the universal property,
   including arbitrary types and values. Make the exact template
   available before proof search and beyond its case limit.
-- [ ] **Use constructor cases.** Generate cases for variants,
+- [x] **Use constructor cases.** Generate cases for variants,
   tuples, options and lists, leaving arbitrary fields and tails
   symbolic. Require a kernel proof of each case. Distinguish
   failed coverage, an unsupported operation and a false property.
-- [ ] **Finish by induction.** Check a proof for lists of any
+- [x] **Finish by induction.** Check a proof for lists of any
   length, including the empty list. Require the exact goal in
   the kernel report. A changed program, extra premise or assumed
   theorem must fail even if the native program compiles.
-- [ ] **Work in the editor and a project.** Distinguish a pending
+- [x] **Work in the editor and a project.** Distinguish a pending
   proof from kernel acceptance, locate holes in the companion,
   and invalidate the affected module if its proof changes.
 - [ ] **Teach and measure.** Build and link the programs with

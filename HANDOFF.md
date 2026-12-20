@@ -1,34 +1,55 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V14 · Project builds
+## Resume · 2026-12-20 · V15 · Properties over data
 
-All 75 checks through V14 passed. Tested code at 96ab1de.
-Local logs and work directories in _build/verified_oxcaml/dev-v8.
-See the project measurements below. Next render the Guide on
-a clean checkout, then bring in p15. The released guide is
-unchanged. Use only vox-ox9-0nxaq3pg for AnTT.
+V15 code checked on top of dcf0f1a3. See the checkpoint below.
+Logs in _build/verified_oxcaml/dev-v8. Next run the installed
+Mac Guide and TypeSec clients and all installed programs on
+a clean archive on Linux, then measure channel and pack with
+build_cost.py and trees.py, one host at a time.
 
-V15 remains separate under p15. tests15c passed 43 cases.
-installed15b covered the two native objects and 9841 lists,
-bench15test ran the measurement pilot. Promote selected files,
-test full source and standalone and repeat with a fresh Linux
-snapshot. Retain the negative examples and exact goal audit.
+V16–V19 pilots pilot16a to pilot19a passed at two rounds for
+correctness only. installed16b, installed18a and installed19a
+passed. installed17b could not find a witness with two distinct
+cells. Updated the diagnostic search in p17–p20. index17a
+confirmed the native result for [0, -1] at index 1. installed17c
+(89596) and tests17d (54646) started 14:09 UTC. The p20 hand
+experiments seed20a (lists) and sprout20a (branching trees)
+passed, next try generating that proof in the typed renderer.
 
-V16–V19 are independent prototypes in p16 through p19. full16a
-needed a typed or inline pair in proof_step. The bounds test
-needed a read that returns a value. tests16c then passed 48
-cases, full16b checked 8+2+16 claims. In p17/p18 comparisons
-needed int annotations and a broken identity had to retain
-its int type. Carry both fixes to p19. full17a passed 6+3+17
-claims, full18a 10+22, full19a seven plus the native demonstration.
-First proof and replay tests only. Rebuild the drafts of the
-Guide chapters with the revised sources before integration.
+V16–V19 live separately in p16 through p19. full16a needed
+a type on a pair. Inline it. The payload bound test needs an
+actual value returned from the array. Counter comparisons must
+take ints and an identity mutation must preserve the contract
+type. Updated later copies too. tests16c/17c/18c/19c passed
+48/60/70/77 focused tests. full16b (8+2+16), full17a (6+3+17),
+full18a (10+22) and full19a (7 and native demonstration) passed
+on Mac with both kernels. Revise the Guide from the final
+prototype files before each promotion. Preserve the pre-change
+copies before-15 through before-19. RATTLE is pinned at 3237c149
+in vox-ox9-0nxaq3pg. No action on the other container.
 
-At 14:01 UTC tests17c (69344), tests18c (23106), tests19c (30181),
-installed16a (41843), installed17a (54141), installed19a (74662)
-run on isolated copies, one .log file per name. Follow installed18a
-(37226) as well. Next address failures in scratch and check each driver on
-two rounds before the timing runs. No edits to LeanOx.
+## Checkpoint · 2026-12-20 · V15 · Properties over data
+
+Keep a marked Boolean function as the sole source of its
+universal property. Try constructor cases automatically or let
+the author supply proof_f at Code.Goal_f. Check that exact type
+in the closed result. Keep law_f as a separate condition. A
+handwritten induction handles the missing and present cases
+of a list of arbitrary elements. A second law rules out
+dropping the entire input.
+
+main15a passed on Mac (e67b33bd), linux15a in a fresh guest
+tree (05b47336). Each full check reports 163 AnTT claims
+without axioms plus three Lean scheduler facts, matching
+offline evidence, the vault and the TypeSec regressions.
+Standalone sa15a passed 101 claims without axioms (d95d3fa7).
+On Mac installed15b and Linux linux15a the installed command
+checked the native objects, rejected 16 source or evidence
+edits and a weakened theorem, and ran 9841 lists plus the two
+additional cases. Changing the hand proof rechecked only pack.
+Guide source, anchor and command checks passed. Four V15 checks
+complete.
 
 ## Checkpoint · 2026-12-20 · V14 · Project timings and proof ownership
 

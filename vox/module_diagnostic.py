@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 
 import capture
+import data_example
 import derive
 from diagnostics import Issue, START
 import lower
@@ -107,6 +108,30 @@ def probe(unit, function, details, outcome):
     return "\n".join(lines) + "\n"
 
 
+def run_probe(root, file, report, artifacts, code):
+    work = root / "client"
+    compiler = Path(report["argv"][0])
+    if (capture.digest(compiler.read_bytes()) != report["compiler"]["sha256"]
+            or any((work / name).read_bytes() != data for name, data in artifacts.items())):
+        raise ValueError("changed compiler or object before witness replay")
+    unit = report["unit"]
+    name = "vox_probe" if unit != "Vox_probe" else "vox_probe_other"
+    source = work / (name + ".ml")
+    source.write_text(code)
+    exe = work / (name + ".exe")
+    runtime = parallel_runtime.LINK if "parallel" in report else []
+    command = [compiler, "-O3", *runtime, file.with_suffix(".cmx").name, source.name, "-o", exe.name]
+    try:
+        subprocess.run(command, cwd=work, check=True, capture_output=True, timeout=60, text=True)
+        observed = subprocess.run([exe], cwd=work, check=True, capture_output=True, timeout=30,
+                                  text=True).stdout.splitlines()
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError("native witness replay failed. " + (exc.stderr or str(exc))) from exc
+    except subprocess.TimeoutExpired as exc:
+        raise TimeoutError("native witness replay timed out") from exc
+    return observed
+
+
 def replay(root, file, program, report, artifacts, issue, max_elements):
     details = issue.detail
     fn, _ = program.functions[details["function"]]
@@ -123,26 +148,8 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
         issue.message += f" Native replay needs {size} elements. Raise --max-elements to run it."
         return
     first, outcome = publication(program, fn, details)
-    work = root / "client"
-    compiler = Path(report["argv"][0])
-    if (capture.digest(compiler.read_bytes()) != report["compiler"]["sha256"]
-            or any((work / name).read_bytes() != data for name, data in artifacts.items())):
-        raise ValueError("changed compiler or object before witness replay")
-    unit = report["unit"]
-    name = "vox_probe" if unit != "Vox_probe" else "vox_probe_other"
-    source = work / (name + ".ml")
-    source.write_text(probe(unit, fn, details, outcome))
-    exe = work / (name + ".exe")
-    runtime = parallel_runtime.LINK if "parallel" in report else []
-    command = [compiler, "-O3", *runtime, file.with_suffix(".cmx").name, source.name, "-o", exe.name]
-    try:
-        subprocess.run(command, cwd=work, check=True, capture_output=True, timeout=60, text=True)
-        observed = subprocess.run([exe], cwd=work, check=True, capture_output=True, timeout=30,
-                                  text=True).stdout.splitlines()
-    except subprocess.CalledProcessError as exc:
-        raise RuntimeError("native witness replay failed. " + (exc.stderr or str(exc))) from exc
-    except subprocess.TimeoutExpired as exc:
-        raise TimeoutError("native witness replay timed out") from exc
+    code = probe(report["unit"], fn, details, outcome)
+    observed = run_probe(root, file, report, artifacts, code)
     target = program.target
     expected = [f"{target['intBits']} {target['arrayLimit']}"]
     if details["fault"]["kind"] == "overflow":
@@ -160,10 +167,16 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
     issue.message += f" Native call produced {answer}."
 
 
-def static(program, budget, companion):
+def pending_proof(file, d):
+    name = d["name"]
+    return Issue(file, d["span"], "V303", "manual",
+                 f"Run vox prove {file} to check proof_{name} with AnTT.",
+                 function=name, goal="Code.Goal_" + name)
+
+
+def static(program, budget, names):
     # A supplied proof has to be checked by the kernels. Keep looking
     # for concrete problems in this and subsequent functions.
-    names = {fn for _, kind, fn, _ in user_program.requests(companion) if kind == "proof"}
     solver = machine.Solver(program, budget)
     pending = None
     for name, (d, _) in program.functions.items():
@@ -174,9 +187,7 @@ def static(program, budget, companion):
             if not manual or error.code != "V302":
                 raise
         if manual and pending is None:
-            pending = Issue(program.file, d["span"], "V303", "manual",
-                            f"Run vox prove {program.file} to check proof_{name} with AnTT.",
-                            function=name, goal="Code.Goal_" + name)
+            pending = pending_proof(program.file, d)
     return pending
 
 
@@ -209,6 +220,7 @@ def diagnose(file, *, text=None, signature=None, companion=None, run=False, limi
         overrides[file.with_suffix(".mli")] = signature.encode()
     if companion is not None:
         overrides[file.with_suffix(".antt")] = companion.encode()
+    names = user_program.manual(user_program.companion(file, overrides))
     warning = stale(plan, project, overrides)
     if warning and project.provider:
         for dep in (project.provider, project.provider.with_suffix(".mli")):
@@ -224,16 +236,19 @@ def diagnose(file, *, text=None, signature=None, companion=None, run=False, limi
             elif machine_types.uses(body):
                 program = machine.Module(file.name, report, body)
                 try:
-                    if companion is None:
-                        law = file.with_suffix(".antt")
-                        companion = law.read_text() if law.is_file() and not law.is_symlink() else ""
-                    error = static(program, budget, companion)
+                    error = static(program, budget, names)
                 except Issue as issue:
                     if run and issue.code == "V110":
                         replay(root, file, program, report, artifacts, issue, max_elements)
                     error = issue
             else:
-                lower.render(file.name, body, budget)
+                lower.render(file.name, body, budget, manual=names)
+                error = next((pending_proof(file.name, d) for d in derive.marked(body)
+                              if d["name"] in names), None)
+                if run:
+                    def execute(code):
+                        return run_probe(root, file, report, artifacts, code)
+                    error = data_example.search(file.name, report["unit"], body, execute) or error
     except Issue as issue:
         error = issue
     if disk and file.read_bytes() != overrides[file]:

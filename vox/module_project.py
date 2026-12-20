@@ -24,6 +24,7 @@ class Proof:
     targets: dict
     link: module_link.Link | None
     arithmetic: machine.Module | None = None
+    written: dict | None = None
 
     def audit(self, statements):
         if self.arithmetic:
@@ -44,6 +45,8 @@ class Proof:
             return dict(**common, format="vox-link-1", modules=capture.fingerprint(self.files),
                         client=self.link.client, provider=self.link.provider,
                         operations=self.link.arguments(), hypotheses=self.link.hypotheses())
+        if self.written:
+            common["written"] = self.written
         return dict(**common, format="vox-module-1", code=capture.digest(self.files["Code.antt"]))
 
 
@@ -92,13 +95,13 @@ class Project:
             caller["provider"] = provider
         return caller, build.artifacts
 
-    def translate(self, report, budget):
+    def translate(self, report, budget, *, manual=()):
         body = module_api.declarations(self.file.name, report)
         if not self.provider:
-            return lower.render(self.file.name, body, budget), None, None
+            return lower.render(self.file.name, body, budget, manual=manual), None, None
         provider = report["provider"]
         exports = module_api.declarations(self.provider.name, provider)
-        code = lower.render(self.provider.name, exports, budget)
+        code = lower.render(self.provider.name, exports, budget, symbolic=False)
         ops = module_api.operations(self.file.name, report, provider)
         link = module_link.Link(self.file.name, self.provider.name, ops)
         return lower.render(self.file.name, body, imports=ops), code, link
@@ -125,11 +128,14 @@ class Project:
                 if contents != self.sources(laws=False, overrides=overrides) or inputs != snapshot():
                     raise ValueError("changed model inputs")
 
-    def model(self, limit):
+    def model(self, limit, *, goals_only=False):
         with self.inspect() as (_, report, _):
-            return self.preview(report, limit)
+            manual = set()
+            if not goals_only and not self.provider:
+                manual = user_program.manual(user_program.companion(self.file))
+            return self.preview(report, limit, goals_only=goals_only, manual=manual)
 
-    def preview(self, report, limit):
+    def preview(self, report, limit, *, goals_only=False, manual=()):
         budget = derive.Budget(limit)
         body = module_api.declarations(self.file.name, report)
         law = self.file.with_suffix(".antt").name
@@ -137,8 +143,14 @@ class Project:
                       required=[name for name, _ in module_api.required(law, report)])
         if not self.provider and machine_types.uses(body):
             return dict(**record, **machine.Module(self.file.name, report, body).model())
-        code, provider, link = self.translate(report, budget)
         automatic = derive.targets(body)
+        if goals_only:
+            manual = set(automatic.values())
+        code, provider, link = self.translate(report, budget, manual=manual)
+        if not link:
+            record["goals"] = {d["name"]: lower.goal(d) for d in derive.marked(body)}
+            record["written"] = lower.written(body, manual)
+            automatic = {claim: fn for claim, fn in automatic.items() if fn not in manual}
         record.update(code=code.decode(), automatic=automatic)
         if link:
             # Charge linked finite obligations to the same budget, although
@@ -164,9 +176,12 @@ class Project:
                 return Proof(modules, targets, None, program)
             # Report an unsupported operation before asking the author
             # for a theorem about a program we cannot translate.
-            code = lower.render(self.file.name, body, budget)
-            targets = user_program.targets(law, text, report)
-            return Proof({"Code.antt": code, "Lib.antt": user_program.main_module(text)}, targets, None)
+            authored = user_program.manual((text or b"").decode())
+            code = lower.render(self.file.name, body, budget, manual=authored)
+            targets = user_program.targets(law, text, report, generated=derive.targets(body))
+            written = lower.written(body, authored)
+            return Proof({"Code.antt": code, "Lib.antt": user_program.main_module(text)},
+                         targets, None, written=written)
         code, provider, link = self.translate(report, budget)
         modules = link.render(report, report["provider"], files, budget)
         modules.update({"Client.antt": code, "Link/Provider/Code.antt": provider})
