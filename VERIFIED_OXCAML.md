@@ -44,6 +44,7 @@ remove a real assumption from the previous one.
 | [V15 · Properties over data](#v15--properties-over-data) | Can I complete the exact property Vox tried to prove for my own data? |
 | [V16 · Options in checked arithmetic](#v16--options-in-checked-arithmetic) | Can the same function be safe and precise about absence? |
 | [V17 · Named contracts](#v17--named-contracts) | Which inputs may I pass, and what answer do I get back? |
+| [V18 · Contracts across files](#v18--contracts-across-files) | Will a worker respect the rules of a library in another file? |
 
 All 40 checks through V7 passed with [Vox 0.3.0](https://github.com/querygraph/vox/releases/tag/v0.3.0)
 and [TypeSec 1.1.0](https://github.com/querygraph/typesec/releases/tag/v1.1.0).
@@ -1758,8 +1759,49 @@ public boundary.
   With explicit permission to run, repeat the call and evaluate
   an exported predicate with the same concrete arguments. Show
   the conditions in the proof and project reports.
-- [ ] **Teach and measure.** Compare two definitions with
+- [x] **Teach and measure.** Compare two definitions with
   different obligations on the same input. Prove one contract
   by hand and the others automatically. Test an installed client
   at multiple capacities on both hosts. Compare direct and
   checked native objects, proof costs and execution time.
+
+[Three installed modules](examples/contracts/) checked 26
+claims on each host. Eight counterexamples replayed in native
+code. For the input `[0, -1]` at position one, reading the first
+cell met the bounds obligation and broke the result predicate.
+All checked native objects matched direct compilation.
+[The two-host comparison](benchmarks/programs/CONTRACTS.md)
+covers 340 observations of proof cost and two native operations.
+
+## V18 · Contracts across files
+
+**Will a worker respect the rules of a library in another file?**
+Write a library with its own implementation, signature and
+hand proof. Use it from a sequential catalog and a parallel
+dispatch program. Check the concrete implementations together
+with the same `--using` and project commands as before.
+
+- [ ] **Bind the actual library.** Compare the compiler,
+  target, interface identity, function UID and full type
+  at each import. Accept consistent scalar instances of a
+  polymorphic read. Keep the provider's private names and
+  the client's local functions in different scopes.
+- [ ] **Check both sides.** Generate the two models and
+  check their claims, including each author's own `.antt`.
+  Require the provider's public conditions at every reached
+  call. Keep proofs in separate namespaces and demand the
+  correct goal in each one.
+- [ ] **Follow the failure.** Diagnose an unsatisfied domain
+  inside a sequential or parallel client. Reproduce the
+  caller's result and the library's predicate in the native
+  program. Reject the wrong guard even when both units
+  define a function of that name.
+- [ ] **Share a library.** Link both clients with one native
+  provider and one scheduler. Swap in a second implementation
+  without editing either client. Require fresh checks of both
+  pairs and demonstrate reuse after restoring the first.
+- [ ] **Teach and measure.** Build from scratch with the
+  installed command on both hosts. Compare direct and checked
+  objects, fresh and repeated proofs and one to eight domains.
+  Explain which part of the reasoning sees the implementation
+  and where the earlier parametric proof still applies.

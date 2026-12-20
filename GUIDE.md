@@ -3261,6 +3261,21 @@ cd -
 make vox-contracts JOBS=4
 ```
 
+### What if a read only takes a few instructions?
+
+[The measurements](benchmarks/programs/CONTRACTS.md) include
+both the work to prove the module and the work to run it.
+A fresh proof took a median 8.495 seconds on the Mac and 8.560
+in the Linux guest. With four workers a repeated build needed
+0.993 and 1.417 seconds respectively.
+
+For 262,144 positions the direct read and comparison took
+2.524 ms on the Mac and 2.221 ms in Linux. Calling `batch`
+with eight domains took 9.121 and 13.498 ms. Each element
+does very little. Forming the workers and publishing the
+ordered result took more time than parallel reads saved.
+The native objects matched direct compilation.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

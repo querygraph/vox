@@ -2,26 +2,46 @@
 
 ## Resume · 2026-12-20 · V17 · Contracts on ordinary functions
 
-V17 code integrated. Mac main17a, Linux linux17a and
-standalone sa17a passed. See checkpoint below for evidence.
-After pushing this commit run clients17c and linux17b from
-the same revision, then measure counts and selected separately
-on the Mac and Linux. Logs under _build/verified_oxcaml/dev-v8.
-Use only vox-ox9-0nxaq3pg and pinned Rattle 3237c149.
+V17 complete. Measured cbf13e95 separately on Mac and Linux.
+The V17 result commit adds the tables and starts V18. The
+public release and published book stay at 0.3.0. Render this
+clean revision. Check the source blocks and PDF examples.
+Then integrate V18 from p18. See the evidence below.
 
-The independent prototypes p18 through p24 have passing
-installed Mac clients and pilots. V24 tested a data program and
-arithmetic in a single file, including 9841 lists of states
-and 66305 positions. V25 in p25 tested an explicit pool
-parameter. tests25a (135), full25c (30 claims) and hand25a
-reused existing proofs. neg25b rejected incrementing twice
-with the original proof. After pilot25a switched two automatic
-goals to exact proof aliases. pilot25b passed both alternating
-pairs and installed25a passed native overflow, 16 errors and
-8 recoveries at capacities 1, 2, 4 and 8. No pilot timings
-to publish. The first 25a and 25b model errors were fixed by
-reading the sort/expression pair and resolving Aurox while
-typing the signature. No abandoned terminal tasks.
+The development lab is _build/verified_oxcaml/dev-v8. Only
+vox-ox9-0nxaq3pg and Rattle 3237c149 are in use. Each p18
+through p27 has an isolated working client, native comparison
+and pilot. The next replica of each proof must still pass in
+the actual checkout and Linux guest before closing that stage.
+V28 first28a passed signed choices of ~jobs and ~grain in p28.
+At 16:33 UTC tests28a (26971), installed28a (22417) and
+numbers28a (49774) started there. An unbound diagnostic,
+a failed assert or a stale capture must be fixed before moving
+any of those files. The source of each example is in its
+numbered scratch copy.
+
+## Checkpoint · 2026-12-20 · V17 · Measure named contracts
+
+Mac clients17c and Linux linux17b passed all the installed
+examples from cbf13e95. TypeSec passed on Mac. The guest
+checked 163 AnTT claims without axioms, three Lean facts and
+the vault. Both checked the named contracts in rate, index
+and counts, replayed eight faults including a bounded but
+wrong read and matched direct native compilation.
+
+timeMac17a and timeLinux17a ran one at a time. Cross-checked
+340 observations, common driver 3cbe07d60a, six report tests
+and 461 local links. See [the report](benchmarks/programs/CONTRACTS.md).
+A fresh proof took a median 8.495 seconds on the Mac and 8.560
+on Linux. Repeated builds with four jobs took 0.993 and 1.417
+seconds respectively. In all twelve rounds on both hosts,
+direct execution beat every multi-domain configuration of
+both workers. The parallel paths allocated about 8 MiB per
+batch against 2 MiB directly.
+
+Completed all 90 checks through V17. V18 takes the same
+contracts across files. Preserve the existing parametric
+protocol for clients that can work with an abstract operation.
 
 ## Checkpoint · 2026-12-20 · V17 · Named preconditions and results
 

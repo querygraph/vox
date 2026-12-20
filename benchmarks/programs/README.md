@@ -15,6 +15,10 @@ the timing, instruction and allocation columns.
 compares returning an optional answer with checking that answer
 for each input. Both workers run on the same array.
 
+[What does a caller pay for an array contract?](CONTRACTS.md)
+follows an indexed read from its signature through a parallel
+batch. Compare returning the readings with checking the answers.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

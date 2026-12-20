@@ -1,5 +1,14 @@
 # Measuring Vox
 
+## V17 · Named contracts
+
+[An indexed read with two predicates](benchmarks/programs/CONTRACTS.md)
+took a median 8.495 seconds to prove on Mac and 8.560 seconds
+on Linux. At eight domains a batch of reads took 9.121 and
+13.498 ms respectively. Direct loops took 2.524 and 2.221 ms.
+Every comparison against two or more domains favored the
+direct loop on this input. [Protocol and counters](benchmarks/programs/PROTOCOL.md).
+
 ## V16 · Options in checked arithmetic
 
 [Measure optional readings](benchmarks/programs/OPTIONS.md).

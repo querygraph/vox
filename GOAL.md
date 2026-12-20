@@ -7,13 +7,18 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
-**[V17, Named contracts](VERIFIED_OXCAML.md#v17--named-contracts) · in progress.**
-[Who has to check the input?](GUIDE.md#who-has-to-check-the-input)
-State the conditions on a call once. Vox checks a bounded
-increment, a polymorphic array read and the worker that uses
-a reading. Write one of the proofs in AnTT. Four checks have
-passed. Rerun the installed Guide examples and compare the
-two parallel operations on each host.
+**[V18, Contracts across files](VERIFIED_OXCAML.md#v18--contracts-across-files) · in progress.**
+Put the [operations behind an interface](VERIFIED_OXCAML.md#v18--contracts-across-files).
+Prove the obligations of a client and a parallel worker that
+import the same implementation.
+
+**[V17, Named contracts](VERIFIED_OXCAML.md#v17--named-contracts) · complete on main.**
+All 90 checks through V17 passed. [Who has to check the input?](GUIDE.md#who-has-to-check-the-input)
+Declare what callers must supply and what they get back.
+The installed clients checked 26 claims on each host and
+replayed eight failures, including a safe read of the wrong
+cell. [Compare proof cost and execution](benchmarks/programs/CONTRACTS.md).
+The release and published Guide remain 0.3.0.
 
 **[V16, Options in checked arithmetic](VERIFIED_OXCAML.md#v16--options-in-checked-arithmetic) · complete on main.**
 All 85 checks through V16 passed. [Find the right reading](GUIDE.md#which-reading-did-we-get)

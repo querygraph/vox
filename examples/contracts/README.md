@@ -49,3 +49,8 @@ From the repository root run `make vox-contracts JOBS=4`. The
 [installed test](check.py) also checks proof changes, compares
 native objects with a direct build and runs [a second client](tests/native.ml)
 with domain capacities 1, 2, 4 and 8.
+
+[Compare both workers](../../benchmarks/programs/CONTRACTS.md)
+on 262,144 inputs. One client compares the returned values with
+the original array. The other receives a Boolean at every
+position and checks that all are true.
