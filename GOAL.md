@@ -27,8 +27,11 @@ The public [vault integration](examples/typesec/vault) compares
 publishes a single immutable revision. Both kernels checked the
 [retained view proof](vox/proofs/Snapshot.antt). An optional
 [TypeSec store](examples/typesec/vault/ranked_store.ml) matched the
-reference on 1,033 edits and 2,056 rankings. Next run independent
-requests on one acquired view and measure the cost to writers.
+reference on 1,033 edits and 2,056 rankings. The [batch proof](vox/proofs/Batch.antt)
+now covers inline, fresh and pooled execution. The [client](examples/typesec/vault/batch_vault.ml)
+matched 1,019 individual replies and audit histories. Next bind the
+projection of each reader's time to the compiled policy. Measure the
+whole operation and its cost to writers before selecting a default.
 
 **[V7, A policy decision as data](VERIFIED_OXCAML.md#v7--a-policy-decision-as-data) · released.**
 AnTT now interprets the projections and patterns in `Recall.decide`.

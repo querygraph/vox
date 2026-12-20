@@ -29,6 +29,11 @@
  (libraries aurox))
 
 (test
+ (name batch_test)
+ (modules batch_test)
+ (libraries aurox))
+
+(test
  (name snapshot_test)
  (modules snapshot_test)
  (libraries aurox))

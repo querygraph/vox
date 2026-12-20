@@ -57,3 +57,27 @@ class Choices:
 
         for role in self.terms:
             yield self.fragment.lower() + "_" + role, line(role, fields), line(role, self.alternate(role))
+
+    def changes(self, root, unit, kind, report, edits, decode, diagnose, *, prefix=""):
+        """Retype one accepted alternative at a time against the native imports."""
+        from units import replace_once
+
+        if edits.keys() != self.expected.keys():
+            raise ValueError("incomplete controls for " + self.binding)
+        text = (root / unit.source).read_text()
+        for role, edit in edits.items():
+            source = replace_once(unit.source, text, *edit)
+            changed, = unit.retype(root, [kind], report, source)
+            issue = diagnose(changed)
+            if not issue or decode(changed) != self.alternate(role):
+                raise ValueError(f"unexpected {self.binding} change {role}")
+            yield prefix + role, issue.record()
+
+    def check_changes(self, source, tests, code, *, prefix=""):
+        for role, want in self.expected.items():
+            item = tests.get(prefix + role)
+            got = self.alternate(role)[role]
+            if (not isinstance(item, dict) or item.get("role") != role or item.get("code") != code
+                    or item.get("path") != str(source) or not item.get("span")
+                    or item.get("actual") != got or item.get("expected") != want):
+                raise ValueError(f"missing {self.binding} control for {role}")

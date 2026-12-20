@@ -1,0 +1,70 @@
+from std.List use map, take
+
+-- A request array is represented by an index function on its valid
+-- prefix. The program projects the index and limit at two typed sites.
+abbrev requestIndex : ℕ → ℕ
+requestIndex i = @BATCH_INDEX@
+
+abbrev requestLimit : ℕ → ℕ
+requestLimit k = @BATCH_LIMIT@
+
+batch_index : (i : ℕ) → requestIndex i ≡ i
+batch_index i = refl
+
+batch_limit : (k : ℕ) → requestLimit k ≡ k
+batch_limit k = refl
+
+batch_bounds : (i n : ℕ) → i < n → requestIndex i < n
+batch_bounds i n h = h
+
+mod _ {R A : Type 0} (s : Versions (List R))
+      (queries : ℕ → ℕ × (R → Option A)) where
+  -- The reference reads all rows from the acquired revision, in
+  -- request order, then takes each request's own prefix.
+  abbrev answerAt : ℕ → List A
+  answerAt i = take (queries i).0 (visible (map (queries i).1 (currentValue s)))
+
+  abbrev answersFrom : ℕ → ℕ → List (List A)
+  answersFrom i zero = []
+  answersFrom i (suc n) = answerAt i ∷ answersFrom (suc i) n
+
+  mod _ (ops : List (Ticket × List R)) where
+    abbrev runSearch : ℕ → List A
+    runSearch i =
+      let request = queries (requestIndex i) in
+      (firstWalk request.1 (requestLimit request.0) [] ((afterUpdates s ops).1 s.0)).0
+
+    batch_answer : (i : ℕ) → runSearch i ≡ answerAt i
+    batch_answer i = snapshot_select (queries i).1 s ops (queries i).0
+
+    mod _ {E : Type 0} where
+      abbrev runRequest : ℕ → Outcome (List A) E
+      runRequest i = value (runSearch i)
+
+      batch_order : (i n : ℕ) →
+        sequential runRequest i n ≡ value (answersFrom i n)
+      batch_order i zero = refl
+      batch_order i (suc n) =
+        ap (prepend (runSearch i)) (batch_order (suc i) n)
+        ∙ ap (λ hits. value (hits ∷ answersFrom (suc i) n)) (batch_answer i)
+
+      batch_inline : (n : ℕ) →
+        some (sequential runRequest zero n) ≡ some (value (answersFrom zero n))
+      batch_inline n = ap some (batch_order zero n)
+
+      mod _ (phases : ℕ → Phase) where
+        abbrev batchOutput : ℕ → Option (Outcome (List (List A)) E)
+        batchOutput n = publish (freeze (snapshot runRequest phases zero n))
+
+        batch_fresh : (n g p k : ℕ) → zero < g → zero < p → Joined n g p k phases →
+          batchOutput n ≡ some (value (answersFrom zero n))
+        batch_fresh n g p k pos workers finished =
+          init_ok runRequest phases {n = n} {g = g} {p = p} {k = k} pos workers finished
+          ∙ batch_inline n
+
+        batch_pooled : (n g extra k d : ℕ) → zero < g → Reports extra zero d →
+          ((i : ℕ) → i < n → Trace (chunks n g) (i / g) (suc extra) k (suc d) (phases i)) →
+          batchOutput n ≡ some (value (answersFrom zero n))
+        batch_pooled n g extra k d pos receipts traces =
+          (pooled_init runRequest phases n g extra k d pos receipts traces).2
+          ∙ batch_inline n

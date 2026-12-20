@@ -2,16 +2,38 @@
 
 ## Resume · 2026-12-19 · V8 · Verified first matches
 
-V8 has its first three acceptance steps. Checkout evidence c0dc6536
-passed 146 AnTT and three Lean comparisons. Package evidence feda8656
-passed all 93 library claims with AnTT alone. The logs in
-_build/verified_oxcaml/dev-v8 are check5.log, sa2.log and
-focus-snap.log. The focused snapshot replay passed 26 claims. The
-TypeSec 1.1.0 client uses an isolated prefix. The sole lab is
-vox-ox9-0nxaq3pg, without mounts. No check is running. Next pass
-one acquired view to independent searches through Parallel.init
-and compare them with full filtering on one, two, four and eight
-domains.
+Four V8 acceptance steps passed. Checkout evidence 92cae438 covers
+154 AnTT statements and three Lean comparisons. Package 2f0d61d2
+checked 101 claims without Lean. See check6.log, sa3.log,
+focus-batch.log, bclient4.log and bdocs.log in
+_build/verified_oxcaml/dev-v8. No check is running. The only lab is
+vox-ox9-0nxaq3pg. Next connect the compiled per-reader projection to
+the TypeSec decision and measure whole operations with writers.
+Use make vox-vault with the TypeSec 1.1.0 prefix recorded in
+_build/verified_oxcaml/v7-ts-stage. The vault remains opt-in.
+
+## Checkpoint · 2026-12-19 · V8 · A batch reads one ranking
+
+First.batch reads one view outside the Parallel.init callback.
+All 100 cases matched full filtering with domain caps 1, 2, 4 and
+8. The eight new claims cover the actual request index and limit,
+the ordered result and each execution mode. The two extracted
+edits fail at batch_index and batch_limit. Both are diagnosed by
+V108. All 146 earlier AnTT declarations remain unchanged and all
+30 negative programs failed at the expected claims. The focused
+check replayed 58 claims. The standalone package and three new code
+examples passed. Capture and offline verification now compare
+imported CMI bytes and compiler CRCs for every library client.
+
+The TypeSec 1.1.0 example pauses only authorized selectors and sends
+immutable facts to workers. It matched 1,019 individual replies and
+audit order. The tests cover wrong space, current policy denial,
+separate retention times, a single physical read, failure, a change
+during a query, an audit exception and reuse of the pool. The
+handler uses the native effect interface, with an explicit type
+for pending continuations. The public selector cannot carry a
+local handler token. The vault handler and fact preparation remain
+trusted. The default vault and releases are unchanged.
 
 ## Checkpoint · 2026-12-19 · V8 · One immutable revision
 

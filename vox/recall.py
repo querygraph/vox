@@ -6,16 +6,13 @@ import ranked
 import operands
 import tables
 from capture import digest
-from units import RANKED, RECALL, RECALL_TEST, TYPESEC, VERIFIED, replace_once
+from units import RANKED, RECALL, RECALL_TEST, TYPESEC, VERIFIED, check_import, replace_once
 
 
 def check_imports(app, policy, client, reader):
     for base, user in ((policy, client), (app["ordered"], client),
                        (client, reader), (app["first"], reader)):
-        name = base["unit"]
-        if (not base["imports"].get(name) or base["imports"][name] != user["imports"].get(name)
-                or base["interfaces"][name] != user["interfaces"].get(name)):
-            raise ValueError(f"inconsistent recall import for {name}")
+        check_import(base, user, "recall")
 
 
 def capture_recall(root, app):

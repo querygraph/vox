@@ -5,6 +5,7 @@ elaborate. The exact statements live in the referenced proof modules.
 """
 from dataclasses import dataclass
 import first
+import batch
 import ranked
 import snapshot
 import operands
@@ -154,13 +155,24 @@ ranked_read = combine("Ranked.search on a frozen, authorized ranking",
                           "query matching and record facts agree with this request, authority and time",
                           "only reveal projects a payload and it returns the approved value for that occurrence")))
 
+searches = combine("Aurox.First.batch on one acquired view",
+    combine("Scheduler and retained views", pool, publication),
+    Contract("Ordered requests",
+             ("batch_index", "batch_limit", "batch_bounds", "batch_answer", "batch_order",
+              "batch_inline", "batch_fresh", "batch_pooled"),
+             ("batchProbe",), ("Batch",),
+             ("immutable request array, each decision satisfies the First.select contract",
+              "request count fits an array, Iarray.length and Iarray.get have standard indexed semantics",
+              "Parallel.init has positive jobs and grain and any pool has one live coordinator")))
+
 library = combine("Aurox scheduler, histogram, ordered selection and first matches",
-                  combine("Eager library", histogram, ordered), publication)
+                  combine("Eager library", histogram, ordered), searches)
 applications = combine("Parallel, string reader, Aurox library and TypeSec recall",
                        combine("Native applications", reader, library), ranked_read)
 CONTRACTS = {"antt": arithmetic, "slots": slots, "init": init, "mailbox": mailbox,
              "pool": pool, "reader": reader, "histogram": histogram, "ordered": ordered,
-             "first": selection, "snapshot": publication, "ranked": ranked_read, "library": library, "recall": recall,
+             "first": selection, "snapshot": publication, "batch": searches, "ranked": ranked_read,
+             "library": library, "recall": recall,
              "applications": applications}
 
 
@@ -180,6 +192,8 @@ def negative_programs(contract, source, program):
         edits.append(("selection_code", "passHidden ∷ takeVisible", "takeVisible ∷ takeVisible"))
     if "First" in contract.fragments:
         edits.extend(first.RULE.negative_edits(program["first"]))
+    if "Batch" in contract.fragments:
+        edits.extend(batch.RULE.negative_edits(program["batch"]))
     if "Snapshot" in contract.fragments:
         edits.extend(snapshot.RULE.negative_edits(program["snapshot"]))
     if "Ranked" in contract.fragments:

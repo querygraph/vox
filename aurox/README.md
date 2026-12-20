@@ -114,6 +114,27 @@ A retained view keeps its data alive. Release old views when done.
 Run `vox explain Snapshot.publish` for the atomicity assumptions
 and `vox explain snapshot_select` for what the list reader observes.
 
+## Ask several questions of one list
+
+```ocaml
+let grouped () =
+  let store = Aurox.Snapshot.create [1; 4; 3; 4; 6] in
+  let view = Aurox.Snapshot.acquire store in
+  let even x = if x mod 2 = 0 then Some x else None in
+  let odd x = if x mod 2 = 1 then Some x else None in
+  Aurox.Parallel.with_pool (fun pool ->
+    Aurox.First.batch ~pool ~jobs:2 ~grain:1 view
+      [: (2, even); (1, odd); (0, even) :])
+```
+
+The answers are `[: [4; 4]; [1]; [] :]` even if the last search
+finishes first. Each pair carries its own nonnegative limit and a
+pure, total decision. Jobs and grain divide the requests among the
+workers. Grain counts requests. Omit `~pool` for a fresh run or
+set `~jobs:1` for inline execution. Keep authority, logging and
+access to mutable data on the caller. Run `vox explain First.batch`
+for the proof names.
+
 ## The histogram contract
 
 [Histogram.Make](histogram.ml) takes one argument satisfying

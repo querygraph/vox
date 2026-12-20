@@ -8,6 +8,7 @@ from capture import inputs, write_snapshot, build
 from diagnostics import Issue, START, typing
 import examples
 import first
+import batch
 import ranked
 import snapshot as publication
 import decision
@@ -75,7 +76,7 @@ def diagnose(source, *, text=None, example=None, run=False, overlays=None, buffe
         reports = workspace.retype(snapshot, unit, kinds, text)
         error = tables.counterexample(reports[0]) if unit == VERIFIED else None
         if unit == FIRST:
-            error = first.counterexample(reports[0])
+            error = first.counterexample(reports[0]) or batch.counterexample(reports[0])
         if unit == SNAPSHOT:
             error = publication.counterexample(reports[0])
         if unit == RANKED:

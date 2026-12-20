@@ -16,3 +16,14 @@ let select ~limit decide rows =
           | Some hit -> scan (left - 1) (hit :: rev) tail
   in
   scan limit [] rows
+
+(** [batch ~jobs ~grain view requests] searches one acquired list.
+    Each [(limit, decide)] is independent and obeys [select]'s contract.
+    Answers follow request order, even when later requests finish first.
+    Use positive [jobs] and [grain] and share only immutable data with
+    workers. A pool belongs to one coordinator, as in [Parallel.init]. *)
+let batch ?pool ~jobs ~grain view requests =
+  let rows = Snapshot.read view in
+  Parallel.init ?pool ~jobs ~grain (Iarray.length requests) (fun i ->
+    let limit, decide = Iarray.get requests i in
+    select ~limit decide rows)

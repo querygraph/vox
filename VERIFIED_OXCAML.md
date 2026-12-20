@@ -1063,7 +1063,7 @@ exception contract is needed.
   read and update takes effect. Prove that a reader holding a view
   cannot mix versions. Exercise stale writers, replacement, removal,
   ties, aborted updates and retained views.
-- [ ] **Run independent searches together.** Give a batch one
+- [x] **Run independent searches together.** Give a batch one
   revision and a result in request order on one domain, fresh workers
   and a reusable pool. Workers see only the facts needed for pure
   decisions. Keep authority, payload release and audit on the caller.
@@ -1158,3 +1158,42 @@ publishes an ID map and a time ranking in one value. Its tests cover
 replacement, removal, equal timestamps, a partially applied batch
 and a write between query and payload release. Map ordering, matching,
 the clock and the authorized use of the result stay outside the proof.
+
+### One view, several questions
+
+Consider the ranking 1, 4, 3, 4, 6. One caller wants the first two
+even entries. The other wants the first odd entry. Give the two
+requests the same view, even if a writer changes the ranking while
+the searches run. `First.batch` returns `[4; 4]` followed by `[1]`.
+The slower request can finish last without moving its answer.
+
+```ocaml
+let ask view =
+  let even x = if x mod 2 = 0 then Some x else None in
+  let odd x = if x mod 2 = 1 then Some x else None in
+  Aurox.First.batch ~jobs:2 ~grain:1 view [: (2, even); (1, odd) :]
+```
+
+The [batch proof](vox/proofs/Batch.antt) starts from the acquired
+revision. It relates each request to filtering that entire original
+list and then taking the requested prefix. The proof works for
+every intervening publication history. The scheduler's slot law
+places the answers in request order for inline execution, fresh
+domains and a reusable pool. All requests must meet the total
+decision contract. The grain counts queries.
+
+```sh
+vox explain First.batch
+vox explain batch_pooled
+make vox-batch JOBS=8
+```
+
+The [vault example](examples/typesec/vault/batch_vault.ml) groups
+requests for the same text or entity at one validity time. Each
+caller still needs a live capability and a current policy decision.
+A trusted coordinator supplies each clearance. TypeSec checks every
+candidate ID again before returning content. The tests compare the
+full replies with individual reads on a fixed ranking and check the
+order of audits. The change in observable behavior is intentional.
+All authorized members see one physical read or the same store error.
+Each member keeps its own retention time.

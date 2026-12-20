@@ -8,9 +8,9 @@ let level : M.Label.t -> Verified.level = function
   | Sensitive -> Sensitive
   | Secret -> Secret
 
-let project visibility record =
+let facts visibility record =
   let f = M.Visibility.facts visibility record in
-  Some Recall.{
+  Recall.{
     id = M.Record.id record;
     level = level (M.Record.label record);
     inside = f.inside;
@@ -19,6 +19,8 @@ let project visibility record =
     expired = f.expired;
     allowed = f.allowed;
   }
+
+let project visibility record = Some (facts visibility record)
 
 let select visibility records ~ceiling ~limit =
   Ranked.search ~limit ~ceiling:(level ceiling) ~project:(project visibility)

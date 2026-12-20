@@ -21,6 +21,7 @@ import operands
 import recall
 import ranked
 import snapshot
+import batch
 import tables
 from capture import OUT
 
@@ -116,6 +117,31 @@ class Evidence(unittest.TestCase):
         events.append(events[-1])
         with self.assertRaises(ValueError):
             first.decode(tree)
+
+    def test_batch(self):
+        batch.check_evidence(self.capture)
+        source = replay.render(self.program, "batch")
+        controls = dict(replay.negative_programs(replay.CONTRACTS["batch"], source, self.program))
+        for role in batch.EXPECTED:
+            changed = {**self.program, "batch": batch.RULE.alternate(role)}
+            self.assertEqual(replay.render(changed, "batch"), controls["batch_" + role])
+            changed["batch"][role] = 0
+            with self.assertRaisesRegex(ValueError, "unknown First.batch"):
+                replay.render(changed, "batch")
+        for name in self.capture["tests"]["batch"]:
+            broken = deepcopy(self.capture)
+            del broken["tests"]["batch"][name]
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "First.batch controls"):
+                batch.check_evidence(broken)
+        with self.assertRaisesRegex(ValueError, "First.batch probe"):
+            batch.check_evidence({**self.capture, "batchProbe": "ok"})
+        for field in ("imports", "interfaces"):
+            for base in ("parallel", "snapshot"):
+                app = deepcopy(self.capture["aurox"])
+                app["first"][field][app[base]["unit"]] = "old"
+                with self.subTest(field=field, base=base), self.assertRaisesRegex(ValueError, "Aurox import"):
+                    evidence.check_app_imports(app)
+        self.assertIn("batch_pooled", cli.explain("First.batch", "aurox", True)["claims"])
 
     def test_snapshot_protocol(self):
         snapshot.check_evidence(self.capture)

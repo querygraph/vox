@@ -4,7 +4,7 @@ import subprocess
 
 from choices import Choices
 from diagnostics import Issue
-from units import SNAPSHOT, VIEW_API, replace_once
+from units import SNAPSHOT, VIEW_API
 
 EXPECTED = {"expected": "callerView", "fresh": "newView"}
 RULE = Choices("Snapshot", "Snapshot.publish", ("compareAndSet", "expected", "fresh"),
@@ -73,13 +73,7 @@ def rejections(root, data):
         [tree / "vox/inspect.exe", "arguments", tree / VIEW_API.annotation]))
     for name, (before, after, reason) in INTERFACE.items():
         tests[name] = VIEW_API.reject(root, "snapshot-interface", argv, [(before, after)], reason)
-    source = (root / SNAPSHOT.source).read_text()
-    for role, edit in EDITS.items():
-        changed, = SNAPSHOT.retype(root, ["snapshot"], unit, replace_once(SNAPSHOT.source, source, *edit))
-        issue = counterexample(changed)
-        if not issue or decode(changed) != RULE.alternate(role):
-            raise ValueError("wrong Snapshot.publish change " + role)
-        tests[role] = issue.record()
+    tests.update(RULE.changes(root, SNAPSHOT, "snapshot", unit, EDITS, decode, counterexample))
     check_rejections(tests)
     return tests
 
@@ -90,12 +84,7 @@ def check_rejections(tests):
     for name, (_, _, reason) in (DENIED | INTERFACE).items():
         if not isinstance(tests[name], str) or reason not in tests[name]:
             raise ValueError("missing Snapshot control " + name)
-    for role in EXPECTED:
-        item = tests[role]
-        if (not isinstance(item, dict) or item.get("role") != role or item.get("code") != "V107"
-                or item.get("path") != str(SNAPSHOT.source) or not item.get("span")
-                or item.get("actual") != RULE.alternate(role)[role] or item.get("expected") != EXPECTED[role]):
-            raise ValueError("missing Snapshot counterexample " + role)
+    RULE.check_changes(SNAPSHOT.source, tests, "V107")
 
 
 def check_evidence(capture):

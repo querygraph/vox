@@ -13,6 +13,7 @@ import lsp
 import units
 import ranked
 import snapshot
+import batch
 import workspace
 
 
@@ -166,6 +167,17 @@ class Diagnostics(unittest.TestCase):
         for before, after, _ in ranked.DENIED.values():
             _, issue = editor.diagnose(source, text=original.replace(before, after))
             self.assertEqual(issue.code, "V201")
+
+    def test_batch_edits(self):
+        source = units.FIRST.source
+        for role, (before, after) in batch.EDITS.items():
+            _, issue = editor.diagnose(source, text=source.read_text().replace(before, after))
+            self.assertEqual((issue.code, issue.detail["role"]), ("V108", role))
+        for name, (before, after, reason) in batch.DENIED.items():
+            with self.subTest(name=name):
+                _, issue = editor.diagnose(source, text=source.read_text().replace(before, after))
+                self.assertEqual(issue.code, "V201")
+                self.assertIn(reason, issue.message)
 
     def test_snapshot_edits(self):
         source = units.SNAPSHOT.source

@@ -130,7 +130,7 @@ let inspect kind source file =
     | "scheduler" -> ["scheduler",Aurox.scheduler structure]
     | "histogram" -> Aurox.histogram structure
     | "snapshot" -> ["snapshot",Snapshot.inspect structure]
-    | "first" -> ["first",First.inspect structure]
+    | "first" -> First.inspect structure
     | "ordered" -> ["selection",Selection.inspect structure]
     | "decisions" -> ["tables",Finite.inspect structure]
     | "decision" -> ["decision",Finite.decision structure]

@@ -1,7 +1,7 @@
 """Track the exact payload action of each query and policy branch."""
 from choices import Choices
 from diagnostics import Issue
-from units import RANKED, replace_once
+from units import RANKED
 
 EXPECTED = {"miss": "skipPayload", "denied": "skipPayload", "granted": "readPayload"}
 ACTIONS = {name: name for name in set(EXPECTED.values())}
@@ -51,21 +51,8 @@ DENIED = {
 
 
 def changes(root, unit):
-    source = (root / RANKED.source).read_text()
-    for role, edit in EDITS.items():
-        text = replace_once(RANKED.source, source, *edit)
-        changed, = RANKED.retype(root, ["ranked"], unit, text)
-        issue = counterexample(changed)
-        if not issue or decode(changed) != RULE.alternate(role):
-            raise ValueError("wrong retyped action " + role)
-        yield "ranked_" + role, issue.record()
+    return RULE.changes(root, RANKED, "ranked", unit, EDITS, decode, counterexample, prefix="ranked_")
 
 
 def check_rejections(results):
-    for role, want in EXPECTED.items():
-        item = results.get("ranked_" + role)
-        got = RULE.alternate(role)[role]
-        if (not isinstance(item, dict) or item.get("role") != role or item.get("code") != "V106"
-                or item.get("path") != str(RANKED.source) or not item.get("span")
-                or item.get("actual") != got or item.get("expected") != want):
-            raise ValueError("missing Ranked.choose control for " + role)
+    RULE.check_changes(RANKED.source, results, "V106", prefix="ranked_")

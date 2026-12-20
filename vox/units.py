@@ -149,7 +149,7 @@ ORDERED = aurox("Ordered")
 FIRST = aurox("First")
 SNAPSHOT = aurox("Snapshot")
 VIEW_API = Unit(Path("aurox/snapshot.mli"), Path("aurox/.aurox.objs/byte/aurox__Snapshot"))
-APP_TESTS = {name: Path(f"aurox/{name}_test.exe") for name in ("parallel", "histogram", "ordered", "first", "snapshot")}
+APP_TESTS = {name: Path(f"aurox/{name}_test.exe") for name in ("parallel", "histogram", "ordered", "first", "snapshot", "batch")}
 SIGNATURE = Unit(Path("aurox/scheduler.mli"), Path("aurox/.aurox.objs/byte/aurox__Scheduler"))
 TYPESEC = Path("examples/typesec")
 RECALL_TEST = TYPESEC / "test_recall.exe"
@@ -187,6 +187,25 @@ def same_program(value):
     return value
 
 
+def check_import(base, user, context):
+    name = base["unit"]
+    for field in ("imports", "interfaces"):
+        value = base[field].get(name)
+        if not value or value != user[field].get(name):
+            raise ValueError(f"inconsistent {context} import for {name}")
+
+
+def check_app_imports(app):
+    for source, target in (("parallel", "scheduler"), ("scheduler", "client"),
+                           ("parallel", "ordered"), ("scheduler", "ordered"),
+                           ("parallel", "first"), ("snapshot", "first")):
+        base, user = app[source], app[target]
+        check_import(base, user, "Aurox")
+        for field in ("imports", "interfaces"):
+            if base[field]["Aurox"] != user[field].get("Aurox"):
+                raise ValueError("inconsistent Aurox wrapper in " + user["unit"])
+
+
 def capture_app(root, core):
     if (root / APP_PARALLEL.source).read_bytes() != (root / PARALLEL.source).read_bytes():
         raise ValueError("Aurox requires the same parallel implementation")
@@ -206,15 +225,10 @@ def capture_app(root, core):
     view_api, i = signature(VIEW_API, "snapshot-interface", snapshot)
     from first import counterexample
     from snapshot import counterexample as publication_error
-    issue = counterexample(first) or publication_error(snapshot)
+    from batch import counterexample as request_error
+    issue = counterexample(first) or request_error(first) or publication_error(snapshot)
     if issue:
         raise issue
-    for base, user in ((parallel, scheduler), (scheduler, client),
-                       (parallel, ordered), (scheduler, ordered)):
-        name = base["unit"]
-        if (not base["imports"].get(name) or base["imports"][name] != user["imports"].get(name)
-                or base["imports"]["Aurox"] != user["imports"]["Aurox"]):
-            raise ValueError(f"inconsistent imported interface for {name}")
     api, d = signature(API, "parallel-interface", parallel)
     interface, e = signature(SIGNATURE, "signature", scheduler)
     for key in ["definitions", "pool", "worker", "intBits", "arrayLimit"]:
@@ -223,5 +237,6 @@ def capture_app(root, core):
             raise ValueError(f"cannot reuse {key} on a different scheduler")
     app = dict(api=api, interface=interface, parallel=parallel, scheduler=scheduler,
                client=client, ordered=ordered, first=first, snapshot=snapshot, viewApi=view_api)
+    check_app_imports(app)
     return app, [*a, *b, *c, *d, *e, *f, *g, *h, *i, *APP_TESTS.values(),
                  Path("aurox/frequencies.exe"), Path("aurox/aurox.cmxa")]

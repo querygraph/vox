@@ -626,6 +626,26 @@ operations with publication visibility, fresh identities and normal
 garbage collector reachability. It proves neither scheduler fairness
 nor progress of any particular writer.
 
+### Independent searches on one view
+
+The typed [First reader](vox/first.ml) binds the exported `select`
+inside `batch`. It requires a single `Snapshot.read` outside
+`Parallel.init`, the full request length, exact pool and scheduling
+arguments, a lookup in the input array and selection on the shared
+rows. The request index and limit are operands in
+[Batch](vox/proofs/Batch.antt). Two accepted changes give V108 and
+fail different equations. Eight other edits change the supported
+shape. Both native units' interface CRCs and file digests must
+agree with the client's imports.
+
+`batch_answer` instantiates the held-view result at each request.
+`batch_order` is an induction over a contiguous range of requests.
+Its reference uses the original ranking, full filtering and each
+request's own limit. Inline execution uses this law directly.
+`batch_fresh` and `batch_pooled` compose it with the joined-worker
+and mailbox results. These claims require valid array bounds, a
+live coordinator and total decisions with no observable effects.
+
 ### TypeSec recall
 
 The [recall client](examples/typesec/recall.ml) instantiates the
@@ -732,6 +752,17 @@ only the changed paths and retries from the current view on conflict.
 The store shares TypeSec's matching predicate. Independent tests
 compare its order and updates to Store.in_memory, including the
 sequential default batch and a write during a vault read.
+
+[Batch_vault](examples/typesec/vault/batch_vault.ml) groups
+independent reads of the same content query. Each read enters the
+normal TypeSec policy engine. A native effect pauses its selector.
+The coordinator keeps the continuations, store records and authority.
+It prepares per-reader facts for rows subject to expiry. Workers
+return only IDs from metadata. The coordinator resumes the original
+vault reads in order, or discontinues pending reads on an exception.
+This adapter requires a fixed query, validity, target and purpose.
+It shares one store result, including an error. The selector wiring
+and time projection are separately tested at this boundary.
 
 ## Parallelism
 

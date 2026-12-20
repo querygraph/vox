@@ -244,6 +244,8 @@ def main():
             ordered_tests = mutations.ordered(root, data)
             import snapshot as publication
             snapshot_tests = publication.rejections(root, data["aurox"])
+            import batch
+            batch_tests = batch.rejections(root, data["aurox"]["first"])
             import first_checks
             first_tests = first_checks.rejections(root, data["aurox"]["first"])
         if args.recall:
@@ -283,6 +285,7 @@ def main():
             data["tests"]["ordered"] = ordered_tests
             data["tests"]["first"] = first_tests
             data["tests"]["snapshot"] = snapshot_tests
+            data["tests"]["batch"] = batch_tests
         if args.recall:
             data["tests"]["recall"] = recall_tests
         data["measurements"] = samples

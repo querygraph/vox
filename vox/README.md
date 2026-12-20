@@ -85,7 +85,7 @@ At the Vox repository root the same commands check the full project.
 The standalone driver checks the client's
 files against the included library contract. It currently recognizes
 this scheduling signature, both implementations, the histogram functor,
-eager selection and the first-match traversal. Adding
+eager selection, immutable publication and batches of first matches. Adding
 a new algorithm requires a translation and a reviewed proof.
 
 ## Commands
@@ -98,6 +98,7 @@ a new algorithm requires a translation and a reviewed proof.
 | `vox explain histogram_ok` | Show the exact reviewed kernel type |
 | `vox explain select` | Read the preconditions for stopping a list traversal early |
 | `vox diagnose aurox/first.ml --example first-miss` | Spend a place on a miss and find a lost hit |
+| `vox explain First.batch` | Check the revision, worker modes and request order |
 | `vox explain search_hidden` | Inspect the effect of inserting suppressed rows |
 | `vox explain selection_result` | Compare the list, direct slots and bounded ranges with the sequential result |
 | `vox explain range_hidden` | Check which changes to the TypeSec input preserve the visible prefix |
@@ -200,6 +201,7 @@ The last case returns an empty interval for the single remaining item.
 | V105 | The first-match code loses a hit, spends the wrong budget or reverses the result. Inspect the decision sequence and the limit. |
 | V106 | A ranked query reads a refused payload or drops an approved payload. Check the highlighted match arm. |
 | V107 | A stale update could win, or a successful update could retain the old token. Check the expected and replacement operands. |
+| V108 | A batch request uses the wrong index or limit. Check the input lookup and the call to `select`. |
 | V201, V202 | Unsupported construct or compiler error |
 | V301 | Contract, policy or evidence mismatch |
 | V302 | Unsolved obligation in a generated proof, with the prover's context |

@@ -71,6 +71,15 @@
                  "direct_collect", "direct_prefix", "direct_visits", "visit_bound", "visit_enough", "visit_minimal", "visit_short"]
     },
     {
+      "binding": "Aurox.First.batch",
+      "source": "first.ml",
+      "requires": ["one acquired immutable list", "each decision satisfies First.select", "a fixed array of requests with nonnegative limits", "positive jobs and grain", "exclusive coordinator for any pool"],
+      "effects": ["one shared view read", "independent searches", "no observable callback effects"],
+      "ensures": "Answer each request on the acquired revision, in request order, on one domain, fresh workers or a reusable pool.",
+      "claims": ["batch_index", "batch_limit", "batch_bounds", "batch_answer", "batch_order",
+                 "batch_inline", "batch_fresh", "batch_pooled"]
+    },
+    {
       "binding": "Aurox.Snapshot.create",
       "source": "snapshot.mli",
       "requires": ["the value and all reachable data remain immutable"],

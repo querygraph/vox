@@ -81,8 +81,8 @@ def main():
     print("Vox evidence", bundle.name, flush=True)
     with tempfile.TemporaryDirectory(prefix="vox-vault-") as tmp:
         work = Path(tmp).resolve()
-        sources = ("vault_adapter.ml", "fixture.ml", "ranked_store.ml",
-                   "test_store.ml", "test_vault.ml")
+        sources = ("vault_adapter.ml", "fixture.ml", "ranked_store.ml", "batch_vault.ml",
+                   "test_store.ml", "test_batch.ml", "test_vault.ml")
         binary = link(work, bundle, [HERE / name for name in sources], "test_vault")
         subprocess.run([binary], cwd=work, check=True, timeout=120)
 

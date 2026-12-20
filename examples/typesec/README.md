@@ -173,6 +173,42 @@ replacement under the same ID. The native tests check the ranking
 and integration. AnTT covers publication and selection under the
 [documented assumptions](../../aurox/snapshot.mli).
 
+### Different readers of the same search
+
+[Batch_vault](vault/batch_vault.ml) groups a fixed text or entity
+query for the same space, purpose, validity time and quarantine
+policy. Each request supplies its own capability, ceiling and
+limit. Only trusted code may choose the clearance. This is a
+native example with a single coordinator.
+
+1. The caller invokes `Vault.recall_at` separately for each request.
+   The vault checks the capability and policy each time. The first
+   authorized request obtains all matching rows. Later requests
+   share that result, even when it is a store error.
+2. The public selector pauses each authorized read with a local
+   OxCaml effect. The coordinator converts the records to immutable
+   facts. It keeps distinct facts for expiring records because
+   each vault call took its own retention time.
+3. `First.batch` searches those facts for IDs. Workers get neither
+   stored contents nor the capability, audit sink or continuation.
+4. The caller resumes the vault in order. It rechecks every occurrence
+   on the same snapshot and releases each successful reply with its
+   ordinary audit. A raised exception discontinues the remaining reads.
+
+Run `make vox-vault` to [compare 1,019 grouped results](vault/test_batch.ml)
+with individual reads. The tests include wrong-space and policy
+denials, a physical read failure, two readers straddling expiry,
+a concurrent replacement and an exception from the audit sink.
+An all-denied group must make zero store calls. The tests observe
+the coordinator's domain in the policy, store and audit callbacks.
+
+This example assumes one stable policy and trusted, immutable input
+for the group. Repeated live reads can observe different revisions
+or recover from a transient failure. Use individual reads when the
+caller needs that behavior. The proof covers the scheduler, policy
+decision and stable selection. The handler, storage, clocks and
+audit are tested integration code.
+
 ## Replay the proof
 
 With the [proof tools](../../GUIDE.md#replay-a-proof-from-source) available,

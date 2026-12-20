@@ -12,6 +12,8 @@ from contracts import CONTRACTS, negative_programs
 import policy
 import recall
 import first_checks
+import batch
+from units import check_app_imports
 import snapshot
 import replay
 
@@ -109,11 +111,13 @@ def inspect(root, jobs, profile):
     if not all(capture.get(k) for k in CONTRACTS[backends[-1]].requires):
         raise ValueError("missing applications")
     worker_budget(capture, jobs, profile)
-    tests = ["slots", "pool", "api", "histogram", "ordered", "first", "snapshot", "stale", "shadow"]
+    tests = ["slots", "pool", "api", "histogram", "ordered", "first", "snapshot", "batch", "stale", "shadow"]
     if profile == "vox":
         tests.extend(["reader", "recall"])
     if not all(capture["tests"].get(k) for k in tests):
         raise ValueError("missing inspector rejection tests")
+    check_app_imports(capture["aurox"])
+    batch.check_evidence(capture)
     first_checks.check_evidence(capture)
     snapshot.check_evidence(capture)
     if profile == "vox":

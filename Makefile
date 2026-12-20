@@ -484,8 +484,8 @@ vox-reader:
 	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --reader
 	python3 -B vox/replay.py reader -j $(JOBS)
 
-.PHONY: vox-histogram vox-ordered vox-snapshot
-vox-histogram vox-ordered vox-snapshot:
+.PHONY: vox-histogram vox-ordered vox-snapshot vox-batch
+vox-histogram vox-ordered vox-snapshot vox-batch:
 	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --library
 	python3 -B vox/replay.py $(@:vox-%=%) -j $(JOBS)
 

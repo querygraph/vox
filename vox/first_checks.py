@@ -4,7 +4,7 @@ import tempfile
 
 import examples
 import first
-from units import FIRST, replace_once
+from units import FIRST
 
 DENIED = {
     "negative_limit": ("limit < 0", "limit <= 0", "expected resolved Stdlib.<"),
@@ -36,13 +36,8 @@ def rejections(root, unit):
         results["stale"] = FIRST.inspect(root, "first", source=changed, error=STALE)
     renamed, = FIRST.retype(root, ["first"], unit, text.replace("pending", "remaining"))
     results["renamed"] = first.decode(renamed)
-    for role, edit in examples.FIRST_EDITS.items():
-        source = replace_once(FIRST.source, text, *edit)
-        changed, = FIRST.retype(root, ["first"], unit, source)
-        issue = first.counterexample(changed)
-        if first.decode(changed) != first.RULE.alternate(role) or not issue:
-            raise ValueError("unexpected traversal mutation " + role)
-        results[role] = issue.record()
+    results.update(first.RULE.changes(root, FIRST, "first", unit, examples.FIRST_EDITS,
+                                      first.decode, first.counterexample))
     check_rejections(results)
     return results
 
