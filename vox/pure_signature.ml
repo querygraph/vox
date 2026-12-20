@@ -38,5 +38,5 @@ let inspect source signature =
             let f,code = Data.declaration families d in
             code :: read (f :: families) rest
         | Tsig_value v -> value families v :: read families rest
-        | _ -> fail item.sig_loc "expected one variant or function per declaration" in
+        | _ -> fail item.sig_loc "expected one data type or function per declaration" in
   `List (read Data.builtins items)

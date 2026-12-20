@@ -11,7 +11,8 @@ def shape(d):
     # Until we translate that coercion, the proof must use the exact type.
     if d["kind"] == "function":
         return d["arity"], d["inputs"], d["output"]
-    return d["arity"], [(c["name"], c["fields"]) for c in d["constructors"]]
+    fields = [label["name"] for label in d.get("labels", ())]
+    return d["arity"], fields, [(c["name"], c["fields"]) for c in d["constructors"]]
 
 
 def declarations(file, report):

@@ -1,0 +1,21 @@
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌, refl, ap
+from Code use badge, Make_badge, owner, suspend, transfer, suspend_all, owners
+
+proof_closed : Code.Goal_closed
+proof_closed A [] = refl
+proof_closed A ((Make_badge _ _ _ _) ∷ xs) = proof_closed A xs
+
+law_suspend : {A : Type 0} → (b : badge A) →
+  owner (suspend b) ≡ owner b
+law_suspend (Make_badge _ _ _ _) = refl
+
+law_transfer : {A B : Type 0} → (b : badge A) (y : B) →
+  owner (transfer b y) ≡ y
+law_transfer (Make_badge _ _ _ _) _ = refl
+
+law_suspend_all : {A : Type 0} → (xs : List (badge A)) →
+  owners (suspend_all xs) ≡ owners xs
+law_suspend_all [] = refl
+law_suspend_all ((Make_badge x _ _ _) ∷ xs) =
+  ap (λ ys. x ∷ ys) (law_suspend_all xs)

@@ -7,6 +7,7 @@ the program and every identifier in it.
 from functools import cache
 from itertools import islice, product
 
+import data_records
 import derive
 from diagnostics import Issue
 
@@ -33,6 +34,7 @@ def expression(unit, name, fields):
 def calls(unit, declarations, limit=64):
     """Try smaller inputs first. Instantiate each free type variable at bool."""
     shapes = derive.families(declarations)
+    records = {d["name"]: d for d in declarations if "labels" in d}
 
     @cache
     def values(ty, depth):
@@ -48,7 +50,10 @@ def calls(unit, declarations, limit=64):
                 continue
             streams = [values(specialize(field, args), depth - 1) for field in fields]
             for group in islice(product(*streams), limit - len(out)):
-                out.append(expression(unit, tag, group))
+                if ty[0] == "data" and ty[1] in records:
+                    out.append(data_records.literal(unit, records[ty[1]], group))
+                else:
+                    out.append(expression(unit, tag, group))
             if len(out) == limit:
                 break
         return out

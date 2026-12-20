@@ -266,8 +266,8 @@ the same numbered type variables and resolved data paths as the
 implementation. [Match the full types](vox/module_api.py), rejecting
 specialization. A hidden helper becomes a private AnTT abbreviation.
 The proof can use the exported function by computation but cannot
-import its helper. The current fragment admits explicit variants
-and positional function signatures. It makes no representation
+import its helper. The current fragment admits explicit variants,
+immutable records and positional function signatures. It makes no representation
 independence claim.
 
 [Proof requests](vox/markers.ml) on a public `val` may name a
@@ -300,8 +300,9 @@ allocation nor branch cost.
 
 [Case generation](vox/derive.py) uses one outer constructor per
 input for a marked Boolean function. A tuple supplies one shape,
-an option two and a variant one per constructor. All fields stay
-arbitrary, including the tail of a list. A bare type parameter
+an option two and a variant one per constructor. A record
+can have several cases for its finite fields. Other fields
+stay arbitrary, including the tail of a list. A bare type parameter
 remains universally quantified. Preserve the implicit type
 arguments even when they cannot be inferred. Enumerate the
 Cartesian product of the shapes. Charge it before constructing
@@ -410,6 +411,55 @@ generated caller and its proof byte for byte, edit both units
 and check the reported failure locations. They also exercise two
 operations out of a larger signature with no handwritten law.
 The native driver that enumerates routes is outside the proof.
+
+### Immutable records
+
+The [data reader](vox/pure_types.ml) records the nominal type,
+parameter order and label UIDs for an immutable record. Resolve
+each label in the declaring family using the compiler's identity
+and position. Labels may share a spelling with labels of another
+record. The interface can have fresh identities. Match its
+declaration against the implementation by ordered names and
+field types.
+
+In the [data model](vox/data_records.py), each record type has
+one constructor. The [translation](vox/lower.py) uses the
+declaration order even when the literal in the source uses a
+different order. Omitted fields in a pattern become wildcards.
+A projection eliminates the constructor and returns one field.
+An update eliminates the source once and puts the supplied
+values and unchanged fields in a new constructor application.
+Type parameters may change when all the corresponding fields
+change. The native compiler checks that substitution.
+
+Count the combinations of direct Boolean and enumeration
+fields before forming any product. Leave all other fields
+arbitrary. Authors can [override a split](examples/records/)
+with a proof of the exact goal. For native counterexamples
+print the record type and qualified labels so a call can use
+the proper type even if a second declaration has the same
+labels. Mutation and arbitrary record equality are outside
+this fragment.
+
+### Claims by function
+
+`vox check FILE.ml` and `vox build FILE.ml` use the same
+[local proof store](vox/module_cache.py). Both return only
+after the proof and its inputs pass the same audit. The
+[file report](vox/file_check.py) groups the actual checked
+targets by unit and function. It uses the captured definitions
+for source order and visibility and the saved companion for
+the lines of authored proofs. It checks their identities
+against the evidence before displaying them. An unknown target
+or a changed capture fails the command.
+
+Private definitions and functions without their own claims
+remain visible. A helper can contribute to a proof about
+another function. A public law needs to mention its designated
+implementation in the checked conclusion, but its author can
+still choose a weak specification. Separate the scheduler
+statements from the application claims. Only the invocation
+without a path selects the repository or package suite.
 
 ### Signed arithmetic and immutable reads
 

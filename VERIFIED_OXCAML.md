@@ -1825,20 +1825,20 @@ role and validity flag while changing one field. Prove that
 a batch operation preserves the full list of owners, including
 duplicates and order.
 
-- [ ] **Read the declaration.** Capture field order, label UIDs,
+- [x] **Read the declaration.** Capture field order, label UIDs,
   type parameters and mutability from both native annotations.
   Check construction, projection, functional update and record
   patterns, including omitted fields. Reject mutable records.
-- [ ] **Generate the proof.** Translate each record to a nominal
+- [x] **Generate the proof.** Translate each record to a nominal
   type with one constructor. Split finite fields where useful,
   leaving opaque payloads arbitrary. Check the cost before
   forming the product. Keep the exact manual goal available.
   Show its author alongside every direct claim in `vox check FILE.ml`.
-- [ ] **Prove preservation.** Check a polymorphic field law,
+- [x] **Prove preservation.** Check a polymorphic field law,
   a type-changing update and a proof by induction over a list
   of badges. Make a missing badge fail the order law even if
   every badge in the result is blocked.
-- [ ] **Reproduce the defect.** Catch a same-typed field swap,
+- [x] **Reproduce the defect.** Catch a same-typed field swap,
   a no-op suspension and a reset of the wrong flag. Obtain
   native calls for each. Check the source, interface and
   proof evidence for changes.

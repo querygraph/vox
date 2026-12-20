@@ -70,11 +70,12 @@ def proofs(file, declarations, budget, *, split=None, manual=()):
         rows, count = [], 1
         for i, ty in enumerate(d["inputs"]):
             options = domains.get(ty[1]) if len(ty) == 2 and ty[0] == "data" else None
-            if not options and split:
-                options = split(i, ty)
-            if not options:
+            number = len(options) if options else 0
+            if not number and split:
+                number, options = split(i, ty)
+            if not number:
                 fail("automatic cases need bool or enumerations without fields, use an AnTT law here")
-            count *= len(options)
+            count *= number
             rows.append(options)
         if count > budget.remaining:
             noun = "case" if count == 1 else "cases"

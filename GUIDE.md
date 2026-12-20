@@ -55,6 +55,8 @@ and prove what happens when a worker finds no answer.
 between a function and its callers with a public contract.
 [Call a stock library](GUIDE.md#what-if-another-team-owns-the-library)
 from two files and check the pair each team will ship.
+[Catch a field swap](GUIDE.md#two-flags-with-the-same-type)
+and check what survives an update to an immutable record.
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -210,12 +212,14 @@ those terms with two kernels. You can inspect what they checked,
 then link the native object from that same compilation.
 
 **Does Lean run in the background?** No Lean process runs in this
-exercise, in the file commands `vox model`, `vox prove` and
-`vox build`, in `vox prove --recall` or in the native application. When
-you check the library in its own Aurox package, `vox check` also uses
-AnTT alone. In the full Vox repository, `vox check` additionally calls
-Lean and `leanchecker` on three scheduler facts. We’ll revisit that
-difference in the replay chapter.
+exercise. Checking a file with `vox check counter.ml`, inspecting
+its model, proving, building and verifying the saved result all
+work without Lean. So do `vox prove --recall` and the standalone
+Aurox package. Neither prover runs in your native application.
+
+In the full Vox repository, `vox check` **without a file** also
+calls Lean and `leanchecker` on three scheduler facts. We’ll revisit
+that distinction in the replay chapter.
 
 ### Configure AnTT once
 
@@ -300,14 +304,30 @@ Otherwise return the input. The second line is also a program.
 asks a much larger question. Can we prove that `forward i`
 returns true **for every machine integer**?
 
+Start with the short report. It lists each function and
+the claims that bear its name.
+
+```sh
+vox check counter.ml
+```
+
+Expect two claims. Vox checked the safety of `advance`
+and the truth of `forward`. No Lean process runs here.
+If you add a proof in `counter.antt`, the report points
+to the line where that proof begins. A helper with no
+direct claim can still participate in someone else's proof.
+
+Now inspect the generated AnTT and replay the proof in a
+separate directory.
+
 ```sh
 vox model counter.ml
 vox prove counter.ml --out counted
 vox verify --module counter.ml counted
 ```
 
-The first command lets you inspect the translation before any
-proof. The second compiles, proves and saves the result in a
+The first command prints the translation without asking for
+a proof. The second compiles, proves and saves the result in a
 new directory. The third checks the saved files against the
 sources offline. A fresh proof needs another output directory.
 
@@ -3568,6 +3588,280 @@ reserve stock at 262,144 positions. At eight domains it took
 each answer in order left too little useful work to divide
 between the domains. Both loops called the same stock library.
 Both ran without the prover.
+
+## Two flags with the same type
+
+A badge is current until the end of its term. A separate flag
+says someone has frozen it. Freezing a badge must not change
+the term's validity flag or change the owner. Suppose a developer
+mixes up `current` and `frozen`. Both fields are Booleans. What
+will catch the mistake?
+
+Start with [AnTT configured](GUIDE.md#configure-antt-once).
+
+```sh
+work=$(mktemp -d "${TMPDIR:-/tmp}/vox-records.XXXXXXXX")
+cd "$work"
+```
+
+### The record in OxCaml
+
+Put the following in `badge.ml`. The four fields in `issue`
+appear in a different order from the declaration. Read the
+field labels. The result should be the same.
+
+```ocaml
+type role = Visitor | Member | Operator
+
+type 'a badge = {
+  owner : 'a;
+  role : role;
+  current : bool;
+  frozen : bool;
+}
+
+let issue owner role current frozen = { frozen; current; owner; role }
+
+let correct owner role current frozen =
+  let b = issue owner role current frozen in
+  b.role = role && b.current = current && b.frozen = frozen
+
+let active { frozen; current; _ } = not frozen && current
+
+let admitted b = active b && not (b.role = Visitor)
+
+let suspend b = { b with frozen = true }
+
+let blocked b = not (admitted (suspend b))
+
+let unchanged b =
+  let after = suspend b in
+  after.current = b.current && after.role = b.role
+
+let owner b = b.owner
+
+let transfer b owner = { b with owner }
+
+let rec suspend_all = function
+  | [] -> []
+  | b :: rest -> suspend b :: suspend_all rest
+
+let rec owners = function
+  | [] -> []
+  | b :: rest -> owner b :: owners rest
+
+let rec denied = function
+  | [] -> true
+  | b :: rest -> not (admitted b) && denied rest
+
+let closed badges = denied (suspend_all badges)
+```
+
+The field holding the owner can contain any type. `active`
+opens just the two fields it uses. `suspend` builds a new
+record with one change. The caller can still read the
+original record. `transfer` can even change the type of owner,
+for example from a name to a numeric ID.
+
+Write `badge.mli`. Require three checks on individual badges,
+a fourth check on a whole list and separate laws about the
+values we must keep.
+
+```ocaml
+type role = Visitor | Member | Operator
+
+type 'a badge = {
+  owner : 'a;
+  role : role;
+  current : bool;
+  frozen : bool;
+}
+
+val issue : 'a -> role -> bool -> bool -> 'a badge
+val correct : 'a -> role -> bool -> bool -> bool [@@vox.check]
+val admitted : 'a badge -> bool
+val suspend : 'a badge -> 'a badge [@@vox.law]
+val blocked : 'a badge -> bool [@@vox.check]
+val unchanged : 'a badge -> bool [@@vox.check]
+val owner : 'a badge -> 'a
+val transfer : 'a badge -> 'b -> 'b badge [@@vox.law]
+val suspend_all : 'a badge list -> 'a badge list [@@vox.law]
+val owners : 'a badge list -> 'a list
+val closed : 'a badge list -> bool [@@vox.check]
+```
+
+### Follow a label through the compiler
+
+```sh
+vox model badge.ml
+vox model badge.ml --goal closed --cases 0
+```
+
+Look for `Make_badge`. The generated constructor takes fields
+in declaration order. A projection selects a particular field.
+An update opens the input record once and reconstructs it with
+the unchanged fields and the new values. In the JSON capture
+each declared label has its own compiler identity. A different
+record type can use the same spelling.
+
+An owner can take arbitrarily many values. The three roles
+and the two flags make twelve combinations. Vox tries each
+combination while leaving the owner arbitrary. AnTT checks
+the coverage. This gives twelve cases each for `correct`,
+`blocked` and `unchanged`. The list in `closed` has no fixed
+length. We’ll use induction.
+
+### Which values survived?
+
+Write `badge.antt`. The first proof has exactly the type Vox
+gave us. The other three statements are ours.
+
+```antt
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌, refl, ap
+from Code use badge, Make_badge, owner, suspend, transfer, suspend_all, owners
+
+proof_closed : Code.Goal_closed
+proof_closed A [] = refl
+proof_closed A ((Make_badge _ _ _ _) ∷ xs) = proof_closed A xs
+
+law_suspend : {A : Type 0} → (b : badge A) →
+  owner (suspend b) ≡ owner b
+law_suspend (Make_badge _ _ _ _) = refl
+
+law_transfer : {A B : Type 0} → (b : badge A) (y : B) →
+  owner (transfer b y) ≡ y
+law_transfer (Make_badge _ _ _ _) _ = refl
+
+law_suspend_all : {A : Type 0} → (xs : List (badge A)) →
+  owners (suspend_all xs) ≡ owners xs
+law_suspend_all [] = refl
+law_suspend_all ((Make_badge x _ _ _) ∷ xs) =
+  ap (λ ys. x ∷ ys) (law_suspend_all xs)
+```
+
+For the empty list, `closed` computes to true. For a head badge,
+`suspend` sets `frozen` to true. The first test in `active`
+therefore fails regardless of the other fields. What remains is
+the same question about the tail. Apply `proof_closed` to that
+shorter list.
+
+The next two laws open the record and check the owner by
+computation. The last law has more to say. The list of owners
+must remain equal as a list. In the inductive step `ap` puts
+the same owner back at the head on both sides.
+
+### Who proved what?
+
+```sh
+vox check badge.ml --cases 36
+```
+
+Here are four lines from that report.
+
+```text
+    12  correct  property by Vox
+    20  suspend  author's law law_suspend in badge.antt:9
+    28  owner  no direct claim
+    44  closed  exact goal proof_closed in badge.antt:5
+```
+
+Read the left column as line numbers in `badge.ml`. For a
+handwritten proof the last column takes you to its statement
+in `badge.antt`. In the full report, Vox proves three
+properties. One theorem in `badge.antt` completes the
+generated goal. The other three state their own laws.
+`owner` has no direct claim. Its code still matters to
+the law about suspension.
+
+A second check reuses the local proof after checking its
+inputs and evidence. To ask for an independent replay and
+keep its output in a new directory, use the following pair.
+
+```sh
+vox prove badge.ml --cases 36 --out checked
+vox verify --module badge.ml checked
+```
+
+Why exactly 36? Three checks each require twelve cases. Try
+changing the limit to 35 and the destination to `small`.
+Vox should report V402. This says the automatic proof exceeds
+the requested budget. The program can still be correct.
+
+### Make two errors
+
+Change the right side of `issue` to swap just the two flags.
+
+```ocaml
+{ frozen = current; current = frozen; owner; role }
+```
+
+```sh
+vox diagnose badge.ml --run
+```
+
+Look for a call to `Badge.correct` with different values for
+the two flags. The type checker allows this program. The
+property about construction is false. Restore `issue`.
+
+Now replace the entire `suspend_all` definition with this one.
+
+```ocaml
+let rec suspend_all (xs : 'a badge list) : 'a badge list =
+  match xs with
+  | [] -> []
+  | _ :: rest -> suspend_all rest
+```
+
+```sh
+vox prove badge.ml --out missing
+```
+
+The result is always empty. Every badge in the result is
+indeed blocked. The proof of `closed` still works. AnTT should
+reject `law_suspend_all`. We promised to keep the first owner,
+and there is no longer a first element to attach. Restore the
+original `badge.ml`.
+
+### Try two kinds of owners
+
+Write `main.ml`. Strings and integers work because the proof
+never inspects the contents of the owner field.
+
+```ocaml
+open Badge
+
+let () =
+  let alice = issue "Alice" Member true false in
+  let bob = issue "Bob" Visitor true false in
+  let before = [alice; bob; alice] in
+  let after = suspend_all before in
+  Printf.printf "before %b %b, after %b\n"
+    (admitted alice) (admitted bob) (List.exists admitted after);
+  Printf.printf "%s\n" (String.concat ", " (owners after));
+  Printf.printf "new owner %d\n" (owner (transfer alice 42))
+```
+
+```sh
+dir=$(vox build badge.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/badge.cmx" main.ml -o badges &&
+./badges
+```
+
+```text
+before true false, after false
+Alice, Bob, Alice
+new owner 42
+```
+
+The native client runs outside the proof. It illustrates the
+rules we chose for this example. The definitions do not model
+identity checks, time or a real access system.
+
+```sh
+cd -
+make vox-records JOBS=4
+```
 
 ## Ten squares
 

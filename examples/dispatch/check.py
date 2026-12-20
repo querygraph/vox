@@ -135,6 +135,13 @@ def link(project, build):
 def share(project, catalog, dispatch):
     compare(project, "dispatch", ("shelf", "catalog", "dispatch"))
     first = project.vox("build", "catalog.ml", *USING, "-j", project.jobs)
+    summary = project.vox("check", "catalog.ml", *USING, "-j", "1")
+    library, client = summary["files"]
+    hidden = next(fn for fn in library["functions"] if fn["name"] == "empty")
+    names = [fn["name"] for fn in client["functions"] if fn["claims"]]
+    if (not summary["reused"] or first["key"] != summary["key"] or hidden["public"]
+            or library["unit"] != "Shelf" or names != ["find", "available", "exact"]):
+        raise ValueError("file check mixed up the two units")
     if first["dependency"] != catalog["dependency"]:
         raise ValueError("missing library contract on a build")
     project.write("vox.project.json", source("vox.project.json"))

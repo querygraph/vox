@@ -92,14 +92,19 @@ def obtain(project, root, key, jobs):
     return audit(project, dest, key), fresh
 
 
-def build(file, provider, root, budget, jobs):
+def checked(file, provider, root, budget, jobs):
     if jobs < 1:
         raise ValueError("expected positive jobs")
     project = module_project.Project(file, provider)
     key = inputs(project, budget, jobs)
     root.mkdir(parents=True, exist_ok=True)
     result, fresh = obtain(project, root.resolve(), key, jobs)
-    report = dict(directory=result["directory"], key=capture.identity(key),
+    return result, fresh, capture.identity(key)
+
+
+def build(file, provider, root, budget, jobs):
+    result, fresh, key = checked(file, provider, root, budget, jobs)
+    report = dict(directory=result["directory"], key=key,
                   reused=not fresh, claims=result["claims"])
     for field in ("contracts", "dependency"):
         if field in result:

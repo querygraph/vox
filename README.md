@@ -68,6 +68,11 @@ newline appears once, `o` twice and `z` once.
 ## Verify a module of your own
 
 **On the development branch** you can check ordinary OxCaml files.
+With the switch and [AnTT configured](GUIDE.md#configure-antt-once),
+run `vox check examples/records/badge.ml`. The [file report](GUIDE.md#who-proved-what)
+lists the automatic properties, the exact goal completed in
+`badge.antt` and the author's independent laws.
+
 [Which files do I write?](ANTT.md#where-do-i-write-a-proof)
 Start with `.ml`. Add `.mli` for an interface and `.antt` for hand proofs.
 Mark Boolean properties with `[@@vox.check]` to ask for proofs by
@@ -109,6 +114,7 @@ vox prove examples/contracts/rate.ml
 vox model examples/contracts/index.ml --goal read
 vox prove examples/contracts/index.ml
 vox prove examples/contracts/counts.ml
+vox prove examples/records/badge.ml
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml
 vox prove examples/parallel/samples.ml
@@ -128,6 +134,10 @@ element type. Then [finish a proof](examples/data/pack.antt) for
 lists of any length. See why a second theorem belongs in the public
 [interface](examples/data/pack.mli) and how to find an actual
 failing input with `vox diagnose FILE.ml --run`.
+
+[Check an immutable record](GUIDE.md#two-flags-with-the-same-type).
+Suspend a [batch of badges](examples/records/) and prove
+that the owners stay in the same order, including duplicates.
 
 [Use another team's library](GUIDE.md#what-if-another-team-owns-the-library).
 Verify a catalog lookup, a stock update and a parallel batch

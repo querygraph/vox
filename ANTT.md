@@ -16,7 +16,9 @@ application requirement. Here `forward` says the next counter
 value is never smaller. Put `[@@vox.check]` on the property
 here or on its `val` in `counter.mli`.
 
-Run `vox prove counter.ml`. Vox can prove both claims automatically.
+Run `vox check counter.ml`. The file report shows what Vox
+proved for each function. Both claims here are automatic.
+Run `vox prove counter.ml` for a fresh proof and its full types.
 To take over the safety proof for `advance`, run
 `vox model counter.ml --goal advance`. Copy the template into
 `counter.antt` and complete the proof.
@@ -37,8 +39,9 @@ and still within the upper one. We use that fact twice, once
 for the addition and once for its result. At the limit the
 original bounds on `i` suffice.
 
-Rerun `vox prove counter.ml`. This checks the same obligation
-as before. To demand something stronger, add a separate
+Rerun `vox check counter.ml`. Find the line of `proof_advance`.
+This checks the same obligation as before. To demand something
+stronger, add a separate
 `law_advance`. [Try both proof styles](GUIDE.md#follow-a-cursor-to-the-boundary).
 
 Why keep the `.ml` extension? The [Rattle reference](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/REFERENCE.md#a-crate)
@@ -48,6 +51,13 @@ specifications and proofs. OxCaml already has attributes and
 signatures. They let the editor, compiler and native build keep
 using the original files. The companion is the part you own.
 Generated AnTT lives in the proof directory.
+
+A successful file check applies to the listed claims. A
+helper can be part of someone else's proof without a claim
+of its own. If a file has no generated obligation or named
+law, Vox asks for a property. For instance, it cannot tell
+whether a pure function on colors should swap red with green
+or keep both. Only its author can supply that intention.
 
 Vox uses AnTT to check properties of a model extracted from
 supported, typed OxCaml. We trust the extraction and native

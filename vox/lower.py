@@ -6,6 +6,7 @@ generated module is closed before the author's file imports it.
 import re
 from textwrap import indent
 
+import data_records
 import derive
 import machine_types
 from diagnostics import Issue
@@ -163,6 +164,20 @@ class Clause:
                 self.error(e, "unbound or polymorphic local variable")
             self.used.add(slot)
             return indexed("x", slot)
+        if op in ("record", "field"):
+            # Introduce a single case for a read or functional update.
+            # Its fresh binders are separate from source variables.
+            slots = [indexed("r", i) for i in range(e["width"])]
+            if op == "field":
+                answer = slots[e["index"]]
+            else:
+                fields = [slots[i] if item is None else self.expression(item, scope)
+                          for i, item in enumerate(e["args"])]
+                answer = constructor(e, fields)
+                if e["base"] is None:
+                    return answer
+            subject = self.expression(e["base"], scope)
+            return f"(elim {subject} [ {constructor(e, slots)} ↦ {answer} ])"
         if op == "let":
             value = self.expression(e["value"], scope)
             inner = scope.copy()
@@ -266,21 +281,27 @@ def proof(d, rows):
         yield f"{name} {' '.join(row)} = refl"
 
 
-def split(declarations):
-    """Expose one constructor, keeping all payloads and recursive tails arbitrary."""
+def split(declarations, domains):
+    """Expose an outer shape, keeping recursive tails and opaque fields arbitrary."""
     families = derive.families(declarations)
+    records = {d["name"]: d for d in declarations if "labels" in d}
 
     def cases(index, ty):
         def variables(n):
             return [indexed("v", index) + indexed("x", i) for i in range(n)]
 
         if ty[0] == "param":
-            return variables(1)
+            return 1, variables(1)
         if ty[0] == "tuple":
-            return [product(variables(len(ty) - 1))]
+            return 1, [product(variables(len(ty) - 1))]
+        if ty[0] == "data" and ty[1] in records:
+            record = records[ty[1]]
+            names = variables(len(record["labels"]))
+            return data_records.cases(record, ty[2:], names, domains, constructor)
         if ty[0] == "data" and ty[1] in families:
-            return [constructor({"name": tag}, variables(len(fields))) for tag, fields in families[ty[1]]]
-        return []
+            rows = [constructor({"name": tag}, variables(len(fields))) for tag, fields in families[ty[1]]]
+            return len(rows), rows
+        return 0, []
     return cases
 
 
@@ -300,6 +321,7 @@ def render(file, declarations, budget=4096, *, imports=(), manual=(), symbolic=T
         if machine_types.uses(d):
             error(d, "machine operations require safety obligations")
     seen = {prefix + d["name"] for d in derive.marked(declarations) for prefix in ("check_", "Goal_")}
+    data_records.validate(declarations, error)
     parts = []
     domains = derive.enumerations(declarations)
     compared = set()
@@ -329,7 +351,7 @@ def render(file, declarations, budget=4096, *, imports=(), manual=(), symbolic=T
         block = indent("\n\n".join(parts), "  ")
         parts = [*types, f"mod _ {params} where\n{block}"]
     else:
-        shapes = split(declarations) if symbolic else None
+        shapes = split(declarations, domains) if symbolic else None
         for d, rows in derive.proofs(file, declarations, budget, split=shapes, manual=manual):
             parts.append(goal(d)["goal"] if rows is None else "\n".join(proof(d, rows)))
     body = "\n\n".join(parts)

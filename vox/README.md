@@ -86,7 +86,15 @@ The standalone driver checks the client's
 files against the included library contract. It currently recognizes
 this scheduling signature, both implementations, the histogram functor,
 eager selection, immutable publication and batches of first matches.
-`vox prove FILE.ml` provides a separate route for new pure programs.
+With an ordinary program, pass the file to `vox check FILE.ml`.
+This runs only the module check with AnTT. It lists each
+function and any direct claims. A named companion proof points
+to the source line. `--json` includes its exact checked statement
+under `evidence.statements`. A successful check can reuse local
+evidence under `_build/vox`. The `vox build` command
+uses the same store. A file without any obligations needs
+a property or a law before it can pass. Use `vox prove FILE.ml` to request
+a fresh proof in a new directory.
 The name and implementation of the new function belong to its author.
 
 ## Commands
@@ -108,6 +116,8 @@ The name and implementation of the new function belong to its author.
 | `vox diagnose lib/parallel.ml` | Retype a source file and report the first failed obligation |
 | `vox lsp` | Serve editor diagnostics on standard input and output |
 | `vox model shapes.ml` | Inspect generated AnTT for a native module, without proving anything |
+| `vox check shapes.ml` | See which claims belong to each function |
+| `vox check catalog.ml --using shelf.ml` | Include both sides of a library boundary |
 | `vox prove shapes.ml --out checked` | Check marked properties and any laws in shapes.antt |
 | `vox build circuit.ml --using polarity.ml` | Print a checked object directory, validating a previous local build when possible |
 | `vox build .` | Check the modules in vox.project.json and return one native directory |
@@ -159,6 +169,9 @@ authored theorem named `law_f` for `f` with `[@@vox.law]`.
 The total case budget (`--cases N`) defaults to 4,096.
 For a standalone property over [algebraic data](../examples/data/),
 Vox tries each outer constructor while leaving fields arbitrary.
+In an [immutable record](../examples/records/) it also splits
+direct Boolean and enumeration fields. A change to the order
+of fields in a literal has no effect.
 The empty and nonempty cases cover a list of any length. If
 reflexivity cannot solve the inductive step, use `vox model
 FILE.ml --goal f`. That command also works with `--cases 0`.

@@ -37,6 +37,17 @@ let rec pattern ctx (p : pattern) =
       item "bind" ["slot",`Int index; "name",`String (Ident.name id)]
   | Tpat_tuple xs ->
       item "tuple" ["args",`List (List.map read (Protocol.unlabelled loc xs))]
+  | Tpat_record (fields,_,_) ->
+      let f = Data.record_family ctx.types.families loc p.pat_type in
+      let args = Array.make (List.length f.labels) None in
+      List.iter (fun (_,label,sub) ->
+        let i = Data.label f loc label in
+        if Option.is_some args.(i) then fail loc "repeated field in record pattern";
+        args.(i) <- Some (read sub)) fields;
+      let arg = function
+        | Some pat -> pat
+        | None -> `Assoc ["op",`String "any"; "span",span loc] in
+      item "construct" (("args",`List (List.map arg (Array.to_list args))) :: Data.shape f)
   | Tpat_construct (_,desc,_,args,None) ->
       let fields = List.map (fun (_,p) -> read p) args in
       item "construct" (Data.constructor ctx.types.families loc desc fields)
@@ -77,6 +88,29 @@ let rec expression ctx e =
       | Some i -> item "var" ["slot",`Int i]
       | None -> fail loc "unbound value %s" (Ident.name id)
       end
+  | Texp_record {fields;extended_expression;_} ->
+      let f = Data.record_family ctx.types.families loc e.exp_type in
+      if Array.length fields <> List.length f.labels then fail loc "wrong field count";
+      let base = match extended_expression with
+        | None -> `Null
+        | Some (b,_,_) ->
+            let source = Data.record_family ctx.types.families loc b.exp_type in
+            if not (Path.same source.path f.path) then fail loc "changed record type";
+            read b in
+      let field i (label,_,definition) =
+        if Data.label f loc label <> i then fail loc "unexpected field order";
+        match definition with
+        | Overridden (_,value) -> read value
+        | Kept (_,Types.Immutable,_) when Option.is_some extended_expression -> `Null
+        | _ -> fail loc "unsupported record field update" in
+      let args = Array.to_list (Array.mapi field fields) in
+      item "record" (["base",base; "args",`List args] @ Data.shape f)
+  | Texp_field {record;label;_} ->
+      let f = Data.record_family ctx.types.families loc record.exp_type in
+      let i = Data.label f loc label in
+      item "field" (["base",read record; "index",`Int i; "label",`String label.lbl_name;
+                     "uid",`String (Format.asprintf "%a" Shape.Uid.print label.lbl_uid)]
+                    @ Data.shape f)
   | Texp_construct (_,desc,_,args,_) ->
       let fields = List.map (fun (_,arg) -> read arg) args in
       item "construct" (Data.constructor ctx.types.families loc desc fields)
@@ -187,7 +221,7 @@ let inspect ?provider source structure =
         | Tstr_value (flag,[binding]) ->
             let fn,code = definition wraps provider families functions flag binding in
             code :: read families (fn :: functions) rest
-        | _ -> fail item.str_loc "expected one variant or function per declaration" in
+        | _ -> fail item.str_loc "expected one data type or function per declaration" in
   let declarations = read Data.builtins [] structure.str_items in
   Markers.check ~interface:false source (attributes @ !wraps);
   `List declarations

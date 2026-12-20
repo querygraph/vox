@@ -74,10 +74,17 @@ RESERVE = Program(Path("examples/dispatch"), ("shelf", "dispatch"),
                   "reserve.ml", [262144, 0], ("0",), RUNTIME)
 STOCK = replace(RESERVE, expected=[262144, 1], arguments_at_run=("1",))
 
+BADGES = Program(Path("examples/records"), ("badge",),
+                 ["Code.check_correct", "Code.check_blocked", "Code.check_unchanged",
+                  "proof_closed", "law_suspend", "law_transfer", "law_suspend_all"],
+                 "badges.ml", [1024, 256], ("all",))
+CLOSED = replace(BADGES, arguments_at_run=("closed",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
-          "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE}
+          "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
+          "badges": BADGES}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
              "bump": BUMP, "correct": CORRECT, "counts": COUNTS, "selected": SELECTED,
-             "reserve": RESERVE, "stock": STOCK}
+             "reserve": RESERVE, "stock": STOCK, "badges": BADGES, "closed": CLOSED}

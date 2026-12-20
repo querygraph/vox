@@ -9,14 +9,15 @@ type family = {
   name : string;
   arity : int;
   constructors : (string * int) list;
+  labels : (string * Shape.Uid.t) list;
 }
 
 let builtins = [
-  {path=Predef.path_bool; name="bool"; arity=0; constructors=["false",0; "true",0]};
-  {path=Predef.path_int; name="int"; arity=0; constructors=[]};
-  {path=Predef.path_iarray; name="iarray"; arity=1; constructors=[]};
-  {path=Predef.path_list; name="list"; arity=1; constructors=["[]",0; "::",2]};
-  {path=Predef.path_option; name="option"; arity=1; constructors=["None",0; "Some",1]};
+  {path=Predef.path_bool; name="bool"; arity=0; labels=[]; constructors=["false",0; "true",0]};
+  {path=Predef.path_int; name="int"; arity=0; labels=[]; constructors=[]};
+  {path=Predef.path_iarray; name="iarray"; arity=1; labels=[]; constructors=[]};
+  {path=Predef.path_list; name="list"; arity=1; labels=[]; constructors=["[]",0; "::",2]};
+  {path=Predef.path_option; name="option"; arity=1; labels=[]; constructors=["None",0; "Some",1]};
 ]
 
 let family families loc path =
@@ -75,25 +76,62 @@ let enumeration s loc ty =
       else fail loc "equality requires a variant without fields"
   | _ -> fail loc "equality requires bool or a closed enumeration"
 
+let record_name name = "Make_" ^ name
+
+let record_family families loc ty =
+  match Types.get_desc ty with
+  | Tconstr (path,_,_) ->
+      let f = family families loc path in
+      if f.labels = [] then fail loc "expected an immutable record";
+      f
+  | _ -> fail loc "expected a local record type"
+
+let label f loc (desc : Data_types.label_description) =
+  let name = desc.lbl_name in
+  let wrong () = fail loc "unexpected field %s in %s" name f.name in
+  if not (Path.same (Data_types.lbl_res_type_path desc) f.path)
+     || desc.lbl_mut <> Types.Immutable then wrong ();
+  match List.nth_opt f.labels desc.lbl_pos with
+  | Some (key,uid) when name = key && Shape.Uid.equal uid desc.lbl_uid ->
+      desc.lbl_pos
+  | _ -> wrong ()
+
+let shape f =
+  ["family",`String f.name; "name",`String (record_name f.name);
+   "width",`Int (List.length f.labels)]
+
 let declaration families d =
   let name = d.typ_name.txt in
-  let constructors = match d.typ_kind,d.typ_manifest,d.typ_private,d.typ_cstrs with
-    | Ttype_variant (_::_ as cs),None,Public,[] -> cs
-    | _ -> fail d.typ_loc "expected a public variant with ordinary constructors" in
   let fields c = match c.cd_args,c.cd_vars,c.cd_res with
     | Cstr_tuple fields,[],None -> fields
     | _ -> fail c.cd_loc "expected positional constructor fields without constraints" in
+  let constructors,labels = match d.typ_kind,d.typ_manifest,d.typ_private,d.typ_cstrs with
+    | Ttype_variant (_::_ as cs),None,Public,[] -> cs,[]
+    | Ttype_record (_::_ as ls),None,Public,[] -> [],ls
+    | _ -> fail d.typ_loc "expected a public variant or immutable record" in
   let f = {path=Pident d.typ_id; name; arity=List.length d.typ_params;
-           constructors=List.map (fun c -> c.cd_name.txt, List.length (fields c)) constructors} in
+           constructors=List.map (fun c -> c.cd_name.txt, List.length (fields c)) constructors;
+           labels=List.map (fun l -> l.ld_name.txt, l.ld_uid) labels} in
   let s = scope (f :: families) in
   List.iter (fun (p,_) ->
     match Types.get_desc p.ctyp_type with
     | Tvar _ -> ignore (signature s p.ctyp_loc p.ctyp_type)
     | _ -> fail p.ctyp_loc "expected an ordinary type parameter") d.typ_params;
   if arity s <> f.arity then fail d.typ_loc "expected distinct type parameters";
-  let member c =
+  let member name fields loc =
+    `Assoc ["name",`String name; "fields",`List fields; "span",span loc] in
+  let variant c =
     let field arg = read s arg.ca_loc arg.ca_type.ctyp_type in
-    `Assoc ["name",`String c.cd_name.txt; "fields",`List (List.map field (fields c));
-            "span",span c.cd_loc] in
-  f,`Assoc ["kind",`String "data"; "name",`String name; "arity",`Int f.arity;
-           "span",span d.typ_loc; "constructors",`List (List.map member constructors)]
+    member c.cd_name.txt (List.map field (fields c)) c.cd_loc in
+  let record l = match l.ld_mutable,l.ld_type.ctyp_desc with
+    | Types.Immutable,Ttyp_poly ([],ty) -> read s l.ld_loc ty.ctyp_type
+    | _ -> fail l.ld_loc "expected an immutable field without explicit polymorphism" in
+  let describe l =
+    `Assoc ["name",`String l.ld_name.txt; "span",span l.ld_loc;
+            "uid",`String (Format.asprintf "%a" Shape.Uid.print l.ld_uid)] in
+  let choices,metadata = match labels with
+    | [] -> List.map variant constructors,[]
+    | _ -> [member (record_name name) (List.map record labels) d.typ_loc],
+           ["labels",`List (List.map describe labels)] in
+  f,`Assoc (["kind",`String "data"; "name",`String name; "arity",`Int f.arity;
+             "span",span d.typ_loc; "constructors",`List choices] @ metadata)

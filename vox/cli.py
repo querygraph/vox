@@ -128,7 +128,26 @@ def conditions(result, prefix=""):
             print(prefix + line)
 
 
+def assumptions(result, file):
+    for step in result.get("wraps", []):
+        line, col = step["span"][0]
+        print(f"{file.name}:{line}:{col+1} uses explicit modular arithmetic.")
+    conditions(result)
+
+
 def execute(args, profile):
+    if args.command == "check" and args.project is not None:
+        import file_check
+        root = args.origin / "_build" / "vox"
+        result = file_check.check(args.project, args.using, root, args.cases, args.jobs)
+        if not args.json:
+            file_check.show(result)
+            checked = result["evidence"]
+            assumptions(checked, args.project)
+            for assumption in checked.get("parallel", {}).get("assumptions", []):
+                print("Assumes", assumption)
+            print("Proof directory", checked["directory"])
+        return 0, result
     if args.command == "verify" and args.project is not None:
         import project_build
         dest = args.origin / args.id if args.id else None
@@ -181,10 +200,7 @@ def execute(args, profile):
             count = len(result["claims"])
             noun = "claim" if count == 1 else "claims"
             print(f"AnTT kernels new and proved checked {count} {noun} without axioms.")
-            for step in result.get("wraps", []):
-                line, col = step["span"][0]
-                print(f"{args.project.name}:{line}:{col+1} uses explicit modular arithmetic.")
-            conditions(result)
+            assumptions(result, args.project)
             batch = result.get("parallel")
             if batch:
                 for fn, call in batch["calls"].items():
@@ -242,10 +258,12 @@ def main(here=None):
         p.add_argument("--json", action="store_true", help="emit machine-readable output")
         return p
 
-    prove = command("check", "Build, replay and publish a complete verification result.")
-    prove.add_argument("-j", "--jobs", type=int, default=8)
-    prove.add_argument("--dune", action="store_true", help=argparse.SUPPRESS)
-    prove.add_argument("--timeout", type=float, help="total check budget in seconds")
+    suite = command("check", "Check one OxCaml file or replay the whole verification suite.")
+    suite.add_argument("project", type=Path, nargs="?", metavar="FILE.ml",
+                       help="show claims by function, using the local build store")
+    suite.add_argument("--cases", type=int, help="case budget for FILE.ml (default 4096)")
+    suite.add_argument("--dune", action="store_true", help=argparse.SUPPRESS)
+    suite.add_argument("--timeout", type=float, help="total suite budget in seconds (without FILE.ml)")
     model = command("model", "Print AnTT for an OxCaml module and read its adjacent .mli if present.")
     model.add_argument("project", type=Path, metavar="FILE.ml")
     model.add_argument("--goal", metavar="FUNCTION",
@@ -258,7 +276,7 @@ def main(here=None):
     build.add_argument("project", type=Path, metavar="FILE.ml|DIR",
                        help="one module or a directory containing vox.project.json")
     build.add_argument("--out", type=Path, help="local build store (default _build/vox)")
-    for c in (project, build):
+    for c in (suite, project, build):
         c.add_argument("-j", "--jobs", type=int, default=8)
     for c in (model, project, build):
         c.add_argument("--cases", type=int, default=4096,
@@ -273,7 +291,7 @@ def main(here=None):
     show.add_argument("name", nargs="?", help="binding or theorem, for example count or histogram_ok")
     command("doctor", "Locate the pinned compilers and replay tools.")
     scan = command("diagnose", "Check a file or buffer and locate failed obligations.")
-    for c in (model, project, build, verify, scan):
+    for c in (model, project, build, verify, scan, suite):
         c.add_argument("--using", type=Path, metavar="PROVIDER.ml",
                        help="compile a provider with its .mli and check calls against it")
     scan.add_argument("file", nargs="?", help="project source path, default parallel.ml")
@@ -299,7 +317,15 @@ def main(here=None):
                 raise ValueError("provide the proof folder after --module FILE.ml")
             args.module = origin / args.module
             args.folder = origin / args.id
-        if args.command in ("model", "prove", "build"):
+        single = args.command == "check" and args.project is not None
+        if single:
+            if args.project.suffix != ".ml" or args.dune or args.timeout is not None:
+                raise ValueError("use check FILE.ml without --dune or --timeout")
+            if args.cases is None:
+                args.cases = 4096
+        elif args.command == "check" and (args.using is not None or args.cases is not None):
+            raise ValueError("--using and --cases require a caller FILE.ml")
+        if single or args.command in ("model", "prove", "build"):
             if args.cases < 0:
                 raise ValueError("expected a nonnegative case budget")
             # The launcher operates in the checkout or the unpacked tool
@@ -309,7 +335,7 @@ def main(here=None):
                 args.out = origin / args.out
         if args.command in ("check", "prove", "build", "model", "doctor", "diagnose", "lsp"):
             doctor.environment()
-        if args.command in ("prove", "build"):
+        if single or args.command in ("prove", "build"):
             os.environ["VOX_JOBS"] = str(args.jobs)
         if args.command == "lsp":
             import lsp
@@ -333,6 +359,8 @@ def main(here=None):
             code, category = "V501", "tool"
         status = 1 if category == "contract" else 2
         data = dict(error=str(exc), command=args.command, code=code, category=category)
+        if args.command == "check":
+            data["proof"] = False
         if not getattr(args, "json", False):
             print(code, "Vox", args.command, "failed.", exc, file=sys.stderr)
     if getattr(args, "json", False):

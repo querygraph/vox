@@ -8,9 +8,11 @@ plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
 **[V19, Immutable records](VERIFIED_OXCAML.md#v19--immutable-records) · in progress.**
-[Put two flags on a badge](VERIFIED_OXCAML.md#v19--immutable-records).
-Follow projections, updates and patterns by field identity.
-Show who proved each claim in a short report for the file.
+[Use immutable records](GUIDE.md#two-flags-with-the-same-type)
+and see [who proved what](GUIDE.md#who-proved-what) with
+`vox check badge.ml`. Four checks passed. Next, test the full
+installed set and measure proof cost and native batches on
+both hosts.
 
 **[V18, Contracts across files](VERIFIED_OXCAML.md#v18--contracts-across-files) · complete on main.**
 All 95 checks through V18 passed. [Follow a call through an interface](GUIDE.md#what-if-another-team-owns-the-library).

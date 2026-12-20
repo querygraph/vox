@@ -1,0 +1,79 @@
+"""Report source ownership only after replaying or auditing the actual claims."""
+from contextlib import redirect_stdout
+from io import StringIO
+import json
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+import unittest
+
+import capture
+import cli
+import file_check
+from test_programs import Capture
+
+
+class Report(Capture):
+    def example(self, folder, proof):
+        fn = "let plain x = x\nlet always x = plain x || not x [@@vox.check]\n"
+        native = dict(unit="Bits", declarations=self.inspect(fn))
+        (folder / "native.json").write_text(json.dumps(native))
+        (folder / "source").mkdir()
+        law = folder / "source/bits.antt"
+        law.write_bytes(proof)
+        return dict(directory=str(folder), capture=capture.identity(native),
+                    sources={"source/bits.antt": capture.digest(proof)},
+                    claims=["proof_always"], targets={"proof_always": "always"})
+
+    def test_authorship(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            result = self.example(folder, b"\nproof_always : Code.Goal_always\n")
+            files = file_check.files(Path("bits.ml"), None, result)
+            plain, prop = files[0]["functions"]
+            self.assertEqual(plain["claims"], [])
+            item, = prop["claims"]
+            self.assertEqual(item["origin"], "companion")
+            self.assertEqual(item["file"], "bits.antt")
+            self.assertEqual(item["span"][0][0], 2)
+            text = StringIO()
+            with redirect_stdout(text):
+                file_check.show(dict(evidence=result, files=files, reused=True))
+            self.assertIn("plain  no direct claim", text.getvalue())
+            self.assertIn("exact goal proof_always in bits.antt:2", text.getvalue())
+            self.assertIn("Reused local evidence", text.getvalue())
+            (folder / "source/bits.antt").write_bytes(b"")
+            with self.assertRaisesRegex(ValueError, "changed proof"):
+                file_check.files(Path("bits.ml"), None, result)
+
+    def test_unknown_or_changed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            result = self.example(folder, b"")
+            with self.assertRaisesRegex(ValueError, "missing source"):
+                file_check.files(Path("bits.ml"), None, result)
+            result["targets"]["proof_always"] = "plain"
+            with self.assertRaisesRegex(ValueError, "unrecognized proof"):
+                file_check.files(Path("bits.ml"), None, result)
+            (folder / "native.json").write_bytes(b"{}")
+            with self.assertRaisesRegex(ValueError, "changed native"):
+                file_check.files(Path("bits.ml"), None, result)
+
+    def test_offline_verify_without_a_file(self):
+        args = SimpleNamespace(command="verify", module=None, project=None, id="invalid")
+        with self.assertRaisesRegex(ValueError, "invalid evidence ID"):
+            cli.execute(args, "vox")
+
+    def test_subjects(self):
+        for key, target, role in [
+            ("Code.check_ok", "ok", "client"),
+            ("Provider.proof_ok", "ok", "provider"),
+            ("Link.Provider.law_ok", "Link.Provider.Code.ok", "provider"),
+            ("Proof.law_ok", "Client.ok", "client"),
+            ("Link.linked_ok", "Client.ok", "client"),
+        ]:
+            self.assertEqual(file_check.subject(key, target), (role, "ok"))
+
+
+if __name__ == "__main__":
+    unittest.main()

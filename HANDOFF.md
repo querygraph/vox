@@ -1,39 +1,59 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V18 · Contracts across files
+## Resume · 2026-12-20 · V19 · Immutable records
 
-All V18 checks passed. See IMPORTS.md under benchmarks/programs
-for the results at 575d71e7. timeMac18a and timeLinux18a
-both finished. No jobs or known failures remain at this
-checkpoint. Release and published Guide remain at 0.3.0.
-Render the clean development book with the First Pair builder,
-check the stock chapter and run the installed badge exercise
-on both hosts. V19 will bring the file report to main.
+V19 file reports and immutable records passed main19b on
+the Mac and linux19b in /home/vox/vox-v9.FlGlktLy. Both hosts
+checked the 163 AnTT application claims without axioms,
+the three Lean facts, offline verification and the vault.
+Mac sa19b passed for the 101-claim standalone library.
+Linux also ran the installed badge tests. The Mac installed
+them in installed19e before the isolated command fix.
+No open failures or active V19 jobs at this checkpoint.
+Next, run clients19c and linux19c. Verify the Linux archive
+against evidence from linux19b. When both are done measure
+the badge module with each host in turn. Public releases and
+the published Guide remain at 0.3.0.
 
-Logs and prototypes are in _build/verified_oxcaml/dev-v8.
-Look for <run>.log. Use only vox-ox9-0nxaq3pg and Rattle
-3237c149. The p19 through p29 labs passed their own cases,
-installed clients and pilots. Repeat on Mac and Linux as
-each stage reaches main.
+Logs and projects under _build/verified_oxcaml/dev-v8, named
+for each run. Use only vox-ox9-0nxaq3pg with Rattle 3237c149.
+The labs p19 through p30 passed their own cases, installed
+exercises and pilots. See V18 notes for the file report and
+the p30 fix to the replay of records. The preview through
+p30 includes all the V19 edits to ANTT.md and passed.
 
-The file command from cli-experiment/p30 is now in p19
-onward. first30a, modes30a, early19a and fileUnit19a passed.
-installed19d found proof=false missing from a malformed
-file check. Fixed in cli.py and the command and installed19e
-passed for both records and stock clients. liftReport26a
-also traced a generated worker proof to an element proof.
+p31 adds construction and functional update of records inside
+checked arithmetic. Both kernels checked 32 claims in full31a.
+flt31a replayed signed overflow and a wrong result in native
+code. law31a added a theorem about paused accounts, checked
+as claim 33. tests31a (173) and installed31a passed. The latter
+caught a shared defect through that theorem and checked 162
+quotas, 9 openings and 48 settings at four capacities. The
+combined book preview passed after starting at V19 on the
+current tree. pilot31a passed. The first p32
+scratch tests of record arrays passed. full32a checked 31
+claims. bad32a reproduced a field underflow in one bin and a
+false comparison of two bins in native code. tests32a (45792)
+is checking this extension.
 
-The new p30 checks scalar arithmetic with a shared immutable
-record. record30a passed 29 claims but failed native replay.
-The fix to the record printer passed bad30a and full30a.
-law30a passed a separate theorem for inactive bands. All
-166 isolated tests passed in tests30a. installed30a passed
-162 bands, 1458 scalar inputs and 810 batch settings at four
-capacities. pilot30a and the combined Guide preview passed.
-No other test or pilot is active for p19 through p30.
-p31 contains untested work for construction and functional
-update of a record in checked arithmetic. No jobs active
-there.
+## Checkpoint · 2026-12-20 · V19 · See the claims on an OxCaml file
+
+V18 at 059e66dc rendered locally. Verified all 77 examples
+in the EPUB and both HTML editions. Inspected pages 63–64
+of the PDF. V19 names each claim and its author in a file
+report and handles immutable records by field identity.
+The badge client checked 36 generated cases and four proofs
+in badge.antt. Changing a field and dropping an owner fail
+for different reasons. The native objects matched direct
+compilation. Twelve badges and 22,621 lists passed.
+
+In the first round main19a, linux19a and sa19a all proved
+their claims and then failed offline verification. A local
+name in the new check branch hid the module evidence. The
+new regression failed before the rename and passed after it.
+All three runs with suffix b passed, including the offline
+checks. The program commands use the two AnTT kernels. Only
+the full application suite still replays the three Lean facts.
 
 ## Checkpoint · 2026-12-20 · V18 · Measure the library and client
 
