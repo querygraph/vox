@@ -1,5 +1,15 @@
 # Measuring Vox
 
+## V21 · Pure callbacks
+
+[One pass over 262,144 optional readings](benchmarks/programs/FUSION.md)
+saved 6,250,496 bytes compared with two passes. Both versions
+used the same checked object. On the Mac at eight domains
+the elapsed time fell from a median 0.929 ms to 0.732 ms.
+In the busy Linux guest both versions ran faster directly
+than with eight domains in eleven of twelve rounds.
+[Protocol and counters](benchmarks/programs/PROTOCOL.md).
+
 ## V20 · Structural induction
 
 [Balanced albums and long spines](benchmarks/programs/INDUCTION.md)

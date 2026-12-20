@@ -34,3 +34,7 @@ The identity function and a one-element list suffice to
 demonstrate failure. [The installed test](check.py) also
 exchanges the first two results. Only the equality catches
 that mistake. From the checkout root, use `make vox-pipeline JOBS=4`.
+
+[Compare one pass with two](../../benchmarks/programs/FUSION.md)
+when processing 262,144 optional readings. Both versions
+use the same two total callbacks.

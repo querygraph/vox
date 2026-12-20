@@ -2,9 +2,40 @@
 
 ## Resume · 2026-12-20 · V21 · Pure callbacks
 
-Four checks passed. Run all installed examples and measure
-both native paths on both systems. No live jobs. Logs in
-_build/verified_oxcaml/dev-v8.
+V21 is complete. Next prepare the 0.4.0 candidate.
+
+The V21 code 8292bb42 passed all 14 installed exercises on
+both hosts. clients21c, linux21b and Mac TypeSec passed.
+Both systems included the shared literal 5 across the two
+modules and 29,524 short lists, both defaults and the list
+of length 1,024. See _build/verified_oxcaml/dev-v8.
+rc4draft is an isolated 0.4.0 rehearsal. rc4trial reproduced
+the Guide counter, a stuck button, V110 at zero, the repair
+and proof_advance from ANTT.md with Lean blocked. rc4trialb
+passed the stronger equality check in the revised exercise.
+Both covers show chiefscientist.org and all three originals
+match iCloud byte for byte.
+
+Publish 0.4.0 through V21 once the replays match. Build the Guide
+from the release revision, publish via First Pair, verify live
+and iCloud copies. Deliver the updated announcement as a textpack
+to the author's iCloud. Keep the post unpublished. The next
+development milestone is V22. Do not include any p22+ lab in 0.4.0.
+
+p36 is an experiment in reading alternatives and aliases.
+pattern36a confirmed shared compiler identities. demo36a got
+V302 on ready and sent. Generate cases for finite fields
+tested in the source and carry them into induction. demo36b
+then passed the two automatic properties and two authored laws
+for parcel.ml and verified offline. Tests and review remain.
+
+In the p35 lab tests35a passed 193 tests. pilot35a checked
+six targets with both drivers, including three sharing wire.antt.
+Same link bytes, statements and proof dependencies. Concurrent,
+single observations 65.422 s shared vs 91.854 separate on cold,
+40.834 vs 51.618 on edit. These are smoke tests. Match the full
+workbook in isolation before drawing conclusions. The combined
+p35 Guide and 1,139 internal links validate.
 
 Scratch projects under _build/verified_oxcaml/dev-v8 have
 exercises through p34. See the earlier checkpoints for p22
@@ -22,7 +53,22 @@ and compare sharing the reader during one invocation. Labs do
 not change public support until promoted and tested.
 
 Use the existing tools in vox-ox9-0nxaq3pg, Rattle 3237c149.
-Public package and First Pair stay at 0.3.0.
+The public package and Guide are at 0.3.0 until 0.4.0 ships.
+
+## Checkpoint · 2026-12-20 · V21 · One pass over the readings
+
+All 110 checks through V21 passed. The 14 example suites on
+macOS and Linux exercised the installed package, including a
+bad permutation and a captured constant shared by two modules.
+TypeSec passed on macOS. At 8292bb42 both hosts compared the
+checked program with direct compilation. They removed 6,250,496
+allocated bytes per batch by composing the maps. The Mac's
+single pass took a median 0.732 ms with eight domains. The
+Linux guest shared the CPUs with another workload. Save the
+[340 observations](benchmarks/programs/FUSION.md) with that
+limitation. See timeMac21a, timeLinux21a, get21 and tables21
+under _build/verified_oxcaml/dev-v8. The six reporting tests
+and docs/book/prepare.py passed.
 
 ## Checkpoint · 2026-12-20 · V21 · Callbacks and proof drafts
 

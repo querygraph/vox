@@ -31,6 +31,11 @@ of a suspended badge and the other asks who can still enter.
 keeps every tile in the same position but changes the
 depth from eight to 255. One induction covers both shapes.
 
+[Can a single pass replace two maps?](FUSION.md)
+compares a composed function with an intermediate list.
+Both programs receive the same callbacks, and a law
+relates the results at three arbitrary types.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

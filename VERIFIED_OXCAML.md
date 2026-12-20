@@ -48,6 +48,7 @@ remove a real assumption from the previous one.
 | [V19 · Immutable records](#v19--immutable-records) | Will the proof notice a swap of two fields of the same type? |
 | [V20 · Structural induction](#v20--structural-induction) | Can Vox prove something for every tree without an AnTT file? |
 | [V21 · Pure callbacks](#v21--pure-callbacks) | Can we replace two traversals by one for arbitrary functions? |
+| [V22 · Postconditions over data](#v22--postconditions-over-data) | Can my signature say what a data operation returns? |
 
 All 40 checks through V7 passed with [Vox 0.3.0](https://github.com/querygraph/vox/releases/tag/v0.3.0)
 and [TypeSec 1.1.0](https://github.com/querygraph/typesec/releases/tag/v1.1.0).
@@ -1928,7 +1929,49 @@ either version.
   and list on which the length property fails. Reject a change
   in order even when length holds. Reject a saved result with
   a missing caller assumption. Keep project reuse working.
-- [ ] **Teach and measure.** Test both paths on native clients
+- [x] **Teach and measure.** Test both paths on native clients
   with type-changing callbacks on macOS and Linux. Use one
   checked executable to compare two traversals with one.
   Measure proof time, pooled throughput and allocation.
+
+[The installed tests](examples/pipeline/) checked the
+callback assumptions on new and reused proofs. Duplicating
+a reading produced a compiled witness. A permutation kept
+the length property and failed the law for composition.
+Both systems compared 29,524 short lists and a list of
+length 1,024 with two defaults. The [album exercise](examples/album/)
+rejected three holes and then checked the completed draft
+at the exact generated type. A regression for [literals
+across files](ARCHITECTURE.md#shared-integer-literals)
+also passed. [Compare one pass with two](benchmarks/programs/FUSION.md)
+in 340 observations.
+
+## V22 · Postconditions over data
+
+**Can my signature say what a data operation returns?**
+Use an ordinary Boolean function to describe how inputs and
+a non-Boolean result are related. Derive and check a proof
+about the actual operation, including structural recursion.
+
+- [ ] **Resolve a named predicate.** Check `[@@vox.ensures f]`
+  in a pure implementation or signature. Share name and type
+  resolution with arithmetic contracts. Check all arguments,
+  the result argument and type variables. A public function's
+  predicate must be public. Reject forward references.
+- [ ] **Use the actual answer.** Apply the predicate to the
+  inputs and the compiled function's result in the generated
+  theorem. Prove a structural case for all input lists. Let
+  the author take the exact goal into AnTT or add a stronger
+  law. Verify public and hidden helpers.
+- [ ] **Explain a failure.** Point to the result condition.
+  With permission to run, test the same predicate on the native
+  output. Reject a different law even when the postcondition
+  still holds. Fail on an edited predicate identity.
+- [ ] **Keep every use checked.** Reuse a local result and
+  expose the named condition with the rest of the proof record.
+  Repeat the tests for machine checks, imports, callbacks,
+  ordinary data and a parallel client.
+- [ ] **Teach and measure.** Split a list of rows into columns
+  and reconstruct it. Verify both installed clients on Mac
+  and Linux. Compare proof and build costs, allocations and
+  native execution at multiple domain counts.

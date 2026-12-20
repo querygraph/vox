@@ -4339,6 +4339,23 @@ cd -
 make vox-pipeline JOBS=4
 ```
 
+### What did the second pass cost?
+
+[Run the two versions](benchmarks/programs/FUSION.md) on
+1,024 lists with 256 readings each. Turn a missing reading
+into −1. Then replace negative readings with zero and add
+one to the rest. Check the value at every position.
+
+On the Mac, eight domains took a median 0.929 ms for two
+passes and 0.732 ms for one. The single pass allocated
+6,250,496 fewer bytes per batch on both the Mac and its
+Linux guest. In the busy guest eight domains usually took
+longer than a direct call.
+
+The proof lets us choose either version for the same
+answer. It takes an experiment to tell which one is faster
+for a particular input and machine.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

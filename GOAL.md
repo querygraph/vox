@@ -7,11 +7,18 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
-**[V21, Pure callbacks](VERIFIED_OXCAML.md#v21--pure-callbacks) · in progress.**
-[Compose two callbacks](GUIDE.md#can-one-pass-replace-two) and
-[ask for a proof draft](GUIDE.md#ask-vox-for-the-individual-cases).
-The first four checks passed. Next test all installed examples
-and compare time and allocation for one pass and two on both hosts.
+**[V22, Postconditions over data](VERIFIED_OXCAML.md#v22--postconditions-over-data) · in progress.**
+[Specify the answer of a data operation](VERIFIED_OXCAML.md#v22--postconditions-over-data).
+Put the predicate in the signature and prove it by induction.
+Check whether splitting and rejoining a table restores its rows.
+
+**[V21, Pure callbacks](VERIFIED_OXCAML.md#v21--pure-callbacks) · complete on main.**
+All 110 checks through V21 passed. [Pass a function to a traversal](GUIDE.md#can-one-pass-replace-two).
+A single mapping gives the same list as two when the
+callbacks are pure, total and deterministic. Ask for
+[a draft with one hole per case](GUIDE.md#ask-vox-for-the-individual-cases)
+and take over the proof. [Compare time and allocation](benchmarks/programs/FUSION.md).
+The release and published Guide remain 0.3.0.
 
 **[V20, Structural induction](VERIFIED_OXCAML.md#v20--structural-induction) · complete on main.**
 All 105 checks through V20 passed. [Ask for an induction proof](GUIDE.md#can-vox-do-induction-for-me)
