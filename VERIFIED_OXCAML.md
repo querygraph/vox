@@ -1781,22 +1781,22 @@ hand proof. Use it from a sequential catalog and a parallel
 dispatch program. Check the concrete implementations together
 with the same `--using` and project commands as before.
 
-- [ ] **Bind the actual library.** Compare the compiler,
+- [x] **Bind the actual library.** Compare the compiler,
   target, interface identity, function UID and full type
   at each import. Accept consistent scalar instances of a
   polymorphic read. Keep the provider's private names and
   the client's local functions in different scopes.
-- [ ] **Check both sides.** Generate the two models and
+- [x] **Check both sides.** Generate the two models and
   check their claims, including each author's own `.antt`.
   Require the provider's public conditions at every reached
   call. Keep proofs in separate namespaces and demand the
   correct goal in each one.
-- [ ] **Follow the failure.** Diagnose an unsatisfied domain
+- [x] **Follow the failure.** Diagnose an unsatisfied domain
   inside a sequential or parallel client. Reproduce the
   caller's result and the library's predicate in the native
   program. Reject the wrong guard even when both units
   define a function of that name.
-- [ ] **Share a library.** Link both clients with one native
+- [x] **Share a library.** Link both clients with one native
   provider and one scheduler. Swap in a second implementation
   without editing either client. Require fresh checks of both
   pairs and demonstrate reuse after restoring the first.

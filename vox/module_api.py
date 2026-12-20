@@ -68,7 +68,7 @@ def imports(node):
             yield from imports(item)
 
 
-def operations(file, caller, provider):
+def operations(file, caller, provider, *, machine=False):
     """Resolve the caller's actual external paths against this one signature.
 
     The compiler assigned each value its UID in the provider's .cmti. The
@@ -87,8 +87,13 @@ def operations(file, caller, provider):
         if not spec or call["unit"] != unit or call["uid"] != spec["uid"]:
             raise Issue(file, call["span"], "V301", "contract",
                         f"no matching declaration for {unit}.{name} in the verified interface")
-        if (spec["arity"] or spec["inputs"] != [x["type"] for x in call["args"]]
-                or spec["output"] != call["type"]):
+        if machine:
+            from machine_types import instance
+            if instance(spec, [x["type"] for x in call["args"]], call["type"]) is None:
+                raise Issue(file, call["span"], "V201", "unsupported",
+                            f"expected a full, consistently typed call to {unit}.{name}")
+        elif (spec["arity"] or spec["inputs"] != [x["type"] for x in call["args"]]
+              or spec["output"] != call["type"]):
             raise Issue(file, call["span"], "V201", "unsupported",
                         f"expected a full call to a monomorphic {unit}.{name}")
         used.add(name)

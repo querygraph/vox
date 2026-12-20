@@ -170,7 +170,7 @@ failing call. It tries up to 64 calls per data property with up
 to three layers of constructors with fields and Booleans for
 free type parameters. A successful sample is inconclusive. This
 search never runs during proof checking or editor requests.
-Checks through `--using` still use the [linked proof rules](../examples/circuit/).
+For pure data, checks through `--using` use the [linked proof rules](../examples/circuit/).
 
 Paths are relative to the invoking directory. In `--json`
 output, a model includes `proof: false`. A successful module
@@ -187,8 +187,7 @@ arithmetic there. [Check a window and a parallel adjustment](../examples/arithme
 definitions, target and wrapping sites. `vox-machine-1` records
 the checked obligations. The case budget applies to the execution
 paths of the proof and to the number of times one bound can
-occur in a linear certificate. This fragment uses one compilation
-unit.
+occur in a linear certificate.
 
 [Name a contract](../examples/contracts/) on the same function
 or its public `val`. Add `[@@vox.requires valid]` if a caller has
@@ -235,9 +234,19 @@ read-only captures, failure sites and exact runtime link order.
 For native counterexamples, `--max-elements N` adjusts the default
 replay allocation budget of 1,048,576 total array elements.
 
-Use `--using provider.ml` on `model`, `prove`, `build` and `verify --module`
+Use `--using provider.ml` on `model`, `prove`, `build`, `diagnose` and `verify --module`
 to compile an implementation with an explicit `.mli` as a dependency.
-A [linked project](../examples/circuit/) produces a `vox-link-1`
+A [pair with arithmetic or array operations](../examples/dispatch/)
+checks the actual library and client together. The `vox-machine-link-1`
+result lists the imported signature operations, provider conditions
+and proof obligations of both units. A changed implementation
+requires a fresh proof. The library can use private helpers,
+a companion proof and polymorphic scalar operations. Keep any
+parallel entry point in the client. The command
+`vox diagnose client.ml --using provider.ml --run` can replay a
+failed call against the library that supplied its predicate.
+
+A [linked data project](../examples/circuit/) produces a `vox-link-1`
 result, including the operations and theorem arguments in order.
 The [two-unit example](../GUIDE.md#a-proof-that-survives-a-change-of-library)
 shows how to check it and link both objects.

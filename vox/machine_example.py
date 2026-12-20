@@ -85,13 +85,20 @@ class Evaluator:
         if op == "if":
             return read(1) if read(0) else read(2)
         name = e["name"]
-        if op == "call":
-            fn, _ = self.module.functions[name]
+        if op in ("call", "import"):
             args = [self.eval(a, env) for a in e["args"]]
-            if "requires" in fn and not self.condition(fn, "requires", args):
-                self.errors.append((e, dict(kind="precondition", function=e["name"],
-                                            predicate=fn["requires"]["name"], arguments=args)))
-            return self.call(fn, args)
+            owner = self
+            if op == "import":
+                owner = Evaluator(self.module.provider)
+                owner.check, owner.errors = self.check, self.errors
+            fn, _ = owner.module.functions[name]
+            if "requires" in fn and not owner.condition(fn, "requires", args):
+                fault = dict(kind="precondition", function=name,
+                             predicate=fn["requires"]["name"], arguments=args)
+                if op == "import":
+                    fault["unit"] = e["unit"]
+                self.errors.append((e, fault))
+            return owner.call(fn, args)
         x = read(0)
         if name == "not":
             return not x
@@ -192,9 +199,10 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason):
             fault["position"] = position
         if "predicate" in fault:
             args = ", ".join(show(x, module.target) for x in fault["arguments"])
-            test = f"{fault['predicate']}({args})"
+            prefix = fault["unit"] + "." if "unit" in fault else ""
+            test = f"{prefix}{fault['predicate']}({args})"
             if fault["kind"] == "precondition":
-                problem = f"the call to {fault['function']} requires {test}"
+                problem = f"the call to {prefix}{fault['function']} requires {test}"
             else:
                 problem = f"the result violates {test}"
         elif fault["kind"] == "raised":

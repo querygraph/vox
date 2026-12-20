@@ -318,7 +318,7 @@ exact type in the checked object. Even an extra premise of the
 same type invalidates the result. Keep the generated declaration
 in `written` in the result. A template can be requested before
 case generation, even when there is no budget. [Run both forms](examples/data/).
-For a linked proof the client and provider still use finite
+For a linked data proof the client and provider still use finite
 automatic inputs and abstract authored laws.
 
 [Native sampling](vox/data_example.py) uses the same constructor
@@ -375,8 +375,8 @@ After compiling it, check the retained bytes of every dependency.
 the requested persistent path. [Resolve its UID](vox/module_api.py)
 against the public value declaration from the typed signature.
 Compare the imported CRC and interface bytes to the verified CMI.
-Check arity, argument and result types. For now, imported functions
-must be monomorphic, with types that both compilation units already
+Check arity, argument and result types. In the parametric data
+protocol imported functions must be monomorphic, with types both units already
 understand. Select used operations in signature order. Local variant
 declarations stay independent of them.
 
@@ -608,6 +608,57 @@ of the two indices. Keep the first feasible constraint and
 solve again. Each retry rules out that collision permanently.
 This greedy choice may miss a witness. No result from the
 search can discharge an obligation.
+
+### Machine calls across files
+
+A [pair of machine modules](vox/machine_link.py) uses the
+same compile order and interface checks as the data protocol.
+Also require equal native integer widths and array limits on
+the client, the provider and their signatures. Check a uniform
+scalar substitution for every type parameter in each actual
+call, including its result. A polymorphic provider can serve
+a generic caller and a concrete integer worker. Keep the
+parallel entry point in the client.
+
+Bind each call and any guard to the earlier definition in
+the correct scope. The [IR](vox/machine_ir.py) keeps both
+resolved definitions, including the bodies that resolve the
+provider's private names. Proof search enters those definitions
+with the caller's symbolic arguments. A local definition
+with the same spelling cannot change the selected predicate.
+
+The AnTT proof of a pair contains two branches.
+
+| AnTT module | Owner |
+| --- | --- |
+| `Provider.Code` | Generated library, with its own support modules and obligations |
+| `Provider` | Handwritten library companion |
+| `Code` | Generated client and any scheduler proof |
+| Root | Handwritten client companion |
+
+The client can unfold an operation of `Provider.Code`. It
+still has to meet the precondition. A worker uses a definition
+that carries its deterministic value. The exposed sequential
+operation is its first projection. Relocate references in
+generated support sources only. Neither author's text changes.
+Check the exact qualified statement of every obligation and
+the exact goal of each supplied proof in its own namespace.
+Both units consume a common proof budget. Include the used
+signature UIDs, provider conditions and wrapping sites in
+`dependency` in a `vox-machine-link-1` report.
+
+This result is specific to the recorded implementation. It
+does not establish a theorem for every implementation that
+satisfies the signature. That use case still has the separate
+[parametric proof](#checked-calls-between-units). Both protocols
+can use the same project store. The [stock example](examples/dispatch/)
+runs two clients with each of two providers.
+
+On a failed import, the counterexample interpreter evaluates
+the arguments in the client and the guard and body in the
+provider. Native replay links the exact provider before the
+client and calls the exported predicate in the qualified
+module. The editor performs no native replay.
 
 ### Arithmetic on two operands
 

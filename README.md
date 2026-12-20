@@ -109,6 +109,8 @@ vox prove examples/contracts/rate.ml
 vox model examples/contracts/index.ml --goal read
 vox prove examples/contracts/index.ml
 vox prove examples/contracts/counts.ml
+vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
+vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml
 vox prove examples/parallel/samples.ml
 vox prove examples/parallel/pair.ml
 vox prove examples/arithmetic/window.ml
@@ -126,6 +128,11 @@ element type. Then [finish a proof](examples/data/pack.antt) for
 lists of any length. See why a second theorem belongs in the public
 [interface](examples/data/pack.mli) and how to find an actual
 failing input with `vox diagnose FILE.ml --run`.
+
+[Use another team's library](GUIDE.md#what-if-another-team-owns-the-library).
+Verify a catalog lookup, a stock update and a parallel batch
+against [one library](examples/dispatch/). Repeat the checks
+after changing just the library.
 
 [Who has to check the input?](GUIDE.md#who-has-to-check-the-input)
 Name the precondition and result test in [ordinary OxCaml](examples/contracts/rate.ml)

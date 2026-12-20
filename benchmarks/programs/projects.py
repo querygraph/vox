@@ -66,9 +66,18 @@ COUNTS = Program(Path("examples/contracts"), ("counts",),
                  "counters.ml", [262144, 0], ("0",), RUNTIME)
 SELECTED = replace(COUNTS, expected=[262144, 1], arguments_at_run=("1",))
 
+SHELF = ["Provider." + n for n in ("Code.safe_within", "Code.safe_empty", "Code.safe_ready",
+                                  "Code.safe_shipped", "Code.contract_ship", "proof_take")]
+RESERVE = Program(Path("examples/dispatch"), ("shelf", "dispatch"),
+                  [*SHELF, "Code.safe_reserve", "Code.safe_batch", "Code.check_correct", "Code.safe_require",
+                   *SCHEDULER],
+                  "reserve.ml", [262144, 0], ("0",), RUNTIME)
+STOCK = replace(RESERVE, expected=[262144, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
-          "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS}
+          "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
-             "bump": BUMP, "correct": CORRECT, "counts": COUNTS, "selected": SELECTED}
+             "bump": BUMP, "correct": CORRECT, "counts": COUNTS, "selected": SELECTED,
+             "reserve": RESERVE, "stock": STOCK}

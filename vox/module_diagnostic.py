@@ -10,6 +10,7 @@ import derive
 from diagnostics import Issue, START
 import lower
 import machine
+import machine_link
 import machine_types
 from machine_example import publication
 import module_api
@@ -112,7 +113,8 @@ def probe(unit, function, details, outcome, predicate=None):
             return literal(v)
 
         values = " ".join(argument(v) for v in fault["arguments"])
-        lines.append(f'  Printf.printf "%b\\n" ({unit}.{predicate} {values});')
+        owner = fault.get("unit", unit)
+        lines.append(f'  Printf.printf "%b\\n" ({owner}.{predicate} {values});')
     if fault["kind"] == "overflow":
         # The optimizer can remove discarded arithmetic. Replay the
         # operands separately too, without instrumenting the function.
@@ -137,19 +139,22 @@ def probe(unit, function, details, outcome, predicate=None):
     return "\n".join(lines) + "\n"
 
 
-def run_probe(root, file, report, artifacts, code):
+def run_probe(root, file, report, artifacts, code, provider=None):
     work = root / "client"
     compiler = Path(report["argv"][0])
     if (capture.digest(compiler.read_bytes()) != report["compiler"]["sha256"]
             or any((work / name).read_bytes() != data for name, data in artifacts.items())):
         raise ValueError("changed compiler or object before witness replay")
-    unit = report["unit"]
-    name = "vox_probe" if unit != "Vox_probe" else "vox_probe_other"
+    name = "vox_probe"
+    units = {Path(f).stem.casefold() for f in artifacts}
+    while name in units:
+        name += "_other"
     source = work / (name + ".ml")
     source.write_text(code)
     exe = work / (name + ".exe")
     runtime = parallel_runtime.LINK if "parallel" in report else []
-    command = [compiler, "-O3", *runtime, file.with_suffix(".cmx").name, source.name, "-o", exe.name]
+    imports = [Path(provider.file).with_suffix(".cmx").name] if provider else []
+    command = [compiler, "-O3", *runtime, *imports, file.with_suffix(".cmx").name, source.name, "-o", exe.name]
     try:
         subprocess.run(command, cwd=work, check=True, capture_output=True, timeout=60, text=True)
         observed = subprocess.run([exe], cwd=work, check=True, capture_output=True, timeout=30,
@@ -178,10 +183,12 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
         return
     first, outcome = publication(program, fn, details)
     predicate = details["fault"].get("predicate")
-    if predicate and not program.functions[predicate][0].get("public", True):
+    owner = details["fault"].get("unit")
+    library = program.provider if owner else program
+    if predicate and not library.functions[predicate][0].get("public", True):
         predicate = None
     code = probe(report["unit"], fn, details, outcome, predicate)
-    observed = run_probe(root, file, report, artifacts, code)
+    observed = run_probe(root, file, report, artifacts, code, program.provider)
     target = program.target
     expected = [f"{target['intBits']} {target['arrayLimit']}"]
     if predicate:
@@ -196,8 +203,9 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
         raise RuntimeError(f"native replay disagrees with the model. Expected {expected}, got {observed}")
     details["native"] = outcome
     if predicate:
-        details["nativePredicate"] = dict(name=predicate, value=False)
-        issue.message += f" Native test {predicate} returned false."
+        name = f"{owner}.{predicate}" if owner else predicate
+        details["nativePredicate"] = dict(name=name, value=False)
+        issue.message += f" Native test {name} returned false."
     if first is not None:
         details["firstFailure"] = first
         issue.message += f" Sequential publication stops at position {first}."
@@ -239,13 +247,15 @@ def stale(plan, project, overrides):
 
 
 def diagnose(file, *, text=None, signature=None, companion=None, run=False, limit=4096, readers=None,
-             max_elements=1_048_576, overlays=None, plan=None):
+             max_elements=1_048_576, overlays=None, plan=None, provider=None):
     if readers and run:
         raise ValueError("editor diagnostics cannot request native replay")
     if plan is None and readers is None:
         plan = project_manifest.read(file.parent, optional=True)
     target = plan.targets.get(file) if plan else None
-    project = target or module_project.Project(file)
+    if provider and target and (not target.provider or target.provider.resolve() != provider.resolve()):
+        raise ValueError("different provider in vox.project.json")
+    project = target or module_project.Project(file, provider)
     if target:
         project_manifest.check_paths(target)
     disk = text is None
@@ -268,16 +278,20 @@ def diagnose(file, *, text=None, signature=None, companion=None, run=False, limi
         with project.inspect(overrides, readers) as (root, report, artifacts):
             body = module_api.declarations(file.name, report)
             budget = derive.Budget(limit)
-            if project.provider:
-                project.preview(report, limit)
-            elif machine_types.uses(body):
-                program = machine.Module(file.name, report, body)
+            program = machine_link.read(project, report, body)
+            if program:
+                pending = None
+                if program.provider:
+                    other = user_program.companion(project.provider, overrides)
+                    pending = static(program.provider, budget, user_program.manual(other))
                 try:
-                    error = static(program, budget, names)
+                    error = static(program, budget, names) or pending
                 except Issue as issue:
                     if run and issue.code == "V110":
                         replay(root, file, program, report, artifacts, issue, max_elements)
                     error = issue
+            elif project.provider:
+                project.preview(report, limit)
             else:
                 lower.render(file.name, body, budget, manual=names)
                 error = next((pending_proof(file.name, d) for d in derive.marked(body)

@@ -67,7 +67,7 @@ class Project:
             raise ValueError("offline result differs from proof")
         print(name, "passed", ", ".join(result["claims"]), flush=True)
 
-    def edits(self, source, folder, files):
+    def edits(self, source, folder, files, *using):
         for file in files:
             path = self.root / file
             original = path.read_bytes()
@@ -78,12 +78,12 @@ class Project:
                     path.write_text(json.dumps(data))
                 else:
                     path.write_bytes(original + b" ")
-                bad = self.vox("verify", "--module", source + ".ml", folder, status=1)
+                bad = self.vox("verify", "--module", source + ".ml", *using, folder, status=1)
                 if bad.get("code") != "V301":
                     raise ValueError(f"unexpected result for changed {file}: {bad}")
             finally:
                 path.write_bytes(original)
-        self.vox("verify", "--module", source + ".ml", folder)
+        self.vox("verify", "--module", source + ".ml", *using, folder)
 
     def tamper(self, source, folder):
         saved = ["Code.antt", "Lib.antt", "log", "native.json", "result.json",

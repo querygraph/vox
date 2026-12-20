@@ -64,6 +64,7 @@ def check(out, jobs, timeout=None, profile="vox"):
         ("Machine operations", "vox/test_machine.py", "-v"),
         ("Option values", "vox/test_options.py", "-v"),
         ("Named contracts", "vox/test_conditions.py", "-v"),
+        ("Machine imports", "vox/test_machine_link.py", "-v"),
         ("Signed arithmetic", "vox/test_arithmetic.py", "-v"),
         ("Project builds", "vox/test_projects.py", "-v"),
         ("Parallel callers", "vox/test_parallel.py", "-v"),

@@ -79,13 +79,13 @@ class Build:
 
         result = compile_once()
         runtime = None
-        if (result.returncode and kind == "module" and "Unbound module Aurox" in result.stderr
-                and not self.resolved):
+        if result.returncode and kind == "module" and "Unbound module Aurox" in result.stderr:
             # Only a request to make the dependency available. A typed
             # call must still resolve to the actual signature UID below.
+            reserved = {s.casefold() for s in parallel_runtime.STEMS}
+            if any(unit.casefold() in reserved for unit in [file.stem, *self.resolved]):
+                raise ValueError("choose unit names distinct from Aurox and its scheduler")
             runtime, objects = parallel_runtime.build(self.root, self.inputs, self.reader, self.jobs)
-            if file.stem.lower() in {s.lower() for s in parallel_runtime.STEMS}:
-                raise ValueError("choose a unit name distinct from Aurox and its scheduler")
             for name, binary in objects.items():
                 (self.work / name).write_bytes(binary)
             self.artifacts.update(objects)

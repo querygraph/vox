@@ -8,9 +8,10 @@ plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
 **[V18, Contracts across files](VERIFIED_OXCAML.md#v18--contracts-across-files) · in progress.**
-Put the [operations behind an interface](VERIFIED_OXCAML.md#v18--contracts-across-files).
-Prove the obligations of a client and a parallel worker that
-import the same implementation.
+[Use a stock library](GUIDE.md#what-if-another-team-owns-the-library)
+from two clients. Four checks passed. Next, test the full
+installed set and measure proof cost and native execution
+on both hosts with the same source.
 
 **[V17, Named contracts](VERIFIED_OXCAML.md#v17--named-contracts) · complete on main.**
 All 90 checks through V17 passed. [Who has to check the input?](GUIDE.md#who-has-to-check-the-input)

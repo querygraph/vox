@@ -1,0 +1,6 @@
+proof_take : Code.Goal_take
+proof_take A lo hi _ _ cap _ _ xs _ _ i _ _ =
+  ((λ low.
+      ((λ high. ((low, high), λ _. tt)),
+       λ _. tt)),
+   λ _. tt)

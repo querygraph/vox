@@ -99,9 +99,9 @@ def conclusion(statement):
     return statement[start:].strip()
 
 
-def exact(name, function, statement):
+def exact(name, function, statement, namespace="Code"):
     # An extra premise could make a proof vacuous even if its conclusion names our goal.
-    if statement != f'"vox.Code.Goal_{function}"':
+    if statement != f'"vox.{namespace}.Goal_{function}"':
         raise ValueError(f"{name} must have exactly the generated type Code.Goal_{function}")
 
 

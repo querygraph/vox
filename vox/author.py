@@ -138,6 +138,9 @@ def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None)
         if module:
             if package.link:
                 issue = package.link.locate(exc, folder, report)
+            elif module.provider:
+                # The two authored files have different wrappers.
+                issue = exc
             else:
                 law = project.with_suffix(".antt").name
                 issue = user_program.locate(exc, law, folder, report)

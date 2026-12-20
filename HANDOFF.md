@@ -1,24 +1,43 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V17 · Contracts on ordinary functions
+## Resume · 2026-12-20 · V18 · Contracts across files
 
-V17 complete. Measured cbf13e95 separately on Mac and Linux.
-The V17 result commit adds the tables and starts V18. The
-public release and published book stay at 0.3.0. Render this
-clean revision. Check the source blocks and PDF examples.
-Then integrate V18 from p18. See the evidence below.
+V18 has passed four checks. Check the code commit on the
+remote, then run every installed client from it on Mac and
+Linux including the TypeSec comparison on Mac. Keep the
+two timed runs separate. Publish the results on main and
+render the development Guide. The release and published
+Guide remain 0.3.0. No failed integration check is open.
 
-The development lab is _build/verified_oxcaml/dev-v8. Only
-vox-ox9-0nxaq3pg and Rattle 3237c149 are in use. Each p18
-through p27 has an isolated working client, native comparison
-and pilot. The next replica of each proof must still pass in
-the actual checkout and Linux guest before closing that stage.
-V28 first28a passed signed choices of ~jobs and ~grain in p28.
-At 16:33 UTC tests28a (26971), installed28a (22417) and
-numbers28a (49774) started there. An unbound diagnostic,
-a failed assert or a stale capture must be fixed before moving
-any of those files. The source of each example is in its
-numbered scratch copy.
+The lab is _build/verified_oxcaml/dev-v8. Use only the Vox
+guest vox-ox9-0nxaq3pg and pinned Rattle 3237c149. The p19
+through p28 prototypes have passed individual tests, installed
+clients and pilots. Repeat the tests on both hosts at each
+checkpoint. In p29 the isolated signed data tests first29a,
+order29a and full29a passed. tests29a (21893) started at
+16:44 UTC. Logs have the form <run>.log under the lab.
+
+## Checkpoint · 2026-12-20 · V18 · Check contracts across files
+
+main18a on the Mac and linux18a in /home/vox/vox-v9.NhBq1fNn
+passed 163 AnTT claims without axioms, the three Lean facts,
+offline verification and the vault. Mac sa18a checked the
+standalone package and its 101 claims. The installed Linux
+client checked both partners, including the two authors'
+proofs, the catalog's ten claims and dispatch's twenty-two.
+Six native calls confirmed broken preconditions. The worker
+shipped from an empty shelf and returned −1. A worker that
+read one cell too far raised Invalid_argument.
+
+Both clients ran unchanged with two library implementations
+at capacities 1, 2, 4 and 8. A changed library invalidated
+both builds. Restoring the original reused both. This is a
+concrete proof of each pair. Only the earlier data protocol
+allows an unseen replacement that meets its assumptions.
+
+The V17 development Guide at 21dc7d08 passed render17b.
+All 68 source blocks survived both HTML layouts and EPUB.
+Inspected PDF pages 60 and 62.
 
 ## Checkpoint · 2026-12-20 · V17 · Measure named contracts
 

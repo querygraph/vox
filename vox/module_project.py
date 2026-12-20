@@ -9,8 +9,7 @@ import capture
 import derive
 import lower
 import machine
-import machine_types
-import machine_parallel
+import machine_link
 import parallel_runtime
 import module_api
 import module_build
@@ -28,7 +27,7 @@ class Proof:
 
     def audit(self, statements):
         if self.arithmetic:
-            self.arithmetic.audit(self.targets, statements)
+            machine_link.audit(self.arithmetic, self.targets, statements)
         elif self.link is None:
             user_program.audit(self.targets, statements)
         else:
@@ -38,9 +37,11 @@ class Proof:
         common = dict(targets=self.targets, log=capture.digest(output.encode()))
         if self.arithmetic:
             kind = "vox-parallel-1" if self.arithmetic.parallel else "vox-machine-1"
+            if self.arithmetic.provider:
+                kind = "vox-machine-link-1"
             return dict(**common, **self.arithmetic.extra, format=kind, modules=capture.fingerprint(self.files),
                         target=self.arithmetic.target, wraps=self.arithmetic.wraps,
-                        written=self.arithmetic.written(self.targets))
+                        written=machine_link.written(self.arithmetic, self.targets))
         if self.link is not None:
             return dict(**common, format="vox-link-1", modules=capture.fingerprint(self.files),
                         client=self.link.client, provider=self.link.provider,
@@ -90,6 +91,7 @@ class Project:
 
         if self.provider:
             provider = unit(self.provider)
+            machine_link.check_provider(self.provider.name, provider)
         caller = unit(self.file)
         if self.provider:
             caller["provider"] = provider
@@ -141,8 +143,13 @@ class Project:
         law = self.file.with_suffix(".antt").name
         record = dict(proof=False, capture=report,
                       required=[name for name, _ in module_api.required(law, report)])
-        if not self.provider and machine_types.uses(body):
-            return dict(**record, **machine.Module(self.file.name, report, body).model())
+        program = machine_link.read(self, report, body)
+        if program:
+            if program.provider:
+                other = self.provider.with_suffix(".antt").name
+                record["required"] += [machine_link.PREFIX + name
+                                      for name, _ in module_api.required(other, report["provider"])]
+            return dict(**record, **machine_link.model(program))
         automatic = derive.targets(body)
         if goals_only:
             manual = set(automatic.values())
@@ -163,17 +170,14 @@ class Project:
 
     def proof(self, files, report, limit):
         budget = derive.Budget(limit)
+        body = module_api.declarations(self.file.name, report)
+        program = machine_link.read(self, report, body)
+        if program:
+            modules, targets = machine_link.prove(program, files, report, budget)
+            return Proof(modules, targets, None, program)
         if not self.provider:
             law = self.file.with_suffix(".antt").name
             text = files.get("source/" + law)
-            body = module_api.declarations(self.file.name, report)
-            if machine_types.uses(body):
-                program = machine.Module(self.file.name, report, body)
-                targets = user_program.targets(law, text, report, generated=program.automatic)
-                modules = program.prove(text, budget, targets)
-                if program.parallel:
-                    targets.update(machine_parallel.CLAIMS)
-                return Proof(modules, targets, None, program)
             # Report an unsupported operation before asking the author
             # for a theorem about a program we cannot translate.
             authored = user_program.manual((text or b"").decode())

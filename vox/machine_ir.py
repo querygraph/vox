@@ -17,7 +17,16 @@ class Expr:
     args: tuple = ()
     atom: object = None
     types: tuple = ()
-    requires: str | None = None
+    callee: tuple | None = None
+    guard: tuple | None = None
+
+    @property
+    def requires(self):
+        return self.guard[0]["name"] if self.guard else None
+
+    @property
+    def imported(self):
+        return self.source["op"] == "import"
 
 
 def slot(p):
@@ -46,8 +55,9 @@ def direct(d):
 
 
 class Reader:
-    def __init__(self, file, target):
+    def __init__(self, file, target, provider=None):
         self.target = target
+        self.provider = provider
         self.linear = set()
         self.literals = set()
         self.file = file
@@ -78,13 +88,17 @@ class Reader:
         # must leave the goal of a handwritten proof unchanged.
         for node in visit(body):
             if (node.op in BINARY or (node.op == "int" and abs(node.atom) > 1)
-                    or (node.op == "call" and node.atom in self.linear)):
+                    or (node.op == "call" and self.linear_call(node))):
                 self.linear.add(d["name"])
                 break
         if any(d.get(key, {}).get("name") in self.linear for key in ("requires", "ensures")):
             self.linear.add(d["name"])
-        self.functions[d["name"]] = d
         return body
+
+    def linear_call(self, e):
+        if e.imported:
+            return e.atom in self.provider.linear
+        return e.atom in self.linear
 
     def init(self, e, scope):
         size = self.read(e["length"], scope)
@@ -181,18 +195,31 @@ class Reader:
             if not value(e["type"]):
                 self.error(e, "an option must contain a scalar")
             return Expr("option", e, tuple(self.read(a, scope) for a in e["args"]))
-        if op not in ("if", "primitive", "call"):
+        if op not in ("if", "primitive", "call", "import"):
             self.error(e, "expected a scalar expression, a local call or an immutable array read")
         args = tuple(self.read(a, scope) for a in e["args"])
         if op == "if":
             return Expr("choose", e, args)
         name = e["name"]
-        if op == "call":
-            fn = self.functions.get(name)
-            types = instance(fn, [a["type"] for a in e["args"]], e["type"]) if fn else None
+        if op in ("call", "import"):
+            scope = self.functions
+            if op == "import":
+                if self.provider is None or name not in self.provider.functions:
+                    self.error(e, "expected the checked provider for this call")
+                scope = self.provider.functions
+                if not scope[name][0].get("public", True):
+                    self.error(e, "the imported operation is private")
+            if name not in scope:
+                self.error(e, "expected an earlier function")
+            fn, _ = scope[name]
+            types = instance(fn, [a["type"] for a in e["args"]], e["type"])
             if types is None or array(fn["output"]):
-                self.error(e, "expected a full local call with consistent scalar types")
-            return Expr("call", e, args, name, types, fn.get("requires", {}).get("name"))
+                self.error(e, "expected a full call with consistent scalar types")
+            # Bind both targets now. Proof search can enter the
+            # provider and its private helpers without changing scope
+            # in the caller's continuation. Names may overlap.
+            guard = scope[fn["requires"]["name"]] if "requires" in fn else None
+            return Expr("call", e, args, name, types, scope[name], guard)
         if name == "~-":
             name, args = "-", (Expr("int", e, atom=0), args[0])
         if name in ("+", "-"):

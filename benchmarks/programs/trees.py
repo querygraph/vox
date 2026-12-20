@@ -46,7 +46,8 @@ def prove(root, workload):
 def runtime(program, directory, checked, proof):
     if program.runtime:
         order = [unit + ".cmx" for unit in program.runtime]
-        if proof["format"] != "vox-parallel-1" or proof["parallel"]["runtime"] != order:
+        kind = "vox-machine-link-1" if len(program.units) == 2 else "vox-parallel-1"
+        if proof["format"] != kind or proof["parallel"]["runtime"] != order:
             raise ValueError("wrong checked runtime")
         objects = {}
         for unit in program.runtime:

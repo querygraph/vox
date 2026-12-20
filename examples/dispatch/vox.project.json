@@ -1,0 +1,6 @@
+{
+  "modules": [
+    {"file": "catalog.ml", "using": "shelf.ml"},
+    {"file": "dispatch.ml", "using": "shelf.ml"}
+  ]
+}

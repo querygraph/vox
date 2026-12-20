@@ -24,11 +24,14 @@ def positions(row, line, col, length=1):
     return [[line, len(row[:i].encode())] for i in (col, col + length)]
 
 
-def companions(module):
+def companions(module, modules=()):
     client = module.file.with_suffix(".antt").name
     # The launcher prepends a module declaration except to Proof.antt.
     if module.provider is None:
         return {"Lib.antt": (client, 1)}
+    if "Provider.antt" in modules:
+        return {"Lib.antt": (client, 2),
+                "Provider.antt": (module.provider.with_suffix(".antt").name, 1)}
     return {"Proof.antt": (client, 0),
             "Link/Provider.antt": (module.provider.with_suffix(".antt").name, 1)}
 
@@ -81,7 +84,7 @@ def locate(module, modules, folder, jobs):
     _, entered, text = log.read_text(errors="replace").partition("----- Vox elaboration -----\n")
     if not entered or "----- Vox elaborated -----" in text:
         return
-    names = companions(module)
+    names = companions(module, modules)
     if re.search(r"^src/\S+\.antt: .* [1-9]\d* with holes", text, re.M):
         issues = list(holes(modules, names, jobs))
         if issues:
@@ -90,3 +93,14 @@ def locate(module, modules, folder, jobs):
     rejected = re.search(r"^antt-project\.json: axiom: (vox\.\S+)$", text, re.M)
     if rejected:
         return axiom(modules, names, rejected[1])
+    if "Provider.antt" in modules:
+        for case in re.finditer(r"^src/(\S+\.antt):(\d+):(\d+): (.+)$", text, re.M):
+            where, line, col, reason = case.groups()
+            if where not in names or "was not checked" in reason:
+                continue
+            file, added = names[where]
+            rows = modules[where].decode().splitlines()
+            n = int(line)
+            if added < n <= len(rows):
+                span = positions(rows[n - 1], n - added, int(col) - 1)
+                return Issue(file, span, "V302", "proof", reason, prover="AnTT")

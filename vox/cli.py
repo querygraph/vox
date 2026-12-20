@@ -83,13 +83,15 @@ def diagnose(args, profile):
     import editor
     file = args.file or ("parallel.ml" if profile == "aurox" else "lib/parallel.ml")
     text = sys.stdin.read() if args.stdin else None
+    if args.using and not (args.file or args.module):
+        raise ValueError("--using needs a caller file")
     if args.module and (args.file or args.example):
         raise ValueError("use --module FILE.ml on its own or with --stdin or --run")
     try:
         source = editor.logical(args.origin / file if args.file else file)
     except ValueError:
         source = None
-    if args.module or (args.file and file.endswith(".ml") and source not in editor.RULES):
+    if args.module or args.using or (args.file and file.endswith(".ml") and source not in editor.RULES):
         import module_diagnostic
         if args.example:
             raise ValueError("--example requires a reviewed project file")
@@ -97,7 +99,7 @@ def diagnose(args, profile):
         if args.max_elements < 0:
             raise ValueError("expected a nonnegative --max-elements budget")
         text, issue = module_diagnostic.diagnose(args.origin / display, text=text, run=args.run,
-                                                 max_elements=args.max_elements)
+                                                 max_elements=args.max_elements, provider=args.using)
         action = "vox prove"
     else:
         if source is None:
@@ -115,6 +117,11 @@ def diagnose(args, profile):
 
 
 def conditions(result, prefix=""):
+    if dependency := result.get("dependency"):
+        conditions(dependency, prefix + dependency["unit"] + ".")
+        for step in dependency["wraps"]:
+            line, col = step["span"][0]
+            print(f"{dependency['file']}:{line}:{col+1} uses explicit modular arithmetic.")
     if "contracts" in result:
         from machine_contract import describe
         for line in describe(result["contracts"]):
@@ -262,13 +269,13 @@ def main(here=None):
     target.add_argument("--module", type=Path, metavar="FILE.ml", help="check a saved module proof")
     target.add_argument("--project", type=Path, metavar="DIR",
                         help="verify a project link directory (default last successful build)")
-    for c in (model, project, build, verify):
-        c.add_argument("--using", type=Path, metavar="PROVIDER.ml",
-                       help="compile a provider with its .mli and check calls against it")
     show = command("explain", "Read a public contract or the exact type of a claim.")
     show.add_argument("name", nargs="?", help="binding or theorem, for example count or histogram_ok")
     command("doctor", "Locate the pinned compilers and replay tools.")
     scan = command("diagnose", "Check a file or buffer and locate failed obligations.")
+    for c in (model, project, build, verify, scan):
+        c.add_argument("--using", type=Path, metavar="PROVIDER.ml",
+                       help="compile a provider with its .mli and check calls against it")
     scan.add_argument("file", nargs="?", help="project source path, default parallel.ml")
     scan.add_argument("--module", metavar="FILE.ml", help="use the general reader for a single module")
     scan.add_argument("--stdin", action="store_true", help="read the complete unsaved buffer")

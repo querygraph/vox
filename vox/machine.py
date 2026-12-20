@@ -61,6 +61,8 @@ def expression(e, impl="Machine", position=None):
             xs = [lower.indexed("a", i) for i in range(len(args))]
             def invoke(name):
                 label = name if impl == "Machine" else parallel.run(name)
+                if e.imported:
+                    label = "Provider.Code." + label
                 return lower.app(lower.specialize(label, map(render, e.types)), [LO, HI, *xs])
 
             term = invoke(e.atom)
@@ -76,7 +78,7 @@ def expression(e, impl="Machine", position=None):
     return f"({impl}.value {v})"
 
 
-def function(d, body, checked):
+def function(d, body, checked, *, expose=False):
     access = "pub " if d.get("public", True) else ""
     types = [f"{{{a} : Type 0}}" for a in lower.parameters(d)]
     args = " → ".join([*types, "ℤ", "ℤ", *map(render, d["inputs"])])
@@ -101,17 +103,20 @@ def function(d, body, checked):
     # parallel call is added. Its implementation also supplies a
     # unique result for use by the scheduler.
     helper = parallel.run(name)
-    program = define(helper, "Checked.Program " + result, expression(body, "Checked"), "")
+    program = define(helper, "Checked.Program " + result, expression(body, "Checked"),
+                     access if expose else "")
     invoked = lower.specialize(helper, lower.parameters(d))
     return program + "\n\n" + define(name, "Machine.Calc " + result, f"({invoked} {params}).0")
 
 
 class Module:
-    def __init__(self, file, report, declarations):
+    def __init__(self, file, report, declarations, *, provider=None, for_workers=False):
         self.file = file
+        self.provider = provider
+        self.for_workers = for_workers
         self.target = target(report)
-        reader = Reader(file, self.target)
-        self.functions = {}
+        reader = Reader(file, self.target, provider)
+        self.functions = reader.functions
         # Use the same name rules as a pure algebraic module. Reserve
         # every generated declaration before reading the first body.
         seen = {claim(d).split(".")[1] for d in declarations if d["kind"] == "function"}
@@ -129,24 +134,32 @@ class Module:
         self.contracts = machine_contract.summary(self.functions)
         if self.contracts:
             self.extra["contracts"] = self.contracts
+        if self.contracts or (provider and provider.contracts):
             self.support["Code/Contract.antt"] = LIBRARY.with_name("contract.in").read_bytes()
-        self.options = any(
+        self.options = bool(provider and provider.options) or any(
             any(option(t[2] if array(t) else t) for t in d["inputs"])
             or any(node.op in ("option", "match") for node in visit(body))
             for d, body in self.functions.values())
         if self.options:
             self.support["Code/Choice.antt"] = LIBRARY.with_name("choice.in").read_bytes()
         self.linear = reader.linear
+        self.literals = reader.literals
         if self.linear:
-            self.support["Code/Digits.antt"] = digits.library(self.target, reader.literals)
+            if provider:
+                self.literals.update(provider.literals)
+            self.support["Code/Digits.antt"] = digits.library(self.target, self.literals)
             self.support["Code/Linear.antt"] = LIBRARY.with_name("linear.in").read_bytes()
         self.parallel = parallel.support(file, report, reader.sites)
+        if for_workers:
+            self.support["Code/Checked.antt"] = LIBRARY.with_name("checked.in").read_bytes()
         self.support.update(self.parallel)
         self.automatic = {claim(d): name for name, (d, _) in self.functions.items()}
 
     def code(self):
         header = HEADER
-        if self.contracts:
+        if self.provider:
+            header += "\nuse vox.Provider"
+        if "Code/Contract.antt" in self.support:
             header += "\npub mod Contract"
             for line in machine_contract.describe(self.contracts):
                 header += "\n-- " + line
@@ -158,7 +171,10 @@ class Module:
             header += "\n" + parallel.IMPORTS
         elif self.linear:
             header += "\nfrom std.Nat use suc as suc₀"
-        functions = (function(d, body, bool(self.parallel)) for d, body in self.functions.values())
+        if self.for_workers:
+            header += "\npub mod Checked"
+        functions = (function(d, body, bool(self.parallel) or self.for_workers, expose=self.for_workers)
+                     for d, body in self.functions.values())
         return "\n\n".join([header, *functions]) + "\n"
 
     def goal(self, name):
@@ -174,7 +190,7 @@ class Module:
 
     def model(self):
         goals = {n: self.goal(n) for n, (d, _) in self.functions.items() if d.get("public", True)}
-        return dict(**self.extra, target=self.target, wraps=self.wraps, code=self.code(), automatic=self.automatic,
+        return dict(**self.extra, target=self.target, wraps=self.wraps, code=self.code(), automatic=self.automatic.copy(),
                     goals=goals, support={p: data.decode() for p, data in self.support.items()})
 
     def written(self, targets):
@@ -189,7 +205,7 @@ class Module:
         return {"Lib.antt": user_program.main_module(text),
                 "Code.antt": code.encode(), **self.support}
 
-    def audit(self, targets, statements):
+    def audit(self, targets, statements, namespace="Code"):
         if self.parallel:
             parallel.audit(statements)
             targets = {k: v for k, v in targets.items() if k not in parallel.CLAIMS}
@@ -201,12 +217,13 @@ class Module:
             end = user_program.conclusion(statements[name])
             if name in self.automatic:
                 d, _ = self.functions[function]
-                if end != Goal(d, self.target).expected:
+                expected = Goal(d, self.target).expected
+                if end != expected.replace('"vox.Code.', f'"vox.{namespace}.'):
                     raise ValueError(f"incorrect checked predicate for {function}")
             elif name.startswith("proof_"):
-                user_program.exact(name, function, statements[name])
+                user_program.exact(name, function, statements[name], namespace)
             elif "task" in self.functions[function][0]:
                 if not parallel.law(end, function):
                     raise ValueError(f"{name} must conclude Parallel.Verified on the compiled {function}")
-            elif not end.startswith(f'"vox.Code.{function}" '):
+            elif not end.startswith(f'"vox.{namespace}.{function}" '):
                 raise ValueError(f"{name} must conclude a postcondition on the compiled {function}")

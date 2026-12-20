@@ -101,6 +101,7 @@ def build(file, provider, root, budget, jobs):
     result, fresh = obtain(project, root.resolve(), key, jobs)
     report = dict(directory=result["directory"], key=capture.identity(key),
                   reused=not fresh, claims=result["claims"])
-    if "contracts" in result:
-        report["contracts"] = result["contracts"]
+    for field in ("contracts", "dependency"):
+        if field in result:
+            report[field] = result[field]
     return report

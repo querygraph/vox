@@ -1,0 +1,18 @@
+from std.Int use ℤ
+from std.Option use some
+from std.Path use ◌≡◌, ap, refl
+from Code.Machine use Buffer, Index, before, same, sameCell, impossible
+
+law_find : {A : Type 0} → (lo hi : ℤ) (xs : Buffer A) (i : ℤ) →
+  (at : Index xs.0 i) →
+  Code.find lo hi xs i (λ answer. answer ≡ some (xs.1 i at))
+law_find lo hi xs i at =
+  ((λ _.
+      ((λ _.
+          ((λ low.
+              ((λ high. (refl, ((low, high), λ w.
+                  ap (λ x. some x) (sameCell xs i i w at (same i) (same i))))),
+               λ past. impossible (before at.1 past))),
+           λ negative. impossible (before negative at.0))),
+       λ past. impossible (before at.1 past))),
+   λ negative. impossible (before negative at.0))

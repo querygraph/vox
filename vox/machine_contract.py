@@ -41,7 +41,7 @@ def resolve(file, d, earlier):
             fail("Use one result predicate or [@@vox.check].")
         if name not in earlier:
             fail("Define the predicate earlier in the implementation.")
-        pred = earlier[name]
+        pred, _ = earlier[name]
         if d.get("public", True) and not pred.get("public", True):
             fail("Export the predicate in the signature.")
         if any(k in pred for k in KEYS):

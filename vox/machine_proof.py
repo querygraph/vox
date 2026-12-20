@@ -79,7 +79,10 @@ class Solver:
         return self.call(self.fn["requires"]["name"], args, path, check)
 
     def call(self, name, arguments, path, k):
-        fn, body = self.module.functions[name]
+        return self.enter(self.module.functions[name], arguments, path, k)
+
+    def enter(self, definition, arguments, path, k):
+        fn, body = definition
         env = {}
         for p, v in zip(fn["params"], arguments, strict=True):
             env = bind(p, v, env)
@@ -301,13 +304,14 @@ class Solver:
         op = e.op
         if op == "call":
             if not e.requires:
-                return self.call(e.atom, args, path, k)
+                return self.enter(e.callee, args, path, k)
 
             def invoke(ok, current):
                 def checked(proof):
-                    return pair(proof, self.call(e.atom, args, current, k))
-                return self.truth(ok, current, e.source, f"{e.atom} requires {e.requires}", checked)
-            return self.call(e.requires, args, path, invoke)
+                    return pair(proof, self.enter(e.callee, args, current, k))
+                name = e.source["unit"] + "." + e.atom if e.imported else e.atom
+                return self.truth(ok, current, e.source, f"{name} requires {e.requires}", checked)
+            return self.enter(e.guard, args, path, invoke)
         if op == "size":
             return k(args[0].length, path)
         if op == "read":

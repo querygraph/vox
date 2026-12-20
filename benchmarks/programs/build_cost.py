@@ -34,16 +34,17 @@ def collect(root, rounds, name):
         native = {p: v for p, v in record["native"].items() if p.endswith((".o", ".cmx", ".cmi"))}
         if record["format"] == "vox-module-1":
             keys = ("code", "model", *(("written",) if "written" in record else ()))
-        elif len(program.units) == 2:
+        elif record["format"] == "vox-link-1":
             keys = ("modules", "operations", "hypotheses")
         else:
             keys = ("modules", "target", "wraps", "written")
             if program.runtime:
                 keys = (*keys, "parallel")
-            if "contracts" in record:
-                if result.get("contracts") != record["contracts"]:
-                    raise ValueError("changed conditions on a build or verification")
-                keys = (*keys, "contracts")
+            for field in ("contracts", "dependency"):
+                if field in record:
+                    if result.get(field) != record[field]:
+                        raise ValueError("changed conditions on a build or verification")
+                    keys = (*keys, field)
         current = {k: record[k] for k in (*PROOF, *keys)}
         fingerprints.add(capture.identity(dict(current, native=native)))
         if len(fingerprints) != 1:

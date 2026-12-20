@@ -53,6 +53,8 @@ with a proof about lists of any length.
 and prove what happens when a worker finds no answer.
 [Divide the responsibility](GUIDE.md#who-has-to-check-the-input)
 between a function and its callers with a public contract.
+[Call a stock library](GUIDE.md#what-if-another-team-owns-the-library)
+from two files and check the pair each team will ship.
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -3275,6 +3277,283 @@ with eight domains took 9.121 and 13.498 ms. Each element
 does very little. Forming the workers and publishing the
 ordered result took more time than parallel reads saved.
 The native objects matched direct compilation.
+
+## What if another team owns the library?
+
+Suppose the catalog team can look up a product at a particular
+shelf position. The warehouse team can reserve one item there.
+They share a stock library. You want one rule for reading a
+position and one rule for shipping an item. Who checks those
+rules when the library and its clients live in different files?
+
+With [AnTT configured](GUIDE.md#configure-antt-once), take an
+empty directory.
+
+```sh
+work=$(mktemp -d "${TMPDIR:-/tmp}/vox-dispatch.XXXXXXXX")
+cd "$work"
+```
+
+### The warehouse team's part
+
+Write `shelf.ml`. A shelf can hold strings for names or integers
+for counts. The operation `take` reads the value at the supplied
+index. The separate operation `ship` takes a positive count and
+returns the count left after shipping one item.
+
+```ocaml
+let within xs i = 0 <= i && i < Iarray.length xs
+let take xs i = Iarray.get xs i
+
+let empty stock = stock <= 0
+let ready stock = not (empty stock)
+let shipped stock left = ready stock && left = stock - 1
+let ship stock = stock - 1
+```
+
+Put the promises in `shelf.mli`. Keep `empty` private. A name
+in a contract must be visible to anyone who can call the function.
+
+```ocaml
+val within : 'a iarray -> int -> bool
+val take : 'a iarray -> int -> 'a [@@vox.requires within]
+
+val ready : int -> bool
+val shipped : int -> int -> bool
+val ship : int -> int [@@vox.requires ready] [@@vox.ensures shipped]
+```
+
+Inspect the proof request for `take`, then put the following
+answer in `shelf.antt`. It uses the same argument as the earlier
+[index proof](GUIDE.md#put-the-rule-on-a-public-signature).
+
+```sh
+vox model shelf.ml --goal take
+```
+
+```antt
+proof_take : Code.Goal_take
+proof_take A lo hi _ _ cap _ _ xs _ _ i _ _ =
+  ((λ low.
+      ((λ high. ((low, high), λ _. tt)),
+       λ _. tt)),
+   λ _. tt)
+```
+
+```sh
+vox prove shelf.ml --out library
+```
+
+There are two kinds of conditions here. The library has to
+establish `shipped` on its return value. A caller of `ship` has
+to establish `ready` before it can use that result. Nothing in
+this proof keeps track of physical goods. The model covers
+the count passed to `ship` and the count it returns.
+
+### The catalog team's part
+
+Write `catalog.ml`. It is allowed to ask for a product that
+isn't there. It has to perform the test before it can call the
+more demanding `Shelf.take`.
+
+```ocaml
+let find items i =
+  if Shelf.within items i then Some (Shelf.take items i) else None
+
+let available stocks i =
+  match find stocks i with
+  | Some x -> Shelf.ready x
+  | None -> false
+
+let exact stocks i =
+  available stocks i =
+    (0 <= i && i < Iarray.length stocks && Iarray.get stocks i > 0)
+```
+
+In `catalog.mli` ask for both a law on `find` and an automatic
+check of the availability test.
+
+```ocaml
+val find : 'a iarray -> int -> 'a option [@@vox.law]
+val available : int iarray -> int -> bool
+val exact : int iarray -> int -> bool [@@vox.check]
+```
+
+```sh
+vox model catalog.ml --using shelf.ml
+```
+
+Find `Provider.Code.take`. Look just before that call for
+`Contract.require`. That is where Vox checks the library's rule
+inside the client. Why twice? One test is the branch you wrote
+in OxCaml. The second is the proof that the chosen branch meets
+the library's requirement. It adds nothing to the executable.
+
+Write `catalog.antt`. Compare this with
+[the first value proof](GUIDE.md#write-one-proof-and-one-law).
+There is an extra pair of comparisons to cover the imported
+precondition. The `refl` says that the predicate at this call
+is true. The remaining argument identifies the item at `i`.
+The author of the stock library keeps `proof_take`. The author
+of the catalog owns this stronger theorem.
+
+```antt
+from std.Int use ℤ
+from std.Option use some
+from std.Path use ◌≡◌, ap, refl
+from Code.Machine use Buffer, Index, before, same, sameCell, impossible
+
+law_find : {A : Type 0} → (lo hi : ℤ) (xs : Buffer A) (i : ℤ) →
+  (at : Index xs.0 i) →
+  Code.find lo hi xs i (λ answer. answer ≡ some (xs.1 i at))
+law_find lo hi xs i at =
+  ((λ _.
+      ((λ _.
+          ((λ low.
+              ((λ high. (refl, ((low, high), λ w.
+                  ap (λ x. some x) (sameCell xs i i w at (same i) (same i))))),
+               λ past. impossible (before at.1 past))),
+           λ negative. impossible (before negative at.0))),
+       λ past. impossible (before at.1 past))),
+   λ negative. impossible (before negative at.0))
+```
+
+```sh
+vox prove catalog.ml --using shelf.ml --out catalog-proof
+vox verify --module catalog.ml --using shelf.ml catalog-proof
+```
+
+Check `catalog-proof/result.json` for `Provider.proof_take`
+and `law_find`. The first certifies safety in the library. The
+second says which element a successful catalog lookup delivers.
+
+### A worker is a caller too
+
+Write `dispatch.ml`. Each position is one independent stock
+count. `batch` returns the quantity left, or `None` if we
+couldn't ship. `correct` checks this interpretation for every
+position. `require` rejects the batch on a nonpositive count
+and distinguishes an empty shelf from an invalid negative count.
+
+```ocaml
+let reserve stock =
+  if Shelf.ready stock then Some (Shelf.ship stock) else None
+
+let batch stocks =
+  Aurox.Parallel.init ~jobs:8 ~grain:256 (Iarray.length stocks)
+    (fun i -> reserve (Shelf.take stocks i))
+
+let correct stocks =
+  Aurox.Parallel.init ~jobs:8 ~grain:256 (Iarray.length stocks)
+    (fun i ->
+      let n = Iarray.get stocks i in
+      match reserve (Shelf.take stocks i) with
+      | None -> n <= 0
+      | Some left -> n > 0 && left = n - 1)
+[@@vox.check]
+
+let require stocks =
+  Aurox.Parallel.init ~jobs:8 ~grain:256 (Iarray.length stocks)
+    (fun i ->
+      let n = Shelf.take stocks i in
+      if Shelf.ready n then Shelf.ship n
+      else if n = 0 then invalid_arg "empty" else invalid_arg "negative")
+```
+
+```sh
+vox prove dispatch.ml --using shelf.ml --out dispatch-proof
+```
+
+The scheduler supplies a valid position for `Shelf.take`.
+It says nothing about stock levels. The test `Shelf.ready`
+in `reserve` supplies the second fact that `Shelf.ship` needs.
+
+Try a mistake in a separate `wrong.ml`. Here the local test
+has the same name as the library's test.
+
+```ocaml
+let ready n = n >= 0
+let reserve n = if ready n then Some (Shelf.ship n) else None
+```
+
+```sh
+vox diagnose wrong.ml --using shelf.ml --run
+```
+
+For zero stock the local predicate is true. The library's
+predicate is false. The executable can return `Some (-1)`.
+The failure is at the call site. No overflow was needed.
+
+### One provider, two clients
+
+Write `vox.project.json`. The two clients have separate proofs,
+including the proof for the library each imported.
+
+```json
+{
+  "modules": [
+    {"file": "catalog.ml", "using": "shelf.ml"},
+    {"file": "dispatch.ml", "using": "shelf.ml"}
+  ]
+}
+```
+
+Write `main.ml`. The decision to show a line of text and the
+way the program lines up the names with the counts are outside
+the verified client modules.
+
+```ocaml
+let () =
+  let names = Iarray.of_list ["ink"; "paper"; "clips"] in
+  let stocks = Iarray.of_list [4; 0; 1] in
+  let orders = Dispatch.batch stocks in
+  Iarray.iteri (fun i value ->
+    match Catalog.find names i, value with
+    | Some item, Some left -> Printf.printf "%s, %d left\n" item left
+    | Some item, None -> Printf.printf "%s unavailable\n" item
+    | None, _ -> invalid_arg "unknown item")
+    orders
+```
+
+```sh
+dir=$(vox build . -j 4) &&
+vox verify --project . "$dir" &&
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o ship &&
+./ship
+```
+
+```text
+ink, 3 left
+paper unavailable
+clips, 0 left
+```
+
+The build checks that both proofs selected byte-identical
+library objects. Only one copy goes into the link.
+
+Change the last line in `shelf.ml` to the following.
+
+```ocaml
+let ship stock = if stock = 1 then 0 else stock - 1
+```
+
+Run `vox build . --json`. Both clients rebuild. The catalog
+uses a different part of the library, but the unit that it
+compiled against has changed. Neither team's source or
+handwritten proof needed to change.
+
+There is a difference between this and the
+[earlier circuit](GUIDE.md#a-proof-that-survives-a-change-of-library).
+The circuit theorem can quantify over any operation obeying
+the assumed law. The stock proofs can unfold the actual
+implementation. A different implementation needs its own check,
+even when it exports the same signature. This also means
+changing a private helper can require a new proof.
+
+```sh
+cd -
+make vox-dispatch JOBS=4
+```
 
 ## Ten squares
 
