@@ -2367,6 +2367,12 @@ cd -
 make vox-station JOBS=4
 ```
 
+[How much time does this save?](benchmarks/programs/PROJECTS.md)
+The lamp edit took a median 7.47 s on the Mac. Editing the
+wire's proof took 8.90 s. An unchanged build took 1.05 s.
+The measurement checks that the same native objects and proof
+statements come out of both kinds of edit.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

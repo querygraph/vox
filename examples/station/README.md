@@ -55,3 +55,7 @@ new and reused proofs, a failed rebuild, removed inputs and damaged
 evidence. It also links with a path containing spaces. The native
 tests cover empty arrays, grain boundaries and signed limits at
 capacities 1, 2, 4 and 8.
+
+[Compare an edit to the lamp with an edit to the wire](../../benchmarks/programs/PROJECTS.md).
+Use a new local store for each clean run. The experiment also
+measures an unchanged build and offline verification.

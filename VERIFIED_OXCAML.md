@@ -41,6 +41,7 @@ remove a real assumption from the previous one.
 | [V12 · Parallel callbacks](#v12--parallel-callbacks) | Does my own callback give the same answer under every allowed schedule? |
 | [V13 · Signed arithmetic](#v13--signed-arithmetic) | Can I check both the guard and an index computed from two inputs? |
 | [V14 · Project builds](#v14--project-builds) | Which proofs survive an edit to a shared library? |
+| [V15 · Properties over data](#v15--properties-over-data) | Can I complete the exact property Vox tried to prove for my own data? |
 
 All 40 checks through V7 passed with [Vox 0.3.0](https://github.com/querygraph/vox/releases/tag/v0.3.0)
 and [TypeSec 1.1.0](https://github.com/querygraph/typesec/releases/tag/v1.1.0).
@@ -1637,9 +1638,45 @@ what changed, recheck the affected calls and reuse the rest.
   a concrete failure, a remaining goal and a stale proof. Use
   unsaved provider buffers when checking clients in the editor.
   Never award a proof on the strength of an editor diagnostic.
-- [ ] **Teach and measure.** Exercise an installed command on
+- [x] **Teach and measure.** Exercise an installed command on
   macOS and Linux from an empty directory. Run the native
   client with one, two, four and eight available domains.
   Measure a clean build, an unchanged build and edits with
   different numbers of affected modules. Check identical proof
   statements and native answers after a clean rebuild.
+
+[The greenhouse station](examples/station/) links a shared
+provider once. One edit to the lamp invalidates one proof.
+An edit to the wire's companion invalidates two. A failed
+build preserves the most recent verified selection.
+[Measure all four job counts](benchmarks/programs/PROJECTS.md).
+On the Mac a clean eight-job build took a median 12.17 s and
+an unchanged build took 1.05 s. In the Linux VM those times
+were 13.90 s and 1.77 s.
+
+## V15 · Properties over data
+
+**Can an author complete the very property that Vox tried?**
+Use the same `[@@vox.check]` and `proof_f : Code.Goal_f` for
+properties over data as for signed arithmetic. Preserve a
+stronger `law_f` alongside that exact goal.
+
+- [ ] **Give the author a goal.** From a Boolean function in an
+  implementation or signature, print the universal property,
+  including arbitrary types and values. Make the exact template
+  available before proof search and beyond its case limit.
+- [ ] **Use constructor cases.** Generate cases for variants,
+  tuples, options and lists, leaving arbitrary fields and tails
+  symbolic. Require a kernel proof of each case. Distinguish
+  failed coverage, an unsupported operation and a false property.
+- [ ] **Finish by induction.** Check a proof for lists of any
+  length, including the empty list. Require the exact goal in
+  the kernel report. A changed program, extra premise or assumed
+  theorem must fail even if the native program compiles.
+- [ ] **Work in the editor and a project.** Distinguish a pending
+  proof from kernel acceptance, locate holes in the companion,
+  and invalidate the affected module if its proof changes.
+- [ ] **Teach and measure.** Build and link the programs with
+  an installed package on macOS and Linux. Compare direct and
+  checked objects and measure the costs of the generated cases
+  and the inductive proof.

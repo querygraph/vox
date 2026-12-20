@@ -2,19 +2,49 @@
 
 ## Resume · 2026-12-20 · V14 · Project builds
 
-V14 program built and checked on both hosts. Logs and the
-isolated V15 prototype live in _build/verified_oxcaml/dev-v8.
-See the checkpoint below. The working tree contains no new
-release. Next run the full installed suites in clients14d.log
-and linux14b.log, then project_cost.py separately on each host.
-Record the paired results before completing V14.
+All 75 checks through V14 passed. Tested code at 96ab1de.
+Local logs and work directories in _build/verified_oxcaml/dev-v8.
+See the project measurements below. Next render the Guide on
+a clean checkout, then bring in p15. The released guide is
+unchanged. Use only vox-ox9-0nxaq3pg for AnTT.
 
-V15 prototype separate in dev-v8/p15. shape15a proves the list
-case by hand even with --cases 0. shape15c checks a polymorphic
-variant, tuple, list, option and opaque parameter. premise15a
-rejected the vacuous argument. pack15a and neg15b distinguish
-removing gaps from preserving elements. Exercise editor, kernels,
-saved proofs and installed command before integration.
+V15 remains separate under p15. tests15c passed 43 cases.
+installed15b covered the two native objects and 9841 lists,
+bench15test ran the measurement pilot. Promote selected files,
+test full source and standalone and repeat with a fresh Linux
+snapshot. Retain the negative examples and exact goal audit.
+
+V16–V19 are independent prototypes in p16 through p19. full16a
+needed a typed or inline pair in proof_step. The bounds test
+needed a read that returns a value. tests16c then passed 48
+cases, full16b checked 8+2+16 claims. In p17/p18 comparisons
+needed int annotations and a broken identity had to retain
+its int type. Carry both fixes to p19. full17a passed 6+3+17
+claims, full18a 10+22, full19a seven plus the native demonstration.
+First proof and replay tests only. Rebuild the drafts of the
+Guide chapters with the revised sources before integration.
+
+At 14:01 UTC tests17c (69344), tests18c (23106), tests19c (30181),
+installed16a (41843), installed17a (54141), installed19a (74662)
+run on isolated copies, one .log file per name. Follow installed18a
+(37226) as well. Next address failures in scratch and check each driver on
+two rounds before the timing runs. No edits to LeanOx.
+
+## Checkpoint · 2026-12-20 · V14 · Project timings and proof ownership
+
+On 96ab1de, clients14d and linux14b passed every installed
+example. The Linux source build also passed the vault and
+offline replay. Mac and VM each gave 128 observations with
+the same driver, source inputs and audited program on each
+path. See benchmarks/programs/PROJECTS.md for all raw samples
+and the comparison before and during increased host load.
+The provider edit took longer than the client edit in all
+32 pairs. The median speedup from one job to eight was
+2.95x on Mac and 2.65x on Linux. timeLinux14a finished at
+13:58 UTC. counter14a needed a type on an intermediate
+pair. counter14b checked both versions in ANTT.md with
+identical cmi, cmx and o files. Guide source checks passed.
+V15 extends exact goals to data.
 
 ## Checkpoint · 2026-12-20 · V14 · Build and link projects
 

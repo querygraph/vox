@@ -59,6 +59,8 @@ newline appears once, `o` twice and `z` once.
 ## Verify a module of your own
 
 **On the development branch** you can check ordinary OxCaml files.
+[Which files do I write?](ANTT.md#where-do-i-write-a-proof)
+Start with `.ml`. Add `.mli` for an interface and `.antt` for hand proofs.
 Mark Boolean properties with `[@@vox.check]` to ask for proofs by
 cases. For a law over recursive data, write a companion `.antt` file.
 An [optional `.mli`](GUIDE.md#put-a-proof-request-on-the-public-interface)

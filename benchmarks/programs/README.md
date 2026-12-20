@@ -6,6 +6,10 @@ boundary. During development, how long do you wait for a model
 and a checked proof? In production, does the executable pay for
 that proof?
 
+[How much does a shared proof change the wait?](PROJECTS.md)
+compares a clean project build, a repeat, two edits and an
+offline check with a common set of statements and objects.
+
 See also [two modules, three theorems, one native program](INTERFACES.md)
 for the cost of checking library calls, reusing a build and
 running both implementations with a parallel client.

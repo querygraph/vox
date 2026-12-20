@@ -1,5 +1,62 @@
 # AnTT and Lean in Vox
 
+## Where do I write a proof?
+
+With [the development build](GUIDE.md#build-and-run-vox),
+write these two lines in `counter.ml`.
+
+```ocaml
+let advance i = if i < max_int then i + 1 else i
+let forward i = advance i >= i [@@vox.check]
+```
+
+Vox reads the typed annotations produced alongside `counter.cmx`. An addition
+can create a range obligation without a marker. You supply the
+application requirement. Here `forward` says the next counter
+value is never smaller. Put `[@@vox.check]` on the property
+here or on its `val` in `counter.mli`.
+
+Run `vox prove counter.ml`. Vox can prove both claims automatically.
+To take over the safety proof for `advance`, run
+`vox model counter.ml --goal advance`. Copy the template into
+`counter.antt` and complete the proof.
+
+```antt
+from Code.Machine use before, step
+
+proof_advance : Code.Goal_advance
+proof_advance lo hi _ _ i low high =
+  ((λ room.
+      ((before low (step i), room),
+       (before low (step i), room))),
+   λ _. (low, high))
+```
+
+When there is room, the new value is above the lower bound
+and still within the upper one. We use that fact twice, once
+for the addition and once for its result. At the limit the
+original bounds on `i` suffice.
+
+Rerun `vox prove counter.ml`. This checks the same obligation
+as before. To demand something stronger, add a separate
+`law_advance`. [Try both proof styles](GUIDE.md#follow-a-cursor-to-the-boundary).
+
+Why keep the `.ml` extension? The [Rattle reference](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/REFERENCE.md#a-crate)
+puts contracts with the program in `.rt` files, accepts `.rs` for
+code without contracts and gives AnTT its own directories for
+specifications and proofs. OxCaml already has attributes and
+signatures. They let the editor, compiler and native build keep
+using the original files. The companion is the part you own.
+Generated AnTT lives in the proof directory.
+
+Vox uses AnTT to check properties of a model extracted from
+supported, typed OxCaml. We trust the extraction and native
+compiler. Identical object files show that the proof tooling
+left this program unchanged. That comparison cannot establish
+the correctness of the compiler.
+See the [assumptions](ARCHITECTURE.md#vox) and the
+[development examples](examples/programs/).
+
 ## Decision for Vox
 
 Use AnTT for new Aurox proofs. Keep the stock Lean kernel for an

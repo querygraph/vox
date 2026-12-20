@@ -1,0 +1,2159 @@
+{
+  "client": {
+    "fan.ml": "a6091de9333a32cb8aa544f4f6f184b9fcf65b8fac67ffa7d833e78e3191481d",
+    "lamp.ml": "806f28ec8f85b9df4790d56865af2cf32a9d750277d88b8b46a6d761a6706cba",
+    "main.ml": "4dd8537405e3da27cfeb106d18bcbba2cd05aad30f71b925854c858b04ebf751",
+    "sensor.ml": "7a1c1cd24f76e8d97aaae3c929d27622b7c145fe0d9c23acf8b2275716e714bc",
+    "vox.project.json": "127ea495818158d556e15c98b2c4f82191fcf7209f177bcf8e68b425e8a3b6f6",
+    "wire.antt": "500fee675971f47f7fd556960181d0d6d887cafa143bf1cbf2995a635b5e5c2a",
+    "wire.ml": "b1443906d55446a173ce783b00fc756adec9418f63812c1bdd378ba3db2e00b4",
+    "wire.mli": "41b33172270bf257b63cea46574939bf7b29ed510dca5603ab2d5e1f840ac12a"
+  },
+  "evidence": "1961fe544a1919c4d580f8a766dd9b3e4d5c6ab21f48cbab84f41fe92eb65bf5",
+  "host": {
+    "compiler": "5.4.0+ox",
+    "compilerSha256": "a2cc8c1b9620bfef153e0581cd4bb8c4c76777e945e0e23c35152225e62a48b9",
+    "cpu": "Intel(R) Xeon(R) W-2191B CPU @ 2.30GHz",
+    "cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "dune": "3.25.0",
+    "machine": "x86_64",
+    "memoryBytes": 50513829888,
+    "ocamlrunparam": "",
+    "physical": null,
+    "python": "3.13.5",
+    "release": "6.8.0-117-generic",
+    "system": "Linux"
+  },
+  "measurements": [
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 37.032128,
+        "instructions": null,
+        "peakBytes": 175558656,
+        "seconds": 36.462171460007085
+      },
+      "round": 1,
+      "side": "1"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 38.993212,
+        "instructions": null,
+        "peakBytes": 230064128,
+        "seconds": 27.086707006004872
+      },
+      "round": 1,
+      "side": "2"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 41.49431299999999,
+        "instructions": null,
+        "peakBytes": 269332480,
+        "seconds": 16.879926207999233
+      },
+      "round": 1,
+      "side": "4"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 43.663610000000006,
+        "instructions": null,
+        "peakBytes": 242270208,
+        "seconds": 13.959559571987484
+      },
+      "round": 1,
+      "side": "8"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 3.144851999999986,
+        "instructions": null,
+        "peakBytes": 128028672,
+        "seconds": 1.7469212230062112
+      },
+      "round": 1,
+      "side": "repeat"
+    },
+    {
+      "built": [
+        "lamp.ml"
+      ],
+      "key": "2a4f8a39176934d61bc228aae6d708f7c38fc6260678fc584b9c404b0b186379",
+      "metrics": {
+        "cpu": 14.997789000000012,
+        "instructions": null,
+        "peakBytes": 138272768,
+        "seconds": 8.487704960018164
+      },
+      "round": 1,
+      "side": "client"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml"
+      ],
+      "key": "25c07303edbe5ffb5aac0a6e6fdd9ac7bf6a2637c865b78629bbd26bf6e334b7",
+      "metrics": {
+        "cpu": 27.981576999999987,
+        "instructions": null,
+        "peakBytes": 236158976,
+        "seconds": 10.843112939997809
+      },
+      "round": 1,
+      "side": "provider"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 0.47744800000003806,
+        "instructions": null,
+        "peakBytes": 38498304,
+        "seconds": 0.47789459899649955
+      },
+      "round": 1,
+      "side": "verify"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 0.472818999999987,
+        "instructions": null,
+        "peakBytes": 38371328,
+        "seconds": 0.4733105280029122
+      },
+      "round": 2,
+      "side": "verify"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml"
+      ],
+      "key": "c1344d5dcf795da2237124fbe4e618688c2b1f9b81e0f2ce9a93cbc80b04828e",
+      "metrics": {
+        "cpu": 28.294020000000017,
+        "instructions": null,
+        "peakBytes": 236204032,
+        "seconds": 11.098479123000288
+      },
+      "round": 2,
+      "side": "provider"
+    },
+    {
+      "built": [
+        "lamp.ml"
+      ],
+      "key": "16b1a78850afd4371251b7aaec9588b9ebdc836f71c5bf0538bb5b06be3b9768",
+      "metrics": {
+        "cpu": 14.955982999999947,
+        "instructions": null,
+        "peakBytes": 138162176,
+        "seconds": 8.466992658009985
+      },
+      "round": 2,
+      "side": "client"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 3.1431500000000483,
+        "instructions": null,
+        "peakBytes": 128290816,
+        "seconds": 1.7407999509887304
+      },
+      "round": 2,
+      "side": "repeat"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 44.14852400000001,
+        "instructions": null,
+        "peakBytes": 242745344,
+        "seconds": 13.769532698002877
+      },
+      "round": 2,
+      "side": "8"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 41.716003,
+        "instructions": null,
+        "peakBytes": 269336576,
+        "seconds": 16.917396762990393
+      },
+      "round": 2,
+      "side": "4"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 39.27512899999999,
+        "instructions": null,
+        "peakBytes": 229855232,
+        "seconds": 27.59963469498325
+      },
+      "round": 2,
+      "side": "2"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 37.09902199999999,
+        "instructions": null,
+        "peakBytes": 175902720,
+        "seconds": 36.5337960300094
+      },
+      "round": 2,
+      "side": "1"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 39.07003800000001,
+        "instructions": null,
+        "peakBytes": 229916672,
+        "seconds": 27.14295241399668
+      },
+      "round": 3,
+      "side": "2"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 41.76544599999994,
+        "instructions": null,
+        "peakBytes": 269266944,
+        "seconds": 17.013044863007963
+      },
+      "round": 3,
+      "side": "4"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 44.10053400000004,
+        "instructions": null,
+        "peakBytes": 244822016,
+        "seconds": 13.846549181995215
+      },
+      "round": 3,
+      "side": "8"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 3.153466999999978,
+        "instructions": null,
+        "peakBytes": 129208320,
+        "seconds": 1.764083390997257
+      },
+      "round": 3,
+      "side": "repeat"
+    },
+    {
+      "built": [
+        "lamp.ml"
+      ],
+      "key": "88f5c9fc0f3fd374f7afd4b74b1519a1a02c95bfc387816b3ae15a1ebdb82bf3",
+      "metrics": {
+        "cpu": 14.683106000000066,
+        "instructions": null,
+        "peakBytes": 138223616,
+        "seconds": 8.353863992000697
+      },
+      "round": 3,
+      "side": "client"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml"
+      ],
+      "key": "83c83c2e02307b4fa3239b0cfe776a46bb542b9d99d0c84a1ddb12066359f5b0",
+      "metrics": {
+        "cpu": 27.78522799999996,
+        "instructions": null,
+        "peakBytes": 236023808,
+        "seconds": 10.468498050002381
+      },
+      "round": 3,
+      "side": "provider"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 0.4895459999999048,
+        "instructions": null,
+        "peakBytes": 37208064,
+        "seconds": 0.49010124799679033
+      },
+      "round": 3,
+      "side": "verify"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 37.35317300000008,
+        "instructions": null,
+        "peakBytes": 175980544,
+        "seconds": 36.77948722700239
+      },
+      "round": 3,
+      "side": "1"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 37.37174900000002,
+        "instructions": null,
+        "peakBytes": 175747072,
+        "seconds": 36.78663853899343
+      },
+      "round": 4,
+      "side": "1"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 0.48820599999999104,
+        "instructions": null,
+        "peakBytes": 38494208,
+        "seconds": 0.48879336001118645
+      },
+      "round": 4,
+      "side": "verify"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml"
+      ],
+      "key": "e7124bdfdaef7966c9a0c239383814e9ec6fc15797dd0573b0e6ee2d2efb2728",
+      "metrics": {
+        "cpu": 28.224755999999957,
+        "instructions": null,
+        "peakBytes": 234098688,
+        "seconds": 10.732210051995935
+      },
+      "round": 4,
+      "side": "provider"
+    },
+    {
+      "built": [
+        "lamp.ml"
+      ],
+      "key": "868709ff76c207a33aa40f641939d61d4893efe18503fb439525984e73ca4393",
+      "metrics": {
+        "cpu": 14.837973000000034,
+        "instructions": null,
+        "peakBytes": 136110080,
+        "seconds": 8.416966752993176
+      },
+      "round": 4,
+      "side": "client"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 3.1815429999999196,
+        "instructions": null,
+        "peakBytes": 128159744,
+        "seconds": 1.7697918269841466
+      },
+      "round": 4,
+      "side": "repeat"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 42.846287000000075,
+        "instructions": null,
+        "peakBytes": 202473472,
+        "seconds": 13.50803726198501
+      },
+      "round": 4,
+      "side": "8"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 41.12259099999994,
+        "instructions": null,
+        "peakBytes": 269225984,
+        "seconds": 16.752615046018036
+      },
+      "round": 4,
+      "side": "4"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 38.97178400000007,
+        "instructions": null,
+        "peakBytes": 229875712,
+        "seconds": 27.126203980005812
+      },
+      "round": 4,
+      "side": "2"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 41.21975599999996,
+        "instructions": null,
+        "peakBytes": 271265792,
+        "seconds": 16.68286006100243
+      },
+      "round": 5,
+      "side": "4"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 44.18540200000007,
+        "instructions": null,
+        "peakBytes": 242909184,
+        "seconds": 13.825769179995405
+      },
+      "round": 5,
+      "side": "8"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 3.1262029999999186,
+        "instructions": null,
+        "peakBytes": 128290816,
+        "seconds": 1.7460828080074862
+      },
+      "round": 5,
+      "side": "repeat"
+    },
+    {
+      "built": [
+        "lamp.ml"
+      ],
+      "key": "f0f160cde37eeb66f97bef7aa1667dba553a8a70343bee8153e14bd3d469442a",
+      "metrics": {
+        "cpu": 14.924274999999966,
+        "instructions": null,
+        "peakBytes": 138067968,
+        "seconds": 8.515412403998198
+      },
+      "round": 5,
+      "side": "client"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml"
+      ],
+      "key": "44cafcbc85cc42f48f1b79566a9a73d1d10150cae1dab5e8203eca090519957d",
+      "metrics": {
+        "cpu": 28.099074000000087,
+        "instructions": null,
+        "peakBytes": 234115072,
+        "seconds": 10.738795467012096
+      },
+      "round": 5,
+      "side": "provider"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 0.48401300000000447,
+        "instructions": null,
+        "peakBytes": 37212160,
+        "seconds": 0.4844842510065064
+      },
+      "round": 5,
+      "side": "verify"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 36.899362999999994,
+        "instructions": null,
+        "peakBytes": 175771648,
+        "seconds": 36.361899026989704
+      },
+      "round": 5,
+      "side": "1"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 38.28472099999999,
+        "instructions": null,
+        "peakBytes": 229990400,
+        "seconds": 26.96502334700199
+      },
+      "round": 5,
+      "side": "2"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 38.43456100000003,
+        "instructions": null,
+        "peakBytes": 229904384,
+        "seconds": 26.72596501398948
+      },
+      "round": 6,
+      "side": "2"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 36.78944699999988,
+        "instructions": null,
+        "peakBytes": 175996928,
+        "seconds": 36.232962376001524
+      },
+      "round": 6,
+      "side": "1"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 0.4801070000000891,
+        "instructions": null,
+        "peakBytes": 37199872,
+        "seconds": 0.48044613099773414
+      },
+      "round": 6,
+      "side": "verify"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml"
+      ],
+      "key": "1c5386553de13d8538247fcb5f6874a7bca5fc40e1f77d65c9ef9a2dadb2fdcc",
+      "metrics": {
+        "cpu": 27.198634000000084,
+        "instructions": null,
+        "peakBytes": 235958272,
+        "seconds": 10.414066463999916
+      },
+      "round": 6,
+      "side": "provider"
+    },
+    {
+      "built": [
+        "lamp.ml"
+      ],
+      "key": "2833319464ba84b979a0130de72a60f5503a9f318c47a8ebd8445e8f485dbca1",
+      "metrics": {
+        "cpu": 14.538920999999846,
+        "instructions": null,
+        "peakBytes": 138231808,
+        "seconds": 8.268632827006513
+      },
+      "round": 6,
+      "side": "client"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 3.104332000000113,
+        "instructions": null,
+        "peakBytes": 128290816,
+        "seconds": 1.69714567399933
+      },
+      "round": 6,
+      "side": "repeat"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 43.12881100000004,
+        "instructions": null,
+        "peakBytes": 226144256,
+        "seconds": 13.403781007014913
+      },
+      "round": 6,
+      "side": "8"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 40.8619319999998,
+        "instructions": null,
+        "peakBytes": 271036416,
+        "seconds": 16.656901937996736
+      },
+      "round": 6,
+      "side": "4"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 43.71639300000015,
+        "instructions": null,
+        "peakBytes": 242597888,
+        "seconds": 13.746478516986826
+      },
+      "round": 7,
+      "side": "8"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 3.227431999999908,
+        "instructions": null,
+        "peakBytes": 129212416,
+        "seconds": 1.7924415990128182
+      },
+      "round": 7,
+      "side": "repeat"
+    },
+    {
+      "built": [
+        "lamp.ml"
+      ],
+      "key": "035c7e96a7aeec3064ebe301a7fe5fb342fc705fbd69db315ec6eae61ff33d0b",
+      "metrics": {
+        "cpu": 14.969566000000214,
+        "instructions": null,
+        "peakBytes": 136151040,
+        "seconds": 8.587917500990443
+      },
+      "round": 7,
+      "side": "client"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml"
+      ],
+      "key": "1c061f671d637ae9a735d9ca31c3121535de6395dc04912bb32cac5269d384dc",
+      "metrics": {
+        "cpu": 27.933228999999756,
+        "instructions": null,
+        "peakBytes": 236158976,
+        "seconds": 10.459042483998928
+      },
+      "round": 7,
+      "side": "provider"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 0.5235079999999925,
+        "instructions": null,
+        "peakBytes": 37072896,
+        "seconds": 0.5238487950118724
+      },
+      "round": 7,
+      "side": "verify"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 36.975476999999955,
+        "instructions": null,
+        "peakBytes": 175865856,
+        "seconds": 36.37818672900903
+      },
+      "round": 7,
+      "side": "1"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 38.74980299999993,
+        "instructions": null,
+        "peakBytes": 229781504,
+        "seconds": 27.103682063985616
+      },
+      "round": 7,
+      "side": "2"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 40.51407700000027,
+        "instructions": null,
+        "peakBytes": 269070336,
+        "seconds": 16.513714269007323
+      },
+      "round": 7,
+      "side": "4"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 41.078787999999804,
+        "instructions": null,
+        "peakBytes": 271183872,
+        "seconds": 16.651428314013174
+      },
+      "round": 8,
+      "side": "4"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 39.04717100000016,
+        "instructions": null,
+        "peakBytes": 229765120,
+        "seconds": 27.42027197201969
+      },
+      "round": 8,
+      "side": "2"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 36.960067999999865,
+        "instructions": null,
+        "peakBytes": 175755264,
+        "seconds": 36.35427432801225
+      },
+      "round": 8,
+      "side": "1"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 0.47589400000015303,
+        "instructions": null,
+        "peakBytes": 37343232,
+        "seconds": 0.47639740799786523
+      },
+      "round": 8,
+      "side": "verify"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml"
+      ],
+      "key": "7ab88535b276f695c6cb33cffad62a6afaeb9aaa0cd3304b0a0f10ee48746364",
+      "metrics": {
+        "cpu": 27.24801199999979,
+        "instructions": null,
+        "peakBytes": 234065920,
+        "seconds": 10.398754915979225
+      },
+      "round": 8,
+      "side": "provider"
+    },
+    {
+      "built": [
+        "lamp.ml"
+      ],
+      "key": "d6c3f532f07cdeac3cd1f6deec33bc4da19a2b8b52d9c505e0d86a1b1f7224f1",
+      "metrics": {
+        "cpu": 14.809902000000193,
+        "instructions": null,
+        "peakBytes": 138330112,
+        "seconds": 8.398368880996713
+      },
+      "round": 8,
+      "side": "client"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 3.1085199999999986,
+        "instructions": null,
+        "peakBytes": 128024576,
+        "seconds": 1.7352574650140014
+      },
+      "round": 8,
+      "side": "repeat"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 42.64974099999995,
+        "instructions": null,
+        "peakBytes": 217735168,
+        "seconds": 13.395938014989952
+      },
+      "round": 8,
+      "side": "8"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 3.1183310000001256,
+        "instructions": null,
+        "peakBytes": 129187840,
+        "seconds": 1.741996911005117
+      },
+      "round": 9,
+      "side": "repeat"
+    },
+    {
+      "built": [
+        "lamp.ml"
+      ],
+      "key": "d1bc01e718ba43337e04994573b06705236518bc8e20373eb174a74ecdb77fd3",
+      "metrics": {
+        "cpu": 14.836452000000008,
+        "instructions": null,
+        "peakBytes": 138465280,
+        "seconds": 8.413017123995814
+      },
+      "round": 9,
+      "side": "client"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml"
+      ],
+      "key": "c4f71694553b3062c7c93cea4c37daf928310fbe94a7975ae7d726b73b06aa4a",
+      "metrics": {
+        "cpu": 28.025072999999793,
+        "instructions": null,
+        "peakBytes": 236072960,
+        "seconds": 10.54986515402561
+      },
+      "round": 9,
+      "side": "provider"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 0.4821830000000773,
+        "instructions": null,
+        "peakBytes": 37347328,
+        "seconds": 0.482563209021464
+      },
+      "round": 9,
+      "side": "verify"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 36.725335000000086,
+        "instructions": null,
+        "peakBytes": 175747072,
+        "seconds": 36.155577616009396
+      },
+      "round": 9,
+      "side": "1"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 39.22211100000004,
+        "instructions": null,
+        "peakBytes": 229953536,
+        "seconds": 27.480563088989584
+      },
+      "round": 9,
+      "side": "2"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 41.441093999999794,
+        "instructions": null,
+        "peakBytes": 269000704,
+        "seconds": 16.925518976000603
+      },
+      "round": 9,
+      "side": "4"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 44.130121000000145,
+        "instructions": null,
+        "peakBytes": 242642944,
+        "seconds": 14.171367233997444
+      },
+      "round": 9,
+      "side": "8"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 43.601674,
+        "instructions": null,
+        "peakBytes": 244838400,
+        "seconds": 13.800440519000404
+      },
+      "round": 10,
+      "side": "8"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 41.32084000000009,
+        "instructions": null,
+        "peakBytes": 269049856,
+        "seconds": 16.777293316001305
+      },
+      "round": 10,
+      "side": "4"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 40.12125399999991,
+        "instructions": null,
+        "peakBytes": 229896192,
+        "seconds": 27.976989218994277
+      },
+      "round": 10,
+      "side": "2"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 38.55580299999974,
+        "instructions": null,
+        "peakBytes": 175902720,
+        "seconds": 37.93885324097937
+      },
+      "round": 10,
+      "side": "1"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 0.5110370000002149,
+        "instructions": null,
+        "peakBytes": 38498304,
+        "seconds": 0.5115083220007364
+      },
+      "round": 10,
+      "side": "verify"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml"
+      ],
+      "key": "079ea6a1dc2436d5703e673375f51ad2488e9e3930d1ca6342b41481dc4581bf",
+      "metrics": {
+        "cpu": 28.966077999999925,
+        "instructions": null,
+        "peakBytes": 234143744,
+        "seconds": 11.283853378001368
+      },
+      "round": 10,
+      "side": "provider"
+    },
+    {
+      "built": [
+        "lamp.ml"
+      ],
+      "key": "13120eef75f06703a2454dd152cc29cbaf7bd8e0a974e921bc5cfad5ded08c52",
+      "metrics": {
+        "cpu": 14.927500000000236,
+        "instructions": null,
+        "peakBytes": 138268672,
+        "seconds": 8.449915576027706
+      },
+      "round": 10,
+      "side": "client"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 3.1722109999996064,
+        "instructions": null,
+        "peakBytes": 128024576,
+        "seconds": 1.774633396009449
+      },
+      "round": 10,
+      "side": "repeat"
+    },
+    {
+      "built": [
+        "lamp.ml"
+      ],
+      "key": "59176f7ee5ed9a5b83c3f6b93b2eb7a509a07bf08c7655c76b5cabaea08a6e3d",
+      "metrics": {
+        "cpu": 15.068476000000373,
+        "instructions": null,
+        "peakBytes": 138199040,
+        "seconds": 8.61735172799672
+      },
+      "round": 11,
+      "side": "client"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml"
+      ],
+      "key": "dce09aeabe346bc9cfb74a8b6cbeedee20afa2078d9a0a6340dea382c627f7ea",
+      "metrics": {
+        "cpu": 28.56345999999985,
+        "instructions": null,
+        "peakBytes": 234082304,
+        "seconds": 10.794024804985384
+      },
+      "round": 11,
+      "side": "provider"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 0.5072519999998804,
+        "instructions": null,
+        "peakBytes": 37343232,
+        "seconds": 0.5076203450153116
+      },
+      "round": 11,
+      "side": "verify"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 39.485789000000295,
+        "instructions": null,
+        "peakBytes": 175775744,
+        "seconds": 38.84916275300202
+      },
+      "round": 11,
+      "side": "1"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 41.8496869999999,
+        "instructions": null,
+        "peakBytes": 229863424,
+        "seconds": 29.296664007008076
+      },
+      "round": 11,
+      "side": "2"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 45.620706000000155,
+        "instructions": null,
+        "peakBytes": 271171584,
+        "seconds": 18.80877561698435
+      },
+      "round": 11,
+      "side": "4"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 51.12852299999986,
+        "instructions": null,
+        "peakBytes": 242581504,
+        "seconds": 16.224908336007502
+      },
+      "round": 11,
+      "side": "8"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 3.737695000000258,
+        "instructions": null,
+        "peakBytes": 128499712,
+        "seconds": 2.0758845309901517
+      },
+      "round": 11,
+      "side": "repeat"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 3.8821899999993548,
+        "instructions": null,
+        "peakBytes": 127897600,
+        "seconds": 2.1981223270122427
+      },
+      "round": 12,
+      "side": "repeat"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 62.747023000000354,
+        "instructions": null,
+        "peakBytes": 242839552,
+        "seconds": 19.363513730990235
+      },
+      "round": 12,
+      "side": "8"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 50.772375999999895,
+        "instructions": null,
+        "peakBytes": 268951552,
+        "seconds": 20.74283551701228
+      },
+      "round": 12,
+      "side": "4"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 48.03623199999993,
+        "instructions": null,
+        "peakBytes": 229945344,
+        "seconds": 33.65075192900258
+      },
+      "round": 12,
+      "side": "2"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 45.74081299999989,
+        "instructions": null,
+        "peakBytes": 176181248,
+        "seconds": 45.03235552899423
+      },
+      "round": 12,
+      "side": "1"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 0.5832820000000538,
+        "instructions": null,
+        "peakBytes": 38367232,
+        "seconds": 0.5839404200087301
+      },
+      "round": 12,
+      "side": "verify"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml"
+      ],
+      "key": "2c6dedca2a01975c697ad31c3e29b8313526b0477e12a82e33d338c1f34818dd",
+      "metrics": {
+        "cpu": 33.32842800000026,
+        "instructions": null,
+        "peakBytes": 236171264,
+        "seconds": 12.797327929001767
+      },
+      "round": 12,
+      "side": "provider"
+    },
+    {
+      "built": [
+        "lamp.ml"
+      ],
+      "key": "06ae4657bb2638567ea999125dc3f82b04d9adc3df5009f27cc8a10ccf1a0bf3",
+      "metrics": {
+        "cpu": 17.70476400000007,
+        "instructions": null,
+        "peakBytes": 136359936,
+        "seconds": 10.15189285899396
+      },
+      "round": 12,
+      "side": "client"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml"
+      ],
+      "key": "b177a59d5846271b08c843c8ccce0b31ba15e48f9ce1a75396c2869e80ccd8eb",
+      "metrics": {
+        "cpu": 32.53454899999997,
+        "instructions": null,
+        "peakBytes": 236138496,
+        "seconds": 12.28229088097578
+      },
+      "round": 13,
+      "side": "provider"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 0.5856309999999212,
+        "instructions": null,
+        "peakBytes": 38498304,
+        "seconds": 0.5865836819866672
+      },
+      "round": 13,
+      "side": "verify"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 43.19525599999997,
+        "instructions": null,
+        "peakBytes": 175702016,
+        "seconds": 42.53763255200465
+      },
+      "round": 13,
+      "side": "1"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 44.34042600000021,
+        "instructions": null,
+        "peakBytes": 229957632,
+        "seconds": 31.08921733099851
+      },
+      "round": 13,
+      "side": "2"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 45.10511499999984,
+        "instructions": null,
+        "peakBytes": 271179776,
+        "seconds": 18.664893179986393
+      },
+      "round": 13,
+      "side": "4"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 51.290156000000025,
+        "instructions": null,
+        "peakBytes": 242556928,
+        "seconds": 16.196920600981684
+      },
+      "round": 13,
+      "side": "8"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 3.669029999999566,
+        "instructions": null,
+        "peakBytes": 128028672,
+        "seconds": 2.0235785030236
+      },
+      "round": 13,
+      "side": "repeat"
+    },
+    {
+      "built": [
+        "lamp.ml"
+      ],
+      "key": "fb4dc522c54512022eda823a7b868d15ac96addc35d87cd3402275aa4d17a84b",
+      "metrics": {
+        "cpu": 17.39741000000049,
+        "instructions": null,
+        "peakBytes": 138153984,
+        "seconds": 10.008682151004905
+      },
+      "round": 13,
+      "side": "client"
+    },
+    {
+      "built": [
+        "lamp.ml"
+      ],
+      "key": "b9f576b472b6d4144e4f98a130d66f6c472a59fcab024fabdce4d8ad42832c95",
+      "metrics": {
+        "cpu": 17.57101899999998,
+        "instructions": null,
+        "peakBytes": 138379264,
+        "seconds": 10.01413907299866
+      },
+      "round": 14,
+      "side": "client"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 3.6430099999997765,
+        "instructions": null,
+        "peakBytes": 129204224,
+        "seconds": 2.0256100929982495
+      },
+      "round": 14,
+      "side": "repeat"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 51.08089199999995,
+        "instructions": null,
+        "peakBytes": 242462720,
+        "seconds": 16.494022753002355
+      },
+      "round": 14,
+      "side": "8"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 48.0404639999997,
+        "instructions": null,
+        "peakBytes": 268996608,
+        "seconds": 19.47900660900632
+      },
+      "round": 14,
+      "side": "4"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 41.20927800000027,
+        "instructions": null,
+        "peakBytes": 229867520,
+        "seconds": 28.95846434001578
+      },
+      "round": 14,
+      "side": "2"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 39.743884000000435,
+        "instructions": null,
+        "peakBytes": 175644672,
+        "seconds": 39.13675950001925
+      },
+      "round": 14,
+      "side": "1"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 0.5224249999996573,
+        "instructions": null,
+        "peakBytes": 37216256,
+        "seconds": 0.523311190016102
+      },
+      "round": 14,
+      "side": "verify"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml"
+      ],
+      "key": "327dbb8932f89c54d597d63868771a841d40913d8bc406fb0ae3a4f43845008d",
+      "metrics": {
+        "cpu": 29.403342000000066,
+        "instructions": null,
+        "peakBytes": 233918464,
+        "seconds": 11.158664327987935
+      },
+      "round": 14,
+      "side": "provider"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 0.5029269999999997,
+        "instructions": null,
+        "peakBytes": 38502400,
+        "seconds": 0.5034865640045609
+      },
+      "round": 15,
+      "side": "verify"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 39.774213000000145,
+        "instructions": null,
+        "peakBytes": 175919104,
+        "seconds": 39.15634544301429
+      },
+      "round": 15,
+      "side": "1"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 41.36378599999989,
+        "instructions": null,
+        "peakBytes": 230068224,
+        "seconds": 28.914773383003194
+      },
+      "round": 15,
+      "side": "2"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 42.8487540000001,
+        "instructions": null,
+        "peakBytes": 268951552,
+        "seconds": 17.45344919600757
+      },
+      "round": 15,
+      "side": "4"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 45.49774600000001,
+        "instructions": null,
+        "peakBytes": 242933760,
+        "seconds": 14.372035865002545
+      },
+      "round": 15,
+      "side": "8"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 3.366794000000027,
+        "instructions": null,
+        "peakBytes": 128106496,
+        "seconds": 1.880174721009098
+      },
+      "round": 15,
+      "side": "repeat"
+    },
+    {
+      "built": [
+        "lamp.ml"
+      ],
+      "key": "13d2590737249f5c1297cab26e899b66803f1ffc04ddb669621e07a039e48fd7",
+      "metrics": {
+        "cpu": 15.671724999999697,
+        "instructions": null,
+        "peakBytes": 138149888,
+        "seconds": 8.889916948013706
+      },
+      "round": 15,
+      "side": "client"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml"
+      ],
+      "key": "378a06d0d35324aa92063a175a24763110ee8c7d6ab9898cc9418f05015d5594",
+      "metrics": {
+        "cpu": 29.005045999999766,
+        "instructions": null,
+        "peakBytes": 234147840,
+        "seconds": 11.04356923798332
+      },
+      "round": 15,
+      "side": "provider"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml"
+      ],
+      "key": "3bf24f2600758fe175489929c1c6211fbb3714e8e975e1c3a19856fafd269fec",
+      "metrics": {
+        "cpu": 29.159856000000218,
+        "instructions": null,
+        "peakBytes": 236019712,
+        "seconds": 11.073031402018387
+      },
+      "round": 16,
+      "side": "provider"
+    },
+    {
+      "built": [
+        "lamp.ml"
+      ],
+      "key": "170bf3efad73727acde4cf5225e16fc37bb62e730a0aa87d7eefb7fa4a0db70f",
+      "metrics": {
+        "cpu": 15.504535000000033,
+        "instructions": null,
+        "peakBytes": 138440704,
+        "seconds": 8.864324983995175
+      },
+      "round": 16,
+      "side": "client"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 3.2489740000000893,
+        "instructions": null,
+        "peakBytes": 129089536,
+        "seconds": 1.8191752020211425
+      },
+      "round": 16,
+      "side": "repeat"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 45.71285200000011,
+        "instructions": null,
+        "peakBytes": 244633600,
+        "seconds": 14.330649812996853
+      },
+      "round": 16,
+      "side": "8"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 43.40929200000028,
+        "instructions": null,
+        "peakBytes": 271470592,
+        "seconds": 17.69026627499261
+      },
+      "round": 16,
+      "side": "4"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 41.39544599999954,
+        "instructions": null,
+        "peakBytes": 229953536,
+        "seconds": 29.010804207006004
+      },
+      "round": 16,
+      "side": "2"
+    },
+    {
+      "built": [
+        "fan.ml",
+        "lamp.ml",
+        "sensor.ml"
+      ],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 39.540481999999884,
+        "instructions": null,
+        "peakBytes": 175718400,
+        "seconds": 38.89793420000933
+      },
+      "round": 16,
+      "side": "1"
+    },
+    {
+      "built": [],
+      "key": "ccd336542f2d859e877bee1cac4ccd0164889d005d00020056316722f3f59d78",
+      "metrics": {
+        "cpu": 0.504797000000508,
+        "instructions": null,
+        "peakBytes": 38367232,
+        "seconds": 0.5051574720127974
+      },
+      "round": 16,
+      "side": "verify"
+    }
+  ],
+  "rounds": 16,
+  "sources": "86a4c528dbb1e1794cf8066d16837557e1f5d95f5daecdf6a8c3cb99674f745a",
+  "summary": {
+    "1": {
+      "cpu": {
+        "a": {
+          "median": 44.13932250000008,
+          "min": 42.64974099999995
+        },
+        "b": {
+          "median": 37.36246100000005,
+          "min": 36.725335000000086
+        },
+        "ratio": 0.8464019709113874
+      },
+      "peakBytes": {
+        "a": {
+          "median": 242620416.0,
+          "min": 202473472
+        },
+        "b": {
+          "median": 175773696.0,
+          "min": 175558656
+        },
+        "ratio": 0.7245120910397215
+      },
+      "seconds": {
+        "a": {
+          "median": 13.90305437699135,
+          "min": 13.395938014989952
+        },
+        "b": {
+          "median": 36.78306288299791,
+          "min": 36.155577616009396
+        },
+        "ratio": 2.6497991658688047
+      }
+    },
+    "2": {
+      "cpu": {
+        "a": {
+          "median": 44.13932250000008,
+          "min": 42.64974099999995
+        },
+        "b": {
+          "median": 39.24862000000002,
+          "min": 38.28472099999999
+        },
+        "ratio": 0.8891984279879923
+      },
+      "peakBytes": {
+        "a": {
+          "median": 242620416.0,
+          "min": 202473472
+        },
+        "b": {
+          "median": 229910528.0,
+          "min": 229765120
+        },
+        "ratio": 0.9473710938046296
+      },
+      "seconds": {
+        "a": {
+          "median": 13.90305437699135,
+          "min": 13.395938014989952
+        },
+        "b": {
+          "median": 27.540098891986418,
+          "min": 26.72596501398948
+        },
+        "ratio": 1.965975105976184
+      }
+    },
+    "4": {
+      "cpu": {
+        "a": {
+          "median": 44.13932250000008,
+          "min": 42.64974099999995
+        },
+        "b": {
+          "median": 41.605157999999996,
+          "min": 40.51407700000027
+        },
+        "ratio": 0.9433394654663751
+      },
+      "peakBytes": {
+        "a": {
+          "median": 242620416.0,
+          "min": 202473472
+        },
+        "b": {
+          "median": 269299712.0,
+          "min": 268951552
+        },
+        "ratio": 1.1096232705109
+      },
+      "seconds": {
+        "a": {
+          "median": 13.90305437699135,
+          "min": 13.395938014989952
+        },
+        "b": {
+          "median": 16.921457869495498,
+          "min": 16.513714269007323
+        },
+        "ratio": 1.2118026581552048
+      }
+    },
+    "client": {
+      "cpu": {
+        "a": {
+          "median": 44.13932250000008,
+          "min": 42.64974099999995
+        },
+        "b": {
+          "median": 14.96277450000008,
+          "min": 14.538920999999846
+        },
+        "ratio": 0.33918411411051774
+      },
+      "peakBytes": {
+        "a": {
+          "median": 242620416.0,
+          "min": 202473472
+        },
+        "b": {
+          "median": 138211328.0,
+          "min": 136110080
+        },
+        "ratio": 0.5693692661503051
+      },
+      "seconds": {
+        "a": {
+          "median": 13.90305437699135,
+          "min": 13.395938014989952
+        },
+        "b": {
+          "median": 8.50155868200818,
+          "min": 8.268632827006513
+        },
+        "ratio": 0.6154082673540098
+      }
+    },
+    "provider": {
+      "cpu": {
+        "a": {
+          "median": 44.13932250000008,
+          "min": 42.64974099999995
+        },
+        "b": {
+          "median": 28.259387999999987,
+          "min": 27.198634000000084
+        },
+        "ratio": 0.636720403511042
+      },
+      "peakBytes": {
+        "a": {
+          "median": 242620416.0,
+          "min": 202473472
+        },
+        "b": {
+          "median": 235988992.0,
+          "min": 233918464
+        },
+        "ratio": 0.9727317988401372
+      },
+      "seconds": {
+        "a": {
+          "median": 13.90305437699135,
+          "min": 13.395938014989952
+        },
+        "b": {
+          "median": 10.818568872491596,
+          "min": 10.398754915979225
+        },
+        "ratio": 0.7705442393350259
+      }
+    },
+    "repeat": {
+      "cpu": {
+        "a": {
+          "median": 44.13932250000008,
+          "min": 42.64974099999995
+        },
+        "b": {
+          "median": 3.176876999999763,
+          "min": 3.104332000000113
+        },
+        "ratio": 0.07175646443160966
+      },
+      "peakBytes": {
+        "a": {
+          "median": 242620416.0,
+          "min": 202473472
+        },
+        "b": {
+          "median": 128290816.0,
+          "min": 127897600
+        },
+        "ratio": 0.5284768212532651
+      },
+      "seconds": {
+        "a": {
+          "median": 13.90305437699135,
+          "min": 13.395938014989952
+        },
+        "b": {
+          "median": 1.7722126114967978,
+          "min": 1.69714567399933
+        },
+        "ratio": 0.12677995105513176
+      }
+    },
+    "verify": {
+      "cpu": {
+        "a": {
+          "median": 44.13932250000008,
+          "min": 42.64974099999995
+        },
+        "b": {
+          "median": 0.49623649999995223,
+          "min": 0.472818999999987
+        },
+        "ratio": 0.011048334478089797
+      },
+      "peakBytes": {
+        "a": {
+          "median": 242620416.0,
+          "min": 202473472
+        },
+        "b": {
+          "median": 37857280.0,
+          "min": 37072896
+        },
+        "ratio": 0.15761690633227277
+      },
+      "seconds": {
+        "a": {
+          "median": 13.90305437699135,
+          "min": 13.395938014989952
+        },
+        "b": {
+          "median": 0.49679390600067563,
+          "min": 0.4733105280029122
+        },
+        "ratio": 0.03514613166411012
+      }
+    }
+  }
+}

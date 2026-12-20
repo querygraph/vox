@@ -1,5 +1,14 @@
 # Measuring Vox
 
+## V14 · Project builds
+
+[Measure a clean build, a repeat and two edits](benchmarks/programs/PROJECTS.md).
+With eight jobs the station took a median 12.17 s from scratch
+on the Mac and 13.90 s in the Linux VM. Eight jobs gave a paired
+speedup of 2.95× and 2.65× over one job respectively.
+Changing the shared proof took 1.17× and 1.25× as long as
+changing one caller. See the report for the effect of host load.
+
 ## V13 · Signed arithmetic
 
 [Check saturating and wrapping calculations together](benchmarks/programs/ARITHMETIC.md).

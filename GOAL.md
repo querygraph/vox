@@ -7,14 +7,22 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
-**[V14, Project builds](VERIFIED_OXCAML.md#v14--project-builds) · in progress.**
+**[V15, Properties over data](VERIFIED_OXCAML.md#v15--properties-over-data) · in progress.**
+Use the same command to ask for a proof about a list and a
+signed computation. Let an author take over the exact open
+goal, keep a separate law and find a counterexample in the
+native program. Compare finite proof search with a list
+induction and measure both on macOS and Linux.
+
+**[V14, Project builds](VERIFIED_OXCAML.md#v14--project-builds) · complete on main.**
+All 75 checks through V14 passed.
 [Build a greenhouse station](GUIDE.md#which-proofs-survive-an-edit).
 Change the wire that two controllers share. Keep the sensor proof,
 rebuild the controllers and check the native client again. The
-project shares its results with single-file builds. The editor
-checks clients against unsaved provider edits. Four of five checks
-passed. Measure clean and incremental builds on both hosts and
-record the cost of different job counts.
+editor checks clients against unsaved provider edits. On both
+hosts [a change to the shared proof](benchmarks/programs/PROJECTS.md)
+cost more than a change to just the lamp. The public release and
+book remain 0.3.0.
 
 **[V13, Signed arithmetic](VERIFIED_OXCAML.md#v13--signed-arithmetic) · complete on main.**
 All 70 checks through V13 passed. [Reproduce an overflow](GUIDE.md#how-far-does-a-window-reach)
