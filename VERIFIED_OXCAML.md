@@ -1450,7 +1450,7 @@ obligation for every operation the program evaluates.
   off-by-one and a check on the wrong array. Write one stronger
   postcondition in AnTT and one in OxCaml. Require the user's
   laws in addition to the generated safety obligations.
-- [ ] **Explain a failure at the source.** Give the operation,
+- [x] **Explain a failure at the source.** Give the operation,
   violated obligation and concrete inputs when a witness is
   available. Confirm overflow and the failing access in a native
   executable. Keep an unsupported expression, an open goal and a

@@ -103,6 +103,7 @@ The name and implementation of the new function belong to its author.
 | `vox explain search_hidden` | Inspect the effect of inserting suppressed rows |
 | `vox explain selection_result` | Compare the list, direct slots and bounded ranges with the sequential result |
 | `vox explain range_hidden` | Check which changes to the TypeSec input preserve the visible prefix |
+| `vox diagnose --module FILE.ml` | Typecheck a file or stdin and look for machine counterexamples |
 | `vox diagnose lib/parallel.ml` | Retype a source file and report the first failed obligation |
 | `vox lsp` | Serve editor diagnostics on standard input and output |
 | `vox model shapes.ml` | Inspect generated AnTT for a native module, without proving anything |
@@ -244,6 +245,7 @@ The last case returns an empty interval for the single remaining item.
 | V107 | A stale update could win, or a successful update could retain the old token. Check the expected and replacement operands. |
 | V108 | A batch request uses the wrong index or limit. Check the input lookup and the call to `select`. |
 | V109 | A grouped read uses the wrong retention facts or clearance. Inspect the request index and the argument to `Recall.decide`. |
+| V110 | A concrete input wraps at a checked step, falls outside an immutable array or returns false in a checked property. [Reproduce the case](../examples/bounds/#reproduce-an-overflow). |
 | V201, V202 | Unsupported construct or compiler error |
 | V301 | Contract, policy or evidence mismatch |
 | V302 | Unsolved obligation in a generated proof, with the prover's context |

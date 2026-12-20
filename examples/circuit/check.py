@@ -1,15 +1,13 @@
 """A complete two-unit client with a replaceable provider and live proofs."""
 import json
 from pathlib import Path
-import os
 import shutil
-import subprocess
 import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from programs.check import Project, digest
+from programs.check import Project
 import rebuild
 
 USING = ("--using", "polarity.ml")
@@ -57,27 +55,8 @@ class Circuit(Project):
         return issue
 
     def native(self, folder, expected):
-        checked = self.root / folder
-        fresh = self.root / (folder + "-ordinary")
-        fresh.mkdir()
-        for unit in ("polarity", "circuit"):
-            for suffix in (".mli", ".ml"):
-                name = unit + suffix
-                shutil.copyfile(self.root / name, fresh / name)
-                subprocess.run(["ocamlopt.opt", "-O3", "-bin-annot", "-c", name], cwd=fresh, check=True)
-            for suffix in (".cmi", ".cmx", ".o"):
-                if digest(fresh / (unit + suffix)) != digest(checked / (unit + suffix)):
-                    raise ValueError(f"native mismatch in {unit}{suffix}")
-        subprocess.run(["ocamlfind", "ocamlopt", "-O3", "-package", "aurox", "-linkpkg",
-                        "-I", checked, checked / "polarity.cmx", checked / "circuit.cmx",
-                        "main.ml", "-o", "run"], cwd=self.root, check=True)
-        for jobs in (1, 2, 4, 8):
-            result = subprocess.check_output(["./run"], cwd=self.root, text=True,
-                                             env=dict(os.environ, LEANOX_MAX_DOMAINS=str(jobs)))
-            if result != f"false becomes {expected}, 8190 round trips passed\n":
-                raise ValueError(f"wrong output with {jobs} domains: {result}")
-        print(folder, "matched both ordinary native builds and passed 8190 trips at 1, 2, 4, 8 domains",
-              flush=True)
+        self.run_native(folder, ["polarity", "circuit"],
+                        f"false becomes {expected}, 8190 round trips passed\n")
 
     def edits(self, folder, result):
         entries = [Path("circuit.ml"), Path("circuit.antt"), Path("polarity.ml"),

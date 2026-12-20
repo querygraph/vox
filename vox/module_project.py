@@ -1,4 +1,5 @@
 """A direct file project, optionally with a separately verified dependency."""
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 import subprocess
@@ -48,11 +49,11 @@ class Project:
         if provider and file.stem.casefold() == provider.stem.casefold():
             raise ValueError("choose distinct compilation units for the provider and caller")
 
-    def sources(self, *, laws=True):
+    def sources(self, *, laws=True, overrides=None):
         # Keep user input separate from Code.antt and Lib.antt, including
         # on case-insensitive filesystems. Refuse dangling companions.
         def read(file):
-            files = user_program.source(file)
+            files = user_program.source(file, overrides)
             law = file.with_suffix(".antt")
             if laws and (law.is_symlink() or law.exists()):
                 files["source/" + law.name] = law.read_bytes()
@@ -100,18 +101,28 @@ class Project:
         link = module_link.Link(self.file.name, self.provider.name, ops)
         return lower.render(self.file.name, body, imports=ops), code, link
 
-    def model(self, limit):
+    @contextmanager
+    def inspect(self, overrides=None):
         inputs = capture.inputs()
-        contents = self.sources(laws=False)
+        contents = self.sources(laws=False, overrides=overrides)
         with tempfile.TemporaryDirectory(prefix="vox-model-") as scratch:
             root = Path(scratch).resolve()
             capture.write_snapshot(root, inputs)
             try:
-                report, _ = self.compile(root, contents)
+                report, artifacts = self.compile(root, contents)
             except subprocess.CalledProcessError as error:
                 raise RuntimeError(error.stderr or str(error)) from error
-        if contents != self.sources(laws=False) or inputs != capture.inputs():
-            raise ValueError("changed model inputs")
+            try:
+                yield root, report, artifacts
+            finally:
+                if contents != self.sources(laws=False, overrides=overrides) or inputs != capture.inputs():
+                    raise ValueError("changed model inputs")
+
+    def model(self, limit):
+        with self.inspect() as (_, report, _):
+            return self.preview(report, limit)
+
+    def preview(self, report, limit):
         budget = derive.Budget(limit)
         body = module_api.declarations(self.file.name, report)
         law = self.file.with_suffix(".antt").name

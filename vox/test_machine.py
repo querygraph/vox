@@ -101,7 +101,28 @@ let cell a i =
         ]:
             with self.subTest(source=source), self.assertRaises(diagnostics.Issue) as error:
                 self.machine(source).prove(None, derive.Budget(100))
-            self.assertEqual(error.exception.code, "V302")
+            self.assertEqual(error.exception.code, "V110")
+
+    def test_witness_inputs(self):
+        for program, expected in [
+            ("i = i + 1", [2**30 - 1]),
+            ("i = i - 1", [-(2**30)]),
+            ("i = if i <= 0 then 0 else i + 1", [2**30 - 1]),
+            ("(i:int) b = not b [@@vox.check]", [0, True]),
+            ("a = if Iarray.length a = 0 then 0 else Iarray.get a 0 + 1",
+             [dict(length=1, default=0, cells=[dict(index=0, value=2**30 - 1)])])
+        ]:
+            with self.subTest(program=program), self.assertRaises(diagnostics.Issue) as error:
+                self.machine("let f " + program).prove(None, derive.Budget(100))
+            self.assertEqual(error.exception.detail["inputs"], expected)
+
+    def test_unwitnessed_goal(self):
+        # The general statement allows cap = hi. The captured target
+        # used here precludes that case. Never report a native failure.
+        with self.assertRaises(diagnostics.Issue) as error:
+            self.machine("let f a = Iarray.length a < max_int [@@vox.check]").prove(None, derive.Budget(20))
+        self.assertEqual(error.exception.code, "V302")
+        self.assertNotIn("inputs", error.exception.detail)
 
     def test_machine_audit(self):
         m = self.machine("let move i = if i > min_int then i - 1 else i")

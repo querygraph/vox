@@ -81,15 +81,32 @@ def summary(folder):
 
 def diagnose(args, profile):
     import editor
-    source = editor.logical(args.file or ("parallel.ml" if profile == "aurox" else "lib/parallel.ml"))
+    file = args.file or ("parallel.ml" if profile == "aurox" else "lib/parallel.ml")
     text = sys.stdin.read() if args.stdin else None
-    text, issue = editor.diagnose(source, text=text, example=args.example, run=args.run)
+    if args.module and (args.file or args.example):
+        raise ValueError("use --module FILE.ml on its own or with --stdin or --run")
+    try:
+        source = editor.logical(args.origin / file if args.file else file)
+    except ValueError:
+        source = None
+    if args.module or (args.file and file.endswith(".ml") and source not in editor.RULES):
+        import module_diagnostic
+        if args.example:
+            raise ValueError("--example requires a reviewed project file")
+        display = args.module or file
+        text, issue = module_diagnostic.diagnose(args.origin / display, text=text, run=args.run)
+        action = "vox prove"
+    else:
+        if source is None:
+            raise ValueError("expected a project path or an OxCaml implementation")
+        text, issue = editor.diagnose(source, text=text, example=args.example, run=args.run)
+        display, action = str(editor.relative(source)), "vox check"
     if not args.json:
         if issue:
             print(issue, file=sys.stderr)
         else:
-            print("No diagnostic for", editor.relative(source), "— run vox check for proof.")
-    data = dict(file=str(editor.relative(source)), proof=False,
+            print("No diagnostic for", display, f"— run {action} for proof.")
+    data = dict(file=str(display), proof=False,
                 diagnostics=[issue.lsp(text)] if issue else [])
     return (1 if issue else 0), data
 
@@ -195,6 +212,7 @@ def main(here=None):
     command("doctor", "Locate the pinned compilers and replay tools.")
     scan = command("diagnose", "Check a file or buffer and locate failed obligations.")
     scan.add_argument("file", nargs="?", help="project source path, default parallel.ml")
+    scan.add_argument("--module", metavar="FILE.ml", help="use the general reader for a single module")
     scan.add_argument("--stdin", action="store_true", help="read the complete unsaved buffer")
     scan.add_argument("--example", choices=sorted(examples.CHANGES | examples.FIRST_EXAMPLES),
                       help="try a source edit in memory")
@@ -204,6 +222,7 @@ def main(here=None):
     profile = "aurox" if "VOX_AUROX" in os.environ else "vox"
     try:
         origin = here or Path.cwd()
+        args.origin = origin
         if getattr(args, "using", None) is not None:
             if args.command == "verify" and args.module is None:
                 raise ValueError("--using requires --module for offline verification")

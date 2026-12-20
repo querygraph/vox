@@ -35,6 +35,8 @@ def launch(work):
     os.environ.setdefault("VOX_OUT", str(output))
     command = sys.argv[1] if len(sys.argv) > 1 else None
     module = command == "verify" and any(arg.split("=", 1)[0] == "--module" for arg in sys.argv[2:])
+    if command == "diagnose" and any(arg.endswith(".ml") for arg in sys.argv[2:]):
+        module = True
     if not client and not project and not module and command in ("check", "verify", "diagnose", "lsp"):
         sys.exit("Run vox in a Vox checkout or an Aurox project containing vox.json.")
     sys.path.insert(0, str(home / "vox"))

@@ -30,8 +30,8 @@ class Project:
     def write(self, name, text):
         (self.root / name).write_text(text)
 
-    def vox(self, *args, status=0):
-        p = subprocess.run(["vox", *args, "--json"], cwd=self.root, env=self.env,
+    def vox(self, *args, status=0, text=None):
+        p = subprocess.run(["vox", *args, "--json"], cwd=self.root, env=self.env, input=text,
                            capture_output=True, text=True, timeout=180)
         if p.returncode != status or (self.root / "unexpected-lean").exists():
             raise ValueError(f"unexpected result for {args}: {p.returncode} {p.stdout[:1400]} {p.stderr[-900:]}")
@@ -91,6 +91,28 @@ class Project:
         files = [source + ".ml", source + ".antt", *(folder + "/" + f for f in saved)]
         self.edits(source, folder, files)
         print(f"Offline verification rejected all {len(files)} source and evidence edits.", flush=True)
+
+    def run_native(self, folder, units, expected):
+        checked = self.root / folder
+        fresh = self.root / (folder + "-ordinary")
+        fresh.mkdir()
+        for unit in units:
+            for suffix in (".mli", ".ml"):
+                name = unit + suffix
+                shutil.copyfile(self.root / name, fresh / name)
+                subprocess.run(["ocamlopt.opt", "-O3", "-bin-annot", "-c", name], cwd=fresh, check=True)
+            for suffix in (".cmi", ".cmx", ".o"):
+                if digest(fresh / (unit + suffix)) != digest(checked / (unit + suffix)):
+                    raise ValueError(f"native mismatch in {unit}{suffix}")
+        subprocess.run(["ocamlfind", "ocamlopt", "-O3", "-package", "aurox", "-linkpkg",
+                        "-I", checked, *(checked / (unit + ".cmx") for unit in units),
+                        "main.ml", "-o", "run"], cwd=self.root, check=True)
+        for jobs in (1, 2, 4, 8):
+            result = subprocess.check_output(["./run"], cwd=self.root, text=True,
+                                             env=dict(os.environ, LEANOX_MAX_DOMAINS=str(jobs)))
+            if result != expected:
+                raise ValueError(f"wrong output with {jobs} domains: {result}")
+        print(folder, "matched direct compilation on 1, 2, 4, 8 domains.", expected.strip(), flush=True)
 
     def reject(self, name, reason, code, *more):
         folder = self.root / reason

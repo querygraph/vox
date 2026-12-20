@@ -52,6 +52,37 @@ round-trip theorem includes both endpoints. Remove the marker
 or weaken the guard in `advance` to `i <= max_int`. The native
 compiler can still build the code, but a fresh proof fails.
 
+## Reproduce an overflow
+
+From any directory with the development `vox` on your path, use an
+unsaved buffer to make an error intentional.
+
+```sh
+echo 'let bad i = i + 1 - 1 = i [@@vox.check]' |
+  vox diagnose --module bad.ml --stdin --run
+```
+
+Expect status 1 and `V110` pointing to the first addition.
+With `i = max_int` the native equality returns true, even though
+the addition wraps. A checked step promises to stay in range.
+An equality of final results cannot make that promise for it.
+
+Without `--run` the diagnostic rechecks the witness in the typed
+expression. With it, Vox also links the original object, calls
+the exported function and compares its result or exception. It
+runs a separate native check of the reported operands for an
+overflow. The optimizer can eliminate an unused intermediate
+from the actual function. Use `--run` only with trusted code.
+Add `--json` for input values, source span, target, violated
+condition and result. Large diagnostic integers are decimal
+strings to preserve every bit in an editor.
+
+From the repository root run `make vox-bounds JOBS=4` for
+the installed package test. It compiles [a parallel driver](main.ml)
+against the checked object and compares with wider arithmetic on
+65,536 inputs. It also checks failures, release evidence and the
+native results for eight counterexamples.
+
 ## Scope
 
 This example uses one compilation unit with an optional signature

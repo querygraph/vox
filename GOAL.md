@@ -8,11 +8,12 @@ plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
 **[V11, Integers and array bounds](VERIFIED_OXCAML.md#v11--integers-and-array-bounds) · in progress.**
-Three of five checks passed. [A cursor](examples/bounds/)
+Four of five checks passed. [A cursor](examples/bounds/)
 now has seven generated proofs and a stronger postcondition
 written by hand. Both AnTT kernels check every executed step
-and a guarded immutable lookup. Next give a concrete input
-for a failed obligation, then run it with the native compiler.
+and a guarded immutable lookup. Eight [witnesses](examples/bounds/#reproduce-an-overflow)
+replay against native code. Next teach the new path and
+measure its checking and execution costs on both hosts.
 
 **[V10, Module interfaces](VERIFIED_OXCAML.md#v10--module-interfaces) · complete on main.**
 All 55 checks through V10 passed. The [signal interface](examples/programs/signals.mli)

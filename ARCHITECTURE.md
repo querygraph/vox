@@ -451,6 +451,32 @@ from the captured inputs on offline verification. A
 actual capture, wrapping sites, statements and checksums as well
 as the handwritten input, if any.
 
+### A counterexample is a separate result
+
+An unproved order goal gives a candidate branch and the negated
+inequality. [Anchor](vox/machine_values.py) the mathematical
+variables at zero, the two actual integer limits and the native
+array capacity. Use difference constraints in both directions to
+choose feasible small lengths and inputs near zero. A sparse list
+of exceptions to a default value represents each immutable array.
+If the same element would need two values, withhold the candidate.
+
+[Evaluate](vox/machine_example.py) the typed expressions again,
+including discarded values, signed wraparound and short-circuiting.
+This pass uses the original operators and operands. Only an actual
+failure at the selected expression earns V110. An unsolved goal
+without a confirmed input remains V302. Neither path can publish
+objects. A successful static diagnosis makes no claim of proof.
+
+[Native replay](vox/module_diagnostic.py) runs only on an explicit
+`vox diagnose --run`. It checks the object digests, compiles a
+separate caller of the public function, and compares the target
+width, array limit and result or exception to the interpreter.
+For overflowing steps it also computes the individual operation
+on the concrete operands. This does not identify which instructions
+the optimizer retained. The [installed tests](examples/bounds/check.py)
+use the CLI from an empty directory with traps for Lean commands.
+
 ### Local module builds
 
 [`vox build`](vox/module_cache.py) selects an immutable result by

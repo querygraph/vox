@@ -515,16 +515,17 @@ vox-package:
 vox-install: vox-package
 	$(DUNE) install --root $(VOX_PACKAGE) --profile release --prefix "$(VOX_PREFIX)" aurox
 
-.PHONY: vox-guide vox-typesec vox-first vox-programs vox-circuit
+VOX_EXAMPLES = vox-first vox-programs vox-circuit vox-bounds
+.PHONY: vox-guide vox-typesec $(VOX_EXAMPLES)
 TYPESEC ?= $(HOME)/src/typesec
-vox-guide vox-typesec vox-first vox-programs vox-circuit: vox-package
+vox-guide vox-typesec $(VOX_EXAMPLES): vox-package
 	$(DUNE) build --root $(VOX_PACKAGE) -j $(JOBS) --profile release frequencies.exe
 	opam exec --switch=$(SWITCH) -- python3 -B examples/vox/check.py --install $(VOX_PACKAGE) \
-	  $(if $(filter vox-first,$@),--first $(JOBS)) $(if $(filter vox-programs,$@),--programs $(JOBS)) $(if $(filter vox-circuit,$@),--circuit $(JOBS)) $(if $(filter vox-typesec,$@),--typesec "$(TYPESEC)")
-	$(if $(filter-out vox-first vox-programs vox-circuit,$@),python3 -B docs/book/prepare.py)
+	  $(if $(filter $(VOX_EXAMPLES),$@),--$(patsubst vox-%,%,$@) $(JOBS)) $(if $(filter vox-typesec,$@),--typesec "$(TYPESEC)")
+	$(if $(filter-out $(VOX_EXAMPLES),$@),python3 -B docs/book/prepare.py)
 
 .PHONY: vox-release
-vox-release: vox-guide vox-first vox-programs vox-circuit
+vox-release: vox-guide $(VOX_EXAMPLES)
 	PYTHONPATH=vox opam exec --switch=$(SWITCH) -- python3 -B tools/vox_release.py -j $(JOBS)
 
 .PHONY: vox-bench vox-bench-apps vox-bench-recall vox-bench-ranges vox-phases

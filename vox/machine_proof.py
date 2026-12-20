@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from diagnostics import Issue
 from lower import indexed
+from machine_example import counterexample
 from machine_goal import Goal, LOW, HIGH, ORIGIN, bounds
 from machine_order import Term, Fact, Order
 from machine_types import INT
@@ -17,9 +18,10 @@ from machine_types import INT
 class Branch:
     order: Order
     bits: dict
+    cells: tuple = ()
 
     def extend(self, *facts):
-        return Branch(self.order.extend(*facts), self.bits)
+        return Branch(self.order.extend(*facts), self.bits, self.cells)
 
 
 def bind(pattern, value, env):
@@ -69,6 +71,9 @@ class Solver:
         return "\n    " + proof
 
     def fail(self, e, path, reason, missing=None):
+        error = counterexample(self.module, self.goal, self.fn, e, path, missing, reason)
+        if error:
+            raise error
         raise Issue(self.module.file, e["span"], "V302", "proof",
                     f"{self.fn['name']} needs a proof of {reason}", goal=reason)
 
@@ -116,7 +121,7 @@ class Solver:
                 args = (known[1], p) if bit else (p, known[1])
                 proof = self.leaf(f"(Machine.conflict {args[0]} {args[1]})")
             else:
-                proof = k(Branch(path.order, {**path.bits, value: (bit, p)}))
+                proof = k(Branch(path.order, {**path.bits, value: (bit, p)}, path.cells))
             return lam(p, proof)
 
         return f"(Machine.split {value} {branch(True, yes)} {branch(False, no)})"
@@ -169,6 +174,7 @@ class Solver:
             if a.cells:
                 cell = Term(cell)
                 path = path.extend(*bounds(LOW, cell, HIGH, f"({a.cells} {i} {p})"))
+            path = Branch(path.order, path.bits, (*path.cells, (a, i, cell)))
             return pair(pair(positive, inside), lam(p, k(cell, path)))
         if op in ("inc", "dec"):
             x = args[0].shift(1 if op == "inc" else -1)

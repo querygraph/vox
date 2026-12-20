@@ -88,11 +88,12 @@ def main():
     parser.add_argument("--first", type=int, help="prove the first program with this many jobs")
     parser.add_argument("--programs", type=int, help="check authored modules with this many jobs")
     parser.add_argument("--circuit", type=int, help="check a client and a replaceable provider")
+    parser.add_argument("--bounds", type=int, help="check the cursor and native counterexamples")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="guide-install-") as root:
         if args.install:
             installed(args.install, Path(root))
-        demos = {"first": args.first, "programs": args.programs, "circuit": args.circuit}
+        demos = {"first": args.first, "programs": args.programs, "circuit": args.circuit, "bounds": args.bounds}
         if any(jobs is not None for jobs in demos.values()):
             for example, jobs in demos.items():
                 if jobs is not None:

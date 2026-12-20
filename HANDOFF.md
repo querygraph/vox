@@ -2,22 +2,36 @@
 
 ## Resume · 2026-12-20 · V11 · Integers and array bounds
 
-V11 checks 1–3 pass on the Mac. Try vox prove
-examples/bounds/cursor.ml --out NEW. cursor11c.log checks eight
-claims including a stronger law_advance and both explicit
-modular sites. reader11c.log passed 10 algebraic and 7 machine
-groups. stand11b.log used a packaged command from an empty
-directory, including two successive builds, offline verification
-and failed obligations. driver development files are tracked.
-No live jobs. Next replace generic unsolved goals by V110 only
-where there is a concrete counterexample. Include native tests.
-All logs under _build/verified_oxcaml/dev-v8.
+V11 checks 1–4 passed. At the Mac checkout run make vox-bounds
+JOBS=4 with the pinned tools. Logs under _build/verified_oxcaml/dev-v8.
+installed11c.log passed the cursor, the private helper, the user's
+stronger law, 65,536 checks at each of 1, 2, 4 and 8 domains,
+17 edits and four forged target values. Eight concrete failures
+and a V302 without a false witness. reader11e.log passed 19
+groups. smoke11c.log passed final CLI argument and paired-unit
+regressions. No live tests or outstanding failures.
 
-Last full checks before V11 on 97bd780, Mac 4ac2e6be, Linux
-5b44ce71, standalone a34aba46. Last local Guide 45e52d23.
-Run the release checks against V11 after adding the installed
-client. Use only vox-ox9-0nxaq3pg verified against linux-vox-id.
-Leave LeanOx and rattle-build untouched.
+Next run the installed client on Linux, measure checking versus
+native calls and update the Guide. Last full checks on 97bd780,
+Mac 4ac2e6be, Linux 5b44ce71, standalone a34aba46. Last local
+Guide 45e52d23. Only use vox-ox9-0nxaq3pg with the ID from
+linux-vox-id. Keep LeanOx and rattle-build unchanged.
+
+## Checkpoint · 2026-12-20 · V11 · Show the failed operation
+
+V110 requires both a consistent assignment of the signed inputs
+and a matching error on the original typed expression. A failed
+universal proof with no confirmed witness stays V302. Native
+replay is opt-in. It calls the actual object and separately
+confirms the overflowing operands. The equality i + 1 - 1 = i
+returns true on max_int while the checked first step fails.
+
+make vox-bounds exercises offline edits, native objects, the
+parallel driver and eight V110 runs in isolation with no Lean.
+installed11c.log passed. Earlier prototype logs are native11c.log
+and values11a.log. smoke11c.log passed the final CLI tests.
+The last stable Linux archive at 614675e checked the cursor
+and the circuit in linux11b.log. Logs in _build/verified_oxcaml/dev-v8.
 
 ## Checkpoint · 2026-12-20 · V11 · Prove signed steps and reads
 
