@@ -32,7 +32,8 @@ class Issue(Exception):
             return dict(line=line, character=len(prefix.encode("utf-16-le")) // 2)
 
         a, b = map(position, self.span)
-        return dict(source="vox", severity=1, code=self.code, range=dict(start=a, end=b),
+        return dict(source="vox", severity=3 if self.category == "manual" else 1,
+                    code=self.code, range=dict(start=a, end=b),
                     message=self.message, data=wire(self.record()))
 
     def __str__(self):

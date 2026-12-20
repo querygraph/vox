@@ -468,6 +468,32 @@ For example, `Iarray.length a + 1` needs `suc_ℤ cap₀ ≤ hi₀`.
 Never add a premise about a particular program argument to make
 an open safety obligation disappear.
 
+### Completing a generated obligation by hand
+
+The `--goal` template, generated AnTT definition and reported
+statement use one [goal builder](vox/machine_goal.py). For an
+exported machine function `f`, a companion declaration named
+`proof_f` asks for a definition of `Code.Goal_f` in the generated
+module. Its body includes every premise and the exact program and
+postcondition. Polymorphic parameters become explicit inside the
+type abbreviation. The author's text enters a separate module.
+Its proof needs no extra hypotheses, including no assumptions
+specific to the target. AnTT checks this stronger, general goal.
+
+[The auditor](vox/machine.py) requires exactly one discharge per
+function and compares the **entire** kernel type of a supplied
+proof to the qualified constant. Comparing only a conclusion
+would let an author add arbitrary premises. A separate `law_f`
+can state additional claims under assumptions the reader must
+review. It never discharges a safety or truth obligation.
+
+A pending declaration is advisory in the editor. The editor
+continues checking for concrete failures even with a companion.
+After the normal proof check rejects an unfinished term, an
+[isolated diagnostic run](vox/module_feedback.py) prints the
+local context of each hole at the original file and byte column.
+Its output has no role in admission or verification.
+
 ### A counterexample is a separate result
 
 An unproved order goal gives a candidate branch and the negated

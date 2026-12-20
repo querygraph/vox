@@ -35,7 +35,8 @@ class Proof:
         common = dict(targets=self.targets, log=capture.digest(output.encode()))
         if self.arithmetic:
             return dict(**common, format="vox-machine-1", modules=capture.fingerprint(self.files),
-                        target=self.arithmetic.target, wraps=self.arithmetic.wraps)
+                        target=self.arithmetic.target, wraps=self.arithmetic.wraps,
+                        written=self.arithmetic.written(self.targets))
         if self.link is not None:
             return dict(**common, format="vox-link-1", modules=capture.fingerprint(self.files),
                         client=self.link.client, provider=self.link.provider,
@@ -156,7 +157,7 @@ class Project:
             if machine_types.uses(body):
                 program = machine.Module(self.file.name, report, body)
                 targets = user_program.targets(law, text, report, generated=program.automatic)
-                return Proof(program.prove(text, budget), targets, None, program)
+                return Proof(program.prove(text, budget, targets), targets, None, program)
             # Report an unsupported operation before asking the author
             # for a theorem about a program we cannot translate.
             code = lower.render(self.file.name, body, budget)

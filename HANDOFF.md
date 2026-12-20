@@ -2,20 +2,33 @@
 
 ## Resume · 2026-12-20 · V11 · Integers and array bounds
 
-V11 four checks passed. No active builds. reader11g.log
-and installed11e.log passed on macOS with 22 groups, both
-kernels, eight cursor claims, five array claims, 65,536 native
-cases per domain count and eight native counterexamples.
-Linux rerun linux11d.log passed the editor, V9 and V10 clients
-on 4b802ca after a diagnostic regression in full-linux11c.log.
-That earlier Linux run passed check, verify (a440c5bd), vault,
-bounds and first. Recheck all paths on current main before
-marking the final gate. Logs under _build/verified_oxcaml/dev-v8.
+V11 four checks complete. On Mac reader11h.log passed the 11
+program groups, 12 machine groups and editor session. Tests
+neg11g.log and smoke11f.log include a polymorphic hand proof,
+an attempted premise and the source column of an AnTT hole.
+installed11f.log passed with 14 checked claims in three files,
+eight native failure replays and 65,536 native cases at each
+domain count. Existing proof script and contract lock unchanged.
+Prior Linux full-linux11c and linux11d covered V9 through V11d.
+Logs under _build/verified_oxcaml/dev-v8. No active tests.
 
-Next allow a companion to discharge an open machine obligation
-against exactly the generated type. Then finish the V11 Guide,
-measurements and full checks. Only use vox-ox9-0nxaq3pg with
-the ID in linux-vox-id. Leave LeanOx and rattle-build unchanged.
+Working copy adds benchmark inputs under benchmarks/programs.
+positions11a.log ran the initial tiny test on Mac. Per-slot
+outputs cost more on many domains. Next compare a batch that
+needs only one answer per group. Then run the full checks,
+measurements and V11 Guide. Use only vox-ox9-0nxaq3pg with
+the ID in linux-vox-id, leave LeanOx and rattle-build alone.
+
+## Checkpoint · 2026-12-20 · V11 · A hand proof of the generated goal
+
+Run `vox model choice.ml --goal covered` to get the template.
+An author can supply a proof of the exact generated statement.
+Its type lives in a separate compiler-generated module. Both
+kernels check the term. Compare the whole checked type and reject
+an extra premise, axiom, hole or changed lookup before publishing
+an object. On an unfinished term obtain the local AnTT goal after
+rejection. The language server notices an unsaved companion and
+continues checking for witnesses. It never marks a term as proved.
 
 ## Checkpoint · 2026-12-20 · V11 · Equal indices and target limits
 

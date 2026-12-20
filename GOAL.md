@@ -16,8 +16,10 @@ replay against native code. [The editor](vox/README.md#editor)
 now reports the same witness for an unsaved implementation.
 [Five further proofs](examples/bounds/arrays.ml) cover repeated
 and nested reads and target-specific room for an extra element.
-Next teach the new path and
-measure its checking and execution costs on both hosts.
+[A two-way choice](examples/bounds/#finish-an-open-goal-in-antt)
+starts with an open goal. Use `vox model choice.ml --goal covered`
+to write the missing proof in a companion.
+Next teach the new path and measure checking and execution on both hosts.
 
 **[V10, Module interfaces](VERIFIED_OXCAML.md#v10--module-interfaces) · complete on main.**
 All 55 checks through V10 passed. The [signal interface](examples/programs/signals.mli)

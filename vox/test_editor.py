@@ -47,6 +47,11 @@ class ModuleBuffers(unittest.TestCase):
             send("didOpen", api, 1, "val step : int -> int [@@vox.typo]")
             send("didChange", api, 2, "val step : int -> int")
             send("didClose", api)
+            proof = (root / "walk.antt").as_uri()
+            send("didOpen", proof, 1, "proof_step : Code.Goal_step\nproof_step = ?")
+            send("didChange", ml, 3, unsafe)
+            send("didChange", proof, 2, "")
+            send("didClose", proof)
             send("didClose", ml)
             lsp.write(incoming, id=2, method="shutdown")
             lsp.write(incoming, method="exit")
@@ -77,7 +82,13 @@ class ModuleBuffers(unittest.TestCase):
         result(ml, 2, [])
         result(api, 2, [])
         result(ml, 2, [])  # Closing the interface rechecks the implementation.
-        result(ml, 2, [])  # Closing the implementation clears it.
+        note, = result(ml, 2, ["V303"])
+        self.assertEqual(note["severity"], 3)
+        result(ml, 3, ["V110"])  # A declaration cannot hide a counterexample.
+        result(ml, 3, ["V110"])
+        result(proof, 2, [])
+        result(ml, 3, ["V110"])
+        result(ml, 3, [])  # Closing the implementation clears it.
         self.assertEqual(lsp.read(outgoing)["id"], 2)
         self.assertIsNone(lsp.read(outgoing))
 

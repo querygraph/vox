@@ -4,6 +4,7 @@ import unittest
 import derive
 import diagnostics
 import machine
+import module_project
 from test_programs import Capture
 
 
@@ -198,6 +199,32 @@ let end_is_safe a = two_more a > Iarray.length a [@@vox.check]"""
         self.assertEqual(error.exception.code, "V302")
         self.assertNotIn("inputs", error.exception.detail)
 
+    def test_manual_proof(self):
+        report = dict(intBits=63, arrayLimit=100, declarations=self.inspect(
+            "let keep x (i : int) = x\nlet advance i = if i < max_int then i + 1 else i"))
+        project = module_project.Project(self.file)
+        model = project.preview(report, 20)
+        goal = model["goals"]["keep"]
+        self.assertIn("Goal_keep : Type 1", goal["goal"])
+        self.assertIn("proof_keep A₀ lo₀ hi₀", goal["template"])
+        files = {"source/user_input.antt": goal["template"].encode()}
+        package = project.proof(files, report, 20)
+        self.assertEqual(package.targets, {"proof_keep": "keep", "Code.safe_advance": "advance"})
+        self.assertIn(goal["goal"].encode(), package.files["Code.antt"])
+        self.assertNotIn(b"pub safe_keep", package.files["Code.antt"])
+        m = package.arithmetic
+        statement = machine.Goal(m.functions["advance"][0], m.target).expected
+        expected = '"vox.Code.Goal_keep"'
+        package.audit({"proof_keep": expected, "Code.safe_advance": statement})
+        for bad in ["Unit → " + expected, expected + " → " + expected, '"vox.Code.Goal_advance"']:
+            with self.assertRaisesRegex(ValueError, "exactly"):
+                package.audit({"proof_keep": bad, "Code.safe_advance": statement})
+        with self.assertRaisesRegex(ValueError, "exactly one"):
+            m.audit({"Code.safe_advance": "advance"}, {})
+        for bad in [b"proof_ghost : Code.Goal_keep", files["source/user_input.antt"] * 2]:
+            with self.assertRaises(diagnostics.Issue):
+                project.proof({"source/user_input.antt": bad}, report, 20)
+
     def test_machine_audit(self):
         m = self.machine("let move i = if i > min_int then i - 1 else i")
         check = "Code.safe_move"
@@ -207,7 +234,7 @@ let end_is_safe a = two_more a > Iarray.length a [@@vox.check]"""
             with self.assertRaisesRegex(ValueError, "predicate"):
                 m.audit(m.automatic, {check:bad})
         with self.assertRaisesRegex(ValueError, "postcondition"):
-            m.audit({"law_move":"move"}, {"law_move":good + " → T"})
+            m.audit({**m.automatic, "law_move": "move"}, {check: good, "law_move": good + " → T"})
 
     def test_target(self):
         for target in [dict(intBits=0, arrayLimit=1), dict(intBits=63, arrayLimit=-1),

@@ -73,6 +73,54 @@ def arrays(project):
     print("Checked nested reads, equal cells and the target array limit.", flush=True)
 
 
+def choice(project):
+    # Supplying a term can change how we prove a claim, never its type.
+    proof = (project.root / "choice.antt").read_text()
+    (project.root / "choice.antt").unlink()
+    problem = project.reject("choice", "need-choice", "V302")
+    if "inputs" in problem or "--goal covered" not in problem["message"]:
+        raise ValueError(f"expected an open goal with a template: {problem}")
+    goal = project.vox("model", "choice.ml", "--goal", "covered")
+    if goal["proof"] or "proof_covered : Code.Goal_covered" not in goal["template"]:
+        raise ValueError("missing hand proof template")
+    project.write("choice.antt", goal["template"])
+    hole = project.reject("choice", "hole", "V302")
+    line, column = hole["span"][0]
+    if (hole["path"] != "choice.antt" or "⊢" not in hole["goal"]
+            or goal["template"].encode().splitlines()[line - 1][column:] != b"?"):
+        raise ValueError("expected AnTT's goal at the actual hole")
+    project.write("choice.antt", """proof_covered : Code.Goal_covered → Code.Goal_covered
+proof_covered assumed = assumed
+""")
+    weakened = project.reject("choice", "extra-premise", "V301")
+    if "Code.Goal_covered" not in weakened.get("error", ""):
+        raise ValueError("expected to reject a premise even after successful kernel checks")
+    project.write("choice.antt", """axiom forge : Code.Goal_covered
+proof_covered : Code.Goal_covered
+proof_covered = forge
+""")
+    axiom = project.reject("choice", "assume", "V301")
+    if axiom.get("path") != "choice.antt" or axiom["span"][0] != [1, 6]:
+        raise ValueError("expected the position of the axiom")
+    project.write("choice.antt", proof)
+    advisory = project.vox("diagnose", "--module", "choice.ml")
+    note, = advisory["diagnostics"]
+    if advisory["proof"] or note["code"] != "V303" or note["severity"] != 3:
+        raise ValueError("a supplied proof still needs kernel replay")
+    result = project.vox("prove", "choice.ml", "--out", "complete", "-j", project.jobs)
+    if (result["kernels"] != ["new", "proved"] or result["axioms"]
+            or result["claims"] != ["proof_covered"]
+            or result["statements"]["proof_covered"] != '"vox.Code.Goal_covered"'
+            or result["written"] != {"proof_covered": goal["goal"]}
+            or goal["goal"] not in (project.root / "complete/Code.antt").read_text()
+            or result != project.vox("verify", "--module", "choice.ml", "complete")):
+        raise ValueError("handwritten proof did not discharge the generated goal")
+    project.edits("choice", "complete", ["choice.antt", "complete/Code.antt", "complete/Lib.antt"])
+    project.write("choice.ml", (HERE / "choice.ml").read_text().replace("flags 1", "flags 0"))
+    project.reject("choice", "different-cell", "V302")
+    print("Discharged the original obligation with a handwritten proof.", flush=True)
+
+
 def failures(project):
     # Deliberately check the natively observed value, even when wrapping
     # is hidden by a later step and the final equality succeeds.
@@ -126,4 +174,5 @@ if __name__ == "__main__":
         project = Project(Path(tmp), sys.argv[1])
         cursor(project)
         arrays(project)
+        choice(project)
         failures(project)

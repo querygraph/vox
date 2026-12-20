@@ -108,7 +108,7 @@ def diagnose(args, profile):
             print("No diagnostic for", display, f"— run {action} for proof.")
     data = dict(file=str(display), proof=False,
                 diagnostics=[issue.lsp(text)] if issue else [])
-    return (1 if issue else 0), data
+    return (1 if issue and issue.category != "manual" else 0), data
 
 
 def execute(args, profile):
@@ -127,6 +127,15 @@ def execute(args, profile):
     if args.command == "model":
         import module_project
         result = module_project.Project(args.project, args.using).model(args.cases)
+        if args.goal is not None:
+            goal = result.get("goals", {}).get(args.goal)
+            if not goal:
+                raise ValueError(f"expected an exported machine function, got {args.goal}")
+            if not args.json:
+                for line in goal["goal"].splitlines():
+                    print("--", line)
+                print(goal["template"], end="")
+            return 0, dict(proof=False, function=args.goal, **goal)
         if not args.json:
             print(result["code"], end="")
         return 0, result
@@ -142,6 +151,8 @@ def execute(args, profile):
                 line, col = step["span"][0]
                 print(f"{args.project.name}:{line}:{col+1} uses explicit modular arithmetic.")
             for claim in result.get("targets", ["law"]):
+                if claim in result.get("written", {}):
+                    print(result["written"][claim])
                 print(claim, result["statements"][claim])
             print("Proof directory", result["directory"])
         return 0, result
@@ -189,6 +200,8 @@ def main(here=None):
     prove.add_argument("--timeout", type=float, help="total check budget in seconds")
     model = command("model", "Print AnTT for an OxCaml module and read its adjacent .mli if present.")
     model.add_argument("project", type=Path, metavar="FILE.ml")
+    model.add_argument("--goal", metavar="FUNCTION",
+                       help="print a companion proof template for an exported machine function")
     project = command("prove", "Check FILE.ml with optional FILE.mli and FILE.antt, or a decision project.")
     project.add_argument("project", type=Path, help="source file or project directory")
     project.add_argument("--out", type=Path, help="new directory for the model, log and result")

@@ -27,8 +27,10 @@ class Goal:
     def __init__(self, d, target):
         self.anchors = {LO: target["minimum"], HI: target["maximum"], ZERO: 0}
         self.required = {}
+        self.function = d["name"]
+        self.parameters = parameters(d)
         self.name = claim(d).removeprefix("Code.")
-        self.types = [f"{{{a} : Type 0}}" for a in parameters(d)]
+        self.types = [f"{{{a} : Type 0}}" for a in self.parameters]
         self.binders, self.arguments, self.facts, self.inputs = [], [], [], []
         self.parameter(LO, "ℤ")
         self.parameter(HI, "ℤ")
@@ -62,7 +64,7 @@ class Goal:
         else:
             post = '(λ x. "Prim.Unit" {0})'
         head = f'"vox.Code.{d["name"]}"'
-        self.expected = " ".join([head, *parameters(d), LO, HI, *self.arguments, post])
+        self.expected = " ".join([head, *self.parameters, LO, HI, *self.arguments, post])
 
     def parameter(self, name, ty):
         self.binders.append(name)
@@ -113,8 +115,26 @@ class Goal:
         proof = order.prove(a, b)
         return proof or self.refine(order, (a, b)).prove(a, b)
 
+    def statement(self, explicit=False):
+        types = self.types
+        if explicit:
+            # AnTT permits implicit arguments only in a declaration,
+            # not inside a type synonym. Make them explicit in the goal.
+            params = [f"({a} : Type 0)" for a in self.parameters]
+            types = [*params, *types[len(params):]]
+        return " →\n  ".join([*types, self.result])
+
+    def manual(self):
+        name = self.function
+        goal, proof = "Goal_" + name, "proof_" + name
+        level = 1 if self.parameters else 0
+        signature = f"abbrev pub {goal} : Type {level}\n{goal} =\n  {self.statement(explicit=True)}"
+        lhs = " ".join([proof, *self.parameters, *self.binders])
+        template = f"{proof} : Code.{goal}\n{lhs} = ?\n"
+        return dict(goal=signature, template=template)
+
     def theorem(self, proof):
-        statement = " →\n  ".join([*self.types, self.result])
+        statement = self.statement()
         lhs = " ".join([self.name, *self.binders])
         text = f"pub {self.name} : {statement}\n{lhs} =\n  {proof.lstrip()}"
         return "\n".join(line.rstrip() for line in text.splitlines())

@@ -74,6 +74,39 @@ Vox checks that relation against the reported target. A machine
 where the maximum array length equals `max_int` would fail this
 check. The other four proofs do not require that extra premise.
 
+## Finish an open goal in AnTT
+
+Copy [choice.ml](choice.ml) alone into a blank directory. If the
+selected flag is set and the index can only be zero or one, one
+of those two flags must be set. The automatic search can check
+both index bounds. It still needs help with the case split.
+
+```sh
+vox prove choice.ml --out first-attempt
+vox model choice.ml --goal covered >choice.antt
+vox prove choice.ml --out unfinished
+```
+
+The first attempt reports V302. The second shows the AnTT context
+at the `?`. Both exit with status 1. The generated goal includes
+the machine bounds, all input conditions and the requirement that
+`covered` return true. Write a term for that goal in `choice.antt`.
+[The complete answer](choice.antt) uses `total i z` to split at zero.
+In one case the selected index is zero. In the other it is one.
+`sameCell` and `transportBit` carry the observation to that slot.
+
+```sh
+vox prove choice.ml --out complete
+vox verify --module choice.ml complete
+```
+
+Keep `proof_covered : Code.Goal_covered`. This supplies a proof of
+the generated statement. Both kernels check it and Vox requires the
+entire type to match. Adding an assumption to that declaration fails.
+A separate `law_covered` may ask for a different theorem. It cannot
+discharge this obligation. `vox diagnose` and the editor can see
+that the proof was supplied. Use `vox prove` for the kernel check.
+
 ## Reproduce an overflow
 
 From any directory with the development `vox` on your path, use an

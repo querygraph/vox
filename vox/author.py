@@ -140,6 +140,9 @@ def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None)
             else:
                 law = project.with_suffix(".antt").name
                 issue = user_program.locate(exc, law, folder, report)
+            if issue is exc:
+                import module_feedback
+                issue = module_feedback.locate(module, package.files, folder, jobs) or exc
             if issue is not exc:
                 raise issue from exc
         raise

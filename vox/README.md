@@ -103,6 +103,7 @@ The name and implementation of the new function belong to its author.
 | `vox explain search_hidden` | Inspect the effect of inserting suppressed rows |
 | `vox explain selection_result` | Compare the list, direct slots and bounded ranges with the sequential result |
 | `vox explain range_hidden` | Check which changes to the TypeSec input preserve the visible prefix |
+| `vox model FILE.ml --goal f` | Print a template for the machine obligation on exported function `f` |
 | `vox diagnose --module FILE.ml` | Typecheck a file or stdin and look for machine counterexamples |
 | `vox diagnose lib/parallel.ml` | Retype a source file and report the first failed obligation |
 | `vox lsp` | Serve editor diagnostics on standard input and output |
@@ -169,6 +170,16 @@ definitions, target and wrapping sites. `vox-machine-1` records
 the checked obligations. The case budget applies to the execution
 paths of the proof. This fragment uses one compilation unit.
 
+Use `vox model FILE.ml --goal f` to start a [handwritten
+proof](../examples/bounds/#finish-an-open-goal-in-antt). Copy
+the template into `FILE.antt` and fill the `?`. The two prefixes
+serve different purposes. A top-level `proof_f : Code.Goal_f`
+supplies a term for the generated obligation on `f`. A `law_f`
+asks for an additional theorem of the author's choosing. The
+generated goal describes all targets meeting its displayed
+premises. An automatic proof can also specialize the theorem
+with a condition checked against the actual target limits.
+
 Use `--using provider.ml` on `model`, `prove`, `build` and `verify --module`
 to compile an implementation with an explicit `.mli` as a dependency.
 A [linked project](../examples/circuit/) produces a `vox-link-1`
@@ -218,6 +229,9 @@ project. The server accepts full document changes. Open an ordinary
 addition and gives a failing input. Add a guard and watch it clear.
 An open companion `.mli` supplies the signature, even before saving.
 It rechecks the implementation when the interface changes or closes.
+An open `.antt` file can supply a pending `proof_f` declaration.
+The editor reports V303 for this until the declaration is removed.
+Only a proof run checks the term.
 Only the reader and compiler configuration are reusable. The editor
 recompiles each edit and never runs the application.
 
@@ -256,7 +270,8 @@ The last case returns an empty interval for the single remaining item.
 | V110 | A concrete input wraps at a checked step, falls outside an immutable array or returns false in a checked property. [Reproduce the case](../examples/bounds/#reproduce-an-overflow). |
 | V201, V202 | Unsupported construct or compiler error |
 | V301 | Contract, policy or evidence mismatch |
-| V302 | Unsolved obligation in a generated proof, with the prover's context |
+| V302 | Open obligation, proof error or unfinished AnTT term |
+| V303 | A companion supplies a proof for a machine obligation. An informational note, pending kernel checking |
 | V401, V501 | Timeout or tool failure, with no verdict |
 
 Only `check` runs the complete proof and publication steps. Its diagnostics

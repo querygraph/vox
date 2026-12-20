@@ -38,7 +38,7 @@ def document(uri, origin):
     if path.scheme != "file" or path.netloc not in ("", "localhost"):
         return None
     file = Path(unquote(path.path))
-    if not file.is_absolute() or file.suffix not in (".ml", ".mli"):
+    if not file.is_absolute() or file.suffix not in (".ml", ".mli", ".antt"):
         return None
     try:
         reviewed = editor.logical(file)
@@ -96,6 +96,7 @@ class Documents:
     def check_module(self, file):
         interface = file.with_suffix(".mli")
         signature = self.open.get(interface)
+        proof = self.open.get(file.with_suffix(".antt"))
         if file not in self.open:
             if signature:
                 self.publish(interface, None)
@@ -104,6 +105,7 @@ class Documents:
         try:
             _, issue = module_diagnostic.diagnose(file, text=self.open[file][2],
                                                   signature=signature[2] if signature else None,
+                                                  companion=proof[2] if proof else None,
                                                   readers=self.readers)
             if issue and "dependency" in issue.detail:
                 record = issue.detail["dependency"]

@@ -25,27 +25,40 @@ def source(file, overrides=None):
     return files
 
 
+def requests(laws):
+    # A convention for selecting declarations to present to the kernels.
+    # The actual statement comes exclusively from the checked object.
+    for line, text in enumerate(laws.splitlines(), 1):
+        match = re.match(r"^\s*(?:pub\s+)?((law|proof)_([a-zA-Z][a-zA-Z0-9_]*))\s+:(?:\s|$)", text)
+        if match:
+            span = [[line, len(text[:i].encode())] for i in match.span(1)]
+            yield (*match.groups(), span)
+
+
 def targets(name, laws, report, *, allow_empty=False, generated=None):
     public = module_api.declarations(Path(name).with_suffix(".ml").name, report)
     exported = {d["name"] for d in public if d["kind"] == "function" and d.get("public", True)}
     result = derive.targets(public) if generated is None else generated.copy()
-    automatic = len(result)
-    # A convention for selecting declarations to present to the kernels.
-    # The actual statement comes exclusively from the checked object.
-    for line, text in enumerate((laws or b"").decode().splitlines(), 1):
-        match = re.match(r"^\s*(?:pub\s+)?(law_([a-zA-Z][a-zA-Z0-9_]*))\s+:(?:\s|$)", text)
-        if not match:
+    names = {fn: key for key, fn in result.items()} if generated is not None else {}
+    found = False
+    for claim, kind, function, span in requests((laws or b"").decode()):
+        if kind == "proof" and generated is None:
             continue
-        claim, function = match.groups()
         if claim in result or function not in exported:
-            raise diagnostics.Issue(name, [[line, match.start(1)], [line, match.end(1)]],
-                                    "V301", "contract", f"expected one law for exported function {function}")
+            raise diagnostics.Issue(name, span, "V301", "contract",
+                                    f"expected one {kind} for exported function {function}")
+        if kind == "proof":
+            # Replace only the derivation. The generated obligation
+            # stays in Code and the auditor demands that precise type.
+            del result[names[function]]
         result[claim] = function
+        found = True
     for claim, problem in module_api.required(name, report):
         if claim not in result:
             raise problem
-    if laws is not None and len(result) == automatic:
-        raise ValueError(f"write at least one law_function : ... in {name} naming an exported function")
+    if laws is not None and not found:
+        choice = "law_function or proof_function" if generated is not None else "law_function"
+        raise ValueError(f"write at least one {choice} : ... in {name} naming an exported function")
     if not result and not allow_empty:
         raise ValueError(f"mark a Boolean property with [@@vox.check] or write a law in {name}")
     return result

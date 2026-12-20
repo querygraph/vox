@@ -63,8 +63,12 @@ class Solver:
         error = counterexample(self.module, self.goal, self.fn, e, path, missing, reason)
         if error:
             raise error
-        raise Issue(self.module.file, e["span"], "V302", "proof",
-                    f"{self.fn['name']} needs a proof of {reason}", goal=reason)
+        name = self.fn["name"]
+        message = f"{name} needs a proof of {reason}."
+        if self.fn.get("public", True):
+            message += f" Use vox model {self.module.file} --goal {name} for a template."
+        raise Issue(self.module.file, e["span"], "V302", "proof", message,
+                    goal=reason, function=name)
 
     def interval(self, e, path, lo, x, hi, reason):
         proofs = []

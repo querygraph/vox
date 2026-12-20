@@ -14,6 +14,7 @@ import module_api
 import module_project
 import module_build
 import workspace
+import user_program
 
 
 class Readers:
@@ -127,7 +128,27 @@ def replay(root, file, program, report, artifacts, issue):
     issue.message += f" Native call produced {observed[-1]}."
 
 
-def diagnose(file, *, text=None, signature=None, run=False, limit=4096, readers=None):
+def static(program, budget, companion):
+    # A supplied proof has to be checked by the kernels. Keep looking
+    # for concrete problems in this and subsequent functions.
+    names = {fn for _, kind, fn, _ in user_program.requests(companion) if kind == "proof"}
+    solver = machine.Solver(program, budget)
+    pending = None
+    for name, (d, _) in program.functions.items():
+        manual = name in names and d.get("public", True)
+        try:
+            solver.theorem(name)
+        except Issue as error:
+            if not manual or error.code != "V302":
+                raise
+        if manual and pending is None:
+            pending = Issue(program.file, d["span"], "V303", "manual",
+                            f"Run vox prove {program.file} to check proof_{name} with AnTT.",
+                            function=name, goal="Code.Goal_" + name)
+    return pending
+
+
+def diagnose(file, *, text=None, signature=None, companion=None, run=False, limit=4096, readers=None):
     if readers and run:
         raise ValueError("editor diagnostics cannot request native replay")
     project = module_project.Project(file)
@@ -145,7 +166,10 @@ def diagnose(file, *, text=None, signature=None, run=False, limit=4096, readers=
             if machine_types.uses(body):
                 program = machine.Module(file.name, report, body)
                 try:
-                    program.prove(None, budget)
+                    if companion is None:
+                        law = file.with_suffix(".antt")
+                        companion = law.read_text() if law.is_file() and not law.is_symlink() else ""
+                    error = static(program, budget, companion)
                 except Issue as issue:
                     if run and issue.code == "V110":
                         replay(root, file, program, report, artifacts, issue)

@@ -72,13 +72,18 @@ vox model examples/programs/signals.ml
 vox prove examples/programs/signals.ml
 vox prove examples/programs/shapes.ml
 vox prove examples/bounds/cursor.ml
+vox model examples/bounds/choice.ml --goal covered
+vox prove examples/bounds/choice.ml
 vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
 
 [Check a signed integer step or an immutable array read](examples/bounds/).
 For these operations Vox generates safety obligations on its own.
 An additional [handwritten law](examples/bounds/cursor.antt)
-limits how far the cursor can move.
+limits how far the cursor can move. When automatic search leaves
+a goal open, [finish that exact proof in AnTT](examples/bounds/#finish-an-open-goal-in-antt).
+Vox generates the proposition from your `.ml` file and checks the
+term you write in the adjacent `.antt` file.
 
 [Check two modules together](GUIDE.md#a-proof-that-survives-a-change-of-library).
 A second library implementation can supply the same law and leave

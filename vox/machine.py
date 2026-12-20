@@ -75,23 +75,44 @@ class Module:
     def code(self):
         return "\n\n".join([HEADER, *(function(d, body) for d, body in self.functions.values())]) + "\n"
 
-    def model(self):
-        return dict(target=self.target, wraps=self.wraps, code=self.code(), automatic=self.automatic,
-                    support={"Code/Machine.antt": LIBRARY.read_text()})
+    def goal(self, name):
+        d, _ = self.functions[name]
+        if not d.get("public", True):
+            raise ValueError(f"the proof must name an exported function, got {name}")
+        return Goal(d, self.target).manual()
 
-    def prove(self, text, budget):
+    def model(self):
+        goals = {n: self.goal(n) for n, (d, _) in self.functions.items() if d.get("public", True)}
+        return dict(target=self.target, wraps=self.wraps, code=self.code(), automatic=self.automatic,
+                    goals=goals, support={"Code/Machine.antt": LIBRARY.read_text()})
+
+    def written(self, targets):
+        return {claim: self.goal(fn)["goal"] for claim, fn in targets.items() if claim.startswith("proof_")}
+
+    def prove(self, text, budget, targets=None):
+        targets = self.automatic if targets is None else targets
         solver = Solver(self, budget)
-        proofs = [solver.theorem(name) for name in self.functions]
+        proofs = [solver.theorem(fn) for key, fn in self.automatic.items() if key in targets]
+        proofs.extend(self.written(targets).values())
         code = self.code() + "\n" + "\n\n".join(proofs) + "\n"
         return {"Lib.antt": user_program.main_module(text),
                 "Code.antt": code.encode(), "Code/Machine.antt": LIBRARY.read_bytes()}
 
     def audit(self, targets, statements):
+        for name, function in self.automatic.items():
+            selected = [k for k in (name, "proof_" + function) if k in targets]
+            if len(selected) != 1 or targets[selected[0]] != function:
+                raise ValueError(f"expected exactly one proof of {name}")
         for name, function in targets.items():
             end = user_program.conclusion(statements[name])
             if name in self.automatic:
                 d, _ = self.functions[function]
                 if end != Goal(d, self.target).expected:
                     raise ValueError(f"incorrect checked predicate for {function}")
+            elif name.startswith("proof_"):
+                # Compare the entire type. An extra premise could make
+                # the conclusion vacuous, even if it names our goal.
+                if statements[name] != f'"vox.Code.Goal_{function}"':
+                    raise ValueError(f"{name} must have exactly the generated type Code.Goal_{function}")
             elif not end.startswith(f'"vox.Code.{function}" '):
                 raise ValueError(f"{name} must conclude a postcondition on the compiled {function}")
