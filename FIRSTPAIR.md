@@ -83,6 +83,26 @@ public reader URL in the release README.
 
 ## Published editions
 
+[The Vox Guide 0.4.0](https://firstpair.org/read/vox/) is
+[`0.4.0-0ad1c29d`](https://github.com/querygraph/vox/tree/0ad1c29d22741ebf3ede70560bc49bb0aeccd53c),
+the [tagged release](https://github.com/querygraph/vox/releases/tag/v0.4.0).
+First Pair published the full edition in `35bc886`.
+Commit `18ec0b3` keeps the library link when a book styles it.
+The continuous and chapter readers, EPUB and PDF agree with
+the release build. The PDF has 147 pages. Both HTML editions
+and the EPUB preserve 294 code blocks in order. All 52 chapters,
+their index and the continuous reader return to the library.
+The Programming and QueryGraph shelves point at this edition.
+
+The [first counter](https://firstpair.org/read/vox/#getting-started-from-a-blank-directory)
+shows which files to write, which claims Vox generates and where
+Lean runs. The [second traversal](https://firstpair.org/read/vox/#can-one-pass-replace-two)
+introduces a law written in AnTT. The public archive built the
+native counter and ran the two TypeSec agents from a temporary
+installation. The EPUB and PDF in iCloud Books match the
+downloads. The release announcement is a separate, unpublished
+[textpack](docs/blog/vox/post.md).
+
 The previous 0.3.0 edition of [the Guide](https://firstpair.org/read/vox/) was
 [`0.3.0-a0128813`](https://github.com/querygraph/vox/tree/a0128813a42bf1533dd0c7d8de348c254a42abb6).
 First Pair published it in `a19e06b`. It adds the 40 completed checks,

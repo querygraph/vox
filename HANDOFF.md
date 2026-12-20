@@ -2,32 +2,35 @@
 
 ## Resume · 2026-12-20 · Vox 0.4.0 · A Module of Your Own
 
-Vox 0.4.0 through V21 passed on both hosts. No open release
-test sessions. Logs relative to _build/verified_oxcaml/dev-v8.
-release4c.log on Mac and release4d.log on Linux are complete.
-Mac checkout release4-verified, guest path in release4d.project.
-Retain both Aurox prefixes for subsequent measurements.
-artifacts4.log, public4 and badbytes4.log cover agreement and
-mutations. The Mac published receipt matches public4/receipt.json.
-The next check is to build the Guide from this pushed revision,
-verify version_stamp and prepare publication on both services.
+Vox 0.4.0 released from 0ad1c29d at 23:07 UTC, 2026-12-20.
+First Pair 35bc886, library link fix 18ec0b3. iCloud upload
+confirmed for the EPUB, PDF and the unpublished author textpack.
+The tag remains at V21. Work after V21 belongs on main only.
 
-The separate p38 option worker lab passed tests38c (221 tests),
-installed38b (32 claims and five native failures), settingsFix28a
-and fault38b. The p28 through p38 readers keep scheduling labels out
-of predicate arguments. The two 44-target workbook runs passed,
-including 41 reused modules after an edit to a shared proof.
-pilot38a reached a driver name conflict with the benchmark's
-own Meter module. Rename the example unit in the lab and rerun.
-No code after V21 in these archives.
+Logs below _build/verified_oxcaml/dev-v8. The public download
+and Git checkout passed downloads4, readback4clone and
+install4download, including both TypeSec 1.1.0 agents.
+livePost4 passed the announcement against the published CLI
+with Lean disabled. First Pair local smoke passed. Production reader passed
+65 resources, browser checks and the 15 blog links after 18ec0b3. Author publishes the post.
 
-The unpublished announcement is in ~/icloud/blogs as
-vox (0.4.0-d03a54).textpack. Copy and upload verified.
-Publish 0.4.0 through V21 once replays match. Build the Guide
-from the release revision, publish via First Pair, verify live
-and iCloud copies. Test the post's destination links after both
-publications. Leave publication of the post to the author. Keep
-V22 and later labs out of the release.
+Long run releasePDF4.log (75633) since 23:07 UTC, Dec 20.
+A clean checkout under $(cat reader4.root)/vox follows the
+release comparison commands extracted from the PDF. Let all
+suites finish. First check the session and the log before
+restarting. No builds on SUSE or in rattle-build. Keep the
+Mac checkout release4-verified and the guest directory in
+release4d.project for later benchmark prefixes.
+
+p38 lab now uses Dial to avoid the driver module Meter.
+pilot38b passed. installed38c.log (3262) running on the final
+exercise in isolation. tests38c passed 221 tests. The earlier
+settingsFix28a and fault38b confirm the corrected buffer
+arguments in the p28 through p38 probes. Workbook labs
+installed34a and installed35a passed 44 targets and used the
+same three after a proof edit, with 41 reused. The p22 through
+p38 Guide draft passed preparation. None of these labs affects
+the release files.
 
 Scratch p37 adds pure guards. tests37c passed 213 tests.
 demo37b ran both kernels on Shift. Removing the Vacant
@@ -81,6 +84,31 @@ not change public support until promoted and tested.
 
 Use the existing tools in vox-ox9-0nxaq3pg, Rattle 3237c149.
 The public package and Guide are at 0.3.0 until 0.4.0 ships.
+
+## Checkpoint · 2026-12-20 · Publish A Module of Your Own
+
+GitHub identified v0.4.0 at 0ad1c29d as latest on Dec 20 at
+23:07 UTC. All four public files downloaded anonymously matched
+the audited bytes. First Pair published the complete Guide from
+that revision in 35bc886. PDF and EPUB matched both stable routes,
+the catalog's stored assets and the iCloud copies. The Mac confirmed
+upload completion for both books and the author's textpack.
+
+The continuous reader had lost the return link. First Pair used to
+detect the name in the book's own CSS. Its reader now looks for
+the actual anchor. A regression failed before 18ec0b3, then passed
+with all first-party tests. The 54 HTML files each got one link
+even after two passes. reader4fixed.log verified 65 public resources
+and 11 anchor destinations. published4fixed.log covered desktop,
+tablet and both phone sizes in light and dark themes. Both shelves
+and the book card passed shelves4fixed.log. See FIRSTPAIR.md.
+
+The published tarball installed in a temporary prefix. The commands
+from the PDF checked out the tag, ran the native frequency counter
+and both TypeSec agents against 1.1.0. The unpublished post passed
+all 15 links and the original image and payload checks. Its code
+with the published CLI reproduced V110 at zero, 41 becoming 42,
+the stronger law and a three-case draft without invoking Lean.
 
 ## Checkpoint · 2026-12-20 · Reproduce Vox 0.4.0 on both systems
 
