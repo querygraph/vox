@@ -2,13 +2,17 @@
 
 ## Resume · 2026-12-20 · Vox 0.4.0 · A Module of Your Own
 
-Candidate for V8 through V21. Last measured code 8292bb42.
-V21 finished in 2545f19. All 14 installed examples passed on
-both hosts. See clients21c and linux21b under
-_build/verified_oxcaml/dev-v8. The counter exercise passed in
-rc4trialb. Run make vox-release JOBS=8 from separate clean
-macOS and Linux clones of this code. Keep the downloads empty
-until the two copies agree.
+Stamp docs/blog/vox/post.md from this pushed commit. The
+canonical post covers Vox 0.4.0. blog4trial and blog4limitb
+passed. No blog post has been published.
+
+Both clean clones point to f1942be5. From 19:14 UTC, Dec 20
+make vox-release JOBS=8 on the Mac (10279, release4a.log)
+and Linux (14032, release4b.log). Paths below
+_build/verified_oxcaml/dev-v8. The second working directory
+is in release4b.project. The jobs include offline verification
+and the vault tests. The Mac also runs TypeSec. Check the two
+receipts and archives before a public tag.
 
 Publish 0.4.0 through V21 once the replays match. Build the Guide
 from the release revision, publish via First Pair, verify live
@@ -48,6 +52,24 @@ not change public support until promoted and tested.
 
 Use the existing tools in vox-ox9-0nxaq3pg, Rattle 3237c149.
 The public package and Guide are at 0.3.0 until 0.4.0 ships.
+
+## Checkpoint · 2026-12-20 · The verified counter that stood still
+
+The unpublished announcement now covers Vox 0.4.0, a stationary
+counter, the missing progress rule and the law that lets us remove
+the intermediate list. Keep the original headboard. Its iCloud
+copy matched. The clean, pushed source preflight passed before
+editing the canonical post.
+
+In blog4trial the installed driver proved two weak claims.
+The executable printed 41 becomes 41. Adding the third rule
+produced V110 at zero, reproduced by the native caller. The
+repair checked and printed 41 becomes 42. The checkout
+checked the pipeline law, displayed all callback requirements
+and drafted three album cases. Lean, leanchecker and Lake were
+blocked. The final challenge in blog4limitb failed exactly at
+max_int. The earlier test expected a JSON number for that
+input. Vox preserves large integers as decimal strings.
 
 ## Checkpoint · 2026-12-20 · Vox 0.4.0 · A Module of Your Own
 

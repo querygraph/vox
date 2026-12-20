@@ -1,105 +1,140 @@
-# Vox 0.3.0 and the error after the second match
+# Vox 0.4.0 and the verified counter that stood still
 
 ![Aurox leaps over the Golden Gate as three friends look on](../../../cover/vox-headboard.png)
 
-You ask for two matches. A worker finds both. Can it stop?
+My counter has two proofs. The display says 41. I press the button.
 
-Try the [nine-record search](https://github.com/querygraph/vox/blob/v0.3.0/examples/vox/prefix.ml) in Vox. Imagine three workers each taking one line.
+**41.**
 
-```text
-A  B  B  C
-D  E  F  G
-H
-```
+One more time.
 
-A is hidden. Both occurrences of B count. The first worker has your answer before it reaches C.
+**41.**
 
-Now damage C and D. The second worker sees D immediately. The first has to get past three good records to find C. Which failure should you hear about?
-
-[Vox 0.3.0](https://github.com/querygraph/vox/releases/tag/v0.3.0) reports C. It has the smaller input position. You can make the first worker as slow as you like. You can even ask for zero results. The program still reports C.
-
-Here is what the example prints when you ask twice and then repair the records and reuse the same workers.
-
-```text
-limit 2 failed on C
-limit 0 failed on C
-B, B
-```
-
-## What the worker can forget
-
-We want a parallel search to give the same answer as reading the records in order and taking the first two matches. That leaves room for a useful distinction. After the second match, a worker can **stop saving matches**. It still has to **look for errors**.
-
-Suppose C turns out to be a perfectly good match. It already has two matches ahead of it in its own range. Whatever happened in earlier ranges can only push C further down the list. C can never occupy one of the two places.
-
-That argument works for any limit. Each worker keeps up to that many matches per range and records its first failure. Once the workers have joined, the coordinator visits the ranges in input order. There is no race to claim the last place.
-
-In OxCaml the call looks like this.
+Here is the whole of `counter.ml`.
 
 ```ocaml
-Aurox.Ordered.filter_map ~pool ~jobs:3 ~grain:4 ~limit:2 read rows
+let advance i = if i < max_int then i else i
+let forward i = i <= advance i [@@vox.check]
 ```
 
-The contract asks for a deterministic reader with no observable side effects beyond its result or exception. Sending an email each time you see a match would be a different program.
-
-## What that bought us
-
-In a [paired experiment](https://github.com/querygraph/vox/blob/v0.3.0/VOX_BENCHMARKS.md#v6-ordered-search), we asked eight workers for the first eight hits in a sparse ranking of 131,072 rows. We gave them 512 rows at a time. That makes 256 ranges. Even if every range fills up, there are only 2,048 hits to retain.
-
-Allocation per search fell from **4,134.5 KiB to 64.7 KiB** on both machines. We timed batches of 16 searches against the 0.2.0 implementation, including starting and stopping the pool. The median paired elapsed time was 8.6% of the old time on the Mac and 17.3% in the Linux VM.
-
-Try making each range one row long. There is nothing left to share. In a repeat with 24 pairs the new search took 3.0% longer on the Mac and 2.4% longer on Linux. Some dense searches also used more peak memory. The shape of the question matters.
-
-## A secret in a cup of espresso
-
-The [TypeSec agent](https://firstpair.org/read/typesec/#does-a-hidden-match-take-a-place) remembers two public notes about espresso, B and C. B is newer. Ask for the most recent match and you get B.
-
-Now someone adds a newer internal note, A. Ask again as a public reader.
-
-If we take one result and *then* apply the access rule, we return an empty list. You have just learned something about A. A redacted stub would tell you even more. You know which word you searched for.
-
-TypeSec can show a stub in a general listing. In a text search it suppresses the hidden match before counting places. You still get B. An internal reader gets A.
-
-The vault gives the workers a frozen ranking of identifiers, labels and eligibility facts. The text stays in the vault. The vault checks the selected occurrences again before releasing their contents. That second check can catch a request for A. How could it tell that a worker quietly dropped B?
-
-[Two proofs](https://github.com/querygraph/vox/blob/v0.3.0/vox/proofs/SourceRecall.antt) answer slightly different questions. `source_recall` says the search returns exactly the first eligible occurrences up to the limit. That rules out quietly dropping B. `source_hidden` says you can insert any number of inaccessible occurrences, keeping the original records in order, and get the same answer for every limit. The two searches can even run on different schedules.
-
-The second proof goes through a sequential search. First connect the parallel answer on the old ranking to its sequential answer. Show that the insertions leave the sequential answer alone. Then follow the same connection backwards on the new ranking. The vault still owns the ranking, permissions, clock and audit log. The theorem says nothing about timing.
-
-## A mistake you can try
-
-With the [OxCaml tools installed](https://firstpair.org/read/vox/#build-and-run-vox), try this in a fresh checkout.
+[Vox 0.4.0 is out](https://github.com/querygraph/vox/releases/tag/v0.4.0). You can now use AnTT, the proof assistant from Rattle, to verify your own OxCaml files. I can open an empty directory, write those two lines and ask for a proof.
 
 ```sh
-git clone --branch v0.3.0 https://github.com/querygraph/vox.git
-cd vox
-export PATH="$PWD/aurox:$PATH"
-vox explain source_hidden
+vox check counter.ml
 ```
 
-Now change one argument on the way into the checker. Your files stay untouched.
+Vox checks that `advance` can't overflow. Easy. There's no arithmetic left to do. The little `[@@vox.check]` asks it to prove that `forward` is true for every machine integer. The number on the display can never go backwards. That's true too.
+
+## What should happen on a button press?
+
+Below the largest machine integer, one press should add exactly one. Append this to the file.
+
+```ocaml
+let moves i = i = max_int || advance i = i + 1
+[@@vox.check]
+```
 
 ```sh
-file=examples/typesec/recall.ml
-sed 's/disclosure within false/disclosure within true/' "$file" |
-  vox diagnose "$file" --stdin
+vox check counter.ml
+vox diagnose --module counter.ml --run
 ```
 
-Vox points to line 20 and reports `V104`. With an internal record and a public reader it expected `Suppress` and saw `Redact`. Both branches currently discard the record. A test that compares only the returned IDs would pass.
+Now we get `V110`. Vox has found a counterexample. Start at zero, press the button and expect one. We get zero. The second command compiles our code and tries it. The property returns `false`. Use `--run` only with code you trust.
 
-[Vermod](https://firstpair.org/read/vermod/#one-rule-in-two-programs) gives us two ways to check the policy. On the Lean path, slean and LeanOx check the definitions used to generate Rust and OxCaml. On the other path, Rattle and Vox check native code against a common specification written in AnTT. Vox also inspects the arguments and branches in the OxCaml caller. Both paths agree on all 52 policy cases.
+Replace the first line.
 
-## Who writes the proof?
+```ocaml
+let advance i = if i < max_int then i + 1 else i
+```
 
-In the [first project in the Vox Guide](https://firstpair.org/read/vox/#getting-started-from-a-blank-directory), there is one seat left in a class. You write the admission decision in OxCaml. In `Spec.antt` you independently state that an invitation must exist and must still be valid. In `Law.antt` you prove that a person without an invitation can never take the seat.
+Run `vox check counter.ml` again. This time all three proofs go through. At `max_int`, the left side of `||` is true. OxCaml skips the addition on the right. The old proof earns its keep right here. If you can't go backwards and you're already at the largest number, what else can the display show?
+
+## Who writes the proofs?
+
+I wrote the program and two questions in OxCaml. The compiler resolved the names and supplied the types. Vox translated the relevant parts into AnTT, stated the obligations and wrote the proofs. Two AnTT kernels checked them.
+
+To see the question Vox answered about `advance`, run
+
+```sh
+vox model counter.ml --goal advance
+```
+
+You can take that exact goal and supply a proof in `counter.antt`. Here's another reason to open a second file. What if I want to prove that an optimization is safe?
+
+## Can I throw away a whole list?
+
+I have a list of sensor readings. Some are missing. Function `f` fills the gaps. Function `g` turns each reading into a score.
+
+Here are two ways of doing the job, from [the pipeline example](https://github.com/querygraph/vox/tree/v0.4.0/examples/pipeline).
+
+```ocaml
+let rec map f = function
+  | [] -> []
+  | x :: xs -> f x :: map f xs
+
+let twice f g xs = map g (map f xs)
+
+let once f g xs = map (fun x -> g (f x)) xs
+```
+
+In `twice` I allocate a list of the readings with all the gaps filled. Each reading goes into that list just to be taken out again. In `once` I can score each reading as soon as I have it.
+
+The [interface](https://github.com/querygraph/vox/blob/v0.4.0/examples/pipeline/pipeline.mli) asks Vox to prove by induction that `map` preserves length. Suppose I exchange the first two readings before scoring them in `once`. I still have the right number of scores. The first one belongs to the second sensor.
+
+What I want is the **same score at every position**. I put `[@@vox.law]` on `once` in the interface. Here is the whole of [`pipeline.antt`](https://github.com/querygraph/vox/blob/v0.4.0/examples/pipeline/pipeline.antt).
 
 ```antt
-law : (expired : Bool) → keep false expired ≡ false
-law expired = agrees false expired
+from Code use twice, once
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌, refl, ap
+
+mod _ {A B C : Type 0} where
+  law_once : (f : A → B) (g : B → C) (xs : List A) →
+    once f g xs ≡ twice f g xs
+  law_once f g [] = refl
+  law_once f g (x ∷ xs) =
+    ap (λ ys. g (f x) ∷ ys) (law_once f g xs)
 ```
 
-Where did `agrees` come from? Vox reads the typed match from the compiler, writes the four cases that connect it to your rule and assembles `Lib.antt`. You supply the last line above. Two AnTT kernels check the proof. Change one entry in the OxCaml decision and see which case fails.
+Read the last three lines. On the empty list the two answers are the same by definition. That's `refl`. On a nonempty list, suppose we already have equal answers for the tail. Put the same score, `g (f x)`, in front of each answer. They are still equal. That's what `ap` does for us.
 
-That exercise and the TypeSec AnTT proof run without Lean. A full check of the Vox repository also uses Lean for three scheduler arithmetic facts. The native agent needs no prover.
+Look back up at `A B C`. Where did we say that a reading was a number? We didn't. We get the same law for a list of photographs, a decoder and a thumbnail maker.
 
-[Start with the empty directory](https://firstpair.org/read/vox/#getting-started-from-a-blank-directory), or [run the two agents](https://firstpair.org/read/vox/#run-the-two-agents). When you get to the example with C and D, change the number of workers. Change the range size. Predict all three lines before you run it again.
+There is a catch. The functions you pass in have to be pure, total and deterministic. Imagine that the decoder and the thumbnail maker each append a line to a log. With two passes every photo is decoded before the first thumbnail is made. The log can tell the programs apart. The caller is responsible for those conditions. Vox lists them in the report.
+
+We [tried swapping those two readings](https://github.com/querygraph/vox/blob/v0.4.0/examples/pipeline/check.py). The length proof went through. AnTT rejected `law_once`.
+
+## What was that list costing us?
+
+We [measured both programs](https://github.com/querygraph/vox/blob/v0.4.0/benchmarks/programs/FUSION.md) on 1,024 lists of 256 readings each. Every fifth reading was missing. We used the same Aurox worker pool implementation for both programs and checked all 262,144 scores in each batch.
+
+Removing the intermediate lists saved **6,250,496 bytes of allocation per batch** on both macOS and Linux. At eight domains on the Mac, median batch time fell from 0.929 to 0.732 milliseconds. In the busy Linux guest, either version usually finished sooner with a direct call than with eight domains.
+
+The proof covers one list of any length. The parallel driver that distributes the lists and checks the scores is ordinary OxCaml. We also compiled the module directly. The native objects matched byte for byte.
+
+## Try a module of your own
+
+With [OxCaml and AnTT set up](https://firstpair.org/read/vox/#build-and-run-vox), you can run the example from the release.
+
+```sh
+git clone --branch v0.4.0 https://github.com/querygraph/vox.git
+cd vox
+export PATH="$PWD/aurox:$PATH"
+vox check examples/pipeline/pipeline.ml
+```
+
+For a different kind of induction, [open the photo album](https://firstpair.org/read/vox/#ask-vox-for-the-individual-cases). Ask Vox to start a hand proof with one hole for each case.
+
+```sh
+vox model examples/album/album.ml --goal filled --split
+```
+
+Use an ordinary `.ml` file. Put a public contract in an optional `.mli`. Add an `.antt` file when you want to write a proof. With [a project file](https://firstpair.org/read/vox/#which-proofs-survive-an-edit), `vox check .` tells you which functions have proofs and what each one says.
+
+These commands use no Lean. Checking the entire Vox repository also runs Lean on three scheduler facts. Neither prover travels with the native program. Vox supports [a subset of OxCaml](https://github.com/querygraph/vox/blob/v0.4.0/vox/README.md#supported-programs). We trust the compiler, the translation into AnTT and the runtime.
+
+[The Vox Guide](https://firstpair.org/read/vox/) starts in a blank directory. You can [follow a parallel worker](https://firstpair.org/read/vox/#put-the-parallel-call-in-your-module), [run the TypeSec agents](https://firstpair.org/read/vox/#run-the-two-agents) or [take the book with you](https://firstpair.org/vox/epub/).
+
+One last experiment with [the counter](https://firstpair.org/read/vox/#a-counter-that-stays-at-41). Start with the repaired version. Delete `forward`, keep `moves` and change `else i` to `else 0`. Run the check. Now put `forward` back.
+
+Which input does Vox hand you this time?
