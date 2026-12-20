@@ -1,5 +1,15 @@
 # Measuring Vox
 
+## V18 · Contracts across files
+
+[Reserving stock across two files](benchmarks/programs/IMPORTS.md)
+took a median 8.645 seconds to prove on Mac and 8.581 seconds
+on Linux. Four workers checked an unchanged pair in 0.958 and
+1.363 seconds. Both direct loops won every comparison against
+two or more domains. The implementation with eight domains
+allocated roughly six extra MiB per batch for each result type.
+[Protocol and counters](benchmarks/programs/PROTOCOL.md).
+
 ## V17 · Named contracts
 
 [An indexed read with two predicates](benchmarks/programs/CONTRACTS.md)

@@ -19,6 +19,10 @@ for each input. Both workers run on the same array.
 follows an indexed read from its signature through a parallel
 batch. Compare returning the readings with checking the answers.
 
+[How much does a checked call across files cost?](IMPORTS.md)
+follows a reservation from a worker into a stock library.
+Compare a remaining count with the Boolean check on that count.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

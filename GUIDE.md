@@ -3555,6 +3555,20 @@ cd -
 make vox-dispatch JOBS=4
 ```
 
+### When would you keep the direct loop?
+
+[Running the two files together](benchmarks/programs/IMPORTS.md)
+took a median 8.645 seconds to prove on the Mac and 8.581
+seconds in the Linux guest. An unchanged build with four
+workers took 0.958 and 1.363 seconds.
+
+The direct loop took 11.617 and 10.932 ms respectively to
+reserve stock at 262,144 positions. At eight domains it took
+17.576 and 22.850 ms. Starting the workers and publishing
+each answer in order left too little useful work to divide
+between the domains. Both loops called the same stock library.
+Both ran without the prover.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

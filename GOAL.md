@@ -7,11 +7,17 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
-**[V18, Contracts across files](VERIFIED_OXCAML.md#v18--contracts-across-files) · in progress.**
-[Use a stock library](GUIDE.md#what-if-another-team-owns-the-library)
-from two clients. Four checks passed. Next, test the full
-installed set and measure proof cost and native execution
-on both hosts with the same source.
+**[V19, Immutable records](VERIFIED_OXCAML.md#v19--immutable-records) · in progress.**
+[Put two flags on a badge](VERIFIED_OXCAML.md#v19--immutable-records).
+Follow projections, updates and patterns by field identity.
+Show who proved each claim in a short report for the file.
+
+**[V18, Contracts across files](VERIFIED_OXCAML.md#v18--contracts-across-files) · complete on main.**
+All 95 checks through V18 passed. [Follow a call through an interface](GUIDE.md#what-if-another-team-owns-the-library).
+The same catalog and dispatch worker ran with two stock
+libraries on both hosts. Six native calls reproduced broken
+preconditions. [Measure the cost of the pair](benchmarks/programs/IMPORTS.md).
+The release and published Guide remain 0.3.0.
 
 **[V17, Named contracts](VERIFIED_OXCAML.md#v17--named-contracts) · complete on main.**
 All 90 checks through V17 passed. [Who has to check the input?](GUIDE.md#who-has-to-check-the-input)

@@ -59,3 +59,7 @@ From the repository root run `make vox-dispatch JOBS=4`.
 The [installed test](check.py) compares direct and checked
 native objects and runs both providers and both clients at
 four domain capacities.
+
+[Compare both calls](../../benchmarks/programs/IMPORTS.md)
+on the same input of 262,144 counts. The direct loop calls
+the same stock library as the parallel client.

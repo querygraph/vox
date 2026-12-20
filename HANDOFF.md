@@ -2,20 +2,55 @@
 
 ## Resume · 2026-12-20 · V18 · Contracts across files
 
-V18 has passed four checks. Check the code commit on the
-remote, then run every installed client from it on Mac and
-Linux including the TypeSec comparison on Mac. Keep the
-two timed runs separate. Publish the results on main and
-render the development Guide. The release and published
-Guide remain 0.3.0. No failed integration check is open.
+All V18 checks passed. See IMPORTS.md under benchmarks/programs
+for the results at 575d71e7. timeMac18a and timeLinux18a
+both finished. No jobs or known failures remain at this
+checkpoint. Release and published Guide remain at 0.3.0.
+Render the clean development book with the First Pair builder,
+check the stock chapter and run the installed badge exercise
+on both hosts. V19 will bring the file report to main.
 
-The lab is _build/verified_oxcaml/dev-v8. Use only the Vox
-guest vox-ox9-0nxaq3pg and pinned Rattle 3237c149. The p19
-through p28 prototypes have passed individual tests, installed
-clients and pilots. Repeat the tests on both hosts at each
-checkpoint. In p29 the isolated signed data tests first29a,
-order29a and full29a passed. tests29a (21893) started at
-16:44 UTC. Logs have the form <run>.log under the lab.
+Logs and prototypes are in _build/verified_oxcaml/dev-v8.
+Look for <run>.log. Use only vox-ox9-0nxaq3pg and Rattle
+3237c149. The p19 through p29 labs passed their own cases,
+installed clients and pilots. Repeat on Mac and Linux as
+each stage reaches main.
+
+The file command from cli-experiment/p30 is now in p19
+onward. first30a, modes30a, early19a and fileUnit19a passed.
+installed19d found proof=false missing from a malformed
+file check. Fixed in cli.py and the command and installed19e
+passed for both records and stock clients. liftReport26a
+also traced a generated worker proof to an element proof.
+
+The new p30 checks scalar arithmetic with a shared immutable
+record. record30a passed 29 claims but failed native replay.
+The fix to the record printer passed bad30a and full30a.
+law30a passed a separate theorem for inactive bands. All
+166 isolated tests passed in tests30a. installed30a passed
+162 bands, 1458 scalar inputs and 810 batch settings at four
+capacities. pilot30a and the combined Guide preview passed.
+No other test or pilot is active for p19 through p30.
+p31 contains untested work for construction and functional
+update of a record in checked arithmetic. No jobs active
+there.
+
+## Checkpoint · 2026-12-20 · V18 · Measure the library and client
+
+All 95 checks through V18 passed on main. All 11 installed
+exercises passed in clients18c and linux18b. The Mac also
+checked TypeSec. The vault passed on each host. The committed
+Linux snapshot matched linux18a in source18pair.
+
+At 575d71e7 both hosts collected 340 observations in total.
+timeMac18a and timeLinux18a passed, including all result checks.
+get18 and the independent paired calculations agreed. The direct
+loop won all 144 comparisons with two or more domains. The first
+table in benchmarks/programs/IMPORTS.md shows how much sooner
+an unchanged pair is ready when we can reuse checked evidence.
+All six report tests passed. The assembled Guide passed its
+source checks. Next, make each file check name the origin of
+every claim and prove functional updates by field identity.
 
 ## Checkpoint · 2026-12-20 · V18 · Check contracts across files
 

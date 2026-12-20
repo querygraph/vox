@@ -45,6 +45,7 @@ remove a real assumption from the previous one.
 | [V16 · Options in checked arithmetic](#v16--options-in-checked-arithmetic) | Can the same function be safe and precise about absence? |
 | [V17 · Named contracts](#v17--named-contracts) | Which inputs may I pass, and what answer do I get back? |
 | [V18 · Contracts across files](#v18--contracts-across-files) | Will a worker respect the rules of a library in another file? |
+| [V19 · Immutable records](#v19--immutable-records) | Will the proof notice a swap of two fields of the same type? |
 
 All 40 checks through V7 passed with [Vox 0.3.0](https://github.com/querygraph/vox/releases/tag/v0.3.0)
 and [TypeSec 1.1.0](https://github.com/querygraph/typesec/releases/tag/v1.1.0).
@@ -1800,8 +1801,48 @@ with the same `--using` and project commands as before.
   provider and one scheduler. Swap in a second implementation
   without editing either client. Require fresh checks of both
   pairs and demonstrate reuse after restoring the first.
-- [ ] **Teach and measure.** Build from scratch with the
+- [x] **Teach and measure.** Build from scratch with the
   installed command on both hosts. Compare direct and checked
   objects, fresh and repeated proofs and one to eight domains.
   Explain which part of the reasoning sees the implementation
   and where the earlier parametric proof still applies.
+
+[The installed exercise](examples/dispatch/) ran the catalog
+and dispatch worker unchanged with two shelf implementations.
+Both clients rebuilt after the library changed and both reused
+their earlier evidence after we restored it. The Linux and Mac
+runs reproduced six native failures each. The worker missing
+its precondition shipped an item from an empty shelf. Reading
+one cell too far raised `Invalid_argument`. All native objects
+matched direct compilation. [Measure the proof and two kinds
+of result](benchmarks/programs/IMPORTS.md) in 340 observations.
+
+## V19 · Immutable records
+
+**Will the proof notice a swap of two fields of the same type?**
+Issue and suspend badges. Keep the identity of the owner,
+role and validity flag while changing one field. Prove that
+a batch operation preserves the full list of owners, including
+duplicates and order.
+
+- [ ] **Read the declaration.** Capture field order, label UIDs,
+  type parameters and mutability from both native annotations.
+  Check construction, projection, functional update and record
+  patterns, including omitted fields. Reject mutable records.
+- [ ] **Generate the proof.** Translate each record to a nominal
+  type with one constructor. Split finite fields where useful,
+  leaving opaque payloads arbitrary. Check the cost before
+  forming the product. Keep the exact manual goal available.
+  Show its author alongside every direct claim in `vox check FILE.ml`.
+- [ ] **Prove preservation.** Check a polymorphic field law,
+  a type-changing update and a proof by induction over a list
+  of badges. Make a missing badge fail the order law even if
+  every badge in the result is blocked.
+- [ ] **Reproduce the defect.** Catch a same-typed field swap,
+  a no-op suspension and a reset of the wrong flag. Obtain
+  native calls for each. Check the source, interface and
+  proof evidence for changes.
+- [ ] **Teach and measure.** Use an installed package on macOS
+  and Linux, compare the native objects with direct compilation
+  and measure cold and steady proof costs and batch throughput
+  with one to eight domains.
