@@ -1,0 +1,18 @@
+from std.Bool use Bool, true, cond
+from std.Path use ◌≡◌
+from vox.Code.Machine use Calc
+
+-- A contract is conditional at the definition. Test evaluation
+-- itself must always be safe.
+abbrev pub given : Calc Bool → Type 0 → Type 0
+given test obligation = test (λ ok. cond ok obligation (Unit {0}))
+
+mod _ {A : Type 0} where
+  -- Every reached call, including a discarded result, has to
+  -- establish the precondition before using the definition.
+  abbrev pub require : Calc Bool → Calc A → Calc A
+  require test body k = test (λ ok. (ok ≡ true) × body k)
+
+  -- Retain the original safety predicate on the computed value.
+  abbrev pub returns : (A → Type 0) → (A → Calc Bool) → A → Type 0
+  returns safe test x = safe x × test x (λ ok. ok ≡ true)

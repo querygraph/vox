@@ -60,9 +60,15 @@ BUMP = Program(Path("examples/optional"), ("readings",),
                "optional.ml", [262144, 0], ("0",), RUNTIME)
 CORRECT = replace(BUMP, expected=[262144, 1], arguments_at_run=("1",))
 
+COUNTS = Program(Path("examples/contracts"), ("counts",),
+                 ["Code.safe_valid", "Code.safe_selected", "Code.contract_read", "Code.safe_batch",
+                  "Code.check_correct", *SCHEDULER],
+                 "counters.ml", [262144, 0], ("0",), RUNTIME)
+SELECTED = replace(COUNTS, expected=[262144, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
-          "channel": CHANNEL, "pack": PACK, "bump": BUMP}
+          "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
-             "bump": BUMP, "correct": CORRECT}
+             "bump": BUMP, "correct": CORRECT, "counts": COUNTS, "selected": SELECTED}

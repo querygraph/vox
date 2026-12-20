@@ -1740,20 +1740,20 @@ OxCaml predicates. Use the same rule for a local call inside a
 worker and a sequential call. Expose all assumptions at the
 public boundary.
 
-- [ ] **Declare the rule.** Read `[@@vox.requires valid]` and
+- [x] **Declare the rule.** Read `[@@vox.requires valid]` and
   `[@@vox.ensures selected]` from implementations and signatures.
   Resolve each predicate to an earlier definition, check its
   entire type and reject hidden restrictions on exported calls.
-- [ ] **Prove the definition.** Prove safety under the stated
+- [x] **Prove the definition.** Prove safety under the stated
   condition. Check the predicate itself for safe evaluation.
   Give the result predicate the original arguments and the
   computed answer. Include the condition in the actual kernel
   statement and the generated goal available to an author.
-- [ ] **Prove the caller.** Require a proof for each reached call,
+- [x] **Prove the caller.** Require a proof for each reached call,
   even when its result is discarded or it runs inside a parallel
   callback. Keep exception order and all scheduler assumptions.
   Never insert checks in the native executable.
-- [ ] **Show a failed promise.** Diagnose a missing guard,
+- [x] **Show a failed promise.** Diagnose a missing guard,
   a stationary increment and a safe read at the wrong position.
   With explicit permission to run, repeat the call and evaluate
   an exported predicate with the same concrete arguments. Show

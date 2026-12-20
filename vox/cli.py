@@ -114,6 +114,13 @@ def diagnose(args, profile):
     return (1 if issue and issue.category != "manual" else 0), data
 
 
+def conditions(result, prefix=""):
+    if "contracts" in result:
+        from machine_contract import describe
+        for line in describe(result["contracts"]):
+            print(prefix + line)
+
+
 def execute(args, profile):
     if args.command == "verify" and args.project is not None:
         import project_build
@@ -121,12 +128,15 @@ def execute(args, profile):
         result = project_build.verify(args.origin / args.project, dest)
         if not args.json:
             print("Consistent project", result["directory"])
+            for file, entry in result["modules"].items():
+                conditions(entry, file + " ")
         return 0, result
     if args.command == "verify" and args.module is not None:
         import author
         result = author.verify_module(args.module, args.folder, args.using)
         if not args.json:
             print("Consistent with", args.module, "and its proof inputs.")
+            conditions(result)
         return 0, result
     if args.command == "build":
         if args.project.is_dir():
@@ -167,6 +177,7 @@ def execute(args, profile):
             for step in result.get("wraps", []):
                 line, col = step["span"][0]
                 print(f"{args.project.name}:{line}:{col+1} uses explicit modular arithmetic.")
+            conditions(result)
             batch = result.get("parallel")
             if batch:
                 for fn, call in batch["calls"].items():

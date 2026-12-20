@@ -17,6 +17,7 @@ class Expr:
     args: tuple = ()
     atom: object = None
     types: tuple = ()
+    requires: str | None = None
 
 
 def slot(p):
@@ -80,6 +81,8 @@ class Reader:
                     or (node.op == "call" and node.atom in self.linear)):
                 self.linear.add(d["name"])
                 break
+        if any(d.get(key, {}).get("name") in self.linear for key in ("requires", "ensures")):
+            self.linear.add(d["name"])
         self.functions[d["name"]] = d
         return body
 
@@ -189,7 +192,7 @@ class Reader:
             types = instance(fn, [a["type"] for a in e["args"]], e["type"]) if fn else None
             if types is None or array(fn["output"]):
                 self.error(e, "expected a full local call with consistent scalar types")
-            return Expr("call", e, args, name, types)
+            return Expr("call", e, args, name, types, fn.get("requires", {}).get("name"))
         if name == "~-":
             name, args = "-", (Expr("int", e, atom=0), args[0])
         if name in ("+", "-"):

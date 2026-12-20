@@ -1,24 +1,54 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V16 · Options in checked arithmetic
+## Resume · 2026-12-20 · V17 · Contracts on ordinary functions
 
-V16 complete on measured e0a34dcd. No timing job active.
-Render the Guide from the next clean commit. Then promote
-V17 named contracts from p17 and check Mac, standalone and
-Linux clients. All logs in _build/verified_oxcaml/dev-v8.
+V17 code integrated. Mac main17a, Linux linux17a and
+standalone sa17a passed. See checkpoint below for evidence.
+After pushing this commit run clients17c and linux17b from
+the same revision, then measure counts and selected separately
+on the Mac and Linux. Logs under _build/verified_oxcaml/dev-v8.
 Use only vox-ox9-0nxaq3pg and pinned Rattle 3237c149.
 
-Experiments p17 to p23 have passing pilots and installed
-clients. V23 includes a three-case proof of a nested match
-and a native failure for a discarded call. In p24, full24a
-rejected an overly general type for close. After typing
-its list element, full24b passed all 20 claims and linked
-a native client. tests24a (8532) and installed24a (96090)
-are independent of the main tree. In p25 a compiler tuple
-needed the expression after its sort, and a public signature
-can request the scheduler before the implementation.
-full25c (24368) is testing both fixes for reusable workers.
-Check logs before starting any more experiments.
+The independent prototypes p18 through p24 have passing
+installed Mac clients and pilots. V24 tested a data program and
+arithmetic in a single file, including 9841 lists of states
+and 66305 positions. V25 in p25 tested an explicit pool
+parameter. tests25a (135), full25c (30 claims) and hand25a
+reused existing proofs. neg25b rejected incrementing twice
+with the original proof. After pilot25a switched two automatic
+goals to exact proof aliases. pilot25b passed both alternating
+pairs and installed25a passed native overflow, 16 errors and
+8 recoveries at capacities 1, 2, 4 and 8. No pilot timings
+to publish. The first 25a and 25b model errors were fixed by
+reading the sort/expression pair and resolving Aurox while
+typing the signature. No abandoned terminal tasks.
+
+## Checkpoint · 2026-12-20 · V17 · Named preconditions and results
+
+The Guide from cbbb5ce7 rendered 116 pages. Verified all 60
+source files in the EPUB and both HTML forms. The two sample
+PDF pages showed the proof and worker code legibly. The First
+Pair release stays at 0.3.0.
+
+Bind the predicate that actually occurs in the implementation
+or signature. The definition gets the precondition as a
+hypothesis and owes the result predicate. Every reached call
+gets the opposite obligation on the supplied arguments, even
+in a worker or a discarded expression. Counterexamples include
+the observed result, the predicate and the concrete arguments.
+If two array values collide at one index, try separating the
+reads in each direction. A failed search proves nothing.
+
+main17a (cbc2eea8) and linux17a (5368b90c) passed all 163
+application claims without axioms, three Lean facts with the
+existing assumptions, offline replay and 1019 vault positions.
+sa17a (9c85a846) verified 101 standalone claims. installed17c
+and the Linux installed client exercised 6 + 3 + 17 claims
+across rate, index and counts. Replayed eight failing calls,
+checked the conditional read proof, rejected interface drift
+and compared direct objects. Verified 1018 links. Four of five
+V17 checks passed. Measure counts and selected after the
+committed-source client runs.
 
 ## Checkpoint · 2026-12-20 · V16 · Measure optional readings
 

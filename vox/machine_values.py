@@ -66,16 +66,18 @@ def inputs(target, goal, args, path, missing):
     if goal.task:
         variables.append(POSITION)
     variables.extend(c.value.base for c in path.cells if isinstance(c.value, Term))
-    if path.order.linear:
-        facts = path.order.facts
+
+    def solve(order):
+        if not order.linear:
+            return valuation(target, order, missing, variables)
+        facts = order.facts
         if missing:
             a, b = missing
             facts = (*facts, Fact(b.shift(1), a, ""))
-        _, values = machine_linear.search(facts, goal.anchors, variables)
-    else:
-        values = valuation(target, path.order, missing, variables)
-    if not values:
-        return None
+        return machine_linear.search(facts, goal.anchors, variables)[1]
+
+    order = path.order
+    values = solve(order)
 
     def scalar(x):
         if isinstance(x, Term):
@@ -84,15 +86,6 @@ def inputs(target, goal, args, path, missing):
 
     def option(x):
         return dict(tag="None") if x is None else dict(tag="Some", value=scalar(x))
-
-    contents = {a.name: {} for a in buffers}
-    for cell in path.cells:
-        a, x, index = cell.array, cell.value, scalar(cell.index)
-        if not 0 <= index < scalar(a.length):
-            return None
-        result = option(x) if a.optional else scalar(x)
-        if contents[a.name].setdefault(index, result) != result:
-            return None
 
     def argument(x):
         if isinstance(x, Optional):
@@ -103,4 +96,27 @@ def inputs(target, goal, args, path, missing):
         cells = [dict(index=i, value=v) for i, v in sorted(contents[x.name].items()) if v != default]
         return dict(length=scalar(x.length), default=default, cells=cells)
 
-    return [argument(x) for x in args], values.get(POSITION)
+    # A minimum-length assignment can put two different observed values
+    # at the same index. Separate this pair and solve again. Each retry
+    # permanently rules out a new collision, so there is no search tree.
+    # This greedy choice can miss an example. Only replay can confirm one.
+    while values:
+        contents = {a.name: {} for a in buffers}
+        positions = {}
+        for cell in path.cells:
+            a, x, index = cell.array, cell.value, scalar(cell.index)
+            if not 0 <= index < scalar(a.length):
+                return None
+            result = option(x) if a.optional else scalar(x)
+            previous = positions.setdefault((a.name, index), cell.index)
+            if contents[a.name].setdefault(index, result) != result:
+                break
+        else:
+            return [argument(x) for x in args], values.get(POSITION)
+        for i, j in ((previous, cell.index), (cell.index, previous)):
+            trial = order.extend(Fact(i.shift(1), j, ""))
+            values = solve(trial)
+            if values:
+                order = trial
+                break
+    return None

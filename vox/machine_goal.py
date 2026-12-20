@@ -90,8 +90,23 @@ class Goal:
             self.expected = (f'"vox.Code.Parallel.Verified" {ty} ({compiled}) '
                              f'("vox.Code.Parallel.result" {ty} {actual} {error_type})')
         else:
+            def condition(key):
+                name = d[key]["name"]
+                fn = specialize(name, self.parameters)
+                text = " ".join([fn, LO, HI, *self.arguments])
+                obj = " ".join([f'"vox.Code.{name}"', *self.parameters, LO, HI, *self.arguments])
+                return f"({text})", f"({obj})"
+
+            if "ensures" in d:
+                test, expected = condition("ensures")
+                post = f"(Contract.returns {post} {test})"
+                actual = f'("vox.Code.Contract.returns" {core(self.output)} {actual} {expected})'
             self.result = f"{call} {post}"
             self.expected = f"{compiled} {actual}"
+            if "requires" in d:
+                test, expected = condition("requires")
+                self.result = f"Contract.given {test} ({self.result})"
+                self.expected = f'"vox.Code.Contract.given" {expected} ({self.expected})'
 
     def parameter(self, name, ty):
         self.binders.append(name)

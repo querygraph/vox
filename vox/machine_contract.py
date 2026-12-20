@@ -1,0 +1,67 @@
+"""Bind named OxCaml predicates to definitions and check their complete types."""
+from diagnostics import Issue
+from machine_types import BOOL, array
+
+KEYS = ("requires", "ensures")
+
+
+def interface(file, d, path, spec):
+    # Never narrow a public domain behind the caller's back. Either
+    # the signature states it or it applies to every input.
+    for key in KEYS:
+        request = d.get(key)
+        marker = spec.get(key)
+        if request and (not marker or marker["name"] != request["name"]):
+            raise Issue(file, request["span"], "V301", "contract",
+                        f"declare the same [@@vox.{key} {request['name']}] in {path}")
+        if marker:
+            d = dict(d, **{key: dict(marker, file=path)})
+    return d
+
+
+def resolve(file, d, earlier):
+    # The compiler preserves the attribute payload but it does not
+    # typecheck it as a call. Resolve a single local name here. The
+    # reader checks name uniqueness and preserves declaration order.
+    resolved = {}
+    for key in KEYS:
+        if key not in d:
+            continue
+        marker = d[key]
+        name = marker["name"]
+        path = marker.get("file", file)
+
+        def fail(why):
+            raise Issue(path, marker["span"], "V301", "contract",
+                        f"{d['name']} {key} {name}. {why}")
+
+        if array(d["output"]):
+            fail("Put the contract on the function called by the worker.")
+        if key == "ensures" and d["check"]:
+            fail("Use one result predicate or [@@vox.check].")
+        if name not in earlier:
+            fail("Define the predicate earlier in the implementation.")
+        pred = earlier[name]
+        if d.get("public", True) and not pred.get("public", True):
+            fail("Export the predicate in the signature.")
+        if any(k in pred for k in KEYS):
+            fail("The predicate needs an unconditional definition.")
+        expected = d["inputs"] + ([d["output"]] if key == "ensures" else [])
+        if pred["inputs"] != expected or pred["output"] != BOOL or pred["arity"] != d["arity"]:
+            suffix = " followed by the result" if key == "ensures" else ""
+            fail(f"Expected the same arguments{suffix} and a Boolean answer.")
+        resolved[key] = dict(name=name, file=path, span=marker["span"], uid=pred["uid"])
+    return dict(d, **resolved) if resolved else d
+
+
+def describe(contracts):
+    for name, clauses in contracts.items():
+        yield " ".join([name, *(f"{k} {clauses[k]['name']}" for k in KEYS if k in clauses)])
+
+
+def summary(functions):
+    result = {}
+    for name, (d, _) in functions.items():
+        if any(key in d for key in KEYS):
+            result[name] = {key: d[key] for key in KEYS if key in d}
+    return result

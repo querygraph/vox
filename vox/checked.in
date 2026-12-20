@@ -140,3 +140,11 @@ mod _ (x y : ℤ) where
 abbrev pub equal : Program ℤ → Program ℤ → Program Bool
 equal a b = bind a (λ x. bind b (λ y.
   (Machine.equal (Machine.value x) (Machine.value y), equality x y)))
+
+-- A successful call has both the precondition proof and the
+-- ordinary value. The proof has no runtime representation.
+abbrev pub require : {A : Type 0} → Program Bool → Program A → Program A
+require test body = bind test (λ ok.
+  ((λ k. (ok ≡ true) × body.0 k), λ P h.
+    let v = body.1 P h.1 in
+    (v.0, λ Q. ((λ k. (v.1 Q).0 k.1), λ q. (h.0, (v.1 Q).1 q)))))

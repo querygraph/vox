@@ -16,7 +16,7 @@ def option(ty):
 
 def uses(node):
     if isinstance(node, dict):
-        return any(map(uses, node.values()))
+        return ("requires" in node or "ensures" in node or any(map(uses, node.values())))
     if isinstance(node, list):
         return node == INT or array(node) or any(map(uses, node))
     return False
@@ -105,5 +105,7 @@ ZERO = "(pos₀ zero₀)"
 
 
 def claim(d):
+    if "requires" in d or "ensures" in d:
+        return "Code.contract_" + d["name"]
     prefix = "check_" if d["check"] else "safe_"
     return "Code." + prefix + d["name"]

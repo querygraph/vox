@@ -40,6 +40,10 @@ def collect(root, rounds, name):
             keys = ("modules", "target", "wraps", "written")
             if program.runtime:
                 keys = (*keys, "parallel")
+            if "contracts" in record:
+                if result.get("contracts") != record["contracts"]:
+                    raise ValueError("changed conditions on a build or verification")
+                keys = (*keys, "contracts")
         current = {k: record[k] for k in (*PROOF, *keys)}
         fingerprints.add(capture.identity(dict(current, native=native)))
         if len(fingerprints) != 1:

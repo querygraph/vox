@@ -6,6 +6,7 @@ satisfying the displayed ordering, including the recorded target.
 from pathlib import Path
 
 import lower
+import machine_contract
 import machine_digits as digits
 import machine_parallel as parallel
 from machine_goal import Goal
@@ -58,8 +59,14 @@ def expression(e, impl="Machine", position=None):
             return f"({impl}.bind {args[0]} (λ {x}. {args[1]}))"
         if op == "call":
             xs = [lower.indexed("a", i) for i in range(len(args))]
-            name = e.atom if impl == "Machine" else parallel.run(e.atom)
-            term = lower.app(lower.specialize(name, map(render, e.types)), [LO, HI, *xs])
+            def invoke(name):
+                label = name if impl == "Machine" else parallel.run(name)
+                return lower.app(lower.specialize(label, map(render, e.types)), [LO, HI, *xs])
+
+            term = invoke(e.atom)
+            if e.requires:
+                gate = "Contract" if impl == "Machine" else "Checked"
+                term = f"({gate}.require {invoke(e.requires)} {term})"
             for x, a in reversed(list(zip(xs, args))):
                 term = f"({impl}.bind {a} (λ {x}. {term}))"
             return term
@@ -111,7 +118,7 @@ class Module:
         seen.update("finish_" + d["name"] for d in declarations if d.get("body", {}).get("op") == "init")
         for d in declarations:
             lower.declare(d, seen, reader.error)
-            d = direct(d)
+            d = machine_contract.resolve(file, direct(d), reader.functions)
             body = reader.function(d)
             if body.op == "init":
                 d = dict(d, task=parallel.call(d, body))
@@ -119,6 +126,10 @@ class Module:
         self.wraps = reader.wraps
         self.extra = parallel.contract(self.functions)
         self.support = {"Code/Machine.antt": LIBRARY.read_bytes()}
+        self.contracts = machine_contract.summary(self.functions)
+        if self.contracts:
+            self.extra["contracts"] = self.contracts
+            self.support["Code/Contract.antt"] = LIBRARY.with_name("contract.in").read_bytes()
         self.options = any(
             any(option(t[2] if array(t) else t) for t in d["inputs"])
             or any(node.op in ("option", "match") for node in visit(body))
@@ -135,6 +146,10 @@ class Module:
 
     def code(self):
         header = HEADER
+        if self.contracts:
+            header += "\npub mod Contract"
+            for line in machine_contract.describe(self.contracts):
+                header += "\n-- " + line
         if self.options:
             header += "\npub mod Choice\nfrom std.Option use Option, none, some"
         if self.linear:

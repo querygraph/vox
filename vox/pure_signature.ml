@@ -18,11 +18,11 @@ let value families v =
     | _ -> [],read t in
   let inputs,output = arrows v.val_desc in
   if inputs = [] then fail v.val_loc "expected a function signature";
-  let check,law = Markers.request ~interface:true v.val_attributes in
-  `Assoc ["kind",`String "function"; "name",`String v.val_name.txt;
-          "uid",`String (Format.asprintf "%a" Shape.Uid.print v.val_val.val_uid);
-          "span",span v.val_loc; "check",check; "law",law;
-          "arity",`Int (Data.arity scope); "inputs",`List inputs; "output",output]
+  let requests = Markers.request ~interface:true v.val_attributes in
+  `Assoc (["kind",`String "function"; "name",`String v.val_name.txt;
+           "uid",`String (Format.asprintf "%a" Shape.Uid.print v.val_val.val_uid);
+           "span",span v.val_loc; "arity",`Int (Data.arity scope);
+           "inputs",`List inputs; "output",output] @ requests)
 
 let inspect source signature =
   let items = Signatures.public signature in

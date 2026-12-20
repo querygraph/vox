@@ -51,6 +51,8 @@ and see which checks you can reuse after an edit.
 with a proof about lists of any length.
 [Ask for a particular reading](GUIDE.md#which-reading-did-we-get)
 and prove what happens when a worker finds no answer.
+[Divide the responsibility](GUIDE.md#who-has-to-check-the-input)
+between a function and its callers with a public contract.
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -3005,6 +3007,259 @@ two calls used the same input. One returned optional readings.
 The other checked each answer. On both hosts the
 direct loop won every round against two or more domains. Each parallel batch paid
 for starting its workers and waiting for them to finish.
+
+## Who has to check the input?
+
+An event counter should always go up when it accepts an event.
+At `max_int` there is no larger value. We can refuse the event,
+saturate the counter or require the caller to leave room. Those
+are different promises. Which one belongs on each function?
+
+Take a fresh directory after
+[configuring AnTT](GUIDE.md#configure-antt-once).
+
+```sh
+work=$(mktemp -d "${TMPDIR:-/tmp}/vox-contracts.XXXXXXXX")
+cd "$work"
+```
+
+### A promise in OxCaml
+
+Write `rate.ml`. The predicates `room` and `advanced` are
+ordinary functions. The annotations use their names.
+
+```ocaml
+let room x = x < max_int
+let advanced (x : int) y = y > x
+
+let step (x : int) = x + 1
+[@@vox.requires room]
+[@@vox.ensures advanced]
+
+let saturate x = if room x then step x else x
+
+let forward x = saturate x >= x [@@vox.check]
+
+let undo x = step x - 1 = x
+[@@vox.requires room]
+[@@vox.check]
+```
+
+```sh
+vox model rate.ml --goal step
+vox prove rate.ml --out rate-proof
+vox verify --module rate.ml rate-proof
+```
+
+`room` takes exactly the inputs to `step`. Read `requires`
+as a promise from the caller to the function. `advanced` takes
+the same arguments with the result added at the end. Read
+`ensures` as a promise in the other direction.
+
+At the definition, Vox checks `room` itself. When it returns
+true, the calculation must be safe, its result must fit and
+`advanced` must return true. This is the meaning of
+`Contract.given` and `Contract.returns` in the printed goal.
+The result is an integer. We didn't have to turn the function
+into a Boolean test to request the second promise.
+
+At a call, Vox has to prove `room` holds. In `saturate`, the
+branch test establishes precisely that. The other branch returns
+the old value. The proof of `forward` therefore applies to
+every input. The proof of `undo` is conditional. It can call
+`step` under its own precondition.
+
+A precondition buys no protection for callers outside the
+verified code. An ordinary native call to `step max_int` still
+wraps. No guard was added to the executable. A precondition
+that always returns false makes the definition vacuously safe
+and every reachable call unprovable. Check that clients can
+actually use the function.
+
+### Two ways to break the promise
+
+Save the original file. Remove the guard in `saturate` so
+its whole definition becomes `let saturate x = step x`.
+
+```sh
+vox diagnose rate.ml --run
+```
+
+V110 should point to the call with `x = max_int`. The
+program fails its side of the agreement before we even ask
+what the increment does. Restore the file. This time change
+the first line of the `step` definition to `let step (x : int) = x`.
+Keep the type annotation. Without it the identity function
+would be polymorphic and would fail the contract's type check.
+Leave both annotations in place.
+
+```sh
+vox diagnose rate.ml --run
+```
+
+Now the caller has left room. The failure is `advanced(0, 0)`.
+With `--run` Vox invokes the compiled function and separately
+evaluates the exported predicate on the reported values.
+An optimized build may erase a call whose result is ignored.
+The model still checks the source obligation. Restore the
+original file and run `vox verify --module rate.ml rate-proof`.
+
+### Put the rule on a public signature
+
+The application keeps a separate count for each kind of event.
+Some callers know that a position exists. Others have to ask.
+Write `index.ml` and `index.mli`.
+
+```ocaml
+let valid xs i = 0 <= i && i < Iarray.length xs
+let read xs i = Iarray.get xs i
+let find xs i = if valid xs i then Some (read xs i) else None
+```
+
+```ocaml
+val valid : 'a iarray -> int -> bool
+val read : 'a iarray -> int -> 'a [@@vox.requires valid]
+val find : 'a iarray -> int -> 'a option
+```
+
+`read` can use `Iarray.get` directly. Its type is the ordinary
+OxCaml type of a read. The interface says the caller must
+establish `valid`. `find` promises to handle any integer.
+It checks `valid` before making the call.
+
+```sh
+vox model index.ml --goal read
+```
+
+Vox can discharge this goal, too. To see the precondition at
+work, save this proof as `index.antt`.
+
+```antt
+proof_read : Code.Goal_read
+proof_read A lo hi _ _ cap _ _ xs _ _ i _ _ =
+  ((λ low.
+    ((λ high. ((low, high), λ _. tt)),
+     λ _. tt)),
+   λ _. tt)
+```
+
+First take the nonnegative branch of the first comparison.
+In the branch below the length, `low` and `high` give exactly
+the two bounds needed for the read. The element type `A` is
+arbitrary, so this safety goal imposes no further constraint
+on the value. The other two paths are outside the stated
+domain of `read`. That explains the two remaining `tt` terms.
+
+```sh
+vox prove index.ml --out index-proof
+vox verify --module index.ml index-proof
+```
+
+Try deleting the guard in `find`. A precondition on `read`
+does not let `find` pass a negative index. Restore the code.
+The signature also matters to other developers. If you move
+the request out of the public interface and put it only on
+the implementation, Vox will reject that hidden restriction.
+
+### Check every worker's call
+
+For an integer count we can ask an executable question about
+the result. Does the returned number equal the stored count at
+the requested position? Save `counts.ml` and `counts.mli`.
+
+```ocaml
+let valid (xs : int iarray) i = 0 <= i && i < Iarray.length xs
+let selected xs i x = valid xs i && Iarray.get xs i = x
+let read (xs : int iarray) (i : int) = Iarray.get xs i
+
+let batch xs =
+  Aurox.Parallel.init ~jobs:8 ~grain:256 (Iarray.length xs)
+    (fun i -> read xs i)
+
+let correct xs =
+  Aurox.Parallel.init ~jobs:8 ~grain:256 (Iarray.length xs)
+    (fun i -> read xs i = Iarray.get xs i)
+```
+
+```ocaml
+val valid : int iarray -> int -> bool
+val selected : int iarray -> int -> int -> bool
+val read : int iarray -> int -> int
+  [@@vox.requires valid]
+  [@@vox.ensures selected]
+
+val batch : int iarray -> int iarray
+val correct : int iarray -> bool iarray [@@vox.check]
+```
+
+`selected` checks `valid` because the predicate itself must
+be safe, including at an invalid position. Every worker gets
+a position in the array that determined the batch length.
+That fact proves `valid` at the call to `read`. `correct` also
+requires a true Boolean result for each position.
+
+```sh
+vox prove counts.ml --out counts-proof
+```
+
+Change just `read` to return `Iarray.get xs 0`. Keep `selected`
+as it is. The precondition guarantees a nonempty input, so
+accessing position zero is safe.
+
+```sh
+vox diagnose counts.ml --run
+```
+
+One run chose `[0, -1]` and index 1. The compiled function
+returned 0. Calling `selected` on the same arguments and 0
+returned false. A one-element array cannot expose this bug.
+If two reads would require different values at one position,
+the diagnostic can try a larger array. It can still miss a bug.
+
+The postcondition on `read` catches the mistake at the definition.
+It no longer takes a separate AnTT equality proof to say
+which integer the caller should get. The
+[earlier proof](GUIDE.md#write-one-proof-and-one-law) works for
+any element type, including types with no Boolean equality
+operation available to Vox.
+
+Restore `counts.ml`. Check all three units with this
+`vox.project.json`.
+
+```json
+{
+  "modules": ["rate.ml", "index.ml", "counts.ml"]
+}
+```
+
+Write `main.ml` to copy the counts and increment the second one.
+The calls inside each of the three units are part of the proofs.
+This client is a plain native program outside their boundary.
+
+```ocaml
+let () =
+  let values = Iarray.of_list [16; 31; 63] in
+  let result = Counts.batch values in
+  match Index.find result 1 with
+  | Some x -> Printf.printf "%d\n" (Rate.saturate x)
+  | None -> print_endline "missing"
+```
+
+```sh
+dir=$(vox build . -j 4) &&
+vox verify --project . "$dir" &&
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o count &&
+./count
+```
+
+Expect `32`. The [installed checks](examples/contracts/check.py)
+also call a restricted function and discard its result, run a
+worker with a missing guard and test signed limits.
+
+```sh
+cd -
+make vox-contracts JOBS=4
+```
 
 ## Ten squares
 

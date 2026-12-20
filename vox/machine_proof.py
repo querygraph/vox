@@ -60,12 +60,23 @@ class Solver:
         try:
             for patterns, args, order in self.goal.cases():
                 self.arguments = args
-                proof = self.call(name, args, Branch(order, {}), self.result)
+                proof = self.definition(name, args, Branch(order, {}))
                 clauses.append((patterns, proof))
         except Large as error:
             raise Issue(self.module.file, self.fn["span"], "V402", "resource",
                         f"this arithmetic proof needs {error} copies of a bound, raise --cases") from None
         return self.goal.theorem(clauses)
+
+    def definition(self, name, args, path):
+        def body(p):
+            return self.call(name, args, p, self.result)
+
+        if "requires" not in self.fn:
+            return body(path)
+
+        def check(ok, p):
+            return self.choose(ok, p, body, lambda _: self.leaf("tt"))
+        return self.call(self.fn["requires"]["name"], args, path, check)
 
     def call(self, name, arguments, path, k):
         fn, body = self.module.functions[name]
@@ -105,24 +116,34 @@ class Solver:
     def fits(self, e, path, x):
         return self.interval(e, path, LOW, x, HIGH, "a result within min_int and max_int")
 
+    def truth(self, value, path, source, reason, accept):
+        if value is True:
+            return accept("refl")
+        bit = path.bit(value)
+        if bit and bit[0]:
+            return accept(bit[1])
+        contrary = self.goal.refine(path.order).contradiction()
+        if contrary:
+            return self.leaf(contrary)
+        self.fail(source, path, reason)
+
     def result(self, value, path):
+        body = self.fn["body"]
         if self.fn["check"]:
-            if value is True:
-                return self.leaf("refl")
-            bit = path.bit(value)
-            if bit and bit[0]:
-                return self.leaf(bit[1])
-            contrary = self.goal.refine(path.order).contradiction()
-            if contrary:
-                return self.leaf(contrary)
-            self.fail(self.fn["body"], path, "a true result on this path")
-        if self.goal.output == MAYBE_INT:
-            if value.value is None:
-                return self.leaf("tt")
-            return self.leaf(self.fits(self.fn["body"], path, value.value))
+            return self.truth(value, path, body, "a true result on this path", self.leaf)
+        safe = "tt"
+        if self.goal.output == MAYBE_INT and value.value is not None:
+            safe = self.fits(body, path, value.value)
         if self.goal.output == INT:
-            return self.leaf(self.fits(self.fn["body"], path, value))
-        return self.leaf("tt")
+            safe = self.fits(body, path, value)
+        if "ensures" not in self.fn:
+            return self.leaf(safe)
+        predicate = self.fn["ensures"]["name"]
+
+        def done(ok, p):
+            return self.truth(ok, p, body, "postcondition " + predicate, self.leaf)
+        post = self.call(predicate, [*self.arguments, value], path, done)
+        return pair(safe, post)
 
     def assume(self, path, inequalities, value, k):
         facts = [Fact(a, b, self.fresh()) for a, b in inequalities]
@@ -220,7 +241,7 @@ class Solver:
     def share(self, z, path, k, checked=None):
         # Name the actual computed value once. The same name can
         # occur in several later operations without copying its tree.
-        if k == self.result:
+        if k == self.result and "ensures" not in self.fn:
             if checked:
                 return self.leaf(f"(Linear.final {checked})")
             return k(z, path)
@@ -279,7 +300,14 @@ class Solver:
     def apply(self, e, args, path, k):
         op = e.op
         if op == "call":
-            return self.call(e.atom, args, path, k)
+            if not e.requires:
+                return self.call(e.atom, args, path, k)
+
+            def invoke(ok, current):
+                def checked(proof):
+                    return pair(proof, self.call(e.atom, args, current, k))
+                return self.truth(ok, current, e.source, f"{e.atom} requires {e.requires}", checked)
+            return self.call(e.requires, args, path, invoke)
         if op == "size":
             return k(args[0].length, path)
         if op == "read":

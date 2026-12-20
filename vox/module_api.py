@@ -2,6 +2,7 @@
 from pathlib import Path
 
 from diagnostics import Issue
+import machine_contract
 
 
 def shape(d):
@@ -39,6 +40,7 @@ def declarations(file, report):
         if shape(spec) != shape(d):
             raise Issue(interface, spec["span"], "V201", "unsupported",
                         f"expected the full implementation type of {d['name']} without specialization")
+        d = machine_contract.interface(file, d, interface, spec)
         if spec.get("check"):
             d = dict(d, check=spec["check"], check_file=interface)
         result.append(d)

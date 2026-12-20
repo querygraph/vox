@@ -37,6 +37,10 @@ class Evaluator:
             body = body["body"]
         return self.eval(body, env)
 
+    def condition(self, fn, key, args):
+        test, _ = self.module.functions[fn[key]["name"]]
+        return self.call(test, args)
+
     def eval(self, e, env):
         op = e["op"]
         if op == "invalid_arg":
@@ -83,7 +87,11 @@ class Evaluator:
         name = e["name"]
         if op == "call":
             fn, _ = self.module.functions[name]
-            return self.call(fn, [self.eval(a, env) for a in e["args"]])
+            args = [self.eval(a, env) for a in e["args"]]
+            if "requires" in fn and not self.condition(fn, "requires", args):
+                self.errors.append((e, dict(kind="precondition", function=e["name"],
+                                            predicate=fn["requires"]["name"], arguments=args)))
+            return self.call(fn, args)
         x = read(0)
         if name == "not":
             return not x
@@ -113,7 +121,13 @@ class Evaluator:
         self.position = position
         self.check = fn["check"]
         try:
+            if "requires" in fn and not self.condition(fn, "requires", values):
+                return dict(outside=True)
             result = self.call(fn, values)
+            if "ensures" in fn and not self.condition(fn, "ensures", [*values, result]):
+                self.errors.append((fn["body"], dict(kind="postcondition",
+                                                     predicate=fn["ensures"]["name"],
+                                                     arguments=[*values, result])))
         except Outside as exc:
             if exc.message is not None:
                 return dict(exception="Invalid_argument", message=exc.message)
@@ -166,6 +180,8 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason):
     run = Evaluator(module)
     values, position = witness
     observed = run.replay(fn, values, position)
+    if "outside" in observed:
+        return None
     for expr, fault in run.errors:
         if expr is not operation:
             continue
@@ -174,7 +190,14 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason):
         if position is not None:
             bindings += f", callback position {position}"
             fault["position"] = position
-        if fault["kind"] == "raised":
+        if "predicate" in fault:
+            args = ", ".join(show(x, module.target) for x in fault["arguments"])
+            test = f"{fault['predicate']}({args})"
+            if fault["kind"] == "precondition":
+                problem = f"the call to {fault['function']} requires {test}"
+            else:
+                problem = f"the result violates {test}"
+        elif fault["kind"] == "raised":
             problem = "the checked callback raises Invalid_argument"
         elif fault["kind"] == "overflow":
             op = fault["operator"]

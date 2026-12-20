@@ -8,10 +8,12 @@ plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
 **[V17, Named contracts](VERIFIED_OXCAML.md#v17--named-contracts) · in progress.**
-[Name the predicate](VERIFIED_OXCAML.md#v17--named-contracts)
-that makes a call safe and the one that checks its answer.
-Use them in a signature, a sequential client and a parallel
-worker.
+[Who has to check the input?](GUIDE.md#who-has-to-check-the-input)
+State the conditions on a call once. Vox checks a bounded
+increment, a polymorphic array read and the worker that uses
+a reading. Write one of the proofs in AnTT. Four checks have
+passed. Rerun the installed Guide examples and compare the
+two parallel operations on each host.
 
 **[V16, Options in checked arithmetic](VERIFIED_OXCAML.md#v16--options-in-checked-arithmetic) · complete on main.**
 All 85 checks through V16 passed. [Find the right reading](GUIDE.md#which-reading-did-we-get)

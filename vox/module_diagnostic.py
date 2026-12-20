@@ -84,7 +84,7 @@ def observed_value(outcome):
     return str(value).lower()
 
 
-def probe(unit, function, details, outcome):
+def probe(unit, function, details, outcome, predicate=None):
     # Generate expressions only for data already validated by the
     # evaluator. Never splice source text or an arbitrary path here.
     lines = ["let () =",
@@ -102,6 +102,17 @@ def probe(unit, function, details, outcome):
     optional = machine_types.option(result)
     payload = result[2] if optional else result
     fmt = "%d" if payload == machine_types.INT else "%b"
+    if predicate:
+        # The condition is ghost code at a native call. Run an
+        # exported predicate explicitly, even for discarded results.
+        # Buffer arguments can only come from the original inputs.
+        def argument(v):
+            if isinstance(v, dict) and "length" in v:
+                return next(x for x, item in zip(args, details["inputs"]) if item is v)
+            return literal(v)
+
+        values = " ".join(argument(v) for v in fault["arguments"])
+        lines.append(f'  Printf.printf "%b\\n" ({unit}.{predicate} {values});')
     if fault["kind"] == "overflow":
         # The optimizer can remove discarded arithmetic. Replay the
         # operands separately too, without instrumenting the function.
@@ -166,10 +177,15 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
         issue.message += f" Native replay needs {size} elements. Raise --max-elements to run it."
         return
     first, outcome = publication(program, fn, details)
-    code = probe(report["unit"], fn, details, outcome)
+    predicate = details["fault"].get("predicate")
+    if predicate and not program.functions[predicate][0].get("public", True):
+        predicate = None
+    code = probe(report["unit"], fn, details, outcome, predicate)
     observed = run_probe(root, file, report, artifacts, code)
     target = program.target
     expected = [f"{target['intBits']} {target['arrayLimit']}"]
+    if predicate:
+        expected.append("false")
     if details["fault"]["kind"] == "overflow":
         expected.append(str(details["fault"]["wrapped"]))
     answer = observed_value(outcome)
@@ -179,6 +195,9 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
     if observed != expected:
         raise RuntimeError(f"native replay disagrees with the model. Expected {expected}, got {observed}")
     details["native"] = outcome
+    if predicate:
+        details["nativePredicate"] = dict(name=predicate, value=False)
+        issue.message += f" Native test {predicate} returned false."
     if first is not None:
         details["firstFailure"] = first
         issue.message += f" Sequential publication stops at position {first}."

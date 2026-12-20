@@ -8,13 +8,30 @@ let vox a =
   String.starts_with ~prefix:"vox." a.attr_name.txt
 
 let request ~interface attributes =
-  match List.filter vox attributes with
-  | [] -> `Null,`Null
-  | [{attr_name={txt="vox.check";_};attr_payload=PStr [];attr_loc;_}] -> span attr_loc,`Null
-  | [{attr_name={txt="vox.law";_};attr_payload=PStr [];attr_loc;_}] when interface ->
-      `Null,span attr_loc
-  | a::_ when interface -> fail a.attr_loc "expected [@@vox.check] or [@@vox.law] without a payload"
-  | a::_ -> fail a.attr_loc "expected one [@@vox.check] without a payload"
+  let conditions, requests =
+    List.partition (fun a ->
+      match a.Parsetree.attr_name.txt with
+      | "vox.requires" | "vox.ensures" -> true
+      | _ -> false) (List.filter vox attributes) in
+  let check,law = match requests with
+    | [] -> `Null,`Null
+    | [{attr_name={txt="vox.check";_};attr_payload=PStr [];attr_loc;_}] ->
+        span attr_loc,`Null
+    | [{attr_name={txt="vox.law";_};attr_payload=PStr [];attr_loc;_}] when interface ->
+        `Null,span attr_loc
+    | a::_ when interface -> fail a.attr_loc "expected [@@vox.check] or [@@vox.law] without a payload"
+    | a::_ -> fail a.attr_loc "expected one [@@vox.check] without a payload" in
+  let add acc (a : Parsetree.attribute) =
+    let key = if a.attr_name.txt = "vox.requires" then "requires" else "ensures" in
+    if List.mem_assoc key acc then fail a.attr_loc "duplicate [@@vox.%s]" key;
+    match a.attr_payload with
+    | PStr [{pstr_desc=Pstr_eval
+                ({pexp_desc=Pexp_ident {txt=Lident name;_};pexp_attributes=[];_},[]);_}] ->
+        let term = `Assoc ["name",`String name; "span",span a.attr_loc] in
+        (key,term) :: acc
+    | _ -> fail a.attr_loc "expected [@@vox.%s name] with a local function name" key in
+  let result = if interface then ["check",check; "law",law] else ["check",check] in
+  List.fold_left add result conditions
 
 let wrap seen name attributes =
   match List.filter vox attributes with

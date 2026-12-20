@@ -81,6 +81,8 @@ def describe(plan, budget, entries):
         name = project.file.name
         modules[name] = dict(key=capture.identity(key), using=key["using"],
                              sources=key["sources"], claims=proof["claims"])
+        if "contracts" in proof:
+            modules[name]["contracts"] = proof["contracts"]
         order = list(proof.get("parallel", {}).get("runtime", []))
         if project.provider:
             order.append(project.provider.with_suffix(".cmx").name)

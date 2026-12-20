@@ -165,11 +165,12 @@ let definition wraps provider families functions flag binding =
           if c.c_guard <> None || c.c_cont <> None then fail c.c_lhs.pat_loc "expected a plain case";
           clause ctx c.c_lhs c.c_rhs in
         ["cases",`List (List.map branch fc_cases)] in
+  let requests = Markers.request ~interface:false binding.vb_attributes in
   fn, `Assoc (["kind",`String "function"; "name",`String name;
                "uid",`String (Format.asprintf "%a" Shape.Uid.print uid);
-               "span",span loc; "recursive",`Bool recursive; "check",fst (Markers.request ~interface:false binding.vb_attributes);
+               "span",span loc; "recursive",`Bool recursive;
                "arity",`Int (Data.arity types); "inputs",`List inputs; "output",output;
-               "params",`List patterns] @ code)
+               "params",`List patterns] @ requests @ code)
 
 let inspect ?provider source structure =
   let attributes = List.concat_map (fun item -> match item.str_desc with

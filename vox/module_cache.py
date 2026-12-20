@@ -99,5 +99,8 @@ def build(file, provider, root, budget, jobs):
     key = inputs(project, budget, jobs)
     root.mkdir(parents=True, exist_ok=True)
     result, fresh = obtain(project, root.resolve(), key, jobs)
-    return dict(directory=result["directory"], key=capture.identity(key),
-                reused=not fresh, claims=result["claims"])
+    report = dict(directory=result["directory"], key=capture.identity(key),
+                  reused=not fresh, claims=result["claims"])
+    if "contracts" in result:
+        report["contracts"] = result["contracts"]
+    return report

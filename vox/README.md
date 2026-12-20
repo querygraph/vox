@@ -190,6 +190,20 @@ paths of the proof and to the number of times one bound can
 occur in a linear certificate. This fragment uses one compilation
 unit.
 
+[Name a contract](../examples/contracts/) on the same function
+or its public `val`. Add `[@@vox.requires valid]` if a caller has
+to establish `valid` on the function arguments. Add
+`[@@vox.ensures selected]` to require `selected` on those same
+arguments followed by the result. Both predicates must be earlier
+unconditional functions returning `bool`. Export them for public
+operations. Use `[@@vox.check]` with a precondition for a Boolean
+property, or choose a result predicate instead of `[@@vox.check]`.
+Place these conditions on scalar or optional results, including
+helpers called by workers. A verified call has to meet the
+condition even if its result is discarded. Native behavior is
+unchanged for ordinary callers. See `contracts` in the JSON
+results for the source locations and predicate identities.
+
 [Optional values](../examples/optional/) can carry a signed integer,
 Boolean or type parameter. Use `None`, `Some x` and an exhaustive
 match with one branch for each constructor. The argument of
@@ -340,7 +354,7 @@ The last case returns an empty interval for the single remaining item.
 | V107 | A stale update could win, or a successful update could retain the old token. Check the expected and replacement operands. |
 | V108 | A batch request uses the wrong index or limit. Check the input lookup and the call to `select`. |
 | V109 | A grouped read uses the wrong retention facts or clearance. Inspect the request index and the argument to `Recall.decide`. |
-| V110 | A concrete input wraps at a checked step, falls outside an immutable array or violates a checked property. A parallel witness distinguishes a worker from the batch's first failure. [Reproduce the case](../examples/bounds/#reproduce-an-overflow). |
+| V110 | A concrete input wraps at a checked step, falls outside an immutable array or violates a checked property or named contract. A parallel witness distinguishes a worker from the batch's first failure. [Reproduce the case](../examples/bounds/#reproduce-an-overflow). |
 | V201, V202 | Unsupported construct or compiler error |
 | V301 | Contract, policy or evidence mismatch |
 | V302 | Open obligation, proof error or unfinished AnTT term |

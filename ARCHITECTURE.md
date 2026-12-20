@@ -544,6 +544,71 @@ and immutable arrays of either. It does not yet support
 arbitrary aggregates, recursive machine functions or partial
 matches.
 
+### Named preconditions and postconditions
+
+[Two attributes](vox/markers.ml) name single local functions.
+The compiler retains the syntax but does not typecheck their
+payloads as calls. Reject any other payload. Reconcile the
+implementation and the [typed signature](vox/module_api.py)
+before [binding the predicates](vox/machine_contract.py) to the
+unique earlier definitions. Store their compiler UIDs, source
+paths and attribute spans. A predicate on an exported operation
+must also be exported. An implementation cannot hide a condition
+or attach a different name to a public signature.
+
+Each predicate must be unconditional and return a Boolean.
+Compare the full ordered input types and type variables, adding
+the result as the final parameter for `ensures`. Check every
+definition, including private ones. No recursive dependence among
+the predicates and their users is possible in this fragment.
+
+[Contract](vox/contract.in) makes the distinction between the
+definition and a reached call explicit in AnTT.
+
+- `given` requires safe computation of the predicate and, under
+  a true result, the ordinary obligation on the function.
+- `returns` retains the generated result condition and adds the
+  Boolean test on that same value and the original arguments.
+- `require` checks that the precondition evaluates to true at a
+  call. Strict binding means the caller still has this obligation
+  if it throws away the answer. A guarded body or an unreachable
+  call needs the obligation only on paths that reach the call.
+
+The [worker version](vox/checked.in) carries the same test.
+A successful call supplies the proof of truth and the ordinary
+deterministic result. The predicate transformers and calls to
+the condition in AnTT have no representation in the native
+program. Explicit calls to a predicate in the OxCaml source
+execute normally.
+
+[The obligation](vox/machine_goal.py) and the independent
+statement audit include both predicates. A handwritten proof
+can replace the derivation of `Code.contract_f` only at the
+exact type `Code.Goal_f`. Automated calls unfold the checked
+body. A postcondition is a theorem about that body, never an
+assumption about a missing implementation. This rule covers
+local calls and scalar helpers in a parallel computation.
+The scheduler still supplies the worker contract. Calls from
+an unverified client remain a responsibility of that client.
+
+[Counterexamples](vox/machine_example.py) suppress inputs
+outside the current definition's domain. When a reached call
+fails, preserve the actual arguments even for an ignored result.
+Explicit [native replay](vox/module_diagnostic.py) can separately
+invoke an exported predicate. Keep the original buffers, so
+the call cannot require an additional array allocation. The
+probe compares the compiled answer with the model and requires
+the predicate to return false. For a hidden predicate only
+the public result can be replayed.
+
+[The witness search](vox/machine_values.py) first minimizes
+array lengths. A candidate can then assign different contents
+to the same cell. If that happens, try each strict ordering
+of the two indices. Keep the first feasible constraint and
+solve again. Each retry rules out that collision permanently.
+This greedy choice may miss a witness. No result from the
+search can discharge an obligation.
+
 ### Arithmetic on two operands
 
 [Window.get](examples/arithmetic/window.ml) needs both

@@ -105,6 +105,10 @@ vox prove examples/bounds/choice.ml
 vox model examples/optional/lookup.ml --goal step
 vox prove examples/optional/lookup.ml
 vox prove examples/optional/readings.ml
+vox prove examples/contracts/rate.ml
+vox model examples/contracts/index.ml --goal read
+vox prove examples/contracts/index.ml
+vox prove examples/contracts/counts.ml
 vox prove examples/parallel/samples.ml
 vox prove examples/parallel/pair.ml
 vox prove examples/arithmetic/window.ml
@@ -122,6 +126,12 @@ element type. Then [finish a proof](examples/data/pack.antt) for
 lists of any length. See why a second theorem belongs in the public
 [interface](examples/data/pack.mli) and how to find an actual
 failing input with `vox diagnose FILE.ml --run`.
+
+[Who has to check the input?](GUIDE.md#who-has-to-check-the-input)
+Name the precondition and result test in [ordinary OxCaml](examples/contracts/rate.ml)
+or on [a public interface](examples/contracts/counts.mli).
+Vox verifies the definition and checks that verified callers
+meet its requirements, including callers in parallel workers.
 
 [Which reading did we get?](GUIDE.md#which-reading-did-we-get)
 Distinguish an absent reading from the number zero. See why a
