@@ -1,0 +1,190 @@
+{
+  "archive": "aurox-0.4.0.tar.gz",
+  "calls": 12552,
+  "claims": {
+    "applications": 163,
+    "lean": 3,
+    "library": 101
+  },
+  "counterexamples": {
+    "external": "lib/parallel.ml:21:20: unsupported callee foreign (expected a resolved Stdlib primitive)",
+    "overflow": {
+      "args": [
+        4611686018427387903,
+        2
+      ],
+      "compiled": -1,
+      "diagnostic": {
+        "arrayLimit": 70368744177663,
+        "binding": "Parallel.chunks",
+        "category": "program",
+        "code": "V101",
+        "compiled": -1,
+        "expected": 1,
+        "goal": "required 0 <= 2 + 4611686018427387903 <= 4611686018427387903",
+        "inputs": {
+          "grain": 4611686018427387903,
+          "n": 2
+        },
+        "intBits": 63,
+        "maximum": 4611686018427387903,
+        "message": "Parallel.chunks with grain=4611686018427387903, n=2 on 63-bit int\n  add out of range: 4611686018427387905\n  required 0 <= 2 + 4611686018427387903 <= 4611686018427387903\n  compiled -1, specified 1",
+        "operands": [
+          2,
+          4611686018427387903
+        ],
+        "operation": "add",
+        "path": "lib/parallel.ml",
+        "reason": "add out of range: 4611686018427387905",
+        "span": [
+          [
+            16,
+            24
+          ],
+          [
+            16,
+            33
+          ]
+        ]
+      },
+      "reason": "add out of range: 4611686018427387905"
+    },
+    "tail": {
+      "args": [
+        4,
+        9,
+        2
+      ],
+      "compiled": [
+        8,
+        8
+      ],
+      "diagnostic": {
+        "arrayLimit": 70368744177663,
+        "binding": "Parallel.range",
+        "category": "program",
+        "code": "V102",
+        "compiled": [
+          8,
+          8
+        ],
+        "expected": [
+          8,
+          9
+        ],
+        "goal": "expected [8, 9]",
+        "inputs": {
+          "grain": 4,
+          "k": 2,
+          "n": 9
+        },
+        "intBits": 63,
+        "maximum": 4611686018427387903,
+        "message": "Parallel.range with grain=4, n=9, k=2 on 63-bit int\n  obtained [8, 8]\n  expected [8, 9]\n  compiled [8, 8], specified [8, 9]",
+        "model": [
+          8,
+          8
+        ],
+        "path": "lib/parallel.ml",
+        "reason": "endpoint mismatch",
+        "span": [
+          [
+            20,
+            11
+          ],
+          [
+            20,
+            44
+          ]
+        ]
+      },
+      "reason": "endpoint mismatch"
+    },
+    "underflow": {
+      "args": [
+        1,
+        0
+      ],
+      "compiled": 0,
+      "diagnostic": {
+        "arrayLimit": 70368744177663,
+        "binding": "Parallel.chunks",
+        "category": "program",
+        "code": "V101",
+        "compiled": 0,
+        "expected": 0,
+        "goal": "required 0 <= 0 - 1 <= 4611686018427387903 (nonnegative fragment)",
+        "inputs": {
+          "grain": 1,
+          "n": 0
+        },
+        "intBits": 63,
+        "maximum": 4611686018427387903,
+        "message": "Parallel.chunks with grain=1, n=0 on 63-bit int\n  sub out of range: -1\n  required 0 <= 0 - 1 <= 4611686018427387903 (nonnegative fragment)\n  compiled 0, specified 0",
+        "operands": [
+          0,
+          1
+        ],
+        "operation": "sub",
+        "path": "lib/parallel.ml",
+        "reason": "sub out of range: -1",
+        "span": [
+          [
+            16,
+            6
+          ],
+          [
+            16,
+            11
+          ]
+        ]
+      },
+      "reason": "sub out of range: -1"
+    }
+  },
+  "full": [
+    {
+      "capacity": 1,
+      "evidence": "d23c4b444e9961bcbdb8b972e755c013bf36ce187243bba6759786297cef78e5",
+      "jobs": 1,
+      "observations": "7c1f82b86724ccad85296d621b86647e2ea9e77253892d502c5e0b188d94a5f4",
+      "pool": {
+        "batches": 96,
+        "calls": 0,
+        "workers": 0
+      },
+      "snapshot": "1 snapshot writers, 1024 committed updates. Retained views stayed stable."
+    },
+    {
+      "capacity": 8,
+      "evidence": "1985c3866ca58a2f1db996ae41ca07a5dacfaa43775316555c7a1bfa999e00c6",
+      "jobs": 8,
+      "observations": "7c1f82b86724ccad85296d621b86647e2ea9e77253892d502c5e0b188d94a5f4",
+      "pool": {
+        "batches": 96,
+        "calls": 368,
+        "workers": 7
+      },
+      "snapshot": "8 snapshot writers, 8192 committed updates. Retained views stayed stable."
+    }
+  ],
+  "proofs": {
+    "archive": "vox-0.4.0-proofs.tar.gz",
+    "sha256": "3d64d6a22e4cc5d265ee2d55a528f0cd397b4112ed21129899b0ff1c62c0db24"
+  },
+  "sha256": "c596f3da4181f6301be3c442a7bfb9c77ae37f668461e447d899a716c238e690",
+  "source": "d36cced7129c729c0356e664932920ef0e7660d2177885100a7071d296ad86f2",
+  "standalone": {
+    "capacity": 8,
+    "evidence": "bef8bec357609a84364dcb46607dd34656564baa9af62d8e50071d3085143cf4",
+    "jobs": 8,
+    "observations": "cabf44c164c7c318593663b7cc597bc1cabf65c7f1bb6f57d9e84b716f2c6fe7",
+    "pool": {
+      "batches": 96,
+      "calls": 368,
+      "workers": 7
+    },
+    "snapshot": "8 snapshot writers, 8192 committed updates. Retained views stayed stable."
+  },
+  "version": "0.4.0"
+}

@@ -11,7 +11,8 @@ Aurox names its ecosystem and its aurochs avatar.
 covers the 110 checks through V21. Start with
 [the two-line counter](GUIDE.md#getting-started-from-a-blank-directory)
 or [read the Guide on First Pair](https://firstpair.org/read/vox/).
-[Reproduce the two archives](GUIDE.md#reproduce-a-release).
+[Reproduce the two archives](GUIDE.md#reproduce-a-release) or
+[read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V22, Postconditions over data](VERIFIED_OXCAML.md#v22--postconditions-over-data) · in progress.**
 [Specify the answer of a data operation](VERIFIED_OXCAML.md#v22--postconditions-over-data).

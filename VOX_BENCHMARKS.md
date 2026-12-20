@@ -1,5 +1,57 @@
 # Measuring Vox
 
+## Replaying the 0.4.0 downloads
+
+The [macOS](benchmarks/0.4.0/macos-replay.json) and
+[Linux](benchmarks/0.4.0/linux-replay.json) runs produced
+identical Aurox and proof archives. Both AnTT kernels checked
+163 application claims without axioms. The standalone archive
+passed 101 of those same statements. The full repository also
+checked three scheduler facts with Lean and `leanchecker`.
+
+Each host ran the full check at one and eight jobs and the
+unpacked Aurox source at eight. On each host, the full checks
+agreed on the programs, observed results, diagnostics and
+proof statements. The one-job check used no workers. Each
+worker test completed 96 batches.
+
+The snapshot test commits 1,024 updates per writer. Each
+receipt keeps the exact result in `snapshot`. The check
+requires the right count for the available writers and stable
+reads from previously held views. Only after that check can
+the pass at one writer agree with the pass at eight.
+
+| System | Full check at eight jobs | Standalone at eight jobs |
+| --- | ---: | ---: |
+| macOS | 7 workers, 368 calls | 7 workers, 368 calls |
+| Linux | 7 workers, 368 calls | 7 workers, 368 calls |
+
+Each entry gives workers and the number of calls they handled.
+The exact count varies with the schedule. CPU budgets,
+evidence identifiers and platform binaries belong to the local
+run. The receipts agree on the portable fields.
+
+| Download | SHA-256 |
+| --- | --- |
+| `aurox-0.4.0.tar.gz` | `c596f3da4181f6301be3c442a7bfb9c77ae37f668461e447d899a716c238e690` |
+| `vox-0.4.0-proofs.tar.gz` | `3d64d6a22e4cc5d265ee2d55a528f0cd397b4112ed21129899b0ff1c62c0db24` |
+| `receipt.json` | `1558cdfb056de844e98291fcdccc8982f482464a24927318899c5313905fc664` |
+
+To verify the archived results against the source, run this
+from a checkout of `v0.4.0`.
+
+```sh
+PYTHONPATH=vox:tools:benchmarks python3 -B benchmarks/0.4.0/verify_release.py
+```
+
+Pass a directory containing the four [release files](https://github.com/querygraph/vox/releases/tag/v0.4.0)
+as a final argument to check the bytes too. The published receipt
+is the macOS one. For a fresh proof replay and archive comparison,
+follow the [Guide](GUIDE.md#reproduce-a-release). The
+[one-pass comparison](benchmarks/programs/FUSION.md) below used
+the 0.3.0 worker pool at the measured revision.
+
+
 ## V21 · Pure callbacks
 
 [One pass over 262,144 optional readings](benchmarks/programs/FUSION.md)

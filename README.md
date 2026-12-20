@@ -24,9 +24,14 @@ total, deterministic callbacks.
 [Which files do I write?](ANTT.md#where-do-i-write-a-proof) ·
 [Examples](#verify-a-module-of-your-own)
 
-[Vox 0.3.0 · Bounded Ranges](https://github.com/querygraph/vox/releases/tag/v0.3.0)
-ships the Aurox library, the `vox` command, replayable proof inputs
-and checksums. [Run a search with two failures](GUIDE.md#when-a-full-answer-can-still-fail)
+[Download Aurox 0.4.0](https://github.com/querygraph/vox/releases/download/v0.4.0/aurox-0.4.0.tar.gz)
+for the `Aurox` library and the `vox` command. The
+[proof archive](https://github.com/querygraph/vox/releases/download/v0.4.0/vox-0.4.0-proofs.tar.gz)
+contains the checked statements and examples that must fail.
+[Reproduce both downloads](https://firstpair.org/read/vox/#reproduce-a-release)
+or [compare the macOS and Linux runs](VOX_BENCHMARKS.md#replaying-the-040-downloads).
+
+[Run a search with two failures](GUIDE.md#when-a-full-answer-can-still-fail)
 to see why a worker can stop saving results while it still has to
 check the rest of its range.
 
@@ -38,7 +43,7 @@ from the vault into the OxCaml decision. See how
 [Vermod checks the same policy](https://firstpair.org/read/vermod/#one-rule-in-two-programs)
 with slean and LeanOx or Rattle and Vox.
 
-[Measurements and raw samples](VOX_BENCHMARKS.md) · [Vox 0.2.0 · Verified Parallel Recall](https://github.com/querygraph/vox/releases/tag/v0.2.0) · [Vox 0.1.0 · Verified Parallel Arrays](https://github.com/querygraph/vox/releases/tag/v0.1.0)
+[Measurements and raw samples](VOX_BENCHMARKS.md) · [Vox 0.3.0 · Bounded Ranges](https://github.com/querygraph/vox/releases/tag/v0.3.0) · [Vox 0.2.0 · Verified Parallel Recall](https://github.com/querygraph/vox/releases/tag/v0.2.0) · [Vox 0.1.0 · Verified Parallel Arrays](https://github.com/querygraph/vox/releases/tag/v0.1.0)
 
 [Install and use Vox](vox/README.md) · [Design](VERIFIED_OXCAML.md) · [Aurox](aurox/README.md) · [Proofs](vox/proofs/) · [Trust and limitations](ARCHITECTURE.md#vox)
 
@@ -314,8 +319,8 @@ where the contract requires one chunk. See the [editor guide](vox/README.md#edit
 To install the command and library in your opam switch, run
 [`make vox-install`](vox/README.md#installation).
 The current scope includes the scheduler, the string-backed reader
-used by [LeanOx](LEANOX.md), the Aurox histogram, ordered selection
-and the TypeSec recall client. Run `make vox-release JOBS=8` to
+used by [LeanOx](LEANOX.md), the Aurox histogram, ordered selection,
+bounded prefix search and the TypeSec recall client. Run `make vox-release JOBS=8` to
 compare one and many domains and replay the standalone distribution.
 The [release walkthrough](GUIDE.md#reproduce-a-release) checks both
 archives against the public downloads.

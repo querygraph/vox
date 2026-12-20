@@ -2,13 +2,24 @@
 
 ## Resume · 2026-12-20 · Vox 0.4.0 · A Module of Your Own
 
-The first pair of clean runs ended after the full one-job
-and eight-job checks. Mac release4a.log (10279) and Linux
-release4b.log (14032) both exited on the snapshot probe
-comparison. See below. No tag or release made. Start new clean
-clones at the fix and rerun both complete release commands.
-The Mac vault check uses TypeSec 1.1.0 under v7-ts-stage.
-Paths below _build/verified_oxcaml/dev-v8.
+Vox 0.4.0 through V21 passed on both hosts. No open release
+test sessions. Logs relative to _build/verified_oxcaml/dev-v8.
+release4c.log on Mac and release4d.log on Linux are complete.
+Mac checkout release4-verified, guest path in release4d.project.
+Retain both Aurox prefixes for subsequent measurements.
+artifacts4.log, public4 and badbytes4.log cover agreement and
+mutations. The Mac published receipt matches public4/receipt.json.
+The next check is to build the Guide from this pushed revision,
+verify version_stamp and prepare publication on both services.
+
+The separate p38 option worker lab passed tests38c (221 tests),
+installed38b (32 claims and five native failures), settingsFix28a
+and fault38b. The p28 through p38 readers keep scheduling labels out
+of predicate arguments. The two 44-target workbook runs passed,
+including 41 reused modules after an edit to a shared proof.
+pilot38a reached a driver name conflict with the benchmark's
+own Meter module. Rename the example unit in the lab and rerun.
+No code after V21 in these archives.
 
 The unpublished announcement is in ~/icloud/blogs as
 vox (0.4.0-d03a54).textpack. Copy and upload verified.
@@ -70,6 +81,28 @@ not change public support until promoted and tested.
 
 Use the existing tools in vox-ox9-0nxaq3pg, Rattle 3237c149.
 The public package and Guide are at 0.3.0 until 0.4.0 ships.
+
+## Checkpoint · 2026-12-20 · Reproduce Vox 0.4.0 on both systems
+
+Clean builds at 3bd9f245 finished all 14 installed suites,
+the full one- and eight-job replays and the unpacked library
+at eight jobs. Offline verification and the TypeSec 1.1.0 vault
+passed on both systems. The Mac used a temporary TypeSec prefix,
+also checked the TypeSec agents, examples and Guide source.
+Both hosts reproduced the 429-input capture and both archives.
+The surviving views stayed stable after 1,024 and 8,192 commits.
+A separate standalone check at two jobs passed 2,048 commits with
+Lean, leanchecker and lake blocked.
+
+The two receipts are under benchmarks/0.4.0. Each host checked
+163 AnTT application claims including all 101 Aurox claims, plus
+three Lean facts for the full project. The archive audit checked
+the statements, pinned revision and empty AnTT axiom sets, and
+counted 32 application and 18 library rejection files. The
+download verifier accepted the original files and refused five
+deliberate changes to the archives, checksums and receipt.
+See [replay details](VOX_BENCHMARKS.md#replaying-the-040-downloads)
+for hashes. All 289 internal links in the modified documents passed.
 
 ## Checkpoint · 2026-12-20 · Compare snapshots at different capacities
 
