@@ -7,13 +7,23 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
-**[V13, Signed arithmetic](VERIFIED_OXCAML.md#v13--signed-arithmetic) · in progress.**
-The [window and adjustment](examples/arithmetic/) now pass
-on both hosts. Start with a guard that overflows. Check a
-corrected version, two parallel calls and an integer proof by
-hand. The installed command accepted 23 claims and rejected
-32 source, target and evidence changes. Next measure proof
-and execution costs and check the new Guide chapter.
+**[V14, Project builds](VERIFIED_OXCAML.md#v14--project-builds) · in progress.**
+Build a station with one sensor and two controllers. Change the
+wire they share. Keep the sensor proof, rebuild the controllers
+and check the native client again. A prototype reuses single-file
+results in a project and checks clients against unsaved provider
+edits. Test the installed command, the aggregate link and proof
+cost at several job counts.
+
+**[V13, Signed arithmetic](VERIFIED_OXCAML.md#v13--signed-arithmetic) · complete on main.**
+All 70 checks through V13 passed. [Reproduce an overflow](GUIDE.md#how-far-does-a-window-reach)
+inside the guard of an array window. Prove the corrected program,
+check saturation and wrapping in the same file, then complete an
+integer proof by hand. The installed commands passed 23 claims and
+rejected 32 changes on each host.
+[The measurements](benchmarks/programs/ARITHMETIC.md) include
+fresh proof, local reuse, offline verification and execution with
+up to eight domains. The public release and book remain 0.3.0.
 
 **[V12, Parallel callbacks](VERIFIED_OXCAML.md#v12--parallel-callbacks) · complete on main.**
 All 65 checks through V12 passed. [Process readings](examples/parallel/)

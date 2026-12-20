@@ -2121,6 +2121,21 @@ cd -
 make vox-arithmetic JOBS=4
 ```
 
+### What did the proof cost?
+
+On the Mac a fresh proof of `adjust.ml` took a median of
+8.86 seconds. A repeat build with four workers took 1.04 seconds.
+The corresponding figures in the Linux guest were 8.57 seconds
+and 1.45 seconds. Direct compilation and proof checking produced
+identical linkable objects on each system.
+
+The [native runs](benchmarks/programs/ARITHMETIC.md) compared
+one batch of 262,144 readings. Using a single domain and checking
+the signed adjustments took under four milliseconds by median on
+each system. Starting and joining fresh parallel workers for this
+batch took over eleven milliseconds even in the fastest parallel
+configuration on each system. For these small jobs use one domain.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

@@ -1,5 +1,14 @@
 # Measuring Vox
 
+## V13 · Signed arithmetic
+
+[Check saturating and wrapping calculations together](benchmarks/programs/ARITHMETIC.md).
+A fresh proof took a median 8.86 s on the Mac and 8.57 s in
+the Linux VM. A repeated build with four workers took 1.04 s
+and 1.45 s respectively. A direct batch of 262,144 adjustments
+beat starting new workers on both hosts. Independent builds
+produced identical linkable objects.
+
 ## V12 · Parallel callbacks
 
 [Measure a parallel call in a verified module](benchmarks/programs/CALLBACKS.md).

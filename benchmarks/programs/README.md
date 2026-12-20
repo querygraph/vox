@@ -15,6 +15,10 @@ Boolean per cursor position with checking 256 positions at once.
 [How much work should a worker do?](CALLBACKS.md) times a checked
 callback with fresh workers, including the first failure.
 
+[What is the cost of checked signed arithmetic?](ARITHMETIC.md)
+compares saturating an array of readings with checking that the
+adjusted value never decreases for a nonnegative correction.
+
 ## From edit to result
 
 [Raw Mac runs](data/check-mac.json) · [Raw Linux runs](data/check-linux.json)

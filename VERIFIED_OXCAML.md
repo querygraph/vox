@@ -40,6 +40,7 @@ remove a real assumption from the previous one.
 | [V11 · Integers and array bounds](#v11--integers-and-array-bounds) | Can a compiler prove that each executed operation is in range? |
 | [V12 · Parallel callbacks](#v12--parallel-callbacks) | Does my own callback give the same answer under every allowed schedule? |
 | [V13 · Signed arithmetic](#v13--signed-arithmetic) | Can I check both the guard and an index computed from two inputs? |
+| [V14 · Project builds](#v14--project-builds) | Which proofs survive an edit to a shared library? |
 
 All 40 checks through V7 passed with [Vox 0.3.0](https://github.com/querygraph/vox/releases/tag/v0.3.0)
 and [TypeSec 1.1.0](https://github.com/querygraph/typesec/releases/tag/v1.1.0).
@@ -1583,8 +1584,62 @@ fit, including intermediate results a later expression cancels.
   guarded, saturating and intentionally wrapping code with a
   wider reference. Include empty arrays, aliasing and both
   operand orders.
-- [ ] **Teach and measure.** Build from blank files with the
+- [x] **Teach and measure.** Build from blank files with the
   installed command on macOS and Linux. Exercise both proof
   styles. Check the compiled objects against ordinary OxCaml,
   then measure proof and native costs on both hosts. Keep the
   previous programs as regression clients.
+
+### V13 results
+
+Start with a [guard that overflows](examples/arithmetic/guard.ml)
+on an empty array. Check the [corrected window](examples/arithmetic/window.ml)
+and a [parallel adjustment](examples/arithmetic/adjust.ml).
+Both AnTT kernels checked the generated linear arithmetic,
+including the carries in large constants. The [hand proof](examples/arithmetic/share.antt)
+fills an integer gap in rational search without adding a
+premise. The [Guide](GUIDE.md#how-far-does-a-window-reach)
+walks through all three.
+
+The installed commands passed 23 claims, six native
+counterexamples and 32 changes to the source, target or
+evidence on both hosts. Independent builds produced identical
+linkable objects. A wider reference agreed on 65,536 pairs,
+12,096 windows and 42 batches at each of four domain capacities.
+[340 measurements](benchmarks/programs/ARITHMETIC.md) put a
+fresh proof of the adjustment at a median of 8.86 seconds on
+the Mac and 8.57 seconds in its Linux guest. Prefer one domain
+for these small callbacks and inputs.
+
+## V14 · Project builds
+
+**Which proofs survive an edit?** Build an ordinary application
+with several checked modules. Edit a function, its signature,
+a provider shared by two clients or a handwritten proof. Report
+what changed, recheck the affected calls and reuse the rest.
+
+- [ ] **Select the program.** Let `vox build .` read a short
+  list of modules and provider relationships from `vox.project.json`.
+  Keep a single source of truth for `.ml`, `.mli` and `.antt`
+  discovery, native compilation, imported identities and proof
+  replay. Reject ambiguous units and invalid dependencies.
+- [ ] **Reuse a checked result.** Share the local store with a
+  single-file build. Split the requested jobs among independent
+  checks. Compare unchanged, edited and clean builds. An edit
+  to a provider must invalidate every dependent pair. The
+  statement of an unrelated module must stay unchanged.
+- [ ] **Link once.** Give an ordinary native client one directory
+  to link. Require identical objects for repeated providers and
+  runtime units. Verify the project offline, including every
+  original proof and each link object. A failing build must
+  leave the last successful selection alone.
+- [ ] **Explain an edit.** Distinguish an unsupported operation,
+  a concrete failure, a remaining goal and a stale proof. Use
+  unsaved provider buffers when checking clients in the editor.
+  Never award a proof on the strength of an editor diagnostic.
+- [ ] **Teach and measure.** Exercise an installed command on
+  macOS and Linux from an empty directory. Run the native
+  client with one, two, four and eight available domains.
+  Measure a clean build, an unchanged build and edits with
+  different numbers of affected modules. Check identical proof
+  statements and native answers after a clean rebuild.

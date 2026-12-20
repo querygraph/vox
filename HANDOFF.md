@@ -2,19 +2,42 @@
 
 ## Resume · 2026-12-20 · V13 · Signed arithmetic
 
-V12 cb08331 pushed. Guide render12b verified 93 pages and all
-32 examples in the two HTML readers and EPUB. V13 arithmetic
-passes four of five gates. See _build/verified_oxcaml/dev-v8.
-Mac main13b (7e4435a2, 163+3 and vault), sa13b (a1366df4, 101
-AnTT alone), clients13a, clients-linux13a and guide-ex13 passed.
-The earlier Linux source with the old Makefile passed linux13a
-(7926189c). binders13a proved many1, digits and unary. mut13b
-rejected a changed carry and a changed linear combination.
-drivers13a ran four native clients in all five configurations.
-clients13b.log (40392) is running all installed Mac suites.
-Run a fresh Linux check, then time adjust and monotone on each
-host separately. Verify the clean rendered book. No new tag
-or public edition.
+V13 complete at b5668af plus these results. All 70 checks
+passed. Logs in _build/verified_oxcaml/dev-v8. Mac main13b
+7e4435a2 (163+3 and vault), sa13b a1366df4 (101 AnTT alone)
+and clients13b passed. Linux linux13b 83c97bc9 passed source,
+vault and installed suites. timeMac13a and timeLinux13a each
+finished 170 observations in sequence. data13 copied the Linux
+results. Driver 846e57a35e agreed in all six data files.
+Render all local editions from this clean pushed source.
+The public release and First Pair book remain at 0.3.0.
+
+V14 project prototype in dev-v8/p14. clients14b passed an
+installed checkout and 25 damaged records. clients14c.log (62639)
+adds link.args0, removed sources and a directory with spaces.
+project14a, edits14a and wrong14a exercised five targets, two
+clients of one provider and retention of the last good project.
+Integrate the changes after checking the station again. Time
+project_cost.py on each host in isolation.
+
+V15 research isolated in dev-v8/p15 from p14. shape15a passed
+a manual proof by induction with --cases 0. shape15b needed
+a named implicit argument. shape15c passed a polymorphic
+variant, tuple, list, option and opaque parameter. premise15a
+rejected a vacuous conditional proof. Next cover hole locations,
+case budgets, editor overlays and incremental builds.
+
+## Checkpoint · 2026-12-20 · V13 · Measure arithmetic and plan V14
+
+[The measurements](benchmarks/programs/ARITHMETIC.md) include
+340 observations at b5668af. Direct and checked objects matched
+on each host. An intact four-worker build cost 12% of a fresh
+proof on the Mac and 17% in Linux. Publishing one correction
+per position with fresh domains lost to direct and inline
+execution. Allocation rose from 2 MiB to about 8 MiB per batch.
+The [walkthrough](GUIDE.md#how-far-does-a-window-reach) now
+includes both costs. The next milestone joins checked modules
+and identifies proofs affected by an edit.
 
 ## Checkpoint · 2026-12-20 · V13 · Check sums and differences
 

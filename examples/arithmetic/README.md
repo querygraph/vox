@@ -16,6 +16,8 @@ native objects with an ordinary compilation. It also checks
 65,536 signed pairs, 12,096 windows and 42 batches at domain
 capacities 1, 2, 4 and 8 against a wider reference.
 
+[Compare the cost of the proofs and the native batches](../../benchmarks/programs/ARITHMETIC.md).
+
 ## Try one at a time
 
 ```sh
