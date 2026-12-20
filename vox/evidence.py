@@ -11,6 +11,7 @@ from capture import digest, fingerprint, identity, inputs, publish
 from contracts import CONTRACTS, negative_programs
 import policy
 import recall
+import first_checks
 import replay
 
 FORMAT = "vox-evidence-1"
@@ -107,11 +108,12 @@ def inspect(root, jobs, profile):
     if not all(capture.get(k) for k in CONTRACTS[backends[-1]].requires):
         raise ValueError("missing applications")
     worker_budget(capture, jobs, profile)
-    tests = ["slots", "pool", "api", "histogram", "ordered", "stale", "shadow"]
+    tests = ["slots", "pool", "api", "histogram", "ordered", "first", "stale", "shadow"]
     if profile == "vox":
         tests.extend(["reader", "recall"])
     if not all(capture["tests"].get(k) for k in tests):
         raise ValueError("missing inspector rejection tests")
+    first_checks.check_evidence(capture)
     if profile == "vox":
         recall.check_evidence(capture)
     if set(report["mutations"]) != {"overflow", "underflow", "tail", "external"}:

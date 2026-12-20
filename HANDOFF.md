@@ -1,5 +1,45 @@
 # Vox development handoff
 
+## Resume · 2026-12-19 · V8 · Verified first matches
+
+V8 is in development. The first traversal and the stable V7 baseline
+are checked. See the checkpoint below for evidence. Logs are under
+_build/verified_oxcaml/dev-v8, including the standalone run paths in
+sa1.project and sa1.log. No active jobs or remaining failed checks.
+The private Vox lab vox-ox9-0nxaq3pg is running for the next replay.
+Use the existing AnTT tools there. No shared compiler bootstrap.
+
+Next connect the typed TypeSec decision to early selection. Start
+with an immutable ranking, one authorized context and a pure projection,
+then check the payload boundary. Reproduce this checkpoint with
+vox check -j 8 and vox verify before changing capture inputs.
+
+## Checkpoint · 2026-12-19 · V8 · First matches on a stable list
+
+Aurox.First.select stops at the last requested hit. The new native
+probe checks 9,288 lists and limits, a 250,000-row walk, and skipped
+tails. Ordered.filter_map and its late-exception behavior are unchanged.
+The new reader accepts local renamings, rejects ten structural changes
+and stale annotations, and emits five variable choices. The editor
+shows real V105 counterexamples for each. The kernel controls require
+the intended five term failures. One walk returns both the mathematical
+result and the count of decisions.
+
+The reviewed full replay preserved all 111 V7 statements. Both kernels
+checked 124 AnTT claims without axioms or native answers and Lean
+checked its three comparison claims. The standalone archive passed 81
+AnTT claims with no Lean invocation. Check and verify logs are under
+_build/verified_oxcaml/dev-v8. See check1.log and sa1.log. The full
+evidence and standalone evidence IDs respectively are
+9759b59815bbad6ae2342eb0667e795d34b8b5ed486f840527c120db1d5084fb and
+2e651bf74a22ec6d477108cdf3a579d2f2d18a1007882237b879e741fabbbe4b.
+See checks/evidence and sa1.evidence/evidence. The typed controls in
+capture1.log and the review copy in kfirstapp1 agree on the programs.
+Use the release profile. An exploratory Dune development build treated
+the existing hidden init_near binding as a fatal warning. The initial
+proof in kfirst1 also needed an explicit argument across modules.
+The fixed proof passed in kfirst2. No defaults or release tags changed.
+
 ## Resume · 2026-12-19 · V7 · Verified publication and reader path
 
 All 40 acceptance items through V7 passed. Vox 0.3.0 and

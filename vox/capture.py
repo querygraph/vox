@@ -238,6 +238,8 @@ def main():
             api_tests = mutations.public_api(root)
             app_tests = mutations.histogram(root, data)
             ordered_tests = mutations.ordered(root, data)
+            import first_checks
+            first_tests = first_checks.rejections(root, data["aurox"]["first"])
         if args.recall:
             from recall import rejections
             recall_tests = rejections(root, data["recall"])
@@ -273,6 +275,7 @@ def main():
             data["tests"]["api"] = api_tests
             data["tests"]["histogram"] = app_tests
             data["tests"]["ordered"] = ordered_tests
+            data["tests"]["first"] = first_tests
         if args.recall:
             data["tests"]["recall"] = recall_tests
         data["measurements"] = samples

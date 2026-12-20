@@ -60,6 +60,15 @@
                  "local_prefix", "packed_prefix", "collect_parts", "packed_safe", "gather_ranges", "first_kept",
                  "eager_scan", "run_part", "direct_part", "bounded_ranges", "range_writes", "list_scan", "list_writes",
                  "inline_sink", "range_order", "inline_order", "fresh_order", "pooled_order", "selection_result"]
+    },
+    {
+      "binding": "Aurox.First.select",
+      "source": "first.ml",
+      "requires": ["nonnegative limit", "finite stable list", "total deterministic effect-free decision"],
+      "effects": ["one decision per visited row", "no decision for a zero limit", "private reversed prefix"],
+      "ensures": "Return the first requested hits in input order, including duplicates. Stop at the shortest sufficient prefix, or visit every row if too few match.",
+      "claims": ["first_miss", "first_hit", "first_keep", "first_bound", "first_full", "first_empty",
+                 "direct_collect", "direct_prefix", "direct_visits", "visit_bound", "visit_enough", "visit_minimal", "visit_short"]
     }
   ]
 }

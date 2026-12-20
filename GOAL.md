@@ -7,19 +7,24 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
-**Next question · How many records must the vault prepare?**
+**V8 · Verified first matches in progress.** Give a total decision
+a separate, early-stopping traversal. Check its values and exact
+visit count, tie it to the typed TypeSec policy, then read one
+immutable ranking across a batch of independent searches. Compare
+one, two, four and eight domains with a direct serial reader. Keep
+the default stable while cold preparation can outweigh the savings.
+
+**Starting measurement · How many records must the vault prepare?**
 In a [complete TypeSec read](benchmarks/recall/VAULT.md), building
 the visibility array for 8,192 matches allocated 1,152 KiB. Selecting
 eight public IDs from the sparse array took about 11 KiB. Keep
 sequential selection as the default for this workload.
 
-The next experiment should test whether the store can supply a
-stable ranking in smaller batches while preserving the complete
-reply. Start with duplicates, expiry between requests and hidden
-matches that fill the first batch. A general callback can still
-fail after the last requested hit. Any early stop needs its own
-argument for this particular policy. Compare total CPU, elapsed
-time, allocations and peak memory against both released paths.
+The [traversal](aurox/first.ml) and [AnTT proof](vox/proofs/First.antt)
+pass in the checkout and standalone package. The new operation has a
+total decision as a premise. Next discharge it with the captured
+TypeSec decision. Preserve duplicates, expiry between requests, the
+complete reply and the existing late failures of eager callbacks.
 
 **[V7, A policy decision as data](VERIFIED_OXCAML.md#v7--a-policy-decision-as-data) · released.**
 AnTT now interprets the projections and patterns in `Recall.decide`.

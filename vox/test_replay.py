@@ -13,6 +13,8 @@ import check
 import cli
 import diagnostics
 import evidence
+import first
+import first_checks
 import policy
 import model
 import operands
@@ -71,6 +73,48 @@ class Evidence(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "contract mismatch"):
                 replay.checked_source("init", self.program, init.replace(old, new))
 
+    def test_first_witnesses(self):
+        first_checks.check_evidence(self.capture)
+        with self.assertRaisesRegex(ValueError, "First.select probe"):
+            first_checks.check_evidence({**self.capture, "firstProbe": "passed"})
+        controls = self.capture["tests"]["first"]
+        for name in controls:
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                first_checks.check_rejections({k: v for k, v in controls.items() if k != name})
+        damaged = deepcopy(controls)
+        damaged["miss"]["actual"] = damaged["miss"]["expected"]
+        with self.assertRaisesRegex(ValueError, "counterexample"):
+            first_checks.check_rejections(damaged)
+
+    def test_first_operands(self):
+        source = replay.render(self.program, "first")
+        contract = replay.CONTRACTS["first"]
+        negatives = dict(replay.negative_programs(contract, source, self.program))
+        self.assertEqual(set(negatives), {"first_" + key for key in first.TERMS})
+        for role in first.TERMS:
+            with self.subTest(role=role):
+                alternate = {**self.program, "first": first.alternate(role)}
+                changed = replay.render(alternate, "first")
+                self.assertEqual(changed, negatives["first_" + role])
+                with self.assertRaisesRegex(ValueError, "contract mismatch"):
+                    replay.checked_source("first", self.program, changed)
+                bad = dict(first.EXPECTED)
+                bad[role] = "rev\nextra = refl"
+                with self.assertRaisesRegex(ValueError, "unknown First.select"):
+                    replay.render({**self.program, "first": bad}, "first")
+        with self.assertRaisesRegex(ValueError, "wrong First.select"):
+            replay.render({**self.program, "first": {}}, "first")
+        tree = deepcopy(self.capture["aurox"]["first"])
+        events = tree["first"]["events"]
+        for index in range(len(events)):
+            trial = deepcopy(tree)
+            trial["first"]["events"][index]["op"] = "unknown"
+            with self.subTest(index=index), self.assertRaises(ValueError):
+                first.decode(trial)
+        events.append(events[-1])
+        with self.assertRaises(ValueError):
+            first.decode(tree)
+
     def test_recall_evidence(self):
         if "recall" not in self.capture:
             self.skipTest("requires the TypeSec example")
@@ -87,6 +131,9 @@ class Evidence(unittest.TestCase):
                 recall.check_rejections({**errors, name: "unrelated failure"})
 
     def test_explain_scope(self):
+        report = cli.explain("Aurox.First.select", "aurox", True)
+        self.assertIn("visit_minimal", report["statements"])
+        self.assertIn("direct_prefix", report["statements"])
         claims = cli.explain("search_hidden", "aurox", True)["statements"]
         self.assertEqual(set(claims), {"search_hidden"})
         with self.assertRaisesRegex(ValueError, "unknown contract"):

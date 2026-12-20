@@ -1,0 +1,26 @@
+from std.List use ◌++◌, take, reverse, reverse-cons, append_assoc, append-nil
+from std.Option use Option, none, some
+
+-- A total callback gives an ID or suppresses this candidate. The
+-- reference observation includes only IDs, with order and multiplicity.
+mod _ {A : Type 0} where
+  abbrev visible : List (Option A) → List A
+  visible [] = []
+  visible (none ∷ xs) = visible xs
+  visible (some x ∷ xs) = x ∷ visible xs
+
+  abbrev collect : ℕ → List (Option A) → List A → List A
+  collect zero xs acc = reverse acc
+  collect (suc k) [] acc = reverse acc
+  collect (suc k) (none ∷ xs) acc = collect (suc k) xs acc
+  collect (suc k) (some x ∷ xs) acc = collect k xs (x ∷ acc)
+
+  collect_ok : (k : ℕ) (xs : List (Option A)) (acc : List A) →
+    collect k xs acc ≡ reverse acc ++ take k (visible xs)
+  collect_ok zero xs acc = sym (append-nil (reverse acc))
+  collect_ok (suc k) [] acc = sym (append-nil (reverse acc))
+  collect_ok (suc k) (none ∷ xs) acc = collect_ok (suc k) xs acc
+  collect_ok (suc k) (some x ∷ xs) acc =
+    collect_ok k xs (x ∷ acc)
+    ∙ ap (λ r. r ++ take k (visible xs)) (reverse-cons x acc)
+    ∙ append_assoc (reverse acc) (x ∷ []) (take k (visible xs))

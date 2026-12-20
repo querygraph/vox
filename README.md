@@ -104,6 +104,12 @@ check why inserting a hidden match preserves every visible prefix.
 The [Vermod comparison](https://firstpair.org/read/vermod/#the-first-clerk-to-finish)
 explains what the two paths prove and where the caller still has work to do.
 
+**In development for [V8](VERIFIED_OXCAML.md#v8--verified-first-matches)**,
+[`Aurox.First.select`](aurox/first.ml) stops at the last requested hit
+in a stable list. Its decision must be pure, deterministic and total.
+Run `vox explain select` in this checkout. The eager operation still
+reports a failure after a full result, even with a limit of zero.
+
 ## Check the implementation
 
 **[Who writes the proofs?](GUIDE.md#who-writes-the-proofs)** A library

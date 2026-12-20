@@ -34,6 +34,7 @@ remove a real assumption from the previous one.
 | [V5 · Recall](#v5--verified-parallel-recall) | Which IDs does the caller actually receive when a hidden match comes first? |
 | [V6 · Bounded ranges](#v6--bounded-ranges) | Can a worker keep only its first few answers and still report a later error? |
 | [V7 · A policy decision as data](#v7--a-policy-decision-as-data) | Can a verifier catch a swapped field that preserves the IDs but changes the reason? |
+| [V8 · Verified first matches](#v8--verified-first-matches) | How soon can a reader stop, and which revision did it see? |
 
 All 40 checks through V7 passed with [Vox 0.3.0](https://github.com/querygraph/vox/releases/tag/v0.3.0)
 and [TypeSec 1.1.0](https://github.com/querygraph/typesec/releases/tag/v1.1.0).
@@ -1032,3 +1033,72 @@ inspector reports. They do not inspect machine instructions. The
 compiler must preserve the meaning of the source, and the runtime
 must implement the synchronization, exception and allocation
 behavior assumed in the [scheduler contract](ARCHITECTURE.md#vox).
+
+## V8 · Verified first matches
+
+**How much of a ranking must the reader inspect?** Ask for two public
+notes in the order A, B, C, B, D. Only B and D are public. The answer
+is B twice. The fourth decision fills the quota. The last row cannot
+affect the result if every decision is pure and total. By contrast,
+a late exception in the existing eager API can still change what its
+caller observes.
+
+Use the development checkout for this milestone. The published 0.3.0
+package is the baseline. No change to the default vault or existing
+exception contract is needed.
+
+- [x] **Prove the stopping rule.** Capture
+  [`Aurox.First.select`](aurox/first.ml) from the same native build as
+  its tests. Return exactly the first requested hits, preserving order
+  and duplicates. Prove the visit count is minimal when enough hits
+  exist and equals the input length otherwise. Check a zero budget, a
+  negative limit, hidden prefixes, a long input and an untouched tail.
+  Keep the late-error test of the eager API. Require changed operands
+  to fail at their own claims.
+- [ ] **Use the real decision.** Apply the rule to the captured
+  TypeSec policy and prove that suppressing a hidden note preserves
+  the answer. Keep authority, filtering, expiry and the release of
+  content explicit. Compare complete replies to an independent reader.
+- [ ] **Publish one immutable revision.** Identify the instant each
+  read and update takes effect. Prove that a reader holding a view
+  cannot mix versions. Exercise stale writers, replacement, removal,
+  ties, aborted updates and retained views.
+- [ ] **Run independent searches together.** Give a batch one
+  revision and a result in request order on one domain, fresh workers
+  and a reusable pool. Workers see only the facts needed for pure
+  decisions. Keep authority, payload release and audit on the caller.
+- [ ] **Measure the whole operation.** Compare with the released
+  path and the improved direct reader, including cold misses, updates
+  and contention. Measure one, two, four and eight domains, allocation,
+  memory, CPU, tail latency and the effect on writers. Require a
+  measured win before changing any default.
+
+### The value and the cost
+
+[`firstWalk`](vox/proofs/First.antt) returns the list and a logical
+count of decisions. One recursive step covers both observations. The
+native implementation keeps no extra counter. In the proof,
+`direct_prefix` equates the first component with filtering the full
+input and taking the prefix. `direct_visits` identifies the second
+component with the stopping index. `visit_enough` and `visit_minimal`
+show that index is sufficient and no longer than any sufficient
+prefix. `visit_short` covers the case in which no prefix suffices.
+
+The caller owes the stability of the input and the totality, purity
+and determinism of the decision. OxCaml's ordinary function type
+alone cannot establish those properties. The reader checks only
+the supported traversal. Its five operands govern the two exits,
+the miss, the hit and the retained value. Change a single operand
+in memory and ask Vox for a counterexample.
+
+```sh
+vox explain Aurox.First.select
+vox diagnose aurox/first.ml --example first-miss
+```
+
+The diagnostic points to the subtraction. With limit one and decisions
+`[None; Some 1]`, it reports an empty result where `[1]` is required.
+A successful `vox check` also compiles the edit, generates its AnTT
+equation and requires rejection of `first_miss`. The same check runs
+for the four other operands. Regular clients call the native library
+without loading either prover.

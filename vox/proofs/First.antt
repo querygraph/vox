@@ -1,0 +1,116 @@
+from std.List use length, take, reverse, map
+from std.Nat use not-suc-le-zero
+
+-- Each typed operand fills one hole in an otherwise closed program.
+-- The second component of the walk counts decisions. The implementation
+-- does not allocate pairs or keep a machine counter for this ghost value.
+mod _ {A : Type 0} where
+  abbrev consumeHead : ℕ → List A → Option A → ℕ × List A
+  consumeHead k rev none = (@FIRST_MISS@, rev)
+  consumeHead k rev (some x) = (@FIRST_HIT@, @FIRST_KEEP@)
+
+  first_miss : (k : ℕ) (rev : List A) → (consumeHead k rev none).0 ≡ suc k
+  first_miss k rev = refl
+
+  first_hit : (k : ℕ) (rev : List A) (x : A) → (consumeHead k rev (some x)).0 ≡ k
+  first_hit k rev x = refl
+
+  first_keep : (k : ℕ) (rev : List A) (x : A) → (consumeHead k rev (some x)).1 ≡ x ∷ rev
+  first_keep k rev x = refl
+
+  -- The extractor admits only (left - 1) in a nonzero branch. Both
+  -- alternatives fit exactly the machine budget passed to that branch.
+  first_bound : (m k : ℕ) (rev : List A) (x : Option A) →
+    suc k ≤ m → (consumeHead k rev x).0 ≤ m
+  first_bound m k rev none ok = ok
+  first_bound m k rev (some x) ok = le_of_lt ok
+
+  direct_step : (k : ℕ) (rev : List A) (answer : Option A) (xs : List (Option A)) →
+    collect (consumeHead k rev answer).0 xs (consumeHead k rev answer).1
+      ≡ collect (suc k) (answer ∷ xs) rev
+  direct_step k rev none xs = refl
+  direct_step k rev (some x) xs = refl
+
+mod _ {A R : Type 0} (decideRow : R → Option A) where
+  abbrev firstWalk : ℕ → List A → List R → List A × ℕ
+  firstWalk zero rev pending = (@FIRST_FULL@, zero)
+  firstWalk (suc k) rev [] = (@FIRST_EMPTY@, zero)
+  firstWalk (suc k) rev (r ∷ rs) =
+    let state = consumeHead k rev (decideRow r) in
+    let rest = firstWalk state.0 state.1 rs in
+    (rest.0, suc rest.1)
+
+  first_full : (rev : List A) (rows : List R) → firstWalk zero rev rows ≡ (reverse rev, zero)
+  first_full rev rows = refl
+
+  first_empty : (k : ℕ) (rev : List A) → firstWalk (suc k) rev [] ≡ (reverse rev, zero)
+  first_empty k rev = refl
+
+  direct_collect : (k : ℕ) (rev : List A) (rows : List R) →
+    (firstWalk k rev rows).0 ≡ collect k (map decideRow rows) rev
+  direct_collect zero rev rows = refl
+  direct_collect (suc k) rev [] = refl
+  direct_collect (suc k) rev (r ∷ rs) =
+    let state = consumeHead k rev (decideRow r) in
+    direct_collect state.0 state.1 rs ∙ direct_step k rev (decideRow r) (map decideRow rs)
+
+  direct_prefix : (k : ℕ) (rows : List R) →
+    (firstWalk k [] rows).0 ≡ take k (visible (map decideRow rows))
+  direct_prefix k rows =
+    direct_collect k [] rows ∙ collect_ok k (map decideRow rows) []
+
+-- Count calls to the decision in the captured control flow. This is a
+-- count of logical visits. No wall-clock or allocation model is assumed.
+mod _ {A : Type 0} where
+  quota_independent : (k : ℕ) (rev : List A) (item : Option A) →
+    (consumeHead k rev item).0 ≡ (consumeHead k [] item).0
+  quota_independent k rev none = refl
+  quota_independent k rev (some x) = refl
+
+  abbrev visits : ℕ → List (Option A) → ℕ
+  visits zero xs = zero
+  visits (suc k) [] = zero
+  visits (suc k) (z ∷ xs) = suc (visits (consumeHead k [] z).0 xs)
+
+  visit_bound : (k : ℕ) (xs : List (Option A)) → visits k xs ≤ length xs
+  visit_bound zero xs = zero-le
+  visit_bound (suc k) [] = zero-le
+  visit_bound (suc k) (z ∷ xs) = suc-le-suc (visit_bound (consumeHead k [] z).0 xs)
+
+  visit_enough : (k : ℕ) (xs : List (Option A)) →
+    k ≤ length (visible xs) → k ≤ length (visible (take (visits k xs) xs))
+  visit_enough zero xs ok = zero-le
+  visit_enough (suc k) [] ok = absurd (not-suc-le-zero ok)
+  visit_enough (suc k) (none ∷ xs) ok = visit_enough (suc k) xs ok
+  visit_enough (suc k) (some x ∷ xs) ok =
+    suc-le-suc (visit_enough k xs (le_of_suc-le-suc ok))
+
+  -- Every prefix long enough to answer the request is at least this long.
+  visit_minimal : (k m : ℕ) (xs : List (Option A)) →
+    k ≤ length (visible (take m xs)) → visits k xs ≤ m
+  visit_minimal zero m xs ok = zero-le
+  visit_minimal (suc k) m [] ok = zero-le
+  visit_minimal (suc k) zero (z ∷ xs) ok = absurd (not-suc-le-zero ok)
+  visit_minimal (suc k) (suc m) (none ∷ xs) ok =
+    suc-le-suc (visit_minimal (suc k) m xs ok)
+  visit_minimal (suc k) (suc m) (some x ∷ xs) ok =
+    suc-le-suc (visit_minimal k m xs (le_of_suc-le-suc ok))
+
+  -- If the result is short, even the final position must be checked.
+  visit_short : (k : ℕ) (xs : List (Option A)) →
+    suc (length (visible xs)) ≤ k → visits k xs ≡ length xs
+  visit_short zero xs short = absurd (not-suc-le-zero short)
+  visit_short (suc k) [] short = refl
+  visit_short (suc k) (none ∷ xs) short = ap suc (visit_short (suc k) xs short)
+  visit_short (suc k) (some x ∷ xs) short =
+    ap suc (visit_short k xs (le_of_suc-le-suc short))
+
+mod _ {A R : Type 0} (decideRow : R → Option A) where
+  direct_visits : (k : ℕ) (rev : List A) (rows : List R) →
+    (firstWalk decideRow k rev rows).1 ≡ visits k (map decideRow rows)
+  direct_visits zero rev rows = refl
+  direct_visits (suc k) rev [] = refl
+  direct_visits (suc k) rev (r ∷ rs) =
+    let state = consumeHead k rev (decideRow r) in
+    ap suc (direct_visits state.0 state.1 rs
+      ∙ ap (λ n. visits n (map decideRow rs)) (quota_independent k rev (decideRow r)))

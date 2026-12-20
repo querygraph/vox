@@ -83,8 +83,6 @@ def diagnose(args, profile):
     import editor
     source = editor.logical(args.file or ("parallel.ml" if profile == "aurox" else "lib/parallel.ml"))
     text = sys.stdin.read() if args.stdin else None
-    if args.example and source.name != "parallel.ml":
-        raise ValueError("arithmetic examples require parallel.ml")
     text, issue = editor.diagnose(source, text=text, example=args.example, run=args.run)
     if not args.json:
         if issue:
@@ -160,7 +158,8 @@ def main():
     scan = command("diagnose", "Check a file or buffer and locate failed obligations.")
     scan.add_argument("file", nargs="?", help="project source path, default parallel.ml")
     scan.add_argument("--stdin", action="store_true", help="read the complete unsaved buffer")
-    scan.add_argument("--example", choices=sorted(examples.CHANGES), help="try a source edit in memory")
+    scan.add_argument("--example", choices=sorted(examples.CHANGES | examples.FIRST_EXAMPLES),
+                      help="try a source edit in memory")
     scan.add_argument("--run", action="store_true", help="replay an arithmetic witness in native code")
     sub.add_parser("lsp", help="Serve editor diagnostics on stdio.")
     args = parser.parse_args()

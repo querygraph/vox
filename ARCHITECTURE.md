@@ -574,6 +574,34 @@ translation, standard option and array operations and `List.rev` remain
 trusted. Completion times, backtraces and memory exhaustion are outside
 the observation.
 
+### First matches with a total callback
+
+[`First.select`](aurox/first.ml) traverses a stable list on the
+caller. The list itself is the remaining work. A tail call drops one
+occurrence. Only a hit spends one unit of a positive budget. A private
+accumulator holds hits in reverse order. Both exits reverse it once.
+This needs space proportional to the answer and no index arithmetic.
+
+The [compiler reader](vox/first.ml) checks local identities, both
+constructor matches, the call on the current row, tail arguments and
+the resolved standard operations. Five operand positions admit two
+choices each. The [decoder](vox/first.py) requires the complete event
+sequence and maps each choice to a closed AnTT expression. Only these
+terms can enter the walk. The editor and the kernel see the same
+choices. Ten structurally different programs fail in the inspector.
+Renaming a local preserves the equations. A stale annotation fails
+the source check.
+
+[Prefix](vox/proofs/Prefix.antt) is the common mathematical
+observation of eager and early selection. In
+[First](vox/proofs/First.antt) a single walk produces an answer and
+a logical decision count. `direct_collect` equates the answer to the
+common collector for every starting accumulator. `direct_visits`
+equates the count to a specification over optional values. No machine
+counter is assumed. The proof relies on the typed traversal, standard
+list semantics, a total pure decision, successful allocation and a
+stable input. It makes no bound on time spent inside the decision.
+
 ### TypeSec recall
 
 The [recall client](examples/typesec/recall.ml) instantiates the

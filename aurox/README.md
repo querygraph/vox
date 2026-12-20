@@ -72,6 +72,25 @@ Run `vox explain bounded_ranges` for the precise statement. See the
 [TypeSec example](https://github.com/querygraph/vox/tree/main/examples/typesec)
 for a disclosure policy that makes this order of operations matter.
 
+## Stop after the last requested hit
+
+If every decision returns normally and has no effects, use an
+already ordered list and stop as soon as the answer is complete.
+
+```ocaml
+let two =
+  Aurox.First.select ~limit:2
+    (fun n -> if n mod 2 = 0 then Some n else None)
+    [1; 4; 3; 4; 6]
+```
+
+The answer is `[4; 4]`. Both occurrences count. The traversal skips
+6 and a zero limit skips the entire input. A negative limit raises
+`Invalid_argument` before any call. Keep the list and everything
+the decision reads stable. Use `Ordered.filter_map` when failures
+from later rows must reach the caller. Run `vox explain select` for
+the contract and `vox explain visit_minimal` for its stopping rule.
+
 ## The histogram contract
 
 [Histogram.Make](histogram.ml) takes one argument satisfying

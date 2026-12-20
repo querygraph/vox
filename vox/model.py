@@ -4,6 +4,7 @@ import operator
 import subprocess
 
 from program import protocols
+import first
 import operands
 import tables
 from diagnostics import Issue
@@ -95,6 +96,8 @@ def program(data):
     if not 0 < data["arrayLimit"] <= maximum:
         raise ValueError("invalid target")
     client = {}
+    if "aurox" in data:
+        client["first"] = first.decode(data["aurox"]["first"])
     if "recall" in data:
         client["tables"] = tables.decode(data["recall"]["policy"])
         client["operands"] = operands.decode(data["recall"]["client"])

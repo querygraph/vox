@@ -14,6 +14,7 @@ from model import program
 from contracts import CONTRACTS, negative_programs
 import diagnostics
 import policy
+import first
 import operands
 import tables
 from policy import RATTLE, audit_lean
@@ -69,6 +70,11 @@ def render(p, backend):
         for key, ops in p["protocols"].items():
             slot = "@" + key.upper() + "@"
             text = text.replace(slot, " ∷ ".join([*ops, "[]"]))
+        if "First" in CONTRACTS[backend].fragments:
+            for slot, term_value in first.equations(p["first"]):
+                if text.count(slot) != 1:
+                    raise ValueError("unexpected traversal slot " + slot)
+                text = text.replace(slot, term_value)
         if "Policy" in CONTRACTS[backend].fragments:
             for slot, equations in (*tables.equations(p["tables"]), *operands.equations(p["operands"])):
                 if text.count(slot) != 1:

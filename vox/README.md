@@ -84,8 +84,8 @@ the copy, use the bundled command in a subshell.
 At the Vox repository root the same commands check the full project.
 The standalone driver checks the client's
 files against the included library contract. It currently recognizes
-this scheduling signature, both implementations, the histogram functor
-and the ordered selection client. Adding
+this scheduling signature, both implementations, the histogram functor,
+eager selection and the first-match traversal. Adding
 a new algorithm requires a translation and a reviewed proof.
 
 ## Commands
@@ -96,6 +96,8 @@ a new algorithm requires a translation and a reviewed proof.
 | `vox explain` | List public bindings and what they guarantee |
 | `vox explain count` | Show the histogram contract, allowed effects and proof names |
 | `vox explain histogram_ok` | Show the exact reviewed kernel type |
+| `vox explain select` | Read the preconditions for stopping a list traversal early |
+| `vox diagnose aurox/first.ml --example first-miss` | Spend a place on a miss and find a lost hit |
 | `vox explain search_hidden` | Inspect the effect of inserting suppressed rows |
 | `vox explain selection_result` | Compare the list, direct slots and bounded ranges with the sequential result |
 | `vox explain range_hidden` | Check which changes to the TypeSec input preserve the visible prefix |
@@ -195,6 +197,7 @@ The last case returns an empty interval for the single remaining item.
 | V101, V102 | A valid input violates a bound or returns a different result |
 | V103 | The typed policy branch returns the wrong constructor or pair. The diagnostic gives the exact inputs and both answers. |
 | V104 | A call or pattern in `Recall.decide` changes a refusal reason, disclosure or branch result. Inspect the highlighted argument and concrete inputs. |
+| V105 | The first-match code loses a hit, spends the wrong budget or reverses the result. Inspect the decision sequence and the limit. |
 | V201, V202 | Unsupported construct or compiler error |
 | V301 | Contract, policy or evidence mismatch |
 | V302 | Unsolved obligation in a generated proof, with the prover's context |

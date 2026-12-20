@@ -4,6 +4,7 @@ The names here select statements to audit, not just declarations to
 elaborate. The exact statements live in the referenced proof modules.
 """
 from dataclasses import dataclass
+import first
 import operands
 import tables
 
@@ -89,13 +90,22 @@ ordered = Contract(
                      "inline_sink", "range_order", "inline_order", "fresh_order", "pooled_order",
                      "selection_result"),
     ranges.requires + ("orderedProbe",),
-    ranges.fragments + ("Selection", "Packing", "Collection", "Outcomes", "Compact", "Writes",
+    ranges.fragments + ("Prefix", "Selection", "Packing", "Collection", "Outcomes", "Compact", "Writes",
                         "ListScan", "RangeOrder"),
     ranges.assumptions + (
         "positive jobs and grain, nonnegative limit, input length at most the array limit",
         "immutable rows, terminating deterministic callback outcomes, no externally visible effects",
         "standard array and option operations, List.rev reverses its argument",
         "the typed traversal projects to the scan, first error, guarded writes and collection cursors"))
+selection = Contract(
+    "Aurox.First.select on an immutable list",
+    ("collect_ok", "first_miss", "first_hit", "first_keep", "first_bound", "first_full",
+     "first_empty", "direct_collect", "direct_prefix", "direct_visits", "visit_bound",
+     "visit_enough", "visit_minimal", "visit_short"),
+    ("aurox", "firstProbe"), ("Prefix", "First"),
+    ("finite stable input and nonnegative representable limit, sufficient allocation",
+     "the decision is total, deterministic and effect-free, List.rev reverses its argument",
+     "typed evaluation follows firstWalk, logical visits count calls to the decision"))
 recall = Contract(
     "TypeSec policy tables, Recall.decide and Recall.search on a frozen ranking",
     ordered.claims + ("clearance_ok", "labels_ok", "verdict_ok", "disclosure_ok", "above_clearance",
@@ -121,12 +131,13 @@ def combine(scope, left, right):
                     union(left.fragments, right.fragments), union(left.assumptions, right.assumptions))
 
 
-library = combine("Aurox scheduler, histogram and ordered selection", histogram, ordered)
+library = combine("Aurox scheduler, histogram, ordered selection and first matches",
+                  combine("Eager library", histogram, ordered), selection)
 applications = combine("Parallel, string reader, Aurox library and TypeSec recall",
                        combine("Native applications", reader, library), recall)
 CONTRACTS = {"antt": arithmetic, "slots": slots, "init": init, "mailbox": mailbox,
              "pool": pool, "reader": reader, "histogram": histogram, "ordered": ordered,
-             "library": library, "recall": recall, "applications": applications}
+             "first": selection, "library": library, "recall": recall, "applications": applications}
 
 
 def negative_programs(contract, source, program):
@@ -143,6 +154,8 @@ def negative_programs(contract, source, program):
         edits.append(("reuse_code", "forwardPool ∷ runCounter", "runCounter ∷ forwardPool"))
     if "Selection" in contract.fragments:
         edits.append(("selection_code", "passHidden ∷ takeVisible", "takeVisible ∷ takeVisible"))
+    if "First" in contract.fragments:
+        edits.extend(first.negative_edits(program["first"]))
     if "Compact" in contract.fragments:
         edits.append(("first_kept", "firstError (some d) (raised e ∷ xs) = firstError (some d) xs",
                       "firstError (some d) (raised e ∷ xs) = firstError (some e) xs"))

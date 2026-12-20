@@ -146,7 +146,8 @@ API = Unit(Path("aurox/parallel.mli"), Path("aurox/.aurox.objs/byte/aurox__Paral
 SCHEDULER = aurox("Scheduler")
 HISTOGRAM = aurox("Histogram")
 ORDERED = aurox("Ordered")
-APP_TESTS = {name: Path(f"aurox/{name}_test.exe") for name in ("parallel", "histogram", "ordered")}
+FIRST = aurox("First")
+APP_TESTS = {name: Path(f"aurox/{name}_test.exe") for name in ("parallel", "histogram", "ordered", "first")}
 SIGNATURE = Unit(Path("aurox/scheduler.mli"), Path("aurox/.aurox.objs/byte/aurox__Scheduler"))
 TYPESEC = Path("examples/typesec")
 RECALL_TEST = TYPESEC / "test_recall.exe"
@@ -163,7 +164,7 @@ EDITOR_RULES = {
         (APP_PARALLEL, ("aurox",)), (SIGNATURE, ("signature",)),
         (API, ("parallel-interface",)),
         (SCHEDULER, ("scheduler",)), (HISTOGRAM, ("histogram",)),
-        (ORDERED, ("ordered",)),
+        (ORDERED, ("ordered",)), (FIRST, ("first",)),
     )
 }
 if "VOX_AUROX" not in os.environ and os.getenv("VOX_CHECK_SCOPE") != "aurox":
@@ -195,6 +196,11 @@ def capture_app(root, core):
     scheduler, b = SCHEDULER.capture(root, "scheduler")
     client, c = HISTOGRAM.capture(root, "histogram")
     ordered, f = ORDERED.capture(root, "ordered")
+    first, g = FIRST.capture(root, "first")
+    from first import counterexample
+    issue = counterexample(first)
+    if issue:
+        raise issue
     for base, user in ((parallel, scheduler), (scheduler, client),
                        (parallel, ordered), (scheduler, ordered)):
         name = base["unit"]
@@ -208,6 +214,6 @@ def capture_app(root, core):
         if same_program(original[key]) != same_program(parallel[key]):
             raise ValueError(f"cannot reuse {key} on a different scheduler")
     app = dict(api=api, interface=interface, parallel=parallel, scheduler=scheduler,
-               client=client, ordered=ordered)
-    return app, [*a, *b, *c, *d, *e, *f, *APP_TESTS.values(),
+               client=client, ordered=ordered, first=first)
+    return app, [*a, *b, *c, *d, *e, *f, *g, *APP_TESTS.values(),
                  Path("aurox/frequencies.exe"), Path("aurox/aurox.cmxa")]

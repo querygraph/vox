@@ -103,6 +103,7 @@ let inspect kind source file =
     | "aurox" -> "Aurox__Parallel","aurox/parallel.ml"
     | "scheduler" -> "Aurox__Scheduler","aurox/scheduler.ml"
     | "histogram" -> "Aurox__Histogram","aurox/histogram.ml"
+    | "first" -> "Aurox__First","aurox/first.ml"
     | "ordered" -> "Aurox__Ordered","aurox/ordered.ml"
     | "decisions" -> "Dune__exe__Verified","examples/typesec/verified.ml"
     | "decision" -> "Decision","decision.ml"
@@ -126,6 +127,7 @@ let inspect kind source file =
     | "stream" -> ["stream",Stream.inspect structure]
     | "scheduler" -> ["scheduler",Aurox.scheduler structure]
     | "histogram" -> Aurox.histogram structure
+    | "first" -> ["first",First.inspect structure]
     | "ordered" -> ["selection",Selection.inspect structure]
     | "decisions" -> ["tables",Finite.inspect structure]
     | "decision" -> ["decision",Finite.decision structure]

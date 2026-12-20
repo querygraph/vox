@@ -72,6 +72,21 @@ class Diagnostics(unittest.TestCase):
                 large = issue.lsp(text)["data"]["inputs"]["grain"]
                 self.assertEqual(int(large), 2**(issue.detail["intBits"] - 1) - 1)
 
+    def test_first_decision(self):
+        source = units.FIRST.source
+        for role, (old, new) in examples.FIRST_EDITS.items():
+            with self.subTest(role=role):
+                text, issue = editor.diagnose(source, example="first-" + role)
+                self.assertEqual((issue.code, issue.detail["role"]), ("V105", role))
+                self.assertNotEqual(issue.detail["actual"], issue.detail["expected"])
+                (i, a), (j, b) = issue.span
+                self.assertEqual(i, j)
+                self.assertIn(text.splitlines()[i - 1][a:b], new)
+        good = source.read_text()
+        self.assertIsNone(editor.diagnose(source, text=good.replace("pending", "rest"))[1])
+        _, issue = editor.diagnose(source, text=good.replace("match pending", "match List.rev pending"))
+        self.assertEqual(issue.code, "V201")
+
     def test_limit_before_suppression(self):
         source = units.ORDERED.source
         text = source.read_text().replace("Iarray.length rows", "min limit (Iarray.length rows)")
