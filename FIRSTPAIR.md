@@ -42,7 +42,11 @@ needs a TypeSec clone containing the pinned policy revision. A regular
 `vox check` builds the local copy and needs no external TypeSec clone.
 The builder validates the excerpts and links, turns each tutorial
 section into a chapter and appends the design from the same revision.
-It checks the EPUB thumbnail and first page against the original PNG.
+Links within the tutorial and design stay inside the book. Source
+links point to the exact revision on GitHub. The builder checks
+the EPUB thumbnail and first page against the original PNG. It
+compares each displayed example in reading order with the manuscript
+and resolves local anchors in the EPUB and both HTML readers.
 Review the PDF, EPUB, continuous HTML and chapter reader under
 `docs/book/dist`. Keep generated files out of Git.
 

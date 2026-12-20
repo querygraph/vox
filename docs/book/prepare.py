@@ -4,6 +4,13 @@ import re
 import subprocess
 
 
+SOURCES = (Path("GUIDE.md"), Path("VERIFIED_OXCAML.md"))
+
+
+def anchor(heading):
+    return re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-")
+
+
 def check_programs(guide):
     for name in ("decision.ml", "Spec.antt", "Law.antt", "main.ml"):
         path = Path("examples/first") / name
@@ -48,6 +55,12 @@ def source_link(revision, source, target):
     path = Path(name) if name else source
     if not path.exists() or not path.resolve().is_relative_to(Path.cwd()):
         raise ValueError(f"{source} refers to a missing source path {target}")
+    # Both manuscripts are part of one book. Let Pandoc resolve
+    # these links in the EPUB spine, PDF and split HTML chapters.
+    if path in SOURCES and not fragment:
+        prefix = "## " if path.name == "GUIDE.md" else "# "
+        first = next(line for line in path.read_text().splitlines() if line.startswith(prefix))
+        fragment = anchor(first.removeprefix(prefix))
     if fragment:
         text = path.read_text()
         if fragment.startswith("L") and fragment[1:].isdecimal():
@@ -55,9 +68,10 @@ def source_link(revision, source, target):
                 raise ValueError(f"Missing line {target}")
         else:
             headings = re.findall(r"^#+ (.+)$", text, re.M)
-            anchors = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
-            if fragment not in anchors:
+            if fragment not in {anchor(h) for h in headings}:
                 raise ValueError(f"Missing heading {path}#{fragment}")
+            if path in SOURCES:
+                return f"#{fragment}"
     kind = "tree" if path.is_dir() else "blob"
     suffix = f"#{fragment}" if fragment else ""
     return f"https://github.com/querygraph/vox/{kind}/{revision}/{path}{suffix}"
@@ -87,8 +101,7 @@ def chapters(revision, source):
 def main():
     check_commands()
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    sources = ("GUIDE.md", "VERIFIED_OXCAML.md")
-    sections = ["\n".join(chapters(revision, Path(source))).strip() for source in sources]
+    sections = ["\n".join(chapters(revision, path)).strip() for path in SOURCES]
     out = Path("docs/book/build/vox.md")
     out.parent.mkdir(exist_ok=True, parents=True)
     out.write_text("\n\n".join(sections) + "\n")

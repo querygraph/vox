@@ -2,9 +2,9 @@
 
 ## Resume · 2026-12-20 · Vox 0.4.0 · A Module of Your Own
 
-Deliver the checked textpack vox (0.4.0-d03a54).textpack
-to ~/icloud/blogs and confirm it has uploaded.
-Keep it unpublished.
+Build and inspect the Guide with 76 links kept within the
+book. The book and blog work since f1942be5 leaves every
+release archive input unchanged.
 
 Both clean clones point to f1942be5. From 19:14 UTC, Dec 20
 make vox-release JOBS=8 on the Mac (10279, release4a.log)
@@ -14,11 +14,13 @@ is in release4b.project. The jobs include offline verification
 and the vault tests. The Mac also runs TypeSec. Check the two
 receipts and archives before a public tag.
 
-Publish 0.4.0 through V21 once the replays match. Build the Guide
+The unpublished announcement is in ~/icloud/blogs as
+vox (0.4.0-d03a54).textpack. Copy and upload verified.
+Publish 0.4.0 through V21 once replays match. Build the Guide
 from the release revision, publish via First Pair, verify live
-and iCloud copies. Deliver the updated announcement as a textpack
-to the author's iCloud. Keep the post unpublished. The next
-development milestone is V22. Do not include any p22+ lab in 0.4.0.
+and iCloud copies. Test the post's destination links after both
+publications. Leave publication of the post to the author. Keep
+V22 and later labs out of the release.
 
 p36 is an experiment in reading alternatives and aliases.
 pattern36a confirmed shared compiler identities. demo36a got
@@ -52,6 +54,22 @@ not change public support until promoted and tested.
 
 Use the existing tools in vox-ox9-0nxaq3pg, Rattle 3237c149.
 The public package and Guide are at 0.3.0 until 0.4.0 ships.
+
+## Checkpoint · 2026-12-20 · Keep the Guide navigable offline
+
+The clean handoff bde02767 delivered the 0.4.0 announcement
+textpack to ~/icloud/blogs. Its SHA-256 matched the Git copy.
+Foundation reported uploaded with no error or conflict. The
+author will publish it. The original headboard remains in place.
+
+In render21b the Guide had 294 examples but 76 links to
+sections of the same book opened GitHub. Preserve those as local
+links in all readers. In reader4test the trial EPUB and HTML
+readers resolved all 46 distinct targets. The first command
+looked for the opening link in chapter 2. It is in chapter 1.
+Check code samples in order, including the EPUB reading order
+from the spine. Negative controls rejected a changed program,
+an omitted example, a missing chapter and a missing target.
 
 ## Checkpoint · 2026-12-20 · Vox 0.4.0 announcement textpack
 
