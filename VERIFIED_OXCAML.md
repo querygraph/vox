@@ -46,6 +46,7 @@ remove a real assumption from the previous one.
 | [V17 · Named contracts](#v17--named-contracts) | Which inputs may I pass, and what answer do I get back? |
 | [V18 · Contracts across files](#v18--contracts-across-files) | Will a worker respect the rules of a library in another file? |
 | [V19 · Immutable records](#v19--immutable-records) | Will the proof notice a swap of two fields of the same type? |
+| [V20 · Structural induction](#v20--structural-induction) | Can Vox prove something for every tree without an AnTT file? |
 
 All 40 checks through V7 passed with [Vox 0.3.0](https://github.com/querygraph/vox/releases/tag/v0.3.0)
 and [TypeSec 1.1.0](https://github.com/querygraph/typesec/releases/tag/v1.1.0).
@@ -1842,7 +1843,49 @@ duplicates and order.
   a no-op suspension and a reset of the wrong flag. Obtain
   native calls for each. Check the source, interface and
   proof evidence for changes.
-- [ ] **Teach and measure.** Use an installed package on macOS
+- [x] **Teach and measure.** Use an installed package on macOS
   and Linux, compare the native objects with direct compilation
   and measure cold and steady proof costs and batch throughput
   with one to eight domains.
+
+[The file report](GUIDE.md#who-proved-what) separates three
+properties that Vox proved by cases from an exact induction
+and three further laws in the companion. The installed
+commands on Mac and Linux checked the source of each claim,
+36 generated cases, 12 badges and 22,621 lists. They
+reproduced three bad field assignments in native code.
+Removing a badge passed the access check and failed the
+separate owner law. The native objects matched direct builds.
+[See 340 measurements](benchmarks/programs/RECORDS.md) of
+checking and using the same module.
+
+## V20 · Structural induction
+
+**Can Vox prove something for every tree without an AnTT file?**
+Choose a default photo for each empty tile. Prove that every
+tile is filled. Then ask whether the algorithm also respected
+the layout and the choice of photos.
+
+- [ ] **Read the recursive argument.** Use the typed application
+  to specialize each polymorphic helper. Follow the argument
+  that drives recursion through calls and local bindings. A
+  second list argument can have a different element type.
+- [ ] **Generate induction.** For one recursive input, split
+  direct constructors and open the nonrecursive fields one
+  level. Apply the same theorem to each immediate child and
+  let AnTT check the recursive proof. Count before expanding.
+- [ ] **Keep authors in control.** Keep the exact goal available
+  with a zero case budget. Accept a hand proof in its place.
+  Recheck the readings list automatically and by hand. Require
+  an additional law on the public interface when requested.
+  Show the proof source for each function in a whole
+  project with `vox check .`.
+- [ ] **Distinguish two defects.** Report the incomplete branch
+  and reproduce a compiled counterexample for a skipped page.
+  Keep the proof of completeness for a reversed layout. Reject
+  that change when the order law is present.
+- [ ] **Teach and measure.** Ship a Guide example and test it
+  through the installed command on macOS and Linux. Compare
+  direct builds and verified objects and test every layout
+  through six tiles. Measure proof, reuse and parallel execution
+  for balanced and skewed trees with the same leaf order.

@@ -1503,9 +1503,10 @@ type even when AnTT accepts the implication.
 | Add a theorem with a different statement | `law_f` in the companion |
 
 The editor marks a supplied term with the informational code
-`V303`. Only `vox prove` or a fresh `vox build` runs both AnTT
-kernels on the term. Ordinary files, hand proofs and native
-execution here need no Lean.
+`V303`. A fresh `vox check FILE.ml`, `vox build FILE.ml` or
+`vox prove FILE.ml` runs both AnTT kernels on the term.
+The first two can reuse checked evidence. Ordinary files,
+hand proofs and native execution here need no Lean.
 
 ```sh
 cd -
@@ -3862,6 +3863,22 @@ identity checks, time or a real access system.
 cd -
 make vox-records JOBS=4
 ```
+
+### What does a second flag cost?
+
+[Compare two clients](benchmarks/programs/RECORDS.md) of
+`suspend_all`. Each updates 262,144 badges. One checks every
+field against the original. The other asks only whether
+anybody can still enter. Both allocate the same amount.
+
+On the Mac the full comparison took a median 3.647 ms in a
+direct loop and 0.919 ms in a pool of eight domains. In
+the Linux guest it took 4.896 and 1.891 ms. Four domains
+were nearly as fast there at 1.909 ms and kept peak
+resident memory down to 51.9 MiB from 72.9 MiB.
+
+Vox checked the badge functions. The benchmark supplies
+the parallel loop. The executable uses neither proof assistant.
 
 ## Ten squares
 

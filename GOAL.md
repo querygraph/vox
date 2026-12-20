@@ -7,12 +7,18 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
-**[V19, Immutable records](VERIFIED_OXCAML.md#v19--immutable-records) · in progress.**
-[Use immutable records](GUIDE.md#two-flags-with-the-same-type)
-and see [who proved what](GUIDE.md#who-proved-what) with
-`vox check badge.ml`. Four checks passed. Next, test the full
-installed set and measure proof cost and native batches on
-both hosts.
+**[V20, Structural induction](VERIFIED_OXCAML.md#v20--structural-induction) · in progress.**
+Ask Vox to [prove a property of every tree](VERIFIED_OXCAML.md#v20--structural-induction).
+Compare the generated induction with a law about preserving
+the layout. Show which proofs a whole project uses.
+
+**[V19, Immutable records](VERIFIED_OXCAML.md#v19--immutable-records) · complete on main.**
+All 100 checks through V19 passed. [Read an ordinary OxCaml file](GUIDE.md#who-proved-what)
+and see each automatic property, exact hand proof or author's
+law in `vox check badge.ml`. The tests rejected two swapped
+flags and a missing owner. Both hosts checked 12 badges
+and 22,621 lists. [Compare two batch checks](benchmarks/programs/RECORDS.md).
+The release and published Guide remain 0.3.0.
 
 **[V18, Contracts across files](VERIFIED_OXCAML.md#v18--contracts-across-files) · complete on main.**
 All 95 checks through V18 passed. [Follow a call through an interface](GUIDE.md#what-if-another-team-owns-the-library).

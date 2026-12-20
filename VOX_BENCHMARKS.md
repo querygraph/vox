@@ -1,5 +1,16 @@
 # Measuring Vox
 
+## V19 · Immutable records
+
+[Updating immutable badges](benchmarks/programs/RECORDS.md)
+took a median 7.584 seconds to prove on the Mac and 7.325
+seconds on Linux. An unchanged build with four workers
+took 1.049 and 1.445 seconds. At eight domains inspecting
+all 262,144 new records ran 3.86 and 2.60 times as fast
+as the direct loop. The pool used about 73 MiB of peak
+resident memory on either system.
+[Protocol and counters](benchmarks/programs/PROTOCOL.md).
+
 ## V18 · Contracts across files
 
 [Reserving stock across two files](benchmarks/programs/IMPORTS.md)

@@ -2,39 +2,54 @@
 
 ## Resume · 2026-12-20 · V19 · Immutable records
 
-V19 file reports and immutable records passed main19b on
-the Mac and linux19b in /home/vox/vox-v9.FlGlktLy. Both hosts
-checked the 163 AnTT application claims without axioms,
-the three Lean facts, offline verification and the vault.
-Mac sa19b passed for the 101-claim standalone library.
-Linux also ran the installed badge tests. The Mac installed
-them in installed19e before the isolated command fix.
-No open failures or active V19 jobs at this checkpoint.
-Next, run clients19c and linux19c. Verify the Linux archive
-against evidence from linux19b. When both are done measure
-the badge module with each host in turn. Public releases and
-the published Guide remain at 0.3.0.
+V19 is complete on main at 65ee8e94 plus the report here.
+The release and the First Pair edition remain 0.3.0.
+Both hosts passed all twelve installed sets and the
+measurements are complete. No sessions are active.
+Render the Guide and inspect proof_closed in the PDF,
+EPUB and both HTML editions. Move p20 into the checkout
+for canonical, standalone and Linux checks.
 
-Logs and projects under _build/verified_oxcaml/dev-v8, named
-for each run. Use only vox-ox9-0nxaq3pg with Rattle 3237c149.
-The labs p19 through p30 passed their own cases, installed
-exercises and pilots. See V18 notes for the file report and
-the p30 fix to the replay of records. The preview through
-p30 includes all the V19 edits to ANTT.md and passed.
+Logs and lab projects live in _build/verified_oxcaml/dev-v8.
+Look for <run>.log. Use only vox-ox9-0nxaq3pg with Rattle
+3237c149. The p20 through p32 prototypes passed their own
+exercises and pilots. The combined Guide preview passes.
+Run the full checks as each stage moves to main.
 
-p31 adds construction and functional update of records inside
-checked arithmetic. Both kernels checked 32 claims in full31a.
-flt31a replayed signed overflow and a wrong result in native
-code. law31a added a theorem about paused accounts, checked
-as claim 33. tests31a (173) and installed31a passed. The latter
-caught a shared defect through that theorem and checked 162
-quotas, 9 openings and 48 settings at four capacities. The
-combined book preview passed after starting at V19 on the
-current tree. pilot31a passed. The first p32
-scratch tests of record arrays passed. full32a checked 31
-claims. bad32a reproduced a field underflow in one bin and a
-false comparison of two bins in native code. tests32a (45792)
-is checking this extension.
+p20 onward includes the project report. pr20a and station20a
+passed for the greenhouse manifest. tests32b (182) and
+installed32b passed. The latter rechecks records with three
+integers, after tri32a found that the product needs indices
+.0, .1, .2. tri32b passed. pilot32b fixed the driver stem
+conflict. course32a assembled 43 targets, checked all the
+claims, verified offline, reused every module and linked
+one caller. The report showed 194 functions, 154 with direct
+claims, 10 exact hand proofs and 24 separate laws.
+
+The p33 lab adds multiplication by an integer literal.
+trial33a showed a hidden overflow in 0 * (x + 1). full33a
+rejected a specialized signature for channel. The fix keeps
+the element type polymorphic. full33b passed all 31 claims
+and tests33a passed 186 cases. The installed example, pilot,
+larger factors and Guide are still to check. No lab jobs
+are active.
+
+## Checkpoint · 2026-12-20 · V19 · Checking the fields of 262,144 badges
+
+clients19c and linux19d passed all twelve installed sets
+on clean archives of 65ee8e94. linux19c verified the
+evidence from linux19b, then the vault missed its VOX_OUT.
+linux19d kept that variable for both commands in
+/home/vox/vox-v8.VqxQ6stz. The Mac also passed TypeSec 1.1.0.
+
+timeMac19a and timeLinux19a produced 340 observations in
+benchmarks/programs/data. The paired ratios matched an
+independent calculation. Six report tests and 480 local
+links passed. See benchmarks/programs/RECORDS.md. Both
+clients won each round with two, four and eight domains.
+At eight the full inspection gained 3.86× on Mac and 2.60×
+on Linux, adding 30,688 bytes per batch on either host.
+Peak resident memory reached about 73 MiB.
 
 ## Checkpoint · 2026-12-20 · V19 · See the claims on an OxCaml file
 

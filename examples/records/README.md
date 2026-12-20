@@ -38,3 +38,7 @@ The [installed test](check.py) tries four faulty programs
 and one unfinished proof, verifies the evidence offline and
 compares native objects and short lists. See
 [how the fields are selected](../../ARCHITECTURE.md#immutable-records).
+
+[Compare two batches](../../benchmarks/programs/RECORDS.md)
+with the same 262,144 badges and a shared pool. One client
+compares every field and the other uses `closed`.
