@@ -2,6 +2,18 @@
 
 ## Resume · 2026-12-20 · V22 · Postconditions over data
 
+V22 implementation and columns in 61e839a. Both clients22c
+and linux22b passed all 15 installed suites. Wait for the
+public replay before measuring split and join in clean trees
+of 61e839a. Keep the published Guide intact and build new
+drafts in the lab.
+
+The lookup and diagnostics passed mainGolda, saGolda,
+linuxGolda (including the installed first exercise),
+installGoldA, pathGoldA and earlyGoldA. Program-level work
+for everyday OCaml users takes priority. No x86 model work.
+All later drafts have the same lookup exercise and guidance.
+
 V22 implementation checkpoint on main, four checks through the
 postcondition and its uses. main22a, sa22a and linux22a passed.
 The Mac and standalone driver have the same input ID, 616e308a.
@@ -31,6 +43,42 @@ call. settingsFix28a and fault38b passed. All 44 targets in
 installed34a and installed35a compiled. A change to one shared
 proof rebuilt three, then reverting it reused all 44. The p38
 Guide draft passed preparation. No later code in v0.4.0.
+
+p39 checks a result predicate per live worker. tests39a
+(227 tests), installed39a (28 claims, 130 batches per capacity)
+and pilot39a passed. each40a correctly found overflow in an
+unguarded predicate. each40b and each40c passed in p40 with
+a guarded test and a contract that also covers pooled calls,
+including a companion proof. p41 has
+a trial of quotient bounds for number_rows. each41c passed
+29 claims after making the unused image type explicit and
+moving the AnTT module declarations ahead of definitions.
+The new diagnostics in faults41a caught shifting the boundary
+by one and a zero width, both reproduced natively. The last
+check there and each41d left a signed bound open. each41e
+(75997) tries sign cases before naming a local quotient.
+
+## Checkpoint · 2026-12-20 · A two-file path into verification
+
+Start with a wrong but safe lookup. Add one predicate in
+OxCaml and a request in its signature. Vox found the wrong
+answer while constructing the obligation. Both kernels
+checked the repair. The small witness is a literal array and the
+diagnostic offers an explicit native replay. Check the
+repaired result and reuse the audited proof. No authored
+AnTT. Keep program behavior, concrete counterexamples and
+cost to the programmer at the front of the design.
+
+The installed first exercise passed with Lean blocked on
+Mac and Linux. Both application runs checked 163 claims with
+no axioms and full replay added the three scheduler comparisons.
+Standalone passed 101 library claims. Evidence d60d4f5e,
+ed2d44b2 and 48f6e6b3 respectively. The early test reproduced
+the mistake with neither a container nor AnTT, then returned
+a clean diagnostic and proof=false on the repair. The Guide
+includes both files verbatim. All 1,110 internal references
+in the edited documents resolved. The public 0.4.0 book and
+announcement stay pinned.
 
 ## Checkpoint · 2026-12-20 · V22 · State a result condition on data
 

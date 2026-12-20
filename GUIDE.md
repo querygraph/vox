@@ -46,6 +46,7 @@ builds its own small project.
 
 | Your question | Project |
 | --- | --- |
+| Is a safe lookup enough? | [A wrong product ID](GUIDE.md#did-i-read-the-right-item) |
 | Can I prove a rule for every state of my own type? | [A signal controller](GUIDE.md#a-module-of-your-own) |
 | Can another implementation satisfy the same proof? | [Two circuits](GUIDE.md#a-proof-that-survives-a-change-of-library) |
 | How do I finish a goal the checker leaves open? | [A cursor at a boundary](GUIDE.md#finish-an-open-goal) |
@@ -326,8 +327,10 @@ If you add a proof in `counter.antt`, the report points
 to the line where that proof begins. A helper with no
 direct claim can still participate in someone else's proof.
 
-Now inspect the generated AnTT and replay the proof in a
-separate directory.
+For a second exercise entirely in OxCaml, try
+[catching the wrong product ID](GUIDE.md#did-i-read-the-right-item).
+If you want to see what Vox generated for the counter, inspect
+the AnTT and replay the proof in a separate directory.
 
 ```sh
 vox model counter.ml
@@ -454,6 +457,151 @@ cd -
 Next, [write a rule independently](GUIDE.md#a-decision-with-an-independent-rule),
 [work with trees](GUIDE.md#a-module-of-your-own), or
 [finish an open goal yourself](GUIDE.md#finish-an-open-goal).
+
+## Did I read the right item?
+
+You have an immutable array of product IDs. A request for the
+second one returns the first. The server stays up. Every array
+access is in bounds.
+
+A bounds check can tell us whether a read is safe. To find the
+bug we need to ask **which item did the caller get?** We can
+state that rule in the same language we used for the lookup.
+
+Use this checkout's `vox` with [AnTT configured](GUIDE.md#configure-antt-once).
+The contracts work in 0.4.0. The shorter diagnostics in this
+exercise are on `main`. Start in an empty directory.
+
+**Still setting up AnTT?** Once you have the
+[OxCaml switch](GUIDE.md#set-up-the-switch) and `vox` on your
+path, try `vox diagnose --module lookup.ml` in place of each
+check below. You can find and replay this bug locally without
+AnTT or a Linux host. A clean diagnostic means only that Vox
+found no problem. Run `vox check lookup.ml` with AnTT to get
+the proof.
+
+```sh
+mkdir lookup-demo
+cd lookup-demo
+```
+
+### Run a check before writing a specification
+
+Save this deliberately faulty function as `lookup.ml`.
+
+```ocaml
+let read (a : int iarray) i =
+  if 0 <= i && i < Iarray.length a then Some (Iarray.get a 0)
+  else None
+```
+
+```sh
+vox check lookup.ml
+```
+
+The check passes. Vox says `safety by Vox` and `Safety only.`
+The guard proves the array has at least one element when we
+read it. Zero is a valid index. Nothing so far says which
+element to choose.
+
+### Put the promise in the signature
+
+Save the public interface as `lookup.mli`.
+
+```ocaml
+val right : int iarray -> int -> int option -> bool
+val read : int iarray -> int -> int option
+  [@@vox.ensures right]
+```
+
+The predicate `right` takes the same arguments as `read`,
+then the answer. Its last argument comes from the implementation.
+Vox has to prove that `right a i (read a i)` returns true whenever
+you can call `read`.
+
+Put this predicate **above** the faulty function in `lookup.ml`.
+Keep the mistake in place.
+
+```ocaml
+let right (a : int iarray) i answer =
+  match answer with
+  | None -> i < 0 || Iarray.length a <= i
+  | Some v -> 0 <= i && i < Iarray.length a && v = Iarray.get a i
+```
+
+If there is no answer, the index must be out of range. If there is
+an answer, the index has to exist and the answer has to equal the
+value there. We check that the index exists before reading even
+in the specification. Vox checks that code too.
+
+```sh
+vox check lookup.ml
+```
+
+This time `V110` points at `read`. In the counterexample
+`a = [: 0; 1 :]` and `i = 1`. The implementation returns
+`Some 0`. You can evaluate `right` in your head. It compares
+zero with the one stored at index one.
+
+The check found this input in the model. To run the compiled
+function on that input, use the command in the diagnostic.
+Only run code you trust.
+
+```sh
+vox diagnose --module lookup.ml --run
+```
+
+Look for `Native test right returned false` and `Native call produced Some 0`.
+The exit status is still 1. Reproducing a bug is a useful failure.
+
+### Fix the code and keep the test
+
+Change the zero to `i` in the implementation. Here is the complete
+corrected `lookup.ml`.
+
+```ocaml
+let right (a : int iarray) i answer =
+  match answer with
+  | None -> i < 0 || Iarray.length a <= i
+  | Some v -> 0 <= i && i < Iarray.length a && v = Iarray.get a i
+
+let read (a : int iarray) i =
+  if 0 <= i && i < Iarray.length a then Some (Iarray.get a i)
+  else None
+```
+
+```sh
+vox check lookup.ml
+vox check lookup.ml
+```
+
+Expect two claims and `read ensures right`. Both AnTT kernels
+checked the generated proofs. The second run can reuse that
+evidence. Keep the two source files and put the same check in CI.
+This covers empty arrays, negative indices, both ends of the
+machine integer range, repeated IDs and all other inputs to the
+model. It leaves the compiler, the translation and the runtime
+in the [trusted base](VERIFIED_OXCAML.md#provers-and-trust).
+
+If you get `V302` instead of `V110`, Vox has an open obligation.
+An open obligation alone cannot tell you that the program is
+wrong. Start by checking the condition, then try a smaller
+function or an explicit guard. You can ask for
+[a proof obligation](GUIDE.md#finish-an-open-goal) when needed.
+
+### If you are coming from Rattle
+
+[Rattle's vector accessor](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/tests/programs/vec/vec/src/lib.rt)
+requires a valid index. It returns a reference and reasons about
+the storage behind it. Our `read` accepts any integer and returns
+an option. The difference is a choice you also get to make in
+OxCaml. To let the caller establish the bound and return an
+integer directly, try [the version with a precondition](examples/contracts/counts.mli).
+
+The recurring question is who can establish a fact most easily.
+If a caller already has the array length, ask the caller. If
+the index comes from an untrusted input, return an option and
+specify when it may be empty.
 
 ## A decision with an independent rule
 

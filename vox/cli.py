@@ -399,6 +399,10 @@ def main(here=None):
         if not getattr(args, "json", False):
             for issue in issues:
                 print(issue, file=sys.stderr)
+            if args.command == "check" and args.project is not None:
+                from file_check import next_step
+                if tip := next_step(exc, args.project, args.using, args.origin):
+                    print(tip, file=sys.stderr)
     except (ValueError, RuntimeError, KeyError, TypeError, OSError) as exc:
         if isinstance(exc, TimeoutError):
             code, category = "V401", "timeout"

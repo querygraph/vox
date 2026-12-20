@@ -35,6 +35,11 @@ done
 "$HOME/src/firstpair/publishing/scripts/build-library-book.sh" --repo-root "$PWD"
 ```
 
+The first test runs [the lookup exercise](examples/lookup/) with
+no proof file before checking the independent handwritten rule.
+Keep the safety check, the failing example, its explicit native
+replay and the repair together in the Guide.
+
 The test installs an isolated copy of Aurox, compiles each program
 and checks its output. It also changes the histogram scheduler.
 The additional [cross-repository check](examples/typesec/README.md)

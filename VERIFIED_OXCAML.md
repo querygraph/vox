@@ -57,7 +57,8 @@ or [a project](GUIDE.md#which-proofs-survive-an-edit).
 All 40 checks through V7 passed with [Vox 0.3.0](https://github.com/querygraph/vox/releases/tag/v0.3.0)
 and [TypeSec 1.1.0](https://github.com/querygraph/typesec/releases/tag/v1.1.0).
 Run the [baseline](#start-here-today), follow the
-[implementation checklist](#build-order) or
+[path for working programmers](#the-path-for-working-programmers),
+check the [implementation plan](#build-order) or
 [reproduce the public release](GUIDE.md#reproduce-a-release).
 
 ## What using it should feel like
@@ -122,16 +123,119 @@ obligation. Otherwise show the remaining goal, relevant hypotheses and
 source span. Distinguish a bad program, an incomplete proof, unsupported
 syntax, exhausted resources and a broken tool.
 
+## The path for working programmers
+
+A person who can write a unit test should be able to take the
+first three steps in ordinary OxCaml. A library author can go
+further without asking every user to learn a proof language.
+
+1. **Check the code you have.** Start with one `.ml` file.
+   Follow [the lookup exercise](GUIDE.md#did-i-read-the-right-item).
+   Run `vox check lookup.ml`. Say which reads and arithmetic
+   operations were checked and which functions have no direct
+   claim. If an operation is outside the model, point to it.
+   Never silently replace a call with an assumed result.
+2. **Say what a good answer is.** A bounds proof still lets a
+   lookup return the first item for every valid index. Write a
+   Boolean function relating the arguments to the answer. Put
+   `[@@vox.ensures right]` in the signature. A check now has to
+   establish that property of the returned value. Where inputs
+   have a domain, use `[@@vox.requires valid]` and check every
+   reached call, even one whose result is discarded.
+3. **Reproduce the mistake.** Prefer a small input, the source
+   location and the observed answer. Separate a counterexample
+   from a proof search that ran out of ideas or time. Offer
+   `vox diagnose --module lookup.ml --run` for a native
+   reproduction on trusted code. Ordinary checking must never
+   run a user's failing function to search for an input.
+4. **Keep the guarantee when the code changes.** Use the same
+   check in development and in CI. Show how a change to a public
+   condition affects clients. Reuse audited evidence for unchanged
+   work. Let the build link the object belonging to that check.
+5. **Go parallel without rewriting the rule.** For a batch of
+   lookups, reuse the scalar rule at each position. The library
+   owns the facts about scheduling. The client owns the input,
+   the result and the effects it asks for. Explain how the
+   returned order and the first failure are determined.
+
+A handwritten `.antt` file is an escape hatch for a stronger law
+or a proof Vox cannot find. A generated obligation retains its
+exact type when a person supplies the term. A reader can ask for
+that type later. Keep the first success, failure and repair free
+of proof terms, proof syntax and Lean tooling.
+
+### What to borrow from Rattle
+
+Choose the next feature by the bug it lets a programmer rule out
+and the amount of extra work it asks of them. Use
+[the Rattle revision we check against](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56)
+as a source of real programs and specifications. For every port,
+write down the input domain, observable result or error, state
+changes, termination claim and assumptions. Mark any difference
+before comparing the proofs or timings.
+
+| Programmer's question | First exercise | Change that the proof must catch |
+| --- | --- | --- |
+| Did I get the right element? | [An indexed read](examples/contracts/counts.mli) inspired by [a vector accessor](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/tests/programs/vec/vec/src/lib.rt) | Read position zero for every valid index. |
+| Does each caller respect the contract? | Give a library function a restricted domain. Call it from a different module. | Ignore the result of an invalid call. |
+| Can I replace a loop with a parallel map? | [Number image rows](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/examples/chunks/src/lib.rt) for every positive width, including a short last row. | Use the next row number for its predecessor's last pixel. |
+| Can I safely update a buffer in place? | Split a destination into disjoint slices. Show that every required cell is written and its neighbors stay unchanged. | Let two workers write the boundary cell or leave a gap. |
+| Will the parallel import show the same error? | Return the earliest bad record in input order. Reuse the pool after failure. | Report the first worker to finish and lose an earlier failure. |
+
+The first read uses an immutable array of integers. Rattle's
+accessor also concerns a borrowed reference and raw storage.
+Likewise, filling a new immutable image can establish the pixel
+values while leaving mutation and exclusive access as separate
+work. Give each result its actual scope.
+
+**How to choose work.** Start with bounds, overflow, missing data
+and wrong answers. Then prioritize contracts that travel through
+interfaces, reusable collection operations, simple loop invariants
+and parallel workers. Add effects, ownership and word operations as
+specific programs need them. For every addition ship a working
+example, a realistic mistake, a repair and a replay from the
+installed command. Track the time to a useful error, cold and warm
+checks, native costs, extra lines of OxCaml and authored AnTT.
+
+Our target is assurance about the program. We continue to trust the
+OxCaml compiler, runtime and the translation described in
+[the trust boundary](#provers-and-trust). Checking the identity of
+the native object keeps the proof attached to the build. It does
+not establish a theorem about its instructions. A verified x86
+model is outside this plan.
+
 ## Start here today
 
-From the repository root, put the local `vox` command on your path.
-Inspect a contract, check the mathematical model with stock Lean and
-capture the release implementation in an isolated build.
+From the repository root, put the command on your path and check
+its version.
+
+```sh
+export PATH="$PWD/aurox:$PATH"
+vox --version
+```
+
+After [configuring AnTT](GUIDE.md#configure-antt-once), try the
+[two-file lookup](examples/lookup/) and then replay its faulty
+version in a temporary directory with the installed command.
+
+```sh
+vox check examples/lookup/lookup.ml
+make vox-first JOBS=4
+```
+
+Neither command needs Lean. The lookup also needs no authored
+proof. Follow [the exercise](GUIDE.md#did-i-read-the-right-item)
+to see the difference between a safe read and a correct result.
+
+### Reproduce the scheduler comparison
+
+For the separate Lean comparison, inspect a contract, check
+the mathematical model with stock Lean and capture the release
+implementation in an isolated build.
 
 ```sh
 set -eu
-export PATH="$PWD/aurox:$HOME/.elan/bin:$PATH" LEANOX_CACHE=off
-vox --version
+export PATH="$HOME/.elan/bin:$PATH" LEANOX_CACHE=off
 vox explain init
 lean --version
 lean proofs/Scheduler.lean

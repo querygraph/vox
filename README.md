@@ -75,6 +75,19 @@ newline appears once, `o` twice and `z` once.
 7a	1
 ```
 
+## Can a safe lookup return the wrong item?
+
+[Start with a broken lookup](GUIDE.md#did-i-read-the-right-item).
+Write a Boolean condition in OxCaml and name it in the signature.
+Vox finds an input you can paste into a test. Repair the read,
+keep the condition and run the same check in CI. No handwritten
+proof is needed. With [AnTT configured](GUIDE.md#configure-antt-once),
+check the repaired version in this checkout.
+
+```sh
+vox check examples/lookup/lookup.ml
+```
+
 ## Verify a module of your own
 
 **Development after 0.4.0.** Use this checkout and its `vox`

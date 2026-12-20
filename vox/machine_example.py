@@ -170,9 +170,18 @@ def show(value, target):
             return "None"
         return f"Some ({show(value['value'], target)})"
     if isinstance(value, dict):
-        cells = ", ".join(f"{c['index']} = {show(c['value'], target)}" for c in value["cells"])
-        suffix = f", {cells}" if cells else ""
-        return f"iarray(length {value['length']}{suffix})"
+        # Keep a short witness pasteable. A large sparse model may
+        # describe an array which would never fit in native memory.
+        default = show(value["default"], target)
+        n = value["length"]
+        if n <= 8:
+            items = [default] * n
+            for cell in value["cells"]:
+                items[cell["index"]] = show(cell["value"], target)
+            return "[: " + "; ".join(items) + " :]" if items else "[: :]"
+        cells = [f"{c['index']} = {show(c['value'], target)}" for c in value["cells"]]
+        summary = ", ".join([f"length {n}", f"default {default}", *cells])
+        return f"iarray({summary})"
     if value == target["maximum"]:
         return "max_int"
     if value == target["minimum"]:

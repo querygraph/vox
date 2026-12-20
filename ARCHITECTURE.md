@@ -547,6 +547,16 @@ the lines of authored proofs. It checks their identities
 against the evidence before displaying them. An unknown target
 or a changed capture fails the command.
 
+The short report separates safety from the requested behavior.
+It prints a reminder when every direct claim is about safety.
+A small counterexample can be copied as an OxCaml array literal.
+Larger arrays retain their length, default and exceptions as a
+sparse description. The display limit affects neither proof
+search nor native replay. The command suggests a quoted
+`vox diagnose --module … --run` only for a matching file.
+An incomplete proof is distinct from a concrete counterexample.
+Only an explicit request runs the failing native function.
+
 `vox check DIR` consumes the entries of the same
 [project build](vox/project_build.py) that publishes the link
 directory. Report each target in manifest order. Include a

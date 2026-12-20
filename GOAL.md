@@ -7,6 +7,12 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
+**[The path for working programmers](VERIFIED_OXCAML.md#the-path-for-working-programmers).**
+Start with ordinary code, check it, add a result predicate and
+reproduce a mistake. The [lookup exercise](GUIDE.md#did-i-read-the-right-item)
+uses just OxCaml. Choose new features by the bugs they catch
+and the effort they save the programmer.
+
 **[Vox 0.4.0 · A Module of Your Own](https://github.com/querygraph/vox/releases/tag/v0.4.0)**
 covers the 110 checks through V21. Start with
 [the two-line counter](GUIDE.md#getting-started-from-a-blank-directory)

@@ -13,6 +13,39 @@ import file_check
 from test_programs import Capture
 
 
+class Guidance(unittest.TestCase):
+    def test_short_array_and_sparse_array(self):
+        import machine_example
+        target = dict(minimum=-16, maximum=15)
+        arg = dict(length=2, default=0, cells=[dict(index=1, value=1)])
+        self.assertEqual(machine_example.show(arg, target), "[: 0; 1 :]")
+        self.assertEqual(machine_example.show(dict(length=0, default=False, cells=[]), target), "[: :]")
+        option = dict(length=1, cells=[], default=dict(tag="Some", value=15))
+        self.assertEqual(machine_example.show(option, target), "[: Some (max_int) :]")
+        large = dict(arg, length=10**15)
+        self.assertEqual(machine_example.show(large, target),
+                         "iarray(length 1000000000000000, default 0, 1 = 1)")
+
+    def test_explain_failure(self):
+        import shlex
+        root = Path("/a working directory")
+        client = Path("my files") / "queue.ml"
+        provider = Path("-provider's files") / "read.ml"
+
+        def tip(code, source="queue.ml"):
+            return file_check.next_step(SimpleNamespace(code=code, path=source),
+                                        root / client, root / provider, root)
+        command = ["vox", "diagnose", "--module", str(client), "--using", "./" + str(provider), "--run"]
+        self.assertEqual(shlex.split(tip("V110").splitlines()[-1]), command)
+        self.assertIn("counterexample", tip("V110"))
+        self.assertNotIn("counterexample", tip("V302"))
+        self.assertNotIn("--run", tip("V302", "queue.antt"))
+        self.assertNotIn("--run", tip("V110", "read.ml"))
+        self.assertIn("inconclusive", tip("V402"))
+        self.assertNotIn("--run", tip("V201"))
+        self.assertIsNone(tip("V501"))
+
+
 class Report(Capture):
     def example(self, folder, proof):
         fn = "let plain x = x\nlet always x = plain x || not x [@@vox.check]\n"

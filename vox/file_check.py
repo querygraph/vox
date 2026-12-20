@@ -1,5 +1,6 @@
 """Show precisely which claims apply to each captured function."""
 import json
+import shlex
 from pathlib import Path
 
 import capture
@@ -92,6 +93,34 @@ def project(folder, cases, jobs):
     return dict(format="vox-project-check-1", proof=True, project=result, checks=checks)
 
 
+def next_step(issue, project, provider, origin):
+    """Suggest a local action. Checking a file never runs a failing program."""
+    if issue.code == "V201":
+        return "Vox cannot check this construct yet. No proof was issued."
+    if issue.code == "V402":
+        return "The proof budget ran out. The result is inconclusive."
+    if issue.code not in ("V110", "V302"):
+        return None
+    if issue.code == "V302" and issue.path.endswith(".antt"):
+        return "This proof is incomplete. Check the obligation and the proposed proof."
+    if issue.code == "V110":
+        why = "The model found a counterexample."
+    else:
+        why = "The proof is incomplete. A small input may help explain why."
+    if project.suffix != ".ml" or Path(issue.path).name != project.name:
+        return why
+
+    def path(file):
+        name = str(file.relative_to(origin) if file.is_relative_to(origin) else file)
+        return "./" + name if name.startswith("-") else name
+
+    args = ["vox", "diagnose", "--module", path(project)]
+    if provider:
+        args.extend(["--using", path(provider)])
+    # Print a copyable shell command, including paths with quotes or spaces.
+    return why + " To test trusted code locally, run\n  " + shlex.join([*args, "--run"])
+
+
 def describe(item):
     label = LABELS[item["kind"]]
     if item["origin"] == "companion":
@@ -122,3 +151,8 @@ def show(result):
             print(f"  {line:>4}  {name}  {labels}")
     if hypotheses := evidence.get("hypotheses"):
         print("The linked proof uses", ", ".join(hypotheses))
+    kinds = {item["kind"] for unit in result["files"] for fn in unit["functions"]
+             for item in fn["claims"]}
+    if kinds == {"safe"}:
+        print("Safety only. To check which answer you get, add a Boolean property "
+              "with [@@vox.check] or a result predicate such as [@@vox.ensures right].")

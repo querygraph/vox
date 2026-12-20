@@ -104,7 +104,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="guide-install-") as root:
         if args.install:
             installed(args.install, Path(root))
-        demos = {"first": args.first, "programs": args.programs, "circuit": args.circuit,
+        demos = {"lookup": args.first, "first": args.first, "programs": args.programs, "circuit": args.circuit,
                  "bounds": args.bounds, "parallel": args.parallel, "arithmetic": args.arithmetic,
                  "station": args.station, "data": args.data, "optional": args.optional,
                  "contracts": args.contracts, "dispatch": args.dispatch, "records": args.records,
