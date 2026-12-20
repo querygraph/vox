@@ -87,6 +87,13 @@ term you write in the adjacent `.antt` file.
 [See how the cost changes](benchmarks/programs/BOUNDS.md) when
 a parallel client groups those checks.
 
+[Prove a parallel call in your own module](GUIDE.md#put-the-parallel-call-in-your-module).
+The [readings example](examples/parallel/) checks what every worker
+may read and return. The proof covers all admitted schedules,
+including when two workers fail. Write the relation between each
+input and output in AnTT, or mark a Boolean worker and ask Vox to
+prove every answer true.
+
 [Check two modules together](GUIDE.md#a-proof-that-survives-a-change-of-library).
 A second library implementation can supply the same law and leave
 the client proof unchanged. [Run both versions](examples/circuit/)

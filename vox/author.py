@@ -16,6 +16,7 @@ import diagnostics
 import model
 import module_build
 import module_project
+import parallel_runtime
 import policy
 from recall import check_probe
 import replay
@@ -196,7 +197,6 @@ def verify_module(project, folder, provider=None):
     folder = folder.resolve()
     module = module_project.Project(project, provider)
     original = module.sources()
-    objects = module.objects(original)
     actual = set()
     for f in folder.rglob("*"):
         if f.is_symlink():
@@ -212,6 +212,7 @@ def verify_module(project, folder, provider=None):
             or ("signature" in report) != ("source/" + project.name + "i" in original)
             or capture.identity(report) != result.get("capture")):
         raise ValueError("different captured module or signature")
+    objects = module.objects(original, report)
     # Each generated finite case occupies a line in the saved bundle.
     # Bound reconstruction by it, even for a nondefault --cases limit.
     total = sum((folder / path).read_bytes().count(b"\n") for path in actual
@@ -223,6 +224,7 @@ def verify_module(project, folder, provider=None):
     if any((folder / filename).read_bytes() != data for filename, data in package.files.items()):
         raise ValueError("edited generated AnTT")
     native = {name: (folder / name).read_bytes() for name in objects}
+    parallel_runtime.validate_objects(report, native)
     output = (folder / "log").read_bytes().decode()
     claims = list(package.targets)
     statements, deps = policy.checked_claims(output, claims, {})

@@ -1,0 +1,28 @@
+from std.Int use ℤ, pos, suc_ℤ
+from std.Nat use zero
+from std.Path use refl
+from Code.Machine use step, same, before, total, split,
+  conflict, sameCell, transportBit
+
+abbrev z : ℤ
+z = pos zero
+abbrev one : ℤ
+one = suc_ℤ z
+
+proof_covered : Code.Goal_covered
+proof_covered lo hi l h cap u v a start stop =
+  Code.finish_covered lo hi l h cap u v a start stop (λ i live.
+    (λ high. (λ room.
+      (live, λ at_i.
+        split (a.1 i at_i)
+          (λ hit.
+            ((same z, before (step one) room), λ at_z.
+              split (a.1 z at_z) (λ _. refl) (λ miss.
+                ((step z, room), λ at_one.
+                  total i z
+                    (λ left. conflict miss
+                      (transportBit (sameCell a i z at_i at_z left live.0) hit))
+                    (λ right. transportBit
+                      (sameCell a i one at_i at_one high right) hit)))))
+          (λ _. refl)),
+      λ _. refl), λ _. refl))

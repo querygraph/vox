@@ -11,6 +11,7 @@ import subprocess
 
 import capture
 import diagnostics
+import parallel_runtime
 from units import import_digests
 
 READER = "vox/inspect.bc"
@@ -52,6 +53,8 @@ def compiler_info(compiler):
 
 class Build:
     def __init__(self, root, *, inspector=None):
+        self.root = root
+        self.inputs = inspector.inputs if inspector else None
         self.reader = inspector.tool if inspector else reader(root)
         self.work = root / "client"
         self.work.mkdir()
@@ -69,7 +72,23 @@ class Build:
     def compile(self, file, contents, kind):
         file.write_bytes(contents)
         command = [str(self.compiler), "-O3", "-bin-annot", "-c", file.name]
-        result = subprocess.run(command, cwd=self.work, capture_output=True, env=self.env, text=True)
+
+        def compile_once():
+            return subprocess.run(command, cwd=self.work, capture_output=True, env=self.env, text=True)
+
+        result = compile_once()
+        runtime = None
+        if (result.returncode and kind == "module" and "Unbound module Aurox" in result.stderr
+                and not self.resolved):
+            # Only a request to make the dependency available. A typed
+            # call must still resolve to the actual signature UID below.
+            runtime, objects = parallel_runtime.build(self.root, self.inputs, self.reader)
+            if file.stem.lower() in {s.lower() for s in parallel_runtime.STEMS}:
+                raise ValueError("choose a unit name distinct from Aurox and its scheduler")
+            for name, binary in objects.items():
+                (self.work / name).write_bytes(binary)
+            self.artifacts.update(objects)
+            result = compile_once()
         if result.returncode:
             raise diagnostics.typing(file.name, result.stderr)
         annotation = file.with_suffix(".cmti" if file.suffix == ".mli" else ".cmt")
@@ -81,7 +100,11 @@ class Build:
         data = json.loads(report.stdout)
         if data["argv"] != command or file.read_bytes() != contents:
             raise ValueError("changed compiler invocation or source")
-        data["interfaces"] = import_digests(self.reader, data, [self.stdlib],
+        search = [self.stdlib]
+        if runtime:
+            data["parallel"] = runtime
+            search.insert(0, self.work)
+        data["interfaces"] = import_digests(self.reader, data, search,
                                            self_cmi=file.with_suffix(".cmi"), resolved=self.resolved)
         return data
 
@@ -98,6 +121,7 @@ class Build:
         if any((self.work / key).read_bytes() != saved for key, saved in self.artifacts.items()):
             raise ValueError("changed object while compiling a dependency")
         self.artifacts.update(native)
+        parallel_runtime.validate_objects(data, self.artifacts)
         if self.int_bits != data["intBits"]:
             raise ValueError("native compiler and reader disagree on integer width")
         data["compiler"] = self.identity

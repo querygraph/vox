@@ -10,6 +10,8 @@ import derive
 import lower
 import machine
 import machine_types
+import machine_parallel
+import parallel_runtime
 import module_api
 import module_build
 import module_link
@@ -34,7 +36,8 @@ class Proof:
     def fields(self, output):
         common = dict(targets=self.targets, log=capture.digest(output.encode()))
         if self.arithmetic:
-            return dict(**common, format="vox-machine-1", modules=capture.fingerprint(self.files),
+            kind = "vox-parallel-1" if self.arithmetic.parallel else "vox-machine-1"
+            return dict(**common, **self.arithmetic.extra, format=kind, modules=capture.fingerprint(self.files),
                         target=self.arithmetic.target, wraps=self.arithmetic.wraps,
                         written=self.arithmetic.written(self.targets))
         if self.link is not None:
@@ -67,13 +70,15 @@ class Project:
                 raise ValueError("--using needs an implementation and its explicit .mli")
         return files
 
-    def objects(self, files):
+    def objects(self, files, report):
         def names(file):
             return module_build.objects(file.name, "source/" + file.name + "i" in files)
 
         objects = names(self.file)
         if self.provider:
             objects.extend(names(self.provider))
+        if "parallel" in report:
+            objects.extend(parallel_runtime.FILES)
         return set(objects)
 
     def compile(self, root, files, *, inspector=None):
@@ -157,7 +162,10 @@ class Project:
             if machine_types.uses(body):
                 program = machine.Module(self.file.name, report, body)
                 targets = user_program.targets(law, text, report, generated=program.automatic)
-                return Proof(program.prove(text, budget, targets), targets, None, program)
+                modules = program.prove(text, budget, targets)
+                if program.parallel:
+                    targets.update(machine_parallel.CLAIMS)
+                return Proof(modules, targets, None, program)
             # Report an unsupported operation before asking the author
             # for a theorem about a program we cannot translate.
             code = lower.render(self.file.name, body, budget)

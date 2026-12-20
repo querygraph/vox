@@ -6,6 +6,7 @@ satisfying the displayed ordering, including the recorded target.
 from pathlib import Path
 
 import lower
+import machine_parallel as parallel
 from machine_goal import Goal
 from machine_ir import Reader, slot
 from machine_proof import Solver
@@ -20,7 +21,7 @@ from std.Nat use zero as zero₀
 from std.Path use ◌≡◌, refl"""
 
 
-def expression(e):
+def expression(e, impl="Machine", position=None):
     op = e.op
     if op == "int":
         v = {-1: f"(pred_ℤ {ZERO})", 0: ZERO, 1: f"(suc_ℤ {ZERO})"}[e.atom]
@@ -31,29 +32,52 @@ def expression(e):
     elif op in ("min_int", "max_int"):
         v = LO if op == "min_int" else HI
     else:
-        args = [expression(arg) for arg in e.args]
+        args = [expression(arg, impl, position) for arg in e.args]
+        if op == "failure":
+            return parallel.failure(position, e.atom)
+        if op == "success":
+            return lower.app("Parallel.success", args)
         if op == "bind":
             x = slot(e.source["pattern"])
-            return f"(Machine.bind {args[0]} (λ {x}. {args[1]}))"
+            return f"({impl}.bind {args[0]} (λ {x}. {args[1]}))"
         if op == "call":
             xs = [lower.indexed("a", i) for i in range(len(args))]
-            term = lower.app(e.atom, [LO, HI, *xs])
+            term = lower.app(e.atom if impl == "Machine" else parallel.run(e.atom), [LO, HI, *xs])
             for x, a in reversed(list(zip(xs, args))):
-                term = f"(Machine.bind {a} (λ {x}. {term}))"
+                term = f"({impl}.bind {a} (λ {x}. {term}))"
             return term
         if op in ("inc", "dec", "wrapInc", "wrapDec"):
             args = [LO, HI, *args]
-        return lower.app("Machine." + op, args)
-    return f"(Machine.value {v})"
+        return lower.app(impl + "." + op, args)
+    return f"({impl}.value {v})"
 
 
-def function(d, body):
+def function(d, body, checked):
     access = "pub " if d.get("public", True) else ""
     types = [f"{{{a} : Type 0}}" for a in lower.parameters(d)]
-    signature = " → ".join([*types, "ℤ", "ℤ", *map(render, d["inputs"]),
-                            "Machine.Calc " + render(d["output"])])
-    params = " ".join([d["name"], LO, HI, *(slot(p) for p in d["params"])])
-    return f"abbrev {access}{d['name']} : {signature}\n{params} =\n  {expression(body)}"
+    args = " → ".join([*types, "ℤ", "ℤ", *map(render, d["inputs"])])
+    params = [slot(p) if p["op"] == "bind" else lower.indexed("z", i)
+              for i, p in enumerate(d["params"])]
+    params = " ".join([LO, HI, *params])
+    name = d["name"]
+
+    def define(label, ty, value, visibility=access):
+        return (f"abbrev {visibility}{label} : {args} → {ty}\n"
+                f"{label} {params} =\n  {value}")
+
+    if body.op == "init":
+        return define(name, "Parallel.Plan " + render(d["output"][2]),
+                      parallel.plan(body, expression))
+    result = render(d["output"])
+    if not checked:
+        return define(name, "Machine.Calc " + result, expression(body))
+
+    # Keep the ordinary helper's public type stable when the first
+    # parallel call is added. Its implementation also supplies a
+    # unique result for use by the scheduler.
+    helper = parallel.run(name)
+    program = define(helper, "Checked.Program " + result, expression(body, "Checked"), "")
+    return program + "\n\n" + define(name, "Machine.Calc " + result, f"({helper} {params}).0")
 
 
 class Module:
@@ -65,15 +89,24 @@ class Module:
         # Use the same name rules as a pure algebraic module. Reserve
         # every generated declaration before reading the first body.
         seen = {claim(d).split(".")[1] for d in declarations if d["kind"] == "function"}
+        seen.update("finish_" + d["name"] for d in declarations if d.get("body", {}).get("op") == "init")
         for d in declarations:
             lower.declare(d, seen, reader.error)
             body = reader.function(d)
+            if body.op == "init":
+                d = dict(d, task=parallel.call(d, body))
             self.functions[d["name"]] = d, body
         self.wraps = reader.wraps
+        self.extra = parallel.contract(self.functions)
+        self.support = {"Code/Machine.antt": LIBRARY.read_bytes()}
+        self.parallel = parallel.support(file, report, reader.sites)
+        self.support.update(self.parallel)
         self.automatic = {claim(d): name for name, (d, _) in self.functions.items()}
 
     def code(self):
-        return "\n\n".join([HEADER, *(function(d, body) for d, body in self.functions.values())]) + "\n"
+        header = HEADER + ("\n" + parallel.IMPORTS if self.parallel else "")
+        functions = (function(d, body, bool(self.parallel)) for d, body in self.functions.values())
+        return "\n\n".join([header, *functions]) + "\n"
 
     def goal(self, name):
         d, _ = self.functions[name]
@@ -83,8 +116,8 @@ class Module:
 
     def model(self):
         goals = {n: self.goal(n) for n, (d, _) in self.functions.items() if d.get("public", True)}
-        return dict(target=self.target, wraps=self.wraps, code=self.code(), automatic=self.automatic,
-                    goals=goals, support={"Code/Machine.antt": LIBRARY.read_text()})
+        return dict(**self.extra, target=self.target, wraps=self.wraps, code=self.code(), automatic=self.automatic,
+                    goals=goals, support={p: data.decode() for p, data in self.support.items()})
 
     def written(self, targets):
         return {claim: self.goal(fn)["goal"] for claim, fn in targets.items() if claim.startswith("proof_")}
@@ -96,9 +129,12 @@ class Module:
         proofs.extend(self.written(targets).values())
         code = self.code() + "\n" + "\n\n".join(proofs) + "\n"
         return {"Lib.antt": user_program.main_module(text),
-                "Code.antt": code.encode(), "Code/Machine.antt": LIBRARY.read_bytes()}
+                "Code.antt": code.encode(), **self.support}
 
     def audit(self, targets, statements):
+        if self.parallel:
+            parallel.audit(statements)
+            targets = {k: v for k, v in targets.items() if k not in parallel.CLAIMS}
         for name, function in self.automatic.items():
             selected = [k for k in (name, "proof_" + function) if k in targets]
             if len(selected) != 1 or targets[selected[0]] != function:
@@ -114,5 +150,8 @@ class Module:
                 # the conclusion vacuous, even if it names our goal.
                 if statements[name] != f'"vox.Code.Goal_{function}"':
                     raise ValueError(f"{name} must have exactly the generated type Code.Goal_{function}")
+            elif "task" in self.functions[function][0]:
+                if not parallel.law(end, function):
+                    raise ValueError(f"{name} must conclude Parallel.Verified on the compiled {function}")
             elif not end.startswith(f'"vox.Code.{function}" '):
                 raise ValueError(f"{name} must conclude a postcondition on the compiled {function}")

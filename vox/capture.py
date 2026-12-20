@@ -84,11 +84,11 @@ def build(root, *, tools=False, reader=False, library=False, recall=False, quiet
     return cmt
 
 
-def build_targets(root, targets, *, quiet):
+def build_targets(root, targets, *, quiet, flags=FLAGS):
     budget = ["-j", os.environ["VOX_JOBS"]] if "VOX_JOBS" in os.environ else []
     subprocess.run(["dune", "build", *budget, "--root", ".", "--profile=release", "--cache=disabled",
                     "--sandbox=none", *targets], cwd=root, check=True,
-                   env={**os.environ, **FLAGS}, capture_output=quiet, text=quiet)
+                   env={**os.environ, **flags}, capture_output=quiet, text=quiet)
 
 
 def capture(root, *, slots=False, pool=False, reader=False, library=False, recall=False):

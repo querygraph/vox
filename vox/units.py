@@ -15,7 +15,7 @@ import tempfile
 import diagnostics
 
 
-def interfaces(tree, info):
+def interfaces(tree, info, reader=None):
     """Find each imported CMI on the native search path and verify its CRC.
 
     The compiler's CRC relates an imported interface to this build. The
@@ -24,7 +24,7 @@ def interfaces(tree, info):
     args = info["argv"]
     paths = [tree / folder for flag, folder in zip(args, args[1:]) if flag == "-I"]
     paths.append(Path(subprocess.check_output(["ocamlopt.opt", "-where"], text=True).strip()))
-    return import_digests(tree / "vox/inspect.exe", info, paths)
+    return import_digests(reader or tree / "vox/inspect.exe", info, paths)
 
 
 def import_digests(reader, info, paths, *, self_cmi=None, resolved=None):
@@ -59,9 +59,9 @@ class Unit:
     def annotation(self):
         return self.file(".cmti" if self.source.suffix == ".mli" else ".cmt")
 
-    def inspect(self, root, kind, *, source=None, annotation=None, error=None, tree=None):
+    def inspect(self, root, kind, *, source=None, annotation=None, error=None, tree=None, reader=None):
         tree = tree or root / "_build/default"
-        cmd = [tree / "vox/inspect.exe", kind, source or root / self.source,
+        cmd = [reader or tree / "vox/inspect.exe", kind, source or root / self.source,
                annotation or tree / self.annotation]
         p = subprocess.run(cmd, capture_output=True, text=True)
         if error:
@@ -72,8 +72,8 @@ class Unit:
             raise diagnostics.unsupported(self.source, p.stderr)
         return json.loads(p.stdout)
 
-    def capture(self, root, kind):
-        info = self.inspect(root, kind)
+    def capture(self, root, kind, *, reader=None):
+        info = self.inspect(root, kind, reader=reader)
         args = info["argv"]
         compiler = Path(shutil.which("ocamlopt.opt"))
         if (not compiler.samefile(args[0])
@@ -88,7 +88,7 @@ class Unit:
         cmi = Path(args[args.index("-cmi-file") + 1])
         if cmi.is_absolute() or ".." in cmi.parts or cmi.name != self.file(".cmi").name:
             raise ValueError(f"unexpected interface for {self.source}")
-        info["interfaces"] = interfaces(tree, info)
+        info["interfaces"] = interfaces(tree, info, reader)
         return info, [self.source, cmi, *(self.file(ext) for ext in (".cmt", ".cmx", ".o"))]
 
     def reject(self, root, kind, info, edits, error):

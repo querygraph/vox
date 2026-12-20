@@ -1,0 +1,120 @@
+use vox.Code.Machine
+from vox.Code.Machine use Calc, Buffer, Le, before, same, sameCell, impossible, total
+from std.Logic use ◌⊎◌, inl, inr
+from std.Bool use Bool, true, false, cond
+from std.Int use ℤ, suc_ℤ, pred_ℤ
+from std.Path use ◌≡◌, refl, subst
+
+-- Once one proof succeeds, expose a result and both implications
+-- between its properties and the original predicate transformer.
+abbrev Real : {A : Type 0} → Calc A → Type 1
+Real {A} e = (P : A → Type 0) → e P →
+  (x : A) × ((Q : A → Type 0) → (e Q → Q x) × (Q x → e Q))
+
+abbrev pub Program : Type 0 → Type 1
+Program A = (e : Calc A) × Real e
+
+mod _ {A : Type 0} where
+  pub unique : (e : Program A) (P Q : A → Type 0) (p : e.0 P) (q : e.0 Q) →
+    (e.1 P p).0 ≡ (e.1 Q q).0
+  unique e P Q p q =
+    let a = e.1 P p in
+    let b = e.1 Q q in
+    let eq = λ (x : A). a.0 ≡ x in
+    (b.1 eq).0 ((a.1 eq).1 refl)
+
+  abbrev pub value : A → Program A
+  value x = (Machine.value x, λ P px. (x, λ Q. ((λ q. q), λ q. q)))
+
+  abbrev pub bind : {B : Type 0} → Program A → (A → Program B) → Program B
+  bind e f =
+    (Machine.bind e.0 (λ x. (f x).0), λ P ok.
+      let a = e.1 (λ x. (f x).0 P) ok in
+      let b = (f a.0).1 P ((a.1 (λ x. (f x).0 P)).0 ok) in
+      (b.0, λ Q.
+        let fa = a.1 (λ x. (f x).0 Q) in
+        ((λ h. (b.1 Q).0 (fa.0 h)), λ q. fa.1 ((b.1 Q).1 q))))
+
+mod _ {A : Type 0} where
+  pub conditional : (b : Bool) (t f : Program A) → Real (λ P. cond b (t.0 P) (f.0 P))
+  conditional true t f = t.1
+  conditional false t f = f.1
+
+  abbrev pub choose : Program Bool → Program A → Program A → Program A
+  choose b t f = bind b (λ x. ((λ k. cond x (t.0 k) (f.0 k)), conditional x t f))
+
+  abbrev pub size : Program (Buffer A) → Program ℤ
+  size a = bind a (λ buf. value buf.0)
+
+  pub cell : (a : Buffer A) (i : ℤ) → Real (Machine.read (Machine.value a) (Machine.value i))
+  cell a i P ok =
+    (a.1 i ok.0, λ Q. ((λ q. q.1 ok.0), λ v.
+      (ok.0, λ p. subst Q (sameCell a i i ok.0 p (same i) (same i)) v)))
+
+  abbrev pub read : Program (Buffer A) → Program ℤ → Program A
+  read a i = bind a (λ buf. bind i (λ j.
+    (Machine.read (Machine.value buf) (Machine.value j), cell buf j)))
+
+-- Each primitive either produces the selected value or requires a
+-- bound that its caller has to prove. An unused arm adds no condition.
+abbrev pub inc : ℤ → ℤ → Program ℤ → Program ℤ
+inc lo hi e = bind e (λ x.
+  (Machine.inc lo hi (Machine.value x), λ P ok.
+    (suc_ℤ x, λ Q. ((λ h. h.1), λ q. (ok.0, q)))))
+
+abbrev pub dec : ℤ → ℤ → Program ℤ → Program ℤ
+dec lo hi e = bind e (λ x.
+  (Machine.dec lo hi (Machine.value x), λ P ok.
+    (pred_ℤ x, λ Q. ((λ h. h.1), λ q. (ok.0, q)))))
+
+mod _ {A C D : Type 0} (t f : A) where
+  pub branch : C ⊎ D → (C → D → ⊥) → Real (λ Q. (C → Q t) × (D → Q f))
+  branch (inl c) diff P ok = (t, λ Q. ((λ h. h.0 c), λ v. ((λ _. v), λ d. absurd (diff c d))))
+  branch (inr d) diff P ok = (f, λ Q. ((λ h. h.1 d), λ v. ((λ c. absurd (diff c d)), λ _. v)))
+
+mod _ {A : Type 0} where
+  pub test : (x y : ℤ) (t f : A) → Real (λ Q. (Le (suc_ℤ x) y → Q t) × (Le y x → Q f))
+  test x y t f = branch t f (total y x inr inl)
+    (λ lt ge. impossible {x = x} (before lt ge))
+
+abbrev pub less : Program ℤ → Program ℤ → Program Bool
+less a b = bind a (λ x. bind b (λ y.
+  (Machine.less (Machine.value x) (Machine.value y), test x y true false)))
+
+abbrev pub atMost : Program ℤ → Program ℤ → Program Bool
+atMost a b = bind a (λ x. bind b (λ y.
+  (Machine.atMost (Machine.value x) (Machine.value y),
+    branch true false (total x y inl inr)
+      (λ le gt. impossible {x = y} (before gt le)))))
+
+abbrev pub wrapInc : ℤ → ℤ → Program ℤ → Program ℤ
+wrapInc lo hi e = bind e (λ x.
+  (Machine.wrapInc lo hi (Machine.value x), test x hi (suc_ℤ x) lo))
+
+abbrev pub wrapDec : ℤ → ℤ → Program ℤ → Program ℤ
+wrapDec lo hi e = bind e (λ x.
+  (Machine.wrapDec lo hi (Machine.value x), test lo x (pred_ℤ x) hi))
+
+mod _ (x y : ℤ) where
+  abbrev Comparison : Type 0
+  Comparison = (Le x y × Le y x) ⊎ (Le (suc_ℤ x) y ⊎ Le (suc_ℤ y) x)
+
+  compare : Comparison
+  compare = total x y (λ le. total y x (λ ge. inl (le, ge)) (λ lt. inr (inl lt))) (λ gt. inr (inr gt))
+
+  cases : Comparison → Real (Machine.equal (Machine.value x) (Machine.value y))
+  cases (inl eq) P ok = (true, λ Q.
+    ((λ h. h.0 eq.0 eq.1), λ v. ((λ a b. v),
+      (λ lt. impossible {x = x} (before lt eq.1)),
+      λ gt. impossible {x = y} (before gt eq.0))))
+  cases (inr (inl lt)) P ok = (false, λ Q.
+    ((λ h. h.1 lt), λ v. ((λ le ge. impossible {x = x} (before lt ge)), (λ _. v), λ _. v)))
+  cases (inr (inr gt)) P ok = (false, λ Q.
+    ((λ h. h.2 gt), λ v. ((λ le ge. impossible {x = y} (before gt le)), (λ _. v), λ _. v)))
+
+  pub equality : Real (Machine.equal (Machine.value x) (Machine.value y))
+  equality = cases compare
+
+abbrev pub equal : Program ℤ → Program ℤ → Program Bool
+equal a b = bind a (λ x. bind b (λ y.
+  (Machine.equal (Machine.value x) (Machine.value y), equality x y)))

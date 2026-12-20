@@ -94,7 +94,10 @@ def diagnose(args, profile):
         if args.example:
             raise ValueError("--example requires a reviewed project file")
         display = args.module or file
-        text, issue = module_diagnostic.diagnose(args.origin / display, text=text, run=args.run)
+        if args.max_elements < 0:
+            raise ValueError("expected a nonnegative --max-elements budget")
+        text, issue = module_diagnostic.diagnose(args.origin / display, text=text, run=args.run,
+                                                 max_elements=args.max_elements)
         action = "vox prove"
     else:
         if source is None:
@@ -150,7 +153,20 @@ def execute(args, profile):
             for step in result.get("wraps", []):
                 line, col = step["span"][0]
                 print(f"{args.project.name}:{line}:{col+1} uses explicit modular arithmetic.")
+            batch = result.get("parallel")
+            if batch:
+                for fn, call in batch["calls"].items():
+                    guarantee = ("every result is true" if call["requiresTrue"] else
+                                 "values or least-index failure" if call["failures"] else "ordered values")
+                    print(f"{fn} uses {call['operation']} with {call['jobs']} requested domains, "
+                          f"grain {call['grain']}. Proved {guarantee}.")
+                for assumption in batch["assumptions"]:
+                    print("Assumes", assumption)
+                print("Scheduler statements match the reviewed contract. See result.json for all types.")
+                print("Link before the client", *batch["runtime"])
             for claim in result.get("targets", ["law"]):
+                if batch and claim in batch["scheduler"]:
+                    continue
                 if claim in result.get("written", {}):
                     print(result["written"][claim])
                 print(claim, result["statements"][claim])
@@ -230,6 +246,8 @@ def main(here=None):
     scan.add_argument("--example", choices=sorted(examples.CHANGES | examples.FIRST_EXAMPLES),
                       help="try a source edit in memory")
     scan.add_argument("--run", action="store_true", help="replay an arithmetic witness in native code")
+    scan.add_argument("--max-elements", default=1_048_576, type=int,
+                      help="maximum total input and result array lengths for --module --run (1048576)")
     sub.add_parser("lsp", help="Serve editor diagnostics on stdio.")
     args = parser.parse_args()
     profile = "aurox" if "VOX_AUROX" in os.environ else "vox"

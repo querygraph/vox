@@ -82,6 +82,14 @@ let rec expression ctx e =
       item "construct" (Data.constructor ctx.types.families loc desc fields)
   | Texp_tuple (xs,_) ->
       item "tuple" ["args",`List (List.map read (Protocol.unlabelled loc xs))]
+  | Texp_apply ({exp_desc=Texp_ident {path=p;desc;_};exp_extra;_},args,_,_,_,None)
+    when Path.same p Parallel_call.init ->
+      annotations exp_extra;
+      item "init" (Parallel_call.capture ~annotations ~pattern:(pattern ctx) ~read desc.val_uid e args)
+  | Texp_apply ({exp_desc=Texp_ident {path=p;_};exp_extra;_},[Nolabel,Arg (msg,_)],_,_,_,None)
+    when Path.same p (path ["invalid_arg"]) ->
+      annotations exp_extra;
+      item "invalid_arg" (Parallel_call.failure annotations loc msg)
   | Texp_apply ({exp_desc=Texp_ident {path;desc;_};exp_extra;exp_loc;_},args,_,_,_,_) ->
       annotations exp_extra;
       let op,name,origin = callee ctx exp_loc path desc.val_uid (List.length args) in

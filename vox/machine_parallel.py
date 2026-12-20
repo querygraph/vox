@@ -1,0 +1,138 @@
+"""Lower a typed Parallel.init and audit the scheduler it uses."""
+from pathlib import Path
+import re
+
+import contracts
+import lower
+import parallel_runtime
+import policy
+import replay
+
+ROOT = Path(__file__).parent
+CLAIMS = {"Code.Parallel." + name: name for name in contracts.init.claims}
+IMPORTS = """pub mod Checked
+pub mod Parallel
+from std.List use [], ◌∷◌
+from std.Nat use suc as suc₀, suc-le-suc, zero-le, ℕ, ◌+◌
+
+abbrev twice₀ : ℕ → ℕ
+twice₀ x = x + x"""
+POSITION = "i₀"
+
+
+def support(file, report, sites):
+    if not sites:
+        if "parallel" in report:
+            raise ValueError("the imported scheduler has no checked call")
+        return {}
+    init = parallel_runtime.validate(file, report, sites)
+    # Only visibility changes. These types occur in the caller's
+    # contract and must be accessible in an authored proof.
+    for name in (b"Phase", b"Trace", b"Outcome", b"Slot"):
+        declaration = b"\ndata " + name + b" "
+        if init.count(declaration) != 1:
+            raise ValueError("unexpected scheduler declaration " + name.decode())
+        init = init.replace(declaration, b"\npub data " + name + b" ")
+    header, body = (ROOT / "parallel.in").read_bytes().split(b"\n\n", 1)
+    return {"Code/Checked.antt": (ROOT / "checked.in").read_bytes(),
+            "Code/Parallel.antt": header + b"\n" + init + b"\n" + body}
+
+
+def audit(statements):
+    # Relocate the reviewed statements into the generated namespace.
+    # A reference to a different module with the same basename fails.
+    reviewed = policy.reviewed()["statements"]["antt"]
+    for claim, name in CLAIMS.items():
+        expected = reviewed[name].replace('"vox.', '"vox.Code.Parallel.')
+        if statements.get(claim) != expected:
+            raise ValueError(f"unreviewed scheduler statement {claim}")
+
+
+def visit(expression):
+    yield expression
+    for child in expression.args:
+        yield from visit(child)
+
+
+def call(fn, body):
+    """Summarize the closed set of inputs visible inside the worker."""
+    e = body.source
+    source, callback = body.args
+    reads, failures = set(), []
+    for node in visit(callback):
+        if node.op == "var":
+            reads.add(node.atom)
+        if node.op == "failure":
+            failures.append(dict(span=node.source["span"], message=list(node.atom)))
+    length = next(i for i, p in enumerate(fn["params"]) if p.get("slot") == source.atom)
+    captures = []
+    for index, p in enumerate(fn["params"]):
+        if p.get("slot") in reads:
+            captures.append(dict(parameter=index, name=p["name"], type=p["type"]))
+    return dict(operation="Aurox.Parallel.init", declaration=e["uid"], span=e["span"],
+                jobs=e["jobs"], grain=e["grain"], lengthParameter=length, captures=captures,
+                failures=failures, requiresTrue=bool(fn["check"]))
+
+
+def contract(functions):
+    calls = {name: d["task"] for name, (d, _) in functions.items() if "task" in d}
+    if not calls:
+        return {}
+    assumptions = [
+        "immutable inputs with stable contents, including any shared aliases",
+        "successful allocation and domain creation, with a valid runtime capacity",
+        "linearizable cursor increments and visibility at join",
+        "terminating workers, no asynchronous cancellation",
+        "execution follows the checked protocol and projects to per-position traces",
+        "only values or the first exception are observable, excluding timing and backtraces",
+    ]
+    return dict(parallel=dict(calls=calls, scheduler=list(CLAIMS), assumptions=assumptions,
+                              runtime=parallel_runtime.LINK))
+
+
+def law(end, function):
+    # AnTT prints Verified, its element type, the program and the
+    # desired property. A mention in the property cannot identify
+    # the compiled program. Skip exactly one top-level type argument.
+    head = '"vox.Code.Parallel.Verified" '
+    if not end.startswith(head):
+        return False
+    tail = end[len(head):]
+    depth = 0
+    for token in re.finditer(r'"[^"]*"|[(){} ]', tail):
+        if token[0] in ("(", "{"):
+            depth += 1
+        elif token[0] in (")", "}"):
+            depth -= 1
+        elif token[0] == " " and depth == 0:
+            return tail[token.end():].startswith(f'("vox.Code.{function}" ')
+    return False
+
+
+def number(n):
+    return replay.numeral(n).replace("twiceNat", "twice₀").replace("zero", "zero₀").replace("suc", "suc₀")
+
+
+def positive(n):
+    # Expose the successor so zero < n follows by construction
+    # without expanding a large binary numeral.
+    return f"(suc₀ {number(n - 1)})"
+
+
+def failure(index, message):
+    words = " ∷ ".join([*map(number, message), "[]"])
+    return f"(Parallel.failure {index} ({words}))"
+
+
+def run(name):
+    return "run₀_" + name
+
+
+def plan(body, render):
+    e = body.source
+    position = e["index"]
+    binder = lower.indexed("x", position["slot"]) if position["op"] == "bind" else POSITION
+    source, reply = body.args
+    length = lower.indexed("x", source.atom) + ".0"
+    callback = f"(λ {binder}. {render(reply, 'Checked', binder)})"
+    return lower.product([length, positive(e["jobs"]), positive(e["grain"]), callback])

@@ -10,8 +10,10 @@ from diagnostics import Issue, START
 import lower
 import machine
 import machine_types
+from machine_example import publication
 import module_api
 import module_project
+import parallel_runtime
 import module_build
 import workspace
 import user_program
@@ -68,7 +70,7 @@ def literal(value):
     raise ValueError("unsupported witness value")
 
 
-def probe(unit, function, details):
+def probe(unit, function, details, outcome):
     # Generate expressions only for data already validated by the
     # evaluator. Never splice source text or an arbitrary path here.
     lines = ["let () =",
@@ -78,25 +80,45 @@ def probe(unit, function, details):
         args.append(f"x{i}")
         lines.append(f"  let x{i} = {literal(value)} in")
     call = " ".join([unit + "." + function["name"], *args])
-    fmt = "%d" if function["output"] == machine_types.INT else "%b"
+    result = function["output"]
     fault = details["fault"]
+    if "position" in fault:
+        call = f"Iarray.get ({call}) {fault['position']}"
+        result = result[2]
+    fmt = "%d" if result == machine_types.INT else "%b"
     if fault["kind"] == "overflow":
         # The optimizer can remove discarded arithmetic. Replay the
         # operands separately too, without instrumenting the function.
         op = fault["operator"]
         lines.append(f'  Printf.printf "%d\\n" (Sys.opaque_identity {literal(fault["left"])} '
                      f'{op} {literal(fault["right"])});')
-    lines.extend([f'  try Printf.printf "{fmt}\\n" ({call})',
-                  '  with Invalid_argument _ -> print_endline "Invalid_argument"'])
+    lines.append(f'  try Printf.printf "{fmt}\\n" ({call})')
+    if "message" in outcome:
+        lines.extend(['  with Invalid_argument s ->',
+                      '    print_endline "Invalid_argument";',
+                      '    String.iter (fun ch -> Printf.printf "%02x" (Char.code ch)) s;',
+                      '    print_newline ()'])
+    else:
+        lines.append('  with Invalid_argument _ -> print_endline "Invalid_argument"')
     return "\n".join(lines) + "\n"
 
 
-def replay(root, file, program, report, artifacts, issue):
+def replay(root, file, program, report, artifacts, issue, max_elements):
     details = issue.detail
     fn, _ = program.functions[details["function"]]
     if not fn.get("public", True):
         raise Issue(file.name, issue.span, "V201", "unsupported",
                     "native replay needs a function exported by the signature")
+    # A short symbolic input can represent an array much larger
+    # than memory. Bound only the optional allocation and scan.
+    size = sum(x["length"] for x in details["inputs"] if isinstance(x, dict))
+    if "task" in fn:
+        size += details["inputs"][fn["task"]["lengthParameter"]]["length"]
+    if size > max_elements:
+        details["skipped"] = dict(elements=size, limit=max_elements)
+        issue.message += f" Native replay needs {size} elements. Raise --max-elements to run it."
+        return
+    first, outcome = publication(program, fn, details)
     work = root / "client"
     compiler = Path(report["argv"][0])
     if (capture.digest(compiler.read_bytes()) != report["compiler"]["sha256"]
@@ -105,9 +127,10 @@ def replay(root, file, program, report, artifacts, issue):
     unit = report["unit"]
     name = "vox_probe" if unit != "Vox_probe" else "vox_probe_other"
     source = work / (name + ".ml")
-    source.write_text(probe(unit, fn, details))
+    source.write_text(probe(unit, fn, details, outcome))
     exe = work / (name + ".exe")
-    command = [compiler, "-O3", file.with_suffix(".cmx").name, source.name, "-o", exe.name]
+    runtime = parallel_runtime.LINK if "parallel" in report else []
+    command = [compiler, "-O3", *runtime, file.with_suffix(".cmx").name, source.name, "-o", exe.name]
     try:
         subprocess.run(command, cwd=work, check=True, capture_output=True, timeout=60, text=True)
         observed = subprocess.run([exe], cwd=work, check=True, capture_output=True, timeout=30,
@@ -120,12 +143,17 @@ def replay(root, file, program, report, artifacts, issue):
     expected = [f"{target['intBits']} {target['arrayLimit']}"]
     if details["fault"]["kind"] == "overflow":
         expected.append(str(details["fault"]["wrapped"]))
-    outcome = details["observed"]
-    expected.append(outcome.get("exception") or str(outcome["value"]).lower())
+    answer = outcome.get("exception") or str(outcome["value"]).lower()
+    expected.append(answer)
+    if "message" in outcome:
+        expected.append(bytes(outcome["message"]).hex())
     if observed != expected:
         raise RuntimeError(f"native replay disagrees with the model. Expected {expected}, got {observed}")
     details["native"] = outcome
-    issue.message += f" Native call produced {observed[-1]}."
+    if first is not None:
+        details["firstFailure"] = first
+        issue.message += f" Sequential publication stops at position {first}."
+    issue.message += f" Native call produced {answer}."
 
 
 def static(program, budget, companion):
@@ -148,7 +176,8 @@ def static(program, budget, companion):
     return pending
 
 
-def diagnose(file, *, text=None, signature=None, companion=None, run=False, limit=4096, readers=None):
+def diagnose(file, *, text=None, signature=None, companion=None, run=False, limit=4096, readers=None,
+             max_elements=1_048_576):
     if readers and run:
         raise ValueError("editor diagnostics cannot request native replay")
     project = module_project.Project(file)
@@ -172,7 +201,7 @@ def diagnose(file, *, text=None, signature=None, companion=None, run=False, limi
                     error = static(program, budget, companion)
                 except Issue as issue:
                     if run and issue.code == "V110":
-                        replay(root, file, program, report, artifacts, issue)
+                        replay(root, file, program, report, artifacts, issue, max_elements)
                     error = issue
             else:
                 lower.render(file.name, body, budget)

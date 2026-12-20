@@ -1,0 +1,92 @@
+use vox.Code.Machine
+use vox.Code.Checked
+from std.Int use ℤ, pos as pos₀, +ℤ_idl, pos-+ℤ-pos
+from std.Nat use dec_lt
+
+-- Keep the original Invalid_argument bytes and the failing index.
+abbrev pub Reply : Type 0 → Type 0
+Reply A = Outcome A (ℤ × List ℕ)
+
+abbrev pub Plan : Type 0 → Type 1
+Plan A = ℤ × ℕ × ℕ × (ℤ → Checked.Program (Reply A))
+
+mod _ {A : Type 0} where
+  abbrev pub success : Checked.Program A → Checked.Program (Reply A)
+  success e = Checked.bind e (λ x. Checked.value (value x))
+
+  abbrev pub failure : ℤ → List ℕ → Checked.Program (Reply A)
+  failure i bytes = Checked.value (raised (i, bytes))
+
+  abbrev pub ensures : (A → Type 0) → Type 0 → Reply A → Type 0
+  ensures P E (value x) = P x
+  ensures P E (raised _) = E
+
+  -- The generated postcondition is uniform. Authors may choose
+  -- a different relation at every index of the immutable input.
+  abbrev pub result : (A → Type 0) → Type 0 → ℤ → Reply A → Type 0
+  result P E _ = ensures P E
+
+-- A schedule describes an inline traversal or one joined batch.
+-- A fresh batch permits any legal interleaving of worker claims.
+pub data Schedule (n jobs g : ℕ) : Type 0 where
+  inline : Schedule n jobs g
+  batch : (p k : ℕ) (phases : ℕ → Phase) →
+    zero < p → p ≤ jobs → p ≤ chunks n g → Joined n g p k phases → Schedule n jobs g
+
+mod _ {A : Type 0} (f : ℕ → Reply A) (n jobs g : ℕ) where
+  abbrev pub observe : Schedule n jobs g → Option (Reply (List A))
+  observe inline = some (sequential f zero n)
+  observe (batch p k phases workers jp cp finish) =
+    publish (freeze (snapshot f phases zero n))
+
+  pub order : zero < g → (s : Schedule n jobs g) →
+    observe s ≡ some (sequential f zero n)
+  order positive inline = refl
+  order positive (batch p k phases workers jp cp finish) =
+    init_ok f phases positive workers finish
+
+-- Connect mathematical positions to signed, bounded array indices.
+index : {len : ℤ} {n : ℕ} → pos₀ n ≡ len → (i : ℕ) → i < n → Machine.Index len (pos₀ i)
+index {n = n} lengthEq i h =
+  ((i, +ℤ_idl (pos₀ i)), (n - suc i, pos-+ℤ-pos (suc i) (n - suc i) ∙ ap pos₀ (add-sub_of_le h) ∙ lengthEq))
+
+mod _ {A : Type 0} (plan : Plan A) (P : ℤ → Reply A → Type 0) where
+  abbrev pub Safe : Type 0
+  Safe = (i : ℤ) → Machine.Index plan.0 i → (plan.3 i).0 (P i)
+
+  abbrev pub Agrees : ℕ → Reply A → Type 0
+  Agrees i x =
+    P (pos₀ i) x × ((ok : (plan.3 (pos₀ i)).0 (P (pos₀ i))) →
+      x ≡ ((plan.3 (pos₀ i)).1 (P (pos₀ i)) ok).0)
+
+  -- The result function is tied to the actual callback at every live
+  -- index. Out-of-range entries play no part in either traversal.
+  abbrev pub Verified : Type 0
+  Verified =
+    Safe × (zero < plan.1) × (zero < plan.2) ×
+    (n : ℕ) × (pos₀ n ≡ plan.0) × (f : ℕ → Reply A) ×
+    ((i : ℕ) → i < n → Agrees i (f i)) ×
+    ((s : Schedule n plan.1 plan.2) →
+      observe f n plan.1 plan.2 s ≡ some (sequential f zero n))
+
+  mod _ (safe : Safe) (n : ℕ) (lengthEq : pos₀ n ≡ plan.0) where
+    abbrev at : (i : ℕ) → Dec (i < n) → Reply A
+    at i (yes h) = ((plan.3 (pos₀ i)).1 (P (pos₀ i)) (safe (pos₀ i) (index lengthEq i h))).0
+    at i (no _) = raised (pos₀ i, [])
+
+    agrees : (i : ℕ) (h : i < n) (d : Dec (i < n)) → Agrees i (at i d)
+    agrees i h (no outside) = absurd (outside h)
+    agrees i h (yes inside) =
+      let ok = safe (pos₀ i) (index lengthEq i inside) in
+      let runAt = plan.3 (pos₀ i) in
+      let post = P (pos₀ i) in
+      (((runAt.1 post ok).1 post).0 ok, λ q. Checked.unique runAt post post ok q)
+
+  pub verify : Machine.Le (pos₀ zero) plan.0 → zero < plan.1 → zero < plan.2 → Safe → Verified
+  verify len jobs grain safe =
+    let n = len.0 in
+    let lengthEq = sym (+ℤ_idl (pos₀ n)) ∙ len.1 in
+    let f = λ (i : ℕ). at safe n lengthEq i (dec_lt i n) in
+    (safe, jobs, grain, n, lengthEq, f,
+      (λ i hi. agrees safe n lengthEq i hi (dec_lt i n)),
+      order f n plan.1 plan.2 grain)

@@ -48,23 +48,39 @@ class Goal:
             self.arguments.append(x)
             self.inputs.append(self.value(ty, x))
         self.order = Order(*self.facts)
-        post = "(λ _. Unit {0})"
+        self.task = array(d["output"])
+        self.output = d["output"][2] if self.task else d["output"]
         if d["check"]:
             post = "(λ b. b ≡ true)"
-        elif d["output"] == INT:
+            actual = '(λ b. "std.Path.◌≡◌" {0} "std.Bool.Bool" b "std.Bool.true")'
+        elif self.output == INT:
             post = f"(Machine.Fits {LO} {HI})"
-        fn = " ".join([d["name"], LO, HI, *self.arguments, post])
-        self.result = fn
+            actual = f'("vox.Code.Machine.Fits" {LO} {HI})'
+        else:
+            post = "(λ _. Unit {0})"
+            actual = '(λ x. "Prim.Unit" {0})'
+
         # Compare the conclusion printed by the core checker, including
         # all implicit arguments and the result predicate.
-        if d["check"]:
-            post = '(λ b. "std.Path.◌≡◌" {0} "std.Bool.Bool" b "std.Bool.true")'
-        elif d["output"] == INT:
-            post = f'("vox.Code.Machine.Fits" {LO} {HI})'
+        head = f'"vox.Code.{self.function}"'
+        call = " ".join([self.function, LO, HI, *self.arguments])
+        compiled = " ".join([head, *self.parameters, LO, HI, *self.arguments])
+        if self.task:
+            allow_error = d["task"]["failures"] and not d["check"]
+            error = "(Unit {0})" if allow_error else "⊥"
+            self.plan = f"({call}) (Parallel.result {post} {error})"
+            source = d["body"]["length"]["args"][0]["slot"]
+            self.buffer = next(x for p, x in zip(d["params"], self.inputs)
+                               if p.get("slot") == source)
+            self.result = "Parallel.Verified " + self.plan
+            kind = render(self.output)
+            ty = {"Bool": '"std.Bool.Bool"', "ℤ": '"std.Int.ℤ"'}.get(kind, kind)
+            error_type = '("Prim.Unit" {0})' if allow_error else '"Prim.⊥"'
+            self.expected = (f'"vox.Code.Parallel.Verified" {ty} ({compiled}) '
+                             f'("vox.Code.Parallel.result" {ty} {actual} {error_type})')
         else:
-            post = '(λ x. "Prim.Unit" {0})'
-        head = f'"vox.Code.{d["name"]}"'
-        self.expected = " ".join([head, *self.parameters, LO, HI, *self.arguments, post])
+            self.result = f"{call} {post}"
+            self.expected = f"{compiled} {actual}"
 
     def parameter(self, name, ty):
         self.binders.append(name)
@@ -115,13 +131,22 @@ class Goal:
         proof = order.prove(a, b)
         return proof or self.refine(order, (a, b)).prove(a, b)
 
-    def statement(self, explicit=False):
+    def certify(self):
+        count = self.order.prove(ORIGIN, self.buffer.length)
+        if not count:
+            raise ValueError("missing length bound for the parallel input")
+        positive = "(suc-le-suc zero-le)"
+        return f"Parallel.verify {self.plan} {count} {positive} {positive}"
+
+    def statement(self, explicit=False, worker=False):
         types = self.types
         if explicit:
             # AnTT permits implicit arguments only in a declaration,
             # not inside a type synonym. Make them explicit in the goal.
             params = [f"({a} : Type 0)" for a in self.parameters]
             types = [*params, *types[len(params):]]
+        if worker:
+            types = [*types, "Parallel.Safe " + self.plan]
         return " →\n  ".join([*types, self.result])
 
     def manual(self):
@@ -130,7 +155,16 @@ class Goal:
         level = 1 if self.parameters else 0
         signature = f"abbrev pub {goal} : Type {level}\n{goal} =\n  {self.statement(explicit=True)}"
         lhs = " ".join([proof, *self.parameters, *self.binders])
-        template = f"{proof} : Code.{goal}\n{lhs} = ?\n"
+        rhs = " ?"
+        if self.task:
+            # The same scheduler theorem closes an automatic proof
+            # and an authored one. Only the worker's term is open.
+            finish = "finish_" + name
+            apply = " ".join([finish, *self.parameters, *self.binders])
+            signature += (f"\n\npub {finish} : {self.statement(explicit=True, worker=True)}"
+                          f"\n{apply} =\n  {self.certify()}")
+            rhs = f"\n  Code.{apply} (λ i live. ?)"
+        template = f"{proof} : Code.{goal}\n{lhs} ={rhs}\n"
         return dict(goal=signature, template=template)
 
     def theorem(self, proof):

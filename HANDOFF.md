@@ -2,23 +2,35 @@
 
 ## Resume · 2026-12-20 · V12 · Parallel callbacks
 
-V11 is complete on main. 41c47e4 passed 163 AnTT claims,
-three Lean comparisons and the TypeSec vault on Mac and Linux
-(8ffeb442 and 1c698884). See main11h.log and full-linux11h.log.
-sa11h.log passed 101 with AnTT alone. allInst11h.log passed
-TypeSec, Guide and four installed clients. Linux full-linux11h
-repeated the bounds checks after all four passed on 93b901b.
-timingMac11a.log and timingLinux11a.log finished 340 observations,
-one driver 88e54f03. Logs under _build/verified_oxcaml/dev-v8.
+V12 passed four gates. main12b.log passed 163+3 and the vault
+on Mac (ac6b3ebe), sa12b.log passed 101 with AnTT alone (40ffae5a)
+and linux12a.log passed 163+3, vault and installed bounds before
+the Makefile addition (5e052ec8). clients12a.log and
+clients-linux12a.log passed make vox-parallel including the new
+Makefile. Both compiled clients matched direct builds and ran at
+capacities 1, 2, 4, 8. Both rejected 28 evidence and source edits
+and distinguished earlier and later hidden worker faults. No live
+sessions. All logs under _build/verified_oxcaml/dev-v8.
 
-V12 work is isolated in dev-v8/p12 from 41c47e4. After the
-scope errors in bridge12a and a strict warning in bridge12b,
-bridge12c.log passed 15 statements. full12a.log passed 17 and
-offline verification of demo/whole.ml, including a polymorphic
-copy, checked Boolean array and two explicit failure branches.
-Review these changes and exercise negative cases before moving
-them into the tree. Next rebuild the local Guide on the pushed
-revision. No live sessions or changes to the shared Rattle build.
+The original prototype remains isolated in dev-v8/p12. Continue
+in the actual tree. Next time samples and invalid separately on the
+Mac and guest and run the complete Linux suite from this commit.
+Rebuild and inspect the local First Pair Guide using the new
+chapter. Keep the shared Rattle build and LeanOx unchanged.
+
+## Checkpoint · 2026-12-20 · V12 · Prove a compiled parallel caller
+
+[Checked](vox/checked.in) extracts unique worker outcomes from
+safety evidence. [Parallel](vox/parallel.in) lifts the worker
+proof to all completed schedules, including the least error.
+Replay all twelve existing scheduler claims inside the project.
+A generated template asks for the worker argument alone. The
+[Guide](GUIDE.md#put-the-parallel-call-in-your-module) and
+[installed suite](examples/parallel/) exercise automatic, authored
+and additional relational proofs. The bytecode reader is shared
+between the application and its private runtime. Eight pairs in
+timingReader12c.log gave identical models in 55% of the paired
+elapsed time compared with building a second inspector.
 
 ## Checkpoint · 2026-12-20 · V11 · Time the checked cursor and plan V12
 

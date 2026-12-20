@@ -2,6 +2,8 @@
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from contracts import init
+
 
 @dataclass(frozen=True)
 class Program:
@@ -11,6 +13,7 @@ class Program:
     driver: str
     expected: list
     arguments_at_run: tuple = ()
+    runtime: tuple = ()
 
     def arguments(self, root):
         client = root / (self.units[-1] + ".ml")
@@ -30,6 +33,13 @@ CURSOR = Program(Path("examples/bounds"), ("cursor",),
                   "Code.check_reversible", "law_advance"], "positions.ml", [262144, 128], ("1",))
 GROUPED = replace(CURSOR, expected=[1024, 128], arguments_at_run=("256",))
 
-BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR}
+SAMPLES = Program(Path("examples/parallel"), ("samples",),
+                  ["Code.safe_raise_one", "Code.safe_adjust", "Code.check_monotone",
+                   "Code.safe_peaks", "Code.safe_accept", "Code.safe_copy", "law_copy",
+                   *("Code.Parallel." + n for n in init.claims)],
+                  "readings.ml", [262144, 0], ("0",), ("aurox", "aurox__Parallel"))
+INVALID = replace(SAMPLES, expected=[262144, 1], arguments_at_run=("1",))
+
+BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
-             "cursor": CURSOR, "grouped": GROUPED}
+             "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID}

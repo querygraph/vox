@@ -180,6 +180,18 @@ generated goal describes all targets meeting its displayed
 premises. An automatic proof can also specialize the theorem
 with a condition checked against the actual target limits.
 
+For [parallel workers](../examples/parallel/), the same file
+can return an `Aurox.Parallel.init` over an input array's length.
+Keep jobs and grain positive literals. Mark a Boolean result array
+with `[@@vox.check]` to require a true answer at each position and
+exclude errors. The generated hand-proof template asks for just
+the worker's obligation. A separate `law_f` can choose an
+index-dependent result property. The `vox-parallel-1` record
+includes the [scheduler contract](../ARCHITECTURE.md#parallel-callbacks),
+read-only captures, failure sites and exact runtime link order.
+For native counterexamples, `--max-elements N` adjusts the default
+replay allocation budget of 1,048,576 total array elements.
+
 Use `--using provider.ml` on `model`, `prove`, `build` and `verify --module`
 to compile an implementation with an explicit `.mli` as a dependency.
 A [linked project](../examples/circuit/) produces a `vox-link-1`
@@ -267,7 +279,7 @@ The last case returns an empty interval for the single remaining item.
 | V107 | A stale update could win, or a successful update could retain the old token. Check the expected and replacement operands. |
 | V108 | A batch request uses the wrong index or limit. Check the input lookup and the call to `select`. |
 | V109 | A grouped read uses the wrong retention facts or clearance. Inspect the request index and the argument to `Recall.decide`. |
-| V110 | A concrete input wraps at a checked step, falls outside an immutable array or returns false in a checked property. [Reproduce the case](../examples/bounds/#reproduce-an-overflow). |
+| V110 | A concrete input wraps at a checked step, falls outside an immutable array or violates a checked property. A parallel witness distinguishes a worker from the batch's first failure. [Reproduce the case](../examples/bounds/#reproduce-an-overflow). |
 | V201, V202 | Unsupported construct or compiler error |
 | V301 | Contract, policy or evidence mismatch |
 | V302 | Open obligation, proof error or unfinished AnTT term |

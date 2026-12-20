@@ -8,11 +8,14 @@ plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
 **[V12, Parallel callbacks](VERIFIED_OXCAML.md#v12--parallel-callbacks) · in progress.**
-Put the scheduler call in an ordinary OxCaml module and prove
-that its callback gives the same results and first failure in
-every admitted schedule. Begin by binding the actual native
-implementation and interface to the typed call. Keep authored
-proofs in an optional `.antt` beside the `.ml` and `.mli`.
+Four checks passed. [Process readings](examples/parallel/) in
+an ordinary OxCaml module. Both AnTT kernels prove agreement with
+sequential results and the first failure for all admitted schedules.
+The [Guide](GUIDE.md#put-the-parallel-call-in-your-module) shows
+automatic verification, an authored law for an arbitrary element
+type and a proof of a generated worker obligation. Both installed
+packages passed 28 edit checks and two native clients. Next measure
+the proof and the cost of calling fresh workers.
 
 **[V11, Integers and array bounds](VERIFIED_OXCAML.md#v11--integers-and-array-bounds) · complete on main.**
 All 60 checks through V11 passed. [A cursor](examples/bounds/)

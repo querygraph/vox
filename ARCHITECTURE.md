@@ -538,6 +538,110 @@ from a direct build and a checked build. Its client can combine
 success bits locally. Changing how many bits get published changes
 the cost of the application without changing the cursor's proof.
 
+### Parallel callbacks
+
+In the [readings program](examples/parallel/samples.ml) the
+operation to prove is the caller of `Aurox.Parallel.init`. The
+earlier array theorem takes a deterministic function of an index
+as an input. Here the checker has to produce that function from the
+compiled callback. It must preserve failure as well as success.
+
+#### Identify the call
+
+When the standalone compiler needs Aurox, [build the library](vox/parallel_runtime.py)
+from the captured sources in that same private tree. Keep the
+wrapper and parallel units, including the exact native annotations
+and the typed interface. Use the same reader on all of them. The
+compiler diagnostic that asks for the module only triggers the
+build. Admission requires a resolved [path and value UID](vox/parallel_call.ml),
+the imported interface CRCs, interface bytes, matching compiler and
+target limits, the checked worker protocol and the scheduler's
+arithmetic trees. The scheduler cursor needs room for the number
+of chunks plus retiring workers. Check twice the array limit
+against the signed maximum.
+
+An isolated scheduler build keeps binary annotations and disables
+debug paths in its private native objects. The latter otherwise
+embed the temporary working directory on macOS. The released
+Aurox build flags are unchanged. [Publication](vox/author.py)
+binds all nine scheduler files to the client. Compare them again
+during offline verification. Link `aurox.cmx`, `aurox__Parallel.cmx`
+and the caller, in that order. Separate callers can share this
+pair when their runtime artifacts agree.
+
+#### Find the result of an arbitrary worker
+
+[Read the worker](vox/machine_ir.py) in the input environment
+extended with one position. The length must come directly from
+a parameter. Variables have compiler identities, so a local
+binder cannot grant a read of a different array with the same
+spelling. No operation in the fragment can mutate a capture.
+The implementation records parameter positions and failure
+literals, including their exact bytes. Sharing an input between
+two parameters is allowed. Stable contents and validity of opaque
+elements are caller obligations.
+
+The safety model uses a predicate transformer. Safety alone
+does not supply a value to put into a result slot. For example,
+a transformer that accepted every postcondition would also
+accept a false one. [Checked.Program](vox/checked.in) pairs the
+transformer with a proof about it. Once one postcondition holds,
+there exists a value such that for **every** postcondition the
+transformer holds exactly when that postcondition holds of the
+value. Choosing equality to one such result as the postcondition
+proves uniqueness. The proof composes over sequencing, branches,
+signed steps, comparisons and immutable reads. `sameCell` removes
+dependence on the particular evidence used for a read.
+
+A worker returns a value or raises `Invalid_argument` at the
+current position with a literal message. This is a terminal
+outcome. It cannot serve as an escape from an unchecked operation.
+A worker with no failure expression must succeed. The stronger
+`[@@vox.check]` request on a Boolean array always requires success
+and a true answer at every position. A [handwritten law](examples/parallel/samples.antt)
+can relate the result to that position and the original input.
+
+#### Publish in index order
+
+The [parallel theorem](vox/parallel.in) constructs a natural
+length equal to the signed array length and a function of natural
+positions. At every live position, the function meets the worker
+postcondition and agrees with the unique computed result.
+Placeholder entries outside the range are unobservable.
+`Verified` also requires positive jobs and grain. It quantifies
+over inline execution and every completed batch with positive
+worker count bounded by jobs and chunk count. For the latter,
+the existing `init_ok` proof turns the joined snapshot into
+`some (sequential f zero n)`. Sequential evaluation stops at
+the first failure. The safety proof covers even later workers.
+
+[The generator](vox/machine_parallel.py) renders the reviewed
+scheduler on the captured arithmetic expressions. It exports
+four data types referenced in the new contract. [The audit](vox/machine.py)
+compares all twelve relocated statements to the existing lock.
+A manual term retains the exact generated goal. A separate
+`law_f` must conclude `Parallel.Verified` with the compiled
+program as the plan argument. A mention in a premise or in the
+desired property is insufficient. Architecture and source
+identity are checked by the driver. Both kernels check the
+mathematical implications under the recorded assumptions.
+
+The `vox-parallel-1` record lists the admitted calls, captured
+parameters, exceptions and runtime units. In addition to trusting
+the compiler and typed translation, it assumes successful resource
+allocation, atomic cursor claims, visibility at join, termination
+and projection of execution to the stated traces. The observation
+excludes timing and backtraces. A supplied pool, asynchronous
+cancellation and nested scheduling are outside the fragment.
+
+For `V110`, [replay one position](vox/machine_example.py) on
+sparse values in the editor. An explicit `--run` also computes
+the batch's first failure and compares the public native call
+against it, checking literal message bytes. An overflow can be
+hidden by a different position. The probe also tests the
+arithmetic independently. The replay budget limits allocation
+only. It cannot suppress a static witness or discharge a proof.
+
 ### Ordinary editor buffers
 
 [The language server](vox/lsp.py) distinguishes known repository

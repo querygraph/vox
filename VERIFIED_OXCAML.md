@@ -1516,22 +1516,22 @@ it can read and what it can return or raise. Require the proof
 to cover every position that might run, even after another
 worker encounters an error.
 
-- [ ] **Find the operation.** Compile the caller with the actual
+- [x] **Find the operation.** Compile the caller with the actual
   Aurox implementation and signature. Resolve
   `Aurox.Parallel.init` by path, declaration identity and imported
   interface. Bind those native objects, the length, jobs, grain,
   callback and captures to the evidence. Reject a lookalike.
-- [ ] **Prove the callback.** Supply the position bounds, infer
+- [x] **Prove the callback.** Supply the position bounds, infer
   the reads and prove each executed step in the captured code.
   Support pure helpers and aliases of immutable inputs. Check a
   Boolean postcondition for every element. Permit an exact
   handwritten proof when automatic search stops.
-- [ ] **Prove publication order.** Derive a unique outcome for
+- [x] **Prove publication order.** Derive a unique outcome for
   each in-range position. Show that every admitted schedule
   returns the sequential array or the same first failure.
   Keep the reviewed scheduler statements fixed. Require both
   AnTT kernels and report the assumptions.
-- [ ] **Enforce the boundary.** Refuse mutation, hidden effects,
+- [x] **Enforce the boundary.** Refuse mutation, hidden effects,
   unchecked sharing, unsupported pools and cancellation. Show
   the position of a failing callback and reproduce the witness
   in native code. Change the worker, interface, runtime object,

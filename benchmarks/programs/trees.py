@@ -41,15 +41,33 @@ def prove(root, workload):
     return directory, driver, units, proof
 
 
-def executable(root, workload):
-    directory, driver, units, proof = prove(root, workload)
-    checked = root / "proof"
+def runtime(program, directory, checked, proof):
+    if program.runtime:
+        order = [unit + ".cmx" for unit in program.runtime]
+        if proof["format"] != "vox-parallel-1" or proof["parallel"]["runtime"] != order:
+            raise ValueError("wrong checked runtime")
+        objects = {}
+        for unit in program.runtime:
+            for suffix in (".cmx", ".cmi", ".o"):
+                name = unit + suffix
+                objects[name] = proof["native"][name]
+                if suffix != ".o":
+                    shutil.copyfile(checked / name, directory / name)
+        return "unix", dict(runtime=objects)
     version = systems.command("ocamlfind", "query", "-format", "%v", "aurox")
     if version != "0.3.0":
         raise ValueError("use the installed Aurox 0.3.0 package")
     mode = Path(systems.command("ocamlfind", "query", "aurox"))
-    # Compile independently in a source-only directory. Keep that
-    # directory out of the search path when linking the proved objects.
+    return "unix,aurox", dict(aurox=version, archive=capture.digest((mode / "aurox.a").read_bytes()))
+
+
+def executable(root, workload):
+    directory, driver, units, proof = prove(root, workload)
+    checked = root / "proof"
+    program = WORKLOADS[workload]
+    packages, library = runtime(program, directory, checked, proof)
+    # Compile the caller independently. Only the runtime interfaces
+    # and optimizer metadata can be visible to both compilations.
     env = os.environ.copy()
     env.pop("OCAMLPARAM", None)
     native_objects = {}
@@ -73,12 +91,12 @@ def executable(root, workload):
     meter = native.read_bytes()
     (target / "meter.ml").write_bytes(
         meter[meter.index(b"let allocations run ="):meter.index(b"let measure run runs =")])
-    subprocess.run(["ocamlfind", "ocamlopt", "-O3", "-package", "unix,aurox",
-                    "-linkpkg", "-I", checked, *(checked / (unit + ".cmx") for unit in units),
+    subprocess.run(["ocamlfind", "ocamlopt", "-O3", "-package", packages,
+                    "-linkpkg", "-I", checked, *(checked / (unit + ".cmx") for unit in (*program.runtime, *units)),
                     *(path.name for path in shared[:2]), "meter.ml", "runner.ml", driver.name,
                     "-o", "run"], cwd=target, env=env, check=True)
     binary = target / "run"
-    return binary, dict(aurox=version, archive=capture.digest((mode / "aurox.a").read_bytes()),
+    return binary, dict(**library,
                         native=native_objects, statements=proof["statements"], workload=workload,
                         code=proof.get("code", proof.get("modules")), driver=proof["driver"],
                         sources=proof["sources"], executable=capture.digest(binary.read_bytes()),
@@ -87,7 +105,10 @@ def executable(root, workload):
 
 def sample(binary, cpu, rounds, repetitions, program):
     def run(jobs, count):
-        return [binary, str(jobs), str(count), *program.arguments_at_run]
+        command = [binary, str(jobs), str(count), *program.arguments_at_run]
+        if program.runtime:
+            return ["env", f"LEANOX_MAX_DOMAINS={max(1, jobs)}", *command]
+        return command
 
     expected = program.expected
     profiles = {}

@@ -13,7 +13,8 @@ COMPARISON = {"=": operator.eq, "<>": operator.ne, "<": operator.lt, ">": operat
 
 
 class Outside(Exception):
-    pass
+    def __init__(self, message=None):
+        self.message = message
 
 
 class Evaluator:
@@ -24,10 +25,24 @@ class Evaluator:
 
     def call(self, d, args):
         env = {p["slot"]: x for p, x in zip(d["params"], args, strict=True) if p["op"] == "bind"}
-        return self.eval(d["body"], env)
+        body = d["body"]
+        if body["op"] == "init":
+            # Replay the failing call directly. Never materialize a
+            # whole array in the editor or enumerate preceding slots.
+            n = self.eval(body["length"], env)
+            if not 0 <= self.position < n:
+                return None
+            if body["index"]["op"] == "bind":
+                env[body["index"]["slot"]] = self.position
+            body = body["body"]
+        return self.eval(body, env)
 
     def eval(self, e, env):
         op = e["op"]
+        if op == "invalid_arg":
+            if self.check:
+                self.errors.append((e, dict(kind="raised", message=e["bytes"])))
+            raise Outside(e["bytes"])
         if op == "max_int":
             return self.hi
         if op == "min_int":
@@ -78,14 +93,36 @@ class Evaluator:
             return native
         return COMPARISON[name](x, y)
 
-    def replay(self, fn, values):
+    def replay(self, fn, values, position=None):
+        self.position = position
+        self.check = fn["check"]
         try:
             result = self.call(fn, values)
-        except Outside:
+        except Outside as exc:
+            if exc.message is not None:
+                return dict(exception="Invalid_argument", message=exc.message)
             return dict(exception="Invalid_argument")
         if fn["check"] and result is False:
             self.errors.append((fn["body"], dict(kind="property")))
         return dict(value=result)
+
+
+def publication(module, fn, witness):
+    """Compute what the caller sees on an explicit native replay.
+
+    The sparse witness describes one worker. An error in a different
+    slot can suppress the entire result, even if the selected worker
+    returned a value. Apply the same sequential rule as the theorem.
+    """
+    if "task" in fn:
+        args = witness["inputs"]
+        n = args[fn["task"]["lengthParameter"]]["length"]
+        for i in range(n):
+            run = Evaluator(module)
+            result = run.replay(fn, args, i)
+            if "exception" in result:
+                return i, result
+    return None, witness["observed"]
 
 
 def show(value, target):
@@ -103,17 +140,23 @@ def show(value, target):
 
 
 def counterexample(module, goal, fn, operation, path, missing, reason):
-    values = inputs(module.target, goal, path, missing)
-    if values is None:
+    witness = inputs(module.target, goal, path, missing)
+    if witness is None:
         return None
     run = Evaluator(module)
-    observed = run.replay(fn, values)
+    values, position = witness
+    observed = run.replay(fn, values, position)
     for expr, fault in run.errors:
         if expr is not operation:
             continue
         names = [p.get("name", f"arg{i}") for i, p in enumerate(fn["params"], 1)]
         bindings = ", ".join(f"{n} = {show(v, module.target)}" for n, v in zip(names, values))
-        if fault["kind"] == "overflow":
+        if position is not None:
+            bindings += f", callback position {position}"
+            fault["position"] = position
+        if fault["kind"] == "raised":
+            problem = "the checked callback raises Invalid_argument"
+        elif fault["kind"] == "overflow":
             problem = (f"{fault['left']} {fault['operator']} {fault['right']} "
                        f"wraps to {fault['wrapped']}")
         elif fault["kind"] == "bounds":

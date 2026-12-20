@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from diagnostics import Issue
 from lower import indexed
-from machine_types import BOOL, array, scalar
+from machine_types import BOOL, INT, array, scalar
 
 
 @dataclass(frozen=True)
@@ -27,6 +27,7 @@ class Reader:
         self.file = file
         self.functions = {}
         self.wraps = []
+        self.sites = []
 
     def error(self, e, reason):
         raise Issue(self.file, e["span"], "V201", "unsupported", reason)
@@ -37,14 +38,53 @@ class Reader:
         scope = {}
         for p in d["params"]:
             self.bind(p, scope)
-        if not scalar(d["output"]):
+        task = d["body"]["op"] == "init"
+        if task and not array(d["output"]):
+            self.error(d, "expected an immutable parallel result")
+        result = d["output"][2] if task else d["output"]
+        if not scalar(result):
             self.error(d, "return an integer, a Boolean or a parameter value")
-        if d["check"] and d["output"] != BOOL:
+        if d["check"] and result != BOOL:
             raise Issue(d.get("check_file", self.file), d["check"], "V201", "unsupported",
                         "[@@vox.check] requires a Boolean property")
-        body = self.read(d["body"], scope)
+        body = (self.init if task else self.read)(d["body"], scope)
         self.functions[d["name"]] = d
         return body
+
+    def init(self, e, scope):
+        size = self.read(e["length"], scope)
+        if size.op != "size" or size.args[0].op != "var":
+            self.error(e["length"], "expected the length of an immutable array parameter")
+        for name in ("jobs", "grain"):
+            if type(e[name]) is not int or e[name] <= 0:
+                self.error(e, f"expected a positive constant for ~{name}")
+        inner = scope.copy()
+        self.bind(e["index"], inner)
+        if e["index"]["type"] != INT:
+            self.error(e["index"], "expected an integer callback position")
+        self.sites.append(e)
+        return Expr("init", e, (size.args[0], self.reply(e["body"], inner)))
+
+    def reply(self, e, scope):
+        # A failure is a terminal outcome. Never turn an OCaml
+        # exception into an ordinary value passed to a local call.
+        if e["op"] == "invalid_arg":
+            if any(type(b) is not int or not 0 <= b <= 255 for b in e["bytes"]):
+                self.error(e, "invalid byte in exception literal")
+            return Expr("failure", e, atom=tuple(e["bytes"]))
+        if e["op"] == "if":
+            b, t, f = e["args"]
+            return Expr("choose", e, (self.read(b, scope), self.reply(t, scope), self.reply(f, scope)))
+        if e["op"] == "let":
+            return self.local(e, scope, self.reply)
+        return Expr("success", e, (self.read(e, scope),))
+
+    def local(self, e, scope, follow):
+        value = self.read(e["value"], scope)
+        inner = scope.copy()
+        p = e["pattern"]
+        self.bind(p, inner)
+        return Expr("bind", e, (value, follow(e["body"], inner)), p.get("slot"))
 
     def bind(self, p, scope):
         if p["op"] not in ("bind", "any"):
@@ -62,11 +102,11 @@ class Reader:
                 self.error(e, "unbound or polymorphic local variable")
             return Expr("var", e, atom=e["slot"])
         if op == "let":
-            value = self.read(e["value"], scope)
-            inner = scope.copy()
-            p = e["pattern"]
-            self.bind(p, inner)
-            return Expr("bind", e, (value, self.read(e["body"], inner)), p.get("slot"))
+            return self.local(e, scope, self.read)
+        if op == "init":
+            self.error(e, "return Parallel.init directly, without nesting or cancellation")
+        if op == "invalid_arg":
+            self.error(e, "invalid_arg is supported only as a callback outcome")
         if op == "integer":
             if e["value"] not in (-1, 0, 1):
                 self.error(e, "use -1, 0, 1, min_int or max_int in a unit step")
@@ -83,7 +123,7 @@ class Reader:
         name = e["name"]
         if op == "call":
             fn = self.functions.get(name)
-            if not fn or fn["inputs"] != [a["type"] for a in e["args"]] or fn["output"] != e["type"]:
+            if not fn or array(fn["output"]) or fn["inputs"] != [a["type"] for a in e["args"]] or fn["output"] != e["type"]:
                 self.error(e, "expected a full local call without type specialization")
             return Expr("call", e, args, name)
         if name in ("+", "-"):

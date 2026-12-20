@@ -1492,6 +1492,332 @@ data still need translation rules. An unsupported construct
 produces `V201`. Do not infer anything about it from another
 function that happens to pass.
 
+## Put the parallel call in your module
+
+A weather station sends a batch of signed readings. An adjustment
+moves each reading up by one and saturates at the machine limit.
+A separate check rejects a negative reading or the missing value
+`max_int`. Two bad readings can land on different workers.
+Which one will the caller hear about?
+
+In the cursor exercise the test harness called the scheduler.
+This time **the file you give to Vox contains the parallel call**.
+Use the development checkout, with the [compiler and command on
+your path](GUIDE.md#build-and-run-vox) and [AnTT configured](GUIDE.md#configure-antt-once).
+
+```sh
+lab=$(mktemp -d "${TMPDIR:-/tmp}/vox-samples.XXXXXXXX")
+cd "$lab"
+```
+
+### Give the worker an index
+
+Save this as `samples.ml`. Start by reading just `adjust`. The
+arguments to `init` give a ceiling of eight domains, groups of
+64 positions, a result length and a function from one position
+to one value. The scheduler supplies an index `i` in the range
+from zero up to the length, excluding the length itself.
+
+```ocaml
+let raise_one x = if x < max_int then x + 1 else x
+
+let adjust readings =
+  Aurox.Parallel.init ~jobs:8 ~grain:64 (Iarray.length readings)
+    (fun i -> raise_one (Iarray.get readings i))
+
+let monotone readings =
+  Aurox.Parallel.init ~jobs:8 ~grain:64 (Iarray.length readings)
+    (fun i ->
+      let x = Iarray.get readings i in
+      x <= raise_one x)
+
+let peaks (left : int iarray) right =
+  Aurox.Parallel.init ~jobs:8 ~grain:64 (Iarray.length left)
+    (fun i ->
+      let x = Iarray.get left i in
+      if i < Iarray.length right then
+        let y = Iarray.get right i in
+        if x < y then y else x
+      else x)
+
+let accept readings =
+  Aurox.Parallel.init ~jobs:8 ~grain:64 (Iarray.length readings)
+    (fun i ->
+      let x = Iarray.get readings i in
+      if x < 0 then invalid_arg "negative reading"
+      else if x = max_int then invalid_arg "missing reading"
+      else x)
+
+let copy readings =
+  Aurox.Parallel.init ~jobs:8 ~grain:64 (Iarray.length readings)
+    (fun i -> Iarray.get readings i)
+```
+
+Vox gets the worker's bounds from the length argument. In `peaks` they
+justify the read of `left`. They say nothing about the
+length of `right`, so we test that separately. Both names can
+refer to the same immutable array. The annotation on `left`
+makes the comparison an integer comparison in the implementation.
+With no annotation, OxCaml infers a more general comparison.
+
+Try the program before adding any other file.
+
+```sh
+vox model samples.ml
+vox prove samples.ml --out initial
+```
+
+Find `Code.safe_adjust` in the result. Vox generates an AnTT
+description of the computation and checks every read and
+arithmetic step. The statement also says that for every
+permitted schedule the returned values are in sequential order.
+The automatic safety proof of `monotone` still permits either
+Boolean result. We have yet to ask for every answer to be true.
+
+### Ask for an array of true answers
+
+Save this public interface as `samples.mli`. The helper
+`raise_one` stays private. Its own safety still matters.
+
+```ocaml
+val adjust : int iarray -> int iarray
+val monotone : int iarray -> bool iarray [@@vox.check]
+val peaks : int iarray -> int iarray -> int iarray
+val accept : int iarray -> int iarray
+val copy : 'a iarray -> 'a iarray [@@vox.law]
+```
+
+The marker on `monotone` requires a true result at **every**
+position, with no exception. The marker on `copy` asks the author
+for a theorem. Run `vox model samples.ml` again to see what
+Vox generated. We want to say that, for any element type and
+each input index, the value at that output index is precisely the
+input element.
+
+Save the following as `samples.antt`.
+
+```antt
+from std.Int use ℤ, pos
+from std.Nat use zero, zero-le, suc-le-suc
+from std.Path use ◌≡◌
+use Code.Machine
+use Code.Parallel
+
+abbrev copied : {A : Type 0} → Machine.Buffer A → ℤ → Parallel.Reply A → Type 0
+copied a i = Parallel.ensures
+  (λ x. (p : Machine.Index a.0 i) → x ≡ a.1 i p) ⊥
+
+law_copy : (A : Type 0) (lo hi : ℤ) (a : Machine.Buffer A) →
+  Machine.Le (pos zero) a.0 →
+  Parallel.Verified (Code.copy lo hi a) (copied a)
+law_copy A lo hi a n =
+  Parallel.verify (Code.copy lo hi a) (copied a) n
+    (suc-le-suc zero-le) (suc-le-suc zero-le)
+    (λ i live. (live, λ p q. Machine.sameCell a i i p q (Machine.same i) (Machine.same i)))
+```
+
+`copied` is our relation between an index and its result. A
+success must equal the input read at that index. The empty type
+`⊥` rules out an error. `law_copy` names the compiled function
+and supplies this stronger relation. We pass the length bound
+and the two proofs that the worker count and grain are positive.
+At the last line, `live` lets us read the cell. `sameCell` proves
+that the value is independent of which proof of the bounds we
+use. No assumption about a particular worker or execution order
+appears in our proof.
+
+```sh
+vox prove samples.ml --out checked
+vox verify --module samples.ml checked
+```
+
+Expect 19 claims. Six come from the functions in the module,
+including `Code.check_monotone`, one is `law_copy`, and twelve
+are scheduler theorems. Inspect `checked/Code.antt` for the
+generated program and automatic proofs and `checked/Lib.antt`
+for the companion. The `parallel` entry in `checked/result.json`
+shows the captured parameters, failure sites and assumptions.
+Parameter numbering starts at zero. Both AnTT kernels check
+the project. Neither Lean nor a theorem prover is needed to run it.
+
+### Which reading wins?
+
+Write this caller in `main.ml`.
+
+```ocaml
+let failure early late =
+  let readings = Iarray.init 1_024 (fun i ->
+    if i = 70 then early else if i = 513 then late else 42) in
+  match Samples.accept readings with
+  | _ -> failwith "expected an invalid reading"
+  | exception Invalid_argument message -> message
+
+let () =
+  let readings = Iarray.of_list [41; max_int] in
+  let values = Samples.adjust readings in
+  Printf.printf "first %d, last at limit %b\n"
+    (Iarray.get values 0) (Iarray.get values 1 = max_int);
+  Printf.printf "%s\n" (failure (-1) max_int);
+  Printf.printf "%s\n" (failure max_int (-1))
+```
+
+The check produced the two matching runtime units beside the
+client object. Link those units once, in the order Vox printed.
+
+```sh
+ocamlopt.opt -O3 -I checked checked/aurox.cmx \
+  checked/aurox__Parallel.cmx checked/samples.cmx main.ml -o run
+LEANOX_MAX_DOMAINS=1 ./run
+LEANOX_MAX_DOMAINS=8 ./run
+```
+
+Each run prints
+
+```text
+first 42, last at limit true
+negative reading
+missing reading
+```
+
+Index 70 is in the second chunk and 513 is in the ninth.
+The earlier index wins even if the ninth chunk finishes first.
+Exchanging the two bad readings exchanges which error the caller
+sees. The contract covers the error message. It makes no promise
+about the order in which workers finish or what a backtrace shows.
+
+### Supply a proof about one position
+
+Return to the two switches from [the cursor chapter](GUIDE.md#finish-an-open-goal).
+This time the scheduler supplies the index. Every worker that
+observes a true switch at position zero or one must be able
+to establish that at least one of those switches is on.
+Write `pair.ml`.
+
+```ocaml
+let covered flags =
+  Aurox.Parallel.init ~jobs:4 ~grain:1 (Iarray.length flags)
+    (fun i ->
+      if i <= 1 && 1 < Iarray.length flags then
+        if Iarray.get flags i then
+          Iarray.get flags 0 || Iarray.get flags 1
+        else true
+      else true)
+[@@vox.check]
+```
+
+```sh
+vox prove pair.ml --out open
+vox model pair.ml --goal covered >pair.antt
+cat pair.antt
+```
+
+The first command deliberately fails with `V302`. The template
+ends with `λ i live. ?`. Here `i` names an arbitrary position.
+`live.0` proves the lower bound and `live.1` the upper bound.
+Vox supplies `Code.finish_covered` to lift a proof for that one
+position into a theorem about the entire array. Replace the
+template with the following `pair.antt`.
+
+```antt
+from std.Int use ℤ, pos, suc_ℤ
+from std.Nat use zero
+from std.Path use refl
+from Code.Machine use step, same, before, total, split,
+  conflict, sameCell, transportBit
+
+abbrev z : ℤ
+z = pos zero
+abbrev one : ℤ
+one = suc_ℤ z
+
+proof_covered : Code.Goal_covered
+proof_covered lo hi l h cap u v a start stop =
+  Code.finish_covered lo hi l h cap u v a start stop (λ i live.
+    (λ high. (λ room.
+      (live, λ at_i.
+        split (a.1 i at_i)
+          (λ hit.
+            ((same z, before (step one) room), λ at_z.
+              split (a.1 z at_z) (λ _. refl) (λ miss.
+                ((step z, room), λ at_one.
+                  total i z
+                    (λ left. conflict miss
+                      (transportBit (sameCell a i z at_i at_z left live.0) hit))
+                    (λ right. transportBit
+                      (sameCell a i one at_i at_one high right) hit)))))
+          (λ _. refl)),
+      λ _. refl), λ _. refl))
+```
+
+```sh
+vox prove pair.ml --out pairs
+vox verify --module pair.ml pairs
+```
+
+This argument uses the same case split as before. We can give
+`live` directly as the proof of a valid read and `live.0` as
+the proof of a nonnegative index. The scheduler handles the
+rest. Here we completed an existing goal with `proof_covered`.
+In the readings example we chose a new goal with `law_copy`.
+
+### When the caller never sees an overflow
+
+Save this deliberately unsafe module as `limits.ml`.
+
+```ocaml
+let broken readings =
+  Aurox.Parallel.init ~jobs:4 ~grain:1 (Iarray.length readings)
+    (fun i ->
+      if i = 0 then invalid_arg "first"
+      else Iarray.get readings i + 1)
+```
+
+```sh
+vox diagnose --module limits.ml --run
+```
+
+Expect exit status 1 and `V110`. An input of length two with
+`max_int` in cell one suffices. Position zero raises
+`Invalid_argument "first"`. Position one can still run and
+overflow. The diagnostic gives the failing position, the
+operands and the position where a sequential traversal would
+stop. The native probe calls the unchanged function. It also
+runs the overflowing addition separately. This establishes what
+the addition does on those inputs, without claiming a particular
+schedule executed it.
+
+Static diagnostics use a sparse input. Native replay has to
+allocate real arrays. By default it can materialize up to
+1,048,576 input and result elements in total. Use
+`--max-elements N` to choose another replay budget. The proof
+and the static witness do not depend on this setting.
+
+### What the worker may do
+
+The implementation here accepts a direct return of
+`Aurox.Parallel.init`, positive integer literals for `jobs` and
+`grain`, the length of an immutable array parameter and a
+one-argument function. The function may read immutable inputs,
+call pure local helpers, return a scalar or opaque element, and
+raise `invalid_arg` with a literal message as a final outcome.
+A checked Boolean property must rule out that last possibility.
+
+The caller supplies stable inputs, enough resources and a
+runtime that starts and joins workers correctly. The proof
+assumes a linearizable cursor and visibility of writes at join.
+It excludes asynchronous cancellation. The reader rejects
+mutation, unmodeled effects, nested scheduling and a supplied
+worker pool in this fragment. The [separate library contract](aurox/parallel.mli)
+also covers pool calls in native clients.
+
+From the checkout, run all the [examples and rejection tests](examples/parallel/)
+with the installed command.
+
+```sh
+cd -
+make vox-parallel JOBS=4
+```
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

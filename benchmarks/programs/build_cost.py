@@ -34,6 +34,8 @@ def collect(root, rounds, name):
         native = {p: v for p, v in record["native"].items() if p.endswith((".o", ".cmx", ".cmi"))}
         keys = (("operations", "hypotheses") if len(program.units) == 2
                 else ("target", "wraps", "written"))
+        if program.runtime:
+            keys = (*keys, "parallel")
         current = {k: record[k] for k in (*PROOF, *keys)}
         fingerprints.add(capture.identity(dict(current, native=native)))
         if len(fingerprints) != 1:

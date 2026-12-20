@@ -8,7 +8,8 @@ from diagnostics import Issue
 from lower import indexed
 from machine_example import counterexample
 from machine_goal import Goal, LOW, HIGH, ORIGIN
-from machine_order import Fact
+from machine_order import Fact, Term
+from machine_parallel import POSITION
 from machine_path import Branch
 from machine_types import INT
 
@@ -93,7 +94,7 @@ class Solver:
             if contrary:
                 return self.leaf(contrary)
             self.fail(self.fn["body"], path, "a true result on this path")
-        if self.fn["output"] == INT:
+        if self.goal.output == INT:
             return self.leaf(self.fits(self.fn["body"], path, value))
         return self.leaf("tt")
 
@@ -122,8 +123,28 @@ class Solver:
 
         return f"(Machine.split {value} {branch(True, yes)} {branch(False, no)})"
 
+    def task(self, e, env, path, k):
+        # The scheduler supplies a position for every possible call.
+        # Derive the length from the same captured argument.
+        _, callback = e.args
+        length = self.goal.buffer.length
+        i = Term(POSITION)
+        w = self.fresh()
+        path = path.extend(Fact(ORIGIN, i, w + ".0"), Fact(i.shift(1), length, w + ".1"))
+        inner = bind(e.source["index"], i, env)
+        proof = self.eval(callback, inner, path, k)
+        return f"{self.goal.certify()} (λ {i} {w}. {proof})"
+
     def eval(self, e, env, path, k):
         op = e.op
+        if op == "init":
+            return self.task(e, env, path, k)
+        if op == "success":
+            return self.eval(e.args[0], env, path, k)
+        if op == "failure":
+            if self.fn["check"]:
+                self.fail(e.source, path, "a successful callback on this path")
+            return self.leaf("tt")
         if op == "var":
             return k(env[e.atom], path)
         if op == "int":

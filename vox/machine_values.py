@@ -5,6 +5,7 @@ must still replay a proposed assignment against the captured function.
 """
 from machine_goal import LOW, HIGH, LIMIT, ORIGIN, Buffer
 from machine_order import Term
+from machine_parallel import POSITION
 
 
 def distances(edges):
@@ -60,6 +61,8 @@ def inputs(target, goal, path, missing):
     buffers = [x for x in goal.inputs if isinstance(x, Buffer)]
     integers = [x for x in goal.inputs if isinstance(x, Term)]
     variables = [a.length.base for a in buffers] + [x.base for x in integers]
+    if goal.task:
+        variables.append(POSITION)
     variables.extend(c.value.base for c in path.cells if isinstance(c.value, Term))
     values = valuation(target, path.order, missing, variables)
     if not values:
@@ -85,4 +88,4 @@ def inputs(target, goal, path, missing):
         cells = [dict(index=i, value=v) for i, v in sorted(contents[x.name].items()) if v != default]
         return dict(length=scalar(x.length), default=default, cells=cells)
 
-    return [argument(x) for x in goal.inputs]
+    return [argument(x) for x in goal.inputs], values.get(POSITION)
