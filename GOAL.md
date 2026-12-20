@@ -7,11 +7,19 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
-**[V20, Structural induction](VERIFIED_OXCAML.md#v20--structural-induction) · in progress.**
-[Get an induction proof from one OxCaml file](GUIDE.md#can-vox-do-induction-for-me).
-Read the claims across a project with `vox check .`.
-Four checks passed. Test all the installed programs and
-compare balanced albums with the same tiles in a long spine.
+**[V21, Pure callbacks](VERIFIED_OXCAML.md#v21--pure-callbacks) · in progress.**
+[Pass a function to a traversal](VERIFIED_OXCAML.md#v21--pure-callbacks).
+Prove that one pass gives the same complete list as two
+passes. Expose the assumptions on the callback and offer
+a case-by-case draft for someone taking over a proof.
+
+**[V20, Structural induction](VERIFIED_OXCAML.md#v20--structural-induction) · complete on main.**
+All 105 checks through V20 passed. [Ask for an induction proof](GUIDE.md#can-vox-do-induction-for-me)
+in an ordinary OxCaml file. Use `vox check .` to see the
+claims in a project. Both systems checked the two album
+proofs and ran 34,491 layouts and a spine 1,500 spreads
+deep. [Keep the same leaves and change the shape](benchmarks/programs/INDUCTION.md).
+The release and the published Guide remain 0.3.0.
 
 **[V19, Immutable records](VERIFIED_OXCAML.md#v19--immutable-records) · complete on main.**
 All 100 checks through V19 passed. [Read an ordinary OxCaml file](GUIDE.md#who-proved-what)

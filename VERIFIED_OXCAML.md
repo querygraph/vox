@@ -47,6 +47,7 @@ remove a real assumption from the previous one.
 | [V18 · Contracts across files](#v18--contracts-across-files) | Will a worker respect the rules of a library in another file? |
 | [V19 · Immutable records](#v19--immutable-records) | Will the proof notice a swap of two fields of the same type? |
 | [V20 · Structural induction](#v20--structural-induction) | Can Vox prove something for every tree without an AnTT file? |
+| [V21 · Pure callbacks](#v21--pure-callbacks) | Can we replace two traversals by one for arbitrary functions? |
 
 All 40 checks through V7 passed with [Vox 0.3.0](https://github.com/querygraph/vox/releases/tag/v0.3.0)
 and [TypeSec 1.1.0](https://github.com/querygraph/typesec/releases/tag/v1.1.0).
@@ -1884,8 +1885,50 @@ the layout and the choice of photos.
   and reproduce a compiled counterexample for a skipped page.
   Keep the proof of completeness for a reversed layout. Reject
   that change when the order law is present.
-- [ ] **Teach and measure.** Ship a Guide example and test it
+- [x] **Teach and measure.** Ship a Guide example and test it
   through the installed command on macOS and Linux. Compare
   direct builds and verified objects and test every layout
   through six tiles. Measure proof, reuse and parallel execution
   for balanced and skewed trees with the same leaf order.
+
+[The installed exercise](examples/album/) used two defaults
+on every layout through six tiles and one tree of depth
+1,500. Both systems checked the generated induction and a
+second law written in AnTT. Omitting a page produced a
+compiled witness. Reversing two pages kept the generated
+property but failed the other law. The native objects matched
+a direct build. The project exercise showed the source of
+a shared provider law in both clients. [Compare the two
+layouts](benchmarks/programs/INDUCTION.md) in 340 observations.
+
+## V21 · Pure callbacks
+
+**Can we replace two traversals by one for arbitrary functions?**
+Write an ordinary polymorphic `map`. Use it once with a composition
+and twice with separate functions. Prove when callers may choose
+either version.
+
+- [ ] **Read higher-order types.** Support a unary positional
+  callback in a parameter. Preserve its type variables, including
+  those introduced only in its result. Translate a named helper,
+  an anonymous function, an exhaustive set of cases and a
+  closure that captures an immutable value.
+- [ ] **Show the assumption.** A function supplied by an outside
+  caller must be pure, deterministic and total. List each
+  affected argument in the model, proof, build and offline
+  record. Verify internal callback bodies. Reject effects,
+  unhandled cases and recursion through an escaped reference.
+- [ ] **Prove composition.** Generate the list induction that
+  establishes length. Allow a hand term at that exact type. Draft each case
+  with `vox model file.ml --goal f --split`. Require every
+  hole to be closed.
+  Check a separate law for the complete result of composition
+  across three arbitrary types. Use both AnTT kernels.
+- [ ] **Break the implementation.** Exhibit a concrete callback
+  and list on which the length property fails. Reject a change
+  in order even when length holds. Reject a saved result with
+  a missing caller assumption. Keep project reuse working.
+- [ ] **Teach and measure.** Test both paths on native clients
+  with type-changing callbacks on macOS and Linux. Use one
+  checked executable to compare two traversals with one.
+  Measure proof time, pooled throughput and allocation.

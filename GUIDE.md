@@ -4105,6 +4105,23 @@ cd -
 make vox-album JOBS=4
 ```
 
+### Does depth matter?
+
+[Compare two batches](benchmarks/programs/INDUCTION.md) of
+1,024 albums each. Both contain the same 262,144 tiles
+in the same order. One keeps splitting a page in half.
+The other peels off one tile at a time.
+
+At eight domains filling and checking a balanced batch
+took a median 0.881 ms on the Mac and 1.656 ms in the
+Linux guest. The deeper batch took 0.889 and 1.701 ms.
+Workers shared whole albums. Each worker still filled
+its own album sequentially.
+
+The induction covers every finite depth. It gives no
+guarantee that the machine has enough stack space for
+a particular album.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

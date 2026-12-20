@@ -27,6 +27,10 @@ Compare a remaining count with the Boolean check on that count.
 measures two clients of the same module. One checks every field
 of a suspended badge and the other asks who can still enter.
 
+[Does the shape of an album matter?](INDUCTION.md)
+keeps every tile in the same position but changes the
+depth from eight to 255. One induction covers both shapes.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

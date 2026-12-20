@@ -1,5 +1,15 @@
 # Measuring Vox
 
+## V20 · Structural induction
+
+[Balanced albums and long spines](benchmarks/programs/INDUCTION.md)
+used the same two proofs. A fresh proof run took a median
+5.716 seconds on Mac and 5.351 seconds on Linux. Inspecting
+all 262,144 filled tiles in balanced albums gained 4.73×
+and 3.10× respectively at eight domains. Both shapes
+allocated the same number of bytes at each capacity.
+[Protocol and counters](benchmarks/programs/PROTOCOL.md).
+
 ## V19 · Immutable records
 
 [Updating immutable badges](benchmarks/programs/RECORDS.md)

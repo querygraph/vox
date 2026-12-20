@@ -15,7 +15,7 @@ export PATH="$PWD/aurox:$PATH"
 work=$(mktemp -d "${TMPDIR:-/tmp}/vox-album.XXXXXXXX")
 cp examples/album/album.ml "$work/"
 vox prove "$work/album.ml" --out "$work/automatic" --cases 3
-cp examples/album/{album.mli,album.antt,main.ml} "$work/"
+cp examples/album/album.mli examples/album/album.antt examples/album/main.ml "$work/"
 cd "$work"
 vox prove album.ml --out checked
 vox verify --module album.ml checked
@@ -40,3 +40,7 @@ native counterexample and compares objects from both builds
 of the completed album. The [native reference](tests/native.ml)
 enumerates every shape through six tiles with three possible
 contents per tile and two fallback values.
+
+[Compare balanced and deep albums](../../benchmarks/programs/INDUCTION.md)
+with identical photos in the same order. Each batch has
+1,024 albums of 256 tiles each.

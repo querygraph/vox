@@ -2,37 +2,61 @@
 
 ## Resume · 2026-12-20 · V20 · Structural induction
 
-main20a, sa20a and linux20a passed on the V20 sources.
-The Mac and Linux checked 163 AnTT application claims
-without axioms, the three Lean scheduler claims and the
-vault. The standalone command checked 101 library claims.
-Linux used /home/vox/vox-v9.J7L9rhmU. The installed album
-checked all 34,491 layouts and a 1,500-level spine there.
-Next run the installed suites, then time the two layouts.
-tests33c and radix21a passed. large33a (1121) is running.
+V20 finished at 6e26b6ff and the report here. Installed
+clients20c and linux20b passed all 13 sets. timeMac20a
+and timeLinux20a passed. Render the Guide and check law_fill
+in the PDF, EPUB and HTML editions. Promote p21 after the
+render.
 
-V19 finished at f509d7a0. Local render19b passed. The PDF
-has 136 pages and the 81 sources match the EPUB and both
-HTML layouts. The release and First Pair remain at 0.3.0.
+The p21 draft has --split for a data goal. draft21a passed
+the completed album and callback proofs. The first reader
+test command used an absent out-tests21a path. Retried with
+out-tests21d and all 9 passed in split21readerb.log.
+album21a (11330) rejected the incomplete template with V302
+and is finishing the installed checks.
 
 Logs and scratch projects live in _build/verified_oxcaml/dev-v8.
 Use only vox-ox9-0nxaq3pg, Rattle 3237c149. The p21 through
 p32 exercises and pilots passed before the shared numeral fix.
-Check the new V21 regression in examples/dispatch/check.py.
-course32a assembled 43 targets and linked one caller, with
-194 definitions, 154 with direct claims, 10 exact hand
-proofs and 24 independent laws.
+linked33a exposed two opaque binary blocks for the same
+number. linked33b and radix21a passed with the fix on p21
+through p33. Check the V21 installed regression in dispatch.
 
-The p33 prototype now requires an equality to multiplication
-alongside each sequence of checked additions. trial33b found
-the opaque definition of one, fixed with the left unit law.
-trial33c and full33c passed, corrupt33a rejected a wrong
-digit, installed33a checked 31 claims, all 65,536 offsets
-and 78 batch settings. tests33b found a missing products flag
-in the pure provider. linked33a failed because two opaque
-binary blocks differed. linked33b passed with the shared
-radix. Repeat the installed and reader tests after the fix.
-The public package and the First Pair Guide remain 0.3.0.
+In the p33 lab the translator must now prove the actual
+integer product. corrupt33b changed a digit and AnTT rejected
+the resulting double for triple. large33a was stopped after
+check_neither alone took over 80 MB. Binary reduction in
+machine_certificate and linear.in cut the whole unit from
+81,738,567 to 1,323,415 bytes. large33b passed both kernels
+and offline. limits33a exceeded Python's stack. Iterating
+over the scale now checks guards at both extreme 63-bit
+factors. limits33b passed including offline. tests33d passed
+188 tests, installed33b checked 31 claims plus cancellation
+of factors 257 and -257, all 65,536 offsets and 78 settings.
+linked33c and trial33d passed. Pilot the timings before promoting. No release beyond 0.3.0.
+
+course32a built and audited the first 43 workbook modules.
+The p34 lab adds vox check . --summary, an installer test
+and 44 targets. smoke34a tested assembly, the new caller at
+1, 2, 4 and 8 domains against the 43 old modules and hand
+proof positions. The combined Guide source validates.
+Test the entire installed workbook next.
+
+## Checkpoint · 2026-12-20 · V20 · The same induction at two depths
+
+All thirteen installed examples passed on both hosts at
+6e26b6ff, with three concurrent checks per system. clients20c
+also ran TypeSec 1.1.0. linux20b verified the archive against
+the evidence from linux20a. All live runs used the private
+Vox container and the existing tools at Rattle 3237c149.
+
+See benchmarks/programs/INDUCTION.md. timeMac20a and
+timeLinux20a ran separately. Six report tests passed and
+the 340 observations agreed with a separate calculation.
+Both layouts won all twelve comparisons with the direct
+loop at two, four and eight domains. The two eight-domain
+medians differed by 0.008 ms on Mac and 0.045 ms on Linux.
+496 internal links and Guide preparation passed.
 
 ## Checkpoint · 2026-12-20 · V20 · Structural induction
 
