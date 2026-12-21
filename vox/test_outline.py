@@ -6,6 +6,7 @@ import unittest
 
 from diagnostics import Issue
 from module_project import Project
+import doctor
 import module_cache
 import outline
 import ssh_runner
@@ -43,6 +44,18 @@ let () = print_endline message
         self.assertNotIn("only", key(None))
         self.assertNotEqual(key("limit"), key("helper"))
         self.assertNotEqual(key("limit"), key(None))
+
+    def test_compiler_and_dune_use_the_same_switch(self):
+        with tempfile.TemporaryDirectory() as temp:
+            prefix = Path(temp) / "5.4.0+ox"
+            (prefix / ".opam-switch").mkdir(parents=True)
+            compiler = prefix / "bin/ocamlopt.opt"
+            env = dict(OPAM_SWITCH_PREFIX="/old", OPAMSWITCH="5.5.1",
+                       OCAMLPATH="/old/lib:/other/aurox", OCAMLLIB="/old/lib/ocaml")
+            doctor.align_switch(env, compiler)
+            self.assertEqual(env, dict(OPAM_SWITCH_PREFIX=str(prefix), OCAMLPATH="/other/aurox"))
+            doctor.align_switch(env, compiler)
+            self.assertEqual(env["OCAMLPATH"], "/other/aurox")
 
     def test_remote_argument_boundaries(self):
         args = ["docker", "exec", "-i", "tools", "sh", "-c", "echo 'a b'\ncat", "vox", "a $b"]

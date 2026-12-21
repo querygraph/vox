@@ -2,9 +2,19 @@
 
 ## Resume · 2026-12-21 · VS Code
 
-Check the local packaged build on the ARM editor host.
-Logs in _build/vscode on that host. Keep the paired times
-on the other Mac clear of editor work. No release made.
+Confirm the packaged test with the ordinary editor environment.
+Capitola uses the local AnTT container. The selected OxCaml
+5.4.0+ox compiler must also select the Dune library prefix.
+No switch or default shell settings were modified.
+
+## Checkpoint · 2026-12-21 · Keep Dune with the compiler chosen for a check
+
+extension3 exposed an unavailable optional Python XML
+library. Use the platform plist reader for the test host.
+extension4 identified the inherited OCaml 5.5.1 switch
+prefix. Align only the Vox process on a prefix mismatch
+and preserve external packages. The previous shell proof
+used an environment without the inherited prefix.
 
 ## Checkpoint · 2026-12-21 · Surface tool failures in the editor
 

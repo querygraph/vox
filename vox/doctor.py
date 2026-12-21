@@ -10,6 +10,29 @@ from replay import antt_tools
 from capture import OUT
 
 
+def align_switch(env, compiler):
+    """Use the selected compiler's libraries even in a shell on another switch."""
+    previous = env.get("OPAM_SWITCH_PREFIX")
+    if not previous or not compiler:
+        return
+    prefix = Path(compiler).parent.parent
+    if prefix == Path(previous) or not (prefix / ".opam-switch").is_dir():
+        return
+    # Dune gives the inherited switch prefix precedence over PATH.
+    # Preserve external packages, including an installed Aurox.
+    env["OPAM_SWITCH_PREFIX"] = str(prefix)
+    env.pop("OPAMSWITCH", None)
+    for key in ("CAML_LD_LIBRARY_PATH", "OCAML_TOPLEVEL_PATH", "OCAMLTOP_INCLUDE_PATH",
+                "OCAMLPATH", "OCAMLFIND_CONF", "OCAMLLIB", "OCAML_STDLIB_DIR"):
+        if key in env:
+            paths = [p for p in env[key].split(os.pathsep)
+                     if p and not Path(p).is_relative_to(previous)]
+            if paths:
+                env[key] = os.pathsep.join(paths)
+            else:
+                del env[key]
+
+
 def environment():
     # Explicit environment overrides the machine-local record. Both
     # are outside version control. Never evaluate a shell configuration.
@@ -31,6 +54,7 @@ def environment():
     if not shutil.which("lean"):
         paths.append(str(Path.home() / ".elan/bin"))
     os.environ["PATH"] = os.pathsep.join([*paths, os.environ.get("PATH", "")])
+    align_switch(os.environ, shutil.which("ocamlopt.opt"))
 
 
 def tools(profile):

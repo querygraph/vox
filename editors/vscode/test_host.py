@@ -2,7 +2,6 @@
 from pathlib import Path
 import json
 import os
-import plistlib
 import shutil
 import subprocess
 import tempfile
@@ -20,8 +19,9 @@ def main():
     app = next((d for d in binary.parents if d.name == "Contents" and
                 d.parent.suffix == ".app" and (d / "Info.plist").is_file()), None)
     if app:
-        info = plistlib.loads((app / "Info.plist").read_bytes())
-        launch = [app / "MacOS" / info["CFBundleExecutable"]]
+        name = subprocess.check_output(["/usr/bin/plutil", "-extract", "CFBundleExecutable",
+                                        "raw", "-o", "-", app / "Info.plist"], text=True).strip()
+        launch = [app / "MacOS" / name]
     else:
         launch = [code, "--wait"]
     version = json.loads((HERE / "package.json").read_text())["version"]
