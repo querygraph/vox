@@ -13,6 +13,14 @@ reproduce a mistake. The [lookup exercise](GUIDE.md#did-i-read-the-right-item)
 uses just OxCaml. Choose new features by the bugs they catch
 and the effort they save the programmer.
 
+**[Vox 0.5.0 · Check the Callers](https://github.com/querygraph/vox/releases/tag/v0.5.0)**
+covers the 145 checks through V28. [Repair a safe but incorrect
+lookup](GUIDE.md#did-i-read-the-right-item), check [what the caller
+owes](GUIDE.md#when-is-a-call-allowed) and [choose the worker count
+at run time](GUIDE.md#can-the-caller-choose-a-schedule).
+[Read the Guide](https://firstpair.org/read/vox/) or
+[reproduce the release](GUIDE.md#reproduce-a-release).
+
 **[Vox 0.4.0 · A Module of Your Own](https://github.com/querygraph/vox/releases/tag/v0.4.0)**
 covers the 110 checks through V21. Start with
 [the two-line counter](GUIDE.md#getting-started-from-a-blank-directory)

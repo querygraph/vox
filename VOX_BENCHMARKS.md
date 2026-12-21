@@ -1,5 +1,11 @@
 # Measuring Vox
 
+## Replaying the 0.5.0 downloads
+
+[Reproduce both archives](GUIDE.md#reproduce-a-release).
+The [release notes](release/0.5.0.md) describe the new examples
+and the scope of the checked claims.
+
 ## Replaying the 0.4.0 downloads
 
 The [macOS](benchmarks/0.4.0/macos-replay.json) and

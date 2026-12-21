@@ -30,39 +30,64 @@ make that promise because each callback has its own place to put its
 answer. There is no race to decide who gets to announce the error.
 
 **Vox** checks parallel OxCaml programs with AnTT.
-The [published Guide](https://firstpair.org/read/vox/) uses
-[Vox 0.4.0](https://github.com/querygraph/vox/releases/tag/v0.4.0).
-This development edition includes newer features. Follow it
-with the checkout of `main` and its own `vox` command.
+This edition follows [Vox 0.5.0](https://github.com/querygraph/vox/releases/tag/v0.5.0).
+If you can write a unit test, try the
+[lookup exercise](GUIDE.md#did-i-read-the-right-item).
+Use ordinary OxCaml to explain which answer you want.
+
 **Aurox** is the name of our aurochs and of the ecosystem around Vox.
 Install the package `aurox`, open the module `Aurox` and run the command
 `vox`. The library works in an ordinary native executable.
 
 ### Choose your first project
 
-Start with [a counter in two lines](GUIDE.md#getting-started-from-a-blank-directory).
+**Only have the OxCaml tools?** Follow
+[the setup through the first command](GUIDE.md#run-before-installing),
+then [reproduce the wrong lookup](GUIDE.md#did-i-read-the-right-item)
+with `vox diagnose`. That part works without AnTT or a Linux
+host. Install the proof tools when you want to establish
+the repaired rule for every input.
+
+**Ready for a proof?** Start with [a counter in two lines](GUIDE.md#getting-started-from-a-blank-directory).
 Then choose the question closest to your program. Each chapter
 builds its own small project.
+
+#### Start with a function
 
 | Your question | Project |
 | --- | --- |
 | Is a safe lookup enough? | [A wrong product ID](GUIDE.md#did-i-read-the-right-item) |
 | Can I prove a rule for every state of my own type? | [A signal controller](GUIDE.md#a-module-of-your-own) |
-| Can another implementation satisfy the same proof? | [Two circuits](GUIDE.md#a-proof-that-survives-a-change-of-library) |
-| How do I finish a goal the checker leaves open? | [A cursor at a boundary](GUIDE.md#finish-an-open-goal) |
-| Do I get the same answer under every scheduler? | [A parallel worker](GUIDE.md#put-the-parallel-call-in-your-module) |
-| Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
-| Which proofs survive a library edit? | [A greenhouse controller](GUIDE.md#which-proofs-survive-an-edit) |
-| Is the property strong enough to keep every value? | [A list of readings](GUIDE.md#how-can-a-correct-proof-lose-all-the-readings) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
+| Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Who checks a precondition? | [A counter service](GUIDE.md#who-has-to-check-the-input) |
-| Can a worker call another team's library? | [A stock reservation](GUIDE.md#what-if-another-team-owns-the-library) |
+| Was every call allowed? | [Checking an inbox](GUIDE.md#when-is-a-call-allowed) |
+
+#### Keep the data intact
+
+| Your question | Project |
+| --- | --- |
+| Is the property strong enough to keep every value? | [A list of readings](GUIDE.md#how-can-a-correct-proof-lose-all-the-readings) |
 | Which fields changed? | [An immutable badge](GUIDE.md#two-flags-with-the-same-type) |
 | Can Vox do structural induction? | [A photo album](GUIDE.md#can-vox-do-induction-for-me) |
 | Can I combine two higher-order calls? | [One pass or two](GUIDE.md#can-one-pass-replace-two) |
 | What can I promise about the result? | [Splitting columns](GUIDE.md#what-belongs-in-the-result) |
-| Was every call allowed? | [Checking an inbox](GUIDE.md#when-is-a-call-allowed) |
+
+#### Build a library or a project
+
+| Your question | Project |
+| --- | --- |
+| Can another implementation satisfy the same proof? | [Two circuits](GUIDE.md#a-proof-that-survives-a-change-of-library) |
+| How do I finish a goal the checker leaves open? | [A cursor at a boundary](GUIDE.md#finish-an-open-goal) |
+| Which proofs survive a library edit? | [A greenhouse controller](GUIDE.md#which-proofs-survive-an-edit) |
+| Can a worker call another team's library? | [A stock reservation](GUIDE.md#what-if-another-team-owns-the-library) |
 | Can I mix integers and variants in one file? | [A job timer](GUIDE.md#can-these-functions-share-a-file) |
+
+#### Choose a parallel operation
+
+| Your question | Project |
+| --- | --- |
+| Do I get the same answer under every scheduler? | [A parallel worker](GUIDE.md#put-the-parallel-call-in-your-module) |
 | Can the next batch reuse its workers? | [A pool and two proofs](GUIDE.md#what-happens-in-the-next-batch) |
 | How can a worker call my recursive function? | [A batch of communication plans](GUIDE.md#can-one-proof-cover-a-whole-batch) |
 | Can I import a record and its proofs? | [A library for teams](GUIDE.md#how-does-a-worker-use-another-library) |
@@ -143,7 +168,7 @@ and can’t find the examples, check the parent directories
 for a `dune-project` file.
 
 ```sh
-git clone --branch main https://github.com/querygraph/vox.git
+git clone --branch v0.5.0 https://github.com/querygraph/vox.git
 cd vox
 export PATH="$PWD/aurox:$PATH"
 vox --version
@@ -154,6 +179,9 @@ The command is `vox`. The directory on your path is `aurox`, which
 also contains the OCaml library. The path above is absolute and
 lasts for this shell. From the checkout root, repeat the export in
 a new shell if you want to run the checkout’s version.
+Inside a Vox checkout, even an installed launcher uses
+the enclosing checkout’s driver. To compare two releases,
+try `vox --version` in a fresh directory outside both trees.
 
 Next, run the native byte counter.
 
@@ -475,8 +503,7 @@ bug we need to ask **which item did the caller get?** We can
 state that rule in the same language we used for the lookup.
 
 Use this checkout's `vox` with [AnTT configured](GUIDE.md#configure-antt-once).
-The contracts work in 0.4.0. The shorter diagnostics in this
-exercise are on `main`. Start in an empty directory.
+Start in an empty directory.
 
 **Still setting up AnTT?** Once you have the
 [OxCaml switch](GUIDE.md#set-up-the-switch) and `vox` on your
@@ -6385,22 +6412,21 @@ a sandbox.
 In a fresh directory, check out the release you want to reproduce.
 
 ```sh
-git clone --branch v0.4.0 https://github.com/querygraph/vox.git
+git clone --branch v0.5.0 https://github.com/querygraph/vox.git
 cd vox
 ```
 
-The release
-check needs both proving environments and at least two available
+The release check needs both proving environments and at least two available
 domains. From the repository root, run the following commands to
-compare your build with the [public downloads](https://github.com/querygraph/vox/releases/tag/v0.4.0).
+compare your build with the [public downloads](https://github.com/querygraph/vox/releases/tag/v0.5.0).
 
 ```sh
 (
   set -eu
-  downloads=$(mktemp -d "${TMPDIR:-/tmp}/vox-0.4.0.XXXXXXXX")
+  downloads=$(mktemp -d "${TMPDIR:-/tmp}/vox-0.5.0.XXXXXXXX")
   echo "$downloads"
-  url=https://github.com/querygraph/vox/releases/download/v0.4.0
-  for file in aurox-0.4.0.tar.gz vox-0.4.0-proofs.tar.gz \
+  url=https://github.com/querygraph/vox/releases/download/v0.5.0
+  for file in aurox-0.5.0.tar.gz vox-0.5.0-proofs.tar.gz \
               receipt.json SHA256SUMS
   do
     curl -fsSL --retry 3 "$url/$file" -o "$downloads/$file"

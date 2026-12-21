@@ -57,8 +57,14 @@ remove a real assumption from the previous one.
 | [V28 · Scheduling arguments](#v28--scheduling-arguments) | Can the caller choose the worker count and grain at run time? |
 | [V29 · Integer fields](#v29--integer-fields) | Does correcting a negative reading preserve its station? |
 
+[Vox 0.5.0](https://github.com/querygraph/vox/releases/tag/v0.5.0)
+covers 145 checks through V28. Follow a guarantee through
+[a call that discards the answer](GUIDE.md#when-is-a-call-allowed),
+[a worker in another module](GUIDE.md#how-does-a-worker-use-another-library)
+and [a caller that controls the schedule](GUIDE.md#can-the-caller-choose-a-schedule).
+
 [Vox 0.4.0](https://github.com/querygraph/vox/releases/tag/v0.4.0)
-covers all 110 checks through V21. Check
+covered all 110 checks through V21. Check
 [an ordinary OxCaml file](GUIDE.md#getting-started-from-a-blank-directory)
 or [a project](GUIDE.md#which-proofs-survive-an-edit).
 All 40 checks through V7 passed with [Vox 0.3.0](https://github.com/querygraph/vox/releases/tag/v0.3.0)
@@ -184,10 +190,10 @@ before comparing the proofs or timings.
 | Programmer's question | First exercise | Change that the proof must catch |
 | --- | --- | --- |
 | Did I get the right element? | [An indexed read](examples/contracts/counts.mli) inspired by [a vector accessor](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/tests/programs/vec/vec/src/lib.rt) | Read position zero for every valid index. |
-| Does each caller respect the contract? | Give a library function a restricted domain. Call it from a different module. | Ignore the result of an invalid call. |
+| Does each caller respect the contract? | [Restrict a stock operation](examples/dispatch/shelf.mli) and [check its callers](examples/dispatch/check.py). | Ignore the result of an invalid call. |
 | Can I replace a loop with a parallel map? | [Number image rows](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/examples/chunks/src/lib.rt) for every positive width, including a short last row. | Use the next row number for its predecessor's last pixel. |
 | Can I safely update a buffer in place? | Split a destination into disjoint slices. Show that every required cell is written and its neighbors stay unchanged. | Let two workers write the boundary cell or leave a gap. |
-| Will the parallel import show the same error? | Return the earliest bad record in input order. Reuse the pool after failure. | Report the first worker to finish and lose an earlier failure. |
+| Will the parallel import show the same error? | [Exchange the errors at two failing positions](examples/pools/tests/native.ml). Reuse the pool after failure. | Report the first worker to finish and lose an earlier failure. |
 
 The first read uses an immutable array of integers. Rattle's
 accessor also concerns a borrowed reference and raw storage.
@@ -720,7 +726,7 @@ The Dune package `aurox` installs the `Aurox` library and `vox` command.
 `vox explain histogram_ok` and replay the current project with
 `vox check -j 8`. The full project has a `dune build @vox` alias.
 The [standalone package](aurox/README.md) has `dune build @aurox`.
-Vox 0.4.0 checks 163 AnTT claims and three Lean scheduler facts.
+Vox 0.5.0 checks 163 AnTT claims and three Lean scheduler facts.
 The standalone package checks 101 of the AnTT claims without Lean.
 Vox 0.3.0 checked 111 AnTT claims at the root and 68 in the package.
 V6 checked
