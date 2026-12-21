@@ -1,0 +1,80 @@
+use vox.Code.Machine
+use vox.Code.Checked
+from std.Int use ℤ, pos, suc_ℤ, +ℤ_idl
+from std.Nat use ℕ, zero, suc
+from std.Bool use Bool, true, cond
+from std.Path use ◌≡◌, sym, ◌∙◌, subst
+
+-- Bounds and order come from the captured buffer. The seed runs even
+-- at length zero. The successor case first executes the entire prefix.
+abbrev pub Plan : Type 1
+Plan = ℤ × Checked.Program ℤ × (ℤ → ℤ → Checked.Program ℤ)
+
+pub prefix : Plan → ℕ → Checked.Program ℤ
+prefix plan zero = plan.1
+prefix plan (suc k) = Checked.bind (prefix plan k) (plan.2 (pos k))
+
+abbrev pub unrestricted : ℤ → ℤ → Checked.Program Bool
+unrestricted _ _ = Checked.value true
+
+abbrev When : Checked.Program Bool → Type 0 → Type 0
+When test P = test.0 (λ b. cond b P (Unit {0}))
+
+-- Use the value of exactly the same test in the hypothesis and
+-- the conditional obligation for this iteration.
+apply : (test : Checked.Program Bool) (P : Type 0) →
+  test.0 (λ b. b ≡ true) → When test P → P
+apply test P h rule =
+  let run = test.1 (λ b. b ≡ true) h in
+  let branch = λ (b : Bool). cond b P (Unit {0}) in
+  subst branch ((run.1 (λ b. b ≡ true)).0 h) ((run.1 branch).0 rule)
+
+mod _ (lo hi : ℤ) (plan : Plan) (test : ℤ → ℤ → Checked.Program Bool) where
+  abbrev Holds : ℤ → ℤ → Type 0
+  Holds i x = Machine.Fits lo hi x × (test i x).0 (λ b. b ≡ true)
+
+  abbrev Start : Type 0
+  Start = plan.1.0 (Holds (pos zero))
+
+  abbrev Step : Type 0
+  Step = (i : ℤ) → Machine.Index plan.0 i → (x : ℤ) →
+    Machine.Fits lo hi x → When (test i x) ((plan.2 i x).0 (Holds (suc_ℤ i)))
+
+  abbrev Prefixes : Type 0
+  Prefixes = (k : ℕ) → Machine.Le (pos k) plan.0 → (prefix plan k).0 (Holds (pos k))
+
+  induction : Start → Step → Prefixes
+  unfolding prefix
+  induction start step zero _ = start
+  induction start step (suc k) bound =
+    let live : Machine.Index plan.0 (pos k) = ((k, +ℤ_idl (pos k)), bound) in
+    let ok = induction start step k (Machine.before (Machine.step (pos k)) bound) in
+    let prior = prefix plan k in
+    let a = prior.1 (Holds (pos k)) ok in
+    let h = (a.1 (Holds (pos k))).0 ok in
+    let next = λ (x : ℤ). (plan.2 (pos k) x).0 (Holds (pos (suc k))) in
+    (a.1 next).1 (apply (test (pos k) a.0) (next a.0) h.1 (step (pos k) live a.0 h.0))
+
+  mod _ (P : ℤ → Type 0) where
+    abbrev Finish : Type 0
+    Finish = (x : ℤ) → Machine.Fits lo hi x → When (test plan.0 x) (P x)
+
+    -- Witness the exact length and a successful evaluation of the
+    -- whole fold, as well as the invariant at every earlier prefix.
+    abbrev pub Verified : Type 0
+    Verified = Prefixes × ((n : ℕ) × (pos n ≡ plan.0) × (prefix plan n).0 P)
+
+    abbrev pub Checks : Type 0
+    Checks = Start × Step × Finish
+
+    pub verify : Machine.Le (pos zero) plan.0 → Checks → Verified
+    verify length parts =
+      let all = induction parts.0 parts.1 in
+      let finish = parts.2 in
+      let n = length.0 in
+      let eq = sym (+ℤ_idl (pos n)) ∙ length.1 in
+      let ok = all n (Machine.via eq) in
+      let run = (prefix plan n).1 (Holds (pos n)) ok in
+      let h = subst (λ j. Holds j run.0) eq ((run.1 (Holds (pos n))).0 ok) in
+      let result = apply (test plan.0 run.0) (P run.0) h.1 (finish run.0 h.0) in
+      (all, (n, eq, (run.1 P).1 result))

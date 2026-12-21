@@ -228,13 +228,21 @@ LIMIT = Program(Path("examples/limiter"), ("limiter",),
                 "limiting.ml", [262144, 0], ("0",), RUNTIME, "vox-parallel-1")
 CLIPPED = replace(LIMIT, expected=[262144, 1], arguments_at_run=("1",))
 
+DEPOSITS = Program(Path("examples/ledger"), ("ledger",),
+                   ["Code.safe_counted", "Code.safe_within", "Code.contract_count",
+                    "Code.safe_credit", "Code.safe_valid", "Code.safe_retained", "Code.safe_covered",
+                    "Code.contract_total"], "statements.ml", [1024, 0], ("0",),
+                   proof_format="vox-machine-1")
+BALANCES = replace(DEPOSITS, expected=[1024, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
           "timers": TIMERS, "batches": BATCHES, "partners": PARTNERS, "freeze": FREEZE, "fine": FINE,
           "clamp": CLAMP, "bands": BANDS, "quotas": QUOTAS, "bins": BINS, "pixels": PIXELS,
           "marked": MARKED, "scan": SCAN, "ticks": TICKS, "press": PRESS, "lines": LINES, "light": LIGHT,
-          "prior": PRIOR, "defaults": DEFAULTS, "recent": RECENT, "limit": LIMIT}
+          "prior": PRIOR, "defaults": DEFAULTS, "recent": RECENT, "limit": LIMIT,
+          "deposits": DEPOSITS}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -251,4 +259,5 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "scan": SCAN, "collect": COLLECT, "ticks": TICKS, "fetch": FETCH,
              "press": PRESS, "again": AGAIN, "lines": LINES, "paint": PAINT, "light": LIGHT, "dark": DARK,
              "prior": PRIOR, "ahead": AHEAD, "defaults": DEFAULTS, "branches": BRANCHES,
-             "recent": RECENT, "positions": POSITIONS, "limit": LIMIT, "clipped": CLIPPED}
+             "recent": RECENT, "positions": POSITIONS, "limit": LIMIT, "clipped": CLIPPED,
+             "deposits": DEPOSITS, "balances": BALANCES}

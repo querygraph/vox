@@ -153,13 +153,18 @@ def conditions(result, prefix="", *, stream=None):
 
 def array_claims(result, *, detail):
     seen = set()
-    for key in ("traversals", "parallel"):
+    for key in ("traversals", "folds", "parallel"):
         group = result.get(key)
         if not group:
             continue
         if detail:
             for fn, call in group["calls"].items():
                 promises = result.get("contracts", {}).get(fn, {})
+                if key == "folds":
+                    invariant = promises.get("invariant", {}).get("name", "integer bounds")
+                    final = promises.get("ensures", {}).get("name", "integer bounds")
+                    print(f"{fn} uses {call['operation']}. Proved {invariant} at every prefix and {final} on return.")
+                    continue
                 each = promises.get("ensures_each")
                 same = promises.get("same_as")
                 guarantee = (f"same length and values as {same['name']}" if same else

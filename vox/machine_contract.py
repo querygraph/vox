@@ -9,6 +9,10 @@ def interface(file, d, path, spec):
     for key in KEYS:
         request = d.get(key)
         marker = spec.get(key)
+        # An induction invariant can stay private. It never narrows the
+        # domain and is proved for every prefix, including the seed.
+        if key == "invariant" and not marker:
+            continue
         if request and (not marker or marker["name"] != request["name"]):
             raise Issue(file, request["span"], "V301", "contract",
                         f"declare the same [@@vox.{key} {request['name']}] in {path}")
@@ -71,6 +75,8 @@ def resolve(file, d, earlier):
             raise Issue(path, marker["span"], "V301", "contract",
                         f"{d['name']} {key} {name}. {why}")
 
+        if key == "invariant" and d.get("body", {}).get("op") != "fold":
+            fail("Use [@@vox.invariant p] on a function returning Iarray.fold_left.")
         if key == "ensures_each":
             if not array(d["output"]) or d.get("body", {}).get("op") not in ("init", "tabulate"):
                 fail("Use [@@vox.ensures_each] on a Parallel.init worker or an Iarray traversal.")
@@ -82,7 +88,8 @@ def resolve(file, d, earlier):
             fail("Define the reference earlier in the implementation." if key == "same_as" else
                  "Define the predicate earlier in the implementation.")
         pred = earlier[name]
-        if d.get("public", True) and not pred.get("public", True):
+        internal = key == "invariant" and path == file
+        if d.get("public", True) and not pred.get("public", True) and not internal:
             fail("Export the reference in the signature." if key == "same_as" else
                  "Export the predicate in the signature.")
         resolved[key] = dict(name=name, file=path, span=marker["span"], uid=pred["uid"],
@@ -97,6 +104,9 @@ def resolve(file, d, earlier):
         if key == "ensures":
             expected = [*expected, d["output"]]
             suffix = " followed by the result"
+        elif key == "invariant":
+            expected = [*expected, INT, INT]
+            suffix = " followed by the visited count and accumulator"
         elif key == "ensures_each":
             expected = [*expected, INT, d["output"][2]]
             suffix = " followed by the position and one result"

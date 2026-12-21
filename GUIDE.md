@@ -66,6 +66,7 @@ builds its own small project.
 | Can a default fail with a present value? | [A configuration file](GUIDE.md#can-a-default-fail-when-the-value-is-present) |
 | Can I check a loop before parallelizing it? | [A window on the last few readings](GUIDE.md#can-i-check-the-loop-i-already-have) |
 | Did I preserve every answer when adding workers? | [An audio limiter](GUIDE.md#can-i-use-my-old-loop-as-the-specification) |
+| Is the sum safe at every step? | [A running total](GUIDE.md#how-do-i-prove-a-running-total) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -8959,6 +8960,201 @@ it possible to choose after measuring. Neither worker
 runs the reference when called. Remember to check
 the reference against the behavior you want as well.
 Two functions can agree on a mistake.
+
+## How do I prove a running total?
+
+You have an array of entries. You accept nonnegative
+entries, including zero. You want to count how many you
+accepted and add the credits to a starting balance.
+
+A common mistake is to assume that a sum fits because
+every entry fits. Try this in `sum.ml` in a new directory.
+
+```ocaml
+let sum xs = Iarray.fold_left ( + ) 0 xs
+```
+
+```sh
+vox check sum.ml
+vox diagnose --module sum.ml --run
+```
+
+The first command fails. Use the second on code you trust
+to compile and run the example. Look at `[: -1; min_int :]`.
+The starting value is zero. Adding −1 works. Adding
+`min_int` on the next visit wraps to `max_int`. The answer
+looks like a perfectly ordinary integer.
+
+### What do I know after each visit?
+
+Start with a simpler task. Save this in `ledger.ml`.
+
+```ocaml
+let count xs =
+  Iarray.fold_left (fun n x -> if x >= 0 then n + 1 else n) 0 xs
+```
+
+Run `vox check ledger.ml`. Why is it hard to prove the
+addition safe? Suppose the old count were `max_int`. One
+more would be too many. A count that large could never
+occur here. We need a way to tell Vox why.
+
+| Entries already visited | Last entry | Count |
+| ---: | ---: | ---: |
+| 0 | — | 0 |
+| 1 | −7 | 0 |
+| 2 | 0 | 1 |
+| 3 | 20 | 2 |
+| 4 | −2 | 2 |
+| 5 | 31 | 3 |
+
+In every row the count is between zero and the number of
+entries already visited. A rule like this is called an
+*invariant*. If there is another entry to read, the number
+visited is less than the length. The length fits in an
+integer, so the count has room for one more.
+
+### Write the rule in OxCaml
+
+Replace `ledger.ml` with the following. The first three
+functions handle the count. The rest handle the balance.
+
+```ocaml
+let counted (_ : int iarray) (seen : int) total = 0 <= total && total <= seen
+
+let within (xs : int iarray) n = 0 <= n && n <= Iarray.length xs
+
+let count xs =
+  Iarray.fold_left (fun n x -> if x >= 0 then n + 1 else n) 0 xs
+[@@vox.invariant counted]
+[@@vox.ensures within]
+
+let credit (n : int) x =
+  if x <= 0 then n
+  else if max_int - x < n then max_int
+  else n + x
+
+let valid (start : int) (_ : int iarray) = start >= 0
+let retained (start : int) (_ : int iarray) (_ : int) balance =
+  0 <= balance && start <= balance
+let covered (start : int) (_ : int iarray) balance =
+  0 <= balance && start <= balance
+
+let total start xs = Iarray.fold_left credit start xs
+[@@vox.requires valid]
+[@@vox.invariant retained]
+[@@vox.ensures covered]
+```
+
+`counted` takes the data arguments to `count`, followed by
+the number of visits and the current accumulator. The
+array can be ignored here. `within` uses the array to
+check the result at the very end.
+
+`credit` ignores a debit. For a positive credit `x`,
+`max_int - x` is the largest balance that has room for
+the credit. A larger balance goes straight to the limit.
+We avoid computing the overflowing sum in the first place.
+
+The caller of `total` supplies a nonnegative opening balance.
+Both `retained` and `covered` require the balance to stay
+nonnegative and at least as high as it started. Only the
+invariant has a parameter for the number of visits.
+
+```sh
+vox check ledger.ml
+vox model ledger.ml --goal count
+```
+
+Vox writes all eight proofs in AnTT. Look for
+`Fold.Verified` in the goal. There are three things to
+check for `count`.
+
+1. On an empty prefix both numbers are zero.
+2. Before the next item the count is at most the number
+   visited. The count either stays put or goes up by one.
+   The number visited goes up by one in either case.
+3. Once all items are visited, the number visited equals
+   the array length. The invariant gives us `within`.
+
+Vox supplies the induction that connects the steps.
+It covers every length admitted by the target, including
+zero. We rely on the standard library to run the fold from
+left to right and on the caller to keep the array stable.
+If you want to supply a proof by hand, the template for
+`count` has a place for each of the three steps.
+
+### Is it a bug or a weak invariant?
+
+Change `n + 1` to `n + 2`. Run the two commands below.
+
+```sh
+vox check ledger.ml
+vox diagnose --module ledger.ml --run
+```
+
+With just one entry, zero, the new count is two. The
+invariant fails on the very first visit. Vox can call
+`counted` with that state and run `count` on the input.
+
+Restore the increment. Now remove `&& total <= seen`
+from `counted` and check again. This time the rule is
+true but leaves out why the count can safely increase.
+Vox reports a proof obligation. It couldn't produce a
+counterexample starting from the real seed. The search
+tries short inputs of up to two elements. That limit
+applies only to finding an example. Restore the rule.
+
+### Run the checked functions
+
+Put just the promises the caller needs in `ledger.mli`.
+The invariants and the helper `credit` stay private.
+Vox still proves them inside the implementation.
+
+```ocaml
+val within : int iarray -> int -> bool
+val count : int iarray -> int
+  [@@vox.ensures within]
+
+val valid : int -> int iarray -> bool
+val covered : int -> int iarray -> int -> bool
+val total : int -> int iarray -> int
+  [@@vox.requires valid]
+  [@@vox.ensures covered]
+```
+
+Save the caller as `main.ml`.
+
+```ocaml
+let () =
+  let entries = [: -7; 0; 20; -2; 31 :] in
+  let opening = 8 in
+  if Ledger.valid opening entries then
+    Printf.printf "%d accepted, balance %d\n"
+      (Ledger.count entries) (Ledger.total opening entries);
+  let deposit = [: 2 :] in
+  let high = max_int - 1 in
+  if Ledger.valid high deposit then
+    Printf.printf "stops at max_int = %b\n" (Ledger.total high deposit = max_int)
+```
+
+```sh
+dir=$(vox build ledger.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/ledger.cmx" main.ml -o report &&
+./report
+```
+
+```text
+3 accepted, balance 59
+stops at max_int = true
+```
+
+Only the standard library and these objects are needed.
+The two contracts tell us about bounds, overflow and the
+stated properties. A broken count that always returns zero
+would still satisfy `within`. [The installed exercise](examples/ledger/)
+also compares actual counts with a list filter and checks
+balances using wider arithmetic.
 
 ## Ten squares
 

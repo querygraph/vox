@@ -246,6 +246,17 @@ Vox proves that computing the test is safe and that every
 reached test succeeds. A terminal `assert false` must be
 unreachable. See [brightness levels](../examples/levels/).
 
+[Accumulate an integer](../examples/ledger/) with
+`Iarray.fold_left step initial xs` at the return of a
+function. To check a loop invariant, give the function
+`[@@vox.invariant counted]`. Define `counted` earlier as a
+Boolean function of the original arguments, the number of
+visits so far and the current accumulator. It can be private.
+Use `[@@vox.ensures within]` to state a result property
+for the caller. The proof covers every prefix. A failure
+to prove a step triggers a separate search on inputs up
+to length two, starting with the actual seed.
+
 [Start with a direct loop](../examples/window/). Return
 `Iarray.map f xs`, `Iarray.mapi f xs` or
 `Iarray.init (Iarray.length xs) f` where `xs` is an immutable

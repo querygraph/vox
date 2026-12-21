@@ -69,6 +69,7 @@ def check(out, jobs, timeout=None, profile="vox"):
         ("Machine operations", "vox/test_machine.py", "-v"),
         ("Option values", "vox/test_options.py", "-v"),
         ("Direct arrays", "vox/test_traversal.py", "-v"),
+        ("Immutable folds", "vox/test_fold.py", "-v"),
         ("Named contracts", "vox/test_conditions.py", "-v"),
         ("Data postconditions", "vox/test_postconditions.py", "-v"),
         ("Mixed units", "vox/test_parts.py", "-v"),

@@ -67,6 +67,7 @@ class Goal:
             self.inputs.append(self.value(ty, x))
         self.order = Order(*self.facts, linear=self.linear if copies is not None else None)
         self.task = array(d["output"])
+        self.fold = d.get("body", {}).get("op") == "fold"
         self.output = d["output"][2] if self.task else d["output"]
         self.reference = None
         self.range_only = (self.output == INT and not d["check"] and
@@ -102,10 +103,23 @@ class Goal:
             post = f"(Contract.returns {post} {test})"
             returned = f'"vox.Code.Contract.returns" {core(self.output)} {actual} {expected}'
             actual = f"({returned})"
-        if self.task:
+        if self.task or self.fold:
             source = d["body"]["length"]["args"][0]["slot"]
             self.buffer = next(x for p, x in zip(d["params"], self.inputs)
                                if p.get("slot") == source)
+        if self.fold:
+            if "invariant" in d:
+                check = machine_parallel.run(d["invariant"]["name"])
+                params = parameters(d["invariant"])
+                inv = " ".join([specialize(check, params), LO, HI, *self.arguments])
+                test = " ".join([f'"vox.Code.{check}"', *params, LO, HI, *self.arguments])
+                inv, test = f"({inv})", f"({test})"
+            else:
+                inv, test = "Fold.unrestricted", '"vox.Code.Fold.unrestricted"'
+            self.plan = f"{LO} {HI} ({call}) {inv} {post}"
+            self.result = f"Fold.Verified {self.plan}"
+            self.expected = f'"vox.Code.Fold.Verified" {LO} {HI} ({compiled}) {test} {actual}'
+        elif self.task:
             ty = core(self.output)
             mapping = d.get("mapping") if not d["check"] else None
             self.direct = d["body"]["op"] == "tabulate"
@@ -147,7 +161,7 @@ class Goal:
         if "requires" in d:
             self.guard, expected = condition("requires")
             self.expected = f'"vox.Code.Contract.given" {expected} ({self.expected})'
-            if self.task:
+            if self.task or self.fold:
                 clause = d["requires"]
                 test = specialize(machine_parallel.run(clause["name"]), parameters(clause))
                 self.test = " ".join([test, LO, HI, *self.arguments])
@@ -156,6 +170,8 @@ class Goal:
         return f"Contract.given {self.guard} ({proposition})" if self.guard else proposition
 
     def callback(self):
+        if self.fold:
+            return "Fold.Checks " + self.plan
         if self.direct:
             return "Direct.Safe " + self.plan
         return ("Parallel.Worker " if self.dynamic else "Parallel.Safe ") + self.plan
@@ -268,7 +284,9 @@ class Goal:
     def certify(self):
         count = self.order.prove(ORIGIN, self.buffer.length)
         if not count:
-            raise ValueError("missing length bound for the parallel input")
+            raise ValueError("missing length bound for the input")
+        if self.fold:
+            return f"Fold.verify {self.plan} {count}"
         if self.direct:
             return f"Direct.verify {self.plan} {count}"
         if self.dynamic:
@@ -300,13 +318,14 @@ class Goal:
         signature = f"abbrev pub {goal} : Type {level}\n{goal} =\n  {self.statement(explicit=True)}"
         lhs = " ".join([declaration, *self.parameters, *self.binders])
         rhs = " ?"
-        if self.task:
+        if self.task or self.fold:
             # Apply the same array theorem as in automatic proofs.
-            # Only the operation at one position is left open.
+            # Leave the local obligations to the author.
             finish = "finish_" + name
             apply = " ".join([finish, *self.parameters, *self.binders])
             proof = self.certify()
-            worker = "(λ i live. ?)"
+            worker = ("(?, (λ i live x bounds. ?), (λ x bounds. ?))" if self.fold
+                      else "(λ i live. ?)")
             if self.guard:
                 proof = f"Checked.under ({self.test}) ({self.callback()}) ({self.result}) ({proof})"
                 worker = "?"

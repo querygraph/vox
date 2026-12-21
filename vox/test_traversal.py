@@ -16,7 +16,7 @@ let copy (a : int iarray) =
 """
 
 
-class Traversals(Capture):
+class ArrayProgram(Capture):
     def program(self, source):
         report = dict(intBits=31, arrayLimit=4000, declarations=self.inspect(source))
         return machine.Module(self.file.name, report, module_api.declarations(self.file.name, report))
@@ -28,9 +28,12 @@ class Traversals(Capture):
         with self.assertRaises(Issue) as failure:
             self.prove(source)
         issue = failure.exception
-        self.assertEqual((issue.code, issue.detail["fault"]["kind"]), ("V110", kind))
+        self.assertEqual(issue.code, "V110", issue.message)
+        self.assertEqual(issue.detail["fault"]["kind"], kind)
         return issue.detail
 
+
+class Traversals(ArrayProgram):
     def test_three_operations(self):
         source = COPY + """
 let init (a : int iarray) = Iarray.init (Iarray.length a) (fun i -> Iarray.get a i)

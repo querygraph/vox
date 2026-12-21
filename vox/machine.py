@@ -136,6 +136,14 @@ def function(d, body, checked, *, expose=False):
         return (f"abbrev {visibility}{label} : {args} → {ty}\n"
                 f"{head} {params} =\n  {value}")
 
+    if body.op == "fold":
+        source, seed, step = body.args
+        i = slot(body.source["index"])
+        x = slot(body.source["accumulator"])
+        length = lower.indexed("x", source.atom) + ".0"
+        plan = lower.product([length, expression(seed, "Checked"),
+                              f"(λ {i} {x}. {expression(step, 'Checked')})"])
+        return define(name, "Fold.Plan", plan)
     if body.op == "init":
         if body.source["op"] == "tabulate":
             plan = "Direct.Plan "
@@ -168,7 +176,7 @@ class Module:
         # Use the same name rules as a pure algebraic module. Reserve
         # every generated declaration before reading the first body.
         seen = {claim(d).split(".")[1] for d in declarations if d["kind"] == "function"}
-        seen.update("finish_" + d["name"] for d in declarations if d.get("body", {}).get("op") in ("init", "tabulate"))
+        seen.update("finish_" + d["name"] for d in declarations if d.get("body", {}).get("op") in ("init", "tabulate", "fold"))
         for d in declarations:
             lower.declare(d, seen, reader.error)
             d = direct(d)
@@ -215,7 +223,9 @@ class Module:
         if ((provider and "Code/Quotient.antt" in provider.support)
                 or any(e.op == "divide" for _, body in self.functions.values() for e in visit(body))):
             self.support["Code/Quotient.antt"] = LIBRARY.with_name("quotient.in").read_bytes()
-        self.checked = bool(self.parallel) or for_workers or "traversals" in self.extra
+        self.checked = bool(self.parallel) or for_workers or "traversals" in self.extra or "folds" in self.extra
+        if "folds" in self.extra:
+            self.support["Code/Fold.antt"] = LIBRARY.with_name("fold.in").read_bytes()
         if "traversals" in self.extra:
             self.support["Code/Direct.antt"] = LIBRARY.with_name("direct.in").read_bytes()
         if any("same_as" in d for d, _ in self.functions.values()):
@@ -257,6 +267,8 @@ class Module:
             header += "\npub mod Linear\npub mod Digits"
             if self.products:
                 header += "\npub mod Product"
+        if "Code/Fold.antt" in self.support:
+            header += "\npub mod Fold"
         if "Code/Direct.antt" in self.support:
             header += "\npub mod Direct"
         if "Code/Reference.antt" in self.support:

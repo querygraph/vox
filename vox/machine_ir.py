@@ -96,7 +96,10 @@ class Reader:
         if d["check"] and result != BOOL:
             raise Issue(d.get("check_file", self.file), d["check"], "V201", "unsupported",
                         "[@@vox.check] requires a Boolean property")
-        body = self.init(d["body"], scope, mapping) if task else self.read(d["body"], scope)
+        if task or d["body"]["op"] == "fold":
+            body = self.traversal(d["body"], scope, mapping)
+        else:
+            body = self.read(d["body"], scope)
         # Compute this per function. Unrelated later definitions
         # must leave the goal of a handwritten proof unchanged.
         for node in visit(body):
@@ -113,7 +116,7 @@ class Reader:
             return e.atom in self.provider.linear
         return e.atom in self.linear
 
-    def init(self, e, scope, mapping):
+    def traversal(self, e, scope, mapping):
         size = self.read(e["length"], scope)
         if size.op != "size" or size.args[0].op != "var":
             self.error(e["length"], "expected the length of an immutable array parameter")
@@ -125,6 +128,15 @@ class Reader:
         self.bind(e["index"], inner)
         if e["index"]["type"] != INT:
             self.error(e["index"], "expected an integer callback position")
+        if e["op"] == "fold":
+            self.bind(e["accumulator"], inner)
+            if e["index"]["op"] != "bind" or e["accumulator"]["op"] != "bind":
+                self.error(e, "expected a position and accumulator binding")
+            if (e["type"] != INT or e["accumulator"]["type"] != INT or
+                    e["seed"]["type"] != INT or e["body"]["type"] != INT):
+                self.error(e, "expected an integer accumulator throughout the fold")
+            return Expr("fold", e, (size.args[0], self.read(e["seed"], scope),
+                                    self.read(e["body"], inner)))
         if e["op"] == "tabulate":
             return Expr("init", e, (size.args[0], self.read(e["body"], inner)))
         if mapping:
@@ -274,6 +286,8 @@ class Reader:
             return self.local(e, scope, self.read)
         if op == "match":
             return self.match(e, scope, self.read)
+        if op == "fold":
+            self.error(e, "return Iarray.fold_left directly, without nesting")
         if op == "tabulate":
             self.error(e, "return the immutable array directly, without nesting")
         if op == "init":
@@ -321,7 +335,9 @@ class Reader:
                     self.error(e, "the imported operation is private")
             if name not in scope:
                 self.error(e, "expected an earlier function")
-            fn, _ = scope[name]
+            fn, body = scope[name]
+            if body.op == "fold":
+                self.error(e, "use a fold as an entry point, not a scalar helper")
             types = instance(fn, [a["type"] for a in e["args"]], e["type"])
             if types is None or array(fn["output"]):
                 self.error(e, "expected a full call with consistent scalar types")

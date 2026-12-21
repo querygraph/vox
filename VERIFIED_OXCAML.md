@@ -3060,20 +3060,20 @@ nonnegative readings is always between zero and the number
 of inputs visited. A sum of those readings can overflow on
 the second item.
 
-- [ ] **Read the actual fold.** Preserve the function, initial
+- [x] **Read the actual fold.** Preserve the function, initial
   value and input in the typed program. Use the standard
   library's order and model every intermediate calculation.
   Keep worker and proof objects out of a direct executable.
-- [ ] **Prove a step.** Let the programmer describe a loop
+- [x] **Prove a step.** Let the programmer describe a loop
   invariant with a Boolean function in OxCaml. Prove it
   initially and after each step at every valid position.
   Keep the accumulator and the number of visited readings
   distinct. Generate induction over the real input length.
-- [ ] **Check the return value.** Use the final invariant to
+- [x] **Check the return value.** Use the final invariant to
   establish a postcondition on the returned accumulator.
   Include the empty case. Check both kernels and show the
   exact assumptions of the standard operation.
-- [ ] **Explain a failed step.** Distinguish a weak invariant
+- [x] **Explain a failed step.** Distinguish a weak invariant
   from a real failing input. Reproduce an overflow in an
   ordinary native fold. Reject an invalid initial condition
   and a step that does not preserve the stated invariant.

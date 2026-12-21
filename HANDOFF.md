@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V46 · A direct reference
+## Resume · 2026-12-21 · V47 · A running total
 
-All 235 checks through V46 passed. Render the Guide from
-the pushed revision. Check V47 · A running total next.
+The first four V47 checks passed. Inputs 7c715634 on
+Mac and standalone. Evidence f96ecbf1 (main47a),
+001e8328 (sa47a), 46ecb3b8 (linux47a). Next check the
+installed examples and measure the two ledger folds.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -26,7 +28,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p47 on the current tree. p45 checks standard array traversals.
+Check p48 on the current tree. p45 checks standard array traversals.
 See reader-trial45a for the split lesson. p46 proves
 agreement with a direct traversal. reader-trial46a passed
 the chapter including a short handwritten proof. See
@@ -120,7 +122,47 @@ marker. trace57b and decide57b passed after the rename.
 decide-trial57a checked both wrong Booleans, the reached
 division by zero and assertion, and an unreachable bad
 callback. unit-decisions57a passed all 25 searches.
+frames-pack57a checked 43,131 answers. reader-trial57a,
+objects57a and guide-makers57a passed, including 2,038
+links. unit-decisions57b passed 152 tests. p58 builds
+on the combined preview. guard-kernel58a needed an
+explicit type for a predicate. b passed. guard-simple58a
+and guard58a proved an increment and a replacement
+under a universal precondition.
+guard-trial58a reproduced a wrap at max_int, an
+overflow in a protected batch, a missing reading and
+a different output. A guard on another array and an
+existential guard failed. guard-demo58a, guard-manual58a
+and objects58a passed. unit-universal58b passed 160.
 Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · V47 · Prove a fold by induction
+
+Preserve the typed Iarray.fold_left and lower its real
+seed, length and step to a recurrence on checked programs.
+Use predicate transformers to establish the invariant on
+each prefix. Prove the result on the execution at the
+actual length. Allow a private invariant in a public
+function. Keep the caller's obligations in the interface.
+
+The diagnostic repeats the fold from its actual seed on
+short inputs. An early version missed the overflow on
+[-1, min_int] because two hypothetical facts had empty
+names. trial-fail47b confirmed it at the second visit and
+kept a weak invariant separate. unit-fold47f passed 83
+tests after explicit fixture types and isolating a failing
+call inside the loop. Stage the search by prefix to
+avoid recursing through several nested proof branches. group47c checked the last-value rule.
+manual47b filled all three parts of an identity proof.
+
+ledger-pack47b and reader-trial47a passed the installed
+examples, including 4,682 counts and 23,410 balances.
+objects47a inherited a two-domain cap. b exercised all
+capacities and both workloads.
+
+main47a and linux47a passed 163 application and three Lean
+scheduler claims, sa47a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 7c715634.
 
 ## Checkpoint · 2026-12-21 · V46 · Choose the schedule for each calculation
 

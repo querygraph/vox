@@ -39,9 +39,10 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V47, A running total](VERIFIED_OXCAML.md#v47--a-running-total) · in progress.**
-[Accumulate a result](VERIFIED_OXCAML.md#v47--a-running-total).
-State a loop invariant in OxCaml. Check the empty input,
-the step and the returned value of an immutable fold.
+[Check a running total](GUIDE.md#how-do-i-prove-a-running-total).
+State what holds after every visit. Distinguish a weak
+invariant from an actual overflow. Compare independent
+accounts at one, two, four and eight domains.
 
 **[V46, A direct reference](VERIFIED_OXCAML.md#v46--a-direct-reference) · complete on main.**
 All 235 checks through V46 passed. [Compare a parallel worker to an existing loop](GUIDE.md#can-i-use-my-old-loop-as-the-specification).

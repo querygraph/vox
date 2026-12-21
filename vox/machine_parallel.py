@@ -74,9 +74,9 @@ def audit(statements, claims=CLAIMS):
 
 
 def call(fn, body):
-    """Summarize the closed set of inputs visible inside the worker."""
+    """Summarize the closed set of inputs for each array traversal."""
     e = body.source
-    source, callback = body.args
+    source, callback = body.args[0], body.args[-1]
     reads, failures = set(), []
     for node in visit(callback):
         if node.op == "var":
@@ -90,7 +90,7 @@ def call(fn, body):
             captures.append(dict(parameter=index, name=p["name"], type=p["type"]))
     call = dict(declaration=e["uid"], span=e["span"], lengthParameter=length,
                 captures=captures, failures=failures, requiresTrue=bool(fn["check"]))
-    if e["op"] == "tabulate":
+    if e["op"] in ("tabulate", "fold"):
         return dict(call, operation=e["operation"])
     if "pool" in e:
         call["pool"] = e["pool"]
@@ -100,14 +100,22 @@ def call(fn, body):
 
 
 def contract(functions, selected):
-    extra, calls, direct = {}, {}, {}
-    for name, (d, _) in functions.items():
+    extra, calls, direct, folds = {}, {}, {}, {}
+    for name, (d, body) in functions.items():
+        if body.op == "fold":
+            folds[name] = call(d, body)
         if "task" not in d:
             continue
         if d["body"]["op"] == "tabulate":
             direct[name] = d["task"]
         else:
             calls[name] = machine_pool.public(d["task"])
+    if folds:
+        extra["folds"] = dict(calls=folds, assumptions=[
+            "immutable inputs with stable contents, including any shared aliases",
+            "successful allocation and no asynchronous cancellation",
+            "Iarray.fold_left returns the seed on empty input and threads each result in increasing index order",
+        ])
     if direct:
         extra["traversals"] = dict(calls=direct, assumptions=[
             "immutable inputs with stable contents, including any shared aliases",

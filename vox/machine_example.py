@@ -7,6 +7,7 @@ import operator
 
 from diagnostics import Issue
 from machine_values import inputs
+from machine_fold import TRIAL_LENGTHS
 import machine_pool
 
 
@@ -41,6 +42,8 @@ class Evaluator:
     def call(self, d, args):
         env = {p["slot"]: x for p, x in zip(d["params"], args, strict=True) if p["op"] == "bind"}
         body = d["body"]
+        if body["op"] == "fold":
+            return self.fold(d, args, env)
         if body["op"] in ("init", "tabulate"):
             # Replay the failing call directly. Never materialize a
             # whole array in the editor or enumerate preceding slots.
@@ -51,6 +54,27 @@ class Evaluator:
                 env[body["index"]["slot"]] = self.position
             body = body["body"]
         return self.eval(body, env)
+
+    def fold(self, fn, args, env):
+        e = fn["body"]
+        n = self.eval(e["length"], env)
+        value = self.eval(e["seed"], env)
+        for i in range(n + 1):
+            if "invariant" in fn:
+                test = [*args, i, value]
+                if not self.condition(fn, "invariant", test):
+                    self.errors.append((e, dict(kind="invariant", visited=i, accumulator=value,
+                                                predicate=fn["invariant"]["name"], arguments=test)))
+            if i == n:
+                return value
+            env[e["index"]["slot"]] = i
+            env[e["accumulator"]["slot"]] = value
+            start = len(self.errors)
+            try:
+                value = self.eval(e["body"], env)
+            finally:
+                for _, fault in self.errors[start:]:
+                    fault["step"] = i
 
     def condition(self, fn, key, args):
         test, _ = self.module.functions[fn[key]["name"]]
@@ -257,6 +281,11 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason):
         return None
     run = Evaluator(module)
     values, position = witness
+    if goal.fold:
+        index = goal.inputs.index(goal.buffer)
+        if values[index]["length"] not in TRIAL_LENGTHS:
+            return None
+        position = None
     observed = run.replay(fn, values, position)
     if "outside" in observed:
         return None
@@ -273,12 +302,18 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason):
         if position is not None:
             bindings += f", callback position {position}"
             fault["position"] = position
+        if "step" in fault:
+            bindings += f", fold index {fault['step']}"
         if "predicate" in fault:
             args = ", ".join(show(x, module.target) for x in fault["arguments"])
             prefix = fault["unit"] + "." if "unit" in fault else ""
             test = f"{prefix}{fault['predicate']}({args})"
             if fault["kind"] == "precondition":
                 problem = f"the call to {prefix}{fault['function']} requires {test}"
+            elif fault["kind"] == "invariant":
+                k = fault["visited"]
+                stage = "at the initial value" if k == 0 else f"after {k} element{'s' if k != 1 else ''}"
+                problem = f"the invariant {test} fails {stage}"
             else:
                 problem = f"the result violates {test}"
         elif fault["kind"] == "difference":

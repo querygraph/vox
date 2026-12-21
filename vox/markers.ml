@@ -13,7 +13,7 @@ let request ~interface attributes =
   let conditions, requests =
     List.partition (fun a ->
       match a.Parsetree.attr_name.txt with
-      | "vox.requires" | "vox.ensures" | "vox.ensures_each" | "vox.same_as" -> true
+      | "vox.requires" | "vox.ensures" | "vox.ensures_each" | "vox.same_as" | "vox.invariant" -> true
       | _ -> false) (List.filter vox attributes) in
   let check,law = match requests with
     | [] -> `Null,`Null

@@ -5,6 +5,7 @@ takes the symbolic value and the branch assumptions. Every returned
 string must elaborate against the generated program in both kernels.
 """
 import data_map
+import machine_fold
 import machine_records
 from diagnostics import Issue
 from lower import indexed
@@ -51,6 +52,7 @@ class Solver:
         self.names = 0
         self.copies = budget.remaining
         self.ranges = {}
+        self.fold_phase = None
 
     def fresh(self):
         self.names += 1
@@ -63,6 +65,7 @@ class Solver:
 
     def theorem(self, name):
         self.fn, _ = self.module.functions[name]
+        self.fold_phase = None
         copies = self.copies if name in self.module.linear else None
         self.goal = Goal(self.fn, self.module.target, copies=copies)
         clauses = []
@@ -71,6 +74,13 @@ class Solver:
                 self.arguments = args
                 proof = self.definition(name, args, Branch(order, {}))
                 clauses.append((patterns, proof))
+        except Issue as problem:
+            # Unwind the proof search before replaying a loop.
+            if self.fold_phase and problem.code == "V302":
+                witness = machine_fold.witness(self)
+                if witness:
+                    raise witness from None
+            raise
         except Large as error:
             raise Issue(self.module.file, self.fn["span"], "V402", "resource",
                         f"this arithmetic proof needs {error} copies of a bound, raise --cases") from None
@@ -110,11 +120,23 @@ class Solver:
         return "\n    " + proof
 
     def fail(self, e, path, reason, missing=None):
-        error = counterexample(self.module, self.goal, self.arguments, self.fn, e, path, missing, reason)
+        if self.fold_phase:
+            error = None
+            reason += " for the fold's " + self.fold_phase
+        else:
+            error = counterexample(self.module, self.goal, self.arguments, self.fn, e, path, missing, reason)
         if error:
             raise error
         name = self.fn["name"]
         message = f"{name} needs a proof of {reason}."
+        if self.fold_phase in ("induction step", "return value"):
+            marker = self.fn.get("invariant")
+            if marker:
+                message += f" The invariant {marker['name']} may be too weak."
+            else:
+                message += (" Try [@@vox.invariant keeps] with a Boolean function keeps taking"
+                            " the same inputs, then the number visited and the current accumulator.")
+            message += " No example was found starting from the initial value on a short input."
         if self.fn.get("public", True):
             message += f" Use vox model {self.module.file} --goal {name} for a template."
         raise Issue(self.module.file, e.get("check", e["span"]), "V302", "proof", message,
@@ -231,6 +253,8 @@ class Solver:
 
     def eval(self, e, env, path, k):
         op = e.op
+        if op == "fold":
+            return machine_fold.prove(self, e, env, path, k)
         if op == "init":
             return self.task(e, env, path, k)
         if op == "success":

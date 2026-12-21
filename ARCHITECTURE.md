@@ -1642,6 +1642,46 @@ immutable arrays. Check the lengths, the first disagreement
 and both modeled values. No calls to the reference enter the
 worker object through this attribute.
 
+### Induction over an immutable input
+
+[Traversal](vox/traversal.ml) retains the identity of
+`Iarray.fold_left`, its array parameter and its initial
+expression. Bind the accumulator and position separately.
+Read the element at the current position even if the
+callback discards it. Apply the actual lambda or named
+function. Require an integer accumulator throughout and a
+direct return of the fold.
+
+[Fold](vox/fold.in) builds a checked program for each
+prefix by recursion on a natural number. At length zero
+it executes the seed. At a successor it binds the value
+of the previous prefix to the operation on the next
+element. `Verified` asserts the invariant and machine
+bounds at every prefix, and supplies a length equal to the
+buffer's length with a proof of the result predicate on
+that execution. The library implementation and stability
+of the immutable input are assumptions.
+
+[The solver](vox/machine_fold.py) generates a proof of
+`Checks` in three parts. Establish the invariant, preserve
+it for an arbitrary bounded accumulator at a live index,
+then use it at the actual length to prove the postcondition.
+The induction uses the same Boolean computation for the
+hypothesis and the conditional step. An unmarked fold
+uses the constant true predicate in addition to the range
+check. A named invariant receives the data parameters,
+number visited and accumulator. It can remain private.
+A caller precondition still belongs in the signature.
+
+A failed step can involve a state the program never
+reaches. Search separately with lengths zero, one and
+two starting from the seed. Require concrete replay
+through the original typed expressions before reporting
+a program error. Otherwise keep the proof obligation.
+Only the induction can establish the full claim. The
+native diagnostic also calls any public predicate and
+compares the returned value or exception.
+
 ### Parallel callbacks
 
 In the [readings program](examples/parallel/samples.ml) the
