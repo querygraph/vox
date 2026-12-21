@@ -77,6 +77,7 @@ remove a real assumption from the previous one.
 | [V48 · A private counter](#v48--a-private-counter) | Can I check a for loop that updates a local variable? |
 | [V49 · Filling a private array](#v49--filling-a-private-array) | Can I prove every slot in my output gets the right value? |
 | [V50 · Write a predicate once](#v50--write-a-predicate-once) | Can I share a contract across different kinds of data? |
+| [V51 · Replace a loop without changing answers](#v51--replace-a-loop-without-changing-answers) | Can I remove a temporary array and prove the result is unchanged? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -3184,6 +3185,35 @@ parameter. Keep the inferred types visible.
 - [x] **Keep the promises.** Check the public interface,
   private invariants and actual failing inputs. Reject
   inconsistent arguments and proofs for another instance.
-- [ ] **Try both data sets.** Build and check the examples
+- [x] **Try both data sets.** Build and check the examples
   on both hosts and kernels. Compare objects and native
   costs, then explain what was inferred in the Guide.
+
+[The probe](examples/probes/) attaches the same `inside`
+predicate to two typed functions. The checker records
+both uses and rejects the wrong type or a repeated check
+of the first array. Use `make vox-probes JOBS=4` or
+[measure two patterns of availability](benchmarks/programs/PROBES.md).
+
+## V51 · Replace a loop without changing answers
+
+**Can I remove a temporary array and prove the result is unchanged?**
+The camera example pays for an extra copy. Start from a
+checked private fill. Replace it with a direct immutable
+map. Then distribute the same calculation across domains.
+
+- [ ] **Name the reference.** Use `[@@vox.same_as]` with an
+  earlier checked implementation on the same arguments
+  and input length. Preserve the same precondition.
+- [ ] **Relate the results.** Check each calculation and
+  compare the two lengths and actual values at every live
+  position. Use the store theorem for the original fill.
+- [ ] **Keep the fast path direct.** Run the immutable
+  version without calling the reference or linking a
+  scheduler. Check the parallel implementation separately.
+- [ ] **Show the first difference.** Break one proposed
+  replacement while keeping its answers in range. Run
+  both compiled versions and point out the first mismatch.
+- [ ] **Measure the change.** Check both kernels and native
+  objects, count the bytes saved, compare multiple domains
+  on both hosts and teach the refactoring in the Guide.

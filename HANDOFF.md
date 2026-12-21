@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V50 · Write a predicate once
 
-The first four V50 checks passed. Inputs eb02a250 on
-Mac and standalone. Evidence f8acd6f8 (main50a),
-7e422a47 (sa50a), ba41a00a (linux50a). Next check the
-installed examples and measure one shared predicate on two arrays.
+All 255 checks through V50 passed. Render the Guide from
+the pushed revision. Check V51 · Replace a loop without changing answers next. Finish the editor host checks and merge the VS Code work first.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -220,6 +218,18 @@ including the omitted logger and link. guide-makers64a
 passed 2,196 links. Draft p65 holds an expectations
 reader. Next prioritize editor function selection.
 Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · V50 · How many readings arrive
+
+clients50c and linux50b passed for
+probes, exposure, turnstile, ledger, window, limiter, defaults, optional, arithmetic, contracts, rows, parallel, signal. Mac and Linux timed
+d9ea4c7e separately in timeMac50a and timeLinux50a.
+At four domains the complete input won all twelve
+pairs on both systems. With 43,691 present readings
+the direct run won eight pairs on the Mac and every
+pair in the guest. The Mac build series includes
+competition from another build. The four-worker
+repeat won all ten pairs on each machine.
 
 ## Checkpoint · 2026-12-21 · V50 · Write a predicate once
 

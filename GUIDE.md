@@ -9733,6 +9733,25 @@ come from Vox. Neither AnTT nor Lean runs in this client.
 
 [Open the probe example](examples/probes/).
 
+### Will a faster batch stay faster?
+
+Try the same code with two sets of switches. First
+turn every switch on. Then unplug half the panel and
+turn on every third switch on the remaining half.
+The caller still asks for every reading. What changes?
+
+Every enabled reading makes a `Some`. The other calls
+return `None`. With fewer switches the program can
+often skip the reading altogether. There is less work
+to divide among workers.
+
+[Measure the same 262,144 calls](benchmarks/programs/PROBES.md).
+With all switches on, four domains beat the direct
+loop in every pair on both machines. With partial
+coverage the direct loop usually won. Choose a
+workload that resembles the one you expect to serve.
+The proof of the result applies to both.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

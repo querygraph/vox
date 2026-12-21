@@ -38,11 +38,15 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V50, Write a predicate once](VERIFIED_OXCAML.md#v50--write-a-predicate-once) · in progress.**
-[Share a predicate between different arrays](GUIDE.md#can-i-write-one-guard-for-different-arrays).
-Resolve one definition at two concrete types. Prove that
-the caller checks each array and run its wrong call on
-the smallest input.
+**[V51, Replace a loop without changing answers](VERIFIED_OXCAML.md#v51--replace-a-loop-without-changing-answers) · in progress.**
+[Replace the private loop](VERIFIED_OXCAML.md#v51--replace-a-loop-without-changing-answers).
+Check that a direct map and a parallel implementation
+return the same answers. Measure the saved copy.
+
+**[V50, Write a predicate once](VERIFIED_OXCAML.md#v50--write-a-predicate-once) · complete on main.**
+All 255 checks through V50 passed. [Check two arrays with one predicate](GUIDE.md#can-i-write-one-guard-for-different-arrays).
+See the inferred types and [compare complete and missing
+readings](benchmarks/programs/PROBES.md).
 
 **[V49, Filling a private array](VERIFIED_OXCAML.md#v49--filling-a-private-array) · complete on main.**
 All 250 checks through V49 passed. [Fill a private array](GUIDE.md#can-i-fill-a-private-array-safely).

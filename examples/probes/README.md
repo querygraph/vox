@@ -22,3 +22,6 @@ reproduce the failure with one level and no switch.
 They also check both instantiations of the guard against
 the same compiler declaration and [compare 39,858
 answers](tests/native.ml).
+
+[Measure 262,144 probes](../../benchmarks/programs/PROBES.md).
+Compare complete coverage with missing and disabled switches.

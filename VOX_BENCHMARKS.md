@@ -169,6 +169,16 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V50 · Write a predicate once
+
+[Read two arrays with one guard](benchmarks/programs/PROBES.md).
+On a complete batch of 262,144 probes, four domains
+beat direct execution in all twelve pairs on each host.
+They won four Mac pairs and no guest pairs when only
+43,691 probes returned a value. Each missing answer
+saved 16 bytes. Four workers brought the median repeat
+build below one second on each machine.
+
 ## V49 · Filling a private array
 
 [Adjust 262,144 pixels](benchmarks/programs/EXPOSURE.md).

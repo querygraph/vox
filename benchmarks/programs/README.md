@@ -163,6 +163,10 @@ left fold. Compare both on one million events.
 Check each pixel with a private array and an immutable map.
 Measure the final copy on the same native workload.
 
+[Which array did I check?](PROBES.md)
+Use one predicate on readings and switches, then compare
+two workloads with different availability.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.
