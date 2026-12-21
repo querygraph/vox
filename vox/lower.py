@@ -6,6 +6,7 @@ generated module is closed before the author's file imports it.
 import re
 from textwrap import indent
 
+import data_integer
 import data_records
 from data_shapes import CONSTRUCTORS, Shapes, Step, app, constructor, indexed, product
 import derive
@@ -15,6 +16,8 @@ from diagnostics import Issue
 
 IMPORTS = {
     "Bool": ("Bool", "false", "true", "cond", "not", "◌&&◌", "◌||◌"),
+    "Int": ("ℤ", "pos₀", "negsuc₀"),
+    "Nat": ("ℕ", "zero₀", "suc₀", "◌+◌"),
     "List": ("List", "[]", "◌∷◌"),
     "Option": ("Option", "none", "some"),
     "Path": ("refl", "◌≡◌"),
@@ -29,21 +32,22 @@ def prelude(body, imported=()):
     # No wildcard imports or unused names. Names emitted by the renderer
     # are atomic and separated only by whitespace, parentheses and commas.
     used = tokens(body)
-    for op in ("∷", "≡"):
+    for op in ("∷", "≡", "+"):
         if op in used:
             used.add("◌" + op + "◌")
     lines = []
     for module, exports in IMPORTS.items():
-        names = ", ".join(name for name in exports if name in used and name not in imported)
+        names = ", ".join((f"{name[:-1]} as {name}" if name.endswith("₀") else name)
+                          for name in exports if name in used and name not in imported)
         if names:
             lines.append(f"from std.{module} use {names}")
     return "\n".join(lines)
 
 
-TYPES = {"bool": "Bool", "list": "List", "option": "Option"}
+TYPES = {"int": "ℤ", "bool": "Bool", "list": "List", "option": "Option"}
 PRIMITIVES = {"not": "not", "&&": "◌&&◌", "||": "◌||◌"}
 RESERVED = {*TYPES, *TYPES.values(), *CONSTRUCTORS, *CONSTRUCTORS.values(),
-            "int", "iarray", "cond", "not", "yes", "no", "refl", "Prim", "Type",
+            "iarray", "cond", "not", "yes", "no", "refl", "Prim", "Type",
             "pub", "abbrev", "data", "mod", "where", "elim", "use", "from",
             "mutual", "record", "axiom", "infix", "prefix", "postfix", "open"}
 
@@ -192,6 +196,10 @@ class Clause:
             return self.variable(e, scope, e["type"])
         if op in ("lambda", "lambda_cases"):
             return self.abstraction(e, scope)
+        if op == "integer":
+            if e["type"] != machine_types.INT or type(e["value"]) is not int:
+                self.error(e, "expected a signed integer literal")
+            return data_integer.number(e["value"])
         if op == "negation":
             return "not"
         if op == "reference":
@@ -245,6 +253,12 @@ class Clause:
         if op == "if":
             return app("cond", args)
         if op == "primitive":
+            if e.get("family") == "int":
+                test = data_integer.TABLE.get(e["name"])
+                if (not test or len(args) != 2 or e["type"] != machine_types.BOOL
+                        or any(a["type"] != machine_types.INT for a in e["args"])):
+                    self.error(e, "expected a comparison of two integers")
+                return app("orderInt₀ " + test, args)
             if e["name"] == "=":
                 family = e["family"]
                 self.comparisons.add(family)
@@ -420,4 +434,5 @@ def sections(file, declarations, budget, *, imports=(), manual=(), symbolic=True
         for d, rows in derive.proofs(file, declarations, budget, split=shapes, manual=manual):
             parts.append(goal(d)["goal"] if rows is None else "\n".join(proof(d, rows)))
     body = "\n\n".join(parts)
+    body = "\n\n".join([*data_integer.support(body), body])
     return prelude(body, imported), body

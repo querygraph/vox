@@ -1,6 +1,13 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · Vox 0.5.0 · Publish the Guide and replay the lookup
+## Resume · 2026-12-20 · V29 · Integer fields
+
+The first four V29 checks passed. Inputs ff57af10 on
+Mac and standalone. Evidence 0a3d1b53 (main29a),
+b2227dc8 (sa29a), 8d2e23bf (linux29a). Next check the
+installed examples and measure keeping each reading or testing its sign.
+
+Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
 Vox 0.5.0 at c0be1166 and First Pair 8a7b589 are public.
 All four GitHub downloads and all 81 book responses passed.
@@ -16,7 +23,7 @@ Next release is Vox 0.6.0 through V42. Update First Pair
 and iCloud, then the original-headboard textpack for the
 author. Keep the blog unpublished.
 
-Remaining labs are separate from main. Check p29 and later
+Remaining labs are separate from main. Check p30 and later
 with related installed clients on both platforms. Run every
 installed exercise on the actual releases. p38 now
 uses Dial. pilot38b and installed38c passed, with 32 checked
@@ -82,7 +89,17 @@ reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
 
-Logs and path records relative to _build/verified_oxcaml/dev-v8.
+## Checkpoint · 2026-12-20 · V29 · Keep the station with each reading
+
+Use a signed model for immutable integer fields. Split the
+proof of correction by sign. A nonnegative result alone
+allows replacing every reading with zero. A second proof
+covers all valid values and the station identifier. The
+tests distinguish both mistakes.
+
+main29a and linux29a passed 163 application and three Lean
+scheduler claims, sa29a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input ff57af10.
 
 ## Checkpoint · 2026-12-20 · Vox 0.5.0 · Publish the Guide and replay the lookup
 

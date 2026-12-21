@@ -1,0 +1,14 @@
+from std.Int use ℤ, pos, negsuc
+from std.Nat use zero, suc
+from std.Path use ◌≡◌, refl
+from Code use Make_reading, clamp
+
+abbrev floorLevel : ℤ → ℤ
+floorLevel (negsuc _) = pos zero
+floorLevel (pos n) = pos n
+
+law_clamp : (s n : ℤ) →
+  clamp (Make_reading s n) ≡ Make_reading s (floorLevel n)
+law_clamp s (negsuc n) = refl
+law_clamp s (pos zero) = refl
+law_clamp s (pos (suc n)) = refl

@@ -139,10 +139,17 @@ FINE = Program(Path("examples/settings"), ("decoder",),
                "sizes.ml", [262144, 1], ("1",), RUNTIME, "vox-mixed-1")
 COARSE = replace(FINE, expected=[262144, 256], arguments_at_run=("256",))
 
+CLAMP = Program(Path("examples/sensors"), ("gauge", "survey"),
+                ["Provider.Code.check_clean", "Provider.law_clamp",
+                 "Code.safe_batch", "Code.check_audit", *POOLED],
+                "sensors.ml", [262144, 0], ("0",), RUNTIME)
+CLEAN = replace(CLAMP, expected=[262144, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
-          "timers": TIMERS, "batches": BATCHES, "partners": PARTNERS, "freeze": FREEZE, "fine": FINE}
+          "timers": TIMERS, "batches": BATCHES, "partners": PARTNERS, "freeze": FREEZE, "fine": FINE,
+          "clamp": CLAMP}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -152,4 +159,5 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "split": SPLIT, "join": JOIN, "suffixes": SUFFIXES, "wrapped": WRAPPED,
              "timers": TIMERS, "valid": VALID, "batches": BATCHES, "reuse": REUSE,
              "control": CONTROL, "recheck": RECHECK, "partners": PARTNERS, "validate": VALIDATE,
-             "freeze": FREEZE, "review": REVIEW, "fine": FINE, "coarse": COARSE}
+             "freeze": FREEZE, "review": REVIEW, "fine": FINE, "coarse": COARSE,
+             "clamp": CLAMP, "clean": CLEAN}

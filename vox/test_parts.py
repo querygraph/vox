@@ -117,7 +117,7 @@ let map f x = f x
             self.proof(DATA + "let risky x = let _ = x + 1 in true")
         self.assertEqual(failure.exception.code, "V110")
         with self.assertRaisesRegex(Issue, "type declarations"):
-            self.model("type item = { value : int }\nlet get x = x.value")
+            self.model("type item = { value : int iarray }\nlet get x = x.value")
 
     def test_name_conflicts(self):
         with self.assertRaisesRegex(Issue, "name"):

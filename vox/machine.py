@@ -166,7 +166,7 @@ class Module:
                  if "mapping" in d for t in [*d["inputs"], d["output"]]]
         if not types:
             return ""
-        names = {"Bool", *imported}
+        names = {"Bool", "ℤ", *imported}
         if self.options:
             names.update(lower.IMPORTS["Option"])
         return lower.prelude(" ".join([equations, *types]), names)

@@ -30,7 +30,10 @@ make that promise because each callback has its own place to put its
 answer. There is no race to decide who gets to announce the error.
 
 **Vox** checks parallel OxCaml programs with AnTT.
-This edition follows [Vox 0.5.0](https://github.com/querygraph/vox/releases/tag/v0.5.0).
+The [published Guide](https://firstpair.org/read/vox/) uses
+[Vox 0.5.0](https://github.com/querygraph/vox/releases/tag/v0.5.0).
+This working edition follows `main`. Use the command from that
+checkout to try the newer examples.
 If you can write a unit test, try the
 [lookup exercise](GUIDE.md#did-i-read-the-right-item).
 Use ordinary OxCaml to explain which answer you want.
@@ -92,6 +95,7 @@ builds its own small project.
 | How can a worker call my recursive function? | [A batch of communication plans](GUIDE.md#can-one-proof-cover-a-whole-batch) |
 | Can I import a record and its proofs? | [A library for teams](GUIDE.md#how-does-a-worker-use-another-library) |
 | Can I change the grain without proving again? | [A configurable decoder](GUIDE.md#can-the-caller-choose-a-schedule) |
+| Will it keep the correct signed value? | [Station reports](GUIDE.md#which-readings-should-we-keep) |
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -168,7 +172,7 @@ and can’t find the examples, check the parent directories
 for a `dune-project` file.
 
 ```sh
-git clone --branch v0.5.0 https://github.com/querygraph/vox.git
+git clone --branch main https://github.com/querygraph/vox.git
 cd vox
 export PATH="$PWD/aurox:$PATH"
 vox --version
@@ -5949,6 +5953,162 @@ times as fast on both systems. The decoder does so little
 work that a direct loop still beat both parallel versions.
 For a more expensive operation, try [the communication plans](GUIDE.md#can-one-proof-cover-a-whole-batch).
 Measure with your own inputs before choosing a schedule.
+
+## Which readings should we keep?
+
+A station reports a signed level. Negative levels mean
+the instrument needs to be reset. The display must show
+zero for these readings. Every other reading must reach
+the display intact. We also want to know which station
+reported it.
+
+### Say the smallest useful thing
+
+Create a blank directory. Start with `gauge.ml`.
+
+```sh
+mkdir readings
+cd readings
+```
+
+```ocaml
+type reading = { station : int; level : int }
+let clamp x = if x.level < 0 then { x with level = 0 } else x
+let clean x = (clamp x).level >= 0
+```
+
+`clean` claims that every displayed level is nonnegative.
+Put that request in `gauge.mli`. Ask for a separate law
+about `clamp` itself.
+
+```ocaml
+type reading = { station : int; level : int }
+val clamp : reading -> reading [@@vox.law]
+val clean : reading -> bool [@@vox.check]
+```
+
+```sh
+vox model gauge.ml --goal clean
+vox model gauge.ml
+```
+
+Read the generated proof of `clean`. It has nine clauses.
+Each integer can be negative, zero or strictly positive.
+A pattern like `negsuc n` means −(n + 1), for *any* natural
+number `n`. All nine pairs of signs cover infinitely many
+records. As a result they also cover every pair of integers
+that fits in a native record. Try `--cases 8`.
+
+The data equations can copy, compare and select these
+numbers. Adding one would introduce a new obligation.
+Vox keeps [checked arithmetic](GUIDE.md#how-far-does-a-window-reach)
+in its own group. It currently rejects arithmetic inside
+a record operation, even when the result goes unused.
+
+### Find the hole in the specification
+
+A display stuck on zero passes `clean`. So does a display
+that always shows the right value at the wrong station.
+The following law specifies the entire corrected record.
+Save it as `gauge.antt`.
+
+```antt
+from std.Int use ℤ, pos, negsuc
+from std.Nat use zero, suc
+from std.Path use ◌≡◌, refl
+from Code use Make_reading, clamp
+
+abbrev floorLevel : ℤ → ℤ
+floorLevel (negsuc _) = pos zero
+floorLevel (pos n) = pos n
+
+law_clamp : (s n : ℤ) →
+  clamp (Make_reading s n) ≡ Make_reading s (floorLevel n)
+law_clamp s (negsuc n) = refl
+law_clamp s (pos zero) = refl
+law_clamp s (pos (suc n)) = refl
+```
+
+`floorLevel` is the author's independent description of
+the level to show. The proof inspects only the level.
+The station `s` stays arbitrary in all three lines.
+`refl` works because the program and the description
+compute the same record in each case.
+
+```sh
+vox prove gauge.ml --out gauge-proof
+vox verify --module gauge.ml gauge-proof
+```
+
+Change `else x` in `clamp` to `else { x with level = 0 }`.
+Run `vox prove gauge.ml` again. The failing claim lives in
+`gauge.antt`. Now try `else { station = 0; level = 0 }`.
+The same proof catches that mistake too. Restore the file
+and reverse the comparison to `x.level > 0`. This time
+`vox diagnose gauge.ml --run` can show a failing input
+for `clean`, such as station zero reporting −1.
+
+### Keep every position
+
+Restore `gauge.ml`. Write `survey.ml` and `survey.mli`.
+
+```ocaml
+let batch pool ~jobs ~grain xs =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length xs)
+    (fun i -> Gauge.clamp (Iarray.get xs i))
+let audit pool ~jobs ~grain xs =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length xs)
+    (fun i -> Gauge.clean (Iarray.get xs i))
+```
+
+```ocaml
+val batch :
+  Aurox.Parallel.pool -> jobs:int -> grain:int ->
+  Gauge.reading iarray -> Gauge.reading iarray
+val audit :
+  Aurox.Parallel.pool -> jobs:int -> grain:int ->
+  Gauge.reading iarray -> bool iarray [@@vox.check]
+```
+
+One entry point returns the corrected reports. The other
+checks the property at every position. In both cases the
+[jobs and grain](GUIDE.md#can-the-caller-choose-a-schedule)
+come from the caller. Write `main.ml`.
+
+```ocaml
+open Gauge
+
+let () =
+  let input = [: {station = 9; level = -4}; {station = 7; level = 25} :] in
+  Aurox.Parallel.with_pool (fun pool ->
+    let rows = Survey.batch pool ~jobs:4 ~grain:1 input in
+    Iarray.iter (fun r -> Printf.printf "%d %d\n" r.station r.level) rows)
+```
+
+```sh
+dir=$(vox build survey.ml --using gauge.ml -j 4) &&
+vox verify --module survey.ml --using gauge.ml "$dir" &&
+ocamlopt.opt -O3 -I "$dir" "$dir/aurox.cmx" \
+  "$dir/aurox__Parallel.cmx" "$dir/gauge.cmx" \
+  "$dir/survey.cmx" main.ml -o show &&
+./show
+```
+
+Expect the same station identifiers, in order.
+
+```text
+9 0
+7 25
+```
+
+The [installed test](examples/sensors/check.py) also
+compares the native results with `max 0 level` at `min_int`
+and `max_int`. Run it from the repository root.
+
+```sh
+cd ..
+make vox-sensors JOBS=4
+```
 
 ## Ten squares
 

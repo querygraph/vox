@@ -24,9 +24,34 @@ def native(node):
     return False
 
 
+def scalar_function(d):
+    return (d["kind"] == "function" and not d.get("recursive") and
+            all(value(t[2] if array(t) else t)
+                for t in [*d["inputs"], d["output"]]))
+
+
+def effects(node):
+    # A discarded read, addition or exception is still an obligation.
+    if isinstance(node, list):
+        return array(node) or any(map(effects, node))
+    if isinstance(node, dict):
+        if node.get("op") in ("min_int", "max_int", "init", "invalid_arg"):
+            return True
+        if node.get("op") == "primitive" and node["name"] in ("+", "-", "~-", "Iarray.get", "Iarray.length"):
+            return True
+        return any(map(effects, node.values()))
+    return False
+
+
+def needs_machine(d):
+    # Preserve the existing machine proof of every scalar function.
+    # A compound type may contain an integer without doing arithmetic.
+    return effects(d) or (scalar_function(d) and native(d))
+
+
 def boundary(declarations):
     for d in declarations:
-        if native(d):
+        if needs_machine(d):
             return d
     # Keep the existing scalar contract format for Boolean callers.
     # Larger algebraic signatures use data equations and checked calls.

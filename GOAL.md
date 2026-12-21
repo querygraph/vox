@@ -30,9 +30,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V29, Integer fields](VERIFIED_OXCAML.md#v29--integer-fields) · in progress.**
-[Keep integer fields in the result](VERIFIED_OXCAML.md#v29--integer-fields).
-Correct negative readings without losing the identifier of
-the station that sent each one.
+[Fix a negative reading](GUIDE.md#which-readings-should-we-keep).
+Preserve the station identifier and the valid readings. Time
+two callers of the same provider.
 
 **[V28, Scheduling arguments](VERIFIED_OXCAML.md#v28--scheduling-arguments) · complete on main.**
 All 145 checks through V28 passed. [Change the schedule at the call](GUIDE.md#can-the-caller-choose-a-schedule).

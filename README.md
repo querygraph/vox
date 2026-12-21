@@ -93,6 +93,10 @@ vox check examples/lookup/lookup.ml
 
 ## Verify a module of your own
 
+**Development after 0.5.0.** This checkout and its `vox` command
+include the new examples on `main`. The published Guide uses the
+[0.5.0 tag](https://github.com/querygraph/vox/tree/v0.5.0).
+
 Vox 0.5.0 checks ordinary OxCaml files.
 
 With the switch and [AnTT configured](GUIDE.md#configure-antt-once),
@@ -162,6 +166,8 @@ vox prove examples/duals/duals.ml
 vox prove examples/teams/roster.ml --using examples/records/badge.ml
 vox model examples/settings/decoder.ml --goal decode_batch
 vox prove examples/settings/decoder.ml
+vox model examples/sensors/gauge.ml --goal clean
+vox prove examples/sensors/survey.ml --using examples/sensors/gauge.ml
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml
 vox prove examples/parallel/samples.ml
@@ -174,6 +180,10 @@ vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
 
 </details>
+
+[Which readings should we keep?](GUIDE.md#which-readings-should-we-keep)
+Check [signed records](examples/sensors/) in a library
+and keep each report at the right station.
 
 [Can the caller choose a schedule?](GUIDE.md#can-the-caller-choose-a-schedule)
 Run [one checked decoder](examples/settings/) with different

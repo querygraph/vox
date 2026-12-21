@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from itertools import chain, product as cartesian
 from math import prod
 
+import data_integer
 import data_records
 import derive
 
@@ -104,7 +105,7 @@ def inductions(declarations, families):
         for i in sorted(used):
             ty = d["inputs"][i]
             if ty[0] == "data" and any(self_reference(ty, f)
-                                       for _, fields in families[ty[1]] for f in fields):
+                                       for _, fields in families.get(ty[1], ()) for f in fields):
                 yield d["name"], i
                 break
 
@@ -120,6 +121,8 @@ class Shapes:
         def variables(n):
             return [prefix + indexed("x", i) for i in range(n)]
 
+        if ty == ["data", "int"]:
+            return data_integer.cases(prefix)
         if ty[0] in ("param", "arrow"):
             return [prefix]
         if ty[0] == "tuple":

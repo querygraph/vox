@@ -198,6 +198,12 @@ output, a model includes `proof: false`. A successful module
 check identifies the generated Code module, each theorem and
 its target in `vox-module-1`. See [the trusted translation](../ARCHITECTURE.md#authored-oxcaml-modules).
 
+[Use integers in data](../examples/sensors/) to carry a signed
+value, compare it with another or choose a replacement.
+Use a separate machine function for arithmetic. A record
+operation cannot yet call that machine function. Read the
+[boundary](../ARCHITECTURE.md#integers-carried-by-data).
+
 [Accept a job count and a grain](../examples/settings/) with
 `let f ~jobs ~grain xs = ...`. An optional first pool parameter
 can precede both labels. Pass each variable to the same label in

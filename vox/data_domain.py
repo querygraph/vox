@@ -46,7 +46,7 @@ class Calls:
 
     def rule(self, e):
         op = e["op"]
-        if op in ("var", "negation"):
+        if op in ("var", "negation", "integer"):
             return None
         if op == "reference":
             if e["name"] in self.restricted:

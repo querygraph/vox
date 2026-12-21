@@ -2346,19 +2346,19 @@ Keep signed machine integers inside immutable data. Prove
 that a worker copies its identifier and keeps all its valid
 measurements, including both boundaries of the native range.
 
-- [ ] **Respect the arithmetic boundary.** Let data equations
+- [x] **Respect the arithmetic boundary.** Let data equations
   keep, compare and choose signed integers. Leave ordinary
   scalar functions on their existing proof path. Detect any
   arithmetic or array access even in a discarded expression.
-- [ ] **Cover every magnitude.** Represent the three signs by
+- [x] **Cover every magnitude.** Represent the three signs by
   patterns. Count each split against the case budget. Compare
   negative magnitudes in reverse order. Exercise six comparisons
   on equal and distinct inputs of both signs.
-- [ ] **Check the useful property.** Prove nonnegativity by
+- [x] **Check the useful property.** Prove nonnegativity by
   cases and exact correction in a separate AnTT law. Use the
   same library from two pooled workers at any positive job
   count and grain. Require both proofs across the interface.
-- [ ] **Break each promise.** Show a negative result in a
+- [x] **Break each promise.** Show a negative result in a
   native call. Reject a change that destroys the values or
   station numbers even when nonnegativity still holds.
   Check the boundaries and the order of readings.

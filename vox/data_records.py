@@ -2,6 +2,8 @@
 from itertools import product
 from math import prod
 
+import data_integer
+
 
 def validate(declarations, error):
     records = {d["name"]: d for d in declarations if "labels" in d}
@@ -55,7 +57,7 @@ def cases(d, args, names, domains, constructor):
         if ty[0] == "param":
             ty = args[ty[1]]
         enum = domains.get(ty[1]) if len(ty) == 2 and ty[0] == "data" else None
-        choices.append(enum or (var,))
+        choices.append(data_integer.cases(var) if ty == ["data", "int"] else enum or (var,))
     count = prod(map(len, choices))
     return count, (constructor(tag, row) for row in product(*choices))
 

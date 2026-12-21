@@ -38,6 +38,8 @@ def calls(unit, declarations, limit=64):
 
     @cache
     def values(ty, depth):
+        if ty == ("data", "int"):
+            return ["0", "(-1)", "1", "min_int", "max_int"]
         if ty[0] == "arrow":
             # Instantiate an abstract input only for a bounded native probe.
             domain, result = ty[1:]

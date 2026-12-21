@@ -1,14 +1,14 @@
 """Recognize the typed equation f (Iarray.get xs i) at the worker boundary."""
 from diagnostics import Issue
 from lower import specialize
-from machine_types import INT, BOOL, array, core, native, render
+from machine_types import INT, BOOL, array, core, render
 import type_instance
 
 
 def payload(t):
     if t[0] == "param":
         return True
-    return t[0] == "data" and not native(t) and all(map(payload, t[2:]))
+    return t[0] == "data" and not array(t) and all(map(payload, t[2:]))
 
 
 def candidate(d, *, operation="call"):

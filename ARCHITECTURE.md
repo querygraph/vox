@@ -450,6 +450,35 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### Integers carried by data
+
+[Classify the operation](vox/machine_types.py) before attempting
+a proof. A scalar integer function retains its machine model.
+A record, list or other data function may select a signed
+value, including a literal, or compare two values. A reached
+or discarded addition, subtraction, negation, array operation
+or explicit machine bound still selects the machine model.
+The [partition](vox/module_parts.py) rejects an unsupported
+dependency between groups. No failure can change models.
+
+[Embed](vox/data_integer.py) an OxCaml integer in ℤ, weakening
+the input assumption to arbitrary integers. No arithmetic
+can create a value outside the range. Positive and negative
+magnitudes use the constructors `pos n` and `negsuc n`,
+with `negsuc n` equal to −(n + 1). Read the order on two
+negative values in reverse. The correspondence between
+the compiler's comparisons and these three Boolean outcomes
+belongs to the trusted translation. The kernels check the
+equations and each theorem over them. The tests exercise all
+six operators independently.
+
+[Split](vox/data_shapes.py) an integer into negative, zero
+and strictly positive cases, including in [record fields](vox/data_records.py).
+The residual magnitude is a variable. Take this cost from
+the same case budget as every other split. A proof by the
+author can omit irrelevant splits. Only [native probes](vox/data_example.py)
+choose sample magnitudes.
+
 ### Settings supplied at the call
 
 [Read the labels](vox/parallel_call.ml) on the signature,

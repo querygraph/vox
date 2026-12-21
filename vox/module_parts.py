@@ -10,10 +10,7 @@ import module_api
 import user_program
 
 
-def scalar(d):
-    return (d["kind"] == "function" and not d.get("recursive") and
-            all(machine_types.value(t[2] if machine_types.array(t) else t)
-                for t in [*d["inputs"], d["output"]]))
+scalar = machine_types.scalar_function
 
 
 def split(file, body):
@@ -29,12 +26,12 @@ def split(file, body):
     native, crossing, earlier = set(), {}, {}
     for d in body:
         if d["kind"] != "function":
-            if machine_types.native(d):
+            if machine_types.needs_machine(d):
                 raise Issue(file, d["span"], "V201", "unsupported",
-                            "keep machine integers and arrays out of data type declarations")
+                            "keep arrays out of data type declarations")
             continue
         name = d["name"]
-        if machine_types.native(d):
+        if machine_types.needs_machine(d):
             native.add(name)
         links = {e["name"] for e in terms(d) if e["op"] in ("call", "reference")}
         # A data map has its own typed read and application rule.
@@ -114,11 +111,13 @@ class Mixed:
         return local, data
 
     def equations(self, budget, manual):
-        imported = {"Bool", "true", "false", "refl", "◌≡◌"}
+        imported = {"Bool", "true", "false", "refl", "◌≡◌", "ℤ", "pos₀", "zero₀"}
+        if self.native.linear:
+            imported.add("suc₀")
         if self.native.options:
             imported.update(lower.IMPORTS["Option"])
         if self.parallel:
-            imported.update(("[]", "◌∷◌"))
+            imported.update(("[]", "◌∷◌", "suc₀", "ℕ", "◌+◌"))
         imports, equations = lower.sections(self.file, self.data, budget, manual=manual,
                                              imported=imported, reserved=self.reserved)
         # A generic function can specialize to a list only in its worker.
