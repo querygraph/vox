@@ -8,6 +8,7 @@ import machine_certificate as certificate
 import machine_digits as digits
 import machine_limits
 import machine_pool
+import machine_records
 from machine_order import Term, Order, Fact
 from machine_types import LO, HI, CAP, ZERO, INT, array, claim, core, option, render, valid
 
@@ -46,6 +47,7 @@ class Goal:
         self.types = [f"{{{a} : Type 0}}" for a in self.parameters]
         self.binders, self.arguments, self.facts, self.inputs = [], [], [], []
         self.options = {}
+        self.records = d.get("layouts", {})
         self.parameter(LO, "ℤ")
         self.parameter(HI, "ℤ")
         self.less(LOW, ORIGIN.shift(-1))
@@ -133,6 +135,12 @@ class Goal:
         self.facts.append(Fact(a, b, proof))
 
     def value(self, ty, x):
+        if record := machine_records.get(self.records, ty):
+            def component(i, field):
+                getter = machine_records.projection(ty[1], i)
+                return self.value(field, f"({getter} {x})")
+            items = tuple(component(i, t) for i, t in enumerate(machine_records.fields(record)))
+            return machine_records.Row(record, items)
         if ty == INT:
             value = Term(x)
             self.less(LOW, value)

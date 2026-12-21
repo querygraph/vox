@@ -5,6 +5,7 @@ must still replay a proposed assignment against the captured function.
 """
 from machine_goal import Optional, LOW, HIGH, LIMIT, ORIGIN, Buffer
 import machine_linear
+from machine_records import Row
 from machine_order import Fact, Term
 from machine_parallel import POSITION
 
@@ -61,7 +62,8 @@ def valuation(target, order, missing, variables):
 def inputs(target, goal, args, path, missing):
     buffers = [x for x in args if isinstance(x, Buffer)]
     scalars = (x.value if isinstance(x, Optional) else x for x in args)
-    integers = [x for x in scalars if isinstance(x, Term)]
+    integers = [x for a in scalars for x in (a.values if isinstance(a, Row) else (a,))
+                if isinstance(x, Term)]
     variables = [a.length.base for a in buffers] + [x.base for x in integers]
     if goal.task:
         variables.append(POSITION)
@@ -88,6 +90,8 @@ def inputs(target, goal, args, path, missing):
         return dict(tag="None") if x is None else dict(tag="Some", value=scalar(x))
 
     def argument(x):
+        if isinstance(x, Row):
+            return x.literal(scalar)
         if isinstance(x, Optional):
             return option(x.value)
         if not isinstance(x, Buffer):

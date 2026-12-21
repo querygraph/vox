@@ -63,11 +63,14 @@ class Readers:
             raise ValueError("changed tools during editor diagnosis")
 
 
-def literal(value):
+def literal(value, unit=None):
     if isinstance(value, bool):
         return str(value).lower()
     if type(value) is int:
         return f"({value})"
+    if isinstance(value, dict) and "record" in value and unit:
+        parts = [f"{unit}.{k} = {literal(x)}" for k, x in value["fields"].items()]
+        return "({ " + "; ".join(parts) + " } : " + unit + "." + value["record"] + ")"
     if isinstance(value, dict) and value.get("tag") in ("None", "Some"):
         return "None" if value["tag"] == "None" else f"(Some {literal(value['value'])})"
     if isinstance(value, dict):
@@ -95,7 +98,7 @@ def probe(unit, function, details, outcome, predicate=None):
     args = []
     for i, value in enumerate(details["inputs"]):
         args.append(f"x{i}")
-        lines.append(f"  let x{i} = {literal(value)} in")
+        lines.append(f"  let x{i} = {literal(value, unit)} in")
     fn = unit + "." + function["name"]
     # Scheduling labels belong only to the worker call. Keep the
     # positional names aligned with the buffers in the predicate.
@@ -120,7 +123,7 @@ def probe(unit, function, details, outcome, predicate=None):
         # exported predicate explicitly, even for discarded results.
         # Buffer arguments can only come from the original inputs.
         def argument(v):
-            if isinstance(v, dict) and "length" in v:
+            if isinstance(v, dict) and ("length" in v or "record" in v):
                 return next(x for x, item in zip(args, details["inputs"]) if item is v)
             return literal(v)
 

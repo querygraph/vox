@@ -450,6 +450,33 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### Arithmetic on fields of a shared record
+
+[Select flat immutable records](vox/machine_records.py)
+whose fields are machine integers or Booleans. Keep their
+names in the types of functions. Allow such a parameter
+alongside scalar and buffer inputs. The operation may return
+a scalar or optional scalar, or a batch of them. Every
+projection has to agree with the constructor, type, index
+and label identity from the native capture. Reuse the
+[record layout check](vox/data_records.py) from the data
+fragment.
+
+[Generate](vox/module_parts.py) a distinct projection for
+each position in each selected family. Apply the projection
+to the actual argument in the generated equation and in the
+[goal](vox/machine_goal.py). Assume a separate pair of native
+bounds for each integer field. The proof search records which
+argument each projection came from. The scheduler can close
+over the same immutable value when it proves a worker.
+
+To [replay a failure](vox/machine_example.py), read fields
+by label on a reconstructed input. The expression evaluator
+uses the original compiler capture. The native probe supplies
+a typed record literal and compares the value or exception
+with the recorded outcome. No record instrumentation or proof
+term survives in the executable.
+
 ### Integers carried by data
 
 [Classify the operation](vox/machine_types.py) before attempting

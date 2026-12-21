@@ -71,6 +71,8 @@ class Evaluator:
                             inner[field["slot"]] = item["value"]
                     return self.eval(case["body"], inner)
             raise ValueError("missing option branch")
+        if op == "field":
+            return self.eval(e["base"], env)["fields"][e["label"]]
         if op == "var":
             return env[e["slot"]]
         if op == "let":
@@ -166,6 +168,9 @@ def publication(module, fn, witness):
 def show(value, target):
     if isinstance(value, bool):
         return str(value).lower()
+    if isinstance(value, dict) and "record" in value:
+        text = "; ".join(f"{label} = {show(v, target)}" for label, v in value["fields"].items())
+        return "{ " + text + " }"
     if isinstance(value, dict) and "tag" in value:
         if value["tag"] == "None":
             return "None"

@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V29 · Integer fields
+## Resume · 2026-12-20 · V30 · Arithmetic from records
 
-All 150 checks through V29 passed. Render the Guide from
-the pushed revision. Check V30 · Arithmetic from records next.
+The first four V30 checks passed. Inputs 6b651b31 on
+Mac and standalone. Evidence 844bda6c (main30a),
+3f703bd9 (sa30a), f0ad7ac7 (linux30a). Next check the
+installed examples and measure active and inactive intervals.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -21,7 +23,7 @@ Next release is Vox 0.6.0 through V42. Update First Pair
 and iCloud, then the original-headboard textpack for the
 author. Keep the blog unpublished.
 
-Remaining labs are separate from main. Check p30 and later
+Remaining labs are separate from main. Check p31 and later
 with related installed clients on both platforms. Run every
 installed exercise on the actual releases. p38 now
 uses Dial. pilot38b and installed38c passed, with 32 checked
@@ -86,6 +88,17 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-20 · V30 · Read bounds from an immutable record
+
+Use the compiler's field identities to follow both endpoints
+of an interval. The strict upper comparison licenses a safe
+increment. A separate law detects a common mistake in the
+specification and the worker for inactive intervals.
+
+main30a and linux30a passed 163 application and three Lean
+scheduler claims, sa30a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 6b651b31.
 
 ## Checkpoint · 2026-12-20 · V29 · Measure the corrected readings
 

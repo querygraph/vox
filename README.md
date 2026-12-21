@@ -168,6 +168,7 @@ vox model examples/settings/decoder.ml --goal decode_batch
 vox prove examples/settings/decoder.ml
 vox model examples/sensors/gauge.ml --goal clean
 vox prove examples/sensors/survey.ml --using examples/sensors/gauge.ml
+vox check examples/bands/band.ml
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml
 vox prove examples/parallel/samples.ml
@@ -180,6 +181,10 @@ vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
 
 </details>
+
+[Where must an increment stop?](GUIDE.md#where-must-an-increment-stop)
+Use the upper endpoint of an [immutable band](examples/bands/)
+to prove that the next counter value fits.
 
 [Which readings should we keep?](GUIDE.md#which-readings-should-we-keep)
 Check [signed records](examples/sensors/) in a library

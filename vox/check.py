@@ -63,6 +63,7 @@ def check(out, jobs, timeout=None, profile="vox"):
         ("Claims by function", "vox/test_file_check.py", "-v"),
         ("Properties over data", "vox/test_properties.py", "-v"),
         ("Integer fields", "vox/test_signed_data.py", "-v"),
+        ("Record parameters", "vox/test_machine_records.py", "-v"),
         ("Machine operations", "vox/test_machine.py", "-v"),
         ("Option values", "vox/test_options.py", "-v"),
         ("Named contracts", "vox/test_conditions.py", "-v"),

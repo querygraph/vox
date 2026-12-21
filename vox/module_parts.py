@@ -5,6 +5,7 @@ from data_shapes import terms
 import derive
 from diagnostics import Issue
 import lower
+import machine_records
 import machine_types
 import module_api
 import user_program
@@ -50,15 +51,19 @@ def split(file, body):
         fresh = neighbors[pending.pop()] - native
         pending.extend(fresh)
         native.update(fresh)
+    layouts = machine_records.layouts(body)
     checked, data = [], []
     for d in body:
         if d["kind"] != "function" or d["name"] not in native:
             data.append(d)
         elif scalar(d) or d["name"] in crossing:
             checked.append(d)
+        elif typed := machine_records.bind(d, layouts):
+            checked.append(typed)
         else:
             raise Issue(file, d["span"], "V201", "unsupported",
                         "keep recursive and algebraic functions independent of machine operations")
+    machine_records.validate(file, checked)
     data = data_domain.prepare(file, data)
     operations = {d["name"]: d for d in data if d["kind"] == "function"}
     for i, d in enumerate(checked):
@@ -120,6 +125,8 @@ class Mixed:
             imported.update(("[]", "◌∷◌", "suc₀", "ℕ", "◌+◌"))
         imports, equations = lower.sections(self.file, self.data, budget, manual=manual,
                                              imported=imported, reserved=self.reserved)
+        getters = list(machine_records.definitions(self.native.functions))
+        equations = "\n\n".join([equations, *getters])
         # A generic function can specialize to a list only in its worker.
         return self.native.mapped_imports(equations, imported) or imports, equations
 

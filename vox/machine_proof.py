@@ -204,6 +204,8 @@ class Solver:
             if self.fn["check"]:
                 self.fail(e.source, path, "a successful callback on this path")
             return self.leaf("tt")
+        if op == "field":
+            return self.eval(e.args[0], env, path, lambda row, p: k(row.values[e.atom], p))
         if op == "var":
             return k(env[e.atom], path)
         if op == "int":

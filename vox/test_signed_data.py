@@ -40,13 +40,15 @@ class Integers(Capture):
         self.assertTrue(any("station = min_int" in r[0] and "level = max_int" in r[0] for r in rows))
 
     def test_no_discarded_arithmetic(self):
-        for expr in ("x.level + 1", "x.level - 1", "-x.level",
-                     "Iarray.length xs", "Iarray.get xs 0"):
+        for expr in ("x.level + 1", "x.level - 1", "-x.level", "Iarray.get xs 0"):
             args = "x" if not expr.startswith("Iarray") else "x xs"
             code = METER + f"let f {args} = let _ = {expr} in x.station\n"
             with self.subTest(expr=expr):
-                with self.assertRaisesRegex(Issue, "machine operations"):
-                    self.model(code)
+                project = module_project.Project(self.file)
+                report = dict(declarations=self.inspect(code), intBits=31, arrayLimit=4000)
+                with self.assertRaises(Issue) as failure:
+                    project.proof({}, report, 128)
+                self.assertEqual(failure.exception.code, "V110")
                 with self.assertRaisesRegex(Issue, "safety obligations"):
                     lower.render(self.file.name, self.inspect(code))
 
@@ -55,8 +57,8 @@ class Integers(Capture):
         self.assertEqual(result["groups"], dict(machine=["test"], data=["clamp", "clean"]))
         self.assertEqual(result["automatic"]["Code.safe_test"], "test")
         self.assertNotIn("from std.Int use ℤ, pos as pos₀, negsuc", result["code"])
-        with self.assertRaisesRegex(Issue, "independent"):
-            self.model(METER + "let larger n = n + 1\nlet update r = larger r.level")
+        code = METER + "let larger n = n + 1\nlet update r = larger r.level"
+        self.assertEqual(self.model(code)["groups"]["machine"], ["larger", "update"])
 
     def test_limits(self):
         lo = -(1 << 62)

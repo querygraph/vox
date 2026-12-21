@@ -30,9 +30,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V30, Arithmetic from records](VERIFIED_OXCAML.md#v30--arithmetic-from-records) · in progress.**
-[Use the fields to bound an addition](VERIFIED_OXCAML.md#v30--arithmetic-from-records).
-Share the endpoints of an interval with every worker and
-prove that the increment stays in range.
+[Stop at the upper endpoint](GUIDE.md#where-must-an-increment-stop).
+Use an immutable record to prove that an increment cannot
+overflow. Compare returning and checking the counters.
 
 **[V29, Integer fields](VERIFIED_OXCAML.md#v29--integer-fields) · complete on main.**
 All 150 checks through V29 passed. [Keep the station identifier](GUIDE.md#which-readings-should-we-keep).

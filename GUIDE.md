@@ -96,6 +96,7 @@ builds its own small project.
 | Can I import a record and its proofs? | [A library for teams](GUIDE.md#how-does-a-worker-use-another-library) |
 | Can I change the grain without proving again? | [A configurable decoder](GUIDE.md#can-the-caller-choose-a-schedule) |
 | Will it keep the correct signed value? | [Station reports](GUIDE.md#which-readings-should-we-keep) |
+| Can an endpoint justify an addition? | [A shared band](GUIDE.md#where-must-an-increment-stop) |
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -6002,8 +6003,9 @@ that fits in a native record. Try `--cases 8`.
 The data equations can copy, compare and select these
 numbers. Adding one would introduce a new obligation.
 Vox keeps [checked arithmetic](GUIDE.md#how-far-does-a-window-reach)
-in its own group. It currently rejects arithmetic inside
-a record operation, even when the result goes unused.
+in its own group. It can [use fields from a record](GUIDE.md#where-must-an-increment-stop)
+in that arithmetic. Producing a changed record with an
+arithmetic operation is outside this example's data model.
 
 ### Find the hole in the specification
 
@@ -6122,6 +6124,147 @@ readings allocated 3 MiB more. The direct check allocated
 just enough for the array of answers and a few extra words.
 The compiler could avoid allocating the intermediate records
 even though we used the same correction in both functions.
+
+## Where must an increment stop?
+
+Imagine a set of counters and a range of values that
+need advancing. A counter qualifies if the switch is on
+and its value lies between two endpoints. Include the
+lower endpoint and exclude the upper one.
+
+Two settings say how to distribute the work. A separate
+record says which counters qualify. Only the record
+affects the result.
+
+```sh
+mkdir counters
+cd counters
+```
+
+### Read an endpoint before adding one
+
+Write `band.ml`.
+
+```ocaml
+type band = { start : int; stop : int; active : bool }
+
+let allowed r n = r.active && r.start <= n && n < r.stop
+let advanced r n y = if allowed r n then y = n + 1 else y = n
+let next r n = if allowed r n then n + 1 else n
+let exact r n = advanced r n (next r n)
+
+let batch pool ~jobs ~grain r xs =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length xs)
+    (fun i -> next r (Iarray.get xs i))
+
+let audit pool ~jobs ~grain r xs =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length xs)
+    (fun i -> exact r (Iarray.get xs i))
+```
+
+The comparison `n < r.stop` does two jobs. It enforces
+the upper boundary. It also leaves enough room for the
+addition. The endpoint is itself a machine integer, so
+a value below that endpoint cannot equal `max_int`.
+
+Here is `band.mli`.
+
+```ocaml
+type band = { start : int; stop : int; active : bool }
+
+val allowed : band -> int -> bool
+val advanced : band -> int -> int -> bool
+val next : band -> int -> int [@@vox.ensures advanced] [@@vox.law]
+val exact : band -> int -> bool [@@vox.check]
+
+val batch :
+  Aurox.Parallel.pool -> jobs:int -> grain:int ->
+  band -> int iarray -> int iarray
+val audit :
+  Aurox.Parallel.pool -> jobs:int -> grain:int ->
+  band -> int iarray -> bool iarray [@@vox.check]
+```
+
+```sh
+vox model band.ml --goal next
+```
+
+Look for `band` and two pairs of inequalities. The first
+pair gives bounds for `start`. The second gives bounds for
+`stop`. The field `active` is a Boolean. It needs no range
+assumption. Vox can prove the exact postcondition on `next`,
+even when `start` is larger than `stop`. In that case no
+counter qualifies.
+
+### Write one independent line of proof
+
+`next` and `advanced` both consult `allowed`. If we forget
+the switch in `allowed`, those two functions will still agree.
+The extra law in `band.antt` goes straight to what the caller
+observes when the switch is off.
+
+```antt
+from std.Bool use false
+from std.Int use ℤ
+from std.Path use ◌≡◌, refl
+from Code use Make_band
+
+law_next : (lo hi start stop n : ℤ) →
+  Code.next lo hi (Make_band start stop false) n (λ y. y ≡ n)
+law_next lo hi start stop n = refl
+```
+
+`Make_band` uses declaration order. We leave the two endpoints
+and the current counter arbitrary. Only the last field of the
+record is fixed. The continuation `λ y. y ≡ n` says that the
+returned integer must equal the input. With `false` in that
+field, evaluation returns the input directly. Reflexivity
+finishes the proof.
+
+```sh
+vox check band.ml
+```
+
+Read the two claims next to `next`. Now remove `r.active &&`
+from `allowed`. Check the file again. The law should fail.
+Restore the switch and try replacing `n < r.stop` by
+`n <= r.stop`. Run `vox diagnose band.ml --run`. Even the
+postcondition can overflow when both numbers equal `max_int`.
+The [installed test](examples/bands/check.py) makes this
+error in a worker and reproduces it with a one-cell array.
+
+### Share the range
+
+Restore `band.ml`. Write `main.ml`.
+
+```ocaml
+open Band
+
+let () =
+  let r = { start = 8; stop = 11; active = true } in
+  let values = [: 7; 8; 9; 10; 11 :] in
+  Aurox.Parallel.with_pool (fun pool ->
+    let result = batch pool ~jobs:4 ~grain:2 r values in
+    print_endline (String.concat " " (List.map string_of_int (Iarray.to_list result))))
+```
+
+```sh
+dir=$(vox build band.ml -j 4) &&
+vox verify --module band.ml "$dir" &&
+ocamlopt.opt -O3 -I "$dir" "$dir/aurox.cmx" \
+  "$dir/aurox__Parallel.cmx" "$dir/band.cmx" main.ml -o step &&
+./step
+```
+
+Expect `7 9 10 11 11`. Two positions now contain 11.
+One counter advanced into it. The last counter was there
+already. Each worker read the same band. The caller can
+pass a different band on the next call to the pool.
+
+```sh
+cd ..
+make vox-bands JOBS=4
+```
 
 ## Ten squares
 

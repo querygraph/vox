@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from diagnostics import Issue
 from lower import indexed
 import machine_pool
+import machine_records
 from machine_types import BOOL, INT, array, instance, option, value
 
 
@@ -73,6 +74,7 @@ class Reader:
         if d["kind"] != "function" or d["recursive"] or "body" not in d:
             self.error(d, "expected a nonrecursive machine function with a direct body")
         scope = {}
+        self.records = d.get("layouts", {})
         mapping = d.get("mapping")
         for p in d["params"]:
             self.bind(p, scope, data_buffer=mapping is not None)
@@ -151,7 +153,8 @@ class Reader:
         if p["op"] not in ("bind", "any"):
             self.error(p, "expected a variable or wildcard")
         ty = p["type"]
-        if not (data_buffer and array(ty)) and not value(ty[2] if array(ty) else ty):
+        if not (data_buffer and array(ty) or machine_records.get(self.records, ty)
+                or value(ty[2] if array(ty) else ty)):
             self.error(p, "expected a scalar or optional scalar, directly or in an immutable array")
         if p["op"] == "bind":
             scope[p["slot"]] = ty
@@ -190,6 +193,12 @@ class Reader:
             self.error(e, "return Parallel.init directly, without nesting or cancellation")
         if op == "invalid_arg":
             self.error(e, "invalid_arg is supported only as a callback outcome")
+        if op == "field":
+            record = machine_records.get(self.records, e["base"]["type"])
+            if (not record or record["name"] != e["family"]
+                    or machine_records.fields(record)[e["index"]] != e["type"]):
+                self.error(e, "expected a typed field of a scalar record parameter")
+            return Expr("field", e, (self.read(e["base"], scope),), e["index"])
         if op == "integer":
             n = e["value"]
             if type(n) is not int or not self.target["minimum"] <= n <= self.target["maximum"]:

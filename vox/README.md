@@ -200,8 +200,10 @@ its target in `vox-module-1`. See [the trusted translation](../ARCHITECTURE.md#a
 
 [Use integers in data](../examples/sensors/) to carry a signed
 value, compare it with another or choose a replacement.
-Use a separate machine function for arithmetic. A record
-operation cannot yet call that machine function. Read the
+[Read fields in checked arithmetic](../examples/bands/) when
+an immutable record has fixed integer and Boolean fields.
+The function may return a scalar or optional scalar, or a
+batch of these. Read the
 [boundary](../ARCHITECTURE.md#integers-carried-by-data).
 
 [Accept a job count and a grain](../examples/settings/) with

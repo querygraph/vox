@@ -1,0 +1,8 @@
+from std.Bool use false
+from std.Int use ℤ
+from std.Path use ◌≡◌, refl
+from Code use Make_band
+
+law_next : (lo hi start stop n : ℤ) →
+  Code.next lo hi (Make_band start stop false) n (λ y. y ≡ n)
+law_next lo hi start stop n = refl

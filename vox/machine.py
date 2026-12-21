@@ -10,6 +10,7 @@ import machine_contract
 import machine_digits as digits
 import machine_parallel as parallel
 import machine_pool
+import machine_records
 from machine_goal import Goal
 from machine_ir import BINARY, Reader, direct, slot, visit
 from machine_proof import Solver
@@ -36,6 +37,9 @@ def expression(e, impl="Machine", position=None):
         v = LO if op == "min_int" else HI
     else:
         args = [expression(arg, impl, position) for arg in e.args]
+        if op == "field":
+            getter = machine_records.projection(e.source["family"], e.atom)
+            return f"({impl}.bind {args[0]} (λ v₀. {impl}.value ({getter} v₀)))"
         if op == "read" and option(e.source["type"]):
             read = lower.app(impl + ".read", args)
             view = "(Choice.observe u₀)"

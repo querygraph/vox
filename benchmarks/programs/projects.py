@@ -145,11 +145,17 @@ CLAMP = Program(Path("examples/sensors"), ("gauge", "survey"),
                 "sensors.ml", [262144, 0], ("0",), RUNTIME)
 CLEAN = replace(CLAMP, expected=[262144, 1], arguments_at_run=("1",))
 
+BANDS = Program(Path("examples/bands"), ("band",),
+                ["Code.safe_allowed", "Code.safe_advanced", "Code.contract_next",
+                 "Code.check_exact", "Code.safe_batch", "Code.check_audit", "law_next", *POOLED],
+                "bands.ml", [262144, 0], ("0",), RUNTIME, "vox-mixed-1")
+EXACT = replace(BANDS, expected=[262144, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
           "timers": TIMERS, "batches": BATCHES, "partners": PARTNERS, "freeze": FREEZE, "fine": FINE,
-          "clamp": CLAMP}
+          "clamp": CLAMP, "bands": BANDS}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -160,4 +166,4 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "timers": TIMERS, "valid": VALID, "batches": BATCHES, "reuse": REUSE,
              "control": CONTROL, "recheck": RECHECK, "partners": PARTNERS, "validate": VALIDATE,
              "freeze": FREEZE, "review": REVIEW, "fine": FINE, "coarse": COARSE,
-             "clamp": CLAMP, "clean": CLEAN}
+             "clamp": CLAMP, "clean": CLEAN, "bands": BANDS, "exact": EXACT}
