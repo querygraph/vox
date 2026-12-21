@@ -246,7 +246,15 @@ Vox proves that computing the test is safe and that every
 reached test succeeds. A terminal `assert false` must be
 unreachable. See [brightness levels](../examples/levels/).
 
-Use `[@@vox.requires positive]` on a parallel function to
+[Start with a direct loop](../examples/window/). Return
+`Iarray.map f xs`, `Iarray.mapi f xs` or
+`Iarray.init (Iarray.length xs) f` where `xs` is an immutable
+array parameter. Pass a complete lambda or a named function.
+The proof describes an array of that length and the value at
+every position. The standard library's traversal is trusted.
+A direct-only module needs no Aurox objects at link time.
+
+Use `[@@vox.requires positive]` on a traversal to
 require a condition on its data inputs. Prove the result at
 each live position under this assumption. For example,
 [number the rows of an image](../examples/rows/). Division of
@@ -255,8 +263,8 @@ Vox needs a proof of positivity wherever division executes,
 including an ignored result. A call from native code outside
 the model has to meet its own preconditions.
 
-Use `[@@vox.ensures_each correct]` to check a parallel
-result. The predicate takes all the data inputs, the worker's
+Use `[@@vox.ensures_each correct]` to check a direct or parallel
+result. The predicate takes all the data inputs, the element's
 position and the returned element. Export it in the signature.
 Omit any pool or scheduling labels from its inputs. A reachable
 exception breaks this promise. See [the panel](../examples/panel/).
@@ -519,7 +527,7 @@ The last case returns an empty interval for the single remaining item.
 | V301 | Contract, policy or evidence mismatch |
 | V302 | Open obligation, proof error or unfinished AnTT term |
 | V303 | A companion supplies a proof for a generated goal. An informational note, pending kernel checking |
-| V401, V501 | Timeout or tool failure, with no verdict |
+| V401, V501 | Timeout or tool failure, with no verdict. A rejected generated support file includes the AnTT location. |
 
 Only `check` runs the complete proof and publication steps. Its diagnostics
 and the editor use one-based source lines and zero-based byte columns in

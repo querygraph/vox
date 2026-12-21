@@ -97,6 +97,7 @@ def main():
     parser.add_argument("--parcel", type=int, help="check aliases and ordered alternatives")
     parser.add_argument("--shift", type=int, help="check guarded selection and first match")
     parser.add_argument("--meter", type=int, help="check guarded option workers")
+    parser.add_argument("--window", type=int, help="check direct and parallel array results")
     parser.add_argument("--defaults", type=int, help="check optional values and strict defaults")
     parser.add_argument("--signal", type=int, help="check adjacent readings")
     parser.add_argument("--levels", type=int, help="check assertions in scalar and parallel calls")
@@ -135,7 +136,7 @@ def main():
                  "inventory": args.inventory, "pixels": args.pixels, "workbook": args.workbook,
                  "parcel": args.parcel, "shift": args.shift, "meter": args.meter,
                  "panel": args.panel, "rows": args.rows, "levels": args.levels, "signal": args.signal,
-                 "defaults": args.defaults}
+                 "defaults": args.defaults, "window": args.window}
         if any(jobs is not None for jobs in demos.values()):
             for example, jobs in demos.items():
                 if jobs is not None:

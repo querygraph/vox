@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V44 · Parallel results
+## Resume · 2026-12-21 · V45 · Direct array traversals
 
-All 225 checks through V44 passed. Render the Guide from
-the pushed revision. Check V45 · Direct array traversals next.
+The first four V45 checks passed. Inputs daf75804 on
+Mac and standalone. Evidence a055c745 (main45a),
+9c1df1ab (sa45a), f3702b2d (linux45a). Next check the
+installed examples and measure the window example.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -26,7 +28,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p45 on the current tree. p45 checks standard array traversals.
+Check p46 on the current tree. p45 checks standard array traversals.
 See reader-trial45a for the split lesson. p46 proves
 agreement with a direct traversal. reader-trial46a passed
 the chapter including a short handwritten proof. See
@@ -89,7 +91,40 @@ goal in the wrong module. retest54b fixed the
 former. trialRises54a caught changing sources.
 trialRises54b confirmed four native witnesses.
 unit-replace54c passed all 111 after checking the
-actual manual goal. Pause probes during timing.
+actual manual goal. edges-pack54a, reader-trial54a, firstDiff54a
+and objects54a passed. guide-makers54a checked 1,969
+links. p55 cloned to study first matches.
+Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · V45 · Check the direct traversal first
+
+Read Iarray.init, map and mapi in the typed tree. Preserve
+the array identity, captured parameters, position, value
+and actual callback. Direct.Verified supplies the length,
+an answer at each position and its proof. The standard
+library traversal is trusted. Keep this assumption
+in build, model and project receipts. Direct clients do
+not import a scheduler or link Aurox. In the mixed module the earlier
+seven statements are unchanged.
+
+reader-trial45a ran the Guide from a standalone package
+with Lean blocked. The two native clients and both fault
+replays passed. Dropping the count check originally found
+an overflow at a length near 70 trillion. Minimize replay
+elements after rational feasibility, retaining a checked
+integer witness. The native reproduction now needs one
+element. The test checks every output against a reverse
+walk on 72 inputs with 1,152 pooled windows per capacity.
+
+errors44a reopened the earlier rows failure. A rejected
+Vox support module now gives V501 with the actual AnTT
+location before a skipped dependent proof can blame the
+user. A genuine hole still gives V302 and proof_paint.
+Both paths refused to publish evidence.
+
+main45a and linux45a passed 163 application and three Lean
+scheduler claims, sa45a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input daf75804.
 
 ## Checkpoint · 2026-12-21 · V44 · One array per completed batch
 

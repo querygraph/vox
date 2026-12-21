@@ -195,7 +195,7 @@ class Solver:
         return f"(Machine.split {value} {branch(True, yes)} {branch(False, no)})"
 
     def task(self, e, env, path, k):
-        # The scheduler supplies a position for every possible call.
+        # Both traversals and workers must allow every live position.
         # Derive the length from the same captured argument.
         _, callback = e.args
         if callback.op == "mapped":

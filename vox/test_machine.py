@@ -304,6 +304,30 @@ let end_is_safe a = two_more a > Iarray.length a [@@vox.check]"""
         self.assertEqual(error.exception.code, "V302")
         self.assertNotIn("inputs", error.exception.detail)
 
+    def test_support_failure_precedes_a_dependent_goal(self):
+        module = "Code/Parallel.antt"
+        modules = {module: b"", "Lib.antt": b""}
+        log = self.work / "log"
+        start = "----- Vox elaboration -----\n"
+        broken = ("src/Code/Parallel.antt:828:1: note: public declaration\n"
+                  "src/Code/Parallel.antt:830:5: Scope: private type in observe\n"
+                  "src/Code.antt:21:1: DependsOnUnadmitted: goal rejected\n"
+                  "src/Lib.antt:2:1: DependsOnUnadmitted: proof rejected\n")
+
+        def issue(text):
+            log.write_text(text)
+            return module_feedback.support_error("rows.ml", modules, self.work)
+
+        failed = issue(start + broken)
+        self.assertEqual((failed.path, failed.category, failed.code), ("rows.ml", "tool", "V501"))
+        self.assertIn("Scope: private type", failed.message)
+        self.assertEqual(failed.detail["generated"], dict(path=module, line=830, column=5))
+        self.assertIsNone(issue(broken))
+        self.assertIsNone(issue(start + "----- Vox elaborated -----\n" + broken))
+        self.assertIsNone(issue(start + "src/Lib.antt:2:1: TypeMismatch: wrong proof\n"))
+        self.assertIsNone(issue(start + "src/Code/Other.antt:2:1: Parse: unknown\n"))
+        self.assertIsNone(issue(start + "src/Code/Parallel.antt:3:1: DependsOnUnadmitted: skipped\n"))
+
     def test_hole_locations(self):
         # The compiler emits byte columns and AnTT counts characters.
         # Its progress reports on stderr can arrive inside a goal if

@@ -2981,21 +2981,21 @@ in [Number the rows](benchmarks/programs/ROWS.md) beat every
 parallel run for a small amount of work per pixel. Give both
 versions the same way to state a result.
 
-- [ ] **Read existing code.** Use the compiler's paths for
+- [x] **Read existing code.** Use the compiler's paths for
   the three calls. Check the array, index and element
   identities, captured inputs and the complete callback.
   Accept named functions and inline lambdas. Reject
   unsupported code before building a claim.
-- [ ] **Describe the whole result.** Prove a direct array has
+- [x] **Describe the whole result.** Prove a direct array has
   the input length and gives the actual answer at every
   valid position. State what we rely on in the standard
   library. Keep ordinary clients free of worker objects,
   scheduler claims and links to Aurox.
-- [ ] **Write one rule.** Check the same precondition and
+- [x] **Write one rule.** Check the same precondition and
   `[@@vox.ensures_each]` on two direct implementations and
   a pooled one. Check a bound, a wrong position and an
   incorrect value. Replay each mistake in the native program.
-- [ ] **Try the installed command.** Exercise both kernels
+- [x] **Try the installed command.** Exercise both kernels
   and offline verification, handwritten proofs and a library
   call. Retain the empty case, one item, a partial batch and
   a window longer than the input. Keep an independent

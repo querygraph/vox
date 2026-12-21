@@ -19,6 +19,9 @@ PREFIX = "Provider."
 
 
 def check_provider(name, report):
+    if any(d.get("body", {}).get("op") == "tabulate" for d in report["declarations"]):
+        raise Issue(name, report["declarations"][0]["span"], "V201", "unsupported",
+                    "put the immutable array traversal in the client")
     if "parallel" in report:
         raise Issue(name, report["declarations"][0]["span"], "V201", "unsupported",
                     "put the parallel entry point in the client")
@@ -41,7 +44,8 @@ def read(project, report, body):
                 and not all(map(module_parts.scalar, [*body, *definitions]))):
             return data_link.maps(file, other, report, body, definitions)
         operations = module_api.operations(file, report, saved, machine=True)
-        provider = machine.Module(other, saved, definitions, for_workers="parallel" in report)
+        workers = "parallel" in report or any(d.get("body", {}).get("op") == "tabulate" for d in body)
+        provider = machine.Module(other, saved, definitions, for_workers=workers)
         if machine_types.target(report) != provider.target:
             raise ValueError("provider and caller have different native targets")
     elif not machine_types.uses(body):

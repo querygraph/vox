@@ -11,25 +11,43 @@ def anchor(heading):
     return re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-")
 
 
+def check_listing(guide, path, *, append=None):
+    language = {".antt": "antt", ".json": "json"}.get(path.suffix, "ocaml")
+    source = path.read_text()
+    parts = [source]
+    if append:
+        # The reader checks a direct module, then appends a pooled entry point.
+        before, marker, after = source.partition("\n" + append)
+        if not marker or not before.endswith("\n"):
+            raise ValueError(f"Missing extension {append} in {path}")
+        parts = [before, append + after]
+    position = 0
+    for part in parts:
+        block = f"```{language}\n{part}```"
+        if guide.count(block) != 1 or guide.find(block, position) < 0:
+            raise ValueError(f"Use each part of {path} once, in order in GUIDE.md")
+        position = guide.index(block, position) + len(block)
+
+
 def check_programs(guide):
     for name in ("decision.ml", "Spec.antt", "Law.antt", "main.ml"):
-        path = Path("examples/first") / name
-        language = "ocaml" if path.suffix == ".ml" else "antt"
-        if guide.count(f"```{language}\n" + path.read_text() + "```") != 1:
-            raise ValueError(f"Use the complete {path} once in GUIDE.md")
-    for project in ("lookup", "programs", "circuit", "circuit/automatic", "bounds", "parallel", "arithmetic", "station", "data", "optional", "contracts", "dispatch", "records", "album", "pipeline", "columns", "inbox", "timers", "pools", "duals", "teams", "settings", "sensors", "bands", "quotas", "inventory", "pixels", "workbook", "parcel", "shift", "meter", "panel", "rows", "levels", "signal", "defaults"):
+        check_listing(guide, Path("examples/first") / name)
+    projects = ("lookup", "programs", "circuit",
+                "circuit/automatic", "bounds", "parallel",
+                "arithmetic", "station", "data", "optional",
+                "contracts", "dispatch", "records", "album",
+                "pipeline", "columns", "inbox", "timers", "pools",
+                "duals", "teams", "settings", "sensors", "bands",
+                "quotas", "inventory", "pixels", "workbook",
+                "parcel", "shift", "meter", "panel", "rows",
+                "levels", "signal", "defaults", "window")
+    for project in projects:
         for path in (Path("examples") / project).iterdir():
-            if path.suffix in (".ml", ".mli", ".antt"):
-                language = "antt" if path.suffix == ".antt" else "ocaml"
-                if guide.count(f"```{language}\n" + path.read_text() + "```") != 1:
-                    raise ValueError(f"Use the complete {path} once in GUIDE.md")
-        plan = Path("examples") / project / "vox.project.json"
-        if plan.exists() and guide.count("```json\n" + plan.read_text() + "```") != 1:
-            raise ValueError(f"Use the complete {plan} once in GUIDE.md")
+            if path.suffix in (".ml", ".mli", ".antt") or path.name == "vox.project.json":
+                append = "let together " if path == Path("examples/window/window.ml") else None
+                check_listing(guide, path, append=append)
     for name in ("squares", "errors", "bins", "prefix"):
-        path = Path("examples/vox") / f"{name}.ml"
-        if guide.count("```ocaml\n" + path.read_text() + "```") != 1:
-            raise ValueError(f"Use the complete {path} once in GUIDE.md")
+        check_listing(guide, Path("examples/vox") / f"{name}.ml")
     recall = Path("examples/typesec/recall.ml").read_text()
     proof = Path("vox/proofs/SourceRecall.antt").read_text()
     hidden = proof[proof.index("  source_hidden :"):]
@@ -105,7 +123,7 @@ def main():
     out = Path("docs/book/build/vox.md")
     out.parent.mkdir(exist_ok=True, parents=True)
     out.write_text("\n\n".join(sections) + "\n")
-    print(f"Checked the counter, lookup, authored modules, array proofs, parallel workers, signed arithmetic, project builds, data properties, optional readings, named contracts, stock imports, immutable records, structural induction, pure callbacks, data contracts, mixed modules, pooled workers, parallel maps, library workers, scheduler arguments, signed readings, shared bands, quotas, inventory, pixels, workbook, ordered alternatives, match guards, guarded options, indexed results, image rows, assertions, adjacent readings, optional values, four clients, TypeSec search and source links in {out}")
+    print(f"Checked the counter, lookup, authored modules, array proofs, parallel workers, signed arithmetic, project builds, data properties, optional readings, named contracts, stock imports, immutable records, structural induction, pure callbacks, data contracts, mixed modules, pooled workers, parallel maps, library workers, scheduler arguments, signed readings, shared bands, quotas, inventory, pixels, workbook, ordered alternatives, match guards, guarded options, indexed results, image rows, assertions, adjacent readings, optional values, direct loops, four clients, TypeSec search and source links in {out}")
 
 
 if __name__ == "__main__":

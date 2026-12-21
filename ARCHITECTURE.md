@@ -156,6 +156,18 @@ portable receipt fields offline in the matching release checkout.
 These checks establish consistency of the recordings. They cannot
 authenticate a machine or attest to how a sample was taken.
 
+### Failure in a generated support file
+
+If AnTT cannot elaborate a shared definition, a later
+handwritten proof can be skipped. [Module feedback](vox/module_feedback.py)
+identifies the first cause inside a generated `Code/`
+module before looking for the user's failed obligation.
+It reports the module and the original line and column
+as V501. The scan is confined to the positive elaboration
+and the modules actually supplied. Failed negative
+controls, later kernel diagnostics and unrelated paths
+cannot become source goals through this path.
+
 ### Editor diagnostics
 
 [The editor](vox/editor.py) uses the same typed-tree inspector and
@@ -1562,6 +1574,43 @@ interfaces, compiler metadata for native linking and machine code
 from a direct build and a checked build. Its client can combine
 success bits locally. Changing how many bits get published changes
 the cost of the application without changing the cursor's proof.
+
+### Direct visits to an immutable array
+
+[Traversal](vox/traversal.ml) reads the fully applied standard
+`Iarray.init`, `map` and `mapi` at the return of a machine
+function. Preserve the operation's compiler identity in the
+receipt. Use the array parameter for the length and, for
+maps, the input at that position. Bind lambda patterns to
+these arguments in fresh slots. For a named function, use
+the same lowering and precondition checks as an ordinary
+call. A second array of the same type and length is still a
+distinct input.
+
+Direct visits and parallel calls share a position, length
+and checked callback. [Direct](vox/direct.in) supplies a
+different observation. It packages the nonnegative length,
+safety at every live position and the immutable array of
+answers. Each answer satisfies the predicate at that position
+and equals the result of running the model with any proof
+of safety. `Checked.unique` establishes the latter equality.
+The compiler and the standard library's correspondence
+between callback arguments and output positions remain
+trusted. No scheduler premise belongs to a direct visit.
+
+A direct-only build imports neither `Code.Parallel` nor
+the Aurox runtime. A mixed module records `traversals`
+and `parallel` separately and uses a single copy of
+`Code.Checked`. Replay checks the exact operation, function,
+result predicate, length input and support files.
+
+For a [linear counterexample](vox/machine_linear.py) keep
+the first integer witness. Use a second objective on the
+feasible rational tableau to reduce the combined element
+count for replay. Check the rounded candidate against every
+original inequality. A fractional optimum can fail to give
+a shorter integer solution. This search only affects a
+diagnostic. It contributes nothing to the proof.
 
 ### Parallel callbacks
 

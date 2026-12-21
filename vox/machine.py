@@ -137,7 +137,10 @@ def function(d, body, checked, *, expose=False):
                 f"{head} {params} =\n  {value}")
 
     if body.op == "init":
-        plan = "Parallel.Request " if machine_pool.configured(body.source) else "Parallel.Plan "
+        if body.source["op"] == "tabulate":
+            plan = "Direct.Plan "
+        else:
+            plan = "Parallel.Request " if machine_pool.configured(body.source) else "Parallel.Plan "
         return define(name, plan + render(d["output"][2]),
                       parallel.plan(body, expression))
     result = render(d["output"])
@@ -165,7 +168,7 @@ class Module:
         # Use the same name rules as a pure algebraic module. Reserve
         # every generated declaration before reading the first body.
         seen = {claim(d).split(".")[1] for d in declarations if d["kind"] == "function"}
-        seen.update("finish_" + d["name"] for d in declarations if d.get("body", {}).get("op") == "init")
+        seen.update("finish_" + d["name"] for d in declarations if d.get("body", {}).get("op") in ("init", "tabulate"))
         for d in declarations:
             lower.declare(d, seen, reader.error)
             d = direct(d)
@@ -212,7 +215,10 @@ class Module:
         if ((provider and "Code/Quotient.antt" in provider.support)
                 or any(e.op == "divide" for _, body in self.functions.values() for e in visit(body))):
             self.support["Code/Quotient.antt"] = LIBRARY.with_name("quotient.in").read_bytes()
-        if for_workers or ("Code/Quotient.antt" in self.support and not self.parallel):
+        self.checked = bool(self.parallel) or for_workers or "traversals" in self.extra
+        if "traversals" in self.extra:
+            self.support["Code/Direct.antt"] = LIBRARY.with_name("direct.in").read_bytes()
+        if (self.checked or "Code/Quotient.antt" in self.support) and not self.parallel:
             self.support["Code/Checked.antt"] = LIBRARY.with_name("checked.in").read_bytes()
         self.support.update(self.parallel)
         self.automatic = {claim(d): name for name, (d, _) in self.functions.items()}
@@ -246,6 +252,8 @@ class Module:
             header += "\npub mod Linear\npub mod Digits"
             if self.products:
                 header += "\npub mod Product"
+        if "Code/Direct.antt" in self.support:
+            header += "\npub mod Direct"
         if self.parallel:
             header += "\n" + parallel.IMPORTS
         elif self.linear:
@@ -261,7 +269,7 @@ class Module:
             # All standard imports must precede declarations in either group.
             imports, equations = data
             header = "\n".join(filter(None, (imports, header))) + "\n\n" + equations
-        functions = (function(d, body, bool(self.parallel) or self.for_workers, expose=self.for_workers)
+        functions = (function(d, body, self.checked, expose=self.for_workers)
                      for d, body in self.functions.values())
         return "\n\n".join([header, *functions]) + "\n"
 
@@ -323,8 +331,10 @@ class Module:
             elif "task" in self.functions[function][0]:
                 task = self.functions[function][0]["task"]
                 dynamic = machine_pool.configured(task)
-                if not parallel.law(end, function, dynamic=dynamic):
+                inline = self.functions[function][0]["body"]["op"] == "tabulate"
+                if not parallel.law(end, function, dynamic=dynamic, direct=inline):
                     expected = "AllSettings" if dynamic else "Verified"
-                    raise ValueError(f"{name} must conclude Parallel.{expected} on the compiled {function}")
+                    scope = "Direct" if inline else "Parallel"
+                    raise ValueError(f"{name} must conclude {scope}.{expected} on the compiled {function}")
             elif not end.startswith(f'"vox.{namespace}.{function}" '):
                 raise ValueError(f"{name} must conclude a postcondition on the compiled {function}")

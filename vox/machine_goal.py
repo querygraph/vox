@@ -99,14 +99,22 @@ class Goal:
             # its actual position, never the number of domains or grain.
             test, expected = condition("ensures_each", POSITION) if self.task else condition("ensures")
             post = f"(Contract.returns {post} {test})"
-            actual = f'("vox.Code.Contract.returns" {core(self.output)} {actual} {expected})'
+            returned = f'"vox.Code.Contract.returns" {core(self.output)} {actual} {expected}'
+            actual = f"({returned})"
         if self.task:
             source = d["body"]["length"]["args"][0]["slot"]
             self.buffer = next(x for p, x in zip(d["params"], self.inputs)
                                if p.get("slot") == source)
             ty = core(self.output)
             mapping = d.get("mapping") if not d["check"] else None
-            if mapping:
+            self.direct = d["body"]["op"] == "tabulate"
+            if self.direct and "ensures_each" in d:
+                predicate = f"(λ {POSITION}. {post})"
+                exact = f"(λ {POSITION}. {returned})"
+            elif self.direct:
+                predicate = f"(Direct.each {post})"
+                exact = f'("vox.Code.Direct.each" {ty} {actual})'
+            elif mapping:
                 predicate, exact = data_map.predicate(mapping, self.buffer.name)
             elif "ensures_each" in d:
                 predicate = f"(λ {POSITION}. Parallel.ensures {post} ⊥)"
@@ -120,8 +128,9 @@ class Goal:
             self.plan = f"({call}) {predicate}"
             self.dynamic = machine_pool.configured(d["task"])
             theorem = "AllSettings" if self.dynamic else "Verified"
-            self.result = f"Parallel.{theorem} " + self.plan
-            self.expected = f'"vox.Code.Parallel.{theorem}" {ty} ({compiled}) {exact}'
+            scope = "Direct" if self.direct else "Parallel"
+            self.result = f"{scope}.{theorem} " + self.plan
+            self.expected = f'"vox.Code.{scope}.{theorem}" {ty} ({compiled}) {exact}'
         else:
             self.result = f"{call} {post}"
             self.expected = f"{compiled} {actual}"
@@ -138,6 +147,8 @@ class Goal:
         return f"Contract.given {self.guard} ({proposition})" if self.guard else proposition
 
     def callback(self):
+        if self.direct:
+            return "Direct.Safe " + self.plan
         return ("Parallel.Worker " if self.dynamic else "Parallel.Safe ") + self.plan
 
     def parameter(self, name, ty):
@@ -249,6 +260,8 @@ class Goal:
         count = self.order.prove(ORIGIN, self.buffer.length)
         if not count:
             raise ValueError("missing length bound for the parallel input")
+        if self.direct:
+            return f"Direct.verify {self.plan} {count}"
         if self.dynamic:
             return f"Parallel.everySetting {self.plan} {count}"
         positive = "(suc-le-suc zero-le)"
@@ -273,8 +286,8 @@ class Goal:
         lhs = " ".join([declaration, *self.parameters, *self.binders])
         rhs = " ?"
         if self.task:
-            # The same scheduler theorem closes an automatic proof
-            # and an authored one. Only the worker's term is open.
+            # Apply the same array theorem as in automatic proofs.
+            # Only the operation at one position is left open.
             finish = "finish_" + name
             apply = " ".join([finish, *self.parameters, *self.binders])
             proof = self.certify()

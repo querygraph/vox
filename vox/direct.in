@@ -1,0 +1,36 @@
+use vox.Code.Machine
+use vox.Code.Checked
+from std.Int use ℤ, pos
+from std.Nat use zero
+from std.Path use ◌≡◌
+
+-- The library visits the input in order. Its length bounds both the
+-- visit and the returned array. There are no scheduling parameters.
+abbrev pub Plan : Type 0 → Type 1
+Plan A = ℤ × (ℤ → Checked.Program A)
+
+abbrev pub each : {A : Type 0} → (A → Type 0) → ℤ → A → Type 0
+each P _ = P
+
+mod _ {A : Type 0} (plan : Plan A) (P : ℤ → A → Type 0) where
+  abbrev pub Safe : Type 0
+  Safe = (i : ℤ) → Machine.Index plan.0 i → (plan.1 i).0 (P i)
+
+  -- A witness is the entire immutable result, indexed by the same
+  -- length. At every position the actual computed value satisfies P.
+  -- Uniqueness connects any proof of safety to that same value.
+  abbrev pub Verified : Type 0
+  Verified =
+    Machine.Le (pos zero) plan.0 × Safe ×
+    (cells : (i : ℤ) → Machine.Index plan.0 i → A) ×
+    ((i : ℤ) (live : Machine.Index plan.0 i) →
+      P i (cells i live) × ((ok : (plan.1 i).0 (P i)) →
+        cells i live ≡ ((plan.1 i).1 (P i) ok).0))
+
+  pub verify : Machine.Le (pos zero) plan.0 → Safe → Verified
+  verify length safe =
+    let cells = λ (i : ℤ) (live : Machine.Index plan.0 i). ((plan.1 i).1 (P i) (safe i live)).0 in
+    (length, safe, cells, λ i live.
+      let run = plan.1 i in
+      let ok = safe i live in
+      (((run.1 (P i) ok).1 (P i)).0 ok, λ q. Checked.unique run (P i) (P i) ok q))

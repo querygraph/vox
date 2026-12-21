@@ -90,7 +90,9 @@ let primitives =
      "+",2; "-",2; "*",2; "/",2; "~-",1; "Iarray.length",1; "Iarray.get",2] @
   List.concat_map helper ["min",2; "max",2; "abs",1; "succ",1; "pred",1] @
   List.map (fun (name,n) -> Frontend.path ["Option";name], "option_call", name, n)
-    ["is_some",1; "is_none",1; "get",1; "value",2]
+    ["is_some",1; "is_none",1; "get",1; "value",2] @
+  List.map (fun name -> Frontend.path ["Iarray";name], "traversal", name, 2)
+    ["init"; "map"; "mapi"]
 
 let callee ctx loc path uid count =
   let arity name expected =
@@ -130,7 +132,8 @@ let integer_constant p key =
 let rec expression ctx e =
   annotations e.exp_extra;
   let loc = e.exp_loc in
-  let item = node loc (Data.read ~callback:true ctx.types loc e.exp_type) in
+  let ty = Data.read ~callback:true ctx.types loc e.exp_type in
+  let item = node loc ty in
   let read = expression ctx in
   match e.exp_desc with
   | Texp_constant (Const_int n) -> item "integer" ["value",`Int n]
@@ -207,6 +210,10 @@ let rec expression ctx e =
         | _ -> origin in
       let fresh () = reserve ctx in
       begin match op with
+      | "traversal" ->
+          Traversal.capture ~reserve:fresh ~annotations
+            ~parameter:(fun p -> pattern ctx (argument p)) ~callee:(callee ctx) ~read ~ty
+            desc.val_uid name loc args
       | "integer_call" ->
           if not (Data.integer e.exp_type) then fail loc "expected integer operands to %s" name;
           Pure_expr.integer fresh loc name (List.map arg args)

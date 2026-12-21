@@ -141,6 +141,10 @@ def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None,
                                              modules=package.files if package else None)
     except (diagnostics.Issue, RuntimeError) as exc:
         if module:
+            import module_feedback
+            generated = module_feedback.support_error(module.file.name, package.files, folder)
+            if generated:
+                raise generated from exc
             if package.link:
                 issue = package.link.locate(exc, folder, report)
             elif module.provider:
@@ -150,7 +154,6 @@ def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None,
                 law = project.with_suffix(".antt").name
                 issue = user_program.locate(exc, law, folder, report)
             if issue is exc:
-                import module_feedback
                 issue = module_feedback.locate(module, package.files, folder, jobs) or exc
             if issue is not exc:
                 raise issue from exc

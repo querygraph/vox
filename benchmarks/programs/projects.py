@@ -215,13 +215,20 @@ DEFAULTS = Program(Path("examples/defaults"), ("config",),
                    "defaults.ml", [262144, 0], ("0",), RUNTIME, "vox-parallel-1")
 BRANCHES = replace(DEFAULTS, expected=[262144, 1], arguments_at_run=("1",))
 
+RECENT = Program(Path("examples/window"), ("window",),
+                 ["Code.safe_keep_count", "Code.safe_clean", "Code.safe_nonnegative",
+                  "Code.contract_clamp", "Code.safe_kept", "Code.contract_recent",
+                  "Code.contract_positions", "Code.contract_together", *POOLED],
+                 "histories.ml", [262144, 0], ("0",), RUNTIME, "vox-parallel-1")
+POSITIONS = replace(RECENT, expected=[262144, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
           "timers": TIMERS, "batches": BATCHES, "partners": PARTNERS, "freeze": FREEZE, "fine": FINE,
           "clamp": CLAMP, "bands": BANDS, "quotas": QUOTAS, "bins": BINS, "pixels": PIXELS,
           "marked": MARKED, "scan": SCAN, "ticks": TICKS, "press": PRESS, "lines": LINES, "light": LIGHT,
-          "prior": PRIOR, "defaults": DEFAULTS}
+          "prior": PRIOR, "defaults": DEFAULTS, "recent": RECENT}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -237,4 +244,5 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "pixels": PIXELS, "offsets": OFFSETS, "marked": MARKED, "fresh": FRESH,
              "scan": SCAN, "collect": COLLECT, "ticks": TICKS, "fetch": FETCH,
              "press": PRESS, "again": AGAIN, "lines": LINES, "paint": PAINT, "light": LIGHT, "dark": DARK,
-             "prior": PRIOR, "ahead": AHEAD, "defaults": DEFAULTS, "branches": BRANCHES}
+             "prior": PRIOR, "ahead": AHEAD, "defaults": DEFAULTS, "branches": BRANCHES,
+             "recent": RECENT, "positions": POSITIONS}

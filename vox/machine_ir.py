@@ -85,7 +85,7 @@ class Reader:
         mapping = d.get("mapping")
         for p in d["params"]:
             self.bind(p, scope, data_buffer=mapping is not None)
-        task = d["body"]["op"] == "init"
+        task = d["body"]["op"] in ("init", "tabulate")
         if mapping and any(key in d for key in CONTRACT_KEYS):
             self.error(d, "a pure data map already has its own pointwise result law")
         if task and not array(d["output"]):
@@ -117,7 +117,7 @@ class Reader:
         size = self.read(e["length"], scope)
         if size.op != "size" or size.args[0].op != "var":
             self.error(e["length"], "expected the length of an immutable array parameter")
-        if not machine_pool.configured(e):
+        if e["op"] == "init" and not machine_pool.configured(e):
             for name in ("jobs", "grain"):
                 if type(e[name]) is not int or e[name] <= 0:
                     self.error(e, f"expected a positive constant for ~{name}")
@@ -125,6 +125,8 @@ class Reader:
         self.bind(e["index"], inner)
         if e["index"]["type"] != INT:
             self.error(e["index"], "expected an integer callback position")
+        if e["op"] == "tabulate":
+            return Expr("init", e, (size.args[0], self.read(e["body"], inner)))
         if mapping:
             # data_map.resolve checked the source index, array identity,
             # operation UID and every argument before admitting this call.
@@ -272,6 +274,8 @@ class Reader:
             return self.local(e, scope, self.read)
         if op == "match":
             return self.match(e, scope, self.read)
+        if op == "tabulate":
+            self.error(e, "return the immutable array directly, without nesting")
         if op == "init":
             self.error(e, "return Parallel.init directly, without nesting or cancellation")
         if op == "invalid_arg":

@@ -64,6 +64,7 @@ builds its own small project.
 | Is a safe lookup enough? | [A wrong product ID](GUIDE.md#did-i-read-the-right-item) |
 | Can an absolute value be negative? | [Adjacent readings](GUIDE.md#where-is-the-previous-reading) |
 | Can a default fail with a present value? | [A configuration file](GUIDE.md#can-a-default-fail-when-the-value-is-present) |
+| Can I check a loop before parallelizing it? | [A window on the last few readings](GUIDE.md#can-i-check-the-loop-i-already-have) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -653,6 +654,12 @@ An open obligation alone cannot tell you that the program is
 wrong. Start by checking the condition, then try a smaller
 function or an explicit guard. You can ask for
 [a proof obligation](GUIDE.md#finish-an-open-goal) when needed.
+
+If `V501` names a generated file such as `Code/Parallel.antt`,
+AnTT could not check code supplied by Vox itself. Your
+proof may never have been reached. Keep the failing input
+and the diagnostic with its file name, line and column
+when reporting the problem.
 
 ### If you are coming from Rattle
 
@@ -8466,6 +8473,218 @@ test](benchmarks/programs/DEFAULTS.md), `Option.value`
 takes 3.079 ms directly and 7.854 ms at eight jobs
 on the Mac. The match takes 3.045 and 7.900 ms. Both
 allocate the same number of bytes at each setting.
+
+## Can I check the loop I already have?
+
+A dashboard shows the last three readings. It keeps one
+position for each reading, even if it has scrolled out of
+view. Older positions go dark. A negative reading also
+shows up as zero.
+
+| Position | 0 | 1 | 2 | 3 | 4 |
+| --- | --- | --- | --- | --- | --- |
+| Reading | −6 | 11 | 35 | −9 | 8 |
+| After removing negatives | 0 | 11 | 35 | 0 | 8 |
+| Only the last three | 0 | 0 | 35 | 0 | 8 |
+
+How do we know that 35 should still be visible? Count
+from that position to the end, including the reading
+itself. There are three entries. That's our test for
+being in the window.
+
+### Start with an ordinary immutable array
+
+Save the following in `window.ml` in a new directory.
+
+```ocaml
+let keep_count n (_ : int iarray) = n >= 0
+
+let clean x = max 0 x
+
+let nonnegative xs i value =
+  i >= 0 && i < Iarray.length xs &&
+  let input = Iarray.get xs i in
+  value = (if input < 0 then 0 else input)
+
+let clamp xs = Iarray.map clean xs
+[@@vox.ensures_each nonnegative]
+
+let kept n xs i value =
+  0 <= i && i < Iarray.length xs &&
+  if Iarray.length xs - i > n then value = 0
+  else nonnegative xs i value
+
+let recent n xs =
+  Iarray.mapi (fun i x ->
+    if i < Iarray.length xs - n then 0 else clean x) xs
+[@@vox.requires keep_count]
+[@@vox.ensures_each kept]
+
+let positions n xs =
+  Iarray.init (Iarray.length xs) (fun i ->
+    if i < Iarray.length xs - n then 0 else clean (Iarray.get xs i))
+[@@vox.requires keep_count]
+[@@vox.ensures_each kept]
+```
+
+`clamp` uses the same operation on every reading.
+`recent` gets a position and its value from `Iarray.mapi`.
+`positions` gets only the position from `Iarray.init`, so it
+must look up the value. Both functions compute the first
+position to keep by subtracting `n` from the length.
+
+Read `kept` as a promise to the display. When more than
+`n` readings remain, including this one, the answer at this
+position must be zero. Otherwise `nonnegative` specifies
+the answer. This version counts how far the entry is from
+the end. It lets us check the subtraction in each loop
+against a different way of deciding which readings to keep.
+
+```sh
+vox check window.ml
+vox model window.ml --goal recent
+```
+
+There are seven claims. Vox writes the AnTT for all of
+them. It checks the length and what the callback computes
+at every position. This includes all nonnegative window
+widths. A width of zero blanks the whole array. A width
+larger than the input keeps every nonnegative value.
+An empty array has no callback to check.
+
+Try running the direct version. Put this in `display.ml`.
+
+```ocaml
+let () =
+  let input = [: -6; 11; 35; -9; 8 :] in
+  let output = Window.recent 3 input in
+  Iarray.to_list output |> List.map string_of_int |> String.concat " " |> print_endline
+```
+
+```sh
+dir=$(vox build window.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/window.cmx" display.ml -o display &&
+./display
+```
+
+```text
+0 0 35 0 8
+```
+
+Only `window.cmx` and the display code go into this program
+along with the standard library. It needs no worker pool.
+Vox relies on the standard library to put each callback
+result at the right index. We rely on the caller to supply
+a nonnegative count and leave the input unchanged.
+
+### Lose just one reading
+
+In `recent`, replace `i < Iarray.length xs - n` with
+`i <= Iarray.length xs - n`. Run the following on your own
+code. The second command compiles and executes it.
+
+```sh
+vox check window.ml
+vox diagnose --module window.ml --run
+```
+
+Try keeping the last one of `[: 1 :]`. Position zero is
+the first one to keep. The edited comparison blanks it.
+Every read is safe. The promise about the *answer* is
+what caught this mistake.
+
+Restore the strict comparison, then remove
+`[@@vox.requires keep_count]` from `recent` only. Run both
+commands again. Now a single element is enough to make
+`length - n` overflow. Try the arithmetic with `n` equal to
+`-max_int`. Adding one to the largest integer wraps to
+`min_int`. The native replay shows what happens even if the
+answer happens to be zero. Restore the precondition.
+
+### Offer the caller a pool
+
+Add this function to the end of `window.ml`.
+
+```ocaml
+let together pool ~jobs ~grain n xs =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length xs)
+    (fun i -> if i < Iarray.length xs - n then 0 else clean (Iarray.get xs i))
+[@@vox.requires keep_count]
+[@@vox.ensures_each kept]
+```
+
+Use the same `kept` for every version. A pool, a job count
+and a grain decide where the work happens. They have no
+place in the rule about which reading to display. Make
+those promises visible to the caller in `window.mli`.
+
+```ocaml
+val keep_count : int -> int iarray -> bool
+val clean : int -> int
+val nonnegative : int iarray -> int -> int -> bool
+val clamp : int iarray -> int iarray [@@vox.ensures_each nonnegative]
+
+val kept : int -> int iarray -> int -> int -> bool
+
+val recent : int -> int iarray -> int iarray
+  [@@vox.requires keep_count]
+  [@@vox.ensures_each kept]
+
+val positions : int -> int iarray -> int iarray
+  [@@vox.requires keep_count]
+  [@@vox.ensures_each kept]
+
+val together :
+  Aurox.Parallel.pool -> jobs:int -> grain:int ->
+  int -> int iarray -> int iarray
+  [@@vox.requires keep_count]
+  [@@vox.ensures_each kept]
+```
+
+```sh
+vox check window.ml
+vox model window.ml --goal together
+```
+
+The new function adds one client claim and brings in 24
+scheduler claims. Both AnTT kernels check the result. The
+seven earlier statements stay the same. Neither command
+uses Lean.
+
+Save this program in `main.ml`.
+
+```ocaml
+let print xs =
+  Iarray.to_list xs |> List.map string_of_int |> String.concat " " |> print_endline
+
+let () =
+  let xs = [: -6; 11; 35; -9; 8 :] in
+  print (Window.clamp xs);
+  print (Window.recent 3 xs);
+  print (Window.positions 3 xs);
+  Aurox.Parallel.with_pool (fun pool ->
+    print (Window.together pool ~jobs:4 ~grain:2 3 xs))
+```
+
+```sh
+dir=$(vox build window.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/aurox.cmx" "$dir/aurox__Parallel.cmx" \
+  "$dir/window.cmx" main.ml -o readings &&
+./readings
+```
+
+```text
+0 11 35 0 8
+0 0 35 0 8
+0 0 35 0 8
+0 0 35 0 8
+```
+
+The first line shows the whole history after `clamp`.
+All three windows agree. In [the installed exercise](examples/window/)
+a fourth implementation starts at the last position
+and counts backwards. It checks every output, including
+the cases where the entire history fits in one window.
 
 ## Ten squares
 

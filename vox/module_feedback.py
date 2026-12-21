@@ -77,12 +77,32 @@ def axiom(modules, names, qualified):
     return Issue(file, span, "V301", "contract", f"Vox requires a proof of {name} and rejects axioms")
 
 
-def locate(module, modules, folder, jobs):
+def elaboration_error(folder):
+    """Only inspect a failed positive elaboration, never a negative control."""
     log = folder / "log"
     if not log.is_file():
-        return
+        return ""
     _, entered, text = log.read_text(errors="replace").partition("----- Vox elaboration -----\n")
     if not entered or "----- Vox elaborated -----" in text:
+        return ""
+    return text
+
+
+def support_error(file, modules, folder):
+    """A rejected support module can make every downstream goal unavailable."""
+    pattern = r"^src/(Code/[^\s/]+\.antt):(\d+):(\d+): (.+)$"
+    for match in re.finditer(pattern, elaboration_error(folder), re.M):
+        name, line, column, reason = match.groups()
+        if name not in modules or reason.startswith(("note:", "DependsOnUnadmitted:")):
+            continue
+        site = f"{name}:{line}:{column}"
+        return Issue(file, START, "V501", "tool", f"AnTT rejected generated code at {site}. {reason}",
+                     prover="AnTT", generated=dict(path=name, line=int(line), column=int(column)))
+
+
+def locate(module, modules, folder, jobs):
+    text = elaboration_error(folder)
+    if not text:
         return
     names = companions(module, modules)
     if re.search(r"^src/\S+\.antt: .* [1-9]\d* with holes", text, re.M):

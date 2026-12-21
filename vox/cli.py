@@ -151,6 +151,29 @@ def conditions(result, prefix="", *, stream=None):
             print(prefix + line, file=stream)
 
 
+def array_claims(result, *, detail):
+    seen = set()
+    for key in ("traversals", "parallel"):
+        group = result.get(key)
+        if not group:
+            continue
+        if detail:
+            for fn, call in group["calls"].items():
+                each = result.get("contracts", {}).get(fn, {}).get("ensures_each")
+                guarantee = (f"every position satisfies {each['name']}" if each else
+                             "every result is true" if call["requiresTrue"] else
+                             "values or least-index failure" if call["failures"] else "ordered values")
+                settings = ""
+                if "jobs" in call:
+                    settings = (" with caller-supplied ~jobs and ~grain" if isinstance(call["jobs"], dict)
+                                else f" with {call['jobs']} requested domains, grain {call['grain']}")
+                print(f"{fn} uses {call['operation']}{settings}. Proved {guarantee}.")
+        for assumption in group["assumptions"]:
+            if assumption not in seen:
+                print("Assumes", assumption)
+                seen.add(assumption)
+
+
 def assumptions(result, file):
     for step in result.get("wraps", []):
         line, col = step["span"][0]
@@ -165,8 +188,7 @@ def check_sources(args):
         file_check.show(report)
         checked = report["evidence"]
         assumptions(checked, file)
-        for assumption in checked.get("parallel", {}).get("assumptions", []):
-            print("Assumes", assumption)
+        array_claims(checked, detail=False)
         print("Proof directory", checked["directory"])
 
     project = args.project.is_dir()
@@ -272,18 +294,9 @@ def execute(args, profile):
             noun = "claim" if count == 1 else "claims"
             print(f"AnTT kernels new and proved checked {count} {noun} without axioms.")
             assumptions(result, args.project)
+            array_claims(result, detail=True)
             batch = result.get("parallel")
             if batch:
-                for fn, call in batch["calls"].items():
-                    each = result.get("contracts", {}).get(fn, {}).get("ensures_each")
-                    guarantee = (f"every position satisfies {each['name']}" if each else
-                                 "every result is true" if call["requiresTrue"] else
-                                 "values or least-index failure" if call["failures"] else "ordered values")
-                    settings = ("caller-supplied ~jobs and ~grain" if isinstance(call["jobs"], dict)
-                                else f"{call['jobs']} requested domains, grain {call['grain']}")
-                    print(f"{fn} uses {call['operation']} with {settings}. Proved {guarantee}.")
-                for assumption in batch["assumptions"]:
-                    print("Assumes", assumption)
                 print("Scheduler statements match the reviewed contract. See result.json for all types.")
                 print("Link before the client", *batch["runtime"])
             for claim in result.get("targets", ["law"]):

@@ -88,18 +88,34 @@ def call(fn, body):
     for index, p in enumerate(fn["params"]):
         if p.get("slot") in reads:
             captures.append(dict(parameter=index, name=p["name"], type=p["type"]))
-    handle = dict(pool=e["pool"]) if "pool" in e else {}
+    call = dict(declaration=e["uid"], span=e["span"], lengthParameter=length,
+                captures=captures, failures=failures, requiresTrue=bool(fn["check"]))
+    if e["op"] == "tabulate":
+        return dict(call, operation=e["operation"])
+    if "pool" in e:
+        call["pool"] = e["pool"]
     if callback.op == "mapped":
-        handle["mapping"] = callback.atom
-    return dict(**handle, operation="Aurox.Parallel.init", declaration=e["uid"], span=e["span"],
-                jobs=e["jobs"], grain=e["grain"], lengthParameter=length, captures=captures,
-                failures=failures, requiresTrue=bool(fn["check"]))
+        call["mapping"] = callback.atom
+    return dict(call, operation="Aurox.Parallel.init", jobs=e["jobs"], grain=e["grain"])
 
 
 def contract(functions, selected):
-    calls = {name: machine_pool.public(d["task"]) for name, (d, _) in functions.items() if "task" in d}
+    extra, calls, direct = {}, {}, {}
+    for name, (d, _) in functions.items():
+        if "task" not in d:
+            continue
+        if d["body"]["op"] == "tabulate":
+            direct[name] = d["task"]
+        else:
+            calls[name] = machine_pool.public(d["task"])
+    if direct:
+        extra["traversals"] = dict(calls=direct, assumptions=[
+            "immutable inputs with stable contents, including any shared aliases",
+            "successful allocation and no asynchronous cancellation",
+            "Iarray.init, map and mapi return one callback value at each corresponding index",
+        ])
     if not calls:
-        return {}
+        return extra
     assumptions = [
         "immutable inputs with stable contents, including any shared aliases",
         "successful allocation and domain creation, with a valid runtime capacity",
@@ -115,16 +131,18 @@ def contract(functions, selected):
             "mutex release/acquire visibility and atomic condition waits",
             "one worker report per return, projected onto the checked mailbox transitions",
         ])
-    return dict(parallel=dict(calls=calls, scheduler=list(selected), assumptions=assumptions,
-                              runtime=parallel_runtime.LINK))
+    extra["parallel"] = dict(calls=calls, scheduler=list(selected), assumptions=assumptions,
+                             runtime=parallel_runtime.LINK)
+    return extra
 
 
-def law(end, function, *, dynamic=False):
+def law(end, function, *, dynamic=False, direct=False):
     # AnTT prints Verified, its element type, the program and the
     # desired property. A mention in the property cannot identify
     # the compiled program. Skip exactly one top-level type argument.
     theorem = "AllSettings" if dynamic else "Verified"
-    head = f'"vox.Code.Parallel.{theorem}" '
+    scope = "Direct" if direct else "Parallel"
+    head = f'"vox.Code.{scope}.{theorem}" '
     if not end.startswith(head):
         return False
     tail = end[len(head):]
@@ -169,6 +187,6 @@ def plan(body, render):
         callback = f"(Parallel.mapAt {data_map.term(reply.atom)} {buffer})"
     else:
         callback = f"(λ {binder}. {render(reply, 'Checked', binder)})"
-    if machine_pool.configured(e):
+    if e["op"] == "tabulate" or machine_pool.configured(e):
         return lower.product([length, callback])
     return lower.product([length, positive(e["jobs"]), positive(e["grain"]), callback])

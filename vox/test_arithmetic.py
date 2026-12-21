@@ -235,6 +235,37 @@ class Feasibility(unittest.TestCase):
         facts = [Fact(one, double, "p"), Fact(double, one, "q")]
         self.assertEqual(machine_linear.search(facts, {}, ["x"]), (None, None))
 
+    def test_minimum_replay_size(self):
+        # Compare the replay cost with an independent enumeration,
+        # counting x twice when it also fixes the result length.
+        x, y, z = Term("x"), Term("y"), Term(ZERO)
+        points = list(itertools.product(range(5), repeat=2))
+        for total, gap, outputs in itertools.product(range(8), range(-3, 4), (0, 1)):
+            bounds = [(z, x), (z, y), (x, z.shift(4)), (y, z.shift(4)),
+                      (z.shift(total), x.combine("plus", y)), (x, z.shift(2 + gap))]
+            facts = [Fact(l, r, str(i)) for i, (l, r) in enumerate(bounds)]
+            lengths = ["x", "y"] + ["x"] * outputs
+            proof, result = machine_linear.search(facts, {}, ["x", "y"], lengths=lengths)
+            valid = [(i, j) for i, j in points if i + j >= total and i <= 2 + gap]
+            if not valid:
+                self.assertIsNone(result)
+                continue
+            self.assertIsNone(proof)
+            self.assertIsNotNone(result)
+            self.assertIn((result["x"], result["y"]), valid)
+            self.assertEqual(sum(result[k] for k in lengths),
+                             min((1 + outputs) * i + j for i, j in valid))
+
+    def test_fractional_size_does_not_erase_a_witness(self):
+        x, y, z = Term("x"), Term("y"), Term(ZERO)
+        total = x.combine("plus", y.combine("plus", y))
+        facts = [Fact(z.shift(2), total, "a"), Fact(total, z.shift(2), "b"),
+                 Fact(z, y, "c"), Fact(z.shift(1), x, "d")]
+        # The best rational solution has x=1, y=1/2. Neither
+        # integer next to y preserves the equation at that x.
+        self.assertEqual(machine_linear.search(facts, {}, ["y", "x"], lengths=["x"]),
+                         (None, {"x": 2, "y": 0}))
+
     def test_combinations(self):
         rng = random.Random(1729)
         names = ["x", "y", "z"]

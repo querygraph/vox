@@ -37,7 +37,7 @@ def effects(node):
     if isinstance(node, list):
         return array(node) or any(map(effects, node))
     if isinstance(node, dict):
-        if node.get("op") in ("min_int", "max_int", "init", "invalid_arg", "assert", "unreachable", "empty_option"):
+        if node.get("op") in ("min_int", "max_int", "init", "tabulate", "invalid_arg", "assert", "unreachable", "empty_option"):
             return True
         if node.get("op") == "primitive" and node["name"] in ("+", "-", "*", "/", "~-", "Iarray.get", "Iarray.length"):
             return True

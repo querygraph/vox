@@ -41,7 +41,7 @@ class Evaluator:
     def call(self, d, args):
         env = {p["slot"]: x for p, x in zip(d["params"], args, strict=True) if p["op"] == "bind"}
         body = d["body"]
-        if body["op"] == "init":
+        if body["op"] in ("init", "tabulate"):
             # Replay the failing call directly. Never materialize a
             # whole array in the editor or enumerate preceding slots.
             n = self.eval(body["length"], env)
@@ -235,6 +235,8 @@ def show(value, target):
         return "max_int"
     if value == target["minimum"]:
         return "min_int"
+    if value == -target["maximum"]:
+        return "(-max_int)"
     return str(value)
 
 
@@ -278,8 +280,16 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason):
             problem = f"dividing {fault['left']} by zero raises Division_by_zero"
         elif fault["kind"] == "overflow":
             op = fault["operator"]
-            term = f"-({fault['operand']})" if op == "~-" else f"{fault['left']} {op} {fault['right']}"
-            problem = f"{term} wraps to {fault['wrapped']}"
+            def number(key):
+                return show(fault[key], module.target)
+            if op == "~-":
+                term = f"-({number('operand')})"
+            else:
+                right = number("right")
+                if right.startswith("-"):
+                    right = f"({right})"
+                term = f"{number('left')} {op} {right}"
+            problem = f"{term} wraps to {number('wrapped')}"
         elif fault["kind"] == "bounds":
             problem = f"index {fault['index']} is outside an array of length {fault['length']}"
         else:

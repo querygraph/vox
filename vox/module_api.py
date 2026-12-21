@@ -84,7 +84,9 @@ def data_conditions(declarations):
 
 
 def conditions(proof):
-    return {key: proof[key] for key in ("contracts", "dependency", "callbacks", "callSites", "groups", "parallel", "assertions") if key in proof}
+    kinds = ("contracts", "dependency", "callbacks", "callSites", "groups",
+             "traversals", "parallel", "assertions")
+    return {key: proof[key] for key in kinds if key in proof}
 
 
 def required(file, report):

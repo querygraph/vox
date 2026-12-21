@@ -81,7 +81,47 @@ def contradiction(facts, old, row):
     return weights
 
 
-def search(facts, anchors, variables=None):
+def shorten(rows, n, names, lengths):
+    """Minimize the number of array elements for a diagnostic.
+
+    Keep the feasible tableau. Add the cost as an ordinary row with
+    no bound. Only slacks constrain movement. A free variable may enter
+    from either direction and can never be selected to leave. Between
+    such steps Bland's rule on the remaining slacks prevents cycling.
+    """
+    objective = n + len(names)
+    cost = {}
+    for name in lengths:
+        j = names[name]
+        for i, weight in rows.get(j, {j: 1}).items():
+            adjust(cost, i, weight)
+    rows[objective] = cost
+    while True:
+        move = min((i for i, k in cost.items() if i is not None and (i >= n or k < 0)),
+                   default=None)
+        if move is None:
+            return
+        direction = 1 if cost[move] < 0 else -1
+        limits = ((Fraction(row.get(None, 0), -row[move] * direction), i)
+                  for i, row in rows.items() if i < n and row.get(move, 0) * direction < 0)
+        exit_at = min(limits, default=None)
+        if exit_at is None:  # No finite minimum. Keep a feasible assignment.
+            return
+        pivot(rows, exit_at[1], move)
+
+
+def integer_point(facts, anchors, names, rows):
+    # Fractional feasibility neither proves nor refutes an integer goal.
+    # Try nearby integer values, then check every original inequality.
+    for nearest in (round, floor, ceil):
+        values = anchors.copy()
+        values.update((x, nearest(rows.get(i, {}).get(None, 0))) for x, i in names.items())
+        if all(value(f.left, values) <= value(f.right, values) for f in facts):
+            return values
+    return None
+
+
+def search(facts, anchors, variables=None, *, lengths=()):
     names, rows = tableau(facts, anchors, variables or ())
     n = len(facts)
     while True:
@@ -96,11 +136,10 @@ def search(facts, anchors, variables=None):
         pivot(rows, bad, move)
     if variables is None:
         return None, None
-    # Fractional feasibility neither proves nor refutes an integer goal.
-    # Try nearby integer values, then check every original inequality.
-    for nearest in (round, floor, ceil):
-        values = anchors.copy()
-        values.update((x, nearest(rows.get(i, {}).get(None, 0))) for x, i in names.items())
-        if all(value(f.left, values) <= value(f.right, values) for f in facts):
-            return None, values
-    return None, None
+    original = integer_point(facts, anchors, names, rows)
+    if lengths:
+        shorten(rows, n, names, lengths)
+        shorter = integer_point(facts, anchors, names, rows)
+        if shorter and (not original or sum(shorter[x] - original[x] for x in lengths) < 0):
+            return None, shorter
+    return None, original

@@ -64,8 +64,11 @@ def inputs(target, goal, args, path, missing):
     scalars = (x.value if isinstance(x, Optional) else x for x in args)
     integers = [x for a in scalars for x in (a.values if isinstance(a, Row) else (a,))
                 if isinstance(x, Term)]
-    variables = [a.length.base for a in buffers] + [x.base for x in integers]
+    lengths = [a.length.base for a in buffers]
+    variables = lengths + [x.base for x in integers]
     if goal.task:
+        # A native replay allocates both the input and the result.
+        lengths.append(goal.buffer.length.base)
         variables.append(POSITION)
     variables.extend(t.base for c in path.cells for _, t in c.fields if isinstance(t, Term))
 
@@ -76,7 +79,7 @@ def inputs(target, goal, args, path, missing):
         if missing:
             a, b = missing
             facts = (*facts, Fact(b.shift(1), a, ""))
-        return machine_linear.search(facts, goal.anchors, variables)[1]
+        return machine_linear.search(facts, goal.anchors, variables, lengths=lengths)[1]
 
     order = path.order
     values = solve(order)

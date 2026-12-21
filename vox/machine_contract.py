@@ -45,10 +45,10 @@ def resolve(file, d, earlier):
                         f"{d['name']} {key} {name}. {why}")
 
         if key == "ensures_each":
-            if not array(d["output"]) or d.get("body", {}).get("op") != "init":
-                fail("Use [@@vox.ensures_each] on a Parallel.init worker.")
+            if not array(d["output"]) or d.get("body", {}).get("op") not in ("init", "tabulate"):
+                fail("Use [@@vox.ensures_each] on a Parallel.init worker or an Iarray traversal.")
         elif key == "ensures" and array(d["output"]):
-            fail("Use [@@vox.ensures_each p] to check each result of a parallel worker.")
+            fail("Use [@@vox.ensures_each p] to check each result of an array traversal.")
         if key != "requires" and d["check"]:
             fail("Use one result predicate or [@@vox.check].")
         if name not in earlier:

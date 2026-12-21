@@ -52,7 +52,8 @@ with slean and LeanOx or Rattle and Vox.
 [Install and use Vox](vox/README.md) · [Design](VERIFIED_OXCAML.md) · [Aurox](aurox/README.md) · [Proofs](vox/proofs/) · [Trust and limitations](ARCHITECTURE.md#vox)
 
 **Development after 0.6.0.** Use the command from `main` for
-the [optional values example](GUIDE.md#can-a-default-fail-when-the-value-is-present).
+the examples on [optional values](GUIDE.md#can-a-default-fail-when-the-value-is-present)
+and [direct loops](GUIDE.md#can-i-check-the-loop-i-already-have).
 Use the [0.6.0 tag](https://github.com/querygraph/vox/tree/v0.6.0)
 to follow the published Guide exactly.
 
@@ -184,6 +185,7 @@ vox check examples/rows/rows.ml
 vox check examples/levels/levels.ml
 vox check examples/signal/signal.ml
 vox check examples/defaults/config.ml
+vox check examples/window/window.ml
 vox check examples/station --summary
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml
