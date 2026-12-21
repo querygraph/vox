@@ -82,7 +82,7 @@ class Reader:
         if task and not array(d["output"]):
             self.error(d, "expected an immutable parallel result")
         result = d["output"][2] if task else d["output"]
-        if not mapping and not value(result):
+        if not mapping and not (value(result) or machine_records.get(self.records, result)):
             self.error(d, "return a scalar or an option containing a scalar")
         if d["check"] and result != BOOL:
             raise Issue(d.get("check_file", self.file), d["check"], "V201", "unsupported",
@@ -193,6 +193,10 @@ class Reader:
             self.error(e, "return Parallel.init directly, without nesting or cancellation")
         if op == "invalid_arg":
             self.error(e, "invalid_arg is supported only as a callback outcome")
+        if op == "record":
+            record = machine_records.get(self.records, e["type"])
+            items = machine_records.initializers(e, record, self.error)
+            return Expr("record", e, tuple(self.read(a, scope) for a in items), record)
         if op == "field":
             record = machine_records.get(self.records, e["base"]["type"])
             if (not record or record["name"] != e["family"]

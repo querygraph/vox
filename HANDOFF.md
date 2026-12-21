@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V30 · Arithmetic from records
+## Resume · 2026-12-20 · V31 · Functional updates
 
-All 155 checks through V30 passed. Render the Guide from
-the pushed revision. Check V31 · Functional updates next.
+The first four V31 checks passed. Inputs d7ae5f42 on
+Mac and standalone. Evidence 9649e045 (main31a),
+eede7053 (sa31a), 9e7092b5 (linux31a). Next check the
+installed examples and measure a reservation and a refusal.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -21,7 +23,7 @@ Next release is Vox 0.6.0 through V42. Update First Pair
 and iCloud, then the original-headboard textpack for the
 author. Keep the blog unpublished.
 
-Remaining labs are separate from main. Check p31 and later
+Remaining labs are separate from main. Check p32 and later
 with related installed clients on both platforms. Run every
 installed exercise on the actual releases. p38 now
 uses Dial. pilot38b and installed38c passed, with 32 checked
@@ -86,6 +88,17 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-20 · V31 · Reserve a slot
+
+Build and update records in a worker and check each integer
+field. Evaluate the base and every initializer, including a
+discarded one. Exercise a missed update and an overflow. A
+separate law protects a paused quota.
+
+main31a and linux31a passed 163 application and three Lean
+scheduler claims, sa31a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input d7ae5f42.
 
 ## Checkpoint · 2026-12-20 · V30 · Measure two uses of an interval
 

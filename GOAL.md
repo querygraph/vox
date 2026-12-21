@@ -30,9 +30,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V31, Functional updates](VERIFIED_OXCAML.md#v31--functional-updates) · in progress.**
-[Describe a functional update](VERIFIED_OXCAML.md#v31--functional-updates).
-Say which quota fields a reservation changes and what happens
-when the account is paused.
+[Return an updated quota](GUIDE.md#what-should-a-reservation-change).
+Check the fields on success and refusal. Compare returning
+the whole record with checking the new account in the worker.
 
 **[V30, Arithmetic from records](VERIFIED_OXCAML.md#v30--arithmetic-from-records) · complete on main.**
 All 155 checks through V30 passed. [Use the same band for every counter](GUIDE.md#where-must-an-increment-stop).

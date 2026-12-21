@@ -1,8 +1,8 @@
-"""Immutable records shared by an arithmetic caller and its workers."""
+"""Immutable record inputs, results and updates in arithmetic functions."""
 from dataclasses import dataclass
 
 import data_records
-from data_shapes import indexed
+from data_shapes import indexed, terms
 from diagnostics import Issue
 from machine_types import BOOL, INT, array, render, value
 
@@ -25,14 +25,20 @@ def get(records, ty):
 
 def bind(d, records):
     """Keep each function's layout dependencies explicit and local."""
-    if d["recursive"] or not value(d["output"][2] if array(d["output"]) else d["output"]):
+    if not records or d["recursive"]:
         return None
     used = {}
-    for ty in d["inputs"]:
+    result = d["output"][2] if array(d["output"]) else d["output"]
+    for ty in [*d["inputs"], result]:
         if record := get(records, ty):
             used[ty[1]] = record
         elif not value(ty[2] if array(ty) else ty):
             return None
+    # Local records can disappear before the final result. Their
+    # type is still needed for let bindings, projections and updates.
+    for e in terms(d):
+        if record := get(records, e.get("type", ())):
+            used[record["name"]] = record
     return dict(d, layouts=used) if used else None
 
 
@@ -52,6 +58,8 @@ def projection(family, position):
 
 def definitions(functions):
     layouts = {k: v for d, _ in functions.values() for k, v in d.get("layouts", {}).items()}
+    results = [d["output"][2] if array(d["output"]) else d["output"]
+               for d, _ in functions.values()]
     for name, record in layouts.items():
         tag, = record["constructors"]
         for index, ty in enumerate(fields(record)):
@@ -61,6 +69,60 @@ def definitions(functions):
             case = " ".join([tag["name"], *params])
             yield (f"abbrev pub {getter} : {name} → {render(ty)}\n"
                    f"{getter} ({case}) = v₀")
+        if ["data", name] in results:
+            yield from predicate(record)
+
+
+def validity(layouts, ty):
+    if (layout := get(layouts, ty)) and INT in fields(layout):
+        return "fits₀" + layout["name"]
+
+
+def predicate(record):
+    """The record predicate and the proof visit the integer slots in order."""
+    name = record["name"]
+    test = validity({name: record}, ["data", name])
+    if test:
+        parts = [f"Machine.Fits low₀ high₀ ({projection(name, i)} row₀)"
+                 for i, t in enumerate(fields(record)) if t == INT]
+        yield (f"abbrev pub {test} : ℤ → ℤ → {name} → Type 0\n"
+               f"{test} low₀ high₀ row₀ = {' × '.join(parts)}")
+
+
+def initializers(e, record, error):
+    if not record or e["family"] != record["name"]:
+        error(e, "expected a record with a known scalar layout")
+    if e["base"] is not None:
+        if e["base"]["type"] != e["type"]:
+            error(e, "a checked update cannot change the record type")
+        yield e["base"]
+    for ty, field in zip(fields(record), e["args"], strict=True):
+        if field is not None:
+            if field["type"] != ty:
+                error(field, "field expression has the wrong type")
+            yield field
+
+
+def values(e, args, keep):
+    """Only supplied fields evaluate, and the base is evaluated exactly once."""
+    stream = iter(args)
+    base = next(stream) if e["base"] is not None else None
+    return tuple(next(stream) if field is not None else keep(base, i)
+                 for i, field in enumerate(e["args"]))
+
+
+def construct(e, args, impl):
+    source = e.source
+    names = [indexed("part", i) for i in range(len(args))]
+
+    def keep(row, i):
+        return f"({projection(source['family'], i)} {row})"
+
+    parts = values(source, names, keep)
+    body = f"({impl}.value ({source['name']} {' '.join(parts)}))"
+    for x, a in reversed(list(zip(names, args, strict=True))):
+        body = f"({impl}.bind {a} (λ {x}. {body}))"
+    return body
 
 
 @dataclass(frozen=True)

@@ -12,6 +12,7 @@ import lower
 import machine
 import data_link
 import machine_link
+import machine_records
 import machine_types
 from machine_example import publication
 import module_api
@@ -85,6 +86,8 @@ def observed_value(outcome):
     if "exception" in outcome:
         return outcome["exception"]
     value = outcome["value"]
+    if isinstance(value, dict) and "record" in value:
+        return ",".join(str(x).lower() for x in value["fields"].values())
     if isinstance(value, dict) and value.get("tag") in ("None", "Some"):
         return "None" if value["tag"] == "None" else "Some " + str(value["value"]).lower()
     return str(value).lower()
@@ -123,9 +126,9 @@ def probe(unit, function, details, outcome, predicate=None):
         # exported predicate explicitly, even for discarded results.
         # Buffer arguments can only come from the original inputs.
         def argument(v):
-            if isinstance(v, dict) and ("length" in v or "record" in v):
+            if isinstance(v, dict) and "length" in v:
                 return next(x for x, item in zip(args, details["inputs"]) if item is v)
-            return literal(v)
+            return literal(v, unit)
 
         values = " ".join(argument(v) for v in fault["arguments"])
         owner = fault.get("unit", unit)
@@ -138,7 +141,14 @@ def probe(unit, function, details, outcome, predicate=None):
         x = f"Sys.opaque_identity {literal(operand)}"
         term = f"-({x})" if op == "~-" else f'{x} {op} {literal(fault["right"])}'
         lines.append(f'  Printf.printf "%d\\n" ({term});')
-    if optional:
+    if record := machine_records.get(function.get("layouts", {}), result):
+        # Use the result type even when a different position's exception
+        # prevented the scheduler from publishing a value.
+        fields = machine_records.fields(record)
+        spec = ",".join("%b" if t == machine_types.BOOL else "%d" for t in fields)
+        access = " ".join("result." + unit + "." + k["name"] for k in record["labels"])
+        lines.append(f'  try let result = {call} in Printf.printf "{spec}\\n" {access}')
+    elif optional:
         lines.extend([f"  try match {call} with",
                       '    | None -> print_endline "None"',
                       f'    | Some x -> Printf.printf "Some {fmt}\\n" x'])

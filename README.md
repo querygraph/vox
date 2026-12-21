@@ -169,6 +169,7 @@ vox prove examples/settings/decoder.ml
 vox model examples/sensors/gauge.ml --goal clean
 vox prove examples/sensors/survey.ml --using examples/sensors/gauge.ml
 vox check examples/bands/band.ml
+vox check examples/quotas/quota.ml
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml
 vox prove examples/parallel/samples.ml
@@ -181,6 +182,10 @@ vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
 
 </details>
+
+[What should a reservation change?](GUIDE.md#what-should-a-reservation-change)
+Construct, update and [publish a quota](examples/quotas/)
+with checked arithmetic and a promise to paused accounts.
 
 [Where must an increment stop?](GUIDE.md#where-must-an-increment-stop)
 Use the upper endpoint of an [immutable band](examples/bands/)

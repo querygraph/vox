@@ -2422,19 +2422,19 @@ the new record. Ask separately about arithmetic, the public
 contract and a promise that the caller never sees a change
 to a paused quota.
 
-- [ ] **Construct a result.** Preserve the captured label
+- [x] **Construct a result.** Preserve the captured label
   positions in a literal, a let binding and a functional
   update. Bind the base once. Check each initializer, even
   if its result will be discarded.
-- [ ] **Check every field.** Derive a range predicate for
+- [x] **Check every field.** Derive a range predicate for
   each record result with integer fields. Check every such
   field before publishing a value. Pass results to a local
   operation and to a named postcondition.
-- [ ] **Return an array of records.** Build one quota per
+- [x] **Return an array of records.** Build one quota per
   input limit in a pooled worker. Check a second worker that
   validates the result. Keep their signed configuration
   and scheduling conditions.
-- [ ] **Test independent claims.** Reproduce a lost update
+- [x] **Test independent claims.** Reproduce a lost update
   and a wrapped field in native code. Change a guard that
   the postcondition and implementation share. Require an
   independent theorem to fail for that change.

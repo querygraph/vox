@@ -21,6 +21,7 @@ class Outside(Exception):
 class Evaluator:
     def __init__(self, module):
         self.module = module
+        self.layouts = {k: r for fn, _ in module.functions.values() for k, r in fn.get("layouts", {}).items()}
         self.lo, self.hi = (module.target[key] for key in ("minimum", "maximum"))
         self.errors = []
 
@@ -71,6 +72,14 @@ class Evaluator:
                             inner[field["slot"]] = item["value"]
                     return self.eval(case["body"], inner)
             raise ValueError("missing option branch")
+        if op == "record":
+            base = self.eval(e["base"], env)["fields"] if e["base"] is not None else {}
+            record = self.layouts[e["family"]]
+            fields = {}
+            for label, item in zip(record["labels"], e["args"], strict=True):
+                name = label["name"]
+                fields[name] = self.eval(item, env) if item is not None else base[name]
+            return dict(record=e["family"], fields=fields)
         if op == "field":
             return self.eval(e["base"], env)["fields"][e["label"]]
         if op == "var":

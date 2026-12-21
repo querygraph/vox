@@ -202,8 +202,9 @@ its target in `vox-module-1`. See [the trusted translation](../ARCHITECTURE.md#a
 value, compare it with another or choose a replacement.
 [Read fields in checked arithmetic](../examples/bands/) when
 an immutable record has fixed integer and Boolean fields.
-The function may return a scalar or optional scalar, or a
-batch of these. Read the
+The function may [construct or update a record](../examples/quotas/)
+and return it directly or in a batch. A predicate on the
+record bounds every integer field. Read the
 [boundary](../ARCHITECTURE.md#integers-carried-by-data).
 
 [Accept a job count and a grain](../examples/settings/) with

@@ -45,7 +45,7 @@ def failures(p):
     print(issue["data"]["message"], flush=True)
     p.reject("gauge", "small", "V402", "--cases", "8")
     p.write("gauge.ml", text.replace("let clamp x =", "let clamp x = let _ = x.level + 1 in"))
-    p.reject("gauge", "discard", "V201")
+    p.reject("gauge", "discard", "V110")
     for name, change in [("reset", "{ station = 0; level = 0 }"), ("zero", "{ x with level = 0 }")]:
         p.write("gauge.ml", text.replace("else x", "else " + change))
         problem = p.reject("gauge", name, "V302")

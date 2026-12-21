@@ -1,0 +1,9 @@
+from std.Bool use true
+from std.Int use ℤ
+from std.Path use ◌≡◌, refl
+from Code use Make_quota
+
+law_reserve : (lo hi used limit : ℤ) →
+  Code.reserve lo hi (Make_quota used limit true)
+    (λ q. q ≡ Make_quota used limit true)
+law_reserve lo hi used limit = refl

@@ -5,6 +5,7 @@ takes the symbolic value and the branch assumptions. Every returned
 string must elaborate against the generated program in both kernels.
 """
 import data_map
+import machine_records
 from diagnostics import Issue
 from lower import indexed
 from machine_example import counterexample
@@ -145,6 +146,11 @@ class Solver:
             safe = self.fits(body, path, value.value)
         if self.goal.output == INT:
             safe = self.fits(body, path, value)
+        if isinstance(value, machine_records.Row):
+            items = [self.fits(body, path, v) for v, t in
+                     zip(value.values, machine_records.fields(value.record), strict=True) if t == INT]
+            if items:
+                safe = items[0] if len(items) == 1 else pair(*items)
         if "ensures" not in self.fn:
             return self.leaf(safe)
         predicate = self.fn["ensures"]["name"]
@@ -313,6 +319,9 @@ class Solver:
 
     def apply(self, e, args, path, k):
         op = e.op
+        if op == "record":
+            items = machine_records.values(e.source, args, lambda r, i: r.values[i])
+            return k(machine_records.Row(e.atom, items), path)
         if op == "call":
             if not e.requires:
                 return self.enter(e.callee, args, path, k)

@@ -69,7 +69,7 @@ class Goal:
         if d["check"]:
             post = "(λ b. b ≡ true)"
             actual = '(λ b. "std.Path.◌≡◌" {0} "std.Bool.Bool" b "std.Bool.true")'
-        elif condition := valid(self.output):
+        elif condition := valid(self.output) or machine_records.validity(self.records, self.output):
             post = f"({condition} {LO} {HI})"
             actual = f'("vox.Code.{condition}" {LO} {HI})'
         else:

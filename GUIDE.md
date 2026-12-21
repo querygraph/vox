@@ -97,6 +97,7 @@ builds its own small project.
 | Can I change the grain without proving again? | [A configurable decoder](GUIDE.md#can-the-caller-choose-a-schedule) |
 | Will it keep the correct signed value? | [Station reports](GUIDE.md#which-readings-should-we-keep) |
 | Can an endpoint justify an addition? | [A shared band](GUIDE.md#where-must-an-increment-stop) |
+| Can I return a new record? | [Reserving a slot](GUIDE.md#what-should-a-reservation-change) |
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -6004,8 +6005,8 @@ The data equations can copy, compare and select these
 numbers. Adding one would introduce a new obligation.
 Vox keeps [checked arithmetic](GUIDE.md#how-far-does-a-window-reach)
 in its own group. It can [use fields from a record](GUIDE.md#where-must-an-increment-stop)
-in that arithmetic. Producing a changed record with an
-arithmetic operation is outside this example's data model.
+in that arithmetic. To [return a changed record](GUIDE.md#what-should-a-reservation-change),
+combine a functional update with a checked increment.
 
 ### Find the hole in the specification
 
@@ -6277,6 +6278,175 @@ Allocation matched down to the byte at each worker capacity.
 The same band applies to the entire array. Try changing its
 endpoints or turning it off. The proof of `next` still
 applies, even to an empty interval.
+
+## What should a reservation change?
+
+You want to reserve a slot. If the account is paused or
+has already reached its limit, leave it alone. Otherwise
+increase the number of used slots by one. In every case
+the caller keeps the original record.
+
+From the repository root, with the compiler and AnTT ready,
+create a directory.
+
+```sh
+mkdir slots
+cd slots
+```
+
+### The old and new quota
+
+Write `quota.ml`.
+
+```ocaml
+type quota = { used : int; limit : int; paused : bool }
+
+let empty limit = { used = 0; limit; paused = false }
+let open_slot q = not q.paused && q.used < q.limit
+
+let correct q result =
+  result.limit = q.limit && result.paused = q.paused &&
+  if open_slot q then result.used = q.used + 1
+  else result.used = q.used
+
+let reserve q =
+  if open_slot q then { q with used = q.used + 1 } else q
+
+let first limit = reserve (empty limit)
+let valid limit =
+  let q = empty limit in
+  correct q (first limit)
+
+let batch pool ~jobs ~grain limits =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length limits)
+    (fun i -> first (Iarray.get limits i))
+
+let audit pool ~jobs ~grain limits =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length limits)
+    (fun i -> valid (Iarray.get limits i))
+```
+
+`{ q with used = q.used + 1 }` produces a new record.
+It takes the limit and the pause flag from `q`. The guard
+licenses the increment even at the largest possible limit.
+For a new account, a negative limit has the same effect as
+zero on the number of reservations. We keep the original
+limit in either case.
+
+Write `quota.mli`.
+
+```ocaml
+type quota = { used : int; limit : int; paused : bool }
+
+val empty : int -> quota
+val open_slot : quota -> bool
+val correct : quota -> quota -> bool
+val reserve : quota -> quota [@@vox.ensures correct] [@@vox.law]
+val first : int -> quota
+val valid : int -> bool [@@vox.check]
+
+val batch :
+  Aurox.Parallel.pool -> jobs:int -> grain:int ->
+  int iarray -> quota iarray
+val audit :
+  Aurox.Parallel.pool -> jobs:int -> grain:int ->
+  int iarray -> bool iarray [@@vox.check]
+```
+
+```sh
+vox model quota.ml --goal reserve
+```
+
+Read the last line of the goal. The continuation passed to
+`reserve` requires both `fits₀quota` and `correct`. The first
+predicate gives machine bounds for each integer field. The
+second compares the input with the result. In particular,
+a quota with room must actually gain one reservation. The
+body of `correct` must also be safe to run. Vox checks that
+separately.
+
+### What if everyone forgot the pause switch?
+
+Two pieces of code rely on `open_slot`. If we remove the
+pause test there, the implementation still meets its
+contract. For a promise this important, write an independent
+statement in `quota.antt`.
+
+```antt
+from std.Bool use true
+from std.Int use ℤ
+from std.Path use ◌≡◌, refl
+from Code use Make_quota
+
+law_reserve : (lo hi used limit : ℤ) →
+  Code.reserve lo hi (Make_quota used limit true)
+    (λ q. q ≡ Make_quota used limit true)
+law_reserve lo hi used limit = refl
+```
+
+The caller supplies an arbitrary used count and limit.
+The last field is fixed to `true`. This makes the first
+test in `open_slot` false. The operation returns exactly
+its argument, including both integer fields. The proof
+reduces to reflexivity.
+
+```sh
+vox check quota.ml
+```
+
+Look for the contract and the line of the law beside
+`reserve`. Remove `not q.paused &&` from `open_slot` and
+check again. This time the proof in the companion fails.
+Restore the pause test, then replace the update in `reserve`
+with `q`. Run `vox diagnose quota.ml --run`. The first
+reservation for a limit of one now returns a used count
+of zero. The compiled predicate rejects that result.
+
+### Publish one quota per limit
+
+Restore the update and write `main.ml`.
+
+```ocaml
+open Quota
+
+let () =
+  Aurox.Parallel.with_pool (fun pool ->
+    let limits = [: -1; 0; 1; 3 :] in
+    let result = batch pool ~jobs:4 ~grain:1 limits in
+    Iarray.iter (fun q -> Printf.printf "%d/%d\n" q.used q.limit) result)
+```
+
+```sh
+dir=$(vox build quota.ml -j 4) &&
+vox verify --module quota.ml "$dir" &&
+ocamlopt.opt -O3 -I "$dir" "$dir/aurox.cmx" \
+  "$dir/aurox__Parallel.cmx" "$dir/quota.cmx" main.ml -o open_slots &&
+./open_slots
+```
+
+Each row gives the used count followed by the limit.
+
+```text
+0/-1
+0/0
+1/1
+1/3
+```
+
+The first two accounts are full before we start. The third
+has just filled its last slot. The fourth still has two left.
+For a batch of checks instead, use `audit`. It applies
+`valid` at each position and returns an array of Booleans.
+
+```sh
+cd ..
+make vox-quotas JOBS=4
+```
+
+The [installed exercise](examples/quotas/check.py) also
+tries to admit an extra reservation at `max_int`. In the
+native result the used count wraps to `min_int`. The limit
+and pause flag are preserved.
 
 ## Ten squares
 

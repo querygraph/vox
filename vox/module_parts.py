@@ -51,15 +51,21 @@ def split(file, body):
         fresh = neighbors[pending.pop()] - native
         pending.extend(fresh)
         native.update(fresh)
+    # A cell function performing arithmetic already has its own
+    # checked definition. A direct call uses that definition, even
+    # when its result is a record. Only cross into a pure group.
+    crossing = {name: f for name, f in crossing.items() if f not in native}
     layouts = machine_records.layouts(body)
     checked, data = [], []
     for d in body:
         if d["kind"] != "function" or d["name"] not in native:
             data.append(d)
-        elif scalar(d) or d["name"] in crossing:
+        elif d["name"] in crossing:
             checked.append(d)
         elif typed := machine_records.bind(d, layouts):
             checked.append(typed)
+        elif scalar(d):
+            checked.append(d)
         else:
             raise Issue(file, d["span"], "V201", "unsupported",
                         "keep recursive and algebraic functions independent of machine operations")

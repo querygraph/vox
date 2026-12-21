@@ -37,6 +37,8 @@ def expression(e, impl="Machine", position=None):
         v = LO if op == "min_int" else HI
     else:
         args = [expression(arg, impl, position) for arg in e.args]
+        if op == "record":
+            return machine_records.construct(e, args, impl)
         if op == "field":
             getter = machine_records.projection(e.source["family"], e.atom)
             return f"({impl}.bind {args[0]} (λ v₀. {impl}.value ({getter} v₀)))"

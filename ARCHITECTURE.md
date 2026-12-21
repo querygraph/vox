@@ -450,13 +450,37 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### Returning a checked record
+
+A [record expression](vox/machine_records.py) supplies a
+base for an update and a sequence of new initializers in
+declaration order. Capture has already put the labels in
+their declared positions. Bind the base once. Each field
+either gets its supplied value or projects from that base.
+All initializers pass through the same arithmetic checks
+as other expressions. They are pure and total in this
+fragment. The order of their evaluation is unobservable.
+
+Reify the result as a constructor in the generated AnTT.
+Where there are integer fields, use a predicate over its
+projections that pairs the bounds of each integer in order.
+Return [the same tuple of proofs](vox/machine_proof.py)
+on every successful scalar path and from each successful
+position of a batch. A postcondition takes the result as
+a record and can inspect any projection.
+
+[Native replay](vox/module_diagnostic.py) prints fields in
+declaration order and uses the native printer of each scalar
+type. This also checks preserved fields when the failed
+operation concerns only one of them.
+
 ### Arithmetic on fields of a shared record
 
 [Select flat immutable records](vox/machine_records.py)
 whose fields are machine integers or Booleans. Keep their
 names in the types of functions. Allow such a parameter
 alongside scalar and buffer inputs. The operation may return
-a scalar or optional scalar, or a batch of them. Every
+a scalar, an optional scalar, a record or a batch of them. Every
 projection has to agree with the constructor, type, index
 and label identity from the native capture. Reuse the
 [record layout check](vox/data_records.py) from the data
