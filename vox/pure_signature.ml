@@ -23,12 +23,15 @@ let value provider families v =
            "span",span v.val_loc; "arity",`Int (Data.arity scope);
            "inputs",`List inputs; "output",output] @ Parallel_call.labels v.val_loc labels @ requests)
 
-let inspect ?provider source signature =
+let checked source signature =
   let items = Signatures.public signature in
   let attributes = List.concat_map (fun item -> match item.sig_desc with
     | Tsig_value v -> v.val_attributes
     | _ -> []) items in
   Markers.check ~interface:true source attributes;
+  items
+
+let inspect ?provider ~temporary ~keep items =
   let rec read families = function
     | [] -> []
     | item :: rest ->
@@ -36,6 +39,12 @@ let inspect ?provider source signature =
         | Tsig_type (_,[d]) ->
             let f,code = Data.declaration families d in
             code :: read (f :: families) rest
+        | Tsig_value v when not (keep v.val_name.txt) ->
+            List.iter (fun a ->
+              if not temporary && Markers.vox a then
+                fail a.attr_loc "a Vox annotation on %s is outside the selection. Include it with [@@@vox.only %s]"
+                  v.val_name.txt v.val_name.txt) v.val_attributes;
+            read families rest
         | Tsig_value v -> value provider families v :: read families rest
         | _ -> fail item.sig_loc "expected one data type or function per declaration" in
   `List (read Data.builtins items)

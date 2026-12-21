@@ -1,225 +1,27 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V50 · Write a predicate once
+## Resume · 2026-12-21 · VS Code
 
-The first four V50 checks passed. Inputs eb02a250 on
-Mac and standalone. Evidence f8acd6f8 (main50a),
-7e422a47 (sa50a), ba41a00a (linux50a). Next check the
-installed examples and measure one shared predicate on two arrays.
+Branch vscode starts from d9ea4c7. Test the parser,
+temporary selection and private proof deployment
+before merging. See _build/verified_oxcaml/dev-v8 on
+the development Mac. ui-outline1 and ui-pilot2
+passed. ui-unit1 (15218) was launched without the
+application interfaces needed by test_editor. Rerun
+through the repository suite. No release made.
+Next build the package and test selection on the ARM
+editor host with the existing SSH prover.
 
-Logs and path records relative to _build/verified_oxcaml/dev-v8.
+## Checkpoint · 2026-12-21 · Temporary function checks
 
-Vox 0.6.0 at 045e9bfb and First Pair 9988d2f are public.
-All four downloads and all 108 Guide responses matched.
-Receipts 95ce95a8 and 0782a327. notes6, public6review,
-lesson6 and extraReaders6 passed. The full build checks
-three Lean scheduler claims. Independent clients need none.
-The 0.6.0-8cfd4b textpack from 8cfd4bd was rebuilt byte
-for byte after 966056d and delivered via deliver6.
-cloudBlog6 confirmed the Guide, PDF and textpack uploads.
-Keep the article unpublished. The installed tests use
-release6-fixed on Mac and release6d.project on Linux.
-Use only the Vox container for AnTT.
-
-releasePDF6 completed 16:20 UTC, clean tag 045e9bfb.
-Commands from the published PDF completed the 1 and 8
-job checks. Rebuilt package and proof archive identical
-to public downloads. Matched all four assets and replayed
-83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
-See reader6.root and releasePDF6.log.
-
-Check p51 on the current tree. p45 checks standard array traversals.
-See reader-trial45a for the split lesson. p46 proves
-agreement with a direct traversal. reader-trial46a passed
-the chapter including a short handwritten proof. See
-limiter-pack46a, objects46a and manual-pack46a.
-guide-makers46a checked the listings and links.
-
-The p47 sandbox now has a typed Iarray.fold_left reader
-(compile47a) and an independent induction (fold-kernel47c).
-a and b needed a typed pair and a nested tuple. c passed
-both kernels without axioms. group47c, manual47b,
-ledger-pack47b and reader-trial47a checked recurrence,
-hand proof and ledger. An empty label hid the second
-addition of [-1, min_int] in trial-fail47a. b fixed it.
-objects47b lifted a stale two-domain driver limit.
-guide-makers47b and unit-fold47f passed after staging the
-diagnostic search to fix recursion in step-fault48a.
-
-p48 accepts a scoped counter in a complete for loop,
-with an optional transition rule shared by both forms.
-See compile48e, iteration48b, step-fault48b and
-gate-pack48a. 24,553 turnstile pairs passed. The weak
-invariant allows 0 -> 2 at the second step, moved rejects
-it at capacity 2 with [false, true]. gate-pack48b adds the
-minimum. unit-counter48c passed 94 after correcting the
-fixtures and distinguishing a prefix from an index.
-objects48a, reader-trial48a and guide-makers48a passed.
-p49 passed fill-kernel49d on both kernels after a
-reserved word, an explicit unfolding step and a nested
-pair. compile49b, copy49a, picture49a, faults49a,
-film-pack49b (a missed its directory), reader-trial49a
-and objects49a passed. 526,336 levels confirmed.
-unit-fill49b passed 101 tests after correcting the name
-of the property diagnostic. guide-makers49a passed
-1,873 links. p50 passed predicates50a, names50a, mixed-names50a,
-separate50a, desk50a, instances50a and sensor-fault50a.
-unit-instances50a used p49. b needed a fixture index
-annotation. c passed 165 tests. probe-pack50a hit V202
-before V301. b isolated both, passed 39,858 probes.
-reader-trial50a, objects50a and guide-makers50a passed.
-p51 proves a direct map equal to a private fill. 169 tests,
-4 automatic and 24 hand assisted claims on both kernels.
-See reader-trial51a and guide-makers51a. p52 accepts disjoint
-writes via Scheduler.map. 203 tests and words-pack52a,
-objects52a, reader-trial52a and guide-makers52a passed.
-guide-makers52b had the old GOAL text, c verified 1,935
-links across the combined V44–52 preview. p53 tests
-configurable ranges. See unit-config53a,b and
-configured53a. heat53a found the outer checkout in the
-working directory. b required the type of the threshold.
-heat53c, heat-native53a, objects53a and reader-trial53a
-passed. heat-pack53a checked an alias instead of the
-stored goal. b passed and guide-makers53a verified 1,957
-links. compile54a is ready for references in range fills.
-errors44a reproduces the generated module error and
-stages the diagnostic and regression test for V45.
-rises54a verified 34 claims, including private
-and parallel replacements. unit-replace54a still
-expected a rejection and inspected an unfolded
-goal in the wrong module. retest54b fixed the
-former. trialRises54a caught changing sources.
-trialRises54b confirmed four native witnesses.
-unit-replace54c passed all 111 after checking the
-actual manual goal. edges-pack54a, reader-trial54a, firstDiff54a
-and objects54a passed. guide-makers54a checked 1,969
-links. p55 from guide-makers54a studies first matches.
-search-kernel55a needed the same arity in both
-clauses. b passed for verify and correct. compile55a
-and search55a passed all four claims. search-trial55a
-reproduced two wrong first answers, an overflow
-and a zero divisor. A different later match gave
-an open proof with no fictitious failure. Nine unit
-cases passed in unit-search55a.
-unit-search55b passed 136 tests. latency-pack55a
-verified all 27,447 native searches. reader-trial55a
-and objects55a passed. guide-makers55a checked 1,994
-links. compile56a and found-kernel56a are ready for
-searches that return the element.
-find-opt56a initially rejected optional cells. b proved
-all eight claims after preserving nested results. Both
-found-trial56a and b confirmed the distinction between
-None, Some None and Some (Some true). quotes56a and
-unit-found56b passed all five claims and 144 tests.
-reader-trial56a used the wrong fixture path. b passed
-with Lean blocked. offers-pack56a compared 27,447
-answers and checked a companion proof. objects56a and
-guide-makers56a passed. p57 starts from this preview.
-decision-kernel57a needed a nested pair. b needed an
-explicit plan in the shared selfCheck proof. c passed
-both kernels. compile57a passed. decide57a shadowed a
-marker. trace57b and decide57b passed after the rename.
-decide-trial57a checked both wrong Booleans, the reached
-division by zero and assertion, and an unreachable bad
-callback. unit-decisions57a passed all 25 searches.
-frames-pack57a checked 43,131 answers. reader-trial57a,
-objects57a and guide-makers57a passed, including 2,038
-links. unit-decisions57b passed 152 tests. p58 builds
-on the combined preview. guard-kernel58a needed an
-explicit type for a predicate. b passed. guard-simple58a
-and guard58a proved an increment and a replacement
-under a universal precondition.
-guard-trial58a reproduced a wrap at max_int, an
-overflow in a protected batch, a missing reading and
-a different output. A guard on another array and an
-existential guard failed. guard-demo58a, guard-manual58a
-and objects58a passed. unit-universal58b passed 160.
-counters-pack58a passed including 880 guarded batches
-per capacity. reader-trial58a used the completed package
-with Lean blocked. guide-makers58a checked 2,062 links.
-p59 is based on that preview.
-The first caller in try-call59a passed. try-public59a
-accepted a signature with hidden helpers. try-exact59a
-exposed a missing type for an indexed result applied
-under Guard. Added Guard.at to p58 and p59. try-exact59b
-passed eight claims with both kernels, including the
-original reading at each position.
-reader-trial58b, counters-pack58b and
-unit-universal58c passed after the strengthening.
-The installed test checks the exact promise on the
-guarded traversal too. guide-makers58b passed all
-2,062 links and four negative listing checks.
-intake-pack59a compared 13,237 public calls and rejected
-seven edits. reader-trial59a used the installed command
-with Lean blocked. unit-entry59b passed 168 cases.
-objects59a, guide-makers59a passed including 2,085
-links. p60 starts from this preview.
-compile60a, admit60a, admit-pair60a, admit-simple60a and
-admit-branch60a passed, as did unit-admit60a. The second
-task in objects60a may be a zero-allocation rejection.
-Review the raw reading. Longer checks under p60 include
-telemetry-pack60a and unit-admit60b.
-alloc-probe60a confirmed an explicit zero on rejection.
-objects60b and seven allocation tests passed.
-unit-admit60b passed 173 tests. telemetry-pack60a used
-an ambiguous type in one negative case. b passed. It
-compared both calls to lists on 68 batches per capacity.
-reader-trial60a and guide-makers60a passed including
-2,107 links. p61 used that preview.
-compile61a passed. ast61a ran outside the source tree.
-ast61b identified the pool and data by binding. The
-admit-pool61a and photos61a checks passed both kernels.
-unit-guarded-pool61b passed 204 tests. photos-pack61a
-compared 219 calls at each capacity and rejected six
-unsafe edits. objects61a, reader-trial61a and
-guide-makers61a passed, including 2,129 links.
-p62 starts from this preview.
-compile62a and ast62a kept the argument labels and
-pool bindings in p62. The shell lost python3 during
-a Homebrew change. All further Mac work uses local
-uv CPython 3.15.0 first on PATH. unit-labels62b passed
-22 checks. mixed-schedule60b found a Decision name
-collision and label-call62b needed a nested tuple.
-Retest in telemetry-pack60c, label-call62c, tickets62a.
-telemetry-pack60c confirmed the fix, including the mixed
-schedule. guide-makers61b passed.
-label-call62c and tickets62a passed including both
-labels, a pool and all setting errors. unit-labels62c
-passed 209 tests. tickets-pack62a checked 1,247 calls
-per capacity. reader-trial62a and objects62a passed.
-guide-makers62a checked 2,152 links. p63 starts there.
-compile63a, partial63a and partial63b passed in a
-single executable with a named root and unchecked
-initializer. unit-focus63a passed 15. Reserved the
-develop benchmark for V49. p61 now uses oneframe.
-Added pair checks. pairs61b and objects61c passed.
-guide-makers61c and guide-makers62b rebuilt with the
-new name. compile63b and objects63a passed.
-unit-focus63b passed 117 checks. radio-pack63a looked
-for the diagnostic envelope on a flat proof failure.
-radio-pack63b passed, including 10,003 native calls,
-an absolute initializer marker with a positive control,
-a changed root with the same dependencies and four
-rejections. reader-trial63a checked the new walkthrough.
-guide-makers63a checked 2,171 links. p64 starts there.
-compile64a passed. cinema64a needed an int annotation
-on a local equality. cinema64b checked six claims in
-the selected library and client and rejected a call to
-an unchecked export. See p64. Exercise further after timing.
-render49b.brew and render49b.versions failed after
-Homebrew changes. Pin a local copy of First Pair's
-locked tools under firstpair-pinned-49. Include its
-bin, ghostscript/bin, groff/bin, pandoc/bin, poppler/bin,
-typst/bin, uv/bin and the pinned CPython on PATH before
-/usr/bin:/bin:/usr/sbin:/sbin. Standard verification passed.
-library64a passed all seven cases. cinema-pack64a and
-objects64a passed 66,355 calls and four rejections.
-unit-cinema64a passed 155 tests. reader-trial64a
-combined two draft scripts. b passed the four sources
-including the omitted logger and link. guide-makers64a
-passed 2,196 links. Draft p65 holds an expectations
-reader. Next prioritize editor function selection.
-Pause probes during timing.
+Move the selection reader ahead of the examples for
+the editor. Compare the typed interface and body.
+Keep the source complete. Include a temporary name in
+each proof and the build key. ui-pilot1 selected the
+outer checkout. ui-pilot2 exercised replay, a failing
+limit, a library, a client and a private array.
+ui-outline1 passed the three parser and transport
+tests. Only the explicit user setting can enable SSH.
 
 ## Checkpoint · 2026-12-21 · V50 · Write a predicate once
 

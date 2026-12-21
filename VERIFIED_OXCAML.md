@@ -101,6 +101,27 @@ Run the [baseline](#start-here-today), follow the
 check the [implementation plan](#build-order) or
 [reproduce the public release](GUIDE.md#reproduce-a-release).
 
+## Editor milestone
+
+An existing application should be the first exercise.
+Choose one function from VS Code. See the difference
+between proving safety and proving the intended result.
+Keep the original file and every compiled binding.
+
+- [x] Ask OxCaml for top-level function locations. Test
+  nested functions, comments, strings and UTF-8.
+- [x] Give a temporary selection its own proof identity.
+  Check the implementation, signature and dependencies
+  without running any initializer. Reject replay as
+  a different selection or a whole-file proof.
+- [ ] Show inline actions, a picker, proof scope, result
+  and diagnostics. Treat an editor change as invalidation.
+- [ ] Exercise real AnTT checks and a failing contract in
+  a VS Code extension host. Support an existing Linux
+  proof host without a compiler bootstrap.
+- [ ] Package the extension with a matching Vox command.
+  Document prerequisites and a complete first use.
+
 ## What using it should feel like
 
 Keep the executable language **ordinary OxCaml**. A new project

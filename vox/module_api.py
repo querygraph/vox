@@ -55,6 +55,10 @@ def visible(file, report):
             d = dict(d, check=spec["check"], check_file=interface)
         result.append(d)
     if public:
+        if "selection" in report:
+            spec = next(iter(public.values()))
+            raise Issue(interface, spec["span"], "V201", "unsupported",
+                        f"include {spec['name']} in the selection before exporting it")
         raise ValueError("signature declaration without an implementation")
     return result
 
@@ -83,9 +87,32 @@ def data_conditions(declarations):
     return result
 
 
+def selections(report):
+    """Attach the omissions from each actual compilation unit to the result."""
+    units = [report]
+    if "provider" in report:
+        units.append(report["provider"])
+    scopes = {unit["unit"]: unit["selection"] for unit in units if "selection" in unit}
+    return dict(selections=scopes) if scopes else {}
+
+
+def show_selections(result, prefix="", stream=None):
+    for name, scope in result.get("selections", {}).items():
+        chosen = ", ".join(item["name"] for item in scope["roots"])
+        included = ", ".join(scope["included"])
+        print(f"{prefix}{name} selects {chosen}. Checked source includes {included}.", file=stream)
+        for entry in scope.get("exports", ()):
+            status = "included" if entry["included"] else "outside the proof"
+            print(f"{prefix}  Export {entry['name']} at interface line {entry['span'][0][0]} is {status}.",
+                  file=stream)
+        for item in scope["outside"]:
+            what = item["name"] or item["kind"]
+            print(f"{prefix}  {what} at line {item['span'][0][0]} is outside the proof.", file=stream)
+
+
 def conditions(proof):
     kinds = ("contracts", "dependency", "callbacks", "callSites", "groups",
-             "traversals", "folds", "parallel", "assertions")
+             "traversals", "folds", "parallel", "assertions", "selections")
     return {key: proof[key] for key in kinds if key in proof}
 
 
@@ -123,6 +150,10 @@ def bindings(file, caller, provider):
     for call in imports(caller["declarations"]):
         name = call["name"]
         spec = functions.get(name)
+        if spec is None and any(entry["name"] == name and not entry["included"]
+                                for entry in provider.get("selection", {}).get("exports", ())):
+            raise Issue(file, call["span"], "V301", "contract",
+                        f"{unit}.{name} is exported but outside the proof. Include it in {unit} before calling it")
         if not spec or call["unit"] != unit or call["uid"] != spec["uid"]:
             raise Issue(file, call["span"], "V301", "contract",
                         f"no matching declaration for {unit}.{name} in the verified interface")

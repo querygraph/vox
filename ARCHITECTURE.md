@@ -1642,6 +1642,34 @@ immutable arrays. Check the lengths, the first disagreement
 and both modeled values. No calls to the reference enter the
 worker object through this attribute.
 
+### A temporary function selection
+
+`vox functions` runs a small [parser](vox/outline.ml) on
+the current file or an editor buffer. It reports byte
+offsets and makes no claim. `vox check --only name` uses
+the typed implementation and signature from a fresh
+native compilation. [Follow compiler identities](vox/focus.ml)
+back through earlier helpers and the predicates named in
+both files. Reject ambiguous top-level names. Excluded
+code stays in the native object. The report lists the
+omissions, including public exports and initializers.
+
+A temporary request overrides source roots for this
+check. The request is part of both the build key and
+the audited capture. Replay needs the same `--only`.
+Whole-module builds never consume its evidence. Without
+a temporary request, a source selection must account for
+every top-level Vox annotation. The original source,
+typed annotations, objects and proof files remain bound
+to the verdict in either mode.
+
+[SSH execution](vox/ssh_runner.py) is opt-in. Only
+`ANTT_SSH` in the user environment can select a remote
+host. Quote each remote argument separately and leave
+standard input for the proof archive. The remote process
+runs the same proof script, binary identity checks and
+negative controls. The prover host is trusted.
+
 ### Induction over an immutable input
 
 [Traversal](vox/traversal.ml) retains the identity of

@@ -7,6 +7,13 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
+**Vox 0.7.0 · Verify the Code You Have** is the proposed
+next release. Select one function in an ordinary file,
+check its dependencies, review the boundary and keep
+the rest of the application. The editor milestone starts
+with `vox check file.ml --only name`. See the
+[acceptance plan](VERIFIED_OXCAML.md#editor-milestone).
+
 **[The path for working programmers](VERIFIED_OXCAML.md#the-path-for-working-programmers).**
 Start with ordinary code, check it, add a result predicate and
 reproduce a mistake. The [lookup exercise](GUIDE.md#did-i-read-the-right-item)

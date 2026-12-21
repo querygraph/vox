@@ -14,6 +14,7 @@ import capture
 from contracts import negative_programs, recall
 import diagnostics
 import model
+import module_api
 import module_build
 import module_project
 import parallel_runtime
@@ -90,7 +91,7 @@ def assemble(root, data, is_recall):
     return source, claims, negatives, report, native
 
 
-def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None, shared=None):
+def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None, shared=None, only=None):
     if jobs < 1:
         raise ValueError("expected positive jobs")
     reviewed = policy.reviewed()
@@ -98,7 +99,7 @@ def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None,
     if project.suffix == ".ml" and not project.is_dir():
         if is_recall:
             raise ValueError("--recall needs a project directory")
-        module = module_project.Project(project, provider)
+        module = module_project.Project(project, provider, only=only)
     elif provider:
         raise ValueError("--using requires an OxCaml file")
     original = sources(project, is_recall, module)
@@ -196,10 +197,11 @@ def verdict(kind, folder, original, driver, native, report, source, library,
                   dependencies=deps, binaries=output.splitlines()[:2])
     if package:
         result.update(package.fields(output))
+        result.update(module_api.selections(report))
     return result
 
 
-def verify_module(project, folder, provider=None):
+def verify_module(project, folder, provider=None, *, only=None):
     """Check local integrity without running a compiler or prover."""
     policy.reviewed()
     if project.suffix != ".ml" or not project.is_file():
@@ -207,7 +209,7 @@ def verify_module(project, folder, provider=None):
     if not folder.is_dir() or not (folder / "result.json").is_file():
         raise ValueError("expected a completed module proof directory")
     folder = folder.resolve()
-    module = module_project.Project(project, provider)
+    module = module_project.Project(project, provider, only=only)
     original = module.sources()
     actual = set()
     for f in folder.rglob("*"):
@@ -224,6 +226,11 @@ def verify_module(project, folder, provider=None):
             or ("signature" in report) != ("source/" + project.name + "i" in original)
             or capture.identity(report) != result.get("capture")):
         raise ValueError("different captured module or signature")
+    scope = report.get("selection", {})
+    if (scope.get("request") != only or report.get("provider", {}).get("selection", {}).get("request")
+            or only is not None and ([r["name"] for r in scope["roots"]] != [only]
+                                     or only not in scope["included"])):
+        raise ValueError("different function selection. Replay a partial proof with the same --only name")
     objects = module.objects(original, report)
     # Each finite case, machine proof path and copy of a bound in
     # a linear certificate occupies a line. This bounds reconstruction

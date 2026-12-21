@@ -320,10 +320,11 @@ let definition wraps provider families functions flag binding =
                "arity",`Int (Data.arity types); "inputs",`List inputs; "output",output;
                "params",`List patterns] @ labels @ requests @ code)
 
-let inspect ?provider source structure =
+let inspect ?provider ~request ~interface source structure =
+  let items,selected,coverage,keep = Focus.select ~request ~interface structure.str_items in
   let attributes = List.concat_map (fun item -> match item.str_desc with
     | Tstr_value (_,[binding]) -> binding.vb_attributes
-    | _ -> []) structure.str_items in
+    | _ -> []) items in
   let wraps = ref [] in
   let rec read families functions = function
     | [] -> if functions = [] then failwith "expected at least one function" else []
@@ -336,6 +337,6 @@ let inspect ?provider source structure =
             let fn,code = definition wraps provider families functions flag binding in
             code :: read families (fn :: functions) rest
         | _ -> fail item.str_loc "expected one data type or function per declaration" in
-  let declarations = read Data.builtins [] structure.str_items in
-  Markers.check ~interface:false source (attributes @ !wraps);
-  `List declarations
+  let declarations = read Data.builtins [] items in
+  Markers.check ~interface:false source (selected @ attributes @ !wraps);
+  ("declarations",`List declarations) :: coverage,keep

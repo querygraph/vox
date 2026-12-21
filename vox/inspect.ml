@@ -105,17 +105,24 @@ let report unit_name (info : Cmt_format.cmt_infos) fields =
            "imports",`Assoc (List.map import (Array.to_list info.cmt_imports));
            "intBits",`Int Sys.int_size;"arrayLimit",`Int Sys.max_array_length] @ fields)
 
-let module_interface ?provider source file =
+let read_signature ?provider ~temporary source file =
   let path = Filename.basename source in
   let unit_name = String.capitalize_ascii (Filename.chop_suffix path ".mli") in
   let info = annotation unit_name path source file in
   match info.cmt_annots,info.cmt_interface_digest with
   | Interface s,Some crc ->
-      report unit_name info ["digest",`String (Digest.to_hex crc);
-                             "declarations",Pure_signature.inspect ?provider source s]
+      let items = Pure_signature.checked source s in
+      let finish keep =
+        report unit_name info ["digest",`String (Digest.to_hex crc);
+                               "declarations",Pure_signature.inspect ?provider ~temporary ~keep items] in
+      items,finish
   | _ -> failwith ("expected complete interface for " ^ unit_name)
 
-let inspect ?provider kind source file =
+let module_interface ?provider source file =
+  let _,finish = read_signature ?provider ~temporary:false source file in
+  finish (fun _ -> true)
+
+let inspect ?provider ?signature ?request kind source file =
   let unit_name,path = match kind with
     | "parallel" | "worker" | "pool" | "scheduler-body" -> "Leanox_core__Parallel","lib/parallel.ml"
     | "stream" -> "Leanox_core__Record_stream","lib/record_stream.ml"
@@ -153,7 +160,16 @@ let inspect ?provider kind source file =
     | "first" -> First.inspect structure
     | "ordered" -> ["selection",Selection.inspect structure]
     | "decisions" -> ["tables",Finite.inspect structure]
-    | "module" -> ["declarations",Pure.inspect ?provider source structure]
+    | "module" ->
+        (* Read a pair together. Include the functions requested in
+           the signature before lowering either side to declarations. *)
+        let items,interface = match signature with
+          | None -> [],(fun _ -> [])
+          | Some (src,cmti) ->
+              let items,finish = read_signature ?provider ~temporary:(Option.is_some request) src cmti in
+              items,(fun keep -> ["signature",finish keep]) in
+        let definitions,keep = Pure.inspect ?provider ~request ~interface:items source structure in
+        definitions @ interface keep
     | "decision" -> ["decision",Finite.decision structure]
     | "ranked" -> ["ranked",Ranked.inspect structure]
     | "queries" -> ["queries",Queries.inspect structure]
@@ -196,8 +212,17 @@ let () =
         (interface "Aurox__Snapshot" "aurox/snapshot.mli" Signatures.snapshot src cmt)
     | [_;"parallel-interface";src;cmt] -> Yojson.Safe.to_channel stdout
         (interface "Aurox__Parallel" "aurox/parallel.mli" Signatures.parallel src cmt)
-    | [_;"module";src;cmt;provider] ->
-        Yojson.Safe.to_channel stdout (inspect ~provider "module" src cmt)
+    | _ :: "module" :: src :: cmt :: options ->
+        let request,options = match options with
+          | "--only" :: name :: rest -> Some name,rest
+          | rest -> None,rest in
+        let signature,imports = match options with
+          | "--interface" :: mli :: cmti :: rest -> Some (mli,cmti),rest
+          | rest -> None,rest in
+        let provider = match imports with
+          | [] -> None | [name] -> Some name | _ -> failwith "expected at most one provider" in
+        Yojson.Safe.to_channel stdout
+          (inspect ?provider ?signature ?request "module" src cmt)
     | [_;kind;src;cmt] -> Yojson.Safe.to_channel stdout (inspect kind src cmt)
     | _ -> failwith "expected contract, source and annotation"
   with Failure msg -> prerr_endline msg;exit 1

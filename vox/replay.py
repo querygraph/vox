@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tarfile
 import tempfile
 import time
@@ -145,7 +146,12 @@ def lean(root, source, jobs):
 def antt_tools():
     checkout = Path(os.environ.get("RATTLE", Path.home() / "src/rattle")).resolve()
     container = os.environ.get("ANTT_CONTAINER")
-    command = ["docker", "exec", "-i", container, "nice", "-n", "15"] if container else []
+    docker = os.environ.get("ANTT_DOCKER", "docker")
+    command = [docker, "exec", "-i", container, "nice", "-n", "15"] if container else []
+    # Only an explicit user environment can opt in to an SSH prover.
+    # Never enable a remote destination from a project's tools.json.
+    if host := os.environ.get("ANTT_SSH"):
+        command = [sys.executable, "-I", str(Path(__file__).with_name("ssh_runner.py")), host, *command]
     binaries = os.environ.get("ANTT_BIN", str(checkout / "antt/target/release"))
     frontend = os.environ.get("ANTT", binaries + "/antt")
     checker = os.environ.get("ANTT_CORE", binaries + "/antt-core")

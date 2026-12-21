@@ -19,7 +19,8 @@ def driver():
 
 
 def key_for(project, budget, sources, environment):
-    return dict(format="vox-build-1", module=project.file.name,
+    scope = {"only": project.only} if project.only is not None else {}
+    return dict(format="vox-build-1", module=project.file.name, **scope,
                 using=project.provider.name if project.provider else None, cases=budget,
                 sources=sources, **environment)
 
@@ -44,10 +45,10 @@ def publish(project, key, dest, jobs, shared):
         stage = Path(temp) / "entry"
         proof = stage / "proof"
         author.prove(project.file, proof, jobs, budget=key["cases"],
-                     provider=project.provider, shared=shared)
+                     provider=project.provider, shared=shared, only=project.only)
         if inputs(project, key["cases"], jobs) != key:
             raise ValueError("build tools or inputs changed while proving")
-        result = author.verify_module(project.file, proof, project.provider)
+        result = author.verify_module(project.file, proof, project.provider, only=project.only)
         consistent(result, key, proof)
         # The directory is part of the local verdict. Give it its final
         # location while the whole entry is still private to this process.
@@ -79,7 +80,7 @@ def audit(project, dest, key):
     if receipt(dest) != key:
         raise ValueError("different build inputs")
     proof = dest / "proof"
-    result = author.verify_module(project.file, proof, project.provider)
+    result = author.verify_module(project.file, proof, project.provider, only=project.only)
     consistent(result, key, proof)
     if capture.fingerprint(project.sources()) != key["sources"]:
         raise ValueError("source changed during local verification")
@@ -94,10 +95,10 @@ def obtain(project, root, key, jobs, *, shared=None):
     return audit(project, dest, key), fresh
 
 
-def checked(file, provider, root, budget, jobs):
+def checked(file, provider, root, budget, jobs, *, only=None):
     if jobs < 1:
         raise ValueError("expected positive jobs")
-    project = module_project.Project(file, provider)
+    project = module_project.Project(file, provider, only=only)
     key = inputs(project, budget, jobs)
     root.mkdir(parents=True, exist_ok=True)
     result, fresh = obtain(project, root.resolve(), key, jobs)
