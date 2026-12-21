@@ -38,7 +38,7 @@ def tools(profile):
 
     def probe(name, command, expected=""):
         try:
-            p = subprocess.run(command, capture_output=True, text=True, timeout=20)
+            p = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20)
             detail = (p.stdout or p.stderr).strip()
             ok = p.returncode == 0 and expected in detail
         except (OSError, subprocess.TimeoutExpired) as e:

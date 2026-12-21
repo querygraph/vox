@@ -14,7 +14,7 @@ import replay
 
 def command(*args):
     try:
-        return subprocess.check_output(args, text=True, stderr=subprocess.PIPE).strip()
+        return subprocess.check_output(args, text=True, stdin=subprocess.DEVNULL, stderr=subprocess.PIPE).strip()
     except subprocess.CalledProcessError as exc:
         raise RuntimeError(exc.stderr or str(exc)) from exc
 

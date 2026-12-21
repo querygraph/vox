@@ -30,6 +30,30 @@ The design follows slean's separate term store, checker, build scheduling and re
 
 ## Vox
 
+### Verify a function in VS Code
+
+The [editor](editors/vscode/README.md) calls `vox functions`
+with the visible UTF-8 buffer on standard input. OxCaml's
+parser returns the SHA-256 digest and byte ranges of top-level
+functions. The editor converts these to UTF-16 positions. Parsing
+does not evaluate the source or start any proof.
+
+A command takes a private snapshot of the module and adjacent
+inputs, including unsaved changes. It runs `vox check --only`
+in extension storage. [Selection](vox/focus.ml) starts from a
+typed binding and follows compiler identities and named contract
+dependencies. A temporary selection has its own cache identity.
+The whole module still goes through the native compiler.
+
+The [report reader](editors/vscode/protocol.js) checks the
+selection, source digests, direct claims, both AnTT kernels and
+the empty axiom list. The editor distinguishes safety from a result
+contract and lists the bindings outside the proof. It discards
+stale results and checks the generated file's digest before
+opening it. Normal checks use local tools. The optional SSH
+transport is a machine setting. It sends a proof archive to a
+trusted host and never reads commands from a project file.
+
 [Capture](vox/capture.py) snapshots the library, project and
 verifier sources in a private directory. Dune usually creates a bytecode
 annotation before a separate native invocation. In this isolated release

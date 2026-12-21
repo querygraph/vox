@@ -1,0 +1,97 @@
+'use strict'
+
+const fs = require('node:fs/promises')
+const path = require('node:path')
+const os = require('node:os')
+const {spawn} = require('node:child_process')
+
+const toolKeys = ['VOX_SWITCH', 'RATTLE', 'ANTT', 'ANTT_CORE', 'ANTT_BIN',
+  'ANTT_CONTAINER', 'ANTT_SSH', 'ANTT_DOCKER']
+
+// Only machine-scoped settings can select executable paths or an SSH host.
+// Keep the launch directory out of user checkouts, where Vox can also be
+// run as a development command using the checkout's own implementation.
+async function tools(options) {
+  const filename = options.toolsFile || path.join(os.homedir(), '.config', 'vox', 'tools.json')
+  if (!path.isAbsolute(filename)) throw Error('Choose an absolute path for vox.toolsFile.')
+  let config = {}
+  try {
+    config = JSON.parse(await fs.readFile(filename, 'utf8'))
+  } catch (error) {
+    if (options.toolsFile || error.code !== 'ENOENT') throw error
+  }
+  const env = {...process.env}
+  // Choosing a local container must never inherit an old SSH destination.
+  if (config.ANTT_CONTAINER !== undefined || config.ANTT_SSH !== undefined) {
+    delete env.ANTT_DOCKER
+    delete env.ANTT_SSH
+    delete env.ANTT_CONTAINER
+  }
+  for (const key of toolKeys) {
+    if (config[key] !== undefined) {
+      if (typeof config[key] !== 'string') throw Error('Invalid ' + key + ' in ' + filename)
+      env[key] = config[key]
+    }
+  }
+  const bins = config.binDirectories || []
+  if (!Array.isArray(bins) || !bins.every(p => typeof p === 'string' && path.isAbsolute(p))) {
+    throw Error('binDirectories must contain absolute directories.')
+  }
+  env.PATH = [...bins, env.PATH || ''].join(path.delimiter)
+  env.VOX_OUT = path.join(options.cwd, 'driver')
+  delete env.VOX_AUROX
+  delete env.PYTHONPATH
+  delete env.OCAMLPARAM
+  const bundled = !options.executable
+  const command = bundled ? options.python : options.executable
+  if (!bundled && !path.isAbsolute(command)) throw Error('Choose an absolute path for vox.executable.')
+  const args = bundled ? ['-I', options.bundle] : []
+  return {command, args, env}
+}
+
+function cancel(child) {
+  if (child.exitCode !== null || !child.pid) return
+  try {
+    if (process.platform === 'win32') child.kill()
+    else process.kill(-child.pid, 'SIGTERM')
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error
+  }
+}
+
+async function run(tool, options, args, input, signal) {
+  signal.throwIfAborted()
+  return new Promise((resolve, reject) => {
+    const child = spawn(tool.command, [...tool.args, ...args, '--json'], {
+      cwd: options.cwd, env: tool.env, shell: false,
+      detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe']
+    })
+    const stop = () => cancel(child)
+    signal.addEventListener('abort', stop, {once: true})
+    const out = [], err = []
+    let failure
+    child.stdout.on('data', data => out.push(data))
+    child.stderr.on('data', data => err.push(data))
+    child.on('error', error => { failure = error })
+    child.stdin.on('error', error => { if (error.code !== 'EPIPE') failure = error })
+    child.once('close', status => {
+      signal.removeEventListener('abort', stop)
+      if (signal.aborted) return reject(signal.reason)
+      if (failure) return reject(failure)
+      const errors = Buffer.concat(err).toString().trim()
+      try {
+        const data = JSON.parse(Buffer.concat(out).toString())
+        if (status === 0) return resolve(data)
+        if (data.proof === false && data.diagnostics?.length) {
+          return reject(Object.assign(Error(data.diagnostics[0].message), {diagnostics: data.diagnostics}))
+        }
+        reject(Error(data.message || errors || 'Vox exited without a proof.'))
+      } catch {
+        reject(Error(errors.slice(-1600) || 'Expected JSON from a Vox build supporting function selection.'))
+      }
+    })
+    child.stdin.end(input)
+  })
+}
+
+module.exports = {tools, run}

@@ -10,6 +10,10 @@ Lean provides an independent check of the scheduler arithmetic.
 
 **[Read The Vox Guide](https://firstpair.org/read/vox/)** · [Chapters](https://firstpair.org/read/vox/chapters/) · [PDF](https://firstpair.org/vox/pdf/) · [EPUB](https://firstpair.org/vox/epub/)
 
+**[Try Vox in VS Code](editors/vscode/README.md)** on the development branch.
+Choose a function in an ordinary `.ml` file, check unsaved edits
+and open the generated AnTT beside the source.
+
 **[Vox 0.6.0 · Every Pixel in Its Place](https://github.com/querygraph/vox/releases/tag/v0.6.0)**
 
 Start with [a plain OCaml assertion](https://firstpair.org/read/vox/#can-vox-check-my-assertions).

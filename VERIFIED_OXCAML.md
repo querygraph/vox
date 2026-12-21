@@ -114,12 +114,12 @@ Keep the original file and every compiled binding.
   Check the implementation, signature and dependencies
   without running any initializer. Reject replay as
   a different selection or a whole-file proof.
-- [ ] Show inline actions, a picker, proof scope, result
+- [x] Show inline actions, a picker, proof scope, result
   and diagnostics. Treat an editor change as invalidation.
 - [ ] Exercise real AnTT checks and a failing contract in
   a VS Code extension host. Support an existing Linux
   proof host without a compiler bootstrap.
-- [ ] Package the extension with a matching Vox command.
+- [x] Package the extension with a matching Vox command.
   Document prerequisites and a complete first use.
 
 ## What using it should feel like

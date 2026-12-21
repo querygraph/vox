@@ -2,15 +2,22 @@
 
 ## Resume · 2026-12-21 · VS Code
 
-Branch vscode starts from d9ea4c7. Test the parser,
-temporary selection and private proof deployment
-before merging. See _build/verified_oxcaml/dev-v8 on
-the development Mac. ui-outline1 and ui-pilot2
-passed. ui-unit1 (15218) was launched without the
-application interfaces needed by test_editor. Rerun
-through the repository suite. No release made.
-Next build the package and test selection on the ARM
-editor host with the existing SSH prover.
+The VSIX builds. Run the packaged test on ARM with local
+Docker, then repeat the repository suite on frozen inputs.
+Logs under _build/verified_oxcaml/dev-v8 on the development
+Mac. The AnTT container on the editor host has both existing
+Linux executables. Keep the SSH option separate from local
+tools. TimeMac50a runs in the main checkout. No new release.
+
+## Checkpoint · 2026-12-21 · Verify the visible function in VS Code
+
+ui-build3 passed five tests and inspected the archive.
+ui-host3 and ui-host4 checked limit and opened the proof,
+then exposed a focus change in the neighbouring pane.
+Resolve CodeLens actions by URI and version. ui-suite1
+passed the 163 application and three scheduler claims, then
+correctly refused V301 after the doctor and tool discovery
+changed during the run. Repeat with frozen driver files.
 
 ## Checkpoint · 2026-12-21 · Temporary function checks
 
