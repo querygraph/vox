@@ -2,12 +2,18 @@
 
 ## Resume · 2026-12-21 · VS Code
 
-The VSIX builds. Run the packaged test on ARM with local
-Docker, then repeat the repository suite on frozen inputs.
-Logs under _build/verified_oxcaml/dev-v8 on the development
-Mac. The AnTT container on the editor host has both existing
-Linux executables. Keep the SSH option separate from local
-tools. TimeMac50a runs in the main checkout. No new release.
+Check the local packaged build on the ARM editor host.
+Logs in _build/vscode on that host. Keep the paired times
+on the other Mac clear of editor work. No release made.
+
+## Checkpoint · 2026-12-21 · Surface tool failures in the editor
+
+extension1 and extension2 loaded the ARM extension.
+The latter reached the parser but did not expose the
+checker's error. bare-ui1 passed both kernels from the
+very same archive. Preserve the driver code and error
+text and read the installed VS Code binary name from the
+app metadata to get test output on both versions.
 
 ## Checkpoint · 2026-12-21 · Verify the visible function in VS Code
 

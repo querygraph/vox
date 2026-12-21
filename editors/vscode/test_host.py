@@ -2,6 +2,7 @@
 from pathlib import Path
 import json
 import os
+import plistlib
 import shutil
 import subprocess
 import tempfile
@@ -16,9 +17,13 @@ def main():
         raise SystemExit("Set CODE to the VS Code command line executable.")
     # The CLI can detach before the extension host has even opened.
     binary = Path(code).resolve()
-    executable = next((d / "MacOS/Electron" for d in binary.parents
-                       if d.name == "Contents" and (d / "MacOS/Electron").is_file()), None)
-    launch = [executable] if executable else [code, "--wait"]
+    app = next((d for d in binary.parents if d.name == "Contents" and
+                d.parent.suffix == ".app" and (d / "Info.plist").is_file()), None)
+    if app:
+        info = plistlib.loads((app / "Info.plist").read_bytes())
+        launch = [app / "MacOS" / info["CFBundleExecutable"]]
+    else:
+        launch = [code, "--wait"]
     version = json.loads((HERE / "package.json").read_text())["version"]
     vsix = HERE.parents[1] / f"_build/vscode/vox-{version}.vsix"
     with tempfile.TemporaryDirectory(prefix="Vox editor ") as temp:

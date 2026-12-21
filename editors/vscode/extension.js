@@ -204,7 +204,7 @@ async function activate(context) {
       const message = (diagnostic?.message || error.message || String(error)).slice(0, 450)
       const open = 'Show details'
       window.showWarningMessage('Vox · ' + message, open).then(w => { if (w === open) log.show(true) })
-      return {verified: false, code: diagnostic?.code, message}
+      return {verified: false, code: diagnostic?.code || error.code, message}
     } finally {
       if (state === attempt && attempt.running) reset('Source changed · verify again')
     }

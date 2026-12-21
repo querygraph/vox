@@ -102,3 +102,10 @@ test('local tools never inherit an old remote destination', async t => {
   assert.equal(remote.env.ANTT_SSH, 'trusted')
   assert.equal(remote.env.ANTT_DOCKER, '/tool')
 })
+
+test('report tool errors even when no source span is available', async () => {
+  const script = 'console.log(JSON.stringify({proof:false,code:"V501",error:"missing checker"})); process.exitCode=2'
+  const tool = {command: process.execPath, args: ['-e', script, '--'], env: process.env}
+  const check = runner.run(tool, {cwd: os.tmpdir()}, [], undefined, new AbortController().signal)
+  await assert.rejects(check, {code: 'V501', message: /missing checker/})
+})

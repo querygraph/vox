@@ -85,7 +85,8 @@ async function run(tool, options, args, input, signal) {
         if (data.proof === false && data.diagnostics?.length) {
           return reject(Object.assign(Error(data.diagnostics[0].message), {diagnostics: data.diagnostics}))
         }
-        reject(Error(data.message || errors || 'Vox exited without a proof.'))
+        const message = data.error || data.message || errors || 'Vox exited without a proof.'
+        reject(Object.assign(Error(data.code ? data.code + ' · ' + message : message), {code: data.code}))
       } catch {
         reject(Error(errors.slice(-1600) || 'Expected JSON from a Vox build supporting function selection.'))
       }
