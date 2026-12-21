@@ -40,6 +40,14 @@ def faults(p):
 
 
 def evidence(p):
+    # Submit a guarded worker template just as the reader would.
+    # An empty proof must reach AnTT under its own declaration.
+    goal = p.vox("model", "rows.ml", "--goal", "paint")
+    p.write("rows.antt", goal["template"])
+    fault = p.reject("rows", "unfinished", "V302")
+    if fault["path"] != "rows.antt" or "proof_paint" not in fault["goal"]:
+        raise ValueError("expected the unfilled paint proof")
+    (p.root / "rows.antt").unlink()
     result = prove(p, "rows", CLAIMS, scheduler=POOL)
     for fn, test in (("number_rows", "numbered"), ("paint", "matches")):
         goal = result["statements"]["Code.contract_" + fn]

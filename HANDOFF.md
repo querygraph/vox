@@ -1,15 +1,37 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · Vox 0.6.0 · Every Pixel in Its Place
+## Resume · 2026-12-21 · Vox 0.6.0 · Preserve the name on a worker proof
 
-Check this candidate in fresh Mac and Linux clones.
-Use the Vox container for both AnTT kernels. Run the
-34 installed example suites and all release gates.
-Record the receipts before tagging and before building
-the edition to publish on First Pair and iCloud.
-Keep the headboard and the blog unpublished.
+Restart the release checks on both hosts. Keep release6a
+and release6b as negative controls. row-guard6 passed with
+a missing proof at the paint template. pilot-template6-a
+(10282) is checking four completed templates as well.
+V43 prototypes are isolated in p43 outside the release.
+Repeat the announcement tests on the published downloads
+and keep the post unpublished. Use only the Vox container.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
+
+## Checkpoint · 2026-12-21 · Vox 0.6.0 · Preserve the name on a worker proof
+
+release6a and release6b stopped on the same installed
+parallel test in fdbdf89f. A parallel proof template wrote
+the scheduler term where the proof name was required. Vox
+rejected its own template with V301 before the hole could
+reach AnTT. The name is now independent of the scheduler
+term. The statement, result rule and worker proof are
+unchanged.
+
+regression6-red failed three ways before the fix. After it,
+regression6-green passed all 71 checks, including unguarded,
+guarded and pooled workers. The row exercise also submits
+a generated template for a real guarded worker. Check the
+reported goal and location on the missing proof.
+
+Before the fix the Guide preview preserved 487 blocks
+throughout and the PDF had 246 pages. previewLessons6
+ran the tutorials with Lean blocked. Repeat the relevant
+checks on the release and the published files.
 
 ## Checkpoint · 2026-12-21 · Vox 0.6.0 · Every Pixel in Its Place
 

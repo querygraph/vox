@@ -13,6 +13,7 @@ import module_diagnostic
 import module_project
 import parallel_runtime
 import policy
+import user_program
 from test_programs import Capture
 
 TEMPLATE = """let transform (a : int iarray) =
@@ -46,6 +47,14 @@ class Calls(Capture):
         items = module_api.declarations(self.file.name, dict(declarations=self.inspect(text)))
         return machine.Module(self.file.name, report, items)
 
+    def check_template(self, goal):
+        template = goal["template"]
+        self.assertEqual(user_program.manual(template), {"transform"})
+        self.assertTrue(template.startswith("proof_transform : Code.Goal_transform\nproof_transform "))
+        self.assertIn("Code.finish_transform ", template)
+        self.assertEqual(template.count("?"), 1)
+        return template
+
     def test_worker_precondition(self):
         source = """let positive w (_ : int iarray) = w > 0
 let numbered w (a : int iarray) i n =
@@ -69,7 +78,9 @@ let transform w (a : int iarray) =
                 self.assertIn("Contract.given (positive", code)
                 fn = "AllSettings" if pool else "Verified"
                 self.assertIn(f"(Parallel.{fn} (transform", code)
-                signature = program.goal("transform")["goal"]
+                goal = program.goal("transform")
+                self.assertTrue(self.check_template(goal).rstrip().endswith(" ?"))
+                signature = goal["goal"]
                 self.assertEqual(signature.count("Contract.given"), 3)
                 self.assertIn("Checked.under", signature)
                 for wrong in (text.replace("w > 0", "w >= 0", 1),
@@ -170,7 +181,7 @@ let transform w (a : int iarray) =
         self.assertEqual(files["Code/Parallel.antt"].decode(), model["support"]["Code/Parallel.antt"])
         self.assertIn("Parallel.verify (transform", files["Code.antt"].decode())
         self.assertIn("⊥", files["Code.antt"].decode())
-        self.assertIn("λ i live. ?", model["goals"]["transform"]["template"])
+        self.assertIn("λ i live. ?", self.check_template(model["goals"]["transform"]))
 
     def test_identity(self):
         for key, name in [("imports", "Aurox"), ("imports", "Aurox__Parallel"),

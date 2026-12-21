@@ -267,10 +267,10 @@ class Goal:
 
     def manual(self):
         name = self.function
-        goal, proof = "Goal_" + name, "proof_" + name
+        goal, declaration = "Goal_" + name, "proof_" + name
         level = 1 if self.parameters else 0
         signature = f"abbrev pub {goal} : Type {level}\n{goal} =\n  {self.statement(explicit=True)}"
-        lhs = " ".join([proof, *self.parameters, *self.binders])
+        lhs = " ".join([declaration, *self.parameters, *self.binders])
         rhs = " ?"
         if self.task:
             # The same scheduler theorem closes an automatic proof
@@ -285,7 +285,7 @@ class Goal:
             signature += (f"\n\npub {finish} : {self.statement(explicit=True, worker=True)}"
                           f"\n{apply} =\n  {proof}")
             rhs = f"\n  Code.{apply} {worker}"
-        template = f"{proof} : Code.{goal}\n{lhs} ={rhs}\n"
+        template = f"{declaration} : Code.{goal}\n{lhs} ={rhs}\n"
         return dict(goal=signature, template=template)
 
     def theorem(self, clauses):
