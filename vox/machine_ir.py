@@ -72,6 +72,7 @@ class Reader:
         self.functions = {}
         self.wraps = []
         self.sites = []
+        self.checked_get = False
 
     def error(self, e, reason):
         raise Issue(self.file, e["span"], "V201", "unsupported", reason)
@@ -256,6 +257,11 @@ class Reader:
             return Expr("var", e, atom=binding[1])
         if op == "assert":
             return self.assertion(e, scope, self.read)
+        if op == "empty_option":
+            if e["type"] != INT:
+                self.error(e, "expected int as the result of Option.get")
+            self.checked_get = True
+            return Expr("unreachable", e)
         if op == "unreachable":
             test = e["test"]
             if (test["type"] != BOOL or test["op"] != "construct"

@@ -187,7 +187,7 @@ class Module:
                 self.assertions[name] = sites
         if self.assertions:
             self.extra["assertions"] = self.assertions
-        if self.assertions or self.contracts or (provider and provider.contracts):
+        if reader.checked_get or self.assertions or self.contracts or (provider and provider.contracts):
             self.support["Code/Contract.antt"] = LIBRARY.with_name("contract.in").read_bytes()
         self.options = bool(provider and provider.options) or any(
             any(option(t[2] if array(t) else t) for t in d["inputs"])

@@ -58,6 +58,9 @@ class Evaluator:
 
     def eval(self, e, env):
         op = e["op"]
+        if op == "empty_option":
+            self.errors.append((e, dict(kind="option_get")))
+            raise Outside()
         if op in ("assert", "unreachable"):
             if op == "unreachable" or not self.eval(e["args"][0], env):
                 self.errors.append((e, dict(kind="assertion")))
@@ -267,6 +270,8 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason):
                 problem = f"the result violates {test}"
         elif fault["kind"] == "raised":
             problem = "the checked callback raises Invalid_argument"
+        elif fault["kind"] == "option_get":
+            problem = "Option.get receives None"
         elif fault["kind"] == "assertion":
             problem = "the assertion is false"
         elif fault["kind"] == "division_by_zero":

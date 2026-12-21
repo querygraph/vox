@@ -230,6 +230,12 @@ The proof checks the signed bounds and equality to the
 mathematical product. Read the
 [boundary](../ARCHITECTURE.md#integers-carried-by-data).
 
+For `int option`, use fully applied `Option.is_some`,
+`Option.is_none`, `Option.value` and `Option.get`. Either order
+of the `~default` argument works. [Check both arguments](../examples/defaults/)
+even on `Some`. Guard every reached extraction or put a presence
+condition in the signature and check it at the call.
+
 For integers, use `min`, `max`, `abs`, `succ`, `pred` and
 their `Int` equivalents. [Check both ends of a signal](../examples/signal/).
 Computing a minimum still evaluates both arguments. The

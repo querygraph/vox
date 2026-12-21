@@ -39,9 +39,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V43, Optional values](VERIFIED_OXCAML.md#v43--optional-values) · in progress.**
-[Check an optional value and its default](VERIFIED_OXCAML.md#v43--optional-values).
-Find out what can go wrong before a library call sees its
-arguments, even when the optional value is present.
+[Use a default only where you need it](GUIDE.md#can-a-default-fail-when-the-value-is-present).
+Check extraction and the result at each position. Compare a
+library call and a match with the same precomputed fallback.
 
 **[V42, Integer helpers](VERIFIED_OXCAML.md#v42--integer-helpers) · complete on main.**
 All 215 checks through V42 passed. [Use familiar integer helpers](GUIDE.md#where-is-the-previous-reading).

@@ -1,47 +1,71 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · Vox 0.6.0 · Package the announcement
+## Resume · 2026-12-21 · V43 · Optional values
 
-Vox 0.6.0 is public at 045e9bfb. First Pair 9988d2f
-published 0.6.0-045e9bfb. gh6live, downloads6, rcBook6,
-pdfAudit6, local6review, firstPair6, liveReader6, cloud6
-and story6live passed. All 108 reader responses matched.
-Both uploads are complete. Keep the blog unpublished.
-notes6, public6review, lesson6 and extraReaders6 passed.
-Both live repositories are clean and pushed.
+The first four V43 checks passed. Inputs de0ae5cd on
+Mac and standalone. Evidence e850bd4d (main43a),
+990cc4e0 (sa43a), 1c1630d9 (linux43a). Next check the
+installed examples and measure the two default workers.
 
-The announcement was stamped from 8cfd4bd. After
-pushing, rebuild it byte for byte and deliver the
-versioned textpack to iCloud. Confirm all three uploads.
-Do not publish the article.
+Logs and path records relative to _build/verified_oxcaml/dev-v8.
+
+Vox 0.6.0 at 045e9bfb and First Pair 9988d2f are public.
+All four downloads and all 108 Guide responses matched.
+Receipts 95ce95a8 and 0782a327. notes6, public6review,
+lesson6 and extraReaders6 passed. The full build checks
+three Lean scheduler claims. Independent clients need none.
+The 0.6.0-8cfd4b textpack from 8cfd4bd was rebuilt byte
+for byte after 966056d and delivered via deliver6.
+cloudBlog6 confirmed the Guide, PDF and textpack uploads.
+Keep the article unpublished. The installed tests use
+release6-fixed on Mac and release6d.project on Linux.
+Use only the Vox container for AnTT.
 
 releasePDF6 (5949) started 15:05 UTC. Replaying the
 instructions taken from the live PDF. See reader6.root
 and releasePDF6.log. Compare the two archives and do not
 time any native clients until this run finishes.
 
-V43 to V46 remain outside the release in dev-v8. Use
-p43 for optional defaults. p44once joins two outcome
-tables. Check both hosts when idle before keeping this
-design. p45 verifies standard Iarray traversals. See
-reader-trial43a, once-policy44b, probe-once44a and
-reader-trial45a. guide-makers45b checked the split
-lesson and rejected all six corruptions.
+Check p44once against the separate outcome tables when
+the host is idle. See pilot44, once-policy44b and
+probe-once44a. p45 checks standard array traversals.
+See reader-trial45a for the split lesson. p46 proves
+agreement with a direct traversal. reader-trial46a passed
+the chapter including a short handwritten proof. See
+limiter-pack46a, objects46a and manual-pack46a.
+guide-makers46a checked the listings and links.
 
-p46 starts with that combined sandbox. The new
-same_as comparison proves length and value agreement
-with a direct traversal. unit-reference46a was missing
-the test reader. b needed a typed None. c passed 73.
-limiter-pack46a checked two implementations on both
-kernels, six client and 24 scheduler claims. The weak
-range rule passed an incorrect function. Native replay
-caught 0 for 1 and Some 0 for None. 84 reference pairs
-and 1,344 pooled batches passed at each capacity.
-objects46a ran the audio benchmark at all capacities.
-manual46a completed a reference proof in AnTT.
-manual-pack46a rejected a changed reference.
+The p47 sandbox now has a typed Iarray.fold_left reader
+(compile47a) and an independent induction (fold-kernel47c).
+a and b needed a typed pair and a nested tuple. c passed
+both kernels without axioms. Connect it to real programs.
 
-Logs and path records relative to _build/verified_oxcaml/dev-v8.
+## Checkpoint · 2026-12-21 · V43 · Check both arguments of Option.value
+
+Expand the four standard Option helpers for integer options in
+the typed reader. Preserve the label, callee identity and one
+evaluation of each strict operand. The two match branches of
+Option.get return the payload or require a proof of impossibility.
+A failed extraction has its own diagnostic even when a callback
+can report an explicit error.
+
+In p43 a table read raised Invalid_argument with Some 7 already
+present. A wrapped default returned 7. A match on the same value
+avoided the read. Both kernels checked the guard, the guarded
+callee and the common result contract for two workers.
+
+main43a and linux43a passed 163 application and three Lean
+scheduler claims, sa43a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input de0ae5cd.
+
+## Checkpoint · 2026-12-21 · Vox 0.6.0 · Deliver the announcement
+
+The 0.6.0-8cfd4b textpack from 8cfd4bd was rebuilt byte
+for byte after 966056d and delivered via deliver6.
+cloudBlog6 confirmed the Guide, PDF and textpack uploads.
+Keep the article unpublished. The installed tests use
+release6-fixed on Mac and release6d.project on Linux.
+Use only the Vox container for AnTT.
 
 ## Checkpoint · 2026-12-21 · Vox 0.6.0 · Package the announcement
 

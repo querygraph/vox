@@ -238,7 +238,8 @@ class Solver:
             return self.eval(e.args[0], env, path, Binding(scaled))
         if op == "unreachable":
             # Inconsistent paths have already been closed by assume.
-            self.fail(e.source, path, "an unreachable branch")
+            reason = "a present value in Option.get" if e.source["op"] == "empty_option" else "an unreachable branch"
+            self.fail(e.source, path, reason)
         if op == "assert":
             test, body = e.args
 

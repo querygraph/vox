@@ -27,8 +27,7 @@ let lookup_slot ctx id =
   List.find_map (fun (other,n) ->
     if Ident.same id other then Some n else None) ctx.slots
 
-let node loc ty op fields : Yojson.Safe.t =
-  `Assoc (["op",`String op; "type",ty; "span",span loc] @ fields)
+let node = Pure_expr.node
 
 let annotations extras =
   List.iter (function
@@ -89,7 +88,9 @@ let primitives =
   List.map builtin
     ["not",1; "&&",2; "||",2; "=",2; "<>",2; "<",2; "<=",2; ">",2; ">=",2;
      "+",2; "-",2; "*",2; "/",2; "~-",1; "Iarray.length",1; "Iarray.get",2] @
-  List.concat_map helper ["min",2; "max",2; "abs",1; "succ",1; "pred",1]
+  List.concat_map helper ["min",2; "max",2; "abs",1; "succ",1; "pred",1] @
+  List.map (fun (name,n) -> Frontend.path ["Option";name], "option_call", name, n)
+    ["is_some",1; "is_none",1; "get",1; "value",2]
 
 let callee ctx loc path uid count =
   let arity name expected =
@@ -122,35 +123,6 @@ let rec product_pattern (p : pattern) =
   | Tpat_var _ | Tpat_any -> true
   | Tpat_tuple fields -> List.for_all (fun (_,p) -> product_pattern p) fields
   | _ -> false
-
-(* Lower the small integer functions once, while their identity and
-   operand types are known. Every argument is evaluated exactly once,
-   even the unselected one in min and max. Each binder reserves a
-   fresh slot outside the source identifier map. *)
-let integer_call ctx loc name args =
-  let scalar ty = node loc (`List [`String "data"; `String ty]) in
-  let int = scalar "int" in
-  let literal n = int "integer" ["value",`Int n] in
-  let arithmetic op xs =
-    int "primitive" ["name",`String op; "args",`List xs] in
-  let choose op x y a b =
-    let test = scalar "bool" "primitive"
-        ["name",`String op; "family",`String "int"; "args",`List [x;y]] in
-    int "if" ["args",`List [test;a;b]] in
-  let bind id value k =
-    let slot = `Int (reserve ctx) in
-    let pat = int "bind" ["slot",slot; "name",`String id] in
-    let body = k (int "var" ["slot",slot]) in
-    int "let" ["pattern",pat; "value",value; "body",body] in
-  match name,args with
-  | "succ",[x] -> arithmetic "+" [x;literal 1]
-  | "pred",[x] -> arithmetic "-" [x;literal 1]
-  | "abs",[value] ->
-      bind "value" value (fun x -> choose ">=" x (literal 0) x (arithmetic "~-" [x]))
-  | ("min" | "max"),[a;b] ->
-      let op = if name = "min" then "<=" else ">=" in
-      bind "left" a (fun x -> bind "right" b (fun y -> choose op x y x y))
-  | _ -> fail loc "unknown integer helper %s" name
 
 let integer_constant p key =
   Path.same p (path [key]) || Path.same p (path ["Int";key])
@@ -233,10 +205,24 @@ let rec expression ctx e =
             ["family",`String family]
         | ("primitive" | "integer_call"),_,_ -> Markers.wrap ctx.wraps name e.exp_attributes
         | _ -> origin in
-      if op = "integer_call" then begin
-        if not (Data.integer e.exp_type) then fail loc "expected integer operands to %s" name;
-        integer_call ctx loc name (List.map arg args)
-      end else item op (["name",`String name; "args",`List (List.map arg args)] @ extra)
+      let fresh () = reserve ctx in
+      begin match op with
+      | "integer_call" ->
+          if not (Data.integer e.exp_type) then fail loc "expected integer operands to %s" name;
+          Pure_expr.integer fresh loc name (List.map arg args)
+      | "option_call" ->
+          (* The typechecker orders arguments by parameter, even
+             for Option.value ~default:z x. Keep the label check. *)
+          let value,default = match name,args with
+            | "value",[Nolabel,Arg (x,_);Labelled "default",Arg (z,_)] -> x,Some z
+            | _,[Nolabel,Arg (x,_)] -> x,None
+            | _ -> fail loc "supply all arguments to Option.%s" name in
+          if Data.read ctx.types value.exp_loc value.exp_type <> Pure_expr.option_type then
+            fail loc "expected int option in Option.%s" name;
+          let subject = read value in
+          Pure_expr.option fresh loc name subject (Option.map read default)
+      | _ -> item op (["name",`String name; "args",`List (List.map arg args)] @ extra)
+      end
   | Texp_sequence (({exp_desc=Texp_assert (test,_);_} as check),_,body) ->
       annotations check.exp_extra;
       item "assert" ["check",span check.exp_loc; "args",`List [read test; read body]]

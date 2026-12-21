@@ -30,7 +30,10 @@ make that promise because each callback has its own place to put its
 answer. There is no race to decide who gets to announce the error.
 
 **Vox** checks parallel OxCaml programs with AnTT.
-This edition follows [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0).
+The [published Guide](https://firstpair.org/read/vox/) uses
+[Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0).
+This working edition follows `main`. Use the command from that
+checkout to try the newer examples.
 If you have an [assertion in a function](GUIDE.md#can-vox-check-my-assertions),
 you already have a question to ask the prover. To see why a
 correct proof can still leave a bug, try the
@@ -60,6 +63,7 @@ builds its own small project.
 | Can I use an ordinary assertion? | [Brightness levels](GUIDE.md#can-vox-check-my-assertions) |
 | Is a safe lookup enough? | [A wrong product ID](GUIDE.md#did-i-read-the-right-item) |
 | Can an absolute value be negative? | [Adjacent readings](GUIDE.md#where-is-the-previous-reading) |
+| Can a default fail with a present value? | [A configuration file](GUIDE.md#can-a-default-fail-when-the-value-is-present) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -192,7 +196,7 @@ and can’t find the examples, check the parent directories
 for a `dune-project` file.
 
 ```sh
-git clone --branch v0.6.0 https://github.com/querygraph/vox.git
+git clone --branch main https://github.com/querygraph/vox.git
 cd vox
 export PATH="$PWD/aurox:$PATH"
 vox --version
@@ -8251,6 +8255,188 @@ prove the extra property.
 The generated file shrank from 843,075 to 209,430 bytes.
 Checking from scratch took about 13% less time on both
 hosts. The native code stayed the same.
+
+## Can a default fail when the value is present?
+
+A configuration file gives a timeout of seven seconds. The
+fallback is the first value in a table of site defaults.
+What happens when the site has supplied an empty table?
+
+Start in a fresh directory. Put this in `load.ml`.
+
+```ocaml
+let load defaults =
+  Option.value (Some 7) ~default:(Iarray.get defaults 0)
+```
+
+```sh
+vox check load.ml
+vox diagnose --module load.ml --run
+```
+
+The first command finds the empty table. The second compiles
+and runs this example, so use it only with code you trust.
+The call raises `Invalid_argument`. How could it even reach
+the table?
+
+`Option.value` is a function. Before the function can select
+a value, its caller must compute both arguments. Giving the
+second argument a label makes it easier to read. It does
+nothing to postpone that read.
+
+The same problem can be invisible in the answer. Replace
+`load.ml` with this version and run both commands again.
+
+```ocaml
+let load n = Option.value ~default:(n + 1) (Some 7)
+```
+
+Vox chooses `max_int`. The addition wraps to `min_int`. The
+function still returns seven. A test that checks only the
+answer misses an overflow.
+
+### Ask for the fallback only when you need it
+
+When the table matters only for a missing setting, make the
+read in the `None` branch. Replace `load.ml` again.
+
+```ocaml
+let load (override : int option) defaults =
+  match override with
+  | Some n -> n
+  | None ->
+      if Iarray.length defaults = 0 then 7
+      else Iarray.get defaults 0
+```
+
+Run `vox check load.ml`. This works with every override
+and every table, including the empty one. Try removing
+the length test. The example that exposes the missing
+check now has to use `None`.
+
+### Give a client two ways to obtain a value
+
+A library can ask the caller to supply a value before
+using `Option.get`. In a second directory put this
+interface in `config.mli`.
+
+```ocaml
+val present : int option -> bool
+val extract : int option -> int [@@vox.requires present]
+
+val chosen : int -> int option -> int -> bool
+val read : int -> int option -> int [@@vox.ensures chosen]
+val choose : int -> int option -> int [@@vox.ensures chosen]
+
+val expected : int -> int option iarray -> int -> int -> bool
+
+val fill :
+  Aurox.Parallel.pool -> jobs:int -> grain:int ->
+  int -> int option iarray -> int iarray
+  [@@vox.ensures_each expected]
+
+val select :
+  Aurox.Parallel.pool -> jobs:int -> grain:int ->
+  int -> int option iarray -> int iarray
+  [@@vox.ensures_each expected]
+```
+
+The function `extract` has a precondition. Its caller
+must show that the option is present. The functions `read`
+and `choose` have no such requirement. Both must return
+the original number when it exists and the supplied
+fallback otherwise.
+
+Here is `config.ml`.
+
+```ocaml
+let present (x : int option) = Option.is_some x
+let extract (x : int option) = Option.get x
+
+let chosen (fallback : int) original answer =
+  match original with
+  | None -> answer = fallback
+  | Some n -> answer = n
+
+let read fallback x =
+  if Option.is_none x then fallback else extract x
+
+let choose (fallback : int) x = Option.value x ~default:fallback
+
+let expected fallback (values : int option iarray) i answer =
+  0 <= i && i < Iarray.length values &&
+  chosen fallback (Iarray.get values i) answer
+
+let fill pool ~jobs ~grain (fallback : int) (values : int option iarray) =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length values)
+    (fun i -> Option.value ~default:fallback (Iarray.get values i))
+
+let select pool ~jobs ~grain (fallback : int) (values : int option iarray) =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length values)
+    (fun i ->
+       match Iarray.get values i with
+       | Some n -> n
+       | None -> fallback)
+```
+
+In `read`, the `else` branch has already ruled out `None` for
+this very argument. In `choose`, the fallback is an integer
+the caller has already computed. Reading it cannot fail.
+The last two functions apply the same result rule at
+each position of an immutable array.
+
+```sh
+vox check config.ml
+vox model config.ml --goal fill
+```
+
+Try two changes, restoring the original in between.
+
+1. In `read`, change `Option.is_none` to `Option.is_some`.
+   Now `extract` is called exactly when its condition is false.
+2. In `fill`, replace `~default:fallback` with `~default:0`.
+   The worker still returns an integer and all its reads
+   are in bounds. What if the caller chose a different fallback?
+
+Use `vox diagnose --module config.ml --run` after each edit.
+The first call breaks a promise to another function. The
+second breaks a promise to its own caller.
+
+### Use both workers
+
+Restore `config.ml`. Save this client in `main.ml`.
+
+```ocaml
+let () =
+  let values = [: None; Some 42; Some 0; None :] in
+  Aurox.Parallel.with_pool (fun pool ->
+    let show f =
+      let output = f pool ~jobs:4 ~grain:1 10 values in
+      print_endline (String.concat " " (List.map string_of_int (Iarray.to_list output)))
+    in
+    show Config.fill;
+    show Config.select)
+```
+
+```sh
+dir=$(vox build config.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/aurox.cmx" "$dir/aurox__Parallel.cmx" \
+  "$dir/config.cmx" main.ml -o config_demo &&
+./config_demo
+```
+
+```text
+10 42 0 10
+10 42 0 10
+```
+
+A present zero stays zero. Only the missing settings turn
+into tens. [The installed exercise](examples/defaults/)
+checks both workers with the same inputs and the same
+rule, including the smallest and largest integers.
+Vox currently recognizes these four library calls on
+`int option`. Both kernels check the generated proofs.
+The program you just ran needs neither kernel.
 
 ## Ten squares
 

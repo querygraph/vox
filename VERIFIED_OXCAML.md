@@ -2903,19 +2903,19 @@ Check ordinary uses of `Option.value`, `Option.get`,
 Start with a common configuration bug. A caller supplies a
 good reading and an unsafe expression for its default.
 
-- [ ] **Recognize the library operations.** Use the compiler's
+- [x] **Recognize the library operations.** Use the compiler's
   resolved names and argument labels. Respect shadowing.
   Keep each input expression exactly once, including a
   labelled argument supplied out of order.
-- [ ] **Check the default.** A function call evaluates the
+- [x] **Check the default.** A function call evaluates the
   default even on `Some`. A pattern match can leave it alone.
   Expose an invalid read and an overflowing default. Reproduce
   both with `vox diagnose --run` and ordinary native code.
-- [ ] **Check the extraction.** Require evidence of presence
+- [x] **Check the extraction.** Require evidence of presence
   at each use of `Option.get`. Accept a guard and a caller
   precondition. Reject a reversed test, an absent value
   and a guard that describes the wrong reading.
-- [ ] **State the result in OxCaml.** Give a parallel client
+- [x] **State the result in OxCaml.** Give a parallel client
   a rule for each present and missing reading. Check it on
   both kernels without handwritten AnTT. Detect a wrong
   fallback even when it is in range.

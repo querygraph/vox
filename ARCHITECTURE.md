@@ -451,6 +451,29 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### Optional integers and strict defaults
+
+Use the resolved paths of the four `Stdlib.Option` functions.
+The [typed reader](vox/pure.ml) checks the option type and
+the `default` label. In a full application the typed tree
+puts the arguments in parameter order. A reordered label
+therefore denotes the same argument.
+
+[Pure_expr](vox/pure_expr.ml) expands the helpers once. A
+fresh binding keeps the default calculation outside the
+case split. Both arguments occur once. This model requires
+each expression to be safe. It makes no promise about which
+of two bad arguments the native code encounters first.
+
+Each presence test branches on the two constructors.
+`Option.get` returns the payload or reaches an impossible
+branch. The latter uses the same empty obligation as
+`assert false`. It has its own source span and diagnostic.
+Even in a worker allowed to report a literal error, a
+missing payload has to be proved unreachable. The native
+replay checks for `Invalid_argument` if it can be reached.
+Only explicit assertions appear in the assertion list.
+
 ### Calls to the integer library
 
 Resolve helpers in the typed reader using the compiler paths of

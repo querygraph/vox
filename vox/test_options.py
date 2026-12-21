@@ -199,6 +199,78 @@ let f = function
         self.assertNotIn("Choice.share", self.code("let f = function None -> 1 | _ -> 0"))
         self.code("let f (x : int option) = match x with _ -> 0")
 
+    def test_standard_option_predicates(self):
+        self.code("""let tags (v : int option) =
+  match v with
+  | None -> Option.is_none v && not (Option.is_some v)
+  | Some _ -> Stdlib.Option.is_some v && not (Option.is_none v)
+[@@vox.check]""")
+        for gate in ("is_none", "is_some"):
+            self.code(f"let test (v : int option) = Option.{gate} v")
+        with self.assertRaisesRegex(Issue, "int option"):
+            self.inspect("let tagged (x : bool option) = Option.is_some x")
+
+    def test_full_option_value(self):
+        call = "let read (x : int option) fallback = Option.value x ~default:fallback"
+        explicit = """let read (x : int option) fallback =
+  let z = fallback in match x with None -> z | Some n -> n"""
+        reversed_call = call.replace("x ~default:fallback", "~default:fallback x")
+        self.assertEqual(self.code(call), self.code(explicit))
+        self.assertEqual(self.code(call), self.code(reversed_call))
+        self.code("let read (x : int option) default = Stdlib.Option.value x ~default")
+        self.code("""let read default present (x : int option) =
+  let selected = Option.value ~default:(max default present) x in
+  if Option.is_none x then selected = max default present
+  else selected = Option.get x
+[@@vox.check]""")
+        with self.assertRaises(Issue):
+            self.inspect("let read (x : int option) = Option.value x")
+
+    def test_only_a_match_skips_the_fallback(self):
+        good = """let first (xs : int iarray) =
+  match Some 7 with Some v -> v | None -> Iarray.get xs 0"""
+        self.code(good)
+        for body in ("(Some 7) ~default:(Iarray.get xs 0)", "~default:(Iarray.get xs 0) (Some 7)"):
+            bad = self.witness("let read (xs : int iarray) = Option.value " + body, "bounds")
+            self.assertEqual(bad["observed"]["exception"], "Invalid_argument")
+        for body in ("(Some 7) ~default:(n + 1)", "~default:(n + 1) (Some 7)"):
+            bad = self.witness("let read n = Option.value " + body, "overflow")
+            self.assertEqual(bad["inputs"], [2**30 - 1])
+            self.assertEqual(bad["observed"], {"value": 7})
+        self.witness("let read n = Option.value (Some (n + 1)) ~default:0", "overflow")
+
+    def test_both_standard_arguments_run_once(self):
+        code = self.code("""let value (a : int option iarray) b =
+  if Iarray.length a = 0 || Iarray.length b = 0 then 0
+  else Option.value ~default:(Iarray.get b 0) (Iarray.get a 0)""")
+        self.assertEqual(code.split("pub safe_value")[0].count("Machine.read "), 2)
+
+    def test_checked_get(self):
+        self.code("""let known (v : int option) = Option.is_some v
+let extract (v : int option) = Option.get v [@@vox.requires known]
+let read v = if Option.is_none v then 0 else extract v""")
+        self.code("""let read (a : int option iarray) i =
+  if i >= 0 && i < Iarray.length a && Option.is_some (Iarray.get a i)
+  then Option.get (Iarray.get a i) else 0""")
+        self.code("let f x = Option.get (Some (x : int))")
+        for body in ("Option.get v",
+                     "if Option.is_none v then Option.get v else 0",
+                     "let _ = Option.get v in 0"):
+            bad = self.witness("let read (v : int option) = " + body, "option_get")
+            self.assertEqual(bad["inputs"], [{"tag": "None"}])
+            self.assertEqual(bad["observed"], {"exception": "Invalid_argument"})
+        bad = self.witness("""let swapped (x : int option) (y : int option) =
+  if Option.is_some x then Option.get y else 0""", "option_get")
+        self.assertEqual([v["tag"] for v in bad["inputs"]], ["Some", "None"])
+
+    def test_source_names_are_not_builtins(self):
+        self.code("""let get (n : int) = n
+let value (x : int option) default =
+  if Option.is_some x then get (Option.get x) else default""")
+        with self.assertRaises(Issue):
+            self.inspect("""module Option = struct let get _ = 12 end
+let value (v : int option) = Option.get v""")
+
     def test_uniform_types(self):
         a = ["param", 0]
         opt = ["data", "option", a]
