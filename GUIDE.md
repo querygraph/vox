@@ -77,6 +77,7 @@ builds its own small project.
 | Which pattern wins if both match? | [Two addresses](GUIDE.md#which-address-wins) |
 | Does a false guard need permission? | [A vacant slot](GUIDE.md#when-does-the-guard-run) |
 | Can a guard overflow? | [A missing reading](GUIDE.md#can-the-test-itself-overflow) |
+| Did the right value reach every cell? | [A panel of counters](GUIDE.md#what-did-each-worker-return) |
 | What can I promise about the result? | [Splitting columns](GUIDE.md#what-belongs-in-the-result) |
 
 #### Build a library or a project
@@ -7664,6 +7665,132 @@ took longer with several workers.
 For a cheap operation you can set `~jobs:1` to run inline.
 You keep the same guarantee about which result or error
 reaches the caller.
+
+## What did each worker return?
+
+In our [first counter](GUIDE.md#getting-started-from-a-blank-directory),
+the button could pass the initial check without moving. Put a
+row of counters on the same panel. Even with the right button
+we can get a new bug. Imagine all the buttons reading counter
+zero.
+
+Start with an empty directory. Save this as `panel.ml`.
+
+```ocaml
+let correct (before : int iarray) i answer =
+  0 <= i && i < Iarray.length before &&
+  let n = Iarray.get before i in
+  if n = max_int then answer = n else answer = n + 1
+
+let advance n = if n < max_int then n + 1 else n
+
+let press counts =
+  Aurox.Parallel.init ~jobs:8 ~grain:256 (Iarray.length counts)
+    (fun i -> advance (Iarray.get counts i))
+
+let again pool ~jobs ~grain counts =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length counts)
+    (fun i -> advance (Iarray.get counts i))
+```
+
+Both operations allocate a fresh array. The caller of `again`
+can keep workers alive across calls. Try asking for a proof
+before writing a signature.
+
+```sh
+vox check panel.ml
+```
+
+The reads are in bounds and every executed addition fits.
+Now make a small mistake in `press`. Replace its callback with
+
+```ocaml
+(fun _ -> advance (Iarray.get counts 0))
+```
+
+Run the check again. It passes. A live callback tells us that
+the array has at least one element. Reading counter zero is
+always safe when the callback runs. An empty panel runs no
+callbacks.
+
+### Name the rule once
+
+Add `panel.mli`.
+
+```ocaml
+val correct : int iarray -> int -> int -> bool
+val advance : int -> int
+
+val press : int iarray -> int iarray
+  [@@vox.ensures_each correct]
+
+val again :
+  Aurox.Parallel.pool -> jobs:int -> grain:int -> int iarray -> int iarray
+  [@@vox.ensures_each correct]
+```
+
+Read `[@@vox.ensures_each correct]` from left to right. For
+a call on `counts`, and for each position `i` in the output,
+Vox must prove `correct counts i answer` on the returned
+element. The index is the position the scheduler asked the
+worker to fill. Even if the worker ignores it, the predicate
+still receives it.
+
+The pool, domain count and grain are scheduling choices.
+They have no part in `correct`. The predicate checks the
+bound on `i` before reading and the upper limit on `n`
+before calculating a successor. It is an ordinary function
+which you can call in a test.
+
+```sh
+vox check panel.ml
+vox diagnose --module panel.ml --run
+```
+
+Both should fail. We observed a panel containing zero and
+`max_int`. Counter one should stay full. Looking at zero
+produces one, so the predicate returns false at position one.
+The second command actually executes the compiled code.
+Use it only on code you trust.
+
+### Turn the button back on
+
+Restore the index in the worker. Check the same signature.
+Then try the client below in `main.ml`.
+
+```ocaml
+let () =
+  let counts = Iarray.of_list [41; max_int; min_int] in
+  let display values =
+    Printf.printf "%d %b %b\n" (Iarray.get values 0)
+      (Iarray.get values 1 = max_int)
+      (Iarray.get values 2 = min_int + 1) in
+  display (Panel.press counts);
+  Aurox.Parallel.with_pool (fun pool ->
+    display (Panel.again pool ~jobs:4 ~grain:1 counts))
+```
+
+```sh
+vox check panel.ml
+dir=$(vox build panel.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/aurox.cmx" "$dir/aurox__Parallel.cmx" \
+  "$dir/panel.cmx" main.ml -o panel &&
+./panel
+```
+
+Expect `42 true true` from each call. In the report you
+should see `press ensures_each correct` and
+`again ensures_each correct`. The proof covers every live
+position and the original input. Neither function calls the
+predicate at run time.
+
+The promises cover the workers whenever the scheduler runs the
+batch. A callback raising `Invalid_argument` where an answer was
+required breaks the proof. Rejection of a nonpositive job count
+or grain is still part of the scheduler's contract. The caller
+also owns the pool for the duration of the batch. Try the
+[installed tests](examples/panel/check.py) to see separate
+checks for a wrong cell, a stationary button and an exception.
 
 ## Ten squares
 

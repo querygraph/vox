@@ -272,7 +272,9 @@ def execute(args, profile):
             batch = result.get("parallel")
             if batch:
                 for fn, call in batch["calls"].items():
-                    guarantee = ("every result is true" if call["requiresTrue"] else
+                    each = result.get("contracts", {}).get(fn, {}).get("ensures_each")
+                    guarantee = (f"every position satisfies {each['name']}" if each else
+                                 "every result is true" if call["requiresTrue"] else
                                  "values or least-index failure" if call["failures"] else "ordered values")
                     settings = ("caller-supplied ~jobs and ~grain" if isinstance(call["jobs"], dict)
                                 else f"{call['jobs']} requested domains, grain {call['grain']}")

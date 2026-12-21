@@ -230,6 +230,12 @@ The proof checks the signed bounds and equality to the
 mathematical product. Read the
 [boundary](../ARCHITECTURE.md#integers-carried-by-data).
 
+Use `[@@vox.ensures_each correct]` to check a parallel
+result. The predicate takes all the data inputs, the worker's
+position and the returned element. Export it in the signature.
+Omit any pool or scheduling labels from its inputs. A reachable
+exception breaks this promise. See [the panel](../examples/panel/).
+
 [Accept a job count and a grain](../examples/settings/) with
 `let f ~jobs ~grain xs = ...`. An optional first pool parameter
 can precede both labels. Pass each variable to the same label in

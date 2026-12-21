@@ -34,7 +34,7 @@ def read(project, report, body):
         # Keep the abstract data protocol separate. Linked contracts
         # still refer to a concrete pair in the machine fragment.
         if not (machine_types.uses(body) or machine_types.uses(definitions)
-                or any("requires" in d or "ensures" in d for d in (*body, *definitions))):
+                or any(k in d for d in (*body, *definitions) for k in machine_types.CONTRACT_KEYS)):
             return None
         check_provider(other, saved)
         if ("parallel" in report and not machine_types.uses(definitions)

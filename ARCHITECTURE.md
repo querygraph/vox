@@ -451,6 +451,29 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### A promise at every position
+
+An `ensures_each` clause describes a worker's actual return.
+The [reader](vox/machine_contract.py) resolves the predicate
+against the earlier typed declarations after separating data
+from the pool and the two scheduling labels. The predicate
+takes those data arguments, the position and one element.
+
+[Goal construction](vox/machine_goal.py) uses the indexed
+predicate already consumed by the scheduler theorem. Its
+success branch retains the safety condition and applies the
+predicate to the returned value. Its exception branch is
+empty. The statement is checked again with all implicit
+arguments visible in core syntax. A reserved index binder
+keeps a predicate named `i` distinct from the position.
+
+Proof search evaluates the predicate in the worker's branch
+and uses the same path facts for both. The independent
+counterexample evaluator calls the compiled predicate with
+the observed value. On request the native diagnostic runs
+the predicate and the original entry point separately.
+See [the counter panel](GUIDE.md#what-did-each-worker-return).
+
 ### Guarded option workers
 
 [The machine reader](vox/machine_ir.py) separates the arms

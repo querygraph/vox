@@ -42,7 +42,7 @@ def split(file, body):
             crossing[name] = f
             links.remove(f)
         earlier[name] = d
-        links.update(d[k]["name"] for k in ("requires", "ensures") if k in d)
+        links.update(d[k]["name"] for k in machine_types.CONTRACT_KEYS if k in d)
         for other in links:
             neighbors[name].add(other)
             neighbors[other].add(name)

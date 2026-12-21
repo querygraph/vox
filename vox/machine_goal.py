@@ -10,7 +10,7 @@ import machine_limits
 import machine_pool
 import machine_records
 from machine_order import Term, Order, Fact
-from machine_types import LO, HI, CAP, ZERO, INT, array, claim, core, option, render, valid
+from machine_types import LO, HI, CAP, ZERO, POSITION, INT, array, claim, core, option, render, valid
 
 LOW, HIGH, LIMIT, ORIGIN = map(Term, (LO, HI, CAP, ZERO))
 
@@ -82,38 +82,44 @@ class Goal:
         head = f'"vox.Code.{self.function}"'
         call = " ".join([specialize(self.function, self.parameters), LO, HI, *self.arguments])
         compiled = " ".join([head, *self.parameters, LO, HI, *self.arguments])
+        def condition(key, *extras):
+            name = d[key]["name"]
+            types = parameters(d[key])
+            fn = specialize(name, types)
+            args = [LO, HI, *self.arguments, *extras]
+            text = " ".join([fn, *args])
+            obj = " ".join([f'"vox.Code.{name}"', *types, *args])
+            return f"({text})", f"({obj})"
+
+        if "ensures" in d or "ensures_each" in d:
+            # Bind the input arrays once. A worker's postcondition sees
+            # its actual position, never the number of domains or grain.
+            test, expected = condition("ensures_each", POSITION) if self.task else condition("ensures")
+            post = f"(Contract.returns {post} {test})"
+            actual = f'("vox.Code.Contract.returns" {core(self.output)} {actual} {expected})'
         if self.task:
-            allow_error = d["task"]["failures"] and not d["check"]
-            error = "(Unit {0})" if allow_error else "⊥"
-            predicate = f"(Parallel.result {post} {error})"
             source = d["body"]["length"]["args"][0]["slot"]
             self.buffer = next(x for p, x in zip(d["params"], self.inputs)
                                if p.get("slot") == source)
+            ty = core(self.output)
             mapping = d.get("mapping") if not d["check"] else None
             if mapping:
                 predicate, exact = data_map.predicate(mapping, self.buffer.name)
+            elif "ensures_each" in d:
+                predicate = f"(λ {POSITION}. Parallel.ensures {post} ⊥)"
+                exact = f'(λ {POSITION}. "vox.Code.Parallel.ensures" {ty} {actual} "Prim.⊥")'
+            else:
+                allow_error = d["task"]["failures"] and not d["check"]
+                error = "(Unit {0})" if allow_error else "⊥"
+                error_type = '("Prim.Unit" {0})' if allow_error else '"Prim.⊥"'
+                predicate = f"(Parallel.result {post} {error})"
+                exact = f'("vox.Code.Parallel.result" {ty} {actual} {error_type})'
             self.plan = f"({call}) {predicate}"
             self.dynamic = machine_pool.configured(d["task"])
             theorem = "AllSettings" if self.dynamic else "Verified"
             self.result = f"Parallel.{theorem} " + self.plan
-            ty = core(self.output)
-            error_type = '("Prim.Unit" {0})' if allow_error else '"Prim.⊥"'
-            if not mapping:
-                exact = f'("vox.Code.Parallel.result" {ty} {actual} {error_type})'
             self.expected = f'"vox.Code.Parallel.{theorem}" {ty} ({compiled}) {exact}'
         else:
-            def condition(key):
-                name = d[key]["name"]
-                types = parameters(d[key])
-                fn = specialize(name, types)
-                text = " ".join([fn, LO, HI, *self.arguments])
-                obj = " ".join([f'"vox.Code.{name}"', *types, LO, HI, *self.arguments])
-                return f"({text})", f"({obj})"
-
-            if "ensures" in d:
-                test, expected = condition("ensures")
-                post = f"(Contract.returns {post} {test})"
-                actual = f'("vox.Code.Contract.returns" {core(self.output)} {actual} {expected})'
             self.result = f"{call} {post}"
             self.expected = f"{compiled} {actual}"
             if "requires" in d:

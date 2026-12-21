@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V38 · Guarded option workers
+## Resume · 2026-12-21 · V39 · A promise at every position
 
-All 195 checks through V38 passed. Render the Guide from
-the pushed revision. Check V39 · A promise at every position next.
+The first four V39 checks passed. Inputs 5a4d2afb on
+Mac and standalone. Evidence f55784ec (main39a),
+26aaa8f2 (sa39a), f012737c (linux39a). Next check the
+installed examples and measure fresh and reused workers.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -21,13 +23,12 @@ Next release is Vox 0.6.0 through V42. Update First Pair
 and iCloud, then the original-headboard textpack for the
 author. Keep the blog unpublished.
 
-Remaining isolated labs. Check p39 and later on both hosts
+Remaining isolated labs. Check p40 and later on both hosts
 before shipping. Keep the project audit and compiler file
-grouping from 07bd6f1. The V38 meter passed its pilot tests.
+grouping from 07bd6f1. See the METER.md allocation cost
+for a potential follow-up after delivery.
 
-p39 checks a result predicate per live worker. tests39a
-(227 tests), installed39a (28 claims, 130 batches per capacity)
-and pilot39a passed. each40a correctly found overflow in an
+each40a correctly found overflow in an
 unguarded predicate. each40b and each40c passed in p40 with
 a guarded test and a contract that also covers pooled calls,
 including a companion proof. The early quotient experiments
@@ -81,6 +82,17 @@ passed. Use the released package again before delivery.
 The draft exercise story6d and Guide bridge6b passed.
 After rendering, check the printed commands against source
 and replay them with downloads from the public release.
+
+## Checkpoint · 2026-12-21 · V39 · Require a result at each index
+
+Accept [@@vox.ensures_each p] on a worker or its interface.
+Apply p to the inputs, position and result. Keep scheduling
+arguments separate. A safe lookup of the wrong panel
+reading now has a native counterexample.
+
+main39a and linux39a passed 163 application and three Lean
+scheduler claims, sa39a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 5a4d2afb.
 
 ## Checkpoint · 2026-12-21 · V38 · Check the guard and measure the batch
 

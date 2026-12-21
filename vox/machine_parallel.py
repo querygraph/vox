@@ -7,6 +7,7 @@ import data_map
 import lower
 import machine_pool
 from machine_ir import visit
+from machine_types import POSITION
 import parallel_runtime
 import policy
 import replay
@@ -21,7 +22,6 @@ from std.Nat use suc as suc₀, suc-le-suc, zero-le, ℕ, ◌+◌
 
 abbrev twice₀ : ℕ → ℕ
 twice₀ x = x + x"""
-POSITION = "i₀"
 
 
 def claims(sites):

@@ -1,8 +1,6 @@
 """Bind named OxCaml predicates to definitions and check their complete types."""
 from diagnostics import Issue
-from machine_types import BOOL, array
-
-KEYS = ("requires", "ensures")
+from machine_types import BOOL, INT, array, CONTRACT_KEYS as KEYS
 
 
 def interface(file, d, path, spec):
@@ -46,9 +44,12 @@ def resolve(file, d, earlier):
             raise Issue(path, marker["span"], "V301", "contract",
                         f"{d['name']} {key} {name}. {why}")
 
-        if array(d["output"]):
-            fail("Put the contract on the function called by the worker.")
-        if key == "ensures" and d["check"]:
+        if key == "ensures_each":
+            if not array(d["output"]) or d.get("body", {}).get("op") != "init":
+                fail("Use [@@vox.ensures_each] on a Parallel.init worker.")
+        elif array(d["output"]):
+            fail("Use [@@vox.ensures_each p] to check each result of a parallel worker.")
+        if key != "requires" and d["check"]:
             fail("Use one result predicate or [@@vox.check].")
         if name not in earlier:
             fail("Define the predicate earlier in the implementation.")
@@ -57,12 +58,18 @@ def resolve(file, d, earlier):
             fail("Export the predicate in the signature.")
         if any(k in pred for k in KEYS):
             fail("The predicate needs an unconditional definition.")
-        expected = d["inputs"] + ([d["output"]] if key == "ensures" else [])
+        expected = d["inputs"]
+        suffix = ""
+        if key == "ensures":
+            expected = [*expected, d["output"]]
+            suffix = " followed by the result"
+        elif key == "ensures_each":
+            expected = [*expected, INT, d["output"][2]]
+            suffix = " followed by the position and one result"
         # pure.ml numbers variables on first sight in the arguments
         # before visiting the result. A precondition never receives
         # variables introduced only by that result.
         if pred["inputs"] != expected or pred["output"] != BOOL:
-            suffix = " followed by the result" if key == "ensures" else ""
             fail(f"Expected the same arguments{suffix} and a Boolean answer.")
         resolved[key] = dict(name=name, file=path, span=marker["span"], uid=pred["uid"],
                              arity=pred["arity"])

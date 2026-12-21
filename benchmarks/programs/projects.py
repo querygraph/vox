@@ -186,12 +186,18 @@ TICKS = Program(Path("examples/meter"), ("dial",),
                 "meters.ml", [262144, 0], ("0",), RUNTIME, "vox-parallel-1")
 FETCH = replace(TICKS, expected=[262144, 1], arguments_at_run=("1",))
 
+PRESS = Program(Path("examples/panel"), ("panel",),
+                ["Code.safe_correct", "Code.safe_advance", "Code.contract_press",
+                 "Code.contract_again", *POOLED],
+                "panels.ml", [262144, 0], ("0",), RUNTIME, "vox-parallel-1")
+AGAIN = replace(PRESS, expected=[262144, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
           "timers": TIMERS, "batches": BATCHES, "partners": PARTNERS, "freeze": FREEZE, "fine": FINE,
           "clamp": CLAMP, "bands": BANDS, "quotas": QUOTAS, "bins": BINS, "pixels": PIXELS,
-          "marked": MARKED, "scan": SCAN, "ticks": TICKS}
+          "marked": MARKED, "scan": SCAN, "ticks": TICKS, "press": PRESS}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -205,4 +211,5 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "clamp": CLAMP, "clean": CLEAN, "bands": BANDS, "exact": EXACT,
              "quotas": QUOTAS, "openings": OPENINGS, "bins": BINS, "picks": PICKS,
              "pixels": PIXELS, "offsets": OFFSETS, "marked": MARKED, "fresh": FRESH,
-             "scan": SCAN, "collect": COLLECT, "ticks": TICKS, "fetch": FETCH}
+             "scan": SCAN, "collect": COLLECT, "ticks": TICKS, "fetch": FETCH,
+             "press": PRESS, "again": AGAIN}

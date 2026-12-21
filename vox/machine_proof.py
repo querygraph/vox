@@ -12,12 +12,11 @@ from machine_example import counterexample
 from machine_certificate import Large
 from machine_goal import Goal, LOW, HIGH, ORIGIN, Optional, bounds
 from machine_order import Fact, Term
-from machine_parallel import POSITION
 from machine_path import Branch
 from machine_digits import literal, constant, product
 from machine_limits import endpoint
 from machine_ir import scale
-from machine_types import INT, MAYBE_INT
+from machine_types import POSITION, INT, MAYBE_INT
 
 
 def bind(pattern, value, env):
@@ -152,13 +151,17 @@ class Solver:
                      zip(value.values, machine_records.fields(value.record), strict=True) if t == INT]
             if items:
                 safe = items[0] if len(items) == 1 else pair(*items)
-        if "ensures" not in self.fn:
+        key = "ensures_each" if self.goal.task else "ensures"
+        if key not in self.fn:
             return self.leaf(safe)
-        predicate = self.fn["ensures"]["name"]
+        predicate = self.fn[key]["name"]
+        args = list(self.arguments)
+        if self.goal.task:
+            args.append(Term(POSITION))
 
         def done(ok, p):
             return self.truth(ok, p, body, "postcondition " + predicate, self.leaf)
-        post = self.call(predicate, [*self.arguments, value], path, done)
+        post = self.call(predicate, [*args, value], path, done)
         return pair(safe, post)
 
     def assume(self, path, inequalities, value, k):
@@ -208,7 +211,7 @@ class Solver:
         if op == "success":
             return self.eval(e.args[0], env, path, k)
         if op == "failure":
-            if self.fn["check"]:
+            if self.fn["check"] or "ensures_each" in self.fn:
                 self.fail(e.source, path, "a successful callback on this path")
             return self.leaf("tt")
         if op == "field":
@@ -272,7 +275,7 @@ class Solver:
     def share(self, z, path, k, checked=None):
         # Name the actual computed value once. The same name can
         # occur in several later operations without copying its tree.
-        if k == self.result and "ensures" not in self.fn:
+        if k == self.result and "ensures" not in self.fn and "ensures_each" not in self.fn:
             if checked:
                 return self.leaf(f"(Linear.final {checked})")
             return k(z, path)

@@ -30,9 +30,10 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V39, A promise at every position](VERIFIED_OXCAML.md#v39--a-promise-at-every-position) · in progress.**
-[Ask for the right answer at each position](VERIFIED_OXCAML.md#v39--a-promise-at-every-position).
-Prove that a worker updates the right counter, including
-the last machine integer.
+[State a rule for each result](GUIDE.md#what-did-each-worker-return).
+Use `[@@vox.ensures_each]` to connect the counter at an
+input position to the value that replaces it. Compare fresh
+and retained workers.
 
 **[V38, Guarded option workers](VERIFIED_OXCAML.md#v38--guarded-option-workers) · complete on main.**
 All 195 checks through V38 passed. [Guard a reading](GUIDE.md#can-the-test-itself-overflow).

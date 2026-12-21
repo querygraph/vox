@@ -6,9 +6,8 @@ must still replay a proposed assignment against the captured function.
 from machine_goal import Optional, LOW, HIGH, LIMIT, ORIGIN, Buffer
 import machine_linear
 from machine_records import Row
-from machine_types import INT
+from machine_types import POSITION, INT
 from machine_order import Fact, Term
-from machine_parallel import POSITION
 
 
 def distances(edges):

@@ -21,6 +21,11 @@ TEMPLATE = """let transform (a : int iarray) =
 """
 
 
+EACH = """let right (a : int iarray) i y =
+  0 <= i && i < Iarray.length a && y = Iarray.get a i
+"""
+
+
 class Calls(Capture):
     @classmethod
     def setUpClass(cls):
@@ -40,6 +45,71 @@ class Calls(Capture):
         report = report if report is not None else self.report
         items = module_api.declarations(self.file.name, dict(declarations=self.inspect(text)))
         return machine.Module(self.file.name, report, items)
+
+    def test_checked_copy(self):
+        source = EACH + TEMPLATE + "[@@vox.ensures_each right]"
+        program = self.program(source)
+        code = program.prove(None, derive.Budget(96))["Code.antt"].decode()
+        self.assertIn("contract_transform", code)
+        self.assertIn("(λ i₀. Parallel.ensures (Contract.returns", code)
+        self.assertIn("(right lo₀ hi₀ p₀ i₀)) ⊥)", code)
+        self.assertIn("Parallel.Verified", code)
+        report = program.model()
+        rule = report["contracts"]["transform"]["ensures_each"]
+        self.assertEqual(rule["uid"], program.functions["right"][0]["uid"])
+        self.assertEqual(report["automatic"]["Code.contract_transform"], "transform")
+        self.assertIn("Parallel.Safe", report["goals"]["transform"]["goal"])
+        self.assertNotIn("~jobs", code)
+
+    def test_position_cannot_capture_a_predicate_named_i(self):
+        source = (EACH + TEMPLATE + "[@@vox.ensures_each right]").replace("right", "i")
+        code = self.program(source).prove(None, derive.Budget(96))["Code.antt"].decode()
+        self.assertIn("(λ i₀. Parallel.ensures", code)
+        self.assertIn("(i lo₀ hi₀ p₀ i₀))", code)
+
+    def test_wrong_position(self):
+        for pooled in (True, False):
+            source = EACH + TEMPLATE + "[@@vox.ensures_each right]"
+            if pooled:
+                source = source.replace("transform (", "transform pool ~jobs ~grain (")
+                source = source.replace("~jobs:4 ~grain:8", "~pool ~jobs ~grain")
+            wrong = source.replace("fun i -> Iarray.get a i", "fun _ -> Iarray.get a 0")
+            # In a live callback the array cannot be empty.
+            self.program(wrong.split("[@@")[0]).prove(None, derive.Budget(96))
+            with self.subTest(pooled=pooled), self.assertRaises(diagnostics.Issue) as error:
+                self.program(wrong).prove(None, derive.Budget(96))
+            self.assertEqual(error.exception.code, "V110")
+            row = error.exception.detail
+            self.assertEqual(row["fault"]["kind"], "postcondition")
+            self.assertEqual(row["fault"]["predicate"], "right")
+            self.assertEqual(row["fault"]["position"], 1)
+            self.assertEqual(row["fault"]["arguments"], [row["inputs"][0], 1, row["observed"]["value"]])
+            self.assertEqual("settings" in row, pooled)
+
+    def test_each_needs_a_result(self):
+        inside = "if i < Iarray.length a then Iarray.get a i else invalid_arg \"past\""
+        worker = TEMPLATE.replace("Iarray.get a i", inside) + "[@@vox.ensures_each right]"
+        self.program(EACH + worker).prove(None, derive.Budget(96))
+        with self.assertRaises(diagnostics.Issue) as failure:
+            self.program(EACH + worker.replace("i < Iarray", "i > Iarray")).prove(None, derive.Budget(96))
+        self.assertEqual(failure.exception.code, "V110")
+        self.assertEqual(failure.exception.detail["fault"]["kind"], "raised")
+
+    def test_each_contract_shape(self):
+        marker = "[@@vox.ensures_each right]"
+        for source in (
+            EACH + "let get n = n" + marker,
+            EACH + TEMPLATE + marker + "[@@vox.check]",
+            TEMPLATE + marker + "\n" + EACH,
+            EACH + TEMPLATE + marker.replace("right", "absent"),
+            EACH + TEMPLATE + marker.replace("ensures_each", "ensures"),
+            "let right (a : int iarray) n = n > 0\n" + TEMPLATE + marker,
+            "let right (a : int iarray) i b = i >= 0 && b\n" + TEMPLATE + marker,
+            "let right (a : int iarray) (i : int) (x : int) = x\n" + TEMPLATE + marker,
+            "let right (a : int iarray) (i : int) b = b > 0\n" + TEMPLATE + marker + marker,
+        ):
+            with self.subTest(source=source), self.assertRaises(diagnostics.Issue):
+                self.program(source)
 
     def test_call_and_permission(self):
         program = self.program()

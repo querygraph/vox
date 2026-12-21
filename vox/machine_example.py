@@ -143,15 +143,17 @@ class Evaluator:
 
     def replay(self, fn, values, position=None):
         self.position = position
-        self.check = fn["check"]
+        self.check = fn["check"] or "ensures_each" in fn
         try:
             if "requires" in fn and not self.condition(fn, "requires", values):
                 return dict(outside=True)
             result = self.call(fn, values)
-            if "ensures" in fn and not self.condition(fn, "ensures", [*values, result]):
-                self.errors.append((fn["body"], dict(kind="postcondition",
-                                                     predicate=fn["ensures"]["name"],
-                                                     arguments=[*values, result])))
+            key = "ensures_each" if "task" in fn else "ensures"
+            if key in fn:
+                args = [*values, position, result] if key == "ensures_each" else [*values, result]
+                if not self.condition(fn, key, args):
+                    self.errors.append((fn["body"], dict(kind="postcondition",
+                                                         predicate=fn[key]["name"], arguments=args)))
         except Outside as exc:
             if exc.message is not None:
                 return dict(exception="Invalid_argument", message=exc.message)

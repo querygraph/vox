@@ -7,6 +7,7 @@ import type_instance
 INT = ["data", "int"]
 BOOL = ["data", "bool"]
 MAYBE_INT = ["data", "option", INT]
+CONTRACT_KEYS = ("requires", "ensures", "ensures_each")
 
 
 def array(ty):
@@ -148,11 +149,12 @@ def render(ty):
 
 
 LO, HI, CAP = "lo₀", "hi₀", "cap₀"
+POSITION = "i₀"
 ZERO = "(pos₀ zero₀)"
 
 
 def claim(d):
-    if "requires" in d or "ensures" in d:
+    if any(key in d for key in CONTRACT_KEYS):
         return "Code.contract_" + d["name"]
     prefix = "check_" if d["check"] else "safe_"
     return "Code." + prefix + d["name"]

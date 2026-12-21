@@ -9,7 +9,7 @@ from diagnostics import Issue
 from lower import indexed
 import machine_pool
 import machine_records
-from machine_types import BOOL, INT, array, instance, option, value
+from machine_types import BOOL, CONTRACT_KEYS, INT, array, instance, option, value
 
 
 @dataclass(frozen=True)
@@ -85,6 +85,8 @@ class Reader:
         for p in d["params"]:
             self.bind(p, scope, data_buffer=mapping is not None)
         task = d["body"]["op"] == "init"
+        if mapping and "ensures_each" in d:
+            self.error(d, "a pure data map already has its own pointwise result law")
         if task and not array(d["output"]):
             self.error(d, "expected an immutable parallel result")
         result = d["output"][2] if task else d["output"]
@@ -101,7 +103,7 @@ class Reader:
                     or (node.op == "call" and self.linear_call(node))):
                 self.linear.add(d["name"])
                 break
-        if any(d.get(key, {}).get("name") in self.linear for key in ("requires", "ensures")):
+        if any(d.get(key, {}).get("name") in self.linear for key in CONTRACT_KEYS):
             self.linear.add(d["name"])
         return body
 

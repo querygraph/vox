@@ -2744,20 +2744,20 @@ Run `make vox-meter JOBS=4` or
 Let an author describe what one worker must return using only
 the worker's data, a live position and the actual result.
 
-- [ ] **Read a named rule.** Accept `[@@vox.ensures_each p]`
+- [x] **Read a named rule.** Accept `[@@vox.ensures_each p]`
   on a typed worker in a module or its signature. Reject
   ambiguous requests, the wrong argument order, a hidden
   predicate on an exported worker and a non-Boolean result.
-- [ ] **Bind the actual result.** Put the new condition under
+- [x] **Bind the actual result.** Put the new condition under
   the worker's original safety test at the actual index.
   Exclude a raised exception on every admitted call. Apply
   the existing scheduler proof for fixed and supplied settings.
-- [ ] **Make a bad answer reproducible.** Check that a worker
+- [x] **Make a bad answer reproducible.** Check that a worker
   can pass a bounds proof and still break the result rule.
   Show the callback position and replay both predicate and
   implementation on native code. Reject a stationary counter
   and a worker that raises before returning.
-- [ ] **Keep the interface honest.** Inspect the exact theorem
+- [x] **Keep the interface honest.** Inspect the exact theorem
   returned by both kernels. Reject changes to the signature,
   source, proof, scheduler and native objects. Bind all data
   arguments without capturing the predicate's own name.
