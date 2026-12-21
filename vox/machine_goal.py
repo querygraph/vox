@@ -68,6 +68,8 @@ class Goal:
         self.order = Order(*self.facts, linear=self.linear if copies is not None else None)
         self.task = array(d["output"])
         self.output = d["output"][2] if self.task else d["output"]
+        self.range_only = (self.output == INT and not d["check"] and
+                           "ensures" not in d and "ensures_each" not in d)
         if d["check"]:
             post = "(λ b. b ≡ true)"
             actual = '(λ b. "std.Path.◌≡◌" {0} "std.Bool.Bool" b "std.Bool.true")'
@@ -227,6 +229,21 @@ class Goal:
         if proof or order.linear:
             return proof
         return self.refine(order, (a, b)).prove(a, b)
+
+    def at_integers(self, caller, values, order):
+        """Apply this scalar theorem to a terminal call with integer arguments."""
+        actual = dict(zip(self.inputs, values, strict=True))
+        terms = {LO: LO, HI: HI, **dict(zip(self.arguments, map(str, values), strict=True))}
+        for f in self.facts:
+            # The formal arguments enter only through their lower and
+            # upper bounds. The two target inequalities stay unchanged.
+            proof = order.prove(actual.get(f.left, f.left), actual.get(f.right, f.right))
+            if not proof:
+                return None
+            terms[f.proof] = proof
+        for x, premise in self.limits.items():
+            terms[premise] = caller.limit(x)
+        return "(" + " ".join([self.name, *(terms[b] for b in self.binders)]) + ")"
 
     def certify(self):
         count = self.order.prove(ORIGIN, self.buffer.length)

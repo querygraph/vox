@@ -10,9 +10,22 @@ type context = {
   types : Data.scope;
   functions : fn list;
   provider : string option;
-  mutable slots : Ident.t list;
+  mutable slots : (Ident.t * int) list;
+  mutable next_slot : int;
   wraps : Parsetree.attribute list ref;
 }
+
+(* Source identifiers come from a saved typed tree. Reserve slots for
+   synthetic bindings without ever inventing an Ident.t that might
+   compare equal to an identifier in that tree. *)
+let reserve ctx =
+  let n = ctx.next_slot in
+  ctx.next_slot <- n + 1;
+  n
+
+let lookup_slot ctx id =
+  List.find_map (fun (other,n) ->
+    if Ident.same id other then Some n else None) ctx.slots
 
 let node loc ty op fields : Yojson.Safe.t =
   `Assoc (["op",`String op; "type",ty; "span",span loc] @ fields)
@@ -33,11 +46,11 @@ let rec pattern ctx (p : pattern) =
      identifiers. Keep a slot per identifier, independent of its
      position in the pattern. Spelling cannot establish this. *)
   let bind id =
-    let index = match List.find_index (Ident.same id) ctx.slots with
+    let index = match lookup_slot ctx id with
       | Some i -> i
       | None ->
-          let i = List.length ctx.slots in
-          ctx.slots <- ctx.slots @ [id];
+          let i = reserve ctx in
+          ctx.slots <- (id,i) :: ctx.slots;
           i in
     item "bind" ["slot",`Int index; "name",`String (Ident.name id)] in
   match p.pat_desc with
@@ -68,9 +81,15 @@ let rec pattern ctx (p : pattern) =
   | _ -> fail loc "expected a variable, wildcard, product or constructor pattern"
 
 let primitives =
-  let names = ["not",1; "&&",2; "||",2; "=",2; "<>",2; "<",2; "<=",2;
-               ">",2; ">=",2; "+",2; "-",2; "*",2; "/",2; "~-",1; "Iarray.length",1; "Iarray.get",2] in
-  List.map (fun (name,n) -> Frontend.path (String.split_on_char '.' name),name,n) names
+  let builtin (name,n) =
+    Frontend.path (String.split_on_char '.' name), "primitive", name, n in
+  let helper (name,n) =
+    [Frontend.path [name], "integer_call", name, n;
+     Frontend.path ["Int";name], "integer_call", name, n] in
+  List.map builtin
+    ["not",1; "&&",2; "||",2; "=",2; "<>",2; "<",2; "<=",2; ">",2; ">=",2;
+     "+",2; "-",2; "*",2; "/",2; "~-",1; "Iarray.length",1; "Iarray.get",2] @
+  List.concat_map helper ["min",2; "max",2; "abs",1; "succ",1; "pred",1]
 
 let callee ctx loc path uid count =
   let arity name expected =
@@ -78,8 +97,8 @@ let callee ctx loc path uid count =
   match List.find_opt (fun fn -> Path.same path (Path.Pident fn.id)) ctx.functions with
   | Some fn -> arity fn.name fn.arity; "call",fn.name,[]
   | None ->
-      match List.find_opt (fun (p,_,_) -> Path.same path p) primitives with
-      | Some (_,name,n) -> arity name n; "primitive",name,[]
+      match List.find_opt (fun (p,_,_,_) -> Path.same path p) primitives with
+      | Some (_,op,name,n) -> arity name n; op,name,[]
       | None ->
           match ctx.provider,path with
           | Some unit_name,Path.Pdot (base,name)
@@ -90,7 +109,7 @@ let callee ctx loc path uid count =
 
 let variable ctx path =
   match path with
-  | Path.Pident id -> List.find_index (Ident.same id) ctx.slots
+  | Path.Pident id -> lookup_slot ctx id
   | _ -> None
 
 let argument ?(top=false) p = match p.fp_arg_label,p.fp_kind,p.fp_partial with
@@ -104,6 +123,38 @@ let rec product_pattern (p : pattern) =
   | Tpat_tuple fields -> List.for_all (fun (_,p) -> product_pattern p) fields
   | _ -> false
 
+(* Lower the small integer functions once, while their identity and
+   operand types are known. Every argument is evaluated exactly once,
+   even the unselected one in min and max. Each binder reserves a
+   fresh slot outside the source identifier map. *)
+let integer_call ctx loc name args =
+  let scalar ty = node loc (`List [`String "data"; `String ty]) in
+  let int = scalar "int" in
+  let literal n = int "integer" ["value",`Int n] in
+  let arithmetic op xs =
+    int "primitive" ["name",`String op; "args",`List xs] in
+  let choose op x y a b =
+    let test = scalar "bool" "primitive"
+        ["name",`String op; "family",`String "int"; "args",`List [x;y]] in
+    int "if" ["args",`List [test;a;b]] in
+  let bind id value k =
+    let slot = `Int (reserve ctx) in
+    let pat = int "bind" ["slot",slot; "name",`String id] in
+    let body = k (int "var" ["slot",slot]) in
+    int "let" ["pattern",pat; "value",value; "body",body] in
+  match name,args with
+  | "succ",[x] -> arithmetic "+" [x;literal 1]
+  | "pred",[x] -> arithmetic "-" [x;literal 1]
+  | "abs",[value] ->
+      bind "value" value (fun x -> choose ">=" x (literal 0) x (arithmetic "~-" [x]))
+  | ("min" | "max"),[a;b] ->
+      let op = if name = "min" then "<=" else ">=" in
+      bind "left" a (fun x -> bind "right" b (fun y -> choose op x y x y))
+  | _ -> fail loc "unknown integer helper %s" name
+
+let integer_constant p key =
+  Path.same p (path [key]) || Path.same p (path ["Int";key])
+
 let rec expression ctx e =
   annotations e.exp_extra;
   let loc = e.exp_loc in
@@ -111,8 +162,8 @@ let rec expression ctx e =
   let read = expression ctx in
   match e.exp_desc with
   | Texp_constant (Const_int n) -> item "integer" ["value",`Int n]
-  | Texp_ident {path=p;_} when Path.same p (path ["min_int"]) -> item "min_int" []
-  | Texp_ident {path=p;_} when Path.same p (path ["max_int"]) -> item "max_int" []
+  | Texp_ident {path=p;_} when integer_constant p "min_int" -> item "min_int" []
+  | Texp_ident {path=p;_} when integer_constant p "max_int" -> item "max_int" []
   | Texp_ident {path=p;_} when Path.same p (path ["not"]) -> item "negation" []
   | Texp_ident {path=(Pident id as p);_} ->
       begin match variable ctx p with
@@ -180,9 +231,12 @@ let rec expression ctx e =
               else if name = "=" then Data.enumeration ctx.types loc a.exp_type
               else fail loc "this comparison requires integer operands" in
             ["family",`String family]
-        | "primitive",_,_ -> Markers.wrap ctx.wraps name e.exp_attributes
+        | ("primitive" | "integer_call"),_,_ -> Markers.wrap ctx.wraps name e.exp_attributes
         | _ -> origin in
-      item op (["name",`String name; "args",`List (List.map arg args)] @ extra)
+      if op = "integer_call" then begin
+        if not (Data.integer e.exp_type) then fail loc "expected integer operands to %s" name;
+        integer_call ctx loc name (List.map arg args)
+      end else item op (["name",`String name; "args",`List (List.map arg args)] @ extra)
   | Texp_sequence (({exp_desc=Texp_assert (test,_);_} as check),_,body) ->
       annotations check.exp_extra;
       item "assert" ["check",span check.exp_loc; "args",`List [read test; read body]]
@@ -231,7 +285,8 @@ let definition wraps provider families functions flag binding =
     | _ -> fail loc "expected a function definition for %s" name in
   let fn = {name; id; arity=Typedtree.function_arity params body} in
   let types = Data.scope ?provider families in
-  let ctx = {types; provider; wraps; functions=(if recursive then fn :: functions else functions); slots=[]} in
+  let ctx = {types; provider; wraps; slots=[]; next_slot=0;
+             functions=(if recursive then fn :: functions else functions)} in
   let labels = Parallel_call.labels loc (List.map (fun p -> p.fp_arg_label) params) in
   let pats = List.map (argument ~top:true) params in
   let rest,result = match body with

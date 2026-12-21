@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V41 · Ordinary assertions
+## Resume · 2026-12-21 · V42 · Integer helpers
 
-All 210 checks through V41 passed. Render the Guide from
-the pushed revision. Check V42 · Integer helpers next.
+The first four V42 checks passed. Inputs 702ee551 on
+Mac and standalone. Evidence d18157bd (main42a),
+5087917c (sa42a), fa62303a (linux42a). Next check the
+installed examples and measure both neighbors and proof reuse.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -21,43 +23,27 @@ Next release is Vox 0.6.0 through V42. Update First Pair
 and iCloud, then the original-headboard textpack for the
 author. Keep the blog unpublished.
 
-Remaining isolated labs. Check p42 and later on both hosts
-before shipping. Keep the project audit and compiler file
-grouping from 07bd6f1. See the METER.md allocation cost
-for a potential follow-up after delivery.
+V42 prototypes are in p42. proof42b applied a named bound
+to a terminal call. Compare with the two proof modules from
+3a852359 in six alternating rounds on both machines. Include
+native products and statements in the identity check. See
+METER.md for a potential runtime follow-up after delivery.
 
-p42 is isolated. each42a checked integer
-helpers. helpers42a reproduced overflow and strict reads and
-respected a shadowed max. each42signalA accepted 28 claims.
-installed42a tried to order a decimal JSON string and an
-integer. installed42b used the target bounds and passed the
-five deliberate mistakes, 169 pairs and 100 batches per
-capacity. Revised slot allocation keeps
-temporary bindings out of the source map. tests42a (244 tests)
-and pilot42a passed. Two prototypes to cut the proof size.
-Sharing repeated sums in proof42a cut Code.antt from 843,075
-to 591,032 bytes. Using the named bounds for calls in tail
-position in proof42b cut it to 209,430 bytes. Same claims and
-exact same code in the native object. Keep only the second
-approach. reuse42a and reuse42b exposed bad test setups, first
-the test needed the contract resolver and then an int type.
-reuse42c and tests42b (248 tests) passed. compare42a cut
-proof size by 75% with the same native object, two rounds
-under load. installed42c
-passed 28 claims, 169 reading pairs and 100 batches per
-capacity. Measure it in isolation on both platforms before
-adopting the change.
+The announcement and Guide exercises passed in story6d and
+bridge6b. Repeat both from the public package. Preserve the
+headboard. Update the textpack for the author only.
 
-Draft experiment for the author. story6a resolved an enclosing
-Vox tree instead of the isolated package. Use a fresh temp
-folder outside the checkout. story6b checked an assertion
-then required the predicate before the function. story6c
-passed with the predicate first. The two-pixel failure
-reproduced with Lean blocked, then the stronger contract
-passed. Use the released package again before delivery.
-The draft exercise story6d and Guide bridge6b passed.
-After rendering, check the printed commands against source
-and replay them with downloads from the public release.
+## Checkpoint · 2026-12-21 · V42 · Use the standard integer helpers
+
+Follow the compiler's identifiers for min, max, abs,
+succ and pred. Bind both operands and check even the one
+that is not selected. Catch invalid reads and abs min_int.
+Reuse the named bounds of a callee for tail calls to
+reduce the size of the arithmetic proofs.
+
+main42a and linux42a passed 163 application and three Lean
+scheduler claims, sa42a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 702ee551.
 
 ## Checkpoint · 2026-12-21 · V41 · Keep ordinary assertions enabled
 

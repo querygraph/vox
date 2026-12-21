@@ -60,6 +60,63 @@ class Machine(Capture):
   Iarray.length a"""
         self.machine(source).prove(None, derive.Budget(64))
 
+    def test_bounded_integer_helpers(self):
+        m = self.machine("""let positive (n : Int.t) = max 0 n
+let bounded n = Int.min 100 (positive n)
+let next n = if n < max_int then Int.succ n else n
+let previous n = if n > Int.min_int then pred n else n
+let distance n = if n = min_int then None else Some (Int.abs n)
+let valid n = let x = bounded n in 0 <= x && x <= 100 [@@vox.check]""")
+        code = m.prove(None, derive.Budget(256))["Code.antt"].decode()
+        for name in ("Machine.bind", "Machine.choose", "Machine.inc", "Machine.dec"):
+            self.assertIn(name, code)
+
+    def test_helper_boundaries_and_strict_arguments(self):
+        for source, expected in [
+            ("x = abs x", -(2**30)),
+            ("x = Int.abs x", -(2**30)),
+            ("x = max Int.max_int (Int.succ x)", 2**30 - 1),
+            ("x = Int.min Int.min_int (succ x)", 2**30 - 1),
+            ("x = min (Int.pred x) min_int", -(2**30)),
+            ("x = Int.max (pred x) max_int", -(2**30))]:
+            with self.subTest(source=source), self.assertRaises(diagnostics.Issue) as error:
+                self.machine("let f " + source).prove(None, derive.Budget(128))
+            self.assertEqual(error.exception.code, "V110")
+            self.assertEqual(error.exception.detail["inputs"], [expected])
+            self.assertEqual(error.exception.detail["fault"]["kind"], "overflow")
+
+    def test_integer_call_identities(self):
+        # Match the callee by compiler identity and keep its generated
+        # binders distinct from the caller's variables.
+        self.machine("""let correct left right value =
+  let _ = max left (min value right) in
+  let _ = Int.abs (max 0 value) in
+  left = left && right = right [@@vox.check]""").prove(None, derive.Budget(100))
+        source = """let max x y = x
+let prop n = max n 0 >= 0 [@@vox.check]"""
+        with self.assertRaises(diagnostics.Issue) as error:
+            self.machine(source).prove(None, derive.Budget(64))
+        self.assertEqual(error.exception.code, "V110")
+        self.assertLess(error.exception.detail["inputs"][0], 0)
+
+    def test_helper_evaluates_argument_once(self):
+        code = self.machine("let f a = Int.min (Iarray.get a 0) max_int").model()["code"]
+        self.assertEqual(code.count("Machine.read"), 1)
+        body = "let f a = min min_int (Iarray.get a 0)"
+        with self.assertRaises(diagnostics.Issue) as error:
+            self.machine(body).prove(None, derive.Budget(40))
+        self.assertEqual(error.exception.detail["fault"]["kind"], "bounds")
+
+    def test_reuse_is_a_checked_application(self):
+        module = self.machine("""let up n = if n < 100 then succ n else n
+let step n = up n""")
+        proof = module.prove(None, derive.Budget(64))["Code.antt"].decode()
+        tail = proof.split("pub safe_step :", 1)[1]
+        self.assertIn("(safe_up lo₀ hi₀ ", tail)
+        # Omitting an automatic proof leaves no in-scope name.
+        alone = module.prove(None, derive.Budget(64), {"Code.safe_step": "step"})
+        self.assertNotIn(b"safe_up", alone["Code.antt"])
+
     def test_signed_machine(self):
         result = self.machine("""let up i = if i < max_int then i + 1 else i
 let down i = if i > min_int then i - 1 else i
@@ -91,7 +148,8 @@ let earlier xs i d =
             "let f i = (i + 1 [@vox.wrap] [@vox.wrap])",
             "let f i = i + 1 [@@vox.wrap]",
             "let f i = (i + 1 [@vox.typo])",
-            "let f i = Int.succ i",
+            "let f i = Int.lognot i",
+            "let f b = min b true",
             "type int = A | B\nlet f x = x + 1",
         ]
         for source in cases:

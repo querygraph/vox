@@ -230,6 +230,11 @@ The proof checks the signed bounds and equality to the
 mathematical product. Read the
 [boundary](../ARCHITECTURE.md#integers-carried-by-data).
 
+For integers, use `min`, `max`, `abs`, `succ`, `pred` and
+their `Int` equivalents. [Check both ends of a signal](../examples/signal/).
+Computing a minimum still evaluates both arguments. The
+absolute value of `min_int` overflows.
+
 With an ordinary `assert p; e` in a scalar function or worker,
 Vox proves that computing the test is safe and that every
 reached test succeeds. A terminal `assert false` must be

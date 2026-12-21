@@ -49,6 +49,7 @@ class Solver:
         self.module, self.budget = module, budget
         self.names = 0
         self.copies = budget.remaining
+        self.ranges = {}
 
     def fresh(self):
         self.names += 1
@@ -72,7 +73,11 @@ class Solver:
         except Large as error:
             raise Issue(self.module.file, self.fn["span"], "V402", "resource",
                         f"this arithmetic proof needs {error} copies of a bound, raise --cases") from None
-        return self.goal.theorem(clauses)
+        theorem = self.goal.theorem(clauses)
+        if (self.goal.range_only and not self.goal.task and "requires" not in self.fn
+                and all(t == INT for t in self.fn["inputs"])):
+            self.ranges[name] = self.goal
+        return theorem
 
     def definition(self, name, args, path):
         def body(p):
@@ -286,7 +291,7 @@ class Solver:
     def share(self, z, path, k, checked=None):
         # Name the actual computed value once. The same name can
         # occur in several later operations without copying its tree.
-        if k == self.result and "ensures" not in self.fn and "ensures_each" not in self.fn:
+        if k == self.result and self.goal.range_only:
             if checked:
                 return self.leaf(f"(Linear.final {checked})")
             return k(z, path)
@@ -358,7 +363,7 @@ class Solver:
             post = continue_in((ORIGIN, x), path)
         elif self.goal.prove(path.order, x, ORIGIN):
             post = continue_in((x, ORIGIN), path)
-        elif k == self.result and "ensures" not in self.fn and "ensures_each" not in self.fn:
+        elif k == self.result and self.goal.range_only:
             post = continue_in((LOW, HIGH), path)
         else:
             yes = self.assume(path, [(ORIGIN, x)], (ORIGIN, x), continue_in)
@@ -399,6 +404,18 @@ class Solver:
             items = machine_records.values(e.source, args, lambda r, i: r.values[i])
             return k(machine_records.Row(e.atom, items), path)
         if op == "call":
+            # The arguments have already been evaluated. A final call
+            # can reuse the exact scalar range theorem in this module.
+            # A provider's private helper may have the same name.
+            if (k == self.result and self.goal.range_only and e.atom in self.ranges
+                    and e.callee is self.module.functions[e.atom]):
+                try:
+                    proof = self.ranges[e.atom].at_integers(self.goal, args, path.order)
+                except Large:
+                    # Reuse is optional. Only charge for proofs we need.
+                    proof = None
+                if proof:
+                    return self.leaf(proof)
             if not e.requires:
                 return self.enter(e.callee, args, path, k)
 

@@ -198,6 +198,15 @@ class Pairs(unittest.TestCase):
         self.assertEqual(str(issue.path), "counter.ml")
         self.assertEqual(issue.detail["fault"]["predicate"], "advanced")
 
+    def test_imported_name_is_not_a_local_proof(self):
+        client = "let step (x : int) = 0\nlet same n = Counter.step n\nlet via n = Counter.via n"
+        counter = "let step (x : int) = x\nlet via n = step n"
+        signature = "val step : int -> int\nval via : int -> int"
+        project = self.proof(self.build(client, counter, signature))
+        code = project.files["Code.antt"].decode()
+        self.assertNotIn("(safe_step ", code.split("pub safe_same :", 1)[1])
+        self.assertIn(b"(safe_step ", project.files["Provider/Code.antt"])
+
     def test_private_name_does_not_capture(self):
         report = self.build(dependency=COUNTER.replace("let room x = x < max_int",
                                                        "let advance n = n < max_int\nlet room x = advance x"))

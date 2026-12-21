@@ -2857,18 +2857,18 @@ Check the ordinary OCaml functions for comparing integers, taking
 absolute values and moving to the next or previous integer.
 Use adjacent sensor readings to exercise both ends of an array.
 
-- [ ] **Follow the compiler.** Recognize `min`, `max`, `abs`,
+- [x] **Follow the compiler.** Recognize `min`, `max`, `abs`,
   `succ`, `pred` and their `Int` counterparts by identity.
   Respect local shadowing. Limit the comparisons to integers.
   Support `Int.t` and the two limits.
-- [ ] **Preserve evaluation.** Bind each operand exactly once
+- [x] **Preserve evaluation.** Bind each operand exactly once
   using fresh slots. Check the unselected argument as well.
   Use the same translated expressions for the proof and the
   diagnostic interpreter. Reject wrapping without permission.
-- [ ] **Show real boundary failures.** Reproduce `abs min_int`,
+- [x] **Show real boundary failures.** Reproduce `abs min_int`,
   an overflowing argument to `min`, a shadowed function and
   two invalid reads. Run the model on a 31-bit target too.
-- [ ] **Check adjacent positions.** Compute the change before
+- [x] **Check adjacent positions.** Compute the change before
   and after each reading. Clip the inputs before subtracting.
   Prove the range and both reads, including the first and
   last positions. Leave an empty signal empty. Reuse the

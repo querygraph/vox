@@ -61,6 +61,7 @@ builds its own small project.
 | --- | --- |
 | Is a safe lookup enough? | [A wrong product ID](GUIDE.md#did-i-read-the-right-item) |
 | Can I use an ordinary assertion? | [Brightness levels](GUIDE.md#can-vox-check-my-assertions) |
+| Can an absolute value be negative? | [Adjacent readings](GUIDE.md#where-is-the-previous-reading) |
 | Can I prove a rule for every state of my own type? | [A signal controller](GUIDE.md#a-module-of-your-own) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
@@ -8086,6 +8087,121 @@ The worker that also computes and checks the complement
 allocated exactly as much as the one that only clamps.
 A direct loop finished sooner on both machines. We kept
 the assertions enabled for all the measurements.
+
+## Where is the previous reading?
+
+A sensor records levels from −100 to 100. It occasionally sends
+an integer outside this range. The display shows the size of
+each change. Compute that change twice, once relative to the
+previous reading and once relative to the next.
+
+First try a smaller problem in a new directory. Save this as
+`mistake.ml`.
+
+```ocaml
+let magnitude n = Int.abs n
+```
+
+```sh
+vox check mistake.ml
+vox diagnose --module mistake.ml --run
+```
+
+On the 64-bit hosts here the least OCaml integer is
+−4,611,686,018,427,387,904. Its magnitude is one more than the
+largest representable integer. The native call returns the
+same negative input. You can leave off `--run` to inspect the
+model without running the function.
+
+### Why does the order matter?
+
+We could write `min 100 (abs n)`. Before the minimum can pick
+an argument, OCaml must evaluate both. Taking the magnitude
+of the least integer still overflows. Even `min 0 (Int.succ n)`
+can overflow at `max_int`.
+
+Instead, define what a valid reading is before computing a
+difference. Clip each input separately. Then the subtraction
+lies between −200 and 200. Its magnitude fits and cannot be
+negative. Save this as `signal.ml`.
+
+```ocaml
+let clip n = Int.max (-100) (min 100 n)
+
+let change x y =
+  let delta = abs (clip x - clip y) in
+  assert (0 <= delta && delta <= 200);
+  delta
+
+let before pool ~jobs ~grain (a : int iarray) =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length a)
+    (fun i ->
+      let left = max 0 (Int.pred i) in
+      change (Iarray.get a left) (Iarray.get a i))
+
+let after pool ~jobs ~grain (a : int iarray) =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length a)
+    (fun i ->
+      let right = Int.min (succ i) (pred (Iarray.length a)) in
+      change (Iarray.get a i) (Iarray.get a right))
+```
+
+```sh
+vox check signal.ml
+```
+
+The local assertion states the range of the change. Vox also
+checks the arithmetic that produces the change and the indices
+of both reads. `min` and `max` here compare integers. If you
+define your own function with the same name, Vox follows that
+definition.
+
+### What happens at the ends?
+
+At position zero, the preceding reading is the first reading
+itself. The change is zero. At the last position, the same
+rule applies in the other direction. With one reading both
+answers must be zero. An empty signal has no live position, so
+no worker reads the input.
+
+Remove `max 0` from the expression for `left` and try
+`vox check signal.ml`. One reading is enough to reach −1.
+Restore the original and change the upper bound for `right`
+to `Iarray.length a`. A one-element input now reaches index
+one. Fix that bound before continuing.
+
+Save the following client as `main.ml`.
+
+```ocaml
+let show a =
+  print_endline (String.concat " " (List.map string_of_int (Iarray.to_list a)))
+
+let () =
+  let input = [: min_int; -101; -60; 80; 101; 100; -100; max_int :] in
+  Aurox.Parallel.with_pool (fun pool ->
+    show (Signal.before pool ~jobs:4 ~grain:1 input);
+    show (Signal.after pool ~jobs:4 ~grain:1 input))
+```
+
+```sh
+vox check signal.ml
+dir=$(vox build signal.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/aurox.cmx" "$dir/aurox__Parallel.cmx" \
+  "$dir/signal.cmx" main.ml -o signal_demo &&
+./signal_demo
+```
+
+```text
+0 0 40 140 20 0 200 200
+0 40 140 20 0 200 200 0
+```
+
+The two rows line up after shifting by one position. We check
+that observation on examples with a [separate walk over pairs](examples/signal/tests/native.ml).
+Our assertion proves the range. Computing the wrong neighbor
+can preserve that range, just as the
+[original lookup](GUIDE.md#did-i-read-the-right-item) could be
+safe and return the wrong item.
 
 ## Ten squares
 

@@ -203,12 +203,17 @@ LIGHT = Program(Path("examples/levels"), ("levels",),
                 "brightness.ml", [262144, 0], ("0",), RUNTIME, "vox-parallel-1")
 DARK = replace(LIGHT, expected=[262144, 1], arguments_at_run=("1",))
 
+PRIOR = Program(Path("examples/signal"), ("signal",),
+                ["Code.safe_clip", "Code.safe_change", "Code.safe_before", "Code.safe_after", *POOLED],
+                "neighbors.ml", [262144, 0], ("0",), RUNTIME, "vox-parallel-1")
+AHEAD = replace(PRIOR, expected=[262144, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
           "timers": TIMERS, "batches": BATCHES, "partners": PARTNERS, "freeze": FREEZE, "fine": FINE,
           "clamp": CLAMP, "bands": BANDS, "quotas": QUOTAS, "bins": BINS, "pixels": PIXELS,
-          "marked": MARKED, "scan": SCAN, "ticks": TICKS, "press": PRESS, "lines": LINES, "light": LIGHT}
+          "marked": MARKED, "scan": SCAN, "ticks": TICKS, "press": PRESS, "lines": LINES, "light": LIGHT, "prior": PRIOR}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -223,4 +228,5 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "quotas": QUOTAS, "openings": OPENINGS, "bins": BINS, "picks": PICKS,
              "pixels": PIXELS, "offsets": OFFSETS, "marked": MARKED, "fresh": FRESH,
              "scan": SCAN, "collect": COLLECT, "ticks": TICKS, "fetch": FETCH,
-             "press": PRESS, "again": AGAIN, "lines": LINES, "paint": PAINT, "light": LIGHT, "dark": DARK}
+             "press": PRESS, "again": AGAIN, "lines": LINES, "paint": PAINT, "light": LIGHT, "dark": DARK,
+             "prior": PRIOR, "ahead": AHEAD}

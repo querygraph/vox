@@ -35,6 +35,18 @@ class Conditions(Capture):
         body = module_api.declarations(self.file.name, report)
         return machine.Module(self.file.name, report, body)
 
+    def test_reuse_preserves_obligations(self):
+        for source, kind in [
+            ("let id (n : int) = n\nlet step n = id (Int.succ n)", "overflow"),
+            ("let ok x = x >= 0\nlet id (n : int) = n [@@vox.requires ok]\nlet f n = id n", "precondition"),
+            ("let id (n : int) = n\nlet f n = id n + 1", "overflow"),
+            ("let zero (n : int) = 0\nlet right (n : int) x = x = n\n"
+             "let f n = zero n [@@vox.ensures right]", "postcondition"),
+            ("let zero (n : int) = 0\nlet f n = let a = zero n in assert (a = n); n", "assertion"),
+        ]:
+            with self.subTest(source=source):
+                self.witness(source, kind)
+
     def code(self, *args):
         return self.module(*args).prove(None, derive.Budget(4096))["Code.antt"].decode()
 

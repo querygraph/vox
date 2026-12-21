@@ -20,7 +20,11 @@ let builtins = [
   {path=Predef.path_option; name="option"; arity=1; labels=[]; constructors=["None",0; "Some",1]};
 ]
 
+let integer_path p =
+  Path.same p Predef.path_int || Path.same p (Frontend.path ["Int";"t"])
+
 let family families loc path =
+  let path = if integer_path path then Predef.path_int else path in
   match List.find_opt (fun f -> Path.same f.path path) families with
   | Some f -> f
   | None -> fail loc "unsupported type %s in a pure module" (Path.name path)
@@ -87,7 +91,7 @@ let parameter s loc ty = read ~introduce:true ~callback:true s loc ty
 
 let integer ty =
   match Types.get_desc ty with
-  | Tconstr (path,[],_) -> Path.same path Predef.path_int
+  | Tconstr (path,[],_) -> integer_path path
   | _ -> false
 
 let enumeration s loc ty =

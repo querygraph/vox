@@ -30,9 +30,10 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V42, Integer helpers](VERIFIED_OXCAML.md#v42--integer-helpers) · in progress.**
-[Use ordinary integer helpers](VERIFIED_OXCAML.md#v42--integer-helpers).
-Check the absolute change between neighbors. Include the
-extreme values of the machine integer type.
+[Compare adjacent readings](GUIDE.md#where-is-the-previous-reading).
+Use familiar integer operations to keep both reads in bounds
+and the difference in range. Measure both directions and
+the effect of sharing an existing proof.
 
 **[V41, Ordinary assertions](VERIFIED_OXCAML.md#v41--ordinary-assertions) · complete on main.**
 All 210 checks through V41 passed. [Use plain OCaml assertions](GUIDE.md#can-vox-check-my-assertions).

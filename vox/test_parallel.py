@@ -430,6 +430,19 @@ let risky pool ~jobs ~grain xs table =
             with self.subTest(proof=proof), self.assertRaisesRegex(ValueError, "unreviewed"):
                 machine_parallel.audit({**audited, "Code.Parallel." + proof: "wrong"}, machine_parallel.POOLED)
 
+    def test_worker_reuses_safety_only(self):
+        helper = "let clip n = Int.min 100 (max 0 n)\n"
+        worker = TEMPLATE.replace("Iarray.get a i", "clip (Iarray.get a i)")
+        module = self.program(helper + worker)
+        code = module.prove(None, derive.Budget(64))["Code.antt"].decode()
+        self.assertIn("(safe_clip ", code.split("pub safe_transform :", 1)[1])
+        # A legal index and a safe result need not satisfy the requested property.
+        source = EACH + helper + worker + "[@@vox.ensures_each right]"
+        with self.assertRaises(diagnostics.Issue) as error:
+            self.program(source).prove(None, derive.Budget(64))
+        self.assertEqual(error.exception.code, "V110")
+        self.assertEqual(error.exception.detail["fault"]["kind"], "postcondition")
+
     def test_worker_assertions(self):
         def worker(body):
             return self.program(TEMPLATE.replace("Iarray.get a i", body))

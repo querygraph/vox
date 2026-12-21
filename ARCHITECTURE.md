@@ -451,6 +451,46 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### Calls to the integer library
+
+Resolve helpers in the typed reader using the compiler paths of
+`Stdlib` and `Stdlib.Int`. Restrict polymorphic `min` and `max`
+to `int`. Normalize `Int.t` at type capture. Earlier local
+definitions keep their own identity. A user function called
+`max` still has its own body.
+
+Expand these operations into the checked vocabulary at capture.
+Both arguments of a minimum or maximum are strict. Give them
+fresh slots outside the source identifier map, keep each computation once and compare
+the two bound values. The binding for `abs` lets its negative
+branch negate the same integer tested for sign. Successor and
+predecessor use checked addition and subtraction by one.
+The original spans stay with the generated operations. Proof
+search, AnTT emission, counterexamples and offline verification
+see the same expansion. None of these rules rewrites the native
+source. The correspondence to the compiler's standard library,
+like the rules for arithmetic, belongs to the trusted translation.
+
+### One safety proof for several calls
+
+When a worker finishes by returning the result of a local
+integer function, its remaining goal can coincide with a
+theorem already produced for that function. Keep completed
+unconditional integer range theorems in the solver. Check
+the identity of the callee, evaluate the arguments as usual
+and supply the inequalities for those actual values. Include
+any equalities to the captured target's bounds in the exact
+order of the theorem's parameters. AnTT checks the resulting
+application. If the premises are unavailable, continue into
+the function body.
+
+A discarded result, a stronger property of the answer, a
+restricted function and a definition from another unit do
+not fit this rule. Nor can the solver use a theorem replaced
+by an author's proof. The caller still owns its own assertion,
+array bounds and arithmetic checks. This optimization changes
+the proof term alone.
+
 ### Assertions in an expression
 
 An ordinary `assert p; e` is a proof obligation. The reader
