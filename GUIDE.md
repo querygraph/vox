@@ -7653,6 +7653,18 @@ workers have safety and scheduling proofs. A safe choice of
 the wrong table cell would require a stronger property to
 catch it. See [the value law](GUIDE.md#which-reading-did-we-get).
 
+### Does every batch need several workers?
+
+[Try updating 262,144 readings](benchmarks/programs/METER.md).
+The Mac took 6.983 ms in a direct loop and 11.597 ms with
+eight domains. The extra array of results and their wrappers
+cost about 6 MiB per batch. Reading a second array also
+took longer with several workers.
+
+For a cheap operation you can set `~jobs:1` to run inline.
+You keep the same guarantee about which result or error
+reaches the caller.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

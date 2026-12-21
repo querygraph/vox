@@ -2,14 +2,8 @@
 
 ## Resume · 2026-12-21 · V38 · Guarded option workers
 
-Recheck clients38c and linux38b with the corrected
-optional client tests. Their original logs and directory
-records for 3b2777c6 are in first-installed38. The three
-other clients passed. probeOpt38fix passed.
-The first four V38 checks passed. Inputs 037a5ac1 on
-Mac and standalone. Evidence 9c8ec200 (main38a),
-064e48fe (sa38a), 346d959d (linux38a). Next check the
-installed examples and measure the guarded counter and lookup.
+All 195 checks through V38 passed. Render the Guide from
+the pushed revision. Check V39 · A promise at every position next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -87,6 +81,16 @@ passed. Use the released package again before delivery.
 The draft exercise story6d and Guide bridge6b passed.
 After rendering, check the printed commands against source
 and replay them with downloads from the public release.
+
+## Checkpoint · 2026-12-21 · V38 · Check the guard and measure the batch
+
+clients38c and linux38b passed for
+meter, optional, shift, settings. Mac and Linux timed
+75b36209 separately in timeMac38a and timeLinux38a.
+Both installations passed the new option boundaries too.
+Direct updates and lookups won all 144 comparisons with
+multiple domains. The slot array and its successful result
+wrappers cost 6 MiB extra. Keep that cost visible in METER.md.
 
 ## Checkpoint · 2026-12-21 · V38 · Distinguish the two option models
 

@@ -65,6 +65,7 @@ remove a real assumption from the previous one.
 | [V36 · Ordered alternatives and aliases](#v36--ordered-alternatives-and-aliases) | Which address wins when two patterns match? |
 | [V37 · Match guards](#v37--match-guards) | Which calls does the program really make? |
 | [V38 · Guarded option workers](#v38--guarded-option-workers) | Can a guard overflow before a worker returns? |
+| [V39 · A promise at every position](#v39--a-promise-at-every-position) | Will the right answer reach every position of a parallel result? |
 
 [Vox 0.5.0](https://github.com/querygraph/vox/releases/tag/v0.5.0)
 covers 145 checks through V28. Follow a guarantee through
@@ -2723,8 +2724,44 @@ result is within range even though the guard overflowed.
   bounds check in the scalar and the worker. Pass the
   right buffer to a precondition even when a pool and
   scheduling arguments precede it.
-- [ ] **Teach and measure.** Run the installed exercise
+- [x] **Teach and measure.** Run the installed exercise
   on Mac and Linux. Confirm both orders of failure and
   the next use of the same pool. Compare proof, build
   and native costs for ticking counters and looking up
   optional indices.
+
+[The meter](examples/meter/) checks the guard on a machine
+integer, the guarded operation and the fallback. Both
+installations reproduced failures in the test and the body.
+Both ran ten readings, forty lookups, sixty settings and
+both orders of failure at each capacity.
+Run `make vox-meter JOBS=4` or
+[measure both operations](benchmarks/programs/METER.md).
+
+## V39 · A promise at every position
+
+**Will the right answer reach every position of a parallel result?**
+Let an author describe what one worker must return using only
+the worker's data, a live position and the actual result.
+
+- [ ] **Read a named rule.** Accept `[@@vox.ensures_each p]`
+  on a typed worker in a module or its signature. Reject
+  ambiguous requests, the wrong argument order, a hidden
+  predicate on an exported worker and a non-Boolean result.
+- [ ] **Bind the actual result.** Put the new condition under
+  the worker's original safety test at the actual index.
+  Exclude a raised exception on every admitted call. Apply
+  the existing scheduler proof for fixed and supplied settings.
+- [ ] **Make a bad answer reproducible.** Check that a worker
+  can pass a bounds proof and still break the result rule.
+  Show the callback position and replay both predicate and
+  implementation on native code. Reject a stationary counter
+  and a worker that raises before returning.
+- [ ] **Keep the interface honest.** Inspect the exact theorem
+  returned by both kernels. Reject changes to the signature,
+  source, proof, scheduler and native objects. Bind all data
+  arguments without capturing the predicate's own name.
+- [ ] **Teach and measure.** Advance a panel of counters. Include
+  empty and uneven batches, both machine limits and repeated
+  calls on the same pool. Compare the installed programs, proof
+  and build costs and native executions on Mac and Linux.

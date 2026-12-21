@@ -116,6 +116,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V38 · Guarded option workers
+
+[Compare guarded meter readings](benchmarks/programs/METER.md).
+In a batch of 262,144 readings, one worker updates a counter
+and the other checks a key before a lookup. Both direct
+loops beat every multiple-domain configuration on Mac and
+Linux. Gathering the answers cost about 6 MiB in additional
+allocations. [Method](benchmarks/programs/PROTOCOL.md).
+
 ## V37 · Match guards
 
 [Compare two searches](benchmarks/programs/GUARDS.md).

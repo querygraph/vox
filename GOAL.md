@@ -29,10 +29,16 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V38, Guarded option workers](VERIFIED_OXCAML.md#v38--guarded-option-workers) · in progress.**
-[Check the guard itself](GUIDE.md#can-the-test-itself-overflow).
-A safe increment can have a guard that overflows. Compare
-incrementing a reading with fetching a fallback.
+**[V39, A promise at every position](VERIFIED_OXCAML.md#v39--a-promise-at-every-position) · in progress.**
+[Ask for the right answer at each position](VERIFIED_OXCAML.md#v39--a-promise-at-every-position).
+Prove that a worker updates the right counter, including
+the last machine integer.
+
+**[V38, Guarded option workers](VERIFIED_OXCAML.md#v38--guarded-option-workers) · complete on main.**
+All 195 checks through V38 passed. [Guard a reading](GUIDE.md#can-the-test-itself-overflow).
+Vox checks the test before it relies on the result.
+A worker can reject missing values or use an explicit fallback.
+[Compare the operations](benchmarks/programs/METER.md).
 
 **[V37, Match guards](VERIFIED_OXCAML.md#v37--match-guards) · complete on main.**
 All 190 checks through V37 passed. [Find a job that can run](GUIDE.md#when-does-the-guard-run).

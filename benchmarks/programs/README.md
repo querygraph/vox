@@ -109,6 +109,10 @@ stamped value. Check the address in both cases.
 Select the first eligible job or collect the entire list
 before choosing. Both give the same answer.
 
+[The cost of a guarded reading](METER.md)
+A reading can be absent or carry an integer. Compare updating
+it with fetching a value from a second array.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.
