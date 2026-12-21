@@ -88,7 +88,28 @@ public reader URL in the release README.
 
 ## Published editions
 
-[The Vox Guide 0.5.0](https://firstpair.org/read/vox/) follows
+[The Vox Guide 0.6.0](https://firstpair.org/read/vox/) follows
+[`0.6.0-045e9bfb`](https://github.com/querygraph/vox/tree/045e9bfb77e267ebda5512215476d59ed9e8221f),
+the [tagged release](https://github.com/querygraph/vox/releases/tag/v0.6.0).
+First Pair published the full edition in
+[`9988d2f`](https://github.com/firstpair/firstpair/commit/9988d2fbc2b897fccc15ecfad419744629389a9c).
+The PDF has 246 pages. The EPUB, continuous reader and
+95 chapters preserve all 487 examples in order. The live
+catalog lists Vox under Programming and QueryGraph. All 108
+public responses matched the build, including the original
+headboard. Both iCloud uploads matched the downloads.
+
+We replayed the [lookup](https://firstpair.org/read/vox/#did-i-read-the-right-item),
+[image rows](https://firstpair.org/read/vox/#which-row-contains-this-pixel),
+[assertions](https://firstpair.org/read/vox/#can-vox-check-my-assertions)
+and [neighboring readings](https://firstpair.org/read/vox/#where-is-the-previous-reading)
+with the downloaded command. These exercises and the
+[release commands](release/0.6.0.md) ran with Lean disabled.
+Both AnTT kernels checked the repaired programs. The
+[repository replay](VOX_BENCHMARKS.md#replaying-the-060-downloads)
+also checks three scheduler statements with Lean.
+
+[The Vox Guide 0.5.0](https://github.com/querygraph/vox/blob/v0.5.0/GUIDE.md) follows
 [`0.5.0-c0be1166`](https://github.com/querygraph/vox/tree/c0be1166538de85e60641a195daff5b2c35b9d78),
 the [tagged release](https://github.com/querygraph/vox/releases/tag/v0.5.0).
 First Pair published the full edition in

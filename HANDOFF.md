@@ -1,13 +1,23 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · Vox 0.6.0 · Replay on macOS and Linux
+## Resume · 2026-12-21 · Vox 0.6.0 · Deliver the Guide
 
-Both runs of a540378d passed. Both hosts used source
-9d1013d5. See release6c (macOS), release6d
-(Linux), receipt6A and negative6. The two archives are
-byte-identical. Record the pushed revision for the tag
-and book next. Build, inspect both previews, then publish
-to GitHub and First Pair. Keep the blog unpublished.
+Vox 0.6.0 is public at 045e9bfb. First Pair 9988d2f
+published 0.6.0-045e9bfb. gh6live, downloads6, rcBook6,
+pdfAudit6, local6review, firstPair6, liveReader6, cloud6
+and story6live passed. All 108 reader responses matched.
+Both uploads are complete. Keep the blog unpublished.
+notes6, public6review, lesson6 and extraReaders6 passed.
+Both live repositories are clean and pushed.
+
+Next prepare the announcement from a clean pushed
+source with the original headboard. Build a textpack
+for the author. Leave publication to the author.
+
+releasePDF6 (5949) started 15:05 UTC. Replaying the
+instructions taken from the live PDF. See reader6.root
+and releasePDF6.log. Compare the two archives and do not
+time any native clients until this run finishes.
 
 V43 to V46 remain outside the release in dev-v8. Use
 p43 for optional defaults. p44once joins two outcome
@@ -28,10 +38,32 @@ caught 0 for 1 and Some 0 for None. 84 reference pairs
 and 1,344 pooled batches passed at each capacity.
 objects46a ran the audio benchmark at all capacities.
 manual46a completed a reference proof in AnTT.
-manual-pack46a checked the proof and rejected a change
-to the direct reference with V302.
+manual-pack46a rejected a changed reference.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
+
+## Checkpoint · 2026-12-21 · Vox 0.6.0 · Deliver the Guide
+
+Published v0.6.0 on GitHub at 045e9bfb after checking
+both archives against both release receipts. Downloaded
+all four assets again and compared them to the originals.
+notes6 ran the public instructions with Lean blocked.
+The workbook reported direct claims for 161 of 201
+functions, 137 generated proofs, ten handwritten proofs
+and 24 additional laws.
+
+First Pair 9988d2f published a 246-page Guide. All 487
+examples survived into the EPUB, the continuous reader
+and the chapter reader. Both iCloud files finished
+uploading. All 108 public responses matched, including
+the 95 chapters. The PDF contains 350 destinations, 350
+outline entries and 304 source links pinned to the tag.
+
+The browser exercises passed from 320 to 1280 pixels.
+lesson6 and extraReaders6 ran the public HTML with the
+downloaded command. They checked client builds, native
+mistakes and repairs with Lean disabled. See FIRSTPAIR.md
+for the edition history and the two release checks.
 
 ## Checkpoint · 2026-12-21 · Vox 0.6.0 · Replay on macOS and Linux
 

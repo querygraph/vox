@@ -18,8 +18,9 @@ covers the 215 checks through V42. Begin with [an ordinary
 assertion](GUIDE.md#can-vox-check-my-assertions), [a parallel
 contract about each pixel](GUIDE.md#which-row-contains-this-pixel)
 or [a whole project](GUIDE.md#which-functions-have-proofs).
-[Read the Guide](https://firstpair.org/read/vox/) or
-[reproduce the release](GUIDE.md#reproduce-a-release).
+[Read the Guide](https://firstpair.org/read/vox/),
+[see the two release checks](VOX_BENCHMARKS.md#replaying-the-060-downloads)
+or [reproduce the release](GUIDE.md#reproduce-a-release).
 
 **[Vox 0.5.0 · Check the Callers](https://github.com/querygraph/vox/releases/tag/v0.5.0)**
 covers the 145 checks through V28. [Repair a safe but incorrect
