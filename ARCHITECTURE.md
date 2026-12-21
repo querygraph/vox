@@ -481,6 +481,13 @@ buffer, hashing one file at a time. Even an unchanged project
 rereads every driver input for each proof record. Neither
 modification times nor earlier audit results replace a read.
 
+For the installed compiler, assign the largest files to
+different workers and distribute the rest in the same order.
+Each worker reads its group into a private buffer. Only the
+buffer is reused. Each file has its own digest and the same
+path in the toolchain record. Each fresh proof rechecks the
+toolchain before publication.
+
 The number of missing proofs bounds the number of threads
 needed for compilation. When every entry is present, a
 single worker rechecks all proof records in manifest order.

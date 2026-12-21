@@ -93,6 +93,10 @@ Alternate the same project on two versions of the driver.
 Check native products and proof statements before comparing
 cold builds, edits, reuse and offline verification.
 
+[Does an audit need the whole source tree in memory?](INPUTS.md)
+Measure the cost of identifying those files one at a time
+when checking saved evidence.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

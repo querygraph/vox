@@ -2609,6 +2609,11 @@ the check. Editing a proof still rebuilt the provider and two
 clients. Run `make vox-workbook JOBS=4` for the installed
 exercise or use the comparison to repeat the timing.
 
+The [verifier experiment](benchmarks/programs/INPUTS.md)
+computes the same input identity one file at a time. Both
+installations rechecked all 44 modules, including twelve
+pairs of offline audits on fixed stores.
+
 ## V36 · Ordered alternatives and aliases
 
 **Which address wins when two patterns match?**

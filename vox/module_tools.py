@@ -19,8 +19,22 @@ def command(*args):
         raise RuntimeError(exc.stderr or str(exc)) from exc
 
 
-def file_digest(path):
-    return str(path), capture.file_digest(path)
+def digest_group(files):
+    # Each worker keeps one private buffer across its share of the
+    # compiler, archives and interfaces. Never share the hash state.
+    buffer = capture.tool_buffer()
+    return {str(path): capture.file_digest(path, buffer) for path in files}
+
+
+def digests(files, pool, workers):
+    # Spread the largest archives across the workers. A task per tiny
+    # interface would make them contend for the executor's queue.
+    ordered = sorted(files, key=lambda f: -f.stat().st_size)
+    groups = (ordered[i::workers] for i in range(workers))
+    hashes = {}
+    for result in pool.map(digest_group, groups):
+        hashes.update(result)
+    return hashes
 
 
 def native():
@@ -56,11 +70,12 @@ def native():
 def identity(jobs):
     checkout, prefix, frontend, checker = replay.antt_tools()
     config, paths, files = native()
-    with ThreadPoolExecutor(max_workers=min(4, jobs)) as pool:
+    workers = min(4, jobs)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
         binaries = pool.submit(command, *prefix, "sha256sum", "--", frontend, checker)
         library = pool.submit(replay.bundle, checkout, {})
         # Overlap Docker startup, Git and the longest archive reads.
-        hashes = dict(pool.map(file_digest, sorted(files, key=lambda f: -f.stat().st_size)))
+        hashes = digests(files, pool, workers)
         log = binaries.result().splitlines()
         if len(log) != 2 or any(not re.fullmatch("[a-f0-9]{64}  .+", line) for line in log):
             raise ValueError("could not identify both AnTT tools")

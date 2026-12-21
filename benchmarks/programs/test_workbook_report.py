@@ -58,6 +58,21 @@ class Workbook(unittest.TestCase):
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, "disagree"):
                 validate(self.runs, bad)
 
+    def test_offline_pairs(self):
+        repeat = dict(self.runs)
+        repeat["measurements"] = [dict(r) for r in self.runs["measurements"] if r["mode"] == "offline"]
+        for row in repeat["measurements"]:
+            del row["mode"]
+        out = io.StringIO()
+        with redirect_stdout(out):
+            table(self.runs, self.initial, repeat=repeat)
+        self.assertIn("offline, fixed | ratio | 0.350 | 0.350 | 1.000 | — |", out.getvalue())
+        with self.assertRaisesRegex(ValueError, "different inputs"):
+            table(self.runs, self.initial, repeat=repeat | {"jobs": 1})
+        repeat["measurements"].pop()
+        with self.assertRaisesRegex(ValueError, "order"):
+            table(self.runs, self.initial, repeat=repeat)
+
     def test_incomplete_counter(self):
         self.runs["measurements"][0]["instructions"] = 1000
         with self.assertRaisesRegex(ValueError, "instructions"):

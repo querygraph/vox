@@ -146,7 +146,7 @@ On the new one it ranged from 97 to 241 MiB. These figures
 give no reason to promise faster offline verification.
 Both versions read all the driver inputs into memory for
 every proof audit, even when the verifier only needs their
-digests. That gives us a separate experiment to try.
+digests. [Measure one file at a time](INPUTS.md).
 
 ## Reproduce
 

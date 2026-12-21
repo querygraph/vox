@@ -7025,6 +7025,19 @@ If you just want to audit saved evidence, use
 `vox verify --project .`. That command uses the recorded
 tool identities and never needs to build the reader.
 
+### Why measure the first build separately?
+
+A fresh proof has to identify the compiler and the files
+it relies on. Several proof workers can do this at once.
+Checking a saved proof offline uses the recorded compiler
+identity. These two commands exercise different parts of
+the verifier.
+
+[One early change](benchmarks/programs/INPUTS.md) lowered
+peak memory in every repeated offline trial on both systems.
+But fresh builds on Linux took longer. A project that builds
+on a clean machine for every change would have paid for it.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

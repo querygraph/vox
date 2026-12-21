@@ -125,6 +125,12 @@ Linux at the paired median. Using one worker to audit a
 fully reused Linux project brought the median from 22.217 s
 to 5.395 s. Offline verification on Mac was slightly slower.
 
+[Measure a change to offline verification](benchmarks/programs/INPUTS.md).
+Reading one file at a time reduced peak memory in all 24
+fixed-store comparisons. The first version slowed fresh
+Linux checks, which also read a thousand compiler files
+for every new proof.
+
 ## V34 · A project of your own
 
 [Check the whole workbook](benchmarks/programs/WORKBOOK.md).

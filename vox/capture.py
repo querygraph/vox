@@ -25,10 +25,14 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def tool_buffer():
+    return memoryview(bytearray(1024 * 1024))
+
+
 def file_digest(path, buffer=None):
     """One file per hash. Hash only the bytes supplied by this read."""
     if buffer is None:
-        buffer = memoryview(bytearray(64 * 1024))
+        buffer = tool_buffer()
     if not buffer:
         raise ValueError("file digest requires a nonempty buffer")
     sha = hashlib.sha256()

@@ -2,10 +2,10 @@
 
 ## Resume · 2026-12-21 · V35 · One reader per project
 
-The streaming input tests passed. Inputs 56ac8e6b on
-Mac and standalone. Evidence 22af0ba4 (main35c),
-fac71cf6 (sa35c), e181faea (linux35c). Next check the
-installed examples and measure the memory cost of audit.
+The grouped input tests passed. Inputs 8eb4a230 on
+Mac and standalone. Evidence 1bc85546 (main35e),
+639890c7 (sa35e), 29aafdbd (linux35e). Next check the
+installed examples and measure all four operations and two fixed stores.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -86,6 +86,23 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-21 · V35 · Group the compiler inputs before reading them
+
+The first streaming trial at 54a4836 reduced peak memory
+in all 24 fixed pairs but slowed Linux cold checks in every
+round. Preserve the raw measurements in INPUTS.md. In
+digestLinux35, eight concurrent groups of compiler files
+each matched 1,021 individual digests. Independent 64 KiB
+reads took 8.001 to 8.654 s against 4.253 to 4.534 s when
+using one private MiB per group. group35a matched every
+digest with one, four and eight workers. Reuse one private
+buffer across a worker's group of files. Keep checking the
+actual content of every file before publishing a proof.
+
+main35e and linux35e passed 163 application and three Lean
+scheduler claims, sa35e 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 8eb4a230.
 
 ## Checkpoint · 2026-12-21 · V35 · Read the driver inputs one file at a time
 

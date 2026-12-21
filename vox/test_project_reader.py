@@ -10,6 +10,7 @@ import author
 import capture
 import module_build
 import module_project
+import module_tools
 import parallel_runtime
 import project_reader
 import replay
@@ -35,6 +36,25 @@ class Reader(unittest.TestCase):
             active = patch.object(target, name, **kwargs)
             self.addCleanup(active.stop)
             active.start()
+
+    def test_toolchain_groups(self):
+        paths = [self.root / str(i) for i in range(11)]
+        for i, f in enumerate(paths):
+            f.write_bytes(bytes((i,)) * (i * 110_003))
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for group in (paths, paths[:2], []):
+                expected = {str(p): capture.digest(p.read_bytes()) for p in group}
+                for jobs in (1, 2, 4):
+                    self.assertEqual(module_tools.digests(group, pool, jobs), expected)
+            last = paths[-1]
+            stamp = last.stat()
+            last.write_bytes(b"X" * stamp.st_size)
+            os.utime(last, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+            after = module_tools.digests(paths, pool, 4)
+            self.assertEqual(after[str(last)], capture.digest(last.read_bytes()))
+            last.unlink()
+            with self.assertRaises(FileNotFoundError):
+                module_tools.digests(paths, pool, 4)
 
     def test_shared_buffer(self):
         path = self.root / "part"
