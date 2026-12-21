@@ -55,6 +55,14 @@ def files(file, provider, evidence):
                 row = dict(name=d["name"], span=d["span"], public=d.get("public", True), claims=[])
                 rows.append(row)
                 functions[role, d["name"]] = row
+        if scope := report.get("selection"):
+            public = {export["name"] for export in scope.get("exports", ())}
+            for item in scope["outside"]:
+                if item["kind"] == "function":
+                    rows.append(dict(name=item["name"], span=item["span"], claims=[],
+                                     public="signature" not in report or item["name"] in public,
+                                     outside=True))
+            rows.sort(key=lambda r: r["span"])
         units.append(dict(file=path.name, role=role, unit=report["unit"], functions=rows))
 
     scheduler = evidence.get("parallel", {}).get("scheduler", [])
@@ -86,8 +94,8 @@ def entry(file, provider, evidence, fresh, key):
                 files=files(file, provider, evidence), evidence=evidence)
 
 
-def check(file, provider, root, cases, jobs):
-    return entry(file, provider, *module_cache.checked(file, provider, root, cases, jobs))
+def check(file, provider, root, cases, jobs, *, only=None):
+    return entry(file, provider, *module_cache.checked(file, provider, root, cases, jobs, only=only))
 
 
 def project(folder, cases, jobs):
@@ -122,6 +130,8 @@ def summary(checks):
         row = dict(file=client["file"], key=check["key"], reused=check["reused"],
                    counts=counts(functions),
                    without=[fn["name"] for fn in functions if not fn["claims"]])
+        if scopes := check.get("evidence", {}).get("selections"):
+            row["selections"] = scopes
         if providers:
             provider, = providers
             row["using"] = provider["file"]
@@ -138,6 +148,7 @@ def show_summary(report):
         if "using" in row:
             source += " using " + row["using"]
         print(f"  {n['direct']:>3} / {n['functions']:<3}  {source} ({status})")
+        module_api.show_selections(row, "             ")
         if row["without"]:
             print("             No direct claim for", ", ".join(row["without"]))
     n = report["counts"]
@@ -203,6 +214,8 @@ def show(result):
         for fn in unit["functions"]:
             line = fn["span"][0][0]
             name = fn["name"] + ("" if fn["public"] else " (private)")
+            if fn.get("outside"):
+                continue  # The list of omissions includes initializers and functions.
             labels = ", ".join(map(describe, fn["claims"])) or "no direct claim"
             print(f"  {line:>4}  {name}  {labels}")
     if hypotheses := evidence.get("hypotheses"):

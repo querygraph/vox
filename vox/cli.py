@@ -117,6 +117,8 @@ def diagnose(args, profile):
 
 
 def data_requirements(result, prefix="", *, stream=None):
+    import module_api
+    module_api.show_selections(result, prefix, stream)
     for fn, site in result.get("parallel", {}).get("calls", {}).items():
         if isinstance(site["jobs"], dict):
             print(f"{prefix}{fn} checks all ~jobs and ~grain settings, including "
@@ -212,7 +214,7 @@ def check_sources(args):
         reports = result["checks"]
     else:
         root = args.origin / "_build" / "vox"
-        result = file_check.check(args.project, args.using, root, args.cases, args.jobs)
+        result = file_check.check(args.project, args.using, root, args.cases, args.jobs, only=args.only)
         reports = [result]
     if args.summary:
         result = file_check.summary(reports)
@@ -231,6 +233,13 @@ def check_sources(args):
 
 
 def execute(args, profile):
+    if args.command == "functions":
+        import outline
+        result = outline.read(args.origin / args.file, stdin=args.stdin)
+        if not args.json:
+            for function in result["functions"]:
+                print(function["name"])
+        return 0, result
     if args.command == "check" and args.project is not None:
         return check_sources(args)
     if args.command == "verify" and args.project is not None:
@@ -244,7 +253,7 @@ def execute(args, profile):
         return 0, result
     if args.command == "verify" and args.module is not None:
         import author
-        result = author.verify_module(args.module, args.folder, args.using)
+        result = author.verify_module(args.module, args.folder, args.using, only=args.only)
         if not args.json:
             print("Consistent with", args.module, "and its proof inputs.")
             conditions(result)
@@ -358,6 +367,9 @@ def main(here=None):
         p.add_argument("--json", action="store_true", help="emit machine-readable output")
         return p
 
+    functions = command("functions", "List top-level OxCaml functions without running the program.")
+    functions.add_argument("file", type=Path, metavar="FILE.ml")
+    functions.add_argument("--stdin", action="store_true", help="parse an editor buffer instead of disk")
     suite = command("check", "Check an OxCaml file or project. Omit the path for the full suite.")
     suite.add_argument("project", type=Path, nargs="?", metavar="FILE.ml|DIR",
                        help="show claims by function for one file or a vox.project.json directory")
@@ -395,6 +407,8 @@ def main(here=None):
     show.add_argument("name", nargs="?", help="binding or theorem, for example count or histogram_ok")
     command("doctor", "Locate the pinned compilers and replay tools.")
     scan = command("diagnose", "Check a file or buffer and locate failed obligations.")
+    for c in (suite, verify):
+        c.add_argument("--only", metavar="FUNCTION", help="check or replay just one function and its dependencies")
     for c in (model, project, build, verify, scan, suite):
         c.add_argument("--using", type=Path, metavar="PROVIDER.ml",
                        help="compile a provider with its .mli and check calls against it")
@@ -422,6 +436,11 @@ def main(here=None):
             args.module = origin / args.module
             args.folder = origin / args.id
         sources = args.command == "check" and args.project is not None
+        if getattr(args, "only", None) is not None:
+            if args.command == "verify" and args.module is None:
+                raise ValueError("--only requires --module FILE.ml when replaying evidence")
+            if args.command == "check" and (not sources or (origin / args.project).is_dir()):
+                raise ValueError("--only requires one .ml file")
         if sources:
             if args.dune or args.timeout is not None:
                 raise ValueError("use check FILE.ml or check DIR without --dune or --timeout")
@@ -441,7 +460,7 @@ def main(here=None):
             args.project = origin / args.project
             if getattr(args, "out", None) is not None:
                 args.out = origin / args.out
-        if args.command in ("check", "prove", "build", "model", "doctor", "diagnose", "lsp"):
+        if args.command in ("check", "prove", "build", "model", "doctor", "diagnose", "lsp", "functions"):
             doctor.environment()
         if sources or args.command in ("prove", "build"):
             os.environ["VOX_JOBS"] = str(args.jobs)

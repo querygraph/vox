@@ -45,7 +45,7 @@ let wrap seen name attributes =
       ["wrap",span attr_loc]
   | a::_ -> fail a.attr_loc "expected one [@vox.wrap] on integer + or -"
 
-let check ~interface source attributes =
+let check ?(omitted=[]) ~interface source attributes =
   let key a =
     let loc = a.Parsetree.attr_loc in
     loc.loc_start.pos_cnum,loc.loc_end.pos_cnum,a.attr_name.txt in
@@ -60,7 +60,16 @@ let check ~interface source attributes =
       found := key a :: !found
     end;
     base.attribute self a in
-  let iter = {base with attribute} in
+  (* A temporary check can leave a whole declaration outside its
+     boundary, including expression attributes such as [@vox.wrap].
+     Match both byte positions with the compiler's typed item. *)
+  let omitted = List.to_seq omitted |> Seq.map (fun (loc : Location.t) ->
+    (loc.loc_start.pos_cnum,loc.loc_end.pos_cnum),()) |> Hashtbl.of_seq in
+  let structure_item self (item : Parsetree.structure_item) =
+    let loc = item.pstr_loc in
+    if not (Hashtbl.mem omitted (loc.loc_start.pos_cnum,loc.loc_end.pos_cnum)) then
+      base.structure_item self item in
+  let iter = {base with attribute; structure_item} in
   let buffer = Lexing.from_string (In_channel.with_open_bin source In_channel.input_all) in
   Location.init buffer source;
   if interface then iter.signature iter (Parse.interface buffer)

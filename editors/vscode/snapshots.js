@@ -1,0 +1,71 @@
+'use strict'
+
+const fs = require('node:fs/promises')
+const path = require('node:path')
+const {hash} = require('./protocol')
+
+// A single proof covers one immutable snapshot of the visible buffer
+// and its companions. Nothing is saved to the user's project.
+async function capture(source, outline, buffer) {
+  const directory = path.dirname(source), file = path.basename(source)
+  const provider = outline.using
+  const files = {}, watched = new Set()
+  let dirty = false
+  async function read(name, required) {
+    const filename = path.join(directory, name)
+    watched.add(filename)
+    const open = buffer(filename)
+    if (open?.dirty) {
+      dirty = true
+      return Buffer.from(open.text)
+    }
+    try {
+      const stat = await fs.lstat(filename)
+      if (!stat.isFile()) throw Error('Expected a regular file for ' + name)
+      const data = await fs.readFile(filename)
+      if (open && !data.equals(Buffer.from(open.text))) {
+        throw Error(name + ' differs from the saved UTF-8 file. Reload it before checking.')
+      }
+      return data
+    } catch (error) {
+      if (!required && error.code === 'ENOENT') return undefined
+      throw error
+    }
+  }
+  const plan = await read('vox.project.json', false)
+  if ((plan && hash(plan)) !== outline.manifest) {
+    throw Error('The project manifest changed. Save it and retry the check.')
+  }
+  for (const unit of provider ? [file, provider] : [file]) {
+    if (!/^[A-Za-z][A-Za-z0-9_]*\.ml$/.test(unit)) throw Error('Choose a file with a simple OxCaml module name.')
+    for (const suffix of ['.ml', '.mli', '.antt']) {
+      const name = unit.slice(0, -3) + suffix
+      const content = await read(name, suffix === '.ml')
+      if (content !== undefined) files[name] = content
+    }
+  }
+  if (hash(files[file]) !== outline.source) throw Error('The editor content changed. Please retry.')
+  return {directory, file, provider, files, watched, dirty}
+}
+
+function same(a, b) {
+  return a.file === b.file && a.provider === b.provider &&
+    Object.keys(a.files).length === Object.keys(b.files).length &&
+    Object.keys(a.files).every(file => b.files[file]?.equals(a.files[file]))
+}
+
+async function withSources(cwd, snapshot, action) {
+  const root = await fs.mkdtemp(path.join(cwd, 'source-'))
+  try {
+    for (const [file, data] of Object.entries(snapshot.files)) {
+      await fs.writeFile(path.join(root, file), data, {flag: 'wx', mode: 0o600})
+    }
+    const args = [path.join(root, snapshot.file)]
+    if (snapshot.provider) args.push('--using', path.join(root, snapshot.provider))
+    return await action(args)
+  } finally {
+    await fs.rm(root, {recursive: true, force: true})
+  }
+}
+
+module.exports = {capture, same, withSources}

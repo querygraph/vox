@@ -59,8 +59,11 @@ class Proof:
 
 
 class Project:
-    def __init__(self, file, provider=None):
+    def __init__(self, file, provider=None, *, only=None):
         self.file, self.provider = file, provider
+        self.only = only
+        if only is not None and not only:
+            raise ValueError("provide a top-level function name after --only")
         if provider and file.stem.casefold() == provider.stem.casefold():
             raise ValueError("choose distinct compilation units for the provider and caller")
 
@@ -93,7 +96,8 @@ class Project:
 
         def unit(file):
             key = "source/" + file.name
-            report, _ = build.unit(file.name, files[key], signature=files.get(key + "i"))
+            report, _ = build.unit(file.name, files[key], signature=files.get(key + "i"),
+                                   only=self.only if file == self.file else None)
             return report
 
         if self.provider:
@@ -162,7 +166,7 @@ class Project:
         budget = derive.Budget(limit)
         body = module_api.declarations(self.file.name, report)
         law = self.file.with_suffix(".antt").name
-        record = dict(proof=False, capture=report,
+        record = dict(proof=False, capture=report, **module_api.selections(report),
                       required=[name for name, _ in module_api.required(law, report)])
         program = machine_link.read(self, report, body)
         if isinstance(program, module_parts.Mixed):

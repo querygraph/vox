@@ -106,13 +106,25 @@ class Build:
             result = compile_once()
         if result.returncode:
             raise diagnostics.typing(file.name, result.stderr)
-        annotation = file.with_suffix(".cmti" if file.suffix == ".mli" else ".cmt")
-        imports = list(self.resolved) if kind in ("module", "module-interface") else []
-        report = subprocess.run([self.reader, kind, file, annotation, *imports], cwd=self.work,
-                                capture_output=True, text=True)
+        return command
+
+    def read(self, file, kind, signature, only):
+        args = [self.reader, kind, file, file.with_suffix(".cmt")]
+        if only is not None:
+            args.extend(["--only", only])
+        interface = file.with_suffix(".mli")
+        if signature is not None:
+            args.extend(["--interface", interface, file.with_suffix(".cmti")])
+        if kind == "module":
+            args.extend(self.resolved)
+        report = subprocess.run(args, cwd=self.work, capture_output=True, text=True)
         if report.returncode:
-            raise diagnostics.unsupported(file.name, report.stderr)
-        data = json.loads(report.stdout)
+            # Only compiler locations from these two files can select a path.
+            in_spec = signature is not None and report.stderr.startswith(interface.name + ":")
+            raise diagnostics.unsupported(interface.name if in_spec else file.name, report.stderr)
+        return json.loads(report.stdout)
+
+    def bind(self, file, contents, kind, command, data):
         if data["argv"] != command or file.read_bytes() != contents:
             raise ValueError("changed compiler invocation or source")
         search = [self.stdlib]
@@ -122,15 +134,20 @@ class Build:
             search.insert(0, self.work)
         data["interfaces"] = import_digests(self.reader, data, search,
                                            self_cmi=file.with_suffix(".cmi"), resolved=self.resolved)
-        return data
 
-    def unit(self, name, contents, kind="module", signature=None):
+    def unit(self, name, contents, kind="module", signature=None, *, only=None):
         file = self.work / name
         if self.resolved and file.with_suffix(".cmi").exists():
             raise ValueError("each compilation unit needs its own name")
         if signature is not None:
-            public = self.compile(file.with_suffix(".mli"), signature, "module-interface")
-        data = self.compile(file, contents, kind)
+            spec = file.with_suffix(".mli")
+            public_command = self.compile(spec, signature, "module-interface")
+        command = self.compile(file, contents, kind)
+        data = self.read(file, kind, signature, only)
+        if signature is not None:
+            public = data["signature"]
+            self.bind(spec, signature, "module-interface", public_command, public)
+        self.bind(file, contents, kind, command, data)
         native = {key: (self.work / key).read_bytes() for key in objects(name, signature is not None)}
         if self.digest(self.compiler) != self.identity["sha256"]:
             raise ValueError("changed compiler")
@@ -148,6 +165,5 @@ class Build:
                     info["imports"].get(unit) != public["digest"] or info["interfaces"].get(unit) != cmi
                     for info in (data, public))):
                 raise ValueError("typed signature, implementation and native interface disagree")
-            data["signature"] = public
             self.resolved[unit] = file.with_suffix(".cmi")
         return data, native

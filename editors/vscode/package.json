@@ -1,0 +1,164 @@
+{
+  "name": "vox",
+  "publisher": "querygraph",
+  "displayName": "Vox for OxCaml",
+  "version": "0.1.0",
+  "description": "Choose an OxCaml function, verify it with AnTT and follow the proof back to the source.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/querygraph/vox.git",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.93.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Testing"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Vox uses local compilers and proof tools."
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "vox.verifyFunction",
+        "title": "Verify Function",
+        "category": "Vox",
+        "icon": "$(verified)"
+      },
+      {
+        "command": "vox.selectFunction",
+        "title": "Select Function to Verify…",
+        "category": "Vox",
+        "icon": "$(list-selection)"
+      },
+      {
+        "command": "vox.openExample",
+        "title": "Open Volume Example",
+        "category": "Vox"
+      },
+      {
+        "command": "vox.openProof",
+        "title": "Open Generated AnTT",
+        "category": "Vox",
+        "icon": "$(go-to-file)",
+        "enablement": "vox.hasProof"
+      },
+      {
+        "command": "vox.showResults",
+        "title": "Show Verification Results",
+        "category": "Vox"
+      },
+      {
+        "command": "vox.cancel",
+        "title": "Cancel Verification",
+        "category": "Vox",
+        "icon": "$(debug-stop)",
+        "enablement": "vox.running"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "vox.verifyFunction",
+          "when": "resourceScheme == file && resourceExtname == .ml && isWorkspaceTrusted",
+          "group": "navigation@55"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "vox.verifyFunction",
+          "when": "resourceScheme == file && resourceExtname == .ml && isWorkspaceTrusted",
+          "group": "1_modification@1"
+        },
+        {
+          "command": "vox.selectFunction",
+          "when": "resourceScheme == file && resourceExtname == .ml && isWorkspaceTrusted",
+          "group": "1_modification@2"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "vox.cancel",
+          "when": "view == vox.results && vox.running",
+          "group": "navigation"
+        },
+        {
+          "command": "vox.openProof",
+          "when": "view == vox.results && vox.hasProof",
+          "group": "navigation"
+        }
+      ]
+    },
+    "views": {
+      "explorer": [
+        {
+          "id": "vox.results",
+          "name": "Vox",
+          "when": "vox.active",
+          "visibility": "visible"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Vox",
+      "properties": {
+        "vox.executable": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Absolute path to a compatible vox executable. Leave empty to use the bundled command."
+        },
+        "vox.python": {
+          "type": "string",
+          "scope": "machine",
+          "default": "python3",
+          "description": "Python interpreter for the bundled command."
+        },
+        "vox.codeLens": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show Verify links above top-level functions in OxCaml files. Only parsing runs automatically."
+        },
+        "vox.jobs": {
+          "type": "integer",
+          "default": 2,
+          "minimum": 1,
+          "maximum": 64,
+          "description": "Workers for a requested proof."
+        },
+        "vox.toolsFile": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Optional absolute path to the local Vox tools.json file. The default is ~/.config/vox/tools.json."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "files": [
+    "*.js",
+    "bin/vox",
+    "example/volume.ml",
+    "LICENSE.txt",
+    "README.md"
+  ]
+}

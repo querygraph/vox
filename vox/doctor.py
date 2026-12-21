@@ -10,15 +10,54 @@ from replay import antt_tools
 from capture import OUT
 
 
+def align_switch(env, compiler):
+    """Use the selected compiler's libraries even in a shell on another switch."""
+    previous = env.get("OPAM_SWITCH_PREFIX")
+    if not previous or not compiler:
+        return
+    prefix = Path(compiler).parent.parent
+    if prefix == Path(previous) or not (prefix / ".opam-switch").is_dir():
+        return
+    # Dune gives the inherited switch prefix precedence over PATH.
+    # Preserve external packages, including an installed Aurox.
+    env["OPAM_SWITCH_PREFIX"] = str(prefix)
+    env.pop("OPAMSWITCH", None)
+    for key in ("CAML_LD_LIBRARY_PATH", "OCAML_TOPLEVEL_PATH", "OCAMLTOP_INCLUDE_PATH",
+                "OCAMLPATH", "OCAMLFIND_CONF", "OCAMLLIB", "OCAML_STDLIB_DIR"):
+        if key in env:
+            paths = [p for p in env[key].split(os.pathsep)
+                     if p and not Path(p).is_relative_to(previous)]
+            if paths:
+                env[key] = os.pathsep.join(paths)
+            else:
+                del env[key]
+
+
+def local_settings(output, home, env):
+    # A per-build record keeps its previous precedence. The user's
+    # default is only for local tools. Never enable remote transport
+    # or change PATH from a file in a checkout.
+    settings = output / "tools.json"
+    if not settings.is_file():
+        if any(key in env for key in ("ANTT_CONTAINER", "ANTT", "ANTT_CORE", "ANTT_BIN", "ANTT_SSH")):
+            return
+        settings = home / ".config/vox/tools.json"
+        if not settings.is_file():
+            return
+    config = json.loads(settings.read_bytes())
+    if not isinstance(config, dict):
+        raise ValueError(f"expected an object in {settings}")
+    if config.get("ANTT_SSH"):
+        return
+    for key in ("RATTLE", "ANTT_CONTAINER", "ANTT", "ANTT_CORE", "ANTT_BIN", "VOX_SWITCH"):
+        if key in config:
+            if not isinstance(config[key], str):
+                raise ValueError(f"expected a string for {key} in {settings}")
+            env.setdefault(key, config[key])
+
+
 def environment():
-    # Explicit environment overrides the machine-local record. Both
-    # are outside version control. Never evaluate a shell configuration.
-    settings = OUT / "tools.json"
-    if settings.is_file():
-        config = json.loads(settings.read_bytes())
-        for key in ("RATTLE", "ANTT_CONTAINER", "ANTT", "ANTT_CORE", "ANTT_BIN", "VOX_SWITCH"):
-            if key in config:
-                os.environ.setdefault(key, config[key])
+    local_settings(OUT, Path.home(), os.environ)
     paths = []
     compiler = shutil.which("ocamlopt.opt")
     version = subprocess.check_output([compiler, "-version"], text=True).strip() if compiler else ""
@@ -31,6 +70,7 @@ def environment():
     if not shutil.which("lean"):
         paths.append(str(Path.home() / ".elan/bin"))
     os.environ["PATH"] = os.pathsep.join([*paths, os.environ.get("PATH", "")])
+    align_switch(os.environ, shutil.which("ocamlopt.opt"))
 
 
 def tools(profile):
@@ -38,7 +78,7 @@ def tools(profile):
 
     def probe(name, command, expected=""):
         try:
-            p = subprocess.run(command, capture_output=True, text=True, timeout=20)
+            p = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20)
             detail = (p.stdout or p.stderr).strip()
             ok = p.returncode == 0 and expected in detail
         except (OSError, subprocess.TimeoutExpired) as e:

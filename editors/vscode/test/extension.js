@@ -1,0 +1,93 @@
+'use strict'
+
+// These tests execute the packaged extension against the real compiler and
+// checkers. They only edit files created by the isolated test profile.
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const fs = require('node:fs/promises')
+const vscode = require('vscode')
+
+const execute = (...args) => vscode.commands.executeCommand(...args)
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+async function until(action, message) {
+  for (let i = 0; i < 100; i++) {
+    const value = await action()
+    if (value) return value
+    await wait(100)
+  }
+  assert.fail(message)
+}
+
+async function run() {
+  const ext = vscode.extensions.getExtension('querygraph.vox')
+  assert(ext && vscode.workspace.isTrusted)
+  await ext.activate()
+  await execute('vox.openExample')
+  const editor = vscode.window.activeTextEditor
+  const doc = editor.document
+  const file = doc.uri.fsPath
+  const saved = await fs.readFile(file, 'utf8')
+  assert.equal(path.basename(file), 'volume.ml')
+  assert.notEqual(path.join(ext.extensionPath, 'example/volume.ml'), file)
+  assert.equal(doc.getText(), saved)
+  const problems = () => vscode.languages.getDiagnostics(doc.uri).filter(d => d.source === 'Vox')
+  const lenses = async () => (await execute('vscode.executeCodeLensProvider', doc.uri, 20))
+    .filter(l => l.command?.command === 'vox.verifyFunction')
+  const limit = async () => (await lenses()).find(l => l.command.arguments[2] === 'limit')
+  const action = await limit()
+  assert(action, 'missing Verify action above limit')
+  assert.equal(doc.getText(action.range), 'limit')
+  assert.equal(action.range.start.line, 10)
+  assert.match(action.command.title, /Verify limit/)
+  console.log('Verified parser positions and commands')
+  const point = doc.positionAt(saved.indexOf('level >'))
+  editor.selection = new vscode.Selection(point, point)
+  const good = await execute('vox.verifyFunction')
+  assert.equal(good?.verified, true, JSON.stringify(good))
+  assert.equal(good.name, 'limit')
+  assert.equal(good.statement, 'Ensures correct')
+  assert.deepEqual(good.included, ['nonnegative', 'correct', 'limit'])
+  assert.deepEqual(good.outside.map(item => item.name || item.kind), ['display', 'initializer'])
+  assert.match((await limit()).command.title, /Ensures correct/)
+  assert.equal(problems().length, 0)
+  console.log('Checked a function selected by the cursor and reported scope')
+  await execute('vox.openProof')
+  const proof = vscode.window.activeTextEditor.document
+  assert.equal(path.basename(proof.fileName), 'Code.antt')
+  assert.match(proof.getText(), /contract_limit/)
+  await vscode.window.showTextDocument(doc, editor.viewColumn)
+  const replace = async (from, to) => {
+    const offset = doc.getText().indexOf(from)
+    assert(offset > 0)
+    const range = new vscode.Range(doc.positionAt(offset), doc.positionAt(offset + from.length))
+    assert(await editor.edit(edit => edit.replace(range, to)))
+  }
+  await replace('then 100 else level', 'then 99 else level')
+  assert(doc.isDirty)
+  assert.match((await limit()).command.title, /Verify limit/)
+  assert.equal(await execute(action.command.command, ...action.command.arguments), undefined)
+  const link = (await limit()).command
+  const bad = await execute(link.command, ...link.arguments)
+  assert.equal(bad?.verified, false, JSON.stringify(bad))
+  assert.equal(bad.code, 'V110')
+  assert.match(bad.message, /101/)
+  const diag = await until(() => problems()[0], 'missing counterexample diagnostic')
+  assert.equal(diag.code, 'V110')
+  assert.match(diag.message, /101/)
+  console.log('Reported a counterexample from the unsaved edit on line', diag.range.start.line + 1)
+  assert.equal(await fs.readFile(file, 'utf8'), saved)
+  await replace('then 99 else level', 'then 100 else level')
+  await until(() => !problems().length, 'diagnostic survived repair')
+  const repaired = (await limit()).command
+  const check = await execute(repaired.command, ...repaired.arguments)
+  assert.equal(check?.verified, true, JSON.stringify(check))
+  assert.equal(check.reused, true)
+  assert.equal(doc.getText(), saved)
+  assert.equal(await fs.readFile(file, 'utf8'), saved)
+  await doc.save()
+  console.log('Verified the repair without changing the saved program')
+  await fs.writeFile(path.join(vscode.workspace.workspaceFolders[0].uri.fsPath, 'success'), 'OK')
+}
+
+module.exports = {run}

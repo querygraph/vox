@@ -1,9 +1,15 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V50 · Write a predicate once
+## Resume · 2026-12-21 · VS Code
 
-All 255 checks through V50 passed. Render the Guide from
-the pushed revision. Check V51 · Replace a loop without changing answers next. Finish the editor host checks and merge the VS Code work first.
+The 255 V50 goals passed, including all thirteen clients
+on both hosts. render50b passed 558 examples in all three
+web and ebook forms. The Intel and ARM editors passed the
+Vox host test. c3b8886 is installed on the ARM Mac. No
+release since 0.6.0. Include the editor in 0.7.0.
+Next test parallel rejection controls, collect editor
+timings and build a reproducible VSIX. Retain V51 as
+the next language milestone.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -218,6 +224,68 @@ including the omitted logger and link. guide-makers64a
 passed 2,196 links. Draft p65 holds an expectations
 reader. Next prioritize editor function selection.
 Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · Bring the VS Code checks into Vox
+
+Merge the selected-function interface and editor after
+the V50 paired report. ui-suite2 checked and replayed
+ce042670 and ui-focus5 used that exact inspector. Both
+hosts ran the packaged editor. The V50 Guide needed the
+matching simdjson and simdutf libraries added to the
+private First Pair pin. The system installation is unchanged.
+
+## Checkpoint · 2026-12-21 · Run the VSIX on ARM and Intel
+
+The two desktop hosts verified the selected limit, opened
+Code.antt, rejected 101 on line 12 after an unsaved edit,
+and reused the proof after a repair. The saved file
+stayed unchanged. Check extension5 and ui-build4.
+ui-suite2 checked and replayed ce042670 (0eda4ced inputs).
+An extra unit test picked up an obsolete development
+inspector. ui-focus5 ran all 16 selection tests and five
+editor tests on the matching build. focused4 passed the
+same selection tests on ARM. A temporary query can exclude
+a declaration containing modular arithmetic. A permanent
+selection still checks every proof annotation.
+
+## Checkpoint · 2026-12-21 · Keep Dune with the compiler chosen for a check
+
+extension3 exposed an unavailable optional Python XML
+library. Use the platform plist reader for the test host.
+extension4 identified the inherited OCaml 5.5.1 switch
+prefix. Align only the Vox process on a prefix mismatch
+and preserve external packages. The previous shell proof
+used an environment without the inherited prefix.
+
+## Checkpoint · 2026-12-21 · Surface tool failures in the editor
+
+extension1 and extension2 loaded the ARM extension.
+The latter reached the parser but did not expose the
+checker's error. bare-ui1 passed both kernels from the
+very same archive. Preserve the driver code and error
+text and read the installed VS Code binary name from the
+app metadata to get test output on both versions.
+
+## Checkpoint · 2026-12-21 · Verify the visible function in VS Code
+
+ui-build3 passed five tests and inspected the archive.
+ui-host3 and ui-host4 checked limit and opened the proof,
+then exposed a focus change in the neighbouring pane.
+Resolve CodeLens actions by URI and version. ui-suite1
+passed the 163 application and three scheduler claims, then
+correctly refused V301 after the doctor and tool discovery
+changed during the run. Repeat with frozen driver files.
+
+## Checkpoint · 2026-12-21 · Temporary function checks
+
+Move the selection reader ahead of the examples for
+the editor. Compare the typed interface and body.
+Keep the source complete. Include a temporary name in
+each proof and the build key. ui-pilot1 selected the
+outer checkout. ui-pilot2 exercised replay, a failing
+limit, a library, a client and a private array.
+ui-outline1 passed the three parser and transport
+tests. Only the explicit user setting can enable SSH.
 
 ## Checkpoint · 2026-12-21 · V50 · How many readings arrive
 
