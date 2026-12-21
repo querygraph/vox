@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V49 · Filling a private array
 
-The first four V49 checks passed. Inputs 73911133 on
-Mac and standalone. Evidence 5911e083 (main49a),
-48c991d1 (sa49a), 7c5ce555 (linux49a). Next check the
-installed examples and measure the private output and direct map.
+All 250 checks through V49 passed. Render the Guide from
+the pushed revision. Check V50 · Write a predicate once next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -190,9 +188,36 @@ per capacity. reader-trial62a and objects62a passed.
 guide-makers62a checked 2,152 links. p63 starts there.
 compile63a, partial63a and partial63b passed in a
 single executable with a named root and unchecked
-initializer. unit-focus63a passed 15. Rename the
-future p61 develop task. V49 already owns this name.
+initializer. unit-focus63a passed 15. Reserved the
+develop benchmark for V49. p61 now uses oneframe.
+Added pair checks. pairs61b and objects61c passed.
+guide-makers61c and guide-makers62b rebuilt with the
+new name. compile63b and objects63a passed.
+unit-focus63b passed 117 checks. radio-pack63a looked
+for the diagnostic envelope on a flat proof failure.
+radio-pack63b passed, including 10,003 native calls,
+an absolute initializer marker with a positive control,
+a changed root with the same dependencies and four
+rejections. reader-trial63a checked the new walkthrough.
+guide-makers63a checked 2,171 links. p64 starts there.
+compile64a passed. cinema64a needed an int annotation
+on a local equality. cinema64b checked six claims in
+the selected library and client and rejected a call to
+an unchecked export. See p64. Exercise further after timing.
 Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · V49 · Two ways to publish an image
+
+clients49c and linux49b passed for
+exposure, turnstile, ledger, window, limiter, defaults, optional, arithmetic, contracts, rows, parallel, signal. Mac and Linux timed
+724c88d6 separately in timeMac49a and timeLinux49a.
+Both versions check the same position predicate.
+The loop won eleven direct pairs on the Mac. At eight
+domains the map took all twelve pairs on each host
+and allocated 2,117,712 bytes against 4,208,720 for
+the loop. Mac speedups 4.55× and 3.39×. The guest
+medians were lowest at four domains for both.
+Six table checks passed. See EXPOSURE.md.
 
 ## Checkpoint · 2026-12-21 · V49 · Filling a private array
 

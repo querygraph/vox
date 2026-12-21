@@ -9544,6 +9544,24 @@ code.
 
 [Open the camera example](examples/exposure/).
 
+### Is the copy worth it?
+
+If each result depends on one input, start with the
+map. It expresses the rule once and returns the
+immutable result directly. A private output can be
+useful when you already have a loop. You can verify
+it before deciding whether to change it.
+
+[Compare 256 rows](benchmarks/programs/EXPOSURE.md).
+The loop won eleven of twelve direct comparisons on
+the Mac. When eight domains processed different rows,
+the map won every pair on the Mac and in the Linux
+guest. It allocated about 2 MiB per image. The loop
+and its final copy allocated about 4 MiB.
+
+The two results satisfy the same rule for every pixel.
+The difference is what each version does to get there.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

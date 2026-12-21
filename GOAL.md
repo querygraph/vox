@@ -38,11 +38,15 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V49, Filling a private array](VERIFIED_OXCAML.md#v49--filling-a-private-array) · in progress.**
-[Fill a private output array](GUIDE.md#can-i-fill-a-private-array-safely).
-Check the coverage of the loop and the answer at every
-slot. Compare the native cost of copying the completed
-image with a direct immutable traversal.
+**[V50, Write a predicate once](VERIFIED_OXCAML.md#v50--write-a-predicate-once) · in progress.**
+[Write a predicate once](VERIFIED_OXCAML.md#v50--write-a-predicate-once).
+Use the same contract with different element types.
+Resolve each occurrence from the actual typed program.
+
+**[V49, Filling a private array](VERIFIED_OXCAML.md#v49--filling-a-private-array) · complete on main.**
+All 250 checks through V49 passed. [Fill a private array](GUIDE.md#can-i-fill-a-private-array-safely).
+Check each write through publication and [measure the
+cost of the copy](benchmarks/programs/EXPOSURE.md).
 
 **[V48, A private counter](VERIFIED_OXCAML.md#v48--a-private-counter) · complete on main.**
 All 245 checks through V48 passed. [Check each turnstile event](GUIDE.md#can-a-turnstile-count-one-person-twice).

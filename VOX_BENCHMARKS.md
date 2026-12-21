@@ -169,6 +169,17 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V49 · Filling a private array
+
+[Adjust 262,144 pixels](benchmarks/programs/EXPOSURE.md).
+At eight domains the direct map won all twelve pairs on
+each host against a private fill followed by a copy.
+Allocation fell from 4.014 to 2.020 MiB. At their best
+capacities the map reached 4.55× on the Mac and 2.12×
+in the guest. The private loop won eleven direct Mac
+pairs. Repeat builds took 1.014 and 1.096 s at the
+median with four workers.
+
 ## V48 · A private counter
 
 [Count a million turnstile events](benchmarks/programs/TURNSTILE.md).

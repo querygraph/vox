@@ -76,6 +76,7 @@ remove a real assumption from the previous one.
 | [V47 · A running total](#v47--a-running-total) | Can I check an accumulator without writing an induction? |
 | [V48 · A private counter](#v48--a-private-counter) | Can I check a for loop that updates a local variable? |
 | [V49 · Filling a private array](#v49--filling-a-private-array) | Can I prove every slot in my output gets the right value? |
+| [V50 · Write a predicate once](#v50--write-a-predicate-once) | Can I share a contract across different kinds of data? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -3149,7 +3150,40 @@ scratch storage private for the whole call.
 - [x] **Break the loop.** Change the destination, skip a
   write, read too far or calculate the wrong value. Show
   which requirement failed. Run a concrete mistake.
-- [ ] **Check and measure.** Exercise empty and large inputs
+- [x] **Check and measure.** Exercise empty and large inputs
   on both hosts, check both kernels, compare the native
   objects and measure a private buffer against a direct
   immutable traversal. Teach the example in the Guide.
+
+[The exposure example](examples/exposure/) fills a private
+array with a forward loop and copies it to an immutable
+result. It verifies the answer at every index against the
+same predicate as a standard map. Subtracting before
+comparing turns black to white on `min_int`. Reproduce
+the mistake with `make vox-exposure JOBS=4` or [measure the
+two versions](benchmarks/programs/EXPOSURE.md).
+
+## V50 · Write a predicate once
+
+**Can I share a contract across different kinds of data?**
+Let OxCaml infer an element type for a predicate that
+only reads a length. Apply it safely to integers and
+Booleans, without copying it or annotating an unused
+parameter. Keep the inferred types visible.
+
+- [ ] **Check every occurrence.** Match the type of a
+  predicate against the full argument list at its use.
+  A repeated type parameter must get one consistent
+  meaning. Keep the result Boolean.
+- [ ] **Show the instance.** Carry the chosen types into
+  the generated proof, the exact checked statement and
+  the model. Preserve the original compiler identities.
+- [ ] **Keep familiar names.** Let a user call an ordinary
+  function `some` or `none` alongside the standard option
+  constructors. Keep generated references unambiguous.
+- [ ] **Keep the promises.** Check the public interface,
+  private invariants and actual failing inputs. Reject
+  inconsistent arguments and proofs for another instance.
+- [ ] **Try both data sets.** Build and check the examples
+  on both hosts and kernels. Compare objects and native
+  costs, then explain what was inferred in the Guide.

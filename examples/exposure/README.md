@@ -24,3 +24,6 @@ refuse an alias, a skipped store and a wrong destination,
 and exercise a short hand proof on Boolean flags.
 [The reference calculation](tests/native.ml) compares
 526,336 pixels with subtraction in a wider integer.
+
+[Compare the copy and the map](../../benchmarks/programs/EXPOSURE.md).
+Process 256 rows at every legal black level.

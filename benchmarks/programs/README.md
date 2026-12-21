@@ -159,6 +159,10 @@ used by the benchmark.
 Prove the same transition rule on a private counter and a
 left fold. Compare both on one million events.
 
+[Can subtraction turn black to white?](EXPOSURE.md)
+Check each pixel with a private array and an immutable map.
+Measure the final copy on the same native workload.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.
