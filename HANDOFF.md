@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V36 · Ordered alternatives and aliases
 
-The first four V36 checks passed. Inputs 7c26498b on
-Mac and standalone. Evidence 62ce5146 (main36a),
-1c7ad136 (sa36a), e2f211c2 (linux36a). Next check the
-installed examples and measure fresh and already stamped parcels.
+All 185 checks through V36 passed. Render the Guide from
+the pushed revision. Check V37 · Match guards next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -83,6 +81,16 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-21 · V36 · Measure both stamping paths
+
+clients36c and linux36b passed for
+parcel, data, album, inbox. Mac and Linux timed
+79d3a8b3 separately in timeMac36a and timeLinux36a.
+Keeping every existing parcel saved exactly 6 MiB across
+262,144 items. Eight domains gave 5.10× for that batch on
+Mac but lost to direct in the busy guest. The native client
+checks the addresses. Vox checks the list operation.
 
 ## Checkpoint · 2026-12-21 · V36 · Stamp the first address
 

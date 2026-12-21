@@ -63,6 +63,7 @@ remove a real assumption from the previous one.
 | [V34 · A project of your own](#v34--a-project-of-your-own) | What has Vox proved across a whole project? |
 | [V35 · One reader per project](#v35--one-reader-per-project) | Can modules share preparation and keep their own evidence? |
 | [V36 · Ordered alternatives and aliases](#v36--ordered-alternatives-and-aliases) | Which address wins when two patterns match? |
+| [V37 · Match guards](#v37--match-guards) | Which calls does the program really make? |
 
 [Vox 0.5.0](https://github.com/querygraph/vox/releases/tag/v0.5.0)
 covers 145 checks through V28. Follow a guarantee through
@@ -2644,7 +2645,45 @@ compiler binds, including inside a nested match.
   permission to run the code. Reject a discarded address.
   Compare all small batches with an independent implementation
   and check the linked objects against direct compilation.
-- [ ] **Teach and measure.** Give a runnable example with
+- [x] **Teach and measure.** Give a runnable example with
   generated properties and stronger laws. Compare stamping
   fresh and previously marked parcels on both hosts. Report
   verification costs, wall time, allocation and peak memory.
+
+[The parcel](examples/parcel/) keeps the first address when two
+patterns match. Its laws preserve the address through stamping
+and distinguish the winner when both choices are present.
+Both installations ran 66,430 batches, both defaults and nine
+priority cases. Run `make vox-parcel JOBS=4` or
+[measure the allocations](benchmarks/programs/STAMPING.md).
+
+## V37 · Match guards
+
+**Which calls does the program really make?**
+Allow `when` in a pure pattern match and check the
+preconditions of the calls it can reach. Use this to
+prove that a scan can stop at the first eligible job.
+
+- [ ] **Read the condition.** Capture a guard from a typed
+  match, function or callback in the same scope as its
+  result. Reject effects, incomplete coverage, unsafe
+  recursion and guarded machine matches.
+- [ ] **Preserve the choice.** Evaluate a subject once in
+  the model. A false guard goes to the next arm. With
+  overlapping alternatives, take the bindings of the first
+  match and never try another alternative of that arm.
+  Keep the model small under nesting.
+- [ ] **Check the reached calls.** Check a guard's own
+  precondition before either outcome. Check the body only
+  on success. Test that removing a protective arm fails
+  even when the final value remains the same. Split the
+  finite fields used by guards within the case budget.
+- [ ] **Prove the first result.** Generate obligations for
+  presence and eligibility. Verify a separate specification
+  of the selected value and prove by induction that stopping
+  at the first match agrees with collecting every match.
+  Reject a last-match implementation with the same type.
+- [ ] **Teach and measure.** Compile the chapter, compare
+  the installed program with an independent native model,
+  and replay failures. On Mac and Linux report proof and
+  build costs, time, allocation and memory for both scans.

@@ -116,6 +116,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V36 · Ordered alternatives and aliases
+
+[Use an alias for a stamped parcel](benchmarks/programs/STAMPING.md).
+Reusing 262,144 parcels saved 6 MiB per batch. For existing
+stamps, eight Mac domains gave 5.10× the direct speed.
+Four domains gave 1.10× in the busy Linux guest. The proof
+checks the operation on a list. A native client checks the
+parallel result. [Method](benchmarks/programs/PROTOCOL.md).
+
 ## V35 · One reader per project
 
 [Prepare the reader once](benchmarks/programs/PREPARATION.md).

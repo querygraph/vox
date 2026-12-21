@@ -24,3 +24,7 @@ installed command. The test replays a missed stamp on a
 compiled input and compares the verified object with a direct
 build. The native client also checks physical sharing, which
 is outside the proof.
+
+[Measure the two batches](../../benchmarks/programs/STAMPING.md).
+The sender keeps the address whether the parcel is already
+stamped or has to be changed.

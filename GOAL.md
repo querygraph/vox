@@ -29,10 +29,16 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V36, Ordered alternatives and aliases](VERIFIED_OXCAML.md#v36--ordered-alternatives-and-aliases) · in progress.**
-[Use alternatives and an alias](GUIDE.md#which-address-wins).
-Check which address wins and what a stamp preserves.
-Compare the cost of returning a parcel and making a new one.
+**[V37, Match guards](VERIFIED_OXCAML.md#v37--match-guards) · in progress.**
+[Evaluate a guard in order](VERIFIED_OXCAML.md#v37--match-guards).
+Check a precondition in the guard of a match and establish
+which job the search selects.
+
+**[V36, Ordered alternatives and aliases](VERIFIED_OXCAML.md#v36--ordered-alternatives-and-aliases) · complete on main.**
+All 185 checks through V36 passed. [Read the first address](GUIDE.md#which-address-wins).
+Alternatives can bind the same variable from different
+positions. Aliases let the branch return its input.
+[Measure the two paths](benchmarks/programs/STAMPING.md).
 
 **[V35, One reader per project](VERIFIED_OXCAML.md#v35--one-reader-per-project) · complete on main.**
 All 180 checks through V35 passed. [Share compiler setup](GUIDE.md#what-gets-shared-across-modules).

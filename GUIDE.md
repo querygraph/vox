@@ -7236,6 +7236,19 @@ with a second implementation. Vox currently accepts a
 single group of choices within a pattern. Express
 independent choices with separate matches.
 
+### Does the alias save memory?
+
+For a parcel with a stamp, `as ready` gives us a name for
+the existing value. The function can return it directly.
+The list still needs new cells.
+
+[Try 1,024 lists of 256 parcels](benchmarks/programs/STAMPING.md).
+Reusing the stamped values saved 6 MiB per batch. On eight
+Mac domains this job ran 5.10× as fast as its direct loop.
+Eight domains were slower than one in a busy Linux guest.
+The proof tells us which address we get, and the measurements
+tell us what that answer costs.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

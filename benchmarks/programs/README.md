@@ -101,6 +101,10 @@ when checking saved evidence.
 Keep the checks on every file. Share a buffer across the
 files each worker reads before publishing a new proof.
 
+[Can a pattern save an allocation?](STAMPING.md)
+Return a stamped parcel using an alias or create a new
+stamped value. Check the address in both cases.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.
