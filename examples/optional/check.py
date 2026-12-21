@@ -122,9 +122,30 @@ def witnesses(project):
         if name == "worker" and actual["fault"]["position"] != 0:
             raise ValueError("expected the first position to be unsafe")
         print(name, actual["inputs"], actual["native"], flush=True)
+
+
+def boundaries(project):
+    # With no machine operation, this is a function over data. Ask
+    # for a law about the outer constructor before expecting a proof.
+    identity = "let keep (x : int option option) = x\n"
+    project.write("tags.ml", identity)
+    project.reject("tags", "no-claim", "V301")
+    project.write("tags.ml", identity + """let present (x : int option option) =
+  match x with None -> false | Some _ -> true
+let same x = present (keep x) = present x [@@vox.check]
+""")
+    project.prove("tags", "tags", ["Code.check_same"])
+
+    # A wildcard covers the missing constructor. The addition still
+    # needs its own bound, and the nested array is a machine input.
+    project.write("wild.ml", "let f x = match x with Some i -> i + 1 | _ -> 0\n")
+    project.replay("wild", "overflow")
+    project.write("wild.ml", "let f x = match x with Some i when i < max_int -> i + 1 | _ -> 0\n")
+    scalar(project, "wild", ["Code.safe_f"], SUPPORT)
     for name, code in [
-        ("nested", "let f (x : int option option) = x"),
-        ("wild", "let f x = match x with Some i -> i + 1 | _ -> 0"),
+        ("nested", "let f (xs : int option option iarray) i = "
+         "if 0 <= i && i < Iarray.length xs then Iarray.get xs i else None"),
+        ("misplaced", "let f x = match x with Some i when i < max_int -> i + 1 | _ -> 0 | Some i -> i"),
         ("partial", "let f = function Some x -> x + 1"),
         ("wrong", "let f i = Some (i + 1) [@@vox.check]"),
     ]:
@@ -165,6 +186,7 @@ def check(project):
         shutil.copyfile(HERE / file, project.root / Path(file).name)
     lookup(project)
     arrays(project)
+    boundaries(project)
     witnesses(project)
     link(project)
 

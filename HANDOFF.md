@@ -2,6 +2,10 @@
 
 ## Resume · 2026-12-21 · V38 · Guarded option workers
 
+Recheck clients38c and linux38b with the corrected
+optional client tests. Their original logs and directory
+records for 3b2777c6 are in first-installed38. The three
+other clients passed. probeOpt38fix passed.
 The first four V38 checks passed. Inputs 037a5ac1 on
 Mac and standalone. Evidence 9c8ec200 (main38a),
 064e48fe (sa38a), 346d959d (linux38a). Next check the
@@ -83,6 +87,17 @@ passed. Use the released package again before delivery.
 The draft exercise story6d and Guide bridge6b passed.
 After rendering, check the printed commands against source
 and replay them with downloads from the public release.
+
+## Checkpoint · 2026-12-21 · V38 · Distinguish the two option models
+
+The installed optional example had two stale expectations.
+Both hosts got V301 for an identity on nested data with no
+claim. V29 allows integer fields in data. A law about the
+outer constructor passed. An array read of a nested option
+remains unsupported. V38 permits a final wildcard. Check
+an overflow, a guarded increment and a misplaced wildcard
+separately. probeOpt38 and probeOpt38fix cover the old and
+new controls, including a native replay. Checker unchanged.
 
 ## Checkpoint · 2026-12-21 · V38 · Catch overflow in a guard
 

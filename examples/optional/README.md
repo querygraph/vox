@@ -48,6 +48,15 @@ reject damaged proof inputs and run concrete failure cases.
 See [the proof rules](../../ARCHITECTURE.md#optional-machine-values)
 and [the source of the option lemmas](../../vox/choice.in).
 
+The [boundary tests](check.py) ask for a law about the outer
+tag of an `int option option`. A pure function can pass that
+value through. Reading a nested option from a machine array
+is outside the supported element types. For an `int option`,
+a final wildcard is fine. Try `Some i -> i + 1`. Even with
+a wildcard for missing values, the increment can overflow.
+[Check the guard](../../GUIDE.md#can-the-test-itself-overflow)
+before adding one.
+
 [Compare building and checking the answers](../../benchmarks/programs/OPTIONS.md)
 with a fresh set of workers per batch. The client compares
 every optional result with a separate reference using 64-bit
