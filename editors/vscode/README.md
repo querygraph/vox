@@ -78,7 +78,7 @@ From the repository root with Node.js and npm on PATH, run
 
 ```sh
 python3 editors/vscode/build.py
-code --install-extension _build/vscode/vox-0.1.0.vsix
+code --install-extension _build/vscode/vox-0.1.1.vsix
 ```
 
 The build runs the JavaScript tests and uses the pinned VSCE

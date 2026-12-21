@@ -54,6 +54,25 @@ opening it. Normal checks use local tools. The optional SSH
 transport is a machine setting. It sends a proof archive to a
 trusted host and never reads commands from a project file.
 
+A selected proof runs in a [single editor session](vox/editor_session.py).
+One worker serializes requests. Each job gets a fresh typed snapshot.
+Only the built OxCaml reader can stay alive between jobs. Its key covers
+the reader inputs, compiler and libraries. Proof reuse still compares
+the complete input and tool identity. Cancelling a request retires the
+worker and its process group. A subsequent request starts a new worker.
+
+The [AnTT driver](vox/antt.sh) overlaps independent controls with
+positive elaboration within the requested job budget. Each group has
+a private cache, separate output and an exit status. It waits for
+all groups and reads diagnostics in the same order as the serial
+driver. Both kernel results and every expected rejection are required.
+
+The [VSIX packager](tools/vox_vsix.py) compares each extension file
+against a fixed list, including the exact command in the release
+archive. It fixes ZIP order, permissions and dates. A [release
+check](tools/vox_editor_check.py) replays the example through the
+packaged worker, including a counterexample, a repair and an edit.
+
 [Capture](vox/capture.py) snapshots the library, project and
 verifier sources in a private directory. Dune usually creates a bytecode
 annotation before a separate native invocation. In this isolated release

@@ -1,5 +1,5 @@
-"""One private reader for the misses of a single project invocation."""
-from contextlib import contextmanager
+"""A private reader for a project invocation or an editor connection."""
+from contextlib import ExitStack, contextmanager
 import json
 from pathlib import Path
 import subprocess
@@ -34,11 +34,45 @@ class ProjectReader(module_build.Inspector):
         return json.loads(data), objects.copy()
 
 
+class Session:
+    """One in-memory reader identity per interactive connection.
+
+    No caller can nominate an existing executable. The interpreter builds
+    the reader from the same snapshot it will audit and owns its lifetime.
+    """
+    def __init__(self):
+        self.stack = ExitStack()
+        self.version = self.reader = None
+
+    def close(self):
+        self.version = self.reader = None
+        self.stack.close()
+
+    def get(self, key, jobs):
+        version = key["driver"], key["toolchain"]
+        if self.version != version:
+            self.close()
+            self.reader = self.stack.enter_context(private(key["driver"], jobs))
+            self.version = version
+        try:
+            self.reader.validate(capture.inputs())
+        except (OSError, ValueError):
+            self.close()
+            raise
+        return self.reader
+
+
 @contextmanager
 def prepare(misses, driver, jobs):
     if misses < 2:
         yield None
         return
+    with private(driver, jobs) as reader:
+        yield reader
+
+
+@contextmanager
+def private(driver, jobs):
     inputs = capture.inputs()
     if capture.identity(capture.fingerprint(inputs)) != driver:
         raise ValueError("driver inputs changed before building project reader")

@@ -6,6 +6,8 @@ const fs = require('node:fs/promises')
 const {Outline} = require('./outline')
 const api = require('./protocol')
 const runner = require('./runner')
+const {Proofs} = require('./proofs')
+const {performance} = require('node:perf_hooks')
 const snapshots = require('./snapshots')
 const {Results, checkedRows, leaf, jump} = require('./view')
 
@@ -41,6 +43,7 @@ async function activate(context) {
       executable: config.get('executable', ''), toolsFile: config.get('toolsFile', '')}
   }
   let state, requestId = 0
+  const proofs = new Proofs()
   const results = new Results(context)
   const diagnostics = vscode.languages.createDiagnosticCollection('vox')
   const log = window.createOutputChannel('Vox')
@@ -130,6 +133,7 @@ async function activate(context) {
       window.showInformationMessage('The editor changed. Select a function again.')
       return
     }
+    let started = performance.now()
     const ticket = ++requestId
     const selection = editor.selection
     const sourceVersion = doc.version
@@ -143,7 +147,10 @@ async function activate(context) {
       let fn = requested ? parsed.items.find(item => item.name === requested) :
         !pick && api.atSelection(parsed.items, doc.offsetAt(selection.start), doc.offsetAt(selection.end))
       if (requested && !fn) throw Error('The selected function has changed. Verify again.')
-      if (!fn) fn = (await choose(doc, parsed.items))?.item
+      if (!fn) {
+        fn = (await choose(doc, parsed.items))?.item
+        started = performance.now()
+      }
       if (!fn || !current()) return
       attempt.name = fn.name
       const snapshot = await snapshots.capture(doc.fileName, parsed.data, buffer)
@@ -169,8 +176,8 @@ async function activate(context) {
           if (state === attempt) reset('Verification cancelled')
         })
         try {
-          return await snapshots.withSources(cwd, snapshot, args => runner.run(tool, settings,
-            ['check', ...args, '--only', fn.name, '-j', String(settings.jobs)], undefined, attempt.abort.signal))
+          return await snapshots.withSources(cwd, snapshot, args =>
+            proofs.check(tool, settings, args, fn.name, attempt.abort.signal))
         } finally { listener.dispose() }
       })
       if (state !== attempt || !current()) return
@@ -183,10 +190,12 @@ async function activate(context) {
       attempt.title = result.confirmed ? '$(verified-filled) Vox: ' + fn.name + ' · ' + result.statement :
         '$(info) Vox: No direct claim for ' + fn.name
       log.appendLine(attempt.title + '\n' + result.proof.directory)
-      results.set(checkedRows(result, snapshot), true)
+      const seconds = (performance.now() - started) / 1000
+      log.appendLine((report.reused ? 'Reused proof' : 'Fresh check') + ' · ' + seconds.toFixed(2) + ' s')
+      results.set(checkedRows(result, snapshot, seconds), true)
       update()
       return {verified: result.confirmed, name: fn.name, statement: result.statement,
-        included: result.scope.included, outside: result.scope.outside, reused: report.reused}
+        included: result.scope.included, outside: result.scope.outside, reused: report.reused, seconds}
     } catch (error) {
       if (!current()) return
       log.appendLine(error.stack || String(error))
@@ -197,7 +206,8 @@ async function activate(context) {
         attempt.running = false
         attempt.title = '$(error) Vox: ' + reason
         const rows = problems(error, attempt)
-        results.set([leaf(reason, 'warning', attempt.name), ...rows,
+        const seconds = (performance.now() - started) / 1000
+        results.set([leaf(reason, 'warning', attempt.name + ' · ' + seconds.toFixed(2) + ' s'), ...rows,
           leaf('Show details', 'output', '', {command: 'vox.showOutput', title: 'Show details'})], true)
         update()
       }
@@ -210,14 +220,14 @@ async function activate(context) {
     }
   }
 
-  subscribe(status, diagnostics, log, outline,
+  subscribe(status, diagnostics, log, outline, proofs,
     vscode.languages.registerCodeLensProvider({scheme: 'file', pattern: '**/*.ml'}, outline),
     window.onDidChangeActiveTextEditor(update),
     workspace.onDidChangeTextDocument(e => { if (e.contentChanges.length) invalidate(e.document.uri) }),
     workspace.onDidCloseTextDocument(doc => invalidate(doc.uri)),
     workspace.onDidSaveTextDocument(doc => invalidate(doc.uri)),
     workspace.onDidChangeConfiguration(event => {
-      if (event.affectsConfiguration('vox')) { outline.clear(); reset('Settings changed · verify again') }
+      if (event.affectsConfiguration('vox')) { proofs.dispose(); outline.clear(); reset('Settings changed · verify again') }
     }), {dispose: () => { state?.watch?.dispose(); state?.abort.abort() }})
   register('vox.verifyFunction', (...args) => verify(false, ...args))
   register('vox.selectFunction', () => verify(true))

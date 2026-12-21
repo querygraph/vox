@@ -58,6 +58,7 @@ def check(out, jobs, timeout=None, profile="vox"):
         ("Native capture", "vox/capture.py", "--model", "--mutations", *extra,
          "--library", "--keep-artifacts"),
         ("Evidence and negative controls", "vox/test_replay.py", "-v"),
+        ("AnTT control scheduling", "vox/test_antt_controls.py", "-v"),
         ("Editor diagnostics", "vox/test_editor.py", "-v"),
         ("Authored modules", "vox/test_programs.py", "-v"),
         ("Claims by function", "vox/test_file_check.py", "-v"),

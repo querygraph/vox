@@ -1,0 +1,56 @@
+"""One selected proof request per line from a single trusted editor process."""
+from contextlib import closing
+import json
+import os
+from pathlib import Path
+import signal
+import sys
+
+import diagnostics
+import file_check
+import project_reader
+
+
+def request(data, origin, readers):
+    if not isinstance(data, dict) or set(data) != {"file", "provider", "only", "jobs"}:
+        raise ValueError("expected a file, an optional provider, one function and a job count")
+
+    def local(value):
+        if not isinstance(value, str):
+            raise ValueError("expected an OxCaml file")
+        path = (origin / value).resolve()
+        if not path.is_relative_to(origin) or path.suffix != ".ml" or not path.is_file():
+            raise ValueError("expected an OxCaml file in the editor snapshot")
+        return path
+
+    file = local(data["file"])
+    provider = local(data["provider"]) if data["provider"] is not None else None
+    if provider and provider.parent != file.parent:
+        raise ValueError("expected the provider beside the client")
+    name, jobs = data["only"], data["jobs"]
+    if not isinstance(name, str) or not name or type(jobs) is not int or jobs < 1:
+        raise ValueError("expected one function and a positive number of jobs")
+    os.environ["VOX_JOBS"] = str(jobs)
+    return file_check.check(file, provider, origin / "_build/vox", 4096, jobs,
+                            only=name, readers=readers)
+
+
+def serve(origin, source, target):
+    with closing(project_reader.Session()) as readers:
+        for line in source:
+            try:
+                result = request(json.loads(line), origin.resolve(), readers)
+            except (diagnostics.Issue, ValueError, RuntimeError, KeyError, TypeError, OSError) as exc:
+                _, result = diagnostics.failure(exc, "check")
+            target.write(json.dumps(result, ensure_ascii=False) + "\n")
+            target.flush()
+
+
+def start(origin):
+    # Cancellation terminates the entire process group. Unwind the private
+    # reader and the temporary driver directory even on an interrupted build.
+    def stop(*_):
+        raise SystemExit(1)
+
+    signal.signal(signal.SIGTERM, stop)
+    serve(origin, sys.stdin, sys.stdout)

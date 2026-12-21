@@ -102,6 +102,34 @@ class Reader(unittest.TestCase):
         self.assertFalse(shared.tool.exists())
         module_build.reader.assert_called_once()
 
+    def test_editor_refreshes_on_a_toolchain_change(self):
+        session = project_reader.Session()
+        self.addCleanup(session.close)
+        key = dict(driver=self.driver, toolchain={"compiler": "first"})
+        first = session.get(key, 4)
+        self.assertIs(session.get(dict(key, sources={"x": "edit"}), 4), first)
+        changed = session.get(dict(key, toolchain={"compiler": "second"}), 4)
+        self.assertIsNot(changed, first)
+        self.assertFalse(first.tool.exists())
+        self.assertEqual(module_build.reader.call_count, 2)
+        session.close()
+        self.assertFalse(changed.tool.exists())
+
+    def test_editor_rejects_a_changed_reader_and_recovers(self):
+        session = project_reader.Session()
+        self.addCleanup(session.close)
+        key = dict(driver=self.driver, toolchain={})
+        first = session.get(key, 4)
+        stamp = first.tool.stat()
+        first.tool.write_bytes(b"broken")
+        os.utime(first.tool, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+        with self.assertRaisesRegex(ValueError, "changed project reader"):
+            session.get(key, 4)
+        self.assertFalse(first.tool.exists())
+        self.assertEqual(session.get(key, 4).tool.read_bytes(), b"reader")
+        with self.assertRaisesRegex(ValueError, "driver inputs"):
+            session.get(dict(key, driver="unknown"), 4)
+
     def test_change_during_compilation(self):
         file = self.root / "hello.ml"
         file.write_text("let hello a = a")

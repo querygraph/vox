@@ -2,14 +2,19 @@
 
 ## Resume · 2026-12-21 · VS Code
 
-The 255 V50 goals passed, including all thirteen clients
-on both hosts. render50b passed 558 examples in all three
-web and ebook forms. The Intel and ARM editors passed the
-Vox host test. c3b8886 is installed on the ARM Mac. No
-release since 0.6.0. Include the editor in 0.7.0.
-Next test parallel rejection controls, collect editor
-timings and build a reproducible VSIX. Retain V51 as
-the next language milestone.
+1b6dadb integrates VS Code after V50. No new release.
+mainEditor1, saEditor1, linuxEditor1, vsix-011a and
+candidate011 all passed. New baseline VSIX 8ee14edc
+on Intel, Apple Silicon and Linux. Capitola still runs
+0.1.0 in the main profile. Keep its settings intact.
+
+Next prepare the portable Docker and VSIX bundle, then V51.
+dockerBaseVox and getFullVoxRuntimes finished. Debian
+13-slim linux/amd64 manifest 110eb732. In portable-vox
+the three Python 3.13.15 runtimes and full notices have
+been verified against release 20260929. Use the existing
+prover-61008ed2 with the library from 3237c149. No jobs
+running. Avoid modifying the separate Rattle build.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -224,6 +229,21 @@ including the omitted logger and link. guide-makers64a
 passed 2,196 links. Draft p65 holds an expectations
 reader. Next prioritize editor function selection.
 Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · Reuse the editor reader and overlap controls
+
+mainEditor1 and linuxEditor1 passed 163 AnTT and three
+Lean checks. saEditor1 passed 101 AnTT checks in the
+installed library. Neither AnTT result had any axioms.
+The same VSIX 8ee14edc ran in the two desktop profiles.
+On Apple Silicon, candidate011 took 8.80 s cold, 0.46 s
+unchanged and 0.74 s to reject the unsaved error.
+The headless edited proof took 6.01 s. Native medians
+for the control group improved 7%, 10% and 19% with
+two, four and eight jobs. See nativeControls2, overlap5
+on the editor host, workerUnit2 and controltest2.
+A failed control still fails the entire check. Both
+platforms keep the two kernel results and empty axiom list.
 
 ## Checkpoint · 2026-12-21 · Bring the VS Code checks into Vox
 

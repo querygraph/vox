@@ -23,7 +23,7 @@ function jump(file, span) {
   return {title: 'Go to source', command: 'vox.goToSource', arguments: [file, span]}
 }
 
-function checkedRows(result, snapshot) {
+function checkedRows(result, snapshot, seconds) {
   const {target, scope, proof, name, report, confirmed, statement} = result
   const rows = []
   const selected = target.functions.find(fn => fn.name === name)
@@ -31,7 +31,7 @@ function checkedRows(result, snapshot) {
   rows.push(leaf(title, confirmed ? 'verified-filled' : 'info',
     statement, jump(target.file, selected.span)))
   const mode = snapshot.dirty ? 'Unsaved snapshot' : 'Saved source'
-  rows.push(leaf(mode, 'file-code', report.reused ? 'Reused proof' : 'Fresh check'))
+  rows.push(leaf(mode, 'file-code', (report.reused ? 'Reused proof' : 'Fresh check') + ' · ' + seconds.toFixed(2) + ' s'))
   const included = [], outside = []
   for (const unit of report.files) {
     const rules = unit.role === 'client' ? proof.contracts : proof.dependency?.contracts

@@ -95,13 +95,16 @@ def obtain(project, root, key, jobs, *, shared=None):
     return audit(project, dest, key), fresh
 
 
-def checked(file, provider, root, budget, jobs, *, only=None):
+def checked(file, provider, root, budget, jobs, *, only=None, readers=None):
     if jobs < 1:
         raise ValueError("expected positive jobs")
     project = module_project.Project(file, provider, only=only)
     key = inputs(project, budget, jobs)
     root.mkdir(parents=True, exist_ok=True)
-    result, fresh = obtain(project, root.resolve(), key, jobs)
+    root = root.resolve()
+    missing = not (root / capture.identity(key)).exists()
+    shared = readers.get(key, jobs) if readers is not None and missing else None
+    result, fresh = obtain(project, root, key, jobs, shared=shared)
     return result, fresh, capture.identity(key)
 
 

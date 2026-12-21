@@ -132,13 +132,26 @@ Keep the original file and every compiled binding.
   mistake, a repair and the generated proof in the
   Guide. Include an Apple Silicon setup that reuses
   existing AnTT executables.
-- [ ] Measure first, edited and unchanged checks on
+- [x] Measure first, edited and unchanged checks on
   the editor host. Compare independent control checks
   in sequence and in parallel. Preserve the failure
   diagnostics and both kernel results.
 - [ ] Test the exact candidate VSIX in an isolated VS
   Code profile. Check new and reused results, source
   positions, cancellation and stale results.
+
+### Use the editor with OxCaml and Docker
+
+- [ ] Pin the two Linux x86-64 AnTT executables, their
+  library and notices. Package them for Docker without
+  rebuilding Rattle. Test actual kernel replay.
+- [ ] Include a private driver runtime in the VSIX.
+  Discover the OxCaml tools and prepare a local checker
+  on demand. Keep explicit local and SSH setups working.
+- [ ] Test a first install on Intel Mac, Apple Silicon
+  and Linux x86-64 without a Rattle checkout or a host
+  Python installation. Check pin failures, offline reuse,
+  restart and a real rejected program.
 
 ## What using it should feel like
 

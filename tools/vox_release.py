@@ -17,6 +17,8 @@ from contracts import CONTRACTS, negative_programs
 import doctor
 from evidence import client_probes, read, worker_budget
 import replay
+import vox_editor_check
+import vox_vsix
 
 
 def write_archive(destination, prefix, files, *, executable=None):
@@ -128,15 +130,29 @@ def package(destination, snapshot):
     return write_archive(destination, prefix, contents, executable="vox"), prefix
 
 
+def editor_package(stage):
+    """Bind the downloadable extension to the same command as the Aurox archive."""
+    filename = vox_vsix.filename()
+    target = stage / filename
+    target.write_bytes((vox_vsix.OUTPUT / filename).read_bytes())
+    driver = OUT / "distribution/aurox/vox"
+    times = vox_editor_check.test_package(target, driver)
+    # Wall-clock times vary by release host. Keep them outside the portable facts.
+    publish(stage / "editor-times.json", times)
+    print("VS Code selected proof times (s)", times, flush=True)
+    return dict(archive=filename, sha256=digest(target.read_bytes()),
+                driver=digest(driver.read_bytes()))
+
+
 def check_downloads(reference, local):
     """Compare portable facts and archive bytes. Never unpack downloaded code."""
     published = read(reference / "receipt.json")
     # The full and standalone run records include host-specific evidence.
     for key in ("version", "source", "calls", "claims", "counterexamples",
-                "archive", "sha256", "proofs"):
+                "archive", "sha256", "proofs", "editor"):
         if published.get(key) != local[key]:
             raise ValueError(f"release receipt disagrees on {key}")
-    for details in (local, local["proofs"]):
+    for details in (local, local["proofs"], local["editor"]):
         # File names and expected hashes come from our fresh build.
         path = reference / details["archive"]
         if digest(path.read_bytes()) != details["sha256"]:
@@ -158,6 +174,7 @@ def release(jobs, against=None):
     stage = Path(tempfile.mkdtemp(dir=base, prefix="attempt-"))
     print("Release work directory", stage, flush=True)
     archive, prefix = package(stage, source)
+    editor = editor_package(stage)
     single, reference, first = check_project(".", driver, 1, "vox")
     multiple, current, full = check_project(".", driver, jobs, "vox")
     if first != full:
@@ -181,7 +198,11 @@ def release(jobs, against=None):
     if source != inputs() or identity(fingerprint(source)) != reference["inputs"]:
         raise ValueError("changed sources during release")
     proofs = write_archive(stage, f"vox-{VERSION}-proofs", full | subset)
-    receipt = dict(version=VERSION, source=reference["inputs"], archive=archive.name,
+    with ZipFile(stage / editor["archive"]) as vsix:
+        vox_vsix.check(vsix, OUT / "distribution/aurox/vox")
+    if digest((stage / editor["archive"]).read_bytes()) != editor["sha256"]:
+        raise ValueError("changed VSIX during release")
+    receipt = dict(version=VERSION, source=reference["inputs"], archive=archive.name, editor=editor,
                    proofs=dict(archive=proofs.name, sha256=digest(proofs.read_bytes())),
                    sha256=digest(archive.read_bytes()), full=[single, multiple], standalone=client,
                    claims={name: len(proof["claims"]) for report in (reference, standalone)

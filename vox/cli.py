@@ -420,6 +420,7 @@ def main(here=None):
     scan.add_argument("--run", action="store_true", help="replay an arithmetic witness or try small data inputs in native code")
     scan.add_argument("--max-elements", default=1_048_576, type=int,
                       help="maximum total input, scratch and result array lengths for --module --run (1048576)")
+    sub.add_parser("editor", help="Check selected functions on a private editor connection.")
     sub.add_parser("lsp", help="Serve editor diagnostics on stdio.")
     args = parser.parse_args()
     profile = "aurox" if "VOX_AUROX" in os.environ else "vox"
@@ -460,10 +461,13 @@ def main(here=None):
             args.project = origin / args.project
             if getattr(args, "out", None) is not None:
                 args.out = origin / args.out
-        if args.command in ("check", "prove", "build", "model", "doctor", "diagnose", "lsp", "functions"):
+        if args.command in ("check", "prove", "build", "model", "doctor", "diagnose", "lsp", "functions", "editor"):
             doctor.environment()
         if sources or args.command in ("prove", "build"):
             os.environ["VOX_JOBS"] = str(args.jobs)
+        if args.command == "editor":
+            import editor_session
+            sys.exit(editor_session.start(origin))
         if args.command == "lsp":
             import lsp
             sys.exit(lsp.serve(origin=origin))
@@ -471,9 +475,8 @@ def main(here=None):
     except KeyboardInterrupt:
         sys.exit("Vox interrupted. Check inconclusive.")
     except diagnostics.Issue as exc:
-        status = 2 if exc.category == "tool" else 1
+        status, data = diagnostics.failure(exc, args.command)
         issues = [exc, *exc.related]
-        data = dict(diagnostics=[diagnostics.wire(issue.record()) for issue in issues], proof=False)
         if not getattr(args, "json", False):
             for issue in issues:
                 print(issue, file=sys.stderr)
@@ -482,18 +485,9 @@ def main(here=None):
                 if tip := next_step(exc, args.project, args.using, args.origin):
                     print(tip, file=sys.stderr)
     except (ValueError, RuntimeError, KeyError, TypeError, OSError) as exc:
-        if isinstance(exc, TimeoutError):
-            code, category = "V401", "timeout"
-        elif isinstance(exc, ValueError):
-            code, category = "V301", "contract"
-        else:
-            code, category = "V501", "tool"
-        status = 1 if category == "contract" else 2
-        data = dict(error=str(exc), command=args.command, code=code, category=category)
-        if args.command == "check":
-            data["proof"] = False
+        status, data = diagnostics.failure(exc, args.command)
         if not getattr(args, "json", False):
-            print(code, "Vox", args.command, "failed.", exc, file=sys.stderr)
+            print(data["code"], "Vox", args.command, "failed.", exc, file=sys.stderr)
     if getattr(args, "json", False):
         print(json.dumps(data, ensure_ascii=False, sort_keys=True))
     sys.exit(status)

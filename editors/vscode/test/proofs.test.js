@@ -1,0 +1,51 @@
+'use strict'
+
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const os = require('node:os')
+const {Proofs} = require('../proofs')
+
+const script = `
+require('node:readline').createInterface({input: process.stdin}).on('line', line => {
+  const request = JSON.parse(line)
+  if (request.only === 'hang') return
+  if (request.only === 'invalid') return console.log('invalid JSON')
+  if (request.only === 'exit') return process.exit(1)
+  if (request.only === 'bad') return console.log(JSON.stringify({proof:false, error:"rejected"}))
+  console.log(JSON.stringify({proof:true, request, pid:process.pid}))
+})`
+
+test('reuse a reader for multiple snapshots and retire it on a transport change', async t => {
+  const service = new Proofs()
+  t.after(() => service.dispose())
+  const tool = {command: process.execPath, args: ['-e', script, '--'], env: {...process.env}}
+  const check = name => service.check(tool, {cwd: os.tmpdir(), jobs: 3},
+    ['a file.ml', '--using', 'other.ml'], name, new AbortController().signal)
+  const first = await check('limit')
+  assert.deepEqual(first.request, {file: 'a file.ml', provider: 'other.ml', only: 'limit', jobs: 3})
+  await assert.rejects(check('bad'), /rejected/)
+  assert.equal((await check('other')).pid, first.pid)
+  tool.env.ANTT_CONTAINER = 'new'
+  const next = await check('other')
+  assert.notEqual(first.pid, next.pid)
+  await assert.rejects(check('invalid'), /Invalid response/)
+  await assert.rejects(check('exit'), /stopped/)
+  assert((await check('limit')).proof)
+})
+
+test('a cancelled request cannot answer a subsequent request', async t => {
+  const service = new Proofs()
+  t.after(() => service.dispose())
+  const tool = {command: process.execPath, args: ['-e', script, '--'], env: process.env}
+  const check = (name, abort = new AbortController()) => service.check(tool,
+    {cwd: os.tmpdir(), jobs: 1}, ['volume.ml'], name, abort.signal)
+  const first = await check('first')
+  const abort = new AbortController()
+  const pending = check('hang', abort)
+  abort.abort()
+  await assert.rejects(pending, {name: 'AbortError'})
+  const second = await check('second')
+  assert.notEqual(first.pid, second.pid)
+  assert.equal(second.request.only, 'second')
+  assert.equal(second.request.provider, null)
+})

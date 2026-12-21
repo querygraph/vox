@@ -2,7 +2,7 @@
   "name": "vox",
   "publisher": "querygraph",
   "displayName": "Vox for OxCaml",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Choose an OxCaml function, verify it with AnTT and follow the proof back to the source.",
   "license": "Apache-2.0",
   "repository": {
@@ -155,7 +155,13 @@
     "test": "node --test test/*.test.js"
   },
   "files": [
-    "*.js",
+    "extension.js",
+    "outline.js",
+    "proofs.js",
+    "protocol.js",
+    "runner.js",
+    "snapshots.js",
+    "view.js",
     "bin/vox",
     "example/volume.ml",
     "LICENSE.txt",

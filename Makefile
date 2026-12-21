@@ -524,8 +524,15 @@ vox-guide vox-typesec $(VOX_EXAMPLES): vox-package
 	  $(if $(filter $(VOX_EXAMPLES),$@),--$(patsubst vox-%,%,$@) $(JOBS)) $(if $(filter vox-typesec,$@),--typesec "$(TYPESEC)")
 	$(if $(filter-out $(VOX_EXAMPLES),$@),python3 -B docs/book/prepare.py)
 
+.PHONY: vox-vsix vox-vscode-test
+vox-vsix:
+	python3 -B editors/vscode/build.py
+
+vox-vscode-test: vox-vsix
+	python3 -B editors/vscode/test_host.py
+
 .PHONY: vox-release
-vox-release: vox-guide $(VOX_EXAMPLES)
+vox-release: vox-guide $(VOX_EXAMPLES) vox-vsix
 	PYTHONPATH=vox opam exec --switch=$(SWITCH) -- python3 -B tools/vox_release.py -j $(JOBS)
 
 .PHONY: vox-bench vox-bench-apps vox-bench-recall vox-bench-ranges vox-phases

@@ -95,6 +95,24 @@ def proof(root, output):
                  prover=prover, goal=goal)
 
 
+def failure(exc, command):
+    """The CLI and editor use the same error codes and counterexamples."""
+    if isinstance(exc, Issue):
+        issues = [exc, *exc.related]
+        data = dict(diagnostics=[wire(issue.record()) for issue in issues], proof=False)
+        return (2 if exc.category == "tool" else 1), data
+    if isinstance(exc, TimeoutError):
+        code, category = "V401", "timeout"
+    elif isinstance(exc, ValueError):
+        code, category = "V301", "contract"
+    else:
+        code, category = "V501", "tool"
+    data = dict(error=str(exc), command=command, code=code, category=category)
+    if command == "check":
+        data["proof"] = False
+    return (1 if category == "contract" else 2), data
+
+
 def wire(value):
     # LSP integer fields are 32-bit. Keep large witness values exact
     # even in editors whose JSON runtime uses double-precision numbers.

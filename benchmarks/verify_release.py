@@ -42,11 +42,11 @@ def verify(downloads, root=ROOT):
         raw = (downloads / "receipt.json").read_bytes()
         if raw != (root / "macos-replay.json").read_bytes():
             raise ValueError("the published receipt must match the macOS replay")
-        sums = "".join(f"{s['sha256']}  {s['archive']}\n" for s in (receipt, receipt["proofs"]))
+        sums = "".join(f"{s['sha256']}  {s['archive']}\n" for s in (receipt, receipt["proofs"], receipt["editor"]))
         sums += digest(raw) + "  receipt.json\n"
         if (downloads / "SHA256SUMS").read_bytes() != sums.encode():
             raise ValueError("unexpected checksum list")
-        print("Checked both archives, receipt and SHA256SUMS")
+        print("Checked the package, proofs, VSIX, receipt and SHA256SUMS")
 
 
 def main(root=ROOT):

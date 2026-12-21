@@ -59,34 +59,42 @@ function cancel(child) {
   }
 }
 
+function launch(tool, options, args) {
+  return spawn(tool.command, [...tool.args, ...args], {
+    cwd: options.cwd, env: tool.env, shell: false,
+    detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe']
+  })
+}
+
+function failure(data, errors) {
+  if (data?.proof === false && data.diagnostics?.length) {
+    return Object.assign(Error(data.diagnostics[0].message), {diagnostics: data.diagnostics})
+  }
+  const message = data?.error || data?.message || errors || 'Vox exited without a proof.'
+  return Object.assign(Error(data?.code ? data.code + ' · ' + message : message), {code: data?.code})
+}
+
 async function run(tool, options, args, input, signal) {
   signal.throwIfAborted()
   return new Promise((resolve, reject) => {
-    const child = spawn(tool.command, [...tool.args, ...args, '--json'], {
-      cwd: options.cwd, env: tool.env, shell: false,
-      detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe']
-    })
+    const child = launch(tool, options, [...args, '--json'])
     const stop = () => cancel(child)
     signal.addEventListener('abort', stop, {once: true})
     const out = [], err = []
-    let failure
+    let processError
     child.stdout.on('data', data => out.push(data))
     child.stderr.on('data', data => err.push(data))
-    child.on('error', error => { failure = error })
-    child.stdin.on('error', error => { if (error.code !== 'EPIPE') failure = error })
+    child.on('error', error => { processError = error })
+    child.stdin.on('error', error => { if (error.code !== 'EPIPE') processError = error })
     child.once('close', status => {
       signal.removeEventListener('abort', stop)
       if (signal.aborted) return reject(signal.reason)
-      if (failure) return reject(failure)
+      if (processError) return reject(processError)
       const errors = Buffer.concat(err).toString().trim()
       try {
         const data = JSON.parse(Buffer.concat(out).toString())
         if (status === 0) return resolve(data)
-        if (data.proof === false && data.diagnostics?.length) {
-          return reject(Object.assign(Error(data.diagnostics[0].message), {diagnostics: data.diagnostics}))
-        }
-        const message = data.error || data.message || errors || 'Vox exited without a proof.'
-        reject(Object.assign(Error(data.code ? data.code + ' · ' + message : message), {code: data.code}))
+        reject(failure(data, errors))
       } catch {
         reject(Error(errors.slice(-1600) || 'Expected JSON from a Vox build supporting function selection.'))
       }
@@ -95,4 +103,4 @@ async function run(tool, options, args, input, signal) {
   })
 }
 
-module.exports = {tools, run}
+module.exports = {tools, run, launch, cancel, failure}

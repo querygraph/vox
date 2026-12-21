@@ -14,7 +14,9 @@ dependencies, review the boundary and keep the rest of
 the application. The terminal equivalent is
 `vox check file.ml --only name`. The editor has passed
 a complete check, a counterexample and a repair on
-Apple Silicon with local AnTT. See the [release checks
+Apple Silicon with local AnTT. Next make the VSIX usable
+with just the OxCaml switch and Docker, including both
+checkers and their library. See the [release checks
 for the editor](VERIFIED_OXCAML.md#ship-the-editor-with-vox-070).
 
 **[The path for working programmers](VERIFIED_OXCAML.md#the-path-for-working-programmers).**

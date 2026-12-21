@@ -11,7 +11,7 @@
     "examples/typesec/policy.json": "8f7fd126be1de8673634c122e92a0f5f44a8f12c69a3fb63286dc8cca85c6466",
     "lean-toolchain": "32041a819f6cae66777e74d0192fe085aca70cf6933c88130ce8a5a15166341e",
     "proofs/Scheduler.lean": "eac7d7c212f3ce2a050b8f521cdc2ffeab3b8f100c4f6c205fedb2b64e8a211e",
-    "vox/antt.sh": "3da2c5146df286d0f8b4ddd125f2ffeedfe262043bcd386f9e44417715d555c4",
+    "vox/antt.sh": "5f80fd30cb4ea323d248e6b8cb8d8847529a0fea69a5cb08092a53845f6dcf78",
     "vox/batch.py": "7e5198a69763e241a2393281e8c676635972171b742b209de4907eb582394420",
     "vox/check.antt.in": "4f0ba2409ed1ad8a7c29292aa5c4f5e8fde2bb9ecac316dea25f0496ff2fcf31",
     "vox/check.lean.in": "590e9346021db9764e89aecf61aa260e80f2b21486fd438b454d8475379ff33f",
