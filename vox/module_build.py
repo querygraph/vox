@@ -51,19 +51,30 @@ def compiler_info(compiler):
     return config
 
 
+class Inspector:
+    """Reader and compiler settings for one native compilation."""
+
+    def __init__(self, tool, inputs=None, *, config=None, digest=capture.file_digest):
+        self.tool, self.inputs = tool, inputs
+        self.config, self.digest = config, digest
+
+    def parallel(self, root, jobs):
+        return parallel_runtime.build(root, self.inputs, self.tool, jobs)
+
+
 class Build:
     def __init__(self, root, *, inspector=None, jobs=None):
         self.jobs = jobs
         self.root = root
-        self.inputs = inspector.inputs if inspector else None
-        self.reader = inspector.tool if inspector else reader(root, jobs)
+        self.inspector = inspector or Inspector(reader(root, jobs))
+        self.reader = self.inspector.tool
         self.work = root / "client"
         self.work.mkdir()
         self.compiler = native()
         self.env = environment()
-        self.digest = inspector.digest if inspector else lambda f: capture.digest(f.read_bytes())
+        self.digest = self.inspector.digest
         before = self.digest(self.compiler)
-        config = inspector.config if inspector else compiler_info(self.compiler)
+        config = self.inspector.config or compiler_info(self.compiler)
         self.int_bits = int(config["int_size"])
         self.identity = dict(version=config["version"], sha256=before)
         self.stdlib = Path(config["standard_library"])
@@ -88,7 +99,7 @@ class Build:
             reserved = {s.casefold() for s in parallel_runtime.STEMS}
             if any(unit.casefold() in reserved for unit in [file.stem, *self.resolved]):
                 raise ValueError("choose unit names distinct from Aurox and its scheduler")
-            self.runtime, objects = parallel_runtime.build(self.root, self.inputs, self.reader, self.jobs)
+            self.runtime, objects = self.inspector.parallel(self.root, self.jobs)
             for name, binary in objects.items():
                 (self.work / name).write_bytes(binary)
             self.artifacts.update(objects)

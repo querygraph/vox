@@ -30,9 +30,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V35, One reader per project](VERIFIED_OXCAML.md#v35--one-reader-per-project) · in progress.**
-[Share the typed reader](VERIFIED_OXCAML.md#v35--one-reader-per-project).
-Identify which parts of a project build the compiler can
-prepare once. Keep each target's own evidence.
+[Prepare the reader once](GUIDE.md#what-gets-shared-across-modules).
+All the targets in a single check can use the same tool.
+Compare the two implementations on the workbook.
 
 **[V34, A project of your own](VERIFIED_OXCAML.md#v34--a-project-of-your-own) · complete on main.**
 All 175 checks through V34 passed. [See every function with a claim](GUIDE.md#which-functions-have-proofs).

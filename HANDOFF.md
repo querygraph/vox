@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V34 · A project of your own
+## Resume · 2026-12-20 · V35 · One reader per project
 
-All 175 checks through V34 passed. Render the Guide from
-the pushed revision. Check V35 · One reader per project next.
+The first four V35 checks passed. Inputs 5b783839 on
+Mac and standalone. Evidence 891aaf76 (main35a),
+6dcf4399 (sa35a), ee49e7d6 (linux35a). Next check the
+installed examples and measure the full project and changes to shared proofs.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -21,16 +23,14 @@ Next release is Vox 0.6.0 through V42. Update First Pair
 and iCloud, then the original-headboard textpack for the
 author. Keep the blog unpublished.
 
-Remaining labs are separate from main. Check p35 and later
+Remaining labs are separate from main. Check p36 and later
 with related installed clients on both platforms. Run every
 installed exercise on the actual releases. p38 now
 uses Dial. pilot38b and installed38c passed, with 32 checked
 claims and five failures reproduced natively. p28 through p38
 keep the worker's scheduling arguments out of a predicate's
-call. settingsFix28a and fault38b passed. All 44 targets in
-installed34a and installed35a compiled. A change to one shared
-proof rebuilt three, then reverting it reused all 44. The p38
-Guide draft passed preparation. No later code in v0.4.0.
+call. settingsFix28a and fault38b passed. p35 prototype is unchanged.
+Main adds single-worker audits for a fully reused project.
 
 p39 checks a result predicate per live worker. tests39a
 (227 tests), installed39a (28 claims, 130 batches per capacity)
@@ -86,6 +86,28 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-20 · V35 · Prepare the reader once per invocation
+
+Prepare the reader once when proofs are needed and the
+scheduler library on first use. Recheck the private tool
+contents, isolate the objects for each consumer and keep
+proofs and dependency audits separate. A fully warm project
+needs no reader. Keep a single audit worker when the entire
+project is already checked. Every proof record still gets
+its own audit.
+
+The earlier two-job trace34a on the isolated workbook saw
+44 reader builds (276.4 summed seconds), 17 scheduler builds
+(55.5) and 44 paired kernel runs (211.8) over 384.74 s wall.
+At most 331.9 worker-seconds of preparation could go away,
+even before charging for the copies we have to keep. The
+trace34ref replay of 5f812684 repeated all three counts.
+Evidence 3795890b matches timeMac34a.
+
+main35a and linux35a passed 163 application and three Lean
+scheduler claims, sa35a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 5b783839.
 
 ## Checkpoint · 2026-12-20 · V34 · Recheck a project after an edit
 

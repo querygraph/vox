@@ -57,7 +57,7 @@ class Readers:
             if identity[1] != initial:
                 raise ValueError("changed compiler during editor setup")
             self.config, self.inputs, self.identity = config, inputs, identity
-        return self
+        return module_build.Inspector(self.tool, self.inputs, config=self.config, digest=self.digest)
 
     def validate(self):
         if self.key() != self.identity:

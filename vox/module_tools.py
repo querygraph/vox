@@ -1,6 +1,5 @@
 """Identify the local tool inputs for reuse of a completed module proof."""
 from concurrent.futures import ThreadPoolExecutor
-import hashlib
 from pathlib import Path
 import platform
 import re
@@ -21,12 +20,7 @@ def command(*args):
 
 
 def file_digest(path):
-    # Reading in chunks keeps parallel reads of large archives bounded.
-    sha = hashlib.sha256()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1024 * 1024), b""):
-            sha.update(chunk)
-    return str(path), sha.hexdigest()
+    return str(path), capture.file_digest(path)
 
 
 def native():

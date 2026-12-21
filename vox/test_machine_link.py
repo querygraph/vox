@@ -2,7 +2,6 @@
 from copy import deepcopy
 from pathlib import Path
 import tempfile
-from types import SimpleNamespace
 import unittest
 
 import capture
@@ -34,10 +33,9 @@ val read : 'a iarray -> int -> 'a [@@vox.requires inside]
 class DataProviders(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        inspector = SimpleNamespace(
+        inspector = module_build.Inspector(
             tool=(capture.OUT / "native/vox/inspect.exe").resolve(), inputs=capture.inputs(),
-            config=module_build.compiler_info(module_build.native()),
-            digest=lambda path: capture.digest(path.read_bytes()))
+            config=module_build.compiler_info(module_build.native()))
         cls.project = module_project.Project(Path("dispatch.ml"), Path("pack.ml"))
         cls.files = {
             "source/pack.mli": b"""type 'a item = Item of 'a
@@ -133,10 +131,9 @@ let complete a =
 class Pairs(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.inspector = SimpleNamespace(
+        cls.inspector = module_build.Inspector(
             tool=(capture.OUT / "native/vox/inspect.exe").resolve(), inputs=None,
-            config=module_build.compiler_info(module_build.native()),
-            digest=lambda path: capture.digest(path.read_bytes()))
+            config=module_build.compiler_info(module_build.native()))
 
     def build(self, source=CLIENT, dependency=COUNTER, signature=COUNTER_API):
         self.project = module_project.Project(Path("counter_client.ml"), Path("counter.ml"))

@@ -1,0 +1,89 @@
+"""Exercise private project preparation without any installed compiler or prover."""
+from concurrent.futures import ThreadPoolExecutor
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import author
+import capture
+import module_build
+import module_project
+import parallel_runtime
+import project_reader
+import replay
+
+
+class Reader(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(prefix="vox-test-")
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.inputs = {Path("vox/reader.ml"): b"original"}
+        self.driver = capture.identity(capture.fingerprint(self.inputs))
+
+        def create(root, jobs):
+            self.assertEqual((root / "vox/reader.ml").read_bytes(), b"original")
+            self.assertEqual(jobs, 4)
+            tool = root / "inspect.bc"
+            tool.write_bytes(b"reader")
+            return tool
+
+        for target, name, kwargs in ((capture, "inputs", dict(return_value=self.inputs.copy())),
+                                     (module_build, "reader", dict(side_effect=create))):
+            active = patch.object(target, name, **kwargs)
+            self.addCleanup(active.stop)
+            active.start()
+
+    def test_scope(self):
+        for n in (0, 1):
+            with project_reader.prepare(n, self.driver, 4) as shared:
+                self.assertIsNone(shared)
+        module_build.reader.assert_not_called()
+        with self.assertRaisesRegex(ValueError, "driver inputs"):
+            with project_reader.prepare(3, "old", 4):
+                self.fail()
+        with project_reader.prepare(5, self.driver, 4) as shared:
+            shared.validate(self.inputs)
+            with self.assertRaisesRegex(ValueError, "driver inputs"):
+                shared.validate({})
+        self.assertFalse(shared.tool.exists())
+        module_build.reader.assert_called_once()
+
+    def test_change_during_compilation(self):
+        file = self.root / "hello.ml"
+        file.write_text("let hello a = a")
+        with project_reader.prepare(2, self.driver, 4) as shared:
+            def replace(*args, **kwargs):
+                # A stamp alone would miss this edit.
+                before = shared.tool.stat()
+                shared.tool.write_bytes(b"broken")
+                os.utime(shared.tool, ns=(before.st_atime_ns, before.st_mtime_ns))
+                return {}, {}
+
+            with patch.object(module_project.Project, "compile", side_effect=replace), \
+                    patch.object(replay, "kernel_run") as kernel:
+                with self.assertRaisesRegex(ValueError, "changed project reader"):
+                    author.prove(file, self.root / "proof", 2, shared=shared)
+                kernel.assert_not_called()
+        self.assertFalse(shared.tool.exists())
+
+    def test_runtime(self):
+        original = {"code": {"unit": "Example"}}, {"object": b"immutable"}
+        with project_reader.prepare(9, self.driver, 4) as shared, \
+                patch.object(parallel_runtime, "build", return_value=original) as runtime:
+            runtime.assert_not_called()
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                copies = list(pool.map(lambda _: shared.parallel(self.root, 1), range(9)))
+            runtime.assert_called_once_with(self.root, self.inputs, shared.tool, 1)
+            report, objects = copies.pop()
+            report["code"].clear()
+            objects.clear()
+            self.assertEqual(copies, [original] * 8)
+            self.assertEqual(shared.parallel(self.root, 1), original)
+            self.assertEqual(original[0]["code"]["unit"], "Example")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -78,6 +78,7 @@ def check(out, jobs, timeout=None, profile="vox"):
         ("Immutable records", "vox/test_records.py", "-v"),
         ("Signed arithmetic", "vox/test_arithmetic.py", "-v"),
         ("Project builds", "vox/test_projects.py", "-v"),
+        ("Private project reader", "vox/test_project_reader.py", "-v"),
         ("Parallel callers", "vox/test_parallel.py", "-v"),
         *(("Kernel replay " + b, "vox/replay.py", b, "-j", str(jobs)) for b in evidence.PROFILES[profile]),
     ]

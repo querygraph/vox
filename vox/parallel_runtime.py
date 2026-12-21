@@ -21,7 +21,7 @@ FLAGS = dict(capture.FLAGS, OCAMLPARAM="_,bin-annot=1,g=0")
 
 
 def build(root, inputs, reader, jobs):
-    if inputs is not None:  # An editor may already have a private reader.
+    if inputs is not None:  # The reader may live outside this private build.
         capture.write_snapshot(root, inputs)
     if (root / APP_PARALLEL.source).read_bytes() != (root / PARALLEL.source).read_bytes():
         raise ValueError("Aurox and the scheduler source disagree")

@@ -450,6 +450,36 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### One reader per invocation
+
+A project with several misses calls
+[project_reader.prepare](vox/project_reader.py) before it
+starts worker threads. It checks the driver fingerprint and
+builds one private bytecode reader from those bytes. Each
+compilation checks that reader's content and the actual driver
+inputs before and after reading the typed trees. The reader
+is discarded when the last worker exits, including on error.
+A warm project skips this step. A single missing module follows
+the same path as a single file. Editor requests retain their
+own short-lived cache and never supply a proof reader.
+
+The first caller that needs Aurox compiles its implementation
+and interface. A lock protects this single initialization.
+The shared result holds a serialized report and immutable
+object bytes. Every caller receives a separate report and
+writes the link objects to its own directory. Native compilation,
+interface checks, generation of verification conditions, both
+kernels, the toolchain check before publication and the final
+evidence audit remain per entry. Reading an installed tool or
+checking a digest still assumes a trusted local machine.
+
+The number of missing proofs bounds the number of threads
+needed for compilation. When every entry is present, a
+single worker rechecks all proof records in manifest order.
+Parallel reads of these small files cost more CPU in the
+workbook experiment. This choice leaves per-entry audits and
+the final checks before publication in place.
+
 ### Reporting a project
 
 [The report](vox/file_check.py) reads the captured definitions

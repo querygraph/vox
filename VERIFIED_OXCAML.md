@@ -2575,22 +2575,22 @@ Reduce the time and memory needed for project checks.
 Keep source, object, dependency and proof audits local to
 each target.
 
-- [ ] **Identify repeated work.** Trace the workbook from
+- [x] **Identify repeated work.** Trace the workbook from
   a cold store. Count reader and scheduler builds separately
   from calls to AnTT. Bound the saving before changing the
   code.
-- [ ] **Share the reader.** When several modules need fresh
+- [x] **Share the reader.** When several modules need fresh
   proofs, build a private reader once from this invocation's
   inputs. Validate its bytes before and after each use. Keep
   the compiler, typed tree and imports of each target in a
   separate build. On full reuse, audit each entry in
   order with one worker and start no reader.
-- [ ] **Share the scheduler.** Compile the checked library
+- [x] **Share the scheduler.** Compile the checked library
   when a caller first needs it. Preserve the captured bytes
   and give every caller its own copies. Continue to check the
   interface, imported identifiers, binary content and schedule
   proofs for each caller.
-- [ ] **Test isolation.** Change the tool without moving its
+- [x] **Test isolation.** Change the tool without moving its
   timestamp. Reject the change before proving. Mutate the
   consumer's report and show that the other consumers are
   unaffected. Retest the editor, failures and proof edits.

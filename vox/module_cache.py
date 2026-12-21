@@ -38,12 +38,13 @@ def consistent(proof, key, path):
         raise ValueError("module proof and build inputs disagree")
 
 
-def publish(project, key, dest, jobs):
+def publish(project, key, dest, jobs, shared):
     """A competing successful build may win the rename. Audit its full result too."""
     with tempfile.TemporaryDirectory(dir=dest.parent, prefix=".vox-") as temp:
         stage = Path(temp) / "entry"
         proof = stage / "proof"
-        author.prove(project.file, proof, jobs, budget=key["cases"], provider=project.provider)
+        author.prove(project.file, proof, jobs, budget=key["cases"],
+                     provider=project.provider, shared=shared)
         if inputs(project, key["cases"], jobs) != key:
             raise ValueError("build tools or inputs changed while proving")
         result = author.verify_module(project.file, proof, project.provider)
@@ -85,11 +86,11 @@ def audit(project, dest, key):
     return result
 
 
-def obtain(project, root, key, jobs):
+def obtain(project, root, key, jobs, *, shared=None):
     dest = root / capture.identity(key)
     fresh = False
     if not dest.exists() and not dest.is_symlink():
-        fresh = publish(project, key, dest, jobs)
+        fresh = publish(project, key, dest, jobs, shared)
     return audit(project, dest, key), fresh
 
 

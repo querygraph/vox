@@ -6990,6 +6990,27 @@ over two minutes on each machine. The edit took less than
 20 seconds at the median. The test also leaves a hole in
 the proof to make sure the shorter report still fails.
 
+### What gets shared across modules?
+
+A cold project has to build a reader for OxCaml's typed
+annotations. Give Vox eight jobs with `vox check . --summary -j 8`.
+It prepares that reader once and uses fresh compilation
+directories for the modules. The first module that needs
+the parallel library prepares a private copy. Each caller
+gets its own copy of the checked interfaces and object files.
+
+One command can share this preparation. Proofs still belong
+to individual modules. Change an implementation and Vox must
+check its claims again. Change a proof and the shared work
+cannot hide a hole. A second command reuses only completed
+results after auditing their inputs and evidence. No running
+proof service or editor session is required.
+
+When every proof is present, Vox needs no compiler reader.
+One worker goes through the saved records. Giving Vox a
+larger job budget still lets it check several new proofs
+at a time when you change the project.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

@@ -90,7 +90,7 @@ def assemble(root, data, is_recall):
     return source, claims, negatives, report, native
 
 
-def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None):
+def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None, shared=None):
     if jobs < 1:
         raise ValueError("expected positive jobs")
     reviewed = policy.reviewed()
@@ -119,10 +119,15 @@ def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None)
     capture.write_snapshot(folder, {Path(name): text for name, text in original.items()})
     with tempfile.TemporaryDirectory(prefix="vox-project-") as scratch:
         root = Path(scratch).resolve()
-        capture.write_snapshot(root, snapshot)
+        if shared is None:
+            capture.write_snapshot(root, snapshot)
+        else:
+            shared.validate(inputs)
         try:
             if module:
-                report, native = module.compile(root, original, jobs=jobs)
+                report, native = module.compile(root, original, inspector=shared, jobs=jobs)
+                if shared is not None:
+                    shared.validate(inputs)
                 package = module.proof(original, report, budget)
                 source = package.files["Lib.antt"]
                 claims, negatives = tuple(package.targets), {}

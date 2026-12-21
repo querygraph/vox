@@ -5,6 +5,7 @@ import capture
 import module_cache
 import module_tools
 import project_manifest
+import project_reader
 import project_store as store
 
 
@@ -42,17 +43,19 @@ def checked(folder, out, budget, jobs):
         file = project.file
         key = keys[file]
         if file in fresh_jobs:
-            proof, fresh = module_cache.obtain(project, root, key, fresh_jobs[file])
+            proof, fresh = module_cache.obtain(project, root, key, fresh_jobs[file], shared=shared)
         else:
             proof = module_cache.audit(project, root / capture.identity(key), key)
             fresh = False
         return (project, key, proof), fresh
 
-    # Keep reporting in manifest order. For more misses than jobs the
-    # executor queues tasks. Only misses launch a compiler or kernel.
-    workers = min(jobs, len(fresh_jobs) or len(keys))
-    with ThreadPoolExecutor(max_workers=workers) as executor:
-        results = list(executor.map(obtain, plan.targets.values()))
+    # Only misses launch compilers or kernels. If every entry is warm,
+    # one worker can audit the small files in manifest order without
+    # making several threads contend for the same interpreter.
+    workers = min(jobs, max(1, len(fresh_jobs)))
+    with project_reader.prepare(len(fresh_jobs), env["driver"], jobs) as shared:
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            results = list(executor.map(obtain, plan.targets.values()))
     entries = [entry for entry, _ in results]
     report, objects = store.describe(plan, budget, entries)
     plan.validate(snapshot)
