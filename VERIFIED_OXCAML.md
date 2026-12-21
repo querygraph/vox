@@ -3253,16 +3253,16 @@ The camera example pays for an extra copy. Start from a
 checked private fill. Replace it with a direct immutable
 map. Then distribute the same calculation across domains.
 
-- [ ] **Name the reference.** Use `[@@vox.same_as]` with an
+- [x] **Name the reference.** Use `[@@vox.same_as]` with an
   earlier checked implementation on the same arguments
   and input length. Preserve the same precondition.
-- [ ] **Relate the results.** Check each calculation and
+- [x] **Relate the results.** Check each calculation and
   compare the two lengths and actual values at every live
   position. Use the store theorem for the original fill.
-- [ ] **Keep the fast path direct.** Run the immutable
+- [x] **Keep the fast path direct.** Run the immutable
   version without calling the reference or linking a
   scheduler. Check the parallel implementation separately.
-- [ ] **Show the first difference.** Break one proposed
+- [x] **Show the first difference.** Break one proposed
   replacement while keeping its answers in range. Run
   both compiled versions and point out the first mismatch.
 - [ ] **Measure the change.** Check both kernels and native

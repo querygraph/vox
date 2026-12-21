@@ -72,8 +72,11 @@ def bind(file, declarations):
 
 
 def reference(d, pred, fail):
-    if d.get("body", {}).get("op") != "init" or pred.get("body", {}).get("op") != "tabulate":
-        fail("Put [@@vox.same_as f] on Parallel.init with an earlier direct Iarray traversal f.")
+    body = d.get("body", {})
+    if (body.get("op") not in ("init", "tabulate") or "storage" in body
+            or pred.get("body", {}).get("op") != "tabulate"):
+        fail("Use [@@vox.same_as f] on an Iarray traversal or Parallel.init. "
+             "Define f first with a direct traversal or a private fill.")
     if "ensures_each" in d or "ensures" in d:
         fail("State the result predicate on the direct reference.")
     if d["inputs"] != pred["inputs"] or d["output"] != pred["output"]:

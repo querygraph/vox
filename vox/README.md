@@ -293,7 +293,10 @@ every position. The standard library's traversal is trusted.
 A direct-only module needs no Aurox objects at link time.
 
 [Use a direct reference](../examples/limiter/) with
-`[@@vox.same_as direct]` on a parallel initializer. The
+`[@@vox.same_as direct]` on a standard `Iarray.init`, `map`
+or `mapi` or a parallel initializer. For example,
+[compare both replacements](../examples/negative/) with a
+private fill. Each comparison stands on its own. The
 earlier function `direct` has the same data arguments,
 precondition and result type. Each implementation uses
 the same array parameter for its length. State any

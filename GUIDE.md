@@ -74,6 +74,7 @@ builds its own small project.
 | Can a bounded count still be wrong? | [A private counter](GUIDE.md#can-a-turnstile-count-one-person-twice) |
 | Did every slot get its value? | [A private array](GUIDE.md#can-i-fill-a-private-array-safely) |
 | Can I reuse this predicate? | [Different array types](GUIDE.md#can-i-write-one-guard-for-different-arrays) |
+| Can I remove a copy? | [A photo negative](GUIDE.md#can-i-replace-a-loop-without-changing-a-single-pixel) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -9853,6 +9854,162 @@ loop in every pair on both machines. With partial
 coverage the direct loop usually won. Choose a
 workload that resembles the one you expect to serve.
 The proof of the result applies to both.
+
+## Can I replace a loop without changing a single pixel?
+
+A photo negative swaps black and white. A byte with value
+42 becomes 213. Our input comes from an earlier calculation,
+so some values fall outside the byte range. Our old code
+turns anything below zero into white and anything above 255
+into black. A faster replacement must preserve that behavior
+too.
+
+Here are three versions of the conversion. Save them in
+`negative.ml` in an empty directory. Start by copying only
+the part above `let batch`, through the first
+`[@@vox.same_as original]`.
+
+```ocaml
+let inverted pixels i value =
+  0 <= i && i < Iarray.length pixels &&
+  0 <= value && value <= 255 &&
+  let raw = Iarray.get pixels i in
+  if raw < 0 then value = 255
+  else if raw > 255 then value = 0
+  else raw + value = 255
+
+let original pixels =
+  let out = Array.make (Iarray.length pixels) 0 in
+  for i = 0 to Iarray.length pixels - 1 do
+    let x = Iarray.get pixels i in
+    if x < 0 then out.(i) <- 255
+    else if x > 255 then out.(i) <- 0
+    else out.(i) <- 255 - x
+  done;
+  Iarray.of_array out
+[@@vox.ensures_each inverted]
+
+let direct pixels =
+  Iarray.map (fun x -> 255 - min 255 (max 0 x)) pixels
+[@@vox.same_as original]
+
+let batch pool ~jobs ~grain pixels =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length pixels)
+    (fun i -> max 0 (255 - max 0 (Iarray.get pixels i)))
+[@@vox.same_as original]
+```
+
+```sh
+vox check negative.ml
+vox model negative.ml --goal direct
+```
+
+The first check covers three definitions.
+
+1. `inverted` gives a rule for one pixel. Inside the byte
+   range, the input and the answer add up to 255.
+2. `original` allocates a private array. The proof checks
+   each store and the value at each position after the copy.
+3. `direct` clamps the input before subtracting. It avoids
+   the temporary array. Its rule asks for the same length
+   and the same answer as `original` at every position.
+
+For `min_int`, subtracting before clamping could overflow.
+Vox checks each intermediate operation. In the model,
+`Reference.Equivalent` is the comparison and
+`proof_direct` is where a hand proof would go. Leave the
+template alone. Vox proves all three claims automatically.
+
+### A gray pixel where white belongs
+
+Replace just the definition of `direct`, including its
+attribute, with the following.
+
+```ocaml
+let direct pixels =
+  Iarray.mapi (fun i x ->
+    let y = 255 - min 255 (max 0 x) in
+    if i = 1 then min 254 y else y) pixels
+[@@vox.same_as original]
+
+```
+
+The replacement still returns a byte. The second pixel
+can no longer be white. Ask for the counterexample, and
+then run it if you trust the code you just wrote.
+
+```sh
+vox check negative.ml
+vox diagnose --module negative.ml --run
+```
+
+Both commands report a failure. You need at least two
+pixels to see it. The first difference is at position 1,
+where the map returns 254 and the loop returns 255.
+The diagnostic runs both compiled functions. In normal use
+`direct` never calls `original`.
+
+### Take the same test to a pool
+
+Restore the map and add `batch` from the full listing.
+Each worker computes its own answer. It clamps negative
+inputs before subtracting and negative answers afterwards.
+Write the promises down in `negative.mli`.
+
+```ocaml
+val inverted : int iarray -> int -> int -> bool
+
+val original : int iarray -> int iarray
+  [@@vox.ensures_each inverted]
+
+val direct : int iarray -> int iarray
+  [@@vox.same_as original]
+
+val batch :
+  Aurox.Parallel.pool -> jobs:int -> grain:int ->
+  int iarray -> int iarray
+  [@@vox.same_as original]
+```
+
+```sh
+vox check negative.ml
+```
+
+Now Vox checks four program claims and 24 scheduler claims.
+The proof covers every allowed job count and grain. Both
+implementations have to agree with the very same loop,
+including when the final chunk is short or there is
+nothing to do. Equal results leave you free to choose
+between them by measurement.
+
+To run the two replacements, save this as `main.ml`.
+
+```ocaml
+let () =
+  let pixels = [: min_int; 0; 1; 128; 255; max_int :] in
+  let result = Negative.direct pixels in
+  Aurox.Parallel.with_pool (fun pool ->
+    if result <> Negative.batch pool ~jobs:4 ~grain:2 pixels then
+      failwith "different negative");
+  Iarray.to_list result |> List.map string_of_int |> String.concat " " |> print_endline
+```
+
+```sh
+dir=$(vox build negative.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/aurox.cmx" "$dir/aurox__Parallel.cmx" \
+  "$dir/negative.cmx" main.ml -o invert &&
+./invert
+```
+
+```text
+255 255 254 127 0 0
+```
+
+The version containing just the loop and the map needs
+only `negative.cmx`. Adding the pool brings in the two
+Aurox objects. Neither executable needs a prover.
+
+[Open the photo negative example](examples/negative/).
 
 ## Ten squares
 

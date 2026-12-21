@@ -64,8 +64,9 @@ the examples on [optional values](GUIDE.md#can-a-default-fail-when-the-value-is-
 [comparing a worker with a loop](GUIDE.md#can-i-use-my-old-loop-as-the-specification),
 [a running total](GUIDE.md#how-do-i-prove-a-running-total),
 [a private counter](GUIDE.md#can-a-turnstile-count-one-person-twice),
-[a private array](GUIDE.md#can-i-fill-a-private-array-safely)
-and [a shared predicate](GUIDE.md#can-i-write-one-guard-for-different-arrays).
+[a private array](GUIDE.md#can-i-fill-a-private-array-safely),
+[a shared predicate](GUIDE.md#can-i-write-one-guard-for-different-arrays)
+and [a checked replacement](GUIDE.md#can-i-replace-a-loop-without-changing-a-single-pixel).
 Use the [0.6.0 tag](https://github.com/querygraph/vox/tree/v0.6.0)
 to follow the published Guide exactly.
 
@@ -203,6 +204,7 @@ vox check examples/ledger/ledger.ml
 vox check examples/turnstile/gate.ml
 vox check examples/exposure/film.ml
 vox check examples/probes/probe.ml
+vox check examples/negative/negative.ml
 vox check examples/station --summary
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml

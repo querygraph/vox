@@ -1,18 +1,20 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · VS Code
+## Resume · 2026-12-21 · V51 · Replace a loop without changing answers
 
-Portable VSIX e7cf292c passed on all three hosts. The
-release inputs are under portable-vox/bundle. All jobs
-finished. User approval for the next public release is
-pending. No tag, publication or delivery in this change.
-Update the editor Mac from its working 0.1.0 after a
-clean pull. Keep its custom tool config, which remains
-optional. Next promote V51 with the staged editor and
-compiler-only path preserved. Do not build Rattle or
-use the deployment hub for tests.
+The first four V51 checks passed. Inputs 77e4ca3d on
+Mac and standalone. Evidence 3d7da33d (main51a),
+a3da65c9 (sa51a), 76d357a1 (linux51a). Next check the
+installed examples and measure the loop, the direct map and the pool.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
+
+Portable VSIX inputs in portable-vox/bundle. 350a448
+passed mainBare1, saBare1, linuxBare1 and GUI checks.
+Capitola rebuilt, matched and installed VSIX 0.1.2
+e7cf292c. installedBoth passed with its existing local
+container and with the included Docker image. Keep
+its config. No 0.7.0 publication until approved.
 
 Vox 0.6.0 at 045e9bfb and First Pair 9988d2f are public.
 All four downloads and all 108 Guide responses matched.
@@ -33,7 +35,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p51 on the current tree. p45 checks standard array traversals.
+Check p52 on the current tree. p45 checks standard array traversals.
 See reader-trial45a for the split lesson. p46 proves
 agreement with a direct traversal. reader-trial46a passed
 the chapter including a short handwritten proof. See
@@ -225,6 +227,37 @@ including the omitted logger and link. guide-makers64a
 passed 2,196 links. Draft p65 holds an expectations
 reader. Next prioritize editor function selection.
 Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · V51 · Replace a private loop
+
+Let a checked immutable traversal name a reference. Share
+the predicate with parallel comparisons. Derive pointwise
+agreement using the original's Direct.Verified, which is
+also part of Fill.Verified. Include parallel rules only
+when needed. Check that each traversal has a proof.
+
+against51a, distinct51, objects51a and reader-trial51a
+checked a camera and photo negatives. The first comparison
+fixtures picked the wrong runtime. unit-reference51b used
+direct fixtures. The hand proof for a Boolean reference
+needed the bound on its ignored input and a nested pair.
+manual51c passed. The incorrect negative returned 254 for
+a white second pixel and the replay found exactly that
+difference at index 1 with [0, -1].
+unit-reference51c passed 169 and negative-pack51b ran
+192 replacements per domain count. guide-makers51a
+checked 1,912 links.
+
+Capitola pulled 350a448 and built the portable VSIX
+e7cf292c byte for byte. install012 updated the installed
+editor to 0.1.2. installedBoth confirmed identical
+statements and no axioms with the preexisting local
+checker and with the supplied image. No SSH proof host
+was used. Existing settings are unchanged.
+
+main51a and linux51a passed 163 application and three Lean
+scheduler claims, sa51a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 77e4ca3d.
 
 ## Checkpoint · 2026-12-21 · Carry the checker in the VSIX
 

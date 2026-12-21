@@ -17,8 +17,8 @@ exercise](GUIDE.md#verify-a-function-in-vs-code) uses only
 an OxCaml switch and a local Docker engine. Both AnTT
 executables and their library travel inside the extension.
 Intel Mac, Apple Silicon and Linux x86-64 use one offline
-image. Next check that a faster replacement for a loop
-agrees with the original. See the [release checks
+image. The 0.1.2 preview passed on all three hosts.
+See the [release checks
 for the editor](VERIFIED_OXCAML.md#ship-the-editor-with-vox-070).
 
 **[The path for working programmers](VERIFIED_OXCAML.md#the-path-for-working-programmers).**
@@ -53,9 +53,10 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V51, Replace a loop without changing answers](VERIFIED_OXCAML.md#v51--replace-a-loop-without-changing-answers) · in progress.**
-[Replace the private loop](VERIFIED_OXCAML.md#v51--replace-a-loop-without-changing-answers).
-Check that a direct map and a parallel implementation
-return the same answers. Measure the saved copy.
+[Replace a loop without changing an answer](GUIDE.md#can-i-replace-a-loop-without-changing-a-single-pixel).
+Check a private fill, a direct map and a pool on a photo
+negative. Run two compiled versions on the smallest input
+where an edit changes the result.
 
 **[V50, Write a predicate once](VERIFIED_OXCAML.md#v50--write-a-predicate-once) · complete on main.**
 All 255 checks through V50 passed. [Check two arrays with one predicate](GUIDE.md#can-i-write-one-guard-for-different-arrays).

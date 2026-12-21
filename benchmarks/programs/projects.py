@@ -254,6 +254,12 @@ ONLINE = Program(Path("examples/probes"), ("probe",),
                  "probes.ml", [262144, 0], ("0",), proof_format="vox-machine-1")
 PARTIAL = replace(ONLINE, expected=[262144, 1], arguments_at_run=("1",))
 
+INVERSE = Program(Path("examples/negative"), ("negative",),
+                  ["Code.safe_inverted", "Code.contract_original", "Code.contract_direct",
+                   "Code.contract_batch", *POOLED],
+                  "negative_image.ml", [262144, 0], ("0",), RUNTIME, "vox-parallel-1")
+INVERTED = replace(INVERSE, expected=[262144, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
@@ -261,7 +267,8 @@ BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": AD
           "clamp": CLAMP, "bands": BANDS, "quotas": QUOTAS, "bins": BINS, "pixels": PIXELS,
           "marked": MARKED, "scan": SCAN, "ticks": TICKS, "press": PRESS, "lines": LINES, "light": LIGHT,
           "prior": PRIOR, "defaults": DEFAULTS, "recent": RECENT, "limit": LIMIT,
-          "deposits": DEPOSITS, "turnloop": TURNLOOP, "develop": DEVELOP, "online": ONLINE}
+          "deposits": DEPOSITS, "turnloop": TURNLOOP, "develop": DEVELOP, "online": ONLINE,
+          "inverse": INVERSE}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -281,4 +288,5 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "recent": RECENT, "positions": POSITIONS, "limit": LIMIT, "clipped": CLIPPED,
              "deposits": DEPOSITS, "balances": BALANCES,
              "turnloop": TURNLOOP, "turnfold": TURNFOLD,
-             "develop": DEVELOP, "expose": EXPOSE, "online": ONLINE, "partial": PARTIAL}
+             "develop": DEVELOP, "expose": EXPOSE, "online": ONLINE, "partial": PARTIAL,
+             "inverse": INVERSE, "inverted": INVERTED}

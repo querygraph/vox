@@ -134,7 +134,8 @@ class Goal:
             self.direct = d["body"]["op"] == "tabulate"
             if "same_as" in d:
                 reference, ref_type = condition("same_as")
-                predicate = f"(Reference.matches {reference} {post})"
+                relation = "agrees" if self.direct else "matches"
+                predicate = f"(Reference.{relation} {reference} {post})"
                 self.reference = f"({call}) {reference} {post}"
             elif self.direct and "ensures_each" in d:
                 predicate = f"(λ {POSITION}. {post})"
@@ -162,6 +163,8 @@ class Goal:
                 self.result = "Fill.Verified " + self.store
                 self.expected = f'"vox.Code.Fill.Verified" {ty} ({compiled}) {LO} {HI} {exact}'
             elif "same_as" in d:
+                if self.direct:
+                    theorem = "Equivalent"
                 self.result = f"Reference.{theorem} {self.reference}"
                 self.expected = f'"vox.Code.Reference.{theorem}" {ty} ({compiled}) {ref_type} {actual}'
             else:
@@ -308,6 +311,8 @@ class Goal:
         if self.fold:
             return f"Fold.verify {self.plan} {count}"
         if self.direct:
+            if self.reference:
+                return f"Reference.replace {self.reference} refl {count}"
             return f"Direct.verify {self.plan} {count}"
         if self.dynamic:
             method = "everySetting"

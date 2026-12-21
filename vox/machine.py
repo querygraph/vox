@@ -242,8 +242,12 @@ class Module:
             self.support["Code/Direct.antt"] = LIBRARY.with_name("direct.in").read_bytes()
         if any("same_as" in d for d, _ in self.functions.values()):
             text = LIBRARY.with_name("reference.in").read_text()
-            if not any(machine_pool.configured(site) for site in reader.sites):
-                text = text.split("  -- Caller-supplied job")[0].rstrip() + "\n"
+            if any("same_as" in d and d["body"]["op"] == "init" for d, _ in self.functions.values()):
+                workers = LIBRARY.with_name("reference_parallel.in").read_text()
+                if not any(machine_pool.configured(site) for site in reader.sites):
+                    workers = workers.split("  -- Caller-supplied job")[0].rstrip() + "\n"
+                imports = "use vox.Code.Parallel\nfrom std.Nat use ◌<◌\n"
+                text = imports + text + "\n" + workers
             self.support["Code/Reference.antt"] = text.encode()
         if (self.checked or "Code/Quotient.antt" in self.support) and not self.parallel:
             self.support["Code/Checked.antt"] = LIBRARY.with_name("checked.in").read_bytes()

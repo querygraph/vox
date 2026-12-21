@@ -1,0 +1,22 @@
+mod _ {A : Type 0} where
+  abbrev pub matches : Direct.Plan A → (A → Type 0) → ℤ → Parallel.Reply A → Type 0
+  matches original P i = Parallel.ensures (agrees original P i) ⊥
+
+  mod _ (plan : Parallel.Plan A) (original : Direct.Plan A) (P : A → Type 0) where
+    abbrev pub Verified : Type 0
+    Verified = (plan.0 ≡ original.0) × Parallel.Verified plan (matches original P)
+
+    pub verify : plan.0 ≡ original.0 → Machine.Le (pos zero) plan.0 →
+      zero < plan.1 → zero < plan.2 → Parallel.Safe plan (matches original P) → Verified
+    verify length bound jobs grain safe =
+      (length, Parallel.verify plan (matches original P) bound jobs grain safe)
+
+  -- Caller-supplied job and grain settings
+  mod _ (req : Parallel.Request A) (original : Direct.Plan A) (P : A → Type 0) where
+    abbrev pub AllSettings : Type 0
+    AllSettings = (req.0 ≡ original.0) × Parallel.AllSettings req (matches original P)
+
+    pub everySetting : req.0 ≡ original.0 → Machine.Le (pos zero) req.0 →
+      Parallel.Worker req (matches original P) → AllSettings
+    everySetting length bound safe =
+      (length, Parallel.everySetting req (matches original P) bound safe)

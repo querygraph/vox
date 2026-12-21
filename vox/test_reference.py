@@ -4,6 +4,7 @@ import unittest
 import derive
 from diagnostics import Issue
 from test_parallel import ParallelCase, TEMPLATE
+from test_traversal import ArrayProgram
 
 DIRECT = """let direct (a : int iarray) = Iarray.map (fun n -> n) a
 """
@@ -124,7 +125,7 @@ class Reference(ParallelCase):
 
     def test_reference_shape(self):
         for source in (TEMPLATE + SAME + DIRECT,
-                       DIRECT + DIRECT.replace("direct", "transform") + SAME,
+                       DIRECT + "let transform (a : int iarray) = Iarray.length a " + SAME,
                        TEMPLATE.replace("transform", "direct") + TEMPLATE + SAME,
                        DIRECT + TEMPLATE.replace("Iarray.get a i", "true") + SAME,
                        DIRECT + TEMPLATE.replace("transform ", "transform (n : int) ") + SAME,
@@ -137,6 +138,73 @@ class Reference(ParallelCase):
         base = (DIRECT + TEMPLATE + SAME).replace("int iarray", "bool iarray")
         self.prove(base.replace("Iarray.get a i", "if Iarray.get a i then true else false"))
         self.fault(base.replace("Iarray.get a i", "if Iarray.get a i then false else true"), "difference")
+
+
+class DirectComparisons(ArrayProgram):
+    def test_equivalent_maps_share_the_rule_without_parallel_imports(self):
+        alternative = "let fresh (a : int iarray) = Iarray.mapi (fun _ x -> x) a\n" + SAME
+        source = DIRECT + alternative
+        mod = self.program(source)
+        model = mod.model()
+        self.assertNotIn("parallel", model)
+        self.assertNotIn("Code/Parallel.antt", model["support"])
+        equations = model["support"]["Code/Reference.antt"]
+        self.assertNotIn("Parallel.", equations)
+        self.assertIn("sameResult", equations)
+        self.assertIn("Reference.Equivalent (fresh", model["goals"]["fresh"]["goal"])
+        self.assertIn("Reference.replace ", mod.prove(None, derive.Budget(4096))["Code.antt"].decode())
+        d = self.witness(source.replace("fun _ x -> x", "fun i x -> if i = 1 then 0 else x"), "difference")
+        self.assertEqual(d["fault"]["position"], 1)
+        self.assertEqual(d["inputs"][0]["length"], 2)
+
+    def test_compare_fill_and_map_under_the_same_guard(self):
+        base = """let ok a = Iarray.length a > 0
+let direct (a : int iarray) =
+  let out = Array.make (Iarray.length a) 0 in
+  for i = 0 to Iarray.length a - 1 do out.(i) <- Iarray.get a i done;
+  Iarray.of_array out
+[@@vox.requires ok]
+let fresh (a : int iarray) = Iarray.map (fun x -> x) a
+[@@vox.requires ok]
+""" + SAME
+        goals = self.program(base).model()["goals"]
+        self.assertIn("Fill.Verified", goals["direct"]["goal"])
+        self.assertIn("Reference.Equivalent", goals["fresh"]["goal"])
+        self.assertIn("Checked.under", goals["fresh"]["goal"])
+        self.prove(base)
+        with self.assertRaisesRegex(Issue, "same precondition"):
+            self.program(base.replace("[@@vox.requires ok]", "", 1))
+        with self.assertRaisesRegex(Issue, "Iarray traversal"):
+            self.program(DIRECT + base.split("let direct", 1)[0] +
+                         base.split("let fresh", 1)[0].split("\n", 1)[1].replace(
+                             "let direct", "let next").replace("[@@vox.requires ok]", SAME))
+
+    def test_comparison_sees_every_operation_and_length(self):
+        unsafe = DIRECT + """let test (a : int iarray) =
+  Iarray.map (fun x -> let _ = x + 1 in x) a
+""" + SAME
+        self.assertEqual(self.witness(unsafe, "overflow")["fault"]["position"], 0)
+        bad_length = """let direct (a : int iarray) (_ : int iarray) = Iarray.map (fun x -> x) a
+let fresh (_ : int iarray) (b : int iarray) = Iarray.map (fun x -> x) b
+""" + SAME
+        with self.assertRaisesRegex(Issue, "same input array"):
+            self.program(bad_length)
+        wrong_value = DIRECT + """let fresh (a : int iarray) =
+  Iarray.init (Iarray.length a) (fun _ -> Iarray.get a 0)
+""" + SAME
+        self.assertGreater(self.witness(wrong_value, "difference")["inputs"][0]["length"], 1)
+
+    def test_map_multiple_direct_alternatives(self):
+        src = DIRECT + """let fresh (a : int iarray) = Iarray.map (fun x -> x) a
+[@@vox.same_as direct]
+let other (a : int iarray) = Iarray.init (Iarray.length a) (fun i -> Iarray.get a i)
+[@@vox.same_as fresh]
+"""
+        for ty in ("int", "bool", "int option", "bool option"):
+            with self.subTest(ty=ty):
+                self.prove(src.replace("int iarray", ty + " iarray"))
+        # A chain of comparisons leaves each link independently checked.
+        self.witness(src.replace("fun x -> x", "fun _ -> 0", 1), "difference")
 
 
 if __name__ == "__main__":

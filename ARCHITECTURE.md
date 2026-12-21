@@ -1707,15 +1707,25 @@ Require the same data arguments, precondition, result and
 length parameter. Keep both names visible when the worker is
 public. The pool, job count and grain belong to the worker.
 
-[Reference](vox/reference.in) pairs length equality with a
-scheduler claim. On each live index it asks for success, a
-value of the output type and equality with the computation
-of the direct plan at that index. `sameCell` transports this
-last fact to the cell supplied by the direct proof. The two
-proofs may use different specifications for that computation.
-They select the same value by determinism. Both verification
-methods keep the scheduler's treatment of empty arrays and
-invalid settings.
+[Reference](vox/reference.in) compares a new direct plan
+with the original. The result pairs equality of lengths
+with a verified traversal. At each live position ask the
+original computation for the very value returned by the
+new one. `sameCell` transports that fact to the value in
+an independent proof of the original by determinism.
+`sameResult` relates the two verified traversals pointwise,
+including when the original witness comes from the store
+proof of a [private fill](vox/fill.in). Its execution,
+writes and publication are still obligations of the first
+function. Extra copies happen only in implementations that
+explicitly request them.
+
+[The parallel extension](vox/reference_parallel.in) adds
+the schedule to this same comparison. It requires success
+at every live position. It preserves the scheduler's
+treatment of empty arrays and invalid settings. Include it
+only for a parallel comparison. A direct one needs neither
+scheduler proofs nor runtime objects.
 
 Check both callbacks in the same symbolic context. Prove
 integer equality by antisymmetry and Boolean equality by
