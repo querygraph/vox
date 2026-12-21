@@ -5,7 +5,7 @@ import re
 import shutil
 import subprocess
 
-from units import API, APP_PARALLEL
+from units import API, APP_PARALLEL, SCHEDULER, SIGNATURE
 
 LIBRARIES = ("ocamlcommon.cma", "ocamlfrontend.cma")
 
@@ -56,7 +56,7 @@ def parallel(root, flags):
     byte, native = API.obj.parent, APP_PARALLEL.obj.parent
     for folder in (byte, native):
         (tree / folder).mkdir(exist_ok=True, parents=True)
-    for unit in (API, APP_PARALLEL):
+    for unit in (API, APP_PARALLEL, SIGNATURE, SCHEDULER):
         (tree / unit.source).write_bytes((root / unit.source).read_bytes())
     wrapper = Path("aurox/aurox.ml-gen")
     (tree / wrapper).write_text(aliases(source))
@@ -76,6 +76,8 @@ def parallel(root, flags):
     run("ocamlc.opt", *alias, *common, "-o", byte / "aurox.cmo", "-c", "-impl", wrapper)
     run("ocamlopt.opt", *alias, "-I", byte, "-I", native, "-cmi-file", byte / "aurox.cmi",
         "-no-alias-deps", "-o", native / "aurox.cmx", "-c", "-impl", wrapper)
-    run("ocamlc.opt", *base, *common, "-open", "Aurox", "-o", API.file(".cmi"), "-c", "-intf", API.source)
-    run("ocamlopt.opt", *base, "-O3", "-I", byte, "-I", native, "-cmi-file", API.file(".cmi"),
-        "-no-alias-deps", "-open", "Aurox", "-o", APP_PARALLEL.file(".cmx"), "-c", "-impl", APP_PARALLEL.source)
+    for interface, body in ((API, APP_PARALLEL), (SIGNATURE, SCHEDULER)):
+        cmi = interface.file(".cmi")
+        run("ocamlc.opt", *base, *common, "-open", "Aurox", "-o", cmi, "-c", "-intf", interface.source)
+        run("ocamlopt.opt", *base, "-O3", "-I", byte, "-I", native, "-cmi-file", cmi,
+            "-no-alias-deps", "-open", "Aurox", "-o", body.file(".cmx"), "-c", "-impl", body.source)

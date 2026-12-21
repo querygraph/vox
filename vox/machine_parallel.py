@@ -15,6 +15,7 @@ import replay
 ROOT = Path(__file__).parent
 CLAIMS = {"Code.Parallel." + name: name for name in contracts.init.claims}
 POOLED = {"Code.Parallel." + name: name for name in contracts.pool.claims}
+RANGES = {"Code.Parallel." + name: name for name in contracts.ranges.claims}
 IMPORTS = """pub mod Checked
 pub mod Parallel
 from std.List use [], ◌∷◌
@@ -27,18 +28,23 @@ twice₀ x = x + x"""
 def claims(sites):
     if not sites:
         return {}
+    if any("ranges" in site for site in sites):
+        return RANGES
     return POOLED if any("pool" in site for site in sites) else CLAIMS
 
 
 def support(file, report, sites):
     if not sites:
-        if "parallel" in report:
+        # A selection still compiles and links the complete file. An
+        # unselected worker contributes no scheduler theorem or call.
+        if "parallel" in report and not report.get("selection", {}).get("outside"):
             raise ValueError("the imported scheduler has no checked call")
         return {}
     init = parallel_runtime.validate(file, report, sites)
     # Only visibility changes. These types occur in the caller's
     # contract and must be accessible in an authored proof.
-    pooled = any("pool" in site for site in sites)
+    ranges = any("ranges" in site for site in sites)
+    pooled = ranges or any("pool" in site for site in sites)
     exposed = [b"Phase", b"Trace", b"Outcome", b"Slot", b"FailureTree"]
     if pooled:
         exposed.append(b"Reports")
@@ -54,6 +60,10 @@ def support(file, report, sites):
                       lambda part: part[1] if pooled else b"", body, flags=re.S)
     if n != 3:
         raise ValueError("expected three pooled scheduler clauses")
+    if ranges:
+        use, proof = (ROOT / "slices.in").read_bytes().split(b"\n\n", 1)
+        header += b"\n" + use
+        body += b"\n" + proof
     if any(map(machine_pool.configured, sites)):
         header += b"\nfrom std.Int use negsuc"
         body += b"\n" + (ROOT / "settings.in").read_bytes()
@@ -91,7 +101,11 @@ def call(fn, body):
     call = dict(declaration=e["uid"], span=e["span"], lengthParameter=length,
                 captures=captures, failures=failures, requiresTrue=bool(fn["check"]))
     if "storage" in e:
-        return dict(call, operation="Array.set", storage=e["storage"], initial=e["initial"])
+        call.update(storage=e["storage"], initial=e["initial"])
+        if "ranges" in e:
+            return dict(call, operation="Aurox.Scheduler.map", ranges=e["ranges"],
+                        jobs=e["jobs"], grain=e["grain"], **({"pool": e["pool"]} if "pool" in e else {}))
+        return dict(call, operation="Array.set")
     if e["op"] == "fold" and "cell" in e:
         return dict(call, operation="for", cell=e["cell"])
     if e["op"] in ("tabulate", "fold"):
@@ -110,7 +124,7 @@ def contract(functions, selected):
             folds[name] = call(d, body)
         if "task" not in d:
             continue
-        if d["body"]["op"] == "tabulate":
+        if d["body"]["op"] == "tabulate" and "ranges" not in d["body"]:
             direct[name] = d["task"]
         else:
             calls[name] = machine_pool.public(d["task"])
@@ -148,14 +162,20 @@ def contract(functions, selected):
         "execution follows the checked protocol and projects to per-position traces",
         "only values or the first exception are observable, excluding timing and backtraces",
     ]
-    if selected is POOLED:
+    if selected is RANGES:
+        assumptions.extend([
+            "Array.make creates fresh private storage and writes to distinct slots do not interfere",
+            "a completed range executes each iteration of its inclusive for loop once",
+            "worker stores project to the checked interleaving and Iarray.of_array copies the joined contents",
+        ])
+    if any("pool" in c for c in calls.values()):
         assumptions.extend([
             "a live pool inside with_pool, one active batch on its owning coordinator",
             "mutex release/acquire visibility and atomic condition waits",
             "one worker report per return, projected onto the checked mailbox transitions",
         ])
     extra["parallel"] = dict(calls=calls, scheduler=list(selected), assumptions=assumptions,
-                             runtime=parallel_runtime.LINK)
+                             runtime=parallel_runtime.link(selected is RANGES))
     return extra
 
 
@@ -165,12 +185,14 @@ def law_scope(direct, fill):
     return "Direct" if direct else "Parallel"
 
 
-def law(end, function, *, dynamic=False, direct=False, fill=False):
+def law(end, function, *, dynamic=False, direct=False, fill=False, slices=False):
     # AnTT prints Verified, its element type, the program and the
     # desired property. A mention in the property cannot identify
     # the compiled program. Skip exactly one top-level type argument.
     theorem = "AllSettings" if dynamic else "Verified"
     scope = law_scope(direct, fill)
+    if slices:
+        scope, theorem = "Parallel", "Slices"
     head = f'"vox.Code.{scope}.{theorem}" '
     if not end.startswith(head):
         return False

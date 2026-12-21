@@ -71,6 +71,7 @@ class Goal:
         self.fold = d.get("body", {}).get("op") == "fold"
         self.counter = self.fold and "cell" in d["body"]
         self.fill = self.task and "storage" in d["body"]
+        self.slices = self.fill and "ranges" in d["body"]
         self.steps = "step" in d
         self.output = d["output"][2] if self.task else d["output"]
         self.reference = None
@@ -160,8 +161,9 @@ class Goal:
             scope = "Direct" if self.direct else "Parallel"
             if self.fill:
                 self.store = f"({call}) {LO} {HI} {predicate}"
-                self.result = "Fill.Verified " + self.store
-                self.expected = f'"vox.Code.Fill.Verified" {ty} ({compiled}) {LO} {HI} {exact}'
+                statement = "Parallel.Slices" if self.slices else "Fill.Verified"
+                self.result = f"{statement} " + self.store
+                self.expected = f'"vox.Code.{statement}" {ty} ({compiled}) {LO} {HI} {exact}'
             elif "same_as" in d:
                 if self.direct:
                     theorem = "Equivalent"
@@ -305,7 +307,8 @@ class Goal:
             if not low or not upper:
                 raise ValueError("missing loop bound")
             if self.fill:
-                return f"Fill.verify {self.store} {low} {count} {upper}"
+                check = "Parallel.slices" if self.slices else "Fill.verify"
+                return f"{check} {self.store} {low} {count} {upper}"
             method = "check" if self.steps else "verify"
             return f"Iteration.{method} {self.plan} {low} {count} {upper}"
         if self.fold:

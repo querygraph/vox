@@ -90,8 +90,9 @@ interfaces, libraries, and compiler configuration.
 Only a file that uses Aurox needs its parallel runtime. Build the
 wrapper and scheduler from the captured sources with the same logical
 source root and flags that Dune uses. The [comparison](vox/test_compiler_build.py)
-checks all nine object, interface and annotation files byte for byte,
-then asks both readers to interpret the parallel module and signature.
+checks fourteen object, interface and annotation files byte for byte,
+then asks both readers to interpret Parallel and Scheduler, including
+both signatures.
 This keeps the quick path tied to the normal native library.
 
 ### Use the offline AnTT image
@@ -1879,6 +1880,55 @@ Replay charges the scratch array and the result to the
 element budget. The proof is silent about sharing an
 array under construction and about physical identity.
 
+### Disjoint writes into one batch
+
+[Fill](vox/fill.ml) can also recognize a private array
+filled by [Scheduler.map](aurox/scheduler.ml). The loop
+bounds have to be the actual callback arguments, ending
+one before the exclusive upper bound. The writer uses
+only the loop index. A worker may read neighboring inputs,
+call checked helpers, test branches and use assertions.
+Every successful branch writes one value. The result array
+cannot be read, captured by a helper or published early.
+
+[The native build](vox/parallel_runtime.py) checks both
+scheduler interfaces, the compiled dispatcher and the
+direct reference to the implementation in the caller.
+Modules using ranges also carry `aurox__Scheduler` and
+its source annotations. A unit using only `Parallel.init`
+keeps the smaller link set. The range adapter maps one
+call to each chunk, with a scheduling grain of one for
+those calls. The user-supplied grain counts elements.
+
+[The proof](vox/slices.in) shares the immutable plan and
+result predicate with a direct loop. A schedule describes
+completion of the range calls. A trace numbers writes in
+any interleaving. Each one belongs to an iteration of the
+writing range. A completed range must have executed each
+of its iterations once. From these facts the proof gets a
+unique write for every live position. Its proof of the final
+contents follows an arbitrary cell through all the writes,
+starting with any filler. An increasing sequence of indices
+provides a witness even when the trace is empty.
+
+This relies on faithful compilation of the accepted loop,
+the scheduler assumptions, visibility after completion,
+noninterference of writes at distinct addresses and a
+faithful immutable copy. Replay charges the input, output,
+private storage and the array of unit replies. A failing
+witness records both the output position and the range
+containing it.
+
+A single native object can contain a direct traversal,
+a parallel map and a range loop. [Use the full link
+order](vox/project_store.py) regardless of the selected
+function. Preserve the native dependencies in `linkRuntime`
+when compiling a selection. Check the runtime object
+digests again on replay. The `parallel` proof field
+describes only calls reached from the selection.
+An excluded call can require the Scheduler object
+without adding a theorem about its behavior.
+
 ### Sharing a polymorphic predicate
 
 [Resolve each promise](vox/machine_contract.py) after
@@ -1932,9 +1982,10 @@ An isolated scheduler build keeps binary annotations and disables
 debug paths in its private native objects. The latter otherwise
 embed the temporary working directory on macOS. The released
 Aurox build flags are unchanged. [Publication](vox/author.py)
-binds all nine scheduler files to the client. Compare them again
-during offline verification. Link `aurox.cmx`, `aurox__Parallel.cmx`
-and the caller, in that order. Separate callers can share this
+binds the nine files for the wrapper and Parallel to the client.
+A range call also binds all five Scheduler files. Compare them again
+during offline verification. Link `aurox.cmx`, `aurox__Parallel.cmx`,
+`aurox__Scheduler.cmx` when used and the caller, in that order. Separate callers can share this
 pair when their runtime artifacts agree.
 
 #### Find the result of an arbitrary worker

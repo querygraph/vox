@@ -195,13 +195,16 @@ let () =
           "argv",`List (List.map (fun arg -> `String arg) (Array.to_list args))])
     | _ :: "interfaces" :: files ->
         Reader_json.to_channel stdout (`List (List.map interface_id files))
-    | [_;"parallel-op";src;cmt] ->
-        let info = annotation "Aurox__Parallel" "aurox/parallel.mli" src cmt in
+    | [_;("parallel-op" | "range-op" as op);src;cmt] ->
+        let unit_name,path,uid = if op = "parallel-op" then
+            "Aurox__Parallel","aurox/parallel.mli",Parallel_call.signature Signatures.parallel "init"
+          else "Aurox__Scheduler","aurox/scheduler.mli",Parallel_call.signature Signatures.scheduler "map" in
+        let info = annotation unit_name path src cmt in
         begin match info.cmt_annots,info.cmt_interface_digest with
         | Interface s,Some crc ->
             Reader_json.to_channel stdout
-              (`Assoc ["uid",`String (Parallel_call.signature s);"digest",`String (Digest.to_hex crc)])
-        | _ -> failwith "expected a complete Aurox.Parallel signature"
+              (`Assoc ["uid",`String (uid s);"digest",`String (Digest.to_hex crc)])
+        | _ -> failwith "expected a complete Aurox signature"
         end
     | [_;"module-interface";src;cmti;provider] ->
         Reader_json.to_channel stdout (module_interface ~provider src cmti)

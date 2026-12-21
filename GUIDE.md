@@ -75,6 +75,7 @@ builds its own small project.
 | Did every slot get its value? | [A private array](GUIDE.md#can-i-fill-a-private-array-safely) |
 | Can I reuse this predicate? | [Different array types](GUIDE.md#can-i-write-one-guard-for-different-arrays) |
 | Can I remove a copy? | [A photo negative](GUIDE.md#can-i-replace-a-loop-without-changing-a-single-pixel) |
+| Can two workers write the same array? | [Mark the words](GUIDE.md#can-two-workers-fill-the-same-array) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -10029,6 +10030,207 @@ The map changed the arithmetic as well as the storage.
 You can use the proof again to explore another version.
 Keep the original as the reference. Time the new
 version on the images you actually receive.
+
+## Can two workers fill the same array?
+
+The first character of a word is a non-space at the
+start of the text or immediately after a space. Mark
+the positions where words begin. Use one input flag for
+each character. A true flag means a space.
+
+Suppose a new worker starts at position 256. Should it
+mark that position when it sees a letter? It has to look
+at position 255. Another worker can be reading that same
+input. Both workers can do that safely. A write needs
+one owner.
+
+Save this as `words.ml` in a fresh directory.
+
+```ocaml
+let begins blank i flag =
+  0 <= i && i < Iarray.length blank &&
+  flag = (not (Iarray.get blank i) &&
+          (i = 0 || Iarray.get blank (i - 1)))
+
+let mark pool blank =
+  let out = Array.make (Iarray.length blank) false in
+  let _ =
+    Aurox.Scheduler.map ~pool ~jobs:8 ~grain:256 (Iarray.length blank)
+      (fun lo hi ->
+        for i = lo to hi - 1 do
+          if Iarray.get blank i then out.(i) <- false
+          else if i = 0 then out.(i) <- true
+          else out.(i) <- Iarray.get blank (i - 1)
+        done)
+  in
+  Iarray.of_array out
+[@@vox.ensures_each begins]
+
+let direct blank =
+  Iarray.mapi (fun i space ->
+    not space && (i = 0 || Iarray.get blank (i - 1))) blank
+[@@vox.ensures_each begins]
+
+let per_item pool blank =
+  Aurox.Parallel.init ~pool ~jobs:8 ~grain:256 (Iarray.length blank)
+    (fun i -> not (Iarray.get blank i) &&
+              (i = 0 || Iarray.get blank (i - 1)))
+[@@vox.ensures_each begins]
+```
+
+### Follow the boundary through the code
+
+`mark` starts with a private output array. The scheduler
+divides the input into consecutive ranges. A worker
+receives `lo`, the first position it owns, and `hi`, the
+position just beyond its last one. OxCaml includes both
+ends of a `for` loop, so the worker stops at `hi - 1`.
+
+For 515 characters, a grain of 256 gives three calls.
+The scheduler can run them in any order.
+
+| Worker range | May read from the input | Writes to the output |
+| --- | --- | --- |
+| `[0, 256)` | 0 through 255 | 0 through 255 |
+| `[256, 512)` | 255 through 511 | 256 through 511 |
+| `[512, 515)` | 511 through 514 | 512 through 514 |
+
+These are three pieces of work. The number of domains
+available to do them is a separate choice. With no
+characters there are no pieces.
+
+Each branch writes exactly once at `i`. The expression
+on the right can read immutable inputs. It cannot read
+a partly filled output. `let _ =` discards the array of
+unit replies from `map`. The call only returns after
+the workers finish. Now `Iarray.of_array` copies the
+completed result.
+
+```sh
+vox check words.ml
+vox model words.ml --goal mark
+```
+
+The rule `begins` says which bit belongs at each live
+position. Both AnTT kernels check all four program
+claims and 30 scheduler claims. Look for
+`Parallel.Slices` in the goal. The proof establishes
+three facts for every permitted execution.
+
+1. All writes land inside the array.
+2. Every position has exactly one write, even when
+   two workers finish at the same time.
+3. The final value is the one computed for that position,
+   whatever the initial contents and the order of stores.
+
+Vox checks the shapes of the loops and their calls against
+the compiler's bindings. It assumes normal allocation,
+an active pool on its coordinator and an execution in
+which workers finish. It relies on the runtime to preserve
+writes to distinct slots and to make them visible at
+the join. You can see those assumptions in the model.
+Vox supplies all the proofs for this file.
+
+### Try crossing the line
+
+Change only the loop header to `for i = lo to hi do`.
+
+```sh
+vox check words.ml
+```
+
+This fails with `V201`. The first worker would overwrite a
+slot owned by the second. The last would try to write past
+the end. Restore the header and delete the `else` branches
+instead. A word might get no marker at all. The reader
+requires a write on every branch even when you think the
+initial value is the right answer.
+
+Restore the file. To make a smaller test, change the grain
+of `mark` to 1 and replace its last branch with
+`else out.(i) <- true`. All the writes are still disjoint.
+
+```sh
+vox check words.ml
+vox diagnose --module words.ml --run
+```
+
+This time the proof fails with `V110`. Two consecutive
+non-spaces form one word. At index 1 the second worker
+marks a second word. Vox reports the first wrong slot and
+the range that owns it. Use the second command only with
+trusted code. It runs the actual worker and tests its
+answer against `begins`.
+
+### Link the scheduler you checked
+
+Restore the original code. Save its public interface
+as `words.mli`.
+
+```ocaml
+val begins : bool iarray -> int -> bool -> bool
+
+val mark : Aurox.Parallel.pool -> bool iarray -> bool iarray
+  [@@vox.ensures_each begins]
+
+val direct : bool iarray -> bool iarray
+  [@@vox.ensures_each begins]
+
+val per_item : Aurox.Parallel.pool -> bool iarray -> bool iarray
+  [@@vox.ensures_each begins]
+```
+
+Save the caller in `main.ml`. It prints the zero-based
+starting positions of the three words.
+
+```ocaml
+let () =
+  let text = "one two   three" in
+  let blank = Iarray.init (String.length text) (fun i -> text.[i] = ' ') in
+  Aurox.Parallel.with_pool (fun pool ->
+    let marks = Words.mark pool blank in
+    Iarray.iteri (fun i start -> if start then Printf.printf "%d\n" i) marks)
+```
+
+```sh
+dir=$(vox build words.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/aurox.cmx" "$dir/aurox__Parallel.cmx" \
+  "$dir/aurox__Scheduler.cmx" "$dir/words.cmx" main.ml -o words &&
+./words
+```
+
+```text
+0
+4
+10
+```
+
+The extra scheduler object implements the partition. The
+other two functions show alternatives. `direct` uses a
+single immutable map. `per_item` lets the pool return each
+individual answer. All three use the same predicate.
+
+### Choose the worker to check
+
+In VS Code, click **Vox: Verify direct**. Now verify
+`per_item` and `mark`. In a terminal, try the same
+three checks.
+
+```sh
+vox check words.ml --only direct
+vox check words.ml --only per_item
+vox check words.ml --only mark
+```
+
+Each proof includes the predicate and just one
+implementation. The first needs no scheduler theorem.
+The second uses the pool. The third needs the extra
+proof of the partition. The native object still contains
+all three functions, so linking it requires the same
+three Aurox objects in each case. Choose the whole
+file when you want proofs for all three versions.
+
+[Open the word example](examples/words/).
 
 ## Ten squares
 

@@ -12,7 +12,7 @@ import time
 
 from capture import OUT, TOOLS, identity, inputs, fingerprint, digest, publish
 from model import program
-from contracts import CONTRACTS, negative_programs
+from contracts import CONTRACTS, negative_programs, ranges
 import diagnostics
 import policy
 import portable
@@ -64,11 +64,12 @@ def term(tree, backend):
 def render(p, backend):
     if backend in ("slots", "mailbox"):
         return (TOOLS / f"proofs/{backend.title()}.antt").read_bytes()
-    if backend in CONTRACTS and CONTRACTS[backend].fragments:
+    contract = ranges if backend == "ranges" else CONTRACTS.get(backend)
+    if contract and contract.fragments:
         # Each proof fragment starts with one import paragraph. AnTT
         # requires all imports before the first declaration in a module.
         imports, bodies = [], []
-        for name in CONTRACTS[backend].fragments:
+        for name in contract.fragments:
             header, _, body = (TOOLS / f"proofs/{name}.antt").read_text().partition("\n\n")
             imports.append(header)
             bodies.append(body)
@@ -77,12 +78,12 @@ def render(p, backend):
             slot = "@" + key.upper() + "@"
             text = text.replace(slot, " ∷ ".join([*ops, "[]"]))
         for rule in (first.RULE, ranked.RULE, snapshot.RULE, batch.RULE, queries.RULE):
-            if rule.fragment in CONTRACTS[backend].fragments:
+            if rule.fragment in contract.fragments:
                 for slot, value in rule.equations(p[rule.fragment.lower()]):
                     if text.count(slot) != 1:
                         raise ValueError("unexpected operand slot " + slot)
                     text = text.replace(slot, value)
-        if "Policy" in CONTRACTS[backend].fragments:
+        if "Policy" in contract.fragments:
             for slot, equations in (*tables.equations(p["tables"]), *operands.equations(p["operands"])):
                 if text.count(slot) != 1:
                     raise ValueError("unexpected policy slot " + slot)

@@ -6,6 +6,7 @@ import data_domain
 import machine_contract
 import machine_types
 import machine_pool
+import parallel_runtime
 
 
 def shape(d):
@@ -93,10 +94,15 @@ def selections(report):
     if "provider" in report:
         units.append(report["provider"])
     scopes = {unit["unit"]: unit["selection"] for unit in units if "selection" in unit}
-    return dict(selections=scopes) if scopes else {}
+    result = dict(selections=scopes) if scopes else {}
+    if "selection" in report and "parallel" in report:
+        result["linkRuntime"] = parallel_runtime.linked(report)
+    return result
 
 
 def show_selections(result, prefix="", stream=None):
+    if runtime := result.get("linkRuntime"):
+        print(prefix + "Native dependencies of the whole file: " + ", ".join(runtime), file=stream)
     for name, scope in result.get("selections", {}).items():
         chosen = ", ".join(item["name"] for item in scope["roots"])
         included = ", ".join(scope["included"])
@@ -112,7 +118,7 @@ def show_selections(result, prefix="", stream=None):
 
 def conditions(proof):
     kinds = ("contracts", "dependency", "callbacks", "callSites", "groups",
-             "traversals", "folds", "parallel", "assertions", "selections")
+             "traversals", "folds", "parallel", "assertions", "selections", "linkRuntime")
     return {key: proof[key] for key in kinds if key in proof}
 
 

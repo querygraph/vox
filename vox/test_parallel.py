@@ -28,18 +28,20 @@ EACH = """let right (a : int iarray) i y =
 
 
 class ParallelCase(Capture):
+    source = TEMPLATE
+
     @classmethod
     def setUpClass(cls):
         with tempfile.TemporaryDirectory() as tmp:
             file = Path(tmp) / "user_input.ml"
-            file.write_text(TEMPLATE)
+            file.write_text(cls.source)
             with module_project.Project(file).inspect() as (_, data, native):
                 cls.report = data
                 cls.objects = native
 
     def setUp(self):
         super().setUp()
-        for name in parallel_runtime.FILES:
+        for name in parallel_runtime.files(self.report["parallel"]):
             (self.work / name).write_bytes(self.objects[name])
 
     def program(self, text=TEMPLATE, *, report=None):

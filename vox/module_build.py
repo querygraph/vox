@@ -93,7 +93,7 @@ class Build:
                 and "Unbound module Aurox" in result.stderr):
             # Only a request to make the dependency available. A typed
             # call must still resolve to the actual signature UID below.
-            reserved = {s.casefold() for s in parallel_runtime.STEMS}
+            reserved = {s.casefold() for s in (*parallel_runtime.STEMS, parallel_runtime.ADAPTER)}
             if any(unit.casefold() in reserved for unit in [file.stem, *self.resolved]):
                 raise ValueError("choose unit names distinct from Aurox and its scheduler")
             self.runtime, objects = self.inspector.parallel(self.root, self.jobs)
@@ -127,7 +127,10 @@ class Build:
         search = [self.stdlib]
         if self.runtime:
             if kind == "module":
-                data["parallel"] = self.runtime
+                data["parallel"] = parallel_runtime.select(self.runtime, data)
+                if "scheduler" not in data["parallel"]:
+                    for name in parallel_runtime.EXTRA:
+                        self.artifacts.pop(name, None)
             search.insert(0, self.work)
         data["interfaces"] = import_digests(self.reader, data, search,
                                            self_cmi=file.with_suffix(".cmi"), resolved=self.resolved)

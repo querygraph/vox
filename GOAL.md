@@ -53,9 +53,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V52, Disjoint writes](VERIFIED_OXCAML.md#v52--disjoint-writes) · in progress.**
-[Split the output between workers](VERIFIED_OXCAML.md#v52--disjoint-writes).
-Check who owns each position when several workers fill one
-private array, then measure the cost of the final copy.
+[Mark word boundaries](GUIDE.md#can-two-workers-fill-the-same-array).
+Read a character from the previous range while writing
+only to the current one. Check the work up to publication.
 
 **[V51, Replace a loop without changing answers](VERIFIED_OXCAML.md#v51--replace-a-loop-without-changing-answers) · complete on main.**
 All 260 checks through V51 passed. [Remove a temporary array](GUIDE.md#can-i-replace-a-loop-without-changing-a-single-pixel).

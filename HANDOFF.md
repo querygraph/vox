@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V51 · Replace a loop without changing answers
+## Resume · 2026-12-21 · V52 · Disjoint writes
 
-All 260 checks through V51 passed. Render the Guide from
-the pushed revision. Check V52 · Disjoint writes next.
+The first four V52 checks passed. Inputs 6b2a7220 on
+Mac and standalone. Evidence c23d6442 (main52a),
+ae3e8e1c (sa52a), ce820e0c (linux52a). Next check the
+installed examples and measure the word boundary workers.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -33,7 +35,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p52 on the current tree. p45 checks standard array traversals.
+Check p53 on the current tree. p45 checks standard array traversals.
 See reader-trial45a for the split lesson. p46 proves
 agreement with a direct traversal. reader-trial46a passed
 the chapter including a short handwritten proof. See
@@ -225,6 +227,48 @@ including the omitted logger and link. guide-makers64a
 passed 2,196 links. Draft p65 holds an expectations
 reader. Next prioritize editor function selection.
 Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · V52 · Disjoint writes in a parallel fill
+
+Check an actual Scheduler.map and both ends of the loop.
+Require one local array and one store per branch. Publish
+exact native objects with an extra scheduler unit only when
+used. The proof carries the direct result theorem through
+every permitted interleaving. It assumes well-behaved loops,
+completion and independent writes to distinct indices.
+
+unit-slices52b passed 203 tests. words-pack52a ran 2,119
+arrays at each of four capacities and a fresh batch with an
+AnTT proof. reader-trial52a repeated the Guide commands
+with Lean disabled, including an extra iteration, a missing
+store and a wrong answer at the second character. objects52a
+confirmed the 34 statements and both benchmark entry points.
+
+The compiler-only path now builds Scheduler after Parallel.
+The integration rehearsal wordsUI52a compared all fourteen
+files with Dune and interpreted the interfaces, then proved
+and reused a selection of mark on the staged V64 reader.
+Keep the reader's order and include only the needed files
+in each client's evidence.
+
+expectPortable65a rejected a checked direct map because an
+excluded worker imported Parallel. Keep whole-object native
+dependencies in linkRuntime, separately from the claims.
+The first two selections52 runs needed Dune's explicit root
+and the opt-in reader. selections52c passed 17 tests and
+three selection replays, then linked and ran an unselected
+range call in an ordinary program. selectRuntime52a ran 2,
+26 and 32 claims for the three functions with the same 14
+files for linking. ui-i65a rehearsed the integration.
+
+render51b-old-tools stopped when the First Pair lock
+changed. The current /usr/local tools matched the new
+lock. The rerun kept all three cover files identical to
+the iCloud sources.
+
+main52a and linux52a passed 163 application and three Lean
+scheduler claims, sa52a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 6b2a7220.
 
 ## Checkpoint · 2026-12-21 · V51 · What the copy costs
 

@@ -2,7 +2,7 @@
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from contracts import init, pool
+from contracts import init, pool, ranges
 
 
 @dataclass(frozen=True)
@@ -260,6 +260,13 @@ INVERSE = Program(Path("examples/negative"), ("negative",),
                   "negative_image.ml", [262144, 0], ("0",), RUNTIME, "vox-parallel-1")
 INVERTED = replace(INVERSE, expected=[262144, 1], arguments_at_run=("1",))
 
+SLICES = Program(Path("examples/words"), ("words",),
+                 ["Code.safe_begins", "Code.contract_mark", "Code.contract_direct",
+                  "Code.contract_per_item", *("Code.Parallel." + name for name in ranges.claims)],
+                 "word_boundaries.ml", [262144, 0], ("0",),
+                 (*RUNTIME, "aurox__Scheduler"), "vox-parallel-1")
+ITEMS = replace(SLICES, expected=[262144, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
@@ -268,7 +275,7 @@ BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": AD
           "marked": MARKED, "scan": SCAN, "ticks": TICKS, "press": PRESS, "lines": LINES, "light": LIGHT,
           "prior": PRIOR, "defaults": DEFAULTS, "recent": RECENT, "limit": LIMIT,
           "deposits": DEPOSITS, "turnloop": TURNLOOP, "develop": DEVELOP, "online": ONLINE,
-          "inverse": INVERSE}
+          "inverse": INVERSE, "slices": SLICES}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -289,4 +296,5 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "deposits": DEPOSITS, "balances": BALANCES,
              "turnloop": TURNLOOP, "turnfold": TURNFOLD,
              "develop": DEVELOP, "expose": EXPOSE, "online": ONLINE, "partial": PARTIAL,
-             "inverse": INVERSE, "inverted": INVERTED}
+             "inverse": INVERSE, "inverted": INVERTED,
+             "slices": SLICES, "items": ITEMS}

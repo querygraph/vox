@@ -1,0 +1,150 @@
+use vox.Code.Direct
+use vox.Code.Interval as LoopRange
+from std.Nat use ℕ_discrete
+from std.Int use pred_ℤ
+from std.Logic use ite, if_pos
+
+-- Scheduler.map schedules one callback for each range, in chunks of one.
+abbrev progress : {n jobs : ℕ} → Schedule n jobs one → ℕ → Phase
+progress inline k = written
+progress (batch p c phases workers jp cp finish) k = phases k
+progress (reused extra c d phases jp cp reports traces) k = phases k
+
+returnedSlice : {n jobs : ℕ} (s : Schedule n jobs one) →
+  (k : ℕ) → k < n → progress s k ≡ written
+returnedSlice inline k h = refl
+returnedSlice {n} (batch p c phases workers jp cp finish) k h =
+  joined (finish k h) (covered n one k (suc-le-suc zero-le) h).0 workers
+returnedSlice {n} (reused extra c d phases jp cp reports traces) k h =
+  joined (joined_reports phases n one extra c d reports traces k h)
+    (covered n one k (suc-le-suc zero-le) h).0 (suc-le-suc zero-le)
+
+-- An index is visited exactly in the half-open range passed to this worker.
+abbrev Visits : ℕ → ℕ → ℕ → ℕ → Type 0
+Visits n g k i = (k < chunks n g) × (k * g ≤ i) × (i < stop n g (k * g))
+
+writtenBy : {n g k i : ℕ} → Visits n g k i → writes n g k i
+writtenBy {n} {g} {k} h =
+  (h.1, le_trans h.2 (le_of_eq (clipped n g k (le_of_lt (live n g k h.0)))))
+
+visitor : (n g i : ℕ) → zero < g → i < n → Visits n g (i / g) i
+visitor n g i pos hi =
+  let h = covered n g i pos hi in
+  let edge = clipped n g (i / g) (le_of_lt (live n g (i / g) h.0)) in
+  (h.0, h.1.0, le_trans h.1.1 (le_of_eq (sym edge)))
+
+-- An execution numbers the stores in any interleaving. Each event must
+-- belong to its worker. A completed loop emits one store per iteration.
+mod _ {n g jobs : ℕ} (s : Schedule (chunks n g) jobs one)
+      (steps : ℕ) (worker address : ℕ → ℕ) where
+  abbrev Events : Type 0
+  Events =
+    ((t : ℕ) → t < steps → Visits n g (worker t) (address t)) ×
+    ((k i : ℕ) → Visits n g k i → progress s k ≡ written →
+      (t : ℕ) × (t < steps) × (worker t ≡ k) × (address t ≡ i)) ×
+    ((t u : ℕ) → t < steps → u < steps → worker t ≡ worker u → address t ≡ address u → t ≡ u)
+
+  singleWrite : zero < g → Events → (t u : ℕ) → t < steps → u < steps →
+    address t ≡ address u → t ≡ u
+  singleWrite pos h t u ht hu sameIndex =
+    let a = (owner n g (worker t) (address t) pos (writtenBy (h.0 t ht))).1 in
+    let b = (owner n g (worker u) (address u) pos (writtenBy (h.0 u hu))).1 in
+    h.2 t u ht hu (a ∙ ap (λ i. i / g) sameIndex ∙ sym b) sameIndex
+
+  reached : zero < g → Events → (i : ℕ) → i < n →
+    (t : ℕ) × (t < steps) × (address t ≡ i)
+  reached pos h i hi =
+    let v = visitor n g i pos hi in
+    let t = h.1 (i / g) i v (returnedSlice s (i / g) v.0) in
+    (t.0, t.1, t.3)
+
+-- This interleaving is always possible in the model, even at length zero.
+serialEvents : (n g jobs : ℕ) → zero < g → (s : Schedule (chunks n g) jobs one) →
+  Events {n = n} {g = g} s n (λ i. i / g) (λ i. i)
+serialEvents n g jobs pos s =
+  (λ t ht. visitor n g t pos ht,
+   λ k i h done.
+     let w = owner n g k i pos (writtenBy h) in (i, w.0, sym w.1, refl),
+   λ t u ht hu sameIndex hit. hit)
+
+-- Read just one cell after any interleaving. A write to a different
+-- address preserves its old value. All reads of this index use the
+-- same deterministic result from the checked expression.
+mod _ {A : Type 0} (initial answer : A) (address : ℕ → ℕ) (i : ℕ) where
+  abbrev afterStores : ℕ → A
+  afterStores zero = initial
+  afterStores (suc t) = ite (ℕ_discrete (address t) i) answer (afterStores t)
+
+  persists : (t : ℕ) → address t ≡ i → (d : ℕ) → afterStores (suc t + d) ≡ answer
+  persists t sameIndex zero = if_pos (ℕ_discrete (address t) i) sameIndex answer (afterStores t)
+  persists t sameIndex (suc d) =
+    let j = suc t + d in
+    let prior = persists t sameIndex d in
+    keep (ℕ_discrete (address j) i) prior
+    where
+      keep : (x : Dec (address (suc t + d) ≡ i)) → afterStores (suc t + d) ≡ answer →
+        ite x answer (afterStores (suc t + d)) ≡ answer
+      keep (yes _) old = refl
+      keep (no _) old = old
+
+  publishedCell : (steps : ℕ) → ((t : ℕ) × (t < steps) × (address t ≡ i)) →
+    afterStores steps ≡ answer
+  publishedCell steps (t, ht, sameIndex) =
+    sym (ap afterStores (add-sub_of_le ht)) ∙ persists t sameIndex (steps - suc t)
+
+-- Adjacent endpoints are evaluated as machine integers. A loop ending
+-- one before the top of its range advances at most to that top.
+natLe : {i j : ℕ} → i ≤ j → Machine.Le (pos₀ i) (pos₀ j)
+natLe {i} {j} ij = (j - i, pos-+ℤ-pos i (j - i) ∙ ap pos₀ (add-sub_of_le ij))
+
+abbrev sliceTop : ℕ → ℕ → ℕ → ℕ
+sliceTop n g k = stop n g (k * g)
+
+topBound : (n g k : ℕ) → k < chunks n g → sliceTop n g k ≤ n
+topBound n g k hk =
+  le_trans (le_of_eq (clipped n g k (le_of_lt (live n g k hk)))) (min-le_left n (suc k * g))
+
+mod _ {A : Type 0} (plan : Direct.Plan A) (low high : ℤ) (P : ℤ → A → Type 0) where
+  mod _ (result : Direct.Verified plan P) (n : ℕ) (size : pos₀ n ≡ plan.0)
+        (jobs g : ℕ) (s : Schedule (chunks n g) jobs one)
+        (steps : ℕ) (worker address : ℕ → ℕ) where
+    abbrev Finished : Type 0
+    Finished =
+      ((t : ℕ) → t < steps → address t < n) ×
+      ((t u : ℕ) → t < steps → u < steps → address t ≡ address u → t ≡ u) ×
+      ((i : ℕ) → (hi : i < n) →
+        ((t : ℕ) × (t < steps) × (address t ≡ i)) ×
+        ((initial : A) →
+          let x = result.2 (pos₀ i) (index size i hi) in afterStores initial x address i steps ≡ x))
+
+    finishSlices : zero < g → Events {n = n} {g = g} s steps worker address → Finished
+    finishSlices pos h =
+      ((λ t ht. (owner n g (worker t) (address t) pos (writtenBy (h.0 t ht))).0),
+       singleWrite {n = n} {g = g} s steps worker address pos h,
+       λ i hi.
+         let wrote = reached {n = n} {g = g} s steps worker address pos h i hi in
+         (wrote, λ initial. publishedCell initial (result.2 (pos₀ i) (index size i hi)) address i steps wrote))
+
+  abbrev pub Slices : Type 0
+  Slices =
+    (result : Direct.Verified plan P) × (n : ℕ) × (size : pos₀ n ≡ plan.0) ×
+    ((jobs g : ℕ) → zero < jobs → zero < g →
+      ((k : ℕ) → k < chunks n g → LoopRange.Valid low high (pos₀ (sliceTop n g k))) ×
+      ((s : Schedule (chunks n g) jobs one) →
+        Events {n = n} {g = g} s n (λ i. i / g) (λ i. i) ×
+        ((steps : ℕ) (worker address : ℕ → ℕ) →
+          Events {n = n} {g = g} s steps worker address →
+          Finished result n size jobs g s steps worker address)))
+
+  pub slices : Machine.Le low (pred_ℤ (pos₀ zero)) →
+    Machine.Le (pos₀ zero) plan.0 → Machine.Le plan.0 high → Direct.Safe plan P → Slices
+  slices floor len ceiling safe =
+    let result = Direct.verify plan P len safe in
+    let n = len.0 in
+    let size = sym (+ℤ_idl (pos₀ n)) ∙ len.1 in
+    let cap = Machine.before (Machine.via size) ceiling in
+    (result, n, size, λ jobs g requested pos.
+      ((λ k hk. LoopRange.verify low high (pos₀ (sliceTop n g k)) floor
+         (natLe zero-le) (Machine.before (natLe (topBound n g k hk)) cap)),
+       λ s. (serialEvents n g jobs pos s, λ steps worker address h.
+         finishSlices result n size jobs g s steps worker address pos h)))

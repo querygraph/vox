@@ -207,7 +207,7 @@ def run_probe(root, file, report, artifacts, code, provider=None):
     source = work / (name + ".ml")
     source.write_text(code)
     exe = work / (name + ".exe")
-    runtime = parallel_runtime.LINK if "parallel" in report else []
+    runtime = parallel_runtime.linked(report)
     imports = [Path(provider.file).with_suffix(".cmx").name] if provider else []
     command = [compiler, "-O3", *runtime, *imports, file.with_suffix(".cmx").name, source.name, "-o", exe.name]
     try:
@@ -234,6 +234,9 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
         length = details["inputs"][fn["task"]["lengthParameter"]]["length"]
         # A private fill allocates a mutable array and a full copy.
         size += length * (2 if "storage" in fn["task"] else 1)
+        if "ranges" in fn["task"]:
+            grain = fn["task"]["grain"]
+            size += (length + grain - 1) // grain
         if details["fault"]["kind"] == "difference":
             reference, _ = program.functions[details["fault"]["reference"]]
             size += length * (2 if "storage" in reference["task"] else 1)
@@ -283,7 +286,9 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
         issue.message += f" Native test {name} returned false."
     if first is not None:
         details["firstFailure"] = first
-        if "storage" in fn["task"]:
+        if "ranges" in fn["task"]:
+            issue.message += f" The first failing range contains slot {first}. No copy is returned."
+        elif "storage" in fn["task"]:
             issue.message += f" The loop stops at slot {first} before copying the array."
         else:
             issue.message += f" Sequential publication stops at position {first}."

@@ -272,7 +272,7 @@ before comparing the proofs or timings.
 | Did I get the right element? | [An indexed read](examples/contracts/counts.mli) inspired by [a vector accessor](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/tests/programs/vec/vec/src/lib.rt) | Read position zero for every valid index. |
 | Does each caller respect the contract? | [Restrict a stock operation](examples/dispatch/shelf.mli) and [check its callers](examples/dispatch/check.py). | Ignore the result of an invalid call. |
 | Can I replace a loop with a parallel map? | [Number image rows](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/examples/chunks/src/lib.rt) for every positive width, including a short last row. | Use the next row number for its predecessor's last pixel. |
-| Can I safely update a buffer in place? | Split a destination into disjoint slices. Show that every required cell is written and its neighbors stay unchanged. | Let two workers write the boundary cell or leave a gap. |
+| Can two workers fill one buffer? | [Mark the beginning of each word](examples/words/) in a fresh private array. Prove that the workers' slices are disjoint and every cell is written. | Let two workers write the boundary cell or leave a gap. |
 | Will the parallel import show the same error? | [Exchange the errors at two failing positions](examples/pools/tests/native.ml). Reuse the pool after failure. | Report the first worker to finish and lose an earlier failure. |
 
 The first read uses an immutable array of integers. Rattle's
@@ -3284,21 +3284,21 @@ index space between workers. Return one immutable copy
 after they have all finished. Keep the ownership argument
 visible even when the last piece is short.
 
-- [ ] **Check the call.** Read a complete `Aurox.Scheduler.map`
+- [x] **Check the call.** Read a complete `Aurox.Scheduler.map`
   from compiler annotations. Bind the calls to the exact
   signature, implementation and native objects. Check the
   actual partition and the wait for all workers.
-- [ ] **Keep one owner.** Allocate the array inside the
+- [x] **Keep one owner.** Allocate the array inside the
   function. Each worker writes just the current index from
   its lower bound through one before its upper bound. Reject
   gaps, overlaps, aliases, reading a neighbor's output and
   an early return.
-- [ ] **Relate every write to its value.** For each live
+- [x] **Relate every write to its value.** For each live
   index prove that exactly one range owns it. Prove a
   write in that range is safe and that the completed array
   has the promised contents, independent of worker order.
   Identify what the argument assumes about memory.
-- [ ] **Break a boundary.** Show how Vox reports an extra
+- [x] **Break a boundary.** Show how Vox reports an extra
   iteration and a missing write. Exercise empty input, a
   short last range, uneven work and several worker counts.
   Check every position against a separate calculation.

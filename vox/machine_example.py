@@ -309,6 +309,14 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason):
             label = "output slot" if goal.fill else "callback position"
             bindings += f", {label} {position}"
             fault["position"] = position
+            if goal.slices:
+                task = fn["task"]
+                grain = task["grain"]
+                length = values[task["lengthParameter"]]["length"]
+                k = position // grain
+                lo, hi = k * grain, min(length, (k + 1) * grain)
+                extra["range"] = dict(index=k, start=lo, stop=hi)
+                bindings += f" in range [{lo}, {hi})"
         if "step" in fault:
             label = "loop" if goal.counter else "fold"
             bindings += f", {label} index {fault['step']}"

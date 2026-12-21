@@ -179,7 +179,10 @@ def array_claims(result, *, detail):
                 if "jobs" in call:
                     settings = (" with caller-supplied ~jobs and ~grain" if isinstance(call["jobs"], dict)
                                 else f" with {call['jobs']} requested domains, grain {call['grain']}")
-                if "storage" in call:
+                if "ranges" in call:
+                    print(f"{fn} uses {call['operation']}{settings}. Proved one writer per slot "
+                          f"and {guarantee} after all workers finish.")
+                elif "storage" in call:
                     print(f"{fn} fills a private array. Proved every slot is written in order and {guarantee}.")
                 else:
                     print(f"{fn} uses {call['operation']}{settings}. Proved {guarantee}.")

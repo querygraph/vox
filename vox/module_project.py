@@ -88,7 +88,7 @@ class Project:
         if self.provider:
             objects.extend(names(self.provider))
         if "parallel" in report:
-            objects.extend(parallel_runtime.FILES)
+            objects.extend(parallel_runtime.files(report["parallel"]))
         return set(objects)
 
     def compile(self, root, files, *, inspector=None, jobs=None):

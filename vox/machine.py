@@ -234,11 +234,12 @@ class Module:
             self.support["Code/Fold.antt"] = LIBRARY.with_name("fold.in").read_bytes()
         if any("cell" in d["body"] or "step" in d for d, _ in self.functions.values()):
             self.support["Code/Iteration.antt"] = LIBRARY.with_name("iteration.in").read_bytes()
-        if any("storage" in d["body"] for d, _ in self.functions.values()):
+        slices = self.scheduler is parallel.RANGES
+        if any("storage" in d["body"] and "ranges" not in d["body"] for d, _ in self.functions.values()):
             self.support["Code/Fill.antt"] = LIBRARY.with_name("fill.in").read_bytes()
-        if "Code/Iteration.antt" in self.support or "Code/Fill.antt" in self.support:
+        if slices or "Code/Iteration.antt" in self.support or "Code/Fill.antt" in self.support:
             self.support["Code/Interval.antt"] = LIBRARY.with_name("interval.in").read_bytes()
-        if "traversals" in self.extra:
+        if slices or "traversals" in self.extra:
             self.support["Code/Direct.antt"] = LIBRARY.with_name("direct.in").read_bytes()
         if any("same_as" in d for d, _ in self.functions.values()):
             text = LIBRARY.with_name("reference.in").read_text()
@@ -369,9 +370,12 @@ class Module:
                 dynamic = machine_pool.configured(task)
                 inline = self.functions[function][0]["body"]["op"] == "tabulate"
                 fill = "storage" in task
-                if not parallel.law(end, function, dynamic=dynamic, direct=inline, fill=fill):
+                slices = "ranges" in task
+                if not parallel.law(end, function, dynamic=dynamic, direct=inline, fill=fill, slices=slices):
                     expected = "AllSettings" if dynamic else "Verified"
                     scope = parallel.law_scope(inline, fill)
+                    if slices:
+                        scope, expected = "Parallel", "Slices"
                     raise ValueError(f"{name} must conclude {scope}.{expected} on the compiled {function}")
             elif not end.startswith(f'"vox.{namespace}.{function}" '):
                 raise ValueError(f"{name} must conclude a postcondition on the compiled {function}")

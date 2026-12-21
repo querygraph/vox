@@ -120,7 +120,7 @@ class Reader:
         size = self.read(e["length"], scope)
         if size.op != "size" or size.args[0].op != "var":
             self.error(e["length"], "expected the length of an immutable array parameter")
-        if e["op"] == "init" and not machine_pool.configured(e):
+        if "ranges" in e or e["op"] == "init" and not machine_pool.configured(e):
             for name in ("jobs", "grain"):
                 if type(e[name]) is not int or e[name] <= 0:
                     self.error(e, f"expected a positive constant for ~{name}")
@@ -152,6 +152,10 @@ class Reader:
                         or e["initial"]["type"] not in (INT, BOOL)
                         or e["initial"]["type"] != e["body"]["type"]):
                     self.error(e, "initialize the private array with a literal or an argument")
+            if "ranges" in e:
+                if "storage" not in e:
+                    self.error(e, "expected a private output for the range worker")
+                self.sites.append(e)
             return Expr("init", e, (size.args[0], self.read(e["body"], inner)))
         if mapping:
             # data_map.resolve checked the source index, array identity,

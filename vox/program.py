@@ -23,6 +23,11 @@ def sites(fragment, datatype, part):
     return ops
 
 
+def range_protocols(adapter):
+    return {section: sites("Adapters", "ScheduleOp", adapter["scheduler"][section])
+            for section in ("ranges", "fresh", "pooled")}
+
+
 def protocols(capture):
     programs = {}
     if "pool" in capture:
@@ -33,8 +38,7 @@ def protocols(capture):
             programs[section] = sites("Reader", "ReadOp", capture["reader"]["stream"][section])
     if "aurox" in capture:
         app = capture["aurox"]
-        for section in ("ranges", "fresh", "pooled"):
-            programs[section] = sites("Adapters", "ScheduleOp", app["scheduler"]["scheduler"][section])
+        programs.update(range_protocols(app["scheduler"]))
         for section in ("histogram", "reuse"):
             programs[section] = sites("Histogram", "CountOp", app["client"][section])
         programs["selection"] = sites("Selection", "SelectOp", app["ordered"]["selection"])

@@ -60,7 +60,7 @@ mod _ {A : Type 0} (f : ℕ → Reply A) (n jobs g : ℕ) where
 -- END POOLED
 
 -- Connect mathematical positions to signed, bounded array indices.
-index : {len : ℤ} {n : ℕ} → pos₀ n ≡ len → (i : ℕ) → i < n → Machine.Index len (pos₀ i)
+pub index : {len : ℤ} {n : ℕ} → pos₀ n ≡ len → (i : ℕ) → i < n → Machine.Index len (pos₀ i)
 index {n = n} lengthEq i h =
   ((i, +ℤ_idl (pos₀ i)), (n - suc i, pos-+ℤ-pos (suc i) (n - suc i) ∙ ap pos₀ (add-sub_of_le h) ∙ lengthEq))
 

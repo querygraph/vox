@@ -9,7 +9,7 @@ import capture
 import compiler_build
 import module_build
 import parallel_runtime
-from units import API, APP_PARALLEL
+from units import API, APP_PARALLEL, SCHEDULER, SIGNATURE
 
 
 class Compiler(unittest.TestCase):
@@ -23,12 +23,13 @@ class Compiler(unittest.TestCase):
             compiler_build.parallel(direct, parallel_runtime.FLAGS)
             capture.build_targets(dune, ["vox/inspect.bc", "aurox/aurox.cmxa"],
                                   flags=parallel_runtime.FLAGS, quiet=True)
-            for name in parallel_runtime.FILES:
+            for name in parallel_runtime.FILES + parallel_runtime.EXTRA:
                 folder = "byte" if name.endswith((".cmi", ".cmti")) else "native"
                 path = Path("_build/default/aurox/.aurox.objs") / folder / name
                 self.assertEqual(capture.file_digest(direct / path), capture.file_digest(dune / path), name)
             reference = dune / "_build/default/vox/inspect.bc"
-            for unit, kind in ((APP_PARALLEL, "aurox"), (API, "parallel-op")):
+            for unit, kind in ((APP_PARALLEL, "aurox"), (API, "parallel-op"),
+                               (SCHEDULER, "scheduler"), (SIGNATURE, "range-op")):
                 self.assertEqual(unit.inspect(direct, kind, reader=reader),
                                  unit.inspect(dune, kind, reader=reference))
 

@@ -18,7 +18,7 @@ READINGS = ["Code.safe_raise_one", "Code.safe_adjust", "Code.check_monotone",
             "Code.safe_peaks", "Code.safe_accept", "Code.safe_copy", "law_copy"]
 
 
-def prove(project, name, claims, out=None, *, kind="vox-parallel-1", scheduler=SCHEDULER):
+def prove(project, name, claims, out=None, *, kind="vox-parallel-1", scheduler=SCHEDULER, units=RUNTIME):
     out = out or name
     source = name + ".ml"
     model = project.vox("model", source)
@@ -28,7 +28,7 @@ def prove(project, name, claims, out=None, *, kind="vox-parallel-1", scheduler=S
             or model["parallel"] != result["parallel"]
             or result["claims"] != claims + scheduler
             or result["parallel"]["scheduler"] != scheduler
-            or result["parallel"]["runtime"] != [n + ".cmx" for n in RUNTIME]
+            or result["parallel"]["runtime"] != [n + ".cmx" for n in units]
             or result["kernels"] != ["new", "proved"] or result["axioms"]
             or not (folder / "Code.antt").read_text().startswith(model["code"])
             or any((folder / p).read_text() != s for p, s in model["support"].items())
@@ -97,13 +97,13 @@ def handwritten(project):
                 raise ValueError("different scheduler builds in two clients")
 
 
-def compare(project, runtime, callers):
+def compare(project, runtime, callers, *, units=RUNTIME):
     root = project.root
     ordinary = root / "direct"
     ordinary.mkdir()
     # Give an independent caller only the runtime's interfaces and
     # optimizer metadata. It cannot see the first caller's objects.
-    for stem in RUNTIME:
+    for stem in units:
         for ext in (".cmi", ".cmx"):
             shutil.copyfile(root / runtime / (stem + ext), ordinary / (stem + ext))
     for name in callers:
@@ -119,9 +119,9 @@ def compare(project, runtime, callers):
                 raise ValueError("different native object for " + unit)
 
 
-def run(project, runtime, callers, client, expected):
+def run(project, runtime, callers, client, expected, *, units=RUNTIME):
     command = ["ocamlopt.opt", "-O3", "-I", runtime,
-               *(runtime + "/" + unit + ".cmx" for unit in RUNTIME)]
+               *(runtime + "/" + unit + ".cmx" for unit in units)]
     for name in callers:
         command.extend(["-I", name, f"{name}/{name}.cmx"])
     subprocess.run([*command, client + ".ml", "-o", client], cwd=project.root, check=True)

@@ -22,7 +22,7 @@ def handle(file, d):
     """
     def fail(node):
         raise Issue(file, node["span"], "V201", "unsupported",
-                    "pass a single first pool parameter directly as ~pool to Parallel.init")
+                    "pass a single first pool parameter directly as ~pool to Parallel.init or Scheduler.map")
 
     body = d.get("body", {})
     pool = body.get("pool")
@@ -30,7 +30,7 @@ def handle(file, d):
         if contains(d):
             fail(d)
         return d
-    if (body["op"] != "init" or not d.get("params") or d["inputs"][0] != POOL
+    if ((body["op"] != "init" and "ranges" not in body) or not d.get("params") or d["inputs"][0] != POOL
             or d["recursive"] or d["params"][0]["op"] != "bind"):
         fail(d)
     handle = d["params"][0]

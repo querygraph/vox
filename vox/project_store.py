@@ -83,7 +83,9 @@ def describe(plan, budget, entries):
         modules[name] = dict(key=capture.identity(key), using=key["using"],
                              sources=key["sources"], claims=proof["claims"])
         modules[name].update(module_api.conditions(proof))
-        order = list(proof.get("parallel", {}).get("runtime", []))
+        # Omitted functions can import extra native units. Keep their
+        # link dependencies separate from the verified scheduler calls.
+        order = list(proof.get("linkRuntime", proof.get("parallel", {}).get("runtime", [])))
         if project.provider:
             order.append(project.provider.with_suffix(".cmx").name)
         order.append(project.file.with_suffix(".cmx").name)

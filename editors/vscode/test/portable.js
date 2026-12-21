@@ -15,7 +15,9 @@ const {Proofs} = require(path.join(dir, 'proofs'))
 async function checkExamples(tool, settings, signal) {
   const cases = [
     ['panel', ['panel.ml'], ['Code.safe_press'], 12, ['--only', 'press']],
-    ['bands', ['band.ml', 'band.mli', 'band.antt'], ['Code.contract_next', 'law_next'], 24]
+    ['bands', ['band.ml', 'band.mli', 'band.antt'], ['Code.contract_next', 'law_next'], 24],
+    ['words', ['words.ml', 'words.mli'], ['Code.contract_direct'], 0, ['--only', 'direct']],
+    ['words', ['words.ml', 'words.mli'], ['Code.contract_mark'], 30, ['--only', 'mark']]
   ]
   const root = path.resolve(__dirname, '../../../examples')
   for (const [sample, names, expected, scheduler, selection = []] of cases) {
@@ -25,6 +27,13 @@ async function checkExamples(tool, settings, signal) {
       runner.run(tool, settings, ['check', ...args, ...selection, '-j', '2'], undefined, signal))
     assert.equal(report.proof, true)
     const proof = report.evidence
+    if (sample === 'words') {
+      const result = protocol.verified(report, snapshot, selection[1])
+      assert.equal(result.statement, 'Each result satisfies begins')
+      assert.deepEqual(result.scope.included, ['begins', selection[1]])
+      assert.deepEqual(proof.linkRuntime, ['aurox.cmx', 'aurox__Parallel.cmx', 'aurox__Scheduler.cmx'])
+      assert.equal(!!proof.parallel, scheduler > 0)
+    }
     assert.deepEqual(proof.kernels, ['new', 'proved'])
     assert.deepEqual(proof.axioms, [])
     for (const claim of expected) assert(proof.claims.includes(claim), claim)
