@@ -33,7 +33,7 @@ def read(project, report, body):
         # Keep the abstract data protocol separate. Linked contracts
         # still refer to a concrete pair in the machine fragment.
         if not (machine_types.uses(body) or machine_types.uses(definitions)
-                or any("ensures" in d for d in (*body, *definitions))):
+                or any("requires" in d or "ensures" in d for d in (*body, *definitions))):
             return None
         check_provider(other, saved)
         operations = module_api.operations(file, report, saved, machine=True)

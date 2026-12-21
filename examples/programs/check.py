@@ -60,7 +60,8 @@ class Project:
                 or any(digest(out / k) != v for k, v in (result["sources"] | result["native"]).items())):
             raise ValueError("the result does not bind the models, statements, sources and objects")
         for claim, fn in result["targets"].items():
-            if f'"vox.Code.{fn}"' not in result["statements"][claim]:
+            target = "admit₀" + fn if claim == "Code.calls_" + fn else fn
+            if f'"vox.Code.{target}"' not in result["statements"][claim]:
                 raise ValueError(f"missing reference to {fn}")
         verified = self.vox("verify", "--module", name + ".ml", folder)
         if result != verified:

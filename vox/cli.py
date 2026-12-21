@@ -116,24 +116,29 @@ def diagnose(args, profile):
     return (1 if issue and issue.category != "manual" else 0), data
 
 
-def callbacks(result, prefix="", *, stream=None):
+def data_requirements(result, prefix="", *, stream=None):
     for name, spec in result.get("callbacks", {}).items():
         for i in spec["positions"]:
             conditions = ", ".join(spec["requires"])
             print(f"{prefix}{name} assumes argument {i} is {conditions}.", file=stream)
+    for fn, calls in result.get("callSites", {}).items():
+        for site in calls:
+            line, col = site["span"][0]
+            print(f"{prefix}{fn} calls {site['name']} at {line}:{col+1} under {site['requires']}.",
+                  file=stream)
 
 
-def conditions(result, prefix=""):
-    callbacks(result, prefix)
+def conditions(result, prefix="", *, stream=None):
+    data_requirements(result, prefix, stream=stream)
     if dependency := result.get("dependency"):
-        conditions(dependency, prefix + dependency["unit"] + ".")
+        conditions(dependency, prefix + dependency["unit"] + ".", stream=stream)
         for step in dependency["wraps"]:
             line, col = step["span"][0]
-            print(f"{dependency['file']}:{line}:{col+1} uses explicit modular arithmetic.")
+            print(f"{prefix}{dependency['file']}:{line}:{col+1} uses explicit modular arithmetic.", file=stream)
     if "contracts" in result:
         from machine_contract import describe
         for line in describe(result["contracts"]):
-            print(prefix + line)
+            print(prefix + line, file=stream)
 
 
 def assumptions(result, file):
@@ -203,9 +208,9 @@ def execute(args, profile):
             result = module_cache.build(args.project, args.using, root, args.cases, args.jobs)
         if not args.json:
             # stdout is a single directory used in shell substitutions.
-            callbacks(result, stream=sys.stderr)
+            conditions(result, stream=sys.stderr)
             for file, entry in result.get("modules", {}).items():
-                callbacks(entry, file + " ", stream=sys.stderr)
+                conditions(entry, file + " ", stream=sys.stderr)
             print(result["directory"])
         return 0, result
     if args.command == "model":
@@ -226,7 +231,7 @@ def execute(args, profile):
                 body = module_api.declarations(file, result["capture"])
                 goal = dict(goal, template=lower.split_goal(file, body, args.goal, args.cases))
             if not args.json:
-                callbacks(result, "-- ")
+                conditions(result, "-- ")
                 for line in goal["goal"].splitlines():
                     print("--", line)
                 print(goal["template"], end="")
@@ -234,7 +239,8 @@ def execute(args, profile):
             goal = dict(goal, **module_api.conditions(result))
             return 0, dict(proof=False, function=args.goal, **goal)
         if not args.json:
-            callbacks(result, "-- ")
+            if "target" not in result:
+                conditions(result, "-- ")
             print(result["code"], end="")
         return 0, result
     if args.command == "prove":

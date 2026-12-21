@@ -92,9 +92,10 @@ class Goal:
         else:
             def condition(key):
                 name = d[key]["name"]
-                fn = specialize(name, self.parameters)
+                types = parameters(d[key])
+                fn = specialize(name, types)
                 text = " ".join([fn, LO, HI, *self.arguments])
-                obj = " ".join([f'"vox.Code.{name}"', *self.parameters, LO, HI, *self.arguments])
+                obj = " ".join([f'"vox.Code.{name}"', *types, LO, HI, *self.arguments])
                 return f"({text})", f"({obj})"
 
             if "ensures" in d:

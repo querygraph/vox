@@ -21,9 +21,10 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V23, Preconditions over data](VERIFIED_OXCAML.md#v23--preconditions-over-data) · in progress.**
-[Put a condition on the input](VERIFIED_OXCAML.md#v23--preconditions-over-data).
-Check that each call satisfies it, including a call whose
-answer gets thrown away.
+[Take the first message of an inbox](GUIDE.md#when-is-a-call-allowed).
+Give the operation a precondition in its signature. Vox checks
+that every reached call supplies a nonempty list, including
+discarded calls. Compare the two installed clients next.
 
 **[V22, Postconditions over data](VERIFIED_OXCAML.md#v22--postconditions-over-data) · complete on main.**
 All 115 checks through V22 passed. [Split a table](GUIDE.md#what-belongs-in-the-result).

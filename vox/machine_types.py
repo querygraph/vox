@@ -16,14 +16,30 @@ def option(ty):
     return len(ty) == 3 and ty[:2] == ["data", "option"]
 
 
-def uses(node):
+def native(node):
     if isinstance(node, dict):
-        # Only a precondition restricts calls to a total data function.
-        # A pure result predicate is itself a universal property.
-        return "requires" in node or any(map(uses, node.values()))
+        return any(map(native, node.values()))
     if isinstance(node, list):
-        return node == INT or array(node) or any(map(uses, node))
+        return node == INT or array(node) or any(map(native, node))
     return False
+
+
+def boundary(declarations):
+    for d in declarations:
+        if native(d):
+            return d
+    # Keep the existing scalar contract format for Boolean callers.
+    # Larger algebraic signatures use data equations and checked calls.
+    pre = next((d for d in declarations if "requires" in d), None)
+    if pre and all(d["kind"] == "function" and not d.get("recursive")
+                   and all(value(t) for t in [*d["inputs"], d["output"]])
+                   for d in declarations):
+        return pre
+    return None
+
+
+def uses(declarations):
+    return boundary(declarations) is not None
 
 
 def target(report):

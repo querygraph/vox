@@ -1,0 +1,10 @@
+from Code use suffixes, map, wrap
+from std.List use List, [], ◌∷◌
+from std.Option use some
+from std.Path use ◌≡◌, refl, ap
+
+mod _ {A : Type 0} where
+  law_suffixes : (xs : List A) → suffixes xs ≡ map wrap xs
+  law_suffixes [] = refl
+  law_suffixes (x ∷ xs) =
+    ap (λ tail. (some x) ∷ tail) (law_suffixes xs)

@@ -98,6 +98,16 @@ let f x = let _ = keep x in true
         self.assertEqual(bad["observed"], dict(value=True))
         self.assertEqual(bad["inputs"], [0])
 
+    def test_result_type_is_new(self):
+        code = self.code("""let allowed x = x < max_int
+let empty (x : int) = None [@@vox.requires allowed]
+let reset x = if allowed x then empty x else None
+""")
+        self.assertIn("Contract.given (allowed ", code)
+        self.assertIn("Contract.require (allowed ", code)
+        self.assertNotIn("allowed {A₀", code)
+        self.assertIn("empty {A₀", code)
+
     def test_signature(self):
         module = self.module(READ, SIGNATURE)
         self.assertIn("Contract.given (valid", module.goal("read")["goal"])

@@ -152,6 +152,8 @@ vox model examples/pipeline/pipeline.ml --goal keeps_length
 vox prove examples/pipeline/pipeline.ml
 vox model examples/columns/columns.ml --goal split
 vox prove examples/columns/columns.ml
+vox model examples/inbox/inbox.ml --goal peek
+vox prove examples/inbox/inbox.ml
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml
 vox prove examples/parallel/samples.ml
@@ -164,6 +166,11 @@ vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
 
 </details>
+
+[When is a call allowed?](GUIDE.md#when-is-a-call-allowed)
+Give a list operation a [precondition](examples/inbox/inbox.mli).
+Prove every call respects it, including the ones whose answer
+the caller ignores.
 
 [What belongs in the result?](GUIDE.md#what-belongs-in-the-result)
 Name a result predicate in [a signature](examples/columns/columns.mli).

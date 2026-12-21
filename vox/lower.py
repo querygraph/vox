@@ -162,7 +162,11 @@ class Clause:
             if len(cases) == 1 and case["pattern"]["op"] in ("bind", "any", "tuple"):
                 return binding(pat, case["pattern"]["type"], subject, rhs)
             branches.append(f"{pat} ↦ {rhs}")
-        return f"(elim {subject} [ {' | '.join(branches)} ])"
+        # A branch may still use the entire value matched by the
+        # source. Its result type never depends on that value. Giving
+        # the motive lets AnTT keep the outer binding available.
+        result = render_type(cases[0]["body"]["type"])
+        return f"(elim {subject} as (λ _. {result}) [ {' | '.join(branches)} ])"
 
     def abstraction(self, e, scope):
         if e["op"] == "lambda" and e["pattern"]["op"] in ("bind", "any"):
@@ -208,7 +212,8 @@ class Clause:
                 if e["base"] is None:
                     return answer
             subject = self.expression(e["base"], scope)
-            return f"(elim {subject} [ {constructor(e, slots)} ↦ {answer} ])"
+            result = render_type(e["type"])
+            return f"(elim {subject} as (λ _. {result}) [ {constructor(e, slots)} ↦ {answer} ])"
         if op == "let":
             value = self.expression(e["value"], scope)
             inner = scope.copy()
@@ -287,7 +292,7 @@ def predicate(d, *, explicit):
     types = parameters(d)
     binders = [f"({a} : Type 0)" if explicit else f"{{{a} : Type 0}}" for a in types]
     binders.extend(f"({var} : {render_type(ty)})" for var, ty in zip(variables, d["inputs"], strict=True))
-    expr = derive.application(d, variables, head=lambda name: specialize(name, types))
+    expr = derive.application(d, variables, head=lambda fn: specialize(fn["name"], parameters(fn)))
     return " → ".join([*binders, f"{expr} ≡ true"])
 
 
@@ -363,11 +368,11 @@ def render(file, declarations, budget=4096, *, imports=(), manual=(), symbolic=T
     def error(node, reason):
         raise Issue(file, node["span"], "V201", "unsupported", reason)
 
+    if machine := machine_types.boundary(declarations):
+        error(machine, "machine operations require safety obligations")
     for d in declarations:
-        if machine_types.uses(d):
-            error(d, "machine operations require safety obligations")
-        if "ensures" in d and "uid" not in d["ensures"]:
-            error(d, "resolve the result predicate against its interface first")
+        if any(k in d and "uid" not in d[k] for k in ("requires", "ensures")):
+            error(d, "resolve the predicates against the interface first")
     seen = {name for d in derive.marked(declarations) for name in (derive.claim(d), "Goal_" + d["name"])}
     data_records.validate(declarations, error)
     parts = []
@@ -387,6 +392,9 @@ def render(file, declarations, budget=4096, *, imports=(), manual=(), symbolic=T
             needed = set()
             functions[d["name"]] = d
             part = "\n".join(function(d, error, needed, arguments, functions))
+            if gate := d.get("gate"):
+                functions[gate["name"]] = gate
+                part += "\n\n" + "\n".join(function(gate, error, needed, arguments, functions))
             for family in sorted(needed - compared):
                 parts.append("\n".join(derive.compare(family, domains[family])))
             compared.update(needed)

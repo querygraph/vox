@@ -2,7 +2,9 @@
 from pathlib import Path
 
 from diagnostics import Issue
+import data_domain
 import machine_contract
+import machine_types
 
 
 def shape(d):
@@ -17,7 +19,8 @@ def shape(d):
 
 def declarations(file, report):
     """Bind names in the effective interface without changing the captured CMT."""
-    return list(machine_contract.bind(file, visible(file, report)))
+    body = list(machine_contract.bind(file, visible(file, report)))
+    return body if machine_types.uses(body) else data_domain.prepare(file, body)
 
 
 def visible(file, report):
@@ -70,13 +73,16 @@ def data_conditions(declarations):
     result = {}
     if args := callbacks(declarations):
         result["callbacks"] = args
+    sites = {d["name"]: d["sites"] for d in declarations if "sites" in d}
+    if sites:
+        result["callSites"] = sites
     if rules := machine_contract.summary(declarations):
         result["contracts"] = rules
     return result
 
 
 def conditions(proof):
-    return {key: proof[key] for key in ("contracts", "dependency", "callbacks") if key in proof}
+    return {key: proof[key] for key in ("contracts", "dependency", "callbacks", "callSites") if key in proof}
 
 
 def required(file, report):

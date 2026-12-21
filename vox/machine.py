@@ -59,16 +59,17 @@ def expression(e, impl="Machine", position=None):
             return f"({impl}.bind {args[0]} (λ {x}. {args[1]}))"
         if op == "call":
             xs = [lower.indexed("a", i) for i in range(len(args))]
-            def invoke(name):
+            def invoke(name, types):
                 label = name if impl == "Machine" else parallel.run(name)
                 if e.imported:
                     label = "Provider.Code." + label
-                return lower.app(lower.specialize(label, map(render, e.types)), [LO, HI, *xs])
+                return lower.app(lower.specialize(label, map(render, types)), [LO, HI, *xs])
 
-            term = invoke(e.atom)
+            term = invoke(e.atom, e.types)
             if e.requires:
                 gate = "Contract" if impl == "Machine" else "Checked"
-                term = f"({gate}.require {invoke(e.requires)} {term})"
+                check = invoke(e.requires, e.types[:e.guard[0]["arity"]])
+                term = f"({gate}.require {check} {term})"
             for x, a in reversed(list(zip(xs, args))):
                 term = f"({impl}.bind {a} (λ {x}. {term}))"
             return term

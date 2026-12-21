@@ -61,6 +61,7 @@ builds its own small project.
 | Can Vox do structural induction? | [A photo album](GUIDE.md#can-vox-do-induction-for-me) |
 | Can I combine two higher-order calls? | [One pass or two](GUIDE.md#can-one-pass-replace-two) |
 | What can I promise about the result? | [Splitting columns](GUIDE.md#what-belongs-in-the-result) |
+| Was every call allowed? | [Checking an inbox](GUIDE.md#when-is-a-call-allowed) |
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -4741,6 +4742,205 @@ eight domains took a median 1.642 ms this way and 1.959 ms
 with reconstruction. Four domains gave the lowest medians
 in the Linux guest. The measured work includes reading every
 entry of the answer.
+
+## When is a call allowed?
+
+Suppose an inbox can be empty. A client would like to look
+at the first message. One part of the system only deals with
+nonempty queues. Another has to accept every queue. We will
+give them different promises and check the calls between them.
+
+With [AnTT configured](GUIDE.md#configure-antt-once), begin
+in a new directory.
+
+```sh
+work=$(mktemp -d "${TMPDIR:-/tmp}/vox-inbox.XXXXXXXX")
+cd "$work"
+```
+
+### Choose the promise at each boundary
+
+Save the implementation in `inbox.ml`.
+
+```ocaml
+let ready = function [] -> false | _ :: _ -> true
+
+let supplied (xs : 'a list) = function
+  | None -> false
+  | Some (_ : 'a) -> ready xs
+
+let first = function
+  | [] -> None
+  | x :: _ -> Some x
+
+let peek xs =
+  if ready xs then first xs else None
+
+let safe xs =
+  not (ready xs) || supplied xs (first xs)
+
+let rec map f = function
+  | [] -> []
+  | x :: xs -> f x :: map f xs
+
+let heads queues = map peek queues
+
+let rec suffixes = function
+  | [] -> []
+  | x :: xs -> first (x :: xs) :: suffixes xs
+
+let wrap x = Some x
+```
+
+`first` has a value for every list, including `[]`. We only
+promise to supply a message when the list has one. `peek`
+is the wrapper that accepts every list. Save the promises in
+`inbox.mli`.
+
+```ocaml
+val ready : 'a list -> bool
+val supplied : 'a list -> 'a option -> bool
+val first : 'a list -> 'a option
+  [@@vox.requires ready] [@@vox.ensures supplied]
+val peek : 'a list -> 'a option
+val safe : 'a list -> bool [@@vox.check]
+val map : ('a -> 'b) -> 'a list -> 'b list
+val heads : 'a list list -> 'a option list
+val suffixes : 'a list -> 'a option list [@@vox.law]
+val wrap : 'a -> 'a option
+```
+
+Read the signature of `first` in two directions.
+
+- The caller has to establish `ready xs` before the call.
+  This is the **precondition**.
+- Under that assumption, the implementation has to establish
+  `supplied xs (first xs)`. This is the **postcondition**.
+
+The types keep the message type consistent. The postcondition
+says there is a message. It does not yet tell us which one.
+
+### Inspect a proof that nobody requested
+
+```sh
+vox model inbox.ml
+vox model inbox.ml --goal peek
+```
+
+Look for `Code.calls_peek` in the list of claims or
+`calls_peek` in the generated AnTT. The declaration of `peek`
+carries no attribute. By calling `first` it has taken on a
+proof obligation. Vox defines a Boolean `admit₀peek xs` for
+the calls the body will make. With type arguments omitted,
+the definition reads as follows.
+
+```antt
+admit₀peek xs = cond (ready xs) (ready xs) true
+```
+
+The outer test is the branch in `peek`. The second `ready xs`
+is the precondition at the actual call. The last `true` means
+that the empty branch makes no restricted call. In the proof,
+an empty list takes the last branch. Every nonempty list
+satisfies the precondition. The second command above asks
+for exactly that theorem. To supply its proof yourself, append
+these lines to the companion we will write below.
+
+```antt
+proof_peek : Code.Goal_peek
+proof_peek A [] = refl
+proof_peek A (x ∷ xs) = refl
+```
+
+Try the automatic proof first. The body of `safe` illustrates
+a less visible branch. On `[]`, `not (ready xs)` is true, so
+`||` skips the right side. Reverse the operands and the same
+Boolean comes back, but now `first []` runs. Vox rejects that
+version. It also rejects `map first queues`. Use `map peek`
+so that even an empty queue is a valid input to the callback.
+
+### Check what the client actually keeps
+
+`suffixes` takes the head of each nonempty suffix. For
+`[oak; pine; oak]` those suffixes start with oak, pine and
+oak. The constructor in `first (x :: xs)` makes nonemptiness
+immediate. Returning a list of missing answers would still
+meet the call conditions. State the stronger result in
+`inbox.antt`.
+
+```antt
+from Code use suffixes, map, wrap
+from std.List use List, [], ◌∷◌
+from std.Option use some
+from std.Path use ◌≡◌, refl, ap
+
+mod _ {A : Type 0} where
+  law_suffixes : (xs : List A) → suffixes xs ≡ map wrap xs
+  law_suffixes [] = refl
+  law_suffixes (x ∷ xs) =
+    ap (λ tail. (some x) ∷ tail) (law_suffixes xs)
+```
+
+`law_suffixes` says that every input survives, in the same
+position, wrapped in `Some`. The AnTT constructor is `some`.
+The proof adds the same head to both sides of the equality
+for the remaining list.
+
+```sh
+vox prove inbox.ml --out checked
+vox verify --module inbox.ml checked
+```
+
+Both kernels should check five claims. They cover the
+promise made by `first`, the calls made by `peek`, the
+Boolean and calls of `safe`, the calls of `suffixes` and
+the stronger law. Now save the client in `main.ml`.
+
+```ocaml
+let show = function None -> "-" | Some x -> x
+
+let () =
+  let morning = ["oak"; "pine"; "oak"] in
+  let queues = [[]; morning; ["elm"]] in
+  assert (List.for_all Inbox.safe queues);
+  print_endline (String.concat ", " (List.map show (Inbox.heads queues)));
+  print_endline (String.concat ", " (List.map show (Inbox.suffixes morning)))
+```
+
+```sh
+ocamlopt.opt -O3 -I checked checked/inbox.cmx main.ml -o messages
+./messages
+```
+
+The two lines are `-, oak, elm` and `oak, pine, oak`.
+The first queue was empty. The client links ordinary native
+code. Any client outside the checked module must respect
+`ready` when calling `first` directly. The attribute adds
+no runtime guard.
+
+### Find an invalid call whose result is ignored
+
+After running the client, add a public helper temporarily.
+
+```sh
+echo "val touch : 'a list -> bool" >> inbox.mli
+echo 'let touch xs = let _ = first xs in true' >> inbox.ml
+vox diagnose inbox.ml --run
+```
+
+`touch []` returns true. The call it made required
+`ready []`, which returned false. With permission to execute
+the module, Vox can show that input at the call site. The
+proof fails there too. More complicated branches may have
+no native example. A missing example establishes nothing.
+
+Return to the checkout for the [installed tests](examples/inbox/check.py),
+including a hand proof about the tail of a list.
+
+```sh
+cd -
+make vox-inbox JOBS=4
+```
 
 ## Ten squares
 

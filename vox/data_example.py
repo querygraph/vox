@@ -83,13 +83,35 @@ def calls(unit, declarations, limit=64):
                         break
 
 
+def observations(unit, d, inputs, public):
+    # A single direct test at the root of the synthesized guard is
+    # unconditionally reached on this caller's admitted inputs. More
+    # complicated paths need an AnTT proof, never an invented witness.
+    test = d.get("gate", {}).get("body", {})
+    if test.get("op") == "call" and test["name"] in public:
+        slots = {p["slot"]: arg for p, arg in zip(d["params"], inputs) if p["op"] == "bind"}
+        if all(a["op"] == "var" and a["slot"] in slots for a in test["args"]):
+            caller = " ".join([unit + "." + d["name"], *inputs])
+            actual = [slots[a["slot"]] for a in test["args"]]
+            test_call = " ".join([unit + "." + test["name"], *actual])
+            expr = f"(let _ = {caller} in {test_call})"
+            if "requires" in d:
+                pre = " ".join([unit + "." + d["requires"]["name"], *inputs])
+                expr = f"not ({pre}) || {expr}"
+            site, = d["sites"]
+            yield expr, dict(kind="precondition", callee=site["name"], predicate=site["requires"]), site["span"]
+    if derive.observes(d):
+        yield derive.application(d, inputs, unit=unit + "."), dict(kind="property"), d["span"]
+
+
 def search(file, unit, declarations, run):
+    public = {d["name"] for d in declarations if d.get("public", True)}
     checks = []
     examples = []
     for d, inputs in calls(unit, declarations):
-        call = derive.application(d, inputs, unit=unit + ".")
-        checks.append(f'let () = if not ({call}) then (print_endline "{len(checks)}"; exit 0)')
-        examples.append((d, call, inputs))
+        for call, fault, span in observations(unit, d, inputs, public):
+            checks.append(f'let () = if not ({call}) then (print_endline "{len(checks)}"; exit 0)')
+            examples.append((d, call, inputs, fault, span))
     if not examples:
         return None
     checks.append('let () = print_endline "done"')
@@ -99,8 +121,9 @@ def search(file, unit, declarations, run):
     if (len(output) != 1 or not output[0].isdecimal()
             or not 0 <= int(output[0]) < len(examples)):
         raise ValueError("unexpected native data probe output")
-    d, call, inputs = examples[int(output[0])]
-    return Issue(file, d["span"], "V110", "counterexample",
-                 f"{call} returned false. The property requires true.",
-                 function=d["name"], call=call, inputs=list(inputs),
-                 fault=dict(kind="property"), native=dict(value=False))
+    d, call, inputs, fault, span = examples[int(output[0])]
+    why = (f"{fault['callee']} requires {fault['predicate']}."
+           if fault["kind"] == "precondition" else "The property requires true.")
+    return Issue(file, span, "V110", "counterexample",
+                 f"{call} returned false. {why}", function=d["name"], call=call,
+                 inputs=list(inputs), fault=fault, native=dict(value=False))

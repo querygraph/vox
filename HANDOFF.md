@@ -1,15 +1,19 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V22 · Postconditions over data
+## Resume · 2026-12-20 · V23 · Preconditions over data
 
-V22 is complete through 115 checks. The public Guide remains
-0.4.0. Work from main for later capabilities. See COLUMNS.md
-in benchmarks/programs for the 61e839a measurements. Render the
-local draft using FIRSTPAIR.md and proceed with V23 from p23.
-The next installed exercise is make vox-inbox JOBS=4 once that
-module lands.
+V23 implementation on main through the first four checks.
+main23a, sa23a, linux23a passed. Mac and standalone input ID
+99355602, evidence 728496a4, cfbfb594 and 51557843 on Linux.
+Next compare all 16 installed examples before timing the inbox.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
+
+Prepare Vox 0.5.0 through V28, including the Guide, both public
+archives and a clean installation. A second release is planned
+through V42 if the checks pass. Keep the announcement for the
+author and update the draft and iCloud files to the most recent
+release. Never publish the blog.
 
 Vox 0.4.0 at 0ad1c29d and First Pair 35bc886 plus 18ec0b3
 are public. All download, agent, iCloud, browser and post checks
@@ -23,7 +27,7 @@ claims, no axioms. Keep the Aurox prefixes in release4-verified
 and the guest checkout in release4d.project for measurements.
 Use only the Vox container for proof runs.
 
-Remaining labs are separate from main. Check p23 and later
+Remaining labs are separate from main. Check p24 and later
 with the full group of clients before promoting each. p38 now
 uses Dial. pilot38b and installed38c passed, with 32 checked
 claims and five failures reproduced natively. p28 through p38
@@ -50,9 +54,33 @@ and 450 painted images per capacity.
 p41 explores ordinary assert. each41assertA, faults41assertA
 and probe41stopA passed. each41stopA exposed a missing type
 argument name. each41stopB passed scalar and parallel assert
-false with the fix, 29 claims. The Guide preview passed. Runs
-installed41a (37640) and tests41a (38877) started at 00:14 UTC
-Dec 21 in the separate lab. Check logs before retrying.
+false with the fix, 29 claims. The Guide preview passed.
+installed41a accepted the range-only identity and reproduced
+four real bugs. All 2,001 inputs and 100 batches passed at each
+capacity. tests41a passed 239 tests. After adding the
+required scale.mli for the linked trial, extra41b checked the
+same locations on reuse and exposed the identity with a more
+precise assertion. pilot41a passed. installed41b passed the
+new counterexample. p42 is isolated. each42a checked integer
+helpers. helpers42a reproduced overflow and strict reads and
+respected a shadowed max.
+
+## Checkpoint · 2026-12-20 · V23 · Preconditions on direct calls
+
+A typed data signature now defines when a function can be
+called. Check the precondition of every reached call even when
+the result goes unused. Guard the caller's return condition
+with its own precondition. The native probe found the discarded
+call on the empty inbox. Reversing a disjunction was rejected.
+A named total helper lets the checked input travel through a
+callback. Recursive calls and the handwritten law passed.
+
+main23a and linux23a checked 163 application claims plus three
+Lean scheduler facts, sa23a the 101 standalone claims. TypeSec
+and the vault passed. The Linux installation exercised 29,524
+short queues, one with 1,024 elements and twelve offline edits.
+The 317 examples in the local V22 Guide matched after rendering
+and all reader links resolved.
 
 ## Checkpoint · 2026-12-20 · V22 · Compare the two columns
 

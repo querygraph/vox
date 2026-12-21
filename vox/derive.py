@@ -38,8 +38,12 @@ def compare(family, tags):
         yield f"{name} _ _ = false"
 
 
-def requested(d):
+def observes(d):
     return d.get("check") is not None or "ensures" in d
+
+
+def requested(d):
+    return observes(d) or "gate" in d
 
 
 def marked(declarations):
@@ -47,7 +51,9 @@ def marked(declarations):
 
 
 def claim(d):
-    return ("contract_" if "ensures" in d else "check_") + d["name"]
+    if not observes(d):
+        return "calls_" + d["name"]
+    return ("contract_" if "ensures" in d or "requires" in d else "check_") + d["name"]
 
 
 def targets(declarations):
@@ -58,16 +64,27 @@ def marker(file, d):
     if "ensures" in d:
         rule = d["ensures"]
         return rule.get("file", file), rule["span"]
-    return d.get("check_file", file), d["check"]
+    if d.get("check"):
+        return d.get("check_file", file), d["check"]
+    return file, d["sites"][0]["span"]
 
 
 def application(d, args, *, unit="", head=None):
     """The Boolean observation, shared by the theorem and its native replay."""
-    def call(name):
-        return " ".join([(head(name) if head else unit + name), *args])
-    value = call(d["name"])
+    def call(target):
+        return " ".join([(head(target) if head else unit + target["name"]), *args])
+    value = call(d) if observes(d) else None
     if "ensures" in d:
-        return f"{call(d['ensures']['name'])} ({value})"
+        value = f"{call(d['ensures'])} ({value})"
+    if "gate" in d and not unit:
+        gate = call(d["gate"])
+        value = gate if value is None else f"◌&&◌ ({gate}) ({value})"
+    if "requires" in d:
+        pre = call(d["requires"])
+        if unit:
+            # Only probe public observations. Native OCaml || is lazy.
+            return f"not ({pre}) || ({value})"
+        return f"cond ({pre}) ({value}) true"
     return value
 
 
@@ -87,7 +104,7 @@ def proofs(file, declarations, budget, *, split=None, manual=()):
         def fail(reason):
             raise Issue(location, span, "V201", "unsupported", reason)
 
-        if "ensures" not in d and d["output"] != ["data", "bool"]:
+        if d["check"] is not None and d["output"] != ["data", "bool"]:
             fail("[@@vox.check] requires a Boolean property")
         if d["name"] in manual:
             yield d, None

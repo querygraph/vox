@@ -92,13 +92,18 @@ SPLIT = Program(Path("examples/columns"), ("columns",),
                 ["Code.contract_split", "law_split"], "tables.ml", [1024, 256], ("split",))
 JOIN = replace(SPLIT, arguments_at_run=("join",))
 
+SUFFIXES = Program(Path("examples/inbox"), ("inbox",),
+                   ["Code.contract_first", "Code.calls_peek", "Code.check_safe",
+                    "Code.calls_suffixes", "law_suffixes"], "queues.ml", [1024, 256], ("suffixes",))
+WRAPPED = replace(SUFFIXES, arguments_at_run=("wrapped",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
-          "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT}
+          "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
              "bump": BUMP, "correct": CORRECT, "counts": COUNTS, "selected": SELECTED,
              "reserve": RESERVE, "stock": STOCK, "badges": BADGES, "closed": CLOSED,
              "album": ALBUM, "spine": SPINE, "once": ONCE, "twice": TWICE,
-             "split": SPLIT, "join": JOIN}
+             "split": SPLIT, "join": JOIN, "suffixes": SUFFIXES, "wrapped": WRAPPED}

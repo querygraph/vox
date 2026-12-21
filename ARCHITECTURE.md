@@ -450,6 +450,38 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### Preconditions and calls in data functions
+
+[The data pass](vox/data_domain.py) generates a second Boolean
+definition for every function that calls an operation with a
+precondition. Its inputs are the caller's inputs. Read
+`admit₀peek xs` as “all calls reached in this body satisfy
+their preconditions”. The expression checks the arguments
+before testing a restricted call. It combines strict subterms
+by conjunction, retains any needed bindings and reproduces
+the lazy arms of `if`, `match`, `&&` and `||`. Discarding an
+answer leaves its obligation intact. On a recursive call the
+test is the callee's precondition. Its body has its own proof
+for all admitted arguments. AnTT checks termination separately.
+
+[The statement](vox/derive.py) puts both call and result
+checks under the caller's own input predicate. The result
+check can be absent. For a caller with no precondition, the
+obligation is unconditional. Both kernels must check the
+chosen proof. Verify the [source locations](vox/module_api.py)
+along with the claims, predicates, native outputs and inputs.
+For a nested match whose arm also uses the entire scrutinee,
+give the eliminator a constant result type explicitly.
+
+The translation assumes the data subset is pure and total.
+It does not insert native assertions. Conditions on inputs from
+outside the module are obligations on the client. A function
+with a precondition cannot currently be passed as a callback.
+A separately checked unrestricted wrapper is allowed. The
+native diagnostic can run an unconditional direct call with
+public arguments and predicate. For other paths a failed
+proof can have no native witness. See [Inbox](examples/inbox/).
+
 ### Result predicates on data
 
 [Interface reconciliation](vox/module_api.py) precedes
@@ -464,8 +496,8 @@ For a total algebraic function, the [same application](vox/derive.py)
 feeds the theorem and the optional native probe. The check of
 `f` under `ensures p` has the form `p x (f x) ≡ true` with the
 same type substitution in both calls. Data with no arithmetic
-requires no machine model. At this milestone preconditions,
-integer and buffer operations still use the machine path.
+requires no machine model. Integer and buffer operations
+still use the machine path.
 
 The [proof audit](vox/user_program.py) checks that a generated
 contract concludes an equality to true with the expected

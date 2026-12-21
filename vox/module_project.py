@@ -30,7 +30,7 @@ class Proof:
         if self.arithmetic:
             machine_link.audit(self.arithmetic, self.targets, statements)
         elif self.link is None:
-            user_program.audit(self.targets, statements, (self.conditions or {}).get("contracts"))
+            user_program.audit(self.targets, statements, self.conditions)
         else:
             self.link.audit(statements)
 

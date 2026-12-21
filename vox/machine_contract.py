@@ -58,10 +58,14 @@ def resolve(file, d, earlier):
         if any(k in pred for k in KEYS):
             fail("The predicate needs an unconditional definition.")
         expected = d["inputs"] + ([d["output"]] if key == "ensures" else [])
-        if pred["inputs"] != expected or pred["output"] != BOOL or pred["arity"] != d["arity"]:
+        # pure.ml numbers variables on first sight in the arguments
+        # before visiting the result. A precondition never receives
+        # variables introduced only by that result.
+        if pred["inputs"] != expected or pred["output"] != BOOL:
             suffix = " followed by the result" if key == "ensures" else ""
             fail(f"Expected the same arguments{suffix} and a Boolean answer.")
-        resolved[key] = dict(name=name, file=path, span=marker["span"], uid=pred["uid"])
+        resolved[key] = dict(name=name, file=path, span=marker["span"], uid=pred["uid"],
+                             arity=pred["arity"])
     return dict(d, **resolved) if resolved else d
 
 

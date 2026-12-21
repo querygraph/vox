@@ -2104,20 +2104,20 @@ Run `make vox-columns JOBS=4` from the checkout.
 Let a library author specify a domain in the signature. Check
 that the client respects it even if the return value goes unused.
 
-- [ ] **Keep both promises.** Give a data function a typed
+- [x] **Keep both promises.** Give a data function a typed
   `[@@vox.requires p]`. Check its postcondition under that
   assumption. Allow an output variable absent from the input
   signature. Test the same case in the machine model.
-- [ ] **Check reached calls.** Model the evaluation of each
+- [x] **Check reached calls.** Model the evaluation of each
   argument and the control flow around each call. Cover
   recursive calls and short-circuiting. Reject passing a
   restricted function to a callback without a total wrapper.
-- [ ] **Preserve the goal.** Generate and check a call
+- [x] **Preserve the goal.** Generate and check a call
   obligation even for a helper with no requested property.
   Combine it with any result claim. Expose the same type for
   an authored proof. Bind the checked calls to source ranges
   during offline replay.
-- [ ] **Reproduce a violation.** Show a discarded call on a
+- [x] **Reproduce a violation.** Show a discarded call on a
   concrete native input. Reject reversing the sides of a
   disjunction even if the result stays true. Prove a second
   law about the values a recursive caller collects.
