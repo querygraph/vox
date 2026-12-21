@@ -71,6 +71,7 @@ remove a real assumption from the previous one.
 | [V42 · Integer helpers](#v42--integer-helpers) | Can I use the familiar integer functions without rewriting them? |
 | [V43 · Optional values](#v43--optional-values) | Can a default fail even if the value is present? |
 | [V44 · Parallel results](#v44--parallel-results) | How much does it cost to return an answer in order? |
+| [V45 · Direct array traversals](#v45--direct-array-traversals) | Can I verify the loop I have today? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -2958,8 +2959,49 @@ succeed. Keep the public signature and every caller's rule.
   and Linux. Include empty inputs, short chunks, uneven work,
   several failures, heap values and both extremes of the grain.
   Verify that client contracts stay unchanged.
-- [ ] **Choose by measurement.** Compare paired time, CPU,
+- [x] **Choose by measurement.** Compare paired time, CPU,
   memory and allocation for one, two, four and eight domains.
   Explain the tradeoff to users. Keep one implementation.
   If none improves the important paths without weakening a
   guarantee, record the result and retain the existing code.
+
+[Parallel.init](lib/parallel.ml) uses a single array for
+successful values. A worker keeps the least failing index
+and its exception. The [proof](vox/proofs/Slots.antt)
+covers arbitrary grouping and order of the same failures.
+[Compare time and allocation](benchmarks/programs/SLOTS.md)
+for success, failure and reuse.
+
+## V45 · Direct array traversals
+
+**Can I verify the loop I have today?**
+Start with ordinary
+`Iarray.init`, `Iarray.map` and `Iarray.mapi`. The direct loops
+in [Number the rows](benchmarks/programs/ROWS.md) beat every
+parallel run for a small amount of work per pixel. Give both
+versions the same way to state a result.
+
+- [ ] **Read existing code.** Use the compiler's paths for
+  the three calls. Check the array, index and element
+  identities, captured inputs and the complete callback.
+  Accept named functions and inline lambdas. Reject
+  unsupported code before building a claim.
+- [ ] **Describe the whole result.** Prove a direct array has
+  the input length and gives the actual answer at every
+  valid position. State what we rely on in the standard
+  library. Keep ordinary clients free of worker objects,
+  scheduler claims and links to Aurox.
+- [ ] **Write one rule.** Check the same precondition and
+  `[@@vox.ensures_each]` on two direct implementations and
+  a pooled one. Check a bound, a wrong position and an
+  incorrect value. Replay each mistake in the native program.
+- [ ] **Try the installed command.** Exercise both kernels
+  and offline verification, handwritten proofs and a library
+  call. Retain the empty case, one item, a partial batch and
+  a window longer than the input. Keep an independent
+  implementation for checking every result.
+- [ ] **Measure the choice.** Time the verified direct code
+  and the parallel code with one, two, four and eight
+  domains on both systems. Separate per-batch allocation
+  from steady-state execution. Show a working programmer
+  how to choose.

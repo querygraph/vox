@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V44 · Parallel results
 
-The first four V44 checks passed. Inputs 333a42d4 on
-Mac and standalone. Evidence 39dc27c5 (main44h),
-07a56b2b (sa44h), 56b0a042 (linux44h). Next check the
-installed examples and measure publication on both hosts against V43.
+All 225 checks through V44 passed. Render the Guide from
+the pushed revision. Check V45 · Direct array traversals next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -28,11 +26,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-timedPilot44a finished six balanced rounds, 960 profiles.
-p44once at eight domains had wall time ratios of 0.715
-fresh, 0.842 pooled and 0.800 dense. Floats cost 1.228
-at four and 1.042 at eight. Check the full clients on
-both hosts. See once-policy44b and probe-once44a. p45 checks standard array traversals.
+Check p45 on the current tree. p45 checks standard array traversals.
 See reader-trial45a for the split lesson. p46 proves
 agreement with a direct traversal. reader-trial46a passed
 the chapter including a short handwritten proof. See
@@ -81,8 +75,39 @@ guide-makers52b had the old GOAL text, c verified 1,935
 links across the combined V44–52 preview. p53 tests
 configurable ranges. See unit-config53a,b and
 configured53a. heat53a found the outer checkout in the
-working directory. Run from p53 or an external folder.
-Pause these probes during native timing.
+working directory. b required the type of the threshold.
+heat53c, heat-native53a, objects53a and reader-trial53a
+passed. heat-pack53a checked an alias instead of the
+stored goal. b passed and guide-makers53a verified 1,957
+links. compile54a is ready for references in range fills.
+errors44a reproduces the generated module error and
+stages the diagnostic and regression test for V45.
+rises54a verified 34 claims, including private
+and parallel replacements. unit-replace54a still
+expected a rejection and inspected an unfolded
+goal in the wrong module. retest54b fixed the
+former. trialRises54a caught changing sources.
+trialRises54b confirmed four native witnesses.
+unit-replace54c passed all 111 after checking the
+actual manual goal. Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · V44 · One array per completed batch
+
+clients44e and linux44f passed for
+rows, meter, optional, parallel, pools, teams, duals, settings, defaults, signal, first, timers. Mac and Linux timed
+01e2bf30 separately in timeMac44g and timeLinux44g.
+Against 039e5a2e the new runtime won all 720 pairs
+at two, four and eight domains. Eight-domain paint
+allocated 4.006 MiB per batch, down from 8.006.
+A direct loop still won on Linux.
+
+controlMac44a reproduced the direct float slowdown.
+layoutMac44a built both programs, b changed the
+order, c also placed the comparison routine. Time
+ratios were 1.089, 0.913 and 0.999. The relink
+experiment used exactly the same objects per side.
+layoutMac44d repeated it from source. Keep this
+control separate from the ordinary build.
 
 ## Checkpoint · 2026-12-21 · V44 · One report per failing worker
 

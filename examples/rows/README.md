@@ -33,3 +33,7 @@ counts columns without division.
 [Compare numbering and coloring](../../benchmarks/programs/ROWS.md).
 The two operations use the same width and row calculation.
 The second uses the result as an index.
+
+[Compare two versions of the runtime](../../benchmarks/programs/SLOTS.md).
+Both run the same pixel functions. The experiment also tries
+callbacks that can fail at many different positions.

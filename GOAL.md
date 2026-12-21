@@ -38,11 +38,15 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V44, Parallel results](VERIFIED_OXCAML.md#v44--parallel-results) · in progress.**
-[Return results in index order](GUIDE.md#what-if-two-workers-fail-at-once).
-Measure bulk publication and a single report per failing
-worker. Repeat the paired tests on both systems against V43.
-The first candidate slowed three Linux clients at eight domains.
+**[V45, Direct array traversals](VERIFIED_OXCAML.md#v45--direct-array-traversals) · in progress.**
+[Check the direct version](VERIFIED_OXCAML.md#v45--direct-array-traversals).
+Let a client choose `Iarray.init`, `Iarray.map`, `Iarray.mapi`
+or a pool. Give each position the same result rule.
+
+**[V44, Parallel results](VERIFIED_OXCAML.md#v44--parallel-results) · complete on main.**
+All 225 checks through V44 passed. [Return a value or an exception](GUIDE.md#what-if-two-workers-fail-at-once).
+Follow the least failing position when two callbacks fail.
+[Compare the runtime costs](benchmarks/programs/SLOTS.md).
 
 **[V43, Optional values](VERIFIED_OXCAML.md#v43--optional-values) · complete on main.**
 All 220 checks through V43 passed. [Check optional values](GUIDE.md#can-a-default-fail-when-the-value-is-present).

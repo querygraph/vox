@@ -135,6 +135,11 @@ Compare a call to `Option.value` and a match on a configuration
 table. Give both workers the same precomputed default and the
 same contract about each answer.
 
+[What does it cost to return an answer in order?](SLOTS.md)
+Measure two versions of the same runtime on the same four
+checked functions. Add six native probes for uneven work,
+one-element chunks, result types and exceptions.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

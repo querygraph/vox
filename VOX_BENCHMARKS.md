@@ -169,6 +169,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V44 · Parallel results
+
+[Compare the two runtimes](benchmarks/programs/SLOTS.md).
+All 720 pairs at two, four and eight domains favored the
+new runtime. At eight domains, paint allocated 4.006 MiB
+per cold batch on both hosts. Median time fell from
+7.713 to 4.125 ms on the Mac and from 10.242 to 7.761 ms
+on Linux. The Linux direct version still took only 4.259 ms.
+
 ## V43 · Optional values
 
 [Optional values](benchmarks/programs/DEFAULTS.md).

@@ -8012,6 +8012,24 @@ For this image we would run a direct loop. For a more
 expensive operation, measure again. The result rule still
 uses the position of the pixel, whichever domain gets it.
 
+### When should I keep the direct loop?
+
+Keep it until you have timed the work your callers do.
+Take a batch of 262,144 pixels. On the Mac, reusing
+a pool of four domains brought paint down to 4.127 ms
+against 4.433 ms for the direct version. Eight domains
+saved another two microseconds in these medians. That
+gap is too small to guide a decision.
+
+On Linux the direct version won at 4.259 ms. It needed
+only the output. The parallel version also kept a
+private array until all the workers finished and it
+was safe to publish a copy.
+
+[Compare the runtimes](benchmarks/programs/SLOTS.md)
+to see how much the change saved, including when
+several callbacks raised exceptions.
+
 ## Can Vox check my assertions?
 
 A display accepts brightness levels from zero to 100. A sensor
