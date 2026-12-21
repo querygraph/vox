@@ -1,18 +1,36 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · Vox 0.5.0 · Check the Callers
+## Resume · 2026-12-20 · Vox 0.5.0 · Confirm the two release archives
 
-All 145 checks through V28 passed. The last development
-Guide at cf3cc878 preserved 375 code blocks. Run release5a
-and release5b from this revision. Check both archives, the
-21 installed examples, cross-project TypeSec and the failure
-cases before tagging. Use the Vox container for AnTT.
-Keep the announcement draft for the author.
+The release candidate c9e1a269 passed on Mac and Linux.
+The two archives in rc5-draft-assets match on both hosts.
+Verify these files from this commit. Use this revision
+for v0.5.0 and First Pair. Inspect the draft, the public
+downloads and iCloud delivery. Keep the announcement for
+the author and continue with p29 through p42.
 
-Vox 0.4.0 at 0ad1c29d is still the published edition.
-The later experiments in p29 to p42 are separate.
+Use the private TypeSec 1.1.0 prefix in v7-ts-stage for
+the Mac vault. Use the Vox container for AnTT. Keep the
+Aurox installs in release5-verified and release5c.project
+for native comparisons.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
+
+## Checkpoint · 2026-12-20 · Vox 0.5.0 · Confirm the two release archives
+
+release5a and release5c passed the Guide, all 21 installed
+example suites, serial and parallel replay and packaged
+driver. The Linux retry used a clean Git clone because the
+Guide needs the revision for links. The Mac's separate vault
+run found a default TypeSec 1.0.0. release5d passed with the
+1.1.0 test prefix against the same evidence e6bdceea, then
+rechecked the policy and native agents. Both vault runs
+matched 1,412 replies and the audits.
+
+receipt5A confirmed source d37a1793. The Mac and Linux
+receipt identifiers were 33c69eac and 68794b50. Both
+archives matched byte for byte. negative5 rejected both
+changed archives, two receipt edits and altered checksums.
 
 ## Checkpoint · 2026-12-20 · Vox 0.5.0 · Check the Callers
 
