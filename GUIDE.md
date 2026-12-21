@@ -7477,6 +7477,21 @@ about that ambiguity. The [installed test](examples/shift/check.py)
 checks the behavior at all four Boolean pairs. Write
 separate arms if you intend to test both candidates.
 
+### Why can the slower algorithm scale better?
+
+On the Mac, eight domains cut the time to collect all
+matches from 2.748 to 0.519 ms. A search that stops at
+the first match went from 0.553 to 0.145 ms.
+
+The full scan gave each worker more to do. It gained
+5.22× against its own direct loop. Stopping early gained
+3.82× and still gave us the answer sooner. The proof
+lets us make that choice without changing which ticket
+the caller sees.
+
+[Try the two searches](benchmarks/programs/GUARDS.md)
+on queues with early, late and missing matches.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V37 · Match guards
 
-The first four V37 checks passed. Inputs 3fa9ddba on
-Mac and standalone. Evidence 639ddfcd (main37a),
-8b8eef13 (sa37a), 3709fac1 (linux37a). Next check the
-installed examples and measure scanning and collecting eligible jobs.
+All 190 checks through V37 passed. Render the Guide from
+the pushed revision. Check V38 · Guarded option workers next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -83,6 +81,17 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-21 · V37 · When stopping early wins
+
+clients37c and linux37b passed for
+shift, parcel, inbox, columns. Mac and Linux timed
+007bd797 separately in timeMac37a and timeLinux37a.
+Stopping at the first match skipped 171,136 slots and
+saved 3,302,976 bytes per batch in all modes on both hosts.
+It beat collection in 120 pairs. Eight Mac domains gave
+3.82× for early exit, 5.22× for collection. The busy
+guest favored direct search. See GUARDS.md.
 
 ## Checkpoint · 2026-12-21 · V37 · Check calls made by a guard
 

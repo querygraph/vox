@@ -105,6 +105,10 @@ files each worker reads before publishing a new proof.
 Return a stamped parcel using an alias or create a new
 stamped value. Check the address in both cases.
 
+[When can a scan stop early?](GUARDS.md)
+Select the first eligible job or collect the entire list
+before choosing. Both give the same answer.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

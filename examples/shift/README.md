@@ -30,3 +30,7 @@ Those clients are ordinary OxCaml.
 
 Run `make vox-shift JOBS=4` at the repository root to try an
 installed copy, including the negative cases and native tests.
+
+[Compare the two searches](../../benchmarks/programs/GUARDS.md).
+Both clients choose the same job. Only the client that
+collects all eligible jobs has to visit the entire queue.

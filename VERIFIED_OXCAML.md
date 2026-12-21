@@ -64,6 +64,7 @@ remove a real assumption from the previous one.
 | [V35 · One reader per project](#v35--one-reader-per-project) | Can modules share preparation and keep their own evidence? |
 | [V36 · Ordered alternatives and aliases](#v36--ordered-alternatives-and-aliases) | Which address wins when two patterns match? |
 | [V37 · Match guards](#v37--match-guards) | Which calls does the program really make? |
+| [V38 · Guarded option workers](#v38--guarded-option-workers) | Can a guard overflow before a worker returns? |
 
 [Vox 0.5.0](https://github.com/querygraph/vox/releases/tag/v0.5.0)
 covers 145 checks through V28. Follow a guarantee through
@@ -2683,7 +2684,47 @@ prove that a scan can stop at the first eligible job.
   of the selected value and prove by induction that stopping
   at the first match agrees with collecting every match.
   Reject a last-match implementation with the same type.
-- [ ] **Teach and measure.** Compile the chapter, compare
+- [x] **Teach and measure.** Compile the chapter, compare
   the installed program with an independent native model,
   and replay failures. On Mac and Linux report proof and
   build costs, time, allocation and memory for both scans.
+
+[The shift example](examples/shift/) protects the precondition
+of a call in a guard. An independent law specifies the
+successful job. A second law lets the search stop early.
+Both installations ran 66,430 short queues and two long
+waits. Run `make vox-shift JOBS=4` or
+[measure the searches](benchmarks/programs/GUARDS.md).
+
+## V38 · Guarded option workers
+
+**Can a guard overflow before a worker returns?**
+Keep the checks in a guard and the checks in its arm
+separate. Give the author an example where the native
+result is within range even though the guard overflowed.
+
+- [ ] **Resolve the payload.** Read a guarded match on
+  an option from the typed compilation unit. Preserve the
+  order of the arms for each constructor. Check variables
+  in the scope of their own arm, including shadowing.
+- [ ] **Check only reached operations.** Inspect the
+  subject once. Retain path facts through a failed guard.
+  Share the final wildcard once in AnTT. Show that a nest
+  of defaults has a small translation and that case limits
+  still stop expensive proof searches.
+- [ ] **Distinguish a fallback from an exception.**
+  Check a saturating counter, a lookup with a default
+  and a worker that can fail in two different ways.
+  Verify calls with preconditions, captured arrays and
+  scheduling arguments. Reject a wrong answer with the
+  requested postcondition.
+- [ ] **Run the same test natively.** Replay overflow
+  both inside a guard and inside its arm. Test a broken
+  bounds check in the scalar and the worker. Pass the
+  right buffer to a precondition even when a pool and
+  scheduling arguments precede it.
+- [ ] **Teach and measure.** Run the installed exercise
+  on Mac and Linux. Confirm both orders of failure and
+  the next use of the same pool. Compare proof, build
+  and native costs for ticking counters and looking up
+  optional indices.

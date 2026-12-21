@@ -116,6 +116,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V37 · Match guards
+
+[Compare two searches](benchmarks/programs/GUARDS.md).
+Both return the first eligible job. Stopping early avoided
+171,136 slot visits and 137,624 list cells per batch. The
+full scan scaled better on the Mac. The early exit finished
+first in all 120 pairs across both hosts and every capacity.
+[Method](benchmarks/programs/PROTOCOL.md).
+
 ## V36 · Ordered alternatives and aliases
 
 [Use an alias for a stamped parcel](benchmarks/programs/STAMPING.md).
