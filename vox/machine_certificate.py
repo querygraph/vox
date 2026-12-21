@@ -4,6 +4,7 @@ A string is an atom, (e,) its negation and (a,b) their sum. Preserve
 association, subtraction and every shift until a checked cancellation
 or distribution transports the original expression.
 """
+from data_shapes import indexed
 from machine_linear import search
 from machine_order import Fact, Term, compose
 from machine_types import ZERO
@@ -89,19 +90,46 @@ class Large(Exception):
     """An inequality would be copied too many times into a proof."""
 
 
+def weighted(weights):
+    """Use the leading two bits directly, then add one column at a time.
+
+    Cancel opposite terms before doubling the remaining sum. Name
+    the proof of that sum once. A coefficient of 2**k can then
+    reuse one difference through k checked sums. Small coefficients
+    need no extra names or intermediate normalization.
+    """
+    high = max(0, max(weights.values()).bit_length() - 2)
+    facts = [f for f, n in weights.items() for _ in range(n >> high)]
+    total, bound = combine(facts)
+    prefix = []
+    for bit in reversed(range(high)):
+        terms, proof = fold(total, [])
+        name = indexed("carry", bit)
+        prefix.append(f"(let {name} = Linear.reduce {bound} {proof} in ")
+        carry = ZERO
+        for term in reversed(terms):
+            carry = (signed(*term), carry)
+        total, bound = (carry, carry), f"(Linear.sum {name} {name})"
+        facts = [f for f, n in weights.items() if (n >> bit) & 1]
+        if facts:
+            extra, part = combine(facts)
+            total, bound = (total, extra), f"(Linear.sum {bound} {part})"
+    terms, proof = fold(total, [])
+    return prefix, bound, proof, terms
+
+
 def certificate(weights, justify, limit):
     if max(weights.values()) > limit:
         raise Large(max(weights.values()))
-    facts = [fact for fact, n in weights.items() for _ in range(n)]
-    total, bound = combine(facts)
-    terms, proof = fold(total, [])
+    prefix, bound, proof, terms = weighted(weights)
     if terms and all(term == (ONE, 1) for term in terms):
         k = Term(ZERO)
         positive = compose(f"(Machine.step {k.shift(i)})" for i in range(1, len(terms)))
         positive = positive or f"(Machine.same {ONE})"
     else:
         positive = justify(terms)
-    return f"(Linear.finish {bound} {proof} {positive})"
+    finish = f"(Linear.finish {bound} {proof} {positive})"
+    return "".join(prefix) + finish + ")" * len(prefix)
 
 
 def derive(order, anchors, justify, limit, missing=None):

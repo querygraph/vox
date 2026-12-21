@@ -99,6 +99,7 @@ builds its own small project.
 | Can an endpoint justify an addition? | [A shared band](GUIDE.md#where-must-an-increment-stop) |
 | Can I return a new record? | [Reserving a slot](GUIDE.md#what-should-a-reservation-change) |
 | Can I rely on repeated reads from an array of records? | [An immutable inventory](GUIDE.md#do-two-reads-agree) |
+| Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -1755,8 +1756,10 @@ This arithmetic fragment accepts one module with an optional
 signature. It supports signed addition, subtraction, negation,
 comparisons, local calls, conditionals and immutable array reads.
 [Check a window](GUIDE.md#how-far-does-a-window-reach) to see
-larger expressions. Multiplication, mutable arrays and combinations
-with recursive data still need translation rules. An unsupported construct
+larger expressions. [Pixel offsets](GUIDE.md#which-channel-did-we-read)
+use multiplication by a signed integer literal. General products,
+mutable arrays and checked arithmetic inside a recursive traversal
+still need translation rules. An unsupported construct
 produces `V201`. Do not infer anything about it from another
 function that happens to pass.
 
@@ -6660,6 +6663,176 @@ record in the new slot. Both snapshots can use it safely.
 Only 98,300 of the 262,144 bins were eligible. Keeping the
 updated records cost 3,145,600 bytes over an array of
 checks. That works out to 32 bytes per eligible bin.
+
+## Which channel did we read?
+
+A display sends pixels as consecutive triples of red, green
+and blue. The wire format numbers the pixels from zero with
+a 16-bit unsigned index. The values on the wire can be bytes,
+but the code that finds a channel can work on any element
+type. Keep the input immutable so the workers can share it.
+
+From the repository root, make a directory for the exercise.
+
+```sh
+mkdir channels
+cd channels
+```
+
+### Use different calculations for the code and the claim
+
+Write `rgb.ml`.
+
+```ocaml
+let within pixel = 0 <= pixel && pixel < 65_536
+
+let blue_at pixel offset =
+  match offset with
+  | None -> not (within pixel)
+  | Some i -> within pixel && i = pixel + pixel + pixel + 2
+
+let blue pixel =
+  if within pixel then Some (3 * pixel + 2) else None
+
+let channel bytes pixel =
+  match blue pixel with
+  | None -> None
+  | Some i ->
+      if 0 <= i && i < Iarray.length bytes then Some (Iarray.get bytes i)
+      else None
+
+let exact pixel = blue_at pixel (blue pixel)
+
+let gather pool ~jobs ~grain bytes pixels =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length pixels)
+    (fun i -> channel bytes (Iarray.get pixels i))
+
+let audit pool ~jobs ~grain pixels =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length pixels)
+    (fun i -> exact (Iarray.get pixels i))
+```
+
+Pixel zero starts at position zero. Pixel one starts at
+position three. Blue is the last component, so pixel
+`p` has its blue component at `3 * p + 2`. An index outside
+the wire format gives no offset. A valid index can still
+identify an incomplete pixel. The extra check in `channel`
+protects the read from a truncated row.
+
+Write `rgb.mli`.
+
+```ocaml
+val within : int -> bool
+val blue_at : int -> int option -> bool
+val blue : int -> int option [@@vox.ensures blue_at]
+val channel : 'a iarray -> int -> 'a option
+val exact : int -> bool [@@vox.check]
+
+val gather :
+  Aurox.Parallel.pool -> jobs:int -> grain:int ->
+  'a iarray -> int iarray -> 'a option iarray
+val audit :
+  Aurox.Parallel.pool -> jobs:int -> grain:int ->
+  int iarray -> bool iarray [@@vox.check]
+```
+
+```sh
+vox check rgb.ml
+vox model rgb.ml --goal blue
+```
+
+The report lists a generated claim for each function.
+This example needs no companion proof. You wrote the
+postcondition `blue_at` in OxCaml, using three additions
+to specify the offset. Vox has to prove that the product
+yields that offset. Returning a valid position alone
+would leave all three channels possible.
+
+### Where did the multiplication go?
+
+```sh
+vox model rgb.ml
+```
+
+Find the definition of `blue`. In the generated arithmetic
+model, three times a value is its double plus one more copy.
+Vox binds the original operand once and checks the bounds
+of each step. It can also read `pixel * 3`. For larger
+factors it works through the binary digits. To multiply by
+five, double twice and add one copy. To multiply by minus
+five, begin by negating the value. Each intermediate
+coefficient has magnitude at most five.
+
+Look for `Product.Exact`. Alongside the bounds, Vox supplies
+a proof that the last value equals the original product in
+AnTT's mathematical integers. As a test we told the translator
+to stop at the first doubling for a factor of three. The
+result would have fit, but AnTT rejected the proof. Doubling
+alone cannot establish the promised equality.
+
+The compiler receives the original multiplication. One side of the product must
+be an integer literal. A product of two unknown values
+requires more reasoning than this fragment provides.
+
+### See a safe but wrong channel
+
+Replace `3 * pixel + 2` by `3 * pixel + 1` in `blue`. Run
+`vox diagnose rgb.ml --run`. The arithmetic is safe and
+the new offset points to green. The compiled postcondition
+rejects it. Restore the blue offset.
+
+For a second experiment write one line in `discard.ml`.
+
+```ocaml
+let f x = 0 * (x + 1)
+```
+
+```sh
+vox diagnose discard.ml --run
+```
+
+At `max_int` the observed result is zero. The addition
+that produced the other operand already overflowed.
+Vox reports the addition even though the caller cannot
+recover its result from the product.
+
+### Read the channels in request order
+
+Write `main.ml`.
+
+```ocaml
+let () =
+  let bytes = [: 15; 40; 80; 63; 71; 104; 82; 93 :] in
+  let pixels = [: 1; 0; 2; -1; 0 :] in
+  Aurox.Parallel.with_pool (fun pool ->
+    let values = Rgb.gather pool ~jobs:4 ~grain:1 bytes pixels in
+    let show = function Some n -> string_of_int n | None -> "-" in
+    print_endline (String.concat " " (List.map show (Iarray.to_list values))))
+```
+
+```sh
+dir=$(vox build rgb.ml -j 4) &&
+vox verify --module rgb.ml "$dir" &&
+ocamlopt.opt -O3 -I "$dir" "$dir/aurox.cmx" \
+  "$dir/aurox__Parallel.cmx" "$dir/rgb.cmx" main.ml -o channels &&
+./channels
+```
+
+Expect `104 80 - - 80`. We asked for the second pixel first.
+The third has only red and green. The negative request has
+no valid offset. We still receive the answer for the final
+repeated request.
+
+`audit` proves the offset property at each requested position.
+`gather` has a safety proof for its reads. The returned
+values for the sample come from running the compiled code.
+The [installed exercise](examples/pixels/check.py) includes
+a separate native comparison over rows of different lengths.
+
+```sh
+cd ..
+make vox-pixels JOBS=4
+```
 
 ## Ten squares
 

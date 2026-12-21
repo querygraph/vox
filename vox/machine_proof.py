@@ -14,8 +14,9 @@ from machine_goal import Goal, LOW, HIGH, ORIGIN, Optional, bounds
 from machine_order import Fact, Term
 from machine_parallel import POSITION
 from machine_path import Branch
-from machine_digits import literal, constant
+from machine_digits import literal, constant, product
 from machine_limits import endpoint
+from machine_ir import scale
 from machine_types import INT, MAYBE_INT
 
 
@@ -223,6 +224,10 @@ class Solver:
             return k(e.atom, path)
         if op in ("min_int", "max_int"):
             return k(LOW if op == "min_int" else HIGH, path)
+        if op == "scale":
+            def scaled(x, p):
+                return self.multiply(e, x, p, k)
+            return self.eval(e.args[0], env, path, Binding(scaled))
         if op == "bind":
             value, body = e.args
 
@@ -268,6 +273,10 @@ class Solver:
         if not isinstance(k, Binding):
             post = k(z, path)
             return pair(checked, post) if checked else post
+        x, path, scope = self.binding(z, path, checked)
+        return scope(k(x, path))
+
+    def binding(self, z, path, checked):
         x = Term(self.fresh())
         facts, hints = [], []
         if checked:
@@ -297,15 +306,34 @@ class Solver:
         if len(known) != 2 or known[0] != known[1]:
             same = f"(Machine.same {x})"
             facts.extend((Fact(x, z, same), Fact(z, x, same)))
-        out = k(x, path.extend(*facts))
-        for a, b, p, proof in reversed(hints):
-            if p in out:
-                if isinstance(proof, Large):
-                    raise proof
-                out = f"(Linear.remember {a} {b} {proof} {lam(p, out)})"
-        if checked:
-            out = f"(Linear.within {LOW} {HIGH} {x} {checked} {lam(h, out)})"
-        return f"(let {x} = {z} in {out})"
+
+        def scope(out):
+            for a, b, p, proof in reversed(hints):
+                if p in out:
+                    if isinstance(proof, Large):
+                        raise proof
+                    out = f"(Linear.remember {a} {b} {proof} {lam(p, out)})"
+            if checked:
+                out = f"(Linear.within {LOW} {HIGH} {x} {checked} {lam(h, out)})"
+            return f"(let {x} = {z} in {out})"
+        return x, path.extend(*facts), scope
+
+    def multiply(self, e, x, path, k):
+        factor, swapped = e.atom
+        steps = []
+
+        def step(op, a, b):
+            nonlocal path
+            z = a.combine(op, b)
+            value, path, scope = self.binding(z, path, self.fits(e.source, path, z))
+            steps.append(scope)
+            return value
+
+        y = scale(x, ORIGIN, factor, step)
+        proof = pair(product(x, factor, swapped), k(y, path))
+        for scope in reversed(steps):
+            proof = scope(proof)
+        return proof
 
     def observe(self, array, index, valid, path, k):
         def case(payload):

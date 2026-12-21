@@ -97,6 +97,77 @@ let g x = f x"""
         self.assertIn("Code.Goal_f", m.goal("f")["template"])
         self.reject(original + extra, "V302")
 
+    def test_scale(self):
+        for bits in (31, 63):
+            program = self.program("""let inside x = -100 <= x && x <= 100
+let up x = if inside x then 3 * x else 0
+let down x = if inside x then x * (-3) else 0
+let expected x = if inside x then up x = x + x + x && up x + down x = 0 else true
+[@@vox.check]
+let zero x = x * 0 = 0 [@@vox.check]
+let unit x = 1 * x = x [@@vox.check]
+""", bits)
+            code = program.prove(None, derive.Budget(4096))["Code.antt"].decode()
+            self.assertIn("check_expected", code)
+            self.assertIn("check_unit", code)
+            self.assertIn("check_zero", code)
+            self.assertIn("Product.Exact Digits.n3", code)
+            self.assertIn("Product.Exact m₀ Digits.neg3", code)
+            for step in ("start", "add", "double", "negative", "finish", "flip"):
+                self.assertIn("Product." + step, code)
+            self.assertIn("Code/Product.antt", program.support)
+
+    def test_cancel_large_products(self):
+        p = self.program('''let f x =
+  not (-10 <= x && x <= 10) || x * 257 + (-257) * x = 0
+[@@vox.check]''')
+        code = p.prove(None, derive.Budget(4096))["Code.antt"]
+        self.assertIn(b"Linear.reduce", code)
+        self.assertLess(len(code), 1024 * 1024)
+
+    def test_native_product(self):
+        for bits in (31, 63):
+            lo = -(2 ** (bits - 1))
+            for text in ("5 * x", "x * 7", "x * (-1)", "(-3) * x"):
+                failure = self.reject("let product x = " + text, bits=bits)
+                fault = failure["fault"]
+                self.assertEqual(fault["operator"], "*")
+                actual = fault["left"] * fault["right"]
+                self.assertEqual(fault["mathematical"], actual)
+                self.assertFalse(lo <= actual < -lo)
+                self.assertEqual(fault["wrapped"], (actual - lo) % (-2 * lo) + lo)
+                self.assertEqual(failure["observed"]["value"], fault["wrapped"])
+
+    def test_scale_evaluates_the_operand(self):
+        code = "let f a = 3 * Iarray.get a 0"
+        program = self.program(code)
+        self.assertEqual(program.code().count("Machine.read"), 1)
+        for term in ("0 * Iarray.get a 0", "Iarray.get a 0 * 0"):
+            fault = self.reject("let f a = " + term)
+            self.assertEqual(fault["fault"]["kind"], "bounds")
+        failure = self.reject("let f x = 0 * (x + 1)")
+        self.assertEqual(failure["fault"]["operator"], "+")
+        self.assertEqual(failure["observed"]["value"], 0)
+
+    def test_scale_is_compact(self):
+        for bits in (31, 63):
+            for factor in (-(2 ** (bits - 1)), 2 ** (bits - 1) - 1):
+                source = f"let f x = ({factor}) * x"
+                body = self.program(source, bits).code()
+                self.assertLess(len(body), 20000)
+                self.assertLess(body.count("Machine.checked"), 2 * bits)
+        self.reject("let f x y = x * y", "V201")
+        self.reject("let ( * ) a b = a - b\nlet f x = x * 2", "V201")
+        self.reject("let f x = (x * 2 [@vox.wrap])", "V201")
+
+    def test_long_carry_chain(self):
+        # Every digit of max_int is set. Walking this expansion
+        # recursively in the evaluator exhausted the Python stack.
+        m = self.program("let f x = if x = 1 then 4611686018427387903 * x else 0", 63)
+        code = m.prove(None, derive.Budget(4096))["Code.antt"]
+        self.assertIn(b"Product.Exact Digits.n4611686018427387903", code)
+        self.assertLess(len(code), 8 * 1024 * 1024)
+
     def test_bindings(self):
         for seed in (0, 1):
             body = f"let f x = if x = {seed} then " + "let x = x + x in " * 8 + "x else 0"

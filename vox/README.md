@@ -207,7 +207,10 @@ and return it directly or in a batch. A predicate on the
 record bounds every integer field. A function can also
 read these records [from an immutable array](../examples/inventory/).
 It must justify the index and can use equality between
-the fields at two provably equal positions. Read the
+the fields at two provably equal positions. An offset
+can include [multiplication by an integer literal](../examples/pixels/).
+The proof checks the signed bounds and equality to the
+mathematical product. Read the
 [boundary](../ARCHITECTURE.md#integers-carried-by-data).
 
 [Accept a job count and a grain](../examples/settings/) with

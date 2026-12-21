@@ -119,8 +119,11 @@ minus x y = x -ℤ y
 abbrev pub negative : ℤ → ℤ
 negative = neg_ℤ
 
+abbrev pub expect : Type 0 → ℤ → Calc ℤ
+expect claim z k = claim × k z
+
 abbrev pub checked : ℤ → ℤ → ℤ → Calc ℤ
-checked lo hi z k = Fits lo hi z × k z
+checked lo hi z = expect (Fits lo hi z) z
 
 abbrev pub add : ℤ → ℤ → Calc ℤ → Calc ℤ → Calc ℤ
 add lo hi a b = bind a (λ x. bind b (λ y. checked lo hi (plus x y)))

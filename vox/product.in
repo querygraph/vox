@@ -1,0 +1,56 @@
+from vox.Code.Digits use twice, double as twice-add
+from std.Int use ℤ, pos, neg_ℤ, ◌+ℤ◌, ◌-ℤ◌, ◌*ℤ◌, *ℤ-negsuc,
+  +ℤ_assoc, +ℤ_idl, *ℤ_comm, neg_ℤ-+ℤ
+from std.Nat use ℕ, zero, suc, ◌+◌
+from std.Path use ◌≡◌, refl, ap, sym, ◌∙◌
+
+-- The safety proof follows a sequence of checked additions. The
+-- final equality relates that sequence to a single multiplication,
+-- with the literal in its original position.
+abbrev pub Exact : ℤ → ℤ → ℤ → Type 0
+Exact a b z = a *ℤ b ≡ z
+
+distribute : (x : ℤ) (n m : ℕ) →
+  x *ℤ pos (n + m) ≡ (x *ℤ pos n) +ℤ (x *ℤ pos m)
+distribute x n zero = refl
+distribute x n (suc m) =
+  ap (λ z. z +ℤ x) (distribute x n m) ∙ +ℤ_assoc (x *ℤ pos n) (x *ℤ pos m) x
+
+-- Keep both the prefix and the computed integer in the type of
+-- each step so the kernel can check the digits from left to right.
+pub data Multiple (x : ℤ) (n : ℕ) (z : ℤ) : Type 0 where
+  done : Exact x (pos n) z → Multiple x n z
+
+pub start : (x : ℤ) → Multiple x (suc zero) x
+start x = done (+ℤ_idl x)
+
+mod _ {x : ℤ} {n : ℕ} {z : ℤ} where
+  pub double : Multiple x n z → Multiple x (twice n) (z +ℤ z)
+  double (done p) = done (
+    ap (λ k. x *ℤ pos k) (twice-add n) ∙ distribute x n n ∙ ap (λ v. v +ℤ v) p)
+
+  pub add : Multiple x n z → Multiple x (suc n) (z +ℤ x)
+  add (done p) = done (ap (λ v. v +ℤ x) p)
+
+  pub finish : Multiple x n z → Exact x (pos n) z
+  finish (done p) = p
+
+opposite : (x : ℤ) (n : ℕ) →
+  neg_ℤ (x *ℤ pos n) ≡ (pos zero -ℤ x) *ℤ pos n
+opposite x zero = refl
+opposite x (suc n) =
+  neg_ℤ-+ℤ (x *ℤ pos n) x ∙
+  ap (λ v. v +ℤ neg_ℤ x) (opposite x n) ∙
+  ap (λ v. ((pos zero -ℤ x) *ℤ pos n) +ℤ v) (sym (+ℤ_idl (neg_ℤ x)))
+
+reverse-sign : (x : ℤ) (n : ℕ) →
+  Exact x (neg_ℤ (pos n)) ((pos zero -ℤ x) *ℤ pos n)
+reverse-sign x zero = refl
+reverse-sign x (suc n) = *ℤ-negsuc x n ∙ opposite x (suc n)
+
+pub negative : (x : ℤ) {n : ℕ} {z : ℤ} →
+  Multiple (pos zero -ℤ x) n z → Exact x (neg_ℤ (pos n)) z
+negative x {n} (done p) = reverse-sign x n ∙ p
+
+pub flip : (a b : ℤ) {z : ℤ} → Exact a b z → Exact b a z
+flip a b p = *ℤ_comm b a ∙ p

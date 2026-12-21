@@ -9,6 +9,7 @@ from diagnostics import Issue
 from machine_values import inputs
 import machine_pool
 
+ARITHMETIC = {"+": operator.add, "-": operator.sub, "*": operator.mul}
 COMPARISON = {"=": operator.eq, "<>": operator.ne, "<": operator.lt, ">": operator.gt,
               "<=": operator.le, ">=": operator.ge}
 
@@ -126,8 +127,8 @@ class Evaluator:
                 self.errors.append((e, dict(kind="bounds", index=y, length=x["length"])))
                 raise Outside
             return next((c["value"] for c in x["cells"] if c["index"] == y), x["default"])
-        if name in ("+", "-", "~-"):
-            exact = -x if name == "~-" else x + y if name == "+" else x - y
+        if name == "~-" or name in ARITHMETIC:
+            exact = -x if name == "~-" else ARITHMETIC[name](x, y)
             native = self.lo + (exact - self.lo) % (self.hi - self.lo + 1)
             if native != exact and "wrap" not in e:
                 operands = dict(operand=x) if name == "~-" else dict(left=x, right=y)

@@ -450,6 +450,40 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### Multiplication by an integer literal
+
+Resolve the predefined path for integer multiplication in
+[the native reader](vox/pure.ml). Always send this operation
+through checked arithmetic. [Scale the operand](vox/machine_ir.py)
+by binding it once and using the shared addition, subtraction
+and binding rules. The proof model grows with the number of
+bits in the literal. The native compiler still sees the
+source multiplication.
+
+A zero factor keeps all obligations of the other operand.
+For a negative factor, first compute zero minus the operand.
+Start with the signed unit. Reading each remaining binary
+digit doubles the running value, then adds that unit for a
+one. After each digit the result is the signed prefix times
+the operand. From the signed unit onward, the intermediate
+values lie between zero and the full mathematical product.
+Check the range of each arithmetic step. [A separate
+equality](vox/product.in) relates the result to AnTT integer
+multiplication in the original operand order. `Multiple` carries
+the prefix and value. `double` and `add` advance the pair.
+[Build the proof](vox/machine_digits.py) from the literal.
+The `expect` step asks for this equality before exposing the
+answer. The checked worker uses the same condition. Neither
+proof checks that the front end read the right literal or
+that native code implements the operation.
+
+[The evaluator](vox/machine_example.py) independently uses
+the original operands in source order. If a bound fails at
+an intermediate step, only report a product overflow after
+replaying the original multiplication. A separate error in
+the operand still has its own span. A variable multiplier
+and explicitly wrapping multiplication remain unsupported.
+
 ### A buffer of records
 
 Attach the local record layout to the [buffer](vox/machine_goal.py).
@@ -1149,7 +1183,12 @@ certificate uses and expose its equality to the actual value.
 [Construct](vox/machine_certificate.py) a tree of additions of
 nonpositive differences. [Linear.Fold](vox/linear.in) justifies
 distributing each negation and cancelling opposite occurrences
-in this tree. The remaining sum must be strictly positive.
+in this tree. A large multiplier would otherwise repeat an
+entire difference for each copy. Start with the leading
+two bits. Before reading another bit, normalize the partial
+sum and retain its checked bound with `Linear.reduce`. Double
+that bound and include the inequalities selected by the next
+bit. The final sum must be strictly positive.
 [Digits.Parts](vox/digits.in) represents a difference of natural
 numbers. [Generate](vox/machine_digits.py) an addition proof with
 one carry per binary column. `Linear.finish` closes the impossible

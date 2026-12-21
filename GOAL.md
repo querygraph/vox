@@ -30,9 +30,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V33, Scaling integers](VERIFIED_OXCAML.md#v33--scaling-integers) · in progress.**
-[Scale an index by a constant](VERIFIED_OXCAML.md#v33--scaling-integers).
-Check both the arithmetic and the selected channel of an RGB
-pixel, including an input that ends partway through a pixel.
+[Read a blue channel](GUIDE.md#which-channel-did-we-read).
+Compute the offset with a literal factor. Check it against a
+sum, then justify the read separately. Compare both batches.
 
 **[V32, Record arrays](VERIFIED_OXCAML.md#v32--record-arrays) · complete on main.**
 All 165 checks through V32 passed. [Read an immutable bin twice](GUIDE.md#do-two-reads-agree).

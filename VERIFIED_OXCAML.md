@@ -2495,22 +2495,22 @@ A row has red, green and blue at consecutive positions.
 Check the signed multiplication, the offset and the read.
 Handle a row that ends in the middle of a pixel.
 
-- [ ] **Resolve multiplication.** Match the compiler identity
+- [x] **Resolve multiplication.** Match the compiler identity
   of integer `*`. Require a literal factor on either side.
   Support positive, zero and negative factors. Reject a
   variable product, a shadowing operator and an unsupported
   request for modular multiplication.
-- [ ] **Share the operand.** Represent the scale with a sequence
+- [x] **Share the operand.** Represent the scale with a sequence
   of checked doublings and additions. Keep the translation
   proportional to the number of bits. Evaluate the operand
   once even at zero. Have AnTT check the equality between
   the signed prefix calculation and integer multiplication.
   Deliberately change a digit and require proof rejection.
-- [ ] **Separate safety from intent.** Compute a blue offset
+- [x] **Separate safety from intent.** Compute a blue offset
   in a 16-bit index space. Specify the requested channel by
   addition in a postcondition. Prove the optional read safe
   and the batched property for all permitted settings.
-- [ ] **Run the broken programs.** Detect a green offset even
+- [x] **Run the broken programs.** Detect a green offset even
   when the read stays in range. Report the original multiplication
   in a worker overflow. Keep a failed addition visible through
   a zero product. Replay every witness natively.

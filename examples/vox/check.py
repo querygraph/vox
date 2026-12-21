@@ -94,6 +94,7 @@ def main():
     parser.add_argument("--bands", type=int, help="check arithmetic on record fields")
     parser.add_argument("--quotas", type=int, help="check arithmetic in record updates")
     parser.add_argument("--inventory", type=int, help="check arrays of signed records")
+    parser.add_argument("--pixels", type=int, help="check scaled array offsets")
     parser.add_argument("--sensors", type=int, help="check signed readings and comparisons")
     parser.add_argument("--settings", type=int, help="check scheduler arguments")
     parser.add_argument("--teams", type=int, help="check imported data workers")
@@ -122,7 +123,7 @@ def main():
                  "inbox": args.inbox, "timers": args.timers, "pools": args.pools,
                  "duals": args.duals, "teams": args.teams, "settings": args.settings,
                  "sensors": args.sensors, "bands": args.bands, "quotas": args.quotas,
-                 "inventory": args.inventory}
+                 "inventory": args.inventory, "pixels": args.pixels}
         if any(jobs is not None for jobs in demos.values()):
             for example, jobs in demos.items():
                 if jobs is not None:

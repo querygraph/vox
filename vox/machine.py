@@ -12,9 +12,9 @@ import machine_parallel as parallel
 import machine_pool
 import machine_records
 from machine_goal import Goal
-from machine_ir import BINARY, Reader, direct, slot, visit
+from machine_ir import BINARY, Reader, direct, scale, slot, visit
 from machine_proof import Solver
-from machine_types import HI, LO, array, claim, option, render, target
+from machine_types import HI, LO, ZERO, array, claim, option, render, target
 import user_program
 
 LIBRARY = Path(__file__).with_name("machine.in")
@@ -23,6 +23,26 @@ from std.Bool use Bool, false, true
 from std.Int use ℤ, pos as pos₀, suc_ℤ, pred_ℤ
 from std.Nat use zero as zero₀
 from std.Path use ◌≡◌, refl"""
+
+
+def multiply(impl, operand, factor, swapped):
+    # These names scope only over the generated body. Bind the
+    # original argument once, then bind each checked addition.
+    x = lower.indexed("m", 0)
+    bindings = [(x, operand)]
+
+    def step(op, a, b):
+        name = lower.indexed("m", len(bindings))
+        bindings.append((name, f"({impl}.checked {LO} {HI} (Machine.{op} {a} {b}))"))
+        return name
+
+    z = scale(x, ZERO, factor, step)
+    y = digits.literal(factor)
+    a, b = (y, x) if swapped else (x, y)
+    term = f"({impl}.expect (Product.Exact {a} {b} {z}) {z})"
+    for name, value in reversed(bindings):
+        term = f"({impl}.bind {value} (λ {name}. {term}))"
+    return term
 
 
 def expression(e, impl="Machine", position=None):
@@ -37,6 +57,8 @@ def expression(e, impl="Machine", position=None):
         v = LO if op == "min_int" else HI
     else:
         args = [expression(arg, impl, position) for arg in e.args]
+        if op == "scale":
+            return multiply(impl, args[0], *e.atom)
         if op == "record":
             return machine_records.construct(e, args, impl)
         if op == "field":
@@ -154,6 +176,8 @@ class Module:
             self.support["Code/Choice.antt"] = LIBRARY.with_name("choice.in").read_bytes()
         self.linear = reader.linear
         self.literals = reader.literals
+        self.products = bool(provider and provider.products) or any(
+            node.op == "scale" for _, body in self.functions.values() for node in visit(body))
         if self.linear:
             if provider:
                 self.literals.update(provider.literals)
@@ -161,6 +185,8 @@ class Module:
             share = bool(provider and name in provider.support)
             self.support[name] = digits.library(self.target, self.literals, shared=share)
             self.support["Code/Linear.antt"] = LIBRARY.with_name("linear.in").read_bytes()
+            if self.products:
+                self.support["Code/Product.antt"] = LIBRARY.with_name("product.in").read_bytes()
         self.parallel = parallel.support(file, report, reader.sites)
         if for_workers:
             self.support["Code/Checked.antt"] = LIBRARY.with_name("checked.in").read_bytes()
@@ -192,6 +218,8 @@ class Module:
             header += "\npub mod Choice\nfrom std.Option use Option, none, some"
         if self.linear:
             header += "\npub mod Linear\npub mod Digits"
+            if self.products:
+                header += "\npub mod Product"
         if self.parallel:
             header += "\n" + parallel.IMPORTS
         elif self.linear:

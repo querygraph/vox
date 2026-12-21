@@ -74,6 +74,10 @@ pass b {x} {y} p = done (sym (+ℤ_assoc x b y) ∙
   ap (λ k. k +ℤ y) (+ℤ_comm x b) ∙
   +ℤ_assoc b x y ∙ ap (λ k. b +ℤ k) (path p))
 
+-- Retain the normalized bound for the next binary column.
+pub reduce : {x t : ℤ} → Bound x → Fold x z t → Bound t
+reduce p q = before (reverse (path q)) p
+
 pub finish : {A : Type 0} {x t : ℤ} →
   Bound x → Fold x z t → Le (suc_ℤ z) t → A
-finish p q r = impossible {x = z} (before r (before (reverse (path q)) p))
+finish p q r = impossible {x = z} (before r (reduce p q))

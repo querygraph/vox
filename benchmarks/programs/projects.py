@@ -164,11 +164,17 @@ BINS = Program(Path("examples/inventory"), ("bins",),
                "inventory.ml", [262144, 0], ("0",), RUNTIME, "vox-mixed-1")
 PICKS = replace(BINS, expected=[262144, 1], arguments_at_run=("1",))
 
+PIXELS = Program(Path("examples/pixels"), ("rgb",),
+                 ["Code.safe_within", "Code.safe_blue_at", "Code.contract_blue", "Code.safe_channel",
+                  "Code.check_exact", "Code.safe_gather", "Code.check_audit", *POOLED],
+                 "pixels.ml", [262144, 0], ("0",), RUNTIME, "vox-parallel-1")
+OFFSETS = replace(PIXELS, expected=[262144, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
           "timers": TIMERS, "batches": BATCHES, "partners": PARTNERS, "freeze": FREEZE, "fine": FINE,
-          "clamp": CLAMP, "bands": BANDS, "quotas": QUOTAS, "bins": BINS}
+          "clamp": CLAMP, "bands": BANDS, "quotas": QUOTAS, "bins": BINS, "pixels": PIXELS}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -180,4 +186,5 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "control": CONTROL, "recheck": RECHECK, "partners": PARTNERS, "validate": VALIDATE,
              "freeze": FREEZE, "review": REVIEW, "fine": FINE, "coarse": COARSE,
              "clamp": CLAMP, "clean": CLEAN, "bands": BANDS, "exact": EXACT,
-             "quotas": QUOTAS, "openings": OPENINGS, "bins": BINS, "picks": PICKS}
+             "quotas": QUOTAS, "openings": OPENINGS, "bins": BINS, "picks": PICKS,
+             "pixels": PIXELS, "offsets": OFFSETS}

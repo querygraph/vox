@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V32 · Record arrays
+## Resume · 2026-12-20 · V33 · Scaling integers
 
-All 165 checks through V32 passed. Render the Guide from
-the pushed revision. Check V33 · Scaling integers next.
+The first four V33 checks passed. Inputs 8b98e834 on
+Mac and standalone. Evidence 0824ef58 (main33a),
+1fd77d63 (sa33a), 1947b342 (linux33a). Next check the
+installed examples and measure each RGB offset and the read.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -21,7 +23,7 @@ Next release is Vox 0.6.0 through V42. Update First Pair
 and iCloud, then the original-headboard textpack for the
 author. Keep the blog unpublished.
 
-Remaining labs are separate from main. Check p33 and later
+Remaining labs are separate from main. Check p34 and later
 with related installed clients on both platforms. Run every
 installed exercise on the actual releases. p38 now
 uses Dial. pilot38b and installed38c passed, with 32 checked
@@ -86,6 +88,17 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-20 · V33 · Find the blue channel
+
+Prove signed multiplication by a literal with checked
+doublings and additions. Check the original argument even
+at zero. An independent sum identifies a wrong channel
+inside the bounds. Record overflow at the multiplication.
+
+main33a and linux33a passed 163 application and three Lean
+scheduler claims, sa33a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 8b98e834.
 
 ## Checkpoint · 2026-12-20 · V32 · Share untouched bins
 

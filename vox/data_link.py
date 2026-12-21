@@ -24,7 +24,7 @@ def qualify(ty, names):
 
 class Library:
     # The client has no direct machine calls into the provider.
-    options = parallel = False
+    options = parallel = products = False
     support = contracts = {}
     literals = ()
 

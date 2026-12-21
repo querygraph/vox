@@ -171,6 +171,7 @@ vox prove examples/sensors/survey.ml --using examples/sensors/gauge.ml
 vox check examples/bands/band.ml
 vox check examples/quotas/quota.ml
 vox check examples/inventory/bins.ml
+vox check examples/pixels/rgb.ml
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml
 vox prove examples/parallel/samples.ml
@@ -183,6 +184,11 @@ vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
 
 </details>
+
+[Which channel did we read?](GUIDE.md#which-channel-did-we-read)
+[Compute the offset of a blue pixel](examples/pixels/).
+Check a literal multiplication, its result and a read
+from a row that may have been cut short.
 
 [Do two reads agree?](GUIDE.md#do-two-reads-agree)
 [Pick an item from each available bin](examples/inventory/).

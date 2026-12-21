@@ -103,7 +103,7 @@ class Mixed:
             conditions["contracts"] = native.contracts | conditions["contracts"]
         self.extra.update(conditions)
         self.reserved = {*native.functions, "Machine", "Parallel", "Contract", "Checked",
-                         "Linear", "Digits", "Choice", "ℤ"}
+                         "Linear", "Digits", "Product", "Choice", "ℤ"}
         for claim, name in native.automatic.items():
             self.reserved.update((claim.removeprefix("Code."), "Goal_" + name))
         for d in derive.marked(data):

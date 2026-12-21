@@ -38,6 +38,24 @@ def slot(p):
 BINARY = ("add", "sub", "wrapAdd", "wrapSub")
 
 
+def scale(x, zero, factor, step):
+    """Consume the literal from the high end, sharing each signed prefix.
+
+    The caller binds the operand even at zero. A negative factor
+    starts at -x so every partial result lies between zero and the
+    final product. Neither the model nor the proof recurses per bit.
+    """
+    if factor == 0:
+        return zero
+    unit = step("minus", zero, x) if factor < 0 else x
+    value = unit
+    for bit in bin(abs(factor))[3:]:
+        value = step("plus", value, value)
+        if bit == "1":
+            value = step("plus", value, unit)
+    return value
+
+
 def visit(expr):
     yield expr
     for child in expr.args:
@@ -91,7 +109,7 @@ class Reader:
         # Compute this per function. Unrelated later definitions
         # must leave the goal of a handwritten proof unchanged.
         for node in visit(body):
-            if (node.op in BINARY or (node.op == "int" and abs(node.atom) > 1)
+            if (node.op in BINARY or node.op == "scale" or (node.op == "int" and abs(node.atom) > 1)
                     or (node.op == "call" and self.linear_call(node))):
                 self.linear.add(d["name"])
                 break
@@ -243,6 +261,14 @@ class Reader:
             # in the caller's continuation. Names may overlap.
             guard = scope[fn["requires"]["name"]] if "requires" in fn else None
             return Expr("call", e, args, name, types, scope[name], guard)
+        if name == "*":
+            x, y = args
+            swapped = x.op == "int"
+            if swapped:
+                x, y = y, x
+            if y.op != "int":
+                self.error(e, "multiply by an integer literal on either side")
+            return Expr("scale", e, (x,), (y.atom, swapped))
         if name == "~-":
             name, args = "-", (Expr("int", e, atom=0), args[0])
         if name in ("+", "-"):

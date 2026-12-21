@@ -31,6 +31,24 @@ def literal(value):
     return Term(f"Digits.{name}{abs(value)}")
 
 
+def product(x, factor, swapped):
+    """Prove the final multiplier independently of the bound certificates."""
+    if factor == 0:
+        proof = "refl"
+    else:
+        unit = f"(Machine.minus {ZERO} {x})" if factor < 0 else x
+        proof = f"(Product.start {unit})"
+        for bit in bin(abs(factor))[3:]:
+            proof = f"(Product.double {proof})"
+            if bit == "1":
+                proof = f"(Product.add {proof})"
+        end = f"negative {x}" if factor < 0 else "finish"
+        proof = f"(Product.{end} {proof})"
+    if swapped:
+        return f"(Product.flip {x} {literal(factor)} {proof})"
+    return proof
+
+
 def definitions(target, literals):
     values = set(literals) | {target[key] for key in NAMES.values()}
     for n in sorted(set(map(abs, values))):
