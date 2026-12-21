@@ -1,0 +1,36 @@
+-- Settings are independent of the work and must pass the scheduler's
+-- checks even for an empty input. Check jobs before checking the grain.
+pub data Decision : Type 0 where
+  badJobs : Decision
+  badGrain : Decision
+  launch : ℕ → ℕ → Decision
+
+abbrev pub decide : ℤ → ℤ → Decision
+decide (negsuc _) _ = badJobs
+decide (pos₀ zero) _ = badJobs
+decide (pos₀ (suc _)) (negsuc _) = badGrain
+decide (pos₀ (suc _)) (pos₀ zero) = badGrain
+decide (pos₀ (suc j)) (pos₀ (suc g)) = launch (suc j) (suc g)
+
+abbrev pub Request : Type 0 → Type 1
+Request A = ℤ × (ℤ → Checked.Program (Reply A))
+
+mod _ {A : Type 0} (req : Request A) (P : ℤ → Reply A → Type 0) where
+  abbrev pub Worker : Type 0
+  Worker = (i : ℤ) → Machine.Index req.0 i → (req.1 i).0 (P i)
+
+  abbrev pub AllSettings : Type 0
+  AllSettings =
+    ((n : ℕ) (g : ℤ) → decide (negsuc n) g ≡ badJobs) ×
+    ((g : ℤ) → decide (pos₀ zero) g ≡ badJobs) ×
+    ((j n : ℕ) → decide (pos₀ (suc j)) (negsuc n) ≡ badGrain) ×
+    ((j : ℕ) → decide (pos₀ (suc j)) (pos₀ zero) ≡ badGrain) ×
+    ((j g : ℕ) →
+        (decide (pos₀ (suc j)) (pos₀ (suc g)) ≡ launch (suc j) (suc g)) ×
+        Verified (req.0, suc j, suc g, req.1) P)
+
+  pub everySetting : Machine.Le (pos₀ zero) req.0 → Worker → AllSettings
+  everySetting len safe =
+    ((λ n g. refl), (λ g. refl), (λ j n. refl), (λ j. refl),
+     λ j g. (refl, verify (req.0, suc j, suc g, req.1) P len
+                          (suc-le-suc zero-le) (suc-le-suc zero-le) safe))

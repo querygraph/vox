@@ -450,6 +450,33 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### Settings supplied at the call
+
+[Read the labels](vox/parallel_call.ml) on the signature,
+implementation and application. [Follow the two slots](vox/machine_pool.py)
+in order after any pool. Accept the variables only as
+scheduler inputs. This makes the worker independent of
+the choices, including arithmetic inside the worker.
+The checked request retains the length and worker.
+The caller-facing metadata records the original argument
+numbers and source locations.
+
+[The typed dispatcher](vox/worker.ml) checks the requested
+parallelism before invoking `chunks`. [Check the grain guard](vox/parallel_runtime.py)
+in its typed definition. The length of a typed input already
+meets the two array bounds. [The setting proof](vox/settings.in)
+covers signed inputs, including two simultaneous failures.
+For every pair of successors, the result is the established
+schedule theorem at those exact sizes. This does not require
+spawning the requested number of domains. Capacity and the
+number of chunks still bound participation.
+
+The [decoder](examples/settings/) exercises both fresh and
+pooled calls. A failing worker can be replayed with any
+admissible settings since it never uses either integer. The
+[diagnostic](vox/machine_example.py) records the concrete pair
+chosen for replay.
+
 ### A parallel client of a data library
 
 The [typed reader](vox/pure_types.ml) recognizes a qualified

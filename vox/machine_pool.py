@@ -1,5 +1,7 @@
-"""Isolate a single, caller-owned scheduling capability from ordinary values."""
+"""Isolate the scheduler parameters and preserve their caller-side identities."""
 from diagnostics import Issue
+from data_shapes import terms
+from machine_types import INT
 
 POOL = ["capability", "Aurox.Parallel.pool"]
 
@@ -12,7 +14,7 @@ def contains(node):
     return False
 
 
-def prepare(file, d):
+def handle(file, d):
     """Typecheck against the original interface before erasing a pool slot.
 
     Retain the identity and location of the handle for the scheduler.
@@ -42,9 +44,49 @@ def prepare(file, d):
     return clean
 
 
+def configured(call):
+    return isinstance(call.get("jobs"), dict) and "parameter" in call["jobs"]
+
+
+def prepare(file, declaration):
+    """Scheduling arguments have names, positions and lifetimes, but no worker use."""
+    d = handle(file, declaration)
+    e = d.get("body", {})
+    labels = d.get("scheduleLabels")
+    if not labels and (e.get("op") != "init" or
+                       all(type(e[k]) is int for k in ("jobs", "grain"))):
+        return d
+
+    def fail(node):
+        raise Issue(file, node["span"], "V201", "unsupported",
+                    "pass ~jobs and ~grain directly from the first two labelled parameters "
+                    "after any pool, without capturing them")
+
+    start = int("pool" in e)
+    expected = [None] * len(declaration["inputs"])
+    expected[start:start + 2] = ["jobs", "grain"]
+    if (e.get("op") != "init" or d["recursive"] or labels != expected
+            or len(d["params"]) < 3 or d["inputs"][:2] != [INT, INT]):
+        fail(d)
+    sites, slots = {}, set()
+    for n, key in enumerate(("jobs", "grain")):
+        arg, param = e[key], d["params"][n]
+        if (not isinstance(arg, dict) or arg["op"] != "var" or arg["type"] != INT
+                or param["op"] != "bind" or param["type"] != INT
+                or param["slot"] != arg["slot"] or param["slot"] in slots):
+            fail(arg if isinstance(arg, dict) else e)
+        slots.add(param["slot"])
+        sites[key] = dict(parameter=start + n, name=param["name"], slot=param["slot"], span=arg["span"])
+    for item in terms([e["length"], e["body"]]):
+        if item["op"] == "var" and item["slot"] in slots:
+            fail(item)
+    return dict(d, params=d["params"][2:], inputs=d["inputs"][2:], body=dict(e, **sites))
+
+
 def public(task):
-    """The pool is argument zero at the native boundary only."""
-    if "pool" not in task:
+    """Expose the original argument numbers, including scheduling parameters."""
+    offset = int("pool" in task) + 2 * int(configured(task))
+    if not offset:
         return task
-    captured = [dict(c, parameter=c["parameter"] + 1) for c in task["captures"]]
-    return dict(task, lengthParameter=task["lengthParameter"] + 1, captures=captured)
+    captured = [dict(c, parameter=c["parameter"] + offset) for c in task["captures"]]
+    return dict(task, lengthParameter=task["lengthParameter"] + offset, captures=captured)

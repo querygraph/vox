@@ -198,6 +198,13 @@ output, a model includes `proof: false`. A successful module
 check identifies the generated Code module, each theorem and
 its target in `vox-module-1`. See [the trusted translation](../ARCHITECTURE.md#authored-oxcaml-modules).
 
+[Accept a job count and a grain](../examples/settings/) with
+`let f ~jobs ~grain xs = ...`. An optional first pool parameter
+can precede both labels. Pass each variable to the same label in
+`Parallel.init`. The worker may use neither of these settings.
+The theorem covers rejection of nonpositive values and agreement
+at every positive pair. The two-constant form remains available.
+
 To [use a data library in a parallel client](../examples/teams/),
 give the library an explicit interface. Pass `--using library.ml`
 on each command. Use qualified names such as `Badge.badge` and
@@ -304,7 +311,8 @@ just the limit facts it needs.
 
 For [parallel workers](../examples/parallel/), the same file
 can return an `Aurox.Parallel.init` over an input array's length.
-Keep jobs and grain positive literals. Mark a Boolean result array
+Use positive literals or the two labelled inputs above.
+Mark a Boolean result array
 with `[@@vox.check]` to require a true answer at each position and
 exclude errors. The generated hand-proof template asks for just
 the worker's obligation. A separate `law_f` can choose an

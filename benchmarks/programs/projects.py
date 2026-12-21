@@ -134,10 +134,15 @@ FREEZE = Program(Path("examples/teams"), ("badge", "roster"),
                  "teams.ml", [1024, 0], ("0",), RUNTIME, provider=BADGES.folder)
 REVIEW = replace(FREEZE, expected=[1024, 1], arguments_at_run=("1",))
 
+FINE = Program(Path("examples/settings"), ("decoder",),
+               ["Code.safe_decode_batch", "Code.check_audit", "Code.check_lossless", *POOLED],
+               "sizes.ml", [262144, 1], ("1",), RUNTIME, "vox-mixed-1")
+COARSE = replace(FINE, expected=[262144, 256], arguments_at_run=("256",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
-          "timers": TIMERS, "batches": BATCHES, "partners": PARTNERS, "freeze": FREEZE}
+          "timers": TIMERS, "batches": BATCHES, "partners": PARTNERS, "freeze": FREEZE, "fine": FINE}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -147,4 +152,4 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "split": SPLIT, "join": JOIN, "suffixes": SUFFIXES, "wrapped": WRAPPED,
              "timers": TIMERS, "valid": VALID, "batches": BATCHES, "reuse": REUSE,
              "control": CONTROL, "recheck": RECHECK, "partners": PARTNERS, "validate": VALIDATE,
-             "freeze": FREEZE, "review": REVIEW}
+             "freeze": FREEZE, "review": REVIEW, "fine": FINE, "coarse": COARSE}

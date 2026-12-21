@@ -13,7 +13,7 @@ def shape(d):
     # UIDs and attributes. A valid OCaml signature can specialize a type.
     # Until we translate that coercion, the proof must use the exact type.
     if d["kind"] == "function":
-        return d["arity"], d["inputs"], d["output"]
+        return d["arity"], d["inputs"], d["output"], d.get("scheduleLabels")
     fields = [label["name"] for label in d.get("labels", ())]
     return d["arity"], fields, [(c["name"], c["fields"]) for c in d["constructors"]]
 

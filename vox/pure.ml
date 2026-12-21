@@ -79,7 +79,8 @@ let variable ctx path =
   | Path.Pident id -> List.find_index (Ident.same id) ctx.slots
   | _ -> None
 
-let argument p = match p.fp_arg_label,p.fp_kind,p.fp_partial with
+let argument ?(top=false) p = match p.fp_arg_label,p.fp_kind,p.fp_partial with
+  | Types.Labelled _,Tparam_pat pat,Total when top -> pat
   | Types.Nolabel,Tparam_pat pat,Total -> pat
   | _ -> fail p.fp_loc "expected a total, positional function parameter"
 
@@ -209,7 +210,8 @@ let definition wraps provider families functions flag binding =
   let fn = {name; id; arity=Typedtree.function_arity params body} in
   let types = Data.scope ?provider families in
   let ctx = {types; provider; wraps; functions=(if recursive then fn :: functions else functions); slots=[]} in
-  let pats = List.map argument params in
+  let labels = Parallel_call.labels loc (List.map (fun p -> p.fp_arg_label) params) in
+  let pats = List.map (argument ~top:true) params in
   let rest,result = match body with
     | Tfunction_body e -> [],e.exp_type
     | Tfunction_cases {fc_partial=Total;fc_cases=c::_;fc_ret_type;fc_exp_extra;_} ->
@@ -228,7 +230,7 @@ let definition wraps provider families functions flag binding =
                "uid",`String (Format.asprintf "%a" Shape.Uid.print uid);
                "span",span loc; "recursive",`Bool recursive;
                "arity",`Int (Data.arity types); "inputs",`List inputs; "output",output;
-               "params",`List patterns] @ requests @ code)
+               "params",`List patterns] @ labels @ requests @ code)
 
 let inspect ?provider source structure =
   let attributes = List.concat_map (fun item -> match item.str_desc with

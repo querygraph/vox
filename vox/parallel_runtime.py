@@ -6,6 +6,7 @@ provide the operation. Publish the two exact link units with the client.
 """
 import capture
 import diagnostics
+import machine_pool
 import model
 import replay
 from units import API, APP_PARALLEL, PARALLEL, check_import
@@ -66,7 +67,7 @@ def validate(file, report, sites):
     if 2 * report["arrayLimit"] > maximum:
         raise ValueError("insufficient room for the final scheduler cursor")
     for site in sites:
-        if any(site[field] > maximum for field in ("jobs", "grain")):
+        if any(type(site[field]) is int and site[field] > maximum for field in ("jobs", "grain")):
             raise ValueError("parallel settings exceed the native integer range")
         if site["uid"] != api["uid"]:
             raise diagnostics.Issue(file, site["span"], "V301", "contract",
@@ -74,4 +75,13 @@ def validate(file, report, sites):
     pooled = any("pool" in site for site in sites)
     if pooled and "pool" not in impl:
         raise ValueError("missing implementation of the selected pool")
-    return replay.render(model.program(impl), "pool" if pooled else "init")
+    program = model.program(impl)
+    if any(map(machine_pool.configured, sites)):
+        # worker.ml already checks jobs < 1 before the call to chunks.
+        # For an Iarray length the other two disjuncts are impossible.
+        grain, size = ("var", 0), ("var", 1)
+        invalid = ("either", ("lt", grain, ("lit", 1)),
+                   ("either", ("lt", size, ("lit", 0)), ("gt", size, ("limit",))))
+        if program["chunks"][:2] != ("guard", invalid):
+            raise ValueError("unexpected guard on the scheduler grain")
+    return replay.render(program, "pool" if pooled else "init")

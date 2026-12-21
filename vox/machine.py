@@ -9,6 +9,7 @@ import lower
 import machine_contract
 import machine_digits as digits
 import machine_parallel as parallel
+import machine_pool
 from machine_goal import Goal
 from machine_ir import BINARY, Reader, direct, slot, visit
 from machine_proof import Solver
@@ -94,7 +95,8 @@ def function(d, body, checked, *, expose=False):
                 f"{head} {params} =\n  {value}")
 
     if body.op == "init":
-        return define(name, "Parallel.Plan " + render(d["output"][2]),
+        plan = "Parallel.Request " if machine_pool.configured(body.source) else "Parallel.Plan "
+        return define(name, plan + render(d["output"][2]),
                       parallel.plan(body, expression))
     result = render(d["output"])
     if not checked:
@@ -256,7 +258,10 @@ class Module:
             elif name.startswith(("proof_", "lifted_")):
                 user_program.exact(name, function, statements[name], namespace)
             elif "task" in self.functions[function][0]:
-                if not parallel.law(end, function):
-                    raise ValueError(f"{name} must conclude Parallel.Verified on the compiled {function}")
+                task = self.functions[function][0]["task"]
+                dynamic = machine_pool.configured(task)
+                if not parallel.law(end, function, dynamic=dynamic):
+                    expected = "AllSettings" if dynamic else "Verified"
+                    raise ValueError(f"{name} must conclude Parallel.{expected} on the compiled {function}")
             elif not end.startswith(f'"vox.{namespace}.{function}" '):
                 raise ValueError(f"{name} must conclude a postcondition on the compiled {function}")

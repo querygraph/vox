@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V27 · Parallel maps across files
+## Resume · 2026-12-20 · V28 · Scheduling arguments
 
-All 140 checks through V27 passed. Render the Guide from
-the pushed revision. Check V28 · Scheduling arguments next.
+The first four V28 checks passed. Inputs 7a09379a on
+Mac and standalone. Evidence 832a2083 (main28a),
+e6177b60 (sa28a), 3a9631ae (linux28a). Next check the
+installed examples and measure one decoder at two grain sizes.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -25,7 +27,7 @@ claims, no axioms. Keep the Aurox prefixes in release4-verified
 and the guest checkout in release4d.project for measurements.
 Use only the Vox container for proof runs.
 
-Remaining labs are separate from main. Check p28 and later
+Remaining labs are separate from main. Check p29 and later
 with related installed clients on both platforms. Run every
 installed exercise on the actual releases. p38 now
 uses Dial. pilot38b and installed38c passed, with 32 checked
@@ -90,6 +92,19 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-20 · V28 · Pass jobs and grain at the call
+
+The compiler resolves labelled scheduling arguments. Keep
+the worker's data and the schedule separate, including for
+a result condition. Reproduce the first invalid argument in
+the same order as the library. Both fresh and retained
+workers passed 270 positive and 378 invalid combinations at
+each capacity.
+
+main28a and linux28a passed 163 application and three Lean
+scheduler claims, sa28a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 7a09379a.
 
 ## Checkpoint · 2026-12-20 · V27 · Measure both callers of one library
 

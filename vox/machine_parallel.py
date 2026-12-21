@@ -54,6 +54,9 @@ def support(file, report, sites):
                       lambda part: part[1] if pooled else b"", body, flags=re.S)
     if n != 3:
         raise ValueError("expected three pooled scheduler clauses")
+    if any(map(machine_pool.configured, sites)):
+        header += b"\nfrom std.Int use negsuc"
+        body += b"\n" + (ROOT / "settings.in").read_bytes()
     if any("mapping" in site for site in sites):
         body += b"\n" + (ROOT / "mapping.in").read_bytes()
     return {"Code/Checked.antt": (ROOT / "checked.in").read_bytes(),
@@ -115,11 +118,12 @@ def contract(functions, selected):
                               runtime=parallel_runtime.LINK))
 
 
-def law(end, function):
+def law(end, function, *, dynamic=False):
     # AnTT prints Verified, its element type, the program and the
     # desired property. A mention in the property cannot identify
     # the compiled program. Skip exactly one top-level type argument.
-    head = '"vox.Code.Parallel.Verified" '
+    theorem = "AllSettings" if dynamic else "Verified"
+    head = f'"vox.Code.Parallel.{theorem}" '
     if not end.startswith(head):
         return False
     tail = end[len(head):]
@@ -164,4 +168,6 @@ def plan(body, render):
         callback = f"(Parallel.mapAt {data_map.term(reply.atom)} {buffer})"
     else:
         callback = f"(λ {binder}. {render(reply, 'Checked', binder)})"
+    if machine_pool.configured(e):
+        return lower.product([length, callback])
     return lower.product([length, positive(e["jobs"]), positive(e["grain"]), callback])

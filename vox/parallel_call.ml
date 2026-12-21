@@ -15,10 +15,19 @@ let signature s =
   | Some uid -> uid
   | None -> fail Location.none "expected an init declaration in the parallel signature"
 
-let settings name e =
+let labels loc names =
+  let label = function
+    | Types.Nolabel -> `Null
+    | Types.Labelled (("jobs" | "grain") as key) -> `String key
+    | _ -> fail loc "only ~jobs and ~grain can be labelled parameters" in
+  let keys = List.map label names in
+  if List.for_all ((=) `Null) keys then [] else ["scheduleLabels", `List keys]
+
+let settings read name e =
   match e.exp_desc with
   | Texp_constant (Const_int i) when i > 0 -> `Int i
-  | _ -> fail e.exp_loc "expected a positive constant for ~%s" name
+  | Texp_ident _ -> read e
+  | _ -> fail e.exp_loc "expected a positive constant or a direct parameter for ~%s" name
 
 let capture ~annotations ~pattern ~read uid e args =
   let loc = e.exp_loc in
@@ -41,7 +50,7 @@ let capture ~annotations ~pattern ~read uid e args =
         | _ -> fail callback.exp_loc "expected a one-argument parallel callback" in
       let size = read size in
       handle @ ["uid", `String (Format.asprintf "%a" Shape.Uid.print uid);
-       "jobs", settings "jobs" jobs; "grain", settings "grain" grain;
+       "jobs", settings read "jobs" jobs; "grain", settings read "grain" grain;
        "length", size; "index", index; "body", read body]
   | _ -> fail loc "expected a complete Aurox.Parallel.init call"
 

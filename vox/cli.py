@@ -118,6 +118,9 @@ def diagnose(args, profile):
 
 def data_requirements(result, prefix="", *, stream=None):
     for fn, site in result.get("parallel", {}).get("calls", {}).items():
+        if isinstance(site["jobs"], dict):
+            print(f"{prefix}{fn} checks all ~jobs and ~grain settings, including "
+                  "rejection of nonpositive values in that order.", file=stream)
         if pool := site.get("pool"):
             print(f"{prefix}{fn} requires {pool['name']} on its owning coordinator "
                   "inside with_pool with no other active batch.", file=stream)
@@ -263,8 +266,9 @@ def execute(args, profile):
                 for fn, call in batch["calls"].items():
                     guarantee = ("every result is true" if call["requiresTrue"] else
                                  "values or least-index failure" if call["failures"] else "ordered values")
-                    print(f"{fn} uses {call['operation']} with {call['jobs']} requested domains, "
-                          f"grain {call['grain']}. Proved {guarantee}.")
+                    settings = ("caller-supplied ~jobs and ~grain" if isinstance(call["jobs"], dict)
+                                else f"{call['jobs']} requested domains, grain {call['grain']}")
+                    print(f"{fn} uses {call['operation']} with {settings}. Proved {guarantee}.")
                 for assumption in batch["assumptions"]:
                     print("Assumes", assumption)
                 print("Scheduler statements match the reviewed contract. See result.json for all types.")

@@ -9,6 +9,7 @@ import diagnostics
 import machine
 import machine_parallel
 import module_api
+import module_diagnostic
 import module_project
 import parallel_runtime
 import policy
@@ -230,6 +231,82 @@ let good a =
         self.assertIn("proof_good", proof.targets)
         self.assertNotIn("lifted_good", proof.targets)
         self.assertEqual(set(proof.fields("")["written"]), {"proof_ok", "proof_good"})
+
+    def test_scheduler_parameters(self):
+        example = TEMPLATE.replace("transform", "transform ~jobs ~grain").replace(
+            "~jobs:4 ~grain:8", "~jobs ~grain")
+        pooled = example.replace("transform", "transform pool").replace("init ~jobs", "init ~pool ~jobs")
+        for text, offset in ((example, 0), (pooled, 1)):
+            program = self.program(text)
+            model = program.model()
+            call = model["parallel"]["calls"]["transform"]
+            self.assertEqual(call["jobs"]["parameter"], offset)
+            self.assertEqual(call["grain"]["parameter"], offset + 1)
+            self.assertEqual(call["lengthParameter"], offset + 2)
+            self.assertEqual([v["parameter"] for v in call["captures"]], [offset + 2])
+            self.assertIn("Parallel.AllSettings", model["goals"]["transform"]["goal"])
+            self.assertIn("Parallel.Worker", model["goals"]["transform"]["goal"])
+            self.assertIn("badJobs", model["support"]["Code/Parallel.antt"])
+            self.assertIn("Parallel.Request", model["code"])
+            proof = program.prove(None, derive.Budget(1))
+            self.assertIn(b"Parallel.everySetting", proof["Code.antt"])
+        self.assertNotIn("badJobs", self.program().model()["support"]["Code/Parallel.antt"])
+        changed = deepcopy(self.report)
+        chunks = changed["parallel"]["code"]["definitions"][0]["body"]
+        test = chunks["args"][0]["args"][0]["args"][0]
+        self.assertEqual(test["op"], "Stdlib.<")
+        test["args"][1]["args"][0] = 0
+        with self.assertRaisesRegex(ValueError, "scheduler grain"):
+            self.program(example, report=changed)
+
+    def test_settings_are_independent(self):
+        example = TEMPLATE.replace("transform", "transform ~jobs ~grain").replace(
+            "~jobs:4 ~grain:8", "~jobs ~grain")
+        for bad in [example.replace("~jobs ~grain (a", "jobs grain (a"),
+                    example.replace("init ~jobs ~grain", "init ~jobs:grain ~grain:jobs"),
+                    example.replace("init ~jobs ~grain", "init ~jobs ~grain:1"),
+                    example.replace("init ~jobs ~grain", "init ~jobs ~grain:jobs"),
+                    example.replace("init ~jobs", "init ~jobs:(jobs+1)"),
+                    example.replace("Iarray.get a i", "let _ = grain in Iarray.get a i"),
+                    "let ignore ~jobs ~grain xs = xs",
+                    "let id ~something x = x"]:
+            with self.subTest(source=bad), self.assertRaises(diagnostics.Issue):
+                self.program(bad)
+
+    def test_schedule_property(self):
+        statement = '"vox.Code.Parallel.AllSettings" T ("vox.Code.work" lo hi a) P'
+        self.assertFalse(machine_parallel.law(statement, "work"))
+        self.assertTrue(machine_parallel.law(statement, "work", dynamic=True))
+        self.assertFalse(machine_parallel.law(statement, "other", dynamic=True))
+
+    def test_setting_array_predicate(self):
+        text = """let inside (table : int iarray) i = 0 <= i && i < Iarray.length table
+let get (table : int iarray) i = Iarray.get table i [@@vox.requires inside]
+let risky pool ~jobs ~grain xs table =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length xs)
+    (fun i -> get table i)
+"""
+        program = self.program(text)
+        with self.assertRaises(diagnostics.Issue) as error:
+            program.prove(None, derive.Budget(32))
+        issue = error.exception
+        self.assertEqual(issue.code, "V110")
+        self.assertEqual(issue.detail["fault"]["predicate"], "inside")
+        fn, _ = program.functions["risky"]
+        code = module_diagnostic.probe("Copy", fn, issue.detail, {}, "inside")
+        self.assertIn("Copy.inside x1 (0)", code)
+        self.assertIn("Copy.risky pool ~jobs:2 ~grain:1 x0 x1", code)
+
+    def test_setting_witness(self):
+        text = """let risky pool ~jobs ~grain xs =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length xs)
+    (fun i -> Iarray.get xs i + 1)
+"""
+        with self.assertRaises(diagnostics.Issue) as error:
+            self.program(text).prove(None, derive.Budget(16))
+        self.assertEqual(error.exception.code, "V110")
+        self.assertEqual(error.exception.detail["settings"], {"jobs": 2, "grain": 1})
+        self.assertEqual(error.exception.detail["fault"]["kind"], "overflow")
 
     def test_pool_claims(self):
         approved = policy.reviewed()["statements"]["antt"]

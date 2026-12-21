@@ -161,6 +161,8 @@ vox prove examples/pools/batches.ml
 vox model examples/duals/duals.ml --goal partners
 vox prove examples/duals/duals.ml
 vox prove examples/teams/roster.ml --using examples/records/badge.ml
+vox model examples/settings/decoder.ml --goal decode_batch
+vox prove examples/settings/decoder.ml
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml
 vox prove examples/parallel/samples.ml
@@ -173,6 +175,10 @@ vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
 
 </details>
+
+[Can the caller choose a schedule?](GUIDE.md#can-the-caller-choose-a-schedule)
+Run [one checked decoder](examples/settings/) with different
+worker counts and grains, including invalid settings.
 
 [How does a worker use another library?](GUIDE.md#how-does-a-worker-use-another-library)
 Build [a parallel client](examples/teams/) of the badge library

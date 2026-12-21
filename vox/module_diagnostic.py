@@ -97,10 +97,16 @@ def probe(unit, function, details, outcome, predicate=None):
         args.append(f"x{i}")
         lines.append(f"  let x{i} = {literal(value)} in")
     fn = unit + "." + function["name"]
+    # Scheduling labels belong only to the worker call. Keep the
+    # positional names aligned with the buffers in the predicate.
+    options = []
+    if settings := details.get("settings"):
+        options = ["~jobs:" + str(settings["jobs"]), "~grain:" + str(settings["grain"])]
+    passed = " ".join([*options, *args])
     if "pool" in function.get("task", {}):
-        call = f"Aurox.Parallel.with_pool (fun pool -> {fn} pool {' '.join(args)})"
+        call = f"Aurox.Parallel.with_pool (fun pool -> {fn} pool {passed})"
     else:
-        call = " ".join([fn, *args])
+        call = f"{fn} {passed}"
     result = function["output"]
     fault = details["fault"]
     if "position" in fault:

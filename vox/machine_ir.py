@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from diagnostics import Issue
 from lower import indexed
+import machine_pool
 from machine_types import BOOL, INT, array, instance, option, value
 
 
@@ -105,9 +106,10 @@ class Reader:
         size = self.read(e["length"], scope)
         if size.op != "size" or size.args[0].op != "var":
             self.error(e["length"], "expected the length of an immutable array parameter")
-        for name in ("jobs", "grain"):
-            if type(e[name]) is not int or e[name] <= 0:
-                self.error(e, f"expected a positive constant for ~{name}")
+        if not machine_pool.configured(e):
+            for name in ("jobs", "grain"):
+                if type(e[name]) is not int or e[name] <= 0:
+                    self.error(e, f"expected a positive constant for ~{name}")
         inner = scope.copy()
         self.bind(e["index"], inner)
         if e["index"]["type"] != INT:

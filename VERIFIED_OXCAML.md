@@ -2301,20 +2301,20 @@ Use the two labelled arguments from the original batch
 example. Prove the result once for all positive choices and
 explain exactly how the scheduler treats rejected settings.
 
-- [ ] **Capture the arguments.** Match `~jobs` and `~grain`
+- [x] **Capture the arguments.** Match `~jobs` and `~grain`
   in the implementation and in its optional interface.
   Preserve the native argument positions with and without
   a pool. Reject swapped, computed or captured settings.
-- [ ] **Cover signed inputs.** Match the order of the two
+- [x] **Cover signed inputs.** Match the order of the two
   validation steps in the typed scheduler. Model zero,
   negatives and positives. Keep a zero-length input subject
   to the same checks. Reject a changed guard.
-- [ ] **Prove all accepted schedules.** Derive the worker
+- [x] **Prove all accepted schedules.** Derive the worker
   obligation independently of both scheduling parameters.
   State the checked relationship for arbitrary positive
   choices. Keep the original concrete theorems for fixed
   calls. Let the author request either exact goal.
-- [ ] **Explain and reproduce.** Report both settings in
+- [x] **Explain and reproduce.** Report both settings in
   the evidence. Prove a decoder over data and show a native
   counterexample to an arithmetic worker. Include both
   arguments in the command used to reproduce that failure.

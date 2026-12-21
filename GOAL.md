@@ -21,9 +21,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V28, Scheduling arguments](VERIFIED_OXCAML.md#v28--scheduling-arguments) · in progress.**
-[Let the caller supply the schedule](VERIFIED_OXCAML.md#v28--scheduling-arguments).
-Keep jobs and grain as labelled arguments and check the
-order in which the runtime rejects invalid settings.
+[Choose a schedule at run time](GUIDE.md#can-the-caller-choose-a-schedule).
+Check a decoder for any positive `~jobs` and `~grain`.
+Next compare taking one input at a time with taking 256.
 
 **[V27, Parallel maps across files](VERIFIED_OXCAML.md#v27--parallel-maps-across-files) · complete on main.**
 All 140 checks through V27 passed. [Call a library from a worker](GUIDE.md#how-does-a-worker-use-another-library).

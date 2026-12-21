@@ -66,6 +66,7 @@ builds its own small project.
 | Can the next batch reuse its workers? | [A pool and two proofs](GUIDE.md#what-happens-in-the-next-batch) |
 | How can a worker call my recursive function? | [A batch of communication plans](GUIDE.md#can-one-proof-cover-a-whole-batch) |
 | Can I import a record and its proofs? | [A library for teams](GUIDE.md#how-does-a-worker-use-another-library) |
+| Can I change the grain without proving again? | [A configurable decoder](GUIDE.md#can-the-caller-choose-a-schedule) |
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -2030,10 +2031,11 @@ and the static witness do not depend on this setting.
 
 ### What the worker may do
 
-The implementation here accepts a direct return of
-`Aurox.Parallel.init`, positive integer literals for `jobs` and
-`grain`, the length of an immutable array parameter and a
-one-argument function. The function may read immutable inputs,
+This example returns `Aurox.Parallel.init` directly with
+positive integer literals for `jobs` and `grain`, the length
+of an immutable array parameter and a one-argument function.
+[The decoder](GUIDE.md#can-the-caller-choose-a-schedule)
+lets the caller supply the two scheduling choices. The function may read immutable inputs,
 call pure local helpers, return a scalar or opaque element, and
 raise `invalid_arg` with a literal message as a final outcome.
 A checked Boolean property must rule out that last possibility.
@@ -5759,6 +5761,153 @@ At eight domains on the Mac the peak memory fell from
 The best time for `review` came at eight domains on the
 Mac and four in the Linux guest. Measure on the machine
 that will run the program.
+
+## Can the caller choose a schedule?
+
+A sensor sends four codes. Two mean a bit. The other
+two mean missing or unknown. Losing the distinction
+between those last two could quietly change a report.
+Build a decoder and prove every original code can be
+recovered. Then give the person running the program a
+choice of parallelism without requiring another proof.
+
+With [AnTT configured](GUIDE.md#configure-antt-once),
+start in a blank directory.
+
+```sh
+work=$(mktemp -d "${TMPDIR:-/tmp}/vox-settings.XXXXXXXX")
+cd "$work"
+```
+
+### Make the choices visible
+
+Write `decoder.mli`.
+
+```ocaml
+type code = Low | High | Gap | Reserved
+type symbol = Bit of bool | Missing | Unknown
+val decode : code -> symbol
+val encode : symbol -> code
+val lossless : code -> bool [@@vox.check]
+val decode_batch : jobs:int -> grain:int -> code iarray -> symbol iarray
+val audit :
+  Aurox.Parallel.pool -> jobs:int -> grain:int -> code iarray -> bool iarray
+  [@@vox.check]
+```
+
+The first entry point accepts `jobs`, `grain` and the
+array. The second takes a pool first. The type of a setting
+is `int`. Callers can pass a negative value or zero. What
+happens then is part of the behavior we want to understand.
+
+Write `decoder.ml`.
+
+```ocaml
+type code = Low | High | Gap | Reserved
+type symbol = Bit of bool | Missing | Unknown
+
+let decode = function
+  | Low -> Bit false
+  | High -> Bit true
+  | Gap -> Missing
+  | Reserved -> Unknown
+
+let encode = function
+  | Bit false -> Low
+  | Bit true -> High
+  | Missing -> Gap
+  | Unknown -> Reserved
+
+let lossless code = encode (decode code) = code
+
+let decode_batch ~jobs ~grain input =
+  Aurox.Parallel.init ~jobs ~grain (Iarray.length input)
+    (fun i -> decode (Iarray.get input i))
+
+let audit pool ~jobs ~grain input =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length input)
+    (fun i -> lossless (Iarray.get input i))
+```
+
+Follow the two labelled parameters from each definition to
+`Aurox.Parallel.init`. The callback sees its index and reads
+its own input cell. It never looks at the settings. A worker
+must give the same answer when we change the grain.
+
+### One check for every choice
+
+```sh
+vox model decoder.ml --goal decode_batch
+vox model decoder.ml --goal audit
+vox prove decoder.ml --out checked
+vox verify --module decoder.ml checked
+```
+
+Open `checked/Code/Parallel.antt` and find `AllSettings`.
+The first cases describe a rejected call. The scheduler
+checks the job count first. Only after a positive job count
+does it check the grain. An empty array also passes through
+these checks. The native call raises `Invalid_argument` if
+either setting is nonpositive.
+
+The last case uses two arbitrary natural numbers. Their
+successors cover all positive choices. At each such pair
+the theorem for the actual plan guarantees a result at
+each position and agreement with sequential execution.
+The number of available domains and the number of chunks
+can both limit how many workers participate.
+
+A proof of `decode_batch` establishes the exact decoding at
+each position. The proof of `audit` establishes that every
+answer is true, using the four cases of `lossless`.
+Neither entry point needs a handwritten proof.
+
+### Keep the executable and change the settings
+
+Write `main.ml`.
+
+```ocaml
+open Decoder
+
+let show = function
+  | Bit b -> if b then "1" else "0"
+  | Missing -> "-"
+  | Unknown -> "?"
+
+let () =
+  let jobs, grain =
+    match Sys.argv with
+    | [|_; j; g|] -> int_of_string j, int_of_string g
+    | _ -> 8, 2 in
+  let input = [: High; Gap; Low; Reserved :] in
+  let output = decode_batch ~jobs ~grain input in
+  Aurox.Parallel.with_pool (fun pool ->
+    assert (Iarray.for_all Fun.id (audit pool ~jobs ~grain input)));
+  print_endline (String.concat " " (List.map show (Iarray.to_list output)))
+```
+
+```sh
+ocamlopt.opt -O3 -I checked checked/aurox.cmx \
+  checked/aurox__Parallel.cmx checked/decoder.cmx main.ml -o run
+./run 4 2
+./run 1 64
+```
+
+Both runs print `1 - 0 ?`. Run `./run 0 0` to see
+`invalid parallelism` and `./run 1 0` to see
+`invalid parallel range`. The checks on sign are in the
+ordinary scheduler. The proof adds no check to the binary.
+
+Try replacing the first call's labels with
+`~jobs:grain ~grain:jobs`. OxCaml accepts two integers.
+Vox rejects the changed connection. It currently accepts
+a pair of positive constants or both labelled inputs
+passed straight through. Restore the original call.
+
+```sh
+cd -
+make vox-settings JOBS=4
+```
 
 ## Ten squares
 

@@ -10,19 +10,18 @@ let value provider families v =
   let read t = Data.signature scope t.ctyp_loc t.ctyp_type in
   let rec arrows t =
     match t.ctyp_desc with
-    | Ttyp_arrow (Nolabel,a,_,b,_) ->
+    | Ttyp_arrow (label,a,_,b,_) ->
         let arg = Data.parameter scope a.ctyp_loc a.ctyp_type in
-        let inputs,output = arrows b in
-        arg :: inputs,output
-    | Ttyp_arrow _ -> fail t.ctyp_loc "expected positional arguments"
-    | _ -> [],read t in
-  let inputs,output = arrows v.val_desc in
+        let inputs,output,labels = arrows b in
+        arg :: inputs,output,label :: labels
+    | _ -> [],read t,[] in
+  let inputs,output,labels = arrows v.val_desc in
   if inputs = [] then fail v.val_loc "expected a function signature";
   let requests = Markers.request ~interface:true v.val_attributes in
   `Assoc (["kind",`String "function"; "name",`String v.val_name.txt;
            "uid",`String (Format.asprintf "%a" Shape.Uid.print v.val_val.val_uid);
            "span",span v.val_loc; "arity",`Int (Data.arity scope);
-           "inputs",`List inputs; "output",output] @ requests)
+           "inputs",`List inputs; "output",output] @ Parallel_call.labels v.val_loc labels @ requests)
 
 let inspect ?provider source signature =
   let items = Signatures.public signature in

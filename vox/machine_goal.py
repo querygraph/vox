@@ -7,6 +7,7 @@ import data_map
 import machine_certificate as certificate
 import machine_digits as digits
 import machine_limits
+import machine_pool
 from machine_order import Term, Order, Fact
 from machine_types import LO, HI, CAP, ZERO, INT, array, claim, core, option, render, valid
 
@@ -89,12 +90,14 @@ class Goal:
             if mapping:
                 predicate, exact = data_map.predicate(mapping, self.buffer.name)
             self.plan = f"({call}) {predicate}"
-            self.result = "Parallel.Verified " + self.plan
+            self.dynamic = machine_pool.configured(d["task"])
+            theorem = "AllSettings" if self.dynamic else "Verified"
+            self.result = f"Parallel.{theorem} " + self.plan
             ty = core(self.output)
             error_type = '("Prim.Unit" {0})' if allow_error else '"Prim.⊥"'
             if not mapping:
                 exact = f'("vox.Code.Parallel.result" {ty} {actual} {error_type})'
-            self.expected = f'"vox.Code.Parallel.Verified" {ty} ({compiled}) {exact}'
+            self.expected = f'"vox.Code.Parallel.{theorem}" {ty} ({compiled}) {exact}'
         else:
             def condition(key):
                 name = d[key]["name"]
@@ -207,6 +210,8 @@ class Goal:
         count = self.order.prove(ORIGIN, self.buffer.length)
         if not count:
             raise ValueError("missing length bound for the parallel input")
+        if self.dynamic:
+            return f"Parallel.everySetting {self.plan} {count}"
         positive = "(suc-le-suc zero-le)"
         return f"Parallel.verify {self.plan} {count} {positive} {positive}"
 
@@ -218,7 +223,8 @@ class Goal:
             params = [f"({a} : Type 0)" for a in self.parameters]
             types = [*params, *types[len(params):]]
         if worker:
-            types = [*types, "Parallel.Safe " + self.plan]
+            safe = "Parallel.Worker " if self.dynamic else "Parallel.Safe "
+            types = [*types, safe + self.plan]
         return " →\n  ".join([*types, self.result])
 
     def manual(self):

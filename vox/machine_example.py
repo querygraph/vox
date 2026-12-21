@@ -7,6 +7,7 @@ import operator
 
 from diagnostics import Issue
 from machine_values import inputs
+import machine_pool
 
 COMPARISON = {"=": operator.eq, "<>": operator.ne, "<": operator.lt, ">": operator.gt,
               "<=": operator.le, ">=": operator.ge}
@@ -203,6 +204,11 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason):
             continue
         names = [p.get("name", f"arg{i}") for i, p in enumerate(fn["params"], 1)]
         bindings = ", ".join(f"{n} = {show(v, module.target)}" for n, v in zip(names, values))
+        extra = {}
+        if machine_pool.configured(fn.get("task", {})):
+            # The worker has no access to the scheduling parameters.
+            extra["settings"] = dict(jobs=2, grain=1)
+            bindings = "~jobs:2 ~grain:1, " + bindings
         if position is not None:
             bindings += f", callback position {position}"
             fault["position"] = position
@@ -227,5 +233,5 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason):
         return Issue(module.file, operation["span"], "V110", "counterexample",
                      f"{fn['name']} with {bindings} fails because {problem}.",
                      function=fn["name"], inputs=values, goal=reason, fault=fault,
-                     observed=observed, target=module.target)
+                     observed=observed, target=module.target, **extra)
     return None
