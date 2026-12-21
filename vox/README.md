@@ -254,6 +254,15 @@ The proof describes an array of that length and the value at
 every position. The standard library's traversal is trusted.
 A direct-only module needs no Aurox objects at link time.
 
+[Use a direct reference](../examples/limiter/) with
+`[@@vox.same_as direct]` on a parallel initializer. The
+earlier function `direct` has the same data arguments,
+precondition and result type. Each implementation uses
+the same array parameter for its length. State any
+additional result predicate on the direct function. Use
+integers, Booleans or options of either as the result
+elements. Native replay reports the first differing value.
+
 Use `[@@vox.requires positive]` on a traversal to
 require a condition on its data inputs. Prove the result at
 each live position under this assumption. For example,

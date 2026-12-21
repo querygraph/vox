@@ -68,8 +68,9 @@ class Goal:
         self.order = Order(*self.facts, linear=self.linear if copies is not None else None)
         self.task = array(d["output"])
         self.output = d["output"][2] if self.task else d["output"]
+        self.reference = None
         self.range_only = (self.output == INT and not d["check"] and
-                           "ensures" not in d and "ensures_each" not in d)
+                           "ensures" not in d and "ensures_each" not in d and "same_as" not in d)
         if d["check"]:
             post = "(λ b. b ≡ true)"
             actual = '(λ b. "std.Path.◌≡◌" {0} "std.Bool.Bool" b "std.Bool.true")'
@@ -108,7 +109,11 @@ class Goal:
             ty = core(self.output)
             mapping = d.get("mapping") if not d["check"] else None
             self.direct = d["body"]["op"] == "tabulate"
-            if self.direct and "ensures_each" in d:
+            if "same_as" in d:
+                reference, ref_type = condition("same_as")
+                predicate = f"(Reference.matches {reference} {post})"
+                self.reference = f"({call}) {reference} {post}"
+            elif self.direct and "ensures_each" in d:
                 predicate = f"(λ {POSITION}. {post})"
                 exact = f"(λ {POSITION}. {returned})"
             elif self.direct:
@@ -129,8 +134,12 @@ class Goal:
             self.dynamic = machine_pool.configured(d["task"])
             theorem = "AllSettings" if self.dynamic else "Verified"
             scope = "Direct" if self.direct else "Parallel"
-            self.result = f"{scope}.{theorem} " + self.plan
-            self.expected = f'"vox.Code.{scope}.{theorem}" {ty} ({compiled}) {exact}'
+            if "same_as" in d:
+                self.result = f"Reference.{theorem} {self.reference}"
+                self.expected = f'"vox.Code.Reference.{theorem}" {ty} ({compiled}) {ref_type} {actual}'
+            else:
+                self.result = f"{scope}.{theorem} " + self.plan
+                self.expected = f'"vox.Code.{scope}.{theorem}" {ty} ({compiled}) {exact}'
         else:
             self.result = f"{call} {post}"
             self.expected = f"{compiled} {actual}"
@@ -263,9 +272,15 @@ class Goal:
         if self.direct:
             return f"Direct.verify {self.plan} {count}"
         if self.dynamic:
-            return f"Parallel.everySetting {self.plan} {count}"
-        positive = "(suc-le-suc zero-le)"
-        return f"Parallel.verify {self.plan} {count} {positive} {positive}"
+            method = "everySetting"
+            params = count
+        else:
+            method = "verify"
+            positive = "(suc-le-suc zero-le)"
+            params = f"{count} {positive} {positive}"
+        if self.reference:
+            return f"Reference.{method} {self.reference} refl {params}"
+        return f"Parallel.{method} {self.plan} {params}"
 
     def statement(self, explicit=False, worker=False):
         types = self.types

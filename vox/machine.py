@@ -218,6 +218,11 @@ class Module:
         self.checked = bool(self.parallel) or for_workers or "traversals" in self.extra
         if "traversals" in self.extra:
             self.support["Code/Direct.antt"] = LIBRARY.with_name("direct.in").read_bytes()
+        if any("same_as" in d for d, _ in self.functions.values()):
+            text = LIBRARY.with_name("reference.in").read_text()
+            if not any(machine_pool.configured(site) for site in reader.sites):
+                text = text.split("  -- Caller-supplied job")[0].rstrip() + "\n"
+            self.support["Code/Reference.antt"] = text.encode()
         if (self.checked or "Code/Quotient.antt" in self.support) and not self.parallel:
             self.support["Code/Checked.antt"] = LIBRARY.with_name("checked.in").read_bytes()
         self.support.update(self.parallel)
@@ -254,6 +259,8 @@ class Module:
                 header += "\npub mod Product"
         if "Code/Direct.antt" in self.support:
             header += "\npub mod Direct"
+        if "Code/Reference.antt" in self.support:
+            header += "\npub mod Reference"
         if self.parallel:
             header += "\n" + parallel.IMPORTS
         elif self.linear:

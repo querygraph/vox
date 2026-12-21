@@ -9,6 +9,7 @@ import machine_records
 from diagnostics import Issue
 from lower import indexed
 from machine_example import counterexample
+from machine_equality import equality
 from machine_certificate import Large
 from machine_goal import Goal, LOW, HIGH, ORIGIN, Optional, bounds
 from machine_order import Fact, Term
@@ -142,6 +143,23 @@ class Solver:
             return self.leaf(contrary)
         self.fail(source, path, reason)
 
+    def compare(self, value, path):
+        ref = self.fn["same_as"]["name"]
+        original, source = self.module.functions[ref]
+        _, callback = source.args
+        env = {}
+        for p, v in zip(original["params"], self.arguments, strict=True):
+            env = bind(p, v, env)
+        env = bind(source.source["index"], Term(POSITION), env)
+
+        def failed(branch, missing=None):
+            self.fail(self.fn["body"], branch, f"the result of {ref} at this position", missing)
+
+        def agree(expected, branch):
+            return self.leaf(equality(self.goal, branch, expected, value, failed))
+
+        return self.eval(callback, env, path, agree)
+
     def result(self, value, path):
         body = self.fn["body"]
         if self.fn["check"]:
@@ -157,6 +175,8 @@ class Solver:
             if items:
                 safe = items[0] if len(items) == 1 else pair(*items)
         key = "ensures_each" if self.goal.task else "ensures"
+        if "same_as" in self.fn:
+            return pair(safe, self.compare(value, path))
         if key not in self.fn:
             return self.leaf(safe)
         predicate = self.fn[key]["name"]
@@ -216,7 +236,7 @@ class Solver:
         if op == "success":
             return self.eval(e.args[0], env, path, k)
         if op == "failure":
-            if self.fn["check"] or "ensures_each" in self.fn:
+            if self.fn["check"] or "ensures_each" in self.fn or "same_as" in self.fn:
                 self.fail(e.source, path, "a successful callback on this path")
             return self.leaf("tt")
         if op == "field":

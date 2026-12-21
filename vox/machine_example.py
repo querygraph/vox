@@ -166,12 +166,17 @@ class Evaluator:
 
     def replay(self, fn, values, position=None):
         self.position = position
-        self.check = fn["check"] or "ensures_each" in fn
+        self.check = fn["check"] or "ensures_each" in fn or "same_as" in fn
         try:
             if "requires" in fn and not self.condition(fn, "requires", values):
                 return dict(outside=True)
             result = self.call(fn, values)
             key = "ensures_each" if "task" in fn else "ensures"
+            if "same_as" in fn:
+                name = fn["same_as"]["name"]
+                expected = self.condition(fn, "same_as", values)
+                if expected != result:
+                    self.errors.append((fn["body"], dict(kind="difference", reference=name, expected=expected)))
             if key in fn:
                 args = [*values, position, result] if key == "ensures_each" else [*values, result]
                 if not self.condition(fn, key, args):
@@ -197,6 +202,7 @@ def publication(module, fn, witness):
     slot can suppress the entire result, even if the selected worker
     returned a value. Apply the same sequential rule as the theorem.
     """
+    difference = None
     if "task" in fn:
         args = witness["inputs"]
         n = args[fn["task"]["lengthParameter"]]["length"]
@@ -204,8 +210,13 @@ def publication(module, fn, witness):
             run = Evaluator(module)
             result = run.replay(fn, args, i)
             if "exception" in result:
-                return i, result
-    return None, witness["observed"]
+                return i, result, None
+            if not difference and witness["fault"]["kind"] == "difference":
+                for _, fault in run.errors:
+                    if fault["kind"] == "difference":
+                        difference = dict(position=i, reference=fault["expected"], worker=result["value"])
+                        break
+    return None, witness["observed"], difference
 
 
 def show(value, target):
@@ -270,6 +281,10 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason):
                 problem = f"the call to {prefix}{fault['function']} requires {test}"
             else:
                 problem = f"the result violates {test}"
+        elif fault["kind"] == "difference":
+            actual = show(observed["value"], module.target)
+            expected = show(fault["expected"], module.target)
+            problem = f"it returned {actual} where {fault['reference']} returned {expected}"
         elif fault["kind"] == "raised":
             problem = "the checked callback raises Invalid_argument"
         elif fault["kind"] == "option_get":

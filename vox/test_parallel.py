@@ -27,7 +27,7 @@ EACH = """let right (a : int iarray) i y =
 """
 
 
-class Calls(Capture):
+class ParallelCase(Capture):
     @classmethod
     def setUpClass(cls):
         with tempfile.TemporaryDirectory() as tmp:
@@ -55,6 +55,8 @@ class Calls(Capture):
         self.assertEqual(template.count("?"), 1)
         return template
 
+
+class Calls(ParallelCase):
     def test_worker_precondition(self):
         source = """let positive w (_ : int iarray) = w > 0
 let numbered w (a : int iarray) i n =

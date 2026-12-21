@@ -83,6 +83,7 @@ def check(out, jobs, timeout=None, profile="vox"):
         ("Project builds", "vox/test_projects.py", "-v"),
         ("Private project reader", "vox/test_project_reader.py", "-v"),
         ("Parallel callers", "vox/test_parallel.py", "-v"),
+        ("Direct reference", "vox/test_reference.py", "-v"),
         *(("Kernel replay " + b, "vox/replay.py", b, "-j", str(jobs)) for b in evidence.PROFILES[profile]),
     ]
     try:

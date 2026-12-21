@@ -65,6 +65,7 @@ builds its own small project.
 | Can an absolute value be negative? | [Adjacent readings](GUIDE.md#where-is-the-previous-reading) |
 | Can a default fail with a present value? | [A configuration file](GUIDE.md#can-a-default-fail-when-the-value-is-present) |
 | Can I check a loop before parallelizing it? | [A window on the last few readings](GUIDE.md#can-i-check-the-loop-i-already-have) |
+| Did I preserve every answer when adding workers? | [An audio limiter](GUIDE.md#can-i-use-my-old-loop-as-the-specification) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -8702,6 +8703,241 @@ the work. The initializer won on the Mac too. All
 three implementations satisfy the same rule. Start
 with the initializer here and time the code again
 when the work per reading changes.
+
+## Can I use my old loop as the specification?
+
+You are moving an audio limiter onto a pool of workers.
+The existing code clips each sample to the interval
+from `lo` to `hi`. The new code passes a test that checks
+the output stays inside that interval. After listening
+to the result, you start to doubt the test.
+
+Take a recording with just one sample, 1. Set the limits
+to 0 and 1. Both numbers are in range. A correct limiter
+has to keep the original 1.
+
+### Check the weak promise first
+
+In a new directory, put this in `limiter.ml`.
+
+```ocaml
+let ordered (lo : int) hi (_ : int iarray) = lo <= hi
+
+let within (lo : int) hi (_ : int iarray) (_ : int) x =
+  lo <= x && x <= hi
+
+let direct (lo : int) hi xs = Iarray.map (fun x -> min hi (max lo x)) xs
+[@@vox.requires ordered]
+[@@vox.ensures_each within]
+
+let limit pool ~jobs ~grain (lo : int) hi xs =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length xs)
+    (fun i ->
+       let x = Iarray.get xs i in
+       if x < lo then lo else if x > hi then hi else lo)
+[@@vox.requires ordered]
+[@@vox.ensures_each within]
+```
+
+Run `vox check limiter.ml`. Both operations meet their
+promises, including the new one that turns an in-range
+sample into the lower limit. The predicate `within`
+doesn't even look at the original samples.
+
+We already have code that says what we want. Change just
+the last line of the file.
+
+```ocaml
+[@@vox.same_as direct]
+```
+
+```sh
+vox check limiter.ml
+vox diagnose --module limiter.ml --run
+```
+
+Run the second command only on trusted code. Vox compiles
+both implementations with the same input. Look for the
+first position where the native arrays differ. Here it is
+zero. Our one sample is enough to show the mistake.
+
+What have we asked Vox to prove? For every permitted input
+and every valid schedule, the length must agree with
+`direct` and so must the answer at each position. The
+worker cannot satisfy this contract by raising an error.
+A bad job count or grain is still rejected before work
+starts. We don't have to say which worker gets a sample.
+
+### Give the caller a record of every change
+
+The sample should pass through unchanged when neither
+endpoint applies. Replace the last `lo` in the conditional
+with `x`. A second direct loop, `clipped`, produces an
+optional value at each position. Save the old sample
+inside `Some` wherever we changed the recording. A position
+with `None` passed through unchanged.
+
+Here is the complete replacement for `limiter.ml`.
+
+```ocaml
+let ordered (lo : int) hi (_ : int iarray) = lo <= hi
+
+let within (lo : int) hi (_ : int iarray) (_ : int) x =
+  lo <= x && x <= hi
+
+let direct (lo : int) hi xs = Iarray.map (fun x -> min hi (max lo x)) xs
+[@@vox.requires ordered]
+[@@vox.ensures_each within]
+
+let limit pool ~jobs ~grain (lo : int) hi xs =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length xs)
+    (fun i ->
+       let x = Iarray.get xs i in
+       if x < lo then lo else if x > hi then hi else x)
+[@@vox.requires ordered]
+[@@vox.same_as direct]
+
+let clipped (lo : int) hi xs =
+  Iarray.map (fun x -> if x < lo || hi < x then Some x else None) xs
+[@@vox.requires ordered]
+
+let audit (lo : int) hi xs =
+  Aurox.Parallel.init ~jobs:8 ~grain:256 (Iarray.length xs)
+    (fun i ->
+       let x = Iarray.get xs i in
+       if lo <= x && x <= hi then None else Some x)
+[@@vox.requires ordered]
+[@@vox.same_as clipped]
+```
+
+The version called `audit` tests whether the sample is
+*inside* the interval. Its direct reference tests for
+the two ways a sample can fall *outside*. What if we
+replace the result `None` with `Some x`? Try that edit
+and the previous two commands. Even a recording with
+one zero and both limits set to zero can tell us which
+version we ran.
+
+Restore the code. Give callers the same promises in
+`limiter.mli`.
+
+```ocaml
+val ordered : int -> int -> int iarray -> bool
+val within : int -> int -> int iarray -> int -> int -> bool
+
+val direct : int -> int -> int iarray -> int iarray
+  [@@vox.requires ordered]
+  [@@vox.ensures_each within]
+
+val limit :
+  Aurox.Parallel.pool -> jobs:int -> grain:int ->
+  int -> int -> int iarray -> int iarray
+  [@@vox.requires ordered]
+  [@@vox.same_as direct]
+
+val clipped : int -> int -> int iarray -> int option iarray
+  [@@vox.requires ordered]
+
+val audit : int -> int -> int iarray -> int option iarray
+  [@@vox.requires ordered]
+  [@@vox.same_as clipped]
+```
+
+```sh
+vox check limiter.ml
+vox model limiter.ml --goal limit
+```
+
+Vox generated six client proofs. The kernel checks include
+24 scheduler claims. The reference has the same data
+arguments, precondition and result type as the worker. It
+uses the same input array for its length. Define it earlier
+in the same module. Currently the elements of the answer
+can be integers, Booleans or optional values of either type.
+
+### Listen for what changed
+
+Save a caller in `main.ml`.
+
+```ocaml
+let () =
+  let samples = [: -12; -8; 3; 8; 11 :] in
+  Aurox.Parallel.with_pool (fun pool ->
+    let actual = Limiter.limit pool ~jobs:4 ~grain:2 (-8) 8 samples in
+    let report = Limiter.audit (-8) 8 samples in
+    let show = function None -> "." | Some x -> string_of_int x in
+    print_endline (String.concat " " (List.map string_of_int (Iarray.to_list actual)));
+    print_endline (String.concat " " (List.map show (Iarray.to_list report))))
+```
+
+```sh
+dir=$(vox build limiter.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/aurox.cmx" "$dir/aurox__Parallel.cmx" \
+  "$dir/limiter.cmx" main.ml -o listen &&
+./listen
+```
+
+```text
+-8 -8 3 8 8
+-12 . . . 11
+```
+
+The two samples at the lower limit sound the same, but
+only the first was changed. The audit tells us which.
+The caller ran just the two parallel functions. The
+reference loops enter the proof without adding any
+comparisons to those functions.
+
+What if the original loop was also wrong? Keep a separate
+check for the meaning of the task. [The installed exercise](examples/limiter/)
+uses wider arithmetic to find the closer endpoint. It
+checks the first and last samples and every one in between.
+
+### Can I prove the comparison myself?
+
+For the limiter, Vox did it all. If you want to see
+exactly where a hand proof goes, start over with a
+one-bit example. Put these functions in `flags.ml`.
+
+```ocaml
+let baseline (xs : int iarray) = Iarray.init (Iarray.length xs) (fun _ -> true)
+
+let batched (xs : int iarray) =
+  Aurox.Parallel.init ~jobs:3 ~grain:2 (Iarray.length xs) (fun _ -> true)
+[@@vox.same_as baseline]
+```
+
+```sh
+vox model flags.ml --goal batched
+```
+
+Look for the template. Keep its generated arguments.
+The question mark stands for the whole proof at one
+position `i`. The name `live` tells us that this position
+exists. Both functions return `true` without reading the
+array, so the same proof works at every position.
+
+Import `refl` and put `(tt, refl)` in place of the question
+mark. The first part discharges the trivial condition on a
+Boolean. The second proves that `true` equals itself.
+Here is the resulting `flags.antt`.
+
+```antt
+from std.Path use refl
+
+proof_batched : Code.Goal_batched
+proof_batched lo₀ hi₀ h₂ h₃ cap₀ h₅ h₆ p₀ h₈ h₉ h₁₀ =
+  Code.finish_batched lo₀ hi₀ h₂ h₃ cap₀ h₅ h₆ p₀ h₈ h₉ h₁₀ (λ i live. (tt, refl))
+```
+
+```sh
+vox check flags.ml
+```
+
+Change just the first `true` in `flags.ml` to `false` and
+check again. The proof no longer fits. Neither changing
+the worker count nor writing more tests would make those
+two answers equal.
 
 ## Ten squares
 

@@ -1,6 +1,6 @@
 """Bind named OxCaml predicates to definitions and check their complete types."""
 from diagnostics import Issue
-from machine_types import BOOL, INT, array, CONTRACT_KEYS as KEYS
+from machine_types import BOOL, INT, array, option, CONTRACT_KEYS as KEYS
 
 
 def interface(file, d, path, spec):
@@ -28,6 +28,33 @@ def bind(file, declarations):
         yield d
 
 
+def reference(d, pred, fail):
+    if d.get("body", {}).get("op") != "init" or pred.get("body", {}).get("op") != "tabulate":
+        fail("Put [@@vox.same_as f] on Parallel.init with an earlier direct Iarray traversal f.")
+    if "ensures_each" in d or "ensures" in d:
+        fail("State the result predicate on the direct reference.")
+    if d["inputs"] != pred["inputs"] or d["output"] != pred["output"]:
+        fail("Both functions must accept the same data and return the same type.")
+    result = d["output"][2]
+    if result not in (INT, BOOL) and not (option(result) and result[2] in (INT, BOOL)):
+        fail("Compare arrays of integers, Booleans or options of either.")
+    if d.get("requires", {}).get("name") != pred.get("requires", {}).get("name"):
+        fail("Use the same precondition on both functions.")
+
+    # The claim compares the lengths as well, including for empty arrays.
+    def length_parameter(fn):
+        length = fn["body"]["length"]
+        if length.get("name") == "Iarray.length" and length["args"][0]["op"] == "var":
+            slot = length["args"][0]["slot"]
+            for i, p in enumerate(fn["params"]):
+                if p.get("slot") == slot:
+                    return i
+        fail("Use the length of an immutable array parameter.")
+
+    if length_parameter(d) != length_parameter(pred):
+        fail("Use the same input array for both lengths.")
+
+
 def resolve(file, d, earlier):
     # The compiler preserves the attribute payload but it does not
     # typecheck it as a call. Resolve a single local name here. The
@@ -52,10 +79,17 @@ def resolve(file, d, earlier):
         if key != "requires" and d["check"]:
             fail("Use one result predicate or [@@vox.check].")
         if name not in earlier:
-            fail("Define the predicate earlier in the implementation.")
+            fail("Define the reference earlier in the implementation." if key == "same_as" else
+                 "Define the predicate earlier in the implementation.")
         pred = earlier[name]
         if d.get("public", True) and not pred.get("public", True):
-            fail("Export the predicate in the signature.")
+            fail("Export the reference in the signature." if key == "same_as" else
+                 "Export the predicate in the signature.")
+        resolved[key] = dict(name=name, file=path, span=marker["span"], uid=pred["uid"],
+                             arity=pred["arity"])
+        if key == "same_as":
+            reference(d, pred, fail)
+            continue
         if any(k in pred for k in KEYS):
             fail("The predicate needs an unconditional definition.")
         expected = d["inputs"]
@@ -71,8 +105,6 @@ def resolve(file, d, earlier):
         # variables introduced only by that result.
         if pred["inputs"] != expected or pred["output"] != BOOL:
             fail(f"Expected the same arguments{suffix} and a Boolean answer.")
-        resolved[key] = dict(name=name, file=path, span=marker["span"], uid=pred["uid"],
-                             arity=pred["arity"])
     return dict(d, **resolved) if resolved else d
 
 

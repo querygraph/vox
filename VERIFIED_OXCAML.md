@@ -3021,21 +3021,21 @@ Let the working direct code state what the new version
 should compute. Check the correspondence for every input
 the two functions accept, including the empty array.
 
-- [ ] **Name the reference.** Put an attribute on a parallel
+- [x] **Name the reference.** Put an attribute on a parallel
   entry point. Resolve a direct traversal from the same
   module. Check the arguments, precondition, length source
   and element type. Reject pairings that compare different
   inputs or give only a partial guarantee.
-- [ ] **Check the whole answer.** Prove the same length and
+- [x] **Check the whole answer.** Prove the same length and
   equality at every position. Connect both sides to the
   actual values in the returned arrays. Require success at
   every valid position and preserve the scheduler's rules
   for invalid settings. Keep the pool out of the reference.
-- [ ] **Show a difference.** Find a safe implementation that
+- [x] **Show a difference.** Find a safe implementation that
   computes a different value. Report the index and replay
   both versions on the same input. Show why a weak predicate
   that both satisfy would miss the difference.
-- [ ] **Try the installed command.** Exercise constant and
+- [x] **Try the installed command.** Exercise constant and
   caller-supplied settings, fresh and pooled workers, both
   proof kernels and offline verification. Refuse an edited
   reference, a changed claim and a stale result.

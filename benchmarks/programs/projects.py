@@ -222,13 +222,19 @@ RECENT = Program(Path("examples/window"), ("window",),
                  "histories.ml", [262144, 0], ("0",), RUNTIME, "vox-parallel-1")
 POSITIONS = replace(RECENT, expected=[262144, 1], arguments_at_run=("1",))
 
+LIMIT = Program(Path("examples/limiter"), ("limiter",),
+                ["Code.safe_ordered", "Code.safe_within", "Code.contract_direct",
+                 "Code.contract_limit", "Code.contract_clipped", "Code.contract_audit", *POOLED],
+                "limiting.ml", [262144, 0], ("0",), RUNTIME, "vox-parallel-1")
+CLIPPED = replace(LIMIT, expected=[262144, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
           "timers": TIMERS, "batches": BATCHES, "partners": PARTNERS, "freeze": FREEZE, "fine": FINE,
           "clamp": CLAMP, "bands": BANDS, "quotas": QUOTAS, "bins": BINS, "pixels": PIXELS,
           "marked": MARKED, "scan": SCAN, "ticks": TICKS, "press": PRESS, "lines": LINES, "light": LIGHT,
-          "prior": PRIOR, "defaults": DEFAULTS, "recent": RECENT}
+          "prior": PRIOR, "defaults": DEFAULTS, "recent": RECENT, "limit": LIMIT}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -245,4 +251,4 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "scan": SCAN, "collect": COLLECT, "ticks": TICKS, "fetch": FETCH,
              "press": PRESS, "again": AGAIN, "lines": LINES, "paint": PAINT, "light": LIGHT, "dark": DARK,
              "prior": PRIOR, "ahead": AHEAD, "defaults": DEFAULTS, "branches": BRANCHES,
-             "recent": RECENT, "positions": POSITIONS}
+             "recent": RECENT, "positions": POSITIONS, "limit": LIMIT, "clipped": CLIPPED}

@@ -159,8 +159,11 @@ def array_claims(result, *, detail):
             continue
         if detail:
             for fn, call in group["calls"].items():
-                each = result.get("contracts", {}).get(fn, {}).get("ensures_each")
-                guarantee = (f"every position satisfies {each['name']}" if each else
+                promises = result.get("contracts", {}).get(fn, {})
+                each = promises.get("ensures_each")
+                same = promises.get("same_as")
+                guarantee = (f"same length and values as {same['name']}" if same else
+                             f"every position satisfies {each['name']}" if each else
                              "every result is true" if call["requiresTrue"] else
                              "values or least-index failure" if call["failures"] else "ordered values")
                 settings = ""

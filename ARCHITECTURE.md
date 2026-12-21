@@ -1612,6 +1612,36 @@ original inequality. A fractional optimum can fail to give
 a shorter integer solution. This search only affects a
 diagnostic. It contributes nothing to the proof.
 
+### Agreement with a direct traversal
+
+`[@@vox.same_as f]` names a verified direct plan in the same
+module. [Resolve it](vox/machine_contract.py) as an earlier
+binding and track its compiler identity in the contract.
+Require the same data arguments, precondition, result and
+length parameter. Keep both names visible when the worker is
+public. The pool, job count and grain belong to the worker.
+
+[Reference](vox/reference.in) pairs length equality with a
+scheduler claim. On each live index it asks for success, a
+value of the output type and equality with the computation
+of the direct plan at that index. `sameCell` transports this
+last fact to the cell supplied by the direct proof. The two
+proofs may use different specifications for that computation.
+They select the same value by determinism. Both verification
+methods keep the scheduler's treatment of empty arrays and
+invalid settings.
+
+Check both callbacks in the same symbolic context. Prove
+integer equality by antisymmetry and Boolean equality by
+the tested branches, lifting through matching option tags.
+[A failed comparison](vox/machine_equality.py) can suggest
+a branch assignment to the example evaluator. Require it
+to produce differing concrete values. In a native replay,
+run the complete direct function and worker on the same
+immutable arrays. Check the lengths, the first disagreement
+and both modeled values. No calls to the reference enter the
+worker object through this attribute.
+
 ### Parallel callbacks
 
 In the [readings program](examples/parallel/samples.ml) the

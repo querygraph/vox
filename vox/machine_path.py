@@ -127,6 +127,21 @@ class Branch:
                 if value in self.bits:
                     yield cell, field, self.bits[value]
 
+    def same_bit(self, left, right):
+        # The index proofs of two reads need not be syntactically equal.
+        if left == right:
+            return "refl"
+        for x in self.cells:
+            for field, value in x.fields:
+                if value != left:
+                    continue
+                for y in self.cells:
+                    if (field, right) in y.fields and (eq := x.equality(y, self.order, field)):
+                        return eq
+        a, b = (self.bit(v) if not isinstance(v, bool) else (v, "refl") for v in (left, right))
+        if a and b and a[0] == b[0]:
+            return f"(Reference.same {a[1]} {b[1]})"
+
     def bit(self, name):
         if name in self.bits:
             return self.bits[name]

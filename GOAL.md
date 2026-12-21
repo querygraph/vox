@@ -39,9 +39,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V46, A direct reference](VERIFIED_OXCAML.md#v46--a-direct-reference) · in progress.**
-[Check that the parallel answer stays the same](VERIFIED_OXCAML.md#v46--a-direct-reference).
-Let a caller use a checked sequential implementation to
-state what should happen at every position.
+[Use your existing loop as the specification](GUIDE.md#can-i-use-my-old-loop-as-the-specification).
+Replay the first differing sample. Compare a pooled limiter
+and its audit trail with the two direct versions.
 
 **[V45, Direct array traversals](VERIFIED_OXCAML.md#v45--direct-array-traversals) · complete on main.**
 All 230 checks through V45 passed. [Check a direct traversal](GUIDE.md#can-i-check-the-loop-i-already-have).

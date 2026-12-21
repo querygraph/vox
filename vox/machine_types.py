@@ -7,7 +7,7 @@ import type_instance
 INT = ["data", "int"]
 BOOL = ["data", "bool"]
 MAYBE_INT = ["data", "option", INT]
-CONTRACT_KEYS = ("requires", "ensures", "ensures_each")
+CONTRACT_KEYS = ("requires", "ensures", "ensures_each", "same_as")
 
 
 def array(ty):

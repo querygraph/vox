@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V45 · Direct array traversals
+## Resume · 2026-12-21 · V46 · A direct reference
 
-All 230 checks through V45 passed. Render the Guide from
-the pushed revision. Check V46 · A direct reference next.
+The first four V46 checks passed. Inputs ff6d62d1 on
+Mac and standalone. Evidence a867b941 (main46a),
+ff4e06c2 (sa46a), 06c74cc8 (linux46a). Next check the
+installed examples and measure the limiter example.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -26,7 +28,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p46 on the current tree. p45 checks standard array traversals.
+Check p47 on the current tree. p45 checks standard array traversals.
 See reader-trial45a for the split lesson. p46 proves
 agreement with a direct traversal. reader-trial46a passed
 the chapter including a short handwritten proof. See
@@ -99,7 +101,40 @@ reproduced two wrong first answers, an overflow
 and a zero divisor. A different later match gave
 an open proof with no fictitious failure. Nine unit
 cases passed in unit-search55a.
+unit-search55b passed 136 tests. latency-pack55a
+verified all 27,447 native searches. reader-trial55a
+and objects55a passed. guide-makers55a checked 1,994
+links. compile56a and found-kernel56a are ready for
+searches that return the element.
+find-opt56a initially rejected optional cells. b proved
+all eight claims after preserving nested results. Both
+found-trial56a and b confirmed the distinction between
+None, Some None and Some (Some true). quotes56a and
+unit-found56b passed all five claims and 144 tests.
 Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · V46 · Prove agreement with an existing loop
+
+Resolve a direct reference in the typed tree. Equate
+lengths and require a successful parallel result equal
+to the direct computation at every position. Check the
+paired interface, bounds, schedule, types and guard.
+The comparison is present in the proof and absent at
+run time. A separate test of the intended behavior is
+still valuable.
+
+reader-trial46a replayed the entire chapter with Lean
+blocked. A weak range condition let 0 stand for 1.
+Comparison found it on a single element and also found
+Some 0 where the audit should have returned None. Native
+replay checked both. A hand proof for a Boolean worker
+went stale after the original function changed. Installed
+tests checked 84 pairs and 1,344 batches per capacity.
+guide-makers46a checked the listings and the links.
+
+main46a and linux46a passed 163 application and three Lean
+scheduler claims, sa46a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input ff6d62d1.
 
 ## Checkpoint · 2026-12-21 · V45 · Select the window before reading the source
 

@@ -93,6 +93,30 @@ def observed_value(outcome):
     return str(value).lower()
 
 
+def compare_native(lines, unit, result, call, args, fault):
+    # Run both real functions once. Check their lengths and the
+    # first differing value as well as the solver's chosen index.
+    reference = unit + "." + fault["reference"]
+    position = fault["position"]
+    ty = result[2]
+    item = ty[2] if machine_types.option(ty) else ty
+    render = "string_of_int" if item == machine_types.INT else "string_of_bool"
+    if machine_types.option(ty):
+        render = 'function None -> "None" | Some x -> "Some " ^ ' + render + ' x'
+    lines.extend([
+        f"  let show = {render} in",
+        f"  let direct = {reference} {' '.join(args)} in",
+        f"  let actual = {call} in",
+        '  Printf.printf "%d %d\\n" (Iarray.length direct) (Iarray.length actual);',
+        '  let rec scan i =',
+        '    if i = Iarray.length direct then failwith "no difference";',
+        '    let x, y = Iarray.get direct i, Iarray.get actual i in',
+        '    if x = y then scan (i + 1) else Printf.printf "%d %s %s\\n" i (show x) (show y) in',
+        "  scan 0;",
+        f'  Printf.printf "%s\\n%s\\n" (show (Iarray.get direct {position})) (show (Iarray.get actual {position}))'])
+    return "\n".join(lines) + "\n"
+
+
 def probe(unit, function, details, outcome, predicate=None):
     # Generate expressions only for data already validated by the
     # evaluator. Never splice source text or an arbitrary path here.
@@ -115,6 +139,8 @@ def probe(unit, function, details, outcome, predicate=None):
         call = f"{fn} {passed}"
     result = function["output"]
     fault = details["fault"]
+    if fault["kind"] == "difference" and "value" in outcome:
+        return compare_native(lines, unit, result, call, args, fault)
     if "position" in fault:
         call = f"Iarray.get ({call}) {fault['position']}"
         result = result[2]
@@ -205,12 +231,13 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
     # than memory. Bound only the optional allocation and scan.
     size = sum(x["length"] for x in details["inputs"] if isinstance(x, dict) and "length" in x)
     if "task" in fn:
-        size += details["inputs"][fn["task"]["lengthParameter"]]["length"]
+        length = details["inputs"][fn["task"]["lengthParameter"]]["length"]
+        size += length * (2 if details["fault"]["kind"] == "difference" else 1)
     if size > max_elements:
         details["skipped"] = dict(elements=size, limit=max_elements)
         issue.message += f" Native replay needs {size} elements. Raise --max-elements to run it."
         return
-    first, outcome = publication(program, fn, details)
+    first, outcome, difference = publication(program, fn, details)
     predicate = details["fault"].get("predicate")
     owner = details["fault"].get("unit")
     library = program.provider if owner else program
@@ -224,6 +251,11 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
         expected.append("false")
     if details["fault"]["kind"] == "overflow":
         expected.append(str(details["fault"]["wrapped"]))
+    if difference:
+        expected.append(f"{length} {length}")
+        a, b = (observed_value(dict(value=difference[k])) for k in ("reference", "worker"))
+        expected.append(f"{difference['position']} {a} {b}")
+        expected.append(observed_value(dict(value=details["fault"]["expected"])))
     answer = observed_value(outcome)
     expected.append(answer)
     if "message" in outcome:
@@ -231,6 +263,16 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
     if observed != expected:
         raise RuntimeError(f"native replay disagrees with the model. Expected {expected}, got {observed}")
     details["native"] = outcome
+    if difference:
+        ref = details["fault"]["reference"]
+        details["nativeReference"] = dict(name=ref, value=details["fault"]["expected"])
+        details["firstDifference"] = difference
+        if details["fault"]["position"] == difference["position"]:
+            issue.message += f" Native replay confirmed the first difference at position {difference['position']}."
+        else:
+            issue.message += (f" Native outputs first differ at position {difference['position']}."
+                              f" {ref} returned {a} and {fn['name']} returned {b}.")
+        return
     if predicate:
         name = f"{owner}.{predicate}" if owner else predicate
         details["nativePredicate"] = dict(name=name, value=False)
