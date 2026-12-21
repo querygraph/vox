@@ -69,6 +69,7 @@ builds its own small project.
 | Is the sum safe at every step? | [A running total](GUIDE.md#how-do-i-prove-a-running-total) |
 | Can a bounded count still be wrong? | [A private counter](GUIDE.md#can-a-turnstile-count-one-person-twice) |
 | Did every slot get its value? | [A private array](GUIDE.md#can-i-fill-a-private-array-safely) |
+| Can I reuse this predicate? | [Different array types](GUIDE.md#can-i-write-one-guard-for-different-arrays) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -9561,6 +9562,176 @@ and its final copy allocated about 4 MiB.
 
 The two results satisfy the same rule for every pixel.
 The difference is what each version does to get there.
+
+## Can I write one guard for different arrays?
+
+A probe sends two streams. One contains integer levels.
+The other contains Boolean switches. Sometimes a level
+arrives before its switch. A missing switch should give
+`None`, as should a switch that is off. Return the level
+clipped to zero when it is negative and the switch is on.
+
+The test for a legal index only needs the length. You
+can write it once.
+
+### Who checks an attribute?
+
+Create `narrow.ml` in an empty directory. Start with
+a deliberately narrow type for the test.
+
+```ocaml
+let inside (xs : int iarray) i = 0 <= i && i < Iarray.length xs
+
+let enabled (xs : bool iarray) i = Iarray.get xs i
+[@@vox.requires inside]
+```
+
+```sh
+vox check narrow.ml
+```
+
+Expect `V301`. OxCaml accepts the function definition.
+The attribute names a predicate. Vox checks whether you
+could apply it to the actual arguments. Here it needs
+`bool iarray -> int -> bool`, and you gave it
+`int iarray -> int -> bool`.
+
+Now change just the body of `enabled` to
+`inside xs i && Iarray.get xs i` and run the same command.
+The compiler sees a real call with the wrong argument
+type. Vox reports that type error as `V202`.
+
+### Let OxCaml infer the shared type
+
+Save the following in a separate file, `probe.ml`.
+
+```ocaml
+let inside xs i = 0 <= i && i < Iarray.length xs
+
+let reading (xs : int iarray) i =
+  max 0 (Iarray.get xs i)
+[@@vox.requires inside]
+
+let enabled (xs : bool iarray) i =
+  Iarray.get xs i
+[@@vox.requires inside]
+
+let some (x : int option) = Option.is_some x
+let none (x : int option) = Option.is_none x
+
+let correct levels flags i value =
+  if inside levels i && inside flags i && Iarray.get flags i then
+    some value && Option.get value = max 0 (Iarray.get levels i)
+  else none value
+
+let sample levels flags i =
+  if inside levels i && inside flags i && enabled flags i then
+    Some (reading levels i)
+  else None
+[@@vox.ensures correct]
+```
+
+```sh
+vox check probe.ml
+vox model probe.ml --goal reading
+vox model probe.ml --goal enabled
+```
+
+The inferred type of `inside` is
+`'a iarray -> int -> bool`. Each use gets a particular
+element type. Look at the argument to `inside` in each
+generated AnTT goal.
+
+| Function | Array in OxCaml | Element in AnTT |
+| --- | --- | --- |
+| `reading` | `int iarray` | `ℤ` |
+| `enabled` | `bool iarray` | `Bool` |
+
+Vox uses one definition. The two proofs check different
+applications of that definition. The predicate can be
+more general than the function that uses it. A predicate
+restricted to integers cannot justify a promise about
+arbitrary elements. If a type variable appears twice
+in the predicate, it must have the same meaning in
+both places.
+
+You can call your functions `some` and `none`. The
+generated machine module uses separate names for the
+standard option constructors. The file you write is
+ordinary OxCaml.
+
+### Catch a copied check
+
+In `sample` only, change `inside flags i` to
+`inside levels i`. Leave `correct` alone.
+
+```sh
+vox check probe.ml
+vox diagnose --module probe.ml --run
+```
+
+The first command fails with `V110`. The second compiles
+and runs the mistake, so only use it on code you trust.
+One level and no flags are enough. At index 0 you have
+checked the level twice. The call to `enabled` requires a
+valid index in the empty array and raises
+`Invalid_argument`. Restore `inside flags i`.
+
+### Give the caller the same guarantees
+
+Write `probe.mli`. Keep the inferred type of the shared
+predicate, including the type parameter. The helper
+names `some` and `none` can stay private.
+
+```ocaml
+val inside : 'a iarray -> int -> bool
+
+val reading : int iarray -> int -> int
+  [@@vox.requires inside]
+
+val enabled : bool iarray -> int -> bool
+  [@@vox.requires inside]
+
+val correct : int iarray -> bool iarray -> int -> int option -> bool
+val sample : int iarray -> bool iarray -> int -> int option
+  [@@vox.ensures correct]
+```
+
+The caller can use `sample` with any two arrays, even
+of different lengths. Save this in `main.ml`.
+
+```ocaml
+let display flags i =
+  match Probe.sample [: -7; 18; 35 :] flags i with
+  | Some x -> Printf.printf "level %d\n" x
+  | None -> print_endline "unavailable"
+
+let () =
+  display [: true; true :] 0;
+  display [: true; true :] 1;
+  display [: true; false :] 1;
+  display [: true :] 2
+```
+
+```sh
+dir=$(vox build probe.ml)
+ocamlopt.opt -O3 -I "$dir" "$dir/probe.cmx" main.ml -o read
+./read
+```
+
+```text
+level 0
+level 18
+unavailable
+unavailable
+```
+
+The switch at index 1 is off in the third call. In the last
+call the switch for index 2 has yet to arrive. Both
+conditions produce the same answer. All seven proofs
+come from Vox. Neither AnTT nor Lean runs in this client.
+
+[Open the probe example](examples/probes/).
 
 ## Ten squares
 

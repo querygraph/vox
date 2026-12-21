@@ -59,7 +59,7 @@ class Options(Capture):
         self.assertIn("Choice.valid lo₀ hi₀", program.goal("next")["goal"])
         proof = self.code("let keep (x : int option) (_ : bool option) = x", 4)
         self.assertIn("Choice.valid lo₀ hi₀ p₀", proof)
-        self.assertIn("(some p₀)", proof)
+        self.assertIn("(some₀ p₀)", proof)
         with self.assertRaises(Issue) as limit:
             self.code("let keep (x : int option) (_ : bool option) = x", 3)
         self.assertEqual(limit.exception.code, "V402")

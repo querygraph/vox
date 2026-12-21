@@ -107,6 +107,8 @@ def core(ty):
         return '"std.Bool.Bool"'
     if ty == INT:
         return '"std.Int.ℤ"'
+    if array(ty):
+        return f'("vox.Code.Machine.Buffer" {core(ty[2])})'
     if option(ty):
         return f'("std.Option.Option" {{0}} {core(ty[2])})'
     if ty[0] == "param":

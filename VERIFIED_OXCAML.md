@@ -3171,17 +3171,17 @@ only reads a length. Apply it safely to integers and
 Booleans, without copying it or annotating an unused
 parameter. Keep the inferred types visible.
 
-- [ ] **Check every occurrence.** Match the type of a
+- [x] **Check every occurrence.** Match the type of a
   predicate against the full argument list at its use.
   A repeated type parameter must get one consistent
   meaning. Keep the result Boolean.
-- [ ] **Show the instance.** Carry the chosen types into
+- [x] **Show the instance.** Carry the chosen types into
   the generated proof, the exact checked statement and
   the model. Preserve the original compiler identities.
-- [ ] **Keep familiar names.** Let a user call an ordinary
+- [x] **Keep familiar names.** Let a user call an ordinary
   function `some` or `none` alongside the standard option
   constructors. Keep generated references unambiguous.
-- [ ] **Keep the promises.** Check the public interface,
+- [x] **Keep the promises.** Check the public interface,
   private invariants and actual failing inputs. Reject
   inconsistent arguments and proofs for another instance.
 - [ ] **Try both data sets.** Build and check the examples

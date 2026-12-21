@@ -1755,6 +1755,33 @@ Replay charges the scratch array and the result to the
 element budget. The proof is silent about sharing an
 array under construction and about physical identity.
 
+### Sharing a polymorphic predicate
+
+[Resolve each promise](vox/machine_contract.py) after
+checking the interface. For a machine function the
+predicate may be more general than the type required at
+this use. Apply the [ordinary type matcher](vox/type_instance.py)
+from the predicate to the entire argument list and the
+Boolean result. Keep one meaning for every repeated type
+variable. A result, a position, or the old and new values
+of a step are arguments too. Signature inclusion still
+requires the full declared implementation type.
+
+The marker retains its compiler identity. Record the
+substitution when it differs from the ordinary type
+parameters. [Goal generation](vox/machine_goal.py) uses
+it both in the human proof template and in the expected
+kernel statement. Each reached call also instantiates
+its precondition at the actual argument types, which
+can differ from the parameters of the guarded function.
+
+Machine code imports the option constructors as
+`some₀` and `none₀`. This leaves `some` and `none`
+available to a user. In a mixed module, the generated
+data equations use the same constructor names. The
+pure data renderer distinguishes them before combining
+the two groups.
+
 ### Parallel callbacks
 
 In the [readings program](examples/parallel/samples.ml) the

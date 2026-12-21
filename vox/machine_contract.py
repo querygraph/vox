@@ -1,6 +1,7 @@
 """Bind named OxCaml predicates to definitions and check their complete types."""
 from diagnostics import Issue
-from machine_types import BOOL, INT, array, option, CONTRACT_KEYS as KEYS
+from machine_types import BOOL, INT, array, option, value, uses, CONTRACT_KEYS as KEYS
+import type_instance
 
 
 def interface(file, d, path, spec):
@@ -21,13 +22,51 @@ def interface(file, d, path, spec):
     return d
 
 
+def scalar_or_buffer(ty):
+    # A predicate may ignore an entire input through a type parameter,
+    # or know it is an array but be independent of its contents.
+    return value(ty[2]) if array(ty) else value(ty)
+
+
+def application(pred, inputs):
+    return type_instance.arguments(pred, inputs, BOOL, admissible=scalar_or_buffer)
+
+
+def arguments(clause):
+    # Omit identity substitutions from the capture for compatibility
+    # with handwritten goals in existing projects.
+    if "types" in clause:
+        return clause["types"]
+    return [["param", i] for i in range(clause["arity"])]
+
+
+def display(ty):
+    if ty[0] == "param":
+        i = ty[1]
+        return "'" + chr(ord("a") + i) if 0 <= i < 26 else f"'a{i}"
+    if ty[0] == "data":
+        args = list(map(display, ty[2:]))
+        if not args:
+            return ty[1]
+        head = args[0] if len(args) == 1 else "(" + ", ".join(args) + ")"
+        return f"{head} {ty[1]}"
+    sep = " * " if ty[0] == "tuple" else " -> "
+    return "(" + sep.join(map(display, ty[1:])) + ")"
+
+
+def signature(inputs, output):
+    return " -> ".join(map(display, [*inputs, output]))
+
+
 def bind(file, declarations):
     """Resolve contracts once after signature inclusion for either translation."""
+    declarations = list(declarations)
+    machine = uses(declarations)
     earlier = {}
     for d in declarations:
         if d["kind"] == "function":
             if any(key in d for key in KEYS):
-                d = resolve(file, d, earlier)
+                d = resolve(file, d, earlier, machine)
             earlier[d["name"]] = d
         yield d
 
@@ -59,7 +98,7 @@ def reference(d, pred, fail):
         fail("Use the same input array for both lengths.")
 
 
-def resolve(file, d, earlier):
+def resolve(file, d, earlier, machine):
     # The compiler preserves the attribute payload but it does not
     # typecheck it as a call. Resolve a single local name here. The
     # reader checks name uniqueness and preserves declaration order.
@@ -113,17 +152,29 @@ def resolve(file, d, earlier):
         elif key == "ensures_each":
             expected = [*expected, INT, d["output"][2]]
             suffix = " followed by the position and one result"
-        # pure.ml numbers variables on first sight in the arguments
-        # before visiting the result. A precondition never receives
-        # variables introduced only by that result.
-        if pred["inputs"] != expected or pred["output"] != BOOL:
-            fail(f"Expected the same arguments{suffix} and a Boolean answer.")
+        # A promise is an application, so the substitution runs
+        # only from the predicate to the more specific caller.
+        if pred["inputs"] == expected and pred["output"] == BOOL:
+            continue
+        types = application(pred, expected)
+        if types is None or not machine:
+            actual = signature(pred["inputs"], pred["output"])
+            want = signature(expected, BOOL)
+            fail(f"Expected the same arguments{suffix} and a Boolean answer. "
+                 f"{name} has type {actual}. This use needs {want}.")
+        resolved[key]["types"] = list(types)
     return dict(d, **resolved) if resolved else d
 
 
 def describe(contracts):
     for name, clauses in contracts.items():
-        yield " ".join([name, *(f"{k} {clauses[k]['name']}" for k in KEYS if k in clauses)])
+        def show(clause):
+            result = clause["name"]
+            if "types" in clause:
+                result += " [" + ", ".join(map(display, clause["types"])) + "]"
+            return result
+
+        yield " ".join([name, *(f"{k} {show(clauses[k])}" for k in KEYS if k in clauses)])
 
 
 def summary(declarations):

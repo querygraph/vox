@@ -248,6 +248,12 @@ DEVELOP = Program(Path("examples/exposure"), ("film",),
                   "exposure.ml", [256, 0], ("0",), proof_format="vox-machine-1")
 EXPOSE = replace(DEVELOP, expected=[256, 1], arguments_at_run=("1",))
 
+ONLINE = Program(Path("examples/probes"), ("probe",),
+                 ["Code.safe_inside", "Code.contract_reading", "Code.contract_enabled",
+                  "Code.safe_some", "Code.safe_none", "Code.safe_correct", "Code.contract_sample"],
+                 "probes.ml", [262144, 0], ("0",), proof_format="vox-machine-1")
+PARTIAL = replace(ONLINE, expected=[262144, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
@@ -255,7 +261,7 @@ BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": AD
           "clamp": CLAMP, "bands": BANDS, "quotas": QUOTAS, "bins": BINS, "pixels": PIXELS,
           "marked": MARKED, "scan": SCAN, "ticks": TICKS, "press": PRESS, "lines": LINES, "light": LIGHT,
           "prior": PRIOR, "defaults": DEFAULTS, "recent": RECENT, "limit": LIMIT,
-          "deposits": DEPOSITS, "turnloop": TURNLOOP, "develop": DEVELOP}
+          "deposits": DEPOSITS, "turnloop": TURNLOOP, "develop": DEVELOP, "online": ONLINE}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -275,4 +281,4 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "recent": RECENT, "positions": POSITIONS, "limit": LIMIT, "clipped": CLIPPED,
              "deposits": DEPOSITS, "balances": BALANCES,
              "turnloop": TURNLOOP, "turnfold": TURNFOLD,
-             "develop": DEVELOP, "expose": EXPOSE}
+             "develop": DEVELOP, "expose": EXPOSE, "online": ONLINE, "partial": PARTIAL}

@@ -5,6 +5,7 @@ from itertools import product
 from lower import indexed, parameters, specialize
 import data_map
 import machine_certificate as certificate
+import machine_contract
 import machine_digits as digits
 import machine_limits
 import machine_parallel
@@ -90,13 +91,15 @@ class Goal:
         head = f'"vox.Code.{self.function}"'
         call = " ".join([specialize(self.function, self.parameters), LO, HI, *self.arguments])
         compiled = " ".join([head, *self.parameters, LO, HI, *self.arguments])
-        def condition(key, *extras):
+        def condition(key, *extras, checked=False):
             name = d[key]["name"]
-            types = parameters(d[key])
-            fn = specialize(name, types)
+            if checked:
+                name = machine_parallel.run(name)
+            types = machine_contract.arguments(d[key])
+            fn = specialize(name, map(render, types))
             args = [LO, HI, *self.arguments, *extras]
             text = " ".join([fn, *args])
-            obj = " ".join([f'"vox.Code.{name}"', *types, *args])
+            obj = " ".join([f'"vox.Code.{name}"', *map(core, types), *args])
             return f"({text})", f"({obj})"
 
         if "ensures" in d or "ensures_each" in d:
@@ -112,11 +115,7 @@ class Goal:
                                if p.get("slot") == source)
         if self.fold:
             if "invariant" in d:
-                check = machine_parallel.run(d["invariant"]["name"])
-                params = parameters(d["invariant"])
-                inv = " ".join([specialize(check, params), LO, HI, *self.arguments])
-                test = " ".join([f'"vox.Code.{check}"', *params, LO, HI, *self.arguments])
-                inv, test = f"({inv})", f"({test})"
+                inv, test = condition("invariant", checked=True)
             else:
                 inv, test = "Fold.unrestricted", '"vox.Code.Fold.unrestricted"'
             self.plan = f"{LO} {HI} ({call}) {inv} {post}"
@@ -176,9 +175,7 @@ class Goal:
             self.guard, expected = condition("requires")
             self.expected = f'"vox.Code.Contract.given" {expected} ({self.expected})'
             if self.task or self.fold:
-                clause = d["requires"]
-                test = specialize(machine_parallel.run(clause["name"]), parameters(clause))
-                self.test = " ".join([test, LO, HI, *self.arguments])
+                self.test, _ = condition("requires", checked=True)
 
     def given(self, proposition):
         return f"Contract.given {self.guard} ({proposition})" if self.guard else proposition
@@ -236,7 +233,7 @@ class Goal:
             patterns, inputs, facts = {}, self.inputs.copy(), []
             for name, present in zip(self.options, bits, strict=True):
                 pos, premise = self.options[name]
-                patterns[name] = f"(some {name})" if present else "none"
+                patterns[name] = f"(some₀ {name})" if present else "none₀"
                 if present:
                     x = Term(name) if premise else name
                     inputs[pos] = Optional(x)
@@ -350,7 +347,7 @@ class Goal:
             worker = ("(?, (λ i live x bounds. ?), (λ x bounds. ?))" if self.fold
                       else "(λ i live. ?)")
             if self.guard:
-                proof = f"Checked.under ({self.test}) ({self.callback()}) ({self.result}) ({proof})"
+                proof = f"Checked.under {self.test} ({self.callback()}) ({self.result}) ({proof})"
                 worker = "?"
             signature += (f"\n\npub {finish} : {self.statement(explicit=True, worker=True)}"
                           f"\n{apply} =\n  {proof}")

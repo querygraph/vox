@@ -19,6 +19,7 @@ from machine_proof import Solver
 from machine_types import HI, LO, ZERO, array, claim, option, render, target
 import user_program
 
+RESERVED = lower.RESERVED.difference(("some", "none"))
 LIBRARY = Path(__file__).with_name("machine.in")
 HEADER = """pub mod Machine
 from std.Bool use Bool, false, true
@@ -79,7 +80,7 @@ def expression(e, impl="Machine", position=None):
         if op == "option":
             if not args:
                 return f"({impl}.value (Choice.absent {render(e.source['type'][2])}))"
-            return f"({impl}.bind {args[0]} (λ u₀. {impl}.value (some u₀)))"
+            return f"({impl}.bind {args[0]} (λ u₀. {impl}.value (some₀ u₀)))"
         if op == "otherwise":
             return "otherwise₀"
         if op == "match":
@@ -111,7 +112,12 @@ def expression(e, impl="Machine", position=None):
             term = invoke(e.atom, e.types)
             if e.requires:
                 gate = "Contract" if impl == "Machine" else "Checked"
-                check = invoke(e.requires, e.types[:e.guard[0]["arity"]])
+                # Infer the guard's instance independently. Its type
+                # parameters need not match the callee's or its arity.
+                types = machine_contract.application(e.guard[0], [a["type"] for a in e.source["args"]])
+                if types is None:
+                    raise ValueError(f"inconsistent precondition for {e.atom}")
+                check = invoke(e.requires, types)
                 term = f"({gate}.require {check} {term})"
             for x, a in reversed(list(zip(xs, args))):
                 term = f"({impl}.bind {a} (λ {x}. {term}))"
@@ -178,7 +184,7 @@ class Module:
         seen = {claim(d).split(".")[1] for d in declarations if d["kind"] == "function"}
         seen.update("finish_" + d["name"] for d in declarations if d.get("body", {}).get("op") in ("init", "tabulate", "fold"))
         for d in declarations:
-            lower.declare(d, seen, reader.error)
+            lower.declare(d, seen, reader.error, reserved=RESERVED)
             d = direct(d)
             body = reader.function(d)
             if body.op == "init":
@@ -268,7 +274,7 @@ class Module:
         if "Code/Quotient.antt" in self.support:
             header += "\npub mod Quotient"
         if self.options:
-            header += "\npub mod Choice\nfrom std.Option use Option, none, some"
+            header += "\npub mod Choice\nfrom std.Option use Option, none as none₀, some as some₀"
         if self.linear:
             header += "\npub mod Linear\npub mod Digits"
             if self.products:

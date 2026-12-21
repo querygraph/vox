@@ -276,6 +276,14 @@ fillers may be literals or arguments. Use
 position. The client may also use a direct map on the
 same input.
 
+[Share a predicate](../examples/probes/) on a machine
+function by leaving the element type open. Vox checks one
+consistent type argument per variable, including every
+occurrence on both sides of the arrow. The result at
+the use must be Boolean. Look in `contracts` for the
+specialized types. An interface must still declare the
+full type of the predicate.
+
 [Start with a direct loop](../examples/window/). Return
 `Iarray.map f xs`, `Iarray.mapi f xs` or
 `Iarray.init (Iarray.length xs) f` where `xs` is an immutable

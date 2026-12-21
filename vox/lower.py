@@ -20,7 +20,7 @@ IMPORTS = {
     "Int": ("ℤ", "pos₀", "negsuc₀"),
     "Nat": ("ℕ", "zero₀", "suc₀", "◌+◌"),
     "List": ("List", "[]", "◌∷◌"),
-    "Option": ("Option", "none", "some"),
+    "Option": ("Option", "none", "some", "none₀", "some₀"),
     "Path": ("refl", "◌≡◌"),
 }
 
@@ -330,10 +330,10 @@ def split_goal(file, declarations, name, limit):
     return "\n".join([*imports, "", "-- Unchecked suggestions. Replace each ? with a proof.", body])
 
 
-def declare(d, seen, error):
+def declare(d, seen, error, *, reserved=RESERVED):
     for item in [d, *d.get("constructors", [])]:
         name = item["name"]
-        if name in seen or name in RESERVED or not re.fullmatch("[a-zA-Z][a-zA-Z0-9_]*", name):
+        if name in seen or name in reserved or not re.fullmatch("[a-zA-Z][a-zA-Z0-9_]*", name):
             error(item, f"choose a distinct, unreserved name for {name} using letters, digits and _")
         seen.add(name)
 
@@ -395,4 +395,10 @@ def sections(file, declarations, budget, *, imports=(), manual=(), symbolic=True
             parts.append(goal(d)["goal"] if rows is None else "\n".join(proof(d, rows)))
     body = "\n\n".join(parts)
     body = "\n\n".join([*data_integer.support(body), *data_patterns.support(body), body])
+    # When a data group shares a module with machine definitions,
+    # reserve the same private spellings as its neighbor. At this
+    # stage these two tokens can only be generated constructors.
+    if "some₀" in imported or {"some", "none"}.intersection(reserved):
+        body = "".join(t + "₀" if t in ("some", "none") else t
+                       for t in re.split(r"([(),\s]+)", body))
     return prelude(body, imported), body

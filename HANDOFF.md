@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V49 · Filling a private array
+## Resume · 2026-12-21 · V50 · Write a predicate once
 
-All 250 checks through V49 passed. Render the Guide from
-the pushed revision. Check V50 · Write a predicate once next.
+The first four V50 checks passed. Inputs eb02a250 on
+Mac and standalone. Evidence f8acd6f8 (main50a),
+7e422a47 (sa50a), ba41a00a (linux50a). Next check the
+installed examples and measure one shared predicate on two arrays.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -26,7 +28,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p50 on the current tree. p45 checks standard array traversals.
+Check p51 on the current tree. p45 checks standard array traversals.
 See reader-trial45a for the split lesson. p46 proves
 agreement with a direct traversal. reader-trial46a passed
 the chapter including a short handwritten proof. See
@@ -204,7 +206,45 @@ compile64a passed. cinema64a needed an int annotation
 on a local equality. cinema64b checked six claims in
 the selected library and client and rejected a call to
 an unchecked export. See p64. Exercise further after timing.
+render49b.brew and render49b.versions failed after
+Homebrew changes. Pin a local copy of First Pair's
+locked tools under firstpair-pinned-49. Include its
+bin, ghostscript/bin, groff/bin, pandoc/bin, poppler/bin,
+typst/bin, uv/bin and the pinned CPython on PATH before
+/usr/bin:/bin:/usr/sbin:/sbin. Standard verification passed.
+library64a passed all seven cases. cinema-pack64a and
+objects64a passed 66,355 calls and four rejections.
+unit-cinema64a passed 155 tests. reader-trial64a
+combined two draft scripts. b passed the four sources
+including the omitted logger and link. guide-makers64a
+passed 2,196 links. Draft p65 holds an expectations
+reader. Next prioritize editor function selection.
 Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · V50 · Write a predicate once
+
+Check a predicate's full type by one directional
+substitution. Use the result in the visible template
+and the exact kernel statement. Resolve the guard on
+a call from the actual types. Reserve separate internal
+names for the option constructors in machine modules.
+
+predicates50a, names50a, mixed-names50a, desk50a,
+instances50a and separate50a passed both kernels. This
+covers nested options, shared names with data equations,
+a checked array result, a fold step and a precondition
+whose arity differs from that of its function.
+unit-instances50a ran in the V49 checkout. b correctly
+rejected a fixture's unconstrained index. c passed 165.
+
+probe-pack50a caught a real typing error before checking
+the attribute. b isolates both and passes 39,858 native
+cases. reader-trial50a checked the whole lesson without
+Lean. objects50a ran both workloads through eight domains.
+
+main50a and linux50a passed 163 application and three Lean
+scheduler claims, sa50a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input eb02a250.
 
 ## Checkpoint · 2026-12-21 · V49 · Two ways to publish an image
 
