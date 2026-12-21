@@ -1,20 +1,107 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · Vox 0.5.0 · Confirm the two release archives
+## Resume · 2026-12-20 · Vox 0.5.0 · Publish the Guide and replay the lookup
 
-The release candidate c9e1a269 passed on Mac and Linux.
-The two archives in rc5-draft-assets match on both hosts.
-Verify these files from this commit. Use this revision
-for v0.5.0 and First Pair. Inspect the draft, the public
-downloads and iCloud delivery. Keep the announcement for
-the author and continue with p29 through p42.
+Vox 0.5.0 at c0be1166 and First Pair 8a7b589 are public.
+All four GitHub downloads and all 81 book responses passed.
+cloud5 confirmed both uploads. notes5 and lesson5 passed
+without Lean. The full release still checks three Lean
+scheduler facts. release5a and release5c built the same
+archives, receipts 33c69eac and 68794b50. release5d ran
+the TypeSec 1.1.0 integration against Mac evidence e6bdceea.
+Keep release5-verified and release5c.project for measurements.
+Use the Vox container for AnTT.
 
-Use the private TypeSec 1.1.0 prefix in v7-ts-stage for
-the Mac vault. Use the Vox container for AnTT. Keep the
-Aurox installs in release5-verified and release5c.project
-for native comparisons.
+Next release is Vox 0.6.0 through V42. Update First Pair
+and iCloud, then the original-headboard textpack for the
+author. Keep the blog unpublished.
+
+Remaining labs are separate from main. Check p29 and later
+with related installed clients on both platforms. Run every
+installed exercise on the actual releases. p38 now
+uses Dial. pilot38b and installed38c passed, with 32 checked
+claims and five failures reproduced natively. p28 through p38
+keep the worker's scheduling arguments out of a predicate's
+call. settingsFix28a and fault38b passed. All 44 targets in
+installed34a and installed35a compiled. A change to one shared
+proof rebuilt three, then reverting it reused all 44. The p38
+Guide draft passed preparation. No later code in v0.4.0.
+
+p39 checks a result predicate per live worker. tests39a
+(227 tests), installed39a (28 claims, 130 batches per capacity)
+and pilot39a passed. each40a correctly found overflow in an
+unguarded predicate. each40b and each40c passed in p40 with
+a guarded test and a contract that also covers pooled calls,
+including a companion proof. The early quotient experiments
+now live in pre-rows-p41. each41e covered both signs by keeping
+the bound when the user names a quotient before a branch.
+
+p40 checks number_rows and paint. tests40c passed 235 tests,
+pilot40a, rows40b, testsRows40b and installed40a passed,
+29 claims. Repaired a missed overflow followed by a negative
+divisor. A no-division oracle exercised 90 numbered images
+and 450 painted images per capacity.
+p41 explores ordinary assert. each41assertA, faults41assertA
+and probe41stopA passed. each41stopA exposed a missing type
+argument name. each41stopB passed scalar and parallel assert
+false with the fix, 29 claims. The Guide preview passed.
+installed41a accepted the range-only identity and reproduced
+four real bugs. All 2,001 inputs and 100 batches passed at each
+capacity. tests41a passed 239 tests. After adding the
+required scale.mli for the linked trial, extra41b checked the
+same locations on reuse and exposed the identity with a more
+precise assertion. pilot41a passed. installed41b passed the
+new counterexample. p42 is isolated. each42a checked integer
+helpers. helpers42a reproduced overflow and strict reads and
+respected a shadowed max. each42signalA accepted 28 claims.
+installed42a tried to order a decimal JSON string and an
+integer. installed42b used the target bounds and passed the
+five deliberate mistakes, 169 pairs and 100 batches per
+capacity. Revised slot allocation keeps
+temporary bindings out of the source map. tests42a (244 tests)
+and pilot42a passed. Two prototypes to cut the proof size.
+Sharing repeated sums in proof42a cut Code.antt from 843,075
+to 591,032 bytes. Using the named bounds for calls in tail
+position in proof42b cut it to 209,430 bytes. Same claims and
+exact same code in the native object. Keep only the second
+approach. reuse42a and reuse42b exposed bad test setups, first
+the test needed the contract resolver and then an int type.
+reuse42c and tests42b (248 tests) passed. compare42a cut
+proof size by 75% with the same native object, two rounds
+under load. installed42c
+passed 28 claims, 169 reading pairs and 100 batches per
+capacity. Measure it in isolation on both platforms before
+adopting the change.
+
+Draft experiment for the author. story6a resolved an enclosing
+Vox tree instead of the isolated package. Use a fresh temp
+folder outside the checkout. story6b checked an assertion
+then required the predicate before the function. story6c
+passed with the predicate first. The two-pixel failure
+reproduced with Lean blocked, then the stronger contract
+passed. Use the released package again before delivery.
+No blog edits yet.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
+
+## Checkpoint · 2026-12-20 · Vox 0.5.0 · Publish the Guide and replay the lookup
+
+gh5checked confirmed the tag at c0be1166. downloads5 matched
+all four assets to the verified draft. notes5 ran the three
+checks from a clean public clone. lesson5 ran the safety,
+native failure, corrected rule and reuse with the downloaded
+package and the snippets in the public reader. No Lean.
+
+First Pair f16d0a1 fixes the XMP type after merging the cover.
+The regression failed before the change, then seven Python
+tests and the publishing fixtures passed. pdfAudit5 confirmed
+the 187 pages, destinations and text were unchanged. The
+full book in 8a7b589 preserves 375 examples in 68 chapters.
+liveReader5b verified all 81 downloads, chapter files and
+artwork, separating the chapter folder from the cover file.
+local5review and public5review passed at four widths each.
+cloud5 confirmed both versioned books uploaded. runtime5
+located Aurox 0.5.0 for each host.
 
 ## Checkpoint · 2026-12-20 · Vox 0.5.0 · Confirm the two release archives
 

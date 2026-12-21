@@ -18,8 +18,9 @@ covers the 145 checks through V28. [Repair a safe but incorrect
 lookup](GUIDE.md#did-i-read-the-right-item), check [what the caller
 owes](GUIDE.md#when-is-a-call-allowed) and [choose the worker count
 at run time](GUIDE.md#can-the-caller-choose-a-schedule).
-[Read the Guide](https://firstpair.org/read/vox/) or
-[reproduce the release](GUIDE.md#reproduce-a-release).
+[Read the Guide](https://firstpair.org/read/vox/),
+[see which checks passed](VOX_BENCHMARKS.md#replaying-the-050-downloads)
+or [reproduce the release](GUIDE.md#reproduce-a-release).
 
 **[Vox 0.4.0 · A Module of Your Own](https://github.com/querygraph/vox/releases/tag/v0.4.0)**
 covers the 110 checks through V21. Start with

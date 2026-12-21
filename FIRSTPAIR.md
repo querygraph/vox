@@ -88,7 +88,27 @@ public reader URL in the release README.
 
 ## Published editions
 
-[The Vox Guide 0.4.0](https://firstpair.org/read/vox/) is
+[The Vox Guide 0.5.0](https://firstpair.org/read/vox/) follows
+[`0.5.0-c0be1166`](https://github.com/querygraph/vox/tree/c0be1166538de85e60641a195daff5b2c35b9d78),
+the [tagged release](https://github.com/querygraph/vox/releases/tag/v0.5.0).
+First Pair published the full edition in
+[`8a7b589`](https://github.com/firstpair/firstpair/commit/8a7b58984d66f5cbff9bdc93b8d6cdb26c8abbe2).
+The PDF has 187 pages. The EPUB, continuous reader and
+68 chapters preserve 375 examples in order. The library
+lists Vox under Programming and QueryGraph. Both iCloud
+uploads matched the downloads.
+
+We ran the [lookup](https://firstpair.org/read/vox/#did-i-read-the-right-item)
+from the public reader with the downloaded command in a
+fresh directory. The safety claim passed. Adding the result
+condition found a two-item example and reproduced the mistake
+in compiled code. The repaired lookup passed both kernels and
+reused its evidence on a second check. The diagnostics ran
+without the prover tools. The complete exercise and the
+[release commands](release/0.5.0.md) ran with Lean disabled.
+Read the [two release records](VOX_BENCHMARKS.md#replaying-the-050-downloads).
+
+The previous [0.4.0 edition](https://github.com/querygraph/vox/releases/tag/v0.4.0) was
 [`0.4.0-0ad1c29d`](https://github.com/querygraph/vox/tree/0ad1c29d22741ebf3ede70560bc49bb0aeccd53c),
 the [tagged release](https://github.com/querygraph/vox/releases/tag/v0.4.0).
 First Pair published the full edition in `35bc886`.
@@ -105,8 +125,7 @@ Lean runs. The [second traversal](https://firstpair.org/read/vox/#can-one-pass-r
 introduces a law written in AnTT. The public archive built the
 native counter and ran the two TypeSec agents from a temporary
 installation. The EPUB and PDF in iCloud Books match the
-downloads. The release announcement is a separate, unpublished
-[textpack](docs/blog/vox/post.md).
+downloads. That release's draft announcement stayed unpublished.
 
 We followed the commands from the public 0.4.0 PDF in a
 fresh checkout on macOS. The installed examples passed.
