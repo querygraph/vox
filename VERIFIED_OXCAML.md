@@ -61,6 +61,7 @@ remove a real assumption from the previous one.
 | [V32 · Record arrays](#v32--record-arrays) | Can we read the same record twice and rely on its fields? |
 | [V33 · Scaling integers](#v33--scaling-integers) | Can a literal factor help us read the right channel of a pixel? |
 | [V34 · A project of your own](#v34--a-project-of-your-own) | What has Vox proved across a whole project? |
+| [V35 · One reader per project](#v35--one-reader-per-project) | Can modules share preparation and keep their own evidence? |
 
 [Vox 0.5.0](https://github.com/querygraph/vox/releases/tag/v0.5.0)
 covers 145 checks through V28. Follow a guarantee through
@@ -2552,7 +2553,49 @@ the Guide. Link them into an ordinary native application.
   greenhouse controller. Read the same sensors in the same
   order at one, two, four and eight domains. Distinguish
   verified operations from the surrounding native caller.
-- [ ] **Teach and measure.** Use the installed package on
+- [x] **Teach and measure.** Use the installed package on
   both macOS and Linux. Audit every target. Make the
   workbook reproducible and record the cost of a cold
   build, an edit and a repeat.
+
+[The workbook](examples/workbook/) puts 44 Guide targets in one
+project. It reports direct claims for 161 of 201 functions.
+The 137 generated claims, ten explicit proofs and 24 additional
+laws can overlap on a function. Both installations detected
+an incomplete proof, rebuilt the three targets affected by a
+proof edit and reused all 44 when the edit was undone.
+Both ran a native greenhouse controller at capacities from
+one to eight. Run `make vox-workbook JOBS=4` or
+[measure the project](benchmarks/programs/WORKBOOK.md).
+
+## V35 · One reader per project
+
+**Can modules share preparation and keep their own evidence?**
+Reduce the time and memory needed for project checks.
+Keep source, object, dependency and proof audits local to
+each target.
+
+- [ ] **Identify repeated work.** Trace the workbook from
+  a cold store. Count reader and scheduler builds separately
+  from calls to AnTT. Bound the saving before changing the
+  code.
+- [ ] **Share the reader.** When several modules need fresh
+  proofs, build a private reader once from this invocation's
+  inputs. Validate its bytes before and after each use. Keep
+  the compiler, typed tree and imports of each target in a
+  separate build. On full reuse, audit each entry in
+  order with one worker and start no reader.
+- [ ] **Share the scheduler.** Compile the checked library
+  when a caller first needs it. Preserve the captured bytes
+  and give every caller its own copies. Continue to check the
+  interface, imported identifiers, binary content and schedule
+  proofs for each caller.
+- [ ] **Test isolation.** Change the tool without moving its
+  timestamp. Reject the change before proving. Mutate the
+  consumer's report and show that the other consumers are
+  unaffected. Retest the editor, failures and proof edits.
+- [ ] **Compare complete checks.** Interleave the two drivers
+  on the same 44 targets on macOS and Linux. Require identical
+  native objects, claims, checked statements and dependencies.
+  Report time, CPU and memory for a cold check, one edit,
+  reuse and offline verification.

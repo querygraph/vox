@@ -116,6 +116,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V34 · A project of your own
+
+[Check the whole workbook](benchmarks/programs/WORKBOOK.md).
+A new project with 44 modules took a median 131.683 s on
+the Mac and 133.939 s on Linux. Changing a comment in one
+shared proof took 13.353 s and 19.807 s. Only the provider
+and its two callers needed new proofs. All other records
+were audited and reused.
+
 ## V33 · Scaling integers
 
 [Check the blue channel](benchmarks/programs/PIXELS.md).

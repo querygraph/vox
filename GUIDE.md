@@ -6976,6 +6976,20 @@ cd ..
 make vox-workbook JOBS=4
 ```
 
+### How much can I reuse after an edit?
+
+Change a comment in `wire.antt` and run the summary again.
+Look for `built` next to `wire.ml`, `fan.ml` and `lamp.ml`.
+The other 41 targets should say `reused`. Restore the
+original text and check once more. Vox can now reuse all
+44 targets.
+
+[Watch the three checks](benchmarks/programs/WORKBOOK.md).
+On the original workbook driver, a fresh check took just
+over two minutes on each machine. The edit took less than
+20 seconds at the median. The test also leaves a hole in
+the proof to make sure the shorter report still fails.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

@@ -29,10 +29,16 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V34, A project of your own](VERIFIED_OXCAML.md#v34--a-project-of-your-own) · in progress.**
-[Check 44 modules at once](GUIDE.md#which-functions-have-proofs).
-See which functions have a direct claim. Watch a changed
-proof reach two clients and measure a repeat check.
+**[V35, One reader per project](VERIFIED_OXCAML.md#v35--one-reader-per-project) · in progress.**
+[Share the typed reader](VERIFIED_OXCAML.md#v35--one-reader-per-project).
+Identify which parts of a project build the compiler can
+prepare once. Keep each target's own evidence.
+
+**[V34, A project of your own](VERIFIED_OXCAML.md#v34--a-project-of-your-own) · complete on main.**
+All 175 checks through V34 passed. [See every function with a claim](GUIDE.md#which-functions-have-proofs).
+The project summary separates direct claims, additional laws
+and handwritten proofs. Editing one shared proof rebuilt three
+of 44 targets. [Measure the edit](benchmarks/programs/WORKBOOK.md).
 
 **[V33, Scaling integers](VERIFIED_OXCAML.md#v33--scaling-integers) · complete on main.**
 All 170 checks through V33 passed. [Select a color channel](GUIDE.md#which-channel-did-we-read).

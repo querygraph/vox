@@ -1,0 +1,178 @@
+{
+  "drivers": {
+    "current": "0402057aefb9404a12afd9587c1bf3616adf00d92e34cc69315b0cc1cc044f15"
+  },
+  "evidence": "36abea745421af034e65983a11c391a95f10aeab766349cbc0011a11d80fb350",
+  "host": {
+    "compiler": "5.4.0+ox",
+    "compilerSha256": "a2cc8c1b9620bfef153e0581cd4bb8c4c76777e945e0e23c35152225e62a48b9",
+    "cpu": "Intel(R) Xeon(R) W-2191B CPU @ 2.30GHz",
+    "cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "dune": "3.25.0",
+    "machine": "x86_64",
+    "memoryBytes": 50513829888,
+    "ocamlrunparam": "",
+    "physical": null,
+    "python": "3.13.5",
+    "release": "6.8.0-117-generic",
+    "system": "Linux"
+  },
+  "jobs": 8,
+  "measurements": [
+    {
+      "cpu": 719.17396,
+      "instructions": null,
+      "mode": "cold",
+      "peakBytes": 687038464,
+      "round": 1,
+      "seconds": 143.18083779801964,
+      "side": "current"
+    },
+    {
+      "cpu": 37.909589000000096,
+      "instructions": null,
+      "mode": "repeat",
+      "peakBytes": 159637504,
+      "round": 1,
+      "seconds": 20.354481943009887,
+      "side": "current"
+    },
+    {
+      "cpu": 4.12546199999997,
+      "instructions": null,
+      "mode": "offline",
+      "peakBytes": 50003968,
+      "round": 1,
+      "seconds": 4.127080603007926,
+      "side": "current"
+    },
+    {
+      "cpu": 52.803854,
+      "instructions": null,
+      "mode": "edit",
+      "peakBytes": 345935872,
+      "round": 1,
+      "seconds": 20.01655309300986,
+      "side": "current"
+    },
+    {
+      "cpu": 684.452832,
+      "instructions": null,
+      "mode": "cold",
+      "peakBytes": 617762816,
+      "round": 2,
+      "seconds": 124.69619466099539,
+      "side": "current"
+    },
+    {
+      "cpu": 37.643514000000096,
+      "instructions": null,
+      "mode": "repeat",
+      "peakBytes": 161644544,
+      "round": 2,
+      "seconds": 20.128631652973127,
+      "side": "current"
+    },
+    {
+      "cpu": 4.122716999999966,
+      "instructions": null,
+      "mode": "offline",
+      "peakBytes": 47374336,
+      "round": 2,
+      "seconds": 4.124361006019171,
+      "side": "current"
+    },
+    {
+      "cpu": 52.73738100000014,
+      "instructions": null,
+      "mode": "edit",
+      "peakBytes": 349466624,
+      "round": 2,
+      "seconds": 20.072470128012355,
+      "side": "current"
+    },
+    {
+      "cpu": 676.0425520000001,
+      "instructions": null,
+      "mode": "cold",
+      "peakBytes": 708767744,
+      "round": 3,
+      "seconds": 124.32439341701684,
+      "side": "current"
+    },
+    {
+      "cpu": 37.84045500000002,
+      "instructions": null,
+      "mode": "repeat",
+      "peakBytes": 162676736,
+      "round": 3,
+      "seconds": 20.21631302399328,
+      "side": "current"
+    },
+    {
+      "cpu": 4.152415999999903,
+      "instructions": null,
+      "mode": "offline",
+      "peakBytes": 49209344,
+      "round": 3,
+      "seconds": 4.154299752990482,
+      "side": "current"
+    },
+    {
+      "cpu": 51.915989999999965,
+      "instructions": null,
+      "mode": "edit",
+      "peakBytes": 347844608,
+      "round": 3,
+      "seconds": 19.589177355985157,
+      "side": "current"
+    },
+    {
+      "cpu": 687.8165300000001,
+      "instructions": null,
+      "mode": "cold",
+      "peakBytes": 675323904,
+      "round": 4,
+      "seconds": 155.8823834430077,
+      "side": "current"
+    },
+    {
+      "cpu": 37.35883100000001,
+      "instructions": null,
+      "mode": "repeat",
+      "peakBytes": 157319168,
+      "round": 4,
+      "seconds": 20.05971178098116,
+      "side": "current"
+    },
+    {
+      "cpu": 4.079560000000129,
+      "instructions": null,
+      "mode": "offline",
+      "peakBytes": 49324032,
+      "round": 4,
+      "seconds": 4.081130386999575,
+      "side": "current"
+    },
+    {
+      "cpu": 51.99929599999996,
+      "instructions": null,
+      "mode": "edit",
+      "peakBytes": 349085696,
+      "round": 4,
+      "seconds": 19.597770176013,
+      "side": "current"
+    }
+  ],
+  "rounds": 4,
+  "sources": "f85979bde75608b50518c611d6b45f8bddc98cf6ebdf914bf8417a310dc8bbc0"
+}

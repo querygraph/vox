@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-20 · V34 · A project of your own
 
-The first four V34 checks passed. Inputs 0402057a on
-Mac and standalone. Evidence 80f1f941 (main34a),
-65756390 (sa34a), 286980ce (linux34a). Next check the
-installed examples and measure 44 workbook targets and a native controller.
+All 175 checks through V34 passed. Render the Guide from
+the pushed revision. Check V35 · One reader per project next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -88,6 +86,24 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-20 · V34 · Recheck a project after an edit
+
+clients34c and linux34b passed for
+workbook, inbox, pixels, circuit. Mac and Linux timed
+5f812684 separately in timeMac34a and timeLinux34a.
+A proof comment rebuilt three targets. Four isolated rounds
+per system measured full, reused, offline and edited checks.
+The Linux repeat median, 20.172 s, was close to the edit.
+surveyMac34 and surveyLinux34 passed, then auditMac34 and
+auditLinux34 held eight tool jobs fixed and changed just
+the warm project thread count on the same 44 keys. Linux
+took 20.764 and 20.400 s for eight versus 5.066 and 5.037
+for one. About 475k versus 11k voluntary context switches.
+On Mac the same test took 4.619 and 4.444 s for eight,
+4.456 and 4.483 for one. These were exploratory runs, kept
+out of WORKBOOK.md. Recheck the one-thread path for full
+reuse in the interleaved V35 trials.
 
 ## Checkpoint · 2026-12-20 · V34 · See which functions have a direct claim
 

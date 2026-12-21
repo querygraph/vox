@@ -27,3 +27,7 @@ an ordinary program outside the project manifest.
 with every function in the full report. It checks a change
 to a shared proof, an incomplete proof and the restored
 version. From the repository root run `make vox-workbook JOBS=4`.
+
+[Measure the project check](../../benchmarks/programs/WORKBOOK.md).
+Change one proof and follow the change through the two
+callers without modifying any OxCaml.

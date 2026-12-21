@@ -84,6 +84,10 @@ check with each worker?
 Compare gathering the blue component with checking the
 calculated offset.
 
+[How long does a project check take?](WORKBOOK.md)
+Check 44 Guide modules, open the saved proof, edit one
+provider's proof and see what the callers reuse.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.
