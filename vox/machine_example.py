@@ -9,7 +9,15 @@ from diagnostics import Issue
 from machine_values import inputs
 import machine_pool
 
-ARITHMETIC = {"+": operator.add, "-": operator.sub, "*": operator.mul}
+
+def quotient(x, y):
+    # The replay follows native execution even when an earlier
+    # overflow has already made the divisor negative.
+    magnitude = abs(x) // abs(y)
+    return -magnitude if (x < 0) != (y < 0) else magnitude
+
+
+ARITHMETIC = {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": quotient}
 COMPARISON = {"=": operator.eq, "<>": operator.ne, "<": operator.lt, ">": operator.gt,
               "<=": operator.le, ">=": operator.ge}
 
@@ -126,6 +134,9 @@ class Evaluator:
         if name == "Iarray.length":
             return x["length"]
         y = None if name == "~-" else read(1)
+        if name == "/" and y == 0:
+            self.errors.append((e, dict(kind="division_by_zero", left=x)))
+            raise ZeroDivisionError
         if name == "Iarray.get":
             if not 0 <= y < x["length"]:
                 self.errors.append((e, dict(kind="bounds", index=y, length=x["length"])))
@@ -154,6 +165,8 @@ class Evaluator:
                 if not self.condition(fn, key, args):
                     self.errors.append((fn["body"], dict(kind="postcondition",
                                                          predicate=fn[key]["name"], arguments=args)))
+        except ZeroDivisionError:
+            return dict(exception="Division_by_zero")
         except Outside as exc:
             if exc.message is not None:
                 return dict(exception="Invalid_argument", message=exc.message)
@@ -243,6 +256,8 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason):
                 problem = f"the result violates {test}"
         elif fault["kind"] == "raised":
             problem = "the checked callback raises Invalid_argument"
+        elif fault["kind"] == "division_by_zero":
+            problem = f"dividing {fault['left']} by zero raises Division_by_zero"
         elif fault["kind"] == "overflow":
             op = fault["operator"]
             term = f"-({fault['operand']})" if op == "~-" else f"{fault['left']} {op} {fault['right']}"

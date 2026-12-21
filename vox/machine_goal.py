@@ -7,6 +7,7 @@ import data_map
 import machine_certificate as certificate
 import machine_digits as digits
 import machine_limits
+import machine_parallel
 import machine_pool
 import machine_records
 from machine_order import Term, Order, Fact
@@ -122,10 +123,20 @@ class Goal:
         else:
             self.result = f"{call} {post}"
             self.expected = f"{compiled} {actual}"
-            if "requires" in d:
-                test, expected = condition("requires")
-                self.result = f"Contract.given {test} ({self.result})"
-                self.expected = f'"vox.Code.Contract.given" {expected} ({self.expected})'
+        self.guard = None
+        if "requires" in d:
+            self.guard, expected = condition("requires")
+            self.expected = f'"vox.Code.Contract.given" {expected} ({self.expected})'
+            if self.task:
+                clause = d["requires"]
+                test = specialize(machine_parallel.run(clause["name"]), parameters(clause))
+                self.test = " ".join([test, LO, HI, *self.arguments])
+
+    def given(self, proposition):
+        return f"Contract.given {self.guard} ({proposition})" if self.guard else proposition
+
+    def callback(self):
+        return ("Parallel.Worker " if self.dynamic else "Parallel.Safe ") + self.plan
 
     def parameter(self, name, ty):
         self.binders.append(name)
@@ -234,9 +245,8 @@ class Goal:
             params = [f"({a} : Type 0)" for a in self.parameters]
             types = [*params, *types[len(params):]]
         if worker:
-            safe = "Parallel.Worker " if self.dynamic else "Parallel.Safe "
-            types = [*types, safe + self.plan]
-        return " →\n  ".join([*types, self.result])
+            types = [*types, self.given(self.callback())]
+        return " →\n  ".join([*types, self.given(self.result)])
 
     def manual(self):
         name = self.function
@@ -250,9 +260,14 @@ class Goal:
             # and an authored one. Only the worker's term is open.
             finish = "finish_" + name
             apply = " ".join([finish, *self.parameters, *self.binders])
+            proof = self.certify()
+            worker = "(λ i live. ?)"
+            if self.guard:
+                proof = f"Checked.under ({self.test}) ({self.callback()}) ({self.result}) ({proof})"
+                worker = "?"
             signature += (f"\n\npub {finish} : {self.statement(explicit=True, worker=True)}"
-                          f"\n{apply} =\n  {self.certify()}")
-            rhs = f"\n  Code.{apply} (λ i live. ?)"
+                          f"\n{apply} =\n  {proof}")
+            rhs = f"\n  Code.{apply} {worker}"
         template = f"{proof} : Code.{goal}\n{lhs} ={rhs}\n"
         return dict(goal=signature, template=template)
 

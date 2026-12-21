@@ -78,6 +78,7 @@ builds its own small project.
 | Does a false guard need permission? | [A vacant slot](GUIDE.md#when-does-the-guard-run) |
 | Can a guard overflow? | [A missing reading](GUIDE.md#can-the-test-itself-overflow) |
 | Did the right value reach every cell? | [A panel of counters](GUIDE.md#what-did-each-worker-return) |
+| Does image width matter to a proof? | [Numbering rows](GUIDE.md#which-row-contains-this-pixel) |
 | What can I promise about the result? | [Splitting columns](GUIDE.md#what-belongs-in-the-result) |
 
 #### Build a library or a project
@@ -7804,6 +7805,156 @@ all the answers.
 The predicate `correct` appears in both proofs. You can
 read [the native client](benchmarks/programs/panels.ml)
 to see its independent check of every answer.
+
+## Which row contains this pixel?
+
+[Rattle's parallel chunks example](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/examples/chunks)
+asks for the row number of every pixel in a flat image. For
+width three and eight pixels we want
+
+```diagram
+position   0 1 2 | 3 4 5 | 6 7
+row        0 0 0 | 1 1 1 | 2 2
+```
+
+Nothing pads the last row. We want the same property for every
+positive width. We also want to use that row number as an index
+into a table without checking the index twice.
+
+### Who is responsible for the width?
+
+In an empty directory, write `rows.mli`.
+
+```ocaml
+val positive : int -> int iarray -> bool
+val numbered : int -> int iarray -> int -> int -> bool
+
+val number_rows : int -> int iarray -> int iarray
+  [@@vox.requires positive]
+  [@@vox.ensures_each numbered]
+
+val matches : int -> int iarray -> int -> int -> bool
+
+val paint :
+  Aurox.Parallel.pool -> jobs:int -> grain:int ->
+  int -> int iarray -> int iarray
+  [@@vox.requires positive]
+  [@@vox.ensures_each matches]
+```
+
+For each public operation the first attribute says what callers
+must establish. It takes the width and the array. A predicate
+can ignore an argument it doesn't need. The second attribute
+describes what the worker has to return at each position. No
+one needs to open a scheduler proof to write either rule.
+
+Now write `rows.ml`.
+
+```ocaml
+let positive width (_ : int iarray) = width > 0
+
+let numbered width (image : int iarray) i row =
+  0 < width && 0 <= i && i < Iarray.length image &&
+  0 <= row && row <= i && row = i / width
+
+let number_rows width (image : int iarray) =
+  Aurox.Parallel.init ~jobs:8 ~grain:256 (Iarray.length image)
+    (fun i -> i / width)
+
+let matches width (colors : int iarray) i pixel =
+  0 < width && 0 <= i && i < Iarray.length colors &&
+  pixel = Iarray.get colors (i / width)
+
+let paint pool ~jobs ~grain width (colors : int iarray) =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length colors)
+    (fun i -> Iarray.get colors (i / width))
+```
+
+```sh
+vox check rows.ml
+```
+
+`numbered` promises two facts. The row is the quotient of
+the position by the width. It also lies between zero and the
+position. With a positive divisor, integer division moves
+toward zero. The position cannot be negative. The scheduler
+supplies a position below the array length. These facts let the
+second worker use the row directly as an index.
+
+`paint` uses an input array the length of the image. The
+first few entries hold one color per row. Entries after the
+last row's color never contribute. We require this deliberately
+simple representation so that we can change width without
+supplying a second length condition.
+
+The `requires` attribute supplies a premise, with **no run-time
+test**. Code outside the proof must check a width it receives
+from a user. The division rule currently needs a positive
+divisor. Its dividend can be negative. For example, dividing
+−7 by three gives −2.
+
+### Check a boundary instead of a picture
+
+First replace `width > 0` in `positive` with `width >= 0`.
+The public interface now accepts a width for which even the
+first pixel has no row.
+
+```sh
+vox check rows.ml
+vox diagnose --module rows.ml --run
+```
+
+The first command finds a one-element image at width zero.
+The second reports `Division_by_zero` at position zero.
+Restore the original precondition.
+
+Next change only the first callback to `fun i -> (i + 1) / width`.
+The operation is safe. The row is wrong at every last pixel of
+a full row. At width one, for example, pixel one belongs to
+row one and the new formula gives two. Check again, then restore
+the original division. Leave the predicate alone throughout.
+
+Save the client as `main.ml`.
+
+```ocaml
+let show a =
+  print_endline (String.concat " " (List.map string_of_int (Iarray.to_list a)))
+
+let () =
+  let image = [: 13; 41; 97; 2; 3; 5; 7; 11 :] in
+  show (Rows.number_rows 3 image);
+  Aurox.Parallel.with_pool (fun pool ->
+    show (Rows.paint pool ~jobs:4 ~grain:1 3 image))
+```
+
+```sh
+vox check rows.ml
+dir=$(vox build rows.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/aurox.cmx" "$dir/aurox__Parallel.cmx" \
+  "$dir/rows.cmx" main.ml -o image &&
+./image
+```
+
+```text
+0 0 0 1 1 1 2 2
+13 13 13 41 41 41 97 97
+```
+
+### What did we carry over from Rattle?
+
+The pixel-value rule is the same. The observation is different.
+Rattle's `number_rows` changes a mutable slice in place.
+It reasons about handing out disjoint slices and joining the
+work. Vox takes an immutable array, leaves it intact and publishes
+a new one. Its workers use OxCaml integers and the Aurox scheduler.
+It does not establish exclusive access to mutable slices.
+
+A separate [native test](examples/rows/tests/native.ml)
+counts columns without division. It advances to the next row
+only when the column reaches the width. Comparing that answer
+to every entry gives a useful independent test of the rule
+we chose. The two proofs and the native test fit in an ordinary
+OxCaml project. No handwritten AnTT is needed.
 
 ## Ten squares
 

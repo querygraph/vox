@@ -30,9 +30,10 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V40, Number the rows](VERIFIED_OXCAML.md#v40--number-the-rows) · in progress.**
-[Number every pixel](VERIFIED_OXCAML.md#v40--number-the-rows).
-Use a positive width to calculate the row. Check the last
-pixel even if the final row is short.
+[Number every pixel](GUIDE.md#which-row-contains-this-pixel).
+Check the row at each position for a positive width. Compare
+the numbered image with a worker that uses the number to
+read a color.
 
 **[V39, A promise at every position](VERIFIED_OXCAML.md#v39--a-promise-at-every-position) · complete on main.**
 All 200 checks through V39 passed. [Check every position](GUIDE.md#what-did-each-worker-return).

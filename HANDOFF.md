@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V39 · A promise at every position
+## Resume · 2026-12-21 · V40 · Number the rows
 
-All 200 checks through V39 passed. Render the Guide from
-the pushed revision. Check V40 · Number the rows next.
+The first four V40 checks passed. Inputs 94e84c51 on
+Mac and standalone. Evidence 5f0c2da2 (main40a),
+56908afc (sa40a), 77f12607 (linux40a). Next check the
+installed examples and measure numbering rows and selecting colors.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -21,23 +23,11 @@ Next release is Vox 0.6.0 through V42. Update First Pair
 and iCloud, then the original-headboard textpack for the
 author. Keep the blog unpublished.
 
-Remaining isolated labs. Check p40 and later on both hosts
+Remaining isolated labs. Check p41 and later on both hosts
 before shipping. Keep the project audit and compiler file
 grouping from 07bd6f1. See the METER.md allocation cost
 for a potential follow-up after delivery.
 
-each40a correctly found overflow in an
-unguarded predicate. each40b and each40c passed in p40 with
-a guarded test and a contract that also covers pooled calls,
-including a companion proof. The early quotient experiments
-now live in pre-rows-p41. each41e covered both signs by keeping
-the bound when the user names a quotient before a branch.
-
-p40 checks number_rows and paint. tests40c passed 235 tests,
-pilot40a, rows40b, testsRows40b and installed40a passed,
-29 claims. Repaired a missed overflow followed by a negative
-divisor. A no-division oracle exercised 90 numbered images
-and 450 painted images per capacity.
 p41 explores ordinary assert. each41assertA, faults41assertA
 and probe41stopA passed. each41stopA exposed a missing type
 argument name. each41stopB passed scalar and parallel assert
@@ -80,6 +70,18 @@ passed. Use the released package again before delivery.
 The draft exercise story6d and Guide bridge6b passed.
 After rendering, check the printed commands against source
 and replay them with downloads from the public release.
+
+## Checkpoint · 2026-12-21 · V40 · Check the row of every pixel
+
+Prove signed division by a positive integer and retain
+the worker precondition in the proof of each result.
+Port Rattle's row numbering rule to immutable output. A
+separate loop counts columns without division to check
+both numbering and painting, including a short last row.
+
+main40a and linux40a passed 163 application and three Lean
+scheduler claims, sa40a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 94e84c51.
 
 ## Checkpoint · 2026-12-21 · V39 · Compare workers with one result rule
 

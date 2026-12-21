@@ -230,6 +230,15 @@ The proof checks the signed bounds and equality to the
 mathematical product. Read the
 [boundary](../ARCHITECTURE.md#integers-carried-by-data).
 
+Use `[@@vox.requires positive]` on a parallel function to
+require a condition on its data inputs. Prove the result at
+each live position under this assumption. For example,
+[number the rows of an image](../examples/rows/). Division of
+a signed integer by a positive divisor truncates toward zero.
+Vox needs a proof of positivity wherever division executes,
+including an ignored result. A call from native code outside
+the model has to meet its own preconditions.
+
 Use `[@@vox.ensures_each correct]` to check a parallel
 result. The predicate takes all the data inputs, the worker's
 position and the returned element. Export it in the signature.

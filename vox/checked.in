@@ -14,6 +14,21 @@ Real {A} e = (P : A → Type 0) → e P →
 abbrev pub Program : Type 0 → Type 1
 Program A = (e : Calc A) × Real e
 
+-- A worker proof under a data precondition can be discharged
+-- independently of scheduling. Reuse the very same test result
+-- when applying the scheduler theorem.
+underBit : (P Q : Type 0) → (P → Q) → (b : Bool) →
+  cond b P (Unit {0}) → cond b Q (Unit {0})
+underBit P Q f true p = f p
+underBit P Q f false unit = unit
+
+pub under : (test : Program Bool) (P Q : Type 0) → (P → Q) →
+  test.0 (λ b. cond b P (Unit {0})) → test.0 (λ b. cond b Q (Unit {0}))
+under test P Q f p =
+  let a = test.1 (λ b. cond b P (Unit {0})) p in
+  (a.1 (λ b. cond b Q (Unit {0}))).1
+    (underBit P Q f a.0 ((a.1 (λ b. cond b P (Unit {0}))).0 p))
+
 mod _ {A : Type 0} where
   pub unique : (e : Program A) (P Q : A → Type 0) (p : e.0 P) (q : e.0 Q) →
     (e.1 P p).0 ≡ (e.1 Q q).0

@@ -69,7 +69,7 @@ let rec pattern ctx (p : pattern) =
 
 let primitives =
   let names = ["not",1; "&&",2; "||",2; "=",2; "<>",2; "<",2; "<=",2;
-               ">",2; ">=",2; "+",2; "-",2; "*",2; "~-",1; "Iarray.length",1; "Iarray.get",2] in
+               ">",2; ">=",2; "+",2; "-",2; "*",2; "/",2; "~-",1; "Iarray.length",1; "Iarray.get",2] in
   List.map (fun (name,n) -> Frontend.path (String.split_on_char '.' name),name,n) names
 
 let callee ctx loc path uid count =

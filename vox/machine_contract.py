@@ -47,7 +47,7 @@ def resolve(file, d, earlier):
         if key == "ensures_each":
             if not array(d["output"]) or d.get("body", {}).get("op") != "init":
                 fail("Use [@@vox.ensures_each] on a Parallel.init worker.")
-        elif array(d["output"]):
+        elif key == "ensures" and array(d["output"]):
             fail("Use [@@vox.ensures_each p] to check each result of a parallel worker.")
         if key != "requires" and d["check"]:
             fail("Use one result predicate or [@@vox.check].")

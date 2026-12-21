@@ -327,6 +327,34 @@ class Solver:
             return f"(let {x} = {z} in {out})"
         return x, path.extend(*facts), scope
 
+    def divide(self, e, x, y, path, k):
+        lower = ORIGIN.shift(1)
+        positive = self.goal.prove(path.order, lower, y)
+        if not positive:
+            self.fail(e.source, path, "a positive divisor (the current scope of /)", (lower, y))
+        q = Term(f"(Quotient.answer {x} {y})")
+        # Keep the same fact when the caller binds the quotient
+        # first and checks the sign of the dividend later.
+        def continue_in(ends, p):
+            lo, hi = ends
+
+            def within(value):
+                return self.interval(e.source, p, lo, value, hi, "the range of a quotient")
+            proof = f"(Quotient.fits {lo} {hi} {x} {y} {within(ORIGIN)} {within(x)})"
+            return k(q, p.extend(*bounds(lo, q, hi, proof)))
+
+        if self.goal.prove(path.order, ORIGIN, x):
+            post = continue_in((ORIGIN, x), path)
+        elif self.goal.prove(path.order, x, ORIGIN):
+            post = continue_in((x, ORIGIN), path)
+        elif k == self.result and "ensures" not in self.fn and "ensures_each" not in self.fn:
+            post = continue_in((LOW, HIGH), path)
+        else:
+            yes = self.assume(path, [(ORIGIN, x)], (ORIGIN, x), continue_in)
+            no = self.assume(path, [(x.shift(1), ORIGIN)], (x, ORIGIN), continue_in)
+            post = f"(Machine.total {ORIGIN} {x} {yes} {no})"
+        return pair(positive, post)
+
     def multiply(self, e, x, path, k):
         factor, swapped = e.atom
         steps = []
@@ -385,6 +413,8 @@ class Solver:
                 cell, path = path.read(a, i, p)
                 post = k(cell, path)
             return pair(pair(positive, inside), lam(p, post))
+        if op == "divide":
+            return self.divide(e, *args, path, k)
         if op in ("inc", "dec"):
             x = args[0].shift(1 if op == "inc" else -1)
             proof = self.fits(e.source, path, x)

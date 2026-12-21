@@ -2781,19 +2781,19 @@ For every positive width and every position in an image,
 return the number of its row. Include a short last row.
 Keep the result immutable and state what this changes.
 
-- [ ] **Give the worker a domain.** Allow a data precondition
+- [x] **Give the worker a domain.** Allow a data precondition
   and a result predicate on the same parallel operation.
   Require the precondition itself to be safe. Preserve it in
   generated and authored proof goals and in offline replay.
-- [ ] **Check division.** Model signed integer division by a
+- [x] **Check division.** Model signed integer division by a
   positive divisor. Establish the bounds of the quotient for
   both signs. Cover discarded results, truncated negative
   quotients and errors while evaluating the operands.
-- [ ] **Use the result as an index.** Prove that the row
+- [x] **Use the result as an index.** Prove that the row
   number is between zero and the pixel position. Prove the
   color read is safe and that each output uses the required
   color even with caller-supplied scheduler settings.
-- [ ] **Show what goes wrong.** Reproduce a misplaced boundary
+- [x] **Show what goes wrong.** Reproduce a misplaced boundary
   and a zero-width division on native code. Reject changed
   signatures, division semantics and compiler objects. An
   unsupported divisor must not receive an unconditional proof.

@@ -176,6 +176,7 @@ vox check examples/parcel/parcel.ml
 vox check examples/shift/shift.ml
 vox check examples/meter/dial.ml
 vox check examples/panel/panel.ml
+vox check examples/rows/rows.ml
 vox check examples/station --summary
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml
@@ -202,7 +203,7 @@ checked project.
 | A recursive traversal | [Structural induction](GUIDE.md#can-vox-do-induction-for-me) and [composition](GUIDE.md#can-one-pass-replace-two) |
 | A contract on arguments and results | [Inputs](GUIDE.md#when-is-a-call-allowed) and [outputs](GUIDE.md#what-belongs-in-the-result) |
 | An array computation | [Bounds](GUIDE.md#how-far-does-a-window-reach), [scaling](GUIDE.md#which-channel-did-we-read) and [records](GUIDE.md#do-two-reads-agree) |
-| A result at every position | [A panel of counters](GUIDE.md#what-did-each-worker-return) |
+| A result at every position | [A panel of counters](GUIDE.md#what-did-each-worker-return) and [numbered rows](GUIDE.md#which-row-contains-this-pixel) |
 | A parallel operation | [A callback](GUIDE.md#put-the-parallel-call-in-your-module), [a pool](GUIDE.md#what-happens-in-the-next-batch) and [a batch](GUIDE.md#can-one-proof-cover-a-whole-batch) |
 | Several files together | [A library contract](GUIDE.md#a-proof-that-survives-a-change-of-library) and [an incremental build](GUIDE.md#which-proofs-survive-an-edit) |
 

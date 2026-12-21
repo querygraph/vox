@@ -192,12 +192,18 @@ PRESS = Program(Path("examples/panel"), ("panel",),
                 "panels.ml", [262144, 0], ("0",), RUNTIME, "vox-parallel-1")
 AGAIN = replace(PRESS, expected=[262144, 1], arguments_at_run=("1",))
 
+LINES = Program(Path("examples/rows"), ("rows",),
+                ["Code.safe_positive", "Code.safe_numbered", "Code.contract_number_rows",
+                 "Code.safe_matches", "Code.contract_paint", *POOLED],
+                "images.ml", [262144, 0], ("0",), RUNTIME, "vox-parallel-1")
+PAINT = replace(LINES, expected=[262144, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
           "timers": TIMERS, "batches": BATCHES, "partners": PARTNERS, "freeze": FREEZE, "fine": FINE,
           "clamp": CLAMP, "bands": BANDS, "quotas": QUOTAS, "bins": BINS, "pixels": PIXELS,
-          "marked": MARKED, "scan": SCAN, "ticks": TICKS, "press": PRESS}
+          "marked": MARKED, "scan": SCAN, "ticks": TICKS, "press": PRESS, "lines": LINES}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -212,4 +218,4 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "quotas": QUOTAS, "openings": OPENINGS, "bins": BINS, "picks": PICKS,
              "pixels": PIXELS, "offsets": OFFSETS, "marked": MARKED, "fresh": FRESH,
              "scan": SCAN, "collect": COLLECT, "ticks": TICKS, "fetch": FETCH,
-             "press": PRESS, "again": AGAIN}
+             "press": PRESS, "again": AGAIN, "lines": LINES, "paint": PAINT}

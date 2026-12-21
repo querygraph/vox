@@ -1,0 +1,45 @@
+use vox.Code.Machine
+use vox.Code.Checked
+from vox.Code.Machine use Calc, Le, Fits, before
+from std.Int use ℤ, pos, negsuc, neg_ℤ, nat_abs, ◌+ℤ◌, pos-+ℤ-pos,
+  +ℤ_idl, +ℤ_assoc, +ℤ_invl, neg_ℤ-+ℤ
+from std.Nat use ℕ, zero, suc, ◌/◌, le_dest, div-le_self
+from std.Path use ap, sym, ◌∙◌
+
+-- For a positive divisor, signed division rounds towards zero.
+-- The guard is part of the operation even if the result is ignored.
+abbrev pub answer : ℤ → ℤ → ℤ
+answer (pos n) y = pos (n / nat_abs y)
+answer (negsuc n) y = neg_ℤ (pos (suc n / nat_abs y))
+
+abbrev pub divide : Calc ℤ → Calc ℤ → Calc ℤ
+divide a b = Machine.bind a (λ x. Machine.bind b (λ y.
+  Machine.expect (Le (pos (suc zero)) y) (answer x y)))
+
+abbrev pub run : Checked.Program ℤ → Checked.Program ℤ → Checked.Program ℤ
+run a b = Checked.bind a (λ x. Checked.bind b (λ y.
+  Checked.expect (Le (pos (suc zero)) y) (answer x y)))
+
+start : (n : ℕ) → Le (pos zero) (pos n)
+start n = (n, +ℤ_idl (pos n))
+
+shorter : (n m : ℕ) → Le (pos (n / m)) (pos n)
+shorter n m =
+  let d = le_dest (div-le_self n m) in
+  (d.0, pos-+ℤ-pos (n / m) d.0 ∙ ap pos d.1)
+
+flip : {x y : ℤ} → Le x y → Le (neg_ℤ y) (neg_ℤ x)
+flip {x} (n, p) =
+  (n, ap (λ a. neg_ℤ a +ℤ pos n) (sym p) ∙
+    ap (λ a. a +ℤ pos n) (neg_ℤ-+ℤ x (pos n)) ∙
+    +ℤ_assoc (neg_ℤ x) (neg_ℤ (pos n)) (pos n) ∙
+    ap (λ a. neg_ℤ x +ℤ a) (+ℤ_invl (pos n)))
+
+-- Every interval containing zero and the dividend contains the quotient.
+pub fits : (lo hi x y : ℤ) →
+  Fits lo hi (pos zero) → Fits lo hi x → Fits lo hi (answer x y)
+fits lo hi (pos n) y z a =
+  (before z.0 (start (n / nat_abs y)), before (shorter n (nat_abs y)) a.1)
+fits lo hi (negsuc n) y z a =
+  (before a.0 (flip (shorter (suc n) (nat_abs y))),
+   before (flip (start (suc n / nat_abs y))) z.1)

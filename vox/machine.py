@@ -58,6 +58,8 @@ def expression(e, impl="Machine", position=None):
         v = LO if op == "min_int" else HI
     else:
         args = [expression(arg, impl, position) for arg in e.args]
+        if op == "divide":
+            return lower.app("Quotient.run" if impl == "Checked" else "Quotient.divide", args)
         if op == "scale":
             return multiply(impl, args[0], *e.atom)
         if op == "record":
@@ -194,7 +196,10 @@ class Module:
             if self.products:
                 self.support["Code/Product.antt"] = LIBRARY.with_name("product.in").read_bytes()
         self.parallel = parallel.support(file, report, reader.sites)
-        if for_workers:
+        if ((provider and "Code/Quotient.antt" in provider.support)
+                or any(e.op == "divide" for _, body in self.functions.values() for e in visit(body))):
+            self.support["Code/Quotient.antt"] = LIBRARY.with_name("quotient.in").read_bytes()
+        if for_workers or ("Code/Quotient.antt" in self.support and not self.parallel):
             self.support["Code/Checked.antt"] = LIBRARY.with_name("checked.in").read_bytes()
         self.support.update(self.parallel)
         self.automatic = {claim(d): name for name, (d, _) in self.functions.items()}
@@ -220,6 +225,8 @@ class Module:
             header += "\npub mod Contract"
             for line in machine_contract.describe(self.contracts):
                 header += "\n-- " + line
+        if "Code/Quotient.antt" in self.support:
+            header += "\npub mod Quotient"
         if self.options:
             header += "\npub mod Choice\nfrom std.Option use Option, none, some"
         if self.linear:
@@ -230,7 +237,7 @@ class Module:
             header += "\n" + parallel.IMPORTS
         elif self.linear:
             header += "\nfrom std.Nat use suc as suc₀"
-        if self.for_workers:
+        if not self.parallel and "Code/Checked.antt" in self.support:
             header += "\npub mod Checked"
         if not data and self.parallel:
             # A provider's imports do not bring standard data types into this module.

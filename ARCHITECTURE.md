@@ -451,6 +451,34 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### A domain for a parallel call
+
+A worker's precondition encloses the scheduler proposition.
+[Contract.given](vox/contract.in) requires safe evaluation
+of the test even when it rules out the batch. The inputs
+available to the test are exactly the data arguments. The
+worker has to establish its result at every live position
+under that condition. The proof of an authored worker still
+uses the generated scheduler theorem. [Checked.under](vox/checked.in)
+transports a conditional worker proof to a conditional
+scheduler result using the same evaluation of the test.
+A native application outside the model must satisfy the
+precondition itself. The attribute inserts no dynamic check.
+
+The [quotient library](vox/quotient.in) enters a proof when
+a module or its provider uses integer division. The operation
+itself requires a positive divisor, even when the quotient is
+discarded. It divides magnitudes and restores the sign of the
+dividend. Its range lemma preserves any interval containing
+zero and the dividend. A worker can use the tighter interval
+from zero to its position to justify another array access.
+
+The native diagnostic handles division by zero separately from
+an array failure. It computes a quotient with truncation toward
+zero even after an earlier operand overflow. This permits
+replaying a bad operand without extending the automatic proof
+rule to negative divisors. See [the image exercise](GUIDE.md#which-row-contains-this-pixel).
+
 ### A promise at every position
 
 An `ensures_each` clause describes a worker's actual return.

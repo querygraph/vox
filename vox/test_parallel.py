@@ -46,6 +46,49 @@ class Calls(Capture):
         items = module_api.declarations(self.file.name, dict(declarations=self.inspect(text)))
         return machine.Module(self.file.name, report, items)
 
+    def test_worker_precondition(self):
+        source = """let positive w (_ : int iarray) = w > 0
+let numbered w (a : int iarray) i n =
+  w > 0 && i >= 0 && i < Iarray.length a && n = i / w
+let transform w (a : int iarray) =
+  Aurox.Parallel.init ~jobs:4 ~grain:8 (Iarray.length a)
+    (fun i -> i / w)
+[@@vox.requires positive]
+[@@vox.ensures_each numbered]
+"""
+        for pool in (False, True):
+            text = source
+            if pool:
+                text = source.replace("transform w", "transform pool ~jobs ~grain w")
+                text = text.replace("~jobs:4 ~grain:8", "~pool ~jobs ~grain")
+            with self.subTest(pool=pool):
+                program = self.program(text)
+                proof = program.prove(None, derive.Budget(128))
+                code = proof["Code.antt"].decode()
+                self.assertIn("Quotient.run", code)
+                self.assertIn("Contract.given (positive", code)
+                fn = "AllSettings" if pool else "Verified"
+                self.assertIn(f"(Parallel.{fn} (transform", code)
+                signature = program.goal("transform")["goal"]
+                self.assertEqual(signature.count("Contract.given"), 3)
+                self.assertIn("Checked.under", signature)
+                for wrong in (text.replace("w > 0", "w >= 0", 1),
+                              text.replace("[@@vox.requires positive]", "")):
+                    with self.assertRaises(diagnostics.Issue) as error:
+                        self.program(wrong).prove(None, derive.Budget(128))
+                    self.assertEqual(error.exception.code, "V110")
+                    bad = error.exception.detail
+                    self.assertEqual(bad["fault"]["position"], 0)
+                    self.assertEqual(bad["fault"]["kind"], "division_by_zero")
+                    self.assertEqual(bad["inputs"][0], 0)
+                    self.assertEqual("settings" in bad, pool)
+
+    def test_precondition_shape(self):
+        bad = "let ready (xs : int iarray) (i : int) = i >= 0\n" + TEMPLATE
+        with self.assertRaises(diagnostics.Issue) as error:
+            self.program(bad + "[@@vox.requires ready]")
+        self.assertEqual(error.exception.code, "V301")
+
     def test_checked_copy(self):
         source = EACH + TEMPLATE + "[@@vox.ensures_each right]"
         program = self.program(source)

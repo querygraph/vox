@@ -22,6 +22,45 @@ class Arithmetic(Capture):
         self.assertEqual(error.exception.code, expected)
         return error.exception.detail
 
+    def test_divide(self):
+        source = """let ratio n d = if d > 0 then Some (n / d) else None
+let third n = n / 3
+let smaller n =
+  let x = third n in
+  if n < 0 then n <= x && x <= 0 else 0 <= x && x <= n
+[@@vox.check]
+"""
+        for width in (31, 63):
+            proof = self.program(source, width).prove(None, derive.Budget(256))
+            self.assertIn("Code/Quotient.antt", proof)
+            self.assertIn(b"Quotient.fits", proof["Code.antt"])
+            self.assertIn(b"check_smaller", proof["Code.antt"])
+        plain = self.program("let dec x = if x > 0 then x - 1 else x")
+        self.assertNotIn("Code/Quotient.antt", plain.prove(None, derive.Budget(64)))
+
+    def test_zero_divisor(self):
+        for body in ("x / y", "let _ = x / y in 0", "if y >= 0 then x / y else 0"):
+            fault = self.reject("let f x y = " + body)
+            self.assertEqual(fault["fault"]["kind"], "division_by_zero")
+            self.assertEqual(fault["inputs"][1], 0)
+            self.assertEqual(fault["observed"], dict(exception="Division_by_zero"))
+        open_goal = self.reject("let f n = n / -1", "V302")
+        self.assertIn("positive divisor", open_goal["goal"])
+
+    def test_quotients_round_toward_zero(self):
+        source = "let f n = if n = -7 then n / 3 = -3 else true [@@vox.check]"
+        problem = self.reject(source)
+        self.assertEqual(problem["inputs"], [-7])
+        self.assertEqual(problem["observed"], dict(value=False))
+
+    def test_quotient_keeps_operands_live(self):
+        bad = self.reject("let f x = (x + 1) / 3")
+        self.assertEqual(bad["fault"]["kind"], "overflow")
+        bad = self.reject("let f x = x / (max_int + 1)")
+        self.assertEqual(bad["fault"]["kind"], "overflow")
+        safe = "let f n d = if d > 0 then (n / d) / d else 0"
+        self.program(safe).prove(None, derive.Budget(96))
+
     def test_operands(self):
         source = """let add x y =
   if y > 0 then if x > max_int - y then max_int else x + y

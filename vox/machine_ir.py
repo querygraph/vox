@@ -85,7 +85,7 @@ class Reader:
         for p in d["params"]:
             self.bind(p, scope, data_buffer=mapping is not None)
         task = d["body"]["op"] == "init"
-        if mapping and "ensures_each" in d:
+        if mapping and any(key in d for key in CONTRACT_KEYS):
             self.error(d, "a pure data map already has its own pointwise result law")
         if task and not array(d["output"]):
             self.error(d, "expected an immutable parallel result")
@@ -304,6 +304,8 @@ class Reader:
             # in the caller's continuation. Names may overlap.
             guard = scope[fn["requires"]["name"]] if "requires" in fn else None
             return Expr("call", e, args, name, types, scope[name], guard)
+        if name == "/":
+            return Expr("divide", e, args)
         if name == "*":
             x, y = args
             swapped = x.op == "int"
