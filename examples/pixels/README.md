@@ -28,3 +28,7 @@ coordinator without another batch running. The proof of
 `gather` covers safe access and the checked parallel call.
 The native test compares the selected bytes. `audit` proves
 the offset calculation itself for every request.
+
+[Compare gathering and checking](../../benchmarks/programs/PIXELS.md).
+The benchmark sends the same pixel requests to a worker
+that returns readings and a worker that checks offsets.

@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-20 · V33 · Scaling integers
 
-The first four V33 checks passed. Inputs 8b98e834 on
-Mac and standalone. Evidence 0824ef58 (main33a),
-1fd77d63 (sa33a), 1947b342 (linux33a). Next check the
-installed examples and measure each RGB offset and the read.
+All 170 checks through V33 passed. Render the Guide from
+the pushed revision. Check V34 · A project of your own next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -88,6 +86,16 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-20 · V33 · Read a truncated row
+
+clients33c and linux33b passed for
+pixels, bounds, arithmetic, inventory, settings, pools. Mac and Linux timed
+1e8fc864 separately in timeMac33a and timeLinux33a.
+Two requests for pixel 65,535 had correct offsets but no
+blue value. Other valid pixels gave 131,070 present values.
+Their Some blocks account for all but 48 bytes of the
+extra allocation in the direct job. See PIXELS.md.
 
 ## Checkpoint · 2026-12-20 · V33 · Find the blue channel
 

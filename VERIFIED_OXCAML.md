@@ -60,6 +60,7 @@ remove a real assumption from the previous one.
 | [V31 · Functional updates](#v31--functional-updates) | Can a worker construct a record and prove how it changed? |
 | [V32 · Record arrays](#v32--record-arrays) | Can we read the same record twice and rely on its fields? |
 | [V33 · Scaling integers](#v33--scaling-integers) | Can a literal factor help us read the right channel of a pixel? |
+| [V34 · A project of your own](#v34--a-project-of-your-own) | What has Vox proved across a whole project? |
 
 [Vox 0.5.0](https://github.com/querygraph/vox/releases/tag/v0.5.0)
 covers 145 checks through V28. Follow a guarantee through
@@ -2514,7 +2515,44 @@ Handle a row that ends in the middle of a pixel.
   when the read stays in range. Report the original multiplication
   in a worker overflow. Keep a failed addition visible through
   a zero product. Replay every witness natively.
-- [ ] **Teach and measure.** Compare all 65,536 valid indices
+- [x] **Teach and measure.** Compare all 65,536 valid indices
   and test truncated rows, invalid indices and multiple capacities
   with the installed command on Mac and Linux. Measure build
   time, native throughput and allocation for the two workers.
+
+[The pixel reader](examples/pixels/) uses a literal multiplier
+for the offset and a sum in its specification. A separate
+length check permits incomplete inputs. The tests reject
+unchecked arithmetic even in a discarded expression. Both
+systems ran 65,536 offsets, 13 buffer lengths and 78 batch
+settings at each capacity. Run `make vox-pixels JOBS=4` or
+[compare the two clients](benchmarks/programs/PIXELS.md).
+
+## V34 · A project of your own
+
+**What has Vox proved across a whole project?**
+Use a single installed command on the source files from
+the Guide. Link them into an ordinary native application.
+
+- [ ] **Report scope.** Add `vox check . --summary` and the
+  corresponding single-file command. Count functions with
+  a direct claim once, even if they have several. Keep
+  generated claims, hand proofs and additional laws separate.
+  List the helpers without direct claims. Exclude repeated
+  provider and scheduler proofs from the target totals.
+- [ ] **Build one project.** Collect the working libraries
+  from the Guide without changing them. Keep the ordinary
+  callers and intentional mistakes out of the manifest.
+  Exercise both AnTT kernels for every target without Lean.
+- [ ] **Track one edit.** Change an author's proof without
+  changing the code. Rebuild exactly the provider and its
+  two callers. Refuse an incomplete proof even in summary
+  mode. Recover the original selection with no fresh proofs.
+- [ ] **Link and run.** Use the audited link order for a
+  greenhouse controller. Read the same sensors in the same
+  order at one, two, four and eight domains. Distinguish
+  verified operations from the surrounding native caller.
+- [ ] **Teach and measure.** Use the installed package on
+  both macOS and Linux. Audit every target. Make the
+  workbook reproducible and record the cost of a cold
+  build, an edit and a repeat.

@@ -116,6 +116,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V33 · Scaling integers
+
+[Check the blue channel](benchmarks/programs/PIXELS.md).
+A short row makes the last pixel's blue component absent
+even when its offset is right. Gathering the 131,070 present
+values allocated about 2 MiB more than checking the offsets.
+The direct loops beat every multidomain run for both jobs.
+[Method](benchmarks/programs/PROTOCOL.md).
+
 ## V32 · Record arrays
 
 [Pick from an immutable inventory](benchmarks/programs/BINS.md).

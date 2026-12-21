@@ -80,6 +80,10 @@ field of the new account or check it in the worker.
 Can the client keep the edited bins or leave the answer
 check with each worker?
 
+[The cost of reading a color channel](PIXELS.md)
+Compare gathering the blue component with checking the
+calculated offset.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

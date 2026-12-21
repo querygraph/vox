@@ -29,10 +29,16 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V33, Scaling integers](VERIFIED_OXCAML.md#v33--scaling-integers) · in progress.**
-[Read a blue channel](GUIDE.md#which-channel-did-we-read).
-Compute the offset with a literal factor. Check it against a
-sum, then justify the read separately. Compare both batches.
+**[V34, A project of your own](VERIFIED_OXCAML.md#v34--a-project-of-your-own) · in progress.**
+[See what the project actually checked](VERIFIED_OXCAML.md#v34--a-project-of-your-own).
+Give the whole directory to Vox. Follow one changed library
+to the functions that need a new proof.
+
+**[V33, Scaling integers](VERIFIED_OXCAML.md#v33--scaling-integers) · complete on main.**
+All 170 checks through V33 passed. [Select a color channel](GUIDE.md#which-channel-did-we-read).
+The offset must be in range for the machine, it must select
+blue and the buffer must actually contain that byte.
+[Compare the two operations](benchmarks/programs/PIXELS.md).
 
 **[V32, Record arrays](VERIFIED_OXCAML.md#v32--record-arrays) · complete on main.**
 All 165 checks through V32 passed. [Read an immutable bin twice](GUIDE.md#do-two-reads-agree).

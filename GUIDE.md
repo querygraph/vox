@@ -6834,6 +6834,18 @@ cd ..
 make vox-pixels JOBS=4
 ```
 
+### What if the last pixel is incomplete?
+
+Try a row with room for 65,536 pixels minus one byte.
+`blue 65535` gives `Some 196607`. The row has length
+196,607, so there is no byte at that position.
+`channel bytes 65535` gives `None`.
+
+[Run both queries](benchmarks/programs/PIXELS.md).
+Each successful read in the batch returns a `Some` value.
+The 131,070 present answers account for almost 2 MiB of
+allocation beyond the array of answers.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use
