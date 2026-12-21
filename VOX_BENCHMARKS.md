@@ -2,9 +2,56 @@
 
 ## Replaying the 0.6.0 downloads
 
-[Reproduce both archives](GUIDE.md#reproduce-a-release).
-The [release notes](release/0.6.0.md) describe the new examples
-and the scope of the checked claims.
+[The two release runs](release/0.6.0.md) used macOS
+and an x86-64 Linux guest. Both produced the same two archives,
+byte for byte. Check the [macOS receipt](benchmarks/0.6.0/macos-replay.json)
+and [Linux receipt](benchmarks/0.6.0/linux-replay.json).
+
+Each host ran 34 installed example suites and the introductory
+Guide exercises. Each checked the full repository at one and
+eight jobs and the unpacked package at eight. Both AnTT
+kernels checked 163 application claims with no axioms. The
+standalone package checked 101 of those same statements.
+The full check also used Lean and `leanchecker` on three
+scheduler facts. The individual example modules have their
+own reports outside these totals.
+
+Each run included the [whole project](benchmarks/programs/WORKBOOK.md),
+[parallel row numbers](benchmarks/programs/ROWS.md) and
+[checks on adjacent readings](benchmarks/programs/NEIGHBORS.md).
+An extra macOS run paired the installed Aurox package with
+TypeSec 1.1.0 and the policy revision from the Guide.
+
+The one-job runs used no workers. The table shows available
+capacity, worker count and calls handled by workers across
+96 batches at eight jobs. Scheduling can change the last
+number. The snapshot test verifies exactly 1,024 committed
+updates per writer and checks that retained views stay stable.
+
+| System | Full | Standalone |
+| --- | ---: | ---: |
+| macOS | 8 / 7 / 368 | 8 / 7 / 368 |
+| Linux | 8 / 7 / 368 | 8 / 7 / 368 |
+
+| Download | SHA-256 |
+| --- | --- |
+| `aurox-0.6.0.tar.gz` | `6ce85b67a0f1a1b33c0864f16996286b0a43bc7786ce1c6ba352a2e010fcd384` |
+| `vox-0.6.0-proofs.tar.gz` | `eaca42e138dae90c51eb19ff582557a4e99257d0dce4877d3ff0a445b7914bce` |
+| `receipt.json` | `b71c34508b69bc62a91f54a3bbdb16fb6bc2ea8035aa15459d927a011aca18bf` |
+
+From the [tagged checkout](https://github.com/querygraph/vox/tree/v0.6.0),
+put all four [release files](https://github.com/querygraph/vox/releases/tag/v0.6.0)
+in the same directory. The public receipt is the macOS one.
+
+```sh
+PYTHONPATH=vox:tools:benchmarks python3 -B benchmarks/verify_release.py \
+  /path/to/downloads
+```
+
+Omit the directory for an offline check of the two committed
+records. We changed each archive, the receipt and the checksum
+list separately and confirmed that the command rejected each
+change. For a fresh proof replay, [follow the Guide](GUIDE.md#reproduce-a-release).
 
 ## Replaying the 0.5.0 downloads
 

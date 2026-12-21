@@ -1,16 +1,56 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · Vox 0.6.0 · Preserve the name on a worker proof
+## Resume · 2026-12-21 · Vox 0.6.0 · Replay on macOS and Linux
 
-Restart the release checks on both hosts. Keep release6a
-and release6b as negative controls. row-guard6 passed with
-a missing proof at the paint template. pilot-template6-a
-(10282) is checking four completed templates as well.
-V43 prototypes are isolated in p43 outside the release.
-Repeat the announcement tests on the published downloads
-and keep the post unpublished. Use only the Vox container.
+Both runs of a540378d passed. Both hosts used source
+9d1013d5. See release6c (macOS), release6d
+(Linux), receipt6A and negative6. The two archives are
+byte-identical. Record the pushed revision for the tag
+and book next. Build, inspect both previews, then publish
+to GitHub and First Pair. Keep the blog unpublished.
+
+V43 to V46 remain outside the release in dev-v8. Use
+p43 for optional defaults. p44once joins two outcome
+tables. Check both hosts when idle before keeping this
+design. p45 verifies standard Iarray traversals. See
+reader-trial43a, once-policy44b, probe-once44a and
+reader-trial45a. guide-makers45b checked the split
+lesson and rejected all six corruptions.
+
+p46 starts with that combined sandbox. The new
+same_as comparison proves length and value agreement
+with a direct traversal. unit-reference46a was missing
+the test reader. b needed a typed None. c passed 73.
+limiter-pack46a checked two implementations on both
+kernels, six client and 24 scheduler claims. The weak
+range rule passed an incorrect function. Native replay
+caught 0 for 1 and Some 0 for None. 84 reference pairs
+and 1,344 pooled batches passed at each capacity.
+objects46a ran the audio benchmark at all capacities.
+manual46a completed a reference proof in AnTT.
+manual-pack46a checked the proof and rejected a change
+to the direct reference with V302.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
+
+## Checkpoint · 2026-12-21 · Vox 0.6.0 · Replay on macOS and Linux
+
+Checked a540378d from clean GitHub clones. Both hosts
+ran the introductory Guide and all 34 installed suites.
+A single-file edit in the workbook rebuilt three out of
+44 modules. Both hosts then reused all 44.
+
+The Mac and Linux each checked 163 AnTT claims without
+axioms and three Lean scheduler facts at one and eight
+jobs. A fresh unpacked build at eight jobs replayed 101
+standalone claims. Both vault comparisons matched 1,412
+replies. The Mac also ran the TypeSec 1.1.0 policy tests.
+
+Receipts 95ce95a8 and 0782a327 describe the same
+source 9d1013d5. Both produced the same Aurox and proof
+archives. The verifier rejected changes to either file,
+to the receipt bytes and source, and to SHA256SUMS.
+See VOX_BENCHMARKS.md for checksums and pool counts.
 
 ## Checkpoint · 2026-12-21 · Vox 0.6.0 · Preserve the name on a worker proof
 
