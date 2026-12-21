@@ -1,6 +1,6 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · Vox 0.6.0 · Write the announcement
+## Resume · 2026-12-21 · Vox 0.6.0 · Package the announcement
 
 Vox 0.6.0 is public at 045e9bfb. First Pair 9988d2f
 published 0.6.0-045e9bfb. gh6live, downloads6, rcBook6,
@@ -10,10 +10,10 @@ Both uploads are complete. Keep the blog unpublished.
 notes6, public6review, lesson6 and extraReaders6 passed.
 Both live repositories are clean and pushed.
 
-The announcement source is ready. Record HEAD in
-post6source after the push. Stamp and verify the
-textpack, commit it and deliver to iCloud. Do not
-publish the post.
+The announcement was stamped from 8cfd4bd. After
+pushing, rebuild it byte for byte and deliver the
+versioned textpack to iCloud. Confirm all three uploads.
+Do not publish the article.
 
 releasePDF6 (5949) started 15:05 UTC. Replaying the
 instructions taken from the live PDF. See reader6.root
@@ -42,6 +42,17 @@ manual46a completed a reference proof in AnTT.
 manual-pack46a rejected a changed reference.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
+
+## Checkpoint · 2026-12-21 · Vox 0.6.0 · Package the announcement
+
+Built the versioned 0.6.0-8cfd4b textpack from clean,
+pushed source 8cfd4bd. Verified the exact Markdown after
+replacing the headboard link with its portable path.
+Checked the original image, domain, slug, tags, excerpt,
+source commit and portable digest in info.json. The ZIP
+has exactly three entries and passes its integrity check.
+SHA-256 of the pack is
+1fc730c2263afe4b38a68982158c550df5bb8efb52c183af7f1617509190f6d4.
 
 ## Checkpoint · 2026-12-21 · Vox 0.6.0 · Write the announcement
 
