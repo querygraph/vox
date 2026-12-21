@@ -1,6 +1,6 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · Vox 0.6.0 · Deliver the Guide
+## Resume · 2026-12-21 · Vox 0.6.0 · Write the announcement
 
 Vox 0.6.0 is public at 045e9bfb. First Pair 9988d2f
 published 0.6.0-045e9bfb. gh6live, downloads6, rcBook6,
@@ -10,9 +10,10 @@ Both uploads are complete. Keep the blog unpublished.
 notes6, public6review, lesson6 and extraReaders6 passed.
 Both live repositories are clean and pushed.
 
-Next prepare the announcement from a clean pushed
-source with the original headboard. Build a textpack
-for the author. Leave publication to the author.
+The announcement source is ready. Record HEAD in
+post6source after the push. Stamp and verify the
+textpack, commit it and deliver to iCloud. Do not
+publish the post.
 
 releasePDF6 (5949) started 15:05 UTC. Replaying the
 instructions taken from the live PDF. See reader6.root
@@ -41,6 +42,20 @@ manual46a completed a reference proof in AnTT.
 manual-pack46a rejected a changed reference.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
+
+## Checkpoint · 2026-12-21 · Vox 0.6.0 · Write the announcement
+
+Replaced the 0.4.0 draft with “Vox 0.6.0 and the pixel
+that jumped a row”. The original headboard matches the
+iCloud artwork. All 18 destinations resolved against the
+tagged sources, the Rattle checkout and the live Guide.
+
+story6live checked the post with Lean blocked, using the
+public Aurox download. The wrong implementation printed
+0 0 1 1 1 2 2 2. The repaired version printed
+0 0 0 1 1 1 2 2. The first mistake reproduced on two
+pixels and a width of one. Allowing zero width failed on
+one pixel. The manuscript is for the author's textpack.
 
 ## Checkpoint · 2026-12-21 · Vox 0.6.0 · Deliver the Guide
 
