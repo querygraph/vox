@@ -20,11 +20,16 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V24, Mixed modules](VERIFIED_OXCAML.md#v24--mixed-modules) · in progress.**
-[Keep jobs and timers in one file](GUIDE.md#can-these-functions-share-a-file).
-Vox follows the references between functions. It checks a
-group of transitions and a separate calculation on clocks
-in the same module. Next measure both timer operations.
+**[V25, Reusing a worker pool](VERIFIED_OXCAML.md#v25--reusing-a-worker-pool) · in progress.**
+[Keep the workers between batches](VERIFIED_OXCAML.md#v25--reusing-a-worker-pool).
+Check what the coordinator promises when it lends the same
+pool to successive calls.
+
+**[V24, Mixed modules](VERIFIED_OXCAML.md#v24--mixed-modules) · complete on main.**
+All 125 checks through V24 passed. [Check a module with two kinds of code](GUIDE.md#can-these-functions-share-a-file).
+Keep a list of jobs and parallel timer updates in one file.
+Vox finds the independent groups and checks a shared proof
+companion. [Time the two timer operations](benchmarks/programs/MIXED.md).
 
 **[V23, Preconditions over data](VERIFIED_OXCAML.md#v23--preconditions-over-data) · complete on main.**
 All 120 checks through V23 passed. [Check the calls to an inbox](GUIDE.md#when-is-a-call-allowed).

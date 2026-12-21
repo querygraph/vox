@@ -28,3 +28,8 @@ from the checkout root for the [installed checks](check.py).
 They test an unsatisfied precondition, an invalid transition,
 an unsupported call that connects both groups, a failed law
 and a valid proof written in place of an automatic one.
+
+[Time the two operations](../../benchmarks/programs/MIXED.md).
+One returns the new reading for each clock. The other asks
+whether each clock changed as expected. Both include the
+time to start and stop workers.

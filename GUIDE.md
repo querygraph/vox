@@ -5151,6 +5151,21 @@ cd -
 make vox-timers JOBS=4
 ```
 
+### Should I update the clocks in parallel?
+
+[Measure the two operations](benchmarks/programs/MIXED.md)
+before choosing. The subtraction is cheap. With several domains
+each result first goes into a slot where the library can store
+a value or an exception. Then the library reads the slots in
+order. On both systems, that representation cost about 6 MiB
+per batch of 262,144 clocks in addition to the output array.
+
+The Mac updated a batch in a median 3.386 ms with a direct
+loop and 10.711 ms with eight domains. On both hosts, for both
+operations, every run at two, four or eight domains took longer
+than its direct counterpart. For a loop this small I would keep
+the checked `left` function and call it directly.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

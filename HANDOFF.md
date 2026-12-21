@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-20 · V24 · Mixed modules
 
-The first four V24 checks passed. Inputs 3259d041 on
-Mac and standalone. Evidence 0bad9e88 (main24a),
-442cdfe5 (sa24a), 87a0cc94 (linux24a). Next check the
-installed examples and measure both timer clients.
+All 125 checks through V24 passed. Render the Guide from
+the pushed revision. Check V25 · Reusing a worker pool next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -92,6 +90,18 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-20 · V24 · When one subtraction is too little work
+
+clients24c and linux24b passed for
+timers, inbox, station, records. Mac and Linux timed
+c6d8794f separately in timeMac24a and timeLinux24a.
+All 340 observations passed the paired checks. Even the
+slowest direct loop beat every multi-domain trial on the
+same host and operation. Direct allocation was 2 MiB for
+262,144 results. At eight domains it was 8.004 MiB. The Guide
+and benchmarks/programs/MIXED.md explain the extra slots,
+each successful result and the ordered pass.
 
 ## Checkpoint · 2026-12-20 · V24 · One unit for jobs and timers
 

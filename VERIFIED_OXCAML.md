@@ -51,6 +51,7 @@ remove a real assumption from the previous one.
 | [V22 · Postconditions over data](#v22--postconditions-over-data) | Can my signature say what a data operation returns? |
 | [V23 · Preconditions over data](#v23--preconditions-over-data) | Can I tell that every call passed a valid argument? |
 | [V24 · Mixed modules](#v24--mixed-modules) | Can a single implementation contain state transitions and parallel arithmetic? |
+| [V25 · Reusing a worker pool](#v25--reusing-a-worker-pool) | Do the guarantees survive the next batch? |
 
 [Vox 0.4.0](https://github.com/querygraph/vox/releases/tag/v0.4.0)
 covers all 110 checks through V21. Check
@@ -2161,7 +2162,46 @@ each group of functions.
   their assumptions and typed inputs. Reuse the combined result
   locally. Compare the linkable unit to a direct compilation
   and run two clients with one to eight available domains.
-- [ ] **Teach and measure.** Run a timer and state machine.
+- [x] **Teach and measure.** Run a timer and state machine.
   Document where the guarantees end at the client. Measure
   build and proof costs and compare the parallel calls with
   the direct loop on Mac and Linux.
+
+[Timers](examples/timers/) uses one interface and one proof
+companion. A bad state transition and an unguarded subtraction
+each produced a native counterexample. The tests also rejected
+a call across the two groups and a false law about closing
+jobs. The installed command accepted a handwritten proof of
+the terminal state property. Both systems ran 9,841 lists
+of transitions and 66,305 timer positions at each capacity.
+Run `make vox-timers JOBS=4` or
+[compare updating and checking the clocks](benchmarks/programs/MIXED.md).
+
+## V25 · Reusing a worker pool
+
+**Do the guarantees survive the next batch?**
+Use a caller-owned `Aurox.Parallel.pool` in a verified entry
+point. Establish exactly what is checked at the call and what
+the coordinator must promise for the lifetime of the pool.
+
+- [ ] **Recognize the handle.** Read the actual optional
+  argument and the public pool type. Admit a first positional
+  pool argument passed directly to `Parallel.init`. Reject
+  captures, aliases, results and other uses of the handle.
+- [ ] **Check the reusable schedule.** Relate every reused
+  batch to the existing mailbox and scheduler theorems.
+  Require a report for each returning worker and retain the
+  proof of least-index failure. Audit the exact checked
+  scheduler statements without changing the reviewed inputs.
+- [ ] **Make the boundary visible.** Preserve the handle's
+  identity, source range and argument position. Display the
+  single-coordinator assumption. Replay a concrete overflow
+  with a live pool. Fail verification on changed evidence.
+- [ ] **Share the proof.** Check the same operation in fresh
+  and reusable forms. Apply a proof of one to the other in the
+  companion. Reject a change to the worker with the same
+  argument and return types.
+- [ ] **Teach and measure.** Run repeated batches, errors and
+  successful restarts in both installed packages. Compare
+  direct, fresh and retained workers on two identical input
+  distributions, at one to eight domains on Mac and Linux.

@@ -60,6 +60,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V24 · Mixed modules
+
+[Jobs and clocks](benchmarks/programs/MIXED.md) combines a data
+proof and checked parallel arithmetic in a single compilation
+unit. Updating 262,144 clocks took a median 3.386 ms with a
+direct loop and 10.711 ms at eight domains on Mac. The direct
+loop also won in the guest. The parallel version allocates
+about 6 MiB more per batch. [Method](benchmarks/programs/PROTOCOL.md).
+
 ## V23 · Preconditions over data
 
 [Reading the first message of every suffix](benchmarks/programs/DOMAINS.md)
