@@ -235,6 +235,13 @@ DEPOSITS = Program(Path("examples/ledger"), ("ledger",),
                    proof_format="vox-machine-1")
 BALANCES = replace(DEPOSITS, expected=[1024, 1], arguments_at_run=("1",))
 
+TURNLOOP = Program(Path("examples/turnstile"), ("gate",),
+                   ["Code.safe_valid", "Code.safe_bounded", "Code.safe_progress",
+                    "Code.safe_within", "Code.safe_moved", "Code.contract_count",
+                    "Code.contract_accumulate"], "turnstile.ml", [1024, 0], ("0",),
+                   proof_format="vox-machine-1")
+TURNFOLD = replace(TURNLOOP, expected=[1024, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
@@ -242,7 +249,7 @@ BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": AD
           "clamp": CLAMP, "bands": BANDS, "quotas": QUOTAS, "bins": BINS, "pixels": PIXELS,
           "marked": MARKED, "scan": SCAN, "ticks": TICKS, "press": PRESS, "lines": LINES, "light": LIGHT,
           "prior": PRIOR, "defaults": DEFAULTS, "recent": RECENT, "limit": LIMIT,
-          "deposits": DEPOSITS}
+          "deposits": DEPOSITS, "turnloop": TURNLOOP}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -260,4 +267,5 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "press": PRESS, "again": AGAIN, "lines": LINES, "paint": PAINT, "light": LIGHT, "dark": DARK,
              "prior": PRIOR, "ahead": AHEAD, "defaults": DEFAULTS, "branches": BRANCHES,
              "recent": RECENT, "positions": POSITIONS, "limit": LIMIT, "clipped": CLIPPED,
-             "deposits": DEPOSITS, "balances": BALANCES}
+             "deposits": DEPOSITS, "balances": BALANCES,
+             "turnloop": TURNLOOP, "turnfold": TURNFOLD}

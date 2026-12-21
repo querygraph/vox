@@ -71,7 +71,13 @@ class Evaluator:
             env[e["accumulator"]["slot"]] = value
             start = len(self.errors)
             try:
+                old = value
                 value = self.eval(e["body"], env)
+                if "step" in fn:
+                    inputs = [*args, i, old, value]
+                    if not self.condition(fn, "step", inputs):
+                        self.errors.append((e, dict(kind="transition", before=old, after=value,
+                                                    predicate=fn["step"]["name"], arguments=inputs)))
             finally:
                 for _, fault in self.errors[start:]:
                     fault["step"] = i
@@ -303,13 +309,16 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason):
             bindings += f", callback position {position}"
             fault["position"] = position
         if "step" in fault:
-            bindings += f", fold index {fault['step']}"
+            label = "loop" if goal.counter else "fold"
+            bindings += f", {label} index {fault['step']}"
         if "predicate" in fault:
             args = ", ".join(show(x, module.target) for x in fault["arguments"])
             prefix = fault["unit"] + "." if "unit" in fault else ""
             test = f"{prefix}{fault['predicate']}({args})"
             if fault["kind"] == "precondition":
                 problem = f"the call to {prefix}{fault['function']} requires {test}"
+            elif fault["kind"] == "transition":
+                problem = f"the change from {fault['before']} to {fault['after']} violates {test}"
             elif fault["kind"] == "invariant":
                 k = fault["visited"]
                 stage = "at the initial value" if k == 0 else f"after {k} element{'s' if k != 1 else ''}"

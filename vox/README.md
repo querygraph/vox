@@ -257,6 +257,16 @@ for the caller. The proof covers every prefix. A failure
 to prove a step triggers a separate search on inputs up
 to length two, starting with the actual seed.
 
+[Keep a private counter](../examples/turnstile/) in a
+fresh `int ref`. Visit an immutable array from zero to
+its length minus one in a `for` loop. Each branch must
+end with at most one update. Return the final read of
+the same cell. `[@@vox.step moved]` checks a Boolean rule
+on the original arguments followed by the index, old
+value and new value at **every** step. Use the same
+annotation for a left fold. Include it in the signature
+of a public function.
+
 [Start with a direct loop](../examples/window/). Return
 `Iarray.map f xs`, `Iarray.mapi f xs` or
 `Iarray.init (Iarray.length xs) f` where `xs` is an immutable

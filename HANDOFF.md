@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V47 · A running total
+## Resume · 2026-12-21 · V48 · A private counter
 
-All 240 checks through V47 passed. Render the Guide from
-the pushed revision. Check V48 · A private counter next.
+The first four V48 checks passed. Inputs 6c1ae8da on
+Mac and standalone. Evidence c3ba4aac (main48a),
+f0fc0eb3 (sa48a), 81c06702 (linux48a). Next check the
+installed examples and measure the private counter example.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -26,7 +28,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p48 on the current tree. p45 checks standard array traversals.
+Check p49 on the current tree. p45 checks standard array traversals.
 See reader-trial45a for the split lesson. p46 proves
 agreement with a direct traversal. reader-trial46a passed
 the chapter including a short handwritten proof. See
@@ -132,7 +134,59 @@ overflow in a protected batch, a missing reading and
 a different output. A guard on another array and an
 existential guard failed. guard-demo58a, guard-manual58a
 and objects58a passed. unit-universal58b passed 160.
+counters-pack58a passed including 880 guarded batches
+per capacity. reader-trial58a used the completed package
+with Lean blocked. guide-makers58a checked 2,062 links.
+p59 is based on that preview.
+The first caller in try-call59a passed. try-public59a
+accepted a signature with hidden helpers. try-exact59a
+exposed a missing type for an indexed result applied
+under Guard. Added Guard.at to p58 and p59. try-exact59b
+passed eight claims with both kernels, including the
+original reading at each position.
+reader-trial58b, counters-pack58b and
+unit-universal58c passed after the strengthening.
+The installed test checks the exact promise on the
+guarded traversal too. guide-makers58b passed all
+2,062 links and four negative listing checks.
+intake-pack59a compared 13,237 public calls and rejected
+seven edits. reader-trial59a used the installed command
+with Lean blocked. unit-entry59b passed 168 cases.
+objects59a, guide-makers59a passed including 2,085
+links. p60 starts from this preview.
+compile60a, admit60a, admit-pair60a, admit-simple60a and
+admit-branch60a passed, as did unit-admit60a. The second
+task in objects60a may be a zero-allocation rejection.
+Review the raw reading. Longer checks under p60 include
+telemetry-pack60a and unit-admit60b.
 Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · V48 · A private counter
+
+Capture an ordinary private reference and a complete
+forward loop. Prove its interval in Interval.Valid,
+including zero visits. Use the fold theorem for the
+state and result. Constrain each transition in either
+form with a public step predicate. Iteration.WithSteps
+uses the actual old value and the actual computed result.
+
+step-fault48a exceeded Python's recursion limit during
+witness search. Staging the search fixed this. b and
+gate-pack48b reproduced an admission of two people when
+capacity is two and the events are [false, true]. The
+invariant alone accepts the wrong answer. The step rule
+rejects it. Reproduced overflow at both signed limits.
+
+unit-counter48c passed 94 tests. a used a reserved name,
+an ambiguous array type and the wrong code for a duplicate
+attribute. b looked for an index on a prefix failure.
+objects48a ran both implementations over 1,048,576
+events. gate-pack48b passed 24,553 pairs. reader-trial48a
+ran the lesson from the standalone package without Lean.
+
+main48a and linux48a passed 163 application and three Lean
+scheduler claims, sa48a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 6c1ae8da.
 
 ## Checkpoint · 2026-12-21 · V47 · Parallelize across accounts
 

@@ -39,9 +39,10 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V48, A private counter](VERIFIED_OXCAML.md#v48--a-private-counter) · in progress.**
-[Follow a private counter through a loop](VERIFIED_OXCAML.md#v48--a-private-counter).
-Check that the code owns the cell and keeps it private.
-Reuse the fold rule for an ordinary forward loop.
+[Count people at a turnstile](GUIDE.md#can-a-turnstile-count-one-person-twice).
+Enforce a transition rule on a private counter and on a
+fold. Check why counting one person twice can respect the
+ordinary bounds. Compare the two implementations.
 
 **[V47, A running total](VERIFIED_OXCAML.md#v47--a-running-total) · complete on main.**
 All 240 checks through V47 passed. [Check a running total](GUIDE.md#how-do-i-prove-a-running-total).

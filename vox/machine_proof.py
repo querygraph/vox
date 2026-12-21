@@ -122,7 +122,8 @@ class Solver:
     def fail(self, e, path, reason, missing=None):
         if self.fold_phase:
             error = None
-            reason += " for the fold's " + self.fold_phase
+            kind = "loop" if self.goal.counter else "fold"
+            reason += f" for the {kind}'s " + self.fold_phase
         else:
             error = counterexample(self.module, self.goal, self.arguments, self.fn, e, path, missing, reason)
         if error:

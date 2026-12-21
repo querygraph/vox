@@ -10,6 +10,7 @@ type context = {
   types : Data.scope;
   functions : fn list;
   provider : string option;
+  cell : (Ident.t * int) option;
   mutable slots : (Ident.t * int) list;
   mutable next_slot : int;
   wraps : Parsetree.attribute list ref;
@@ -187,6 +188,10 @@ let rec expression ctx e =
     when Path.same p Parallel_call.init ->
       annotations exp_extra;
       item "init" (Parallel_call.capture ~annotations ~pattern:(pattern ctx) ~read desc.val_uid e args)
+  | Texp_apply ({exp_desc=Texp_ident {path=p;_};exp_extra;_},[Nolabel,Arg (arg,_)],_,_,_,None)
+    when Path.same p Counter.deref ->
+      annotations exp_extra;
+      Counter.read_cell loc ctx.cell arg
   | Texp_apply ({exp_desc=Texp_ident {path=p;_};exp_extra;_},[Nolabel,Arg (msg,_)],_,_,_,None)
     when Path.same p (path ["invalid_arg"]) ->
       annotations exp_extra;
@@ -279,7 +284,7 @@ let definition wraps provider families functions flag binding =
     | _ -> fail loc "expected a function definition for %s" name in
   let fn = {name; id; arity=Typedtree.function_arity params body} in
   let types = Data.scope ?provider families in
-  let ctx = {types; provider; wraps; slots=[]; next_slot=0;
+  let ctx = {types; provider; cell=None; wraps; slots=[]; next_slot=0;
              functions=(if recursive then fn :: functions else functions)} in
   let labels = Parallel_call.labels loc (List.map (fun p -> p.fp_arg_label) params) in
   let pats = List.map (argument ~top:true) params in
@@ -293,7 +298,15 @@ let definition wraps provider families functions flag binding =
   let output = Data.signature types loc result in
   let patterns = List.map (pattern ctx) pats in
   let code = match body with
-    | Tfunction_body e -> ["body",expression ctx e]
+    | Tfunction_body e ->
+        let scope i index cell slot =
+          let inner = {ctx with slots=(i,index) :: ctx.slots; cell=Some (cell,slot)} in
+          expression inner,pattern inner in
+        let body = match Counter.allocation e with
+          | None -> expression ctx e
+          | Some init -> Counter.capture ~reserve:(fun () -> reserve ctx) ~annotations
+              ~read:(expression ctx) ~scope e init in
+        ["body",body]
     | Tfunction_cases {fc_cases;_} ->
         ["cases",`List (List.map (branch ctx) fc_cases)] in
   let requests = Markers.request ~interface:false binding.vb_attributes in

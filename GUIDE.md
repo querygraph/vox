@@ -67,6 +67,7 @@ builds its own small project.
 | Can I check a loop before parallelizing it? | [A window on the last few readings](GUIDE.md#can-i-check-the-loop-i-already-have) |
 | Did I preserve every answer when adding workers? | [An audio limiter](GUIDE.md#can-i-use-my-old-loop-as-the-specification) |
 | Is the sum safe at every step? | [A running total](GUIDE.md#how-do-i-prove-a-running-total) |
+| Can a bounded count still be wrong? | [A private counter](GUIDE.md#can-a-turnstile-count-one-person-twice) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -9175,6 +9176,192 @@ the median directly and 0.286 ms with eight domains.
 In the Linux guest four domains gave the best median,
 0.588 ms. Try a few worker counts on your machine.
 The inner code and its proof stay the same.
+
+## Can a turnstile count one person twice?
+
+Imagine that a reader sends one Boolean per event. An
+entry is `true`. An exit is `false`. The room has a fixed
+capacity. Ignore entries when full and exits when empty.
+
+| Event | People before | People after | Another counter |
+| --- | ---: | ---: | ---: |
+| Exit at capacity two | 0 | 0 | 0 |
+| Enter | 0 | 1 | 2 |
+
+Both counters stay between zero and two. Even checking
+that the count has changed by at most two after two
+events misses the mistake. The second counter counted
+one person twice.
+
+### Tell Vox what one event means
+
+Create `gate.ml` in a new directory. Write both versions.
+One updates a private reference. The other passes a
+number to the next call. Neither allocates a log of all
+the intermediate counts.
+
+```ocaml
+let valid (capacity : int) initial (_ : bool iarray) =
+  0 <= initial && initial <= capacity
+
+let bounded (capacity : int) initial n (people : int) =
+  0 <= initial && 0 <= people && people <= capacity &&
+  abs (people - initial) <= n
+
+let progress capacity initial (_ : bool iarray) n people =
+  bounded capacity initial n people
+
+let within capacity initial (events : bool iarray) people =
+  bounded capacity initial (Iarray.length events) people
+
+let moved (capacity : int) (_ : int) events i before after =
+  0 <= i && i < Iarray.length events &&
+  0 <= before && before <= capacity &&
+  if Iarray.get events i then
+    after = (if before = capacity then before else before + 1)
+  else after = (if before = 0 then 0 else before - 1)
+
+let count (capacity : int) initial events =
+  let people = ref initial in
+  for i = 0 to Iarray.length events - 1 do
+    if Iarray.get events i then (
+      if !people < capacity then incr people)
+    else if !people > 0 then decr people
+  done;
+  !people
+[@@vox.requires valid]
+[@@vox.invariant progress]
+[@@vox.step moved]
+[@@vox.ensures within]
+
+let accumulate (capacity : int) initial events =
+  Iarray.fold_left (fun n entering ->
+    if entering then (if n = capacity then n else n + 1)
+    else max 0 (n - 1)) initial events
+[@@vox.requires valid]
+[@@vox.invariant progress]
+[@@vox.step moved]
+[@@vox.ensures within]
+```
+
+`valid` describes the starting state. The predicate
+`progress` is an invariant. After any number of events
+the room is within capacity, and the **net** change from
+the start is bounded by the number of events so far.
+`within` promises the same at the end.
+
+The new part is `[@@vox.step moved]`. The predicate
+takes the original arguments, the zero-based event
+number and two counts. The last two arguments are the
+count immediately **before** and **after** this event.
+We check the index before reading the event. We check
+the old count before using it in arithmetic. We only add
+one if there is room. This matters even when the room
+can hold `max_int` people.
+
+```sh
+vox check gate.ml
+vox model gate.ml --goal count
+```
+
+Look for `Iteration.WithSteps`. Vox writes and AnTT
+checks a proof about the actual computation on **every**
+valid input. It starts with `initial`, checks each
+intermediate count, and uses the same new value for
+`moved` and the next visit. The final count satisfies
+`within`. With no events, the result is `initial` and
+there is no pair of counts to check. Each implementation
+meets the same rule. We have proved the two contracts
+separately. You write no proof file.
+
+### Try to break it
+
+In `count`, replace the line starting with
+`if !people < capacity` with these three lines. Keep the
+closing parenthesis.
+
+```ocaml
+      if i > 0 && !people = initial && !people <= capacity - 2 then
+        people := !people + 2
+      else if !people < capacity then incr people)
+```
+
+```sh
+vox check gate.ml
+vox diagnose --module gate.ml --run
+```
+
+Expect `V110`. The second command compiles and runs your
+code, so only use it with code you trust. With capacity 2,
+an empty room and `[: false; true :]`, the count jumps
+from 0 to 2 at event 1. The native function returns 2.
+
+Remove **only** the first `[@@vox.step moved]`. Run
+`vox check gate.ml` again. It passes. This version still
+meets every promise you left in place. To rule out a
+wrong change, state what legal changes look like.
+
+### What should a caller see?
+
+Restore the original `gate.ml`. Put the following in
+`gate.mli`. You can keep the invariant private. Show the
+caller the initial condition, the rule for each event
+and the final bound. Removing the rule from this signature
+alone gives `V301`.
+
+```ocaml
+val valid : int -> int -> bool iarray -> bool
+val within : int -> int -> bool iarray -> int -> bool
+val moved : int -> int -> bool iarray -> int -> int -> int -> bool
+
+val count : int -> int -> bool iarray -> int
+  [@@vox.requires valid]
+  [@@vox.step moved]
+  [@@vox.ensures within]
+
+val accumulate : int -> int -> bool iarray -> int
+  [@@vox.requires valid]
+  [@@vox.step moved]
+  [@@vox.ensures within]
+```
+
+Write `main.ml`.
+
+```ocaml
+let report events =
+  if Gate.valid 2 0 events then
+    Printf.printf "loop %d, fold %d\n"
+      (Gate.count 2 0 events) (Gate.accumulate 2 0 events)
+
+let () =
+  report [: false; true :];
+  report [: true; false :];
+  report [: true; true; true; false :]
+```
+
+```sh
+dir=$(vox build gate.ml)
+ocamlopt.opt -O3 -I "$dir" "$dir/gate.cmx" main.ml -o visit
+./visit
+```
+
+```text
+loop 1, fold 1
+loop 0, fold 0
+loop 1, fold 1
+```
+
+The counter must be a fresh integer reference. Visit a
+whole immutable input in increasing order. Finish each
+branch with one assignment, `incr`, `decr`, or no change.
+Return the contents of the same reference. Vox checks
+the compiler's binding identities. A second reference,
+a shared counter or a write followed by more work is
+outside this rule. The proof assumes ordinary OxCaml
+semantics for private references and loops, stable input,
+successful allocation and no external interruption.
+
+[Open the turnstile example](examples/turnstile/).
 
 ## Ten squares
 

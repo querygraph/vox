@@ -1,0 +1,26 @@
+use vox.Code.Machine
+from std.Int use ℤ, pos, suc_ℤ, pred_ℤ
+from std.Nat use zero
+
+-- The typed loop counts up from zero through length - 1, inclusively.
+-- Its visits are exactly the live indices, even at length zero.
+mod _ (lo hi n : ℤ) where
+  abbrev pub Valid : Type 0
+  Valid =
+    Machine.Fits lo hi (pred_ℤ n) ×
+    ((i : ℤ) →
+      ((Machine.Le (pos zero) i × Machine.Le i (pred_ℤ n)) → Machine.Index n i) ×
+      (Machine.Index n i → Machine.Le (pos zero) i × Machine.Le i (pred_ℤ n)) ×
+      (Machine.Index n i → Machine.Fits lo hi (suc_ℤ i)))
+
+  pub verify : Machine.Le lo (pred_ℤ (pos zero)) → Machine.Le (pos zero) n →
+    Machine.Le n hi → Valid
+  verify minusOne count ceiling =
+    let low = Machine.before minusOne (Machine.back (pos zero)) in
+    let safe = Machine.before minusOne (Machine.lower count) in
+    ((safe, Machine.before (Machine.back n) ceiling),
+      λ i.
+        ((λ h. (h.0, Machine.before (Machine.raise h.1) (Machine.unpred n))),
+         (λ h. (h.0, Machine.before (Machine.succ i) (Machine.lower h.1))),
+         λ h. (Machine.before low (Machine.before h.0 (Machine.step i)),
+               Machine.before h.1 ceiling)))

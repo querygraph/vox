@@ -3097,21 +3097,21 @@ Start with an ordinary local reference and a forward
 loop on an immutable array. Keep the mutation inside
 one call. Read the typed code that the user will run.
 
-- [ ] **Identify the private state.** Recognize creation of
+- [x] **Identify the private state.** Recognize creation of
   a fresh integer cell, a loop and the final dereference.
   Follow the compiler's bindings through shadowing. Reject
   an alias, an escape or a write to a different cell.
-- [ ] **Check the loop bounds.** Connect the inclusive upper
+- [x] **Check the loop bounds.** Connect the inclusive upper
   bound to the actual length. Show why subtracting one is
   safe on an empty input and why every visited position is
   in range. Preserve the order and the last update.
-- [ ] **Reuse the invariant.** Handle assignment, increment
+- [x] **Reuse the invariant.** Handle assignment, increment
   and skipped updates. Use the fold induction to prove an
   invariant on the state at every prefix. Check intermediate
   values even if nobody reads the final result. Let an
   optional step predicate constrain the actual change on
   every visit, in either a fold or a loop.
-- [ ] **Show what failed.** Point to an unsafe update or a
+- [x] **Show what failed.** Point to an unsafe update or a
   bad index. Reproduce it in the actual imperative function.
   Check the interface and reject altered code or evidence.
 - [ ] **Compare the loops.** Run a direct and a mutable

@@ -226,6 +226,9 @@ class Module:
         self.checked = bool(self.parallel) or for_workers or "traversals" in self.extra or "folds" in self.extra
         if "folds" in self.extra:
             self.support["Code/Fold.antt"] = LIBRARY.with_name("fold.in").read_bytes()
+        if any("cell" in d["body"] or "step" in d for d, _ in self.functions.values()):
+            self.support["Code/Iteration.antt"] = LIBRARY.with_name("iteration.in").read_bytes()
+            self.support["Code/Interval.antt"] = LIBRARY.with_name("interval.in").read_bytes()
         if "traversals" in self.extra:
             self.support["Code/Direct.antt"] = LIBRARY.with_name("direct.in").read_bytes()
         if any("same_as" in d for d, _ in self.functions.values()):
@@ -269,6 +272,8 @@ class Module:
                 header += "\npub mod Product"
         if "Code/Fold.antt" in self.support:
             header += "\npub mod Fold"
+        if "Code/Iteration.antt" in self.support:
+            header += "\npub mod Interval\npub mod Iteration"
         if "Code/Direct.antt" in self.support:
             header += "\npub mod Direct"
         if "Code/Reference.antt" in self.support:

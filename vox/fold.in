@@ -17,12 +17,12 @@ prefix plan (suc k) = Checked.bind (prefix plan k) (plan.2 (pos k))
 abbrev pub unrestricted : ℤ → ℤ → Checked.Program Bool
 unrestricted _ _ = Checked.value true
 
-abbrev When : Checked.Program Bool → Type 0 → Type 0
+abbrev pub When : Checked.Program Bool → Type 0 → Type 0
 When test P = test.0 (λ b. cond b P (Unit {0}))
 
 -- Use the value of exactly the same test in the hypothesis and
 -- the conditional obligation for this iteration.
-apply : (test : Checked.Program Bool) (P : Type 0) →
+pub apply : (test : Checked.Program Bool) (P : Type 0) →
   test.0 (λ b. b ≡ true) → When test P → P
 apply test P h rule =
   let run = test.1 (λ b. b ≡ true) h in
@@ -30,13 +30,13 @@ apply test P h rule =
   subst branch ((run.1 (λ b. b ≡ true)).0 h) ((run.1 branch).0 rule)
 
 mod _ (lo hi : ℤ) (plan : Plan) (test : ℤ → ℤ → Checked.Program Bool) where
-  abbrev Holds : ℤ → ℤ → Type 0
+  abbrev pub Holds : ℤ → ℤ → Type 0
   Holds i x = Machine.Fits lo hi x × (test i x).0 (λ b. b ≡ true)
 
-  abbrev Start : Type 0
+  abbrev pub Start : Type 0
   Start = plan.1.0 (Holds (pos zero))
 
-  abbrev Step : Type 0
+  abbrev pub Step : Type 0
   Step = (i : ℤ) → Machine.Index plan.0 i → (x : ℤ) →
     Machine.Fits lo hi x → When (test i x) ((plan.2 i x).0 (Holds (suc_ℤ i)))
 
@@ -56,7 +56,7 @@ mod _ (lo hi : ℤ) (plan : Plan) (test : ℤ → ℤ → Checked.Program Bool) 
     (a.1 next).1 (apply (test (pos k) a.0) (next a.0) h.1 (step (pos k) live a.0 h.0))
 
   mod _ (P : ℤ → Type 0) where
-    abbrev Finish : Type 0
+    abbrev pub Finish : Type 0
     Finish = (x : ℤ) → Machine.Fits lo hi x → When (test plan.0 x) (P x)
 
     -- Witness the exact length and a successful evaluation of the

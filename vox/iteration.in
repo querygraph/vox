@@ -1,0 +1,67 @@
+use vox.Code.Machine
+use vox.Code.Checked
+use vox.Code.Fold
+use vox.Code.Interval
+from std.Int use ℤ, pos, pred_ℤ, suc_ℤ
+from std.Nat use ℕ, zero
+from std.Bool use Bool, true
+from std.Path use ◌≡◌
+
+-- Consequences hold of the value actually computed by this program.
+weaken : (run : Checked.Program ℤ) (P Q : ℤ → Type 0) →
+  ((x : ℤ) → P x → Q x) → run.0 P → run.0 Q
+weaken run P Q f h =
+  let a = run.1 P h in
+  (a.1 Q).1 (f a.0 ((a.1 P).0 h))
+
+-- The state after each prefix is either the value of a private
+-- integer reference or the accumulator supplied to a fold.
+mod _ (lo hi : ℤ) (plan : Fold.Plan) (test : ℤ → ℤ → Checked.Program Bool) (P : ℤ → Type 0) where
+  abbrev pub Verified : Type 0
+  Verified = Interval.Valid lo hi plan.0 × Fold.Verified lo hi plan test P
+
+  pub verify : Machine.Le lo (pred_ℤ (pos zero)) → Machine.Le (pos zero) plan.0 →
+    Machine.Le plan.0 hi → Fold.Checks lo hi plan test P → Verified
+  verify minusOne count ceiling parts =
+    (Interval.verify lo hi plan.0 minusOne count ceiling, Fold.verify lo hi plan test P count parts)
+
+  mod _ (change : ℤ → ℤ → ℤ → Machine.Calc Bool) where
+    abbrev Legal : ℤ → ℤ → ℤ → Type 0
+    Legal i x y = change i x y (λ b. b ≡ true)
+
+    abbrev Both : ℤ → ℤ → ℤ → Type 0
+    Both i x y = Fold.Holds lo hi plan test (suc_ℤ i) y × Legal i x y
+
+    -- The two obligations concern exactly the same new value.
+    abbrev Update : Type 0
+    Update = (i : ℤ) → Machine.Index plan.0 i → (x : ℤ) →
+      Machine.Fits lo hi x → Fold.When (test i x) ((plan.2 i x).0 (Both i x))
+
+    abbrev pub Checks : Type 0
+    Checks = Fold.Start lo hi plan test × Update × Fold.Finish lo hi plan test P
+
+    abbrev Consecutive : Type 0
+    Consecutive = (k : ℕ) → Machine.Index plan.0 (pos k) →
+      (Fold.prefix plan k).0 (λ x. (plan.2 (pos k) x).0 (Legal (pos k) x))
+
+    abbrev pub WithSteps : Type 0
+    WithSteps = Verified × Consecutive
+
+    pub check : Machine.Le lo (pred_ℤ (pos zero)) → Machine.Le (pos zero) plan.0 →
+      Machine.Le plan.0 hi → Checks → WithSteps
+    check minusOne count ceiling parts =
+      let preserve : Fold.Step lo hi plan test = λ i live x fits.
+        let run = plan.2 i x in
+        let keep = Fold.Holds lo hi plan test (suc_ℤ i) in
+        Checked.under (test i x) (run.0 (Both i x)) (run.0 keep)
+          (weaken run (Both i x) keep (λ _ h. h.0)) (parts.1 i live x fits) in
+      let verified = verify minusOne count ceiling (parts.0, preserve, parts.2) in
+      (verified, λ k live.
+        let i = pos k in
+        let ok = verified.1.0 k (Machine.before (Machine.step i) live.1) in
+        weaken (Fold.prefix plan k) (Fold.Holds lo hi plan test i)
+          (λ x. (plan.2 i x).0 (Legal i x))
+          (λ x h.
+            let run = plan.2 i x in
+            let both = Fold.apply (test i x) (run.0 (Both i x)) h.1 (parts.1 i live x h.0) in
+            weaken run (Both i x) (Legal i x) (λ _ evidence. evidence.1) both) ok)

@@ -90,6 +90,8 @@ def call(fn, body):
             captures.append(dict(parameter=index, name=p["name"], type=p["type"]))
     call = dict(declaration=e["uid"], span=e["span"], lengthParameter=length,
                 captures=captures, failures=failures, requiresTrue=bool(fn["check"]))
+    if e["op"] == "fold" and "cell" in e:
+        return dict(call, operation="for", cell=e["cell"])
     if e["op"] in ("tabulate", "fold"):
         return dict(call, operation=e["operation"])
     if "pool" in e:
@@ -111,11 +113,15 @@ def contract(functions, selected):
         else:
             calls[name] = machine_pool.public(d["task"])
     if folds:
-        extra["folds"] = dict(calls=folds, assumptions=[
+        assumptions = [
             "immutable inputs with stable contents, including any shared aliases",
             "successful allocation and no asynchronous cancellation",
-            "Iarray.fold_left returns the seed on empty input and threads each result in increasing index order",
-        ])
+        ]
+        if any("cell" in f for f in folds.values()):
+            assumptions.append("a fresh int ref is private and the for loop visits its inclusive range in order")
+        if any("cell" not in f for f in folds.values()):
+            assumptions.append("Iarray.fold_left returns the seed on empty input and threads each result in increasing index order")
+        extra["folds"] = dict(calls=folds, assumptions=assumptions)
     if direct:
         extra["traversals"] = dict(calls=direct, assumptions=[
             "immutable inputs with stable contents, including any shared aliases",

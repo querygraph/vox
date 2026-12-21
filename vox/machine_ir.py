@@ -129,6 +129,9 @@ class Reader:
         if e["index"]["type"] != INT:
             self.error(e["index"], "expected an integer callback position")
         if e["op"] == "fold":
+            if (e.get("operation") not in ("Iarray.fold_left", "for") or
+                    (e["operation"] == "for") != ("cell" in e)):
+                self.error(e, "expected a left fold or a private counter loop")
             self.bind(e["accumulator"], inner)
             if e["index"]["op"] != "bind" or e["accumulator"]["op"] != "bind":
                 self.error(e, "expected a position and accumulator binding")

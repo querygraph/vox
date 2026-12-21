@@ -68,6 +68,8 @@ class Goal:
         self.order = Order(*self.facts, linear=self.linear if copies is not None else None)
         self.task = array(d["output"])
         self.fold = d.get("body", {}).get("op") == "fold"
+        self.counter = self.fold and "cell" in d["body"]
+        self.steps = "step" in d
         self.output = d["output"][2] if self.task else d["output"]
         self.reference = None
         self.range_only = (self.output == INT and not d["check"] and
@@ -117,8 +119,15 @@ class Goal:
             else:
                 inv, test = "Fold.unrestricted", '"vox.Code.Fold.unrestricted"'
             self.plan = f"{LO} {HI} ({call}) {inv} {post}"
-            self.result = f"Fold.Verified {self.plan}"
-            self.expected = f'"vox.Code.Fold.Verified" {LO} {HI} ({compiled}) {test} {actual}'
+            theorem = "Iteration.Verified" if self.counter else "Fold.Verified"
+            terms = f"{LO} {HI} ({compiled}) {test} {actual}"
+            if self.steps:
+                rule, clause = condition("step")
+                theorem = "Iteration.WithSteps"
+                self.plan += " " + rule
+                terms += " " + clause
+            self.result = f"{theorem} {self.plan}"
+            self.expected = f'"vox.Code.{theorem}" {terms}'
         elif self.task:
             ty = core(self.output)
             mapping = d.get("mapping") if not d["check"] else None
@@ -171,7 +180,7 @@ class Goal:
 
     def callback(self):
         if self.fold:
-            return "Fold.Checks " + self.plan
+            return ("Iteration.Checks " if self.steps else "Fold.Checks ") + self.plan
         if self.direct:
             return "Direct.Safe " + self.plan
         return ("Parallel.Worker " if self.dynamic else "Parallel.Safe ") + self.plan
@@ -285,6 +294,13 @@ class Goal:
         count = self.order.prove(ORIGIN, self.buffer.length)
         if not count:
             raise ValueError("missing length bound for the input")
+        if self.counter or self.steps:
+            low = self.order.prove(LOW, ORIGIN.shift(-1))
+            upper = self.order.prove(self.buffer.length, HIGH)
+            if not low or not upper:
+                raise ValueError("missing loop bound")
+            method = "check" if self.steps else "verify"
+            return f"Iteration.{method} {self.plan} {low} {count} {upper}"
         if self.fold:
             return f"Fold.verify {self.plan} {count}"
         if self.direct:

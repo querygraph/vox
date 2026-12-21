@@ -163,7 +163,9 @@ def array_claims(result, *, detail):
                 if key == "folds":
                     invariant = promises.get("invariant", {}).get("name", "integer bounds")
                     final = promises.get("ensures", {}).get("name", "integer bounds")
-                    print(f"{fn} uses {call['operation']}. Proved {invariant} at every prefix and {final} on return.")
+                    operation = "a private counter in a for loop" if "cell" in call else call["operation"]
+                    update = f", {promises['step']['name']} at every step" if "step" in promises else ""
+                    print(f"{fn} uses {operation}. Proved {invariant} at every prefix{update} and {final} on return.")
                     continue
                 each = promises.get("ensures_each")
                 same = promises.get("same_as")

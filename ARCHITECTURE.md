@@ -1682,6 +1682,45 @@ Only the induction can establish the full claim. The
 native diagnostic also calls any public predicate and
 compares the returned value or exception.
 
+### A private counter
+
+A verified update loop begins by allocating a fresh
+integer reference and ends by reading its contents.
+[The reader](vox/counter.ml) recognizes the standard
+library operations by compiler identity. It allows uses
+of the private binding only as a dereference or the
+destination of the last instruction on a branch.
+Allowing an alias, another mutation or a call with the
+reference could invalidate this substitution.
+
+Read the seed once. Bind the index and the old count in
+two distinct slots. In a branch that does nothing the
+new value is the old one. A write returns the value of
+the right side. Increment and decrement carry the usual
+signed arithmetic checks. The resulting expression is a
+step of the [same recurrence](vox/fold.in) used by a
+left fold. The typed tree retains the allocation, loop,
+writes and final read.
+
+[Interval.Valid](vox/interval.in) shows that the inclusive
+upper bound fits, even at zero length. It identifies the
+visits in both directions with the indices of the input
+and shows that the next index fits. [Iteration](vox/iteration.in)
+combines that proof with the fold theorem. With a step
+predicate the update proves two things about one result,
+the next invariant and a relation between old and new.
+For each live position the proof instantiates this
+relation at the actual prefix and the actual next step.
+The implementation can keep the invariant private.
+A step predicate is part of the public promise.
+
+The trust boundary includes the OxCaml compiler, the
+correspondence of the typed reader to these operations,
+ordered execution of a forward loop and the semantics of
+a fresh local reference. The rule assumes successful
+allocation, no interruption and stable inputs. It gives
+no permission to update shared state.
+
 ### Parallel callbacks
 
 In the [readings program](examples/parallel/samples.ml) the

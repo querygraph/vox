@@ -8,6 +8,7 @@ def prove(solver, e, env, path, result):
     _, seed, step = e.args
     length = solver.goal.buffer.length
     inv = solver.fn.get("invariant")
+    change = solver.fn.get("step")
     x, i = Term("acc₀"), Term(POSITION)
 
     def test(count, value, p, success):
@@ -22,7 +23,15 @@ def prove(solver, e, env, path, result):
             def check(ok, branch):
                 label = "the loop invariant " + inv["name"] if inv else "a valid prefix"
                 return solver.truth(ok, branch, e.source, label, solver.leaf)
-            return f"({safe}, {test(count, value, p, check)})"
+            preserved = f"({safe}, {test(count, value, p, check)})"
+            if not change or expr is seed:
+                return preserved
+
+            def moved(ok, branch):
+                label = "step predicate " + change["name"]
+                return solver.truth(ok, branch, e.source, label, solver.leaf)
+            proof = solver.call(change["name"], [*solver.arguments, i, x, value], p, moved)
+            return f"({preserved}, {proof})"
         return establish
 
     def assuming(count, p, then):
@@ -134,5 +143,7 @@ def replay(solver, args, n, path):
                     continue
                 inner = {**env, e.source["index"]["slot"]: position,
                          e.source["accumulator"]["slot"]: value}
-                following.extend(outcomes(step, inner, current))
+                for after, branch in outcomes(step, inner, current):
+                    for q in checked("step", [position, value, after], branch):
+                        following.append((after, q))
         states = following

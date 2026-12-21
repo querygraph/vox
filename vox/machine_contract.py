@@ -75,8 +75,8 @@ def resolve(file, d, earlier):
             raise Issue(path, marker["span"], "V301", "contract",
                         f"{d['name']} {key} {name}. {why}")
 
-        if key == "invariant" and d.get("body", {}).get("op") != "fold":
-            fail("Use [@@vox.invariant p] on a function returning Iarray.fold_left.")
+        if key in ("invariant", "step") and d.get("body", {}).get("op") != "fold":
+            fail(f"Use [@@vox.{key} p] on a left fold or a private counter loop.")
         if key == "ensures_each":
             if not array(d["output"]) or d.get("body", {}).get("op") not in ("init", "tabulate"):
                 fail("Use [@@vox.ensures_each] on a Parallel.init worker or an Iarray traversal.")
@@ -104,6 +104,9 @@ def resolve(file, d, earlier):
         if key == "ensures":
             expected = [*expected, d["output"]]
             suffix = " followed by the result"
+        elif key == "step":
+            expected = [*expected, INT, INT, INT]
+            suffix = " followed by the position, old accumulator and new accumulator"
         elif key == "invariant":
             expected = [*expected, INT, INT]
             suffix = " followed by the visited count and accumulator"
