@@ -228,6 +228,9 @@ class Module:
             self.support["Code/Fold.antt"] = LIBRARY.with_name("fold.in").read_bytes()
         if any("cell" in d["body"] or "step" in d for d, _ in self.functions.values()):
             self.support["Code/Iteration.antt"] = LIBRARY.with_name("iteration.in").read_bytes()
+        if any("storage" in d["body"] for d, _ in self.functions.values()):
+            self.support["Code/Fill.antt"] = LIBRARY.with_name("fill.in").read_bytes()
+        if "Code/Iteration.antt" in self.support or "Code/Fill.antt" in self.support:
             self.support["Code/Interval.antt"] = LIBRARY.with_name("interval.in").read_bytes()
         if "traversals" in self.extra:
             self.support["Code/Direct.antt"] = LIBRARY.with_name("direct.in").read_bytes()
@@ -272,10 +275,9 @@ class Module:
                 header += "\npub mod Product"
         if "Code/Fold.antt" in self.support:
             header += "\npub mod Fold"
-        if "Code/Iteration.antt" in self.support:
-            header += "\npub mod Interval\npub mod Iteration"
-        if "Code/Direct.antt" in self.support:
-            header += "\npub mod Direct"
+        for name in ("Interval", "Iteration", "Direct", "Fill"):
+            if f"Code/{name}.antt" in self.support:
+                header += f"\npub mod {name}"
         if "Code/Reference.antt" in self.support:
             header += "\npub mod Reference"
         if self.parallel:
@@ -356,9 +358,10 @@ class Module:
                 task = self.functions[function][0]["task"]
                 dynamic = machine_pool.configured(task)
                 inline = self.functions[function][0]["body"]["op"] == "tabulate"
-                if not parallel.law(end, function, dynamic=dynamic, direct=inline):
+                fill = "storage" in task
+                if not parallel.law(end, function, dynamic=dynamic, direct=inline, fill=fill):
                     expected = "AllSettings" if dynamic else "Verified"
-                    scope = "Direct" if inline else "Parallel"
+                    scope = parallel.law_scope(inline, fill)
                     raise ValueError(f"{name} must conclude {scope}.{expected} on the compiled {function}")
             elif not end.startswith(f'"vox.{namespace}.{function}" '):
                 raise ValueError(f"{name} must conclude a postcondition on the compiled {function}")

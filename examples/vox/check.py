@@ -98,6 +98,7 @@ def main():
     parser.add_argument("--shift", type=int, help="check guarded selection and first match")
     parser.add_argument("--meter", type=int, help="check guarded option workers")
     parser.add_argument("--window", type=int, help="check direct and parallel array results")
+    parser.add_argument("--exposure", type=int, help="check a private output array")
     parser.add_argument("--turnstile", type=int, help="check a local counter and an event rule")
     parser.add_argument("--ledger", type=int, help="check left folds and their invariants")
     parser.add_argument("--limiter", type=int, help="compare a parallel result with a direct reference")
@@ -140,7 +141,7 @@ def main():
                  "parcel": args.parcel, "shift": args.shift, "meter": args.meter,
                  "panel": args.panel, "rows": args.rows, "levels": args.levels, "signal": args.signal,
                  "defaults": args.defaults, "window": args.window, "limiter": args.limiter,
-                 "ledger": args.ledger, "turnstile": args.turnstile}
+                 "ledger": args.ledger, "turnstile": args.turnstile, "exposure": args.exposure}
         if any(jobs is not None for jobs in demos.values()):
             for example, jobs in demos.items():
                 if jobs is not None:

@@ -55,8 +55,9 @@ with slean and LeanOx or Rattle and Vox.
 the examples on [optional values](GUIDE.md#can-a-default-fail-when-the-value-is-present),
 [direct loops](GUIDE.md#can-i-check-the-loop-i-already-have),
 [comparing a worker with a loop](GUIDE.md#can-i-use-my-old-loop-as-the-specification),
-[a running total](GUIDE.md#how-do-i-prove-a-running-total)
-and [a private counter](GUIDE.md#can-a-turnstile-count-one-person-twice).
+[a running total](GUIDE.md#how-do-i-prove-a-running-total),
+[a private counter](GUIDE.md#can-a-turnstile-count-one-person-twice)
+and [a private array](GUIDE.md#can-i-fill-a-private-array-safely).
 Use the [0.6.0 tag](https://github.com/querygraph/vox/tree/v0.6.0)
 to follow the published Guide exactly.
 
@@ -192,6 +193,7 @@ vox check examples/window/window.ml
 vox check examples/limiter/limiter.ml
 vox check examples/ledger/ledger.ml
 vox check examples/turnstile/gate.ml
+vox check examples/exposure/film.ml
 vox check examples/station --summary
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml

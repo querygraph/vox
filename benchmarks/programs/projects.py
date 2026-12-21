@@ -242,6 +242,12 @@ TURNLOOP = Program(Path("examples/turnstile"), ("gate",),
                    proof_format="vox-machine-1")
 TURNFOLD = replace(TURNLOOP, expected=[1024, 1], arguments_at_run=("1",))
 
+DEVELOP = Program(Path("examples/exposure"), ("film",),
+                  ["Code.safe_calibrated", "Code.safe_correct", "Code.safe_allowed",
+                   "Code.contract_level", "Code.contract_develop", "Code.contract_direct"],
+                  "exposure.ml", [256, 0], ("0",), proof_format="vox-machine-1")
+EXPOSE = replace(DEVELOP, expected=[256, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
@@ -249,7 +255,7 @@ BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": AD
           "clamp": CLAMP, "bands": BANDS, "quotas": QUOTAS, "bins": BINS, "pixels": PIXELS,
           "marked": MARKED, "scan": SCAN, "ticks": TICKS, "press": PRESS, "lines": LINES, "light": LIGHT,
           "prior": PRIOR, "defaults": DEFAULTS, "recent": RECENT, "limit": LIMIT,
-          "deposits": DEPOSITS, "turnloop": TURNLOOP}
+          "deposits": DEPOSITS, "turnloop": TURNLOOP, "develop": DEVELOP}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -268,4 +274,5 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "prior": PRIOR, "ahead": AHEAD, "defaults": DEFAULTS, "branches": BRANCHES,
              "recent": RECENT, "positions": POSITIONS, "limit": LIMIT, "clipped": CLIPPED,
              "deposits": DEPOSITS, "balances": BALANCES,
-             "turnloop": TURNLOOP, "turnfold": TURNFOLD}
+             "turnloop": TURNLOOP, "turnfold": TURNFOLD,
+             "develop": DEVELOP, "expose": EXPOSE}

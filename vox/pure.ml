@@ -299,13 +299,17 @@ let definition wraps provider families functions flag binding =
   let patterns = List.map (pattern ctx) pats in
   let code = match body with
     | Tfunction_body e ->
-        let scope i index cell slot =
-          let inner = {ctx with slots=(i,index) :: ctx.slots; cell=Some (cell,slot)} in
+        let scope i index cell =
+          let inner = {ctx with slots=(i,index) :: ctx.slots; cell} in
           expression inner,pattern inner in
+        let reserve () = reserve ctx in
+        let read = expression ctx in
         let body = match Counter.allocation e with
-          | None -> expression ctx e
-          | Some init -> Counter.capture ~reserve:(fun () -> reserve ctx) ~annotations
-              ~read:(expression ctx) ~scope e init in
+          | Some init -> Counter.capture ~reserve ~annotations ~read ~scope e init
+          | None ->
+              match Fill.allocation e with
+              | Some init -> Fill.capture ~reserve ~annotations ~read ~scope ~output e init
+              | None -> read e in
         ["body",body]
     | Tfunction_cases {fc_cases;_} ->
         ["cases",`List (List.map (branch ctx) fc_cases)] in

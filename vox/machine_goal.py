@@ -69,6 +69,7 @@ class Goal:
         self.task = array(d["output"])
         self.fold = d.get("body", {}).get("op") == "fold"
         self.counter = self.fold and "cell" in d["body"]
+        self.fill = self.task and "storage" in d["body"]
         self.steps = "step" in d
         self.output = d["output"][2] if self.task else d["output"]
         self.reference = None
@@ -157,7 +158,11 @@ class Goal:
             self.dynamic = machine_pool.configured(d["task"])
             theorem = "AllSettings" if self.dynamic else "Verified"
             scope = "Direct" if self.direct else "Parallel"
-            if "same_as" in d:
+            if self.fill:
+                self.store = f"({call}) {LO} {HI} {predicate}"
+                self.result = "Fill.Verified " + self.store
+                self.expected = f'"vox.Code.Fill.Verified" {ty} ({compiled}) {LO} {HI} {exact}'
+            elif "same_as" in d:
                 self.result = f"Reference.{theorem} {self.reference}"
                 self.expected = f'"vox.Code.Reference.{theorem}" {ty} ({compiled}) {ref_type} {actual}'
             else:
@@ -294,11 +299,13 @@ class Goal:
         count = self.order.prove(ORIGIN, self.buffer.length)
         if not count:
             raise ValueError("missing length bound for the input")
-        if self.counter or self.steps:
+        if self.counter or self.steps or self.fill:
             low = self.order.prove(LOW, ORIGIN.shift(-1))
             upper = self.order.prove(self.buffer.length, HIGH)
             if not low or not upper:
                 raise ValueError("missing loop bound")
+            if self.fill:
+                return f"Fill.verify {self.store} {low} {count} {upper}"
             method = "check" if self.steps else "verify"
             return f"Iteration.{method} {self.plan} {low} {count} {upper}"
         if self.fold:

@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V48 · A private counter
+## Resume · 2026-12-21 · V49 · Filling a private array
 
-All 245 checks through V48 passed. Render the Guide from
-the pushed revision. Check V49 · Filling a private array next.
+The first four V49 checks passed. Inputs 73911133 on
+Mac and standalone. Evidence 5911e083 (main49a),
+48c991d1 (sa49a), 7c5ce555 (linux49a). Next check the
+installed examples and measure the private output and direct map.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -26,7 +28,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p49 on the current tree. p45 checks standard array traversals.
+Check p50 on the current tree. p45 checks standard array traversals.
 See reader-trial45a for the split lesson. p46 proves
 agreement with a direct traversal. reader-trial46a passed
 the chapter including a short handwritten proof. See
@@ -173,8 +175,50 @@ unsafe edits. objects61a, reader-trial61a and
 guide-makers61a passed, including 2,129 links.
 p62 starts from this preview.
 compile62a and ast62a kept the argument labels and
-pool bindings in p62. Only the reader changed so far.
+pool bindings in p62. The shell lost python3 during
+a Homebrew change. All further Mac work uses local
+uv CPython 3.15.0 first on PATH. unit-labels62b passed
+22 checks. mixed-schedule60b found a Decision name
+collision and label-call62b needed a nested tuple.
+Retest in telemetry-pack60c, label-call62c, tickets62a.
+telemetry-pack60c confirmed the fix, including the mixed
+schedule. guide-makers61b passed.
+label-call62c and tickets62a passed including both
+labels, a pool and all setting errors. unit-labels62c
+passed 209 tests. tickets-pack62a checked 1,247 calls
+per capacity. reader-trial62a and objects62a passed.
+guide-makers62a checked 2,152 links. p63 starts there.
+compile63a, partial63a and partial63b passed in a
+single executable with a named root and unchecked
+initializer. unit-focus63a passed 15. Rename the
+future p61 develop task. V49 already owns this name.
 Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · V49 · Filling a private array
+
+Read the private binding and every store by compiler
+identity. Reuse the forward loop reader. Prove a run
+exists and that every run satisfying the store rule
+preserves earlier results, updates its own address and
+leaves later addresses untouched. All initial values
+are covered. Charge both arrays to diagnostic replay.
+
+fill-kernel49a used a reserved word. b needed unfolding
+and a nested pair. c passed. d generalized the filler.
+compile49b, copy49a, picture49a and faults49a checked
+the typed lowering and both kernels. film-pack49a missed
+a directory. b reproduced black becoming white, a dim
+white pixel, a bad index and a missing calibration.
+526,336 pixels and a Boolean hand proof passed.
+
+unit-fill49b passed 101 after correcting an expected
+property diagnostic. reader-trial49a ran the chapter
+with Lean disabled. objects49a checked 262,144 pixels
+per version at all native capacities.
+
+main49a and linux49a passed 163 application and three Lean
+scheduler claims, sa49a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 73911133.
 
 ## Checkpoint · 2026-12-21 · V48 · Compare the counter and fold
 

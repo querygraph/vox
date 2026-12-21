@@ -39,9 +39,10 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V49, Filling a private array](VERIFIED_OXCAML.md#v49--filling-a-private-array) · in progress.**
-[Check the contents of a private output array](VERIFIED_OXCAML.md#v49--filling-a-private-array).
-Follow each write from allocation through publication
-of the immutable result.
+[Fill a private output array](GUIDE.md#can-i-fill-a-private-array-safely).
+Check the coverage of the loop and the answer at every
+slot. Compare the native cost of copying the completed
+image with a direct immutable traversal.
 
 **[V48, A private counter](VERIFIED_OXCAML.md#v48--a-private-counter) · complete on main.**
 All 245 checks through V48 passed. [Check each turnstile event](GUIDE.md#can-a-turnstile-count-one-person-twice).

@@ -141,6 +141,17 @@ class Reader:
             return Expr("fold", e, (size.args[0], self.read(e["seed"], scope),
                                     self.read(e["body"], inner)))
         if e["op"] == "tabulate":
+            if "storage" in e or e.get("operation") == "Array.set":
+                if (e.get("operation") != "Array.set" or not e.get("storage", {}).get("writes")
+                        or e["index"]["op"] != "bind" or "initial" not in e):
+                    self.error(e, "expected a complete series of stores to a private array")
+                # The proof quantifies over every initial value. Evaluation
+                # of the filler must still be safe even when the loop is empty.
+                fill = self.read(e["initial"], scope)
+                if (fill.op not in ("var", "int", "min_int", "max_int", "bool")
+                        or e["initial"]["type"] not in (INT, BOOL)
+                        or e["initial"]["type"] != e["body"]["type"]):
+                    self.error(e, "initialize the private array with a literal or an argument")
             return Expr("init", e, (size.args[0], self.read(e["body"], inner)))
         if mapping:
             # data_map.resolve checked the source index, array identity,

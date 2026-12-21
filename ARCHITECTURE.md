@@ -1721,6 +1721,40 @@ a fresh local reference. The rule assumes successful
 allocation, no interruption and stable inputs. It gives
 no permission to update shared state.
 
+### Filling a scratch array
+
+[Loop](vox/loop.ml) shares the complete range and
+terminal branches between local references and arrays.
+[Fill](vox/fill.ml) accepts an integer or Boolean array
+from `Array.make`, indexed by the length of the very
+input visited. The initial value is a literal or scalar
+argument. The only binding uses are a terminal write
+to the current index on every path and a final
+`Iarray.of_array`. Reads, aliases and early publication
+fail in the typed reader. Branches, local names and
+assertions lower to the checked expression for the
+stored value. No partially written array enters a term.
+
+[The theorem](vox/fill.in) uses the interval proof and
+the standard direct calculation to obtain actual checked
+values at every address. For any initial value, it
+constructs a sequence of stores. At each step just the
+address for the current index changes to its computed
+value. Induction shows that **every** such sequence has
+the correct values before the current position and the
+filler after it. When the number of writes equals the
+length, the contents agree with the immutable result at
+every valid index. A handwritten proof can focus on the
+property of the computed value at one live index.
+
+The reader and compiler remain trusted. The new
+assumptions are fresh storage, a write changing just
+the addressed slot and a faithful final copy, as well
+as the earlier assumptions about loops and inputs.
+Replay charges the scratch array and the result to the
+element budget. The proof is silent about sharing an
+array under construction and about physical identity.
+
 ### Parallel callbacks
 
 In the [readings program](examples/parallel/samples.ml) the

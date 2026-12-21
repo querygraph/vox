@@ -90,6 +90,8 @@ def call(fn, body):
             captures.append(dict(parameter=index, name=p["name"], type=p["type"]))
     call = dict(declaration=e["uid"], span=e["span"], lengthParameter=length,
                 captures=captures, failures=failures, requiresTrue=bool(fn["check"]))
+    if "storage" in e:
+        return dict(call, operation="Array.set", storage=e["storage"], initial=e["initial"])
     if e["op"] == "fold" and "cell" in e:
         return dict(call, operation="for", cell=e["cell"])
     if e["op"] in ("tabulate", "fold"):
@@ -123,11 +125,18 @@ def contract(functions, selected):
             assumptions.append("Iarray.fold_left returns the seed on empty input and threads each result in increasing index order")
         extra["folds"] = dict(calls=folds, assumptions=assumptions)
     if direct:
-        extra["traversals"] = dict(calls=direct, assumptions=[
+        assumptions = [
             "immutable inputs with stable contents, including any shared aliases",
             "successful allocation and no asynchronous cancellation",
-            "Iarray.init, map and mapi return one callback value at each corresponding index",
-        ])
+        ]
+        if any("storage" in c for c in direct.values()):
+            assumptions.extend([
+                "Array.make allocates private storage and Array.set changes only its named slot",
+                "the for loop visits its inclusive range in order and Iarray.of_array copies the final contents",
+            ])
+        if any("storage" not in c for c in direct.values()):
+            assumptions.append("Iarray.init, map and mapi return one callback value at each corresponding index")
+        extra["traversals"] = dict(calls=direct, assumptions=assumptions)
     if not calls:
         return extra
     assumptions = [
@@ -150,12 +159,18 @@ def contract(functions, selected):
     return extra
 
 
-def law(end, function, *, dynamic=False, direct=False):
+def law_scope(direct, fill):
+    if fill:
+        return "Fill"
+    return "Direct" if direct else "Parallel"
+
+
+def law(end, function, *, dynamic=False, direct=False, fill=False):
     # AnTT prints Verified, its element type, the program and the
     # desired property. A mention in the property cannot identify
     # the compiled program. Skip exactly one top-level type argument.
     theorem = "AllSettings" if dynamic else "Verified"
-    scope = "Direct" if direct else "Parallel"
+    scope = law_scope(direct, fill)
     head = f'"vox.Code.{scope}.{theorem}" '
     if not end.startswith(head):
         return False

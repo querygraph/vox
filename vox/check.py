@@ -71,6 +71,7 @@ def check(out, jobs, timeout=None, profile="vox"):
         ("Direct arrays", "vox/test_traversal.py", "-v"),
         ("Immutable folds", "vox/test_fold.py", "-v"),
         ("Private loop counters", "vox/test_counter.py", "-v"),
+        ("Private array writes", "vox/test_fill.py", "-v"),
         ("Named contracts", "vox/test_conditions.py", "-v"),
         ("Data postconditions", "vox/test_postconditions.py", "-v"),
         ("Mixed units", "vox/test_parts.py", "-v"),

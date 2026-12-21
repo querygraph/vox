@@ -232,7 +232,11 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
     size = sum(x["length"] for x in details["inputs"] if isinstance(x, dict) and "length" in x)
     if "task" in fn:
         length = details["inputs"][fn["task"]["lengthParameter"]]["length"]
-        size += length * (2 if details["fault"]["kind"] == "difference" else 1)
+        # A private fill allocates a mutable array and a full copy.
+        size += length * (2 if "storage" in fn["task"] else 1)
+        if details["fault"]["kind"] == "difference":
+            reference, _ = program.functions[details["fault"]["reference"]]
+            size += length * (2 if "storage" in reference["task"] else 1)
     if size > max_elements:
         details["skipped"] = dict(elements=size, limit=max_elements)
         issue.message += f" Native replay needs {size} elements. Raise --max-elements to run it."
@@ -279,7 +283,10 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
         issue.message += f" Native test {name} returned false."
     if first is not None:
         details["firstFailure"] = first
-        issue.message += f" Sequential publication stops at position {first}."
+        if "storage" in fn["task"]:
+            issue.message += f" The loop stops at slot {first} before copying the array."
+        else:
+            issue.message += f" Sequential publication stops at position {first}."
     issue.message += f" Native call produced {answer}."
 
 

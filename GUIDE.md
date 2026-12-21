@@ -68,6 +68,7 @@ builds its own small project.
 | Did I preserve every answer when adding workers? | [An audio limiter](GUIDE.md#can-i-use-my-old-loop-as-the-specification) |
 | Is the sum safe at every step? | [A running total](GUIDE.md#how-do-i-prove-a-running-total) |
 | Can a bounded count still be wrong? | [A private counter](GUIDE.md#can-a-turnstile-count-one-person-twice) |
+| Did every slot get its value? | [A private array](GUIDE.md#can-i-fill-a-private-array-safely) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -9382,6 +9383,166 @@ Those domains watch separate rooms. Counting events
 in one room out of order could change the answer.
 An exit from an empty room followed by an entry is
 the smallest useful example. Try reversing them.
+
+## Can I fill a private array safely?
+
+A camera calibrates each reading against a black level
+from 0 to 255. Anything at or below that level should be
+zero. Subtract the level from other readings and clip the
+result to 255. The input can contain **any** signed
+machine integer.
+
+In a new directory, save the obvious calculation as
+`early.ml`.
+
+```ocaml
+let level (black : int) raw = max 0 (min 255 (raw - black))
+```
+
+```sh
+vox check early.ml
+vox diagnose --module early.ml --run
+```
+
+Expect a failure. Only run the second command on code
+you trust. Even a black level of 1 can cause trouble.
+Subtract 1 from `min_int` and the result wraps to
+`max_int`. Clipping that result makes a black pixel white.
+
+### Compare first, then subtract
+
+Write `film.ml`. The function `develop` fills an ordinary
+mutable array. The function `direct` uses an immutable
+map. We can check the same promise on both.
+
+```ocaml
+let calibrated (black : int) (_ : int iarray) =
+  0 <= black && black <= 255
+
+let correct black pixels i value =
+  calibrated black pixels && 0 <= i && i < Iarray.length pixels &&
+  0 <= value && value <= 255 &&
+  let raw = Iarray.get pixels i in
+  if raw <= black then value = 0
+  else if raw >= black + 255 then value = 255
+  else value + black = raw
+
+let allowed (black : int) (_ : int) = 0 <= black && black <= 255
+let level black raw =
+  if raw <= black then 0 else min 255 (raw - black)
+[@@vox.requires allowed]
+
+let develop black pixels =
+  let out = Array.make (Iarray.length pixels) 0 in
+  for i = 0 to Iarray.length pixels - 1 do
+    let raw = Iarray.get pixels i in
+    out.(i) <- level black raw
+  done;
+  Iarray.of_array out
+[@@vox.requires calibrated]
+[@@vox.ensures_each correct]
+
+let direct black pixels =
+  Iarray.map (fun raw -> level black raw) pixels
+[@@vox.requires calibrated]
+[@@vox.ensures_each correct]
+```
+
+The calculation uses `min`. The specification uses the
+inverse operation in the middle range. There, adding the
+black level back to the returned value must recover the
+raw reading. Look at `correct` and find the checks that
+protect both additions even when testing an arbitrary
+proposed answer.
+
+```sh
+vox check film.ml
+vox model film.ml --goal develop
+```
+
+In `Fill.Verified`, the loop length comes from the same
+array as the allocation. The proof considers every
+prefix of the loop. After `k` writes, slots below `k`
+have their computed values. Later slots still hold the
+filler, here 0. The next write changes just slot `k`.
+At the end, the immutable copy has a proved answer in
+every position. If there are no pixels, no slot is read
+or written.
+
+| If you change this | What Vox catches |
+| --- | --- |
+| Replace `out.(i)` by `out.(0)` | The destination must be the loop index. |
+| Skip the assignment when `raw <= black` | This rule needs a write on every path, even for a zero result. |
+| Read `pixels (i + 1)` inside the loop | A one-element array is already too short. |
+| Replace the stored expression by `min 254 (level black raw)` | A white pixel becomes gray. The result still fits in a byte. |
+
+Try the last edit after `<-` in `develop`.
+
+```sh
+vox check film.ml
+vox diagnose --module film.ml --run
+```
+
+With black level 0 and `[: 255 :]`, the compiled function
+returns 254 at slot zero. `correct` returns false. Restore
+the original before proceeding.
+
+### What gets published?
+
+Save the public interface as `film.mli`. The caller
+supplies a valid calibration. The implementation checks
+what each call to the private helper requires.
+
+```ocaml
+val calibrated : int -> int iarray -> bool
+val correct : int -> int iarray -> int -> int -> bool
+
+val develop : int -> int iarray -> int iarray
+  [@@vox.requires calibrated]
+  [@@vox.ensures_each correct]
+
+val direct : int -> int iarray -> int iarray
+  [@@vox.requires calibrated]
+  [@@vox.ensures_each correct]
+```
+
+Save this in `main.ml`.
+
+```ocaml
+let () =
+  let pixels = [: min_int; 0; 1; 2; 128; 256; max_int :] in
+  if Film.calibrated 1 pixels then begin
+    let values = Film.develop 1 pixels in
+    if values <> Film.direct 1 pixels then failwith "different exposures";
+    Iarray.to_list values |> List.map string_of_int |> String.concat " " |> print_endline
+  end
+```
+
+```sh
+dir=$(vox build film.ml)
+ocamlopt.opt -O3 -I "$dir" "$dir/film.cmx" main.ml -o expose
+./expose
+```
+
+```text
+0 0 0 1 127 255 255
+```
+
+You wrote OxCaml throughout. Vox generated the proof
+obligations and proofs. The rule assumes ordinary array
+allocation and writes, ordered execution, immutable
+inputs, a faithful final copy, successful allocation and
+no external interruption. You may use an integer or
+Boolean literal or parameter as filler. The scratch array
+must stay private. You cannot read it early, make an
+alias or return the mutable array.
+
+`Iarray.of_array` copies. If a simple `Iarray.map` already
+describes your calculation, start there. Checking the
+original loop is useful when you are maintaining existing
+code.
+
+[Open the camera example](examples/exposure/).
 
 ## Ten squares
 

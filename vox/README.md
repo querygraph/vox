@@ -267,6 +267,15 @@ value and new value at **every** step. Use the same
 annotation for a left fold. Include it in the signature
 of a public function.
 
+[Fill a private array](../examples/exposure/) with
+`Array.make (Iarray.length xs) 0` and a forward loop.
+End each branch with a write to the current slot. Copy
+the result with `Iarray.of_array`. Integer and Boolean
+fillers may be literals or arguments. Use
+`[@@vox.ensures_each correct]` for an answer at each
+position. The client may also use a direct map on the
+same input.
+
 [Start with a direct loop](../examples/window/). Return
 `Iarray.map f xs`, `Iarray.mapi f xs` or
 `Iarray.init (Iarray.length xs) f` where `xs` is an immutable

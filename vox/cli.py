@@ -177,7 +177,10 @@ def array_claims(result, *, detail):
                 if "jobs" in call:
                     settings = (" with caller-supplied ~jobs and ~grain" if isinstance(call["jobs"], dict)
                                 else f" with {call['jobs']} requested domains, grain {call['grain']}")
-                print(f"{fn} uses {call['operation']}{settings}. Proved {guarantee}.")
+                if "storage" in call:
+                    print(f"{fn} fills a private array. Proved every slot is written in order and {guarantee}.")
+                else:
+                    print(f"{fn} uses {call['operation']}{settings}. Proved {guarantee}.")
         for assumption in group["assumptions"]:
             if assumption not in seen:
                 print("Assumes", assumption)
@@ -402,7 +405,7 @@ def main(here=None):
                       help="try a source edit in memory")
     scan.add_argument("--run", action="store_true", help="replay an arithmetic witness or try small data inputs in native code")
     scan.add_argument("--max-elements", default=1_048_576, type=int,
-                      help="maximum total input and result array lengths for --module --run (1048576)")
+                      help="maximum total input, scratch and result array lengths for --module --run (1048576)")
     sub.add_parser("lsp", help="Serve editor diagnostics on stdio.")
     args = parser.parse_args()
     profile = "aurox" if "VOX_AUROX" in os.environ else "vox"

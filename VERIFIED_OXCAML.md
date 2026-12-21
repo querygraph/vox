@@ -3135,18 +3135,18 @@ Use an ordinary mutable scratch array, a single forward
 loop and an immutable result. Keep the input stable and the
 scratch storage private for the whole call.
 
-- [ ] **Find the owner.** Identify the fresh allocation,
+- [x] **Find the owner.** Identify the fresh allocation,
   its size, each write and the final conversion by their
   compiler bindings. Reject aliases and early publication.
-- [ ] **Check every write.** Tie the destination to the
+- [x] **Check every write.** Tie the destination to the
   loop index, the inclusive range to the actual input
   length and the right side to the typed source. Check
   bounds, arithmetic, assertions and helper calls.
-- [ ] **Prove coverage.** State a property of the store
+- [x] **Prove coverage.** State a property of the store
   after each prefix. Show that the next write installs the
   value at its own index and preserves earlier answers.
   Connect the immutable result to the completed store.
-- [ ] **Break the loop.** Change the destination, skip a
+- [x] **Break the loop.** Change the destination, skip a
   write, read too far or calculate the wrong value. Show
   which requirement failed. Run a concrete mistake.
 - [ ] **Check and measure.** Exercise empty and large inputs

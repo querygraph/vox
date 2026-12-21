@@ -306,7 +306,8 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason):
             extra["settings"] = dict(jobs=2, grain=1)
             bindings = "~jobs:2 ~grain:1, " + bindings
         if position is not None:
-            bindings += f", callback position {position}"
+            label = "output slot" if goal.fill else "callback position"
+            bindings += f", {label} {position}"
             fault["position"] = position
         if "step" in fault:
             label = "loop" if goal.counter else "fold"

@@ -1,0 +1,100 @@
+use vox.Code.Machine
+use vox.Code.Direct
+use vox.Code.Interval
+from std.Int use ℤ, pos, suc_ℤ, pred_ℤ, +ℤ_idl
+from std.Nat use ℕ, zero, suc
+from std.Path use ◌≡◌, refl, sym, ◌∙◌, subst
+
+-- A trace gives the contents at every live address after k stores.
+-- The store at k writes the actual value computed for k, preserves
+-- all earlier slots, and leaves the later slots at their initial value.
+mod _ {A : Type 0} (initial : A) (n : ℤ) where
+  abbrev Cells : Type 0
+  Cells = (i : ℤ) → Machine.Index n i → A
+
+  mod _ (answer : Cells) where
+    abbrev Contents : ℤ → Cells → Type 0
+    Contents k state = (i : ℤ) (live : Machine.Index n i) →
+      (Machine.Le (suc_ℤ i) k → state i live ≡ answer i live) ×
+      (Machine.Le k i → state i live ≡ initial)
+
+    abbrev Write : ℤ → Cells → Cells → Type 0
+    Write k old next =
+      ((live : Machine.Index n k) → next k live ≡ answer k live) ×
+      ((i : ℤ) (live : Machine.Index n i) →
+        (Machine.Le (suc_ℤ i) k → next i live ≡ old i live) ×
+        (Machine.Le (suc_ℤ k) i → next i live ≡ old i live))
+
+    abbrev Run : (ℕ → Cells) → Type 0
+    Run trace =
+      ((i : ℤ) (live : Machine.Index n i) → trace zero i live ≡ initial) ×
+      ((k : ℕ) → Machine.Index n (pos k) → Write (pos k) (trace k) (trace (suc k)))
+
+    -- Construct a run so the universal guarantee below cannot be empty.
+    slot : (k i : ℤ) (live : Machine.Index n i) →
+      (x : A) × (Machine.Le (suc_ℤ i) k → x ≡ answer i live) × (Machine.Le k i → x ≡ initial)
+    slot k i live = Machine.total k i
+      (λ le. (initial, (λ lt. Machine.impossible {x = i} (Machine.before lt le)), λ _. refl))
+      (λ lt. (answer i live, (λ _. refl), λ le. Machine.impossible {x = i} (Machine.before lt le)))
+
+    state : ℕ → Cells
+    state k i live = (slot (pos k) i live).0
+
+    filled : (k : ℕ) → Contents (pos k) (state k)
+    unfolding state
+    filled k i live = ((slot (pos k) i live).1, (slot (pos k) i live).2)
+
+    run : Run state
+    run = ((λ i live. (filled zero i live).1 live.0), λ k _.
+      ((λ live. (filled (suc k) (pos k) live).0 (Machine.same (pos (suc k)))),
+       λ i live.
+         let old = filled k i live in
+         let next = filled (suc k) i live in
+         ((λ lt. next.0 (Machine.before lt (Machine.step (pos k))) ∙ sym (old.0 lt)),
+          λ gt. next.1 gt ∙ sym (old.1 (Machine.before (Machine.step (pos k)) gt)))))
+
+    -- Prove coverage for every trace that follows the write rule.
+    abbrev All : (ℕ → Cells) → Type 0
+    All trace = (k : ℕ) → Machine.Le (pos k) n → Contents (pos k) (trace k)
+
+    induction : (trace : ℕ → Cells) → Run trace → All trace
+    induction trace h zero bound i live =
+      ((λ lt. Machine.impossible {x = i} (Machine.before lt live.0)), λ _. h.0 i live)
+    induction trace h (suc k) bound i live =
+      let j = pos k in
+      let old = induction trace h k (Machine.before (Machine.step j) bound) i live in
+      let write = h.1 k ((k, +ℤ_idl j), bound) in
+      let stay = write.1 i live in
+      ((λ lt.
+          let le = Machine.before (Machine.succ i)
+            (Machine.before (Machine.lower lt) (Machine.unsucc j)) in
+          Machine.total j i
+            (λ ge. subst (λ u. (q : Machine.Index n u) → trace (suc k) u q ≡ answer u q)
+              (Machine.antisymmetric ge le) write.0 live)
+            (λ before. stay.0 before ∙ old.0 before)),
+       λ gt. stay.1 gt ∙ old.1 (Machine.before (Machine.step j) gt))
+
+    abbrev Complete : Type 0
+    Complete = ((trace : ℕ → Cells) × Run trace) ×
+      ((trace : ℕ → Cells) → Run trace →
+        All trace × ((k : ℕ) → pos k ≡ n →
+          (i : ℤ) (live : Machine.Index n i) → trace k i live ≡ answer i live))
+
+    complete : Complete
+    complete = ((state, run), λ trace h.
+      let all = induction trace h in
+      (all, λ k eq i live.
+        (all k (Machine.via eq) i live).0 (Machine.before live.1 (Machine.reverse eq))))
+
+-- Every slot is overwritten. The argument covers every possible
+-- initial value, including a filler supplied by the caller.
+mod _ {A : Type 0} (plan : Direct.Plan A) (lo hi : ℤ) (P : ℤ → A → Type 0) where
+  abbrev pub Verified : Type 0
+  Verified = Interval.Valid lo hi plan.0 ×
+    ((result : Direct.Verified plan P) × ((initial : A) → Complete initial plan.0 result.2))
+
+  pub verify : Machine.Le lo (pred_ℤ (pos zero)) →
+    Machine.Le (pos zero) plan.0 → Machine.Le plan.0 hi → Direct.Safe plan P → Verified
+  verify low count high safe =
+    let result = Direct.verify plan P count safe in
+    (Interval.verify lo hi plan.0 low count high, (result, λ initial. complete initial plan.0 result.2))
