@@ -75,6 +75,21 @@ packaged worker, including a counterexample, a repair and an edit.
 
 ### Use the switch already on the machine
 
+[Check Setup](vox/doctor.py) tests exactly the two sides of a
+file check. `vox doctor --editor` compiles bytecode with the
+compiler libraries and a separate native object. It also runs
+a fixed AnTT judgement through the regular checker, controls
+and statement audit. Both tests use private directories and
+report errors independently. No proof result for an open
+file can come from setup.
+
+A private editor worker can opt into progress messages. The
+ordinary one-request, one-response protocol stays unchanged
+until `vox editor --progress` selects it. Emit a single phase
+name when starting a step, keep the request pending and accept
+only a separate final report. Cancellation retires the worker,
+including any updates still in flight.
+
 The release VSIX selects a [private driver runtime](editors/vscode/portable.js)
 for the editor host and checks the executable and standard library before
 use. The [compiler build](vox/compiler_build.py) reads the same module

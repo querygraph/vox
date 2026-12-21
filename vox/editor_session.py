@@ -11,7 +11,7 @@ import file_check
 import project_reader
 
 
-def request(data, origin, readers):
+def request(data, origin, readers, progress=None):
     if not isinstance(data, dict) or set(data) != {"file", "provider", "only", "jobs"}:
         raise ValueError("expected a file, an optional provider, one function and a job count")
 
@@ -32,25 +32,31 @@ def request(data, origin, readers):
         raise ValueError("expected one function and a positive number of jobs")
     os.environ["VOX_JOBS"] = str(jobs)
     return file_check.check(file, provider, origin / "_build/vox", 4096, jobs,
-                            only=name, readers=readers)
+                            only=name, readers=readers, progress=progress)
 
 
-def serve(origin, source, target):
+def serve(origin, source, target, *, progress=False):
+    def send(data):
+        target.write(json.dumps(data, ensure_ascii=False) + "\n")
+        target.flush()
+
+    def phase(name):
+        send({"phase": name})
+
     with closing(project_reader.Session()) as readers:
         for line in source:
             try:
-                result = request(json.loads(line), origin.resolve(), readers)
+                result = request(json.loads(line), origin.resolve(), readers, phase if progress else None)
             except (diagnostics.Issue, ValueError, RuntimeError, KeyError, TypeError, OSError) as exc:
                 _, result = diagnostics.failure(exc, "check")
-            target.write(json.dumps(result, ensure_ascii=False) + "\n")
-            target.flush()
+            send(result)
 
 
-def start(origin):
+def start(origin, *, progress=False):
     # Cancellation terminates the entire process group. Unwind the private
     # reader and the temporary driver directory even on an interrupted build.
     def stop(*_):
         raise SystemExit(1)
 
     signal.signal(signal.SIGTERM, stop)
-    serve(origin, sys.stdin, sys.stdout)
+    serve(origin, sys.stdin, sys.stdout, progress=progress)

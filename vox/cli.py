@@ -337,7 +337,7 @@ def execute(args, profile):
     if args.command == "explain":
         return 0, explain(args.name, profile, args.json)
     if args.command == "doctor":
-        tools = doctor.tools(profile)
+        tools = doctor.editor() if args.editor else doctor.tools(profile)
         if not args.json:
             for name, entry in tools.items():
                 print("ok " if entry["ok"] else "ERR", name, entry["detail"])
@@ -408,7 +408,9 @@ def main(here=None):
                         help="verify a project link directory (default last successful build)")
     show = command("explain", "Read a public contract or the exact type of a claim.")
     show.add_argument("name", nargs="?", help="binding or theorem, for example count or histogram_ok")
-    command("doctor", "Locate the pinned compilers and replay tools.")
+    setup = command("doctor", "Locate the pinned compilers and replay tools.")
+    setup.add_argument("--editor", action="store_true",
+                       help="compile a native object and check a tiny AnTT proof with the editor tools")
     scan = command("diagnose", "Check a file or buffer and locate failed obligations.")
     for c in (suite, verify):
         c.add_argument("--only", metavar="FUNCTION", help="check or replay just one function and its dependencies")
@@ -423,7 +425,8 @@ def main(here=None):
     scan.add_argument("--run", action="store_true", help="replay an arithmetic witness or try small data inputs in native code")
     scan.add_argument("--max-elements", default=1_048_576, type=int,
                       help="maximum total input, scratch and result array lengths for --module --run (1048576)")
-    sub.add_parser("editor", help="Check selected functions on a private editor connection.")
+    session = sub.add_parser("editor", help="Check selected functions on a private editor connection.")
+    session.add_argument("--progress", action="store_true", help="report stages before each reply")
     sub.add_parser("lsp", help="Serve editor diagnostics on stdio.")
     args = parser.parse_args()
     profile = "aurox" if "VOX_AUROX" in os.environ else "vox"
@@ -465,12 +468,13 @@ def main(here=None):
             if getattr(args, "out", None) is not None:
                 args.out = origin / args.out
         if args.command in ("check", "prove", "build", "model", "doctor", "diagnose", "lsp", "functions", "editor"):
-            doctor.environment(compiler_only=bool(sources) or args.command in ("functions", "editor", "prove", "build"))
+            minimal = sources or args.command in ("functions", "editor", "prove", "build")
+            doctor.environment(compiler_only=bool(minimal or (args.command == "doctor" and args.editor)))
         if sources or args.command in ("prove", "build"):
             os.environ["VOX_JOBS"] = str(args.jobs)
         if args.command == "editor":
             import editor_session
-            sys.exit(editor_session.start(origin))
+            sys.exit(editor_session.start(origin, progress=args.progress))
         if args.command == "lsp":
             import lsp
             sys.exit(lsp.serve(origin=origin))

@@ -23,6 +23,11 @@ async function run() {
   const ext = vscode.extensions.getExtension('querygraph.vox')
   assert(ext && vscode.workspace.isTrusted)
   await ext.activate()
+  const setup = await execute('vox.checkSetup')
+  assert.equal(setup?.OxCaml.ok, true)
+  assert.equal(setup?.AnTT.ok, true)
+  assert.match(setup.AnTT.detail, /both kernels/)
+  console.log('Checked the native compiler and both kernels before opening a file')
   await execute('vox.openExample')
   const editor = vscode.window.activeTextEditor
   const doc = editor.document

@@ -7,6 +7,8 @@ the complete checker. A CLI user can download just
 `vox-antt-linux-amd64.tar.gz` and set `VOX_ANTT_IMAGE` to the absolute
 path to that compressed file. The CLI still needs its own Python.
 Use the distribution's `SHA256SUMS` before installing a download.
+**Vox: Check Setup** and `vox doctor --editor` both try a small native
+compile and an independent AnTT check without reading user programs.
 
 ## What runs
 
@@ -43,10 +45,10 @@ after checking each digest. It never executes downloaded extension code.
 
 ```sh
 export VOX_BUNDLE_DIR="$PWD/_build/portable"
-python3 tools/portable/recover.py "$HOME/Downloads/vox-0.1.2.vsix" \
+python3 tools/portable/recover.py "$HOME/Downloads/vox-0.1.3.vsix" \
   "$HOME/Downloads/vox-antt-debian-sources.tar" "$VOX_BUNDLE_DIR"
 make vox-vsix
-cmp "$HOME/Downloads/vox-0.1.2.vsix" _build/vscode/vox-0.1.2.vsix
+cmp "$HOME/Downloads/vox-0.1.3.vsix" _build/vscode/vox-0.1.3.vsix
 cmp "$HOME/Downloads/vox-antt-linux-amd64.tar.gz" \
   "$VOX_BUNDLE_DIR/vox-antt-linux-amd64.tar.gz"
 ```

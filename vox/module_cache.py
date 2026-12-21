@@ -39,13 +39,13 @@ def consistent(proof, key, path):
         raise ValueError("module proof and build inputs disagree")
 
 
-def publish(project, key, dest, jobs, shared):
+def publish(project, key, dest, jobs, shared, progress):
     """A competing successful build may win the rename. Audit its full result too."""
     with tempfile.TemporaryDirectory(dir=dest.parent, prefix=".vox-") as temp:
         stage = Path(temp) / "entry"
         proof = stage / "proof"
         author.prove(project.file, proof, jobs, budget=key["cases"],
-                     provider=project.provider, shared=shared, only=project.only)
+                     provider=project.provider, shared=shared, only=project.only, progress=progress)
         if inputs(project, key["cases"], jobs) != key:
             raise ValueError("build tools or inputs changed while proving")
         result = author.verify_module(project.file, proof, project.provider, only=project.only)
@@ -87,24 +87,30 @@ def audit(project, dest, key):
     return result
 
 
-def obtain(project, root, key, jobs, *, shared=None):
+def obtain(project, root, key, jobs, *, shared=None, progress=None):
     dest = root / capture.identity(key)
     fresh = False
     if not dest.exists() and not dest.is_symlink():
-        fresh = publish(project, key, dest, jobs, shared)
+        fresh = publish(project, key, dest, jobs, shared, progress)
+    if progress:
+        progress("audit")
     return audit(project, dest, key), fresh
 
 
-def checked(file, provider, root, budget, jobs, *, only=None, readers=None):
+def checked(file, provider, root, budget, jobs, *, only=None, readers=None, progress=None):
     if jobs < 1:
         raise ValueError("expected positive jobs")
     project = module_project.Project(file, provider, only=only)
+    if progress:
+        progress("inputs")
     key = inputs(project, budget, jobs)
     root.mkdir(parents=True, exist_ok=True)
     root = root.resolve()
     missing = not (root / capture.identity(key)).exists()
+    if missing and progress:
+        progress("compile")
     shared = readers.get(key, jobs) if readers is not None and missing else None
-    result, fresh = obtain(project, root, key, jobs, shared=shared)
+    result, fresh = obtain(project, root, key, jobs, shared=shared, progress=progress)
     return result, fresh, capture.identity(key)
 
 

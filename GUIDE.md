@@ -170,10 +170,14 @@ between those limits should come through unchanged.
 
 For this exercise you need the OxCaml switch, its native assembler,
 VS Code 1.93 or newer and a local Docker engine. Use **Extensions**,
-**Install from VSIX…** and select `vox-0.1.2.vsix` from the Vox 0.7.0
+**Install from VSIX…** and select `vox-0.1.3.vsix` from the Vox 0.7.0
 distribution. A source checkout also has [instructions for building
-the extension](editors/vscode/README.md). Open a trusted folder. In the
-Command Palette choose **Vox: Open Volume Example**. Or make a new file
+the extension](editors/vscode/README.md). Open a trusted folder.
+From the Command Palette run **Vox: Check Setup**. Vox compiles
+a tiny native object and sends a sample declaration to both
+AnTT kernels. If the check fails, choose **Show Details**.
+
+Now choose **Vox: Open Volume Example**. Or make a new file
 called `volume.ml` and enter this program.
 
 ```ocaml
@@ -223,7 +227,9 @@ Now edit just the last `then 100` to read `then 99`. Leave the file
 unsaved. Verify again. The old result disappears and the Problems panel
 points to a counterexample at 101. That one input is enough to disprove
 the claim. Restore 100 and verify. With the same inputs and tools,
-Vox can reuse the checked proof.
+Vox can reuse the checked proof. Watch the notification or open the
+Vox output channel. The fresh run includes compilation and AnTT.
+The repeat checks the source, tools and proof record.
 
 The extension runs a private driver on your machine. Its image contains
 `antt`, `antt-core` and the exact standard library they need. The same
@@ -400,9 +406,11 @@ set the path to the file. Keep the compressed file in place.
 
 ```sh
 export VOX_ANTT_IMAGE="$HOME/Downloads/vox-antt-linux-amd64.tar.gz"
+vox doctor --editor
 ```
 
-The first fresh proof loads the image automatically. You can go
+This runs the same setup check as the editor and loads the image
+automatically. Look for `ok` beside OxCaml and AnTT. You can go
 straight to [the first proof](GUIDE.md#ask-for-one-proof-and-get-two).
 The extension already includes its own copy. The CLI lets you select
 a different setup by running `unset VOX_ANTT_IMAGE`.

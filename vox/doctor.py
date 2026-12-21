@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import tempfile
 
 import policy
 import portable
@@ -74,6 +75,52 @@ def environment(*, compiler_only=False):
         paths.append(str(Path.home() / ".elan/bin"))
     os.environ["PATH"] = os.pathsep.join([*paths, os.environ.get("PATH", "")])
     align_switch(os.environ, shutil.which("ocamlopt.opt"))
+
+
+def compiler_probe(root):
+    """Compile one fixed input to bytecode and native code in a private directory."""
+    import compiler_build
+    import module_tools
+
+    _, paths, _ = module_tools.native()
+    (root / "setup.ml").write_text("let accepted = true\n")
+    for command in (["ocamlc.opt", "-I", "+compiler-libs", *compiler_build.LIBRARIES,
+                     "-o", "setup.bc", "setup.ml"],
+                    ["ocamlrun", "setup.bc"], ["ocamlopt.opt", "-c", "setup.ml"]):
+        subprocess.run(command, cwd=root, check=True, text=True, timeout=30,
+                       stdin=subprocess.DEVNULL, capture_output=True)
+    if not (root / "setup.o").is_file():
+        raise ValueError("OxCaml produced no native object")
+    return "5.4.0+ox · " + paths["ocamlopt.opt"]
+
+
+def proof_probe(root):
+    """Use the normal library, transport, controls and audit for one known judgement."""
+    import replay
+
+    source = b"data Bit : Type 0 where\n  on : Bit\nready : Bit\nready = on\n"
+    output, _ = replay.kernel_run(root, source, 2, ["ready"], {})
+    statements, _ = policy.checked_claims(output, ["ready"], {})
+    if statements != {"ready": '"vox.Bit"'}:
+        raise ValueError("unexpected statement in the setup proof")
+    return "antt and antt-core · both kernels accepted ready · no axioms"
+
+
+def editor():
+    import diagnostics
+
+    checks = {}
+    for name, test in (("OxCaml", compiler_probe), ("AnTT", proof_probe)):
+        with tempfile.TemporaryDirectory(prefix="vox-setup-") as temp:
+            try:
+                checks[name] = dict(ok=True, detail=test(Path(temp)))
+            except (OSError, RuntimeError, ValueError, KeyError, diagnostics.Issue,
+                    subprocess.SubprocessError) as exc:
+                message = getattr(exc, "stderr", None) or str(exc) or "setup check failed"
+                if isinstance(message, bytes):
+                    message = message.decode(errors="replace")
+                checks[name] = dict(ok=False, detail=message.strip())
+    return checks
 
 
 def tools(profile):

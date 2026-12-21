@@ -3,6 +3,13 @@
 const readline = require('node:readline')
 const runner = require('./runner')
 
+const steps = {
+  inputs: 'Checking source and tool identities',
+  compile: 'Compiling OxCaml and generating AnTT',
+  kernels: 'Running AnTT with both kernels',
+  audit: 'Checking the proof record against the source'
+}
+
 // One request at a time. A cancelled check retires its entire worker so
 // a late line can never be interpreted as the answer to the next request.
 class Proofs {
@@ -21,7 +28,7 @@ class Proofs {
   }
 
   start(tool, settings, key) {
-    const child = runner.launch(tool, settings, ['editor'])
+    const child = runner.launch(tool, settings, ['editor', '--progress'])
     const worker = {child, key, errors: ''}
     this.worker = worker
     const fail = error => {
@@ -45,13 +52,21 @@ class Proofs {
         return fail(Error('Invalid response from Vox.'))
       }
       const request = worker.pending
+      if (report && Object.hasOwn(report, 'phase')) {
+        const name = report.phase
+        if (typeof name !== 'string' || !Object.hasOwn(steps, name) || Object.keys(report).length !== 1) {
+          return fail(Error('Unexpected progress report from Vox.'))
+        }
+        try { request.progress?.(steps[name], name) } catch (error) { fail(error) }
+        return
+      }
       worker.pending = undefined
       request.finish(report?.proof === true ? undefined : runner.failure(report, worker.errors), report)
       worker.errors = ''
     })
   }
 
-  async check(tool, settings, args, name, signal) {
+  async check(tool, settings, args, name, signal, progress) {
     signal.throwIfAborted()
     if (settings.executable) {
       this.dispose()
@@ -73,7 +88,7 @@ class Proofs {
         if (error) reject(error)
         else resolve(result)
       }
-      worker.pending = {finish, signal}
+      worker.pending = {finish, signal, progress}
       signal.addEventListener('abort', stop, {once: true})
       worker.child.stdin.write(JSON.stringify(data) + '\n')
     })

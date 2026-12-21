@@ -63,6 +63,13 @@ async function exercise(cwd) {
   const service = new Proofs()
   const controller = new AbortController()
   const {signal} = controller
+  const setup = await measure('doctor', () => runner.checkSetup(tool, settings, signal))
+  assert.match(setup.OxCaml.detail, /5[.]4[.]0[+]ox/)
+  assert.match(setup.AnTT.detail, /both kernels/)
+  assert.equal(runner.destination(tool), 'bundled Docker')
+  const foreign = {...tool, env: {...tool.env, DOCKER_HOST: 'tcp://example.invalid'}}
+  delete foreign.env.DOCKER_CONTEXT
+  await assert.rejects(runner.checkSetup(foreign, settings, signal), /AnTT .*local Docker socket/)
   const file = 'volume.ml'
   const example = await fs.readFile(path.join(dir, 'example', file), 'utf8')
   const listing = await measure('parse', () =>
@@ -72,14 +79,16 @@ async function exercise(cwd) {
 
   async function prove(key, text, reuse) {
     const snapshot = {file, files: {[file]: Buffer.from(text)}}
+    const stages = []
     const result = await measure(key, async () => {
       const current = await runner.tools(settings)
       return snapshots.withSources(cwd, snapshot, args =>
-        service.check(current, settings, args, 'limit', signal))
+        service.check(current, settings, args, 'limit', signal, (_, stage) => stages.push(stage)))
     })
     const proof = protocol.verified(result, snapshot, 'limit')
     assert.deepEqual(proof.scope.included, ['nonnegative', 'correct', 'limit'])
     assert.equal(result.reused, reuse)
+    assert.deepEqual(stages, reuse ? ['inputs', 'audit'] : ['inputs', 'compile', 'kernels', 'audit'])
     assert.equal(proof.statement, 'Ensures correct')
     assert(proof.proof.claims.includes('Code.contract_limit'))
     assert.deepEqual(proof.proof.binaries.map(line => line.split('  ')[1]),

@@ -91,7 +91,8 @@ def assemble(root, data, is_recall):
     return source, claims, negatives, report, native
 
 
-def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None, shared=None, only=None):
+def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None,
+          shared=None, only=None, progress=None):
     if jobs < 1:
         raise ValueError("expected positive jobs")
     reviewed = policy.reviewed()
@@ -137,6 +138,8 @@ def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None,
         except subprocess.CalledProcessError as error:
             raise RuntimeError(error.stderr or str(error)) from error
     capture.publish(folder / "native.json", report)
+    if progress:
+        progress("kernels")
     try:
         output, library = replay.kernel_run(folder, source, jobs, claims, negatives,
                                              modules=package.files if package else None)

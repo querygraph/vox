@@ -7,6 +7,13 @@ A separate panel names the code outside the proof.
 
 ## First check
 
+Run **Vox: Check Setup** in a trusted folder. You can do this
+without opening a source file. Vox compiles a small native
+object and asks both AnTT kernels to check a sample declaration.
+If a tool fails, **Show Details** opens the Vox output channel.
+This check never reads a program from the folder or gives it
+a proof status.
+
 1. Open a trusted folder in VS Code. Run **Vox: Open Volume Example**
    from the Command Palette. You can edit this private copy of the
    [volume control](example/volume.ml) without changing the original.
@@ -21,6 +28,11 @@ A separate panel names the code outside the proof.
 4. In `limit`, change `then 100 else level` to `then 99 else level`.
    Verify again. The Problems panel should point to the failure at
    input 101. Restore the line and verify the repair.
+
+During verification the notification and Vox output channel show the
+current step. On a fresh check Vox compiles the source, generates AnTT
+and runs both kernels. Repeating an unchanged check can go straight
+from the source and tool fingerprints to the saved proof record.
 
 You can check edits before saving. A check runs on a snapshot
 of the editor buffer, adjacent `.mli` and `.antt` files, and the
@@ -40,7 +52,7 @@ check before shipping.
 
 Use VS Code 1.93 or later, an OxCaml 5.4.0+ox switch with the native
 assembler, and a running local Docker engine. In Extensions choose
-**Install from VSIX…**, then select `vox-0.1.2.vsix` from the Vox 0.7.0
+**Install from VSIX…**, then select `vox-0.1.3.vsix` from the Vox 0.7.0
 distribution. The development branch also has a smaller build for
 contributors who already have the tools.
 
@@ -112,7 +124,7 @@ and set `VOX_BUNDLE_DIR` first. With Node.js and npm on PATH, run
 
 ```sh
 python3 editors/vscode/build.py
-code --install-extension _build/vscode/vox-0.1.2.vsix
+code --install-extension _build/vscode/vox-0.1.3.vsix
 ```
 
 The build runs the JavaScript tests and uses the pinned VSCE

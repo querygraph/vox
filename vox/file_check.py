@@ -94,8 +94,9 @@ def entry(file, provider, evidence, fresh, key):
                 files=files(file, provider, evidence), evidence=evidence)
 
 
-def check(file, provider, root, cases, jobs, *, only=None, readers=None):
-    checked = module_cache.checked(file, provider, root, cases, jobs, only=only, readers=readers)
+def check(file, provider, root, cases, jobs, *, only=None, readers=None, progress=None):
+    checked = module_cache.checked(file, provider, root, cases, jobs,
+                                   only=only, readers=readers, progress=progress)
     return entry(file, provider, *checked)
 
 

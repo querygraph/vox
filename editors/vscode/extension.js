@@ -168,18 +168,22 @@ async function activate(context) {
       const settings = options()
       const tool = await runner.tools(settings)
       if (state !== attempt) return
-      const destination = tool.env.ANTT_SSH || tool.env.ANTT_CONTAINER ||
-        (tool.env.VOX_ANTT_IMAGE ? 'bundled Docker' : 'local')
+      const destination = runner.destination(tool)
       log.appendLine('Checking ' + snapshot.file + ' · ' + fn.name + ' · AnTT ' + destination)
       results.set([leaf('Checking ' + fn.name, 'loading~spin', destination)], true)
       const report = await window.withProgress({location: vscode.ProgressLocation.Notification,
-        title: 'Vox · Verifying ' + fn.name, cancellable: true}, async (_, token) => {
+        title: 'Vox · Verifying ' + fn.name, cancellable: true}, async (progress, token) => {
         const listener = token.onCancellationRequested(() => {
           if (state === attempt) reset('Verification cancelled')
         })
+        const step = message => {
+          if (state !== attempt || !current()) return
+          progress.report({message})
+          log.appendLine('  ' + message)
+        }
         try {
           return await snapshots.withSources(cwd, snapshot, args =>
-            proofs.check(tool, settings, args, fn.name, attempt.abort.signal))
+            proofs.check(tool, settings, args, fn.name, attempt.abort.signal, step))
         } finally { listener.dispose() }
       })
       if (state !== attempt || !current()) return
@@ -233,6 +237,31 @@ async function activate(context) {
     }), {dispose: () => { state?.watch?.dispose(); state?.abort.abort() }})
   register('vox.verifyFunction', (...args) => verify(false, ...args))
   register('vox.selectFunction', () => verify(true))
+  register('vox.checkSetup', () => window.withProgress({
+    location: vscode.ProgressLocation.Notification,
+    title: 'Vox · Testing OxCaml and both AnTT kernels', cancellable: true
+  }, async (_, token) => {
+    const abort = new AbortController()
+    const listener = token.onCancellationRequested(() => abort.abort())
+    try {
+      const settings = options()
+      const tool = await runner.tools(settings)
+      const route = runner.destination(tool)
+      log.appendLine('Testing OxCaml and AnTT · ' + route)
+      const checks = await runner.checkSetup(tool, settings, abort.signal)
+      if (token.isCancellationRequested) return
+      for (const [name, item] of Object.entries(checks)) log.appendLine(name + ' · ' + item.detail)
+      window.showInformationMessage('Vox is ready. OxCaml compiled a native object. Both AnTT kernels passed · ' + route)
+      return checks
+    } catch (error) {
+      if (token.isCancellationRequested) return
+      log.appendLine('Setup failed · ' + error.message)
+      window.showErrorMessage('Vox setup · ' + error.message.split('\n')[0].slice(0, 240), 'Show Details')
+        .then(choice => { if (choice) log.show(true) })
+    } finally {
+      listener.dispose()
+    }
+  }))
   register('vox.openExample', async () => {
     const folder = path.join(cwd, 'example')
     await fs.mkdir(folder, {recursive: true, mode: 0o700})

@@ -1,16 +1,17 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V52 · Disjoint writes
+## Resume · 2026-12-21 · VS Code · Setup and progress
 
-All 265 checks through V52 passed. Render the Guide from
-the pushed revision. Check V53 · Range arguments next.
-First test the editor setup command and live progress.
+Vox for VS Code 0.1.3 passed. Inputs b6925590 on
+Mac and standalone. Evidence 042dd460 (mainEditor13a),
+3fe9bc33 (saEditor13a), 999aa3c3 (linuxEditor13a).
+Rebuild the VSIX on Capitola and run the installed
+checker. Resume V53 at the tested CLI and driver.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
-Previews c75fd19f (smoke013a) and 0bc5581d
-(phases7aIntel, phases7aLinux, phases7aSilicon)
-passed before promotion. stageSetup7a.project has 0.1.3.
+Preview 0.1.3 b9dd3d3c is in _build/vscode with logs
+gui013b, vmcheck013b and smoke013b. See stageSetup7b.project.
 Archive of earlier Linux scratch output (22 through 42)
 in colima-labs-v22-to-v42, SHA-256 1b0db907. Original
 sources remain in the Vox guest.
@@ -233,6 +234,45 @@ including the omitted logger and link. guide-makers64a
 passed 2,196 links. Draft p65 holds an expectations
 reader. Next prioritize editor function selection.
 Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · Check the setup before the first proof
+
+Vox: Check Setup runs the same probes as vox doctor
+--editor. Compile a fixed source to an object and
+bytecode. Run a separate AnTT judgement through both
+kernels with the normal negative controls. Avoid
+touching the user's source or results.
+
+An editor can ask for progress messages. Show which
+tools are active and make the fast repeat visible.
+Keep a check pending through the audit. Never accept a
+message combining progress with a proof. Keep the
+original protocol for clients that request one reply.
+
+setup-driver7a ran with the image, rejected a nonlocal
+Docker socket and used a local container. setupguiIntel7a
+and setupgui7a exercised the command before opening a file.
+phase-build7a passed 18 Python and 13 extension tests.
+phases7aIntel, phases7aLinux and phases7aSilicon used the
+same 0bc5581d preview. Both Macs ran the actual editor in
+an isolated profile, including cancel and retry.
+The Mac host sometimes logged a utility process exit on
+shutdown after a successful extension host exit. All
+editor test assertions and the profile marker passed.
+smoke013a and b compared five checks from the 0.1.3 driver using
+the original protocol. The final b9dd3d3c also
+runs all five setup tests in the regular proof suite.
+ui-i65b reconciled these changes through V65 in isolation.
+
+The release-shaped pilot b9dd3d3c matched the separate
+preview build byte for byte. gui013b ran 18 tests and
+the full editor exercise. vmcheck013b tested the same
+VSIX with only the OxCaml switch and assembler on PATH
+alongside Node and the system tools.
+
+mainEditor13a and linuxEditor13a passed 163 application and three Lean
+scheduler claims, saEditor13a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input b6925590.
 
 ## Checkpoint · 2026-12-21 · V52 · Measure the cost of disjoint writes
 

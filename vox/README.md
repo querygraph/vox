@@ -105,6 +105,7 @@ The name and implementation of the new function belong to its author.
 
 | Command | Result |
 | --- | --- |
+| `vox doctor --editor` | Compile a native object and try both AnTT kernels with the file checker |
 | `vox doctor` | Check the tools and pinned revisions for this project |
 | `vox explain` | List public bindings and what they guarantee |
 | `vox explain count` | Show the histogram contract, allowed effects and proof names |

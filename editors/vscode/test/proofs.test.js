@@ -8,6 +8,10 @@ const {Proofs} = require('../proofs')
 const script = `
 require('node:readline').createInterface({input: process.stdin}).on('line', line => {
   const request = JSON.parse(line)
+  if (request.only === 'phase') console.log(JSON.stringify({phase:'compile'}))
+  if (request.only === 'mixed') return console.log(JSON.stringify({phase:'audit', proof:true}))
+  if (request.only === 'unknown') return console.log(JSON.stringify({phase:'unknown'}))
+  if (request.only === 'waiting') return console.log(JSON.stringify({phase:'kernels'}))
   if (request.only === 'hang') return
   if (request.only === 'invalid') return console.log('invalid JSON')
   if (request.only === 'exit') return process.exit(1)
@@ -48,4 +52,25 @@ test('a cancelled request cannot answer a subsequent request', async t => {
   assert.notEqual(first.pid, second.pid)
   assert.equal(second.request.only, 'second')
   assert.equal(second.request.provider, null)
+})
+
+test('progress never completes a check or rescues a cancelled one', async t => {
+  const service = new Proofs()
+  t.after(() => service.dispose())
+  const tool = {command: process.execPath, args: ['-e', script, '--'], env: process.env}
+  const stages = []
+  const check = (name, abort = new AbortController()) => service.check(tool,
+    {cwd: os.tmpdir(), jobs: 1}, ['volume.ml'], name, abort.signal,
+    (message, stage) => {
+      stages.push([message, stage])
+      if (name === 'waiting') abort.abort()
+    })
+  const first = await check('phase')
+  assert.equal(first.request.only, 'phase')
+  assert.deepEqual(stages, [['Compiling OxCaml and generating AnTT', 'compile']])
+  await assert.rejects(check('waiting'), {name: 'AbortError'})
+  assert.notEqual((await check('limit')).pid, first.pid)
+  await assert.rejects(check('mixed'), /Unexpected progress/)
+  await assert.rejects(check('unknown'), /Unexpected progress/)
+  assert.equal((await check('limit')).request.only, 'limit')
 })

@@ -62,6 +62,7 @@ def check(out, jobs, timeout=None, profile="vox"):
         ("Portable image checks", "vox/test_portable.py", "-v"),
         ("Compiler-only reader", "vox/test_compiler_build.py", "-v"),
         ("Editor diagnostics", "vox/test_editor.py", "-v"),
+        ("Editor setup and progress", "vox/test_editor_setup.py", "-v"),
         ("Authored modules", "vox/test_programs.py", "-v"),
         ("Claims by function", "vox/test_file_check.py", "-v"),
         ("Editor functions", "vox/test_outline.py", "-v"),

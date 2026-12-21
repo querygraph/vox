@@ -73,6 +73,10 @@ function launch(tool, options, args) {
 }
 
 function failure(data, errors) {
+  if (data?.OxCaml && data.AnTT) {
+    const issues = Object.entries(data).filter(([, check]) => !check.ok)
+    if (issues.length) return Error(issues.map(([name, check]) => name + ' · ' + check.detail).join('\n'))
+  }
   if (data?.proof === false && data.diagnostics?.length) {
     return Object.assign(Error(data.diagnostics[0].message), {diagnostics: data.diagnostics})
   }
@@ -109,4 +113,19 @@ async function run(tool, options, args, input, signal) {
   })
 }
 
-module.exports = {tools, run, launch, cancel, failure}
+function destination(tool) {
+  return tool.env.ANTT_SSH || tool.env.ANTT_CONTAINER ||
+    (tool.env.VOX_ANTT_IMAGE ? 'bundled Docker' : 'local')
+}
+
+async function checkSetup(tool, options, signal) {
+  const data = await run(tool, options, ['doctor', '--editor'], undefined, signal)
+  for (const name of ['OxCaml', 'AnTT']) {
+    if (data?.[name]?.ok !== true || typeof data[name].detail !== 'string') {
+      throw Error('Missing ' + name + ' setup result. Check the Vox version.')
+    }
+  }
+  return data
+}
+
+module.exports = {tools, run, launch, cancel, failure, destination, checkSetup}
