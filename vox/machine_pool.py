@@ -44,48 +44,63 @@ def handle(file, d):
     return clean
 
 
+SCHEDULE = ("jobs", "grain")
+
+
+def parameters(call):
+    """Labels that the caller supplies, in the source function's argument order."""
+    return tuple(k for k in SCHEDULE if isinstance(call.get(k), dict))
+
+
 def configured(call):
-    return isinstance(call.get("jobs"), dict) and "parameter" in call["jobs"]
+    return bool(parameters(call))
 
 
 def prepare(file, declaration):
-    """Scheduling arguments have names, positions and lifetimes, but no worker use."""
+    """Erase only settings passed directly to the scheduler. Keep their binding sites."""
     d = handle(file, declaration)
     e = d.get("body", {})
     labels = d.get("scheduleLabels")
-    if not labels and (e.get("op") != "init" or
-                       all(type(e[k]) is int for k in ("jobs", "grain"))):
+    keys = parameters(e)
+    if not labels and not keys:
         return d
 
     def fail(node):
         raise Issue(file, node["span"], "V201", "unsupported",
-                    "pass ~jobs and ~grain directly from the first two labelled parameters "
-                    "after any pool, without capturing them")
+                    "pass each labelled ~jobs or ~grain parameter directly to its own setting "
+                    "after any pool and before the data, without capturing it")
 
     start = int("pool" in e)
+    count = len(keys)
     expected = [None] * len(declaration["inputs"])
-    expected[start:start + 2] = ["jobs", "grain"]
-    if (e.get("op") != "init" or d["recursive"] or labels != expected
-            or len(d["params"]) < 3 or d["inputs"][:2] != [INT, INT]):
+    expected[start:start + count] = keys
+    if ((e.get("op") != "init" and "ranges" not in e) or d["recursive"] or labels != expected
+            or not count or len(d["params"]) <= count or d["inputs"][:count] != [INT] * count):
         fail(d)
     sites, slots = {}, set()
-    for n, key in enumerate(("jobs", "grain")):
-        arg, param = e[key], d["params"][n]
-        if (not isinstance(arg, dict) or arg["op"] != "var" or arg["type"] != INT
+    for i, key in enumerate(keys):
+        arg, param = e[key], d["params"][i]
+        if (arg.get("op") != "var" or arg["type"] != INT
                 or param["op"] != "bind" or param["type"] != INT
                 or param["slot"] != arg["slot"] or param["slot"] in slots):
-            fail(arg if isinstance(arg, dict) else e)
+            fail(arg)
         slots.add(param["slot"])
-        sites[key] = dict(parameter=start + n, name=param["name"], slot=param["slot"], span=arg["span"])
-    for item in terms([e["length"], e["body"]]):
+        sites[key] = dict(parameter=start + i, name=param["name"], slot=param["slot"], span=arg["span"])
+    for item in terms([e["length"], e["body"], e.get("initial")]):
         if item["op"] == "var" and item["slot"] in slots:
             fail(item)
-    return dict(d, params=d["params"][2:], inputs=d["inputs"][2:], body=dict(e, **sites))
+    return dict(d, params=d["params"][count:], inputs=d["inputs"][count:], body=dict(e, **sites))
+
+
+def example(call):
+    """Choose small valid settings for a counterexample. Never override a literal."""
+    trials = dict(jobs=2, grain=1)
+    return {k: trials[k] for k in parameters(call)}
 
 
 def public(task):
     """Expose the original argument numbers, including scheduling parameters."""
-    offset = int("pool" in task) + 2 * int(configured(task))
+    offset = int("pool" in task) + len(parameters(task))
     if not offset:
         return task
     captured = [dict(c, parameter=c["parameter"] + offset) for c in task["captures"]]

@@ -131,7 +131,7 @@ def probe(unit, function, details, outcome, predicate=None):
     # positional names aligned with the buffers in the predicate.
     options = []
     if settings := details.get("settings"):
-        options = ["~jobs:" + str(settings["jobs"]), "~grain:" + str(settings["grain"])]
+        options = [f"~{key}:{settings[key]}" for key in ("jobs", "grain") if key in settings]
     passed = " ".join([*options, *args])
     if "pool" in function.get("task", {}):
         call = f"Aurox.Parallel.with_pool (fun pool -> {fn} pool {passed})"
@@ -235,7 +235,7 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
         # A private fill allocates a mutable array and a full copy.
         size += length * (2 if "storage" in fn["task"] else 1)
         if "ranges" in fn["task"]:
-            grain = fn["task"]["grain"]
+            grain = details.get("settings", {}).get("grain", fn["task"]["grain"])
             size += (length + grain - 1) // grain
         if details["fault"]["kind"] == "difference":
             reference, _ = program.functions[details["fault"]["reference"]]

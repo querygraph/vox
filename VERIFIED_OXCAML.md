@@ -3322,19 +3322,19 @@ parallel fill. Match the behavior of `Scheduler.map`
 when a caller supplies a bad setting. Keep the working
 code identical for callers that have proved their inputs.
 
-- [ ] **Check both bindings.** A schedule may use positive
+- [x] **Check both bindings.** A schedule may use positive
   literals, labelled parameters or a mixture. Resolve each
   argument against its actual call site and signature. Do
   this with and without a pool.
-- [ ] **Preserve the order of checks.** Show what happens
+- [x] **Preserve the order of checks.** Show what happens
   when both arguments are invalid. Identify the first
   failing call, including at length zero. Compare the
   answers with the native implementation.
-- [ ] **Check every admitted schedule.** Require positive
+- [x] **Check every admitted schedule.** Require positive
   settings before calculating ranges. Prove the result at
   every index for all settings permitted by the caller's
   precondition. Keep template proofs usable.
-- [ ] **Exercise the boundary.** Run through a checked
+- [x] **Exercise the boundary.** Run through a checked
   interface and an installed package. Compare empty,
   short and uneven batches. Include the largest legal
   grain, bogus arguments and a changed destination.

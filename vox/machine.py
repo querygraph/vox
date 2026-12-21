@@ -367,15 +367,10 @@ class Module:
                 user_program.exact(name, function, statements[name], namespace)
             elif "task" in self.functions[function][0]:
                 task = self.functions[function][0]["task"]
-                dynamic = machine_pool.configured(task)
-                inline = self.functions[function][0]["body"]["op"] == "tabulate"
-                fill = "storage" in task
-                slices = "ranges" in task
-                if not parallel.law(end, function, dynamic=dynamic, direct=inline, fill=fill, slices=slices):
-                    expected = "AllSettings" if dynamic else "Verified"
-                    scope = parallel.law_scope(inline, fill)
-                    if slices:
-                        scope, expected = "Parallel", "Slices"
-                    raise ValueError(f"{name} must conclude {scope}.{expected} on the compiled {function}")
+                shape = dict(dynamic=machine_pool.configured(task), direct="jobs" not in task,
+                             fill="storage" in task, slices="ranges" in task)
+                if not parallel.law(end, function, **shape):
+                    expected = parallel.law_name(**shape)
+                    raise ValueError(f"{name} must conclude {expected} on the compiled {function}")
             elif not end.startswith(f'"vox.{namespace}.{function}" '):
                 raise ValueError(f"{name} must conclude a postcondition on the compiled {function}")

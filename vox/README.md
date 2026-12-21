@@ -433,15 +433,18 @@ just the limit facts it needs.
 
 To [share the writes](../examples/words/), allocate a private
 array, bind the result of `Aurox.Scheduler.map` to `_` and
-copy the completed array with `Iarray.of_array`. Use positive
-literal jobs and grain. A worker takes two parameters and
+copy the completed array with `Iarray.of_array`. Supply a
+positive literal or a labelled argument for each setting.
+[The range call](../examples/heat/) checks grain before jobs.
+A worker takes two parameters and
 loops over `lo` through `hi - 1`. Each path writes once at
 the loop index. The output can never be a source of reads.
 The generated link order also includes `aurox__Scheduler.cmx`.
 
 For [parallel workers](../examples/parallel/), the same file
 can return an `Aurox.Parallel.init` over an input array's length.
-Use positive literals or the two labelled inputs above.
+The initializer checks jobs before grain. Each setting can
+be a positive literal or its corresponding labelled input.
 Mark a Boolean result array
 with `[@@vox.check]` to require a true answer at each position and
 exclude errors. The generated hand-proof template asks for just

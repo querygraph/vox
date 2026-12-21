@@ -99,6 +99,7 @@ def main():
     parser.add_argument("--meter", type=int, help="check guarded option workers")
     parser.add_argument("--window", type=int, help="check direct and parallel array results")
     parser.add_argument("--words", type=int, help="write disjoint ranges of one array")
+    parser.add_argument("--heat", type=int, help="give a parallel fill its schedule at run time")
     parser.add_argument("--negative", type=int, help="compare three implementations of an image negative")
     parser.add_argument("--probes", type=int, help="check a shared polymorphic predicate")
     parser.add_argument("--exposure", type=int, help="check a private output array")
@@ -145,7 +146,8 @@ def main():
                  "panel": args.panel, "rows": args.rows, "levels": args.levels, "signal": args.signal,
                  "defaults": args.defaults, "window": args.window, "limiter": args.limiter,
                  "ledger": args.ledger, "turnstile": args.turnstile, "exposure": args.exposure,
-                 "probes": args.probes, "negative": args.negative, "words": args.words}
+                 "probes": args.probes, "negative": args.negative, "words": args.words,
+                 "heat": args.heat}
         if any(jobs is not None for jobs in demos.values()):
             for example, jobs in demos.items():
                 if jobs is not None:

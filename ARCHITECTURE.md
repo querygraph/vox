@@ -991,29 +991,39 @@ choose sample magnitudes.
 ### Settings supplied at the call
 
 [Read the labels](vox/parallel_call.ml) on the signature,
-implementation and application. [Follow the two slots](vox/machine_pool.py)
-in order after any pool. Accept the variables only as
-scheduler inputs. This makes the worker independent of
-the choices, including arithmetic inside the worker.
-The checked request retains the length and worker.
-The caller-facing metadata records the original argument
-numbers and source locations.
+implementation and application. [Follow the variables](vox/machine_pool.py)
+in order after any pool. Each label accepts a positive
+constant or its own parameter. Only actual parameters
+contribute to the position of the first data argument.
+The worker cannot read these settings, even through the
+initial value of its private array. A checked request
+retains the length and the worker. The receipt records
+the literal values, binding positions and argument sites.
 
-[The typed dispatcher](vox/worker.ml) checks the requested
-parallelism before invoking `chunks`. [Check the grain guard](vox/parallel_runtime.py)
-in its typed definition. The length of a typed input already
-meets the two array bounds. [The setting proof](vox/settings.in)
-covers signed inputs, including two simultaneous failures.
-For every pair of successors, the result is the established
-schedule theorem at those exact sizes. This does not require
-spawning the requested number of domains. Capacity and the
-number of chunks still bound participation.
+[The initializer](vox/worker.ml) checks jobs before
+invoking `chunks`. [Check the grain guard](vox/parallel_runtime.py)
+in its typed definition. The length of the input already
+meets the array bounds. [AllSettings](vox/settings.in)
+covers signed inputs including simultaneous failures.
+For each pair of positive values the result includes the
+schedule theorem at those settings. Capacity and the number
+of chunks still bound participation.
 
-The [decoder](examples/settings/) exercises both fresh and
-pooled calls. A failing worker can be replayed with any
-admissible settings since it never uses either integer. The
-[diagnostic](vox/machine_example.py) records the concrete pair
-chosen for replay.
+[The range call](aurox/scheduler.ml) first counts ranges
+with the given grain. Only then does it call the initializer
+with the requested job count and a scheduling grain of one.
+[AllSlices](vox/slice_settings.in) checks that a bad grain
+is detected first. For every admitted pair it supplies the
+disjoint write theorem. Empty arrays follow the same order.
+The assumptions include successful allocation of the
+output array, which the caller creates before the call.
+
+[The decoder](examples/settings/) and [temperature mask](examples/heat/)
+exercise both paths. A worker can be replayed at small
+positive settings because it cannot observe the labels.
+[Replay](vox/machine_example.py) supplies only actual
+parameters and preserves literal settings, including the
+grain used to find the owning range and its reply budget.
 
 ### A parallel client of a data library
 

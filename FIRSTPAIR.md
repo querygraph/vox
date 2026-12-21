@@ -27,7 +27,7 @@ Run from the Vox root with the [normal compiler setup](GUIDE.md).
 
 ```sh
 make vox-guide
-make vox-first vox-programs vox-circuit vox-bounds vox-parallel vox-arithmetic vox-station vox-data vox-optional vox-contracts vox-dispatch vox-records vox-album vox-pipeline vox-columns vox-inbox vox-timers vox-pools vox-duals vox-teams vox-settings vox-sensors vox-bands vox-quotas vox-inventory vox-pixels vox-workbook vox-parcel vox-shift vox-meter vox-panel vox-rows vox-levels vox-signal vox-defaults vox-window vox-limiter vox-ledger vox-turnstile vox-exposure vox-probes vox-negative vox-words
+make vox-first vox-programs vox-circuit vox-bounds vox-parallel vox-arithmetic vox-station vox-data vox-optional vox-contracts vox-dispatch vox-records vox-album vox-pipeline vox-columns vox-inbox vox-timers vox-pools vox-duals vox-teams vox-settings vox-sensors vox-bands vox-quotas vox-inventory vox-pixels vox-workbook vox-parcel vox-shift vox-meter vox-panel vox-rows vox-levels vox-signal vox-defaults vox-window vox-limiter vox-ledger vox-turnstile vox-exposure vox-probes vox-negative vox-words vox-heat
 make vox-typesec TYPESEC=../typesec
 for f in vox-cover.png vox-cover-smooth.png vox-headboard.png; do
   cmp "cover/$f" "$HOME/icloud/art/$f" || exit 1

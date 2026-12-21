@@ -1,0 +1,23 @@
+-- Scheduler.map first forms the ranges with Parallel.chunks. Only
+-- then does it call Parallel.init with the requested number of jobs.
+-- This check still happens for an empty input and a one-domain run.
+abbrev pub decideRanges : ℤ → ℤ → Decision
+decideRanges j (negsuc _) = badGrain
+decideRanges j (pos₀ zero) = badGrain
+decideRanges j (pos₀ (suc g)) = decide j (pos₀ (suc g))
+
+mod _ {A : Type 0} (plan : Direct.Plan A) (low high : ℤ) (P : ℤ → A → Type 0) where
+  abbrev pub AllSlices : Type 0
+  AllSlices =
+    ((j : ℤ) (n : ℕ) → decideRanges j (negsuc n) ≡ badGrain) ×
+    ((j : ℤ) → decideRanges j (pos₀ zero) ≡ badGrain) ×
+    ((n g : ℕ) → decideRanges (negsuc n) (pos₀ (suc g)) ≡ badJobs) ×
+    ((g : ℕ) → decideRanges (pos₀ zero) (pos₀ (suc g)) ≡ badJobs) ×
+    ((j g : ℕ) → decideRanges (pos₀ (suc j)) (pos₀ (suc g)) ≡ launch (suc j) (suc g)) ×
+    Slices plan low high P
+
+  pub allSlices : Machine.Le low (pred_ℤ (pos₀ zero)) →
+    Machine.Le (pos₀ zero) plan.0 → Machine.Le plan.0 high → Direct.Safe plan P → AllSlices
+  allSlices floor len ceiling safe =
+    ((λ j n. refl), (λ j. refl), (λ n g. refl), (λ g. refl), (λ j g. refl),
+     slices plan low high P floor len ceiling safe)

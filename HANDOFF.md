@@ -1,27 +1,27 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · VS Code · Setup and progress
+## Resume · 2026-12-21 · V53 · Range arguments
 
-Vox for VS Code 0.1.3 passed. Inputs b6925590 on
-Mac and standalone. Evidence 042dd460 (mainEditor13a),
-3fe9bc33 (saEditor13a), 999aa3c3 (linuxEditor13a).
-Rebuild the VSIX on Capitola and run the installed
-checker. Resume V53 at the tested CLI and driver.
+The first four V53 checks passed. Inputs 4f0fdb23 on
+Mac and standalone. Evidence 92fc94ef (main53a),
+616039dd (sa53a), f9325d70 (linux53a). Next check the
+installed examples and measure the temperature mask with caller settings.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
-Preview 0.1.3 b9dd3d3c is in _build/vscode with logs
-gui013b, vmcheck013b and smoke013b. See stageSetup7b.project.
+Capitola at 23b7cfb8 built and installed VSIX 0.1.3,
+b9dd3d3c. candidate013 and install013b passed for the
+existing local container and bundled Docker checker.
+Both validated setup, live progress, fresh and reused
+evidence. All 17 installed files match. Config unchanged.
+GUI profile, Linux and standalone package checks on
+Morrobay in gui013b, vmcheck013b and smoke013b.
+Portable payloads in portable-vox/bundle. See stageSetup7b.
+No public 0.7.0 release until approved.
+
 Archive of earlier Linux scratch output (22 through 42)
 in colima-labs-v22-to-v42, SHA-256 1b0db907. Original
 sources remain in the Vox guest.
-
-Portable VSIX inputs in portable-vox/bundle. 350a448
-passed mainBare1, saBare1, linuxBare1 and GUI checks.
-Capitola rebuilt, matched and installed VSIX 0.1.2
-e7cf292c. installedBoth passed with its existing local
-container and with the included Docker image. Keep
-its config. No 0.7.0 publication until approved.
 
 Vox 0.6.0 at 045e9bfb and First Pair 9988d2f are public.
 All four downloads and all 108 Guide responses matched.
@@ -42,7 +42,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p53 on the current tree. p45 checks standard array traversals.
+Check p54 on the current tree. p45 checks standard array traversals.
 See reader-trial45a for the split lesson. p46 proves
 agreement with a direct traversal. reader-trial46a passed
 the chapter including a short handwritten proof. See
@@ -234,6 +234,45 @@ including the omitted logger and link. guide-makers64a
 passed 2,196 links. Draft p65 holds an expectations
 reader. Next prioritize editor function selection.
 Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · V53 · Follow the scheduler arguments
+
+Each setting can come from a positive literal or the
+corresponding labelled parameter. Erase just the labels
+supplied and preserve all other argument numbers. Check
+the order of failure, including empty arrays. Keep the
+argument names in native replays. The initializer checks
+jobs first and the range scheduler checks grain first.
+
+unit-config53a passed 128 tests. unit-config53b passed
+the extended slice group. configured53a checked a mixed
+module. heat53a found the outer checkout. heat53b exposed
+a polymorphic comparison. c checked an explicitly typed
+limit and 36 claims. heat-native53a ran 896 schedules at
+four capacities. objects53a matched the two measurements.
+reader-trial53a reproduced all Guide steps without Lean.
+heat-pack53a compared an authored proof against an
+unfolded statement. Check Code.Goal_all and its exact
+stored definition instead. heat-pack53b passed all
+checks and guide-makers53a checked 1,957 internal links.
+
+23b7cfb8 produced the same 0.1.3 VSIX b9dd3d3c on both
+Macs. candidate013 used the isolated editor and the full
+portable suite. install013b matched all 17 files. It
+verified a fresh proof of limit and checked the saved
+evidence using automatic and bundled checker settings.
+Both sets of statements agree. No settings changed.
+ui-i65c, guide-preview65c and prebook7b reconciled
+the later work and previewed the release instructions.
+These runs did not create a public tag or book edition.
+cross7b independently packaged the rehearsal on Intel
+and Linux. Both 0.7.0 archives have SHA256 prefix
+691000252520d841. bundle7bIntel, bundle7bSilicon and
+bundle7bLinux passed the complete portable suite.
+
+main53a and linux53a passed 163 application and three Lean
+scheduler claims, sa53a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 4f0fdb23.
 
 ## Checkpoint · 2026-12-21 · Check the setup before the first proof
 

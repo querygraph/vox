@@ -15,6 +15,7 @@ import doctor
 import diagnostics
 import examples
 import evidence
+import machine_pool
 import policy
 
 def package_version():
@@ -120,9 +121,10 @@ def data_requirements(result, prefix="", *, stream=None):
     import module_api
     module_api.show_selections(result, prefix, stream)
     for fn, site in result.get("parallel", {}).get("calls", {}).items():
-        if isinstance(site["jobs"], dict):
-            print(f"{prefix}{fn} checks all ~jobs and ~grain settings, including "
-                  "rejection of nonpositive values in that order.", file=stream)
+        if keys := machine_pool.parameters(site):
+            order = reversed(keys) if "ranges" in site else keys
+            labels = " then ".join("~" + k for k in order)
+            print(f"{prefix}{fn} checks {labels} and rejects nonpositive values.", file=stream)
         if pool := site.get("pool"):
             print(f"{prefix}{fn} requires {pool['name']} on its owning coordinator "
                   "inside with_pool with no other active batch.", file=stream)
@@ -177,8 +179,13 @@ def array_claims(result, *, detail):
                              "values or least-index failure" if call["failures"] else "ordered values")
                 settings = ""
                 if "jobs" in call:
-                    settings = (" with caller-supplied ~jobs and ~grain" if isinstance(call["jobs"], dict)
-                                else f" with {call['jobs']} requested domains, grain {call['grain']}")
+                    dynamic = machine_pool.parameters(call)
+                    if dynamic:
+                        settings = " with " + ", ".join(
+                            f"~{k} from the caller" if k in dynamic else f"~{k}:{call[k]}"
+                            for k in machine_pool.SCHEDULE)
+                    else:
+                        settings = f" with {call['jobs']} requested domains, grain {call['grain']}"
                 if "ranges" in call:
                     print(f"{fn} uses {call['operation']}{settings}. Proved one writer per slot "
                           f"and {guarantee} after all workers finish.")

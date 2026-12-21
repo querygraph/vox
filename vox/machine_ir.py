@@ -120,9 +120,12 @@ class Reader:
         size = self.read(e["length"], scope)
         if size.op != "size" or size.args[0].op != "var":
             self.error(e["length"], "expected the length of an immutable array parameter")
-        if "ranges" in e or e["op"] == "init" and not machine_pool.configured(e):
-            for name in ("jobs", "grain"):
-                if type(e[name]) is not int or e[name] <= 0:
+        if "ranges" in e or e["op"] == "init":
+            for name in machine_pool.SCHEDULE:
+                arg = e[name]
+                if isinstance(arg, dict) and "parameter" in arg:
+                    continue
+                if type(arg) is not int or arg <= 0:
                     self.error(e, f"expected a positive constant for ~{name}")
         inner = scope.copy()
         self.bind(e["index"], inner)

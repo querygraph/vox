@@ -157,21 +157,17 @@ class Goal:
                 exact = f'("vox.Code.Parallel.result" {ty} {actual} {error_type})'
             self.plan = f"({call}) {predicate}"
             self.dynamic = machine_pool.configured(d["task"])
-            theorem = "AllSettings" if self.dynamic else "Verified"
-            scope = "Direct" if self.direct else "Parallel"
-            if self.fill:
-                self.store = f"({call}) {LO} {HI} {predicate}"
-                statement = "Parallel.Slices" if self.slices else "Fill.Verified"
-                self.result = f"{statement} " + self.store
-                self.expected = f'"vox.Code.{statement}" {ty} ({compiled}) {LO} {HI} {exact}'
-            elif "same_as" in d:
-                if self.direct:
-                    theorem = "Equivalent"
+            if "same_as" in d:
+                theorem = "Equivalent" if self.direct else "AllSettings" if self.dynamic else "Verified"
                 self.result = f"Reference.{theorem} {self.reference}"
                 self.expected = f'"vox.Code.Reference.{theorem}" {ty} ({compiled}) {ref_type} {actual}'
             else:
-                self.result = f"{scope}.{theorem} " + self.plan
-                self.expected = f'"vox.Code.{scope}.{theorem}" {ty} ({compiled}) {exact}'
+                name = machine_parallel.law_name(dynamic=self.dynamic, direct=self.direct,
+                                                 fill=self.fill, slices=self.slices)
+                bounds = f" {LO} {HI}" if self.fill else ""
+                self.store = f"({call}){bounds} {predicate}"
+                self.result = f"{name} {self.store}"
+                self.expected = f'"vox.Code.{name}" {ty} ({compiled}){bounds} {exact}'
         else:
             self.result = f"{call} {post}"
             self.expected = f"{compiled} {actual}"
@@ -307,7 +303,9 @@ class Goal:
             if not low or not upper:
                 raise ValueError("missing loop bound")
             if self.fill:
-                check = "Parallel.slices" if self.slices else "Fill.verify"
+                check = "Fill.verify"
+                if self.slices:
+                    check = "Parallel.allSlices" if self.dynamic else "Parallel.slices"
                 return f"{check} {self.store} {low} {count} {upper}"
             method = "check" if self.steps else "verify"
             return f"Iteration.{method} {self.plan} {low} {count} {upper}"

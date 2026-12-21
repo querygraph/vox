@@ -76,6 +76,7 @@ builds its own small project.
 | Can I reuse this predicate? | [Different array types](GUIDE.md#can-i-write-one-guard-for-different-arrays) |
 | Can I remove a copy? | [A photo negative](GUIDE.md#can-i-replace-a-loop-without-changing-a-single-pixel) |
 | Can two workers write the same array? | [Mark the words](GUIDE.md#can-two-workers-fill-the-same-array) |
+| Which error comes first? | [Check the settings](GUIDE.md#what-if-both-settings-are-wrong) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -6086,9 +6087,9 @@ ordinary scheduler. The proof adds no check to the binary.
 
 Try replacing the first call's labels with
 `~jobs:grain ~grain:jobs`. OxCaml accepts two integers.
-Vox rejects the changed connection. It currently accepts
-a pair of positive constants or both labelled inputs
-passed straight through. Restore the original call.
+Vox rejects the changed connection. For each setting,
+you may pass a positive constant or the corresponding
+labelled parameter directly. Restore the original call.
 
 ```sh
 cd -
@@ -10258,6 +10259,198 @@ Keep the direct map for this input. If the rule grows
 more expensive, use the same predicate to check another
 implementation. Time the whole batch, including the
 copy that makes the answer immutable.
+
+## What if both settings are wrong?
+
+A monitoring program receives a batch of temperatures and
+a limit. Mark each reading above the limit. The operator
+can choose how many domains to use and how many readings
+to put in each range. Should changing the grain change
+which readings trigger the alarm?
+
+For a positive grain and a positive job count, each
+reading has just one answer. For invalid settings, even an
+empty batch can raise an exception. The first check that
+fails depends on which function you call.
+
+| Requested jobs | Grain | `Scheduler.map` checks | `Parallel.init` checks |
+| --- | --- | --- | --- |
+| 4 | 2 | Both pass | Both pass |
+| 0 | 2 | Jobs fail | Jobs fail |
+| 4 | 0 | Grain fails | Grain fails |
+| 0 | 0 | Grain fails first | Jobs fail first |
+
+The range scheduler counts the ranges using the grain.
+Then it asks the initializer for that many unit results,
+one per range. A direct call to the initializer checks
+the number of jobs before it counts the chunks.
+
+### Give the caller a choice
+
+In a new directory, save `heat.ml`. Use `(limit : int)`
+so that `>` compares integers. Otherwise OCaml can infer
+a polymorphic comparison, which this proof rule cannot use.
+
+```ocaml
+let marked (limit : int) values i hot =
+  0 <= i && i < Iarray.length values &&
+  hot = (Iarray.get values i > limit)
+
+let scan pool ~jobs ~grain (limit : int) values =
+  let mask = Array.make (Iarray.length values) false in
+  let _ =
+    Aurox.Scheduler.map ~pool ~jobs ~grain (Iarray.length values)
+      (fun lo hi ->
+        for i = lo to hi - 1 do
+          mask.(i) <- Iarray.get values i > limit
+        done)
+  in
+  Iarray.of_array mask
+[@@vox.ensures_each marked]
+
+let fixed pool (limit : int) values =
+  let mask = Array.make (Iarray.length values) false in
+  let _ =
+    Aurox.Scheduler.map ~pool ~jobs:8 ~grain:256 (Iarray.length values)
+      (fun lo hi ->
+        for i = lo to hi - 1 do
+          mask.(i) <- Iarray.get values i > limit
+        done)
+  in
+  Iarray.of_array mask
+[@@vox.ensures_each marked]
+
+let tiles ~grain (limit : int) values =
+  let mask = Array.make (Iarray.length values) false in
+  let _ =
+    Aurox.Scheduler.map ~jobs:4 ~grain (Iarray.length values)
+      (fun lo hi ->
+        for i = lo to hi - 1 do
+          mask.(i) <- Iarray.get values i > limit
+        done)
+  in
+  Iarray.of_array mask
+[@@vox.ensures_each marked]
+
+let items ~jobs ~grain (limit : int) values =
+  Aurox.Parallel.init ~jobs ~grain (Iarray.length values)
+    (fun i -> Iarray.get values i > limit)
+[@@vox.ensures_each marked]
+
+let direct (limit : int) values =
+  Iarray.map (fun x -> x > limit) values
+[@@vox.ensures_each marked]
+```
+
+The rule `marked` talks about readings. It never sees a
+worker count. Start with `scan`. A reading exactly at the
+limit should get `false`. Each iteration stores a Boolean
+at its own index. The remaining functions give you four
+ways to compare the result.
+
+| Function | Who chooses the schedule? | What returns the array? |
+| --- | --- | --- |
+| `scan` | The caller supplies both settings | A copy after the pool finishes |
+| `fixed` | The function requests eight domains and a grain of 256 | A copy after the pool finishes |
+| `tiles` | The caller supplies the grain | A copy after the ranges finish |
+| `items` | The caller supplies both settings | The parallel initializer |
+| `direct` | There is no scheduler | An immutable map |
+
+```sh
+vox check heat.ml
+vox model heat.ml --goal scan
+```
+
+Look for `Parallel.AllSlices`. Vox writes the goal in
+AnTT and proves it automatically. It covers the two ways
+to reject a setting and the writes for every positive pair.
+The proof uses the same array predicate when both settings
+are fixed. As with the word markers, the argument assumes
+successful allocation. The private array is created before
+the call to the scheduler.
+
+A labelled input belongs to its own setting. Change only
+the call in `scan` to pass `~jobs:grain ~grain:jobs`.
+Both arguments are still integers. Vox reports `V201`
+because the caller's choice no longer reaches the right
+label. Restore the original call. Try changing the store
+in `tiles` to read `Iarray.get values (i + 1)`.
+
+```sh
+vox diagnose --module heat.ml --run
+```
+
+Use this command with trusted code. The witness for
+`tiles` supplies only `~grain`. The four requested jobs
+are already in the function. On a one-element input,
+the first worker tries to read position 1. No output
+is published.
+
+### Run the empty batch
+
+Restore the original program. Save its public interface
+as `heat.mli`.
+
+```ocaml
+val marked : int -> int iarray -> int -> bool -> bool
+
+val scan : Aurox.Parallel.pool -> jobs:int -> grain:int -> int -> int iarray -> bool iarray
+  [@@vox.ensures_each marked]
+
+val fixed : Aurox.Parallel.pool -> int -> int iarray -> bool iarray
+  [@@vox.ensures_each marked]
+
+val tiles : grain:int -> int -> int iarray -> bool iarray
+  [@@vox.ensures_each marked]
+
+val items : jobs:int -> grain:int -> int -> int iarray -> bool iarray
+  [@@vox.ensures_each marked]
+
+val direct : int -> int iarray -> bool iarray
+  [@@vox.ensures_each marked]
+```
+
+Save the following as `main.ml`. The first call checks
+five readings. The next two calls pass zero for both
+settings on an empty array.
+
+```ocaml
+let show flags =
+  Iarray.iteri (fun i hot -> if hot then Printf.printf "%d\n" i) flags
+
+let empty label run =
+  match run ~jobs:0 ~grain:0 25 [: :] with
+  | exception Invalid_argument message -> Printf.printf "%s %s\n" label message
+  | _ -> failwith "expected a rejected setting"
+
+let () =
+  Aurox.Parallel.with_pool (fun pool ->
+    let readings = [: 17; 26; 25; 34; 22 :] in
+    show (Heat.scan pool ~jobs:4 ~grain:2 25 readings);
+    empty "scan" (Heat.scan pool);
+    empty "items" Heat.items)
+```
+
+```sh
+dir=$(vox build heat.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/aurox.cmx" "$dir/aurox__Parallel.cmx" \
+  "$dir/aurox__Scheduler.cmx" "$dir/heat.cmx" main.ml -o heat &&
+./heat
+```
+
+```text
+1
+3
+scan invalid parallel range
+items invalid parallelism
+```
+
+The native program prints the two hot positions and
+the messages that came from the library. The proof
+distinguishes which argument was rejected. It makes
+no promise about the spelling of these messages.
+
+[Open the temperature example](examples/heat/).
 
 ## Ten squares
 

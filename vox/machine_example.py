@@ -301,17 +301,17 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason):
         names = [p.get("name", f"arg{i}") for i, p in enumerate(fn["params"], 1)]
         bindings = ", ".join(f"{n} = {show(v, module.target)}" for n, v in zip(names, values))
         extra = {}
-        if machine_pool.configured(fn.get("task", {})):
-            # The worker has no access to the scheduling parameters.
-            extra["settings"] = dict(jobs=2, grain=1)
-            bindings = "~jobs:2 ~grain:1, " + bindings
+        settings = machine_pool.example(fn.get("task", {}))
+        if settings:
+            extra["settings"] = settings
+            bindings = " ".join(f"~{k}:{v}" for k, v in settings.items()) + ", " + bindings
         if position is not None:
             label = "output slot" if goal.fill else "callback position"
             bindings += f", {label} {position}"
             fault["position"] = position
             if goal.slices:
                 task = fn["task"]
-                grain = task["grain"]
+                grain = settings.get("grain", task["grain"])
                 length = values[task["lengthParameter"]]["length"]
                 k = position // grain
                 lo, hi = k * grain, min(length, (k + 1) * grain)

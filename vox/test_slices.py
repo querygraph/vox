@@ -6,6 +6,7 @@ import derive
 from diagnostics import Issue
 from machine_goal import Goal
 import machine_parallel
+import module_diagnostic
 import parallel_runtime
 from test_fill import STORE
 from test_parallel import ParallelCase, TEMPLATE
@@ -27,6 +28,75 @@ POOL = COPY.replace("copy (xs", "copy pool (xs").replace(".map ~jobs", ".map ~po
 
 class Slices(ParallelCase):
     source = COPY
+
+    def test_settings_at_each_entry(self):
+        for pool in (False, True):
+            for keys in (("jobs",), ("grain",), ("jobs", "grain")):
+                with self.subTest(pool=pool, keys=keys):
+                    labels = " ".join("~" + k for k in keys)
+                    source = (POOL if pool else COPY).replace(" (xs : int iarray) =",
+                                                              f" {labels} (xs : int iarray) =")
+                    for key in keys:
+                        source = source.replace({"jobs": "~jobs:8", "grain": "~grain:3"}[key], "~" + key)
+                    mod = self.program(source)
+                    site = mod.model()["parallel"]["calls"]["copy"]
+                    self.assertEqual(site["lengthParameter"], int(pool) + len(keys))
+                    self.assertEqual(site["captures"][0]["parameter"], site["lengthParameter"])
+                    for i, key in enumerate(keys):
+                        self.assertEqual(site[key]["parameter"], i + int(pool))
+                    if "jobs" not in keys:
+                        self.assertEqual(site["jobs"], 8)
+                    if "grain" not in keys:
+                        self.assertEqual(site["grain"], 3)
+                    proof = mod.prove(None, derive.Budget(1024))
+                    self.assertIn(b"Parallel.allSlices ", proof["Code.antt"])
+                    self.assertIn(b"decideRanges", proof["Code/Parallel.antt"])
+                    goal = Goal(mod.functions["copy"][0], mod.target)
+                    self.assertIn('"vox.Code.Parallel.AllSlices"', goal.expected)
+                    self.assertTrue(machine_parallel.law(goal.expected, "copy", slices=True, dynamic=True))
+                    self.assertFalse(machine_parallel.law(goal.expected, "copy", slices=True))
+                    self.assertFalse(machine_parallel.law(goal.expected, "copy", dynamic=True))
+
+    def test_slice_settings_do_not_reach_worker(self):
+        source = COPY.replace("copy (xs", "copy ~jobs ~grain (xs").replace("~jobs:8 ~grain:3", "~jobs ~grain")
+        for old, new in [
+                ("map ~jobs ~grain", "map ~jobs:grain ~grain:jobs"),
+                ("map ~jobs ~grain", "map ~jobs ~grain:jobs"),
+                ("map ~jobs ~grain", "map ~jobs:7 ~grain"),
+                ("map ~jobs", "map ~jobs:(jobs+1)"),
+                ("~jobs ~grain (xs", "~grain ~jobs (xs"),
+                ("copy ~jobs ~grain", "copy jobs grain"),
+                ("(Iarray.length xs) 0", "(Iarray.length xs) grain"),
+                (STORE, "out.(i) <- jobs"),
+                (STORE, "let _ = grain in " + STORE)]:
+            self.assertEqual(source.count(old), 1)
+            with self.subTest(new=new), self.assertRaises(Issue):
+                self.program(source.replace(old, new))
+
+    def test_witness_uses_the_actual_labels(self):
+        for key, value in (("jobs", 2), ("grain", 1)):
+            source = POOL.replace("copy pool ", f"copy pool ~{key} ")
+            arg = {"jobs": "~jobs:8", "grain": "~grain:3"}[key]
+            mod = self.program(source.replace(arg, "~" + key).replace(STORE, "out.(i) <- 0"))
+            with self.subTest(key=key), self.assertRaises(Issue) as failed:
+                mod.prove(None, derive.Budget(1024))
+            self.assertEqual(failed.exception.code, "V110")
+            detail = failed.exception.detail
+            self.assertEqual(detail["settings"], {key: value})
+            pos = detail["fault"]["position"]
+            grain = 1 if key == "grain" else 3
+            self.assertEqual(detail["range"]["index"], pos // grain)
+            self.assertEqual(detail["range"]["start"], pos // grain * grain)
+            code = module_diagnostic.probe("Copy", mod.functions["copy"][0], detail, {}, "correct")
+            self.assertIn(f"Copy.copy pool ~{key}:{value} x0", code)
+
+    def test_only_jobs_can_be_configurable(self):
+        changed = TEMPLATE.replace("transform (a", "transform ~jobs (a").replace("~jobs:4", "~jobs")
+        mod = self.program(COPY + "\n" + changed)
+        support = mod.model()["support"]["Code/Parallel.antt"]
+        self.assertIn("AllSettings", support)
+        self.assertNotIn("AllSlices", support)
+        self.assertIn(b"Parallel.everySetting", mod.prove(None, derive.Budget(1024))["Code.antt"])
 
     def test_same_slot_each_worker(self):
         for text in (COPY, POOL):

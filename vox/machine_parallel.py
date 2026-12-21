@@ -67,6 +67,8 @@ def support(file, report, sites):
     if any(map(machine_pool.configured, sites)):
         header += b"\nfrom std.Int use negsuc"
         body += b"\n" + (ROOT / "settings.in").read_bytes()
+        if any("ranges" in s and machine_pool.configured(s) for s in sites):
+            body += b"\n" + (ROOT / "slice_settings.in").read_bytes()
     if any("mapping" in site for site in sites):
         body += b"\n" + (ROOT / "mapping.in").read_bytes()
     return {"Code/Checked.antt": (ROOT / "checked.in").read_bytes(),
@@ -179,21 +181,21 @@ def contract(functions, selected):
     return extra
 
 
-def law_scope(direct, fill):
-    if fill:
-        return "Fill"
-    return "Direct" if direct else "Parallel"
-
-
-def law(end, function, *, dynamic=False, direct=False, fill=False, slices=False):
-    # AnTT prints Verified, its element type, the program and the
-    # desired property. A mention in the property cannot identify
-    # the compiled program. Skip exactly one top-level type argument.
-    theorem = "AllSettings" if dynamic else "Verified"
-    scope = law_scope(direct, fill)
+def law_name(*, dynamic=False, direct=False, fill=False, slices=False):
+    """Use the same theorem in generated goals and the manual claim audit."""
     if slices:
-        scope, theorem = "Parallel", "Slices"
-    head = f'"vox.Code.{scope}.{theorem}" '
+        return "Parallel.AllSlices" if dynamic else "Parallel.Slices"
+    if fill:
+        return "Fill.Verified"
+    if direct:
+        return "Direct.Verified"
+    return "Parallel.AllSettings" if dynamic else "Parallel.Verified"
+
+
+def law(end, function, **settings):
+    # A mention in the property cannot identify the compiled
+    # program. Skip exactly one top-level type argument.
+    head = f'"vox.Code.{law_name(**settings)}" '
     if not end.startswith(head):
         return False
     tail = end[len(head):]

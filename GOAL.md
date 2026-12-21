@@ -55,9 +55,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V53, Range arguments](VERIFIED_OXCAML.md#v53--range-arguments) · in progress.**
-[Let a caller choose the range size](VERIFIED_OXCAML.md#v53--range-arguments).
-Check how a parallel fill handles a bad schedule, including
-the case where both settings are invalid.
+[Check a temperature limit](GUIDE.md#what-if-both-settings-are-wrong).
+Trace both labelled settings and compare which one the
+two scheduler entry points check first.
 
 **[V52, Disjoint writes](VERIFIED_OXCAML.md#v52--disjoint-writes) · complete on main.**
 All 265 checks through V52 passed. [Mark the start of each word](GUIDE.md#can-two-workers-fill-the-same-array).
