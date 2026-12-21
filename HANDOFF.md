@@ -2,10 +2,10 @@
 
 ## Resume · 2026-12-20 · V23 · Preconditions over data
 
-V23 implementation on main through the first four checks.
-main23a, sa23a, linux23a passed. Mac and standalone input ID
-99355602, evidence 728496a4, cfbfb594 and 51557843 on Linux.
-Next compare all 16 installed examples before timing the inbox.
+V23 complete. All 120 checks through V23 passed. Build the
+Guide on the pushed revision. Promote p24 after checking the
+draft. Run the full Mac, standalone and Linux checks, then the
+installed clients for jobs and timers.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -28,7 +28,8 @@ and the guest checkout in release4d.project for measurements.
 Use only the Vox container for proof runs.
 
 Remaining labs are separate from main. Check p24 and later
-with the full group of clients before promoting each. p38 now
+with related installed clients on both platforms. Run every
+installed exercise on the actual releases. p38 now
 uses Dial. pilot38b and installed38c passed, with 32 checked
 claims and five failures reproduced natively. p28 through p38
 keep the worker's scheduling arguments out of a predicate's
@@ -63,7 +64,36 @@ same locations on reuse and exposed the identity with a more
 precise assertion. pilot41a passed. installed41b passed the
 new counterexample. p42 is isolated. each42a checked integer
 helpers. helpers42a reproduced overflow and strict reads and
-respected a shadowed max.
+respected a shadowed max. each42signalA accepted 28 claims.
+installed42a tried to order a decimal JSON string and an
+integer. installed42b used the target bounds and passed the
+five deliberate mistakes, 169 pairs and 100 batches per
+capacity. Revised slot allocation keeps
+temporary bindings out of the source map. tests42a (244 tests)
+and pilot42a passed. Two prototypes to cut the proof size.
+Sharing repeated sums in proof42a cut Code.antt from 843,075
+to 591,032 bytes. Using the named bounds for calls in tail
+position in proof42b cut it to 209,430 bytes. Same claims and
+exact same code in the native object. Keep only the second
+approach. reuse42a and reuse42b exposed bad test setups, first
+the test needed the contract resolver and then an int type.
+reuse42c and tests42b (248 tests) passed. compare42a cut
+proof size by 75% with the same native object, two rounds
+under load. installed42c (51675)
+started at 00:57 UTC Dec 21 with proof reuse. Measure it in
+isolation on both platforms before adopting the change.
+
+## Checkpoint · 2026-12-20 · V23 · Two ways to collect the messages
+
+All sixteen installed groups passed in clients23c and
+linux23b. timeMac23a and timeLinux23a ran separately on
+84abc8f, input 99355602. All 340 observations passed the
+paired checks. Six reporting tests passed. The two clients
+allocated identical bytes at every capacity. At eight domains
+on Mac the suffix reader finished first in all twelve pairs.
+At the fastest Linux capacity each client won six pairs.
+See benchmarks/programs/DOMAINS.md for the full protocol.
+The Guide explains what stays in the native code.
 
 ## Checkpoint · 2026-12-20 · V23 · Preconditions on direct calls
 

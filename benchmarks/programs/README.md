@@ -40,6 +40,10 @@ relates the results at three arbitrary types.
 Compare two lists with the original table or reconstruct the
 rows first. Both clients rely on the same checked object.
 
+[What does a precondition cost at the caller?](DOMAINS.md)
+Take the first message of each nonempty suffix or map `Some`
+over the input. Both transformations keep every message in order.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

@@ -50,6 +50,7 @@ remove a real assumption from the previous one.
 | [V21 · Pure callbacks](#v21--pure-callbacks) | Can we replace two traversals by one for arbitrary functions? |
 | [V22 · Postconditions over data](#v22--postconditions-over-data) | Can my signature say what a data operation returns? |
 | [V23 · Preconditions over data](#v23--preconditions-over-data) | Can I tell that every call passed a valid argument? |
+| [V24 · Mixed modules](#v24--mixed-modules) | Can a single implementation contain state transitions and parallel arithmetic? |
 
 [Vox 0.4.0](https://github.com/querygraph/vox/releases/tag/v0.4.0)
 covers all 110 checks through V21. Check
@@ -2121,7 +2122,46 @@ that the client respects it even if the return value goes unused.
   concrete native input. Reject reversing the sides of a
   disjunction even if the result stays true. Prove a second
   law about the values a recursive caller collects.
-- [ ] **Teach and measure.** Run both installed clients on Mac
+- [x] **Teach and measure.** Run both installed clients on Mac
   and Linux, including a three-case proof of a nested match.
   Compare verification, local reuse, offline checking and
   pooled execution of two equivalent list operations.
+
+[The inbox exercise](examples/inbox/) checks that every call to
+`first` has a nonempty input. The installed tests rejected a
+reversed disjunction and exposed an invalid call whose result
+was thrown away. The native probe reproduced it with `[]`.
+Both kernels checked the hand proof of the three cases of
+`last` and the law about collecting messages. Both systems ran
+29,524 short queues and one with 1,024 entries and rejected
+twelve edits to the recorded proof and its inputs.
+Run `make vox-inbox JOBS=4` from the checkout or
+[compare the two clients](benchmarks/programs/DOMAINS.md).
+
+## V24 · Mixed modules
+
+**Can a single implementation contain state transitions and parallel arithmetic?**
+Keep the source, interface, proof companion and native unit
+together. Resolve dependencies before choosing how to verify
+each group of functions.
+
+- [ ] **Resolve the groups.** Follow direct calls, references
+  and named contracts in both directions. Assign each function
+  once. Keep data and arithmetic groups independent. Reject
+  unsupported combinations and name conflicts before proving.
+- [ ] **Keep one proof interface.** Generate data and machine
+  definitions in one namespace. Share the case budget.
+  Permit a hand proof of either kind, other laws and the
+  scheduler obligations in the same run.
+- [ ] **Explain failures on either side.** Show a failing call
+  in the data path and a violated machine precondition. Replay
+  each in the same native unit. Fail if either proof is missing
+  or claims more than the implementation delivers.
+- [ ] **Bind the evidence.** Record and replay both groups,
+  their assumptions and typed inputs. Reuse the combined result
+  locally. Compare the linkable unit to a direct compilation
+  and run two clients with one to eight available domains.
+- [ ] **Teach and measure.** Run a timer and state machine.
+  Document where the guarantees end at the client. Measure
+  build and proof costs and compare the parallel calls with
+  the direct loop on Mac and Linux.

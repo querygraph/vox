@@ -60,6 +60,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V23 · Preconditions over data
+
+[Reading the first message of every suffix](benchmarks/programs/DOMAINS.md)
+requires a proof of nonemptiness at each call. A second
+implementation wraps every message directly. Both allocated
+10,493,960 bytes in a direct batch of 262,144 messages. At
+eight domains on the Mac the medians were 1.007 and 1.048 ms.
+[Measurement procedure](benchmarks/programs/PROTOCOL.md).
+
 ## V22 · Postconditions over data
 
 [Splitting a table and reconstructing it](benchmarks/programs/COLUMNS.md)

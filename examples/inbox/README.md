@@ -34,3 +34,7 @@ the precondition.
 [installed tests](check.py). They check a nested recursive
 case by hand, discard a result, invert a lazy check, drop a
 message and test the proof record before linking two clients.
+
+[Compare the two implementations](../../benchmarks/programs/DOMAINS.md).
+A law identifies the result of `suffixes` with `map wrap`.
+The benchmark checks the values of both results in order.

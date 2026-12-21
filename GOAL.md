@@ -20,11 +20,17 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V23, Preconditions over data](VERIFIED_OXCAML.md#v23--preconditions-over-data) · in progress.**
-[Take the first message of an inbox](GUIDE.md#when-is-a-call-allowed).
-Give the operation a precondition in its signature. Vox checks
-that every reached call supplies a nonempty list, including
-discarded calls. Compare the two installed clients next.
+**[V24, Mixed modules](VERIFIED_OXCAML.md#v24--mixed-modules) · in progress.**
+[Use one interface for a state machine and a timer](VERIFIED_OXCAML.md#v24--mixed-modules).
+Identify related definitions before deciding which checks apply
+to each group.
+
+**[V23, Preconditions over data](VERIFIED_OXCAML.md#v23--preconditions-over-data) · complete on main.**
+All 120 checks through V23 passed. [Check the calls to an inbox](GUIDE.md#when-is-a-call-allowed).
+A signature requires a nonempty queue. A client can justify
+each call by testing the input or constructing a nonempty list.
+Dropping a return value leaves the obligation intact.
+[Compare two ways to read the queues](benchmarks/programs/DOMAINS.md).
 
 **[V22, Postconditions over data](VERIFIED_OXCAML.md#v22--postconditions-over-data) · complete on main.**
 All 115 checks through V22 passed. [Split a table](GUIDE.md#what-belongs-in-the-result).

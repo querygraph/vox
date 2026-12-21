@@ -4942,6 +4942,19 @@ cd -
 make vox-inbox JOBS=4
 ```
 
+### Does the precondition add a check to my program?
+
+The generated proof discharges the obligation at the call
+to `first`. The function still has its ordinary empty-list
+case. Vox inserts no test of `ready` into the executable.
+
+[Compare the two ways of collecting messages](benchmarks/programs/DOMAINS.md).
+Both allocated the same number of bytes at every capacity.
+On the Mac, eight domains processed 262,144 messages in a
+median 1.007 ms with `suffixes` and 1.048 ms with `map wrap`.
+Four domains gave the lowest medians in the Linux guest,
+where the two versions each won six of twelve rounds.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use
