@@ -27,13 +27,23 @@ val step : int -> int [@@vox.requires can] [@@vox.ensures good]
 
 
 class Library(unittest.TestCase):
-    def module(self, source=IMPLEMENTATION, spec=INTERFACE):
+    def module(self, source=IMPLEMENTATION, spec=INTERFACE, *, only=None):
         folder = tempfile.TemporaryDirectory(prefix="vox-library-")
         self.addCleanup(folder.cleanup)
         reader = (capture.OUT / "native/vox/inspect.exe").resolve()
         self.build = module_build.Build(Path(folder.name), inspector=module_build.Inspector(reader))
-        report, _ = self.build.unit("lib.ml", source.encode(), signature=spec.encode())
+        report, _ = self.build.unit("lib.ml", source.encode(), signature=spec.encode(), only=only)
         return report
+
+    def test_temporary_selection_omits_only_outside_markers(self):
+        source = IMPLEMENTATION.replace("display n; n", "display n; (n + 1 [@vox.wrap])")
+        with self.assertRaises(diagnostics.Issue):
+            self.module(source)
+        report = self.module(source, only="step")
+        self.assertEqual(report["selection"]["included"], ["can", "helper", "good", "step"])
+        self.assertEqual(report["selection"]["request"], "step")
+        with self.assertRaises(diagnostics.Issue):
+            self.module(source.replace("helper n + 1", "(helper n [@vox.wrap]) + 1"), only="step")
 
     def test_dependencies_from_the_interface(self):
         report = self.module()

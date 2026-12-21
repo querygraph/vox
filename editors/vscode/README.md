@@ -91,7 +91,14 @@ vox functions editors/vscode/example/volume.ml
 vox check editors/vscode/example/volume.ml --only limit
 ```
 
-The CLI reads the shell environment for the AnTT settings.
-The extension reads the tools file above. A regular build has
-a separate proof identity. To replay a partial result, supply
-the same `--only limit` to `vox verify --module`.
+The CLI uses local checker settings from the same tools file
+when you have no explicit AnTT environment or per-build record.
+The CLI ignores `binDirectories` and never enables SSH from a file.
+A regular build has a separate proof identity. To replay a partial
+result, supply the same `--only limit` to `vox verify --module`.
+
+To run the complete check, mistake and repair in a new VS Code
+profile, set `CODE` to the absolute path of the `code` command
+or put it on PATH. Then run `python3 editors/vscode/test_host.py`.
+The test uses the same VSIX you just built and a private copy of
+the example. It needs both checkers.

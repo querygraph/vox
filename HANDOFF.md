@@ -2,10 +2,27 @@
 
 ## Resume · 2026-12-21 · VS Code
 
-Confirm the packaged test with the ordinary editor environment.
-Capitola uses the local AnTT container. The selected OxCaml
-5.4.0+ox compiler must also select the Dune library prefix.
-No switch or default shell settings were modified.
+The editor branch is ready for integration with f9cbb29a.
+Host test extension5 passed on ARM with local AnTT. install1
+compared the installed VSIX at c3b8886. No new release cut.
+Next measure the independent rejection probes in parallel
+and implement the VSIX gate for Vox 0.7.0. Logs live in
+_build/verified_oxcaml/dev-v8 on the development Mac and
+_build/vscode on the editor host.
+
+## Checkpoint · 2026-12-21 · Run the VSIX on ARM and Intel
+
+The two desktop hosts verified the selected limit, opened
+Code.antt, rejected 101 on line 12 after an unsaved edit,
+and reused the proof after a repair. The saved file
+stayed unchanged. Check extension5 and ui-build4.
+ui-suite2 checked and replayed ce042670 (0eda4ced inputs).
+An extra unit test picked up an obsolete development
+inspector. ui-focus5 ran all 16 selection tests and five
+editor tests on the matching build. focused4 passed the
+same selection tests on ARM. A temporary query can exclude
+a declaration containing modular arithmetic. A permanent
+selection still checks every proof annotation.
 
 ## Checkpoint · 2026-12-21 · Keep Dune with the compiler chosen for a check
 

@@ -33,15 +33,31 @@ def align_switch(env, compiler):
                 del env[key]
 
 
+def local_settings(output, home, env):
+    # A per-build record keeps its previous precedence. The user's
+    # default is only for local tools. Never enable remote transport
+    # or change PATH from a file in a checkout.
+    settings = output / "tools.json"
+    if not settings.is_file():
+        if any(key in env for key in ("ANTT_CONTAINER", "ANTT", "ANTT_CORE", "ANTT_BIN", "ANTT_SSH")):
+            return
+        settings = home / ".config/vox/tools.json"
+        if not settings.is_file():
+            return
+    config = json.loads(settings.read_bytes())
+    if not isinstance(config, dict):
+        raise ValueError(f"expected an object in {settings}")
+    if config.get("ANTT_SSH"):
+        return
+    for key in ("RATTLE", "ANTT_CONTAINER", "ANTT", "ANTT_CORE", "ANTT_BIN", "VOX_SWITCH"):
+        if key in config:
+            if not isinstance(config[key], str):
+                raise ValueError(f"expected a string for {key} in {settings}")
+            env.setdefault(key, config[key])
+
+
 def environment():
-    # Explicit environment overrides the machine-local record. Both
-    # are outside version control. Never evaluate a shell configuration.
-    settings = OUT / "tools.json"
-    if settings.is_file():
-        config = json.loads(settings.read_bytes())
-        for key in ("RATTLE", "ANTT_CONTAINER", "ANTT", "ANTT_CORE", "ANTT_BIN", "VOX_SWITCH"):
-            if key in config:
-                os.environ.setdefault(key, config[key])
+    local_settings(OUT, Path.home(), os.environ)
     paths = []
     compiler = shutil.which("ocamlopt.opt")
     version = subprocess.check_output([compiler, "-version"], text=True).strip() if compiler else ""

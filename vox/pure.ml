@@ -321,7 +321,7 @@ let definition wraps provider families functions flag binding =
                "params",`List patterns] @ labels @ requests @ code)
 
 let inspect ?provider ~request ~interface source structure =
-  let items,selected,coverage,keep = Focus.select ~request ~interface structure.str_items in
+  let items,(selected,omitted),coverage,keep = Focus.select ~request ~interface structure.str_items in
   let attributes = List.concat_map (fun item -> match item.str_desc with
     | Tstr_value (_,[binding]) -> binding.vb_attributes
     | _ -> []) items in
@@ -338,5 +338,5 @@ let inspect ?provider ~request ~interface source structure =
             code :: read families (fn :: functions) rest
         | _ -> fail item.str_loc "expected one data type or function per declaration" in
   let declarations = read Data.builtins [] items in
-  Markers.check ~interface:false source (selected @ attributes @ !wraps);
+  Markers.check ~omitted ~interface:false source (selected @ attributes @ !wraps);
   ("declarations",`List declarations) :: coverage,keep

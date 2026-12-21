@@ -45,6 +45,30 @@ let () = print_endline message
         self.assertNotEqual(key("limit"), key("helper"))
         self.assertNotEqual(key("limit"), key(None))
 
+    def test_local_settings_do_not_mix_transports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            tools = home / ".config/vox/tools.json"
+            tools.parent.mkdir(parents=True)
+            tools.write_text('{"ANTT_CONTAINER":"local","ANTT":"front","ANTT_CORE":"core"}')
+            output = home / "output"
+            env = dict(RATTLE="/checkout")
+            doctor.local_settings(output, home, env)
+            self.assertEqual(env, dict(RATTLE="/checkout", ANTT_CONTAINER="local",
+                                       ANTT="front", ANTT_CORE="core"))
+            env = dict(ANTT_SSH="elsewhere")
+            doctor.local_settings(output, home, env)
+            self.assertEqual(env, dict(ANTT_SSH="elsewhere"))
+            output.mkdir()
+            settings = output / "tools.json"
+            settings.write_text('{"ANTT_SSH":"unknown","ANTT_DOCKER":"/not/a/tool"}')
+            env = {}
+            doctor.local_settings(output, home, env)
+            self.assertEqual(env, {})
+            settings.write_text('{"ANTT_CONTAINER":"chosen","ANTT_DOCKER":"ignored"}')
+            doctor.local_settings(output, home, env)
+            self.assertEqual(env, dict(ANTT_CONTAINER="chosen"))
+
     def test_compiler_and_dune_use_the_same_switch(self):
         with tempfile.TemporaryDirectory() as temp:
             prefix = Path(temp) / "5.4.0+ox"

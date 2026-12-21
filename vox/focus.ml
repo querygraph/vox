@@ -34,11 +34,11 @@ let references add e =
 
 let outside item label kind =
   let name = match label with Some id -> `String (Ident.name id) | None -> `Null in
-  `Assoc ["name",name; "kind",`String kind; "span",span item.str_loc]
+  item.str_loc, `Assoc ["name",name; "kind",`String kind; "span",span item.str_loc]
 
 let select ~request ~interface items =
   let declared = List.filter_map only items in
-  if declared = [] && request = None then items,[],[],(fun _ -> true) else
+  if declared = [] && request = None then items,([],[]),[],(fun _ -> true) else
   let exports = List.filter_map (fun item ->
     match item.sig_desc with Tsig_value v -> Some v | _ -> None) interface in
   let requests = Hashtbl.create 16 in
@@ -71,7 +71,6 @@ let select ~request ~interface items =
     let id,_ = find loc label in
     if Ident.Set.mem id !needed then fail loc "duplicate selection of %s" label;
     add id) roots;
-  let attributes = ref (List.map snd declared) in
   let include_binding id binding =
     references add binding.vb_expr;
     (* Contracts name ordinary earlier definitions. Their arguments
@@ -96,9 +95,8 @@ let select ~request ~interface items =
             (* A source-level selection must account for every request.
                An explicit editor query is a separate partial check. *)
             List.iter (fun a ->
-              if Markers.vox a then
-                if Option.is_some request then attributes := a :: !attributes
-                else fail a.attr_loc
+              if Option.is_none request && Markers.vox a then
+                fail a.attr_loc
                   "a Vox annotation is outside the selection. Include its function with [@@@vox.only name]")
               binding.vb_attributes;
             let kind = match binding.vb_expr.exp_desc with
@@ -117,7 +115,9 @@ let select ~request ~interface items =
     `Assoc ["name",`String name; "span",span v.val_loc; "included",`Bool (keep name)] in
   let public = if interface = [] then [] else ["exports",`List (List.map export exports)] in
   let mode = match request with None -> [] | Some label -> ["request",`String label] in
-  kept, !attributes,
+  let locations,skipped = List.split skipped in
+  let omitted = if Option.is_some request then locations else [] in
+  kept, (List.map snd declared,omitted),
   ["selection",`Assoc (["roots",`List (List.map root roots);
                         "included",`List (List.map (fun s -> `String s) inside);
                         "outside",`List skipped] @ public @ mode)],keep
