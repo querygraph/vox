@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V40 · Number the rows
 
-The first four V40 checks passed. Inputs 94e84c51 on
-Mac and standalone. Evidence 5f0c2da2 (main40a),
-56908afc (sa40a), 77f12607 (linux40a). Next check the
-installed examples and measure numbering rows and selecting colors.
+All 205 checks through V40 passed. Render the Guide from
+the pushed revision. Check V41 · Ordinary assertions next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -70,6 +68,16 @@ passed. Use the released package again before delivery.
 The draft exercise story6d and Guide bridge6b passed.
 After rendering, check the printed commands against source
 and replay them with downloads from the public release.
+
+## Checkpoint · 2026-12-21 · V40 · Measure a division per pixel
+
+clients40c and linux40b passed for
+rows, panel, pixels, arithmetic. Mac and Linux timed
+13962a9d separately in timeMac40a and timeLinux40a.
+A width of 641 left 616 pixels on the final row. A direct
+loop beat multiple domains in all 144 comparisons. ROWS.md
+distinguishes elapsed time from CPU, memory and instructions
+and limits the Rattle comparison to the row-number rule.
 
 ## Checkpoint · 2026-12-21 · V40 · Check the row of every pixel
 

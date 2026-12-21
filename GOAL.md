@@ -29,11 +29,16 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V40, Number the rows](VERIFIED_OXCAML.md#v40--number-the-rows) · in progress.**
-[Number every pixel](GUIDE.md#which-row-contains-this-pixel).
-Check the row at each position for a positive width. Compare
-the numbered image with a worker that uses the number to
-read a color.
+**[V41, Ordinary assertions](VERIFIED_OXCAML.md#v41--ordinary-assertions) · in progress.**
+[Check an ordinary assertion](VERIFIED_OXCAML.md#v41--ordinary-assertions).
+Use a program's existing `assert` as the first proof request.
+Explain how a false condition differs from an unsafe test.
+
+**[V40, Number the rows](VERIFIED_OXCAML.md#v40--number-the-rows) · complete on main.**
+All 205 checks through V40 passed. [Follow the parallel chunks example from Rattle](GUIDE.md#which-row-contains-this-pixel).
+A worker assigns each pixel to the right row, including a
+short final row. A second worker uses the row as an index
+into a table. [Measure both workers](benchmarks/programs/ROWS.md).
 
 **[V39, A promise at every position](VERIFIED_OXCAML.md#v39--a-promise-at-every-position) · complete on main.**
 All 200 checks through V39 passed. [Check every position](GUIDE.md#what-did-each-worker-return).

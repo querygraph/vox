@@ -116,6 +116,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V40 · Number the rows
+
+[Measure a division per pixel](benchmarks/programs/ROWS.md).
+With width 641 the last row contains 616 pixels. A separate
+loop counts columns to check each result. On Mac the direct
+loop numbered the image in 4.807 ms. Eight domains took
+9.969 ms. The direct loop also won in the Linux guest.
+[Method](benchmarks/programs/PROTOCOL.md).
+
 ## V39 · A promise at every position
 
 [Reuse a pool of counter workers](benchmarks/programs/PANEL.md).

@@ -67,6 +67,7 @@ remove a real assumption from the previous one.
 | [V38 · Guarded option workers](#v38--guarded-option-workers) | Can a guard overflow before a worker returns? |
 | [V39 · A promise at every position](#v39--a-promise-at-every-position) | Will the right answer reach every position of a parallel result? |
 | [V40 · Number the rows](#v40--number-the-rows) | Can we prove Rattle's row numbering rule in ordinary OxCaml? |
+| [V41 · Ordinary assertions](#v41--ordinary-assertions) | Can I start with the assertions I already write? |
 
 [Vox 0.5.0](https://github.com/querygraph/vox/releases/tag/v0.5.0)
 covers 145 checks through V28. Follow a guarantee through
@@ -2797,7 +2798,45 @@ Keep the result immutable and state what this changes.
   and a zero-width division on native code. Reject changed
   signatures, division semantics and compiler objects. An
   unsupported divisor must not receive an unconditional proof.
-- [ ] **Teach and measure.** Check the reference exercise and
+- [x] **Teach and measure.** Check the reference exercise and
   its color variant on Mac and Linux. Compare against an
   independent column counter. Include uneven and empty images,
   very large widths, proof costs and native measurements.
+
+[Rows](examples/rows/) checks the pixel values in Rattle's
+parallel chunks exercise on immutable arrays. A bad width
+raised division by zero. Shifting the numerator by one
+put a pixel on the following row. Both installations
+checked 90 numbered images and 450 painted images at each
+capacity against a loop that counts columns without dividing.
+Run `make vox-rows JOBS=4` or
+[measure the workers](benchmarks/programs/ROWS.md).
+
+## V41 · Ordinary assertions
+
+**Can I start with the assertions I already write?**
+Use the `assert` expressions in an ordinary implementation.
+The check must establish every reached condition and explain
+a violation without an extra proof file or special attribute.
+
+- [ ] **Read the original source.** Capture an assertion, its
+  own span, its condition and the expression that follows it.
+  Admit a terminal `assert false` in a branch that cannot run.
+  Reject other unsupported statement forms.
+- [ ] **Prove it at the point of use.** Require safe evaluation
+  and a true condition before continuing. Check the full
+  assertion even if the following expression ignores its
+  result. Keep short circuiting and branch conditions.
+- [ ] **Cover parallel workers.** Check every active callback.
+  Keep an assertion failure distinct from the scheduler's
+  modeled `Invalid_argument` outcome. Reject a reachable
+  `assert false` even when that outcome would be allowed.
+- [ ] **Explain and replay.** Show a small input and the
+  assertion's source range. Preserve ranges in the evidence.
+  Opt in to reproducing a failure in native code. Distinguish
+  an overflow in the test from a false assertion.
+- [ ] **Teach and measure.** Check clamping and inversion on
+  macOS and Linux at both integer extremes. Compare proof,
+  reuse, replay and the native cost of the two operations.
+  Show a change that satisfies a range yet returns the wrong
+  answer.

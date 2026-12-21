@@ -117,6 +117,10 @@ it with fetching a value from a second array.
 Advance each counter unless it has reached the largest
 machine value. Run the same operation on two schedules.
 
+[How much does a pixel cost?](ROWS.md)
+Port the row-number contract from Rattle. Fill a new array
+or look up a color using the computed row.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

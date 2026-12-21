@@ -7956,6 +7956,19 @@ to every entry gives a useful independent test of the rule
 we chose. The two proofs and the native test fit in an ordinary
 OxCaml project. No handwritten AnTT is needed.
 
+### How many domains should I use?
+
+[Try an image of 262,144 pixels](benchmarks/programs/ROWS.md).
+At width 641 that leaves 616 pixels on the last row.
+Numbering the rows took 4.807 ms directly on our Mac and
+9.969 ms on eight domains, including the caller. The work
+at each pixel is just one division. A parallel batch also
+has to collect the answers and any errors.
+
+For this image we would run a direct loop. For a more
+expensive operation, measure again. The result rule still
+uses the position of the pixel, whichever domain gets it.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use
