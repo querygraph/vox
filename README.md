@@ -170,6 +170,7 @@ vox model examples/sensors/gauge.ml --goal clean
 vox prove examples/sensors/survey.ml --using examples/sensors/gauge.ml
 vox check examples/bands/band.ml
 vox check examples/quotas/quota.ml
+vox check examples/inventory/bins.ml
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml
 vox prove examples/parallel/samples.ml
@@ -182,6 +183,10 @@ vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
 
 </details>
+
+[Do two reads agree?](GUIDE.md#do-two-reads-agree)
+[Pick an item from each available bin](examples/inventory/).
+Prove which observations of a record in an array must match.
 
 [What should a reservation change?](GUIDE.md#what-should-a-reservation-change)
 Construct, update and [publish a quota](examples/quotas/)

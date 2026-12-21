@@ -2459,18 +2459,18 @@ worker may pick a single item above the floor unless a bin is
 locked. Return an updated array while keeping the original
 snapshot available.
 
-- [ ] **Model the array.** Give every position of an array
+- [x] **Model the array.** Give every position of an array
   of flat records its signed field bounds. Retain the true
   positions of the integer and Boolean labels. Check records
   with zero, one, two and three integer fields.
-- [ ] **Relate observations.** At equal indices in the same
+- [x] **Relate observations.** At equal indices in the same
   buffer, transport equality along each field projection.
   Use an equality learned even after the reads. Keep unrelated
   arrays, positions and same-typed fields independent.
-- [ ] **Prove both workers.** Return checked records from a
+- [x] **Prove both workers.** Return checked records from a
   pooled batch. Prove a second batch that compares two reads
   against a postcondition. Add a theorem protecting locked bins.
-- [ ] **Run counterexamples.** Reconstruct sparse record arrays
+- [x] **Run counterexamples.** Reconstruct sparse record arrays
   in both the model and the native probe. Require a one-bin
   underflow, two different lock flags in two bins and rejection
   of a program that ignores the lock.

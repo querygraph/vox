@@ -28,11 +28,12 @@ def bind(d, records):
     if not records or d["recursive"]:
         return None
     used = {}
-    result = d["output"][2] if array(d["output"]) else d["output"]
-    for ty in [*d["inputs"], result]:
+    for ty in [*d["inputs"], d["output"]]:
+        if array(ty):
+            ty = ty[2]
         if record := get(records, ty):
             used[ty[1]] = record
-        elif not value(ty[2] if array(ty) else ty):
+        elif not value(ty):
             return None
     # Local records can disappear before the final result. Their
     # type is still needed for let bindings, projections and updates.
@@ -58,8 +59,9 @@ def projection(family, position):
 
 def definitions(functions):
     layouts = {k: v for d, _ in functions.values() for k, v in d.get("layouts", {}).items()}
-    results = [d["output"][2] if array(d["output"]) else d["output"]
+    bounded = [d["output"][2] if array(d["output"]) else d["output"]
                for d, _ in functions.values()]
+    bounded.extend(t[2] for d, _ in functions.values() for t in d["inputs"] if array(t))
     for name, record in layouts.items():
         tag, = record["constructors"]
         for index, ty in enumerate(fields(record)):
@@ -69,7 +71,7 @@ def definitions(functions):
             case = " ".join([tag["name"], *params])
             yield (f"abbrev pub {getter} : {name} → {render(ty)}\n"
                    f"{getter} ({case}) = v₀")
-        if ["data", name] in results:
+        if ["data", name] in bounded:
             yield from predicate(record)
 
 
@@ -129,6 +131,16 @@ def construct(e, args, impl):
 class Row:
     record: dict
     values: tuple
+
+    @classmethod
+    def make(cls, record, component):
+        values = tuple(component(projection(record["name"], i), ty)
+                       for i, ty in enumerate(fields(record)))
+        return cls(record, values)
+
+    def components(self):
+        for i, value in enumerate(self.values):
+            yield projection(self.record["name"], i), value
 
     def literal(self, scalar):
         fields = {label["name"]: scalar(value)

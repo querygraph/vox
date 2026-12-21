@@ -30,9 +30,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V32, Record arrays](VERIFIED_OXCAML.md#v32--record-arrays) · in progress.**
-[Read a record in an array](VERIFIED_OXCAML.md#v32--record-arrays).
-Relate the values observed by two reads at the same index.
-Check a decision that uses several fields.
+[Pick an item from a bin](GUIDE.md#do-two-reads-agree).
+Connect two reads at the same index. Compare returning the
+updated bins with checking them in the worker.
 
 **[V31, Functional updates](VERIFIED_OXCAML.md#v31--functional-updates) · complete on main.**
 All 160 checks through V31 passed. [Reserve a slot](GUIDE.md#what-should-a-reservation-change).

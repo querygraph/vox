@@ -153,9 +153,9 @@ class Reader:
         if p["op"] not in ("bind", "any"):
             self.error(p, "expected a variable or wildcard")
         ty = p["type"]
-        if not (data_buffer and array(ty) or machine_records.get(self.records, ty)
-                or value(ty[2] if array(ty) else ty)):
-            self.error(p, "expected a scalar or optional scalar, directly or in an immutable array")
+        element = ty[2] if array(ty) else ty
+        if not (data_buffer and array(ty) or machine_records.get(self.records, element) or value(element)):
+            self.error(p, "expected a checked value or an immutable array of checked values")
         if p["op"] == "bind":
             scope[p["slot"]] = ty
 

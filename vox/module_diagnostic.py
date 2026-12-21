@@ -75,9 +75,9 @@ def literal(value, unit=None):
     if isinstance(value, dict) and value.get("tag") in ("None", "Some"):
         return "None" if value["tag"] == "None" else f"(Some {literal(value['value'])})"
     if isinstance(value, dict):
-        branch = literal(value["default"])
+        branch = literal(value["default"], unit)
         for cell in value["cells"]:
-            branch = f"if i = {cell['index']} then {literal(cell['value'])} else {branch}"
+            branch = f"if i = {cell['index']} then {literal(cell['value'], unit)} else {branch}"
         return f"(Iarray.init {value['length']} (fun i -> {branch}))"
     raise ValueError("unsupported witness value")
 

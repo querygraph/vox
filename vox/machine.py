@@ -179,6 +179,9 @@ class Module:
 
     def code(self, data=None):
         header = HEADER
+        if any(machine_records.get(d.get("layouts", {}), t[2])
+               for d, _ in self.functions.values() for t in d["inputs"] if array(t)):
+            header += ", ap as ap₀"
         if self.provider:
             header += "\nuse vox.Provider"
         if "Code/Contract.antt" in self.support:

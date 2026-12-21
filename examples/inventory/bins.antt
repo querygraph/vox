@@ -1,0 +1,9 @@
+from std.Bool use true
+from std.Int use ℤ
+from std.Path use ◌≡◌, refl
+from Code use Make_bin
+
+law_pick : (lo hi count floor : ℤ) →
+  Code.pick lo hi (Make_bin count floor true)
+    (λ q. q ≡ Make_bin count floor true)
+law_pick lo hi count floor = refl

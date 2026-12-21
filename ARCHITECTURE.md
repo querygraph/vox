@@ -450,6 +450,31 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### A buffer of records
+
+Attach the local record layout to the [buffer](vox/machine_goal.py).
+The range hypothesis for a valid cell uses the very predicate
+used for a returned record. AnTT numbers the components of the
+product in declaration order among integer fields only. With
+one integer use the bound directly. A purely Boolean record
+needs no arithmetic premise.
+
+A [read](vox/machine_path.py) keeps its buffer, symbolic index,
+proof of validity and individual field terms. The existing
+same-cell proof also works on a record. Use congruence to
+transport the equality along the projection with the same
+label on each side. Never join observations from two different
+buffers or two different fields. Revisit earlier observations
+as the order relation grows. This includes two paths that
+tested opposite Boolean values before comparing the indices.
+
+For a [counterexample](vox/machine_values.py), solve for all
+the observed integer projections and reconstruct each complete
+record. Use one zero or false default per field for unobserved
+positions. A collision with a different record at the same
+position forces another search for distinct indices. Both
+the model and an optional native call check the witness.
+
 ### Returning a checked record
 
 A [record expression](vox/machine_records.py) supplies a

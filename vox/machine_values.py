@@ -6,6 +6,7 @@ must still replay a proposed assignment against the captured function.
 from machine_goal import Optional, LOW, HIGH, LIMIT, ORIGIN, Buffer
 import machine_linear
 from machine_records import Row
+from machine_types import INT
 from machine_order import Fact, Term
 from machine_parallel import POSITION
 
@@ -67,7 +68,7 @@ def inputs(target, goal, args, path, missing):
     variables = [a.length.base for a in buffers] + [x.base for x in integers]
     if goal.task:
         variables.append(POSITION)
-    variables.extend(c.value.base for c in path.cells if isinstance(c.value, Term))
+    variables.extend(t.base for c in path.cells for _, t in c.fields if isinstance(t, Term))
 
     def solve(order):
         if not order.linear:
@@ -96,7 +97,11 @@ def inputs(target, goal, args, path, missing):
             return option(x.value)
         if not isinstance(x, Buffer):
             return scalar(x)
-        default = option(None) if x.optional else (0 if x.cells else False)
+        if x.record:
+            blank = Row.make(x.record, lambda f, ty: 0 if ty == INT else False)
+            default = blank.literal(lambda v: v)
+        else:
+            default = option(None) if x.optional else (0 if x.cells else False)
         cells = [dict(index=i, value=v) for i, v in sorted(contents[x.name].items()) if v != default]
         return dict(length=scalar(x.length), default=default, cells=cells)
 
@@ -111,7 +116,7 @@ def inputs(target, goal, args, path, missing):
             a, x, index = cell.array, cell.value, scalar(cell.index)
             if not 0 <= index < scalar(a.length):
                 return None
-            result = option(x) if a.optional else scalar(x)
+            result = option(x) if a.optional else argument(x)
             previous = positions.setdefault((a.name, index), cell.index)
             if contents[a.name].setdefault(index, result) != result:
                 break

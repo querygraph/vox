@@ -2,10 +2,13 @@
 immutable buffer only when the actual indices are provably equal.
 """
 from dataclasses import dataclass
+from functools import cached_property
 from itertools import combinations
 
 from machine_goal import Buffer, LOW, HIGH, Optional, bounds
 from machine_order import Fact, Order, Term
+from machine_records import Row
+from machine_types import INT
 
 
 @dataclass(frozen=True)
@@ -16,7 +19,7 @@ class Read:
     tag: str | None = None
     payload: str | None = None
 
-    @property
+    @cached_property
     def value(self):
         if self.array.optional:
             if self.payload is None:
@@ -24,7 +27,31 @@ class Read:
             cell = self.payload
         else:
             cell = f"({self.array.name}.1 {self.index} {self.valid})"
+        if self.array.record:
+            def part(f, ty):
+                result = f"({f} {cell})"
+                return Term(result) if ty == INT else result
+            return Row.make(self.array.record, part)
         return Term(cell) if self.array.cells else cell
+
+    @cached_property
+    def fields(self):
+        if isinstance(self.value, Row):
+            return tuple(self.value.components())
+        return () if self.value is None else ((None, self.value),)
+
+    def bounds(self):
+        integers = [t for _, t in self.fields if isinstance(t, Term)]
+        if not integers:
+            return
+        premise = f"({self.array.cells} {self.index} {self.valid})"
+        if self.tag:
+            premise = f"(Choice.bounded {premise} {self.tag})"
+        # AnTT numbers the fields of a product from zero. One
+        # integer has a Fits proof directly, with no outer product.
+        for i, value in enumerate(integers):
+            proof = premise if len(integers) == 1 else f"{premise}.{i}"
+            yield from bounds(LOW, value, HIGH, proof)
 
     def same_cell(self, other, order):
         if self.array != other.array:
@@ -35,8 +62,10 @@ class Read:
             return (f"(Machine.sameCell {self.array.name} {i} {j} "
                     f"{self.valid} {other.valid} {left} {right})")
 
-    def equality(self, other, order):
+    def equality(self, other, order, field=None):
         eq = self.same_cell(other, order)
+        if eq and field:
+            return f"(ap₀ {field} {eq})"
         if not eq or not self.array.optional:
             return eq
         if self.payload and other.payload:
@@ -57,12 +86,8 @@ class Branch:
             raise ValueError("option reads need a tag equation")
         entry = Read(array, index, valid, tag, payload)
         value = entry.value
-        order = self.order
-        if array.cells and value is not None:
-            premise = f"({array.cells} {index} {valid})"
-            if tag:
-                premise = f"(Choice.bounded {premise} {tag})"
-            order = order.extend(*bounds(LOW, value, HIGH, premise))
+        facts = tuple(entry.bounds())
+        order = self.order.extend(*facts) if facts else self.order
         result = Optional(value) if array.optional else value
         return result, Branch(order, self.bits, (*self.cells, entry)).reconcile()
 
@@ -72,20 +97,22 @@ class Branch:
         if len(self.cells) < 2:
             return self
         order = self.order
-        pending = [(a, b) for a, b in combinations(self.cells, 2)
-                   if a.array.cells and a.array == b.array and a.value is not None and b.value is not None]
+        pending = [(a, b, field, x, y) for a, b in combinations(self.cells, 2)
+                   if a.array.cells and a.array == b.array and a.fields and b.fields
+                   for (field, x), (_, y) in zip(a.fields, b.fields, strict=True)
+                   if isinstance(x, Term)]
         while pending and not order.contradiction():
             todo, pending = pending, []
             learned = []
-            for a, b in todo:
-                if order.prove(a.value, b.value) and order.prove(b.value, a.value):
+            for a, b, field, x, y in todo:
+                if order.prove(x, y) and order.prove(y, x):
                     continue
-                eq = a.equality(b, order)
+                eq = a.equality(b, order, field)
                 if eq:
-                    learned.append(Fact(a.value, b.value, f"(Machine.via {eq})"))
-                    learned.append(Fact(b.value, a.value, f"(Machine.reverse {eq})"))
+                    learned.append(Fact(x, y, f"(Machine.via {eq})"))
+                    learned.append(Fact(y, x, f"(Machine.reverse {eq})"))
                 else:
-                    pending.append((a, b))
+                    pending.append((a, b, field, x, y))
             if not learned:
                 break
             order = order.extend(*learned)
@@ -94,16 +121,21 @@ class Branch:
     def record(self, name, value, proof):
         return Branch(self.order, {**self.bits, name: (value, proof)}, self.cells)
 
+    def observations(self):
+        for cell in self.cells:
+            for field, value in cell.fields:
+                if value in self.bits:
+                    yield cell, field, self.bits[value]
+
     def bit(self, name):
         if name in self.bits:
             return self.bits[name]
-        target = next((cell for cell in self.cells if cell.value == name), None)
-        if target:
-            for cell in self.cells:
-                if cell.value in self.bits:
-                    eq = cell.equality(target, self.order)
-                    if eq:
-                        value, proof = self.bits[cell.value]
+        for target in self.cells:
+            for field, term in target.fields:
+                if term != name:
+                    continue
+                for cell, source, (value, proof) in self.observations():
+                    if field == source and (eq := cell.equality(target, self.order, field)):
                         return value, f"(Machine.transportBit {eq} {proof})"
 
     def contradiction(self):
@@ -119,11 +151,9 @@ class Branch:
                     return f"(Choice.different {eq} {empty.tag} {full.tag})"
         # Opposite Boolean observations may become contradictory only
         # after a comparison proves the indices equal.
-        for a, b in combinations((c for c in self.cells if c.value in self.bits), 2):
-            x, p = self.bits[a.value]
-            y, q = self.bits[b.value]
-            if x != y:
-                eq = a.equality(b, self.order)
+        for (a, f, (x, p)), (b, g, (y, q)) in combinations(self.observations(), 2):
+            if f == g and x != y:
+                eq = a.equality(b, self.order, f)
                 if eq:
                     h = f"(Machine.transportBit {eq} {p})"
                     u, v = (q, h) if x else (h, q)

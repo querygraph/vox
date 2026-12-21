@@ -20,6 +20,7 @@ class Buffer:
     name: str
     cells: str | None
     optional: bool = False
+    record: dict | None = None
 
     @property
     def length(self):
@@ -136,11 +137,7 @@ class Goal:
 
     def value(self, ty, x):
         if record := machine_records.get(self.records, ty):
-            def component(i, field):
-                getter = machine_records.projection(ty[1], i)
-                return self.value(field, f"({getter} {x})")
-            items = tuple(component(i, t) for i, t in enumerate(machine_records.fields(record)))
-            return machine_records.Row(record, items)
+            return machine_records.Row.make(record, lambda f, t: self.value(t, f"({f} {x})"))
         if ty == INT:
             value = Term(x)
             self.less(LOW, value)
@@ -155,10 +152,10 @@ class Goal:
             self.less(ORIGIN, length)
             self.less(length, LIMIT)
             cells = None
-            if condition := valid(ty[2]):
+            if condition := valid(ty[2]) or machine_records.validity(self.records, ty[2]):
                 cells = self.premise(f"((j : ℤ) (w : Machine.Index {length} j) → "
                                      f"{condition} {LO} {HI} ({x}.1 j w))")
-            return Buffer(x, cells, option(ty[2]))
+            return Buffer(x, cells, option(ty[2]), machine_records.get(self.records, ty[2]))
         return x
 
     def cases(self):

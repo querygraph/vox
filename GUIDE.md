@@ -98,6 +98,7 @@ builds its own small project.
 | Will it keep the correct signed value? | [Station reports](GUIDE.md#which-readings-should-we-keep) |
 | Can an endpoint justify an addition? | [A shared band](GUIDE.md#where-must-an-increment-stop) |
 | Can I return a new record? | [Reserving a slot](GUIDE.md#what-should-a-reservation-change) |
+| Can I rely on repeated reads from an array of records? | [An immutable inventory](GUIDE.md#do-two-reads-agree) |
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -6459,6 +6460,195 @@ The direct loop allocated room for one record per account
 plus the answer array. Returning Boolean checks instead
 saved 8 MiB for 262,144 accounts. We could still write the
 reservation once and use it in both workers.
+
+## Do two reads agree?
+
+Each bin in a warehouse has a count, a floor and a lock.
+A worker may pick one item only when it can leave at least
+the floor in place and the bin is unlocked. You need to
+know what happens to a particular bin. You also want to
+keep the entire original inventory.
+
+From the repository root, create a working directory.
+
+```sh
+mkdir warehouse
+cd warehouse
+```
+
+### Start with one bin
+
+Write `bins.ml`.
+
+```ocaml
+type bin = { count : int; floor : int; locked : bool }
+
+let available b = not b.locked && b.floor < b.count
+
+let picked b result =
+  b.floor = result.floor && b.locked = result.locked &&
+  if available b then result.count = b.count - 1
+  else result.count = b.count
+
+let pick b =
+  if available b then { b with count = b.count - 1 } else b
+
+let agrees bins i j =
+  if 0 <= i && i < Iarray.length bins && 0 <= j && j < Iarray.length bins then
+    let x = Iarray.get bins i in
+    let y = Iarray.get bins j in
+    i <> j || (x.count = y.count && x.floor = y.floor && x.locked = y.locked)
+  else true
+
+let batch pool ~jobs ~grain bins =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length bins)
+    (fun i -> pick (Iarray.get bins i))
+
+let audit pool ~jobs ~grain bins =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length bins)
+    (fun i -> picked (Iarray.get bins i) (pick (Iarray.get bins i)))
+```
+
+The function `pick` works on a single bin. The condition
+`b.floor < b.count` justifies subtracting one. Even if
+the floor were `min_int`, the count must be at least
+`min_int + 1` on that branch. This example permits negative
+counts and floors. A warehouse with stricter rules would
+need to state those rules too.
+
+Write `bins.mli`.
+
+```ocaml
+type bin = { count : int; floor : int; locked : bool }
+
+val available : bin -> bool
+val picked : bin -> bin -> bool
+val pick : bin -> bin [@@vox.ensures picked] [@@vox.law]
+val agrees : bin iarray -> int -> int -> bool [@@vox.check]
+
+val batch :
+  Aurox.Parallel.pool -> jobs:int -> grain:int ->
+  bin iarray -> bin iarray
+val audit :
+  Aurox.Parallel.pool -> jobs:int -> grain:int ->
+  bin iarray -> bool iarray [@@vox.check]
+```
+
+```sh
+vox model bins.ml --goal batch
+```
+
+The input is one immutable array. Vox supplies the callback
+with a proof that its index is valid. Look for `fits₀bin`
+in the statement. An input assumption gives bounds for the
+integers of **every** bin at a valid position. The result
+predicate asks for those bounds on each bin returned.
+
+### Read before learning that the positions are equal
+
+In `agrees`, the two reads come before the comparison of
+`i` and `j`. The two variables can have different names
+and even be computed in different ways. When execution
+reaches the tests on the fields, it has established that
+they refer to the same index in the same array.
+
+Vox proves the two records equal at that point. Applying
+the `count` projection to both sides gives equality of
+the counts. Applying `locked` gives equality of the flags.
+Knowing this last equality also lets Vox rule out a path
+on which the two flags disagree.
+
+The worker in `audit` uses the same reasoning. Its first
+read supplies the original bin to `picked`. Its second read
+supplies the argument of `pick`. Link those observations
+and the postcondition can compare the result with the
+right original.
+
+### State an independent promise
+
+The rule for locked bins should hold even if the definition
+of `available` changes. Write `bins.antt`.
+
+```antt
+from std.Bool use true
+from std.Int use ℤ
+from std.Path use ◌≡◌, refl
+from Code use Make_bin
+
+law_pick : (lo hi count floor : ℤ) →
+  Code.pick lo hi (Make_bin count floor true)
+    (λ q. q ≡ Make_bin count floor true)
+law_pick lo hi count floor = refl
+```
+
+```sh
+vox check bins.ml
+```
+
+Read the contract and the law beside `pick`. The arithmetic
+and the named property are automatic. You supplied the
+additional statement and its proof for the locked case.
+
+Remove `i <> j ||` from `agrees` and try the following.
+
+```sh
+vox diagnose bins.ml --run
+```
+
+The check now demands that even distinct positions agree.
+Two bins suffice to show why that is false. Restore the
+condition. Remove `not b.locked &&` from `available` and
+check again. The independent law now fails. Restore the
+guard before continuing.
+
+### Keep the input and publish the result
+
+Write `main.ml`.
+
+```ocaml
+open Bins
+
+let () =
+  let bins = [:
+    { count = 3; floor = 1; locked = false };
+    { count = 3; floor = 1; locked = true };
+    { count = 1; floor = 1; locked = false }
+  :] in
+  Aurox.Parallel.with_pool (fun pool ->
+    let after = batch pool ~jobs:4 ~grain:1 bins in
+    Iarray.iteri (fun i b ->
+      Printf.printf "%d -> %d\n" (Iarray.get bins i).count b.count) after)
+```
+
+```sh
+dir=$(vox build bins.ml -j 4) &&
+vox verify --module bins.ml "$dir" &&
+ocamlopt.opt -O3 -I "$dir" "$dir/aurox.cmx" \
+  "$dir/aurox__Parallel.cmx" "$dir/bins.cmx" main.ml -o inventory &&
+./inventory
+```
+
+The two columns are the old and new counts.
+
+```text
+3 -> 2
+3 -> 3
+1 -> 1
+```
+
+The first bin supplied an item. The second was locked. The
+last was already at the floor. You can still read all three
+originals from the input array.
+
+```sh
+cd ..
+make vox-inventory JOBS=4
+```
+
+The [installed check](examples/inventory/check.py) tests
+the signed endpoints, including the effect of changing
+`<` to `<=` in a worker. It also checks the field bounds
+on records of [several different shapes](examples/inventory/tests/widths.ml).
 
 ## Ten squares
 

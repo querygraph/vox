@@ -158,11 +158,17 @@ QUOTAS = Program(Path("examples/quotas"), ("quota",),
                  "quotas.ml", [262144, 0], ("0",), RUNTIME, "vox-mixed-1")
 OPENINGS = replace(QUOTAS, expected=[262144, 1], arguments_at_run=("1",))
 
+BINS = Program(Path("examples/inventory"), ("bins",),
+               ["Code.safe_available", "Code.safe_picked", "Code.contract_pick",
+                "Code.check_agrees", "Code.safe_batch", "Code.check_audit", "law_pick", *POOLED],
+               "inventory.ml", [262144, 0], ("0",), RUNTIME, "vox-mixed-1")
+PICKS = replace(BINS, expected=[262144, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
           "timers": TIMERS, "batches": BATCHES, "partners": PARTNERS, "freeze": FREEZE, "fine": FINE,
-          "clamp": CLAMP, "bands": BANDS, "quotas": QUOTAS}
+          "clamp": CLAMP, "bands": BANDS, "quotas": QUOTAS, "bins": BINS}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -174,4 +180,4 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "control": CONTROL, "recheck": RECHECK, "partners": PARTNERS, "validate": VALIDATE,
              "freeze": FREEZE, "review": REVIEW, "fine": FINE, "coarse": COARSE,
              "clamp": CLAMP, "clean": CLEAN, "bands": BANDS, "exact": EXACT,
-             "quotas": QUOTAS, "openings": OPENINGS}
+             "quotas": QUOTAS, "openings": OPENINGS, "bins": BINS, "picks": PICKS}

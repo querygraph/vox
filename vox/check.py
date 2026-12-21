@@ -65,6 +65,7 @@ def check(out, jobs, timeout=None, profile="vox"):
         ("Integer fields", "vox/test_signed_data.py", "-v"),
         ("Record parameters", "vox/test_machine_records.py", "-v"),
         ("Record results", "vox/test_record_results.py", "-v"),
+        ("Record arrays", "vox/test_record_arrays.py", "-v"),
         ("Machine operations", "vox/test_machine.py", "-v"),
         ("Option values", "vox/test_options.py", "-v"),
         ("Named contracts", "vox/test_conditions.py", "-v"),
