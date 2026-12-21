@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-20 · V28 · Scheduling arguments
 
-The first four V28 checks passed. Inputs 7a09379a on
-Mac and standalone. Evidence 832a2083 (main28a),
-e6177b60 (sa28a), 3a9631ae (linux28a). Next check the
-installed examples and measure one decoder at two grain sizes.
+All 145 checks through V28 passed. Render the Guide from
+the pushed revision. Prepare the release on a clean tree.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -92,6 +90,16 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-20 · V28 · One proof, two grains
+
+clients28c and linux28b passed for
+settings, teams, duals, pools, first. Mac and Linux timed
+6caf0c15 separately in timeMac28a and timeLinux28a.
+At two, four and eight domains a grain of 256 beat one
+in all 72 pairs. Direct and inline were faster still.
+The build, native comparisons and exercise now complete
+all 145 checks through V28.
 
 ## Checkpoint · 2026-12-20 · V28 · Pass jobs and grain at the call
 

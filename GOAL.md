@@ -20,10 +20,16 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V28, Scheduling arguments](VERIFIED_OXCAML.md#v28--scheduling-arguments) · in progress.**
-[Choose a schedule at run time](GUIDE.md#can-the-caller-choose-a-schedule).
-Check a decoder for any positive `~jobs` and `~grain`.
-Next compare taking one input at a time with taking 256.
+**[V29, Integer fields](VERIFIED_OXCAML.md#v29--integer-fields) · in progress.**
+[Keep integer fields in the result](VERIFIED_OXCAML.md#v29--integer-fields).
+Correct negative readings without losing the identifier of
+the station that sent each one.
+
+**[V28, Scheduling arguments](VERIFIED_OXCAML.md#v28--scheduling-arguments) · complete on main.**
+All 145 checks through V28 passed. [Change the schedule at the call](GUIDE.md#can-the-caller-choose-a-schedule).
+Pass `~jobs` and `~grain` to a decoder. Check successful calls
+for all positive settings and test which error arrives first
+for invalid choices. [Measure two grain sizes](benchmarks/programs/SETTINGS.md).
 
 **[V27, Parallel maps across files](VERIFIED_OXCAML.md#v27--parallel-maps-across-files) · complete on main.**
 All 140 checks through V27 passed. [Call a library from a worker](GUIDE.md#how-does-a-worker-use-another-library).

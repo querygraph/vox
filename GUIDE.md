@@ -5909,6 +5909,20 @@ cd -
 make vox-settings JOBS=4
 ```
 
+### What value of grain should I use?
+
+A worker claims up to `grain` consecutive positions at a time.
+For 262,144 codes, a grain of one takes 262,144 successful
+claims when the workers share the work. A grain of 256 takes
+1,024. The proof covers both choices.
+
+[Try the same decoder at both settings](benchmarks/programs/SETTINGS.md).
+On four domains the larger grain made this batch about three
+times as fast on both systems. The decoder does so little
+work that a direct loop still beat both parallel versions.
+For a more expensive operation, try [the communication plans](GUIDE.md#can-one-proof-cover-a-whole-batch).
+Measure with your own inputs before choosing a schedule.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

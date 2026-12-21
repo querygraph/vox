@@ -55,6 +55,7 @@ remove a real assumption from the previous one.
 | [V26 · Parallel functions on data](#v26--parallel-functions-on-data) | Can the proof for one input verify a parallel batch? |
 | [V27 · Parallel maps across files](#v27--parallel-maps-across-files) | Can I use a verified data library from a parallel client? |
 | [V28 · Scheduling arguments](#v28--scheduling-arguments) | Can the caller choose the worker count and grain at run time? |
+| [V29 · Integer fields](#v29--integer-fields) | Does correcting a negative reading preserve its station? |
 
 [Vox 0.4.0](https://github.com/querygraph/vox/releases/tag/v0.4.0)
 covers all 110 checks through V21. Check
@@ -2318,7 +2319,44 @@ explain exactly how the scheduler treats rejected settings.
   the evidence. Prove a decoder over data and show a native
   counterexample to an arithmetic worker. Include both
   arguments in the command used to reproduce that failure.
-- [ ] **Teach and measure.** Exercise the installed examples
+- [x] **Teach and measure.** Exercise the installed examples
   across capacities, signed extremes and chunk boundaries.
   Compare native objects, build time and the cost of two
   grain sizes on the very same program on both hosts.
+
+[The decoder](examples/settings/) accepts the two scheduling
+arguments in its signature. Both systems checked 270 valid
+and 378 invalid configurations at each capacity, with fresh
+workers and retained workers. A nonpositive job count takes
+precedence over a nonpositive grain, even on empty input.
+The result proof covers every positive setting.
+Run `make vox-settings JOBS=4` or
+[compare the two schedules](benchmarks/programs/SETTINGS.md).
+
+## V29 · Integer fields
+
+**Does correcting a negative reading preserve its station?**
+Keep signed machine integers inside immutable data. Prove
+that a worker copies its identifier and keeps all its valid
+measurements, including both boundaries of the native range.
+
+- [ ] **Respect the arithmetic boundary.** Let data equations
+  keep, compare and choose signed integers. Leave ordinary
+  scalar functions on their existing proof path. Detect any
+  arithmetic or array access even in a discarded expression.
+- [ ] **Cover every magnitude.** Represent the three signs by
+  patterns. Count each split against the case budget. Compare
+  negative magnitudes in reverse order. Exercise six comparisons
+  on equal and distinct inputs of both signs.
+- [ ] **Check the useful property.** Prove nonnegativity by
+  cases and exact correction in a separate AnTT law. Use the
+  same library from two pooled workers at any positive job
+  count and grain. Require both proofs across the interface.
+- [ ] **Break each promise.** Show a negative result in a
+  native call. Reject a change that destroys the values or
+  station numbers even when nonnegativity still holds.
+  Check the boundaries and the order of readings.
+- [ ] **Teach and measure.** Build both units from an installed
+  package on both hosts. Compare their objects with direct
+  compilation. Time the proof and two uses of the same pool
+  with one to eight domains.

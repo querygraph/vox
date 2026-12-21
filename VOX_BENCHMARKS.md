@@ -60,6 +60,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V28 · Scheduling arguments
+
+[Change the grain](benchmarks/programs/SETTINGS.md) on
+a single decoder. At two, four and eight domains, taking
+256 positions at a time beat taking one in all 72 pairs.
+At four domains the paired speedup was 3.12× on the Mac
+and 3.10× on Linux. A direct loop still won every round.
+[Method](benchmarks/programs/PROTOCOL.md).
+
 ## V27 · Parallel maps across files
 
 [Two workers, one badge library](benchmarks/programs/ROSTER.md)

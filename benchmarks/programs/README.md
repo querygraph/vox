@@ -60,6 +60,10 @@ whole peer or check the shape before returning a Boolean.
 Freeze the badges on each team. Keep the updated lists or
 ask each worker whether the badges have been suspended.
 
+[How much work should a worker claim at once?](SETTINGS.md)
+Use one binary to decode a batch with a grain of one or 256.
+Check every result for both choices.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

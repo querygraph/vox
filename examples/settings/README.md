@@ -24,3 +24,7 @@ input is empty.
 Run `make vox-settings JOBS=4` from the repository root to
 [check the installed example](check.py) and exercise
 [the settings matrix](tests/native.ml).
+
+[Measure two grain sizes](../../benchmarks/programs/SETTINGS.md).
+Ask each worker to claim one code or 256 codes at a time.
+Use the same executable for both measurements.
