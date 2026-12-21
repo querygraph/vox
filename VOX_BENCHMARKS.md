@@ -169,6 +169,16 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V46 · A direct reference
+
+[Compare an audio limiter and its audit](benchmarks/programs/LIMITER.md).
+The direct limiter beat every parallel run with at
+least two domains on both hosts. For the audit on
+the Mac, four and eight domains both reached 1.08×
+in paired comparisons. In the guest neither beat the
+direct audit. A repeat build with four workers took
+0.904 s on the Mac and 0.871 s on Linux.
+
 ## V45 · Direct array traversals
 
 [Compare the three checked windows](benchmarks/programs/WINDOW.md).

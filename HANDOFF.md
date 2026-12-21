@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V46 · A direct reference
 
-The first four V46 checks passed. Inputs ff6d62d1 on
-Mac and standalone. Evidence a867b941 (main46a),
-ff4e06c2 (sa46a), 06c74cc8 (linux46a). Next check the
-installed examples and measure the limiter example.
+All 235 checks through V46 passed. Render the Guide from
+the pushed revision. Check V47 · A running total next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -111,7 +109,29 @@ all eight claims after preserving nested results. Both
 found-trial56a and b confirmed the distinction between
 None, Some None and Some (Some true). quotes56a and
 unit-found56b passed all five claims and 144 tests.
+reader-trial56a used the wrong fixture path. b passed
+with Lean blocked. offers-pack56a compared 27,447
+answers and checked a companion proof. objects56a and
+guide-makers56a passed. p57 starts from this preview.
+decision-kernel57a needed a nested pair. b needed an
+explicit plan in the shared selfCheck proof. c passed
+both kernels. compile57a passed. decide57a shadowed a
+marker. trace57b and decide57b passed after the rename.
+decide-trial57a checked both wrong Booleans, the reached
+division by zero and assertion, and an unreachable bad
+callback. unit-decisions57a passed all 25 searches.
 Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · V46 · Choose the schedule for each calculation
+
+clients46c and linux46b passed for
+limiter, window, defaults, meter, rows, signal, panel, parallel, programs, settings, optional, pools. Mac and Linux timed
+3d886eb9 separately in timeMac46a and timeLinux46a.
+The direct limiter beat every run with two or more
+domains on both hosts. On the Mac four and eight
+domains won all twelve rounds on the audit at a
+paired 1.08×. Both lost in the guest. The four-worker
+repeat build took 0.904 and 0.871 s. See LIMITER.md.
 
 ## Checkpoint · 2026-12-21 · V46 · Prove agreement with an existing loop
 

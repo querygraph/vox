@@ -145,6 +145,11 @@ Use the same promise for a direct `Iarray.mapi`, an
 `Iarray.init` with an explicit read and a pooled batch.
 Compare all three on 262,144 signed readings.
 
+[Do all the samples agree?](LIMITER.md)
+Check a parallel limiter and its audit log against two
+direct loops. Compare limiting samples in a pool with a
+fresh batch that returns optional readings.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

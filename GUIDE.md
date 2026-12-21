@@ -8939,6 +8939,27 @@ check again. The proof no longer fits. Neither changing
 the worker count nor writing more tests would make those
 two answers equal.
 
+### Should I replace the direct limiter?
+
+For this input I would keep the direct limiter. It
+uses one pass and has little work to do at each
+position. The audit log is a different calculation.
+Each changed position has to store a copy of the old
+value inside `Some`.
+
+[Time the two implementations](benchmarks/programs/LIMITER.md).
+For 262,144 samples on the Mac the direct limiter took
+5.063 ms at the median. A pool with eight domains took
+5.953 ms. The audit was faster with eight domains,
+8.562 ms against 9.228 ms for the direct map. In the
+Linux guest I would keep both loops direct.
+
+The comparison you wrote with `[@@vox.same_as]` makes
+it possible to choose after measuring. Neither worker
+runs the reference when called. Remember to check
+the reference against the behavior you want as well.
+Two functions can agree on a mistake.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

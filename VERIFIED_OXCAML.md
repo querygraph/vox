@@ -73,6 +73,7 @@ remove a real assumption from the previous one.
 | [V44 · Parallel results](#v44--parallel-results) | How much does it cost to return an answer in order? |
 | [V45 · Direct array traversals](#v45--direct-array-traversals) | Can I verify the loop I have today? |
 | [V46 · A direct reference](#v46--a-direct-reference) | Can I replace this loop with a pool and get the same answers? |
+| [V47 · A running total](#v47--a-running-total) | Can I check an accumulator without writing an induction? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -3039,7 +3040,44 @@ the two functions accept, including the empty array.
   caller-supplied settings, fresh and pooled workers, both
   proof kernels and offline verification. Refuse an edited
   reference, a changed claim and a stale result.
-- [ ] **Measure the comparison.** Compare a checked direct
+- [x] **Measure the comparison.** Compare a checked direct
   and parallel program on both systems. Keep verification
   out of both native loops. Time checking, reuse and replay
   separately and show the cost of each version.
+
+[The audio limiter](examples/limiter/) agrees with its
+direct reference at every position. A wrong worker still
+returned an in-range sample. The stronger claim found 0
+in place of 1. The audit found `Some 0` where it expected
+`None`. Run `make vox-limiter JOBS=4` to see both cases
+and [inspect the native comparison](benchmarks/programs/LIMITER.md).
+
+## V47 · A running total
+
+**Can I check an accumulator without writing an induction?**
+Start with `Iarray.fold_left` on signed readings. A count of
+nonnegative readings is always between zero and the number
+of inputs visited. A sum of those readings can overflow on
+the second item.
+
+- [ ] **Read the actual fold.** Preserve the function, initial
+  value and input in the typed program. Use the standard
+  library's order and model every intermediate calculation.
+  Keep worker and proof objects out of a direct executable.
+- [ ] **Prove a step.** Let the programmer describe a loop
+  invariant with a Boolean function in OxCaml. Prove it
+  initially and after each step at every valid position.
+  Keep the accumulator and the number of visited readings
+  distinct. Generate induction over the real input length.
+- [ ] **Check the return value.** Use the final invariant to
+  establish a postcondition on the returned accumulator.
+  Include the empty case. Check both kernels and show the
+  exact assumptions of the standard operation.
+- [ ] **Explain a failed step.** Distinguish a weak invariant
+  from a real failing input. Reproduce an overflow in an
+  ordinary native fold. Reject an invalid initial condition
+  and a step that does not preserve the stated invariant.
+- [ ] **Teach the loop.** Write a working example, a mistake
+  and a repair. Replay from the installed package. Compare
+  the native object and its behavior with an ordinary build
+  and measure checking, reuse and execution on both hosts.

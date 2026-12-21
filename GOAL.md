@@ -38,10 +38,14 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V46, A direct reference](VERIFIED_OXCAML.md#v46--a-direct-reference) · in progress.**
-[Use your existing loop as the specification](GUIDE.md#can-i-use-my-old-loop-as-the-specification).
-Replay the first differing sample. Compare a pooled limiter
-and its audit trail with the two direct versions.
+**[V47, A running total](VERIFIED_OXCAML.md#v47--a-running-total) · in progress.**
+[Accumulate a result](VERIFIED_OXCAML.md#v47--a-running-total).
+State a loop invariant in OxCaml. Check the empty input,
+the step and the returned value of an immutable fold.
+
+**[V46, A direct reference](VERIFIED_OXCAML.md#v46--a-direct-reference) · complete on main.**
+All 235 checks through V46 passed. [Compare a parallel worker to an existing loop](GUIDE.md#can-i-use-my-old-loop-as-the-specification).
+Ask for the same length and values. [Time both versions](benchmarks/programs/LIMITER.md).
 
 **[V45, Direct array traversals](VERIFIED_OXCAML.md#v45--direct-array-traversals) · complete on main.**
 All 230 checks through V45 passed. [Check a direct traversal](GUIDE.md#can-i-check-the-loop-i-already-have).

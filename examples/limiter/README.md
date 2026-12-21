@@ -39,3 +39,7 @@ The direct version is part of the specification. A shared
 mistake in both implementations can still pass this
 comparison. Keep independent tests of what the caller
 actually needs.
+
+[Compare the running times](../../benchmarks/programs/LIMITER.md).
+The benchmark checks the output of the direct and parallel
+implementations against fixed limits on the same input.
