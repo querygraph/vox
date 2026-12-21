@@ -29,10 +29,16 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V29, Integer fields](VERIFIED_OXCAML.md#v29--integer-fields) · in progress.**
-[Fix a negative reading](GUIDE.md#which-readings-should-we-keep).
-Preserve the station identifier and the valid readings. Time
-two callers of the same provider.
+**[V30, Arithmetic from records](VERIFIED_OXCAML.md#v30--arithmetic-from-records) · in progress.**
+[Use the fields to bound an addition](VERIFIED_OXCAML.md#v30--arithmetic-from-records).
+Share the endpoints of an interval with every worker and
+prove that the increment stays in range.
+
+**[V29, Integer fields](VERIFIED_OXCAML.md#v29--integer-fields) · complete on main.**
+All 150 checks through V29 passed. [Keep the station identifier](GUIDE.md#which-readings-should-we-keep).
+Checking that a measurement is nonnegative lets us lose it.
+A stronger law keeps every valid reading and identifies the
+station it came from. [Compare the clients](benchmarks/programs/SENSORS.md).
 
 **[V28, Scheduling arguments](VERIFIED_OXCAML.md#v28--scheduling-arguments) · complete on main.**
 All 145 checks through V28 passed. [Change the schedule at the call](GUIDE.md#can-the-caller-choose-a-schedule).

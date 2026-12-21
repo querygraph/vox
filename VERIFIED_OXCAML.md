@@ -56,6 +56,7 @@ remove a real assumption from the previous one.
 | [V27 · Parallel maps across files](#v27--parallel-maps-across-files) | Can I use a verified data library from a parallel client? |
 | [V28 · Scheduling arguments](#v28--scheduling-arguments) | Can the caller choose the worker count and grain at run time? |
 | [V29 · Integer fields](#v29--integer-fields) | Does correcting a negative reading preserve its station? |
+| [V30 · Arithmetic from records](#v30--arithmetic-from-records) | Can workers use an immutable record to bound an addition? |
 
 [Vox 0.5.0](https://github.com/querygraph/vox/releases/tag/v0.5.0)
 covers 145 checks through V28. Follow a guarantee through
@@ -2362,7 +2363,44 @@ measurements, including both boundaries of the native range.
   native call. Reject a change that destroys the values or
   station numbers even when nonnegativity still holds.
   Check the boundaries and the order of readings.
-- [ ] **Teach and measure.** Build both units from an installed
+- [x] **Teach and measure.** Build both units from an installed
   package on both hosts. Compare their objects with direct
   compilation. Time the proof and two uses of the same pool
   with one to eight domains.
+
+[The gauge](examples/sensors/) clamps only negative readings.
+The Boolean test proves that the result is nonnegative.
+An independent law about the whole record catches changes to
+the station or to a valid reading. Both hosts checked 108,525
+readings at each capacity with the installed package.
+Run `make vox-sensors JOBS=4` or
+[measure both operations](benchmarks/programs/SENSORS.md).
+
+## V30 · Arithmetic from records
+
+**Can workers use an immutable record to bound an addition?**
+Advance only the counters in an active, half-open band.
+Prove the arithmetic and the full operation that the caller
+expects. Keep the same band for the duration of a batch.
+
+- [ ] **Follow each field.** Carry the nominal record, its
+  constructor, label identities, order and field types from
+  native capture into the scalar model. Keep two records
+  with the same label in different scopes distinct.
+- [ ] **Check the operation.** Bind separate signed bounds
+  for every integer projection. Use the upper endpoint to
+  prove an increment safe. Check the result against a
+  conditional postcondition and the inactive case against
+  an independent law.
+- [ ] **Close over immutable input.** Capture the record
+  and input array at their actual parameter positions.
+  Prove both pooled operations for every valid setting and
+  expose the original assumptions to the user.
+- [ ] **Show what failed.** Reconstruct a bad record and
+  an offending cell, run the compiled worker and compare
+  the overflow. Make the postcondition and implementation
+  share a mistake. Require the separate law to fail.
+- [ ] **Teach and measure.** Check the lower and upper
+  machine bounds, equal endpoints, reversed bands and both
+  flag values with installed commands on Mac and Linux.
+  Compare the native code, verification and the two batches.

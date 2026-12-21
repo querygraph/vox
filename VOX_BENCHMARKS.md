@@ -116,6 +116,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V29 · Integer fields
+
+[Correct a sensor reading](benchmarks/programs/SENSORS.md)
+or test the sign of its corrected level. Keeping 131,072
+new records cost exactly 3 MiB on each system. In direct
+runs it took about 3.2 times as long to return the records.
+The direct loop beat each multidomain run for both jobs.
+[Method](benchmarks/programs/PROTOCOL.md).
+
 ## V28 · Scheduling arguments
 
 [Change the grain](benchmarks/programs/SETTINGS.md) on

@@ -6110,6 +6110,19 @@ cd ..
 make vox-sensors JOBS=4
 ```
 
+### Do I pay for every record I write?
+
+A reading has an identifier and a level. If you need both
+fields later, return the corrected record. If you need just
+the sign check, you can still write it using `clamp`.
+
+[Compare both versions](benchmarks/programs/SENSORS.md).
+With 131,072 negative levels the version that returned
+readings allocated 3 MiB more. The direct check allocated
+just enough for the array of answers and a few extra words.
+The compiler could avoid allocating the intermediate records
+even though we used the same correction in both functions.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

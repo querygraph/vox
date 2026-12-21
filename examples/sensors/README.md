@@ -37,3 +37,7 @@ in the native counterexample.
 From the repository root, run `make vox-sensors JOBS=4` to
 compare both native units with independent compilation and
 check identical answers at four capacities.
+
+[Measure the two clients](../../benchmarks/programs/SENSORS.md).
+One returns the full reading. The other checks the sign of
+the result before returning a Boolean.

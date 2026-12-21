@@ -64,6 +64,10 @@ ask each worker whether the badges have been suspended.
 Use one binary to decode a batch with a grain of one or 256.
 Check every result for both choices.
 
+[What does correcting signed levels cost?](SENSORS.md)
+Return the new measurement or check its sign in the worker.
+Both clients use a library that keeps the station identifier.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

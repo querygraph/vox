@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-20 · V29 · Integer fields
 
-The first four V29 checks passed. Inputs ff57af10 on
-Mac and standalone. Evidence 0a3d1b53 (main29a),
-b2227dc8 (sa29a), 8d2e23bf (linux29a). Next check the
-installed examples and measure keeping each reading or testing its sign.
+All 150 checks through V29 passed. Render the Guide from
+the pushed revision. Check V30 · Arithmetic from records next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -88,6 +86,16 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-20 · V29 · Measure the corrected readings
+
+clients29c and linux29b passed for
+sensors, settings, teams, timers. Mac and Linux timed
+6378ae53 separately in timeMac29a and timeLinux29a.
+Half the batch needed a new reading. Keeping 131,072 of
+them cost 3 MiB more at every capacity, just the size of
+those records. Every direct run beat the two, four and
+eight domain versions of the same job on both systems.
 
 ## Checkpoint · 2026-12-20 · V29 · Keep the station with each reading
 
