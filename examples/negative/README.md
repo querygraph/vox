@@ -19,3 +19,6 @@ at index 1. [The native test](tests/native.ml) compares
 all three versions with an independent 64-bit calculation.
 
 [Try the refactoring from scratch](../../GUIDE.md#can-i-replace-a-loop-without-changing-a-single-pixel).
+
+[Measure the private array, the map and the pool](../../benchmarks/programs/NEGATIVE.md).
+All three run on exactly the same pixels.

@@ -167,6 +167,10 @@ Measure the final copy on the same native workload.
 Use one predicate on readings and switches, then compare
 two workloads with different availability.
 
+[Can I remove the copy?](NEGATIVE.md)
+Compare a loop that fills a new array, a direct map and
+a worker pool with the same result at every position.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

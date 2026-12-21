@@ -169,6 +169,16 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V51 · Replace a loop without changing answers
+
+[Compare two replacements with the original loop](benchmarks/programs/NEGATIVE.md).
+The immutable map allocated one 2 MiB result array and
+saved a second on both systems. The original won all
+twelve Mac pairs. Linux split evenly. The worker pool
+never beat either direct version on 262,144 pixels.
+A repeat build took under a second with four workers
+on each host.
+
 ## V50 · Write a predicate once
 
 [Read two arrays with one guard](benchmarks/programs/PROBES.md).

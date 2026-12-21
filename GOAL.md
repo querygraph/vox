@@ -52,11 +52,15 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V51, Replace a loop without changing answers](VERIFIED_OXCAML.md#v51--replace-a-loop-without-changing-answers) · in progress.**
-[Replace a loop without changing an answer](GUIDE.md#can-i-replace-a-loop-without-changing-a-single-pixel).
-Check a private fill, a direct map and a pool on a photo
-negative. Run two compiled versions on the smallest input
-where an edit changes the result.
+**[V52, Disjoint writes](VERIFIED_OXCAML.md#v52--disjoint-writes) · in progress.**
+[Split the output between workers](VERIFIED_OXCAML.md#v52--disjoint-writes).
+Check who owns each position when several workers fill one
+private array, then measure the cost of the final copy.
+
+**[V51, Replace a loop without changing answers](VERIFIED_OXCAML.md#v51--replace-a-loop-without-changing-answers) · complete on main.**
+All 260 checks through V51 passed. [Remove a temporary array](GUIDE.md#can-i-replace-a-loop-without-changing-a-single-pixel).
+Compare the loop with two replacements and
+[measure all three](benchmarks/programs/NEGATIVE.md).
 
 **[V50, Write a predicate once](VERIFIED_OXCAML.md#v50--write-a-predicate-once) · complete on main.**
 All 255 checks through V50 passed. [Check two arrays with one predicate](GUIDE.md#can-i-write-one-guard-for-different-arrays).

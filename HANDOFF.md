@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V51 · Replace a loop without changing answers
 
-The first four V51 checks passed. Inputs 77e4ca3d on
-Mac and standalone. Evidence 3d7da33d (main51a),
-a3da65c9 (sa51a), 76d357a1 (linux51a). Next check the
-installed examples and measure the loop, the direct map and the pool.
+All 260 checks through V51 passed. Render the Guide from
+the pushed revision. Check V52 · Disjoint writes next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -227,6 +225,20 @@ including the omitted logger and link. guide-makers64a
 passed 2,196 links. Draft p65 holds an expectations
 reader. Next prioritize editor function selection.
 Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · V51 · What the copy costs
+
+clients51c and linux51b passed for
+negative, probes, exposure, turnstile, ledger, window, limiter, defaults, optional, arithmetic, contracts, rows, parallel, signal. Mac and Linux timed
+b1ba84c1 separately in timeMac51a and timeLinux51a.
+The direct map halved allocation to 2,097,160 bytes.
+The loop won all twelve Mac pairs with a median time
+ratio of 0.765 and an instruction ratio of 0.893.
+Linux split evenly (1.002). The pool lost every pair.
+The portable editor rehearsal also covered a direct
+selection and a parallel selection from the same file.
+See stageBundle65a and selections52c before promoting
+the V52 link and scope fix.
 
 ## Checkpoint · 2026-12-21 · V51 · Replace a private loop
 

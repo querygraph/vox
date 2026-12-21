@@ -10011,6 +10011,25 @@ Aurox objects. Neither executable needs a prover.
 
 [Open the photo negative example](examples/negative/).
 
+### Which version should I keep?
+
+The three functions give the same answer. That makes
+it possible to choose on other grounds. A camera with
+little free memory could use the direct map. It saves
+one array. If it has to finish each frame before the
+next one arrives, measure the time as well.
+
+[Compare the three implementations](benchmarks/programs/NEGATIVE.md).
+For 262,144 pixels the map cut allocation from
+4,194,320 to 2,097,160 bytes. The original loop won
+all twelve timing pairs on the Mac. The Linux guest
+split evenly. The pool took longer on both machines.
+
+The map changed the arithmetic as well as the storage.
+You can use the proof again to explore another version.
+Keep the original as the reference. Time the new
+version on the images you actually receive.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

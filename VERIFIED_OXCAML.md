@@ -78,6 +78,7 @@ remove a real assumption from the previous one.
 | [V49 · Filling a private array](#v49--filling-a-private-array) | Can I prove every slot in my output gets the right value? |
 | [V50 · Write a predicate once](#v50--write-a-predicate-once) | Can I share a contract across different kinds of data? |
 | [V51 · Replace a loop without changing answers](#v51--replace-a-loop-without-changing-answers) | Can I remove a temporary array and prove the result is unchanged? |
+| [V52 · Disjoint writes](#v52--disjoint-writes) | Can I give workers separate pieces of one output array? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -3265,6 +3266,43 @@ map. Then distribute the same calculation across domains.
 - [x] **Show the first difference.** Break one proposed
   replacement while keeping its answers in range. Run
   both compiled versions and point out the first mismatch.
-- [ ] **Measure the change.** Check both kernels and native
+- [x] **Measure the change.** Check both kernels and native
   objects, count the bytes saved, compare multiple domains
   on both hosts and teach the refactoring in the Guide.
+
+[The photo negative](examples/negative/) compares a loop,
+a map and a worker. The original loop has a rule for each
+pixel. The other functions agree with that loop wherever
+it is defined. Run `make vox-negative JOBS=4` or
+[measure the three versions](benchmarks/programs/NEGATIVE.md).
+
+## V52 · Disjoint writes
+
+**Can I give workers separate pieces of one output array?**
+Keep the loop that writes a private array and divide its
+index space between workers. Return one immutable copy
+after they have all finished. Keep the ownership argument
+visible even when the last piece is short.
+
+- [ ] **Check the call.** Read a complete `Aurox.Scheduler.map`
+  from compiler annotations. Bind the calls to the exact
+  signature, implementation and native objects. Check the
+  actual partition and the wait for all workers.
+- [ ] **Keep one owner.** Allocate the array inside the
+  function. Each worker writes just the current index from
+  its lower bound through one before its upper bound. Reject
+  gaps, overlaps, aliases, reading a neighbor's output and
+  an early return.
+- [ ] **Relate every write to its value.** For each live
+  index prove that exactly one range owns it. Prove a
+  write in that range is safe and that the completed array
+  has the promised contents, independent of worker order.
+  Identify what the argument assumes about memory.
+- [ ] **Break a boundary.** Show how Vox reports an extra
+  iteration and a missing write. Exercise empty input, a
+  short last range, uneven work and several worker counts.
+  Check every position against a separate calculation.
+- [ ] **Measure the design.** Run both kernels, compare
+  the native objects and measure total time and storage
+  on both hosts. Explain when a private array per batch is
+  worthwhile and where an ordinary map is cheaper.
