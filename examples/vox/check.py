@@ -96,6 +96,7 @@ def main():
     parser.add_argument("--inventory", type=int, help="check arrays of signed records")
     parser.add_argument("--parcel", type=int, help="check aliases and ordered alternatives")
     parser.add_argument("--shift", type=int, help="check guarded selection and first match")
+    parser.add_argument("--meter", type=int, help="check guarded option workers")
     parser.add_argument("--workbook", type=int, help="check and link the Guide libraries together")
     parser.add_argument("--pixels", type=int, help="check scaled array offsets")
     parser.add_argument("--sensors", type=int, help="check signed readings and comparisons")
@@ -127,7 +128,7 @@ def main():
                  "duals": args.duals, "teams": args.teams, "settings": args.settings,
                  "sensors": args.sensors, "bands": args.bands, "quotas": args.quotas,
                  "inventory": args.inventory, "pixels": args.pixels, "workbook": args.workbook,
-                 "parcel": args.parcel, "shift": args.shift}
+                 "parcel": args.parcel, "shift": args.shift, "meter": args.meter}
         if any(jobs is not None for jobs in demos.values()):
             for example, jobs in demos.items():
                 if jobs is not None:

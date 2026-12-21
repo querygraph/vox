@@ -9,7 +9,6 @@ sys.path.insert(0, str(HERE.parent))
 from parallel.check import compare, prove, run
 from pools.check import POOL
 from programs.check import Project
-from quotas.check import replay
 
 SOURCE = (HERE / "bins.ml").read_text()
 CLAIMS = ["Code.safe_available", "Code.safe_picked", "Code.contract_pick",
@@ -28,7 +27,7 @@ let bad pool ~jobs ~grain bins =
       let b = Iarray.get bins i in
       if not b.locked && b.floor <= b.count then { b with count = b.count - 1 } else b)
 """)
-    extra = replay(p, "wrong", "overflow")
+    extra = p.replay("wrong", "overflow")
     array, = extra["inputs"]
     cell, = array["cells"]
     before = cell["value"]["fields"]
@@ -47,7 +46,7 @@ let bad bins i j =
   else true
 [@@vox.check]
 """)
-    bad = replay(p, "crossed", "property")
+    bad = p.replay("crossed", "property")
     array, i, j = bad["inputs"]
     if (array["length"] != 2 or i == j or bad["native"]["value"] is not False
             or len(array["cells"]) != 1 or not array["cells"][0]["value"]["fields"]["locked"]):

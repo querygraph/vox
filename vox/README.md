@@ -186,8 +186,12 @@ bindings of the pattern. A false guard skips the entire arm.
 Provide an exhaustive match ignoring guarded arms. Check every
 reached guard's own preconditions before its Boolean result.
 Expose a strict decrease outside a guard in recursive code.
-For a machine option, move the condition into the arm as an
-explicit `if`.
+
+[Machine options](../examples/meter/) support ordered `None`
+and `Some` cases with optional guards. The payload must be a
+variable or a wildcard. A final unguarded `_` may cover the
+remaining cases. An addition in a reached guard needs its own
+proof, even if the guard is false.
 In an [immutable record](../examples/records/) it also splits
 direct Boolean and enumeration fields. A change to the order
 of fields in a literal has no effect.

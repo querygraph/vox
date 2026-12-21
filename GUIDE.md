@@ -76,6 +76,7 @@ builds its own small project.
 | Can I combine two higher-order calls? | [One pass or two](GUIDE.md#can-one-pass-replace-two) |
 | Which pattern wins if both match? | [Two addresses](GUIDE.md#which-address-wins) |
 | Does a false guard need permission? | [A vacant slot](GUIDE.md#when-does-the-guard-run) |
+| Can a guard overflow? | [A missing reading](GUIDE.md#can-the-test-itself-overflow) |
 | What can I promise about the result? | [Splitting columns](GUIDE.md#what-belongs-in-the-result) |
 
 #### Build a library or a project
@@ -7491,6 +7492,166 @@ the caller sees.
 
 [Try the two searches](benchmarks/programs/GUARDS.md)
 on queues with early, late and missing matches.
+
+## Can the test itself overflow?
+
+Return to [the counter](GUIDE.md#a-counter-that-stays-at-41).
+The display gets its number from a meter now. Sometimes the
+meter is disconnected. What should one button press do with
+a missing number?
+
+Here is [one interface](examples/meter/dial.mli). We want
+`tick` to display zero if the reading is missing, keep the
+largest integer unchanged and advance every other reading
+by one. We also want a stricter batch operation that reports
+the first missing or full dial.
+
+```ocaml
+val exact : int option -> int -> bool
+val tick : int option -> int [@@vox.ensures exact]
+
+val inside : int iarray -> int -> bool
+val cell : int iarray -> int -> int [@@vox.requires inside]
+val read : int iarray -> int -> int option -> int
+
+val batch :
+  Aurox.Parallel.pool -> jobs:int -> grain:int ->
+  int option iarray -> int iarray
+
+val strict :
+  Aurox.Parallel.pool -> jobs:int -> grain:int ->
+  int option iarray -> int iarray
+
+val sample :
+  Aurox.Parallel.pool -> jobs:int -> grain:int ->
+  int iarray -> int -> int option iarray -> int iarray
+```
+
+### When is the addition safe?
+
+Read [the implementation](examples/meter/dial.ml) from
+`exact` to `tick`. The first function says what answer to
+expect. The second has to produce that answer. At the limit,
+the first `Some` pattern matches but its guard fails. The next
+arm gets the same number. An absent reading skips both arms.
+
+```ocaml
+let exact reading answer =
+  match reading with
+  | None -> answer = 0
+  | Some n -> if n = max_int then answer = n else answer = n + 1
+
+let tick = function
+  | Some n when n < max_int -> n + 1
+  | Some n -> n
+  | None -> 0
+
+let inside (table : int iarray) i = 0 <= i && i < Iarray.length table
+let cell (table : int iarray) i = Iarray.get table i
+
+let read table fallback = function
+  | Some i when inside table i -> cell table i
+  | _ -> fallback
+
+let batch pool ~jobs ~grain readings =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length readings)
+    (fun i -> tick (Iarray.get readings i))
+
+let strict pool ~jobs ~grain readings =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length readings)
+    (fun i ->
+      match Iarray.get readings i with
+      | Some n when n < max_int -> n + 1
+      | None -> invalid_arg "missing"
+      | _ -> invalid_arg "full")
+
+let sample pool ~jobs ~grain table fallback keys =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length keys)
+    (fun i ->
+      match Iarray.get keys i with
+      | Some j when inside table j -> cell table j
+      | _ -> fallback)
+```
+
+The last function looks up a series of optional indices.
+The worker calls `cell` only after it has obtained an index
+and proved `inside`. The wildcard covers a missing index and
+one that points outside the table. That matters for an empty
+table. We can return the fallback without ever reading a cell.
+
+### Two ways to break one guard
+
+From the repository root, copy the exercise into a new
+directory. Keep the originals for the last step.
+
+```sh
+mkdir button
+cp examples/meter/dial.ml examples/meter/dial.mli examples/meter/main.ml button/
+cd button
+vox check dial.ml
+```
+
+Change **only the first arm of `tick`** to this.
+
+```ocaml
+  | Some n when n <= max_int -> n + 1
+```
+
+```sh
+vox diagnose dial.ml --run
+```
+
+With `Some max_int` the increment wraps to `min_int`.
+Now try this version of the same arm.
+
+```ocaml
+  | Some n when n + 1 > n -> n + 1
+```
+
+Run the diagnosis again. This time the native answer is
+**`max_int`**, just as `exact` requires. The comparison tried
+to add one before it could select a branch. The wrapped value
+made the guard false. We got the expected answer by accident.
+Vox reports the actual addition that failed. Only use
+`--run` on code you trust.
+
+### Which error reaches the caller?
+
+Restore the file and build the [caller](examples/meter/main.ml).
+
+```ocaml
+let () =
+  Aurox.Parallel.with_pool (fun pool ->
+    let readings = Iarray.of_list [None; Some 41; Some max_int] in
+    let counts = Dial.batch pool ~jobs:4 ~grain:1 readings in
+    Printf.printf "%d %d %b\n" (Iarray.get counts 0) (Iarray.get counts 1)
+      (Iarray.get counts 2 = max_int);
+    let keys = Iarray.of_list [Some 1; None; Some 3] in
+    let values = Dial.sample pool ~jobs:4 ~grain:1 counts (-1) keys in
+    Iarray.iter (Printf.printf "%d\n") values;
+    match Dial.strict pool ~jobs:4 ~grain:1 readings with
+    | _ -> failwith "expected a missing reading"
+    | exception Invalid_argument message -> print_endline message)
+```
+
+```sh
+cp ../examples/meter/dial.ml .
+vox prove dial.ml --out checked
+vox verify --module dial.ml checked
+ocamlopt.opt -O3 -I checked checked/aurox.cmx checked/aurox__Parallel.cmx checked/dial.cmx main.ml -o button
+./button
+```
+
+The first line reads `0 42 true`. The lookups return `42`,
+`-1` and `-1`. The strict call reports `missing`. The missing
+reading comes before the full one, regardless of which worker
+finishes first. Try exchanging them. The [installed test](examples/meter/check.py)
+runs it both ways and uses the same pool again.
+
+The postcondition describes the scalar counter. The other
+workers have safety and scheduling proofs. A safe choice of
+the wrong table cell would require a stronger property to
+catch it. See [the value law](GUIDE.md#which-reading-did-we-get).
 
 ## Ten squares
 

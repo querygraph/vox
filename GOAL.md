@@ -30,9 +30,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V38, Guarded option workers](VERIFIED_OXCAML.md#v38--guarded-option-workers) · in progress.**
-[Check a guarded optional reading](VERIFIED_OXCAML.md#v38--guarded-option-workers).
-Check the arithmetic in a guard and connect the fallback to
-the worker's actual input.
+[Check the guard itself](GUIDE.md#can-the-test-itself-overflow).
+A safe increment can have a guard that overflows. Compare
+incrementing a reading with fetching a fallback.
 
 **[V37, Match guards](VERIFIED_OXCAML.md#v37--match-guards) · complete on main.**
 All 190 checks through V37 passed. [Find a job that can run](GUIDE.md#when-does-the-guard-run).

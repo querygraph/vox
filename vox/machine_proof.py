@@ -238,13 +238,19 @@ class Solver:
             if not e.args:
                 return k(Optional(), path)
             return self.eval(e.args[0], env, path, lambda v, p: k(Optional(v), p))
+        if op == "otherwise":
+            fallback, outer = env["otherwise"]
+            return self.eval(fallback, outer, path, k)
         if op == "match":
-            subject, no, yes = e.args
+            subject, no, yes, *shared = e.args
+            # Capture variables at the match. Keep the facts learned by
+            # testing the actual payload on the way to the wildcard.
+            inner = dict(env, otherwise=(shared[0], env)) if shared else env
 
             def branch(item, p):
                 if item.value is None:
-                    return self.eval(no, env, p, k)
-                return self.eval(yes, bind(e.atom, item.value, env), p, k)
+                    return self.eval(no, inner, p, k)
+                return self.eval(yes, bind(e.atom, item.value, inner), p, k)
             return self.eval(subject, env, path, branch)
         if op == "choose":
             test, yes, no = e.args

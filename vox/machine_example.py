@@ -66,11 +66,15 @@ class Evaluator:
             item = self.eval(e["subject"], env)
             for case in e["cases"]:
                 pattern = case["pattern"]
-                if pattern["name"] == item["tag"]:
-                    inner = env.copy()
-                    for field in pattern["args"]:
-                        if field["op"] == "bind":
-                            inner[field["slot"]] = item["value"]
+                if pattern["op"] == "any":
+                    return self.eval(case["body"], env)
+                if pattern["name"] != item["tag"]:
+                    continue
+                inner = env.copy()
+                for field in pattern["args"]:
+                    if field["op"] == "bind":
+                        inner[field["slot"]] = item["value"]
+                if "guard" not in case or self.eval(case["guard"], inner):
                     return self.eval(case["body"], inner)
             raise ValueError("missing option branch")
         if op == "record":

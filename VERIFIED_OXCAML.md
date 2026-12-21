@@ -2703,22 +2703,22 @@ Keep the checks in a guard and the checks in its arm
 separate. Give the author an example where the native
 result is within range even though the guard overflowed.
 
-- [ ] **Resolve the payload.** Read a guarded match on
+- [x] **Resolve the payload.** Read a guarded match on
   an option from the typed compilation unit. Preserve the
   order of the arms for each constructor. Check variables
   in the scope of their own arm, including shadowing.
-- [ ] **Check only reached operations.** Inspect the
+- [x] **Check only reached operations.** Inspect the
   subject once. Retain path facts through a failed guard.
   Share the final wildcard once in AnTT. Show that a nest
   of defaults has a small translation and that case limits
   still stop expensive proof searches.
-- [ ] **Distinguish a fallback from an exception.**
+- [x] **Distinguish a fallback from an exception.**
   Check a saturating counter, a lookup with a default
   and a worker that can fail in two different ways.
   Verify calls with preconditions, captured arrays and
   scheduling arguments. Reject a wrong answer with the
   requested postcondition.
-- [ ] **Run the same test natively.** Replay overflow
+- [x] **Run the same test natively.** Replay overflow
   both inside a guard and inside its arm. Test a broken
   bounds check in the scalar and the worker. Pass the
   right buffer to a precondition even when a pool and

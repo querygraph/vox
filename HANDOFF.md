@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V37 · Match guards
+## Resume · 2026-12-21 · V38 · Guarded option workers
 
-All 190 checks through V37 passed. Render the Guide from
-the pushed revision. Check V38 · Guarded option workers next.
+The first four V38 checks passed. Inputs 037a5ac1 on
+Mac and standalone. Evidence 9c8ec200 (main38a),
+064e48fe (sa38a), 346d959d (linux38a). Next check the
+installed examples and measure the guarded counter and lookup.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -21,11 +23,9 @@ Next release is Vox 0.6.0 through V42. Update First Pair
 and iCloud, then the original-headboard textpack for the
 author. Keep the blog unpublished.
 
-Remaining isolated labs. Check p38 and later on both hosts
+Remaining isolated labs. Check p39 and later on both hosts
 before shipping. Keep the project audit and compiler file
-grouping from 07bd6f1. p38 uses Dial with scheduling
-arguments out of the predicate. pilot38b and installed38c
-passed, 32 claims and five failures reproduced natively.
+grouping from 07bd6f1. The V38 meter passed its pilot tests.
 
 p39 checks a result predicate per live worker. tests39a
 (227 tests), installed39a (28 claims, 130 batches per capacity)
@@ -80,7 +80,20 @@ then required the predicate before the function. story6c
 passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
-No blog edits yet.
+The draft exercise story6d and Guide bridge6b passed.
+After rendering, check the printed commands against source
+and replay them with downloads from the public release.
+
+## Checkpoint · 2026-12-21 · V38 · Catch overflow in a guard
+
+Carry facts through failed guards on integer options.
+Check the reached test even when the selected branch
+returns an ordinary value. Share a final wildcard in AnTT.
+The meter reproduces overflow in both guard and body.
+
+main38a and linux38a passed 163 application and three Lean
+scheduler claims, sa38a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 037a5ac1.
 
 ## Checkpoint · 2026-12-21 · V37 · When stopping early wins
 

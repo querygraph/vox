@@ -135,6 +135,17 @@ class Project:
                 raise ValueError(f"wrong output with {jobs} domains: {result}")
         print(folder, "matched direct compilation on 1, 2, 4, 8 domains.", expected.strip(), flush=True)
 
+    def replay(self, name, kind, *, out=None):
+        failure = self.reject(name, out or kind, "V110")
+        issue, = self.vox("diagnose", name + ".ml", "--run", status=1)["diagnostics"]
+        d = issue["data"]
+        if (issue["code"] != "V110" or d["inputs"] != failure["inputs"]
+                or d["fault"]["kind"] != kind or d["native"] != d["observed"]):
+            raise ValueError("the native and modeled results must agree")
+        print(d["message"], flush=True)
+        return d
+
+
     def reject(self, name, reason, code, *more):
         folder = self.root / reason
         result = self.vox("prove", name + ".ml", "--out", reason, "-j", self.jobs, *more, status=1)

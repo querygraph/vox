@@ -9,7 +9,6 @@ sys.path.insert(0, str(HERE.parent))
 from parallel.check import compare, prove, run
 from pools.check import POOL
 from programs.check import Project
-from quotas.check import replay
 
 SOURCE = (HERE / "rgb.ml").read_text()
 CLAIMS = ["Code.safe_within", "Code.safe_blue_at", "Code.contract_blue", "Code.safe_channel",
@@ -18,7 +17,7 @@ CLAIMS = ["Code.safe_within", "Code.safe_blue_at", "Code.contract_blue", "Code.s
 
 def faults(p):
     p.write("rgb.ml", SOURCE.replace("3 * pixel + 2", "3 * pixel + 1"))
-    wrong = replay(p, "rgb", "postcondition")
+    wrong = p.replay("rgb", "postcondition")
     if wrong["nativePredicate"] != dict(name="blue_at", value=False):
         raise ValueError("the offset check should reject a green channel")
     p.write("rgb.ml", SOURCE)
@@ -26,7 +25,7 @@ def faults(p):
   Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length pixels)
     (fun i -> 3 * Iarray.get pixels i)
 """)
-    bad = replay(p, "bad", "overflow")
+    bad = p.replay("bad", "overflow")
     fault = bad["fault"]
     if (fault["operator"] != "*" or fault["left"] != 3 or fault["position"] != 0
             or bad["inputs"][0]["length"] != 1 or bad["native"]["value"] != fault["wrapped"]

@@ -112,12 +112,12 @@ let choose b = pass (function x when x -> true | _ -> false) b"""
         with self.assertRaisesRegex(Issue, "exhaustive"):
             lower.render(self.file.name, decls)
 
-    def test_machine_match_fails_closed(self):
+    def test_unguarded_default_required(self):
         decls = self.inspect("""let read = function
   | Some i when i = max_int -> i
-  | Some i -> i + 1
-  | None -> 0""")
-        with self.assertRaisesRegex(Issue, "machine option match"):
+  | _ when true -> 1
+  | _ -> 0""")
+        with self.assertRaisesRegex(Issue, "unguarded wildcard"):
             mod = machine.Module(self.file.name, dict(intBits=31, arrayLimit=4000), decls)
             mod.prove(None, derive.Budget(32))
 

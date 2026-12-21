@@ -12,6 +12,10 @@ abbrev pub branch : {A : Type 0} {B : Type 1} → Option A → B → (A → B) �
 branch none z _ = z
 branch (some x) _ f = f x
 
+-- Give both branches the same unevaluated fallback program.
+abbrev pub share : {B : Type 1} → B → (B → B) → B
+share fallback f = f fallback
+
 abbrev pub valid : ℤ → ℤ → Option ℤ → Type 0
 valid _ _ none = Unit {0}
 valid lo hi (some x) = Fits lo hi x

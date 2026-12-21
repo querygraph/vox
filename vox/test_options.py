@@ -4,6 +4,7 @@ import unittest
 import derive
 from diagnostics import Issue
 import machine
+import module_api
 from machine_types import BOOL, INT, MAYBE_INT, instance
 from test_programs import Capture
 
@@ -28,7 +29,8 @@ REPEATED = """let agrees (a : int option iarray) i j =
 
 class Options(Capture):
     def program(self, source):
-        return machine.Module(self.file.name, dict(intBits=31, arrayLimit=4000), self.inspect(source))
+        report = dict(intBits=31, arrayLimit=4000, declarations=self.inspect(source))
+        return machine.Module(self.file.name, report, module_api.declarations(self.file.name, report))
 
     def code(self, text, cases=4096):
         return self.program(text).prove(None, derive.Budget(cases))["Code.antt"].decode()
@@ -97,6 +99,106 @@ class Options(Capture):
             dict(index=0, value={"tag": "Some", "value": 2**30 - 1})])
         self.witness(GET.replace("i < Iarray", "i <= Iarray"), "bounds")
 
+    def test_option_guard_is_an_ordered_test(self):
+        cases = """let step v = match v with
+  | Some x when x < max_int -> x + 1
+  | None -> 0
+  | Some y -> y"""
+        explicit = "let step v = match v with None -> 0 | Some x -> if x < max_int then x + 1 else x"
+        self.assertEqual(self.code(cases), self.code(explicit))
+        bad = self.witness(cases.replace("x <", "x <="), "overflow")
+        self.assertEqual(bad["inputs"], [{"tag": "Some", "value": 2**30 - 1}])
+        self.assertEqual(bad["observed"]["value"], -(2**30))
+
+    def test_payload_scope(self):
+        self.code("""let f n = function
+  | Some _ when n = max_int -> n
+  | None when n < max_int -> n + 1
+  | Some n when n < max_int -> n + 1
+  | Some m -> m
+  | _ -> n""")
+        case = """let f = function
+  | Some a when a = max_int -> 0
+  | Some b when b + 1 > 0 -> b + 1
+  | _ -> 0"""
+        self.code(case)
+        bad = self.witness(case.replace("a = max_int", "a = min_int"), "overflow")
+        self.assertEqual(bad["inputs"], [{"tag": "Some", "value": 2**30 - 1}])
+
+    def test_reached_guard(self):
+        case = """let room x = x < max_int
+let take x = x < 0 [@@vox.requires room]
+let f = function
+  | Some a when a = max_int -> false
+  | Some b when take b -> true
+  | _ -> false"""
+        self.code(case)
+        bad = self.witness(case.replace("a = max_int", "a = 0"), "precondition")
+        self.assertEqual(bad["fault"]["function"], "take")
+        self.assertEqual(bad["inputs"], [{"tag": "Some", "value": 2**30 - 1}])
+        self.assertFalse(bad["observed"]["value"])
+
+    def test_shared_default(self):
+        src = """let fetch a = function
+  | Some i when i >= 0 && i < Iarray.length a -> Iarray.get a i
+  | _ -> 0"""
+        code = self.code(src)
+        self.assertEqual(code.count("Choice.share"), 1)
+        self.assertEqual(code.count("Choice.branch"), 1)
+        self.assertIn("otherwise₀", code)
+        self.witness(src.replace("i < Iarray", "i <= Iarray"), "bounds")
+        self.witness(src.replace("_ -> 0", "_ -> Iarray.get a 0"), "bounds")
+
+    def test_shared_default_is_lazy(self):
+        self.code("""let lucky n = function
+  | Some _ when n = max_int -> 0
+  | None when n = max_int -> 1
+  | _ -> n + 1""")
+        bad = self.witness("""let lucky n = function
+  | Some _ when n = max_int -> 0
+  | _ -> n + 1""", "overflow")
+        self.assertEqual(bad["inputs"], [2**30 - 1, {"tag": "None"}])
+
+    def test_captured_arm(self):
+        source = "let f fallback x = match x with Some n when n > 0 -> n | _ -> fallback"
+        for fault in ("scope", "guard", "subject", "payload", "arity"):
+            report = dict(intBits=31, arrayLimit=4000, declarations=self.inspect(source))
+            declarations = module_api.declarations(self.file.name, report)
+            fn, = declarations
+            case, _ = fn["body"]["cases"]
+            p = case["pattern"]
+            if fault == "scope":
+                p["args"][0]["slot"] = fn["params"][0]["slot"]
+            if fault == "guard":
+                case["guard"]["type"] = INT
+            if fault == "subject":
+                p["type"] = BOOL
+            if fault == "payload":
+                p["args"][0]["type"] = BOOL
+            if fault == "arity":
+                p["args"].clear()
+            with self.subTest(fault=fault), self.assertRaises(Issue) as failure:
+                machine.Module(self.file.name, report, declarations)
+            self.assertEqual(failure.exception.code, "V201")
+
+    def test_nested_defaults(self):
+        # No product of the different ways of reaching a wildcard.
+        expr = "0"
+        for _ in range(16):
+            expr = f"(match x with Some n when n > 0 -> n | _ -> {expr})"
+        mod = self.program("let get x = " + expr)
+        code = mod.model()["code"]
+        self.assertEqual(code.count("Choice.share"), 16)
+        self.assertLess(len(code), 25000)
+        with self.assertRaises(Issue) as failure:
+            mod.prove(None, derive.Budget(2))
+        self.assertEqual(failure.exception.code, "V402")
+
+    def test_one_fallback(self):
+        self.assertNotIn("Choice.share", self.code("let f (x : int) = function Some y -> y | _ -> x"))
+        self.assertNotIn("Choice.share", self.code("let f = function None -> 1 | _ -> 0"))
+        self.code("let f (x : int option) = match x with _ -> 0")
+
     def test_uniform_types(self):
         a = ["param", 0]
         opt = ["data", "option", a]
@@ -112,7 +214,9 @@ class Options(Capture):
             "let f (x : int option option) = x",
             "let f (x : int iarray option) = x",
             "let f = function Some (x, y) -> x + y | None -> 0",
-            "let f (x : int) = function Some y -> y | _ -> x",
+            "let f = function Some y -> y | Some n when n = 0 -> -1 | None -> 0",
+            "let f = function None -> 0 | Some n -> n | _ -> 0",
+            "let f = function Some i when i > 0 -> i | x -> 0",
             "let f x = Some x [@@vox.check]\nlet g x = x + 1",
             "let f a = if Iarray.length a = 0 then None else Some a",
             "let f (a : int option option iarray) i = Iarray.get a i",

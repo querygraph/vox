@@ -451,6 +451,31 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### Guarded option workers
+
+[The machine reader](vox/machine_ir.py) separates the arms
+by constructor and retains the order inside each group.
+Each source pattern has a fresh scope. Its binding resolves
+to the single payload passed by the option eliminator, even
+when the names in two arms differ. The guard is a choice
+in that scope. On failure, continue with the next arm.
+Reserve the last unguarded wildcard for either group that
+needs a default.
+
+When both groups need it, [the AnTT term](vox/machine.py)
+passes the fallback program once to `Choice.share`. The
+[proof search](vox/machine_proof.py) enters that program
+with its original bindings and the current path facts.
+This keeps the text small. Independent branches still
+consume proof budget. The [witness evaluator](vox/machine_example.py)
+walks the original source order independently.
+
+For a failed precondition, [the replay](vox/module_diagnostic.py)
+uses a positional name for each original input. Keep the
+worker's scheduling labels separate. The precondition may
+use the same immutable array without taking a pool or any
+settings.
+
 ### Match guards
 
 [The reader](vox/pure.ml) resolves a guard in the pattern
@@ -478,7 +503,7 @@ false immediately. A skipped guard owes nothing. Evaluate a
 body's condition only if the guard passes. The restriction is
 on a call, independent of the return value. A guarded recursive
 function must still expose a decrease in an unguarded outer
-pattern. Machine matches with guards are outside this fragment.
+pattern. Machine options use a separate lowering.
 
 ### Ordered alternatives and aliases
 

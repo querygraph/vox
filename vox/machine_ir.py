@@ -1,6 +1,6 @@
 """Resolve machine expressions once for the AnTT model and proof search.
 
-The constructors below are strict except for choose. Let bindings
+A choice or match evaluates only the reached branch. Let bindings
 remain explicit even when the continuation never reads the binder.
 """
 from dataclasses import dataclass
@@ -155,7 +155,7 @@ class Reader:
         self.bind(p, inner)
         return Expr("bind", e, (value, follow(e["body"], inner)), p.get("slot"))
 
-    def bind(self, p, scope, *, data_buffer=False):
+    def bind(self, p, scope, *, data_buffer=False, payload=None):
         if p["op"] not in ("bind", "any"):
             self.error(p, "expected a variable or wildcard")
         ty = p["type"]
@@ -163,36 +163,87 @@ class Reader:
         if not (data_buffer and array(ty) or machine_records.get(self.records, element) or value(element)):
             self.error(p, "expected a checked value or an immutable array of checked values")
         if p["op"] == "bind":
-            scope[p["slot"]] = ty
+            # Each variable has a compiler slot and a model binder.
+            # They differ only for arms that name the same payload.
+            if p["slot"] in scope:
+                self.error(p, "duplicate local slot")
+            binder = p if payload is None else payload
+            scope[p["slot"]] = ty, binder["slot"]
 
     def match(self, e, scope, follow):
-        if not option(e["subject"]["type"]) or not value(e["subject"]["type"]):
-            self.error(e, "expected an option of a scalar in this match")
+        ty = e["subject"]["type"]
+        if not option(ty) or not value(ty):
+            self.error(e["subject"], "expected an option of a scalar in this match")
         arg = self.read(e["subject"], scope)
-        choices = {}
+        branches = {"None": [], "Some": []}
+        fallback = None
         for case in e["cases"]:
-            if "guard" in case:
-                self.error(case["guard"], "use an if inside a machine option match")
             pat = case["pattern"]
+            if pat["type"] != ty:
+                self.error(pat, "option pattern has a different type from its subject")
+            if "guard" in case and case["guard"]["type"] != BOOL:
+                self.error(case["guard"], "expected a Boolean guard")
+            if fallback is not None:
+                self.error(pat, "put the default at the end of an option match")
+            if pat["op"] == "any" and "guard" not in case:
+                fallback = case["body"]
+                continue
             if (pat["op"] != "construct" or pat["family"] != "option"
-                    or pat["name"] in choices):
-                self.error(pat, "use one None and one Some case")
-            choices[pat["name"]] = case
-        if set(choices) != {"None", "Some"}:
+                    or pat["name"] not in branches):
+                self.error(pat, "use None, Some or a final unguarded wildcard")
+            fields = [] if pat["name"] == "None" else [ty[2]]
+            if [p["type"] for p in pat["args"]] != fields:
+                self.error(pat, "wrong payload for this option constructor")
+            group = branches[pat["name"]]
+            if group and "guard" not in group[-1]:
+                self.error(pat, "a preceding arm already covers this constructor")
+            group.append(case)
+
+        missing = [group for group in branches.values() if not group or "guard" in group[-1]]
+        if fallback is None and missing:
             self.error(e, "expected an exhaustive option match")
-        payload, = choices["Some"]["pattern"]["args"]
-        inner = scope.copy()
-        self.bind(payload, inner)
-        no = follow(choices["None"]["body"], scope)
-        yes = follow(choices["Some"]["body"], inner)
-        return Expr("match", e, (arg, no, yes), payload)
+        if fallback is not None and not missing:
+            self.error(e, "both constructors already have a default")
+
+        # Resolve every Some binder in its own scope. All these slots
+        # refer to the single payload supplied by the option eliminator.
+        payload = next((p for c in branches["Some"] for p in c["pattern"]["args"]
+                        if p["op"] == "bind"), dict(op="any"))
+        extra = ()
+        default = None
+        if fallback is not None:
+            default = follow(fallback, scope)
+            if len(missing) == 2:
+                # Share the computation, without executing the default.
+                # Otherwise a nest of guarded matches doubles at each level.
+                extra = (default,)
+                default = Expr("otherwise", fallback)
+
+        def compile_group(group):
+            result = default
+            for case in reversed(group):
+                inner = scope.copy()
+                for p in case["pattern"]["args"]:
+                    self.bind(p, inner, payload=payload)
+                body = follow(case["body"], inner)
+                if "guard" in case:
+                    condition = self.read(case["guard"], inner)
+                    result = Expr("choose", e, (condition, body, result))
+                else:
+                    result = body
+            return result
+
+        no = compile_group(branches["None"])
+        yes = compile_group(branches["Some"])
+        return Expr("match", e, (arg, no, yes, *extra), payload)
 
     def read(self, e, scope):
         op = e["op"]
         if op == "var":
-            if scope.get(e["slot"]) != e["type"]:
+            binding = scope.get(e["slot"])
+            if binding is None or binding[0] != e["type"]:
                 self.error(e, "unbound or polymorphic local variable")
-            return Expr("var", e, atom=e["slot"])
+            return Expr("var", e, atom=binding[1])
         if op == "let":
             return self.local(e, scope, self.read)
         if op == "match":

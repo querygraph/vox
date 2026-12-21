@@ -77,9 +77,14 @@ def expression(e, impl="Machine", position=None):
             if not args:
                 return f"({impl}.value (Choice.absent {render(e.source['type'][2])}))"
             return f"({impl}.bind {args[0]} (λ u₀. {impl}.value (some u₀)))"
+        if op == "otherwise":
+            return "otherwise₀"
         if op == "match":
             x = slot(e.atom)
-            return f"({impl}.bind {args[0]} (λ u₀. Choice.branch u₀ {args[1]} (λ {x}. {args[2]})))"
+            value = f"({impl}.bind {args[0]} (λ u₀. Choice.branch u₀ {args[1]} (λ {x}. {args[2]})))"
+            if len(args) == 4:
+                return f"(Choice.share {args[3]} (λ otherwise₀. {value}))"
+            return value
         if op == "failure":
             return parallel.failure(position, e.atom)
         if op == "success":

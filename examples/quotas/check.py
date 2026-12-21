@@ -16,24 +16,13 @@ CLAIMS = ["Code.safe_empty", "Code.safe_open_slot", "Code.safe_correct",
           "Code.safe_batch", "Code.check_audit", "law_reserve"]
 
 
-def replay(p, name, kind):
-    failure = p.reject(name, kind, "V110")
-    issue, = p.vox("diagnose", name + ".ml", "--run", status=1)["diagnostics"]
-    d = issue["data"]
-    if (issue["code"] != "V110" or d["inputs"] != failure["inputs"]
-            or d["fault"]["kind"] != kind or d["native"] != d["observed"]):
-        raise ValueError("the native and modeled results must agree")
-    print(d["message"], flush=True)
-    return d
-
-
 def faults(p):
     p.write("quota.ml", SOURCE.replace("not q.paused && ", ""))
     problem = p.reject("quota", "paused", "V302")
     if problem["path"] != "quota.antt":
         raise ValueError("only the law should catch the missing pause")
     p.write("quota.ml", SOURCE.replace("{ q with used = q.used + 1 }", "q"))
-    wrong = replay(p, "quota", "postcondition")
+    wrong = p.replay("quota", "postcondition")
     if (wrong["native"]["value"] != wrong["inputs"][0]
             or wrong["nativePredicate"] != dict(name="correct", value=False)):
         raise ValueError("missing native violation of the postcondition")
@@ -41,7 +30,7 @@ def faults(p):
     p.write("wrong.ml", SOURCE.splitlines()[0] + """
 let extra q = if q.used <= q.limit then { q with used = q.used + 1 } else q
 """)
-    overflow = replay(p, "wrong", "overflow")
+    overflow = p.replay("wrong", "overflow")
     before, = overflow["inputs"]
     after = overflow["native"]["value"]["fields"]
     if (before["fields"]["limit"] != overflow["fault"]["left"]
