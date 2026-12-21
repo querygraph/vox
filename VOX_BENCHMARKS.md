@@ -116,6 +116,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V32 · Record arrays
+
+[Pick from an immutable inventory](benchmarks/programs/BINS.md).
+Only 98,300 of 262,144 bins changed. The allocation over
+a Boolean result matched those records down to the byte.
+In direct runs, returning and checking the updated bins
+took 2.33 times as long on Mac and 2.35 times on Linux.
+[Method](benchmarks/programs/PROTOCOL.md).
+
 ## V31 · Functional updates
 
 [Open accounts and reserve one slot](benchmarks/programs/QUOTAS.md).

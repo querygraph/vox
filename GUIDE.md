@@ -6650,6 +6650,17 @@ the signed endpoints, including the effect of changing
 `<` to `<=` in a worker. It also checks the field bounds
 on records of [several different shapes](examples/inventory/tests/widths.ml).
 
+### Does a new snapshot copy every bin?
+
+The answer has a new slot for each position. If the bin
+is locked or at or below its floor, `pick` can put the old
+record in the new slot. Both snapshots can use it safely.
+
+[Count the changed bins](benchmarks/programs/BINS.md).
+Only 98,300 of the 262,144 bins were eligible. Keeping the
+updated records cost 3,145,600 bytes over an array of
+checks. That works out to 32 bytes per eligible bin.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

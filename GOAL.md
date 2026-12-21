@@ -29,10 +29,16 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V32, Record arrays](VERIFIED_OXCAML.md#v32--record-arrays) · in progress.**
-[Pick an item from a bin](GUIDE.md#do-two-reads-agree).
-Connect two reads at the same index. Compare returning the
-updated bins with checking them in the worker.
+**[V33, Scaling integers](VERIFIED_OXCAML.md#v33--scaling-integers) · in progress.**
+[Scale an index by a constant](VERIFIED_OXCAML.md#v33--scaling-integers).
+Check both the arithmetic and the selected channel of an RGB
+pixel, including an input that ends partway through a pixel.
+
+**[V32, Record arrays](VERIFIED_OXCAML.md#v32--record-arrays) · complete on main.**
+All 165 checks through V32 passed. [Read an immutable bin twice](GUIDE.md#do-two-reads-agree).
+When the indices coincide, the two records agree. Use the
+result to check a pick against the original count, floor
+and lock. [Time both clients](benchmarks/programs/BINS.md).
 
 **[V31, Functional updates](VERIFIED_OXCAML.md#v31--functional-updates) · complete on main.**
 All 160 checks through V31 passed. [Reserve a slot](GUIDE.md#what-should-a-reservation-change).

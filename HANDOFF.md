@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-20 · V32 · Record arrays
 
-The first four V32 checks passed. Inputs 9e6e46ae on
-Mac and standalone. Evidence 3801906d (main32a),
-4b0124eb (sa32a), d54be284 (linux32a). Next check the
-installed examples and measure two reads of an immutable bin.
+All 165 checks through V32 passed. Render the Guide from
+the pushed revision. Check V33 · Scaling integers next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -88,6 +86,15 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-20 · V32 · Share untouched bins
+
+clients32c and linux32b passed for
+inventory, quotas, dispatch, settings. Mac and Linux timed
+a46a7cf3 separately in timeMac32a and timeLinux32a.
+Records over Booleans cost 3,145,600 bytes, exactly 32 bytes
+for each of 98,300 changes. The direct loop beat every
+multidomain call for each task. BINS.md records both scans.
 
 ## Checkpoint · 2026-12-20 · V32 · Read the same bin twice
 

@@ -59,6 +59,7 @@ remove a real assumption from the previous one.
 | [V30 · Arithmetic from records](#v30--arithmetic-from-records) | Can workers use an immutable record to bound an addition? |
 | [V31 · Functional updates](#v31--functional-updates) | Can a worker construct a record and prove how it changed? |
 | [V32 · Record arrays](#v32--record-arrays) | Can we read the same record twice and rely on its fields? |
+| [V33 · Scaling integers](#v33--scaling-integers) | Can a literal factor help us read the right channel of a pixel? |
 
 [Vox 0.5.0](https://github.com/querygraph/vox/releases/tag/v0.5.0)
 covers 145 checks through V28. Follow a guarantee through
@@ -2474,7 +2475,46 @@ snapshot available.
   in both the model and the native probe. Require a one-bin
   underflow, two different lock flags in two bins and rejection
   of a program that ignores the lock.
-- [ ] **Teach and measure.** Use the installed package on Mac
+- [x] **Teach and measure.** Use the installed package on Mac
   and Linux with all pairs of indices in a small inventory.
   Check direct and verified objects, verification cost and
   steady throughput for both workloads at one to eight domains.
+
+[The warehouse](examples/inventory/) stores immutable records in an
+immutable array. A proof relates two reads when their indices
+are equal. The checks cover the change to the count and
+preservation of locked bins. Both hosts ran 162 bins, 26,896
+index pairs and 42 batch settings at each capacity.
+Run `make vox-inventory JOBS=4` or
+[measure the two clients](benchmarks/programs/BINS.md).
+
+## V33 · Scaling integers
+
+**Can a literal factor help us read the right channel of a pixel?**
+A row has red, green and blue at consecutive positions.
+Check the signed multiplication, the offset and the read.
+Handle a row that ends in the middle of a pixel.
+
+- [ ] **Resolve multiplication.** Match the compiler identity
+  of integer `*`. Require a literal factor on either side.
+  Support positive, zero and negative factors. Reject a
+  variable product, a shadowing operator and an unsupported
+  request for modular multiplication.
+- [ ] **Share the operand.** Represent the scale with a sequence
+  of checked doublings and additions. Keep the translation
+  proportional to the number of bits. Evaluate the operand
+  once even at zero. Have AnTT check the equality between
+  the signed prefix calculation and integer multiplication.
+  Deliberately change a digit and require proof rejection.
+- [ ] **Separate safety from intent.** Compute a blue offset
+  in a 16-bit index space. Specify the requested channel by
+  addition in a postcondition. Prove the optional read safe
+  and the batched property for all permitted settings.
+- [ ] **Run the broken programs.** Detect a green offset even
+  when the read stays in range. Report the original multiplication
+  in a worker overflow. Keep a failed addition visible through
+  a zero product. Replay every witness natively.
+- [ ] **Teach and measure.** Compare all 65,536 valid indices
+  and test truncated rows, invalid indices and multiple capacities
+  with the installed command on Mac and Linux. Measure build
+  time, native throughput and allocation for the two workers.

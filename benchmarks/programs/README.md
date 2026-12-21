@@ -76,6 +76,10 @@ worker for a value or for a check of that value.
 Open a quota and ask for the first reservation. Return every
 field of the new account or check it in the worker.
 
+[Two reads of one record](BINS.md)
+Can the client keep the edited bins or leave the answer
+check with each worker?
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

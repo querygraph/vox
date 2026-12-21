@@ -33,3 +33,7 @@ equality only for reads of the same field from the same
 array at equal indices. From the repository root, run
 `make vox-inventory JOBS=4` to check 162 bins and 26,896
 index pairs with one, two, four and eight domains.
+
+[Compare the two parallel calls](../../benchmarks/programs/BINS.md).
+One returns records and one checks the pick in the worker.
+Both clients inspect every answer.
