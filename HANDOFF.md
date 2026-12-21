@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-20 · V31 · Functional updates
 
-The first four V31 checks passed. Inputs d7ae5f42 on
-Mac and standalone. Evidence 9649e045 (main31a),
-eede7053 (sa31a), 9e7092b5 (linux31a). Next check the
-installed examples and measure a reservation and a refusal.
+All 160 checks through V31 passed. Render the Guide from
+the pushed revision. Check V32 · Record arrays next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -88,6 +86,16 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-20 · V31 · One record per reservation
+
+clients31c and linux31b passed for
+quotas, bands, contracts, records. Mac and Linux timed
+7f728158 separately in timeMac31a and timeLinux31a.
+The two workers use the same reservation. Checking it in
+the worker saved 8 MiB for 262,144 openings. Keeping and
+scanning the records cost 5.60 times as much time in direct
+runs on Mac and 4.87 times as much in the guest.
 
 ## Checkpoint · 2026-12-20 · V31 · Reserve a slot
 

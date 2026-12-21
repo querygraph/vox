@@ -6448,6 +6448,18 @@ tries to admit an extra reservation at `max_int`. In the
 native result the used count wraps to `min_int`. The limit
 and pause flag are preserved.
 
+### How many records get allocated?
+
+We construct a record for the empty account, then use
+`{ q with used = q.used + 1 }` for a successful reservation.
+Do we pay twice?
+
+[Measure the first reservation](benchmarks/programs/QUOTAS.md).
+The direct loop allocated room for one record per account
+plus the answer array. Returning Boolean checks instead
+saved 8 MiB for 262,144 accounts. We could still write the
+reservation once and use it in both workers.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

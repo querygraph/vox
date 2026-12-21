@@ -58,6 +58,7 @@ remove a real assumption from the previous one.
 | [V29 · Integer fields](#v29--integer-fields) | Does correcting a negative reading preserve its station? |
 | [V30 · Arithmetic from records](#v30--arithmetic-from-records) | Can workers use an immutable record to bound an addition? |
 | [V31 · Functional updates](#v31--functional-updates) | Can a worker construct a record and prove how it changed? |
+| [V32 · Record arrays](#v32--record-arrays) | Can we read the same record twice and rely on its fields? |
 
 [Vox 0.5.0](https://github.com/querygraph/vox/releases/tag/v0.5.0)
 covers 145 checks through V28. Follow a guarantee through
@@ -2438,7 +2439,42 @@ to a paused quota.
   and a wrapped field in native code. Change a guard that
   the postcondition and implementation share. Require an
   independent theorem to fail for that change.
-- [ ] **Teach and measure.** Use the installed package on
+- [x] **Teach and measure.** Use the installed package on
   both hosts. Check signed limits, empty batches and results
   across domain counts. Compare the objects, build cost,
   throughput and allocation for records and Booleans.
+
+[The reservation](examples/quotas/) constructs and updates a
+record. The public predicate relates a reservation to its
+input. A separate law checks that a paused account is left
+alone. Both systems ran 162 quotas, nine openings and 48
+batch settings at each capacity. Run `make vox-quotas JOBS=4`
+or [measure the worker](benchmarks/programs/QUOTAS.md).
+
+## V32 · Record arrays
+
+**Can we read the same record twice and rely on its fields?**
+A warehouse stores one immutable bin per position. The
+worker may pick a single item above the floor unless a bin is
+locked. Return an updated array while keeping the original
+snapshot available.
+
+- [ ] **Model the array.** Give every position of an array
+  of flat records its signed field bounds. Retain the true
+  positions of the integer and Boolean labels. Check records
+  with zero, one, two and three integer fields.
+- [ ] **Relate observations.** At equal indices in the same
+  buffer, transport equality along each field projection.
+  Use an equality learned even after the reads. Keep unrelated
+  arrays, positions and same-typed fields independent.
+- [ ] **Prove both workers.** Return checked records from a
+  pooled batch. Prove a second batch that compares two reads
+  against a postcondition. Add a theorem protecting locked bins.
+- [ ] **Run counterexamples.** Reconstruct sparse record arrays
+  in both the model and the native probe. Require a one-bin
+  underflow, two different lock flags in two bins and rejection
+  of a program that ignores the lock.
+- [ ] **Teach and measure.** Use the installed package on Mac
+  and Linux with all pairs of indices in a small inventory.
+  Check direct and verified objects, verification cost and
+  steady throughput for both workloads at one to eight domains.

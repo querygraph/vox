@@ -29,10 +29,16 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V31, Functional updates](VERIFIED_OXCAML.md#v31--functional-updates) · in progress.**
-[Return an updated quota](GUIDE.md#what-should-a-reservation-change).
-Check the fields on success and refusal. Compare returning
-the whole record with checking the new account in the worker.
+**[V32, Record arrays](VERIFIED_OXCAML.md#v32--record-arrays) · in progress.**
+[Read a record in an array](VERIFIED_OXCAML.md#v32--record-arrays).
+Relate the values observed by two reads at the same index.
+Check a decision that uses several fields.
+
+**[V31, Functional updates](VERIFIED_OXCAML.md#v31--functional-updates) · complete on main.**
+All 160 checks through V31 passed. [Reserve a slot](GUIDE.md#what-should-a-reservation-change).
+The public condition names every field of the updated record.
+A separate law protects a paused account.
+[Compare two uses of the result](benchmarks/programs/QUOTAS.md).
 
 **[V30, Arithmetic from records](VERIFIED_OXCAML.md#v30--arithmetic-from-records) · complete on main.**
 All 155 checks through V30 passed. [Use the same band for every counter](GUIDE.md#where-must-an-increment-stop).

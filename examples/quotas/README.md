@@ -33,3 +33,7 @@ From the root, run `make vox-quotas JOBS=4`. The [installed
 exercise](check.py) also reproduces an increment beyond
 `max_int` and a missing reservation. The native test compares
 all three fields of a reservation at both machine limits.
+
+[Measure the two parallel calls](../../benchmarks/programs/QUOTAS.md).
+Both open accounts with the same limits. Only one caller
+keeps the new records.

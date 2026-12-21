@@ -72,6 +72,10 @@ Both clients use a library that keeps the station identifier.
 Use an immutable record to justify a safe increment. Ask every
 worker for a value or for a check of that value.
 
+[What does it cost to return a new record?](QUOTAS.md)
+Open a quota and ask for the first reservation. Return every
+field of the new account or check it in the worker.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

@@ -116,6 +116,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V31 · Functional updates
+
+[Open accounts and reserve one slot](benchmarks/programs/QUOTAS.md).
+Returning the new accounts took 8 MiB more than checking
+the result inside the worker. With one direct loop, keeping
+and examining the records took 5.60 times as long on the
+Mac and 4.87 times as long on Linux.
+[Method](benchmarks/programs/PROTOCOL.md).
+
 ## V30 · Arithmetic from records
 
 [Pass the same interval to each worker](benchmarks/programs/BANDS.md).
