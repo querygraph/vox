@@ -2263,20 +2263,20 @@ Build the worker in another compilation unit. Keep the
 library's type names and the proofs that belong to it. Reuse
 the library from the record example unchanged.
 
-- [ ] **Follow the typed interface.** Read a qualified data
+- [x] **Follow the typed interface.** Read a qualified data
   family through the provider selected by the compiler, both
   in the signature and in the implementation. Check the
   compiled interface, value identities, shape and full type
   substitution, including nested type parameters.
-- [ ] **Share the proofs.** Compile the provider once per
+- [x] **Share the proofs.** Compile the provider once per
   checked pair. Retain its data definitions, generated
   results and required laws. Apply either a derived property
   or a proof of its exact goal to every live worker position.
-- [ ] **Expose the dependency.** Show both units and the
+- [x] **Expose the dependency.** Show both units and the
   mapping at each site. Keep the provider's assumptions
   visible. Share the case budget. Verify the statements,
   reuse a complete build and reject changed evidence.
-- [ ] **Try to substitute a different program.** Change a
+- [x] **Try to substitute a different program.** Change a
   type path, interface, operation identity, property, index
   or hand proof. Reject a mismatched or unproved pair before
   publishing its objects.

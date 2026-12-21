@@ -160,6 +160,7 @@ vox model examples/pools/batches.ml --goal repeat
 vox prove examples/pools/batches.ml
 vox model examples/duals/duals.ml --goal partners
 vox prove examples/duals/duals.ml
+vox prove examples/teams/roster.ml --using examples/records/badge.ml
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml
 vox prove examples/parallel/samples.ml
@@ -172,6 +173,10 @@ vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
 
 </details>
+
+[How does a worker use another library?](GUIDE.md#how-does-a-worker-use-another-library)
+Build [a parallel client](examples/teams/) of the badge library
+with the same interface and proofs.
 
 [Can one proof cover a whole batch?](GUIDE.md#can-one-proof-cover-a-whole-batch)
 Make a [matching communication plan](examples/duals/) for

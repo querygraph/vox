@@ -10,6 +10,7 @@ import derive
 from diagnostics import Issue, START
 import lower
 import machine
+import data_link
 import machine_link
 import machine_types
 from machine_example import publication
@@ -227,6 +228,10 @@ def pending_proof(file, d):
 def static(program, budget, names):
     # A supplied proof has to be checked by the kernels. Keep looking
     # for concrete problems in this and subsequent functions.
+    if isinstance(program, data_link.Library):
+        program.code(budget, names)
+        return next((pending_proof(program.file, d) for d in derive.marked(program.data)
+                     if d["name"] in names), None)
     solver = machine.Solver(program, budget)
     pending = None
     for name, (d, _) in program.functions.items():

@@ -450,6 +450,34 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### A parallel client of a data library
+
+The [typed reader](vox/pure_types.ml) recognizes a qualified
+family through the persistent path of the selected provider.
+[Compare both signatures](vox/module_api.py), including the
+arguments of each data family. Check the provider's public
+digest, native interface and the UID on each imported call.
+Only then [resolve a parallel map](vox/data_link.py).
+The source retains names such as `Badge.badge`. AnTT uses
+`Provider.Code.badge` in a private project with a single
+chosen provider.
+
+Check the actual implementation, including required laws,
+in that namespace. Publish an element theorem to the caller
+with the precise generated goal. The library can derive the
+proof by induction or supply the term in its own companion.
+The caller applies the same [map proof](vox/mapping.in) as
+for a local definition. The provider's companion and the
+client's companion remain separate. A receipt includes
+both compiler captures and records the public identity
+and the implementation identity of each operation.
+
+[The roster](examples/teams/) imports [the badge library](examples/records/)
+unchanged. The current client form consists of direct
+parallel maps. The existing parametric client rule and the
+concrete machine library rule remain available for their
+own supported signatures.
+
 ### Parallel functions on data
 
 The [partitioner](vox/module_parts.py) recognizes one typed

@@ -159,6 +159,16 @@ class Module:
         self.support.update(self.parallel)
         self.automatic = {claim(d): name for name, (d, _) in self.functions.items()}
 
+    def mapped_imports(self, equations="", imported=()):
+        types = [render(t) for d, _ in self.functions.values()
+                 if "mapping" in d for t in [*d["inputs"], d["output"]]]
+        if not types:
+            return ""
+        names = {"Bool", *imported}
+        if self.options:
+            names.update(lower.IMPORTS["Option"])
+        return lower.prelude(" ".join([equations, *types]), names)
+
     def code(self, data=None):
         header = HEADER
         if self.provider:
@@ -177,6 +187,11 @@ class Module:
             header += "\nfrom std.Nat use suc as suc₀"
         if self.for_workers:
             header += "\npub mod Checked"
+        if not data and self.parallel:
+            # A provider's imports do not bring standard data types into this module.
+            extra = self.mapped_imports()
+            if extra:
+                header = extra + "\n" + header
         if data:
             # All standard imports must precede declarations in either group.
             imports, equations = data

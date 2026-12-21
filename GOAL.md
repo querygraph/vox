@@ -21,9 +21,10 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V27, Parallel maps across files](VERIFIED_OXCAML.md#v27--parallel-maps-across-files) · in progress.**
-[Use the provider's type and proof](VERIFIED_OXCAML.md#v27--parallel-maps-across-files).
-Put the worker in a different compilation unit and link
-the verified badge library.
+[Import a badge library from a worker](GUIDE.md#how-does-a-worker-use-another-library).
+Check the library and the calls together. Measure the cost
+of returning every updated team and the cost of checking each
+team inside a worker.
 
 **[V26, Parallel functions on data](VERIFIED_OXCAML.md#v26--parallel-functions-on-data) · complete on main.**
 All 135 checks through V26 passed. [Make a peer for each plan](GUIDE.md#can-one-proof-cover-a-whole-batch).

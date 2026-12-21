@@ -11,12 +11,12 @@ def payload(t):
     return t[0] == "data" and not native(t) and all(map(payload, t[2:]))
 
 
-def candidate(d):
+def candidate(d, *, operation="call"):
     # An ordinary scalar helper still uses the arithmetic model.
     # This is the only call shape allowed to connect the groups.
     e = d.get("body", {})
     if (e.get("op") != "init" or len(d["params"]) != 1 or d["recursive"]
-            or e["body"]["op"] != "call" or len(e["body"]["args"]) != 1
+            or e["body"]["op"] != operation or len(e["body"]["args"]) != 1
             or not all(array(t) and payload(t[2]) for t in [*d["inputs"], d["output"]])):
         return None
     return e["body"]["name"]
@@ -61,12 +61,15 @@ def resolve(file, d, fn):
 
 
 def term(info, prefix=""):
+    if "unit" in info:
+        prefix = "Provider.Code." + prefix
     return "(" + specialize(prefix + info["name"], map(render, info["types"])) + ")"
 
 
 def predicate(info, buffer):
     a, b = core(info["source"]), core(info["result"])
-    ref = " ".join([f'"vox.Code.{info["name"]}"', *map(core, info["types"])])
+    module = "Provider.Code" if "unit" in info else "Code"
+    ref = " ".join([f'"vox.{module}.{info["name"]}"', *map(core, info["types"])])
     if info["types"]:
         ref = "(" + ref + ")"
     return (f"(Parallel.maps {term(info)} {buffer})",
@@ -77,6 +80,9 @@ def proof(d, buffer):
     info = d["mapping"]
     f = term(info)
     if d["check"]:
+        if "unit" in info:
+            witness = " ".join(["Provider.witness₀" + info["name"], *map(render, info["types"])])
+            return f"(Parallel.every {f} {buffer} ({witness}))"
         return f"(Parallel.every {f} {buffer} {term(info, 'check_')})"
     return f"(Parallel.map_ok {f} {buffer})"
 

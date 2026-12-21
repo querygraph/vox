@@ -106,7 +106,7 @@ def imports(node):
             yield from imports(item)
 
 
-def operations(file, caller, provider, *, machine=False):
+def bindings(file, caller, provider):
     """Resolve the caller's actual external paths against this one signature.
 
     The compiler assigned each value its UID in the provider's .cmti. The
@@ -118,13 +118,20 @@ def operations(file, caller, provider, *, machine=False):
             or caller["compiler"] != provider["compiler"]):
         raise ValueError(f"{caller['unit']} must import the checked {unit} interface")
     functions = {d["name"]: d for d in signature["declarations"] if d["kind"] == "function"}
-    used = set()
     for call in imports(caller["declarations"]):
         name = call["name"]
         spec = functions.get(name)
         if not spec or call["unit"] != unit or call["uid"] != spec["uid"]:
             raise Issue(file, call["span"], "V301", "contract",
                         f"no matching declaration for {unit}.{name} in the verified interface")
+        yield spec, call
+
+
+def operations(file, caller, provider, *, machine=False):
+    unit = provider["unit"]
+    used = set()
+    for spec, call in bindings(file, caller, provider):
+        name = spec["name"]
         if machine:
             from machine_types import instance
             if instance(spec, [x["type"] for x in call["args"]], call["type"]) is None:
@@ -137,4 +144,5 @@ def operations(file, caller, provider, *, machine=False):
         used.add(name)
     if not used:
         raise ValueError(f"no checked calls to {unit}")
-    return [f for name, f in functions.items() if name in used]
+    return [d for d in provider["signature"]["declarations"]
+            if d["kind"] == "function" and d["name"] in used]

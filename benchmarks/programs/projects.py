@@ -15,12 +15,20 @@ class Program:
     arguments_at_run: tuple = ()
     runtime: tuple = ()
     proof_format: str = ""
+    provider: Path | None = None
 
-    def arguments(self, root):
-        client = root / (self.units[-1] + ".ml")
+    def folder_for(self, unit):
+        if self.provider and unit == self.units[0]:
+            return self.provider
+        return self.folder
+
+    def arguments(self, root=None):
+        source = root or self.folder.resolve()
+        client = source / (self.units[-1] + ".ml")
         if len(self.units) == 1:
             return [client]
-        return [client, "--using", root / (self.units[0] + ".ml")]
+        other = root or self.folder_for(self.units[0]).resolve()
+        return [client, "--using", other / (self.units[0] + ".ml")]
 
 
 FOREST = Program(Path("examples/programs"), ("shapes",), ["law_mirror", "law_rightmost"],
@@ -120,10 +128,16 @@ PARTNERS = Program(Path("examples/duals"), ("duals",),
                     "law_peer", *POOLED], "plans.ml", [1024, 0], ("0",), RUNTIME, "vox-mixed-1")
 VALIDATE = replace(PARTNERS, expected=[1024, 1], arguments_at_run=("1",))
 
+FREEZE = Program(Path("examples/teams"), ("badge", "roster"),
+                 [*("Provider." + name for name in BADGES.claims),
+                  "Code.safe_freeze", "Code.check_review", "Code.check_singles", *POOLED],
+                 "teams.ml", [1024, 0], ("0",), RUNTIME, provider=BADGES.folder)
+REVIEW = replace(FREEZE, expected=[1024, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
-          "timers": TIMERS, "batches": BATCHES, "partners": PARTNERS}
+          "timers": TIMERS, "batches": BATCHES, "partners": PARTNERS, "freeze": FREEZE}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -132,4 +146,5 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "album": ALBUM, "spine": SPINE, "once": ONCE, "twice": TWICE,
              "split": SPLIT, "join": JOIN, "suffixes": SUFFIXES, "wrapped": WRAPPED,
              "timers": TIMERS, "valid": VALID, "batches": BATCHES, "reuse": REUSE,
-             "control": CONTROL, "recheck": RECHECK, "partners": PARTNERS, "validate": VALIDATE}
+             "control": CONTROL, "recheck": RECHECK, "partners": PARTNERS, "validate": VALIDATE,
+             "freeze": FREEZE, "review": REVIEW}

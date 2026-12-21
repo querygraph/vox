@@ -34,10 +34,11 @@ let constructor families loc desc args =
 
 type scope = {
   families : family list;
+  provider : string option;
   mutable params : int list;
 }
 
-let scope families = {families; params=[]}
+let scope ?provider families = {families; provider; params=[]}
 let arity s = List.length s.params
 
 let pool_type path =
@@ -59,6 +60,13 @@ let rec read ?(introduce=false) ?(callback=false) s loc ty : Yojson.Safe.t =
       `List [`String "param"; `Int index]
   | Tconstr (path,[],_) when callback && pool_type path ->
       `List [`String "capability"; `String "Aurox.Parallel.pool"]
+  | Tconstr (Path.Pdot (base,name),args,_)
+    when Option.fold ~none:false ~some:(fun unit_name ->
+        Path.same base (Path.Pident (Ident.create_persistent unit_name))) s.provider ->
+      (* The name for an imported family is qualified in both .cmti
+         and .cmt. It can only be consumed at a checked library call. *)
+      let name = Path.name base ^ "." ^ name in
+      `List (`String "data" :: `String name :: List.map field args)
   | Tconstr (path,args,_) ->
       let f = family s.families loc path in
       if List.length args <> f.arity then fail loc "unexpected parameters to %s" f.name;

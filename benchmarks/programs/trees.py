@@ -27,7 +27,7 @@ def prove(root, workload):
     driver, units = HERE / program.driver, program.units
     for unit in units:
         for suffix in (".ml", ".mli", ".antt"):
-            source = program.folder / (unit + suffix)
+            source = program.folder_for(unit) / (unit + suffix)
             if source.is_file():
                 shutil.copyfile(source, directory / source.name)
     if workload == "straight":

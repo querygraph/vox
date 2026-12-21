@@ -8,6 +8,7 @@ This is a proof of a concrete pair, not the parametric data protocol.
 from pathlib import Path
 
 from diagnostics import Issue
+import data_link
 import machine
 import machine_types
 import module_api
@@ -36,6 +37,9 @@ def read(project, report, body):
                 or any("requires" in d or "ensures" in d for d in (*body, *definitions))):
             return None
         check_provider(other, saved)
+        if ("parallel" in report and not machine_types.uses(definitions)
+                and not all(map(module_parts.scalar, [*body, *definitions]))):
+            return data_link.maps(file, other, report, body, definitions)
         operations = module_api.operations(file, report, saved, machine=True)
         provider = machine.Module(other, saved, definitions, for_workers="parallel" in report)
         if machine_types.target(report) != provider.target:
@@ -62,10 +66,15 @@ def support(provider):
             for name, data in provider.support.items()}
 
 
-def model(client):
+def model(client, budget=4096, provider_manual=(), goals_only=False):
     result = client.model()
     dep = client.provider
-    if dep:
+    if isinstance(dep, data_link.Library):
+        if goals_only:
+            provider_manual = set(dep.automatic.values())
+        result["providerCode"] = dep.code(budget, provider_manual)
+        result["automatic"].update(prefix({k: v for k, v in dep.automatic.items() if v not in provider_manual}))
+    elif dep:
         result["providerCode"] = dep.code()
         result["automatic"].update(prefix(dep.automatic))
         result["support"].update({k: v.decode() for k, v in support(dep).items()})
@@ -90,7 +99,8 @@ def prove(program, files, report, budget):
     def unit(module, native):
         name = Path(module.file).with_suffix(".antt").name
         text = files.get("source/" + name)
-        targets = user_program.targets(name, text, native, generated=module.automatic)
+        targets = user_program.targets(name, text, native, generated=module.automatic,
+                                       allow_empty=isinstance(module, data_link.Library))
         if isinstance(module, module_parts.Mixed):
             manual = {fn for key, fn in targets.items() if key.startswith("proof_")}
             targets = module.connected(targets, manual)
@@ -104,7 +114,8 @@ def prove(program, files, report, budget):
         other = program.provider
         compiled, claims, text = unit(other, report["provider"])
         modules.update(support(other))
-        modules["Provider.antt"] = b"pub mod Code\n" + (text or b"")
+        modules["Provider.antt"] = (compiled["Lib.antt"] if isinstance(other, data_link.Library)
+                                    else b"pub mod Code\n" + (text or b""))
         modules["Provider/Code.antt"] = compiled["Code.antt"]
         targets.update(prefix(claims))
     local, claims, _ = unit(program, report)

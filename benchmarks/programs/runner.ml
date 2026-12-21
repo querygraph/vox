@@ -44,3 +44,15 @@ let fresh ~size first second =
   series ~size (fun workload direct ->
     let batch = (if workload = 0 then first else second) direct in
     fun action -> action batch)
+
+(* Compare a verified, pool-using entry point with a sequential map.
+   Both run the same caller-side checks on the complete result. *)
+let map input ~direct one pooled check =
+  let size = Iarray.length input in
+  let loop run () =
+    let result = run input in
+    if Iarray.length result <> size then failwith "length";
+    check result in
+  fun use ->
+    if direct then use (loop (fun xs -> Iarray.init size (fun i -> one (Iarray.get xs i))))
+    else P.with_pool (fun pool -> use (loop (pooled pool)))

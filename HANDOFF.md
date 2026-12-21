@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V26 · Parallel functions on data
+## Resume · 2026-12-20 · V27 · Parallel maps across files
 
-All 135 checks through V26 passed. Render the Guide from
-the pushed revision. Check V27 · Parallel maps across files next.
+The first four V27 checks passed. Inputs b8b2b26f on
+Mac and standalone. Evidence cbdf7997 (main27a),
+bd0764c4 (sa27a), 69e57286 (linux27a). Next check the
+installed examples and measure the two linked badge operations.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -25,7 +27,12 @@ claims, no axioms. Keep the Aurox prefixes in release4-verified
 and the guest checkout in release4d.project for measurements.
 Use only the Vox container for proof runs.
 
-Remaining labs are separate from main. Check p27 and later
+Two art reads in render26b.first and render26b.second were
+interrupted. The build passed against the prior checked
+hashes in art5checked. artprobe27a reported all three
+uploads clean. Check iCloud access again before delivery.
+
+Remaining labs are separate from main. Check p28 and later
 with related installed clients on both platforms. Run every
 installed exercise on the actual releases. p38 now
 uses Dial. pilot38b and installed38c passed, with 32 checked
@@ -90,6 +97,18 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-20 · V27 · Use a verified data library
+
+The worker maps a function from the selected provider. Resolve
+the type through the imported signature. Bring the provider's
+own proofs into the check and keep a single native object per
+unit. The two-module test checked 34 claims and exercised
+2,265 teams and 36,195 badges at each capacity.
+
+main27a and linux27a passed 163 application and three Lean
+scheduler claims, sa27a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input b8b2b26f.
 
 ## Checkpoint · 2026-12-20 · V26 · Compare keeping plans with checking them in place
 

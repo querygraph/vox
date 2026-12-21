@@ -21,7 +21,7 @@ def collect(root, rounds, name):
     sources = capture.inputs()
     command = Path("aurox/vox").resolve()
     program = BUILDS[name]
-    args = program.arguments(program.folder.resolve())
+    args = program.arguments()
     store = root / "builds"
     observations = []
     fingerprints = set()

@@ -65,6 +65,7 @@ builds its own small project.
 | Can I mix integers and variants in one file? | [A job timer](GUIDE.md#can-these-functions-share-a-file) |
 | Can the next batch reuse its workers? | [A pool and two proofs](GUIDE.md#what-happens-in-the-next-batch) |
 | How can a worker call my recursive function? | [A batch of communication plans](GUIDE.md#can-one-proof-cover-a-whole-batch) |
+| Can I import a record and its proofs? | [A library for teams](GUIDE.md#how-does-a-worker-use-another-library) |
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -5609,6 +5610,140 @@ loop. Checking compatibility in the workers ran 4.73 times
 as fast as its own direct loop. In the Linux guest the
 best times came at four domains. Try several capacities
 with trees like the ones in your own application.
+
+## How does a worker use another library?
+
+You have [a library for badges](GUIDE.md#two-flags-with-the-same-type).
+You need to freeze the badges for many teams at once. The
+library already knows how to freeze a list. It already has
+a proof that the owners stay in order. Write the new code
+in a separate compilation unit.
+
+Work from the checkout with [AnTT configured](GUIDE.md#configure-antt-once).
+Use the same three files from the earlier chapter. If you
+wrote your own, put them in the library directory instead.
+
+```sh
+work=$(mktemp -d "${TMPDIR:-/tmp}/vox-teams.XXXXXXXX")
+mkdir "$work/library"
+cp examples/records/badge.ml examples/records/badge.mli \
+  examples/records/badge.antt "$work/library/"
+cd "$work"
+```
+
+### Keep the library's type
+
+Write `roster.mli`.
+
+```ocaml
+val freeze :
+  Aurox.Parallel.pool -> 'a Badge.badge list iarray -> 'a Badge.badge list iarray
+val review :
+  Aurox.Parallel.pool -> 'a Badge.badge list iarray -> bool iarray [@@vox.check]
+val singles : 'a Badge.badge iarray -> bool iarray [@@vox.check]
+```
+
+A team is a list of badges. The outer array holds the teams.
+The badge comes from the compiled `Badge` interface. A record
+with identical fields declared here would be a different
+type. The owner type stays arbitrary throughout.
+
+Now write `roster.ml`.
+
+```ocaml
+let freeze pool groups =
+  Aurox.Parallel.init ~pool ~jobs:8 ~grain:8 (Iarray.length groups)
+    (fun i -> Badge.suspend_all (Iarray.get groups i))
+
+let review pool groups =
+  Aurox.Parallel.init ~pool ~jobs:8 ~grain:8 (Iarray.length groups)
+    (fun i -> Badge.closed (Iarray.get groups i))
+
+let singles badges =
+  Aurox.Parallel.init ~jobs:8 ~grain:8 (Iarray.length badges)
+    (fun i -> Badge.blocked (Iarray.get badges i))
+```
+
+`freeze` returns every updated team in its original position.
+`review` calls the library's property about the result of
+suspending a list. `singles` checks one badge per position.
+Only the first two take a pool.
+
+### Follow a proof back to its owner
+
+```sh
+vox model roster.ml --using library/badge.ml --goal freeze
+vox prove roster.ml --using library/badge.ml --out checked
+vox verify --module roster.ml --using library/badge.ml checked
+```
+
+The first worker promises `Parallel.maps` with
+`Provider.Code.suspend_all`. Look up the body in
+`checked/Provider/Code.antt`. The provider and the client
+keep separate names. Vox checks the identity of each
+import using the signature compiled for this pair.
+
+Open `checked/Provider.antt` and find the handwritten
+`proof_closed`. The generated `witness₀closed` uses that
+proof. The analogous witness for `blocked` uses a theorem
+Vox derived. Follow those witnesses into `checked/Code.antt`
+to see how a statement about a team or one badge becomes
+a statement about the whole array. The client needs no
+new companion.
+
+Try changing `Badge.blocked` to `Badge.admitted`. The
+replacement has the same OxCaml type. It asks whether the
+original badge is admitted. There is no proof that every
+badge is admitted. Vox rejects this use in `singles`.
+Restore the original call.
+
+### Link the library and the client
+
+Save this as `main.ml`.
+
+```ocaml
+let () =
+  let first = Badge.issue "Ari" Badge.Member true false in
+  let second = Badge.issue "Sol" Badge.Operator true false in
+  let teams = [: [first; second]; []; [second] :] in
+  Aurox.Parallel.with_pool (fun pool ->
+    let result = Roster.freeze pool teams in
+    assert (Iarray.for_all Fun.id (Roster.review pool teams));
+    Iarray.iter (fun team ->
+      Printf.printf "[%s] %b\n"
+        (String.concat ", " (Badge.owners team))
+        (List.exists Badge.admitted team)) result)
+```
+
+```sh
+ocamlopt.opt -O3 -I checked checked/aurox.cmx \
+  checked/aurox__Parallel.cmx checked/badge.cmx \
+  checked/roster.cmx main.ml -o run
+./run
+```
+
+The result includes the empty team.
+
+```text
+[Ari, Sol] false
+[] false
+[Sol] false
+```
+
+The output reports whether anyone on the team remains
+admitted. The same person may appear on two teams. The
+client controls pool lifetime and assigns the original
+badges. The verified code works on the immutable values it
+receives. It makes no change to a live account.
+
+```sh
+cd -
+make vox-teams JOBS=4
+```
+
+The [installed check](examples/teams/check.py) alters the
+library interface, breaks its proof, checks a stale
+object and runs both linked units at four capacities.
 
 ## Ten squares
 

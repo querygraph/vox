@@ -96,7 +96,7 @@ class Build:
         if result.returncode:
             raise diagnostics.typing(file.name, result.stderr)
         annotation = file.with_suffix(".cmti" if file.suffix == ".mli" else ".cmt")
-        imports = list(self.resolved) if kind == "module" else []
+        imports = list(self.resolved) if kind in ("module", "module-interface") else []
         report = subprocess.run([self.reader, kind, file, annotation, *imports], cwd=self.work,
                                 capture_output=True, text=True)
         if report.returncode:

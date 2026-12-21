@@ -122,11 +122,7 @@ class Mixed:
         imports, equations = lower.sections(self.file, self.data, budget, manual=manual,
                                              imported=imported, reserved=self.reserved)
         # A generic function can specialize to a list only in its worker.
-        special = [machine_types.render(t) for d, _ in self.native.functions.values()
-                   if "mapping" in d for t in [*d["inputs"], d["output"]]]
-        if special:
-            imports = lower.prelude(" ".join([equations, *special]), imported)
-        return imports, equations
+        return self.native.mapped_imports(equations, imported) or imports, equations
 
     def connected(self, targets, manual):
         return data_map.connected(self.native.functions, targets, manual)

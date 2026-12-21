@@ -207,7 +207,7 @@ let definition wraps provider families functions flag binding =
     | Texp_function {params;body;_} -> params,body
     | _ -> fail loc "expected a function definition for %s" name in
   let fn = {name; id; arity=Typedtree.function_arity params body} in
-  let types = Data.scope families in
+  let types = Data.scope ?provider families in
   let ctx = {types; provider; wraps; functions=(if recursive then fn :: functions else functions); slots=[]} in
   let pats = List.map argument params in
   let rest,result = match body with

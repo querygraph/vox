@@ -87,6 +87,8 @@ def core(ty):
         if ty[1] == "list":
             return f'("std.List.Defs.List" {{0}} {core(ty[2])})'
         head = f'"vox.Code.{ty[1]}"'
+        if "." in ty[1]:
+            head = f'"vox.Provider.Code.{ty[1].split(".")[1]}"'
         return "(" + " ".join([head, *map(core, ty[2:])]) + ")" if ty[2:] else head
     raise ValueError("unexpected checked worker type")
 
@@ -110,8 +112,11 @@ def render(ty):
     if array(ty):
         return f"(Machine.Buffer {render(ty[2])})"
     if ty[0] == "data":
-        from lower import render_type
-        return render_type(ty)
+        from lower import app, TYPES
+        name = ty[1]
+        if "." in name:
+            name = "Provider.Code." + name.split(".")[1]
+        return app(TYPES.get(name, name), [render(t) for t in ty[2:]])
     raise ValueError("unsupported machine type")
 
 

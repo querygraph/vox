@@ -105,19 +105,19 @@ def exact(name, function, statement, namespace="Code"):
         raise ValueError(f"{name} must have exactly the generated type Code.Goal_{function}")
 
 
-def audit(targets, statements, conditions=None):
+def audit(targets, statements, conditions=None, *, namespace="Code"):
     contracts = (conditions or {}).get("contracts", {})
     sites = (conditions or {}).get("callSites", {})
     for claim, fn in targets.items():
         if claim.startswith("proof_"):
-            exact(claim, fn, statements[claim])
+            exact(claim, fn, statements[claim], namespace)
             continue
         body = conclusion(statements[claim])
-        symbol = fn if "." in fn else "Code." + fn
+        symbol = fn if "." in fn else namespace + "." + fn
         if claim.startswith("Code.calls_"):
             if fn not in sites:
                 raise ValueError(f"{claim} has no restricted calls")
-            symbol = "Code.admit₀" + fn
+            symbol = namespace + ".admit₀" + fn
         if not body.startswith('"std.Path.◌≡◌" ') or f'"vox.{symbol}"' not in body:
             raise ValueError(f"{claim} must conclude an equality mentioning the compiled {fn}")
         if claim.startswith("Code."):
@@ -128,9 +128,9 @@ def audit(targets, statements, conditions=None):
                     or not body.endswith(' "std.Bool.true"')):
                 raise ValueError(f"{claim} must prove the declared result predicate")
             for key, rule in rules.items():
-                if f'"vox.Code.{rule["name"]}"' not in body:
+                if f'"vox.{namespace}.{rule["name"]}"' not in body:
                     raise ValueError(f"{claim} must include {key} {rule['name']}")
-            if fn in sites and f'"vox.Code.admit₀{fn}"' not in body:
+            if fn in sites and f'"vox.{namespace}.admit₀{fn}"' not in body:
                 raise ValueError(f"{claim} must establish every call precondition")
 
 

@@ -4,9 +4,9 @@ open Typedtree
 open Frontend
 module Data = Pure_types
 
-let value families v =
+let value provider families v =
   if v.val_prim <> [] then fail v.val_loc "expected a function, not an external";
-  let scope = Data.scope families in
+  let scope = Data.scope ?provider families in
   let read t = Data.signature scope t.ctyp_loc t.ctyp_type in
   let rec arrows t =
     match t.ctyp_desc with
@@ -24,7 +24,7 @@ let value families v =
            "span",span v.val_loc; "arity",`Int (Data.arity scope);
            "inputs",`List inputs; "output",output] @ requests)
 
-let inspect source signature =
+let inspect ?provider source signature =
   let items = Signatures.public signature in
   let attributes = List.concat_map (fun item -> match item.sig_desc with
     | Tsig_value v -> v.val_attributes
@@ -37,6 +37,6 @@ let inspect source signature =
         | Tsig_type (_,[d]) ->
             let f,code = Data.declaration families d in
             code :: read (f :: families) rest
-        | Tsig_value v -> value families v :: read families rest
+        | Tsig_value v -> value provider families v :: read families rest
         | _ -> fail item.sig_loc "expected one data type or function per declaration" in
   `List (read Data.builtins items)

@@ -198,6 +198,15 @@ output, a model includes `proof: false`. A successful module
 check identifies the generated Code module, each theorem and
 its target in `vox-module-1`. See [the trusted translation](../ARCHITECTURE.md#authored-oxcaml-modules).
 
+To [use a data library in a parallel client](../examples/teams/),
+give the library an explicit interface. Pass `--using library.ml`
+on each command. Use qualified names such as `Badge.badge` and
+`Badge.suspend_all` in the client. Each entry point in this
+fragment directly maps one total unary operation. Its proof
+can use an imported automatic property or an exact hand proof
+owned by the library. Inspect `dependency` and `parallel.calls`
+in the JSON result.
+
 Map an earlier total data function directly over an immutable array
 with `Aurox.Parallel.init`. Use `Iarray.length xs` and
 `fun i -> f (Iarray.get xs i)`. Inspect the binding and both element

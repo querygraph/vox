@@ -15,21 +15,13 @@ let rec plan key depth =
 
 let prepare task direct =
   let input = Iarray.init size (fun i -> plan (size + i) 8) in
-  let compare one pooled check =
-    let loop run () =
-      let result = run input in
-      if Iarray.length result <> size then failwith "length";
-      check result in
-    fun use ->
-      if direct then use (loop (fun xs -> Iarray.init size (fun i -> one (Iarray.get xs i))))
-      else Aurox.Parallel.with_pool (fun pool -> use (loop (pooled pool))) in
   match task with
   | 0 ->
-      compare peer partners (fun output ->
+      Runner.map input ~direct peer partners (fun output ->
         Iarray.iteri (fun i q ->
           if not (fits (Iarray.get input i) q) then failwith "mismatched plan") output)
   | 1 ->
-      compare compatible validate (fun output ->
+      Runner.map input ~direct compatible validate (fun output ->
         if not (Iarray.for_all Fun.id output) then failwith "incompatible")
   | _ -> invalid_arg "workload"
 

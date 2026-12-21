@@ -9,6 +9,7 @@ import capture
 import derive
 import lower
 import machine
+import data_link
 import machine_link
 import parallel_runtime
 import module_api
@@ -111,6 +112,11 @@ class Project:
         exports = module_api.declarations(self.provider.name, provider)
         for file, declarations in [(self.file, body), (self.provider, exports)]:
             for d in declarations:
+                if d["kind"] == "function" and any(
+                        list(data_link.imported(t)) for t in [*d["inputs"], d["output"]]):
+                    from diagnostics import Issue
+                    raise Issue(file.name, d["span"], "V201", "unsupported",
+                                "use imported data families at a direct parallel map")
                 if any(ty[0] == "arrow" for ty in d.get("inputs", ())):
                     from diagnostics import Issue
                     raise Issue(file.name, d["span"], "V201", "unsupported",
@@ -147,9 +153,12 @@ class Project:
             manual = set()
             if not goals_only and not self.provider:
                 manual = user_program.manual(user_program.companion(self.file))
-            return self.preview(report, limit, goals_only=goals_only, manual=manual)
+            provider_manual = (user_program.manual(user_program.companion(self.provider))
+                               if self.provider and not goals_only else ())
+            return self.preview(report, limit, goals_only=goals_only, manual=manual,
+                                provider_manual=provider_manual)
 
-    def preview(self, report, limit, *, goals_only=False, manual=()):
+    def preview(self, report, limit, *, goals_only=False, manual=(), provider_manual=()):
         budget = derive.Budget(limit)
         body = module_api.declarations(self.file.name, report)
         law = self.file.with_suffix(".antt").name
@@ -163,7 +172,7 @@ class Project:
                 other = self.provider.with_suffix(".antt").name
                 record["required"] += [machine_link.PREFIX + name
                                       for name, _ in module_api.required(other, report["provider"])]
-            return dict(**record, **machine_link.model(program))
+            return dict(**record, **machine_link.model(program, budget, provider_manual, goals_only))
         automatic = derive.targets(body)
         if goals_only:
             manual = set(automatic.values())

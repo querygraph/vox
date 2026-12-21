@@ -105,14 +105,14 @@ let report unit_name (info : Cmt_format.cmt_infos) fields =
            "imports",`Assoc (List.map import (Array.to_list info.cmt_imports));
            "intBits",`Int Sys.int_size;"arrayLimit",`Int Sys.max_array_length] @ fields)
 
-let module_interface source file =
+let module_interface ?provider source file =
   let path = Filename.basename source in
   let unit_name = String.capitalize_ascii (Filename.chop_suffix path ".mli") in
   let info = annotation unit_name path source file in
   match info.cmt_annots,info.cmt_interface_digest with
   | Interface s,Some crc ->
       report unit_name info ["digest",`String (Digest.to_hex crc);
-                             "declarations",Pure_signature.inspect source s]
+                             "declarations",Pure_signature.inspect ?provider source s]
   | _ -> failwith ("expected complete interface for " ^ unit_name)
 
 let inspect ?provider kind source file =
@@ -187,6 +187,8 @@ let () =
               (`Assoc ["uid",`String (Parallel_call.signature s);"digest",`String (Digest.to_hex crc)])
         | _ -> failwith "expected a complete Aurox.Parallel signature"
         end
+    | [_;"module-interface";src;cmti;provider] ->
+        Yojson.Safe.to_channel stdout (module_interface ~provider src cmti)
     | [_;"module-interface";src;cmti] -> Yojson.Safe.to_channel stdout (module_interface src cmti)
     | [_;"signature";src;cmt] -> Yojson.Safe.to_channel stdout
         (interface "Aurox__Scheduler" "aurox/scheduler.mli" Signatures.scheduler src cmt)
