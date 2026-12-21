@@ -13,6 +13,14 @@ reproduce a mistake. The [lookup exercise](GUIDE.md#did-i-read-the-right-item)
 uses just OxCaml. Choose new features by the bugs they catch
 and the effort they save the programmer.
 
+**[Vox 0.6.0 · Every Pixel in Its Place](https://github.com/querygraph/vox/releases/tag/v0.6.0)**
+covers the 215 checks through V42. Begin with [an ordinary
+assertion](GUIDE.md#can-vox-check-my-assertions), [a parallel
+contract about each pixel](GUIDE.md#which-row-contains-this-pixel)
+or [a whole project](GUIDE.md#which-functions-have-proofs).
+[Read the Guide](https://firstpair.org/read/vox/) or
+[reproduce the release](GUIDE.md#reproduce-a-release).
+
 **[Vox 0.5.0 · Check the Callers](https://github.com/querygraph/vox/releases/tag/v0.5.0)**
 covers the 145 checks through V28. [Repair a safe but incorrect
 lookup](GUIDE.md#did-i-read-the-right-item), check [what the caller

@@ -3,7 +3,7 @@
 **Make OxCaml the fastest and most beautiful language in which to write
 verified parallel software.**
 
-Design and build plan · 2026-12-20 · [Active goal](GOAL.md) ·
+Design and build plan · 2026-12-21 · [Active goal](GOAL.md) ·
 [Research behind the choice of provers](ANTT.md)
 
 **Vox combines AnTT and OxCaml.** AnTT checks contracts over programs
@@ -71,8 +71,14 @@ remove a real assumption from the previous one.
 | [V42 · Integer helpers](#v42--integer-helpers) | Can I use the familiar integer functions without rewriting them? |
 | [V43 · Optional values](#v43--optional-values) | Can a default fail even if the value is present? |
 
+[Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
+covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
+or [ask for a result at every position](GUIDE.md#what-did-each-worker-return).
+[Number the rows of an image](GUIDE.md#which-row-contains-this-pixel)
+to compare the approach with Rattle's parallel chunks.
+
 [Vox 0.5.0](https://github.com/querygraph/vox/releases/tag/v0.5.0)
-covers 145 checks through V28. Follow a guarantee through
+covered 145 checks through V28. Follow a guarantee through
 [a call that discards the answer](GUIDE.md#when-is-a-call-allowed),
 [a worker in another module](GUIDE.md#how-does-a-worker-use-another-library)
 and [a caller that controls the schedule](GUIDE.md#can-the-caller-choose-a-schedule).
@@ -740,7 +746,7 @@ The Dune package `aurox` installs the `Aurox` library and `vox` command.
 `vox explain histogram_ok` and replay the current project with
 `vox check -j 8`. The full project has a `dune build @vox` alias.
 The [standalone package](aurox/README.md) has `dune build @aurox`.
-Vox 0.5.0 checks 163 AnTT claims and three Lean scheduler facts.
+Vox 0.6.0 checks 163 AnTT claims and three Lean scheduler facts.
 The standalone package checks 101 of the AnTT claims without Lean.
 Vox 0.3.0 checked 111 AnTT claims at the root and 68 in the package.
 V6 checked

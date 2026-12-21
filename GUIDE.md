@@ -30,13 +30,11 @@ make that promise because each callback has its own place to put its
 answer. There is no race to decide who gets to announce the error.
 
 **Vox** checks parallel OxCaml programs with AnTT.
-The [published Guide](https://firstpair.org/read/vox/) uses
-[Vox 0.5.0](https://github.com/querygraph/vox/releases/tag/v0.5.0).
-This working edition follows `main`. Use the command from that
-checkout to try the newer examples.
-If you can write a unit test, try the
+This edition follows [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0).
+If you have an [assertion in a function](GUIDE.md#can-vox-check-my-assertions),
+you already have a question to ask the prover. To see why a
+correct proof can still leave a bug, try the
 [lookup exercise](GUIDE.md#did-i-read-the-right-item).
-Use ordinary OxCaml to explain which answer you want.
 
 **Aurox** is the name of our aurochs and of the ecosystem around Vox.
 Install the package `aurox`, open the module `Aurox` and run the command
@@ -59,55 +57,65 @@ builds its own small project.
 
 | Your question | Project |
 | --- | --- |
-| Is a safe lookup enough? | [A wrong product ID](GUIDE.md#did-i-read-the-right-item) |
 | Can I use an ordinary assertion? | [Brightness levels](GUIDE.md#can-vox-check-my-assertions) |
+| Is a safe lookup enough? | [A wrong product ID](GUIDE.md#did-i-read-the-right-item) |
 | Can an absolute value be negative? | [Adjacent readings](GUIDE.md#where-is-the-previous-reading) |
-| Can I prove a rule for every state of my own type? | [A signal controller](GUIDE.md#a-module-of-your-own) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
-| Who checks a precondition? | [A counter service](GUIDE.md#who-has-to-check-the-input) |
-| Was every call allowed? | [Checking an inbox](GUIDE.md#when-is-a-call-allowed) |
+| Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
 
-#### Keep the data intact
+#### Follow a branch or a call
 
 | Your question | Project |
 | --- | --- |
-| Is the property strong enough to keep every value? | [A list of readings](GUIDE.md#how-can-a-correct-proof-lose-all-the-readings) |
-| Which fields changed? | [An immutable badge](GUIDE.md#two-flags-with-the-same-type) |
-| Can Vox do structural induction? | [A photo album](GUIDE.md#can-vox-do-induction-for-me) |
-| Can I combine two higher-order calls? | [One pass or two](GUIDE.md#can-one-pass-replace-two) |
+| Who checks a precondition? | [A counter service](GUIDE.md#who-has-to-check-the-input) |
+| Was every call allowed? | [Checking an inbox](GUIDE.md#when-is-a-call-allowed) |
 | Which pattern wins if both match? | [Two addresses](GUIDE.md#which-address-wins) |
 | Does a false guard need permission? | [A vacant slot](GUIDE.md#when-does-the-guard-run) |
 | Can a guard overflow? | [A missing reading](GUIDE.md#can-the-test-itself-overflow) |
-| Did the right value reach every cell? | [A panel of counters](GUIDE.md#what-did-each-worker-return) |
-| Does image width matter to a proof? | [Numbering rows](GUIDE.md#which-row-contains-this-pixel) |
+
+#### Prove a property of data
+
+| Your question | Project |
+| --- | --- |
+| Can I prove a rule for every state of my own type? | [A signal controller](GUIDE.md#a-module-of-your-own) |
+| Is the property strong enough to keep every value? | [A list of readings](GUIDE.md#how-can-a-correct-proof-lose-all-the-readings) |
 | What can I promise about the result? | [Splitting columns](GUIDE.md#what-belongs-in-the-result) |
+| Can Vox do structural induction? | [A photo album](GUIDE.md#can-vox-do-induction-for-me) |
+| Can I combine two higher-order calls? | [One pass or two](GUIDE.md#can-one-pass-replace-two) |
+| How do I finish a goal the checker leaves open? | [A cursor at a boundary](GUIDE.md#finish-an-open-goal) |
+
+#### Update an immutable record
+
+| Your question | Project |
+| --- | --- |
+| Which fields changed? | [An immutable badge](GUIDE.md#two-flags-with-the-same-type) |
+| Will it keep the correct signed value? | [Station reports](GUIDE.md#which-readings-should-we-keep) |
+| Can an endpoint justify an addition? | [A shared band](GUIDE.md#where-must-an-increment-stop) |
+| Can I return a new record? | [Reserving a slot](GUIDE.md#what-should-a-reservation-change) |
+| Can I rely on repeated reads from an array of records? | [An immutable inventory](GUIDE.md#do-two-reads-agree) |
 
 #### Build a library or a project
 
 | Your question | Project |
 | --- | --- |
-| Can another implementation satisfy the same proof? | [Two circuits](GUIDE.md#a-proof-that-survives-a-change-of-library) |
-| How do I finish a goal the checker leaves open? | [A cursor at a boundary](GUIDE.md#finish-an-open-goal) |
-| Which proofs survive a library edit? | [A greenhouse controller](GUIDE.md#which-proofs-survive-an-edit) |
-| Can a worker call another team's library? | [A stock reservation](GUIDE.md#what-if-another-team-owns-the-library) |
 | Can I mix integers and variants in one file? | [A job timer](GUIDE.md#can-these-functions-share-a-file) |
+| Can another implementation satisfy the same proof? | [Two circuits](GUIDE.md#a-proof-that-survives-a-change-of-library) |
+| Can a worker call another team's library? | [A stock reservation](GUIDE.md#what-if-another-team-owns-the-library) |
+| Can I import a record and its proofs? | [A library for teams](GUIDE.md#how-does-a-worker-use-another-library) |
+| Which proofs survive a library edit? | [A greenhouse controller](GUIDE.md#which-proofs-survive-an-edit) |
+| Where are the proofs for a complete project? | [The Guide workbook](GUIDE.md#which-functions-have-proofs) |
 
-#### Choose a parallel operation
+#### Specify what each worker returns
 
 | Your question | Project |
 | --- | --- |
 | Do I get the same answer under every scheduler? | [A parallel worker](GUIDE.md#put-the-parallel-call-in-your-module) |
+| Did the right value reach every cell? | [A panel of counters](GUIDE.md#what-did-each-worker-return) |
+| Does image width matter to a proof? | [Numbering rows](GUIDE.md#which-row-contains-this-pixel) |
 | Can the next batch reuse its workers? | [A pool and two proofs](GUIDE.md#what-happens-in-the-next-batch) |
 | How can a worker call my recursive function? | [A batch of communication plans](GUIDE.md#can-one-proof-cover-a-whole-batch) |
-| Can I import a record and its proofs? | [A library for teams](GUIDE.md#how-does-a-worker-use-another-library) |
 | Can I change the grain without proving again? | [A configurable decoder](GUIDE.md#can-the-caller-choose-a-schedule) |
-| Will it keep the correct signed value? | [Station reports](GUIDE.md#which-readings-should-we-keep) |
-| Can an endpoint justify an addition? | [A shared band](GUIDE.md#where-must-an-increment-stop) |
-| Can I return a new record? | [Reserving a slot](GUIDE.md#what-should-a-reservation-change) |
-| Can I rely on repeated reads from an array of records? | [An immutable inventory](GUIDE.md#do-two-reads-agree) |
-| Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
-| Where are the proofs for a complete project? | [The Guide workbook](GUIDE.md#which-functions-have-proofs) |
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -184,7 +192,7 @@ and can’t find the examples, check the parent directories
 for a `dune-project` file.
 
 ```sh
-git clone --branch main https://github.com/querygraph/vox.git
+git clone --branch v0.6.0 https://github.com/querygraph/vox.git
 cd vox
 export PATH="$PWD/aurox:$PATH"
 vox --version
@@ -558,8 +566,12 @@ element to choose.
 Save the public interface as `lookup.mli`.
 
 ```ocaml
-val right : int iarray -> int -> int option -> bool
-val read : int iarray -> int -> int option
+val right :
+  int iarray -> int ->
+  int option -> bool
+
+val read :
+  int iarray -> int -> int option
   [@@vox.ensures right]
 ```
 
@@ -7910,11 +7922,35 @@ The first command finds a one-element image at width zero.
 The second reports `Division_by_zero` at position zero.
 Restore the original precondition.
 
-Next change only the first callback to `fun i -> (i + 1) / width`.
-The operation is safe. The row is wrong at every last pixel of
-a full row. At width one, for example, pixel one belongs to
-row one and the new formula gives two. Check again, then restore
-the original division. Leave the predicate alone throughout.
+### Would an assertion catch the wrong row?
+
+Go back to the first worker in `rows.ml`. Replace the
+definition of `number_rows` with this one.
+
+```ocaml
+let number_rows width (image : int iarray) =
+  Aurox.Parallel.init ~jobs:8 ~grain:256 (Iarray.length image)
+    (fun i ->
+       let row = (i + 1) / width in
+       assert (0 <= row);
+       row)
+```
+
+In `rows.mli`, temporarily remove just the line
+`[@@vox.ensures_each numbered]`. Keep the positive width
+requirement. Run `vox check rows.ml`. It passes. Even the
+wrong row is nonnegative.
+
+Restore the missing line in the interface and check again.
+The same worker now fails. Run
+`vox diagnose --module rows.ml --run` on this example to see
+what it returned. At width one, a two-pixel image has rows
+zero and one. For pixel one, the worker returns two.
+
+Change `(i + 1) / width` to `i / width` and check once more.
+Now the [local assertion](GUIDE.md#can-vox-check-my-assertions)
+and the promise to the caller both hold. Leave both in place
+when you build the program below.
 
 Save the client as `main.ml`.
 
@@ -8678,21 +8714,21 @@ a sandbox.
 In a fresh directory, check out the release you want to reproduce.
 
 ```sh
-git clone --branch v0.5.0 https://github.com/querygraph/vox.git
+git clone --branch v0.6.0 https://github.com/querygraph/vox.git
 cd vox
 ```
 
 The release check needs both proving environments and at least two available
 domains. From the repository root, run the following commands to
-compare your build with the [public downloads](https://github.com/querygraph/vox/releases/tag/v0.5.0).
+compare your build with the [public downloads](https://github.com/querygraph/vox/releases/tag/v0.6.0).
 
 ```sh
 (
   set -eu
-  downloads=$(mktemp -d "${TMPDIR:-/tmp}/vox-0.5.0.XXXXXXXX")
+  downloads=$(mktemp -d "${TMPDIR:-/tmp}/vox-0.6.0.XXXXXXXX")
   echo "$downloads"
-  url=https://github.com/querygraph/vox/releases/download/v0.5.0
-  for file in aurox-0.5.0.tar.gz vox-0.5.0-proofs.tar.gz \
+  url=https://github.com/querygraph/vox/releases/download/v0.6.0
+  for file in aurox-0.6.0.tar.gz vox-0.6.0-proofs.tar.gz \
               receipt.json SHA256SUMS
   do
     curl -fsSL --retry 3 "$url/$file" -o "$downloads/$file"

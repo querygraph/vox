@@ -1,36 +1,34 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V42 · Integer helpers
+## Resume · 2026-12-21 · Vox 0.6.0 · Every Pixel in Its Place
 
-All 215 checks through V42 passed. Render the Guide from
-the pushed revision. Prepare the release on a clean tree.
+Check this candidate in fresh Mac and Linux clones.
+Use the Vox container for both AnTT kernels. Run the
+34 installed example suites and all release gates.
+Record the receipts before tagging and before building
+the edition to publish on First Pair and iCloud.
+Keep the headboard and the blog unpublished.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
-Vox 0.5.0 at c0be1166 and First Pair 8a7b589 are public.
-All four GitHub downloads and all 81 book responses passed.
-cloud5 confirmed both uploads. notes5 and lesson5 passed
-without Lean. The full release still checks three Lean
-scheduler facts. release5a and release5c built the same
-archives, receipts 33c69eac and 68794b50. release5d ran
-the TypeSec 1.1.0 integration against Mac evidence e6bdceea.
-Keep release5-verified and release5c.project for measurements.
-Use the Vox container for AnTT.
+## Checkpoint · 2026-12-21 · Vox 0.6.0 · Every Pixel in Its Place
 
-Next release is Vox 0.6.0 through V42. Update First Pair
-and iCloud, then the original-headboard textpack for the
-author. Keep the blog unpublished.
+The 215 plan checks through V42 passed. Signal measurements
+at 6c734a0b cut the proof file by 75% and median paired time
+by 13% on both hosts. Direct loops won the single-division
+and single-increment measurements. The release starts with
+a local assertion, then connects the answer at each position
+to the worker's input. The row test counts columns without
+using division.
 
-The V42 signal comparison reused scalar bounds in all
-twelve pairs against 3a852359. See NEIGHBORS.md. The meter
-identified about 6 MiB per batch spent on collecting
-answers. Revisit after delivery. The V43 plan concerns
-strict default arguments to the Option functions.
-
-Art checks passed in art6release. The announcement and
-Guide exercises passed in story6d and bridge6b. Repeat
-them from the actual public download. Use the original
-headboard and keep the post unpublished.
+Preview 6b04db75 preserved 486 examples in all three
+formats. The actual candidate adds the assertion exercise
+to the row chapter. Reordered the six parts of the project
+index by chapter and checked the set of 34 distinct links.
+Rewrapped the introductory interface for a narrow screen.
+art6release matched both covers and the original headboard.
+The previous public edition is preserved in published-guide5.
+V43 is the next milestone.
 
 ## Checkpoint · 2026-12-21 · V42 · Reuse a named bound in a fresh proof
 

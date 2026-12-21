@@ -67,7 +67,7 @@ publish_vox_guide() {
     --title "The Vox Guide" \
     --kicker "Verified OxCaml with AnTT" \
     --accent "#085978" \
-    --description "Start with a safe array lookup that returns the wrong item. Add a Boolean condition in OxCaml, replay a counterexample and prove the fix. Follow a contract through a library call and a parallel batch. Run a TypeSec query, measure a worker pool and see how to supply a stronger proof in AnTT. Includes the design and build plan." \
+    --description "Verify a program you can write in an empty directory. Start with an ordinary OCaml assertion and a wrong answer. Ask for the right result at every position, port a parallel example from Rattle and check a project of 44 OxCaml modules. Explore TypeSec, handwritten AnTT proofs and the Vox design and build plan." \
     --source "https://github.com/querygraph/vox" \
     --tags "Vox,OxCaml,OCaml,Aurox,AnTT,Lean,Rattle,TypeSec,Parallel programming,Formal verification" \
     --lang en "$@"
