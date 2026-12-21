@@ -64,6 +64,7 @@ builds its own small project.
 | Was every call allowed? | [Checking an inbox](GUIDE.md#when-is-a-call-allowed) |
 | Can I mix integers and variants in one file? | [A job timer](GUIDE.md#can-these-functions-share-a-file) |
 | Can the next batch reuse its workers? | [A pool and two proofs](GUIDE.md#what-happens-in-the-next-batch) |
+| How can a worker call my recursive function? | [A batch of communication plans](GUIDE.md#can-one-proof-cover-a-whole-batch) |
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -5369,6 +5370,229 @@ workers for every batch. It still leaves the work of
 collecting the results in order. The direct loop finished
 first in every comparison with two, four or eight domains
 on both hosts.
+
+## Can one proof cover a whole batch?
+
+A client sends a message. Its partner must be ready to
+receive. A client chooses one of two alternatives. Its
+partner must offer both. Build the plan for the other end of
+a conversation, then build a whole array of those plans in
+parallel.
+
+Start in a new directory after [configuring AnTT](GUIDE.md#configure-antt-once).
+
+```sh
+work=$(mktemp -d "${TMPDIR:-/tmp}/vox-duals.XXXXXXXX")
+cd "$work"
+```
+
+### Say what you mean by a match
+
+Write `duals.mli`.
+
+```ocaml
+type 'a plan =
+  | Send of 'a option
+  | Receive of 'a option
+  | Choose of 'a plan * 'a plan
+  | Offer of 'a plan * 'a plan
+val peer : 'a plan -> 'a plan [@@vox.law]
+val fits : 'a plan -> 'b plan -> bool
+val compatible : 'a plan -> bool [@@vox.check]
+val partners : Aurox.Parallel.pool -> 'a plan iarray -> 'a plan iarray
+val validate : Aurox.Parallel.pool -> 'a plan iarray -> bool iarray [@@vox.check]
+```
+
+A leaf describes a single message and an optional label.
+A branch says which side chooses what happens next.
+There are two different promises here.
+
+* `compatible` checks that a plan and its generated partner
+  have opposite directions at every point, with matching
+  alternatives. Look at the types in `fits`. Even the types
+  of the two labels may differ.
+* `peer` must have a law. We will show that taking the peer
+  twice recovers the complete original value, including
+  every label.
+
+Write `duals.ml`.
+
+```ocaml
+type 'a plan =
+  | Send of 'a option
+  | Receive of 'a option
+  | Choose of 'a plan * 'a plan
+  | Offer of 'a plan * 'a plan
+
+let rec peer = function
+  | Send label -> Receive label
+  | Receive label -> Send label
+  | Choose (l, r) -> Offer (peer l, peer r)
+  | Offer (l, r) -> Choose (peer l, peer r)
+
+let rec fits p q =
+  match p with
+  | Send _ -> (match q with Receive _ -> true | _ -> false)
+  | Receive _ -> (match q with Send _ -> true | _ -> false)
+  | Choose (l, r) ->
+      (match q with Offer (a, b) -> fits l a && fits r b | _ -> false)
+  | Offer (l, r) ->
+      (match q with Choose (a, b) -> fits l a && fits r b | _ -> false)
+
+let compatible p = fits p (peer p)
+
+let partners pool plans =
+  Aurox.Parallel.init ~pool ~jobs:8 ~grain:16 (Iarray.length plans)
+    (fun i -> peer (Iarray.get plans i))
+
+let validate pool plans =
+  Aurox.Parallel.init ~pool ~jobs:8 ~grain:16 (Iarray.length plans)
+    (fun i -> compatible (Iarray.get plans i))
+```
+
+The first three definitions work on one plan. The last two
+call the same operations on different positions of an
+immutable array. `partners` produces plans. `validate`
+produces Booleans. Both take the [coordinator's pool](GUIDE.md#what-happens-in-the-next-batch).
+
+```sh
+vox model duals.ml
+vox model duals.ml --goal partners
+vox model duals.ml --goal validate
+```
+
+Follow the proof of `compatible` in the model. At a leaf
+Vox checks the two directions with and without labels. At
+each branch it uses the results on the two smaller plans.
+The labels remain arbitrary throughout.
+
+Now read `Parallel.maps` in the first worker goal. At each
+valid index the answer must equal `peer` applied to the
+input at **that same index**. For the second worker the
+claim is that every Boolean answer is true. Vox uses the
+theorem about `compatible` to prove this for an arbitrary
+position. The scheduler proof relates both results to the
+corresponding sequential traversals.
+
+### What if the direction is right and the label is gone?
+
+Put the following law in `duals.antt`.
+
+```antt
+from Code use plan, Send, Receive, Offer, Choose, peer
+from std.Path use ◌≡◌, refl, ap₂
+
+mod _ {A : Type 0} where
+  law_peer : (p : plan A) → peer (peer p) ≡ p
+  law_peer (Send x) = refl
+  law_peer (Receive x) = refl
+  law_peer (Choose l r) = ap₂ Choose (law_peer l) (law_peer r)
+  law_peer (Offer l r) = ap₂ Offer (law_peer l) (law_peer r)
+```
+
+At a message, switching directions twice leaves the label
+alone. At a branch, `ap₂` uses the two smaller equalities
+to rebuild the original constructor.
+
+```sh
+vox prove duals.ml --out checked
+vox verify --module duals.ml checked
+```
+
+Try changing the first clause of `peer` to
+`| Send _ -> Receive None`. The directions still match.
+A sender labelled `Some "url"` comes back as a sender
+labelled `None`. Run `vox prove duals.ml --out changed` to
+see the failure in the companion. Restore the clause.
+
+The law rules out losing that information. It would allow
+a reversible renaming of labels. A specification for a
+particular wire format would need to state which label
+goes with which message. We have checked operations on
+plans. No code here opens a connection or sends a packet.
+
+### Take over just the element proof
+
+```sh
+vox model duals.ml --goal compatible
+```
+
+Append this optional proof to `duals.antt`, starting at
+the left margin, outside the previous `mod` block.
+
+```antt
+proof_compatible : Code.Goal_compatible
+proof_compatible A (Send x) = refl
+proof_compatible A (Receive x) = refl
+proof_compatible A (Choose l r) =
+  Prim.simp ((proof_compatible A l), (proof_compatible A r))
+proof_compatible A (Offer l r) =
+  Prim.simp ((proof_compatible A l), (proof_compatible A r))
+```
+
+The generated goal has the label type as its first
+argument. Neither leaf case needs to inspect its label.
+In each branch, simplify with the two recursive proofs.
+
+```sh
+vox prove duals.ml --out byhand
+vox verify --module duals.ml byhand
+```
+
+Look in `byhand/Lib.antt`. Vox added `lifted_validate`
+after your proof. The kernels check that your proof has
+exactly type `Code.Goal_compatible` and that the derived
+proof has exactly type `Code.Goal_validate`. You do not have
+to repeat the scheduler argument. Either proof directory
+can supply the object for the client.
+
+### Run the partners
+
+Write `main.ml`.
+
+```ocaml
+open Duals
+
+let label = function None -> "?" | Some s -> s
+
+let rec show = function
+  | Send x -> "send " ^ label x
+  | Receive x -> "receive " ^ label x
+  | Choose (l, r) -> "choose (" ^ show l ^ ", " ^ show r ^ ")"
+  | Offer (l, r) -> "offer (" ^ show l ^ ", " ^ show r ^ ")"
+
+let () =
+  let ask = Choose (Send (Some "url"), Receive (Some "page")) in
+  let plans = [: ask; Receive None :] in
+  Aurox.Parallel.with_pool (fun pool ->
+    let others = partners pool plans in
+    Iarray.iter (fun p -> print_endline (show p)) others;
+    assert (Iarray.for_all Fun.id (validate pool plans));
+    assert (partners pool others = plans))
+```
+
+```sh
+ocamlopt.opt -O3 -I checked checked/aurox.cmx \
+  checked/aurox__Parallel.cmx checked/duals.cmx main.ml -o run
+./run
+```
+
+The output is
+
+```text
+offer (receive url, send page)
+send ?
+```
+
+The client uses strings. The [installed test](examples/duals/check.py)
+also checks all 53,646 plans through four leaves with
+optional Boolean labels, repeated inputs and a depth of
+1,500. Run it from the repository root.
+
+```sh
+cd -
+make vox-duals JOBS=4
+```
 
 ## Ten squares
 

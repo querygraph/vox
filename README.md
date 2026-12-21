@@ -158,6 +158,8 @@ vox model examples/timers/timers.ml --goal tick
 vox prove examples/timers/timers.ml
 vox model examples/pools/batches.ml --goal repeat
 vox prove examples/pools/batches.ml
+vox model examples/duals/duals.ml --goal partners
+vox prove examples/duals/duals.ml
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml
 vox prove examples/parallel/samples.ml
@@ -170,6 +172,10 @@ vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
 
 </details>
+
+[Can one proof cover a whole batch?](GUIDE.md#can-one-proof-cover-a-whole-batch)
+Make a [matching communication plan](examples/duals/) for
+each input. Reuse a theorem about one plan in a parallel worker.
 
 [What happens in the next batch?](GUIDE.md#what-happens-in-the-next-batch)
 Give the coordinator a [reusable pool](examples/pools/). Prove the

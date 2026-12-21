@@ -2223,20 +2223,20 @@ Connect the proof of an ordinary data function to the proof of
 the worker that calls it. Keep both forms of proof available
 when the user takes over an obligation.
 
-- [ ] **Identify the operation.** Accept direct applications of
+- [x] **Identify the operation.** Accept direct applications of
   a total unary data function to the current immutable cell.
   Check the argument, index, buffer, length, resolved operation
   and type substitution. Reject a different index, an extra
   expression or an unproved call condition.
-- [ ] **Specify every result.** State which value every live
+- [x] **Specify every result.** State which value every live
   position returns, including polymorphic results. Connect the
   checked read to the data equations and audit the statement
   produced by both kernels. Keep the scheduling guarantees.
-- [ ] **Reuse an element proof.** Prove every Boolean result
+- [x] **Reuse an element proof.** Prove every Boolean result
   true from a property of one input. Use either generated
   induction or a hand proof of exactly the same property.
   Check the step to the whole batch in both cases.
-- [ ] **Break a weaker specification.** Give a communication
+- [x] **Break a weaker specification.** Give a communication
   plan a matching peer. Drop a label while preserving shape.
   Require a separate law that catches the change. Check
   rejection of a broken hand proof and changed metadata.

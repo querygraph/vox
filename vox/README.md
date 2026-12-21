@@ -198,6 +198,15 @@ output, a model includes `proof: false`. A successful module
 check identifies the generated Code module, each theorem and
 its target in `vox-module-1`. See [the trusted translation](../ARCHITECTURE.md#authored-oxcaml-modules).
 
+Map an earlier total data function directly over an immutable array
+with `Aurox.Parallel.init`. Use `Iarray.length xs` and
+`fun i -> f (Iarray.get xs i)`. Inspect the binding and both element
+types in `parallel.calls.NAME.mapping`. The [pointwise result](../examples/duals/)
+relates each output to that very input. Mark both functions with
+`[@@vox.check]` to require that the output is true at each index.
+A proof of the element property written in the companion can
+discharge the batch property through a generated `lifted_NAME`.
+
 A checked entry point can take an [explicit pool](../examples/pools/).
 Pass its first parameter directly as `~pool` to `Aurox.Parallel.init`.
 Use `with_pool` in the client and keep the handle on its owning

@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 
 import contracts
+import data_map
 import lower
 import machine_pool
 from machine_ir import visit
@@ -53,6 +54,8 @@ def support(file, report, sites):
                       lambda part: part[1] if pooled else b"", body, flags=re.S)
     if n != 3:
         raise ValueError("expected three pooled scheduler clauses")
+    if any("mapping" in site for site in sites):
+        body += b"\n" + (ROOT / "mapping.in").read_bytes()
     return {"Code/Checked.antt": (ROOT / "checked.in").read_bytes(),
             "Code/Parallel.antt": header + b"\n" + init + b"\n" + body}
 
@@ -83,6 +86,8 @@ def call(fn, body):
         if p.get("slot") in reads:
             captures.append(dict(parameter=index, name=p["name"], type=p["type"]))
     handle = dict(pool=e["pool"]) if "pool" in e else {}
+    if callback.op == "mapped":
+        handle["mapping"] = callback.atom
     return dict(**handle, operation="Aurox.Parallel.init", declaration=e["uid"], span=e["span"],
                 jobs=e["jobs"], grain=e["grain"], lengthParameter=length, captures=captures,
                 failures=failures, requiresTrue=bool(fn["check"]))
@@ -153,6 +158,10 @@ def plan(body, render):
     position = e["index"]
     binder = lower.indexed("x", position["slot"]) if position["op"] == "bind" else POSITION
     source, reply = body.args
-    length = lower.indexed("x", source.atom) + ".0"
-    callback = f"(λ {binder}. {render(reply, 'Checked', binder)})"
+    buffer = lower.indexed("x", source.atom)
+    length = buffer + ".0"
+    if reply.op == "mapped":
+        callback = f"(Parallel.mapAt {data_map.term(reply.atom)} {buffer})"
+    else:
+        callback = f"(λ {binder}. {render(reply, 'Checked', binder)})"
     return lower.product([length, positive(e["jobs"]), positive(e["grain"]), callback])

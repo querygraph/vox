@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from itertools import product
 
 from lower import indexed, parameters, specialize
+import data_map
 import machine_certificate as certificate
 import machine_digits as digits
 import machine_limits
@@ -80,15 +81,20 @@ class Goal:
         if self.task:
             allow_error = d["task"]["failures"] and not d["check"]
             error = "(Unit {0})" if allow_error else "⊥"
-            self.plan = f"({call}) (Parallel.result {post} {error})"
+            predicate = f"(Parallel.result {post} {error})"
             source = d["body"]["length"]["args"][0]["slot"]
             self.buffer = next(x for p, x in zip(d["params"], self.inputs)
                                if p.get("slot") == source)
+            mapping = d.get("mapping") if not d["check"] else None
+            if mapping:
+                predicate, exact = data_map.predicate(mapping, self.buffer.name)
+            self.plan = f"({call}) {predicate}"
             self.result = "Parallel.Verified " + self.plan
             ty = core(self.output)
             error_type = '("Prim.Unit" {0})' if allow_error else '"Prim.⊥"'
-            self.expected = (f'"vox.Code.Parallel.Verified" {ty} ({compiled}) '
-                             f'("vox.Code.Parallel.result" {ty} {actual} {error_type})')
+            if not mapping:
+                exact = f'("vox.Code.Parallel.result" {ty} {actual} {error_type})'
+            self.expected = f'"vox.Code.Parallel.Verified" {ty} ({compiled}) {exact}'
         else:
             def condition(key):
                 name = d[key]["name"]

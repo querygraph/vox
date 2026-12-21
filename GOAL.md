@@ -21,9 +21,10 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V26, Parallel functions on data](VERIFIED_OXCAML.md#v26--parallel-functions-on-data) · in progress.**
-[Apply a data function to a whole batch](VERIFIED_OXCAML.md#v26--parallel-functions-on-data).
-Show that a proof about one communication plan covers each
-position in the array.
+[Apply one proof to a batch of plans](GUIDE.md#can-one-proof-cover-a-whole-batch).
+Prove that the plan at every position has a compatible peer.
+Compare returning the peers with checking compatibility
+inside each worker.
 
 **[V25, Reusing a worker pool](VERIFIED_OXCAML.md#v25--reusing-a-worker-pool) · complete on main.**
 All 130 checks through V25 passed. [Keep a pool of workers](GUIDE.md#what-happens-in-the-next-batch).

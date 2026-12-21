@@ -450,6 +450,34 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### Parallel functions on data
+
+The [partitioner](vox/module_parts.py) recognizes one typed
+dependency across groups. A worker may apply a total local
+operation to its own input cell. [Resolve the call](vox/data_map.py)
+against the earlier data definitions. Check the input's slot,
+length, position binder, types and public identity. Specialize
+all parameters from the same instance. A restricted operation
+needs a total wrapper whose own calls are checked. Other edges
+still keep their endpoints together.
+
+The [proof](vox/mapping.in) uses a checked read. The result at
+each live position must equal the specified function of the
+input at that position. `Machine.sameCell` identifies reads
+made with different bounds witnesses. Transport equality
+through the actual data function. For a marked Boolean map,
+require a pointwise proof of truth on the data function.
+The [auditor](vox/machine_goal.py) checks the final predicate
+including its module, type arguments and buffer.
+
+A generated induction precedes the worker in `Code`. A hand
+proof comes later in `Lib`. Generate a helper from the element
+goal to the batch goal and apply that helper after the author's
+proof. Demand the precise type of both declarations. The
+[example](examples/duals/) exercises both paths with unchanged
+native objects. This connection changes neither scheduling
+assumptions nor process or network behavior.
+
 ### Caller-owned worker pools
 
 [Capture the optional argument](vox/parallel_call.ml) after

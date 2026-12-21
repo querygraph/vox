@@ -1,0 +1,9 @@
+from Code use plan, Send, Receive, Offer, Choose, peer
+from std.Path use ◌≡◌, refl, ap₂
+
+mod _ {A : Type 0} where
+  law_peer : (p : plan A) → peer (peer p) ≡ p
+  law_peer (Send x) = refl
+  law_peer (Receive x) = refl
+  law_peer (Choose l r) = ap₂ Choose (law_peer l) (law_peer r)
+  law_peer (Offer l r) = ap₂ Offer (law_peer l) (law_peer r)

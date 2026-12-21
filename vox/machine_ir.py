@@ -72,18 +72,19 @@ class Reader:
         if d["kind"] != "function" or d["recursive"] or "body" not in d:
             self.error(d, "expected a nonrecursive machine function with a direct body")
         scope = {}
+        mapping = d.get("mapping")
         for p in d["params"]:
-            self.bind(p, scope)
+            self.bind(p, scope, data_buffer=mapping is not None)
         task = d["body"]["op"] == "init"
         if task and not array(d["output"]):
             self.error(d, "expected an immutable parallel result")
         result = d["output"][2] if task else d["output"]
-        if not value(result):
+        if not mapping and not value(result):
             self.error(d, "return a scalar or an option containing a scalar")
         if d["check"] and result != BOOL:
             raise Issue(d.get("check_file", self.file), d["check"], "V201", "unsupported",
                         "[@@vox.check] requires a Boolean property")
-        body = (self.init if task else self.read)(d["body"], scope)
+        body = self.init(d["body"], scope, mapping) if task else self.read(d["body"], scope)
         # Compute this per function. Unrelated later definitions
         # must leave the goal of a handwritten proof unchanged.
         for node in visit(body):
@@ -100,7 +101,7 @@ class Reader:
             return e.atom in self.provider.linear
         return e.atom in self.linear
 
-    def init(self, e, scope):
+    def init(self, e, scope, mapping):
         size = self.read(e["length"], scope)
         if size.op != "size" or size.args[0].op != "var":
             self.error(e["length"], "expected the length of an immutable array parameter")
@@ -111,8 +112,15 @@ class Reader:
         self.bind(e["index"], inner)
         if e["index"]["type"] != INT:
             self.error(e["index"], "expected an integer callback position")
+        if mapping:
+            # data_map.resolve checked the source index, array identity,
+            # operation UID and every argument before admitting this call.
+            e = dict(e, mapping=mapping)
+            callback = Expr("mapped", e["body"], (size.args[0],), mapping)
+        else:
+            callback = self.reply(e["body"], inner)
         self.sites.append(e)
-        return Expr("init", e, (size.args[0], self.reply(e["body"], inner)))
+        return Expr("init", e, (size.args[0], callback))
 
     def reply(self, e, scope):
         # A failure is a terminal outcome. Never turn an OCaml
@@ -137,11 +145,11 @@ class Reader:
         self.bind(p, inner)
         return Expr("bind", e, (value, follow(e["body"], inner)), p.get("slot"))
 
-    def bind(self, p, scope):
+    def bind(self, p, scope, *, data_buffer=False):
         if p["op"] not in ("bind", "any"):
             self.error(p, "expected a variable or wildcard")
         ty = p["type"]
-        if not value(ty[2] if array(ty) else ty):
+        if not (data_buffer and array(ty)) and not value(ty[2] if array(ty) else ty):
             self.error(p, "expected a scalar or optional scalar, directly or in an immutable array")
         if p["op"] == "bind":
             scope[p["slot"]] = ty

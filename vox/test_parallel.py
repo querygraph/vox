@@ -130,6 +130,107 @@ class Calls(Capture):
             with self.subTest(source=code), self.assertRaises(diagnostics.Issue):
                 self.program(code)
 
+    def mixed(self, text, law=b"", limit=128):
+        report = dict(self.report, declarations=self.inspect(text))
+        files = {"source/user_input.antt": law} if law else {}
+        return module_project.Project(self.file).proof(files, report, limit)
+
+    def test_data_map(self):
+        code = """type 'a box = Box of 'a
+let make x = Box x
+let take = function Box x -> x
+let wrap a =
+  Aurox.Parallel.init ~jobs:4 ~grain:8 (Iarray.length a)
+    (fun i -> make (Iarray.get a i))
+let read pool a =
+  Aurox.Parallel.init ~pool ~jobs:4 ~grain:8 (Iarray.length a)
+    (fun i -> take (Iarray.get a i))
+"""
+        proof = self.mixed(code)
+        module = proof.files["Code.antt"].decode()
+        self.assertIn("Parallel.maps (make {A₀ = A₀}) p₀", module)
+        self.assertIn("Parallel.mapAt (take {A₀ = A₀})", module)
+        self.assertIn("Machine.sameCell", proof.files["Code/Parallel.antt"].decode())
+        fields = proof.fields("")
+        self.assertEqual(fields["format"], "vox-mixed-1")
+        self.assertEqual(fields["groups"], {"machine": ["wrap", "read"], "data": ["make", "take"]})
+        site = fields["parallel"]["calls"]["read"]
+        self.assertEqual(site["mapping"]["name"], "take")
+        self.assertEqual(site["mapping"]["result"], ["param", 0])
+        self.assertEqual(site["captures"][0]["parameter"], 1)
+        self.assertIn("Code.safe_wrap", proof.targets)
+        self.assertIn("Code.Parallel.pooled_init", proof.targets)
+        with self.assertRaises(diagnostics.Issue) as error:
+            self.mixed(code, limit=1)
+        self.assertEqual(error.exception.code, "V402")
+
+    def test_typed_read(self):
+        code = """let one x = [x]
+let run a =
+  Aurox.Parallel.init ~jobs:4 ~grain:8 (Iarray.length a)
+    (fun i -> one (Iarray.get a i))
+"""
+        proof = self.mixed(code)
+        self.assertIn(b"Parallel.maps (one", proof.files["Code.antt"])
+        for bad in [code.replace("a i", "a (i+1)"), code.replace("a i", "a 0"),
+                    code.replace("(Iarray.get a i)", "(let _ = i + 1 in Iarray.get a i)"),
+                    code.replace("Iarray.length a", "Iarray.length a - 1"),
+                    code.replace("let run a", "let run a b").replace("get a", "get b"),
+                    code.replace("one x = [x]", "one x = [x+1]")]:
+            with self.subTest(code=bad), self.assertRaises(diagnostics.Issue) as error:
+                self.mixed(bad)
+            self.assertEqual(error.exception.code, "V201")
+
+    def test_specialization(self):
+        code = """let keep x = x
+let copy (a : bool list option iarray) =
+  Aurox.Parallel.init ~jobs:4 ~grain:8 (Iarray.length a)
+    (fun i -> keep (Iarray.get a i))
+"""
+        proof = self.mixed(code)
+        module = proof.files["Code.antt"].decode()
+        self.assertIn("from std.List use List", module)
+        self.assertEqual(module.count("from std.Option use"), 1)
+        self.assertIn("Parallel.maps (keep {A₀ = (Option (List Bool))})", module)
+
+    def test_require_data_contract(self):
+        code = """let ready = function [] -> false | _::_ -> true
+let head = function [] -> None | x::_ -> Some x [@@vox.requires ready]
+let fetch a =
+  Aurox.Parallel.init ~jobs:4 ~grain:8 (Iarray.length a)
+    (fun i -> head (Iarray.get a i))
+"""
+        with self.assertRaisesRegex(diagnostics.Issue, "total wrapper"):
+            self.mixed(code)
+        wrapped = code.replace("let fetch", "let guarded xs = if ready xs then head xs else None\nlet fetch")
+        proof = self.mixed(wrapped.replace("-> head (Iarray", "-> guarded (Iarray"))
+        self.assertIn("Code.calls_guarded", proof.targets)
+
+    def test_lift_data_proof(self):
+        code = """type side = Up | Down
+let ok = function Up -> true | Down -> true [@@vox.check]
+let good a =
+  Aurox.Parallel.init ~jobs:4 ~grain:8 (Iarray.length a)
+    (fun i -> ok (Iarray.get a i))
+[@@vox.check]
+"""
+        proof = self.mixed(code)
+        self.assertIn(b"Parallel.every (ok) p", proof.files["Code.antt"])
+        self.assertIn("Code.check_good", proof.targets)
+        self.assertNotIn("lifted_good", proof.targets)
+        with self.assertRaisesRegex(diagnostics.Issue, "Boolean data property"):
+            self.mixed(code.replace(" [@@vox.check]", ""))
+        elem = b"proof_ok : Code.Goal_ok\n"
+        proof = self.mixed(code, elem)
+        self.assertIn("lifted_good", proof.targets)
+        self.assertNotIn("Code.check_good", proof.targets)
+        self.assertIn("lifted_good = Code.lift₀good proof_ok", proof.files["Lib.antt"].decode())
+        self.assertEqual(set(proof.fields("")["written"]), {"proof_ok"})
+        proof = self.mixed(code, elem + b"proof_good : Code.Goal_good\n", limit=0)
+        self.assertIn("proof_good", proof.targets)
+        self.assertNotIn("lifted_good", proof.targets)
+        self.assertEqual(set(proof.fields("")["written"]), {"proof_ok", "proof_good"})
+
     def test_pool_claims(self):
         approved = policy.reviewed()["statements"]["antt"]
         audited = {k: approved[v].replace('"vox.', '"vox.Code.Parallel.')

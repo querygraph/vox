@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V25 · Reusing a worker pool
+## Resume · 2026-12-20 · V26 · Parallel functions on data
 
-All 130 checks through V25 passed. Render the Guide from
-the pushed revision. Check V26 · Parallel functions on data next.
+The first four V26 checks passed. Inputs ae857e2d on
+Mac and standalone. Evidence b432291e (main26a),
+581d734d (sa26a), 91c9c3aa (linux26a). Next check the
+installed examples and measure returning or checking the peers.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -25,7 +27,7 @@ claims, no axioms. Keep the Aurox prefixes in release4-verified
 and the guest checkout in release4d.project for measurements.
 Use only the Vox container for proof runs.
 
-Remaining labs are separate from main. Check p26 and later
+Remaining labs are separate from main. Check p27 and later
 with related installed clients on both platforms. Run every
 installed exercise on the actual releases. p38 now
 uses Dial. pilot38b and installed38c passed, with 32 checked
@@ -90,6 +92,19 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-20 · V26 · Apply a proof at each position
+
+A parallel data worker can call a verified operation on one
+element. Carry the argument identity and the scalar claim
+into the scheduler check. A hand proof at the same type can
+replace the automatic compatibility proof. The round-trip
+law rejected a lost message label. The installation checked
+53,646 plans and 119,618 positions at each capacity.
+
+main26a and linux26a passed 163 application and three Lean
+scheduler claims, sa26a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input ae857e2d.
 
 ## Checkpoint · 2026-12-20 · V25 · Compare fresh and retained workers
 

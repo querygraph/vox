@@ -4,6 +4,7 @@ Interpret the same expression constructors as Machine. A continuation
 takes the symbolic value and the branch assumptions. Every returned
 string must elaborate against the generated program in both kernels.
 """
+import data_map
 from diagnostics import Issue
 from lower import indexed
 from machine_example import counterexample
@@ -51,6 +52,11 @@ class Solver:
     def fresh(self):
         self.names += 1
         return indexed("q", self.names)
+
+    def lift(self, name):
+        self.fn, _ = self.module.functions[name]
+        goal = Goal(self.fn, self.module.target)
+        return data_map.lift(goal, self.fn, self.leaf)
 
     def theorem(self, name):
         self.fn, _ = self.module.functions[name]
@@ -177,6 +183,9 @@ class Solver:
         # The scheduler supplies a position for every possible call.
         # Derive the length from the same captured argument.
         _, callback = e.args
+        if callback.op == "mapped":
+            proof = data_map.proof(self.fn, self.goal.buffer.name)
+            return f"{self.goal.certify()} {self.leaf(proof)}"
         length = self.goal.buffer.length
         i = Term(POSITION)
         w = self.fresh()

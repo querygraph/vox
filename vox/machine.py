@@ -209,8 +209,14 @@ class Module:
         solver = Solver(self, budget)
         proofs = [solver.theorem(fn) for key, fn in self.automatic.items() if key in targets]
         proofs.extend(self.written(targets).values())
+        lib = user_program.main_module(text)
+        for key, fn in targets.items():
+            if key.startswith("lifted_"):
+                helper, wrapper = solver.lift(fn)
+                proofs.append(helper)
+                lib += ("\n\n" + wrapper + "\n").encode()
         code = self.code(data) + "\n" + "\n\n".join(proofs) + "\n"
-        return {"Lib.antt": user_program.main_module(text),
+        return {"Lib.antt": lib,
                 "Code.antt": code.encode(), **self.support}
 
     def audit(self, targets, statements, namespace="Code"):
@@ -218,7 +224,11 @@ class Module:
             parallel.audit(statements, self.scheduler)
             targets = {k: v for k, v in targets.items() if k not in self.scheduler}
         for name, function in self.automatic.items():
-            selected = [k for k in (name, "proof_" + function) if k in targets]
+            choices = [name, "proof_" + function]
+            d, _ = self.functions[function]
+            if d["check"] and "mapping" in d and "proof_" + d["mapping"]["name"] in statements:
+                choices.append("lifted_" + function)
+            selected = [k for k in choices if k in targets]
             if len(selected) != 1 or targets[selected[0]] != function:
                 raise ValueError(f"expected exactly one proof of {name}")
         for name, function in targets.items():
@@ -228,7 +238,7 @@ class Module:
                 expected = Goal(d, self.target).expected
                 if end != expected.replace('"vox.Code.', f'"vox.{namespace}.'):
                     raise ValueError(f"incorrect checked predicate for {function}")
-            elif name.startswith("proof_"):
+            elif name.startswith(("proof_", "lifted_")):
                 user_program.exact(name, function, statements[name], namespace)
             elif "task" in self.functions[function][0]:
                 if not parallel.law(end, function):

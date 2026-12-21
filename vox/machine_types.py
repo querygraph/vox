@@ -83,6 +83,11 @@ def core(ty):
         return f'("std.Option.Option" {{0}} {core(ty[2])})'
     if ty[0] == "param":
         return render(ty)
+    if ty[0] == "data":
+        if ty[1] == "list":
+            return f'("std.List.Defs.List" {{0}} {core(ty[2])})'
+        head = f'"vox.Code.{ty[1]}"'
+        return "(" + " ".join([head, *map(core, ty[2:])]) + ")" if ty[2:] else head
     raise ValueError("unexpected checked worker type")
 
 
@@ -104,6 +109,9 @@ def render(ty):
         return f"(Option {render(ty[2])})"
     if array(ty):
         return f"(Machine.Buffer {render(ty[2])})"
+    if ty[0] == "data":
+        from lower import render_type
+        return render_type(ty)
     raise ValueError("unsupported machine type")
 
 

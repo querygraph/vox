@@ -1,5 +1,6 @@
-"""Keep independent groups of declarations together in one AnTT module."""
+"""Use one AnTT module for data operations and checked machine code."""
 import data_domain
+import data_map
 from data_shapes import terms
 import derive
 from diagnostics import Issue
@@ -16,7 +17,7 @@ def scalar(d):
 
 
 def split(file, body):
-    """Keep every call, reference and named predicate in the same model.
+    """Connect declarations by calls, references and named predicates.
 
     This pass runs only on a unit already requiring the machine
     model. Preserve the existing translation of scalar modules.
@@ -25,7 +26,7 @@ def split(file, body):
     if all(map(scalar, body)):
         return body, []
     neighbors = {d["name"]: set() for d in body if d["kind"] == "function"}
-    native = set()
+    native, crossing, earlier = set(), {}, {}
     for d in body:
         if d["kind"] != "function":
             if machine_types.native(d):
@@ -36,6 +37,13 @@ def split(file, body):
         if machine_types.native(d):
             native.add(name)
         links = {e["name"] for e in terms(d) if e["op"] in ("call", "reference")}
+        # A data map has its own typed read and application rule.
+        # Omit just this edge and check it explicitly after grouping.
+        f = data_map.candidate(d)
+        if f in earlier and (not scalar(d) or not scalar(earlier[f])):
+            crossing[name] = f
+            links.remove(f)
+        earlier[name] = d
         links.update(d[k]["name"] for k in ("requires", "ensures") if k in d)
         for other in links:
             neighbors[name].add(other)
@@ -49,16 +57,24 @@ def split(file, body):
     for d in body:
         if d["kind"] != "function" or d["name"] not in native:
             data.append(d)
-        elif scalar(d):
+        elif scalar(d) or d["name"] in crossing:
             checked.append(d)
         else:
             raise Issue(file, d["span"], "V201", "unsupported",
                         "keep recursive and algebraic functions independent of machine operations")
-    return checked, data_domain.prepare(file, data)
+    data = data_domain.prepare(file, data)
+    operations = {d["name"]: d for d in data if d["kind"] == "function"}
+    for i, d in enumerate(checked):
+        if f := crossing.get(d["name"]):
+            if f not in operations:
+                raise Issue(file, d["span"], "V201", "unsupported",
+                            "the mapped function must belong entirely to the data group")
+            checked[i] = data_map.resolve(file, d, operations[f])
+    return checked, data
 
 
 class Mixed:
-    """Two independent proof systems with one Code namespace and case budget."""
+    """Share the namespace, case budget and proofs of mapped operations."""
 
     provider = None
 
@@ -103,8 +119,17 @@ class Mixed:
             imported.update(lower.IMPORTS["Option"])
         if self.parallel:
             imported.update(("[]", "◌∷◌"))
-        return lower.sections(self.file, self.data, budget, manual=manual,
-                              imported=imported, reserved=self.reserved)
+        imports, equations = lower.sections(self.file, self.data, budget, manual=manual,
+                                             imported=imported, reserved=self.reserved)
+        # A generic function can specialize to a list only in its worker.
+        special = [machine_types.render(t) for d, _ in self.native.functions.values()
+                   if "mapping" in d for t in [*d["inputs"], d["output"]]]
+        if special:
+            imports = lower.prelude(" ".join([equations, *special]), imported)
+        return imports, equations
+
+    def connected(self, targets, manual):
+        return data_map.connected(self.native.functions, targets, manual)
 
     def model(self, budget, manual, goals_only):
         if goals_only:
@@ -112,6 +137,8 @@ class Mixed:
         model = self.native.model()
         model.update(self.extra)
         model["code"] = self.native.code(self.equations(budget, manual))
+        if not goals_only:
+            model["automatic"] = self.connected(model["automatic"], manual)
         model["goals"].update({d["name"]: lower.goal(d) for d in derive.marked(self.data)
                                if d.get("public", True)})
         model["written"] = lower.written(self.data, manual)

@@ -91,6 +91,9 @@ def prove(program, files, report, budget):
         name = Path(module.file).with_suffix(".antt").name
         text = files.get("source/" + name)
         targets = user_program.targets(name, text, native, generated=module.automatic)
+        if isinstance(module, module_parts.Mixed):
+            manual = {fn for key, fn in targets.items() if key.startswith("proof_")}
+            targets = module.connected(targets, manual)
         compiled = module.prove(text, budget, targets)
         if module.parallel:
             targets.update(module.scheduler)

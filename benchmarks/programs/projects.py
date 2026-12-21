@@ -105,19 +105,25 @@ TIMERS = Program(Path("examples/timers"), ("timers",),
                  "timeouts.ml", [262144, 0], ("0",), RUNTIME, "vox-mixed-1")
 VALID = replace(TIMERS, expected=[262144, 1], arguments_at_run=("1",))
 
+POOLED = ["Code.Parallel." + name for name in pool.claims]
 BATCHES = Program(Path("examples/pools"), ("batches",),
                   ["Code.safe_bump", "Code.safe_batch", "Code.check_correct",
                    "Code.safe_require", "proof_repeat", "proof_verify_batch",
-                   *("Code.Parallel." + name for name in pool.claims)],
+                   *POOLED],
                   "reuse.ml", [262144, 0], ("0",), RUNTIME)
 REUSE = replace(BATCHES, expected=[262144, 1], arguments_at_run=("1",))
 CONTROL = replace(BATCHES, expected=[262144, 2], arguments_at_run=("2",))
 RECHECK = replace(BATCHES, expected=[262144, 3], arguments_at_run=("3",))
 
+PARTNERS = Program(Path("examples/duals"), ("duals",),
+                   ["Code.safe_partners", "Code.check_validate", "Code.check_compatible",
+                    "law_peer", *POOLED], "plans.ml", [1024, 0], ("0",), RUNTIME, "vox-mixed-1")
+VALIDATE = replace(PARTNERS, expected=[1024, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
-          "timers": TIMERS, "batches": BATCHES}
+          "timers": TIMERS, "batches": BATCHES, "partners": PARTNERS}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -126,4 +132,4 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "album": ALBUM, "spine": SPINE, "once": ONCE, "twice": TWICE,
              "split": SPLIT, "join": JOIN, "suffixes": SUFFIXES, "wrapped": WRAPPED,
              "timers": TIMERS, "valid": VALID, "batches": BATCHES, "reuse": REUSE,
-             "control": CONTROL, "recheck": RECHECK}
+             "control": CONTROL, "recheck": RECHECK, "partners": PARTNERS, "validate": VALIDATE}

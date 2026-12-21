@@ -1,0 +1,18 @@
+-- A worker can apply an already checked total function to its
+-- own array cell. The relation states which value the caller sees.
+mod _ {A B : Type 0} (f : A → B) (xs : Machine.Buffer A) where
+  abbrev pub mapAt : ℤ → Checked.Program (Reply B)
+  mapAt i = success (Checked.bind (Checked.read (Checked.value xs) (Checked.value i))
+                                  (λ x. Checked.value (f x)))
+
+  abbrev pub maps : ℤ → Reply B → Type 0
+  maps i = ensures (λ y. (q : Machine.Index xs.0 i) → y ≡ f (xs.1 i q)) ⊥
+
+  pub map_ok : (i : ℤ) → Machine.Index xs.0 i → (mapAt i).0 (maps i)
+  map_ok i live = (live, λ p q. ap f (Machine.sameCell xs i i p q (Machine.same i) (Machine.same i)))
+
+mod _ {A : Type 0} (f : A → Bool) (xs : Machine.Buffer A) where
+  pub every : ((x : A) → f x ≡ true) →
+              (i : ℤ) → Machine.Index xs.0 i →
+              (mapAt f xs i).0 (result (λ b. b ≡ true) ⊥ i)
+  every ok i live = (live, λ p. ok (xs.1 i p))

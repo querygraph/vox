@@ -14,7 +14,7 @@ import user_program
 # proof of an exact goal and a law stated by its author are distinct.
 LABELS = {"safe": "safety", "check": "property", "contract": "contract",
           "calls": "call conditions", "linked": "instantiated law",
-          "proof": "exact goal", "law": "author's law"}
+          "proof": "exact goal", "law": "author's law", "lifted": "batch property"}
 
 
 def subject(claim, target):
@@ -67,6 +67,12 @@ def files(file, provider, evidence):
         if (role, name) not in functions or target != name or kind not in LABELS:
             raise ValueError("unrecognized proof target " + claim)
         item = dict(claim=claim, kind=kind, origin="generated")
+        if kind == "lifted":
+            cell = evidence["parallel"]["calls"][name]["mapping"]["name"]
+            via = "proof_" + cell
+            if via not in sources[role] or via not in evidence["claims"]:
+                raise ValueError("missing element theorem for " + claim)
+            item["using"] = via
         if kind in ("proof", "law"):
             if leaf not in sources[role]:
                 raise ValueError("missing source for " + claim)
@@ -127,6 +133,8 @@ def describe(item):
         leaf = item["claim"].split(".")[-1]
         source = f"{item['file']}:{item['span'][0][0]}"
         return f"{label} {leaf} in {source}"
+    if item["kind"] == "lifted":
+        return label + " from " + item["using"]
     if item["kind"] == "linked":
         return label
     return label + " by Vox"
