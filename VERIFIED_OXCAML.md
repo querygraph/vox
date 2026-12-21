@@ -2625,22 +2625,22 @@ Use ordinary alternatives and aliases in pure OxCaml.
 Respect the order and identity of the values that the
 compiler binds, including inside a nested match.
 
-- [ ] **Follow the binding.** Read the compiler's identifiers
+- [x] **Follow the binding.** Read the compiler's identifiers
   for a name that occurs in several alternatives. Carry the
   value in its actual position in each arm. Preserve a whole
   value bound with `as` even with wildcards or omitted fields.
   Retain the strict descent requirement on recursive calls.
-- [ ] **Preserve priority.** Check that overlapping choices
+- [x] **Preserve priority.** Check that overlapping choices
   use the leftmost alternative when either can bind the name.
   Exchanging their order must break the relevant AnTT proof.
   Avoid duplicating nested bodies and reject two independent
   groups of alternatives in one pattern before expansion.
-- [ ] **Find the finite cases.** Follow constructor tests into
+- [x] **Find the finite cases.** Follow constructor tests into
   the functions used by a property. Split the tested Boolean
   and enumeration fields in the proof of an operation and in
   an induction on a list. Count every case before emitting
   the clauses and keep the exact goal for a hand proof.
-- [ ] **Check the native behavior.** Replay a missed stamp with
+- [x] **Check the native behavior.** Replay a missed stamp with
   permission to run the code. Reject a discarded address.
   Compare all small batches with an independent implementation
   and check the linked objects against direct compilation.

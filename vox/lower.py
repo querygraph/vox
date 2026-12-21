@@ -7,6 +7,7 @@ import re
 from textwrap import indent
 
 import data_integer
+import data_patterns
 import data_records
 from data_shapes import CONSTRUCTORS, Shapes, Step, app, constructor, indexed, product
 import derive
@@ -118,59 +119,29 @@ def equations(d, error):
         yield patterns, case["body"], position, original
 
 
-class Clause:
+class Clause(data_patterns.Patterns):
     def __init__(self, name, position, error, comparisons, imports, functions):
         self.functions = functions
         self.imports = imports
         self.name = name
         self.position = position
-        self.error = error
+        super().__init__(error)
         self.comparisons = comparisons
-        self.smaller = set()
-        self.used = set()
-        self.blanks = 0
-
-    def pattern(self, p, scope, *, decreasing=False, child=False):
-        op = p["op"]
-        if op == "any":
-            self.blanks += 1
-            return indexed("w", self.blanks)
-        if op == "bind":
-            slot = p["slot"]
-            if slot in scope:
-                self.error(p, "repeated binding")
-            scope[slot] = p["type"]
-            if decreasing and child:
-                self.smaller.add(slot)
-            return indexed("x", slot)
-        args = [self.pattern(a, scope, decreasing=decreasing, child=True) for a in p["args"]]
-        if op == "tuple":
-            return product(args)
-        if op == "construct":
-            return constructor(p, args)
-        self.error(p, "unsupported pattern")
-
-    def variable(self, e, scope, ty):
-        slot = e["slot"]
-        if scope.get(slot) != ty:
-            self.error(e, "unbound or polymorphic local variable")
-        self.used.add(slot)
-        return indexed("x", slot)
 
     def eliminate(self, subject, cases, scope):
-        branches = []
-        for case in cases:
-            inner = scope.copy()
-            pat = self.pattern(case["pattern"], inner)
-            rhs = self.expression(case["body"], inner)
-            if len(cases) == 1 and case["pattern"]["op"] in ("bind", "any", "tuple"):
-                return binding(pat, case["pattern"]["type"], subject, rhs)
-            branches.append(f"{pat} ↦ {rhs}")
+        first = cases[0]["pattern"]
+        if len(cases) == 1 and first["op"] in ("bind", "any", "tuple"):
+            choices = data_patterns.variants(first, self.error)
+            if len(choices) == 1:
+                inner = scope.copy()
+                pat = self.pattern(first, inner)
+                return binding(pat, first["type"], subject, self.expression(cases[0]["body"], inner))
+        defs, branches = self.alternatives(cases, scope, self.expression, render_type)
         # A branch may still use the entire value matched by the
         # source. Its result type never depends on that value. Giving
         # the motive lets AnTT keep the outer binding available.
         result = render_type(cases[0]["body"]["type"])
-        return f"(elim {subject} as (λ _. {result}) [ {' | '.join(branches)} ])"
+        return f"({defs}elim {subject} as (λ _. {result}) [ {branches} ])"
 
     def abstraction(self, e, scope):
         if e["op"] == "lambda" and e["pattern"]["op"] in ("bind", "any"):
@@ -292,8 +263,9 @@ def function(d, error, comparisons, imports, functions):
     for params, body, position, original in equations(d, error):
         if [p["type"] for p in params] != d["inputs"] or body["type"] != d["output"]:
             error(body, "clause disagrees with its signature")
-        clause = Clause(name, position, error, comparisons, imports, functions)
-        yield clause.render(params, body, original)
+        for row in data_patterns.rows(params, error):
+            clause = Clause(name, position, error, comparisons, imports, functions)
+            yield clause.render(row, body, original)
 
 
 def specialize(name, types):

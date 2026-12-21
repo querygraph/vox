@@ -1,10 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V35 · One reader per project
+## Resume · 2026-12-21 · V36 · Ordered alternatives and aliases
 
-All 180 checks through V35 complete. Check the Guide in
-render35d and start ordered alternatives in V36.
-The actual release still needs all installed exercises.
+The first four V36 checks passed. Inputs 7c26498b on
+Mac and standalone. Evidence 62ce5146 (main36a),
+1c7ad136 (sa36a), e2f211c2 (linux36a). Next check the
+installed examples and measure fresh and already stamped parcels.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -22,14 +23,11 @@ Next release is Vox 0.6.0 through V42. Update First Pair
 and iCloud, then the original-headboard textpack for the
 author. Keep the blog unpublished.
 
-Remaining labs are separate from main. Check p36 and later
-with related installed clients on both platforms. Run every
-installed exercise on the actual releases. p38 now
-uses Dial. pilot38b and installed38c passed, with 32 checked
-claims and five failures reproduced natively. p28 through p38
-keep the worker's scheduling arguments out of a predicate's
-call. settingsFix28a and fault38b passed. p35 prototype is unchanged.
-Main adds single-worker audits for a fully reused project.
+Remaining isolated labs. Check p37 and later on both hosts
+before shipping. Keep the project audit and compiler file
+grouping from 07bd6f1. p38 uses Dial with scheduling
+arguments out of the predicate. pilot38b and installed38c
+passed, 32 claims and five failures reproduced natively.
 
 p39 checks a result predicate per live worker. tests39a
 (227 tests), installed39a (28 claims, 130 batches per capacity)
@@ -85,6 +83,17 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-21 · V36 · Stamp the first address
+
+Use the compiler's bindings for alternatives and aliases in
+a pure match. Preserve the leftmost choice when both match.
+Prove which address wins and that stamping keeps it.
+Continue to check strict descent on recursive calls.
+
+main36a and linux36a passed 163 application and three Lean
+scheduler claims, sa36a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 7c26498b.
 
 ## Checkpoint · 2026-12-21 · V35 · Compare the revised toolchain checks
 

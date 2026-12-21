@@ -29,12 +29,26 @@ let rec pattern ctx (p : pattern) =
   let loc = p.pat_loc in
   let item = node loc (Data.read ~callback:true ctx.types loc p.pat_type) in
   let read = pattern ctx in
+  (* All alternatives of an or-pattern bind the same compiler
+     identifiers. Keep a slot per identifier, independent of its
+     position in the pattern. Spelling cannot establish this. *)
+  let bind id =
+    let index = match List.find_index (Ident.same id) ctx.slots with
+      | Some i -> i
+      | None ->
+          let i = List.length ctx.slots in
+          ctx.slots <- ctx.slots @ [id];
+          i in
+    item "bind" ["slot",`Int index; "name",`String (Ident.name id)] in
   match p.pat_desc with
   | Tpat_any -> item "any" []
-  | Tpat_var {id;_} ->
-      let index = List.length ctx.slots in
-      ctx.slots <- ctx.slots @ [id];
-      item "bind" ["slot",`Int index; "name",`String (Ident.name id)]
+  | Tpat_var {id;_} -> bind id
+  | Tpat_alias {pattern;id;_} ->
+      let part = read pattern in
+      item "alias" ["pattern",part; "binder",bind id]
+  | Tpat_or (left,right,None) ->
+      let first = read left in
+      item "or" ["left",first; "right",read right]
   | Tpat_tuple xs ->
       item "tuple" ["args",`List (List.map read (Protocol.unlabelled loc xs))]
   | Tpat_record (fields,_,_) ->
@@ -179,8 +193,8 @@ let rec expression ctx e =
       item "let" ["pattern",pat; "value",value; "body",read body]
   | Texp_match (arg,_,cases,[],Total) ->
       let branch c =
-        match c.c_lhs.pat_desc,c.c_guard,c.c_cont with
-        | Tpat_value p,None,None -> clause ctx (p :> pattern) c.c_rhs
+        match split_pattern c.c_lhs,c.c_guard,c.c_cont with
+        | (Some p,None),None,None -> clause ctx p c.c_rhs
         | _ -> fail c.c_lhs.pat_loc "guards and effects are outside the pure fragment" in
       let subject = read arg in
       item "match" ["subject",subject; "cases",`List (List.map branch cases)]

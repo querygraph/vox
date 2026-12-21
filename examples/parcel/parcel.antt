@@ -1,0 +1,25 @@
+from Code use parcel, East, West, Empty, stamp, address, pick, priority
+from std.Option use some
+from std.Bool use true, false
+from std.Path use ◌≡◌, refl
+
+mod _ {A : Type 0} where
+  law_address : (d : A) (p : parcel A) →
+    address d (stamp p) ≡ address d p
+  law_address d (East x false) = refl
+  law_address d (East x true) = refl
+  law_address d (West false x) = refl
+  law_address d (West true x) = refl
+  law_address d Empty = refl
+
+  law_pick : (d : A) (p : parcel A) →
+    pick d (stamp p) ≡ address d p
+  law_pick d (East x false) = refl
+  law_pick d (East x true) = refl
+  law_pick d (West false x) = refl
+  law_pick d (West true x) = refl
+  law_pick d Empty = refl
+
+  law_priority : (x y : A) →
+    priority (some x, some y) ≡ some x
+  law_priority x y = refl

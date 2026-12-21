@@ -75,6 +75,7 @@ def check(out, jobs, timeout=None, profile="vox"):
         ("Machine imports", "vox/test_machine_link.py", "-v"),
         ("Structural induction", "vox/test_induction.py", "-v"),
         ("Pure callbacks", "vox/test_callbacks.py", "-v"),
+        ("Pattern alternatives", "vox/test_data_patterns.py", "-v"),
         ("Immutable records", "vox/test_records.py", "-v"),
         ("Signed arithmetic", "vox/test_arithmetic.py", "-v"),
         ("Project builds", "vox/test_projects.py", "-v"),

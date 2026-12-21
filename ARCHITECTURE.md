@@ -301,7 +301,8 @@ allocation nor branch cost.
 [Case generation](vox/derive.py) uses one outer constructor per
 input for a marked Boolean function. A tuple supplies one shape,
 an option two and a variant one per constructor. A record
-can have several cases for its finite fields. Other fields
+can have several cases for its finite fields. A variant
+can split the finite fields it inspects. Other fields
 stay arbitrary, including the tail of a list. A bare type parameter
 remains universally quantified. Preserve the implicit type
 arguments even when they cannot be inferred. Enumerate the
@@ -449,6 +450,33 @@ Properties with changing accumulators or a need for
 simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
+
+### Ordered alternatives and aliases
+
+The pure reader gives occurrences of the same compiler
+identifier in an or-pattern one slot. Equal source spellings
+in different scopes still use different slots.
+[Pattern translation](vox/data_patterns.py) visits the left
+choice first. For a function equation it generates one clause
+per choice. A nested elimination passes the corresponding
+slots from each branch to a shared local definition. A case
+with no slots shares its value. Expanding a chain of nested
+matches should never multiply copies of the remaining code.
+
+An alias denotes the value rebuilt from the constructor and
+its bound fields. A wildcard receives a fresh local name.
+The same rule handles omitted record fields. The proof
+identifies values structurally. A native client can also test
+physical sharing, which the theorem does not assert. Mark an
+alias as smaller only when the binding is below the outer
+pattern on the recursive parameter.
+
+[Case selection](vox/data_shapes.py) follows direct calls,
+named predicates and function references. It records which
+fields of which constructors contain finite pattern tests.
+The property and its induction steps can split these fields
+without enumerating an arbitrary payload. Keep the bound on
+case generation shared with the rest of the module.
 
 ### One reader per invocation
 

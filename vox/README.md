@@ -175,7 +175,11 @@ can request a Boolean proof with `[@@vox.check]` or require an
 authored theorem named `law_f` for `f` with `[@@vox.law]`.
 The total case budget (`--cases N`) defaults to 4,096.
 For a standalone property over [algebraic data](../examples/data/),
-Vox tries each outer constructor while leaving fields arbitrary.
+Vox tries each outer constructor, splitting finite fields when
+the program matches on their tags. Other fields stay arbitrary.
+[Alternatives and aliases](../examples/parcel/) bind variables
+by compiler identity. Keep one group of alternatives within a
+pattern. Nest separate matches for independent choices.
 In an [immutable record](../examples/records/) it also splits
 direct Boolean and enumeration fields. A change to the order
 of fields in a literal has no effect.

@@ -110,30 +110,75 @@ def inductions(declarations, families):
                 break
 
 
+def tested_fields(declarations, domains):
+    """Only split a finite field if this property's code matches on its tag."""
+    def patterns(node):
+        if isinstance(node, list):
+            for value in node:
+                yield from patterns(value)
+        if isinstance(node, dict):
+            if "pattern" in node:
+                yield from terms(node["pattern"])
+            for value in node.values():
+                yield from patterns(value)
+
+    seen = {}
+    for d in declarations:
+        if d["kind"] != "function":
+            continue
+        fields = set()
+        for p in patterns(d):
+            if p["op"] == "construct":
+                for i, part in enumerate(p["args"]):
+                    if any(t["op"] == "construct" and t["family"] in domains for t in terms(part)):
+                        fields.add((p["name"], i))
+        uses = {t["name"] for t in terms(d) if t["op"] in ("call", "reference")}
+        uses.update(d[k]["name"] for k in ("requires", "ensures") if k in d)
+        for name in uses:
+            fields.update(seen.get(name, ()))
+        seen[d["name"]] = fields
+    return seen
+
+
+def combinations(parts):
+    # itertools.product forces each input. Stay lazy through the
+    # case-budget check even when an argument has many finite fields.
+    yield from cartesian(*parts)
+
+
 class Shapes:
     def __init__(self, declarations, domains):
         self.domains = domains
         self.families = derive.families(declarations)
         self.records = {d["name"]: d for d in declarations if "labels" in d}
         self.induct = dict(inductions(declarations, self.families))
+        self.tested = tested_fields(declarations, domains)
 
-    def outer(self, ty, prefix):
-        def variables(n):
-            return [prefix + indexed("x", i) for i in range(n)]
-
+    def outer(self, ty, prefix, tested):
         if ty == ["data", "int"]:
-            return data_integer.cases(prefix)
+            return 3, data_integer.cases(prefix)
         if ty[0] in ("param", "arrow"):
-            return [prefix]
+            return 1, [prefix]
         if ty[0] == "tuple":
-            return [product(variables(len(ty) - 1))]
-        return [constructor({"name": tag}, variables(len(fields)))
-                for tag, fields in self.families[ty[1]]]
+            return 1, [product([prefix + indexed("x", i) for i in range(len(ty) - 1)])]
 
-    def step(self, family, prefix):
-        """Open one constructor per nonrecursive field. Count before expanding."""
         def arm(tag, fields):
-            parts, children = [], []
+            parts = []
+            for i, field in enumerate(fields):
+                var = prefix + indexed("x", i)
+                t = ty[field[1] + 2] if field[0] == "param" else field
+                choices = self.domains.get(t[1]) if t[0] == "data" and (tag, i) in tested else None
+                parts.append(choices or (var,))
+            count = prod(map(len, parts))
+            return count, (constructor({"name": tag}, row) for row in combinations(parts))
+
+        arms = [arm(tag, fields) for tag, fields in self.families[ty[1]]]
+        return sum(n for n, _ in arms), chain.from_iterable(rows for _, rows in arms)
+
+    def step(self, family, prefix, tested):
+        """Keep the strict children and split other fields by constructor."""
+        def arm(tag, fields):
+            count, parts, children = 1, [], []
             for i, field in enumerate(fields):
                 var = prefix + indexed("x", i)
                 if self_reference(family, field):
@@ -141,10 +186,11 @@ class Shapes:
                     children.append(var)
                 else:
                     ty = family[field[1] + 2] if field[0] == "param" else field
-                    parts.append(self.outer(ty, var))
-            count = prod(map(len, parts))
+                    n, options = self.outer(ty, var, tested)
+                    count *= n
+                    parts.append(options)
             return count, (Step(constructor({"name": tag}, args), tuple(children))
-                           for args in cartesian(*parts))
+                           for args in combinations(parts))
 
         rows = [arm(tag, fields) for tag, fields in self.families[family[1]]]
         return sum(count for count, _ in rows), chain.from_iterable(group for _, group in rows)
@@ -152,12 +198,11 @@ class Shapes:
     def __call__(self, d, index, ty):
         prefix = indexed("v", index)
         if self.induct.get(d["name"]) == index:
-            return self.step(ty, prefix)
+            return self.step(ty, prefix, self.tested[d["name"]])
         if ty[0] == "data" and ty[1] in self.records:
             record = self.records[ty[1]]
             names = [prefix + indexed("x", i) for i in range(len(record["labels"]))]
             return data_records.cases(record, ty[2:], names, self.domains, constructor)
         if ty[0] == "param":
             prefix += indexed("x", 0)
-        rows = self.outer(ty, prefix)
-        return len(rows), rows
+        return self.outer(ty, prefix, self.tested[d["name"]])

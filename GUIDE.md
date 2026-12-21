@@ -74,6 +74,7 @@ builds its own small project.
 | Which fields changed? | [An immutable badge](GUIDE.md#two-flags-with-the-same-type) |
 | Can Vox do structural induction? | [A photo album](GUIDE.md#can-vox-do-induction-for-me) |
 | Can I combine two higher-order calls? | [One pass or two](GUIDE.md#can-one-pass-replace-two) |
+| Which pattern wins if both match? | [Two addresses](GUIDE.md#which-address-wins) |
 | What can I promise about the result? | [Splitting columns](GUIDE.md#what-belongs-in-the-result) |
 
 #### Build a library or a project
@@ -7044,6 +7045,196 @@ workers. Each worker uses one buffer for its group of files.
 The fresh build won all eight pairs across the two hosts.
 Offline verification still used less peak memory in all
 24 comparisons on the fixed proof stores.
+
+## Which address wins?
+
+Two people write a shipping label. Both fill in a return
+address. The left one has priority. The right one should
+serve only when the first person left the field blank.
+Would the program still do that if someone switched two
+patterns on a line of OxCaml?
+
+### Different positions for one name
+
+Use [the AnTT setup](GUIDE.md#configure-antt-once). Make a
+new directory and call the first file `parcel.ml`.
+
+```ocaml
+type 'a parcel = East of 'a * bool | West of bool * 'a | Empty
+
+let address default = function
+  | East (x, _) | West (_, x) -> x
+  | Empty -> default
+
+let stamp = function
+  | (East (_, true) | West (true, _)) as ready -> ready
+  | East (x, false) -> East (x, true)
+  | West (false, x) -> West (true, x)
+  | Empty -> Empty
+
+let stamped = function
+  | East (_, true) | West (true, _) | Empty -> true
+  | _ -> false
+
+let ready p = stamped (stamp p) [@@vox.check]
+
+let pick default p =
+  let open_box = Some p in
+  match open_box with
+  | Some (East (x, flag) | West (flag, x)) ->
+      if flag then x else default
+  | Some Empty | None -> default
+
+let rec batch = function
+  | [] -> []
+  | p :: rest -> stamp p :: batch rest
+
+let rec complete = function
+  | [] -> true
+  | p :: rest -> stamped p && complete rest
+
+let sent ps = complete (batch ps) [@@vox.check]
+
+let priority = function
+  | Some x, _ | _, Some x -> Some x
+  | None, None -> None
+```
+
+Look at the two sides of the first arrow in `address`.
+The east office puts the address first and the stamp second.
+The west office reverses them. We write the name `x` where
+the address goes in either case. Both occurrences bind the
+same variable for this branch.
+
+In `stamp` the name after `as` binds the **whole** parcel.
+When the stamp is already there we can return that parcel.
+Even though we wrote an underscore for the address, the
+value bound to `ready` still contains it. The name is
+local to this branch. Later we use `ready` for a property
+of the operation.
+
+Now read `priority` at the end. With two present addresses
+both patterns in the first case match. The left one wins.
+The word `x` stands for whichever address that match found.
+
+### What does a stamp guarantee?
+
+Write `parcel.mli`.
+
+```ocaml
+type 'a parcel = East of 'a * bool | West of bool * 'a | Empty
+
+val address : 'a -> 'a parcel -> 'a [@@vox.law]
+val stamp : 'a parcel -> 'a parcel
+val stamped : 'a parcel -> bool
+val ready : 'a parcel -> bool [@@vox.check]
+val pick : 'a -> 'a parcel -> 'a [@@vox.law]
+val batch : 'a parcel list -> 'a parcel list
+val complete : 'a parcel list -> bool
+val sent : 'a parcel list -> bool [@@vox.check]
+val priority : 'a option * 'a option -> 'a option [@@vox.law]
+```
+
+Vox can generate two proofs. After `stamp` the output
+counts as stamped. After `batch` every output counts as
+stamped. How many cases do we need?
+
+```sh
+vox model parcel.ml --goal ready --split
+```
+
+Read the five holes. There are two offices with two stamp
+states each, and one empty parcel. Whatever the address
+type, the proof can leave that field alone. For a list
+there are six cases. One for the empty list, and five for
+the first parcel with an induction hypothesis for the rest.
+
+Here is a change both properties allow. Throw away a letter
+from the west office and return `Empty`. It passes the
+stamp test. Our customer probably had something else in mind.
+
+### Keep the address as well
+
+Write `parcel.antt`.
+
+```antt
+from Code use parcel, East, West, Empty, stamp, address, pick, priority
+from std.Option use some
+from std.Bool use true, false
+from std.Path use ◌≡◌, refl
+
+mod _ {A : Type 0} where
+  law_address : (d : A) (p : parcel A) →
+    address d (stamp p) ≡ address d p
+  law_address d (East x false) = refl
+  law_address d (East x true) = refl
+  law_address d (West false x) = refl
+  law_address d (West true x) = refl
+  law_address d Empty = refl
+
+  law_pick : (d : A) (p : parcel A) →
+    pick d (stamp p) ≡ address d p
+  law_pick d (East x false) = refl
+  law_pick d (East x true) = refl
+  law_pick d (West false x) = refl
+  law_pick d (West true x) = refl
+  law_pick d Empty = refl
+
+  law_priority : (x y : A) →
+    priority (some x, some y) ≡ some x
+  law_priority x y = refl
+```
+
+The first law keeps the address through stamping. The
+second promises that `pick`, which can read only a stamped
+letter, retrieves the original address after stamping.
+Both agree on what happens with no letter. The last
+law checks which address wins when we have two.
+
+```sh
+vox check parcel.ml
+vox prove parcel.ml --cases 11 --out checked
+vox verify --module parcel.ml checked
+```
+
+Both kernels check five claims. The budget covers five
+automatic cases plus six more for the induction. The
+three authored laws have their own proofs.
+
+Write `main.ml`.
+
+```ocaml
+let () =
+  let open Parcel in
+  let letters = [East ("Ada", false); West (true, "Grace"); Empty] in
+  let sealed = batch letters in
+  assert (complete sealed);
+  let names = List.map (pick "return") sealed in
+  print_endline (String.concat ", " names);
+  match priority (Some "Ada", Some "Grace") with
+  | Some name -> Printf.printf "Deliver first to %s\n" name
+  | None -> assert false
+```
+
+```sh
+ocamlopt.opt -O3 -I checked checked/parcel.cmx main.ml -o send
+./send
+```
+
+```text
+Ada, Grace, return
+Deliver first to Ada
+```
+
+Try changing `Some x, _ | _, Some x` to
+`_, Some x | Some x, _`. Check the file again. Only
+one law used that order. Can you predict which one?
+
+The [installed exercise](examples/parcel/) also removes
+a stamp, loses an address and compares 66,430 batches
+with a second implementation. Vox currently accepts a
+single group of choices within a pattern. Express
+independent choices with separate matches.
 
 ## Ten squares
 
