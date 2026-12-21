@@ -23,3 +23,7 @@ see the counter that received the wrong answer.
 
 Run `make vox-panel JOBS=4` from the repository root for
 the [installed tests](check.py).
+
+[Compare fresh and retained workers](../../benchmarks/programs/PANEL.md).
+Both versions update every counter. The same independent loop
+checks the resulting arrays.

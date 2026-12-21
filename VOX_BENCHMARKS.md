@@ -116,6 +116,14 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V39 · A promise at every position
+
+[Reuse a pool of counter workers](benchmarks/programs/PANEL.md).
+At four and eight domains on the two hosts, reuse beat fresh
+workers in all 48 pairs. The direct loop finished first
+in each round. Both workers use the same checked rule about
+every answer. [Method](benchmarks/programs/PROTOCOL.md).
+
 ## V38 · Guarded option workers
 
 [Compare guarded meter readings](benchmarks/programs/METER.md).

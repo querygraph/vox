@@ -66,6 +66,7 @@ remove a real assumption from the previous one.
 | [V37 · Match guards](#v37--match-guards) | Which calls does the program really make? |
 | [V38 · Guarded option workers](#v38--guarded-option-workers) | Can a guard overflow before a worker returns? |
 | [V39 · A promise at every position](#v39--a-promise-at-every-position) | Will the right answer reach every position of a parallel result? |
+| [V40 · Number the rows](#v40--number-the-rows) | Can we prove Rattle's row numbering rule in ordinary OxCaml? |
 
 [Vox 0.5.0](https://github.com/querygraph/vox/releases/tag/v0.5.0)
 covers 145 checks through V28. Follow a guarantee through
@@ -2761,7 +2762,42 @@ the worker's data, a live position and the actual result.
   returned by both kernels. Reject changes to the signature,
   source, proof, scheduler and native objects. Bind all data
   arguments without capturing the predicate's own name.
-- [ ] **Teach and measure.** Advance a panel of counters. Include
+- [x] **Teach and measure.** Advance a panel of counters. Include
   empty and uneven batches, both machine limits and repeated
   calls on the same pool. Compare the installed programs, proof
   and build costs and native executions on Mac and Linux.
+
+[The panel](examples/panel/) uses the original array, position
+and worker result in one predicate. A read at the wrong
+position fails even when it is safe. Both hosts checked
+ten fixed batches and 120 pooled batches at each capacity.
+Run `make vox-panel JOBS=4` or
+[measure fresh and retained workers](benchmarks/programs/PANEL.md).
+
+## V40 · Number the rows
+
+**Can we prove Rattle's row numbering rule in ordinary OxCaml?**
+For every positive width and every position in an image,
+return the number of its row. Include a short last row.
+Keep the result immutable and state what this changes.
+
+- [ ] **Give the worker a domain.** Allow a data precondition
+  and a result predicate on the same parallel operation.
+  Require the precondition itself to be safe. Preserve it in
+  generated and authored proof goals and in offline replay.
+- [ ] **Check division.** Model signed integer division by a
+  positive divisor. Establish the bounds of the quotient for
+  both signs. Cover discarded results, truncated negative
+  quotients and errors while evaluating the operands.
+- [ ] **Use the result as an index.** Prove that the row
+  number is between zero and the pixel position. Prove the
+  color read is safe and that each output uses the required
+  color even with caller-supplied scheduler settings.
+- [ ] **Show what goes wrong.** Reproduce a misplaced boundary
+  and a zero-width division on native code. Reject changed
+  signatures, division semantics and compiler objects. An
+  unsupported divisor must not receive an unconditional proof.
+- [ ] **Teach and measure.** Check the reference exercise and
+  its color variant on Mac and Linux. Compare against an
+  independent column counter. Include uneven and empty images,
+  very large widths, proof costs and native measurements.

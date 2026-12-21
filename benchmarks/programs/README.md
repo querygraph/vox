@@ -113,6 +113,10 @@ before choosing. Both give the same answer.
 A reading can be absent or carry an integer. Compare updating
 it with fetching a value from a second array.
 
+[What does a promise about every result cost?](PANEL.md)
+Advance each counter unless it has reached the largest
+machine value. Run the same operation on two schedules.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

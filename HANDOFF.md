@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V39 · A promise at every position
 
-The first four V39 checks passed. Inputs 5a4d2afb on
-Mac and standalone. Evidence f55784ec (main39a),
-26aaa8f2 (sa39a), f012737c (linux39a). Next check the
-installed examples and measure fresh and reused workers.
+All 200 checks through V39 passed. Render the Guide from
+the pushed revision. Check V40 · Number the rows next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -82,6 +80,16 @@ passed. Use the released package again before delivery.
 The draft exercise story6d and Guide bridge6b passed.
 After rendering, check the printed commands against source
 and replay them with downloads from the public release.
+
+## Checkpoint · 2026-12-21 · V39 · Compare workers with one result rule
+
+clients39c and linux39b passed for
+panel, meter, quotas, pools. Mac and Linux timed
+cd42d1f6 separately in timeMac39a and timeLinux39a.
+At four and eight domains the pool beat fresh workers in
+48 of 48 pairs, with higher peak memory at eight. Direct
+won all 144 pairs against multiple domains. PANEL.md
+distinguishes checking the proof from timing the worker.
 
 ## Checkpoint · 2026-12-21 · V39 · Require a result at each index
 

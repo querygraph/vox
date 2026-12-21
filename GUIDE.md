@@ -7792,6 +7792,19 @@ also owns the pool for the duration of the batch. Try the
 [installed tests](examples/panel/check.py) to see separate
 checks for a wrong cell, a stationary button and an exception.
 
+### What does it cost to keep the workers?
+
+[Try one batch of 262,144 counters](benchmarks/programs/PANEL.md).
+On eight Mac domains the median time fell from 10.473 to
+8.032 ms when we kept the pool. That includes the calling
+domain and seven other domains. A direct loop took about
+2.83 ms. Updating a counter is cheap compared with gathering
+all the answers.
+
+The predicate `correct` appears in both proofs. You can
+read [the native client](benchmarks/programs/panels.ml)
+to see its independent check of every answer.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use
