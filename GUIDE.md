@@ -5745,6 +5745,21 @@ The [installed check](examples/teams/check.py) alters the
 library interface, breaks its proof, checks a stale
 object and runs both linked units at four capacities.
 
+### How much of the team should the worker return?
+
+If the caller needs updated badges, use `freeze`. If it
+only needs to know whether anyone could still get in, use
+`review`. Both functions call the same badge library. In
+[the measurement](benchmarks/programs/ROSTER.md) both allocated
+the same bytes. The second could let go of the new list
+as soon as the worker inspected it.
+
+At eight domains on the Mac the peak memory fell from
+279.0 MiB to 71.7 MiB when we only needed that answer.
+The best time for `review` came at eight domains on the
+Mac and four in the Linux guest. Measure on the machine
+that will run the program.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

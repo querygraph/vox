@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-20 · V27 · Parallel maps across files
 
-The first four V27 checks passed. Inputs b8b2b26f on
-Mac and standalone. Evidence cbdf7997 (main27a),
-bd0764c4 (sa27a), 69e57286 (linux27a). Next check the
-installed examples and measure the two linked badge operations.
+All 140 checks through V27 passed. Render the Guide from
+the pushed revision. Check V28 · Scheduling arguments next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -26,11 +24,6 @@ byte. Receipt c1f65df0, Mac evidence 0ba5a159, 163 application
 claims, no axioms. Keep the Aurox prefixes in release4-verified
 and the guest checkout in release4d.project for measurements.
 Use only the Vox container for proof runs.
-
-Two art reads in render26b.first and render26b.second were
-interrupted. The build passed against the prior checked
-hashes in art5checked. artprobe27a reported all three
-uploads clean. Check iCloud access again before delivery.
 
 Remaining labs are separate from main. Check p28 and later
 with related installed clients on both platforms. Run every
@@ -97,6 +90,17 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-20 · V27 · Measure both callers of one library
+
+clients27c and linux27b passed for
+teams, records, duals, dispatch. Mac and Linux timed
+2c2931a5 separately in timeMac27a and timeLinux27a.
+At eight on the Mac, paired speedups over direct execution
+were 2.65 and 3.53. Prefer four domains in the Linux guest.
+Both clients allocated the same bytes. Returning the lists
+raised peak memory. art27c passed against iCloud with the
+previously checked hashes and confirmed all three uploads.
 
 ## Checkpoint · 2026-12-20 · V27 · Use a verified data library
 

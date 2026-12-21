@@ -26,3 +26,7 @@ and the automatically checked property on a single badge.
 From the repository root, `make vox-teams JOBS=4`
 [checks the installed command](check.py) and runs
 [the native comparisons](tests/native.ml).
+
+[Measure the linked client](../../benchmarks/programs/ROSTER.md).
+The caller can retain each frozen badge or ask each worker
+for a single answer about a team.

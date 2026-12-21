@@ -20,11 +20,16 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V27, Parallel maps across files](VERIFIED_OXCAML.md#v27--parallel-maps-across-files) · in progress.**
-[Import a badge library from a worker](GUIDE.md#how-does-a-worker-use-another-library).
-Check the library and the calls together. Measure the cost
-of returning every updated team and the cost of checking each
-team inside a worker.
+**[V28, Scheduling arguments](VERIFIED_OXCAML.md#v28--scheduling-arguments) · in progress.**
+[Let the caller supply the schedule](VERIFIED_OXCAML.md#v28--scheduling-arguments).
+Keep jobs and grain as labelled arguments and check the
+order in which the runtime rejects invalid settings.
+
+**[V27, Parallel maps across files](VERIFIED_OXCAML.md#v27--parallel-maps-across-files) · complete on main.**
+All 140 checks through V27 passed. [Call a library from a worker](GUIDE.md#how-does-a-worker-use-another-library).
+The provider supplies the badge type and its proofs. The
+caller imports both and maps the operation across teams.
+[Compare the two results](benchmarks/programs/ROSTER.md).
 
 **[V26, Parallel functions on data](VERIFIED_OXCAML.md#v26--parallel-functions-on-data) · complete on main.**
 All 135 checks through V26 passed. [Make a peer for each plan](GUIDE.md#can-one-proof-cover-a-whole-batch).

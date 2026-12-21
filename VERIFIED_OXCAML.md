@@ -54,6 +54,7 @@ remove a real assumption from the previous one.
 | [V25 · Reusing a worker pool](#v25--reusing-a-worker-pool) | Do the guarantees survive the next batch? |
 | [V26 · Parallel functions on data](#v26--parallel-functions-on-data) | Can the proof for one input verify a parallel batch? |
 | [V27 · Parallel maps across files](#v27--parallel-maps-across-files) | Can I use a verified data library from a parallel client? |
+| [V28 · Scheduling arguments](#v28--scheduling-arguments) | Can the caller choose the worker count and grain at run time? |
 
 [Vox 0.4.0](https://github.com/querygraph/vox/releases/tag/v0.4.0)
 covers all 110 checks through V21. Check
@@ -2280,7 +2281,44 @@ the library from the record example unchanged.
   type path, interface, operation identity, property, index
   or hand proof. Reject a mismatched or unproved pair before
   publishing its objects.
-- [ ] **Run the two units.** Teach the library path using
+- [x] **Run the two units.** Teach the library path using
   immutable records and lists. Compare both objects against
   direct native compilation. Measure checking and execution
   at multiple domain counts on Mac and Linux.
+
+[Teams](examples/teams/) uses the actual record type from
+the badge provider. Both kernels checked 34 claims including
+the provider's proof on lists and its property of a single
+badge. Both hosts linked the two objects and exercised 2,265
+teams and 36,195 badges at each capacity.
+Run `make vox-teams JOBS=4` or
+[measure the caller](benchmarks/programs/ROSTER.md).
+
+## V28 · Scheduling arguments
+
+**Can the caller choose the worker count and grain at run time?**
+Use the two labelled arguments from the original batch
+example. Prove the result once for all positive choices and
+explain exactly how the scheduler treats rejected settings.
+
+- [ ] **Capture the arguments.** Match `~jobs` and `~grain`
+  in the implementation and in its optional interface.
+  Preserve the native argument positions with and without
+  a pool. Reject swapped, computed or captured settings.
+- [ ] **Cover signed inputs.** Match the order of the two
+  validation steps in the typed scheduler. Model zero,
+  negatives and positives. Keep a zero-length input subject
+  to the same checks. Reject a changed guard.
+- [ ] **Prove all accepted schedules.** Derive the worker
+  obligation independently of both scheduling parameters.
+  State the checked relationship for arbitrary positive
+  choices. Keep the original concrete theorems for fixed
+  calls. Let the author request either exact goal.
+- [ ] **Explain and reproduce.** Report both settings in
+  the evidence. Prove a decoder over data and show a native
+  counterexample to an arithmetic worker. Include both
+  arguments in the command used to reproduce that failure.
+- [ ] **Teach and measure.** Exercise the installed examples
+  across capacities, signed extremes and chunk boundaries.
+  Compare native objects, build time and the cost of two
+  grain sizes on the very same program on both hosts.

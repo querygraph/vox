@@ -60,6 +60,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V27 · Parallel maps across files
+
+[Two workers, one badge library](benchmarks/programs/ROSTER.md)
+checks 1,024 teams of varying sizes. At eight domains the
+Mac sped up returning the badges by 2.65× and checking the
+teams by 3.53×. In the guest four used less peak memory than
+eight and won all twelve rounds for checking the teams.
+[Method](benchmarks/programs/PROTOCOL.md).
+
 ## V26 · Parallel functions on data
 
 [A peer for every plan](benchmarks/programs/MAPS.md) measures

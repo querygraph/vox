@@ -56,6 +56,10 @@ fresh and retained workers doing identical work.
 Construct a peer for each communication plan. Return the
 whole peer or check the shape before returning a Boolean.
 
+[Can the parallel client reuse the badge library?](ROSTER.md)
+Freeze the badges on each team. Keep the updated lists or
+ask each worker whether the badges have been suspended.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.
