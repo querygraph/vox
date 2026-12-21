@@ -23,9 +23,9 @@ class Contract:
 
 
 SLOT_ASSUMPTIONS = (
-    "Lazy.is_val distinguishes an evaluated Lazy.from_val result from an unforced suspension",
-    "Lazy.force recovers the evaluated value or initializes a serialized suspension once",
-    "Mutex.protect serializes and publishes the shared exception array",
+    "Array.make allocates fresh storage and Iarray.of_array preserves values in index order",
+    "Mutex.protect publishes one initialized array and serializes worker reports",
+    "disjoint writes are visible after completion and exception handlers receive the value raised",
 )
 
 
@@ -200,8 +200,11 @@ def negative_programs(contract, source, program):
     """Run these after clean replay. An unrelated elaboration failure is not a pass."""
     edits = []
     if "slots_ok" in contract.claims:
-        edits.append(("saved_read", "store free (raised e) = storedPair none (some e)",
-                      "store free (raised e) = invalid"))
+        edits.append(("saved_read", "store free v = full v", "store free v = invalid"))
+        edits.append(("betterPair", "chooseReport i x j y (yes _) = some (i,x)",
+                      "chooseReport i x j y (yes _) = some (j,y)"))
+        edits.append(("boundedReport", "belowLimit n i x (yes _) = some (i,x)",
+                      "belowLimit n i x (yes _) = none"))
     if "Pool" in contract.fragments:
         edits.append(("pool_code", "waitZero ∷ endBatch", "endBatch ∷ waitZero"))
     if "Reader" in contract.fragments:

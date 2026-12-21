@@ -1,28 +1,127 @@
-from std.List use List, [], ◌∷◌, ◌++◌
-from std.Nat use ℕ, zero, suc
+from std.List use List, length, [], ◌∷◌, ◌++◌
+from std.Nat use ℕ, zero, suc, ◌<◌, ◌≤◌, le-suc, suc-le-suc, le_of_eq, le_trans, le_of_lt,
+  ◌+◌, le-add_right, suc-add, le_of_suc-le-suc, lt_irrefl, lt_of_not-le, dec_lt
+from std.Logic use ◌⊎◌, inl, inr
 from std.Option use Option, none, some
-from std.Path use ap, refl, ◌≡◌, ◌∙◌
+from std.Path use ap, refl, sym, ◌≡◌, ◌∙◌
 
--- The array is modeled in index order. Each position has one write
--- permission until the callback outcome is stored. A leaked permission
--- or a second write poisons that position, even if the values agree.
+-- Logical permissions are kept in index order. Each callback uses one.
+-- A leaked permission or a second write poisons that position, even
+-- when values agree. Only successes need storage in the value array.
 data Outcome (A E : Type 0) : Type 0 where
   value : A → Outcome A E
   raised : E → Outcome A E
 
 data Slot (A E : Type 0) : Type 0 where
   free : Slot A E
-  -- One permission covers both cells at this index. The first
-  -- contains an evaluated value exactly when the second is absent.
-  -- An unallocated error table is absent at every position.
-  storedPair : Option A → Option E → Slot A E
+  full : Outcome A E → Slot A E
   invalid : Slot A E
+
+-- Each leaf is one failed callback, including its actual exception.
+-- Internal nodes describe both kinds of call to record. A worker
+-- combines its failures and the coordinator combines worker reports.
+-- Arbitrary grouping and order are allowed, including empty workers.
+data FailureTree (E : Type 0) : Type 0 where
+  quiet : FailureTree E
+  atFailure : ℕ → E → FailureTree E
+  reportsOf : FailureTree E → FailureTree E → FailureTree E
+
+abbrev useEither : {X Y Z : Type 0} → (X → Z) → (Y → Z) → X ⊎ Y → Z
+useEither f g (inl p) = f p
+useEither f g (inr q) = g q
+
+mod _ {E : Type 0} where
+  abbrev occurred : FailureTree E → ℕ → E → Type 0
+  occurred quiet k e = ⊥
+  occurred (atFailure i x) k e = (i ≡ k) × (x ≡ e)
+  occurred (reportsOf l r) k e = occurred l k e ⊎ occurred r k e
+
+  abbrev Best : FailureTree E → Option (ℕ × E) → Type 0
+  Best t none = (i : ℕ) (e : E) → occurred t i e → ⊥
+  Best t (some (k,x)) =
+    occurred t k x × ((i : ℕ) (e : E) → occurred t i e → k ≤ i)
+
+  abbrev chooseReport : (i : ℕ) → E → (j : ℕ) → E → Dec (i < j) → Option (ℕ × E)
+  chooseReport i x j y (yes _) = some (i,x)
+  chooseReport i x j y (no _) = some (j,y)
+
+  abbrev combineReports : Option (ℕ × E) → Option (ℕ × E) → Option (ℕ × E)
+  combineReports none b = b
+  combineReports (some a) none = some a
+  combineReports (some (i,x)) (some (j,y)) = chooseReport i x j y (dec_lt i j)
+
+  -- None represents the clear index n. A report is visible only
+  -- below n, both when it wins against clear and when it is read.
+  abbrev belowLimit : (n i : ℕ) → E → Dec (i < n) → Option (ℕ × E)
+  belowLimit n i x (yes _) = some (i,x)
+  belowLimit n i x (no _) = none
+
+  abbrev visibleReport : ℕ → Option (ℕ × E) → Option (ℕ × E)
+  visibleReport n none = none
+  visibleReport n (some (i,x)) = belowLimit n i x (dec_lt i n)
+
+  abbrev InRange : ℕ → FailureTree E → Type 0
+  InRange n t = (i : ℕ) (x : E) → occurred t i x → i < n
+
+  boundedReport : (n : ℕ) (t : FailureTree E) (b : Option (ℕ × E)) →
+    InRange n t → Best t b → Best t (visibleReport n b)
+  boundedReport n t none ok p = p
+  boundedReport n t (some (i,x)) ok p = checkLimit (dec_lt i n)
+    where
+      checkLimit : (d : Dec (i < n)) → Best t (belowLimit n i x d)
+      checkLimit (yes h) = p
+      checkLimit (no h) = absurd (h (ok i x p.0))
+
+  abbrev reduceErrors : ℕ → FailureTree E → Option (ℕ × E)
+  reduceErrors n quiet = none
+  reduceErrors n (atFailure i x) = visibleReport n (some (i,x))
+  reduceErrors n (reportsOf l r) =
+    visibleReport n (combineReports (reduceErrors n l) (reduceErrors n r))
+
+  betterPair : (l r : FailureTree E) (i : ℕ) (x : E) (j : ℕ) (y : E) (d : Dec (i < j)) →
+    Best l (some (i,x)) → Best r (some (j,y)) → Best (reportsOf l r) (chooseReport i x j y d)
+  betterPair l r i x j y (yes h) p q =
+    let winner : Best (reportsOf l r) (some (i,x)) =
+      (inl p.0, λ k e. useEither (p.1 k e) (λ a. le_trans (le_of_lt h) (q.1 k e a))) in
+    winner
+  betterPair l r i x j y (no h) p q =
+    let winner : Best (reportsOf l r) (some (j,y)) =
+      (inr q.0, λ k e. useEither
+        (λ a. le_trans (le_of_suc-le-suc (lt_of_not-le h)) (p.1 k e a)) (q.1 k e)) in
+    winner
+
+  betterReport : (l r : FailureTree E) (a b : Option (ℕ × E)) →
+    Best l a → Best r b → Best (reportsOf l r) (combineReports a b)
+  betterReport l r none none p q = λ k e. useEither (p k e) (q k e)
+  betterReport l r none (some (j,y)) p q =
+    (inr q.0, λ k e. useEither (λ h. absurd (p k e h)) (q.1 k e))
+  betterReport l r (some (i,x)) none p q =
+    (inl p.0, λ k e. useEither (p.1 k e) (λ h. absurd (q k e h)))
+  betterReport l r (some (i,x)) (some (j,y)) p q =
+    betterPair l r i x j y (dec_lt i j) p q
+
+  minimumReport : (n : ℕ) (t : FailureTree E) → InRange n t → Best t (reduceErrors n t)
+  minimumReport n quiet ok = λ k e h. h
+  minimumReport n (atFailure i x) ok =
+    boundedReport n (atFailure i x) (some (i,x)) ok ((refl,refl), λ k e h. le_of_eq h.0)
+  minimumReport n (reportsOf l r) ok =
+    boundedReport n (reportsOf l r) (combineReports (reduceErrors n l) (reduceErrors n r)) ok
+      (betterReport l r (reduceErrors n l) (reduceErrors n r)
+        (minimumReport n l (λ i x h. ok i x (inl h))) (minimumReport n r (λ i x h. ok i x (inr h))))
+
+  abbrev SameFailures : FailureTree E → FailureTree E → Type 0
+  SameFailures l r =
+    ((k : ℕ) (e : E) → occurred l k e → occurred r k e) ×
+    ((k : ℕ) (e : E) → occurred r k e → occurred l k e)
+
+  sameBest : (l r : FailureTree E) (b : Option (ℕ × E)) → SameFailures l r → Best r b → Best l b
+  sameBest l r none s h = λ k e p. h k e (s.0 k e p)
+  sameBest l r (some (i,x)) s h = (s.1 i x h.0, λ k e p. h.1 k e (s.0 k e p))
 
 mod _ {A E : Type 0} where
   abbrev store : Slot A E → Outcome A E → Slot A E
-  store free (value x) = storedPair (some x) none
-  store free (raised e) = storedPair none (some e)
-  store (storedPair _ _) v = invalid
+  store free v = full v
+  store (full u) v = invalid
   store invalid v = invalid
 
   abbrev escape : Slot A E → Slot A E
@@ -34,39 +133,21 @@ mod _ {A E : Type 0} where
   push x none = none
   push x (some xs) = some (x ∷ xs)
 
-  abbrev readSlot : Option A → Option E → Option (List (Outcome A E)) → Option (List (Outcome A E))
-  readSlot (some x) none xs = push (value x) xs
-  readSlot none (some e) xs = push (raised e) xs
-  readSlot none none xs = none
-  readSlot (some _) (some _) xs = none
-
-  blockedSlot : (v : Option A) (err : Option E) → readSlot v err none ≡ none
-  blockedSlot (some x) none = refl
-  blockedSlot none (some e) = refl
-  blockedSlot none none = refl
-  blockedSlot (some x) (some e) = refl
-
   abbrev freeze : List (Slot A E) → Option (List (Outcome A E))
   freeze [] = some []
   freeze (free ∷ xs) = none
   freeze (invalid ∷ xs) = none
-  freeze (storedPair v err ∷ xs) = readSlot v err (freeze xs)
-
-  saved_read : (out : Outcome A E) (xs : List (Slot A E)) →
-    freeze (store free out ∷ xs) ≡ push out (freeze xs)
-  saved_read (value x) xs = refl
-  saved_read (raised e) xs = refl
+  freeze (full x ∷ xs) = push x (freeze xs)
 
   rejected : (pre rest : List (Slot A E)) → freeze rest ≡ none → freeze (pre ++ rest) ≡ none
   rejected [] rest h = h
   rejected (free ∷ pre) rest h = refl
   rejected (invalid ∷ pre) rest h = refl
-  rejected (storedPair v err ∷ pre) rest h = ap (readSlot v err) (rejected pre rest h) ∙ blockedSlot v err
+  rejected (full x ∷ pre) rest h = ap (push x) (rejected pre rest h)
 
   duplicate : (pre tail : List (Slot A E)) (x y : Outcome A E) →
     freeze (pre ++ (store (store free x) y ∷ tail)) ≡ none
-  duplicate pre tail (value x) y = rejected pre (invalid ∷ tail) refl
-  duplicate pre tail (raised e) y = rejected pre (invalid ∷ tail) refl
+  duplicate pre tail x y = rejected pre (invalid ∷ tail) refl
 
   missing : (pre tail : List (Slot A E)) → freeze (pre ++ (free ∷ tail)) ≡ none
   missing pre tail = rejected pre (free ∷ tail) refl
@@ -92,6 +173,10 @@ mod _ {A E : Type 0} where
   abbrev tabulate : (ℕ → Outcome A E) → ℕ → ℕ → List (Outcome A E)
   tabulate f i zero = []
   tabulate f i (suc n) = f i ∷ tabulate f (suc i) n
+
+  saved_read : (x : Outcome A E) (rest : List (Slot A E)) →
+    freeze (store free x ∷ rest) ≡ push x (freeze rest)
+  saved_read x rest = refl
 
   ready : (f : ℕ → Outcome A E) (i n : ℕ) →
     freeze (fill f i n) ≡ some (tabulate f i n)
@@ -120,10 +205,70 @@ mod _ {A E : Type 0} where
   ordered f i (suc n) =
     head_step (f i) (tabulate f (suc i) n) ∙ ap (step (f i)) (ordered f (suc i) n)
 
+  abbrev indexedErrors : ℕ → List (Outcome A E) → FailureTree E
+  indexedErrors i [] = quiet
+  indexedErrors i (value x ∷ xs) = indexedErrors (suc i) xs
+  indexedErrors i (raised e ∷ xs) = reportsOf (atFailure i e) (indexedErrors (suc i) xs)
+
+  errorBounds : (i : ℕ) (xs : List (Outcome A E)) (k : ℕ) (e : E) →
+    occurred (indexedErrors i xs) k e → (i ≤ k) × (k < i + length xs)
+  errorBounds i [] k e h = absurd h
+  errorBounds i (value x ∷ xs) k e h =
+    let p = errorBounds (suc i) xs k e h in
+    (le_trans (le-suc i) p.0, le_trans p.1 (le_of_eq (suc-add i (length xs))))
+  errorBounds i (raised x ∷ xs) k e (inl h) =
+    (le_of_eq h.0, suc-le-suc (le_trans (le_of_eq (sym h.0)) (le-add_right i (length xs))))
+  errorBounds i (raised x ∷ xs) k e (inr h) =
+    let p = errorBounds (suc i) xs k e h in
+    (le_trans (le-suc i) p.0, le_trans p.1 (le_of_eq (suc-add i (length xs))))
+
+  -- The first success supplies a seed. Failed positions may still
+  -- contain it, or there may be no successful allocation at all.
+  -- No such position can be observed on a successful return.
+  abbrev copied : Option A → List (Outcome A E) → List A
+  copied seed [] = []
+  copied seed (value x ∷ xs) = x ∷ copied seed xs
+  copied none (raised e ∷ xs) = copied none xs
+  copied (some x) (raised e ∷ xs) = x ∷ copied (some x) xs
+
+  abbrev selectBatch : Option (ℕ × E) → List A → Outcome (List A) E
+  selectBatch (some (i,e)) xs = raised e
+  selectBatch none xs = value xs
+
+  pushValue : (x : A) (err : Option (ℕ × E)) (xs : List A) →
+    selectBatch err (x ∷ xs) ≡ prepend x (selectBatch err xs)
+  pushValue x none xs = refl
+  pushValue x (some (k,e)) xs = refl
+
+  asSequential : (seed : Option A) (i : ℕ) (xs : List (Outcome A E)) (b : Option (ℕ × E)) →
+    Best (indexedErrors i xs) b → selectBatch b (copied seed xs) ≡ gather xs
+  asSequential seed i [] none best = refl
+  asSequential seed i [] (some (k,e)) best = absurd best.0
+  asSequential seed i (value x ∷ xs) b best =
+    pushValue x b (copied seed xs) ∙ ap (prepend x) (asSequential seed (suc i) xs b best)
+  asSequential seed i (raised x ∷ xs) none best = absurd (best i x (inl (refl,refl)))
+  asSequential seed i (raised x ∷ xs) (some (k,e)) best =
+    useEither (λ h. ap raised (sym h.1))
+      (λ h. absurd (lt_irrefl i (le_trans (errorBounds (suc i) xs k e h).0
+                                          (best.1 i x (inl (refl,refl)))))) best.0
+
+  anyReportOrder : (seed : Option A) (i : ℕ) (xs : List (Outcome A E)) (t : FailureTree E) →
+    SameFailures (indexedErrors i xs) t →
+    selectBatch (reduceErrors (i + length xs) t) (copied seed xs) ≡ gather xs
+  anyReportOrder seed i xs t s =
+    let n = i + length xs in
+    let win = minimumReport n t (λ k e h. (errorBounds i xs k e (s.1 k e h)).1) in
+    asSequential seed i xs (reduceErrors n t)
+      (sameBest (indexedErrors i xs) t (reduceErrors n t) s win)
+
   abbrev publish : Option (List (Outcome A E)) → Option (Outcome (List A) E)
   publish none = none
-  publish (some xs) = some (gather xs)
+  publish (some xs) = some (selectBatch (reduceErrors (zero + length xs) (indexedErrors zero xs))
+                                        (copied none xs))
 
   slots_ok : (f : ℕ → Outcome A E) (i n : ℕ) →
     publish (freeze (fill f i n)) ≡ some (sequential f i n)
-  slots_ok f i n = ap publish (ready f i n) ∙ ap some (ordered f i n)
+  slots_ok f i n =
+    let xs = tabulate f i n in
+    let order = anyReportOrder none zero xs (indexedErrors zero xs) ((λ k e h. h), λ k e h. h) in
+    ap publish (ready f i n) ∙ ap some (order ∙ ordered f i n)

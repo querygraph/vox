@@ -39,7 +39,7 @@ def support(file, report, sites):
     # Only visibility changes. These types occur in the caller's
     # contract and must be accessible in an authored proof.
     pooled = any("pool" in site for site in sites)
-    exposed = [b"Phase", b"Trace", b"Outcome", b"Slot"]
+    exposed = [b"Phase", b"Trace", b"Outcome", b"Slot", b"FailureTree"]
     if pooled:
         exposed.append(b"Reports")
     for name in exposed:

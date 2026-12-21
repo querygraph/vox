@@ -1,123 +1,63 @@
-(* Each index has two possible stores. The value array is private to
-   the batch. Workers acquire the same exception array under one lock
-   and remember it locally. Observation follows the join. *)
+(* The first success allocates a private table with the right layout
+   for this result type. No caller can see a seed value left by a failed
+   callback. A worker reduces errors privately, then reports once. *)
 open Typedtree
 open Frontend
+open Protocol
 
-let unit_value e =
-  match e.exp_desc with
-  | Texp_construct (_,d,_,[],_) -> d.cstr_name = "()"
-  | _ -> false
+let empty _ e = match e.exp_desc with
+  | Texp_array (Types.Mutable _,_,[],_) -> ()
+  | _ -> fail e.exp_loc "expected empty mutable array"
 
-let unit_body e =
-  match function_body e with
-  | [Nolabel,{pat_desc=Tpat_construct (_,d,_,[],None);_}],body when d.cstr_name = "()" -> body
-  | _ -> fail e.exp_loc "expected a unit function"
+let protect body = call "Mutex.protect" [var "lock";thunk body]
+let vacant name = call "=" [call "Array.length" [get name];int 0]
 
-let delayed e =
-  match e.exp_desc with
-  | Texp_lazy body -> body
-  | _ -> fail e.exp_loc "expected a private suspension"
+let earlier =
+  fn [bind "best";bind "i";bind "ex"] @@
+  guard (call "<" [var "i";call "fst" [get "best"]])
+    (set "best" (tuple [var "i";var "ex"]))
 
-let forced id e =
-  match call (path ["Lazy";"force"]) e with
-  | [x] -> matches id x
-  | _ -> false
+let allocate body =
+  define "lock" (call "Mutex.create" [unit]) @@
+  define "slots" (call "ref" [empty]) @@
+  define "clear" (event "sentinel" (tuple [var "n";ctor Predef.path_exn "Failure" [string]])) @@
+  define "first" (call "ref" [var "clear"]) @@
+  define "record" (event "minimum" earlier) body
 
-let check_array n e =
-  match call (path ["Array";"make"]) e with
-  | [length;initial] when matches n length -> initial
-  | _ -> fail e.exp_loc "expected private slot allocation"
+let save =
+  let create =
+    guard (vacant "slots")
+      (set "slots" (event "allocate" (call "Array.make" [var "n";var "value"]))) in
+  before (guard (vacant "values")
+            (set "values" (event "acquire" (protect (before create (get "slots")))))) @@
+  event "store" (call "Array.set" [get "values";var "i";var "value"])
 
-let allocate n body =
-  let slots,allocation,body = binding Nonrecursive body in
-  let initial = check_array n allocation in
-  (match call (path ["failwith"]) (delayed initial) with
-   | [{exp_desc=Texp_constant (Const_string _);_}] -> ()
-   | _ -> fail initial.exp_loc "expected inert value sentinel");
-  let lock,create,body = binding Nonrecursive body in
-  (match call (path ["Mutex";"create"]) create with
-   | [arg] when unit_value arg -> ()
-   | _ -> fail create.exp_loc "expected private error lock");
-  let failures,table,body = binding Nonrecursive body in
-  let empty = check_array n (delayed table) in
-  (match empty.exp_desc with
-   | Texp_construct (_,d,_,[_,{exp_desc=Texp_constant (Const_string _);_}],_)
-     when d.cstr_name = "Failure" -> ()
-   | _ -> fail empty.exp_loc "expected inert error sentinel");
-  allocation.exp_loc,slots,lock,failures,body
+let record target = invoke "record" [var target;var "i";var "ex"]
 
-let acquire lock failures body =
-  let errors,fetch,body = binding Nonrecursive body in
-  match call (path ["Mutex";"protect"]) (delayed fetch) with
-  | [mutex;fn] when matches lock mutex && forced failures (unit_body fn) ->
-      errors,body
-  | _ -> fail fetch.exp_loc "expected the shared exception array under its lock"
-
-let store target index e =
-  match call (path ["Array";"set"]) e with
-  | [array;i;rhs] when target array && matches index i -> rhs
-  | _ -> fail e.exp_loc "expected exactly one store at the loop index"
-
-let check_value slots index case =
-  match case.c_lhs.pat_desc,case.c_guard,case.c_cont with
-  | Tpat_value p,None,None ->
-      let value = binder (p :> pattern) in
-      let rhs = store (matches slots) index case.c_rhs in
-      (match call (path ["Lazy";"from_val"]) rhs with
-       | [x] when matches value x -> ()
-       | _ -> fail rhs.exp_loc "expected the evaluated callback value")
-  | _ -> fail case.c_lhs.pat_loc "expected one value pattern"
-
-let check_exception errors index case =
-  match case.c_lhs.pat_desc,case.c_guard,case.c_cont with
-  | Tpat_exception p,None,None ->
-      let ex = binder p in
-      let rhs = store (forced errors) index case.c_rhs in
-      if not (matches ex rhs) then fail rhs.exp_loc "expected the original exception"
-  | _ -> fail case.c_lhs.pat_loc "expected one exception pattern"
-
-let check_store (slots,errors) callback index e =
-  match e.exp_desc with
+let fill ctx e = match e.exp_desc with
   | Texp_match (run,_,[ok;error],[],Total) ->
-      (match call (Pident callback) run with
-       | [arg] when matches index arg -> ()
-       | _ -> fail run.exp_loc "expected callback at loop index");
-      check_value slots index ok;
-      check_exception errors index error
+      event "callback" (invoke "f" [var "i"]) ctx run;
+      (match ok.c_lhs.pat_desc,ok.c_guard,ok.c_cont with
+       | Tpat_value p,None,None -> save (bind "value" ctx (p :> pattern)) ok.c_rhs
+       | _ -> fail ok.c_lhs.pat_loc "expected one value pattern");
+      (match error.c_lhs.pat_desc,error.c_guard,error.c_cont with
+       | Tpat_exception p,None,None ->
+           event "remember" (record "problem") (bind "ex" ctx p) error.c_rhs
+       | _ -> fail error.c_lhs.pat_loc "expected one exception pattern")
   | _ -> fail e.exp_loc "expected eager callback and exception handler"
 
-let read target index e =
-  match call (path ["Array";"get"]) e with
-  | [array;i] when target array && matches index i -> ()
-  | _ -> fail e.exp_loc "expected the slot at the gather index"
+let read_error name = binds [tuple_pat [bind "i";bind "ex"],get name]
+let failed = guard (call "<" [var "i";var "n"])
 
-let check_read (slots,failures) index e =
-  let result,get,observe = binding Nonrecursive e in
-  read (matches slots) index get;
-  match observe.exp_desc with
-  | Texp_ifthenelse (test,success,Some failure) ->
-      (match call (path ["Lazy";"is_val"]) test with
-       | [x] when matches result x && forced result success -> ()
-       | _ -> fail test.exp_loc "expected the evaluated result");
-      (match call (path ["raise"]) failure with
-       | [error] -> read (forced failures) index error
-       | _ -> fail failure.exp_loc "expected to raise the saved exception")
-  | _ -> fail observe.exp_loc "expected a choice between two outcomes"
+let work claim =
+  thunk @@
+  define "values" (call "ref" [empty]) @@
+  define "problem" (call "ref" [var "clear"]) @@
+  recursive "claim" claim @@
+  before (invoke "claim" [unit]) @@
+  event "report" (read_error "problem" (failed (protect (record "first"))))
 
-let fill slots callback start stop loop =
-  match loop.exp_desc with
-  | Texp_for {for_dir=Upto;for_id;for_from;for_to;for_body;_} when matches start for_from ->
-      (match call (path ["-"]) for_to with
-       | [last;one] when matches stop last && integer 1 one ->
-           check_store slots callback for_id for_body
-       | _ -> fail for_to.exp_loc "expected inclusive stop - 1")
-  | _ -> fail loop.exp_loc "expected ascending range loop"
-
-let gather n slots e =
-  match call (path ["Iarray";"init"]) e with
-  | [length;fn] when matches n length ->
-      (match function_body fn with
-       | [Nolabel,i],read -> check_read slots (binder i) read
-       | _ -> fail fn.exp_loc "expected a function of the index")
-  | _ -> fail e.exp_loc "expected order-preserving gather after join"
+let gather =
+  read_error "first" @@
+  before (event "propagate" (failed (call "raise" [var "ex"]))) @@
+  event "gather" (call "Iarray.of_array" [get "slots"])

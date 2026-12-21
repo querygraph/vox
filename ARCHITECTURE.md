@@ -1907,38 +1907,40 @@ claims and stores for small concrete inputs, merging worker permutations.
 
 ### Recording a value or an exception
 
-A successful call to [Parallel.init](lib/parallel.ml)
-stores `Lazy.from_val value`. The callback has already run.
-An untouched cell holds a suspension that no worker forces.
-After join the coordinator tests `Lazy.is_val` in index order.
-It unwraps an evaluated cell and raises the saved exception
-at the first untouched cell. If the callback itself returns
-a lazy computation, only the outer layer is inspected.
+On the parallel path, [Parallel.init](lib/parallel.ml) keeps
+a single mutable array private to the batch. A worker acquires
+the batch mutex on its first success. The first such worker
+creates the array with a real result as the initial value,
+so the compiler can use the appropriate array representation,
+including a flat array of floats. Every worker caches a
+reference and writes only its own indices. No callback runs
+under the lock.
 
-An exception has its own array at the same index. Allocate
-that array on the first failure in a batch. A batch-local
-mutex protects every worker's first access to the shared
-suspension. A private suspension remembers the table for
-that worker. A second failure on the same worker needs no
-lock. The callback runs outside the critical section.
-The inline branch still calls `Iarray.init` directly.
+The same comparison reduces failures twice. Each worker keeps
+the least failing input index with the actual exception raised
+there. On exit a worker with a failure reports once under the
+mutex. Index `n` means no failure. After join the coordinator
+raises the winning exception if present. Otherwise it copies
+the finished array with `Iarray.of_array`. At most one lock
+acquisition per worker for successes and one for failures are
+needed. The inline branch still calls `Iarray.init` directly.
 
-[Worker](vox/worker.ml) and [Slots](vox/slots.ml) require
-the actual bindings of the private cache, batch lock, two
-tables, callback argument and position. The table has a
-placeholder exception even at positions that succeeded.
-In the model, an absent entry means the corresponding
-position has never been written. Only a failed callback
-may write to its exception cell. [Slots](vox/proofs/Slots.antt)
-proves that a write followed by a read recovers that outcome.
-There is no second successful write.
+[Worker](vox/worker.ml) and [Slots](vox/slots.ml) check the
+complete function with the same typed rules as the dispatcher.
+The [proof](vox/proofs/Slots.antt) assigns one logical write
+permission per index. It rejects duplicate, missing and
+escaped writes. A tree of indexed exceptions describes both
+local and shared comparisons. For any tree with exactly the
+same failures as the callbacks, the proof recovers the least
+index and its exception. The result is independent of the
+shape of the tree, reporting order and any seed that could
+remain in a failed position.
 
-These statements depend on `Lazy.from_val`, `Lazy.is_val`
-and `Lazy.force` respecting their interface and on mutual
-exclusion and publication by `Mutex.protect`. The compiler
-and that part of the runtime remain trusted. The application
-receipt lists these requirements. This change concerns
-`init`. Other schedulers have separate representations.
+The [assumptions](vox/contracts.py) include array operations,
+disjoint writes, exception handling, mutex visibility and
+completion. The typed rules connect the code to the model.
+This does not prove the compiler, garbage collector or memory
+model. Other schedulers have separate representations.
 
 ### Reusable workers
 
@@ -2392,7 +2394,7 @@ cost to writers with paced updates and sustained blocks.
 4. The writer batches 64 declaration groups at a time. Mutual groups remain intact. Each batch has independent interning tables and a disjoint arithmetic progression of ids. The coordinator flushes results in order, retaining at most twice the requested domain count of completed batches at once. This trades some sharing across batches for deterministic parallel encoding.
 5. The library uses `Domain.spawn` at one boundary because callbacks use libraries without OxCaml portability annotations. Callbacks must not mutate shared data. The kernel’s reduction caches and scratch arenas are local to a single job. This convention still requires code review.
 
-[Parallel.init](lib/parallel.ml) allocates a single result array. For a nonempty input of length `n` and grain `g > 0`, workers claim chunk numbers below `1 + (n - 1) / g`. Chunk `k` starts at `g * k` and writes `min g (n - g * k)` consecutive slots. Claiming a number before multiplying by the grain keeps the arithmetic within range even for very large grains. After every worker finishes the batch, the caller reads the slots in order, propagating the earliest exception. This avoids per-chunk result lists and quotient and remainder operations in the output loop.
+[Parallel.init](lib/parallel.ml) shares a private result array on the parallel path. For a nonempty input of length `n` and grain `g > 0`, workers claim chunk numbers below `1 + (n - 1) / g`. Chunk `k` starts at `g * k` and writes `min g (n - g * k)` consecutive slots. Claiming a number before multiplying by the grain keeps the arithmetic within range even for very large grains. After every worker finishes the batch, the caller raises the exception from the smallest failing index or copies the result in bulk. This avoids per-chunk result lists and per-item result wrappers.
 
 `Parallel.with_pool` reuses workers across batches of one operation. Source discovery uses its pool for parallel parsing when only one file is ready. When several files are ready, each worker parses one file sequentially. Binary discovery, decoding export lines, elaborating dependent layers, finding executable dependencies and writing export batches each have their own scope. A single coordinator grows the pool on demand and assigns a callback to each participating worker under a mutex. Workers sleep on individual conditions between batches. The coordinator waits for all participating workers before reading the result slots. On return or exception it signals shutdown and joins every worker. Generated executables use the same code for successive batches of JSON calls. They release idle workers before processing a short final batch that can use its spare domains for array operations.
 

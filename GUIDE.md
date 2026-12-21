@@ -8564,18 +8564,24 @@ before the exception reaches the caller.
 
 ### What if two workers fail at once?
 
-Who gets to create the exception table? Both workers need
-the same table, even when they fail at the same instant.
-A lock lets one of them create it. The other gets a
-reference to it. Now they can write at positions five and
-eleven independently. If one of them fails again it already
-has the table, so it can skip the lock.
+Add 7 to the list of bad positions. Suppose one worker fails
+at 7 and 11, and another fails at 5. Which exception would a
+sequential loop raise? The one at 5. Can each worker send
+just one answer?
 
-A successful callback writes its answer to a different
-table. Both tables use the input indices. After all the
-workers have finished, an empty position in the answer
-table tells the coordinator where to find the exception.
-A batch with no failures needs just the answer table.
+Yes. Have each worker remember the smallest failing index it
+has seen and the exception it caught there. The first worker
+reports 7. It can forget 11 because 11 can never win. The
+other reports 5. A lock lets one worker at a time update the
+batch's answer. Either reporting order gives you 5 and the
+same exception you would have caught in the sequential loop.
+
+The first successful callback supplies a value to build the
+array. A worker gets a reference to this array under the same
+lock. It can then fill its positions without taking that lock
+again. Once the batch ends, the caller gets an immutable copy
+only if *all* callbacks succeeded. If they all failed, we can
+raise the first exception without allocating a result array.
 
 ### What must happen before we can reuse a worker?
 
@@ -8594,9 +8600,10 @@ Think of each position as having three states.
 
 These are states in the reasoning. The implementation needs no
 per-position lock. A worker takes a chunk number by an atomic increment.
-Two different numbers describe disjoint intervals. After the batch,
-the coordinator reads the outcomes in increasing order. In the
-single-domain path it can call the sequential initializer directly.
+Two different live chunk numbers describe disjoint intervals. After
+the batch the coordinator can see the whole result in index order or
+raise the saved exception. On a single domain it can call the
+sequential initializer directly.
 
 The [pool](aurox/parallel.mli) has an abstract type. You can pass it
 to `init`, but you can’t hand the library a replacement dispatcher

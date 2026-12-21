@@ -2,10 +2,10 @@
 
 ## Resume · 2026-12-21 · V44 · Parallel results
 
-The first four V44 checks passed. Inputs 824fda32 on
-Mac and standalone. Evidence a587b968 (main44a),
-ba548930 (sa44a), 00e74242 (linux44a). Next check the
-installed examples and measure published results.
+The first four V44 checks passed. Inputs 333a42d4 on
+Mac and standalone. Evidence 39dc27c5 (main44h),
+07a56b2b (sa44h), 56b0a042 (linux44h). Next check the
+installed examples and measure publication on both hosts against V43.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -72,10 +72,62 @@ unit-instances50a used p49. b needed a fixture index
 annotation. c passed 165 tests. probe-pack50a hit V202
 before V301. b isolated both, passed 39,858 probes.
 reader-trial50a, objects50a and guide-makers50a passed.
-p51 starts from that preview. compile51a and against51a
-proved a direct map equal to a private fill in both
-kernels. Try distinct expressions then a pool. Pause
-these probes during any native timing.
+p51 proves a direct map equal to a private fill. 169 tests,
+4 automatic and 24 hand assisted claims on both kernels.
+See reader-trial51a and guide-makers51a. p52 accepts disjoint
+writes via Scheduler.map. 203 tests and words-pack52a,
+objects52a, reader-trial52a and guide-makers52a passed.
+guide-makers52b had the old GOAL text, c verified 1,935
+links across the combined V44–52 preview. p53 tests
+configurable ranges. See unit-config53a,b and
+configured53a. heat53a found the outer checkout in the
+working directory. Run from p53 or an external folder.
+Pause these probes during native timing.
+
+## Checkpoint · 2026-12-21 · V44 · One report per failing worker
+
+Both installed groups passed on e2ee7dc4. In timeMac44a
+and timeLinux44a the two-table design saved allocations
+on integers but lost three Linux clients at eight domains.
+The paired medians were 1.213 for paint, 1.099 for ticks,
+1.093 for fetch. Boxed values and floats regressed too.
+See table44 and slots-{mac,linux}.json in the lab.
+
+Compare bulk copies and error representations before
+committing to the next design. pilotBulkGuest44a and
+pilotBulkMac44a tested six versions for six paired rounds.
+Per-worker minima with one shared value array took 0.219
+and 0.399 times the old dense-failure time on Mac and Linux.
+Use explicit index comparisons in both reductions so neither
+relies on encounter order. Check this version against V43.
+
+The first success allocates the table under the batch mutex.
+Each worker gets it once. A failing worker reports at most
+once after its final claim. No per-result wrapper, table of
+errors or lazy operation remains. Single-domain init stays
+unchanged. The source reader uses Protocol throughout.
+
+The proof relates every reduction tree containing the same
+indexed exceptions to a sequential scan, including empty
+trees and arbitrary seeds at failed positions. The limit
+and actual exception are part of the argument. minPolicy44c
+rejected 31 source edits and changes to storage, comparison
+and visibility. It checked 4 slot claims, 12 with init and
+24 with the pool. The first integration exposed a definition
+collision with Reports. Use FailureTree instead. Native tests
+include all failures, a final failure and bitwise floats.
+
+main44d and sa44d passed. linux44d failed in the installed
+rows lesson after the full repository checks. badRows44a
+and badRowsMac44a confirmed that the public observation
+depended on the private failure tree, blocking elaboration
+of the scheduler inside a client. Expose the datatype as
+for Slot. goodRows44b found the actual goal and then proved
+the automatic version on both kernels.
+
+main44h and linux44h passed 163 application and three Lean
+scheduler claims, sa44h 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 333a42d4.
 
 ## Checkpoint · 2026-12-21 · V44 · Allocate the exception table on demand
 

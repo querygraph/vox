@@ -29,6 +29,10 @@ let representations ?pool () =
   let check f =
     if build f <> Iarray.init n f then failwith "result representation" in
   check (fun i -> float_of_int i *. 0.25);
+  let bits i = if i land 1 = 0 then Int64.min_int else Int64.add 0x7ff8000000000000L (Int64.of_int i) in
+  let floats = build (fun i -> Int64.float_of_bits (bits i)) in
+  Iarray.iteri (fun i x ->
+    if Int64.bits_of_float x <> bits i then failwith "changed float bits") floats;
   check (fun i -> if i mod 3 = 0 then None else Some i);
   check (fun i -> Invalid_record i);
   let pending = lazy (raise (Invalid_record 7)) in
@@ -50,6 +54,16 @@ let representations ?pool () =
   Array.iteri (fun i visits ->
     let expected = if capacity = 1 && i > 31 then 0 else 1 in
     if Atomic.get visits <> expected then failwith "callback count") calls;
+  (* A batch with no success never needs a value array. A single
+     failure at the end must still suppress the entire copy. *)
+  List.iter (fun at ->
+    let expected = Invalid_record at in
+    match build (fun i ->
+      if i = at then raise expected;
+      if i > at then raise (Invalid_record i);
+      float_of_int i) with
+    | exception ex when ex == expected -> ()
+    | _ -> failwith "wrong exception at boundary") [0; n-1];
   check (fun i -> i, i + 1)
 
 let () =

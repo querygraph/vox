@@ -433,7 +433,7 @@ it. Every additional claim about aliasing or effects needs evidence.
 | Claim | An atomic increment grants each live chunk at most once. Include the final unsuccessful increment of every worker in the overflow bound. |
 | Fill | Each slot changes once to a value or a recorded exception. Writes are disjoint. A callback cannot access another worker's mutable state. |
 | Complete | Every live chunk has finished before publication. Establish visibility separately for domain joins and for the reused pool's mutex and condition protocol. |
-| Gather | Read in index order. Return the sequential values or raise the exception at the least failing index. |
+| Gather | Publish in index order. Return the sequential values or raise the exception at the least failing index. |
 
 For the initial parallel theorem assume successful resource acquisition,
 a correctly modeled atomic increment and join, terminating callbacks
@@ -2947,8 +2947,8 @@ succeed. Keep the public signature and every caller's rule.
   work. Check the first and last elements and every result
   between them.
 - [x] **Keep the ownership rule.** Check the real library code.
-  Each position belongs to one callback. Every store must
-  carry that position's value or exception. Reject gaps,
+  Each position belongs to one callback. Store each value
+  at its index and reduce exceptions by index. Reject gaps,
   duplicate writes, escaped storage and reading before join.
 - [x] **Check what the caller sees.** Relate the representation
   of a finished position to the scheduler's published outcome.

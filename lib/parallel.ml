@@ -87,26 +87,39 @@ let init ?pool ~jobs ~grain n f =
   if count <= 1 then Iarray.init n f
   else begin
     let cursor = Atomic.make 0 in
-    (* Store returned values already evaluated. Only a failing batch
-       needs the exception array. The lock publishes it once and each
-       worker obtains it at most once, on its first failure. *)
-    let slots = Array.make n (lazy (failwith "unclaimed work item")) in
+    (* Use the first successful value to allocate the table with
+       the result type's native layout. Each worker takes the lock
+       at most once for values and once for exceptions. *)
     let lock = Mutex.create () in
-    let failures = lazy (Array.make n (Failure "unclaimed work item")) in
+    let slots = ref [||] in
+    (* Index n means no failure. Reduce the same way within each
+       worker and across workers, regardless of completion order. *)
+    let clear = n, Failure "no error" in
+    let first = ref clear in
+    let record best i ex =
+      if i < fst !best then best := (i,ex) in
     let work () =
-      let errors = lazy (Mutex.protect lock (fun () -> Lazy.force failures)) in
+      let values = ref [||] in
+      let problem = ref clear in
       let rec claim () =
         let k = Atomic.fetch_and_add cursor 1 in
         if k < chunks then begin
           let #(start,stop) = range ~grain n k in
           for i = start to stop - 1 do
             match f i with
-            | value -> slots.(i) <- Lazy.from_val value
-            | exception ex -> (Lazy.force errors).(i) <- ex
+            | value ->
+                if Array.length !values = 0 then
+                  values := Mutex.protect lock (fun () ->
+                    if Array.length !slots = 0 then slots := Array.make n value;
+                    !slots);
+                (!values).(i) <- value
+            | exception ex -> record problem i ex
           done;
           claim ()
         end in
-      claim () in
+      claim ();
+      let i,ex = !problem in
+      if i < n then Mutex.protect lock (fun () -> record first i ex) in
     (* Callbacks use libraries without portability annotations. Inputs
        are frozen and each output slot has exactly one writer. *)
     (match pool with
@@ -116,9 +129,9 @@ let init ?pool ~jobs ~grain n f =
       let workers = List.init (count-1) (fun _ -> spawn work) in
       work ();
       List.iter Domain.join workers);
-    Iarray.init n (fun i ->
-      let result = slots.(i) in
-      if Lazy.is_val result then Lazy.force result else raise (Lazy.force failures).(i))
+    let i,ex = !first in
+    if i < n then raise ex;
+    Iarray.of_array !slots
   end
 
 (* Like [init], for items whose neighbours share work. The first
