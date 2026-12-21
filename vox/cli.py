@@ -142,6 +142,9 @@ def conditions(result, prefix="", *, stream=None):
         for step in dependency["wraps"]:
             line, col = step["span"][0]
             print(f"{prefix}{dependency['file']}:{line}:{col+1} uses explicit modular arithmetic.", file=stream)
+    for name, sites in result.get("assertions", {}).items():
+        for (line, col), _ in sites:
+            print(f"{prefix}{name} asserts a condition at {line}:{col+1}.", file=stream)
     if "contracts" in result:
         from machine_contract import describe
         for line in describe(result["contracts"]):

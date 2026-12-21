@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V40 · Number the rows
+## Resume · 2026-12-21 · V41 · Ordinary assertions
 
-All 205 checks through V40 passed. Render the Guide from
-the pushed revision. Check V41 · Ordinary assertions next.
+The first four V41 checks passed. Inputs 10e4a0ad on
+Mac and standalone. Evidence f0dc94b9 (main41a),
+fc057d27 (sa41a), 59c2b7bd (linux41a). Next check the
+installed examples and measure clamping and inversion.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -21,22 +23,12 @@ Next release is Vox 0.6.0 through V42. Update First Pair
 and iCloud, then the original-headboard textpack for the
 author. Keep the blog unpublished.
 
-Remaining isolated labs. Check p41 and later on both hosts
+Remaining isolated labs. Check p42 and later on both hosts
 before shipping. Keep the project audit and compiler file
 grouping from 07bd6f1. See the METER.md allocation cost
 for a potential follow-up after delivery.
 
-p41 explores ordinary assert. each41assertA, faults41assertA
-and probe41stopA passed. each41stopA exposed a missing type
-argument name. each41stopB passed scalar and parallel assert
-false with the fix, 29 claims. The Guide preview passed.
-installed41a accepted the range-only identity and reproduced
-four real bugs. All 2,001 inputs and 100 batches passed at each
-capacity. tests41a passed 239 tests. After adding the
-required scale.mli for the linked trial, extra41b checked the
-same locations on reuse and exposed the identity with a more
-precise assertion. pilot41a passed. installed41b passed the
-new counterexample. p42 is isolated. each42a checked integer
+p42 is isolated. each42a checked integer
 helpers. helpers42a reproduced overflow and strict reads and
 respected a shadowed max. each42signalA accepted 28 claims.
 installed42a tried to order a decimal JSON string and an
@@ -68,6 +60,18 @@ passed. Use the released package again before delivery.
 The draft exercise story6d and Guide bridge6b passed.
 After rendering, check the printed commands against source
 and replay them with downloads from the public release.
+
+## Checkpoint · 2026-12-21 · V41 · Start from an ordinary assertion
+
+Check that each reached assertion evaluates safely and
+holds at its own location. Prove a terminal assert false
+unreachable. A range test on a brightness level accepts
+the identity. A stronger check exposes the missing
+complement without a proof attribute or a companion.
+
+main41a and linux41a passed 163 application and three Lean
+scheduler claims, sa41a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 10e4a0ad.
 
 ## Checkpoint · 2026-12-21 · V40 · Measure a division per pixel
 

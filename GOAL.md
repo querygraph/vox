@@ -30,9 +30,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V41, Ordinary assertions](VERIFIED_OXCAML.md#v41--ordinary-assertions) · in progress.**
-[Check an ordinary assertion](VERIFIED_OXCAML.md#v41--ordinary-assertions).
-Use a program's existing `assert` as the first proof request.
-Explain how a false condition differs from an unsafe test.
+[Check an existing assertion](GUIDE.md#can-vox-check-my-assertions).
+Find a false condition in a worker. Compare clipping and
+inverting brightness with the assertions in the code.
 
 **[V40, Number the rows](VERIFIED_OXCAML.md#v40--number-the-rows) · complete on main.**
 All 205 checks through V40 passed. [Follow the parallel chunks example from Rattle](GUIDE.md#which-row-contains-this-pixel).

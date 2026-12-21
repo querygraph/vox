@@ -7,6 +7,10 @@ from vox.Code.Machine use Calc
 abbrev pub given : Calc Bool → Type 0 → Type 0
 given test obligation = test (λ ok. cond ok obligation (Unit {0}))
 
+-- A reached assert false has no result and no success proof.
+abbrev pub stop : {A : Type 0} → Calc A
+stop k = ⊥
+
 mod _ {A : Type 0} where
   -- Every reached call, including a discarded result, has to
   -- establish the precondition before using the definition.

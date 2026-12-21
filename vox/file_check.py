@@ -209,6 +209,9 @@ def show(result):
         print("The linked proof uses", ", ".join(hypotheses))
     kinds = {item["kind"] for unit in result["files"] for fn in unit["functions"]
              for item in fn["claims"]}
-    if kinds == {"safe"}:
+    has_assertions = evidence.get("assertions") or evidence.get("dependency", {}).get("assertions")
+    if has_assertions:
+        print("Claims cover assertions on each path they reach under the stated conditions.")
+    elif kinds == {"safe"}:
         print("Safety only. To check which answer you get, add a Boolean property "
               "with [@@vox.check] or a result predicate such as [@@vox.ensures right].")

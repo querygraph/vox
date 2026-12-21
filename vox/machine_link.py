@@ -56,6 +56,8 @@ def read(project, report, body):
         sites = [{"name": d["name"], "uid": d["uid"]} for d in operations]
         client.extra["dependency"] = dict(file=other, unit=saved["unit"], operations=sites,
                                           contracts=provider.contracts, wraps=provider.wraps)
+        if provider.assertions:
+            client.extra["dependency"]["assertions"] = provider.assertions
     return client
 
 

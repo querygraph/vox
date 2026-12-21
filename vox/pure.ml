@@ -183,6 +183,11 @@ let rec expression ctx e =
         | "primitive",_,_ -> Markers.wrap ctx.wraps name e.exp_attributes
         | _ -> origin in
       item op (["name",`String name; "args",`List (List.map arg args)] @ extra)
+  | Texp_sequence (({exp_desc=Texp_assert (test,_);_} as check),_,body) ->
+      annotations check.exp_extra;
+      item "assert" ["check",span check.exp_loc; "args",`List [read test; read body]]
+  | Texp_assert (test,_) ->
+      item "unreachable" ["check",span loc; "test",read test]
   | Texp_ifthenelse (test,yes,Some no) ->
       item "if" ["args",`List (List.map read [test;yes;no])]
   | Texp_let (Nonrecursive,[{vb_pat=p;vb_expr=value;_}],body) ->

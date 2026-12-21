@@ -13,6 +13,7 @@ import machine_pool
 import machine_records
 from machine_goal import Goal
 from data_patterns import direct
+from data_shapes import terms
 from machine_ir import BINARY, Reader, scale, slot, visit
 from machine_proof import Solver
 from machine_types import HI, LO, ZERO, array, claim, option, render, target
@@ -94,6 +95,11 @@ def expression(e, impl="Machine", position=None):
         if op == "bind":
             x = slot(e.source["pattern"])
             return f"({impl}.bind {args[0]} (λ {x}. {args[1]}))"
+        if op in ("assert", "unreachable"):
+            gate = "Contract" if impl == "Machine" else "Checked"
+            if op == "unreachable":
+                return f"({gate}.stop {{A = {render(e.source['type'])}}})"
+            return lower.app(gate + ".require", args)
         if op == "call":
             xs = [lower.indexed("a", i) for i in range(len(args))]
             def invoke(name, types):
@@ -174,7 +180,14 @@ class Module:
         self.contracts = machine_contract.summary(declarations)
         if self.contracts:
             self.extra["contracts"] = self.contracts
-        if self.contracts or (provider and provider.contracts):
+        self.assertions = {}
+        for name, (d, _) in self.functions.items():
+            sites = [e["check"] for e in terms(d["body"]) if e["op"] in ("assert", "unreachable")]
+            if sites:
+                self.assertions[name] = sites
+        if self.assertions:
+            self.extra["assertions"] = self.assertions
+        if self.assertions or self.contracts or (provider and provider.contracts):
             self.support["Code/Contract.antt"] = LIBRARY.with_name("contract.in").read_bytes()
         self.options = bool(provider and provider.options) or any(
             any(option(t[2] if array(t) else t) for t in d["inputs"])

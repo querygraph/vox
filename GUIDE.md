@@ -60,6 +60,7 @@ builds its own small project.
 | Your question | Project |
 | --- | --- |
 | Is a safe lookup enough? | [A wrong product ID](GUIDE.md#did-i-read-the-right-item) |
+| Can I use an ordinary assertion? | [Brightness levels](GUIDE.md#can-vox-check-my-assertions) |
 | Can I prove a rule for every state of my own type? | [A signal controller](GUIDE.md#a-module-of-your-own) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
@@ -7968,6 +7969,111 @@ has to collect the answers and any errors.
 For this image we would run a direct loop. For a more
 expensive operation, measure again. The result rule still
 uses the position of the pixel, whichever domain gets it.
+
+## Can Vox check my assertions?
+
+A display accepts brightness levels from zero to 100. A sensor
+can send any integer. Clamp each input before displaying it.
+A dark theme uses the complement, so 20 becomes 80.
+
+If you already write assertions, you already know how to ask
+Vox for a proof. In an empty directory, write `levels.ml`.
+Use the [compiler and prover setup](GUIDE.md#configure-antt-once)
+from the first example.
+
+```ocaml
+let clip n =
+  let x = if n < 0 then 0 else if n > 100 then 100 else n in
+  assert (0 <= x && x <= 100);
+  x
+
+let normalize pool ~jobs ~grain (a : int iarray) =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length a)
+    (fun i -> clip (Iarray.get a i))
+
+let invert pool ~jobs ~grain (a : int iarray) =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length a)
+    (fun i ->
+      let light = clip (Iarray.get a i) in
+      let dark = 100 - light in
+      assert (0 <= dark && dark <= 100);
+      dark)
+```
+
+```sh
+vox check levels.ml
+```
+
+The implementation has two assertions. The first
+applies to every machine integer. The second applies at every
+position reached in the worker. Vox also checks subtraction and
+the two reads. The scheduler gives the worker a valid index.
+An empty array has no such index and starts no callback.
+
+You wrote just an implementation. Vox wrote the AnTT definitions
+and proof terms and ran both kernels. There is no signature or
+handwritten proof to maintain here. Keep the assertions when
+you compile. They still have their usual OCaml meaning.
+
+### Make the dark theme too bright
+
+Change `100 - light` to `101 - light` and leave both assertions
+alone. The subtraction is safe. The second assertion now fails
+on a black pixel. Run the first command to see a candidate
+input. If you trust the file, use the second command to run it.
+
+```sh
+vox check levels.ml
+vox diagnose --module levels.ml --run
+```
+
+Expect `V110` and an `Assert_failure` in the worker. Compare
+that with changing the first test to `assert (n + 1 > n)`.
+At `max_int`, addition wraps while computing the condition.
+The first problem is the addition. Restore the original code.
+
+An assertion does not give Vox permission to assume a fact.
+For instance, writing `assert (i < Iarray.length a)` before
+an arbitrary read gives you a second obligation. If you write
+`assert false` in an impossible branch, Vox must show the
+branch cannot run.
+
+### A range leaves room for a wrong answer
+
+Save this client in `main.ml`.
+
+```ocaml
+let show a =
+  print_endline (String.concat " " (List.map string_of_int (Iarray.to_list a)))
+
+let () =
+  let input = [: min_int; -2; 0; 20; 99; 100; 101; max_int :] in
+  Aurox.Parallel.with_pool (fun pool ->
+    show (Levels.normalize pool ~jobs:4 ~grain:1 input);
+    show (Levels.invert pool ~jobs:4 ~grain:1 input))
+```
+
+```sh
+vox check levels.ml
+dir=$(vox build levels.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/aurox.cmx" "$dir/aurox__Parallel.cmx" \
+  "$dir/levels.cmx" main.ml -o levels_demo &&
+./levels_demo
+```
+
+```text
+0 0 0 20 99 100 100 100
+100 100 100 80 1 0 0 0
+```
+
+Try `let dark = light in`. Check and rebuild with the same
+commands. Both assertions still hold, yet the two lines now
+match. Our specification asked for an answer in range. To
+check the complement itself, add `assert (dark = 100 - light);`
+after the range check. With the identity still in place, Vox
+finds a counterexample at position zero. Restore the subtraction
+and check again. For a promise that callers can see,
+use [a result predicate at each position](GUIDE.md#what-did-each-worker-return).
 
 ## Ten squares
 

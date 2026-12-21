@@ -159,6 +159,10 @@ abbrev pub equal : Program ℤ → Program ℤ → Program Bool
 equal a b = bind a (λ x. bind b (λ y.
   (Machine.equal (Machine.value x) (Machine.value y), equality x y)))
 
+-- As in Contract.stop, a successful check must exclude this path.
+abbrev pub stop : {A : Type 0} → Program A
+stop = ((λ _. ⊥), λ _ h. absurd h)
+
 -- A successful call has both the precondition proof and the
 -- ordinary value. The proof has no runtime representation.
 abbrev pub require : {A : Type 0} → Program Bool → Program A → Program A

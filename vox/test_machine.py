@@ -16,6 +16,50 @@ class Machine(Capture):
         ds = self.inspect(source)
         return machine.Module(self.file.name, dict(intBits=31, arrayLimit=4000), ds)
 
+    def test_assertions_are_obligations(self):
+        source = """let checked n =
+  if n < 0 then 0 else (
+    assert (n >= 0);
+    assert (n < 1 || n >= 1);
+    if n >= 0 then n else assert false)"""
+        module = self.machine(source)
+        model = module.model()
+        self.assertEqual([site[0][0] for site in model["assertions"]["checked"]], [3, 4, 5])
+        code = module.prove(None, derive.Budget(64))["Code.antt"].decode()
+        self.assertEqual(code.count("Contract.require"), 2)
+        self.assertIn("Contract.stop", code)
+        self.assertIn("Code/Contract.antt", model["support"])
+
+    def test_assertion_never_supplies_a_free_fact(self):
+        for source, kind in [
+            ("let f b = assert b; not b", "assertion"),
+            ("let f x = if x < 0 then x else assert false", "assertion"),
+            ("let f a i = assert (0 <= i && i < Iarray.length a); Iarray.get a i + 0", "assertion"),
+            ("let f n = assert (n + 1 > n); n", "overflow"),
+            ("let f a = assert (Iarray.get a 0 = 0); 0", "bounds"),
+            ("let f n = let _ = (assert (n > 0); n) in true", "assertion"),
+            ("let f n = assert (n >= 0 || n < 0); n + 1", "overflow"),
+        ]:
+            with self.subTest(source=source), self.assertRaises(diagnostics.Issue) as error:
+                self.machine(source).prove(None, derive.Budget(128))
+            self.assertEqual(error.exception.code, "V110")
+            self.assertEqual(error.exception.detail["fault"]["kind"], kind)
+
+    def test_assert_the_actual_answer(self):
+        m = self.machine("""let complement n =
+  let x = if n < 0 then 0 else if n > 100 then 100 else n in
+  let y = 100 - x in
+  assert (0 <= y && y <= 100);
+  assert (y = 100 - x);
+  y""")
+        m.prove(None, derive.Budget(64))
+
+    def test_assertion_dead_operand(self):
+        source = """let f a =
+  assert (Iarray.length a = 0 || Iarray.get a 0 >= min_int);
+  Iarray.length a"""
+        self.machine(source).prove(None, derive.Budget(64))
+
     def test_signed_machine(self):
         result = self.machine("""let up i = if i < max_int then i + 1 else i
 let down i = if i > min_int then i - 1 else i

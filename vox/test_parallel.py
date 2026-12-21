@@ -430,6 +430,22 @@ let risky pool ~jobs ~grain xs table =
             with self.subTest(proof=proof), self.assertRaisesRegex(ValueError, "unreviewed"):
                 machine_parallel.audit({**audited, "Code.Parallel." + proof: "wrong"}, machine_parallel.POOLED)
 
+    def test_worker_assertions(self):
+        def worker(body):
+            return self.program(TEMPLATE.replace("Iarray.get a i", body))
+
+        ok = worker("assert (i < Iarray.length a); if i >= 0 then Iarray.get a i else assert false")
+        code = ok.prove(None, derive.Budget(64))["Code.antt"].decode()
+        self.assertIn("Checked.require", code)
+        self.assertIn("Checked.stop", code)
+        self.assertEqual(len(ok.model()["assertions"]["transform"]), 2)
+        for body in ["assert (i > 0); Iarray.get a i", "if i > 0 then Iarray.get a i else assert false"]:
+            with self.subTest(body=body), self.assertRaises(diagnostics.Issue) as error:
+                worker(body).prove(None, derive.Budget(64))
+            fault = error.exception.detail["fault"]
+            self.assertEqual(fault["kind"], "assertion")
+            self.assertEqual(fault["position"], 0)
+
     def test_index_and_exceptions(self):
         text = TEMPLATE.replace("Iarray.get a i", r'if i < 1 then invalid_arg "\000\255" else i')
         program = self.program(text)

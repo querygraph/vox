@@ -111,7 +111,7 @@ class Solver:
         message = f"{name} needs a proof of {reason}."
         if self.fn.get("public", True):
             message += f" Use vox model {self.module.file} --goal {name} for a template."
-        raise Issue(self.module.file, e["span"], "V302", "proof", message,
+        raise Issue(self.module.file, e.get("check", e["span"]), "V302", "proof", message,
                     goal=reason, function=name)
 
     def interval(self, e, path, lo, x, hi, reason):
@@ -231,6 +231,17 @@ class Solver:
             def scaled(x, p):
                 return self.multiply(e, x, p, k)
             return self.eval(e.args[0], env, path, Binding(scaled))
+        if op == "unreachable":
+            # Inconsistent paths have already been closed by assume.
+            self.fail(e.source, path, "an unreachable branch")
+        if op == "assert":
+            test, body = e.args
+
+            def confirm(ok, p):
+                def resume(h):
+                    return pair(h, self.eval(body, env, p, k))
+                return self.truth(ok, p, e.source, "a true assertion", resume)
+            return self.eval(test, env, path, confirm)
         if op == "bind":
             value, body = e.args
 

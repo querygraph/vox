@@ -144,11 +144,19 @@ class Reader:
         if e["op"] == "if":
             b, t, f = e["args"]
             return Expr("choose", e, (self.read(b, scope), self.reply(t, scope), self.reply(f, scope)))
+        if e["op"] == "assert":
+            return self.assertion(e, scope, self.reply)
         if e["op"] == "let":
             return self.local(e, scope, self.reply)
         if e["op"] == "match":
             return self.match(e, scope, self.reply)
         return Expr("success", e, (self.read(e, scope),))
+
+    def assertion(self, e, scope, follow):
+        test, body = e["args"]
+        if test["type"] != BOOL:
+            self.error(test, "expected a Boolean assertion")
+        return Expr("assert", e, (self.read(test, scope), follow(body, scope)))
 
     def local(self, e, scope, follow):
         value = self.read(e["value"], scope)
@@ -246,6 +254,14 @@ class Reader:
             if binding is None or binding[0] != e["type"]:
                 self.error(e, "unbound or polymorphic local variable")
             return Expr("var", e, atom=binding[1])
+        if op == "assert":
+            return self.assertion(e, scope, self.read)
+        if op == "unreachable":
+            test = e["test"]
+            if (test["type"] != BOOL or test["op"] != "construct"
+                    or test["family"] != "bool" or test["name"] != "false" or test["args"]):
+                self.error(test, "use assert condition followed by a semicolon and the result")
+            return Expr("unreachable", e)
         if op == "let":
             return self.local(e, scope, self.read)
         if op == "match":

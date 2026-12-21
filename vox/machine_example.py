@@ -22,6 +22,10 @@ COMPARISON = {"=": operator.eq, "<>": operator.ne, "<": operator.lt, ">": operat
               "<=": operator.le, ">=": operator.ge}
 
 
+class AssertionFailed(Exception):
+    pass
+
+
 class Outside(Exception):
     def __init__(self, message=None):
         self.message = message
@@ -54,6 +58,11 @@ class Evaluator:
 
     def eval(self, e, env):
         op = e["op"]
+        if op in ("assert", "unreachable"):
+            if op == "unreachable" or not self.eval(e["args"][0], env):
+                self.errors.append((e, dict(kind="assertion")))
+                raise AssertionFailed
+            return self.eval(e["args"][1], env)
         if op == "invalid_arg":
             if self.check:
                 self.errors.append((e, dict(kind="raised", message=e["bytes"])))
@@ -165,6 +174,8 @@ class Evaluator:
                 if not self.condition(fn, key, args):
                     self.errors.append((fn["body"], dict(kind="postcondition",
                                                          predicate=fn[key]["name"], arguments=args)))
+        except AssertionFailed:
+            return dict(exception="Assert_failure")
         except ZeroDivisionError:
             return dict(exception="Division_by_zero")
         except Outside as exc:
@@ -256,6 +267,8 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason):
                 problem = f"the result violates {test}"
         elif fault["kind"] == "raised":
             problem = "the checked callback raises Invalid_argument"
+        elif fault["kind"] == "assertion":
+            problem = "the assertion is false"
         elif fault["kind"] == "division_by_zero":
             problem = f"dividing {fault['left']} by zero raises Division_by_zero"
         elif fault["kind"] == "overflow":
@@ -266,7 +279,7 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason):
             problem = f"index {fault['index']} is outside an array of length {fault['length']}"
         else:
             problem = "the checked property returns false"
-        return Issue(module.file, operation["span"], "V110", "counterexample",
+        return Issue(module.file, operation.get("check", operation["span"]), "V110", "counterexample",
                      f"{fn['name']} with {bindings} fails because {problem}.",
                      function=fn["name"], inputs=values, goal=reason, fault=fault,
                      observed=observed, target=module.target, **extra)

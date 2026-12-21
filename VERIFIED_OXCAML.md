@@ -2819,19 +2819,19 @@ Use the `assert` expressions in an ordinary implementation.
 The check must establish every reached condition and explain
 a violation without an extra proof file or special attribute.
 
-- [ ] **Read the original source.** Capture an assertion, its
+- [x] **Read the original source.** Capture an assertion, its
   own span, its condition and the expression that follows it.
   Admit a terminal `assert false` in a branch that cannot run.
   Reject other unsupported statement forms.
-- [ ] **Prove it at the point of use.** Require safe evaluation
+- [x] **Prove it at the point of use.** Require safe evaluation
   and a true condition before continuing. Check the full
   assertion even if the following expression ignores its
   result. Keep short circuiting and branch conditions.
-- [ ] **Cover parallel workers.** Check every active callback.
+- [x] **Cover parallel workers.** Check every active callback.
   Keep an assertion failure distinct from the scheduler's
   modeled `Invalid_argument` outcome. Reject a reachable
   `assert false` even when that outcome would be allowed.
-- [ ] **Explain and replay.** Show a small input and the
+- [x] **Explain and replay.** Show a small input and the
   assertion's source range. Preserve ranges in the evidence.
   Opt in to reproducing a failure in native code. Distinguish
   an overflow in the test from a false assertion.

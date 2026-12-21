@@ -81,6 +81,7 @@ newline appears once, `o` twice and `z` once.
 ## Can a safe lookup return the wrong item?
 
 [Start with a broken lookup](GUIDE.md#did-i-read-the-right-item).
+Or [check two ordinary assertions](GUIDE.md#can-vox-check-my-assertions).
 Write a Boolean condition in OxCaml and name it in the signature.
 Vox finds an input you can paste into a test. Repair the read,
 keep the condition and run the same check in CI. No handwritten
@@ -177,6 +178,7 @@ vox check examples/shift/shift.ml
 vox check examples/meter/dial.ml
 vox check examples/panel/panel.ml
 vox check examples/rows/rows.ml
+vox check examples/levels/levels.ml
 vox check examples/station --summary
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml

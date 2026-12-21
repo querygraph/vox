@@ -230,6 +230,11 @@ The proof checks the signed bounds and equality to the
 mathematical product. Read the
 [boundary](../ARCHITECTURE.md#integers-carried-by-data).
 
+With an ordinary `assert p; e` in a scalar function or worker,
+Vox proves that computing the test is safe and that every
+reached test succeeds. A terminal `assert false` must be
+unreachable. See [brightness levels](../examples/levels/).
+
 Use `[@@vox.requires positive]` on a parallel function to
 require a condition on its data inputs. Prove the result at
 each live position under this assumption. For example,

@@ -451,6 +451,27 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### Assertions in an expression
+
+An ordinary `assert p; e` is a proof obligation. The reader
+captures the typed test and body separately. The machine
+translation uses the same `require` as a reached call to a
+restricted function. To continue it needs both safe evaluation
+of the test with a result equal to true, and the usual proof
+about the body. No hypothesis comes from the assertion itself.
+A terminal `assert false` has no continuation. It requires a
+proof of the empty type. This rule applies even in a worker
+whose contract permits an explicit `Invalid_argument`.
+
+Keep the span of each assertion on its declaring function.
+Check those spans again during replay and carry a provider's
+locations with the dependency. The diagnostic interpreter
+evaluates the same paths, recording the first failing primitive
+before an enclosing false test. The optional native probe
+classifies `Assert_failure` separately. The production object
+comes from the ordinary compiler invocation. The proof step
+never edits a test out of native code.
+
 ### A domain for a parallel call
 
 A worker's precondition encloses the scheduler proposition.

@@ -154,7 +154,9 @@ def probe(unit, function, details, outcome, predicate=None):
                       f'    | Some x -> Printf.printf "Some {fmt}\\n" x'])
     else:
         lines.append(f'  try Printf.printf "{fmt}\\n" ({call})')
-    if outcome.get("exception") == "Division_by_zero":
+    if outcome.get("exception") == "Assert_failure":
+        lines.append('  with Assert_failure _ -> print_endline "Assert_failure"')
+    elif outcome.get("exception") == "Division_by_zero":
         lines.append('  with Division_by_zero -> print_endline "Division_by_zero"')
     elif "message" in outcome:
         lines.extend(['  with Invalid_argument s ->',
