@@ -97,6 +97,10 @@ cold builds, edits, reuse and offline verification.
 Measure the cost of identifying those files one at a time
 when checking saved evidence.
 
+[What happens when eight proofs reread the compiler?](TOOLCHAIN.md)
+Keep the checks on every file. Share a buffer across the
+files each worker reads before publishing a new proof.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

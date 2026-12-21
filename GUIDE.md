@@ -7038,6 +7038,13 @@ peak memory in every repeated offline trial on both systems.
 But fresh builds on Linux took longer. A project that builds
 on a clean machine for every change would have paid for it.
 
+We changed how the compiler files get divided among
+workers. Each worker uses one buffer for its group of files.
+[Compare the revised checks](benchmarks/programs/TOOLCHAIN.md).
+The fresh build won all eight pairs across the two hosts.
+Offline verification still used less peak memory in all
+24 comparisons on the fixed proof stores.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

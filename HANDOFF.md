@@ -2,10 +2,9 @@
 
 ## Resume · 2026-12-21 · V35 · One reader per project
 
-The grouped input tests passed. Inputs 8eb4a230 on
-Mac and standalone. Evidence 1bc85546 (main35e),
-639890c7 (sa35e), 29aafdbd (linux35e). Next check the
-installed examples and measure all four operations and two fixed stores.
+All 180 checks through V35 complete. Check the Guide in
+render35d and start ordered alternatives in V36.
+The actual release still needs all installed exercises.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -86,6 +85,17 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-21 · V35 · Compare the revised toolchain checks
+
+clients35f passed the four installed clients on the Mac.
+linux35e ran the workbook. groupMac35 and groupLinux35
+checked 07bd6f1 against b75b5087, evidence 3795890b and
+36abea74. Four cold pairs per host all favored grouping.
+The CPU ratios were 0.879 and 0.792. Peak memory in offline
+verification fell in all twelve fixed pairs per host.
+The guest load varied. TOOLCHAIN.md records that caveat
+and links to the slower intermediate version in INPUTS.md.
 
 ## Checkpoint · 2026-12-21 · V35 · Group the compiler inputs before reading them
 

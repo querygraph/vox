@@ -131,6 +131,12 @@ fixed-store comparisons. The first version slowed fresh
 Linux checks, which also read a thousand compiler files
 for every new proof.
 
+[Group the compiler files by worker](benchmarks/programs/TOOLCHAIN.md).
+The revised build won all eight fresh pairs. Its paired
+CPU ratios were 0.879 on the Mac and 0.792 on Linux.
+It used less peak memory in every one of 24 offline pairs
+on two fixed stores per host.
+
 ## V34 · A project of your own
 
 [Check the whole workbook](benchmarks/programs/WORKBOOK.md).

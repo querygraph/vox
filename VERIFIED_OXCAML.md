@@ -2614,6 +2614,10 @@ computes the same input identity one file at a time. Both
 installations rechecked all 44 modules, including twelve
 pairs of offline audits on fixed stores.
 
+[The follow-up](benchmarks/programs/TOOLCHAIN.md) groups the
+compiler files by worker and checks the cost of fresh
+proofs as well as reuse on both systems.
+
 ## V36 · Ordered alternatives and aliases
 
 **Which address wins when two patterns match?**

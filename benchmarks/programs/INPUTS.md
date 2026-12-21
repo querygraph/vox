@@ -111,7 +111,7 @@ to identify its compiler, the archives and the interfaces
 before publishing evidence. On the guest this meant 1,021
 files per module. A single audit of saved evidence uses the
 stored identity. It never starts those parallel reads.
-Our next comparison groups those files by worker.
+[Our next comparison](TOOLCHAIN.md) groups those files by worker.
 
 ## Reproduce
 
