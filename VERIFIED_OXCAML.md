@@ -75,6 +75,7 @@ remove a real assumption from the previous one.
 | [V46 · A direct reference](#v46--a-direct-reference) | Can I replace this loop with a pool and get the same answers? |
 | [V47 · A running total](#v47--a-running-total) | Can I check an accumulator without writing an induction? |
 | [V48 · A private counter](#v48--a-private-counter) | Can I check a for loop that updates a local variable? |
+| [V49 · Filling a private array](#v49--filling-a-private-array) | Can I prove every slot in my output gets the right value? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -3114,7 +3115,41 @@ one call. Read the typed code that the user will run.
 - [x] **Show what failed.** Point to an unsafe update or a
   bad index. Reproduce it in the actual imperative function.
   Check the interface and reject altered code or evidence.
-- [ ] **Compare the loops.** Run a direct and a mutable
+- [x] **Compare the loops.** Run a direct and a mutable
   version on the same inputs, including empty and full
   rooms. Test both machine limits, compare objects, measure
   the cost on both hosts and teach the example in the Guide.
+
+[The turnstile](examples/turnstile/) checks the same rule
+with a private counter and an immutable fold. At capacity
+two, starting at zero, `[: false; true :]` exposes a double
+admission that satisfies the ordinary occupancy invariant.
+The step rule rejects the jump from zero to two. Reproduce
+it with `make vox-turnstile JOBS=4` or [compare the two
+versions](benchmarks/programs/TURNSTILE.md).
+
+## V49 · Filling a private array
+
+**Can I prove every slot in my output gets the right value?**
+Use an ordinary mutable scratch array, a single forward
+loop and an immutable result. Keep the input stable and the
+scratch storage private for the whole call.
+
+- [ ] **Find the owner.** Identify the fresh allocation,
+  its size, each write and the final conversion by their
+  compiler bindings. Reject aliases and early publication.
+- [ ] **Check every write.** Tie the destination to the
+  loop index, the inclusive range to the actual input
+  length and the right side to the typed source. Check
+  bounds, arithmetic, assertions and helper calls.
+- [ ] **Prove coverage.** State a property of the store
+  after each prefix. Show that the next write installs the
+  value at its own index and preserves earlier answers.
+  Connect the immutable result to the completed store.
+- [ ] **Break the loop.** Change the destination, skip a
+  write, read too far or calculate the wrong value. Show
+  which requirement failed. Run a concrete mistake.
+- [ ] **Check and measure.** Exercise empty and large inputs
+  on both hosts, check both kernels, compare the native
+  objects and measure a private buffer against a direct
+  immutable traversal. Teach the example in the Guide.

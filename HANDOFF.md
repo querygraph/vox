@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V48 · A private counter
 
-The first four V48 checks passed. Inputs 6c1ae8da on
-Mac and standalone. Evidence c3ba4aac (main48a),
-f0fc0eb3 (sa48a), 81c06702 (linux48a). Next check the
-installed examples and measure the private counter example.
+All 245 checks through V48 passed. Render the Guide from
+the pushed revision. Check V49 · Filling a private array next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -159,7 +157,39 @@ admit-branch60a passed, as did unit-admit60a. The second
 task in objects60a may be a zero-allocation rejection.
 Review the raw reading. Longer checks under p60 include
 telemetry-pack60a and unit-admit60b.
+alloc-probe60a confirmed an explicit zero on rejection.
+objects60b and seven allocation tests passed.
+unit-admit60b passed 173 tests. telemetry-pack60a used
+an ambiguous type in one negative case. b passed. It
+compared both calls to lists on 68 batches per capacity.
+reader-trial60a and guide-makers60a passed including
+2,107 links. p61 used that preview.
+compile61a passed. ast61a ran outside the source tree.
+ast61b identified the pool and data by binding. The
+admit-pool61a and photos61a checks passed both kernels.
+unit-guarded-pool61b passed 204 tests. photos-pack61a
+compared 219 calls at each capacity and rejected six
+unsafe edits. objects61a, reader-trial61a and
+guide-makers61a passed, including 2,129 links.
+p62 starts from this preview.
+compile62a and ast62a kept the argument labels and
+pool bindings in p62. Only the reader changed so far.
 Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · V48 · Compare the counter and fold
+
+clients48c and linux48b passed for
+turnstile, ledger, window, limiter, defaults, optional, arithmetic, contracts, rows, parallel, signal. Mac and Linux timed
+ce7ab510 separately in timeMac48a and timeLinux48a.
+The two implementations allocated the same amount
+at every capacity. At eight domains on the Mac the
+loop and fold reached 5.63× and 5.59×. On Linux the
+fold won all paired rounds directly and at four.
+The updated pages passed 926 links.
+The system Python path changed during a Homebrew
+update after timing. Later tests use local uv CPython
+3.15.0 at ~/.local/share/uv/python/
+cpython-3.15.0-macos-x86_64-none/bin.
 
 ## Checkpoint · 2026-12-21 · V48 · A private counter
 

@@ -169,6 +169,16 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V48 · A private counter
+
+[Count a million turnstile events](benchmarks/programs/TURNSTILE.md).
+The loop with a private reference and the immutable
+fold allocated the same amount. At eight domains they
+reached 5.63× and 5.59× on the Mac. In the guest four
+domains were fastest, with speedups of 2.72× and 2.66×.
+Repeat builds with four workers took 1.029 and 1.116 s
+at the median.
+
 ## V47 · A running total
 
 [Measure two ledger folds](benchmarks/programs/LEDGER.md).

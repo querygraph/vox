@@ -9363,6 +9363,26 @@ successful allocation and no external interruption.
 
 [Open the turnstile example](examples/turnstile/).
 
+### Which version should I write?
+
+Use the version that makes the transition easiest
+to check. The local counter makes the assignment
+visible. The fold gives the same transition a name
+as a function of the old count and the next event.
+Both let you state the rule in ordinary OxCaml.
+
+[Compare a million events](benchmarks/programs/TURNSTILE.md).
+On the Mac with eight domains the median time was
+0.256 ms for the loop and 0.260 ms for the fold. In
+the Linux guest the fold won all twelve comparisons
+at four domains. Both allocated the same number of
+bytes at each capacity.
+
+Those domains watch separate rooms. Counting events
+in one room out of order could change the answer.
+An exit from an empty room followed by an entry is
+the smallest useful example. Try reversing them.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

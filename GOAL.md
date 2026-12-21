@@ -38,11 +38,15 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V48, A private counter](VERIFIED_OXCAML.md#v48--a-private-counter) · in progress.**
-[Count people at a turnstile](GUIDE.md#can-a-turnstile-count-one-person-twice).
-Enforce a transition rule on a private counter and on a
-fold. Check why counting one person twice can respect the
-ordinary bounds. Compare the two implementations.
+**[V49, Filling a private array](VERIFIED_OXCAML.md#v49--filling-a-private-array) · in progress.**
+[Check the contents of a private output array](VERIFIED_OXCAML.md#v49--filling-a-private-array).
+Follow each write from allocation through publication
+of the immutable result.
+
+**[V48, A private counter](VERIFIED_OXCAML.md#v48--a-private-counter) · complete on main.**
+All 245 checks through V48 passed. [Check each turnstile event](GUIDE.md#can-a-turnstile-count-one-person-twice).
+Prove every change to a private reference and
+[compare the loop and the fold](benchmarks/programs/TURNSTILE.md).
 
 **[V47, A running total](VERIFIED_OXCAML.md#v47--a-running-total) · complete on main.**
 All 240 checks through V47 passed. [Check a running total](GUIDE.md#how-do-i-prove-a-running-total).

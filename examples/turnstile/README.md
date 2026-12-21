@@ -22,3 +22,7 @@ rules out this bug. [The tests](check.py) replay it in
 native code and compare the answers of both correct
 versions with a [wider count](tests/native.ml) on 24,553
 cases. The caller checks the initial state in [main.ml](main.ml).
+
+[Compare the loop and the fold](../../benchmarks/programs/TURNSTILE.md).
+Use 1,024 independent rooms and one million events.
+Both versions check the same rule before publication.

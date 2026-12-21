@@ -155,6 +155,10 @@ Check two folds and run them on independent accounts.
 Separate the checked scalar functions from the scheduler
 used by the benchmark.
 
+[Can a bounded counter admit two people at once?](TURNSTILE.md)
+Prove the same transition rule on a private counter and a
+left fold. Compare both on one million events.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.
