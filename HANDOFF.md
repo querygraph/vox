@@ -2,12 +2,18 @@
 
 ## Resume · 2026-12-21 · V52 · Disjoint writes
 
-The first four V52 checks passed. Inputs 6b2a7220 on
-Mac and standalone. Evidence c23d6442 (main52a),
-ae3e8e1c (sa52a), ce820e0c (linux52a). Next check the
-installed examples and measure the word boundary workers.
+All 265 checks through V52 passed. Render the Guide from
+the pushed revision. Check V53 · Range arguments next.
+First test the editor setup command and live progress.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
+
+Previews c75fd19f (smoke013a) and 0bc5581d
+(phases7aIntel, phases7aLinux, phases7aSilicon)
+passed before promotion. stageSetup7a.project has 0.1.3.
+Archive of earlier Linux scratch output (22 through 42)
+in colima-labs-v22-to-v42, SHA-256 1b0db907. Original
+sources remain in the Vox guest.
 
 Portable VSIX inputs in portable-vox/bundle. 350a448
 passed mainBare1, saBare1, linuxBare1 and GUI checks.
@@ -227,6 +233,22 @@ including the omitted logger and link. guide-makers64a
 passed 2,196 links. Draft p65 holds an expectations
 reader. Next prioritize editor function selection.
 Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · V52 · Measure the cost of disjoint writes
+
+clients52c and linux52b passed for
+words, negative, exposure, turnstile, ledger, limiter, window, parallel, pools, sensors, settings, meter, rows, defaults, teams, probes, contracts. Mac and Linux timed
+690450d7 separately in timeMac52a and timeLinux52a.
+The direct map beat both parallel variants in every
+pair at two, four and eight domains on both systems.
+At two, the range workers beat the initializer in 12
+of 12 pairs per host. Each range version allocated
+16,464 bytes more at that setting.
+
+Archived the inactive V22 to V42 scratch outputs,
+checked all 42 paths and the archive digest and kept
+sources in place. See archiveVox22to42a and
+retiredVox22to42a. Proof records are restorable.
 
 ## Checkpoint · 2026-12-21 · V52 · Disjoint writes in a parallel fill
 

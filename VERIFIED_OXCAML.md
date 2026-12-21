@@ -79,6 +79,7 @@ remove a real assumption from the previous one.
 | [V50 · Write a predicate once](#v50--write-a-predicate-once) | Can I share a contract across different kinds of data? |
 | [V51 · Replace a loop without changing answers](#v51--replace-a-loop-without-changing-answers) | Can I remove a temporary array and prove the result is unchanged? |
 | [V52 · Disjoint writes](#v52--disjoint-writes) | Can I give workers separate pieces of one output array? |
+| [V53 · Range arguments](#v53--range-arguments) | Can the caller choose how to split the writes? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -3302,7 +3303,42 @@ visible even when the last piece is short.
   iteration and a missing write. Exercise empty input, a
   short last range, uneven work and several worker counts.
   Check every position against a separate calculation.
-- [ ] **Measure the design.** Run both kernels, compare
+- [x] **Measure the design.** Run both kernels, compare
   the native objects and measure total time and storage
   on both hosts. Explain when a private array per batch is
   worthwhile and where an ordinary map is cheaper.
+
+[Word boundaries](examples/words/) illustrate a shared read
+and disjoint writes. Each range owns a separate part of
+one result array. The [proof](vox/slices.in) follows any
+cell to publication. Run `make vox-words JOBS=4` or
+[compare the three versions](benchmarks/programs/WORDS.md).
+
+## V53 · Range arguments
+
+**Can the caller choose how to split the writes?**
+Accept labelled jobs and grain at the boundary of a
+parallel fill. Match the behavior of `Scheduler.map`
+when a caller supplies a bad setting. Keep the working
+code identical for callers that have proved their inputs.
+
+- [ ] **Check both bindings.** A schedule may use positive
+  literals, labelled parameters or a mixture. Resolve each
+  argument against its actual call site and signature. Do
+  this with and without a pool.
+- [ ] **Preserve the order of checks.** Show what happens
+  when both arguments are invalid. Identify the first
+  failing call, including at length zero. Compare the
+  answers with the native implementation.
+- [ ] **Check every admitted schedule.** Require positive
+  settings before calculating ranges. Prove the result at
+  every index for all settings permitted by the caller's
+  precondition. Keep template proofs usable.
+- [ ] **Exercise the boundary.** Run through a checked
+  interface and an installed package. Compare empty,
+  short and uneven batches. Include the largest legal
+  grain, bogus arguments and a changed destination.
+- [ ] **Measure the calls.** Compare fixed and configurable
+  settings at identical grains and worker counts on both
+  hosts. Include a direct loop. Count the range replies
+  and the final immutable copy.

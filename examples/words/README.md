@@ -20,3 +20,6 @@ It also checks a fresh batch with an explicit AnTT proof.
 [The native comparison](tests/native.ml) uses a running
 previous-character flag to check 2,119 arrays at each of
 four domain counts.
+
+[Measure the two ways to return an array](../../benchmarks/programs/WORDS.md).
+Each timing includes checking the result against an independent scan.

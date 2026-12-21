@@ -10232,6 +10232,25 @@ file when you want proofs for all three versions.
 
 [Open the word example](examples/words/).
 
+### How much work is there per character?
+
+Each worker needs at most two input characters to decide
+whether a word starts here. Giving it a range to fill
+does save time compared with collecting individual
+flags at two domains. It still costs more than doing
+this small job directly.
+
+[Compare the word boundary scans](benchmarks/programs/WORDS.md).
+For 262,144 characters the direct map took about
+3 ms per batch and allocated one 2 MiB result. Every
+run with two, four or eight domains took longer on
+both systems. Those runs allocated about 4 MiB each.
+
+Keep the direct map for this input. If the rule grows
+more expensive, use the same predicate to check another
+implementation. Time the whole batch, including the
+copy that makes the answer immutable.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

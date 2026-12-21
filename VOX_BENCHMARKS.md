@@ -169,6 +169,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V52 · Disjoint writes
+
+[Compare two ways of sharing the work](benchmarks/programs/WORDS.md).
+The direct map beat every multi-domain run on 262,144
+characters. At two domains, assigning ranges and filling
+one private array beat collecting each answer in all
+twelve pairs on both hosts. The range version allocated
+16,464 extra bytes per batch at that setting.
+
 ## V51 · Replace a loop without changing answers
 
 [Compare two replacements with the original loop](benchmarks/programs/NEGATIVE.md).
