@@ -57,6 +57,7 @@ remove a real assumption from the previous one.
 | [V28 · Scheduling arguments](#v28--scheduling-arguments) | Can the caller choose the worker count and grain at run time? |
 | [V29 · Integer fields](#v29--integer-fields) | Does correcting a negative reading preserve its station? |
 | [V30 · Arithmetic from records](#v30--arithmetic-from-records) | Can workers use an immutable record to bound an addition? |
+| [V31 · Functional updates](#v31--functional-updates) | Can a worker construct a record and prove how it changed? |
 
 [Vox 0.5.0](https://github.com/querygraph/vox/releases/tag/v0.5.0)
 covers 145 checks through V28. Follow a guarantee through
@@ -2400,7 +2401,44 @@ expects. Keep the same band for the duration of a batch.
   an offending cell, run the compiled worker and compare
   the overflow. Make the postcondition and implementation
   share a mistake. Require the separate law to fail.
-- [ ] **Teach and measure.** Check the lower and upper
+- [x] **Teach and measure.** Check the lower and upper
   machine bounds, equal endpoints, reversed bands and both
   flag values with installed commands on Mac and Linux.
   Compare the native code, verification and the two batches.
+
+[The band example](examples/bands/) takes a shared record as
+an argument. Changing a strict comparison at the upper bound
+can let an increment overflow. The installed tests reproduced
+overflow and rejected a change to the law for an inactive band.
+Both systems ran 162 bands, 1,458 scalar inputs and 810 batch
+settings at each capacity. Run `make vox-bands JOBS=4` or
+[measure the two clients](benchmarks/programs/BANDS.md).
+
+## V31 · Functional updates
+
+**Can a worker construct a record and prove how it changed?**
+Reserve a slot while preserving the original quota. Return
+the new record. Ask separately about arithmetic, the public
+contract and a promise that the caller never sees a change
+to a paused quota.
+
+- [ ] **Construct a result.** Preserve the captured label
+  positions in a literal, a let binding and a functional
+  update. Bind the base once. Check each initializer, even
+  if its result will be discarded.
+- [ ] **Check every field.** Derive a range predicate for
+  each record result with integer fields. Check every such
+  field before publishing a value. Pass results to a local
+  operation and to a named postcondition.
+- [ ] **Return an array of records.** Build one quota per
+  input limit in a pooled worker. Check a second worker that
+  validates the result. Keep their signed configuration
+  and scheduling conditions.
+- [ ] **Test independent claims.** Reproduce a lost update
+  and a wrapped field in native code. Change a guard that
+  the postcondition and implementation share. Require an
+  independent theorem to fail for that change.
+- [ ] **Teach and measure.** Use the installed package on
+  both hosts. Check signed limits, empty batches and results
+  across domain counts. Compare the objects, build cost,
+  throughput and allocation for records and Booleans.

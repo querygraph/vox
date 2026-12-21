@@ -6266,6 +6266,18 @@ cd ..
 make vox-bands JOBS=4
 ```
 
+### Should I return the counter or a check?
+
+Keep the counters if another part of the program can use
+them. Both integers and Booleans fit in a word. For 262,144
+answers the array holds 2 MiB of values either way.
+
+[Compare the two jobs](benchmarks/programs/BANDS.md).
+Allocation matched down to the byte at each worker capacity.
+The same band applies to the entire array. Try changing its
+endpoints or turning it off. The proof of `next` still
+applies, even to an empty interval.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

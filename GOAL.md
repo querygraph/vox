@@ -29,10 +29,15 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V30, Arithmetic from records](VERIFIED_OXCAML.md#v30--arithmetic-from-records) · in progress.**
-[Stop at the upper endpoint](GUIDE.md#where-must-an-increment-stop).
-Use an immutable record to prove that an increment cannot
-overflow. Compare returning and checking the counters.
+**[V31, Functional updates](VERIFIED_OXCAML.md#v31--functional-updates) · in progress.**
+[Describe a functional update](VERIFIED_OXCAML.md#v31--functional-updates).
+Say which quota fields a reservation changes and what happens
+when the account is paused.
+
+**[V30, Arithmetic from records](VERIFIED_OXCAML.md#v30--arithmetic-from-records) · complete on main.**
+All 155 checks through V30 passed. [Use the same band for every counter](GUIDE.md#where-must-an-increment-stop).
+A strict comparison with its upper endpoint gives the
+worker room for one more step. [Compare both batches](benchmarks/programs/BANDS.md).
 
 **[V29, Integer fields](VERIFIED_OXCAML.md#v29--integer-fields) · complete on main.**
 All 150 checks through V29 passed. [Keep the station identifier](GUIDE.md#which-readings-should-we-keep).

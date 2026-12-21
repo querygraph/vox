@@ -31,3 +31,7 @@ and run `vox diagnose band.ml --run`. The addition can now
 overflow. From the repository root, `make vox-bands JOBS=4`
 replays this bug inside a worker. It checks the original
 program under 162 bands and four domain capacities.
+
+[Measure both entry points](../../benchmarks/programs/BANDS.md).
+Every worker uses the same band to decide whether to advance
+the counters in its piece of the array.

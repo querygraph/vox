@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-20 · V30 · Arithmetic from records
 
-The first four V30 checks passed. Inputs 6b651b31 on
-Mac and standalone. Evidence 844bda6c (main30a),
-3f703bd9 (sa30a), f0ad7ac7 (linux30a). Next check the
-installed examples and measure active and inactive intervals.
+All 155 checks through V30 passed. Render the Guide from
+the pushed revision. Check V31 · Functional updates next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -88,6 +86,15 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-20 · V30 · Measure two uses of an interval
+
+clients30c and linux30b passed for
+bands, sensors, records. Mac and Linux timed
+66c167eb separately in timeMac30a and timeLinux30a.
+Mac and guest allocated exactly the same bytes to return the
+new counters or an array of checks at each capacity. The two
+direct loops won every multidomain pair. See BANDS.md.
 
 ## Checkpoint · 2026-12-20 · V30 · Read bounds from an immutable record
 

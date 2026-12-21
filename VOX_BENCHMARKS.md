@@ -116,6 +116,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V30 · Arithmetic from records
+
+[Pass the same interval to each worker](benchmarks/programs/BANDS.md).
+At every capacity returning counters cost the same number
+of bytes as returning Booleans. Both use one word per slot.
+At eight domains the counter job took 8.617 ms on the Mac
+and 14.660 ms on Linux. Both were faster on one domain.
+[Method](benchmarks/programs/PROTOCOL.md).
+
 ## V29 · Integer fields
 
 [Correct a sensor reading](benchmarks/programs/SENSORS.md)
