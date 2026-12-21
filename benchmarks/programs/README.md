@@ -121,6 +121,10 @@ machine value. Run the same operation on two schedules.
 Port the row-number contract from Rattle. Fill a new array
 or look up a color using the computed row.
 
+[Can I verify the assertions already in my code?](ASSERTIONS.md)
+Run a brightness adjustment and its complement. Keep ordinary
+assertions in the verified native program.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

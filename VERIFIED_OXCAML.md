@@ -68,6 +68,7 @@ remove a real assumption from the previous one.
 | [V39 · A promise at every position](#v39--a-promise-at-every-position) | Will the right answer reach every position of a parallel result? |
 | [V40 · Number the rows](#v40--number-the-rows) | Can we prove Rattle's row numbering rule in ordinary OxCaml? |
 | [V41 · Ordinary assertions](#v41--ordinary-assertions) | Can I start with the assertions I already write? |
+| [V42 · Integer helpers](#v42--integer-helpers) | Can I use the familiar integer functions without rewriting them? |
 
 [Vox 0.5.0](https://github.com/querygraph/vox/releases/tag/v0.5.0)
 covers 145 checks through V28. Follow a guarantee through
@@ -2835,8 +2836,46 @@ a violation without an extra proof file or special attribute.
   assertion's source range. Preserve ranges in the evidence.
   Opt in to reproducing a failure in native code. Distinguish
   an overflow in the test from a false assertion.
-- [ ] **Teach and measure.** Check clamping and inversion on
+- [x] **Teach and measure.** Check clamping and inversion on
   macOS and Linux at both integer extremes. Compare proof,
   reuse, replay and the native cost of the two operations.
   Show a change that satisfies a range yet returns the wrong
   answer.
+
+[Levels](examples/levels/) has no proof attribute and no
+companion file. A brightness value can satisfy the range
+assertion and fail the rule for its complement. Both
+installations exposed the incorrect identity function with
+a stronger assertion and ran 2,001 scalar inputs and 100
+batches at each capacity. Run `make vox-levels JOBS=4` or
+[compare the two workers](benchmarks/programs/ASSERTIONS.md).
+
+## V42 · Integer helpers
+
+**Can I use the familiar integer functions without rewriting them?**
+Check the ordinary OCaml functions for comparing integers, taking
+absolute values and moving to the next or previous integer.
+Use adjacent sensor readings to exercise both ends of an array.
+
+- [ ] **Follow the compiler.** Recognize `min`, `max`, `abs`,
+  `succ`, `pred` and their `Int` counterparts by identity.
+  Respect local shadowing. Limit the comparisons to integers.
+  Support `Int.t` and the two limits.
+- [ ] **Preserve evaluation.** Bind each operand exactly once
+  using fresh slots. Check the unselected argument as well.
+  Use the same translated expressions for the proof and the
+  diagnostic interpreter. Reject wrapping without permission.
+- [ ] **Show real boundary failures.** Reproduce `abs min_int`,
+  an overflowing argument to `min`, a shadowed function and
+  two invalid reads. Run the model on a 31-bit target too.
+- [ ] **Check adjacent positions.** Compute the change before
+  and after each reading. Clip the inputs before subtracting.
+  Prove the range and both reads, including the first and
+  last positions. Leave an empty signal empty. Reuse the
+  exact proof for a terminal helper without skipping any
+  argument, precondition or stronger result obligation.
+- [ ] **Teach and measure.** Compare an independent walk over
+  pairs on both platforms. Publish the verification, reuse,
+  offline checking and native measurements for both choices
+  of neighbor. Compare generating the old and new proofs
+  under the same compiler and check the native products.

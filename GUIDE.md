@@ -8075,6 +8075,18 @@ finds a counterexample at position zero. Restore the subtraction
 and check again. For a promise that callers can see,
 use [a result predicate at each position](GUIDE.md#what-did-each-worker-return).
 
+### Do the checks stay in the program?
+
+Yes. We pass the source with its assertions to the compiler.
+AnTT checks what Vox proved about those assertions. Your
+program still has the ordinary OCaml checks when you run it.
+
+[Try a batch of brightness levels](benchmarks/programs/ASSERTIONS.md).
+The worker that also computes and checks the complement
+allocated exactly as much as the one that only clamps.
+A direct loop finished sooner on both machines. We kept
+the assertions enabled for all the measurements.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

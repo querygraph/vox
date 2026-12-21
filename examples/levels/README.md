@@ -21,3 +21,7 @@ Run `make vox-levels JOBS=4` from the checkout to try the
 [installed examples](check.py). The [native client](tests/native.ml)
 checks the exact results on inputs including both machine
 extremes.
+
+[Measure both operations](../../benchmarks/programs/ASSERTIONS.md).
+The source still has its assertions. The independent client
+compares all the actual brightness values.

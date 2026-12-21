@@ -116,6 +116,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V41 · Ordinary assertions
+
+[Check ordinary assertions](benchmarks/programs/ASSERTIONS.md).
+Clamping and inverting 262,144 brightness levels required
+the same allocation as clamping them alone. The measured
+time includes the independent comparison. A direct loop won
+every pair against multiple domains.
+[Method](benchmarks/programs/PROTOCOL.md).
+
 ## V40 · Number the rows
 
 [Measure a division per pixel](benchmarks/programs/ROWS.md).

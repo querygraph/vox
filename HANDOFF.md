@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V41 · Ordinary assertions
 
-The first four V41 checks passed. Inputs 10e4a0ad on
-Mac and standalone. Evidence f0dc94b9 (main41a),
-fc057d27 (sa41a), 59c2b7bd (linux41a). Next check the
-installed examples and measure clamping and inversion.
+All 210 checks through V41 passed. Render the Guide from
+the pushed revision. Check V42 · Integer helpers next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -60,6 +58,16 @@ passed. Use the released package again before delivery.
 The draft exercise story6d and Guide bridge6b passed.
 After rendering, check the printed commands against source
 and replay them with downloads from the public release.
+
+## Checkpoint · 2026-12-21 · V41 · Keep ordinary assertions enabled
+
+clients41c and linux41b passed for
+levels, rows, meter, contracts. Mac and Linux timed
+3a852359 separately in timeMac41a and timeLinux41a.
+Level and complement allocated exactly as much at each
+capacity. Paired eight-domain time ratios 0.998 on Mac and
+0.987 on Linux. Direct execution won against multiple
+domains. The timing includes the reference check.
 
 ## Checkpoint · 2026-12-21 · V41 · Start from an ordinary assertion
 

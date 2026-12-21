@@ -29,10 +29,16 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V41, Ordinary assertions](VERIFIED_OXCAML.md#v41--ordinary-assertions) · in progress.**
-[Check an existing assertion](GUIDE.md#can-vox-check-my-assertions).
-Find a false condition in a worker. Compare clipping and
-inverting brightness with the assertions in the code.
+**[V42, Integer helpers](VERIFIED_OXCAML.md#v42--integer-helpers) · in progress.**
+[Use ordinary integer helpers](VERIFIED_OXCAML.md#v42--integer-helpers).
+Check the absolute change between neighbors. Include the
+extreme values of the machine integer type.
+
+**[V41, Ordinary assertions](VERIFIED_OXCAML.md#v41--ordinary-assertions) · complete on main.**
+All 210 checks through V41 passed. [Use plain OCaml assertions](GUIDE.md#can-vox-check-my-assertions).
+Start with a single file. Find a failing worker and strengthen
+the condition when an incorrect result is still in range.
+[Measure the brightness operations](benchmarks/programs/ASSERTIONS.md).
 
 **[V40, Number the rows](VERIFIED_OXCAML.md#v40--number-the-rows) · complete on main.**
 All 205 checks through V40 passed. [Follow the parallel chunks example from Rattle](GUIDE.md#which-row-contains-this-pixel).
