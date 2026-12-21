@@ -62,6 +62,7 @@ remove a real assumption from the previous one.
 | [V33 · Scaling integers](#v33--scaling-integers) | Can a literal factor help us read the right channel of a pixel? |
 | [V34 · A project of your own](#v34--a-project-of-your-own) | What has Vox proved across a whole project? |
 | [V35 · One reader per project](#v35--one-reader-per-project) | Can modules share preparation and keep their own evidence? |
+| [V36 · Ordered alternatives and aliases](#v36--ordered-alternatives-and-aliases) | Which address wins when two patterns match? |
 
 [Vox 0.5.0](https://github.com/querygraph/vox/releases/tag/v0.5.0)
 covers 145 checks through V28. Follow a guarantee through
@@ -2594,8 +2595,47 @@ each target.
   timestamp. Reject the change before proving. Mutate the
   consumer's report and show that the other consumers are
   unaffected. Retest the editor, failures and proof edits.
-- [ ] **Compare complete checks.** Interleave the two drivers
+- [x] **Compare complete checks.** Interleave the two drivers
   on the same 44 targets on macOS and Linux. Require identical
   native objects, claims, checked statements and dependencies.
   Report time, CPU and memory for a cold check, one edit,
   reuse and offline verification.
+
+The [workbook comparison](benchmarks/programs/PREPARATION.md)
+kept the same targets, claims, statements, tools and native
+objects while sharing the reader and scheduler preparation.
+Changing a private tool without changing its timestamp failed
+the check. Editing a proof still rebuilt the provider and two
+clients. Run `make vox-workbook JOBS=4` for the installed
+exercise or use the comparison to repeat the timing.
+
+## V36 · Ordered alternatives and aliases
+
+**Which address wins when two patterns match?**
+Use ordinary alternatives and aliases in pure OxCaml.
+Respect the order and identity of the values that the
+compiler binds, including inside a nested match.
+
+- [ ] **Follow the binding.** Read the compiler's identifiers
+  for a name that occurs in several alternatives. Carry the
+  value in its actual position in each arm. Preserve a whole
+  value bound with `as` even with wildcards or omitted fields.
+  Retain the strict descent requirement on recursive calls.
+- [ ] **Preserve priority.** Check that overlapping choices
+  use the leftmost alternative when either can bind the name.
+  Exchanging their order must break the relevant AnTT proof.
+  Avoid duplicating nested bodies and reject two independent
+  groups of alternatives in one pattern before expansion.
+- [ ] **Find the finite cases.** Follow constructor tests into
+  the functions used by a property. Split the tested Boolean
+  and enumeration fields in the proof of an operation and in
+  an induction on a list. Count every case before emitting
+  the clauses and keep the exact goal for a hand proof.
+- [ ] **Check the native behavior.** Replay a missed stamp with
+  permission to run the code. Reject a discarded address.
+  Compare all small batches with an independent implementation
+  and check the linked objects against direct compilation.
+- [ ] **Teach and measure.** Give a runnable example with
+  generated properties and stronger laws. Compare stamping
+  fresh and previously marked parcels on both hosts. Report
+  verification costs, wall time, allocation and peak memory.

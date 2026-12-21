@@ -1,11 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V35 · One reader per project
+## Resume · 2026-12-21 · V35 · One reader per project
 
-The first four V35 checks passed. Inputs 5b783839 on
-Mac and standalone. Evidence 891aaf76 (main35a),
-6dcf4399 (sa35a), ee49e7d6 (linux35a). Next check the
-installed examples and measure the full project and changes to shared proofs.
+All 180 checks through V35 passed. Render the Guide from
+the pushed revision. Check V36 · Ordered alternatives and aliases next.
+First test the input hashing follow-up in hash35 and
+measure both checkouts on Mac and Linux.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -86,6 +86,23 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-21 · V35 · Measure preparation and audit reuse
+
+clients35c and linux35b passed for
+workbook, teams, station, first. Mac and Linux timed
+b75b5087 separately in timeMac35a and timeLinux35a.
+trace34ref and trace35current counted the cold builds. A
+single compiler reader replaced 44, a single scheduler build
+replaced 17 and both kernels still ran on all 44 targets.
+Mac and guest cold ratios were 0.826 and 0.868. The guest
+repeat ratio was 0.244 with one worker for the saved records.
+Time and memory for the offline verifier were noisier.
+verify35mac repeated that comparison on two fixed stores.
+drive35a and drive35b isolated the cost of hashing the input
+tree 45 times. In drive35pilot, private buffer reuse reduced
+peak memory in all twelve Mac pairs. No change to the files
+read or the digest, matching proof and native identities.
 
 ## Checkpoint · 2026-12-20 · V35 · Prepare the reader once per invocation
 

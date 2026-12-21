@@ -116,6 +116,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V35 · One reader per project
+
+[Prepare the reader once](benchmarks/programs/PREPARATION.md).
+With the same statements and objects, a fresh 44-module
+project check took 17% less time on the Mac and 13% less on
+Linux at the paired median. Using one worker to audit a
+fully reused Linux project brought the median from 22.217 s
+to 5.395 s. Offline verification on Mac was slightly slower.
+
 ## V34 · A project of your own
 
 [Check the whole workbook](benchmarks/programs/WORKBOOK.md).

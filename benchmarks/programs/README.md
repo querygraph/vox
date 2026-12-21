@@ -88,6 +88,11 @@ calculated offset.
 Check 44 Guide modules, open the saved proof, edit one
 provider's proof and see what the callers reuse.
 
+[Can 44 targets share one reader?](PREPARATION.md)
+Alternate the same project on two versions of the driver.
+Check native products and proof statements before comparing
+cold builds, edits, reuse and offline verification.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

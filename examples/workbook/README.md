@@ -31,3 +31,8 @@ version. From the repository root run `make vox-workbook JOBS=4`.
 [Measure the project check](../../benchmarks/programs/WORKBOOK.md).
 Change one proof and follow the change through the two
 callers without modifying any OxCaml.
+
+[Compare sharing the reader](../../benchmarks/programs/PREPARATION.md).
+Two driver revisions check the same 44 targets. A fresh
+check has one reader per invocation. An entirely reused
+check needs none.

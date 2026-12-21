@@ -7011,6 +7011,20 @@ One worker goes through the saved records. Giving Vox a
 larger job budget still lets it check several new proofs
 at a time when you change the project.
 
+### How do I know it checked every module?
+
+[Count the proof runs](benchmarks/programs/PREPARATION.md).
+On a new workbook Vox used to build 44 readers. The new
+driver builds one. The number of times Vox asked both AnTT
+kernels for a proof check stayed at 44. Each target still
+has its own stored evidence.
+
+With eight jobs the time for a fresh check fell by 17% on
+the Mac and 13% in the Linux guest at the paired median.
+If you just want to audit saved evidence, use
+`vox verify --project .`. That command uses the recorded
+tool identities and never needs to build the reader.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use
