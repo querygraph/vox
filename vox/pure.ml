@@ -193,21 +193,24 @@ let rec expression ctx e =
       item "let" ["pattern",pat; "value",value; "body",read body]
   | Texp_match (arg,_,cases,[],Total) ->
       let branch c =
-        match split_pattern c.c_lhs,c.c_guard,c.c_cont with
-        | (Some p,None),None,None -> clause ctx p c.c_rhs
-        | _ -> fail c.c_lhs.pat_loc "guards and effects are outside the pure fragment" in
+        match split_pattern c.c_lhs,c.c_cont with
+        | (Some p,None),None -> clause ctx p c.c_guard c.c_rhs
+        | _ -> fail c.c_lhs.pat_loc "effects are outside the pure fragment" in
       let subject = read arg in
       item "match" ["subject",subject; "cases",`List (List.map branch cases)]
   | Texp_match _ -> fail loc "expected an exhaustive match without effects"
   | _ -> fail loc "unsupported expression in a pure module"
 
-and clause ctx p rhs =
+and clause ctx p guard rhs =
   let pat = pattern ctx p in
-  `Assoc ["pattern",pat; "body",expression ctx rhs]
+  let guard = match guard with
+    | None -> []
+    | Some test -> ["guard",expression ctx test] in
+  `Assoc (["pattern",pat; "body",expression ctx rhs] @ guard)
 
 and branch ctx c =
-  if c.c_guard <> None || c.c_cont <> None then fail c.c_lhs.pat_loc "expected a plain case";
-  clause ctx c.c_lhs c.c_rhs
+  if c.c_cont <> None then fail c.c_lhs.pat_loc "expected a plain case";
+  clause ctx c.c_lhs c.c_guard c.c_rhs
 
 let definition wraps provider families functions flag binding =
   let loc = binding.vb_loc in

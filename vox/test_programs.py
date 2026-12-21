@@ -143,7 +143,7 @@ let stable a b = (a && b) = (b && a) [@@vox.check]""")
             "let f a = if a then true else failwith \"missing\"",
             "let f a = let _ = print_endline \"trace\" in not a",
             "let f = function Some b -> not b",
-            "let f = function Some b when b -> true | _ -> false",
+            "let f = function Some b when failwith b -> true | _ -> false",
             "let f a = (not a [@vox.check])",
             "let f a = let b = not a [@@vox.check] in b",
             "let f a = not a [@@vox.check true]",

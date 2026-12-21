@@ -451,6 +451,35 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### Match guards
+
+[The reader](vox/pure.ml) resolves a guard in the pattern
+scope before resolving its result. The standard compiler checks
+that the plain arms cover every input. For the algebraic model,
+[pattern translation](vox/data_patterns.py) binds the subject
+once and shares the exhaustive plain result. It constructs
+the earlier choices from last to first. A reached plain arm
+chooses the plain result. A matching guard chooses its body
+or continues at the next arm. Overlapping alternatives pass
+their bound slots into the same branch. A failed guard cannot
+retry a later alternative from that branch.
+
+AnTT needs a constructor at the head of an elimination.
+Destructure irrefutable bindings directly. For refutable
+product patterns, introduce a single-constructor type in
+the generated model. Leave the native representation alone.
+The induction pass splits finite fields inspected by a guard
+and charges them to the case budget.
+
+[Call conditions](vox/data_domain.py) follow the same decision.
+A reached guard has to be admissible even if it returns false.
+If its own obligation fails, the generated call check yields
+false immediately. A skipped guard owes nothing. Evaluate a
+body's condition only if the guard passes. The restriction is
+on a call, independent of the return value. A guarded recursive
+function must still expose a decrease in an unguarded outer
+pattern. Machine matches with guards are outside this fragment.
+
 ### Ordered alternatives and aliases
 
 The pure reader gives occurrences of the same compiler

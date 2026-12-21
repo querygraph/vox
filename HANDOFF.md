@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V36 · Ordered alternatives and aliases
+## Resume · 2026-12-21 · V37 · Match guards
 
-All 185 checks through V36 passed. Render the Guide from
-the pushed revision. Check V37 · Match guards next.
+The first four V37 checks passed. Inputs 3fa9ddba on
+Mac and standalone. Evidence 639ddfcd (main37a),
+8b8eef13 (sa37a), 3709fac1 (linux37a). Next check the
+installed examples and measure scanning and collecting eligible jobs.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -21,7 +23,7 @@ Next release is Vox 0.6.0 through V42. Update First Pair
 and iCloud, then the original-headboard textpack for the
 author. Keep the blog unpublished.
 
-Remaining isolated labs. Check p37 and later on both hosts
+Remaining isolated labs. Check p38 and later on both hosts
 before shipping. Keep the project audit and compiler file
 grouping from 07bd6f1. p38 uses Dial with scheduling
 arguments out of the predicate. pilot38b and installed38c
@@ -81,6 +83,17 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-21 · V37 · Check calls made by a guard
+
+Resolve a pure match guard in the same scope as its arm.
+Keep the first bindings and pass control to the next arm
+after a failed guard. Check preconditions on reachable calls.
+Prove that the search can stop at its first eligible job.
+
+main37a and linux37a passed 163 application and three Lean
+scheduler claims, sa37a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 3fa9ddba.
 
 ## Checkpoint · 2026-12-21 · V36 · Measure both stamping paths
 

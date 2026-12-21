@@ -175,12 +175,17 @@ MARKED = Program(Path("examples/parcel"), ("parcel",),
                  "letters.ml", [1024, 256], ("marked",))
 FRESH = replace(MARKED, arguments_at_run=("fresh",))
 
+SCAN = Program(Path("examples/shift"), ("shift",),
+               ["Code.calls_select", "Code.check_eligible", "law_select", "law_scan"],
+               "shifts.ml", [1024, 256], ("scan",))
+COLLECT = replace(SCAN, arguments_at_run=("collect",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
           "timers": TIMERS, "batches": BATCHES, "partners": PARTNERS, "freeze": FREEZE, "fine": FINE,
           "clamp": CLAMP, "bands": BANDS, "quotas": QUOTAS, "bins": BINS, "pixels": PIXELS,
-          "marked": MARKED}
+          "marked": MARKED, "scan": SCAN}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -193,4 +198,5 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "freeze": FREEZE, "review": REVIEW, "fine": FINE, "coarse": COARSE,
              "clamp": CLAMP, "clean": CLEAN, "bands": BANDS, "exact": EXACT,
              "quotas": QUOTAS, "openings": OPENINGS, "bins": BINS, "picks": PICKS,
-             "pixels": PIXELS, "offsets": OFFSETS, "marked": MARKED, "fresh": FRESH}
+             "pixels": PIXELS, "offsets": OFFSETS, "marked": MARKED, "fresh": FRESH,
+             "scan": SCAN, "collect": COLLECT}

@@ -180,6 +180,14 @@ the program matches on their tags. Other fields stay arbitrary.
 [Alternatives and aliases](../examples/parcel/) bind variables
 by compiler identity. Keep one group of alternatives within a
 pattern. Nest separate matches for independent choices.
+
+[Pure match guards](../examples/shift/) may refer to the
+bindings of the pattern. A false guard skips the entire arm.
+Provide an exhaustive match ignoring guarded arms. Check every
+reached guard's own preconditions before its Boolean result.
+Expose a strict decrease outside a guard in recursive code.
+For a machine option, move the condition into the arm as an
+explicit `if`.
 In an [immutable record](../examples/records/) it also splits
 direct Boolean and enumeration fields. A change to the order
 of fields in a literal has no effect.

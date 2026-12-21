@@ -1,5 +1,25 @@
 """Share one binding environment across the alternatives of an OxCaml pattern."""
-from data_shapes import app, constructor, indexed, product
+from data_shapes import app, constructor, indexed, product, terms
+
+
+def has_guard(cases):
+    return any("guard" in case for case in cases)
+
+
+def guarded_function(d):
+    return has_guard(d.get("cases", ())) or any(has_guard(e.get("cases", ())) for e in terms(d))
+
+
+def direct(d):
+    """The typed tree represents a final function pattern as an implicit match."""
+    if "cases" not in d:
+        return d
+    slot = 1 + max((e["slot"] for e in terms(d) if e["op"] == "bind"), default=-1)
+    field = dict(slot=slot, type=d["inputs"][-1], span=d["span"])
+    param = dict(op="bind", name="arg", **field)
+    body = dict(op="match", subject=dict(op="var", **field), span=d["span"],
+                cases=d["cases"], type=d["output"])
+    return dict(d, params=[*d["params"], param], body=body)
 
 
 def variants(p, error):
@@ -25,8 +45,14 @@ def rows(patterns, error):
     return options
 
 
+def support(body):
+    if "pack₀" in body:
+        yield "pub data Subject₀ (A : Type 0) : Type 0 where\n  pack₀ : A → Subject₀ A"
+
+
 class Patterns:
-    def __init__(self, error):
+    def __init__(self, error, render_type):
+        self.render_type = render_type
         self.error = error
         self.smaller = set()
         self.used = set()
@@ -68,7 +94,74 @@ class Patterns:
         self.used.add(slot)
         return scope[slot][1]
 
-    def alternatives(self, cases, scope, expression, render_type):
+    def binding(self, name, ty, value, body):
+        return f"(let {name} : {self.render_type(ty)} = {value} in {body})"
+
+    def eliminate(self, subject, cases, scope):
+        if has_guard(cases):
+            return self.guarded(subject, cases, scope)
+
+        def answer(case, inner):
+            return self.expression(case["body"], inner)
+
+        return self.decision(subject, cases, scope, answer)
+
+    def decision(self, subject, cases, scope, answer, default=None):
+        first = cases[0]["pattern"]
+        if len(cases) == 1 and all(p["op"] not in ("or", "construct") for p in terms(first)):
+            inner = scope.copy()
+            pat = self.pattern(first, inner)
+            return self.binding(pat, first["type"], subject, answer(cases[0], inner))
+
+        # AnTT requires an initial constructor in an elimination.
+        # Expose one around a product, leaving its fields and the
+        # order of the patterns intact, even when they overlap.
+        head = first
+        while head["op"] in ("or", "alias"):
+            head = head["left"] if head["op"] == "or" else head["pattern"]
+        wrapped = head["op"] != "construct"
+        if wrapped:
+            subject = app("pack₀", [subject])
+        defs, branches = self.alternatives(cases, scope, answer, wrapped=wrapped)
+        if default is not None:
+            branches += f" | _ ↦ {default}"
+        result = self.render_type(cases[0]["body"]["type"])
+        return f"({defs}elim {subject} as (λ _. {result}) [ {branches} ])"
+
+    def guarded(self, subject, cases, scope):
+        # Ignoring the guarded cases leaves an exhaustive match. Bind it
+        # once. On reaching an earlier unguarded arm it gives exactly the
+        # first matching plain result. A failed guard skips the whole arm,
+        # including any other alternative that might also have matched.
+        plain = [c for c in cases if "guard" not in c]
+        if not plain:
+            self.error(cases[0]["pattern"], "a guarded match needs exhaustive plain cases")
+        source = indexed("subject", 0)
+        domain = self.render_type(cases[0]["pattern"]["type"])
+        result = self.render_type(cases[0]["body"]["type"])
+        normal = indexed("plain", 0)
+        bindings = [f"let {source} : {domain} = {subject} in ",
+                    f"let {normal} : {result} = {self.eliminate(source, plain, scope)} in "]
+        following = normal
+        last = max(i for i, c in enumerate(cases) if "guard" in c)
+        for i in reversed(range(last + 1)):
+            def arm(c, inner):
+                if "guard" not in c:
+                    return normal
+                test = self.expression(c["guard"], inner)
+                value = self.expression(c["body"], inner)
+                body = app("cond", [test, value, following])
+                if "admitted" in c:
+                    allowed = self.expression(c["admitted"], inner)
+                    return app("cond", [allowed, body, "false"])
+                return body
+
+            expr = self.decision(source, [cases[i]], scope, arm, following)
+            following = indexed("next", i)
+            bindings.append(f"let {following} : {result} = {expr} in ")
+        return "(" + "".join(bindings) + following + ")"
+
+    def alternatives(self, cases, scope, answer, *, wrapped):
         # A nested match can itself contain another disjunction. Lift
         # a shared body once so nesting does not duplicate the remaining
         # computation at every level. Explicitly pass the pattern slots.
@@ -79,8 +172,10 @@ class Patterns:
             for i, p in enumerate(choices):
                 inner = scope.copy()
                 pat = self.pattern(p, inner)
+                if wrapped:
+                    pat = app("pack₀", [pat])
                 if not shared:
-                    rhs = expression(case["body"], inner)
+                    rhs = answer(case, inner)
                 else:
                     slots = sorted(inner.keys() - scope.keys())
                     types = [(slot, inner[slot][0]) for slot in slots]
@@ -89,9 +184,9 @@ class Patterns:
                         name = indexed("arm", len(definitions))
                         local = scope.copy()
                         local.update((s, (t, indexed("x", s))) for s, t in types)
-                        body = expression(case["body"], local)
-                        signature = " → ".join([*(render_type(t) for _, t in types),
-                                                render_type(case["body"]["type"])])
+                        body = answer(case, local)
+                        signature = " → ".join([*(self.render_type(t) for _, t in types),
+                                                self.render_type(case["body"]["type"])])
                         if slots:
                             args = " ".join(local[s][1] for s in slots)
                             body = f"(λ {args}. {body})"

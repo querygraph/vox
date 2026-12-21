@@ -75,6 +75,7 @@ builds its own small project.
 | Can Vox do structural induction? | [A photo album](GUIDE.md#can-vox-do-induction-for-me) |
 | Can I combine two higher-order calls? | [One pass or two](GUIDE.md#can-one-pass-replace-two) |
 | Which pattern wins if both match? | [Two addresses](GUIDE.md#which-address-wins) |
+| Does a false guard need permission? | [A vacant slot](GUIDE.md#when-does-the-guard-run) |
 | What can I promise about the result? | [Splitting columns](GUIDE.md#what-belongs-in-the-result) |
 
 #### Build a library or a project
@@ -7248,6 +7249,233 @@ Mac domains this job ran 5.10× as fast as its direct loop.
 Eight domains were slower than one in a busy Linux guest.
 The proof tells us which address we get, and the measurements
 tell us what that answer costs.
+
+## When does the guard run?
+
+There is one person on duty. Someone has left a stack of
+job tickets. Some have been released for work. Some are
+still on hold. A few slots in the stack are vacant. We
+want the first ticket we can take.
+
+Here is a rule that affects which programs we can write.
+Only an existing ticket has a release status. We have to
+show that a ticket exists before we ask for its status.
+What happens if a vacant slot gives the right answer by
+accident?
+
+### A guard on a ticket
+
+With [AnTT configured](GUIDE.md#configure-antt-once), save
+this module as `shift.ml` in a new directory.
+
+```ocaml
+type 'a job = Desk of 'a * bool | Field of bool * 'a | Vacant
+
+let present = function
+  | Vacant -> false
+  | _ -> true
+
+let released = function
+  | Desk (_, ok) | Field (ok, _) when ok -> true
+  | _ -> false
+[@@vox.requires present]
+
+let ticket = function
+  | Desk (x, _) | Field (_, x) -> Some x
+  | Vacant -> None
+
+let select = function
+  | Vacant -> None
+  | job when released job -> ticket job
+  | _ -> None
+
+let should_run = function
+  | Desk (_, ok) | Field (ok, _) -> ok
+  | Vacant -> false
+
+let eligible job =
+  match select job with
+  | Some _ -> should_run job
+  | None -> not (should_run job)
+[@@vox.check]
+
+let rec scan = function
+  | [] -> None
+  | job :: rest ->
+      match select job with
+      | Some _ as found -> found
+      | None -> scan rest
+
+let rec collect = function
+  | [] -> []
+  | job :: rest ->
+      match select job with
+      | Some x -> x :: collect rest
+      | None -> collect rest
+
+let first = function
+  | [] -> None
+  | x :: _ -> Some x
+
+let all jobs = first (collect jobs)
+```
+
+`released` has a precondition. It can only be called when
+`present` is true. Look at the first three lines of
+`select`.
+
+1. A vacant slot returns `None`. The rest of the match
+   never runs.
+2. For any other job, `when` runs the test `released job`.
+   A passing job gives us its ticket.
+3. If the test fails, execution continues with the next
+   arm. Here that gives us `None`.
+
+The first and third arms have the same answer. Delete
+the first arm of `select` and run the check.
+
+```sh
+vox check shift.ml
+vox model shift.ml --goal select
+```
+
+We still get `None` for a vacancy. But the function now
+asks about the status of a ticket that does not exist.
+AnTT rejects the call on `Vacant`. Vox names the caller,
+the precondition and the location of the call in the
+guard. Restore the missing arm.
+
+### Two different duties
+
+Save the public interface as `shift.mli`.
+
+```ocaml
+type 'a job = Desk of 'a * bool | Field of bool * 'a | Vacant
+
+val present : 'a job -> bool
+val released : 'a job -> bool [@@vox.requires present]
+val ticket : 'a job -> 'a option
+val select : 'a job -> 'a option [@@vox.law]
+val should_run : 'a job -> bool
+val eligible : 'a job -> bool [@@vox.check]
+val scan : 'a job list -> 'a option [@@vox.law]
+val collect : 'a job list -> 'a list
+val first : 'a list -> 'a option
+val all : 'a job list -> 'a option
+```
+
+Ask for the model.
+
+```sh
+vox model shift.ml
+```
+
+Vox writes `calls_select` for the call in the guard and
+`check_eligible` for the Boolean property. Each proof has
+five cases. A desk or field ticket can be released or held.
+The fifth case is the vacancy. The name on a ticket stays
+arbitrary. Nothing in the proof depends on how names are
+represented.
+
+Getting a ticket when we should is a start. What if
+we get the wrong ticket? And what if our scan always
+finds the last available job?
+
+### Prove which ticket came first
+
+Write `shift.antt`.
+
+```antt
+from Code use job, Desk, Field, Vacant, select, scan, all
+from std.Bool use true, false
+from std.Option use Option, some, none
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌, refl
+
+mod _ {A : Type 0} where
+  abbrev expected : job A → Option A
+  expected Vacant = none
+  expected (Desk _ false) = none
+  expected (Desk x true) = some x
+  expected (Field false _) = none
+  expected (Field true x) = some x
+
+  law_select : (j : job A) → select j ≡ expected j
+  law_select Vacant = refl
+  law_select (Desk x false) = refl
+  law_select (Desk x true) = refl
+  law_select (Field false x) = refl
+  law_select (Field true x) = refl
+
+  law_scan : (jobs : List (job A)) →
+    scan jobs ≡ all jobs
+  law_scan [] = refl
+  law_scan (Vacant ∷ rest) = law_scan rest
+  law_scan ((Desk x false) ∷ rest) = law_scan rest
+  law_scan ((Desk x true) ∷ rest) = refl
+  law_scan ((Field false x) ∷ rest) = law_scan rest
+  law_scan ((Field true x) ∷ rest) = refl
+```
+
+The little table `expected` describes each shape of job
+independently of the guard. In the first law we check all
+five rows. In the second law we use induction on the stack.
+
+Take the case `Field true x`. Both programs pick `x` at
+once. One can stop there. The other constructs a list
+whose first element is `x`. We can see that both answers
+are `some x` without knowing what is in the rest of the
+stack. This explains the `refl` on the last line.
+
+Now read the line above it. A held job contributes no
+ticket. Both sides still have to find the next one. Use
+the same theorem on the remaining, shorter stack.
+
+### Try the scan
+
+Save `main.ml`.
+
+```ocaml
+open Shift
+
+let jobs = [Vacant; Field (false, "Jo"); Desk ("Ari", true); Field (true, "Bo")]
+
+let () =
+  assert (List.for_all eligible jobs);
+  let first = scan jobs in
+  assert (first = all jobs);
+  Printf.printf "Next up is %s\n" (Option.get first)
+```
+
+```sh
+vox prove shift.ml --out checked
+vox verify --module shift.ml checked
+ocamlopt -I checked checked/shift.cmx main.ml -o next
+./next
+```
+
+The first ticket belongs to Ari. To see what the proof
+buys us, change the body of the `Some _ as found` arm in
+`scan` to the following expression.
+
+```ocaml
+(match scan rest with None -> found | Some _ as later -> later)
+```
+
+Now the scan prefers a later ticket. It would pick Bo.
+The precondition and eligibility checks still pass. Run
+`vox check shift.ml` again. The induction proof fails.
+
+### A false guard skips the whole arm
+
+If two alternatives in one arm could both match, OxCaml
+uses the bindings from the **first** match. A false guard
+moves on to the next arm. It never goes back to the other
+alternative in the same arm. This can surprise a reader
+when the same name is bound in two positions. OxCaml warns
+about that ambiguity. The [installed test](examples/shift/check.py)
+checks the behavior at all four Boolean pairs. Write
+separate arms if you intend to test both candidates.
 
 ## Ten squares
 

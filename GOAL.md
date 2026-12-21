@@ -30,9 +30,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V37, Match guards](VERIFIED_OXCAML.md#v37--match-guards) · in progress.**
-[Evaluate a guard in order](VERIFIED_OXCAML.md#v37--match-guards).
-Check a precondition in the guard of a match and establish
-which job the search selects.
+[Follow a guard to the selected job](GUIDE.md#when-does-the-guard-run).
+Show that a search can stop at the first success. Compare
+the scan with collecting every eligible job.
 
 **[V36, Ordered alternatives and aliases](VERIFIED_OXCAML.md#v36--ordered-alternatives-and-aliases) · complete on main.**
 All 185 checks through V36 passed. [Read the first address](GUIDE.md#which-address-wins).

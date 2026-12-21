@@ -62,18 +62,6 @@ def visit(expr):
         yield from visit(child)
 
 
-def direct(d):
-    """The typed tree represents a final function pattern as an implicit match."""
-    if "cases" not in d:
-        return d
-    # All slots in a compiler capture are integers.
-    field = dict(slot="arg", type=d["inputs"][-1], span=d["span"])
-    param = dict(op="bind", name="arg", **field)
-    body = dict(op="match", subject=dict(op="var", **field), span=d["span"],
-                cases=d["cases"], type=d["output"])
-    return dict(d, params=[*d["params"], param], body=body)
-
-
 class Reader:
     def __init__(self, file, target, provider=None):
         self.target = target
@@ -183,6 +171,8 @@ class Reader:
         arg = self.read(e["subject"], scope)
         choices = {}
         for case in e["cases"]:
+            if "guard" in case:
+                self.error(case["guard"], "use an if inside a machine option match")
             pat = case["pattern"]
             if (pat["op"] != "construct" or pat["family"] != "option"
                     or pat["name"] in choices):

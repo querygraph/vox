@@ -1,0 +1,29 @@
+from Code use job, Desk, Field, Vacant, select, scan, all
+from std.Bool use true, false
+from std.Option use Option, some, none
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌, refl
+
+mod _ {A : Type 0} where
+  abbrev expected : job A → Option A
+  expected Vacant = none
+  expected (Desk _ false) = none
+  expected (Desk x true) = some x
+  expected (Field false _) = none
+  expected (Field true x) = some x
+
+  law_select : (j : job A) → select j ≡ expected j
+  law_select Vacant = refl
+  law_select (Desk x false) = refl
+  law_select (Desk x true) = refl
+  law_select (Field false x) = refl
+  law_select (Field true x) = refl
+
+  law_scan : (jobs : List (job A)) →
+    scan jobs ≡ all jobs
+  law_scan [] = refl
+  law_scan (Vacant ∷ rest) = law_scan rest
+  law_scan ((Desk x false) ∷ rest) = law_scan rest
+  law_scan ((Desk x true) ∷ rest) = refl
+  law_scan ((Field false x) ∷ rest) = law_scan rest
+  law_scan ((Field true x) ∷ rest) = refl

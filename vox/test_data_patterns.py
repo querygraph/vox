@@ -107,7 +107,7 @@ let accepted p = check p [@@vox.check]""")
         lower.render(self.file.name, simple, 3)
 
     def test_unsupported_arms(self):
-        for case in ("Some x when x -> true | _ -> false", "Some x -> x"):
+        for case in ("Some x when print_endline x = () -> true | _ -> false", "Some x -> x"):
             with self.subTest(case=case), self.assertRaises(Issue):
                 self.inspect("let read = function " + case)
 

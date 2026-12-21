@@ -96,7 +96,7 @@ let call x = let _,y = swap x in y""")
             "let f a = run (fun b -> if b then failwith a else true) true",
             "let f a = run (fun b -> incr a; b) true",
             "let f x = run (function Some b -> not b) x",
-            "let f x = run (function Some b when b -> true | _ -> false) x",
+            "let f x = run (function Some b when failwith b -> true | _ -> false) x",
             "let f x = run (fun b -> Obj.magic b) x",
             "let f (g : bool -> bool -> bool) x = g x x",
             "let f g x = g ~x",

@@ -55,7 +55,7 @@ class Calls:
         if op in ("lambda", "lambda_cases"):
             # A higher-order callee chooses whether and when to invoke a
             # closure. Do not assume that the closure has a safe domain.
-            bodies = [c["body"] for c in e.get("cases", [e])]
+            bodies = [c[k] for c in e.get("cases", [e]) for k in ("guard", "body") if k in c]
             if self.sequence(e, bodies) is not None:
                 self.fail(e, "put restricted calls in a named helper with a checked domain")
             return None
@@ -92,10 +92,19 @@ class Calls:
         self.fail(e, "unknown operation in a preconditioned data module")
 
     def cases(self, cases):
-        arms = [self.rule(c["body"]) for c in cases]
-        if not any(arms):
-            return None
-        return [dict(c, body=b or yes(c["body"])) for c, b in zip(cases, arms, strict=True)]
+        arms = []
+        needed = False
+        for case in cases:
+            test = case.get("guard")
+            allowed = self.rule(test) if test else None
+            body = self.rule(case["body"])
+            if allowed is not None:
+                # Check a reached guard even when it returns false.
+                # Its own condition occurs just once in the model.
+                case = dict(case, admitted=allowed)
+            needed |= allowed is not None or body is not None
+            arms.append(dict(case, body=body or yes(case["body"])))
+        return arms if needed else None
 
     def prepare(self, d):
         if "cases" in d:

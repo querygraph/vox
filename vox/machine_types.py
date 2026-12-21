@@ -1,6 +1,7 @@
 """Machine types need a proof about every executed operation, even a
 local value discarded before returning a Boolean result.
 """
+from data_patterns import guarded_function
 import type_instance
 
 INT = ["data", "int"]
@@ -54,11 +55,12 @@ def boundary(declarations):
         if needs_machine(d):
             return d
     # Keep the existing scalar contract format for Boolean callers.
-    # Larger algebraic signatures use data equations and checked calls.
+    # Guards require ordered data equations. Any machine operation
+    # above still selects the machine model, even inside a guard.
     pre = next((d for d in declarations if "requires" in d), None)
     if pre and all(d["kind"] == "function" and not d.get("recursive")
                    and all(value(t) for t in [*d["inputs"], d["output"]])
-                   for d in declarations):
+                   and not guarded_function(d) for d in declarations):
         return pre
     return None
 

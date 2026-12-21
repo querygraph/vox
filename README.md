@@ -173,6 +173,7 @@ vox check examples/quotas/quota.ml
 vox check examples/inventory/bins.ml
 vox check examples/pixels/rgb.ml
 vox check examples/parcel/parcel.ml
+vox check examples/shift/shift.ml
 vox check examples/station --summary
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml
@@ -195,7 +196,7 @@ checked project.
 
 | I want to verify | A place to start |
 | --- | --- |
-| A function on my own data type | [Variants and records](GUIDE.md#two-flags-with-the-same-type) and [alternatives](GUIDE.md#which-address-wins) |
+| A function on my own data type | [Variants and records](GUIDE.md#two-flags-with-the-same-type) and [alternatives](GUIDE.md#which-address-wins) with [guards](GUIDE.md#when-does-the-guard-run) |
 | A recursive traversal | [Structural induction](GUIDE.md#can-vox-do-induction-for-me) and [composition](GUIDE.md#can-one-pass-replace-two) |
 | A contract on arguments and results | [Inputs](GUIDE.md#when-is-a-call-allowed) and [outputs](GUIDE.md#what-belongs-in-the-result) |
 | An array computation | [Bounds](GUIDE.md#how-far-does-a-window-reach), [scaling](GUIDE.md#which-channel-did-we-read) and [records](GUIDE.md#do-two-reads-agree) |

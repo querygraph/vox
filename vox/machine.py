@@ -12,7 +12,8 @@ import machine_parallel as parallel
 import machine_pool
 import machine_records
 from machine_goal import Goal
-from machine_ir import BINARY, Reader, direct, scale, slot, visit
+from data_patterns import direct
+from machine_ir import BINARY, Reader, scale, slot, visit
 from machine_proof import Solver
 from machine_types import HI, LO, ZERO, array, claim, option, render, target
 import user_program

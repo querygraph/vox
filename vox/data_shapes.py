@@ -126,11 +126,18 @@ def tested_fields(declarations, domains):
     for d in declarations:
         if d["kind"] != "function":
             continue
+        # The compiler reuses the same slot for each alternative.
+        # A guard may inspect the field through any of those binders.
+        guarded = {e["slot"] for node in chain([d], terms(d))
+                   for case in node.get("cases", []) if "guard" in case
+                   for e in terms(case["guard"]) if e["op"] == "var"}
         fields = set()
         for p in patterns(d):
             if p["op"] == "construct":
                 for i, part in enumerate(p["args"]):
-                    if any(t["op"] == "construct" and t["family"] in domains for t in terms(part)):
+                    if any((t["op"] == "construct" and t["family"] in domains)
+                           or (t["op"] == "bind" and t["slot"] in guarded)
+                           for t in terms(part)):
                         fields.add((p["name"], i))
         uses = {t["name"] for t in terms(d) if t["op"] in ("call", "reference")}
         uses.update(d[k]["name"] for k in ("requires", "ensures") if k in d)

@@ -70,10 +70,6 @@ def render_type(ty, namespace=""):
     raise ValueError("unexpected type in pure module")
 
 
-def binding(name, ty, value, body):
-    return f"(let {name} : {render_type(ty)} = {value} in {body})"
-
-
 def parameters(d):
     return [indexed("A", i) for i in range(d["arity"])]
 
@@ -97,6 +93,13 @@ def equations(d, error):
     original argument available when a branch also reads the whole value.
     """
     params = d["params"]
+    initial = d.get("cases", d.get("body", {}).get("cases", []))
+    if data_patterns.has_guard(initial):
+        if d["recursive"]:
+            error(d, "use an unguarded outer match to expose the smaller argument")
+        match = data_patterns.direct(d)
+        yield match["params"], match["body"], None, None
+        return
     if "cases" in d:
         cases = d["cases"]
         position = len(params)
@@ -125,23 +128,8 @@ class Clause(data_patterns.Patterns):
         self.imports = imports
         self.name = name
         self.position = position
-        super().__init__(error)
+        super().__init__(error, render_type)
         self.comparisons = comparisons
-
-    def eliminate(self, subject, cases, scope):
-        first = cases[0]["pattern"]
-        if len(cases) == 1 and first["op"] in ("bind", "any", "tuple"):
-            choices = data_patterns.variants(first, self.error)
-            if len(choices) == 1:
-                inner = scope.copy()
-                pat = self.pattern(first, inner)
-                return binding(pat, first["type"], subject, self.expression(cases[0]["body"], inner))
-        defs, branches = self.alternatives(cases, scope, self.expression, render_type)
-        # A branch may still use the entire value matched by the
-        # source. Its result type never depends on that value. Giving
-        # the motive lets AnTT keep the outer binding available.
-        result = render_type(cases[0]["body"]["type"])
-        return f"({defs}elim {subject} as (λ _. {result}) [ {branches} ])"
 
     def abstraction(self, e, scope):
         if e["op"] == "lambda" and e["pattern"]["op"] in ("bind", "any"):
@@ -197,7 +185,7 @@ class Clause(data_patterns.Patterns):
             value = self.expression(e["value"], scope)
             inner = scope.copy()
             var = self.pattern(e["pattern"], inner)
-            return binding(var, e["value"]["type"], value, self.expression(e["body"], inner))
+            return self.binding(var, e["value"]["type"], value, self.expression(e["body"], inner))
         if op == "match":
             subject = self.expression(e["subject"], scope)
             return self.eliminate(subject, e["cases"], scope)
@@ -245,7 +233,7 @@ class Clause(data_patterns.Patterns):
             alias = self.pattern(original, scope)
         result = self.expression(body, scope)
         if original is not None and original["slot"] in self.used:
-            result = binding(alias, original["type"], patterns[self.position], result)
+            result = self.binding(alias, original["type"], patterns[self.position], result)
         head = specialize(self.name, parameters(self.functions[self.name]))
         return " ".join([head, *patterns, "=", result])
 
@@ -406,5 +394,5 @@ def sections(file, declarations, budget, *, imports=(), manual=(), symbolic=True
         for d, rows in derive.proofs(file, declarations, budget, split=shapes, manual=manual):
             parts.append(goal(d)["goal"] if rows is None else "\n".join(proof(d, rows)))
     body = "\n\n".join(parts)
-    body = "\n\n".join([*data_integer.support(body), body])
+    body = "\n\n".join([*data_integer.support(body), *data_patterns.support(body), body])
     return prelude(body, imported), body

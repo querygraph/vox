@@ -2664,21 +2664,21 @@ Allow `when` in a pure pattern match and check the
 preconditions of the calls it can reach. Use this to
 prove that a scan can stop at the first eligible job.
 
-- [ ] **Read the condition.** Capture a guard from a typed
+- [x] **Read the condition.** Capture a guard from a typed
   match, function or callback in the same scope as its
   result. Reject effects, incomplete coverage, unsafe
   recursion and guarded machine matches.
-- [ ] **Preserve the choice.** Evaluate a subject once in
+- [x] **Preserve the choice.** Evaluate a subject once in
   the model. A false guard goes to the next arm. With
   overlapping alternatives, take the bindings of the first
   match and never try another alternative of that arm.
   Keep the model small under nesting.
-- [ ] **Check the reached calls.** Check a guard's own
+- [x] **Check the reached calls.** Check a guard's own
   precondition before either outcome. Check the body only
   on success. Test that removing a protective arm fails
   even when the final value remains the same. Split the
   finite fields used by guards within the case budget.
-- [ ] **Prove the first result.** Generate obligations for
+- [x] **Prove the first result.** Generate obligations for
   presence and eligibility. Verify a separate specification
   of the selected value and prove by induction that stopping
   at the first match agrees with collecting every match.
