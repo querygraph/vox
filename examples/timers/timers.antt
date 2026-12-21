@@ -1,0 +1,7 @@
+from Code use close, Finished, phase
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌, refl, ap
+
+law_close : (xs : List phase) → close (close xs) ≡ close xs
+law_close [] = refl
+law_close (x ∷ xs) = ap (λ ys. Finished ∷ ys) (law_close xs)

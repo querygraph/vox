@@ -1,0 +1,135 @@
+"""Keep independent groups of declarations together in one AnTT module."""
+import data_domain
+from data_shapes import terms
+import derive
+from diagnostics import Issue
+import lower
+import machine_parallel
+import machine_types
+import module_api
+import user_program
+
+
+def scalar(d):
+    return (d["kind"] == "function" and not d.get("recursive") and
+            all(machine_types.value(t[2] if machine_types.array(t) else t)
+                for t in [*d["inputs"], d["output"]]))
+
+
+def split(file, body):
+    """Keep every call, reference and named predicate in the same model.
+
+    This pass runs only on a unit already requiring the machine
+    model. Preserve the existing translation of scalar modules.
+    Never retry a failed proof under another interpretation.
+    """
+    if all(map(scalar, body)):
+        return body, []
+    neighbors = {d["name"]: set() for d in body if d["kind"] == "function"}
+    native = set()
+    for d in body:
+        if d["kind"] != "function":
+            if machine_types.native(d):
+                raise Issue(file, d["span"], "V201", "unsupported",
+                            "keep machine integers and arrays out of data type declarations")
+            continue
+        name = d["name"]
+        if machine_types.native(d):
+            native.add(name)
+        links = {e["name"] for e in terms(d) if e["op"] in ("call", "reference")}
+        links.update(d[k]["name"] for k in ("requires", "ensures") if k in d)
+        for other in links:
+            neighbors[name].add(other)
+            neighbors[other].add(name)
+    pending = list(native)
+    while pending:
+        fresh = neighbors[pending.pop()] - native
+        pending.extend(fresh)
+        native.update(fresh)
+    checked, data = [], []
+    for d in body:
+        if d["kind"] != "function" or d["name"] not in native:
+            data.append(d)
+        elif scalar(d):
+            checked.append(d)
+        else:
+            raise Issue(file, d["span"], "V201", "unsupported",
+                        "keep recursive and algebraic functions independent of machine operations")
+    return checked, data_domain.prepare(file, data)
+
+
+class Mixed:
+    """Two independent proof systems with one Code namespace and case budget."""
+
+    provider = None
+
+    def __init__(self, native, data):
+        self.native = native
+        self.data = data
+        self.file = native.file
+        self.target = native.target
+        self.wraps = native.wraps
+        self.parallel = native.parallel
+        self.names = {d["name"] for d in data if d["kind"] == "function"}
+        self.automatic = native.automatic | derive.targets(data)
+        self.extra = dict(native.extra, groups=dict(machine=list(native.functions),
+                                                   data=[d["name"] for d in data if d["kind"] == "function"]))
+        conditions = module_api.data_conditions(data)
+        if "contracts" in conditions:
+            conditions["contracts"] = native.contracts | conditions["contracts"]
+        self.extra.update(conditions)
+        self.reserved = {*native.functions, "Machine", "Parallel", "Contract", "Checked",
+                         "Linear", "Digits", "Choice", "ℤ"}
+        for claim, name in native.automatic.items():
+            self.reserved.update((claim.removeprefix("Code."), "Goal_" + name))
+        for d in derive.marked(data):
+            for name in (derive.claim(d), "Goal_" + d["name"]):
+                if name in self.reserved:
+                    raise Issue(self.file, d["span"], "V201", "unsupported",
+                                f"choose a different name for {name}, generated proof name in use")
+
+    def selected(self, targets):
+        local, data = {}, {}
+        for claim, name in targets.items():
+            if name in self.names and claim not in machine_parallel.CLAIMS:
+                data[claim] = name
+            else:
+                local[claim] = name
+        return local, data
+
+    def equations(self, budget, manual):
+        imported = {"Bool", "true", "false", "refl", "◌≡◌"}
+        if self.native.options:
+            imported.update(lower.IMPORTS["Option"])
+        if self.parallel:
+            imported.update(("[]", "◌∷◌"))
+        return lower.sections(self.file, self.data, budget, manual=manual,
+                              imported=imported, reserved=self.reserved)
+
+    def model(self, budget, manual, goals_only):
+        if goals_only:
+            manual = set(derive.targets(self.data).values())
+        model = self.native.model()
+        model.update(self.extra)
+        model["code"] = self.native.code(self.equations(budget, manual))
+        model["goals"].update({d["name"]: lower.goal(d) for d in derive.marked(self.data)
+                               if d.get("public", True)})
+        model["written"] = lower.written(self.data, manual)
+        model["automatic"].update({k: v for k, v in derive.targets(self.data).items() if v not in manual})
+        return model
+
+    def prove(self, text, budget, targets):
+        local, _ = self.selected(targets)
+        manual = user_program.manual((text or b"").decode())
+        data = self.equations(budget, manual)
+        return self.native.prove(text, budget, local, data=data)
+
+    def written(self, targets):
+        local, data = self.selected(targets)
+        manual = {name for claim, name in data.items() if claim.startswith("proof_")}
+        return self.native.written(local) | lower.written(self.data, manual)
+
+    def audit(self, targets, statements):
+        local, data = self.selected(targets)
+        self.native.audit(local, statements)
+        user_program.audit(data, statements, self.extra)

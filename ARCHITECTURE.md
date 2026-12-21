@@ -450,6 +450,34 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### Mixed verification in one unit
+
+[Resolve components](vox/module_parts.py) after the interface
+and predicate names are known. Keep all definitions that refer
+to each other in the same model. The undirected edges are
+direct calls, function references and contract predicates.
+Begin at the typed integer and array operations and visit
+each connected function. A recursive traversal that reaches
+a machine operation is outside this subset and fails closed.
+
+For eligible independent groups, emit one `Code.antt`. Put
+the imports of both models before any definitions. Reserve
+the generated names across both. Algebraic checks and machine
+proof search share the user's case limit. The [replay](vox/module_project.py)
+dispatches every claim to the appropriate statement audit,
+including obligations with an explicit proof, authored
+equalities and scheduler statements. A proof of only one group
+cannot publish the unit.
+
+The new proof record `vox-mixed-1` includes `groups` with the
+functions in each group, the scalar machine target, data
+conditions and any parallel calls. The native unit still
+has one signature, one implementation and at most one
+companion. The [timer example](examples/timers/) operates
+on a list of states and an array of integers. Its client
+uses both answers. Their composition in that client remains
+outside the checked module.
+
 ### Preconditions and calls in data functions
 
 [The data pass](vox/data_domain.py) generates a second Boolean

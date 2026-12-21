@@ -158,7 +158,7 @@ class Module:
         self.support.update(self.parallel)
         self.automatic = {claim(d): name for name, (d, _) in self.functions.items()}
 
-    def code(self):
+    def code(self, data=None):
         header = HEADER
         if self.provider:
             header += "\nuse vox.Provider"
@@ -176,6 +176,10 @@ class Module:
             header += "\nfrom std.Nat use suc as suc₀"
         if self.for_workers:
             header += "\npub mod Checked"
+        if data:
+            # All standard imports must precede declarations in either group.
+            imports, equations = data
+            header = "\n".join(filter(None, (imports, header))) + "\n\n" + equations
         functions = (function(d, body, bool(self.parallel) or self.for_workers, expose=self.for_workers)
                      for d, body in self.functions.values())
         return "\n\n".join([header, *functions]) + "\n"
@@ -199,12 +203,12 @@ class Module:
     def written(self, targets):
         return {claim: self.goal(fn)["goal"] for claim, fn in targets.items() if claim.startswith("proof_")}
 
-    def prove(self, text, budget, targets=None):
+    def prove(self, text, budget, targets=None, *, data=None):
         targets = self.automatic if targets is None else targets
         solver = Solver(self, budget)
         proofs = [solver.theorem(fn) for key, fn in self.automatic.items() if key in targets]
         proofs.extend(self.written(targets).values())
-        code = self.code() + "\n" + "\n\n".join(proofs) + "\n"
+        code = self.code(data) + "\n" + "\n\n".join(proofs) + "\n"
         return {"Lib.antt": user_program.main_module(text),
                 "Code.antt": code.encode(), **self.support}
 

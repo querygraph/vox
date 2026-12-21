@@ -66,6 +66,7 @@ def check(out, jobs, timeout=None, profile="vox"):
         ("Option values", "vox/test_options.py", "-v"),
         ("Named contracts", "vox/test_conditions.py", "-v"),
         ("Data postconditions", "vox/test_postconditions.py", "-v"),
+        ("Mixed units", "vox/test_parts.py", "-v"),
         ("Data preconditions", "vox/test_domains.py", "-v"),
         ("Machine imports", "vox/test_machine_link.py", "-v"),
         ("Structural induction", "vox/test_induction.py", "-v"),

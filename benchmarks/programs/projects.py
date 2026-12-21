@@ -14,6 +14,7 @@ class Program:
     expected: list
     arguments_at_run: tuple = ()
     runtime: tuple = ()
+    proof_format: str = ""
 
     def arguments(self, root):
         client = root / (self.units[-1] + ".ml")
@@ -97,13 +98,22 @@ SUFFIXES = Program(Path("examples/inbox"), ("inbox",),
                     "Code.calls_suffixes", "law_suffixes"], "queues.ml", [1024, 256], ("suffixes",))
 WRAPPED = replace(SUFFIXES, arguments_at_run=("wrapped",))
 
+TIMERS = Program(Path("examples/timers"), ("timers",),
+                 ["Code.safe_running", "Code.contract_tick", "Code.safe_left",
+                  "Code.safe_timers", "Code.check_valid", "Code.check_terminal",
+                  "Code.check_closed", "law_close", *SCHEDULER],
+                 "timeouts.ml", [262144, 0], ("0",), RUNTIME, "vox-mixed-1")
+VALID = replace(TIMERS, expected=[262144, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
-          "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES}
+          "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
+          "timers": TIMERS}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
              "bump": BUMP, "correct": CORRECT, "counts": COUNTS, "selected": SELECTED,
              "reserve": RESERVE, "stock": STOCK, "badges": BADGES, "closed": CLOSED,
              "album": ALBUM, "spine": SPINE, "once": ONCE, "twice": TWICE,
-             "split": SPLIT, "join": JOIN, "suffixes": SUFFIXES, "wrapped": WRAPPED}
+             "split": SPLIT, "join": JOIN, "suffixes": SUFFIXES, "wrapped": WRAPPED,
+             "timers": TIMERS, "valid": VALID}

@@ -21,9 +21,10 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V24, Mixed modules](VERIFIED_OXCAML.md#v24--mixed-modules) · in progress.**
-[Use one interface for a state machine and a timer](VERIFIED_OXCAML.md#v24--mixed-modules).
-Identify related definitions before deciding which checks apply
-to each group.
+[Keep jobs and timers in one file](GUIDE.md#can-these-functions-share-a-file).
+Vox follows the references between functions. It checks a
+group of transitions and a separate calculation on clocks
+in the same module. Next measure both timer operations.
 
 **[V23, Preconditions over data](VERIFIED_OXCAML.md#v23--preconditions-over-data) · complete on main.**
 All 120 checks through V23 passed. [Check the calls to an inbox](GUIDE.md#when-is-a-call-allowed).

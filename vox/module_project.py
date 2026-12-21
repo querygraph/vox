@@ -12,6 +12,7 @@ import machine
 import machine_link
 import parallel_runtime
 import module_api
+import module_parts
 import module_build
 import module_link
 import user_program
@@ -22,7 +23,7 @@ class Proof:
     files: dict
     targets: dict
     link: module_link.Link | None
-    arithmetic: machine.Module | None = None
+    arithmetic: machine.Module | module_parts.Mixed | None = None
     written: dict | None = None
     conditions: dict | None = None
 
@@ -38,6 +39,8 @@ class Proof:
         common = dict(targets=self.targets, log=capture.digest(output.encode()))
         if self.arithmetic:
             kind = "vox-parallel-1" if self.arithmetic.parallel else "vox-machine-1"
+            if isinstance(self.arithmetic, module_parts.Mixed):
+                kind = "vox-mixed-1"
             if self.arithmetic.provider:
                 kind = "vox-machine-link-1"
             return dict(**common, **self.arithmetic.extra, format=kind, modules=capture.fingerprint(self.files),
@@ -153,6 +156,8 @@ class Project:
         record = dict(proof=False, capture=report,
                       required=[name for name, _ in module_api.required(law, report)])
         program = machine_link.read(self, report, body)
+        if isinstance(program, module_parts.Mixed):
+            return dict(**record, **program.model(budget, manual, goals_only))
         if program:
             if program.provider:
                 other = self.provider.with_suffix(".antt").name

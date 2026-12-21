@@ -25,7 +25,7 @@ def tokens(body):
     return set(re.split(r"[(),\s]+", body))
 
 
-def prelude(body):
+def prelude(body, imported=()):
     # No wildcard imports or unused names. Names emitted by the renderer
     # are atomic and separated only by whitespace, parentheses and commas.
     used = tokens(body)
@@ -34,7 +34,7 @@ def prelude(body):
             used.add("◌" + op + "◌")
     lines = []
     for module, exports in IMPORTS.items():
-        names = ", ".join(name for name in exports if name in used)
+        names = ", ".join(name for name in exports if name in used and name not in imported)
         if names:
             lines.append(f"from std.{module} use {names}")
     return "\n".join(lines)
@@ -365,6 +365,12 @@ def declare(d, seen, error):
 
 
 def render(file, declarations, budget=4096, *, imports=(), manual=(), symbolic=True):
+    parts = sections(file, declarations, budget, imports=imports, manual=manual, symbolic=symbolic)
+    return ("\n\n".join(filter(None, parts)) + "\n").encode()
+
+
+def sections(file, declarations, budget, *, imports=(), manual=(), symbolic=True,
+             imported=(), reserved=()):
     def error(node, reason):
         raise Issue(file, node["span"], "V201", "unsupported", reason)
 
@@ -374,6 +380,7 @@ def render(file, declarations, budget=4096, *, imports=(), manual=(), symbolic=T
         if any(k in d and "uid" not in d[k] for k in ("requires", "ensures")):
             error(d, "resolve the predicates against the interface first")
     seen = {name for d in derive.marked(declarations) for name in (derive.claim(d), "Goal_" + d["name"])}
+    seen.update(reserved)
     data_records.validate(declarations, error)
     parts = []
     domains = derive.enumerations(declarations)
@@ -413,4 +420,4 @@ def render(file, declarations, budget=4096, *, imports=(), manual=(), symbolic=T
         for d, rows in derive.proofs(file, declarations, budget, split=shapes, manual=manual):
             parts.append(goal(d)["goal"] if rows is None else "\n".join(proof(d, rows)))
     body = "\n\n".join(parts)
-    return ("\n\n".join(filter(None, [prelude(body), body])) + "\n").encode()
+    return prelude(body, imported), body

@@ -18,13 +18,13 @@ READINGS = ["Code.safe_raise_one", "Code.safe_adjust", "Code.check_monotone",
             "Code.safe_peaks", "Code.safe_accept", "Code.safe_copy", "law_copy"]
 
 
-def prove(project, name, claims, out=None):
+def prove(project, name, claims, out=None, *, kind="vox-parallel-1"):
     out = out or name
     source = name + ".ml"
     model = project.vox("model", source)
     result = project.vox("prove", source, "--out", out, "-j", project.jobs)
     folder = project.root / out
-    if (model["proof"] or result["format"] != "vox-parallel-1"
+    if (model["proof"] or result["format"] != kind
             or model["parallel"] != result["parallel"]
             or result["claims"] != claims + SCHEDULER
             or result["parallel"]["scheduler"] != SCHEDULER

@@ -11,9 +11,13 @@ vox --version
 vox explain count
 ```
 
-The export applies to this shell. `command -v vox` shows which copy
-will run. The OCaml library is the `aurox` package. You can [run
-the example](../aurox/README.md) without a prover.
+The export applies to this shell. `command -v vox` shows which
+launcher is on your path. Run `vox --version` from your working
+directory to see the version it selects. Inside a Vox checkout,
+even an installed launcher uses the enclosing checkout's driver.
+To try a different release, work outside that tree. The OCaml
+library is the `aurox` package. You can [run the example](../aurox/README.md)
+without a prover.
 
 ## Tools
 
@@ -193,6 +197,13 @@ Paths are relative to the invoking directory. In `--json`
 output, a model includes `proof: false`. A successful module
 check identifies the generated Code module, each theorem and
 its target in `vox-module-1`. See [the trusted translation](../ARCHITECTURE.md#authored-oxcaml-modules).
+
+You can [check functions on data and machine values in one file](../examples/timers/)
+when their definitions are independent. Inspect `groups` with
+`vox model FILE.ml --json`. Calls, references and contract
+predicates keep functions together. Put both kinds of proofs
+in the same companion. A cross-call between recursive data
+and integer operations still needs a different representation.
 
 Use `[@@vox.requires p]` to [check calls on data](../examples/inbox/).
 The earlier predicate takes all the inputs and returns a Boolean.

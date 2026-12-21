@@ -48,7 +48,7 @@ def runtime(program, directory, checked, proof):
     if program.runtime:
         order = [unit + ".cmx" for unit in program.runtime]
         kind = "vox-machine-link-1" if len(program.units) == 2 else "vox-parallel-1"
-        if proof["format"] != kind or proof["parallel"]["runtime"] != order:
+        if proof["format"] != (program.proof_format or kind) or proof["parallel"]["runtime"] != order:
             raise ValueError("wrong checked runtime")
         objects = {}
         for unit in program.runtime:

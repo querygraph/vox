@@ -12,6 +12,7 @@ import machine
 import machine_parallel
 import machine_types
 import module_api
+import module_parts
 import user_program
 
 PREFIX = "Provider."
@@ -43,6 +44,10 @@ def read(project, report, body):
     elif not machine_types.uses(body):
         return None
 
+    if not provider:
+        ordinary, data = module_parts.split(file, body)
+        if data:
+            return module_parts.Mixed(machine.Module(file, report, ordinary), data)
     client = machine.Module(file, report, body, provider=provider)
     if provider:
         sites = [{"name": d["name"], "uid": d["uid"]} for d in operations]

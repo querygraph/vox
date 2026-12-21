@@ -82,7 +82,7 @@ def data_conditions(declarations):
 
 
 def conditions(proof):
-    return {key: proof[key] for key in ("contracts", "dependency", "callbacks", "callSites") if key in proof}
+    return {key: proof[key] for key in ("contracts", "dependency", "callbacks", "callSites", "groups") if key in proof}
 
 
 def required(file, report):

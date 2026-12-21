@@ -239,7 +239,7 @@ def execute(args, profile):
             goal = dict(goal, **module_api.conditions(result))
             return 0, dict(proof=False, function=args.goal, **goal)
         if not args.json:
-            if "target" not in result:
+            if "target" not in result or "groups" in result:
                 conditions(result, "-- ")
             print(result["code"], end="")
         return 0, result

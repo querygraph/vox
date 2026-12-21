@@ -2145,19 +2145,19 @@ Keep the source, interface, proof companion and native unit
 together. Resolve dependencies before choosing how to verify
 each group of functions.
 
-- [ ] **Resolve the groups.** Follow direct calls, references
+- [x] **Resolve the groups.** Follow direct calls, references
   and named contracts in both directions. Assign each function
   once. Keep data and arithmetic groups independent. Reject
   unsupported combinations and name conflicts before proving.
-- [ ] **Keep one proof interface.** Generate data and machine
+- [x] **Keep one proof interface.** Generate data and machine
   definitions in one namespace. Share the case budget.
   Permit a hand proof of either kind, other laws and the
   scheduler obligations in the same run.
-- [ ] **Explain failures on either side.** Show a failing call
+- [x] **Explain failures on either side.** Show a failing call
   in the data path and a violated machine precondition. Replay
   each in the same native unit. Fail if either proof is missing
   or claims more than the implementation delivers.
-- [ ] **Bind the evidence.** Record and replay both groups,
+- [x] **Bind the evidence.** Record and replay both groups,
   their assumptions and typed inputs. Reuse the combined result
   locally. Compare the linkable unit to a direct compilation
   and run two clients with one to eight available domains.

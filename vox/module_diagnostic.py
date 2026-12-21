@@ -14,6 +14,7 @@ import machine_link
 import machine_types
 from machine_example import publication
 import module_api
+import module_parts
 import module_project
 import project_manifest
 import project_store
@@ -279,8 +280,18 @@ def diagnose(file, *, text=None, signature=None, companion=None, run=False, limi
             body = module_api.declarations(file.name, report)
             budget = derive.Budget(limit)
             program = machine_link.read(project, report, body)
+            combined = isinstance(program, module_parts.Mixed)
+            data = program.data if combined else body if not program and not project.provider else None
+            if data is not None:
+                if combined:
+                    program.equations(budget, names)
+                    program = program.native
+                else:
+                    lower.render(file.name, data, budget, manual=names)
+                error = next((pending_proof(file.name, d) for d in derive.marked(data)
+                              if d["name"] in names), None)
             if program:
-                pending = None
+                pending = error
                 if program.provider:
                     other = user_program.companion(project.provider, overrides)
                     pending = static(program.provider, budget, user_program.manual(other))
@@ -292,14 +303,10 @@ def diagnose(file, *, text=None, signature=None, companion=None, run=False, limi
                     error = issue
             elif project.provider:
                 project.preview(report, limit)
-            else:
-                lower.render(file.name, body, budget, manual=names)
-                error = next((pending_proof(file.name, d) for d in derive.marked(body)
-                              if d["name"] in names), None)
-                if run:
-                    def execute(code):
-                        return run_probe(root, file, report, artifacts, code)
-                    error = data_example.search(file.name, report["unit"], body, execute) or error
+            if run and data is not None and (error is None or error.category == "manual"):
+                def execute(code):
+                    return run_probe(root, file, report, artifacts, code)
+                error = data_example.search(file.name, report["unit"], data, execute) or error
     except Issue as issue:
         error = issue
     if disk and file.read_bytes() != overrides[file]:

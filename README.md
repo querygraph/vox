@@ -154,6 +154,8 @@ vox model examples/columns/columns.ml --goal split
 vox prove examples/columns/columns.ml
 vox model examples/inbox/inbox.ml --goal peek
 vox prove examples/inbox/inbox.ml
+vox model examples/timers/timers.ml --goal tick
+vox prove examples/timers/timers.ml
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml
 vox prove examples/parallel/samples.ml
@@ -166,6 +168,10 @@ vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
 
 </details>
+
+[Can these functions share a file?](GUIDE.md#can-these-functions-share-a-file)
+Check a state machine over lists and a parallel countdown over
+signed integers in the [same implementation](examples/timers/timers.ml).
 
 [When is a call allowed?](GUIDE.md#when-is-a-call-allowed)
 Give a list operation a [precondition](examples/inbox/inbox.mli).

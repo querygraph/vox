@@ -1,11 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V23 · Preconditions over data
+## Resume · 2026-12-20 · V24 · Mixed modules
 
-V23 complete. All 120 checks through V23 passed. Build the
-Guide on the pushed revision. Promote p24 after checking the
-draft. Run the full Mac, standalone and Linux checks, then the
-installed clients for jobs and timers.
+The first four V24 checks passed. Inputs 3259d041 on
+Mac and standalone. Evidence 0bad9e88 (main24a),
+442cdfe5 (sa24a), 87a0cc94 (linux24a). Next check the
+installed examples and measure both timer clients.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -27,7 +27,7 @@ claims, no axioms. Keep the Aurox prefixes in release4-verified
 and the guest checkout in release4d.project for measurements.
 Use only the Vox container for proof runs.
 
-Remaining labs are separate from main. Check p24 and later
+Remaining labs are separate from main. Check p25 and later
 with related installed clients on both platforms. Run every
 installed exercise on the actual releases. p38 now
 uses Dial. pilot38b and installed38c passed, with 32 checked
@@ -79,9 +79,40 @@ approach. reuse42a and reuse42b exposed bad test setups, first
 the test needed the contract resolver and then an int type.
 reuse42c and tests42b (248 tests) passed. compare42a cut
 proof size by 75% with the same native object, two rounds
-under load. installed42c (51675)
-started at 00:57 UTC Dec 21 with proof reuse. Measure it in
-isolation on both platforms before adopting the change.
+under load. installed42c
+passed 28 claims, 169 reading pairs and 100 batches per
+capacity. Measure it in isolation on both platforms before
+adopting the change.
+
+Draft experiment for the author. story6a resolved an enclosing
+Vox tree instead of the isolated package. Use a fresh temp
+folder outside the checkout. story6b checked an assertion
+then required the predicate before the function. story6c
+passed with the predicate first. The two-pixel failure
+reproduced with Lean blocked, then the stronger contract
+passed. Use the released package again before delivery.
+No blog edits yet.
+
+## Checkpoint · 2026-12-20 · V24 · One unit for jobs and timers
+
+Resolve references, calls and contract names before selecting
+the model. Keep independent definitions together in one AnTT
+namespace. Both kinds of goal draw from one case budget.
+Reject calls between a recursive data function and a machine
+function. Check the diagnostic against the same mixed object.
+The installed timers exercise rejected an unguarded step, a
+bad state transition, a cross-call and an incorrect law. The
+hand proof of terminal passed alongside all five machine goals.
+
+The launcher instructions now distinguish the executable on
+PATH from the driver found in an enclosing checkout. story6a
+exposed the difference. story6c ran outside that tree and
+reproduced a wrong pixel despite a true assertion. The fix
+passed with Lean blocked. This is still an isolated example.
+
+main24a and linux24a passed 163 application and three Lean
+scheduler claims, sa24a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 3259d041.
 
 ## Checkpoint · 2026-12-20 · V23 · Two ways to collect the messages
 

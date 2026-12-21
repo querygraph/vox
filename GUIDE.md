@@ -62,6 +62,7 @@ builds its own small project.
 | Can I combine two higher-order calls? | [One pass or two](GUIDE.md#can-one-pass-replace-two) |
 | What can I promise about the result? | [Splitting columns](GUIDE.md#what-belongs-in-the-result) |
 | Was every call allowed? | [Checking an inbox](GUIDE.md#when-is-a-call-allowed) |
+| Can I mix integers and variants in one file? | [A job timer](GUIDE.md#can-these-functions-share-a-file) |
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -4954,6 +4955,201 @@ On the Mac, eight domains processed 262,144 messages in a
 median 1.007 ms with `suffixes` and 1.048 ms with `map wrap`.
 Four domains gave the lowest medians in the Linux guest,
 where the two versions each won six of twelve rounds.
+
+## Can these functions share a file?
+
+Consider a job that can wait, run or finish. Once it finishes,
+it must stay finished. A separate timer counts down its
+remaining time. A negative duration already counts as expired.
+We want to check the state transitions and the timer arithmetic
+together and ship them as one OxCaml module.
+
+With [AnTT configured](GUIDE.md#configure-antt-once), create
+a directory for this example.
+
+```sh
+work=$(mktemp -d "${TMPDIR:-/tmp}/vox-timers.XXXXXXXX")
+cd "$work"
+```
+
+### Draw the boundary in the signature
+
+Save this as `timers.mli`.
+
+```ocaml
+type phase = Waiting | Running | Finished
+val running : int -> bool
+val start : phase -> phase
+val tick : int -> int [@@vox.requires running]
+val left : int -> int
+val update : bool -> phase -> phase
+val terminal : bool -> bool [@@vox.check]
+val close : phase list -> phase list [@@vox.law]
+val done_all : phase list -> bool
+val closed : phase list -> bool [@@vox.check]
+val timers : int iarray -> int iarray
+val valid : int iarray -> bool iarray [@@vox.check]
+```
+
+There is one variant and there are several plain functions.
+The `tick` operation is defined for positive times. Its
+callers owe the test `running`. The more convenient `left`
+accepts any machine integer. We also ask for two properties
+of the states and a third about every result in a parallel
+array.
+
+Write the implementation in `timers.ml`. Keep the definitions
+in a convenient order for the reader.
+
+```ocaml
+type phase = Waiting | Running | Finished
+
+let running n = n > 0
+
+let start = function
+  | Waiting -> Running
+  | Running -> Running
+  | Finished -> Finished
+
+let tick n = n - 1
+
+let left n = if running n then tick n else 0
+
+let update expired phase =
+  if expired then Finished else start phase
+
+let terminal expired =
+  update expired Finished = Finished
+
+let rec close = function
+  | [] -> []
+  | (_ : phase) :: xs -> Finished :: close xs
+
+let rec done_all = function
+  | [] -> true
+  | x :: xs -> x = Finished && done_all xs
+
+let closed xs = done_all (close xs)
+
+let timers input =
+  Aurox.Parallel.init ~jobs:8 ~grain:256 (Iarray.length input)
+    (fun i -> left (Iarray.get input i))
+
+let valid input =
+  Aurox.Parallel.init ~jobs:8 ~grain:256 (Iarray.length input)
+    (fun i ->
+      let n = Iarray.get input i in
+      let t = left n in
+      if running n then t >= 0 && t < n else t = 0)
+```
+
+In `closed`, the list might have any number of entries, so
+a proof has to deal with the tail. In `valid`, a subtraction
+could overflow before a comparison. The order matters. Guard
+`tick` with `running` before doing the subtraction. This also
+makes `left min_int` return zero safely.
+
+### Inspect two obligations
+
+```sh
+vox model timers.ml --goal closed
+vox model timers.ml --goal tick
+vox model timers.ml --json
+```
+
+The first statement says that every state in the closed
+list is finished. The second has bounds for a signed machine
+integer and the hypothesis that the timer is running.
+Look for `groups` in the JSON. It tells you which functions
+use data equations and which use machine calculations.
+
+Why can Vox use two models in one file? The state functions
+call other state functions. The clock functions call other
+clock functions. Vox follows each call, reference and named
+predicate in both directions to check that these two groups
+are independent. The compiler supplies the types behind all
+those names. Reordering unrelated definitions does not move
+a clock operation into the list proof.
+
+### Write one additional law
+
+It should make no difference whether we close a list once
+or twice. This is **idempotence**. Put the proof in
+`timers.antt`.
+
+```antt
+from Code use close, Finished, phase
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌, refl, ap
+
+law_close : (xs : List phase) → close (close xs) ≡ close xs
+law_close [] = refl
+law_close (x ∷ xs) = ap (λ ys. Finished ∷ ys) (law_close xs)
+```
+
+Both sides return the empty list on the empty input. For a
+nonempty list, both sides put `Finished` at the front. The
+only question concerns the rest of the list. Apply the same
+constructor to both sides of the induction hypothesis.
+
+```sh
+vox prove timers.ml --out checked
+vox verify --module timers.ml checked
+```
+
+This one command for the entire module checks eight claims
+about the program and twelve about the scheduler. Breaking
+either group stops publication of the checked native object.
+[Try the negative cases](examples/timers/check.py) to see
+a call of `tick 0` whose result gets discarded and a transition
+that changes a finished job.
+
+### Connect the answers in a client
+
+Save this as `main.ml`.
+
+```ocaml
+open Timers
+
+let show = function
+  | Waiting -> "waiting"
+  | Running -> "running"
+  | Finished -> "finished"
+
+let () =
+  let phases = [: Waiting; Running; Finished :] in
+  let input = [: 3; 1; 2 :] in
+  let left = timers input in
+  let results = Iarray.mapi (fun i state ->
+    update (Iarray.get left i = 0) state) phases in
+  assert (Iarray.for_all Fun.id (valid input));
+  let rows = Iarray.to_list results in
+  assert (closed rows);
+  print_endline (String.concat ", " (List.map show rows))
+```
+
+```sh
+ocamlopt.opt -O3 -I checked checked/aurox.cmx \
+  checked/aurox__Parallel.cmx checked/timers.cmx main.ml -o run
+./run
+```
+
+The client prints `running, finished, finished`. One job
+started. One used its last unit of time. The job on the
+right was already finished, even though its timer still
+had time left.
+
+Notice where the two kinds of values meet. The client tests
+each remaining time against zero and passes the Boolean to
+`update`. We have proved the properties in `timers.mli`.
+The code in `main.ml`, including the correspondence between
+the array of timers and the array of states, remains a
+responsibility of that client.
+
+```sh
+cd -
+make vox-timers JOBS=4
+```
 
 ## Ten squares
 

@@ -8,6 +8,7 @@ import capture
 from bench import systems, trials
 from check_cost import timed
 from projects import BUILDS
+import module_api
 
 OPERATIONS = ("prove", "cold", "warm", "serial", "verify")
 PROOF = ("format", "sources", "driver", "capture", "targets", "claims", "statements",
@@ -40,11 +41,12 @@ def collect(root, rounds, name):
             keys = ("modules", "target", "wraps", "written")
             if program.runtime:
                 keys = (*keys, "parallel")
-            for field in ("contracts", "dependency"):
-                if field in record:
-                    if result.get(field) != record[field]:
-                        raise ValueError("changed conditions on a build or verification")
-                    keys = (*keys, field)
+        if program.proof_format and record["format"] != program.proof_format:
+            raise ValueError("wrong proof format")
+        for field, value in module_api.conditions(record).items():
+            if result.get(field) != value:
+                raise ValueError("changed conditions on a build or verification")
+            keys = (*keys, field)
         current = {k: record[k] for k in (*PROOF, *keys)}
         fingerprints.add(capture.identity(dict(current, native=native)))
         if len(fingerprints) != 1:
