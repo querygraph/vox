@@ -1,0 +1,31 @@
+{
+  "executables": {
+    "antt": "61008ed2c260628a2a73fdce1643d9cdcaeb02d94f9e0acd66c128da80c577f8",
+    "antt-core": "388fc89b22a125f72d275cb5bb737d1a2d8ff206ea02c2fe69ac8119aa8a3be7"
+  },
+  "files": {
+    "darwin-arm64.tar.gz": {
+      "sha256": "be554cc81c7ea7533987565df30583b28f6782e5768a71dbfca73c55bdaa21fe",
+      "size": 9983576
+    },
+    "darwin-x64.tar.gz": {
+      "sha256": "7a7f9d572a9624e702f56857e45f6f75c1c2d6852cfb9b1497ae7d09ac893ef9",
+      "size": 9847839
+    },
+    "linux-x64.tar.gz": {
+      "sha256": "31957d29cc0e71cb35af889710ec40fa0e9bba45e2a07063b00d62e3858cf505",
+      "size": 14573983
+    },
+    "vox-antt-debian-sources.tar": {
+      "sha256": "01659881bf8bd3f377b8b77381d3a657ffb6ac718584a258a231454c2578729d",
+      "size": 120442880
+    },
+    "vox-antt-linux-amd64.tar.gz": {
+      "sha256": "9eed10cb494f9a5b7b0c7551765ea4f341ee1efc4f582ee9faee5582cc852dc3",
+      "size": 32493044
+    }
+  },
+  "layer": "3dd03629a8f8903a0cfb1ab12579dc3ad9ed61d02e6adc1a16690d1c9fa6e80f",
+  "library": "37b0de2fd38af2f942e79c81404dcc9774c0147fa7d0f40ccaad5241cd518796",
+  "rattle": "3237c1496bb7566637d2bacf51c67d8c984d4e56"
+}

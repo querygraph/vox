@@ -12,11 +12,13 @@ Aurox names its ecosystem and its aurochs avatar.
 Select one function in an ordinary file, check its
 dependencies, review the boundary and keep the rest of
 the application. The terminal equivalent is
-`vox check file.ml --only name`. The editor has passed
-a complete check, a counterexample and a repair on
-Apple Silicon with local AnTT. Next make the VSIX usable
-with just the OxCaml switch and Docker, including both
-checkers and their library. See the [release checks
+`vox check file.ml --only name`. The [first editor
+exercise](GUIDE.md#verify-a-function-in-vs-code) uses only
+an OxCaml switch and a local Docker engine. Both AnTT
+executables and their library travel inside the extension.
+Intel Mac, Apple Silicon and Linux x86-64 use one offline
+image. Next check that a faster replacement for a loop
+agrees with the original. See the [release checks
 for the editor](VERIFIED_OXCAML.md#ship-the-editor-with-vox-070).
 
 **[The path for working programmers](VERIFIED_OXCAML.md#the-path-for-working-programmers).**

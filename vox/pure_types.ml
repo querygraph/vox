@@ -49,7 +49,7 @@ let pool_type path =
   Path.same path (Protocol.module_path "Aurox" "Parallel.pool") ||
   Path.same path (Protocol.module_path "Aurox__Parallel" "pool")
 
-let rec read ?(introduce=false) ?(callback=false) s loc ty : Yojson.Safe.t =
+let rec read ?(introduce=false) ?(callback=false) s loc ty : Reader_json.t =
   let field = read ~introduce s loc in
   match Types.get_desc ty with
   | Tvar _ ->

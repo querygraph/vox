@@ -524,9 +524,12 @@ vox-guide vox-typesec $(VOX_EXAMPLES): vox-package
 	  $(if $(filter $(VOX_EXAMPLES),$@),--$(patsubst vox-%,%,$@) $(JOBS)) $(if $(filter vox-typesec,$@),--typesec "$(TYPESEC)")
 	$(if $(filter-out $(VOX_EXAMPLES),$@),python3 -B docs/book/prepare.py)
 
-.PHONY: vox-vsix vox-vscode-test
+.PHONY: vox-vsix vox-vscode-test vox-portable-test
 vox-vsix:
 	python3 -B editors/vscode/build.py
+
+vox-portable-test: vox-vsix vox-package
+	PYTHONPATH=vox python3 -B tools/vox_editor_check.py --portable
 
 vox-vscode-test: vox-vsix
 	python3 -B editors/vscode/test_host.py

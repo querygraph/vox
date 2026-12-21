@@ -15,6 +15,7 @@ from model import program
 from contracts import CONTRACTS, negative_programs
 import diagnostics
 import policy
+import portable
 import first
 import batch
 import queries
@@ -144,6 +145,8 @@ def lean(root, source, jobs):
 
 
 def antt_tools():
+    if portable.active():
+        return None, portable.command(), *portable.BINARIES
     checkout = Path(os.environ.get("RATTLE", Path.home() / "src/rattle")).resolve()
     container = os.environ.get("ANTT_CONTAINER")
     docker = os.environ.get("ANTT_DOCKER", "docker")
@@ -160,8 +163,11 @@ def antt_tools():
 
 def bundle(checkout, files):
     """Archive the standard library from Git with the exact experiment inputs."""
-    lib = subprocess.check_output(["git", "-C", checkout, "archive", RATTLE,
-                                   "antt/lib", "antt/third_party"])
+    if checkout is None:
+        lib = portable.library()
+    else:
+        lib = subprocess.check_output(["git", "-C", checkout, "archive", RATTLE,
+                                       "antt/lib", "antt/third_party"])
     payload = io.BytesIO(lib)
     with tarfile.open(fileobj=payload, mode="a") as archive:
         for path, content in files.items():
@@ -195,6 +201,8 @@ def kernel_run(root, source, jobs, claims, negatives, *, modules=None):
     show = [flag for claim in claims for flag in ("--show", "vox." + claim)]
     output = run([*command, "sh", "-c", script, "vox", frontend, checker, str(jobs), *show],
                  root, payload=payload)
+    if checkout is None and (output.splitlines()[:2], library) != portable.identity():
+        raise ValueError("AnTT replay differs from the bundled tools")
     return output, library
 
 

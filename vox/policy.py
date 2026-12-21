@@ -22,6 +22,7 @@ def proof_inputs():
     files = {str(p): digest(p.read_bytes()) for p in (
         Path("lean-toolchain"), Path("proofs/Scheduler.lean"),
         TOOLS / "contracts.py", TOOLS / "contracts.json", TOOLS / "antt.sh",
+        TOOLS / "portable.json",
         TOOLS / "choices.py", TOOLS / "first.py", TOOLS / "ranked.py", TOOLS / "snapshot.py",
         TOOLS / "batch.py", TOOLS / "queries.py",
         TOOLS / "tables.py", TOOLS / "operands.py", Path("examples/typesec/policy.json"),

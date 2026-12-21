@@ -12,7 +12,10 @@ Lean provides an independent check of the scheduler arithmetic.
 
 **[Try Vox in VS Code](editors/vscode/README.md)** on the development branch.
 Choose a function in an ordinary `.ml` file, check unsaved edits
-and open the generated AnTT beside the source.
+and open the generated AnTT beside the source. The Vox 0.7.0 VSIX
+includes both checkers and their library. Bring an OxCaml switch
+and Docker on Intel Mac, Apple Silicon or Linux x86-64.
+[Try a first proof](GUIDE.md#verify-a-function-in-vs-code).
 
 **[Vox 0.6.0 · Every Pixel in Its Place](https://github.com/querygraph/vox/releases/tag/v0.6.0)**
 

@@ -191,26 +191,26 @@ let () =
   try match Array.to_list Sys.argv with
     | [_;"arguments";file] ->
         let args = (Cmt_format.read_cmt file).cmt_args in
-        Yojson.Safe.to_channel stdout (`Assoc [
+        Reader_json.to_channel stdout (`Assoc [
           "argv",`List (List.map (fun arg -> `String arg) (Array.to_list args))])
     | _ :: "interfaces" :: files ->
-        Yojson.Safe.to_channel stdout (`List (List.map interface_id files))
+        Reader_json.to_channel stdout (`List (List.map interface_id files))
     | [_;"parallel-op";src;cmt] ->
         let info = annotation "Aurox__Parallel" "aurox/parallel.mli" src cmt in
         begin match info.cmt_annots,info.cmt_interface_digest with
         | Interface s,Some crc ->
-            Yojson.Safe.to_channel stdout
+            Reader_json.to_channel stdout
               (`Assoc ["uid",`String (Parallel_call.signature s);"digest",`String (Digest.to_hex crc)])
         | _ -> failwith "expected a complete Aurox.Parallel signature"
         end
     | [_;"module-interface";src;cmti;provider] ->
-        Yojson.Safe.to_channel stdout (module_interface ~provider src cmti)
-    | [_;"module-interface";src;cmti] -> Yojson.Safe.to_channel stdout (module_interface src cmti)
-    | [_;"signature";src;cmt] -> Yojson.Safe.to_channel stdout
+        Reader_json.to_channel stdout (module_interface ~provider src cmti)
+    | [_;"module-interface";src;cmti] -> Reader_json.to_channel stdout (module_interface src cmti)
+    | [_;"signature";src;cmt] -> Reader_json.to_channel stdout
         (interface "Aurox__Scheduler" "aurox/scheduler.mli" Signatures.scheduler src cmt)
-    | [_;"snapshot-interface";src;cmt] -> Yojson.Safe.to_channel stdout
+    | [_;"snapshot-interface";src;cmt] -> Reader_json.to_channel stdout
         (interface "Aurox__Snapshot" "aurox/snapshot.mli" Signatures.snapshot src cmt)
-    | [_;"parallel-interface";src;cmt] -> Yojson.Safe.to_channel stdout
+    | [_;"parallel-interface";src;cmt] -> Reader_json.to_channel stdout
         (interface "Aurox__Parallel" "aurox/parallel.mli" Signatures.parallel src cmt)
     | _ :: "module" :: src :: cmt :: options ->
         let request,options = match options with
@@ -221,8 +221,8 @@ let () =
           | rest -> None,rest in
         let provider = match imports with
           | [] -> None | [name] -> Some name | _ -> failwith "expected at most one provider" in
-        Yojson.Safe.to_channel stdout
+        Reader_json.to_channel stdout
           (inspect ?provider ?signature ?request "module" src cmt)
-    | [_;kind;src;cmt] -> Yojson.Safe.to_channel stdout (inspect kind src cmt)
+    | [_;kind;src;cmt] -> Reader_json.to_channel stdout (inspect kind src cmt)
     | _ -> failwith "expected contract, source and annotation"
   with Failure msg -> prerr_endline msg;exit 1

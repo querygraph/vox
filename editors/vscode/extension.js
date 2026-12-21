@@ -38,8 +38,9 @@ async function activate(context) {
   await fs.mkdir(cwd, {recursive: true, mode: 0o700})
   function options() {
     const config = workspace.getConfiguration('vox')
-    return {cwd, bundle: context.asAbsolutePath('bin/vox'), codeLens: config.get('codeLens', true),
-      jobs: config.get('jobs', 2), python: config.get('python', 'python3'),
+    return {cwd, storage: context.globalStorageUri.fsPath, bundle: context.asAbsolutePath('bin/vox'),
+      codeLens: config.get('codeLens', true), checker: config.get('checker', 'automatic'),
+      jobs: config.get('jobs', 2), python: config.get('python', ''),
       executable: config.get('executable', ''), toolsFile: config.get('toolsFile', '')}
   }
   let state, requestId = 0
@@ -167,7 +168,8 @@ async function activate(context) {
       const settings = options()
       const tool = await runner.tools(settings)
       if (state !== attempt) return
-      const destination = tool.env.ANTT_SSH || tool.env.ANTT_CONTAINER || 'local'
+      const destination = tool.env.ANTT_SSH || tool.env.ANTT_CONTAINER ||
+        (tool.env.VOX_ANTT_IMAGE ? 'bundled Docker' : 'local')
       log.appendLine('Checking ' + snapshot.file + ' · ' + fn.name + ' · AnTT ' + destination)
       results.set([leaf('Checking ' + fn.name, 'loading~spin', destination)], true)
       const report = await window.withProgress({location: vscode.ProgressLocation.Notification,

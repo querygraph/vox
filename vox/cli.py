@@ -462,7 +462,7 @@ def main(here=None):
             if getattr(args, "out", None) is not None:
                 args.out = origin / args.out
         if args.command in ("check", "prove", "build", "model", "doctor", "diagnose", "lsp", "functions", "editor"):
-            doctor.environment()
+            doctor.environment(compiler_only=bool(sources) or args.command in ("functions", "editor", "prove", "build"))
         if sources or args.command in ("prove", "build"):
             os.environ["VOX_JOBS"] = str(args.jobs)
         if args.command == "editor":

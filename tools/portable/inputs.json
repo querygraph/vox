@@ -1,0 +1,67 @@
+{
+  "debian": {
+    "https://deb.debian.org/debian-security/pool/updates/main/g/glibc/glibc_2.41-12+deb13u6.debian.tar.xz": "04dbed3792de0b90cef921e4c52720f62b1706703943dc3883d8249ecc2bf1e0",
+    "https://deb.debian.org/debian-security/pool/updates/main/g/glibc/glibc_2.41-12+deb13u6.dsc": "9d517f8d3de5e02723cae4a72cecb6716c12124650a1a5b64512cea6b5193bb3",
+    "https://deb.debian.org/debian-security/pool/updates/main/g/glibc/glibc_2.41.orig.tar.xz": "f24aa441021121a79266f0d75242706cab8843a47901fefe74527491807f1998",
+    "https://deb.debian.org/debian-security/pool/updates/main/g/glibc/libc6_2.41-12+deb13u6_amd64.deb": "e9bb3497fa0def62266ef6300d07ce830ef52d52922352723417d3719ef87f0e",
+    "https://deb.debian.org/debian/pool/main/b/busybox/busybox_1.37.0-6+b9_amd64.deb": "b88c3b899e16bf64347d63235128df9efbcf1f964e4841bc9b37d7856bed35bf",
+    "https://deb.debian.org/debian/pool/main/b/busybox/busybox_1.37.0-6.debian.tar.xz": "10b2cd64b41c26ae134e1cd6135b68575bbe79356c20985f35e32f32a1746c34",
+    "https://deb.debian.org/debian/pool/main/b/busybox/busybox_1.37.0-6.dsc": "3ba2c096eef0c391f744f093edbe0df7b21ab118652487cc076818e92cb57e8e",
+    "https://deb.debian.org/debian/pool/main/b/busybox/busybox_1.37.0.orig.tar.bz2": "3311dff32e746499f4df0d5df04d7eb396382d7e108bb9250e7b519b837043a4",
+    "https://deb.debian.org/debian/pool/main/g/gcc-14/gcc-14_14.2.0-19.debian.tar.xz": "31cbab4bafa48aa1c540497bd8098cbcf98e673778f927651ed944709f687781",
+    "https://deb.debian.org/debian/pool/main/g/gcc-14/gcc-14_14.2.0-19.dsc": "7db1e202cce66617e9134a662c877a3a773de5b612fd52179815877e0ecfb847",
+    "https://deb.debian.org/debian/pool/main/g/gcc-14/gcc-14_14.2.0.orig.tar.gz": "e162a5ef3f0077ecae598c6556908d2ab80841532df3398072a96a6df6e6aa29",
+    "https://deb.debian.org/debian/pool/main/g/gcc-14/libgcc-s1_14.2.0-19_amd64.deb": "3c71917b490d1a17aed43196a2787a256ecf060526cdb20216a74bedc061b150"
+  },
+  "debianImage": "debian@sha256:110eb7328fd5fe79e6ffe98b9049db1d444f645f6978f5b3575aefdf998d4dea",
+  "debianNotices": {
+    "GPL-2": "edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6",
+    "GPL-3": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "LGPL-2.1": "20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95",
+    "LGPL-3": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118",
+    "gcc-14-copyright": "20390f8a6f3b1e4d7cb45dd8652dabb259bbef688cbad839bcdb0b9ba7252f79"
+  },
+  "executables": {
+    "antt": "61008ed2c260628a2a73fdce1643d9cdcaeb02d94f9e0acd66c128da80c577f8",
+    "antt-core": "388fc89b22a125f72d275cb5bb737d1a2d8ff206ea02c2fe69ac8119aa8a3be7"
+  },
+  "library": "37b0de2fd38af2f942e79c81404dcc9774c0147fa7d0f40ccaad5241cd518796",
+  "musl": {
+    "https://deb.debian.org/debian/pool/main/m/musl/musl_1.2.5.orig.tar.gz": "a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4"
+  },
+  "python": {
+    "darwin-arm64": {
+      "sha256": "d66c67f16148c7454b1509c32747175f7669c8b8e105b97b92a0000d66af6e6e",
+      "size": 25207202,
+      "url": "https://releases.astral.sh/github/python-build-standalone/releases/download/20260929/cpython-3.13.15%2B20260929-aarch64-apple-darwin-install_only_stripped.tar.gz"
+    },
+    "darwin-x64": {
+      "sha256": "73b503a2d3f47f0601265d7936744b77dc4ee75d2a3e88a470594a014dcf6822",
+      "size": 24949564,
+      "url": "https://releases.astral.sh/github/python-build-standalone/releases/download/20260929/cpython-3.13.15%2B20260929-x86_64-apple-darwin-install_only_stripped.tar.gz"
+    },
+    "linux-x64": {
+      "sha256": "c552deaf9ed0e678dee4ccc760d6dcd7cab33f1bd43e8037123b4a4db8508e14",
+      "size": 35004265,
+      "url": "https://releases.astral.sh/github/python-build-standalone/releases/download/20260929/cpython-3.13.15%2B20260929-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
+    }
+  },
+  "pythonFull": {
+    "darwin-arm64": {
+      "sha256": "f6d0b397d62a6041ef67ca5180fe989fc0acbd3058ffc31c8ab4b43cae1ba430",
+      "size": 59121760,
+      "url": "https://releases.astral.sh/github/python-build-standalone/releases/download/20260929/cpython-3.13.15%2B20260929-aarch64-apple-darwin-pgo%2Blto-full.tar.zst"
+    },
+    "darwin-x64": {
+      "sha256": "702e3de8127ec80c873581afc870b3e4ad63d2eb78bab667c9ab4d5bce5a2390",
+      "size": 58313904,
+      "url": "https://releases.astral.sh/github/python-build-standalone/releases/download/20260929/cpython-3.13.15%2B20260929-x86_64-apple-darwin-pgo%2Blto-full.tar.zst"
+    },
+    "linux-x64": {
+      "sha256": "c626912185e62dd7d37e13a646ddfc513fe17e845ee80178b193ad7e09d1f1fd",
+      "size": 109347947,
+      "url": "https://releases.astral.sh/github/python-build-standalone/releases/download/20260929/cpython-3.13.15%2B20260929-x86_64-unknown-linux-gnu-pgo%2Blto-full.tar.zst"
+    }
+  },
+  "rattle": "3237c1496bb7566637d2bacf51c67d8c984d4e56"
+}

@@ -2,19 +2,15 @@
 
 ## Resume · 2026-12-21 · VS Code
 
-1b6dadb integrates VS Code after V50. No new release.
-mainEditor1, saEditor1, linuxEditor1, vsix-011a and
-candidate011 all passed. New baseline VSIX 8ee14edc
-on Intel, Apple Silicon and Linux. Capitola still runs
-0.1.0 in the main profile. Keep its settings intact.
-
-Next prepare the portable Docker and VSIX bundle, then V51.
-dockerBaseVox and getFullVoxRuntimes finished. Debian
-13-slim linux/amd64 manifest 110eb732. In portable-vox
-the three Python 3.13.15 runtimes and full notices have
-been verified against release 20260929. Use the existing
-prover-61008ed2 with the library from 3237c149. No jobs
-running. Avoid modifying the separate Rattle build.
+Portable VSIX e7cf292c passed on all three hosts. The
+release inputs are under portable-vox/bundle. All jobs
+finished. User approval for the next public release is
+pending. No tag, publication or delivery in this change.
+Update the editor Mac from its working 0.1.0 after a
+clean pull. Keep its custom tool config, which remains
+optional. Next promote V51 with the staged editor and
+compiler-only path preserved. Do not build Rattle or
+use the deployment hub for tests.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -229,6 +225,50 @@ including the omitted logger and link. guide-makers64a
 passed 2,196 links. Draft p65 holds an expectations
 reader. Next prioritize editor function selection.
 Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · Carry the checker in the VSIX
+
+The release VSIX needs an OxCaml switch and a local Docker
+engine. AnTT is the existing pair, 61008ed2 and 388fc89b,
+with library 37b0de2f. Portable3test fixed tmpfs permissions
+for UID 10001 after adding executable BusyBox links and
+libresolv. The image 9eed10cb uses one Linux x86-64 layer.
+Its Debian sources are 01659881. See debInfo2, extraDeb1,
+debArchives1, muslDeb, getFullVoxRuntimes, portable3proof
+and recreatePortable. The last reproduced all five assets.
+Keep the files in portable-vox/bundle for VOX_BUNDLE_DIR.
+Never check the binaries into Git or rebuild Rattle.
+
+The direct reader compiles the modules together. Across
+five alternating pairs readerTimeB measured medians of
+1.698 versus 3.033 s with two jobs and 1.696 versus 1.783
+with eight on the Intel Mac. The first serial file build
+lost at eight jobs in readerTimeA. compareWrapper1–4
+found the build path in the annotations. The comparison
+now requires byte equality of all nine files, the same
+typed report as Dune and a UTF-8 round trip. See unitBare1.
+bare1 and bare2 hid other tools. Two kernels checked
+limit, press and the author's law_next without axioms.
+
+mainBare1 verified 230cd9a3 using the image. linuxBare1
+verified d1c78dc9 using native tools. Both passed 163
+AnTT checks and three separate Lean checks. saBare1
+passed 101 library claims, daa055b7. No AnTT axioms.
+vxBare1 checked all of panel.ml while expecting only
+press. vxBare2 selected press and checked both examples.
+portableDownload1 reproduced VSIX e7cf292c and rejected
+a changed archive. offlineProof1 allowed local reuse
+without a Docker daemon and refused both a remote
+endpoint and evidence with a corrupted image.
+
+guiBare1 and guiBareB passed clean VS Code profiles on
+Intel and Apple Silicon. The latter measured 9.264 s for
+the first proof and 0.252 s for a repeat. The same build
+passed the headless Linux client in linuxVmI inside
+Ubuntu 24.04 using a relocated switch without Dune,
+Findlib or opam. The private test tree on the VM is
+/home/alexy.guest/vox-test.KZq288Dm. Earlier linuxVmA–H
+located libatomic, runtime-launch-info, ld.conf and seq.
 
 ## Checkpoint · 2026-12-21 · Reuse the editor reader and overlap controls
 

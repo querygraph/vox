@@ -6,6 +6,7 @@ import shutil
 import subprocess
 
 import policy
+import portable
 from replay import antt_tools
 from capture import OUT
 
@@ -56,18 +57,20 @@ def local_settings(output, home, env):
             env.setdefault(key, config[key])
 
 
-def environment():
-    local_settings(OUT, Path.home(), os.environ)
+def environment(*, compiler_only=False):
+    if not portable.active():
+        local_settings(OUT, Path.home(), os.environ)
     paths = []
     compiler = shutil.which("ocamlopt.opt")
     version = subprocess.check_output([compiler, "-version"], text=True).strip() if compiler else ""
-    if (version != "5.4.0+ox" or not shutil.which("dune") or "VOX_SWITCH" in os.environ) and shutil.which("opam"):
+    need_build_tools = not compiler_only and not shutil.which("dune")
+    if (version != "5.4.0+ox" or need_build_tools or "VOX_SWITCH" in os.environ) and shutil.which("opam"):
         switch = os.environ.get("VOX_SWITCH", "5.4.0+ox")
         opam = subprocess.run(["opam", "var", "--switch", switch, "bin"], text=True,
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         if not opam.returncode:
             paths.append(opam.stdout.strip())
-    if not shutil.which("lean"):
+    if not compiler_only and not shutil.which("lean"):
         paths.append(str(Path.home() / ".elan/bin"))
     os.environ["PATH"] = os.pathsep.join([*paths, os.environ.get("PATH", "")])
     align_switch(os.environ, shutil.which("ocamlopt.opt"))
@@ -97,8 +100,12 @@ def tools(profile):
         path = shutil.which("leanchecker")
         checks["leanchecker"] = dict(ok=bool(path), detail=path or "missing")
     checkout, command, front, core = antt_tools()
-    probe("Rattle sources", ["git", "-C", checkout, "rev-parse", "--verify",
-                             policy.RATTLE + "^{commit}"], policy.RATTLE)
+    if checkout is None:
+        portable.library()
+        checks["AnTT library"] = dict(ok=True, detail=policy.RATTLE)
+    else:
+        probe("Rattle sources", ["git", "-C", checkout, "rev-parse", "--verify",
+                                 policy.RATTLE + "^{commit}"], policy.RATTLE)
     probe("AnTT host", [*command, "uname", "-sm"], "Linux x86_64")
     for name, exe in [("antt", front), ("antt-core", core)]:
         probe(name, [*command, "sh", "-ec", 'test -x "$1" && printf "%s" "$1"', "vox", exe], exe)

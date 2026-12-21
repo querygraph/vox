@@ -4,6 +4,7 @@ const fs = require('node:fs/promises')
 const path = require('node:path')
 const os = require('node:os')
 const {spawn} = require('node:child_process')
+const portable = require('./portable')
 
 const toolKeys = ['VOX_SWITCH', 'RATTLE', 'ANTT', 'ANTT_CORE', 'ANTT_BIN',
   'ANTT_CONTAINER', 'ANTT_SSH', 'ANTT_DOCKER']
@@ -37,15 +38,20 @@ async function tools(options) {
   if (!Array.isArray(bins) || !bins.every(p => typeof p === 'string' && path.isAbsolute(p))) {
     throw Error('binDirectories must contain absolute directories.')
   }
-  env.PATH = [...bins, env.PATH || ''].join(path.delimiter)
+  const home = os.homedir()
+  const defaults = [path.join(home, '.docker', 'bin'),
+    path.join(home, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin']
+  const switchBin = path.join(home, '.opam', '5.4.0+ox', 'bin')
+  const search = [...bins, switchBin, ...(env.PATH || '').split(path.delimiter), ...defaults]
+  env.PATH = [...new Set(search.filter(p => path.isAbsolute(p)))].join(path.delimiter)
   env.VOX_OUT = path.join(options.cwd, 'driver')
   delete env.VOX_AUROX
   delete env.PYTHONPATH
   delete env.OCAMLPARAM
   const bundled = !options.executable
-  const command = bundled ? options.python : options.executable
+  const command = bundled ? await portable.configure(options, env) : options.executable
   if (!bundled && !path.isAbsolute(command)) throw Error('Choose an absolute path for vox.executable.')
-  const args = bundled ? ['-I', options.bundle] : []
+  const args = bundled ? ['-I', '-B', '-S', options.bundle] : []
   return {command, args, env}
 }
 

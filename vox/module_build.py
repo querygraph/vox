@@ -10,12 +10,10 @@ import shutil
 import subprocess
 
 import capture
+import compiler_build
 import diagnostics
 import parallel_runtime
 from units import import_digests
-
-READER = "vox/inspect.bc"
-
 
 def objects(name, explicit):
     extensions = [".cmi", ".cmx", ".o", ".cmt"]
@@ -25,8 +23,7 @@ def objects(name, explicit):
 
 
 def reader(root, jobs=None):
-    capture.build_targets(root, [READER], quiet=True, jobs=jobs)
-    return root / "_build/default" / READER
+    return compiler_build.reader(root, environment())
 
 
 def native():

@@ -20,6 +20,7 @@
     "vox/contracts.py": "c1b5bd69d0cc9e7fdb42e017cf253626966112332605e1de3d15622519c73b67",
     "vox/first.py": "592281ffa3b296d9af529e3df13ea8c3df009b116dd9701427f1fe3febb0233d",
     "vox/operands.py": "1d003b37957100c8ce325ba76d8f40f35159ad94a66cbd465f65bc6442fc7e52",
+    "vox/portable.json": "ad563ad632b63c2b863b640f38b7ac50860956fcd3da62b55ef4f313268942eb",
     "vox/proofs/Adapters.antt": "3222c8c0dd04e131b8fc12842812da030d55414d49ae244391eb3ab0da747133",
     "vox/proofs/Banks.antt": "a811d804d58b344fd74ff0bd1caa2677238bd800615628485e61b05fc313db5f",
     "vox/proofs/Batch.antt": "568052b58faadc8b478f1a68b4a991ae0eebfc372ed2c1cea9f4d933b47b5671",

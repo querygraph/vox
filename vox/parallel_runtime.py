@@ -5,6 +5,7 @@ No installed package or object found on an external search path can
 provide the operation. Publish the two exact link units with the client.
 """
 import capture
+import compiler_build
 import diagnostics
 import machine_pool
 import model
@@ -25,9 +26,7 @@ def build(root, inputs, reader, jobs):
         capture.write_snapshot(root, inputs)
     if (root / APP_PARALLEL.source).read_bytes() != (root / PARALLEL.source).read_bytes():
         raise ValueError("Aurox and the scheduler source disagree")
-    capture.build_targets(root, ["aurox/aurox.cmxa"], quiet=True, flags=FLAGS, jobs=jobs)
-    # Read these before another Dune invocation. Native annotations
-    # written as side effects are not tracked as build targets.
+    compiler_build.parallel(root, FLAGS)
     implementation, _ = APP_PARALLEL.capture(root, "aurox", reader=reader)
     interface = API.inspect(root, "parallel-op", reader=reader)
     tree = root / "_build/default/aurox/.aurox.objs"

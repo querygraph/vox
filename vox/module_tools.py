@@ -9,6 +9,8 @@ import subprocess
 import sys
 
 import capture
+import compiler_build
+import portable
 import replay
 
 
@@ -42,8 +44,7 @@ def native():
     entries = dict(line.split(": ", 1) for line in config.splitlines() if ": " in line)
     if entries["version"] != "5.4.0+ox":
         raise ValueError("expected OxCaml 5.4.0+ox")
-    names = ("ocamlopt.opt", "ocamlc.opt", "ocamlrun", "dune", "ocamlfind",
-             shlex.split(entries["asm"])[0])
+    names = ("ocamlopt.opt", "ocamlc.opt", "ocamlrun", shlex.split(entries["asm"])[0])
     tools = {}
     for name in names:
         resolved = shutil.which(name)
@@ -55,30 +56,37 @@ def native():
     files = set(map(Path, tools.values()))
     files.add(stdlib / "stdlib.cma")
     files.update(stdlib.glob("*.cmx"))
-    packages = command("ocamlfind", "query", "-recursive", "-predicates", "byte",
-                       "-format", "%d/%a", "compiler-libs.frontend", "yojson")
-    libraries = [Path(name).resolve() for name in packages.splitlines() if name]
-    files.update(libraries)
-    for root in {stdlib, *(lib.parent for lib in libraries)}:
+    if Path(command("ocamlc.opt", "-where")).resolve() != stdlib:
+        raise ValueError("use the same OxCaml switch for ocamlc and ocamlopt")
+    frontend = stdlib / "compiler-libs"
+    files.update(frontend / name for name in compiler_build.LIBRARIES)
+    for root in (stdlib, frontend):
         files.update(root.glob("*.cmi"))
-        for name in ("META", "dune-package"):
-            if (root / name).is_file():
-                files.add(root / name)
+    for name in ("runtime-launch-info", "ld.conf"):
+        if (stdlib / name).is_file():
+            files.add(stdlib / name)
     return config, tools, files
 
 
 def identity(jobs):
-    checkout, prefix, frontend, checker = replay.antt_tools()
     config, paths, files = native()
     workers = min(4, jobs)
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        binaries = pool.submit(command, *prefix, "sha256sum", "--", frontend, checker)
-        library = pool.submit(replay.bundle, checkout, {})
-        # Overlap Docker startup, Git and the longest archive reads.
+        if portable.active():
+            image = pool.submit(portable.identity)
+        else:
+            image = None
+            checkout, prefix, frontend, checker = replay.antt_tools()
+            binaries = pool.submit(command, *prefix, "sha256sum", "--", frontend, checker)
+            sources = pool.submit(replay.bundle, checkout, {})
+        # Overlap checking the prover with the longest archive reads.
         hashes = digests(files, pool, workers)
-        log = binaries.result().splitlines()
+        if image:
+            log, library = image.result()
+        else:
+            log, library = binaries.result().splitlines(), sources.result()[1]
         if len(log) != 2 or any(not re.fullmatch("[a-f0-9]{64}  .+", line) for line in log):
             raise ValueError("could not identify both AnTT tools")
         return dict(host=[platform.system(), platform.machine()], config=capture.digest(config.encode()),
                     paths=paths, tools={tool: hashes[path] for tool, path in paths.items()},
-                    archives=capture.identity(hashes), binaries=log, library=library.result()[1])
+                    archives=capture.identity(hashes), binaries=log, library=library)

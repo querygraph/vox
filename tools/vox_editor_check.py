@@ -68,6 +68,19 @@ def check_example(root, driver, example, jobs):
     return timings
 
 
+def test_installed(path, expected_driver):
+    """Test the local release with its own runtime, reader and offline checker."""
+    with tempfile.TemporaryDirectory(prefix="vox-vsix-") as tmp:
+        with ZipFile(path) as archive:
+            vox_vsix.check(archive, expected_driver)
+            if not json.loads(archive.read("extension/package.json")).get("voxBundle"):
+                raise ValueError("expected a VSIX with the private runtime and Docker image")
+            archive.extractall(tmp)
+        output = subprocess.check_output(["node", vox_vsix.HERE / "test/portable.js",
+                                          Path(tmp) / "extension"], text=True, timeout=420)
+    return json.loads(output)
+
+
 def test_package(path, expected_driver, jobs=2):
     # Only execute our locally built command after comparing every source
     # and tool byte. The release download comparison never executes a VSIX.
@@ -85,4 +98,5 @@ if __name__ == "__main__":
     from capture import OUT
 
     path = vox_vsix.OUTPUT / vox_vsix.filename()
-    print(json.dumps(test_package(path, OUT / "distribution/aurox/vox"), sort_keys=True))
+    run = test_installed if "--portable" in sys.argv else test_package
+    print(json.dumps(run(path, OUT / "distribution/aurox/vox"), sort_keys=True))

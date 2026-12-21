@@ -1,5 +1,8 @@
 """Package a VS Code extension whose bundled command matches the Aurox release."""
+from hashlib import sha256
+import io
 from pathlib import Path
+import tarfile
 import json
 import os
 import subprocess
@@ -20,6 +23,41 @@ def filename():
     return "vox-" + manifest()["version"] + ".vsix"
 
 
+PINS = json.loads((ROOT / "vox/portable.json").read_bytes())["files"]
+IMAGE = "vox-antt-linux-amd64.tar.gz"
+SOURCES = "vox-antt-debian-sources.tar"
+
+
+def payload(name):
+    directory = os.environ.get("VOX_BUNDLE_DIR")
+    if not directory:
+        raise ValueError("Set VOX_BUNDLE_DIR to the reviewed release files. See tools/portable/README.md.")
+    data = (Path(directory) / name).read_bytes()
+    pin = PINS[name]
+    if len(data) != pin["size"] or sha256(data).hexdigest() != pin["sha256"]:
+        raise ValueError("unreviewed portable input " + name)
+    return data
+
+
+def include_bundle(files):
+    config = manifest()
+    members = {}
+    for name, pin in PINS.items():
+        if name == SOURCES:
+            continue
+        data = payload(name)
+        dest = "runtime/" + name
+        files[dest] = data
+        config["files"].append(dest)
+        if name != IMAGE:
+            with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+                members[name] = dict(pin, members={
+                    path: sha256(archive.extractfile(path).read()).hexdigest()
+                    for path in ("bin/python3.13", "lib/python313.zip")})
+    config["voxBundle"] = members
+    files["package.json"] = (json.dumps(config, indent=2, ensure_ascii=False) + "\n").encode()
+
+
 def contents(driver):
     """Ship only the files named in the manifest, never the whole checkout."""
     files = {"package.json": (HERE / "package.json").read_bytes()}
@@ -28,6 +66,8 @@ def contents(driver):
             raise ValueError(f"unexpected VSIX input {name}")
         path = {"LICENSE.txt": ROOT / "LICENSE", "bin/vox": driver}.get(name, HERE / name)
         files[name] = path.read_bytes()
+    if os.environ.get("VOX_BUNDLE_DIR"):
+        include_bundle(files)
     return files
 
 

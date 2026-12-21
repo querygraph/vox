@@ -2,11 +2,12 @@
  (name inspect)
  (modes byte exe)
  (ocamlc_flags (:standard -no-g))
- (modules frontend markers focus pure_types pure_expr parallel_call traversal loop counter fill pure pure_signature signatures
-          protocol aurox selection first snapshot finite recall_client ranked queries
-          pool stream slots worker client inspect)
+ (modules frontend markers protocol ranked reader_json signatures slots
+          snapshot stream worker pure_types pure_expr pool parallel_call
+          loop focus finite counter client aurox first pure_signature
+          recall_client selection traversal queries fill pure inspect)
  (enabled_if (= %{env:LEANOX_VOX=0} 1))
- (libraries compiler-libs.frontend yojson))
+ (libraries compiler-libs.frontend))
 
 (executable
  (name probe)

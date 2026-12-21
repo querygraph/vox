@@ -73,6 +73,49 @@ archive. It fixes ZIP order, permissions and dates. A [release
 check](tools/vox_editor_check.py) replays the example through the
 packaged worker, including a counterexample, a repair and an edit.
 
+### Use the switch already on the machine
+
+The release VSIX selects a [private driver runtime](editors/vscode/portable.js)
+for the editor host and checks the executable and standard library before
+use. The [compiler build](vox/compiler_build.py) reads the same module
+list that Dune uses. It combines the typed reader into one compilation
+unit, preserving module names and source locations. This avoids
+reloading the frontend interfaces for each of its 29 modules.
+[Reader output](vox/reader_json.ml) has a closed vocabulary shared by
+the direct and Dune builds. An ordinary file needs only the compiler,
+its two frontend archives, the native assembler and the bytecode runtime.
+A project build still records the SHA-256 of the tools, compiler
+interfaces, libraries, and compiler configuration.
+
+Only a file that uses Aurox needs its parallel runtime. Build the
+wrapper and scheduler from the captured sources with the same logical
+source root and flags that Dune uses. The [comparison](vox/test_compiler_build.py)
+checks all nine object, interface and annotation files byte for byte,
+then asks both readers to interpret the parallel module and signature.
+This keeps the quick path tied to the normal native library.
+
+### Use the offline AnTT image
+
+The [packaging tools](tools/portable/README.md) archive the existing
+Linux x86-64 frontend, kernel binary and Git library. The image contains
+no native application code. On Apple Silicon the editor process and
+OxCaml run natively, and Docker provides x86-64 emulation. An explicit
+machine configuration can still choose a separate installation or SSH.
+The [local image path](vox/portable.py) rejects a remote Docker endpoint.
+
+A warm check hashes the archive without contacting Docker. A fresh
+check reads the pinned Git archive inside the image, sends the usual
+bundle and requires the executable hashes emitted during replay to
+agree with the pins. Loading the image uses checked bytes on stdin.
+The runner validates the actual layer and configuration and selects
+its immutable image ID. Docker starts one unprivileged, read-only
+container per command and removes it afterwards. The checker sees
+the proof inputs through stdin and a writable temporary filesystem.
+The release checks compare the VSIX, driver, image and matching
+Debian source distribution across hosts.
+
+### Capture the repository
+
 [Capture](vox/capture.py) snapshots the library, project and
 verifier sources in a private directory. Dune usually creates a bytecode
 annotation before a separate native invocation. In this isolated release

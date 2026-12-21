@@ -10,6 +10,24 @@ from zipfile import ZipFile
 HERE = Path(__file__).resolve().parent
 
 
+def isolated(profile):
+    """For a bundled VSIX test, forbid accidental use of this developer's tools."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("ANTT", "VOX_", "RATTLE"))}
+    directory = profile / "user/User"
+    directory.mkdir(parents=True)
+    closed = profile / "unavailable"
+    closed.mkdir()
+    for name in ("python3", "python", "git", "cargo", "lean", "leanchecker", "ssh", "antt", "antt-core",
+                 "dune", "ocamlfind"):
+        blocker = closed / name
+        blocker.write_text('#!/bin/sh\necho "$0" >> "${0%/*}/../unexpected"\nexit 98\n')
+        blocker.chmod(0o700)
+    tools = profile / "tools.json"
+    tools.write_text(json.dumps(dict(binDirectories=[str(closed)], RATTLE=str(profile / "missing"))))
+    (directory / "settings.json").write_text(json.dumps({"vox.toolsFile": str(tools)}))
+    return env
+
+
 def main():
     code = os.environ.get("CODE") or shutil.which("code")
     if not code:
@@ -30,6 +48,7 @@ def main():
         profile = Path(temp).resolve()
         with ZipFile(vsix) as archive:
             archive.extractall(profile)
+            bundled = json.loads(archive.read("extension/package.json")).get("voxBundle")
         workspace = profile / "Vox example"
         workspace.mkdir()
         command = [*launch, "--user-data-dir=" + str(profile / "user"),
@@ -39,7 +58,15 @@ def main():
                    "--extensionDevelopmentPath=" + str(profile / "extension"),
                    "--extensionTestsPath=" + str(HERE / "test/extension.js"),
                    str(workspace)]
-        subprocess.run(command, check=True, timeout=420)
+        env = isolated(profile) if bundled and not os.environ.get("VOX_TEST_EXTERNAL") else None
+        subprocess.run(command, check=True, timeout=420, env=env)
+        if env:
+            if (profile / "unexpected").exists():
+                raise RuntimeError("Invoked external tools " + (profile / "unexpected").read_text())
+            cache = profile / "user/User/globalStorage/querygraph.vox/runtimes"
+            if not list(cache.glob("*/bin/python3.13")):
+                raise RuntimeError("Missing the private Vox interpreter")
+            print("Used private interpreter and pinned Docker image")
         if not (workspace / "success").exists():
             raise RuntimeError("The extension tests did not finish.")
 

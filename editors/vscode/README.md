@@ -36,14 +36,46 @@ selection overrides `[@@@vox.only]` for this check. Unselected functions
 can still have unproved obligations. Run the whole-file or project
 check before shipping.
 
-## Setup
+## Install the release extension
 
-Use a Mac or Linux host with VS Code 1.93 or later, Python 3,
-OxCaml 5.4.0+ox, Dune and the dependencies in the
-[Vox Guide](https://firstpair.org/read/vox/). The VSIX includes
-the matching Vox driver. It uses the two external Linux x86-64
-AnTT executables and the pinned Rattle source revision.
-The extension does not build Rattle or require Lean.
+Use VS Code 1.93 or later, an OxCaml 5.4.0+ox switch with the native
+assembler, and a running local Docker engine. In Extensions choose
+**Install from VSIX…**, then select `vox-0.1.2.vsix` from the Vox 0.7.0
+distribution. The development branch also has a smaller build for
+contributors who already have the tools.
+
+| Host | Local compiler and driver | AnTT in Docker |
+| --- | --- | --- |
+| Intel Mac | x86-64 | Linux x86-64 |
+| Apple Silicon Mac | ARM64 | Linux x86-64 with emulation |
+| Linux x86-64 with glibc | x86-64 | Linux x86-64 |
+
+On Apple Silicon, enable x86-64 Linux container support in Docker
+Desktop. This preserves [AnTT's stated verification scope](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt/docs/overview.md#L57).
+Vox uses your OxCaml compiler to create the native annotations and
+objects. The extension includes a private interpreter, the Vox command,
+both AnTT executables and the exact AnTT library. You can disconnect
+from the network after installing it. There is no Rattle bootstrap
+or separate Python, Lean, Node, Dune, Findlib or Yojson installation
+for this workflow.
+
+Vox looks for the standard `~/.opam/5.4.0+ox/bin` directory and
+searches PATH. Put an unusual switch or Docker CLI directory in
+`binDirectories` in the optional tools file below. In a remote VS Code
+workspace, install everything on the machine running the extension.
+
+The first proof loads a local Docker image. Each fresh check sends
+the generated proof, any companion and the pinned library to a temporary
+container. It runs with a read-only root, no host mounts and no network.
+The image stays in Docker for reuse. Unchanged checks validate local
+evidence against the current input and tool hashes. The application
+itself runs natively and needs no Docker engine or checker.
+
+## Use an existing checker
+
+**Vox: Checker** defaults to **automatic**. A configured AnTT installation
+takes precedence. Choose **bundled** to use the VSIX image without
+editing the CLI configuration.
 
 Put machine-local tools in `~/.config/vox/tools.json`, or select
 an absolute path with **Vox: Tools File** in user settings.
@@ -74,11 +106,13 @@ bundled driver.
 
 ## Build locally
 
-From the repository root with Node.js and npm on PATH, run
+The development build uses the host’s Python and existing AnTT tools.
+For the self-contained version, follow the [portable build instructions](../../tools/portable/README.md)
+and set `VOX_BUNDLE_DIR` first. With Node.js and npm on PATH, run
 
 ```sh
 python3 editors/vscode/build.py
-code --install-extension _build/vscode/vox-0.1.1.vsix
+code --install-extension _build/vscode/vox-0.1.2.vsix
 ```
 
 The build runs the JavaScript tests and uses the pinned VSCE
@@ -101,4 +135,6 @@ To run the complete check, mistake and repair in a new VS Code
 profile, set `CODE` to the absolute path of the `code` command
 or put it on PATH. Then run `python3 editors/vscode/test_host.py`.
 The test uses the same VSIX you just built and a private copy of
-the example. It needs both checkers.
+the example. The release test blocks system Python, Dune, Findlib,
+Git, Cargo, Lean, SSH and external AnTT commands. Set `VOX_TEST_EXTERNAL=1`
+to exercise the explicit machine configuration.

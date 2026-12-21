@@ -7,7 +7,8 @@ from capture import digest, fingerprint, identity, inputs
 from contracts import CONTRACTS
 from policy import LEAN_CLAIMS
 from verify import read, replays
-from vox_release import VERSION, check_downloads
+from vox_release import VERSION, assets, check_downloads
+from vox_vsix import IMAGE, PINS, SOURCES
 
 ROOT = Path(__file__).resolve().parent / VERSION
 
@@ -37,16 +38,19 @@ def verify(downloads, root=ROOT):
                     re.fullmatch("[0-9a-f]{64}", run[field]) for field in ("observations", "evidence"))):
                 raise ValueError("incomplete worker or replay evidence")
     print("Verified claim counts", receipt["claims"])
+    expected = [dict(archive=name, sha256=PINS[name]["sha256"]) for name in (IMAGE, SOURCES)]
+    if receipt["checker"] != expected:
+        raise ValueError("different Docker image or corresponding sources")
     if downloads:
         check_downloads(downloads, receipt)
         raw = (downloads / "receipt.json").read_bytes()
         if raw != (root / "macos-replay.json").read_bytes():
             raise ValueError("the published receipt must match the macOS replay")
-        sums = "".join(f"{s['sha256']}  {s['archive']}\n" for s in (receipt, receipt["proofs"], receipt["editor"]))
+        sums = "".join(f"{s['sha256']}  {s['archive']}\n" for s in assets(receipt))
         sums += digest(raw) + "  receipt.json\n"
         if (downloads / "SHA256SUMS").read_bytes() != sums.encode():
             raise ValueError("unexpected checksum list")
-        print("Checked the package, proofs, VSIX, receipt and SHA256SUMS")
+        print("Checked the package, proofs, VSIX, image, sources, receipt and SHA256SUMS")
 
 
 def main(root=ROOT):

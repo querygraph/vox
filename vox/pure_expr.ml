@@ -3,13 +3,13 @@
    model, proof search and diagnostic all see the same primitive terms. *)
 open Frontend
 
-let node loc ty op fields : Yojson.Safe.t =
+let node loc ty op fields : Reader_json.t =
   `Assoc (["op",`String op; "type",ty; "span",span loc] @ fields)
 
-let scalar ty : Yojson.Safe.t = `List [`String "data"; `String ty]
+let scalar ty : Reader_json.t = `List [`String "data"; `String ty]
 let integer_type = scalar "int"
 let bool_type = scalar "bool"
-let option_type : Yojson.Safe.t = `List [`String "data"; `String "option"; integer_type]
+let option_type : Reader_json.t = `List [`String "data"; `String "option"; integer_type]
 let int loc = node loc integer_type
 
 (* The caller reserves fresh slots outside the source identifier map.

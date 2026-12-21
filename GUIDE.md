@@ -45,6 +45,10 @@ Install the package `aurox`, open the module `Aurox` and run the command
 
 ### Choose your first project
 
+**Working in VS Code?** [Verify a volume control](GUIDE.md#verify-a-function-in-vs-code)
+with the release extension. Start with a file you can type yourself
+and break its contract with a single unsaved edit.
+
 **Only have the OxCaml tools?** Follow
 [the setup through the first command](GUIDE.md#run-before-installing),
 then [reproduce the wrong lookup](GUIDE.md#did-i-read-the-right-item)
@@ -156,6 +160,87 @@ review. We’ll see where that distinction matters.
 
 ## Build and run Vox
 
+### Verify a function in VS Code
+
+A volume control should accept any machine integer. Negative input
+means silence. Anything over 100 should play at full volume. A setting
+between those limits should come through unchanged.
+
+For this exercise you need the OxCaml switch, its native assembler,
+VS Code 1.93 or newer and a local Docker engine. Use **Extensions**,
+**Install from VSIX…** and select `vox-0.1.2.vsix` from the Vox 0.7.0
+distribution. A source checkout also has [instructions for building
+the extension](editors/vscode/README.md). Open a trusted folder. In the
+Command Palette choose **Vox: Open Volume Example**. Or make a new file
+called `volume.ml` and enter this program.
+
+```ocaml
+(* Choose Verify above limit. Try changing the last 100 to 99. *)
+let display volume = Printf.printf "Volume %d\n" volume
+
+let nonnegative n = if n < 0 then 0 else n
+
+let correct n volume =
+  if n < 0 then volume = 0
+  else if n > 100 then volume = 100
+  else volume = n
+
+let limit n =
+  let level = nonnegative n in
+  if level > 100 then 100 else level
+[@@vox.ensures correct]
+
+let () = display (limit 101)
+```
+
+Read `correct` first. It gives you a question to ask about any proposed
+answer. For example, `correct 101 99` is false even though 99 would be
+a perfectly playable volume. The predicate describes what you want.
+The code in `limit` decides how to achieve it.
+
+Click **Verify limit** above the definition. You can also put the cursor
+inside it and run **Vox: Verify Function**. If you don’t know which
+functions are available, **Vox: Select Function to Verify…** lists them.
+The first check loads the local image. Wait for **Ensures correct** in
+the Vox section of Explorer.
+
+The compiler saw all of `volume.ml`. Vox followed the chosen function
+to `nonnegative` and the predicate `correct`. It proved the contract
+on `limit` and safety of the two helpers. The print function and the
+initializer at the end are outside the proof. Verification never plays
+audio, prints the volume or runs the initializer.
+
+Choose **Vox: Open Generated AnTT**. In `Code.antt`, find
+`contract_limit`. Vox wrote the model, statement and proof from the
+typed code and your condition. Both AnTT kernels checked the result
+without axioms. You wrote OxCaml only. For an example where you also
+write one law in AnTT, see [the inactive band](examples/bands/band.antt).
+Lean has no role in either file check.
+
+Now edit just the last `then 100` to read `then 99`. Leave the file
+unsaved. Verify again. The old result disappears and the Problems panel
+points to a counterexample at 101. That one input is enough to disprove
+the claim. Restore 100 and verify. With the same inputs and tools,
+Vox can reuse the checked proof.
+
+The extension runs a private driver on your machine. Its image contains
+`antt`, `antt-core` and the exact standard library they need. The same
+Linux x86-64 checker runs on Intel Macs, on Apple Silicon through Docker
+emulation and on Linux x86-64. Your native code stays on the host.
+Each new proof gets an isolated container with no network access or
+mount of your project. A repeat can check local evidence without
+starting a container.
+
+If the compiler is missing, check that `ocamlopt.opt -version` reports
+`5.4.0+ox` and follow [the switch instructions](GUIDE.md#set-up-the-switch).
+If the checker cannot start, check that Docker is running and its
+current context points to a local socket. On Apple Silicon, enable
+x86-64 Linux emulation. Already using a different AnTT installation?
+Choose **Vox: Checker** and **bundled** to try the included image
+without changing your terminal settings.
+
+### Build the library and CLI
+
 You need a 64-bit OxCaml switch. For the library examples, start with
 Git, Make, Python 3.10 or newer, opam, a working native C toolchain
 and the system development libraries requested by opam. The proof
@@ -177,8 +262,9 @@ opam switch create 5.4.0+ox \
   --packages=ocaml-variants.5.4.0+ox,oxcaml-compiler.5.4.0-ox9
 ```
 
-Select the switch in every new shell. Install the tools and libraries
-used by the native compiler and the inspector.
+For the editor, the switch itself is enough. For building the
+library or the whole repository, select the switch and install
+the following development tools and libraries.
 
 ```sh
 eval "$(opam env --switch=5.4.0+ox --set-switch)"
@@ -304,6 +390,22 @@ that distinction in the replay chapter.
 If you only want to run native clients, you can skip ahead to
 *Ten squares*. To write and check your own proof, keep the switch
 and the installed package from the previous chapter.
+
+The short path for the CLI uses the same image as VS Code. Download
+`vox-antt-linux-amd64.tar.gz` from the Vox distribution and check its
+digest against the release checksums. With Docker running locally,
+set the path to the file. Keep the compressed file in place.
+
+```sh
+export VOX_ANTT_IMAGE="$HOME/Downloads/vox-antt-linux-amd64.tar.gz"
+```
+
+The first fresh proof loads the image automatically. You can go
+straight to [the first proof](GUIDE.md#ask-for-one-proof-and-get-two).
+The extension already includes its own copy. The CLI lets you select
+a different setup by running `unset VOX_ANTT_IMAGE`.
+
+### Use a separate AnTT installation
 
 AnTT lives in [Rattle](https://github.com/anthropics/rattle). Vox uses
 its proof assistant and standalone checker. Keep a Git clone of that

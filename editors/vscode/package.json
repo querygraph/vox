@@ -2,7 +2,7 @@
   "name": "vox",
   "publisher": "querygraph",
   "displayName": "Vox for OxCaml",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Choose an OxCaml function, verify it with AnTT and follow the proof back to the source.",
   "license": "Apache-2.0",
   "repository": {
@@ -124,11 +124,22 @@
           "default": "",
           "description": "Absolute path to a compatible vox executable. Leave empty to use the bundled command."
         },
+        "vox.checker": {
+          "type": "string",
+          "scope": "machine",
+          "default": "automatic",
+          "enum": ["automatic", "bundled"],
+          "enumDescriptions": [
+            "Use explicit machine settings when available and the bundled checker otherwise.",
+            "Use the local Docker image in the VSIX even if a separate AnTT installation is configured."
+          ],
+          "description": "Where the bundled Vox command checks proofs."
+        },
         "vox.python": {
           "type": "string",
           "scope": "machine",
-          "default": "python3",
-          "description": "Python interpreter for the bundled command."
+          "default": "",
+          "description": "Optional Python override. The release VSIX uses its own private interpreter."
         },
         "vox.codeLens": {
           "type": "boolean",
@@ -157,6 +168,7 @@
   "files": [
     "extension.js",
     "outline.js",
+    "portable.js",
     "proofs.js",
     "protocol.js",
     "runner.js",

@@ -144,15 +144,29 @@ def editor_package(stage):
                 driver=digest(driver.read_bytes()))
 
 
+def portable_files(stage):
+    """Stage the exact offline image and the matching Debian source packages."""
+    details = []
+    for name in (vox_vsix.IMAGE, vox_vsix.SOURCES):
+        data = vox_vsix.payload(name)
+        (stage / name).write_bytes(data)
+        details.append(dict(archive=name, sha256=digest(data)))
+    return details
+
+
+def assets(receipt):
+    return [receipt, receipt["proofs"], receipt["editor"], *receipt["checker"]]
+
+
 def check_downloads(reference, local):
     """Compare portable facts and archive bytes. Never unpack downloaded code."""
     published = read(reference / "receipt.json")
     # The full and standalone run records include host-specific evidence.
     for key in ("version", "source", "calls", "claims", "counterexamples",
-                "archive", "sha256", "proofs", "editor"):
+                "archive", "sha256", "proofs", "editor", "checker"):
         if published.get(key) != local[key]:
             raise ValueError(f"release receipt disagrees on {key}")
-    for details in (local, local["proofs"], local["editor"]):
+    for details in assets(local):
         # File names and expected hashes come from our fresh build.
         path = reference / details["archive"]
         if digest(path.read_bytes()) != details["sha256"]:
@@ -174,6 +188,7 @@ def release(jobs, against=None):
     stage = Path(tempfile.mkdtemp(dir=base, prefix="attempt-"))
     print("Release work directory", stage, flush=True)
     archive, prefix = package(stage, source)
+    checker = portable_files(stage)
     editor = editor_package(stage)
     single, reference, first = check_project(".", driver, 1, "vox")
     multiple, current, full = check_project(".", driver, jobs, "vox")
@@ -202,7 +217,10 @@ def release(jobs, against=None):
         vox_vsix.check(vsix, OUT / "distribution/aurox/vox")
     if digest((stage / editor["archive"]).read_bytes()) != editor["sha256"]:
         raise ValueError("changed VSIX during release")
-    receipt = dict(version=VERSION, source=reference["inputs"], archive=archive.name, editor=editor,
+    if any(digest((stage / item["archive"]).read_bytes()) != item["sha256"] for item in checker):
+        raise ValueError("changed checker files during release")
+    receipt = dict(version=VERSION, source=reference["inputs"], archive=archive.name,
+                   editor=editor, checker=checker,
                    proofs=dict(archive=proofs.name, sha256=digest(proofs.read_bytes())),
                    sha256=digest(archive.read_bytes()), full=[single, multiple], standalone=client,
                    claims={name: len(proof["claims"]) for report in (reference, standalone)

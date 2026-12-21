@@ -59,6 +59,8 @@ def check(out, jobs, timeout=None, profile="vox"):
          "--library", "--keep-artifacts"),
         ("Evidence and negative controls", "vox/test_replay.py", "-v"),
         ("AnTT control scheduling", "vox/test_antt_controls.py", "-v"),
+        ("Portable image checks", "vox/test_portable.py", "-v"),
+        ("Compiler-only reader", "vox/test_compiler_build.py", "-v"),
         ("Editor diagnostics", "vox/test_editor.py", "-v"),
         ("Authored modules", "vox/test_programs.py", "-v"),
         ("Claims by function", "vox/test_file_check.py", "-v"),
