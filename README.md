@@ -172,6 +172,7 @@ vox check examples/bands/band.ml
 vox check examples/quotas/quota.ml
 vox check examples/inventory/bins.ml
 vox check examples/pixels/rgb.ml
+vox check examples/station --summary
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml
 vox prove examples/parallel/samples.ml
@@ -184,6 +185,24 @@ vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
 
 </details>
+
+[Which functions have proofs?](GUIDE.md#which-functions-have-proofs)
+[Check all 44 modules together](examples/workbook/).
+Use `vox check . --summary` to see which functions have
+their own claims. Link a greenhouse controller against the
+checked project.
+
+| I want to verify | A place to start |
+| --- | --- |
+| A function on my own data type | [Variants and records](GUIDE.md#two-flags-with-the-same-type) |
+| A recursive traversal | [Structural induction](GUIDE.md#can-vox-do-induction-for-me) and [composition](GUIDE.md#can-one-pass-replace-two) |
+| A contract on arguments and results | [Inputs](GUIDE.md#when-is-a-call-allowed) and [outputs](GUIDE.md#what-belongs-in-the-result) |
+| An array computation | [Bounds](GUIDE.md#how-far-does-a-window-reach), [scaling](GUIDE.md#which-channel-did-we-read) and [records](GUIDE.md#do-two-reads-agree) |
+| A parallel operation | [A callback](GUIDE.md#put-the-parallel-call-in-your-module), [a pool](GUIDE.md#what-happens-in-the-next-batch) and [a batch](GUIDE.md#can-one-proof-cover-a-whole-batch) |
+| Several files together | [A library contract](GUIDE.md#a-proof-that-survives-a-change-of-library) and [an incremental build](GUIDE.md#which-proofs-survive-an-edit) |
+
+<details>
+<summary>Walk through the individual programs and their proofs</summary>
 
 [Which channel did we read?](GUIDE.md#which-channel-did-we-read)
 [Compute the offset of a blue pixel](examples/pixels/).
@@ -313,6 +332,8 @@ proofs for each target in manifest order. Run
 reuses across an edit. A [project file](examples/station/vox.project.json)
 lists the modules you want to check and their direct dependencies.
 The build returns one directory of [linkable objects](examples/station/).
+
+</details>
 
 This path accepts a [pure subset](examples/programs/#what-the-reader-understands)
 with user-defined types, pattern matching, polymorphism and structural

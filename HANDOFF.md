@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V33 · Scaling integers
+## Resume · 2026-12-20 · V34 · A project of your own
 
-All 170 checks through V33 passed. Render the Guide from
-the pushed revision. Check V34 · A project of your own next.
+The first four V34 checks passed. Inputs 0402057a on
+Mac and standalone. Evidence 80f1f941 (main34a),
+65756390 (sa34a), 286980ce (linux34a). Next check the
+installed examples and measure 44 workbook targets and a native controller.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -21,7 +23,7 @@ Next release is Vox 0.6.0 through V42. Update First Pair
 and iCloud, then the original-headboard textpack for the
 author. Keep the blog unpublished.
 
-Remaining labs are separate from main. Check p34 and later
+Remaining labs are separate from main. Check p35 and later
 with related installed clients on both platforms. Run every
 installed exercise on the actual releases. p38 now
 uses Dial. pilot38b and installed38c passed, with 32 checked
@@ -86,6 +88,17 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-20 · V34 · See which functions have a direct claim
+
+Add vox check . --summary and its single-file form. Count
+each function once and separate generated claims, explicit
+proofs and additional laws. List the remaining helpers. Link
+a native greenhouse controller against 44 Guide targets.
+
+main34a and linux34a passed 163 application and three Lean
+scheduler claims, sa34a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 0402057a.
 
 ## Checkpoint · 2026-12-20 · V33 · Read a truncated row
 

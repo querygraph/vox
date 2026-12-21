@@ -166,20 +166,28 @@ def check_sources(args):
             print("Assumes", assumption)
         print("Proof directory", checked["directory"])
 
-    if args.project.is_dir():
+    project = args.project.is_dir()
+    if project:
         if args.using:
             raise ValueError("list each provider in vox.project.json for a project check")
         result = file_check.project(args.project, args.cases, args.jobs)
-        if not args.json:
-            project = result["project"]
-            for name, report in zip(project["modules"], result["checks"], strict=True):
-                print("Target", name)
-                show(report, args.project / name)
-            print("Link directory", project["directory"])
+        reports = result["checks"]
     else:
         root = args.origin / "_build" / "vox"
         result = file_check.check(args.project, args.using, root, args.cases, args.jobs)
+        reports = [result]
+    if args.summary:
+        result = file_check.summary(reports)
         if not args.json:
+            file_check.show_summary(result)
+    elif not args.json:
+        if project:
+            selection = result["project"]
+            for name, report in zip(selection["modules"], reports, strict=True):
+                print("Target", name)
+                show(report, args.project / name)
+            print("Link directory", selection["directory"])
+        else:
             show(result, args.project)
     return 0, result
 
@@ -322,6 +330,8 @@ def main(here=None):
     suite = command("check", "Check an OxCaml file or project. Omit the path for the full suite.")
     suite.add_argument("project", type=Path, nargs="?", metavar="FILE.ml|DIR",
                        help="show claims by function for one file or a vox.project.json directory")
+    suite.add_argument("--summary", action="store_true",
+                       help="show target function and claim counts for FILE.ml or DIR")
     suite.add_argument("--cases", type=int, help="case budget per target (default 4096)")
     suite.add_argument("--dune", action="store_true", help=argparse.SUPPRESS)
     suite.add_argument("--timeout", type=float, help="total suite budget in seconds (without a path)")
@@ -388,6 +398,8 @@ def main(here=None):
                 raise ValueError("provide a .ml file or a directory containing vox.project.json")
             if args.cases is None:
                 args.cases = 4096
+        elif args.command == "check" and args.summary:
+            raise ValueError("--summary requires a caller FILE.ml or a project directory")
         elif args.command == "check" and (args.using is not None or args.cases is not None):
             raise ValueError("--using and --cases require a caller FILE.ml")
         if sources or args.command in ("model", "prove", "build"):

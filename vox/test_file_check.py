@@ -97,6 +97,31 @@ class Report(Capture):
         with self.assertRaisesRegex(ValueError, "invalid evidence ID"):
             cli.execute(args, "vox")
 
+    def test_target_summary(self):
+        auto = dict(kind="safe", origin="generated")
+        hand = dict(kind="proof", origin="companion")
+        law = dict(kind="law", origin="companion")
+        library = dict(file="lib.ml", role="provider", functions=[
+            dict(name="seal", claims=[law])])
+        client = dict(file="row.ml", role="client", functions=[
+            dict(name="copy", claims=[hand, law]),
+            dict(name="fits", claims=[auto]), dict(name="helper", claims=[])])
+        left = dict(files=[library, client], reused=True, key="a")
+        right = dict(files=[library, dict(client, file="other.ml")], reused=False, key="b")
+        lib = dict(files=[dict(library, role="client")], reused=True, key="c")
+        result = file_check.summary([left, right, lib])
+        self.assertEqual(result["counts"], dict(functions=7, direct=5, generated=2, proofs=2, laws=3))
+        self.assertEqual([t["key"] for t in result["targets"]], ["a", "b", "c"])
+        self.assertEqual(result["targets"][0]["without"], ["helper"])
+        self.assertEqual(result["targets"][1]["using"], "lib.ml")
+        self.assertNotIn("using", result["targets"][2])
+        text = StringIO()
+        with redirect_stdout(text):
+            file_check.show_summary(result)
+        for expected in ("No direct claim for helper", "5 of 7", "other.ml using lib.ml (built)",
+                         "row.ml using lib.ml (reused)", "Omit --summary"):
+            self.assertIn(expected, text.getvalue())
+
     def test_subjects(self):
         for key, target, role in [
             ("Code.check_ok", "ok", "client"),

@@ -28,13 +28,13 @@ def prepare(root, sources, mode):
     return command
 
 
-def timed(host, command, arguments):
+def timed(host, command, arguments, *, timeout=180):
     timer = ["/usr/bin/time", *(["-l"] if host == "Darwin" else ["-f", "peak %M"])]
     env = dict(os.environ, LC_ALL="C", VOX_JOBS="4")
     env.pop("PYTHONPATH", None)
     begin, cpu = time.perf_counter(), trials.usage()
     result = subprocess.run([*timer, command, *arguments, "--json"], cwd=command.parents[1],
-                            capture_output=True, env=env, timeout=180)
+                            capture_output=True, env=env, timeout=timeout)
     elapsed, used = time.perf_counter() - begin, trials.usage() - cpu
     if result.returncode:
         raise ValueError(f"failed {arguments[0]}: {result.stdout[:1300]} {result.stderr[:500]}")

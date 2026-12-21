@@ -30,9 +30,9 @@ class Project:
     def write(self, name, text):
         (self.root / name).write_text(text)
 
-    def vox(self, *args, status=0, text=None):
+    def vox(self, *args, status=0, text=None, timeout=180):
         p = subprocess.run(["vox", *args, "--json"], cwd=self.root, env=self.env, input=text,
-                           capture_output=True, text=True, timeout=180)
+                           capture_output=True, text=True, timeout=timeout)
         if p.returncode != status or (self.root / "unexpected-lean").exists():
             raise ValueError(f"unexpected result for {args}: {p.returncode} {p.stdout[:1400]} {p.stderr[-900:]}")
         return json.loads(p.stdout)

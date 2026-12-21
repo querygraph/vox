@@ -450,6 +450,29 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### Reporting a project
+
+[The report](vox/file_check.py) reads the captured definitions
+and proved targets of the audited entry. It checks the native
+capture and any companion text against their digests before
+using a source span. A summary is a projection of that report.
+Both commands pass through the same build or cache audit.
+
+Count the client unit of each target once. Include private
+functions. Count the functions with direct claims independently
+of the number of claims. Separate generated claims, hand proofs
+of generated goals and laws whose statement is also authored.
+A lifted theorem is generated even when it uses a hand proof
+of a property of one element. The detailed report names that
+proof. Scheduler claims and provider instances are absent from
+the totals. The summary is for navigation. Only the full report
+lists the conditions and exact proof locations.
+
+The [workbook](examples/workbook/) checks the arithmetic,
+algebraic and parallel operations from the Guide as one
+project. The linked greenhouse caller is outside the proof
+boundary. Native comparisons exercise that composition.
+
 ### Multiplication by an integer literal
 
 Resolve the predefined path for integer multiplication in

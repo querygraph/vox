@@ -100,6 +100,7 @@ builds its own small project.
 | Can I return a new record? | [Reserving a slot](GUIDE.md#what-should-a-reservation-change) |
 | Can I rely on repeated reads from an array of records? | [An immutable inventory](GUIDE.md#do-two-reads-agree) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
+| Where are the proofs for a complete project? | [The Guide workbook](GUIDE.md#which-functions-have-proofs) |
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -6845,6 +6846,135 @@ Try a row with room for 65,536 pixels minus one byte.
 Each successful read in the batch returns a `Some` value.
 The 131,070 present answers account for almost 2 MiB of
 allocation beyond the array of answers.
+
+## Which functions have proofs?
+
+You inherit a directory with several dozen OxCaml modules.
+Where should you start reading? Ask Vox for a list of functions
+with direct claims. Look at the claims themselves before
+deciding which parts of the system to rely on.
+
+### Assemble the workbook
+
+From the repository root, with [AnTT configured](GUIDE.md#configure-antt-once),
+make one project out of the working library modules from this
+book. Choose a new directory. The script refuses to overwrite
+an existing one.
+
+```sh
+python3 -B examples/workbook/assemble.py workbook
+cd workbook
+vox check . --summary -j 4
+```
+
+The script copies the sources and writes `vox.project.json`.
+It leaves out the introductory decision project, the deliberate
+mistakes and the individual `main.ml` files. A new `main.ml`
+will use several libraries together. You can copy the directory
+to another machine with the same tools. Every target name and
+every `using` path in the manifest is local.
+
+The first check builds the modules and runs both kernels.
+Keep the last lines of the report in view.
+
+```text
+161 of 201 target functions have a direct claim.
+Generated claims 137, hand proofs 10, author's laws 24.
+Counts exclude scheduler claims and provider copies.
+Omit --summary for the claims, assumptions and proof locations.
+```
+
+A function can have more than one claim. A safety claim
+about an array read can coexist with a law about the
+returned data. A function used by a proof can also have no
+claim of its own. Neither count tells us whether the
+specification is complete.
+
+The report counts a library under its own name when it is a
+target. A second copy that justifies an import contributes
+nothing to these totals. A project can use a library without
+listing it as a target at all. Use the detailed report for
+those dependencies.
+
+### Find the argument before changing the code
+
+```sh
+vox check .
+vox check fan.ml --using wire.ml
+vox check fan.ml --using wire.ml --summary --json
+```
+
+The full report identifies `law_level` in `wire.antt`. Both
+the fan and the lamp need to know what applying the wiring
+convention twice will do. Read the statement of that law.
+Decide whether it specifies the voltage corresponding to true.
+
+Add a comment at the end of `wire.antt`. Start it with `--`.
+Run `vox check . --summary` again. Only `wire.ml`, `fan.ml`
+and `lamp.ml` should say `built`. The proof text is one of
+the inputs that identifies their evidence. Delete the comment,
+restore the original file exactly and check again. Every target
+can reuse its original evidence.
+
+To see where the short report stops, replace `refl` in the
+true branch by `?`. Run the check. A short report still
+requires all the proofs. Restore the branch before continuing.
+
+### Put two chapters together
+
+Read the new `main.ml`.
+
+```ocaml
+open Gauge
+
+let () =
+  let input =
+    [: { station = 3; level = -4 }
+     ; { station = 1; level = 29 }
+     ; { station = 8; level = 30 } :]
+  in
+  let rows = Aurox.Parallel.with_pool (fun pool ->
+    Survey.batch pool ~jobs:4 ~grain:1 input)
+  in
+  let hot = Sensor.hot (Iarray.map (fun r -> r.level) rows) 30 in
+  Iarray.iteri (fun i r ->
+    let high = Iarray.get hot i in
+    let fan = Wire.level (Fan.drive Fan.Auto high) in
+    let lamp = Wire.level (Lamp.drive high false) in
+    Printf.printf "%d level %d fan %b lamp %b\n" r.station r.level fan lamp)
+    rows
+```
+
+`Survey.batch` applies `Gauge.clamp` to each reading.
+The first station has a negative level. It becomes zero.
+The other levels are 29 and 30. The controller turns on
+a fan and a lamp at the threshold of 30.
+
+```sh
+dir=$(vox build . -j 4) &&
+vox verify --project . "$dir" &&
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o run &&
+./run
+```
+
+```text
+3 level 0 fan false lamp false
+1 level 29 fan false lamp false
+8 level 30 fan true lamp true
+```
+
+Vox checked the operations listed in the report. We chose
+the threshold, connected the results and formatted the
+output in ordinary native code. The manifest leaves
+`main.ml` outside the proof. The [installed test](examples/workbook/check.py)
+runs that caller at four different capacities and compares
+the output. A proof of the whole controller would require
+a statement relating its original input to its final actions.
+
+```sh
+cd ..
+make vox-workbook JOBS=4
+```
 
 ## Ten squares
 

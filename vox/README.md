@@ -125,6 +125,7 @@ The name and implementation of the new function belong to its author.
 | `vox prove shapes.ml --out checked` | Check marked properties and any laws in shapes.antt |
 | `vox build circuit.ml --using polarity.ml` | Print a checked object directory, validating a previous local build when possible |
 | `vox model FILE.ml --goal f --split` | Draft one open clause per case of a data goal. Check the completed companion with `vox prove` |
+| `vox check . --summary` | Count target functions, generated claims, hand proofs and laws. Also accepts a file |
 | `vox check .` | Show claims in manifest order, including each client's provider |
 | `vox build .` | Check the modules in vox.project.json and return one native directory |
 | `vox verify --project .` | Check the last selected project and all its link objects offline |

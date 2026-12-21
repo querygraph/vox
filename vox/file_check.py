@@ -99,6 +99,54 @@ def project(folder, cases, jobs):
     return dict(format="vox-project-check-1", proof=True, project=result, checks=checks)
 
 
+def counts(functions):
+    items = [claim for fn in functions for claim in fn["claims"]]
+    return dict(functions=len(functions), direct=sum(bool(fn["claims"]) for fn in functions),
+                generated=sum(c["origin"] == "generated" for c in items),
+                proofs=sum(c["kind"] == "proof" for c in items),
+                laws=sum(c["kind"] == "law" for c in items))
+
+
+def summary(checks):
+    """Only count a definition when its file is itself a target.
+
+    A provider may be proved again for several different clients.
+    A scheduler can contribute many claims for one source function.
+    Neither should change the counts for those clients.
+    """
+    rows, definitions = [], []
+    for check in checks:
+        *providers, client = check["files"]
+        functions = client["functions"]
+        definitions.extend(functions)
+        row = dict(file=client["file"], key=check["key"], reused=check["reused"],
+                   counts=counts(functions),
+                   without=[fn["name"] for fn in functions if not fn["claims"]])
+        if providers:
+            provider, = providers
+            row["using"] = provider["file"]
+        rows.append(row)
+    return dict(format="vox-check-summary-1", targets=rows, counts=counts(definitions))
+
+
+def show_summary(report):
+    print("Target functions with a direct claim")
+    for row in report["targets"]:
+        n = row["counts"]
+        status = "reused" if row["reused"] else "built"
+        source = row["file"]
+        if "using" in row:
+            source += " using " + row["using"]
+        print(f"  {n['direct']:>3} / {n['functions']:<3}  {source} ({status})")
+        if row["without"]:
+            print("             No direct claim for", ", ".join(row["without"]))
+    n = report["counts"]
+    print(f"{n['direct']} of {n['functions']} target functions have a direct claim.")
+    print(f"Generated claims {n['generated']}, hand proofs {n['proofs']}, author's laws {n['laws']}.")
+    print("Counts exclude scheduler claims and provider copies.")
+    print("Omit --summary for the claims, assumptions and proof locations.")
+
+
 def next_step(issue, project, provider, origin):
     """Suggest a local action. Checking a file never runs a failing program."""
     if issue.code == "V201":

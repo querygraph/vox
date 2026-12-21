@@ -30,9 +30,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V34, A project of your own](VERIFIED_OXCAML.md#v34--a-project-of-your-own) · in progress.**
-[See what the project actually checked](VERIFIED_OXCAML.md#v34--a-project-of-your-own).
-Give the whole directory to Vox. Follow one changed library
-to the functions that need a new proof.
+[Check 44 modules at once](GUIDE.md#which-functions-have-proofs).
+See which functions have a direct claim. Watch a changed
+proof reach two clients and measure a repeat check.
 
 **[V33, Scaling integers](VERIFIED_OXCAML.md#v33--scaling-integers) · complete on main.**
 All 170 checks through V33 passed. [Select a color channel](GUIDE.md#which-channel-did-we-read).

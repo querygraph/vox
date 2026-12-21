@@ -2534,21 +2534,21 @@ settings at each capacity. Run `make vox-pixels JOBS=4` or
 Use a single installed command on the source files from
 the Guide. Link them into an ordinary native application.
 
-- [ ] **Report scope.** Add `vox check . --summary` and the
+- [x] **Report scope.** Add `vox check . --summary` and the
   corresponding single-file command. Count functions with
   a direct claim once, even if they have several. Keep
   generated claims, hand proofs and additional laws separate.
   List the helpers without direct claims. Exclude repeated
   provider and scheduler proofs from the target totals.
-- [ ] **Build one project.** Collect the working libraries
+- [x] **Build one project.** Collect the working libraries
   from the Guide without changing them. Keep the ordinary
   callers and intentional mistakes out of the manifest.
   Exercise both AnTT kernels for every target without Lean.
-- [ ] **Track one edit.** Change an author's proof without
+- [x] **Track one edit.** Change an author's proof without
   changing the code. Rebuild exactly the provider and its
   two callers. Refuse an incomplete proof even in summary
   mode. Recover the original selection with no fresh proofs.
-- [ ] **Link and run.** Use the audited link order for a
+- [x] **Link and run.** Use the audited link order for a
   greenhouse controller. Read the same sensors in the same
   order at one, two, four and eight domains. Distinguish
   verified operations from the surrounding native caller.
