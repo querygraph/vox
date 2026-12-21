@@ -27,3 +27,7 @@ scheduler includes both schedules. Run `make vox-pools JOBS=4`
 from the repository root to [test both forms](check.py), change
 one worker, reproduce an overflow in a pool and exercise native
 successes after exceptions at capacities 1, 2, 4 and 8.
+
+[Measure worker lifetime](../../benchmarks/programs/POOLS.md).
+Compare returning the corrected readings and checking them
+inside the worker. Each pair uses the same inputs and binary.

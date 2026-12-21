@@ -52,6 +52,7 @@ remove a real assumption from the previous one.
 | [V23 · Preconditions over data](#v23--preconditions-over-data) | Can I tell that every call passed a valid argument? |
 | [V24 · Mixed modules](#v24--mixed-modules) | Can a single implementation contain state transitions and parallel arithmetic? |
 | [V25 · Reusing a worker pool](#v25--reusing-a-worker-pool) | Do the guarantees survive the next batch? |
+| [V26 · Parallel functions on data](#v26--parallel-functions-on-data) | Can the proof for one input verify a parallel batch? |
 
 [Vox 0.4.0](https://github.com/querygraph/vox/releases/tag/v0.4.0)
 covers all 110 checks through V21. Check
@@ -2201,7 +2202,45 @@ the coordinator must promise for the lifetime of the pool.
   and reusable forms. Apply a proof of one to the other in the
   companion. Reject a change to the worker with the same
   argument and return types.
-- [ ] **Teach and measure.** Run repeated batches, errors and
+- [x] **Teach and measure.** Run repeated batches, errors and
   successful restarts in both installed packages. Compare
   direct, fresh and retained workers on two identical input
   distributions, at one to eight domains on Mac and Linux.
+
+[The readings exercise](examples/pools/) reuses two proofs
+about fresh workers for calls that take a pool. Both kernels
+checked six client and 24 scheduler claims. Both hosts ran
+56 comparisons, 16 checks of the least failing index and
+eight successful recoveries at each capacity. The caller must
+own the pool for the whole call and run one batch at a time.
+Run `make vox-pools JOBS=4` or
+[compare the schedules](benchmarks/programs/POOLS.md).
+
+## V26 · Parallel functions on data
+
+**Can the proof for one input verify a parallel batch?**
+Connect the proof of an ordinary data function to the proof of
+the worker that calls it. Keep both forms of proof available
+when the user takes over an obligation.
+
+- [ ] **Identify the operation.** Accept direct applications of
+  a total unary data function to the current immutable cell.
+  Check the argument, index, buffer, length, resolved operation
+  and type substitution. Reject a different index, an extra
+  expression or an unproved call condition.
+- [ ] **Specify every result.** State which value every live
+  position returns, including polymorphic results. Connect the
+  checked read to the data equations and audit the statement
+  produced by both kernels. Keep the scheduling guarantees.
+- [ ] **Reuse an element proof.** Prove every Boolean result
+  true from a property of one input. Use either generated
+  induction or a hand proof of exactly the same property.
+  Check the step to the whole batch in both cases.
+- [ ] **Break a weaker specification.** Give a communication
+  plan a matching peer. Drop a label while preserving shape.
+  Require a separate law that catches the change. Check
+  rejection of a broken hand proof and changed metadata.
+- [ ] **Teach and measure.** Check recursive data, aliases,
+  empty batches and reused workers in both installations.
+  Compare direct and verified objects, build costs and native
+  performance across domain counts on Mac and Linux.

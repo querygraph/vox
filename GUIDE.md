@@ -5354,6 +5354,22 @@ cd -
 make vox-pools JOBS=4
 ```
 
+### Should I keep the workers?
+
+If you already run several batches in parallel, measure
+[the cost of starting again](benchmarks/programs/POOLS.md).
+At eight domains on the Mac, returning 262,144 corrected
+readings took a median 24.880 ms with fresh workers and
+18.205 ms with a pool. Four retained domains worked best
+among the parallel choices in the Linux guest.
+
+For this correction I would first try a direct loop. It took
+about 16 ms on the Mac. Reuse saves the cost of launching
+workers for every batch. It still leaves the work of
+collecting the results in order. The direct loop finished
+first in every comparison with two, four or eight domains
+on both hosts.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

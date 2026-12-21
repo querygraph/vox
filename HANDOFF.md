@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-20 · V25 · Reusing a worker pool
 
-The first four V25 checks passed. Inputs 47e87107 on
-Mac and standalone. Evidence cd286e24 (main25a),
-551c394e (sa25a), 2ae377fc (linux25a). Next check the
-installed examples and measure worker lifetime.
+All 130 checks through V25 passed. Render the Guide from
+the pushed revision. Check V26 · Parallel functions on data next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -92,6 +90,16 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-20 · V25 · Compare fresh and retained workers
+
+clients25c and linux25b passed for
+pools, parallel, station. Mac and Linux timed
+ecfd3981 separately in timeMac25a and timeLinux25a.
+Over both exercises and machines the pool finished first in
+143 of 144 pairs above one domain. The direct loop still
+won every such comparison. Twelve rounds for each schedule
+after ten rounds of builds. Same checked and direct objects.
 
 ## Checkpoint · 2026-12-20 · V25 · A caller-owned worker pool
 

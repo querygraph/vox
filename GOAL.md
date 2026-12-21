@@ -20,11 +20,16 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V25, Reusing a worker pool](VERIFIED_OXCAML.md#v25--reusing-a-worker-pool) · in progress.**
-[Run the next batch on the same pool](GUIDE.md#what-happens-in-the-next-batch).
-Use a proof about the fresh workers for the corresponding
-operation on a retained pool. Measure how much that changes
-the cost of processing a batch.
+**[V26, Parallel functions on data](VERIFIED_OXCAML.md#v26--parallel-functions-on-data) · in progress.**
+[Apply a data function to a whole batch](VERIFIED_OXCAML.md#v26--parallel-functions-on-data).
+Show that a proof about one communication plan covers each
+position in the array.
+
+**[V25, Reusing a worker pool](VERIFIED_OXCAML.md#v25--reusing-a-worker-pool) · complete on main.**
+All 130 checks through V25 passed. [Keep a pool of workers](GUIDE.md#what-happens-in-the-next-batch).
+The coordinator owns one pool. Pass it to successive calls
+and use the same proof as for fresh workers. Recover from an
+exception and [measure both schedules](benchmarks/programs/POOLS.md).
 
 **[V24, Mixed modules](VERIFIED_OXCAML.md#v24--mixed-modules) · complete on main.**
 All 125 checks through V24 passed. [Check a module with two kinds of code](GUIDE.md#can-these-functions-share-a-file).

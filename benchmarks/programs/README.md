@@ -48,6 +48,10 @@ over the input. Both transformations keep every message in order.
 Build a single object with job transitions and timers. Compare
 updating the clocks with checking how they changed.
 
+[How much does reusing the workers save?](POOLS.md)
+Correct optional readings and check the result. Alternate
+fresh and retained workers doing identical work.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

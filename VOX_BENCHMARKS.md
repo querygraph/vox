@@ -60,6 +60,14 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V25 · Reusing a worker pool
+
+[Worker lifetime](benchmarks/programs/POOLS.md) compares
+successive batches on one pool with starting fresh. Reuse
+won 143 of 144 pairs at two, four and eight domains. The
+direct loop won every comparison with those parallel runs.
+Each batch checked 262,144 answers. [Method](benchmarks/programs/PROTOCOL.md).
+
 ## V24 · Mixed modules
 
 [Jobs and clocks](benchmarks/programs/MIXED.md) combines a data
