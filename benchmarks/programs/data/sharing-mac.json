@@ -1,0 +1,235 @@
+{
+  "host": {
+    "compiler": "5.4.0+ox",
+    "compilerSha256": "9d222195b3a5d49b38ba19b79c09fa7eb9629d3a3ae2d9250297fe31f5e80530",
+    "cpu": "Intel(R) Xeon(R) W-2191B CPU @ 2.30GHz",
+    "cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35
+    ],
+    "dune": "3.22.2",
+    "machine": "x86_64",
+    "memoryBytes": 137438953472,
+    "ocamlrunparam": "",
+    "physical": 18,
+    "python": "3.15.0",
+    "release": "24.6.0",
+    "system": "Darwin"
+  },
+  "identity": "b68d6939a6614c955c2885f09336cba8ed361f0bf8876133a5676dda9f2b38dd",
+  "measurements": [
+    {
+      "metrics": {
+        "cpu": 9.900185,
+        "instructions": 10720779581,
+        "peakBytes": 76607488,
+        "seconds": 11.659579386934638
+      },
+      "round": 1,
+      "side": "expand"
+    },
+    {
+      "metrics": {
+        "cpu": 9.568006,
+        "instructions": 8483740818,
+        "peakBytes": 80220160,
+        "seconds": 10.111103135161102
+      },
+      "round": 1,
+      "side": "reuse"
+    },
+    {
+      "metrics": {
+        "cpu": 9.579059,
+        "instructions": 8488308689,
+        "peakBytes": 79441920,
+        "seconds": 9.814412609674037
+      },
+      "round": 2,
+      "side": "reuse"
+    },
+    {
+      "metrics": {
+        "cpu": 9.855606999999996,
+        "instructions": 10827146552,
+        "peakBytes": 78307328,
+        "seconds": 11.297629187814891
+      },
+      "round": 2,
+      "side": "expand"
+    },
+    {
+      "metrics": {
+        "cpu": 9.846827000000005,
+        "instructions": 10827961342,
+        "peakBytes": 95301632,
+        "seconds": 11.414593220688403
+      },
+      "round": 3,
+      "side": "expand"
+    },
+    {
+      "metrics": {
+        "cpu": 9.501649,
+        "instructions": 8497643843,
+        "peakBytes": 74973184,
+        "seconds": 9.838251810520887
+      },
+      "round": 3,
+      "side": "reuse"
+    },
+    {
+      "metrics": {
+        "cpu": 9.545105000000007,
+        "instructions": 8502775694,
+        "peakBytes": 74977280,
+        "seconds": 9.747965564019978
+      },
+      "round": 4,
+      "side": "reuse"
+    },
+    {
+      "metrics": {
+        "cpu": 9.800870000000003,
+        "instructions": 10807137589,
+        "peakBytes": 75882496,
+        "seconds": 11.328427650034428
+      },
+      "round": 4,
+      "side": "expand"
+    },
+    {
+      "metrics": {
+        "cpu": 9.697499999999991,
+        "instructions": 10816738405,
+        "peakBytes": 78155776,
+        "seconds": 11.315256437286735
+      },
+      "round": 5,
+      "side": "expand"
+    },
+    {
+      "metrics": {
+        "cpu": 9.471225999999987,
+        "instructions": 8482341831,
+        "peakBytes": 77848576,
+        "seconds": 9.822615780867636
+      },
+      "round": 5,
+      "side": "reuse"
+    },
+    {
+      "metrics": {
+        "cpu": 9.452059000000006,
+        "instructions": 8487867664,
+        "peakBytes": 75354112,
+        "seconds": 9.709385766647756
+      },
+      "round": 6,
+      "side": "reuse"
+    },
+    {
+      "metrics": {
+        "cpu": 9.83521300000001,
+        "instructions": 10816465860,
+        "peakBytes": 75313152,
+        "seconds": 11.559267789125443
+      },
+      "round": 6,
+      "side": "expand"
+    }
+  ],
+  "programs": {
+    "expand": {
+      "bytes": 843075,
+      "code": "b7ccd28cff5bf19470f6fc3db0aabc22a0bb3c9a21d9164bb8fa25fa2d3dd090",
+      "driver": "ba22850ba1a226959370a44c7841d7615c4a4082dee43e42ddc9043def5f1aef"
+    },
+    "reuse": {
+      "bytes": 209430,
+      "code": "dc87e9c91ecd62fcbdcb9cab0e4962958b3f0245a6fade6c9780eeb5bda731d2",
+      "driver": "702ee551361020d75a05f2957e624ed4b0f462f116ab3b1784edf0c92e837858"
+    }
+  },
+  "rounds": 6,
+  "summary": {
+    "cpu": {
+      "a": {
+        "median": 9.841020000000007,
+        "min": 9.697499999999991
+      },
+      "b": {
+        "median": 9.523377000000004,
+        "min": 9.452059000000006
+      },
+      "ratio": 0.9691936131912473
+    },
+    "instructions": {
+      "a": {
+        "median": 10816602132.5,
+        "min": 10720779581
+      },
+      "b": {
+        "median": 8488088176.5,
+        "min": 8482341831
+      },
+      "ratio": 0.7847521649547717
+    },
+    "peakBytes": {
+      "a": {
+        "median": 77381632.0,
+        "min": 75313152
+      },
+      "b": {
+        "median": 76601344.0,
+        "min": 74973184
+      },
+      "ratio": 0.9983066254541958
+    },
+    "seconds": {
+      "a": {
+        "median": 11.371510435361415,
+        "min": 11.297629187814891
+      },
+      "b": {
+        "median": 9.818514195270836,
+        "min": 9.709385766647756
+      },
+      "ratio": 0.8645470025952335
+    }
+  }
+}

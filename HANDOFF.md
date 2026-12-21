@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V42 · Integer helpers
 
-The first four V42 checks passed. Inputs 702ee551 on
-Mac and standalone. Evidence d18157bd (main42a),
-5087917c (sa42a), fa62303a (linux42a). Next check the
-installed examples and measure both neighbors and proof reuse.
+All 215 checks through V42 passed. Render the Guide from
+the pushed revision. Prepare the release on a clean tree.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -23,15 +21,27 @@ Next release is Vox 0.6.0 through V42. Update First Pair
 and iCloud, then the original-headboard textpack for the
 author. Keep the blog unpublished.
 
-V42 prototypes are in p42. proof42b applied a named bound
-to a terminal call. Compare with the two proof modules from
-3a852359 in six alternating rounds on both machines. Include
-native products and statements in the identity check. See
-METER.md for a potential runtime follow-up after delivery.
+The V42 signal comparison reused scalar bounds in all
+twelve pairs against 3a852359. See NEIGHBORS.md. The meter
+identified about 6 MiB per batch spent on collecting
+answers. Revisit after delivery. The V43 plan concerns
+strict default arguments to the Option functions.
 
-The announcement and Guide exercises passed in story6d and
-bridge6b. Repeat both from the public package. Preserve the
-headboard. Update the textpack for the author only.
+Art checks passed in art6release. The announcement and
+Guide exercises passed in story6d and bridge6b. Repeat
+them from the actual public download. Use the original
+headboard and keep the post unpublished.
+
+## Checkpoint · 2026-12-21 · V42 · Reuse a named bound in a fresh proof
+
+clients42c and linux42b passed for
+signal, levels, rows, panel, inbox, first. Mac and Linux timed
+6c734a0b separately in timeMac42a and timeLinux42a.
+Replaying six pairs per host with only the proof generator
+changed cut Code.antt from 843,075 to 209,430 bytes. Median
+paired time fell by 13.5% on Mac and 13.1% in the guest.
+Same statement and object on each host. Direct execution
+beat multiple domains. See NEIGHBORS.md.
 
 ## Checkpoint · 2026-12-21 · V42 · Use the standard integer helpers
 

@@ -69,6 +69,7 @@ remove a real assumption from the previous one.
 | [V40 · Number the rows](#v40--number-the-rows) | Can we prove Rattle's row numbering rule in ordinary OxCaml? |
 | [V41 · Ordinary assertions](#v41--ordinary-assertions) | Can I start with the assertions I already write? |
 | [V42 · Integer helpers](#v42--integer-helpers) | Can I use the familiar integer functions without rewriting them? |
+| [V43 · Optional values](#v43--optional-values) | Can a default fail even if the value is present? |
 
 [Vox 0.5.0](https://github.com/querygraph/vox/releases/tag/v0.5.0)
 covers 145 checks through V28. Follow a guarantee through
@@ -2874,8 +2875,45 @@ Use adjacent sensor readings to exercise both ends of an array.
   last positions. Leave an empty signal empty. Reuse the
   exact proof for a terminal helper without skipping any
   argument, precondition or stronger result obligation.
-- [ ] **Teach and measure.** Compare an independent walk over
+- [x] **Teach and measure.** Compare an independent walk over
   pairs on both platforms. Publish the verification, reuse,
   offline checking and native measurements for both choices
   of neighbor. Compare generating the old and new proofs
   under the same compiler and check the native products.
+
+[The signal](examples/signal/) uses `Int.min`, `Int.max`,
+`abs`, `succ` and `pred` to compare adjacent readings.
+The checks caught an overflowing absolute value, an unsafe
+argument to a minimum, a shadowed helper and two invalid
+reads. Both systems exercised 169 pairs and 100 batches at
+each capacity. Run `make vox-signal JOBS=4` or
+[compare the proofs and native programs](benchmarks/programs/NEIGHBORS.md).
+
+## V43 · Optional values
+
+**Can a default fail even if the value is present?**
+Check ordinary uses of `Option.value`, `Option.get`,
+`Option.is_some` and `Option.is_none` on optional integers.
+Start with a common configuration bug. A caller supplies a
+good reading and an unsafe expression for its default.
+
+- [ ] **Recognize the library operations.** Use the compiler's
+  resolved names and argument labels. Respect shadowing.
+  Keep each input expression exactly once, including a
+  labelled argument supplied out of order.
+- [ ] **Check the default.** A function call evaluates the
+  default even on `Some`. A pattern match can leave it alone.
+  Expose an invalid read and an overflowing default. Reproduce
+  both with `vox diagnose --run` and ordinary native code.
+- [ ] **Check the extraction.** Require evidence of presence
+  at each use of `Option.get`. Accept a guard and a caller
+  precondition. Reject a reversed test, an absent value
+  and a guard that describes the wrong reading.
+- [ ] **State the result in OxCaml.** Give a parallel client
+  a rule for each present and missing reading. Check it on
+  both kernels without handwritten AnTT. Detect a wrong
+  fallback even when it is in range.
+- [ ] **Teach and measure.** Build and run the client from the
+  installed package. Compare the library call and an explicit
+  match on the same inputs on Mac and Linux. Preserve a
+  counterexample and show when the two versions differ.

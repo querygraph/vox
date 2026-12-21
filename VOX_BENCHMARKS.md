@@ -116,6 +116,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V42 · Integer helpers
+
+[Compare both neighbors](benchmarks/programs/NEIGHBORS.md).
+Applying a proved integer bound cut the generated AnTT from
+843,075 to 209,430 bytes. Fresh checks took about 13% less
+time on each host in six paired trials. The operation and
+the native object stayed the same. For the native loop,
+one domain was best. [Method](benchmarks/programs/PROTOCOL.md).
+
 ## V41 · Ordinary assertions
 
 [Check ordinary assertions](benchmarks/programs/ASSERTIONS.md).

@@ -8203,6 +8203,19 @@ can preserve that range, just as the
 [original lookup](GUIDE.md#did-i-read-the-right-item) could be
 safe and return the wrong item.
 
+### Does each call need another proof?
+
+The worker ends with a call to `change`. Vox has already
+proved that the answer fits in a machine integer. Once it
+has checked the arguments, it can use that theorem here.
+A caller promising something stronger would still have to
+prove the extra property.
+
+[Compare the two proofs](benchmarks/programs/NEIGHBORS.md).
+The generated file shrank from 843,075 to 209,430 bytes.
+Checking from scratch took about 13% less time on both
+hosts. The native code stayed the same.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

@@ -17,3 +17,7 @@ ocamlopt.opt -O3 -I "$dir" "$dir/aurox.cmx" "$dir/aurox__Parallel.cmx" \
 From the repository root `make vox-signal JOBS=4` runs
 [the installed test](check.py), including five mistakes and
 a [separate walk over adjacent pairs](tests/native.ml).
+
+[Time both directions](../../benchmarks/programs/NEIGHBORS.md).
+A separate loop checks every difference. The report also
+compares generating a new proof with applying a named one.

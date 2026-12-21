@@ -29,11 +29,15 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V42, Integer helpers](VERIFIED_OXCAML.md#v42--integer-helpers) · in progress.**
-[Compare adjacent readings](GUIDE.md#where-is-the-previous-reading).
-Use familiar integer operations to keep both reads in bounds
-and the difference in range. Measure both directions and
-the effect of sharing an existing proof.
+**[V43, Optional values](VERIFIED_OXCAML.md#v43--optional-values) · in progress.**
+[Check an optional value and its default](VERIFIED_OXCAML.md#v43--optional-values).
+Find out what can go wrong before a library call sees its
+arguments, even when the optional value is present.
+
+**[V42, Integer helpers](VERIFIED_OXCAML.md#v42--integer-helpers) · complete on main.**
+All 215 checks through V42 passed. [Use familiar integer helpers](GUIDE.md#where-is-the-previous-reading).
+Check both ends of a signal and the subtraction between
+neighbors. [Measure the workers and proof reuse](benchmarks/programs/NEIGHBORS.md).
 
 **[V41, Ordinary assertions](VERIFIED_OXCAML.md#v41--ordinary-assertions) · complete on main.**
 All 210 checks through V41 passed. [Use plain OCaml assertions](GUIDE.md#can-vox-check-my-assertions).

@@ -125,6 +125,11 @@ or look up a color using the computed row.
 Run a brightness adjustment and its complement. Keep ordinary
 assertions in the verified native program.
 
+[What does each neighbor cost?](NEIGHBORS.md)
+Clip readings before taking an absolute difference. Compare
+previous and next positions and measure the cost of proving
+a bound once for all the calls.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

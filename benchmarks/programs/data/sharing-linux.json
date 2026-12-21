@@ -1,0 +1,197 @@
+{
+  "host": {
+    "compiler": "5.4.0+ox",
+    "compilerSha256": "a2cc8c1b9620bfef153e0581cd4bb8c4c76777e945e0e23c35152225e62a48b9",
+    "cpu": "Intel(R) Xeon(R) W-2191B CPU @ 2.30GHz",
+    "cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "dune": "3.25.0",
+    "machine": "x86_64",
+    "memoryBytes": 50513829888,
+    "ocamlrunparam": "",
+    "physical": null,
+    "python": "3.13.5",
+    "release": "6.8.0-117-generic",
+    "system": "Linux"
+  },
+  "identity": "e6ca9c0d4c4323c868dc39a6ab7ff1ffb5889a90318bc1ac242ecef479b0ec06",
+  "measurements": [
+    {
+      "metrics": {
+        "cpu": 17.696966,
+        "instructions": null,
+        "peakBytes": 263626752,
+        "seconds": 12.051130333013134
+      },
+      "round": 1,
+      "side": "expand"
+    },
+    {
+      "metrics": {
+        "cpu": 16.131670000000003,
+        "instructions": null,
+        "peakBytes": 180211712,
+        "seconds": 9.999993036006344
+      },
+      "round": 1,
+      "side": "reuse"
+    },
+    {
+      "metrics": {
+        "cpu": 15.775586999999994,
+        "instructions": null,
+        "peakBytes": 178483200,
+        "seconds": 10.126662368013058
+      },
+      "round": 2,
+      "side": "reuse"
+    },
+    {
+      "metrics": {
+        "cpu": 17.964709,
+        "instructions": null,
+        "peakBytes": 270733312,
+        "seconds": 11.596959579997929
+      },
+      "round": 2,
+      "side": "expand"
+    },
+    {
+      "metrics": {
+        "cpu": 17.49442900000001,
+        "instructions": null,
+        "peakBytes": 271032320,
+        "seconds": 11.466745634010294
+      },
+      "round": 3,
+      "side": "expand"
+    },
+    {
+      "metrics": {
+        "cpu": 16.004673999999994,
+        "instructions": null,
+        "peakBytes": 180510720,
+        "seconds": 9.910205044987379
+      },
+      "round": 3,
+      "side": "reuse"
+    },
+    {
+      "metrics": {
+        "cpu": 15.602140999999989,
+        "instructions": null,
+        "peakBytes": 178978816,
+        "seconds": 9.78849324901239
+      },
+      "round": 4,
+      "side": "reuse"
+    },
+    {
+      "metrics": {
+        "cpu": 17.54003400000002,
+        "instructions": null,
+        "peakBytes": 263094272,
+        "seconds": 11.616691404022276
+      },
+      "round": 4,
+      "side": "expand"
+    },
+    {
+      "metrics": {
+        "cpu": 17.64042699999999,
+        "instructions": null,
+        "peakBytes": 270438400,
+        "seconds": 11.553755005996209
+      },
+      "round": 5,
+      "side": "expand"
+    },
+    {
+      "metrics": {
+        "cpu": 15.371999999999986,
+        "instructions": null,
+        "peakBytes": 179617792,
+        "seconds": 10.183276128023863
+      },
+      "round": 5,
+      "side": "reuse"
+    },
+    {
+      "metrics": {
+        "cpu": 15.676625000000001,
+        "instructions": null,
+        "peakBytes": 180453376,
+        "seconds": 9.72565764299361
+      },
+      "round": 6,
+      "side": "reuse"
+    },
+    {
+      "metrics": {
+        "cpu": 17.441643999999997,
+        "instructions": null,
+        "peakBytes": 269471744,
+        "seconds": 11.06042573499144
+      },
+      "round": 6,
+      "side": "expand"
+    }
+  ],
+  "programs": {
+    "expand": {
+      "bytes": 843075,
+      "code": "b7ccd28cff5bf19470f6fc3db0aabc22a0bb3c9a21d9164bb8fa25fa2d3dd090",
+      "driver": "ba22850ba1a226959370a44c7841d7615c4a4082dee43e42ddc9043def5f1aef"
+    },
+    "reuse": {
+      "bytes": 209430,
+      "code": "dc87e9c91ecd62fcbdcb9cab0e4962958b3f0245a6fade6c9780eeb5bda731d2",
+      "driver": "702ee551361020d75a05f2957e624ed4b0f462f116ab3b1784edf0c92e837858"
+    }
+  },
+  "rounds": 6,
+  "summary": {
+    "cpu": {
+      "a": {
+        "median": 17.590230500000004,
+        "min": 17.441643999999997
+      },
+      "b": {
+        "median": 15.726105999999998,
+        "min": 15.371999999999986
+      },
+      "ratio": 0.8941601640334684
+    },
+    "instructions": null,
+    "peakBytes": {
+      "a": {
+        "median": 269955072.0,
+        "min": 263094272
+      },
+      "b": {
+        "median": 179914752.0,
+        "min": 178483200
+      },
+      "ratio": 0.6678339046713042
+    },
+    "seconds": {
+      "a": {
+        "median": 11.575357292997069,
+        "min": 11.06042573499144
+      },
+      "b": {
+        "median": 9.955099040496862,
+        "min": 9.72565764299361
+      },
+      "ratio": 0.8687365629420586
+    }
+  }
+}
