@@ -140,6 +140,11 @@ Measure two versions of the same runtime on the same four
 checked functions. Add six native probes for uneven work,
 one-element chunks, result types and exceptions.
 
+[Where does the window start?](WINDOW.md)
+Use the same promise for a direct `Iarray.mapi`, an
+`Iarray.init` with an explicit read and a pooled batch.
+Compare all three on 262,144 signed readings.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

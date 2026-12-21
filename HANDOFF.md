@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V45 · Direct array traversals
 
-The first four V45 checks passed. Inputs daf75804 on
-Mac and standalone. Evidence a055c745 (main45a),
-9c1df1ab (sa45a), f3702b2d (linux45a). Next check the
-installed examples and measure the window example.
+All 230 checks through V45 passed. Render the Guide from
+the pushed revision. Check V46 · A direct reference next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -93,8 +91,26 @@ trialRises54b confirmed four native witnesses.
 unit-replace54c passed all 111 after checking the
 actual manual goal. edges-pack54a, reader-trial54a, firstDiff54a
 and objects54a passed. guide-makers54a checked 1,969
-links. p55 cloned to study first matches.
+links. p55 from guide-makers54a studies first matches.
+search-kernel55a needed the same arity in both
+clauses. b passed for verify and correct. compile55a
+and search55a passed all four claims. search-trial55a
+reproduced two wrong first answers, an overflow
+and a zero divisor. A different later match gave
+an open proof with no fictitious failure. Nine unit
+cases passed in unit-search55a.
 Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · V45 · Select the window before reading the source
+
+clients45c and linux45b passed for
+window, signal, rows, defaults, parallel, dispatch, station, levels, meter. Mac and Linux timed
+200d6860 separately in timeMac45a and timeLinux45a.
+All twelve rounds favored the direct initializer over
+the direct map and pooled batch on both systems. For
+262,144 readings with 100,000 kept, its medians were
+2.481 ms on the Mac and 2.171 ms in the guest. Four
+workers rebuilt in 0.981 and 0.948 seconds. See WINDOW.md.
 
 ## Checkpoint · 2026-12-21 · V45 · Check the direct traversal first
 

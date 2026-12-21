@@ -38,3 +38,7 @@ result at that index. For the pool it also checks the
 scheduler against its published assumptions. The display
 and test drivers are ordinary native callers outside those
 proofs.
+
+[Time all three checked versions](../../benchmarks/programs/WINDOW.md).
+The measured window keeps the last 100,000 of 262,144 readings.
+The driver knows the first position to keep in advance.

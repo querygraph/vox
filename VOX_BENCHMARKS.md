@@ -169,6 +169,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V45 · Direct array traversals
+
+[Compare the three checked windows](benchmarks/programs/WINDOW.md).
+The direct initializer took 2.481 ms at the median on
+the Mac and 2.171 ms on Linux. It beat the map and
+every pool size in all twelve rounds on both hosts.
+A repeated build took 0.981 and 0.948 s with four
+workers. Verification took 0.384 and 0.352 s.
+
 ## V44 · Parallel results
 
 [Compare the two runtimes](benchmarks/programs/SLOTS.md).

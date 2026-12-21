@@ -72,6 +72,7 @@ remove a real assumption from the previous one.
 | [V43 · Optional values](#v43--optional-values) | Can a default fail even if the value is present? |
 | [V44 · Parallel results](#v44--parallel-results) | How much does it cost to return an answer in order? |
 | [V45 · Direct array traversals](#v45--direct-array-traversals) | Can I verify the loop I have today? |
+| [V46 · A direct reference](#v46--a-direct-reference) | Can I replace this loop with a pool and get the same answers? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -3000,8 +3001,45 @@ versions the same way to state a result.
   call. Retain the empty case, one item, a partial batch and
   a window longer than the input. Keep an independent
   implementation for checking every result.
-- [ ] **Measure the choice.** Time the verified direct code
+- [x] **Measure the choice.** Time the verified direct code
   and the parallel code with one, two, four and eight
   domains on both systems. Separate per-batch allocation
   from steady-state execution. Show a working programmer
   how to choose.
+
+[The window](examples/window/) uses all three immutable
+traversals and a pooled version. The direct part links on
+its own. Removing a count check now gives a one-element
+native overflow. Both hosts checked 72 pairs of direct calls
+and 1,152 pooled windows at each capacity. Run
+`make vox-window JOBS=4` or [inspect the measurements](benchmarks/programs/WINDOW.md).
+
+## V46 · A direct reference
+
+**Can I replace this loop with a pool and get the same answers?**
+Let the working direct code state what the new version
+should compute. Check the correspondence for every input
+the two functions accept, including the empty array.
+
+- [ ] **Name the reference.** Put an attribute on a parallel
+  entry point. Resolve a direct traversal from the same
+  module. Check the arguments, precondition, length source
+  and element type. Reject pairings that compare different
+  inputs or give only a partial guarantee.
+- [ ] **Check the whole answer.** Prove the same length and
+  equality at every position. Connect both sides to the
+  actual values in the returned arrays. Require success at
+  every valid position and preserve the scheduler's rules
+  for invalid settings. Keep the pool out of the reference.
+- [ ] **Show a difference.** Find a safe implementation that
+  computes a different value. Report the index and replay
+  both versions on the same input. Show why a weak predicate
+  that both satisfy would miss the difference.
+- [ ] **Try the installed command.** Exercise constant and
+  caller-supplied settings, fresh and pooled workers, both
+  proof kernels and offline verification. Refuse an edited
+  reference, a changed claim and a stale result.
+- [ ] **Measure the comparison.** Compare a checked direct
+  and parallel program on both systems. Keep verification
+  out of both native loops. Time checking, reuse and replay
+  separately and show the cost of each version.

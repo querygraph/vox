@@ -38,10 +38,15 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V45, Direct array traversals](VERIFIED_OXCAML.md#v45--direct-array-traversals) · in progress.**
-[Check the loop you have today](GUIDE.md#can-i-check-the-loop-i-already-have).
-Use the same rule for `Iarray.mapi`, `Iarray.init` and a pool.
-Time the three checked entry points on the same history.
+**[V46, A direct reference](VERIFIED_OXCAML.md#v46--a-direct-reference) · in progress.**
+[Check that the parallel answer stays the same](VERIFIED_OXCAML.md#v46--a-direct-reference).
+Let a caller use a checked sequential implementation to
+state what should happen at every position.
+
+**[V45, Direct array traversals](VERIFIED_OXCAML.md#v45--direct-array-traversals) · complete on main.**
+All 230 checks through V45 passed. [Check a direct traversal](GUIDE.md#can-i-check-the-loop-i-already-have).
+Verify a display window, reproduce a one-element mistake
+and reuse the same rule with a pool. [Compare the options](benchmarks/programs/WINDOW.md).
 
 **[V44, Parallel results](VERIFIED_OXCAML.md#v44--parallel-results) · complete on main.**
 All 225 checks through V44 passed. [Return a value or an exception](GUIDE.md#what-if-two-workers-fail-at-once).

@@ -8686,6 +8686,23 @@ a fourth implementation starts at the last position
 and counts backwards. It checks every output, including
 the cases where the entire history fits in one window.
 
+### Should I use a map or an initializer?
+
+For the window in this example the first 162,144
+readings become zero. The initializer can decide that
+from the position alone. It reads an input value only
+for the final 100,000 positions. The map receives each
+value before making that decision.
+
+The [window measurements](benchmarks/programs/WINDOW.md)
+put the initializer first in every round. On Linux
+the median was 2.171 ms for the initializer, 2.684 ms
+for the map and over 7 ms with eight domains sharing
+the work. The initializer won on the Mac too. All
+three implementations satisfy the same rule. Start
+with the initializer here and time the code again
+when the work per reading changes.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use
