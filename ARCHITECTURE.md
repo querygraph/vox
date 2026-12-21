@@ -473,6 +473,14 @@ kernels, the toolchain check before publication and the final
 evidence audit remain per entry. Reading an installed tool or
 checking a digest still assumes a trusted local machine.
 
+On a fresh proof the driver needs the entire source snapshot
+for compilation. An audit needs the names and content digests
+of those same files. Both operations use the same enumeration
+in [capture](vox/capture.py). The audit reuses one private
+buffer, hashing one file at a time. Even an unchanged project
+rereads every driver input for each proof record. Neither
+modification times nor earlier audit results replace a read.
+
 The number of missing proofs bounds the number of threads
 needed for compilation. When every entry is present, a
 single worker rechecks all proof records in manifest order.

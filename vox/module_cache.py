@@ -14,7 +14,7 @@ import policy
 
 
 def driver():
-    return dict(driver=capture.identity(capture.fingerprint(capture.inputs())),
+    return dict(driver=capture.input_identity(),
                 policy=capture.identity(policy.reviewed()), rattle=policy.RATTLE)
 
 

@@ -12,7 +12,7 @@ from workbook_cost import MODES
 METRICS = (("seconds", 1), ("cpu", 1), ("peakBytes", 2**20), ("instructions", 1e9))
 
 
-def validate(data, baseline=None):
+def validate(data, baseline=None, *older):
     """Check identities across runs on the same host. Keep timing pairs intact."""
     count, rows, drivers = data["rounds"], data["measurements"], data["drivers"]
     if type(count) is not int or count < 2 or count % 2:
@@ -26,7 +26,7 @@ def validate(data, baseline=None):
         if not re.fullmatch("[a-f0-9]{64}", digest):
             raise ValueError("missing input, evidence or driver identity")
     if baseline is not None:
-        validate(baseline)
+        validate(baseline, *older)
         if (baseline["drivers"]["current"] != drivers["reference"]
                 or baseline["host"]["system"] != data["host"]["system"]
                 or any(data[k] != baseline[k] for k in ("sources", "evidence", "jobs"))):
@@ -45,8 +45,8 @@ def validate(data, baseline=None):
     return sides
 
 
-def table(data, baseline=None):
-    sides = validate(data, baseline)
+def table(data, baseline=None, *older):
+    sides = validate(data, baseline, *older)
     print("| Operation | Driver | Elapsed s | CPU s | Peak MiB | G instructions |")
     print("|---|---|---:|---:|---:|---:|")
     for mode in MODES:
@@ -73,10 +73,11 @@ def table(data, baseline=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
-    parser.add_argument("--baseline", type=Path, help="prior workbook result for the same host")
+    parser.add_argument("--baseline", type=Path, action="append", default=[],
+                        help="prior workbook result on this host, repeat from newest to oldest")
     args = parser.parse_args()
     try:
         table(json.loads(args.run.read_bytes()),
-              json.loads(args.baseline.read_bytes()) if args.baseline else None)
+              *(json.loads(path.read_bytes()) for path in args.baseline))
     except (ValueError, TypeError, KeyError, OSError) as error:
         parser.error(str(error))

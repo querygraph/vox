@@ -36,6 +36,37 @@ class Reader(unittest.TestCase):
             self.addCleanup(active.stop)
             active.start()
 
+    def test_shared_buffer(self):
+        path = self.root / "part"
+        block = memoryview(bytearray(7))
+        for data in (b"", b"x", bytes(range(7)), bytes(range(23)), b"same", b"size"):
+            path.write_bytes(data)
+            self.assertEqual(capture.digest(data), capture.file_digest(path, block))
+            self.assertEqual(capture.digest(data), capture.file_digest(path))
+        with self.assertRaisesRegex(ValueError, "nonempty"):
+            capture.file_digest(path, block[:0])
+        path.unlink()
+        with self.assertRaises(FileNotFoundError):
+            capture.file_digest(path, block)
+
+    def test_streamed_identity(self):
+        files = {Path("vox/config"): self.root / "a", Path("aurox/a.ml"): self.root / "b"}
+        for index, path in enumerate(files.values()):
+            path.write_bytes(bytes((index,)) * (512 * 1024 + 3))
+
+        def read_all(read=Path.read_bytes):
+            return {name: read(path) for name, path in files.items()}
+
+        capture.inputs.side_effect = read_all
+        expected = capture.identity(capture.fingerprint(read_all()))
+        self.assertEqual(capture.input_identity(), expected)
+        path = files[Path("aurox/a.ml")]
+        stamp = path.stat()
+        path.write_bytes(b"x" * stamp.st_size)
+        os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+        self.assertNotEqual(capture.input_identity(), expected)
+        self.assertEqual(capture.input_identity(), capture.identity(capture.fingerprint(read_all())))
+
     def test_scope(self):
         for n in (0, 1):
             with project_reader.prepare(n, self.driver, 4) as shared:

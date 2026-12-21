@@ -25,12 +25,16 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def file_digest(path):
-    # Reading in chunks keeps parallel reads of large archives bounded.
+def file_digest(path, buffer=None):
+    """One file per hash. Hash only the bytes supplied by this read."""
+    if buffer is None:
+        buffer = memoryview(bytearray(64 * 1024))
+    if not buffer:
+        raise ValueError("file digest requires a nonempty buffer")
     sha = hashlib.sha256()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1024 * 1024), b""):
-            sha.update(chunk)
+    with path.open("rb", buffering=0) as f:
+        while size := f.readinto(buffer):
+            sha.update(buffer[:size])
     return sha.hexdigest()
 
 
@@ -62,6 +66,17 @@ def inputs(read=Path.read_bytes):
                             or p.suffix in (".ml", ".mli")):
             snapshot[Path("aurox") / p.name] = read(p)
     return snapshot
+
+
+def input_identity():
+    """Compute the driver identity without holding every source file at once.
+
+    Each audit owns its buffer. Use the same path mapping as a fresh
+    proof, including the logical names of the installed Aurox files.
+    """
+    chunk = memoryview(bytearray(256 * 1024))
+    hashes = inputs(lambda path: file_digest(path, chunk))
+    return identity({str(path): h for path, h in hashes.items()})
 
 
 def write_snapshot(root, snapshot):

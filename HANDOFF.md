@@ -2,10 +2,10 @@
 
 ## Resume · 2026-12-21 · V35 · One reader per project
 
-All 180 checks through V35 passed. Render the Guide from
-the pushed revision. Check V36 · Ordered alternatives and aliases next.
-First test the input hashing follow-up in hash35 and
-measure both checkouts on Mac and Linux.
+The streaming input tests passed. Inputs 56ac8e6b on
+Mac and standalone. Evidence 22af0ba4 (main35c),
+fac71cf6 (sa35c), e181faea (linux35c). Next check the
+installed examples and measure the memory cost of audit.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -86,6 +86,19 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-21 · V35 · Read the driver inputs one file at a time
+
+Keep every per-entry read and the exact logical path map.
+Compute the content identity with a private buffer, including
+a final short read. Test empty files, short reads, changes
+with identical timestamps and the match with a full snapshot.
+Compare consecutive changes to the 44-target workbook with
+the original inputs and identities still checked.
+
+main35c and linux35c passed 163 application and three Lean
+scheduler claims, sa35c 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 56ac8e6b.
 
 ## Checkpoint · 2026-12-21 · V35 · Measure preparation and audit reuse
 

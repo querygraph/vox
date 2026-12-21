@@ -34,6 +34,16 @@ class Workbook(unittest.TestCase):
         # Median of 5/10 and 6/30 is 0.35. Ratio of medians would be 0.275.
         self.assertIn("edit | ratio | 0.350 | 0.350 | 1.000 | — |", out.getvalue())
 
+    def test_successive_changes(self):
+        next_run = observations(True)
+        next_run["drivers"] = dict(current="e" * 64, reference=self.runs["drivers"]["current"])
+        self.assertEqual(validate(next_run, self.runs, self.initial), ["current", "reference"])
+        with self.assertRaisesRegex(ValueError, "disagree"):
+            validate(next_run, self.initial)
+        self.initial["evidence"] = "a" * 64
+        with self.assertRaisesRegex(ValueError, "disagree"):
+            validate(next_run, self.runs, self.initial)
+
     def test_order(self):
         rows = self.runs["measurements"]
         rows[0], rows[1] = rows[1], rows[0]

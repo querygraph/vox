@@ -174,18 +174,19 @@ def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None,
     # Link only the objects whose own typed tree passed both kernels.
     for name, data in native.items():
         (folder / name).write_bytes(data)
-    result = verdict(kind, folder, original, inputs, native, report, source, library,
+    driver = capture.identity(capture.fingerprint(inputs))
+    result = verdict(kind, folder, original, driver, native, report, source, library,
                      claims, statements, deps, output, package=package)
     # A directory left by a failed run has no result. Never reuse it.
     capture.publish(folder / "result.json", result)
     return result
 
 
-def verdict(kind, folder, original, inputs, native, report, source, library,
+def verdict(kind, folder, original, driver, native, report, source, library,
             claims, statements, deps, output, *, package=None):
     result = dict(format="vox-law-1", project=kind,
                   directory=str(folder), sources=capture.fingerprint(original),
-                  driver=capture.identity(capture.fingerprint(inputs)),
+                  driver=driver,
                   native=capture.fingerprint(native), capture=capture.identity(report),
                   model=capture.digest(source), rattle=policy.RATTLE, library=library,
                   kernels=["new", "proved"], axioms=[], claims=claims, statements=statements,
@@ -241,7 +242,7 @@ def verify_module(project, folder, provider=None):
     library = result.get("library")
     if not isinstance(library, str) or not re.fullmatch("[a-f0-9]{64}", library):
         raise ValueError("invalid pinned library identity")
-    saved = verdict("module", folder, original, capture.inputs(), native, report,
+    saved = verdict("module", folder, original, capture.input_identity(), native, report,
                     package.files["Lib.antt"], library, claims, statements, deps, output,
                     package=package)
     if result != saved:
