@@ -137,7 +137,8 @@ class Goal:
                 reference, ref_type = condition("same_as")
                 relation = "agrees" if self.direct else "matches"
                 predicate = f"(Reference.{relation} {reference} {post})"
-                self.reference = f"({call}) {reference} {post}"
+                bounds = f" {LO} {HI}" if self.fill else ""
+                self.reference = f"({call}) {reference}{bounds} {post}"
             elif self.direct and "ensures_each" in d:
                 predicate = f"(λ {POSITION}. {post})"
                 exact = f"(λ {POSITION}. {returned})"
@@ -158,9 +159,14 @@ class Goal:
             self.plan = f"({call}) {predicate}"
             self.dynamic = machine_pool.configured(d["task"])
             if "same_as" in d:
-                theorem = "Equivalent" if self.direct else "AllSettings" if self.dynamic else "Verified"
+                if self.slices:
+                    theorem = "AllSlices" if self.dynamic else "Slices"
+                elif self.direct:
+                    theorem = "Filled" if self.fill else "Equivalent"
+                else:
+                    theorem = "AllSettings" if self.dynamic else "Verified"
                 self.result = f"Reference.{theorem} {self.reference}"
-                self.expected = f'"vox.Code.Reference.{theorem}" {ty} ({compiled}) {ref_type} {actual}'
+                self.expected = f'"vox.Code.Reference.{theorem}" {ty} ({compiled}) {ref_type}{bounds} {actual}'
             else:
                 name = machine_parallel.law_name(dynamic=self.dynamic, direct=self.direct,
                                                  fill=self.fill, slices=self.slices)
@@ -303,10 +309,13 @@ class Goal:
             if not low or not upper:
                 raise ValueError("missing loop bound")
             if self.fill:
-                check = "Fill.verify"
-                if self.slices:
-                    check = "Parallel.allSlices" if self.dynamic else "Parallel.slices"
-                return f"{check} {self.store} {low} {count} {upper}"
+                bounds = f"{low} {count} {upper}"
+                method = "allSlices" if self.dynamic else "slices"
+                if self.reference:
+                    name = method if self.slices else "fill"
+                    return f"Reference.{name} {self.reference} refl {bounds}"
+                check = f"Parallel.{method}" if self.slices else "Fill.verify"
+                return f"{check} {self.store} {bounds}"
             method = "check" if self.steps else "verify"
             return f"Iteration.{method} {self.plan} {low} {count} {upper}"
         if self.fold:

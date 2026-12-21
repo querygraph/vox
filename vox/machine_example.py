@@ -225,6 +225,11 @@ class Evaluator:
         return dict(value=result)
 
 
+def owned_range(position, length, grain):
+    k = position // grain
+    return dict(index=k, start=k * grain, stop=min(length, (k + 1) * grain))
+
+
 def publication(module, fn, witness):
     """Compute what the caller sees on an explicit native replay.
 
@@ -313,10 +318,9 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason):
                 task = fn["task"]
                 grain = settings.get("grain", task["grain"])
                 length = values[task["lengthParameter"]]["length"]
-                k = position // grain
-                lo, hi = k * grain, min(length, (k + 1) * grain)
-                extra["range"] = dict(index=k, start=lo, stop=hi)
-                bindings += f" in range [{lo}, {hi})"
+                owner = owned_range(position, length, grain)
+                extra["range"] = owner
+                bindings += f" in range [{owner['start']}, {owner['stop']})"
         if "step" in fault:
             label = "loop" if goal.counter else "fold"
             bindings += f", {label} index {fault['step']}"

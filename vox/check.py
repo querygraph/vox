@@ -80,6 +80,7 @@ def check(out, jobs, timeout=None, profile="vox"):
         ("Private loop counters", "vox/test_counter.py", "-v"),
         ("Private array writes", "vox/test_fill.py", "-v"),
         ("Disjoint worker writes", "vox/test_slices.py", "-v"),
+        ("Equivalent worker writes", "vox/test_replace.py", "-v"),
         ("Named contracts", "vox/test_conditions.py", "-v"),
         ("Polymorphic predicates", "vox/test_instances.py", "-v"),
         ("Data postconditions", "vox/test_postconditions.py", "-v"),

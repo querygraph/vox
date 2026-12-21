@@ -274,6 +274,13 @@ THERMAL = replace(SLICES, folder=Path("examples/heat"), units=("heat",),
                   driver="heat_scan.ml")
 TUNED = replace(THERMAL, expected=[262144, 1], arguments_at_run=("1",))
 
+RISING = replace(SLICES, folder=Path("examples/edges"), units=("edges",),
+                 claims=["Code.safe_direct", "Code.contract_serial",
+                         "Code.contract_fresh", "Code.contract_reuse",
+                         *("Code.Parallel." + name for name in ranges.claims)],
+                 driver="edges_scan.ml")
+EDGES = replace(RISING, expected=[262144, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
@@ -282,7 +289,7 @@ BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": AD
           "marked": MARKED, "scan": SCAN, "ticks": TICKS, "press": PRESS, "lines": LINES, "light": LIGHT,
           "prior": PRIOR, "defaults": DEFAULTS, "recent": RECENT, "limit": LIMIT,
           "deposits": DEPOSITS, "turnloop": TURNLOOP, "develop": DEVELOP, "online": ONLINE,
-          "inverse": INVERSE, "slices": SLICES, "thermal": THERMAL}
+          "inverse": INVERSE, "slices": SLICES, "thermal": THERMAL, "rising": RISING}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -304,4 +311,5 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "turnloop": TURNLOOP, "turnfold": TURNFOLD,
              "develop": DEVELOP, "expose": EXPOSE, "online": ONLINE, "partial": PARTIAL,
              "inverse": INVERSE, "inverted": INVERTED,
-             "slices": SLICES, "items": ITEMS, "thermal": THERMAL, "tuned": TUNED}
+             "slices": SLICES, "items": ITEMS, "thermal": THERMAL, "tuned": TUNED,
+             "rising": RISING, "edges": EDGES}

@@ -295,9 +295,12 @@ A direct-only module needs no Aurox objects at link time.
 
 [Use a direct reference](../examples/limiter/) with
 `[@@vox.same_as direct]` on a standard `Iarray.init`, `map`
-or `mapi` or a parallel initializer. For example,
-[compare both replacements](../examples/negative/) with a
-private fill. Each comparison stands on its own. The
+or `mapi`, a parallel initializer or a private fill.
+[Compare a map with a private fill](../examples/negative/)
+or [check a parallel range loop](../examples/edges/) against
+an existing sequential loop. Each comparison stands on
+its own. Native replay gives both the first different
+answer and its range in a parallel fill. The
 earlier function `direct` has the same data arguments,
 precondition and result type. Each implementation uses
 the same array parameter for its length. State any

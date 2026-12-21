@@ -77,6 +77,7 @@ builds its own small project.
 | Can I remove a copy? | [A photo negative](GUIDE.md#can-i-replace-a-loop-without-changing-a-single-pixel) |
 | Can two workers write the same array? | [Mark the words](GUIDE.md#can-two-workers-fill-the-same-array) |
 | Which error comes first? | [Check the settings](GUIDE.md#what-if-both-settings-are-wrong) |
+| Does each range give the original answer? | [Check the rise at a boundary](GUIDE.md#can-i-split-a-loop-without-changing-the-answer) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -10470,6 +10471,179 @@ Both versions use the same predicate. With the settings
 exposed, also test the invalid calls. An empty array
 alone will not prevent the scheduler from rejecting
 an invalid argument.
+
+## Can I split a loop without changing the answer?
+
+Suppose you already trust a short loop. It looks at a
+signal and marks each reading that exceeds the previous
+one. You want to divide the work across domains. The
+first thing to keep is the old loop. Vox can use it as
+the specification for its replacement.
+
+Try seven readings with two readings in each range.
+
+| Position | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Reading | 5 | 7 | 7 | 2 | 4 | 9 | 6 |
+| Range | A | A | B | B | C | C | D |
+| Rose | No | Yes | No | No | Yes | Yes | No |
+
+Look at position 4. It starts a new range. Its predecessor
+is the 2 at position 3. Resetting the comparison at each
+boundary loses a rise. A worker may read across the
+boundary because the input is immutable. It has to keep
+every write inside its own range.
+
+### Give each replacement a reference
+
+In a new directory, save `edges.ml`. The first function
+uses `Iarray.mapi`. At position zero, `&&` skips the
+read of the previous element.
+
+```ocaml
+let direct (xs : int iarray) =
+  Iarray.mapi (fun i x -> i > 0 && x > Iarray.get xs (i - 1)) xs
+
+let serial (xs : int iarray) =
+  let out = Array.make (Iarray.length xs) false in
+  for i = 0 to Iarray.length xs - 1 do
+    if i = 0 then out.(i) <- false
+    else out.(i) <- Iarray.get xs (i - 1) < Iarray.get xs i
+  done;
+  Iarray.of_array out
+[@@vox.same_as direct]
+
+let fresh (xs : int iarray) =
+  let out = Array.make (Iarray.length xs) false in
+  let _ = Aurox.Scheduler.map ~jobs:8 ~grain:256 (Iarray.length xs)
+    (fun lo hi ->
+      for i = lo to hi - 1 do
+        if i = 0 then out.(i) <- false
+        else out.(i) <- Iarray.get xs (i - 1) < Iarray.get xs i
+      done) in
+  Iarray.of_array out
+[@@vox.same_as direct]
+
+let reuse pool ~jobs ~grain (xs : int iarray) =
+  let out = Array.make (Iarray.length xs) false in
+  let _ = Aurox.Scheduler.map ~pool ~jobs ~grain (Iarray.length xs)
+    (fun lo hi ->
+      for i = lo to hi - 1 do
+        if i = 0 then out.(i) <- false
+        else out.(i) <- Iarray.get xs (i - 1) < Iarray.get xs i
+      done) in
+  Iarray.of_array out
+[@@vox.same_as serial]
+```
+
+Each attribute names an earlier function. Read
+`[@@vox.same_as direct]` as a promise about the length
+and **every answer**. The promise also requires the reads
+and arithmetic to work. Changing the filler in `Array.make`
+is harmless here because the proof establishes that
+every position receives its answer before the copy.
+
+```sh
+vox check edges.ml
+vox model edges.ml --goal reuse
+```
+
+Vox generates AnTT for four functions. You can check all
+of them without writing a proof.
+
+| Function | What Vox checks |
+| --- | --- |
+| `direct` | The map is safe, even on the empty input. |
+| `serial` | The copy after the loop has the same length and flags as `direct`. |
+| `fresh` | Fresh workers write each flag once and agree with `direct`. |
+| `reuse` | With positive settings the pooled workers agree with `serial`. Invalid settings follow the scheduler's checks. |
+
+In the last goal, `Reference.AllSlices` includes those
+checks. `Reference.agrees` compares the answer at a single
+position with the one that `serial` would write. The
+two comparisons with `serial` let us conclude that the
+pooled version agrees with the first map as well. The
+attribute adds no call to the reference at run time.
+
+### See a missing rise
+
+In `fresh` alone, replace `~grain:256` with `~grain:3`.
+Change its test to `if i = 0 || i = 3 then`. This
+incorrectly treats the start of the second range as
+the start of the whole signal.
+
+```sh
+vox diagnose --module edges.ml
+vox diagnose --module edges.ml --run
+```
+
+Both commands report a difference. The second command
+also runs the two functions on a witness. Run it only
+on code you trust.
+
+```text
+[: 0; 0; -1; 0 :]
+```
+
+Position 3 belongs to the short final range `[3, 4)`.
+The signal rose from −1 to 0. The worker says `false`
+and the original says `true`. The proof search may find
+a disagreement later than the first one. Native replay
+checks the complete outputs and gives the first difference
+and its own range.
+
+Restore `fresh`. As a second experiment, change `<` to
+`<=` in `reuse`. Run the diagnostic again. The two equal
+readings `[: 0; 0 :]` expose the mistake. This time the
+reference is `serial`. The pool and settings belong only
+to the replacement.
+
+### Use the checked object
+
+Restore the correct function and save the public
+signature as `edges.mli`. A caller reading this signature
+can see which comparison was proved for each entry.
+
+```ocaml
+val direct : int iarray -> bool iarray
+
+val serial : int iarray -> bool iarray
+  [@@vox.same_as direct]
+
+val fresh : int iarray -> bool iarray
+  [@@vox.same_as direct]
+
+val reuse : Aurox.Parallel.pool -> jobs:int -> grain:int -> int iarray -> bool iarray
+  [@@vox.same_as serial]
+```
+
+Save the following as `main.ml`. The caller chooses to
+run just one of the four functions.
+
+```ocaml
+let () =
+  let signal = [: 5; 7; 7; 2; 4; 9; 6 :] in
+  Aurox.Parallel.with_pool (fun pool ->
+    let rises = Edges.reuse pool ~jobs:4 ~grain:2 signal in
+    Iarray.iteri (fun i up -> if up then Printf.printf "%d\n" i) rises)
+```
+
+```sh
+dir=$(vox build edges.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/aurox.cmx" "$dir/aurox__Parallel.cmx" \
+  "$dir/aurox__Scheduler.cmx" "$dir/edges.cmx" main.ml -o signal &&
+./signal
+```
+
+```text
+1
+4
+5
+```
+
+The rise at the start of the third range is there.
+[Open the example](examples/edges/) to try other
+partitions or see the one-position handwritten proof.
 
 ## Ten squares
 

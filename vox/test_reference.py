@@ -174,10 +174,12 @@ let fresh (a : int iarray) = Iarray.map (fun x -> x) a
         self.prove(base)
         with self.assertRaisesRegex(Issue, "same precondition"):
             self.program(base.replace("[@@vox.requires ok]", "", 1))
-        with self.assertRaisesRegex(Issue, "Iarray traversal"):
-            self.program(DIRECT + base.split("let direct", 1)[0] +
-                         base.split("let fresh", 1)[0].split("\n", 1)[1].replace(
-                             "let direct", "let next").replace("[@@vox.requires ok]", SAME))
+        reverse = DIRECT + base.split("let fresh", 1)[0].split("\n", 1)[1].replace(
+            "let direct", "let next").replace("[@@vox.requires ok]", SAME)
+        claim = self.program(reverse).model()["goals"]["next"]["goal"]
+        self.assertIn("Reference.Filled", claim)
+        self.assertIn("Reference.fill ", self.prove(reverse))
+        self.witness(reverse.replace("Iarray.get a i", "0"), "difference")
 
     def test_comparison_sees_every_operation_and_length(self):
         unsafe = DIRECT + """let test (a : int iarray) =

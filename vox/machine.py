@@ -171,6 +171,34 @@ def function(d, body, checked, *, expose=False):
     return program + "\n\n" + define(name, "Machine.Calc " + result, f"({invoked} {params}).0")
 
 
+def references(bodies):
+    """Load just the comparison rules used by the captured definitions."""
+    def rules(name, calls):
+        text = LIBRARY.with_name(name).read_text()
+        if not any(map(machine_pool.configured, calls)):
+            text = text.partition("  -- Caller-supplied job")[0].rstrip() + "\n"
+        return text
+
+    workers = [b for b in bodies if b["op"] == "init"]
+    ranges = [b for b in bodies if "ranges" in b]
+    serial = any("storage" in b and "ranges" not in b for b in bodies)
+    imports = []
+    fragments = [LIBRARY.with_name("reference.in").read_text()]
+    if workers or ranges:
+        imports.append("use vox.Code.Parallel\n")
+    if workers:
+        imports.append("from std.Nat use ◌<◌\n")
+        fragments.append(rules("reference_parallel.in", workers))
+    if serial or ranges:
+        imports.append("from std.Int use pred_ℤ\n")
+    if serial:
+        imports.append("use vox.Code.Fill\n")
+        fragments.append(LIBRARY.with_name("reference_fill.in").read_text())
+    if ranges:
+        fragments.append(rules("reference_slices.in", ranges))
+    return ("".join(imports) + "\n".join(fragments)).encode()
+
+
 class Module:
     def __init__(self, file, report, declarations, *, provider=None, for_workers=False):
         self.file = file
@@ -241,15 +269,9 @@ class Module:
             self.support["Code/Interval.antt"] = LIBRARY.with_name("interval.in").read_bytes()
         if slices or "traversals" in self.extra:
             self.support["Code/Direct.antt"] = LIBRARY.with_name("direct.in").read_bytes()
-        if any("same_as" in d for d, _ in self.functions.values()):
-            text = LIBRARY.with_name("reference.in").read_text()
-            if any("same_as" in d and d["body"]["op"] == "init" for d, _ in self.functions.values()):
-                workers = LIBRARY.with_name("reference_parallel.in").read_text()
-                if not any(machine_pool.configured(site) for site in reader.sites):
-                    workers = workers.split("  -- Caller-supplied job")[0].rstrip() + "\n"
-                imports = "use vox.Code.Parallel\nfrom std.Nat use ◌<◌\n"
-                text = imports + text + "\n" + workers
-            self.support["Code/Reference.antt"] = text.encode()
+        comparisons = [d["body"] for d, _ in self.functions.values() if "same_as" in d]
+        if comparisons:
+            self.support["Code/Reference.antt"] = references(comparisons)
         if (self.checked or "Code/Quotient.antt" in self.support) and not self.parallel:
             self.support["Code/Checked.antt"] = LIBRARY.with_name("checked.in").read_bytes()
         self.support.update(self.parallel)

@@ -14,7 +14,7 @@ import data_link
 import machine_link
 import machine_records
 import machine_types
-from machine_example import publication
+from machine_example import owned_range, publication
 import module_api
 import module_parts
 import module_project
@@ -274,10 +274,15 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
         ref = details["fault"]["reference"]
         details["nativeReference"] = dict(name=ref, value=details["fault"]["expected"])
         details["firstDifference"] = difference
+        where = ""
+        if "ranges" in fn["task"]:
+            owner = owned_range(difference["position"], length, grain)
+            details["firstDifferenceRange"] = owner
+            where = f" in range [{owner['start']}, {owner['stop']})"
         if details["fault"]["position"] == difference["position"]:
             issue.message += f" Native replay confirmed the first difference at position {difference['position']}."
         else:
-            issue.message += (f" Native outputs first differ at position {difference['position']}."
+            issue.message += (f" Native outputs first differ at position {difference['position']}{where}."
                               f" {ref} returned {a} and {fn['name']} returned {b}.")
         return
     if predicate:

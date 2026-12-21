@@ -1750,7 +1750,7 @@ explicitly request them.
 the schedule to this same comparison. It requires success
 at every live position. It preserves the scheduler's
 treatment of empty arrays and invalid settings. Include it
-only for a parallel comparison. A direct one needs neither
+only for a parallel initializer. A direct comparison needs neither
 scheduler proofs nor runtime objects.
 
 Check both callbacks in the same symbolic context. Prove
@@ -1763,6 +1763,32 @@ run the complete direct function and worker on the same
 immutable arrays. Check the lengths, the first disagreement
 and both modeled values. No calls to the reference enter the
 worker object through this attribute.
+
+A [serial comparison](vox/reference_fill.in) pairs length
+equality with the verified fill. The [range rule](vox/reference_slices.in)
+pairs it with disjoint writes and the published result.
+Both give `sameResult` the actual witness of the new
+traversal. `sameFill` and `sameWrite` relate its cells
+to a separate verification of the original. For a
+configured range call the checked result retains the
+order of rejection before exposing the same guarantee
+for admitted settings. The original must be a direct
+traversal or a private sequential fill.
+
+[Generate the comparison rules](vox/machine.py) once
+per module. Select serial, range and initializer rules
+independently. Keep the program, reference, bounds and
+literal result predicate in the [audited conclusion](vox/machine_goal.py).
+A handwritten proof has to inhabit the same goal. The
+checker supplies the surrounding loop proof.
+
+[Native comparison](vox/module_diagnostic.py) counts
+every input, requested copy, private array and range
+reply before it evaluates either program. The diagnostic
+distinguishes the [range](vox/machine_example.py) in the
+counterexample from the one containing the earliest
+difference on that input. [The signal test](examples/edges/check.py)
+checks the two ranges separately.
 
 ### A temporary function selection
 

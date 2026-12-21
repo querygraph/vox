@@ -67,8 +67,9 @@ the examples on [optional values](GUIDE.md#can-a-default-fail-when-the-value-is-
 [a private array](GUIDE.md#can-i-fill-a-private-array-safely),
 [a shared predicate](GUIDE.md#can-i-write-one-guard-for-different-arrays),
 [a checked replacement](GUIDE.md#can-i-replace-a-loop-without-changing-a-single-pixel),
-[a parallel fill](GUIDE.md#can-two-workers-fill-the-same-array)
-and [its settings](GUIDE.md#what-if-both-settings-are-wrong).
+[a parallel fill](GUIDE.md#can-two-workers-fill-the-same-array),
+[its settings](GUIDE.md#what-if-both-settings-are-wrong)
+and [a split loop](GUIDE.md#can-i-split-a-loop-without-changing-the-answer).
 Use the [0.6.0 tag](https://github.com/querygraph/vox/tree/v0.6.0)
 to follow the published Guide exactly.
 
@@ -209,6 +210,7 @@ vox check examples/probes/probe.ml
 vox check examples/negative/negative.ml
 vox check examples/words/words.ml
 vox check examples/heat/heat.ml
+vox check examples/edges/edges.ml
 vox check examples/station --summary
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml

@@ -3357,18 +3357,18 @@ fill `[@@vox.same_as reference]`. Use this to check a real
 optimization before taking a timing. Do not call the
 reference in the parallel implementation.
 
-- [ ] **Capture both loops.** Accept an earlier checked
+- [x] **Capture both loops.** Accept an earlier checked
   direct traversal, including a private fill. Check the
   shapes, types and data bindings in the implementation
   and signature. Never let the reference read the output.
-- [ ] **Prove agreement.** Compare the worker's value to the
+- [x] **Prove agreement.** Compare the worker's value to the
   reference at every live position. Cover empty arrays,
   short ranges and the order of checks for caller settings.
   Include length and unique writes in the result.
-- [ ] **Keep an open proof useful.** Allow a companion proof
+- [x] **Keep an open proof useful.** Allow a companion proof
   at one index. Reject weakened comparison targets, missing
   checks, mixed references and a changed call.
-- [ ] **Explain a disagreement.** Report both answers and
+- [x] **Explain a disagreement.** Report both answers and
   the range that owns the position. Run both native versions
   when requested and account for temporary storage in the
   replay budget.

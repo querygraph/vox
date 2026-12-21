@@ -1,0 +1,16 @@
+-- The private loop writes the same answer at each position. The
+-- completed trace in Fill.Verified ties those answers to the copy.
+mod _ {A : Type 0} (plan original : Direct.Plan A) (low high : ℤ) (P : A → Type 0) where
+  abbrev pub Filled : Type 0
+  Filled = (plan.0 ≡ original.0) × Fill.Verified plan low high (agrees original P)
+
+  pub fill : plan.0 ≡ original.0 → Machine.Le low (pred_ℤ (pos zero)) →
+    Machine.Le (pos zero) plan.0 → Machine.Le plan.0 high →
+    Direct.Safe plan (agrees original P) → Filled
+  fill length floor count ceiling safe =
+    (length, Fill.verify plan low high (agrees original P) floor count ceiling safe)
+
+  pub sameFill : (Q : ℤ → A → Type 0) → (d : Direct.Verified original Q) →
+    (e : Filled) → (i : ℤ) → (live : Machine.Index plan.0 i) →
+    (prior : Machine.Index original.0 i) → d.2 i prior ≡ e.1.1.0.2 i live
+  sameFill Q d e = sameResult plan original P Q d (e.0, e.1.1.0)

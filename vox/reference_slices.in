@@ -1,0 +1,29 @@
+-- Each completed interleaving publishes the values of the same
+-- direct plan. Project these exact values when comparing two runs.
+mod _ {A : Type 0} (plan original : Direct.Plan A) (low high : ℤ) (P : A → Type 0) where
+  abbrev pub Slices : Type 0
+  Slices = (plan.0 ≡ original.0) × Parallel.Slices plan low high (agrees original P)
+
+  pub slices : plan.0 ≡ original.0 → Machine.Le low (pred_ℤ (pos zero)) →
+    Machine.Le (pos zero) plan.0 → Machine.Le plan.0 high →
+    Direct.Safe plan (agrees original P) → Slices
+  slices length floor count ceiling safe =
+    (length, Parallel.slices plan low high (agrees original P) floor count ceiling safe)
+
+  pub sameWrite : (Q : ℤ → A → Type 0) → (d : Direct.Verified original Q) →
+    (e : Slices) → (i : ℤ) → (live : Machine.Index plan.0 i) →
+    (prior : Machine.Index original.0 i) → d.2 i prior ≡ e.1.0.2 i live
+  sameWrite Q d e = sameResult plan original P Q d (e.0, e.1.0)
+
+  -- Caller-supplied job and grain settings
+  abbrev pub AllSlices : Type 0
+  AllSlices = (plan.0 ≡ original.0) × Parallel.AllSlices plan low high (agrees original P)
+
+  pub allSlices : plan.0 ≡ original.0 → Machine.Le low (pred_ℤ (pos zero)) →
+    Machine.Le (pos zero) plan.0 → Machine.Le plan.0 high →
+    Direct.Safe plan (agrees original P) → AllSlices
+  allSlices length floor count ceiling safe =
+    (length, Parallel.allSlices plan low high (agrees original P) floor count ceiling safe)
+
+  pub requested : AllSlices → Slices
+  requested e = (e.0, e.1.5)

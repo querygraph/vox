@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V53 · Range arguments
+## Resume · 2026-12-21 · V54 · Parallel replacement loops
 
-All 270 checks through V53 passed. Render the Guide from
-the pushed revision. Check V54 · Parallel replacement loops next.
+The first four V54 checks passed. Inputs ec55d4c1 on
+Mac and standalone. Evidence b7bc32ce (main54a),
+73cd9d39 (sa54a), b3347212 (linux54a). Next check the
+installed examples and measure the parallel replacement loop.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -40,7 +42,62 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p54 on the current tree. p45 checks standard array traversals.
+Check p55 on the current tree. Keep other builds off
+both hosts while comparing timings. The Guide build uses
+the uv Python 3.15 installation and /usr/local/bin.
+The earlier pinned Homebrew tools are obsolete.
+
+0.7.0 is planned through V65. The packaging rehearsal
+prebook7b used cross7b to produce identical VSIX files
+on Intel and Linux, SHA-256 prefix 69100025. All three
+platform checks passed. Rebuild from the final sources.
+
+Later work stays in p66, p67.project and p68.project,
+outside the release. readFare66b and guideRules67a
+verified the two exercises with bundled AnTT. See the
+V54 checkpoint for the editor prototype. A scratch
+package version is never a release identifier.
+
+## Checkpoint · 2026-12-21 · V54 · Compare each written answer
+
+Reference.Filled checks the sequential replacement.
+Reference.Slices ties disjoint writes to the reference.
+AllSlices retains invalid settings before giving this
+guarantee for accepted calls. Check a hand proof at one
+slot and bind the direct plan in the conclusion.
+
+rises54a checked all 34 claims without axioms.
+unit-replace54a had two obsolete test expectations.
+Check the reverse replacement as a supported case
+and inspect the generated goal in the proper module.
+unit-replace54c passed all 111 tests. trialRises54a
+stopped on changing inputs. b confirmed four native
+witnesses. firstDiff54a found a proof failure at slot 4
+and a native difference at slot 0 in a different range.
+edges-pack54a ran 1,152 schedules at each of four
+capacities, checked the replay budget and rejected
+both edits to a handwritten proof. objects54a matched
+the two callers. reader-trial54a exercised the Guide
+from a blank directory. guide-makers54a checked 1,969
+links on top of the current V44 tree.
+
+Future editor work in p68.project. unitRules68a passed
+15 extension and 51 driver tests. selectGate68a checked a
+library, its caller and changes to the manifest and a
+private predicate. uiGate68a and vmGate68a exercised
+the selected rule. unitRules68b passed the two added
+path tests. bound68bIntel, bound68bSilicon and bound68bLinux
+used ce2fda78. The editor, command and Linux tests passed.
+The isolated Intel profile logged a utility process exit
+after the extension host passed and exited normally.
+There is no change to Capitola's installed extension.
+
+### Earlier scratch trials
+
+This is the record that previously accompanied the resume
+section. Its temporary tool choices have been superseded.
+
+p45 checks standard array traversals.
 See reader-trial45a for the split lesson. p46 proves
 agreement with a direct traversal. reader-trial46a passed
 the chapter including a short handwritten proof. See
@@ -232,6 +289,10 @@ including the omitted logger and link. guide-makers64a
 passed 2,196 links. Draft p65 holds an expectations
 reader. Next prioritize editor function selection.
 Pause probes during timing.
+
+main54a and linux54a passed 163 application and three Lean
+scheduler claims, sa54a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input ec55d4c1.
 
 ## Checkpoint · 2026-12-21 · V53 · The cost of passing the settings
 

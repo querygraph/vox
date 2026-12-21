@@ -55,9 +55,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V54, Parallel replacement loops](VERIFIED_OXCAML.md#v54--parallel-replacement-loops) · in progress.**
-[Split an existing loop without changing answers](VERIFIED_OXCAML.md#v54--parallel-replacement-loops).
-Keep the working version in the file. Compare each
-parallel write against its direct counterpart.
+[Watch a rising signal](GUIDE.md#can-i-split-a-loop-without-changing-the-answer).
+Keep a direct reference, prove each worker agrees with it
+and report the first different answer in its range.
 
 **[V53, Range arguments](VERIFIED_OXCAML.md#v53--range-arguments) · complete on main.**
 All 270 checks through V53 passed. [Try two invalid settings](GUIDE.md#what-if-both-settings-are-wrong).
