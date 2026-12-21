@@ -10452,6 +10452,25 @@ no promise about the spelling of these messages.
 
 [Open the temperature example](examples/heat/).
 
+### Should the caller choose the grain?
+
+If the caller knows the typical input size, let it
+choose. In the [temperature scan](benchmarks/programs/HEAT.md),
+giving the loop its settings through arguments cost
+the same amount of memory as writing the numbers in
+the function. With either two or four domains the
+paired median times were within 1% on both hosts.
+
+For this particular mask, keep the direct map. A worker
+only compares a temperature with a threshold. Making
+a private array and copying the flags into an immutable
+answer cost more than splitting that work saved.
+
+Both versions use the same predicate. With the settings
+exposed, also test the invalid calls. An empty array
+alone will not prevent the scheduler from rejecting
+an invalid argument.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

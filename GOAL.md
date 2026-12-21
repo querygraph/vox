@@ -54,10 +54,15 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V53, Range arguments](VERIFIED_OXCAML.md#v53--range-arguments) · in progress.**
-[Check a temperature limit](GUIDE.md#what-if-both-settings-are-wrong).
-Trace both labelled settings and compare which one the
-two scheduler entry points check first.
+**[V54, Parallel replacement loops](VERIFIED_OXCAML.md#v54--parallel-replacement-loops) · in progress.**
+[Split an existing loop without changing answers](VERIFIED_OXCAML.md#v54--parallel-replacement-loops).
+Keep the working version in the file. Compare each
+parallel write against its direct counterpart.
+
+**[V53, Range arguments](VERIFIED_OXCAML.md#v53--range-arguments) · complete on main.**
+All 270 checks through V53 passed. [Try two invalid settings](GUIDE.md#what-if-both-settings-are-wrong).
+Learn which one fails first and
+[compare the cost of supplying the values](benchmarks/programs/HEAT.md).
 
 **[V52, Disjoint writes](VERIFIED_OXCAML.md#v52--disjoint-writes) · complete on main.**
 All 265 checks through V52 passed. [Mark the start of each word](GUIDE.md#can-two-workers-fill-the-same-array).

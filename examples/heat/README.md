@@ -18,3 +18,6 @@ replay out-of-bounds reads with just one label and exercise
 a handwritten proof. [The native test](tests/native.ml) tries
 896 schedules at each of four capacities, including both
 machine limits and incomplete final ranges.
+
+[Compare literal and caller-supplied settings](../../benchmarks/programs/HEAT.md).
+Both use the same pool size and the same 256-reading ranges.

@@ -169,6 +169,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V53 · Range arguments
+
+[Pass the job count and grain to a range worker](benchmarks/programs/HEAT.md).
+For 262,144 readings, the fixed and configurable versions
+allocated the same number of bytes. At two and four
+domains their paired median times agreed to within 1%
+on both systems. The direct map beat every run with
+more than one domain.
+
 ## V52 · Disjoint writes
 
 [Compare two ways of sharing the work](benchmarks/programs/WORDS.md).

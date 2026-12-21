@@ -80,6 +80,7 @@ remove a real assumption from the previous one.
 | [V51 · Replace a loop without changing answers](#v51--replace-a-loop-without-changing-answers) | Can I remove a temporary array and prove the result is unchanged? |
 | [V52 · Disjoint writes](#v52--disjoint-writes) | Can I give workers separate pieces of one output array? |
 | [V53 · Range arguments](#v53--range-arguments) | Can the caller choose how to split the writes? |
+| [V54 · Parallel replacement loops](#v54--parallel-replacement-loops) | Can I split a working loop without changing its answers? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -3338,7 +3339,40 @@ code identical for callers that have proved their inputs.
   interface and an installed package. Compare empty,
   short and uneven batches. Include the largest legal
   grain, bogus arguments and a changed destination.
-- [ ] **Measure the calls.** Compare fixed and configurable
+- [x] **Measure the calls.** Compare fixed and configurable
   settings at identical grains and worker counts on both
   hosts. Include a direct loop. Count the range replies
   and the final immutable copy.
+
+[The temperature mask](examples/heat/) uses a common
+predicate with a direct map, an initializer and three
+range workers. Run `make vox-heat JOBS=4` or
+[compare two ways to set the grain](benchmarks/programs/HEAT.md).
+
+## V54 · Parallel replacement loops
+
+**Can I split a working loop without changing its answers?**
+Keep a direct reference in the file and give a parallel
+fill `[@@vox.same_as reference]`. Use this to check a real
+optimization before taking a timing. Do not call the
+reference in the parallel implementation.
+
+- [ ] **Capture both loops.** Accept an earlier checked
+  direct traversal, including a private fill. Check the
+  shapes, types and data bindings in the implementation
+  and signature. Never let the reference read the output.
+- [ ] **Prove agreement.** Compare the worker's value to the
+  reference at every live position. Cover empty arrays,
+  short ranges and the order of checks for caller settings.
+  Include length and unique writes in the result.
+- [ ] **Keep an open proof useful.** Allow a companion proof
+  at one index. Reject weakened comparison targets, missing
+  checks, mixed references and a changed call.
+- [ ] **Explain a disagreement.** Report both answers and
+  the range that owns the position. Run both native versions
+  when requested and account for temporary storage in the
+  replay budget.
+- [ ] **Try a real replacement.** Exercise fixed settings
+  and caller-selected grains in an installed client. Compare
+  the objects, outcomes and paired timings against the direct
+  program. Include memory and allocation on both platforms.

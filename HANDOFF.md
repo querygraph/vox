@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V53 · Range arguments
 
-The first four V53 checks passed. Inputs 4f0fdb23 on
-Mac and standalone. Evidence 92fc94ef (main53a),
-616039dd (sa53a), f9325d70 (linux53a). Next check the
-installed examples and measure the temperature mask with caller settings.
+All 270 checks through V53 passed. Render the Guide from
+the pushed revision. Check V54 · Parallel replacement loops next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -234,6 +232,24 @@ including the omitted logger and link. guide-makers64a
 passed 2,196 links. Draft p65 holds an expectations
 reader. Next prioritize editor function selection.
 Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · V53 · The cost of passing the settings
+
+clients53c and linux53b passed for
+heat, words, negative, exposure, parallel, settings, rows, teams, duals, pools, probes, meter, limiter, arithmetic, window, turnstile. Mac and Linux timed
+4c3d1029 separately in timeMac53a and timeLinux53a.
+Both runs verified the same six application claims
+and 30 scheduler claims. At two and four domains the
+paired ratios of fixed and configurable time stayed
+within 1% of one on each host. The direct control won
+every comparison with more than one domain.
+
+In the V67 pilot, preRules67c passed 41 tests after
+preparing the native inspector. rulesGate67b verified the
+build output, the gate and offline report. reprice67a
+kept the last complete selection when the fare changed.
+receipt67a passed the two-round benchmark rehearsal.
+These sources are under the path in p67.project.
 
 ## Checkpoint · 2026-12-21 · V53 · Follow the scheduler arguments
 

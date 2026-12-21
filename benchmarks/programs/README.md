@@ -175,6 +175,10 @@ a worker pool with the same result at every position.
 Let workers read the end of a neighboring range. Compare
 writing to the same private array with returning each answer.
 
+[Should the grain be a parameter?](HEAT.md)
+Compare a parallel temperature scan with literal settings
+and one that gets the same values from the caller.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.
