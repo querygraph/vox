@@ -49,6 +49,7 @@ remove a real assumption from the previous one.
 | [V20 · Structural induction](#v20--structural-induction) | Can Vox prove something for every tree without an AnTT file? |
 | [V21 · Pure callbacks](#v21--pure-callbacks) | Can we replace two traversals by one for arbitrary functions? |
 | [V22 · Postconditions over data](#v22--postconditions-over-data) | Can my signature say what a data operation returns? |
+| [V23 · Preconditions over data](#v23--preconditions-over-data) | Can I tell that every call passed a valid argument? |
 
 [Vox 0.4.0](https://github.com/querygraph/vox/releases/tag/v0.4.0)
 covers all 110 checks through V21. Check
@@ -2081,7 +2082,46 @@ about the actual operation, including structural recursion.
   expose the named condition with the rest of the proof record.
   Repeat the tests for machine checks, imports, callbacks,
   ordinary data and a parallel client.
-- [ ] **Teach and measure.** Split a list of rows into columns
+- [x] **Teach and measure.** Split a list of rows into columns
   and reconstruct it. Verify both installed clients on Mac
   and Linux. Compare proof and build costs, allocations and
   native execution at multiple domain counts.
+
+[The columns exercise](examples/columns/) asks for the two
+lengths in an ordinary signature. Vox supplied the induction.
+Shortening a column failed the predicate on a concrete input.
+Exchanging two keys preserved both lengths and failed the
+separate reconstruction law. Both systems checked 21,845
+short tables and a table of 1,024 rows with duplicate keys.
+The installed tests rejected twelve edits to the evidence
+and checked a handwritten proof with automatic cases disabled.
+Run `make vox-columns JOBS=4` from the checkout.
+[Compare the two clients](benchmarks/programs/COLUMNS.md).
+
+## V23 · Preconditions over data
+
+**Can I tell that every call passed a valid argument?**
+Let a library author specify a domain in the signature. Check
+that the client respects it even if the return value goes unused.
+
+- [ ] **Keep both promises.** Give a data function a typed
+  `[@@vox.requires p]`. Check its postcondition under that
+  assumption. Allow an output variable absent from the input
+  signature. Test the same case in the machine model.
+- [ ] **Check reached calls.** Model the evaluation of each
+  argument and the control flow around each call. Cover
+  recursive calls and short-circuiting. Reject passing a
+  restricted function to a callback without a total wrapper.
+- [ ] **Preserve the goal.** Generate and check a call
+  obligation even for a helper with no requested property.
+  Combine it with any result claim. Expose the same type for
+  an authored proof. Bind the checked calls to source ranges
+  during offline replay.
+- [ ] **Reproduce a violation.** Show a discarded call on a
+  concrete native input. Reject reversing the sides of a
+  disjunction even if the result stays true. Prove a second
+  law about the values a recursive caller collects.
+- [ ] **Teach and measure.** Run both installed clients on Mac
+  and Linux, including a three-case proof of a nested match.
+  Compare verification, local reuse, offline checking and
+  pooled execution of two equivalent list operations.

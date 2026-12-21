@@ -37,6 +37,14 @@ run. The receipts agree on the portable fields.
 | `vox-0.4.0-proofs.tar.gz` | `3d64d6a22e4cc5d265ee2d55a528f0cd397b4112ed21129899b0ff1c62c0db24` |
 | `receipt.json` | `1558cdfb056de844e98291fcdccc8982f482464a24927318899c5313905fc664` |
 
+A fresh checkout on macOS followed the commands in the
+[public PDF](https://firstpair.org/vox/pdf/) after publication.
+All fourteen installed examples passed. A second build at
+`0ad1c29d` using the public downloads for comparison reproduced
+the two compressed files byte for byte. The release receipt
+starts with `c1f65df0` and the final verification used
+evidence `0ba5a159`.
+
 To verify the archived results against the source, run this
 from a checkout of `v0.4.0`.
 
@@ -51,6 +59,16 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 [one-pass comparison](benchmarks/programs/FUSION.md) below used
 the 0.3.0 worker pool at the measured revision.
 
+
+## V22 · Postconditions over data
+
+[Splitting a table and reconstructing it](benchmarks/programs/COLUMNS.md)
+uses the same object as reading the two columns side by side.
+The extra list of pairs cost 48 bytes per row on both systems.
+At eight domains the Mac took a median 1.642 ms for the
+side-by-side comparison and 1.959 ms with reconstruction.
+Four domains gave the lowest median in the Linux guest.
+[Protocol and counters](benchmarks/programs/PROTOCOL.md).
 
 ## V21 · Pure callbacks
 

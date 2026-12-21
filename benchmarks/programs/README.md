@@ -36,6 +36,10 @@ compares a composed function with an intermediate list.
 Both programs receive the same callbacks, and a law
 relates the results at three arbitrary types.
 
+[What does it cost to keep two columns aligned?](COLUMNS.md)
+Compare two lists with the original table or reconstruct the
+rows first. Both clients rely on the same checked object.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

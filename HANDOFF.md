@@ -2,24 +2,12 @@
 
 ## Resume · 2026-12-20 · V22 · Postconditions over data
 
-V22 implementation and columns in 61e839a. Both clients22c
-and linux22b passed all 15 installed suites. Wait for the
-public replay before measuring split and join in clean trees
-of 61e839a. Keep the published Guide intact and build new
-drafts in the lab.
-
-The lookup and diagnostics passed mainGolda, saGolda,
-linuxGolda (including the installed first exercise),
-installGoldA, pathGoldA and earlyGoldA. Program-level work
-for everyday OCaml users takes priority. No x86 model work.
-All later drafts have the same lookup exercise and guidance.
-
-V22 implementation checkpoint on main, four checks through the
-postcondition and its uses. main22a, sa22a and linux22a passed.
-The Mac and standalone driver have the same input ID, 616e308a.
-Mac evidence 9f2b0664, standalone 8d5a8025, Linux b597770d.
-Next compare the installed examples on both machines before
-benchmarking split and reconstruction.
+V22 is complete through 115 checks. The public Guide remains
+0.4.0. Work from main for later capabilities. See COLUMNS.md
+in benchmarks/programs for the 61e839a measurements. Render the
+local draft using FIRSTPAIR.md and proceed with V23 from p23.
+The next installed exercise is make vox-inbox JOBS=4 once that
+module lands.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -27,12 +15,13 @@ Vox 0.4.0 at 0ad1c29d and First Pair 35bc886 plus 18ec0b3
 are public. All download, agent, iCloud, browser and post checks
 passed. The author publishes the announcement.
 
-Long run releasePDF4.log (75633) from Dec 20, 23:07 UTC follows
-the commands copied from the public PDF in a clean checkout under
-$(cat reader4.root)/vox. Let all examples and replays finish.
-Keep the Aurox prefixes in release4-verified and the guest
-checkout in release4d.project for measurements. Use only the
-Vox container for proof runs.
+releasePDF4.log passed following the commands copied from
+the public PDF in a clean checkout under $(cat reader4.root)/vox.
+The downloaded pair matches locally rebuilt archives byte for
+byte. Receipt c1f65df0, Mac evidence 0ba5a159, 163 application
+claims, no axioms. Keep the Aurox prefixes in release4-verified
+and the guest checkout in release4d.project for measurements.
+Use only the Vox container for proof runs.
 
 Remaining labs are separate from main. Check p23 and later
 with the full group of clients before promoting each. p38 now
@@ -49,14 +38,43 @@ p39 checks a result predicate per live worker. tests39a
 and pilot39a passed. each40a correctly found overflow in an
 unguarded predicate. each40b and each40c passed in p40 with
 a guarded test and a contract that also covers pooled calls,
-including a companion proof. p41 has
-a trial of quotient bounds for number_rows. each41c passed
-29 claims after making the unused image type explicit and
-moving the AnTT module declarations ahead of definitions.
-The new diagnostics in faults41a caught shifting the boundary
-by one and a zero width, both reproduced natively. The last
-check there and each41d left a signed bound open. each41e
-(75997) tries sign cases before naming a local quotient.
+including a companion proof. The early quotient experiments
+now live in pre-rows-p41. each41e covered both signs by keeping
+the bound when the user names a quotient before a branch.
+
+p40 checks number_rows and paint. tests40c passed 235 tests,
+pilot40a, rows40b, testsRows40b and installed40a passed,
+29 claims. Repaired a missed overflow followed by a negative
+divisor. A no-division oracle exercised 90 numbered images
+and 450 painted images per capacity.
+p41 explores ordinary assert. each41assertA, faults41assertA
+and probe41stopA passed. each41stopA exposed a missing type
+argument name. each41stopB passed scalar and parallel assert
+false with the fix, 29 claims. The Guide preview passed. Runs
+installed41a (37640) and tests41a (38877) started at 00:14 UTC
+Dec 21 in the separate lab. Check logs before retrying.
+
+## Checkpoint · 2026-12-20 · V22 · Compare the two columns
+
+clients22c and linux22b passed the installed set of fifteen
+on both hosts. The length predicate found a short column.
+The reconstruction law exposed a different error that preserved
+both lengths. The independent proof passed with zero automatic
+cases. Each host exercised 21,845 short tables and 1,024 rows.
+The lookup exercise on main has its own installation check.
+
+timeMac22a and timeLinux22a measured source 61e839a separately,
+input 616e308a. Paired table checks passed. Each round used
+the same object for both clients. Omitting reconstruction
+saves 48 bytes per row. Eight domains gave the shortest
+medians on the Mac, four in the Linux guest. See the linked
+data, tests and replay commands in the benchmark report.
+The draft Guide includes this comparison.
+
+The public 0.4.0 PDF commands finished cleanly in the separate
+checkout after publication. Release and checksum comparisons
+passed, including cmp against both fresh archives. The tagged
+release and announcement are unchanged.
 
 ## Checkpoint · 2026-12-20 · A two-file path into verification
 

@@ -20,11 +20,17 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V22, Postconditions over data](VERIFIED_OXCAML.md#v22--postconditions-over-data) · in progress.**
-[Split a list of pairs](GUIDE.md#what-belongs-in-the-result)
-and ask for both output lengths in a signature. The generated
-induction and a separate reconstruction law pass. Compare the
-installed examples and measure both clients next.
+**[V23, Preconditions over data](VERIFIED_OXCAML.md#v23--preconditions-over-data) · in progress.**
+[Put a condition on the input](VERIFIED_OXCAML.md#v23--preconditions-over-data).
+Check that each call satisfies it, including a call whose
+answer gets thrown away.
+
+**[V22, Postconditions over data](VERIFIED_OXCAML.md#v22--postconditions-over-data) · complete on main.**
+All 115 checks through V22 passed. [Split a table](GUIDE.md#what-belongs-in-the-result).
+A predicate in the signature asks for two lists of the right
+length. Vox supplies the induction proof. A stronger law
+ensures that joining them restores every pair in order.
+[Measure both clients](benchmarks/programs/COLUMNS.md).
 
 **[V21, Pure callbacks](VERIFIED_OXCAML.md#v21--pure-callbacks) · complete on main.**
 All 110 checks through V21 passed. [Pass a function to a traversal](GUIDE.md#can-one-pass-replace-two).

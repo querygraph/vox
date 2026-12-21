@@ -4727,6 +4727,21 @@ cd -
 make vox-columns JOBS=4
 ```
 
+### Do I have to join the lists to know they line up?
+
+The reconstruction law applies even if the client never calls
+`join`. A consumer can walk both columns together and avoid
+allocating another list of pairs.
+
+[Try the two clients](benchmarks/programs/COLUMNS.md) on a
+batch of 1,024 tables with 256 rows each. Both check key,
+value and position. Reading the columns together saves 48
+bytes per row, or 12 MiB per batch on both hosts. The Mac at
+eight domains took a median 1.642 ms this way and 1.959 ms
+with reconstruction. Four domains gave the lowest medians
+in the Linux guest. The measured work includes reading every
+entry of the answer.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

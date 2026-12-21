@@ -108,6 +108,13 @@ installation. The EPUB and PDF in iCloud Books match the
 downloads. The release announcement is a separate, unpublished
 [textpack](docs/blog/vox/post.md).
 
+We followed the commands from the public 0.4.0 PDF in a
+fresh checkout on macOS. The installed examples passed.
+The replays with one and eight jobs, the packaged driver
+and the final verification all passed. The rebuilt package
+and proof archives matched the public downloads byte for
+byte. See the [replay record](VOX_BENCHMARKS.md#replaying-the-040-downloads).
+
 The previous 0.3.0 edition of [the Guide](https://firstpair.org/read/vox/) was
 [`0.3.0-a0128813`](https://github.com/querygraph/vox/tree/a0128813a42bf1533dd0c7d8de348c254a42abb6).
 First Pair published it in `a19e06b`. It adds the 40 completed checks,

@@ -26,3 +26,8 @@ From the repository root, `make vox-columns JOBS=4` runs the
 [installed checks](check.py). They drop a value, exchange two
 keys, test a handwritten replacement of the generated proof,
 then link two clients against the checked object.
+
+[Compare the two clients](../../benchmarks/programs/COLUMNS.md).
+One reads both columns side by side. The other builds a new
+list of pairs. Both check every key and value in order, even
+when keys repeat.
