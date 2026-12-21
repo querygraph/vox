@@ -38,10 +38,16 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V43, Optional values](VERIFIED_OXCAML.md#v43--optional-values) · in progress.**
-[Use a default only where you need it](GUIDE.md#can-a-default-fail-when-the-value-is-present).
-Check extraction and the result at each position. Compare a
-library call and a match with the same precomputed fallback.
+**[V44, Parallel results](VERIFIED_OXCAML.md#v44--parallel-results) · in progress.**
+[Measure the cost of returning results in order](VERIFIED_OXCAML.md#v44--parallel-results).
+Keep the least failing index and the same calling convention.
+Find out how much each worker spends on intermediate storage.
+
+**[V43, Optional values](VERIFIED_OXCAML.md#v43--optional-values) · complete on main.**
+All 220 checks through V43 passed. [Check optional values](GUIDE.md#can-a-default-fail-when-the-value-is-present).
+Use `Option.get` with a proof of presence and see when
+`Option.value` can fail on `Some`.
+[Compare the workers](benchmarks/programs/DEFAULTS.md).
 
 **[V42, Integer helpers](VERIFIED_OXCAML.md#v42--integer-helpers) · complete on main.**
 All 215 checks through V42 passed. [Use familiar integer helpers](GUIDE.md#where-is-the-previous-reading).

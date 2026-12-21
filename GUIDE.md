@@ -8438,6 +8438,16 @@ Vox currently recognizes these four library calls on
 `int option`. Both kernels check the generated proofs.
 The program you just ran needs neither kernel.
 
+### Which version should I use?
+
+If the fallback can fail, use a match to keep it in
+the missing case. When the fallback is already a value,
+choose the clearer expression. In the [configuration
+test](benchmarks/programs/DEFAULTS.md), `Option.value`
+takes 3.079 ms directly and 7.854 ms at eight jobs
+on the Mac. The match takes 3.045 and 7.900 ms. Both
+allocate the same number of bytes at each setting.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

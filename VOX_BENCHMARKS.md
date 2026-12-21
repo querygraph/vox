@@ -169,6 +169,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V43 · Optional values
+
+[Optional values](benchmarks/programs/DEFAULTS.md).
+A precomputed default and a match give similar timings.
+At 262,144 entries, both allocate about 2 MiB directly
+and about 8 MiB at eight jobs. Neither pooled version
+beats its direct loop at two, four or eight jobs on
+either system.
+
 ## V42 · Integer helpers
 
 [Compare both neighbors](benchmarks/programs/NEIGHBORS.md).

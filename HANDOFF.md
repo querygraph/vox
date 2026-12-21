@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V43 · Optional values
 
-The first four V43 checks passed. Inputs de0ae5cd on
-Mac and standalone. Evidence e850bd4d (main43a),
-990cc4e0 (sa43a), 1c1630d9 (linux43a). Next check the
-installed examples and measure the two default workers.
+All 220 checks through V43 passed. Render the Guide from
+the pushed revision. Check V44 · Parallel results next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -21,10 +19,12 @@ Keep the article unpublished. The installed tests use
 release6-fixed on Mac and release6d.project on Linux.
 Use only the Vox container for AnTT.
 
-releasePDF6 (5949) started 15:05 UTC. Replaying the
-instructions taken from the live PDF. See reader6.root
-and releasePDF6.log. Compare the two archives and do not
-time any native clients until this run finishes.
+releasePDF6 completed 16:20 UTC, clean tag 045e9bfb.
+Commands from the published PDF completed the 1 and 8
+job checks. Rebuilt package and proof archive identical
+to public downloads. Matched all four assets and replayed
+83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
+See reader6.root and releasePDF6.log.
 
 Check p44once against the separate outcome tables when
 the host is idle. See pilot44, once-policy44b and
@@ -38,7 +38,55 @@ guide-makers46a checked the listings and links.
 The p47 sandbox now has a typed Iarray.fold_left reader
 (compile47a) and an independent induction (fold-kernel47c).
 a and b needed a typed pair and a nested tuple. c passed
-both kernels without axioms. Connect it to real programs.
+both kernels without axioms. group47c, manual47b,
+ledger-pack47b and reader-trial47a checked recurrence,
+hand proof and ledger. An empty label hid the second
+addition of [-1, min_int] in trial-fail47a. b fixed it.
+objects47b lifted a stale two-domain driver limit.
+guide-makers47b and unit-fold47f passed after staging the
+diagnostic search to fix recursion in step-fault48a.
+
+p48 accepts a scoped counter in a complete for loop,
+with an optional transition rule shared by both forms.
+See compile48e, iteration48b, step-fault48b and
+gate-pack48a. 24,553 turnstile pairs passed. The weak
+invariant allows 0 -> 2 at the second step, moved rejects
+it at capacity 2 with [false, true]. gate-pack48b adds the
+minimum. unit-counter48c passed 94 after correcting the
+fixtures and distinguishing a prefix from an index.
+objects48a, reader-trial48a and guide-makers48a passed.
+p49 passed fill-kernel49d on both kernels after a
+reserved word, an explicit unfolding step and a nested
+pair. compile49b, copy49a, picture49a, faults49a,
+film-pack49b (a missed its directory), reader-trial49a
+and objects49a passed. 526,336 levels confirmed.
+unit-fill49b passed 101 tests after correcting the name
+of the property diagnostic. guide-makers49a passed
+1,873 links. p50 passed predicates50a, names50a, mixed-names50a,
+separate50a, desk50a, instances50a and sensor-fault50a.
+unit-instances50a used p49. b needed a fixture index
+annotation. c passed 165 tests. probe-pack50a hit V202
+before V301. b isolated both, passed 39,858 probes.
+reader-trial50a, objects50a and guide-makers50a passed.
+p51 starts from that preview. compile51a and against51a
+proved a direct map equal to a private fill in both
+kernels. Try distinct expressions then a pool. Pause
+these probes during any native timing.
+
+## Checkpoint · 2026-12-21 · V43 · Choose a default for the right reason
+
+clients43c and linux43b passed for
+defaults, optional, meter, signal, panel, rows, parallel. Mac and Linux timed
+a16d03b7 separately in timeMac43a and timeLinux43a.
+The defaults and branches pairs allocated identical bytes
+at each setting. At eight jobs 8,395,000 bytes, directly
+2,097,240. No win with two or more workers. Median paired
+direct cost 1.029 and 1.020 times a match.
+
+The separate releasePDF6 replay of the public 0.6.0 Guide
+passed both job counts at 045e9bfb. Both rebuilt archives
+matched public bytes. Checked all four assets. Replayed
+83a20b5c, standalone 0bb02c96 and receipt 6ce85b67.
 
 ## Checkpoint · 2026-12-21 · V43 · Check both arguments of Option.value
 

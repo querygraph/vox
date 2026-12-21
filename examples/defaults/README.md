@@ -23,3 +23,7 @@ From the checkout root run `make vox-defaults JOBS=4`.
 The [installed test](check.py) reproduces six mistakes,
 checks the repair and runs a [native client](tests/native.ml)
 at four domain limits.
+
+[Compare the workers](../../benchmarks/programs/DEFAULTS.md).
+The time in this experiment includes reading the fallback.
+Its value is already available when the batch begins.

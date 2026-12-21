@@ -130,6 +130,11 @@ Clip readings before taking an absolute difference. Compare
 previous and next positions and measure the cost of proving
 a bound once for all the calls.
 
+[When does the default run?](DEFAULTS.md)
+Compare a call to `Option.value` and a match on a configuration
+table. Give both workers the same precomputed default and the
+same contract about each answer.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

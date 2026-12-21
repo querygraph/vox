@@ -70,6 +70,7 @@ remove a real assumption from the previous one.
 | [V41 · Ordinary assertions](#v41--ordinary-assertions) | Can I start with the assertions I already write? |
 | [V42 · Integer helpers](#v42--integer-helpers) | Can I use the familiar integer functions without rewriting them? |
 | [V43 · Optional values](#v43--optional-values) | Can a default fail even if the value is present? |
+| [V44 · Parallel results](#v44--parallel-results) | How much does it cost to return an answer in order? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -2919,7 +2920,46 @@ good reading and an unsafe expression for its default.
   a rule for each present and missing reading. Check it on
   both kernels without handwritten AnTT. Detect a wrong
   fallback even when it is in range.
-- [ ] **Teach and measure.** Build and run the client from the
+- [x] **Teach and measure.** Build and run the client from the
   installed package. Compare the library call and an explicit
   match on the same inputs on Mac and Linux. Preserve a
   counterexample and show when the two versions differ.
+
+[The configuration example](examples/defaults/) uses all
+four operations. The installed tests catch a read from an
+empty table, a wrapped addition, two wrong presence tests,
+an unguarded worker and a worker that returns zero for
+every missing entry. Run `make vox-defaults JOBS=4` or
+[read the comparison](benchmarks/programs/DEFAULTS.md).
+
+## V44 · Parallel results
+
+**How much does it cost to return an answer in order?**
+The [pixel measurements](benchmarks/programs/ROWS.md)
+showed about 6 MiB above the cost of a fresh array for
+262,144 results. Find out how much of that cost comes from
+allocating a wrapper for every callback, even when they all
+succeed. Keep the public signature and every caller's rule.
+
+- [ ] **Isolate the cost.** Measure the current implementation
+  and alternatives on the same inputs. Include successful
+  batches, failures, both dispatch paths and cheap and expensive
+  work. Check the first and last elements and every result
+  between them.
+- [ ] **Keep the ownership rule.** Check the real library code.
+  Each position belongs to one callback. Every store must
+  carry that position's value or exception. Reject gaps,
+  duplicate writes, escaped storage and reading before join.
+- [ ] **Check what the caller sees.** Relate the representation
+  of a finished position to the scheduler's published outcome.
+  Check the order of results, the least failing position and
+  reuse of a pool after an exception with both AnTT kernels.
+- [ ] **Replay real clients.** Run installed programs on macOS
+  and Linux. Include empty inputs, short chunks, uneven work,
+  several failures, heap values and both extremes of the grain.
+  Verify that client contracts stay unchanged.
+- [ ] **Choose by measurement.** Compare paired time, CPU,
+  memory and allocation for one, two, four and eight domains.
+  Explain the tradeoff to users. Keep one implementation.
+  If none improves the important paths without weakening a
+  guarantee, record the result and retain the existing code.
