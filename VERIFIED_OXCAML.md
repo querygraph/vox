@@ -74,6 +74,7 @@ remove a real assumption from the previous one.
 | [V45 · Direct array traversals](#v45--direct-array-traversals) | Can I verify the loop I have today? |
 | [V46 · A direct reference](#v46--a-direct-reference) | Can I replace this loop with a pool and get the same answers? |
 | [V47 · A running total](#v47--a-running-total) | Can I check an accumulator without writing an induction? |
+| [V48 · A private counter](#v48--a-private-counter) | Can I check a for loop that updates a local variable? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -3077,7 +3078,43 @@ the second item.
   from a real failing input. Reproduce an overflow in an
   ordinary native fold. Reject an invalid initial condition
   and a step that does not preserve the stated invariant.
-- [ ] **Teach the loop.** Write a working example, a mistake
+- [x] **Teach the loop.** Write a working example, a mistake
   and a repair. Replay from the installed package. Compare
   the native object and its behavior with an ordinary build
   and measure checking, reuse and execution on both hosts.
+
+[The ledger](examples/ledger/) checks the initial value, a
+step and the final result of each fold. Both invariants are
+private. The first overflow in a direct sum reproduced on
+`[: -1; min_int :]`. A weak invariant triggered a request
+for a proof. Run `make vox-ledger JOBS=4` to see the
+difference or [measure both folds](benchmarks/programs/LEDGER.md).
+
+## V48 · A private counter
+
+**Can I check a for loop that updates a local variable?**
+Start with an ordinary local reference and a forward
+loop on an immutable array. Keep the mutation inside
+one call. Read the typed code that the user will run.
+
+- [ ] **Identify the private state.** Recognize creation of
+  a fresh integer cell, a loop and the final dereference.
+  Follow the compiler's bindings through shadowing. Reject
+  an alias, an escape or a write to a different cell.
+- [ ] **Check the loop bounds.** Connect the inclusive upper
+  bound to the actual length. Show why subtracting one is
+  safe on an empty input and why every visited position is
+  in range. Preserve the order and the last update.
+- [ ] **Reuse the invariant.** Handle assignment, increment
+  and skipped updates. Use the fold induction to prove an
+  invariant on the state at every prefix. Check intermediate
+  values even if nobody reads the final result. Let an
+  optional step predicate constrain the actual change on
+  every visit, in either a fold or a loop.
+- [ ] **Show what failed.** Point to an unsafe update or a
+  bad index. Reproduce it in the actual imperative function.
+  Check the interface and reject altered code or evidence.
+- [ ] **Compare the loops.** Run a direct and a mutable
+  version on the same inputs, including empty and full
+  rooms. Test both machine limits, compare objects, measure
+  the cost on both hosts and teach the example in the Guide.

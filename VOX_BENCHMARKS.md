@@ -169,6 +169,16 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V47 · A running total
+
+[Measure two ledger folds](benchmarks/programs/LEDGER.md).
+Parallelize the accounts while keeping transactions in
+order. At eight domains on the Mac the count reached
+4.97× and the balance calculation 5.69×. The Linux
+guest did best at four, with 2.44× and 2.54×. Repeat
+builds with four workers took 0.899 and 0.857 s
+at the median.
+
 ## V46 · A direct reference
 
 [Compare an audio limiter and its audit](benchmarks/programs/LIMITER.md).

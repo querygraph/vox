@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V47 · A running total
 
-The first four V47 checks passed. Inputs 7c715634 on
-Mac and standalone. Evidence f96ecbf1 (main47a),
-001e8328 (sa47a), 46ecb3b8 (linux47a). Next check the
-installed examples and measure the two ledger folds.
+All 240 checks through V47 passed. Render the Guide from
+the pushed revision. Check V48 · A private counter next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -135,6 +133,18 @@ a different output. A guard on another array and an
 existential guard failed. guard-demo58a, guard-manual58a
 and objects58a passed. unit-universal58b passed 160.
 Pause probes during timing.
+
+## Checkpoint · 2026-12-21 · V47 · Parallelize across accounts
+
+clients47c and linux47b passed for
+ledger, window, limiter, defaults, optional, arithmetic, contracts, rows, parallel, signal. Mac and Linux timed
+d37103e3 separately in timeMac47a and timeLinux47a.
+For 1,024 accounts of 1,024 entries, eight domains
+on the Mac scored 4.97× and 5.69×. Linux peaked at
+four with 2.44× and 2.54×. Both workloads allocated
+8,200 bytes directly and 22,608 at eight domains.
+All paired runs matched the independent results.
+The book source passed 914 internal links.
 
 ## Checkpoint · 2026-12-21 · V47 · Prove a fold by induction
 

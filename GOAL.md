@@ -38,11 +38,15 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V47, A running total](VERIFIED_OXCAML.md#v47--a-running-total) · in progress.**
-[Check a running total](GUIDE.md#how-do-i-prove-a-running-total).
-State what holds after every visit. Distinguish a weak
-invariant from an actual overflow. Compare independent
-accounts at one, two, four and eight domains.
+**[V48, A private counter](VERIFIED_OXCAML.md#v48--a-private-counter) · in progress.**
+[Follow a private counter through a loop](VERIFIED_OXCAML.md#v48--a-private-counter).
+Check that the code owns the cell and keeps it private.
+Reuse the fold rule for an ordinary forward loop.
+
+**[V47, A running total](VERIFIED_OXCAML.md#v47--a-running-total) · complete on main.**
+All 240 checks through V47 passed. [Check a running total](GUIDE.md#how-do-i-prove-a-running-total).
+Verify every intermediate accumulator. [Measure a batch
+of independent accounts](benchmarks/programs/LEDGER.md).
 
 **[V46, A direct reference](VERIFIED_OXCAML.md#v46--a-direct-reference) · complete on main.**
 All 235 checks through V46 passed. [Compare a parallel worker to an existing loop](GUIDE.md#can-i-use-my-old-loop-as-the-specification).

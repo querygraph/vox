@@ -9156,6 +9156,26 @@ would still satisfy `within`. [The installed exercise](examples/ledger/)
 also compares actual counts with a list filter and checks
 balances using wider arithmetic.
 
+### Which part can I run in parallel?
+
+Take two deposits on the same account. The second
+operation starts with the balance left by the first.
+Your proof depends on precisely that sequence. Take
+two independent accounts instead. Each can proceed
+without knowing anything about the other.
+
+[Run the ledger benchmark](benchmarks/programs/LEDGER.md).
+The caller gives a worker eight accounts at a time.
+Each worker calls the ordinary fold and checks its
+answer. The proof still applies to one fold. The
+caller owns the schedule across the 1,024 accounts.
+
+On the Mac, processing balances took 1.637 ms at
+the median directly and 0.286 ms with eight domains.
+In the Linux guest four domains gave the best median,
+0.588 ms. Try a few worker counts on your machine.
+The inner code and its proof stay the same.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

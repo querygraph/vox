@@ -150,6 +150,11 @@ Check a parallel limiter and its audit log against two
 direct loops. Compare limiting samples in a pool with a
 fresh batch that returns optional readings.
 
+[Does a total fit at every step?](LEDGER.md)
+Check two folds and run them on independent accounts.
+Separate the checked scalar functions from the scheduler
+used by the benchmark.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

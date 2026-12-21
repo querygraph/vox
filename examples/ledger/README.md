@@ -32,3 +32,7 @@ The bounds alone do not determine the exact count or balance.
 using a list filter and wider arithmetic. They visit all
 sequences up to length four from eight values including both
 integer limits, and one longer array.
+
+[Measure the ledger](../../benchmarks/programs/LEDGER.md).
+Compare the two checked folds on 1,024 independent accounts.
+A separate caller supplies the scheduling.
