@@ -87,16 +87,26 @@ let init ?pool ~jobs ~grain n f =
   if count <= 1 then Iarray.init n f
   else begin
     let cursor = Atomic.make 0 in
-    let slots = Array.make n (Error (Failure "unclaimed work item")) in
-    let rec work () =
-      let k = Atomic.fetch_and_add cursor 1 in
-      if k < chunks then begin
-        let #(start,stop) = range ~grain n k in
-        for i = start to stop - 1 do
-          slots.(i) <- (try Ok (f i) with ex -> Error ex)
-        done;
-        work ()
-      end in
+    (* Store returned values already evaluated. Only a failing batch
+       needs the exception array. The lock publishes it once and each
+       worker obtains it at most once, on its first failure. *)
+    let slots = Array.make n (lazy (failwith "unclaimed work item")) in
+    let lock = Mutex.create () in
+    let failures = lazy (Array.make n (Failure "unclaimed work item")) in
+    let work () =
+      let errors = lazy (Mutex.protect lock (fun () -> Lazy.force failures)) in
+      let rec claim () =
+        let k = Atomic.fetch_and_add cursor 1 in
+        if k < chunks then begin
+          let #(start,stop) = range ~grain n k in
+          for i = start to stop - 1 do
+            match f i with
+            | value -> slots.(i) <- Lazy.from_val value
+            | exception ex -> (Lazy.force errors).(i) <- ex
+          done;
+          claim ()
+        end in
+      claim () in
     (* Callbacks use libraries without portability annotations. Inputs
        are frozen and each output slot has exactly one writer. *)
     (match pool with
@@ -106,7 +116,9 @@ let init ?pool ~jobs ~grain n f =
       let workers = List.init (count-1) (fun _ -> spawn work) in
       work ();
       List.iter Domain.join workers);
-    Iarray.init n (fun i -> match slots.(i) with Ok x -> x | Error ex -> raise ex)
+    Iarray.init n (fun i ->
+      let result = slots.(i) in
+      if Lazy.is_val result then Lazy.force result else raise (Lazy.force failures).(i))
   end
 
 (* Like [init], for items whose neighbours share work. The first

@@ -22,6 +22,13 @@ class Contract:
     assumptions: tuple[str, ...] = ()
 
 
+SLOT_ASSUMPTIONS = (
+    "Lazy.is_val distinguishes an evaluated Lazy.from_val result from an unforced suspension",
+    "Lazy.force recovers the evaluated value or initializes a serialized suspension once",
+    "Mutex.protect serializes and publishes the shared exception array",
+)
+
+
 arithmetic = Contract(
     "Parallel.chunks and Parallel.range on valid inputs",
     ("count_ok", "range_ok"),
@@ -30,7 +37,8 @@ slots = Contract(
     "sequential slot model",
     ("slots_ok", "duplicate", "missing", "leaked"),
     ("slots", "slotProbe"),
-    assumptions=("deterministic callback outcomes", "no observable effects or backtraces"))
+    assumptions=("deterministic callback outcomes", "no observable effects or backtraces",
+                 *SLOT_ASSUMPTIONS))
 mailbox = Contract(
     "abstract mailbox protocol",
     ("counted", "can_report", "drained", "main_first", "worker_error", "propagated"),
@@ -191,6 +199,9 @@ CONTRACTS = {"antt": arithmetic, "slots": slots, "init": init, "mailbox": mailbo
 def negative_programs(contract, source, program):
     """Run these after clean replay. An unrelated elaboration failure is not a pass."""
     edits = []
+    if "slots_ok" in contract.claims:
+        edits.append(("saved_read", "store free (raised e) = storedPair none (some e)",
+                      "store free (raised e) = invalid"))
     if "Pool" in contract.fragments:
         edits.append(("pool_code", "waitZero ∷ endBatch", "endBatch ∷ waitZero"))
     if "Reader" in contract.fragments:

@@ -12,13 +12,17 @@ data Outcome (A E : Type 0) : Type 0 where
 
 data Slot (A E : Type 0) : Type 0 where
   free : Slot A E
-  full : Outcome A E → Slot A E
+  -- One permission covers both cells at this index. The first
+  -- contains an evaluated value exactly when the second is absent.
+  -- An unallocated error table is absent at every position.
+  storedPair : Option A → Option E → Slot A E
   invalid : Slot A E
 
 mod _ {A E : Type 0} where
   abbrev store : Slot A E → Outcome A E → Slot A E
-  store free v = full v
-  store (full u) v = invalid
+  store free (value x) = storedPair (some x) none
+  store free (raised e) = storedPair none (some e)
+  store (storedPair _ _) v = invalid
   store invalid v = invalid
 
   abbrev escape : Slot A E → Slot A E
@@ -30,21 +34,39 @@ mod _ {A E : Type 0} where
   push x none = none
   push x (some xs) = some (x ∷ xs)
 
+  abbrev readSlot : Option A → Option E → Option (List (Outcome A E)) → Option (List (Outcome A E))
+  readSlot (some x) none xs = push (value x) xs
+  readSlot none (some e) xs = push (raised e) xs
+  readSlot none none xs = none
+  readSlot (some _) (some _) xs = none
+
+  blockedSlot : (v : Option A) (err : Option E) → readSlot v err none ≡ none
+  blockedSlot (some x) none = refl
+  blockedSlot none (some e) = refl
+  blockedSlot none none = refl
+  blockedSlot (some x) (some e) = refl
+
   abbrev freeze : List (Slot A E) → Option (List (Outcome A E))
   freeze [] = some []
   freeze (free ∷ xs) = none
   freeze (invalid ∷ xs) = none
-  freeze (full x ∷ xs) = push x (freeze xs)
+  freeze (storedPair v err ∷ xs) = readSlot v err (freeze xs)
+
+  saved_read : (out : Outcome A E) (xs : List (Slot A E)) →
+    freeze (store free out ∷ xs) ≡ push out (freeze xs)
+  saved_read (value x) xs = refl
+  saved_read (raised e) xs = refl
 
   rejected : (pre rest : List (Slot A E)) → freeze rest ≡ none → freeze (pre ++ rest) ≡ none
   rejected [] rest h = h
   rejected (free ∷ pre) rest h = refl
   rejected (invalid ∷ pre) rest h = refl
-  rejected (full x ∷ pre) rest h = ap (push x) (rejected pre rest h)
+  rejected (storedPair v err ∷ pre) rest h = ap (readSlot v err) (rejected pre rest h) ∙ blockedSlot v err
 
   duplicate : (pre tail : List (Slot A E)) (x y : Outcome A E) →
     freeze (pre ++ (store (store free x) y ∷ tail)) ≡ none
-  duplicate pre tail x y = rejected pre (invalid ∷ tail) refl
+  duplicate pre tail (value x) y = rejected pre (invalid ∷ tail) refl
+  duplicate pre tail (raised e) y = rejected pre (invalid ∷ tail) refl
 
   missing : (pre tail : List (Slot A E)) → freeze (pre ++ (free ∷ tail)) ≡ none
   missing pre tail = rejected pre (free ∷ tail) refl
@@ -74,7 +96,8 @@ mod _ {A E : Type 0} where
   ready : (f : ℕ → Outcome A E) (i n : ℕ) →
     freeze (fill f i n) ≡ some (tabulate f i n)
   ready f i zero = refl
-  ready f i (suc n) = ap (push (f i)) (ready f (suc i) n)
+  ready f i (suc n) =
+    saved_read (f i) (fill f (suc i) n) ∙ ap (push (f i)) (ready f (suc i) n)
 
   -- The specification stops on the first exception, without inspecting
   -- any later callback. The implementation may have stored them all.

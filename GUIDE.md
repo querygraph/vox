@@ -5223,8 +5223,9 @@ make vox-timers JOBS=4
 before choosing. The subtraction is cheap. With several domains
 each result first goes into a slot where the library can store
 a value or an exception. Then the library reads the slots in
-order. On both systems, that representation cost about 6 MiB
-per batch of 262,144 clocks in addition to the output array.
+order. In this measurement the library wrapped each result.
+That version allocated about 6 MiB in addition to the output
+array for a batch of 262,144 clocks on either system.
 
 The Mac updated a batch in a median 3.386 ms with a direct
 loop and 10.711 ms with eight domains. On both hosts, for both
@@ -7677,8 +7678,8 @@ catch it. See [the value law](GUIDE.md#which-reading-did-we-get).
 
 [Try updating 262,144 readings](benchmarks/programs/METER.md).
 The Mac took 6.983 ms in a direct loop and 11.597 ms with
-eight domains. The extra array of results and their wrappers
-cost about 6 MiB per batch. Reading a second array also
+eight domains. The wrappers used in that version and the
+extra array cost about 6 MiB per batch. Reading a second array also
 took longer with several workers.
 
 For a cheap operation you can set `~jobs:1` to run inline.
@@ -8561,6 +8562,21 @@ The `exception` pattern catches an exception raised while evaluating
 If it escapes `with_pool`, the pool closes and joins the workers
 before the exception reaches the caller.
 
+### What if two workers fail at once?
+
+Who gets to create the exception table? Both workers need
+the same table, even when they fail at the same instant.
+A lock lets one of them create it. The other gets a
+reference to it. Now they can write at positions five and
+eleven independently. If one of them fails again it already
+has the table, so it can skip the lock.
+
+A successful callback writes its answer to a different
+table. Both tables use the input indices. After all the
+workers have finished, an empty position in the answer
+table tells the coordinator where to find the exception.
+A batch with no failures needs just the answer table.
+
 ### What must happen before we can reuse a worker?
 
 Suppose the worker for indices 9 through 11 reports a failure first.
@@ -9065,9 +9081,10 @@ to a log.
 
 In [Vox 0.2.0](benchmarks/recall/README.md), a search for eight
 visible IDs among 131,072 rows allocated about three MiB more at
-eight jobs than at one. Why? Look at [the initializer](lib/parallel.ml).
-For each decision it needs a word for a slot and two for the outcome
-before it constructs the result array. On a 64-bit machine, that’s
+eight jobs than at one. Why? Look at the
+[initializer at the time](https://github.com/querygraph/vox/blob/v0.2.0/lib/parallel.ml).
+For each decision it used a word for a slot and two for the outcome
+before it constructed the result array. On a 64-bit machine, that’s
 24 bytes per row. Multiply by 131,072 and you get exactly three MiB.
 
 We can ask the workers to publish fewer answers. Can they also stop

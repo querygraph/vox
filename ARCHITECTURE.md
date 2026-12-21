@@ -1887,8 +1887,9 @@ The AnTT model separates four obligations.
    when claimed and written when everyone has retired. The cursor bound
    includes all terminal misses. Replay requires twice the array limit
    to fit in an integer.
-3. [Slots](vox/proofs/Slots.antt) represents permissions as free, full
-   or invalid cells. Freeze is a proof obligation without a runtime scan.
+3. [Slots](vox/proofs/Slots.antt) gives a single permission to the
+   pair of cells at one index. A valid write sets exactly one of
+   them. Freeze is a proof obligation without a runtime scan.
    A missing, duplicated or escaped permission anywhere blocks publication,
    even after an earlier exception.
 4. [Init](vox/proofs/Init.antt) reconstructs the array from the phases
@@ -1903,6 +1904,41 @@ The result is a safety theorem conditional on completion. It excludes
 observable effects, backtraces and allocation identity. The
 [schedule explorer](vox/schedules.py) separately interleaves individual
 claims and stores for small concrete inputs, merging worker permutations.
+
+### Recording a value or an exception
+
+A successful call to [Parallel.init](lib/parallel.ml)
+stores `Lazy.from_val value`. The callback has already run.
+An untouched cell holds a suspension that no worker forces.
+After join the coordinator tests `Lazy.is_val` in index order.
+It unwraps an evaluated cell and raises the saved exception
+at the first untouched cell. If the callback itself returns
+a lazy computation, only the outer layer is inspected.
+
+An exception has its own array at the same index. Allocate
+that array on the first failure in a batch. A batch-local
+mutex protects every worker's first access to the shared
+suspension. A private suspension remembers the table for
+that worker. A second failure on the same worker needs no
+lock. The callback runs outside the critical section.
+The inline branch still calls `Iarray.init` directly.
+
+[Worker](vox/worker.ml) and [Slots](vox/slots.ml) require
+the actual bindings of the private cache, batch lock, two
+tables, callback argument and position. The table has a
+placeholder exception even at positions that succeeded.
+In the model, an absent entry means the corresponding
+position has never been written. Only a failed callback
+may write to its exception cell. [Slots](vox/proofs/Slots.antt)
+proves that a write followed by a read recovers that outcome.
+There is no second successful write.
+
+These statements depend on `Lazy.from_val`, `Lazy.is_val`
+and `Lazy.force` respecting their interface and on mutual
+exclusion and publication by `Mutex.protect`. The compiler
+and that part of the runtime remain trusted. The application
+receipt lists these requirements. This change concerns
+`init`. Other schedulers have separate representations.
 
 ### Reusable workers
 

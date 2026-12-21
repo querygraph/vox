@@ -2941,20 +2941,20 @@ showed about 6 MiB above the cost of a fresh array for
 allocating a wrapper for every callback, even when they all
 succeed. Keep the public signature and every caller's rule.
 
-- [ ] **Isolate the cost.** Measure the current implementation
+- [x] **Isolate the cost.** Measure the current implementation
   and alternatives on the same inputs. Include successful
   batches, failures, both dispatch paths and cheap and expensive
   work. Check the first and last elements and every result
   between them.
-- [ ] **Keep the ownership rule.** Check the real library code.
+- [x] **Keep the ownership rule.** Check the real library code.
   Each position belongs to one callback. Every store must
   carry that position's value or exception. Reject gaps,
   duplicate writes, escaped storage and reading before join.
-- [ ] **Check what the caller sees.** Relate the representation
+- [x] **Check what the caller sees.** Relate the representation
   of a finished position to the scheduler's published outcome.
   Check the order of results, the least failing position and
   reuse of a pool after an exception with both AnTT kernels.
-- [ ] **Replay real clients.** Run installed programs on macOS
+- [x] **Replay real clients.** Run installed programs on macOS
   and Linux. Include empty inputs, short chunks, uneven work,
   several failures, heap values and both extremes of the grain.
   Verify that client contracts stay unchanged.

@@ -39,9 +39,10 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V44, Parallel results](VERIFIED_OXCAML.md#v44--parallel-results) · in progress.**
-[Measure the cost of returning results in order](VERIFIED_OXCAML.md#v44--parallel-results).
-Keep the least failing index and the same calling convention.
-Find out how much each worker spends on intermediate storage.
+[Return results in index order](GUIDE.md#what-if-two-workers-fail-at-once).
+Use the same indices for successful values and for exceptions.
+Check the two storage paths, then measure the costs on both
+systems with the original clients and contracts.
 
 **[V43, Optional values](VERIFIED_OXCAML.md#v43--optional-values) · complete on main.**
 All 220 checks through V43 passed. [Check optional values](GUIDE.md#can-a-default-fail-when-the-value-is-present).

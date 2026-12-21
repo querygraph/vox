@@ -104,6 +104,7 @@ def contract(functions, selected):
         "immutable inputs with stable contents, including any shared aliases",
         "successful allocation and domain creation, with a valid runtime capacity",
         "linearizable cursor increments and visibility at join",
+        *contracts.SLOT_ASSUMPTIONS,
         "terminating workers, no asynchronous cancellation",
         "execution follows the checked protocol and projects to per-position traces",
         "only values or the first exception are observable, excluding timing and backtraces",

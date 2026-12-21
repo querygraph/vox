@@ -25,10 +25,7 @@ let invocation id grain args e =
   | _ -> fail e.exp_loc "expected %s with original arguments" (Ident.name id)
 
 let claim_loop range grain n chunks slots callback cursor work fn =
-  let params,body = function_body fn in
-  (match params with
-   | [Nolabel,{pat_desc=Tpat_construct (_,d,_,[],None);_}] when d.cstr_name = "()" -> ()
-   | _ -> fail fn.exp_loc "expected unit worker");
+  let body = Slots.unit_body fn in
   let k,claim,branch = binding Nonrecursive body in
   (match call (path ["Atomic";"fetch_and_add"]) claim with
    | [cell;step] when matches cursor cell && integer 1 step -> ()
@@ -118,13 +115,15 @@ let inspect structure =
   (match call (path ["Atomic";"make"]) init with
    | [zero] when integer 0 zero -> ()
    | _ -> fail init.exp_loc "expected private cursor at zero");
-  let slots,allocation,body = binding Nonrecursive body in
-  Slots.allocate n allocation;
-  let work,fn,rest = binding Recursive body in
-  let claim,loop = claim_loop range grain n chunks slots f cursor work fn in
+  let allocation,slots,lock,failures,body = Slots.allocate n body in
+  let work,fn,rest = binding Nonrecursive body in
+  let errors,body = Slots.acquire lock failures (Slots.unit_body fn) in
+  let next,claim_fn,initial = binding Recursive body in
+  unit_call next initial;
+  let claim,loop = claim_loop range grain n chunks (slots,errors) f cursor next claim_fn in
   let run,gather = sequence rest in
   let fork,join = dispatch pool count work run in
-  Slots.gather n slots gather;
+  Slots.gather n (slots,failures) gather;
   `Assoc ["uid",`String (Format.asprintf "%a" Shape.Uid.print uid);
-          "allocate",span allocation.exp_loc;"claim",span claim;"fill",span loop;
+          "allocate",span allocation;"claim",span claim;"fill",span loop;
           "fork",span fork;"join",span join;"gather",span gather.exp_loc]

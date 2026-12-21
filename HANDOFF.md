@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V43 · Optional values
+## Resume · 2026-12-21 · V44 · Parallel results
 
-All 220 checks through V43 passed. Render the Guide from
-the pushed revision. Check V44 · Parallel results next.
+The first four V44 checks passed. Inputs 824fda32 on
+Mac and standalone. Evidence a587b968 (main44a),
+ba548930 (sa44a), 00e74242 (linux44a). Next check the
+installed examples and measure published results.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -26,9 +28,11 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p44once against the separate outcome tables when
-the host is idle. See pilot44, once-policy44b and
-probe-once44a. p45 checks standard array traversals.
+timedPilot44a finished six balanced rounds, 960 profiles.
+p44once at eight domains had wall time ratios of 0.715
+fresh, 0.842 pooled and 0.800 dense. Floats cost 1.228
+at four and 1.042 at eight. Check the full clients on
+both hosts. See once-policy44b and probe-once44a. p45 checks standard array traversals.
 See reader-trial45a for the split lesson. p46 proves
 agreement with a direct traversal. reader-trial46a passed
 the chapter including a short handwritten proof. See
@@ -72,6 +76,37 @@ p51 starts from that preview. compile51a and against51a
 proved a direct map equal to a private fill in both
 kernels. Try distinct expressions then a pool. Pause
 these probes during any native timing.
+
+## Checkpoint · 2026-12-21 · V44 · Allocate the exception table on demand
+
+Avoid an extra result block on each integer success in
+Parallel.init. A worker stores an evaluated value or writes
+an exception at the same index in a separate table. Each
+failing worker obtains the table at most once, under a
+per-batch lock. A successful batch never forces the table.
+
+Slots.antt checks reading both outcomes and rejects a lost
+exception. The typed reader checks the lock, the two scopes,
+the two stores and the gather. Add the Lazy and mutex
+contracts to the assumptions. Keep the single-domain path.
+
+once-policy44b rejected 21 source changes. once-reader44b
+exercised immediate values, floats, options, exception
+values, still-lazy results and pool reuse. probe-once44a
+found unchanged contracts and interface bytes for both
+client modules. The new native comparison checks every
+position and the first error before reporting timings.
+
+timedPilot44a varied five representations across eight
+workloads and four domain counts. The selected one took
+0.842 times the time of the original at eight domains
+for a pooled integer array and 0.800 for dense failures.
+Floats took 1.228 times as long at four domains. Inspect
+the other result types before drawing a conclusion.
+
+main44a and linux44a passed 163 application and three Lean
+scheduler claims, sa44a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 824fda32.
 
 ## Checkpoint · 2026-12-21 · V43 · Choose a default for the right reason
 

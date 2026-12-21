@@ -45,13 +45,33 @@ def slots(root, data):
         return PARALLEL.reject(root, "worker", data, [(before, after)], error)
 
     original = (root / SOURCE).read_bytes()
-    store = "slots.(i) <- (try Ok (f i) with ex -> Error ex)"
     loop = "for i = start to stop - 1 do"
     start = original.index(b"let init ?pool")
     region = original[start:original.index(b"let init_near_indexed", start)].decode()
     join = region[region.index("List.iter Domain.join workers"):]
+    turn = region[region.index("match f i with"):region.index("\n          done;")]
+    store = "slots.(i) <- Lazy.from_val value"
+    failed = "(Lazy.force errors).(i) <- ex"
+    guard = "Mutex.protect lock (fun () -> Lazy.force failures)"
     results = {
-        "duplicate": reject(store, store + "; " + store, "expected exactly one store"),
+        "duplicate": reject(store, "(" + store + "; " + store + ")", "expected exactly one store"),
+        "deferred": reject(turn, "slots.(i) <- lazy (f i)", "expected eager callback"),
+        "rerun": reject("Lazy.from_val value", "Lazy.from_val (f i)", "expected the evaluated callback"),
+        "premature": reject(failed, "raise ex", "expected exactly one store"),
+        "replaced": reject(failed, '(Lazy.force errors).(i) <- Failure "lost"', "expected the original exception"),
+        "neighbor": reject("let result = slots.(i)", "let result = slots.(0)", "expected the slot at the gather index"),
+        "wrongIndex": reject(failed, "(Lazy.force errors).(0) <- ex", "expected exactly one store"),
+        "wrongError": reject("raise (Lazy.force failures).(i)", "raise (Lazy.force failures).(0)",
+                             "expected the slot at the gather index"),
+        "lostError": reject("Lazy.is_val result", "true", "expected the evaluated result"),
+        "unlocked": reject(guard, "Lazy.force failures", "expected the shared exception array under its lock"),
+        "otherLock": reject(guard, guard.replace("lock", "(Mutex.create ())"),
+                            "expected the shared exception array under its lock"),
+        "ownTable": reject(guard, guard.replace("Lazy.force failures", "Array.copy (Lazy.force failures)"),
+                           "expected the shared exception array under its lock"),
+        "shortTable": reject("lazy (Array.make n", "lazy (Array.make 1", "expected private slot allocation"),
+        "errorLeak": reject("(* Callbacks use libraries", "at_exit (fun () -> ignore failures); (* Callbacks use libraries",
+                            "escaped writable alias"),
         "missing": reject(loop, "for i = start to stop - 2 do", "expected inclusive stop - 1"),
         "leak": reject("(* Callbacks use libraries", "at_exit (fun () -> ignore slots); (* Callbacks use libraries",
                        "escaped writable alias"),
