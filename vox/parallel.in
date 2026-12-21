@@ -32,18 +32,32 @@ pub data Schedule (n jobs g : ℕ) : Type 0 where
   inline : Schedule n jobs g
   batch : (p k : ℕ) (phases : ℕ → Phase) →
     zero < p → p ≤ jobs → p ≤ chunks n g → Joined n g p k phases → Schedule n jobs g
+-- BEGIN POOLED
+  reused : (extra k d : ℕ) (phases : ℕ → Phase) →
+    suc extra ≤ jobs → suc extra ≤ chunks n g → Reports extra zero d →
+    ((i : ℕ) → i < n → Trace (chunks n g) (i / g) (suc extra) k (suc d) (phases i)) →
+    Schedule n jobs g
+-- END POOLED
 
 mod _ {A : Type 0} (f : ℕ → Reply A) (n jobs g : ℕ) where
   abbrev pub observe : Schedule n jobs g → Option (Reply (List A))
   observe inline = some (sequential f zero n)
   observe (batch p k phases workers jp cp finish) =
     publish (freeze (snapshot f phases zero n))
+-- BEGIN POOLED
+  observe (reused extra k d phases jp cp reports traces) =
+    publish (freeze (snapshot f phases zero n))
+-- END POOLED
 
   pub order : zero < g → (s : Schedule n jobs g) →
     observe s ≡ some (sequential f zero n)
   order positive inline = refl
   order positive (batch p k phases workers jp cp finish) =
     init_ok f phases positive workers finish
+-- BEGIN POOLED
+  order positive (reused extra k d phases jp cp reports traces) =
+    (pooled_init f phases n g extra k d positive reports traces).2
+-- END POOLED
 
 -- Connect mathematical positions to signed, bounded array indices.
 index : {len : ℤ} {n : ℕ} → pos₀ n ≡ len → (i : ℕ) → i < n → Machine.Index len (pos₀ i)

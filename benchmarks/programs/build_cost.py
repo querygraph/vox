@@ -39,8 +39,8 @@ def collect(root, rounds, name):
             keys = ("modules", "operations", "hypotheses")
         else:
             keys = ("modules", "target", "wraps", "written")
-            if program.runtime:
-                keys = (*keys, "parallel")
+            if program.runtime and "parallel" not in record:
+                raise ValueError("missing scheduler evidence")
         if program.proof_format and record["format"] != program.proof_format:
             raise ValueError("wrong proof format")
         for field, value in module_api.conditions(record).items():

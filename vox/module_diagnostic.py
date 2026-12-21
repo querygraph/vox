@@ -95,7 +95,11 @@ def probe(unit, function, details, outcome, predicate=None):
     for i, value in enumerate(details["inputs"]):
         args.append(f"x{i}")
         lines.append(f"  let x{i} = {literal(value)} in")
-    call = " ".join([unit + "." + function["name"], *args])
+    fn = unit + "." + function["name"]
+    if "pool" in function.get("task", {}):
+        call = f"Aurox.Parallel.with_pool (fun pool -> {fn} pool {' '.join(args)})"
+    else:
+        call = " ".join([fn, *args])
     result = function["output"]
     fault = details["fault"]
     if "position" in fault:

@@ -71,4 +71,7 @@ def validate(file, report, sites):
         if site["uid"] != api["uid"]:
             raise diagnostics.Issue(file, site["span"], "V301", "contract",
                                     "expected the checked Aurox.Parallel.init declaration")
-    return replay.render(model.program(impl), "init")
+    pooled = any("pool" in site for site in sites)
+    if pooled and "pool" not in impl:
+        raise ValueError("missing implementation of the selected pool")
+    return replay.render(model.program(impl), "pool" if pooled else "init")

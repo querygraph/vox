@@ -40,6 +40,10 @@ type scope = {
 let scope families = {families; params=[]}
 let arity s = List.length s.params
 
+let pool_type path =
+  Path.same path (Protocol.module_path "Aurox" "Parallel.pool") ||
+  Path.same path (Protocol.module_path "Aurox__Parallel" "pool")
+
 let rec read ?(introduce=false) ?(callback=false) s loc ty : Yojson.Safe.t =
   let field = read ~introduce s loc in
   match Types.get_desc ty with
@@ -53,6 +57,8 @@ let rec read ?(introduce=false) ?(callback=false) s loc ty : Yojson.Safe.t =
             n
         | None -> fail loc "type variable is absent from the function signature" in
       `List [`String "param"; `Int index]
+  | Tconstr (path,[],_) when callback && pool_type path ->
+      `List [`String "capability"; `String "Aurox.Parallel.pool"]
   | Tconstr (path,args,_) ->
       let f = family s.families loc path in
       if List.length args <> f.arity then fail loc "unexpected parameters to %s" f.name;

@@ -130,7 +130,8 @@ class Module:
                 d = dict(d, task=parallel.call(d, body))
             self.functions[d["name"]] = d, body
         self.wraps = reader.wraps
-        self.extra = parallel.contract(self.functions)
+        self.scheduler = parallel.claims(reader.sites)
+        self.extra = parallel.contract(self.functions, self.scheduler)
         self.support = {"Code/Machine.antt": LIBRARY.read_bytes()}
         self.contracts = machine_contract.summary(declarations)
         if self.contracts:
@@ -214,8 +215,8 @@ class Module:
 
     def audit(self, targets, statements, namespace="Code"):
         if self.parallel:
-            parallel.audit(statements)
-            targets = {k: v for k, v in targets.items() if k not in parallel.CLAIMS}
+            parallel.audit(statements, self.scheduler)
+            targets = {k: v for k, v in targets.items() if k not in self.scheduler}
         for name, function in self.automatic.items():
             selected = [k for k in (name, "proof_" + function) if k in targets]
             if len(selected) != 1 or targets[selected[0]] != function:

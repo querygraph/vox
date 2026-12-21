@@ -81,6 +81,7 @@ The native check evaluates the addition separately and calls the
 unmodified function.
 
 See [the translation and assumptions](../../ARCHITECTURE.md#parallel-callbacks)
-for the precise boundary. The verified file can use inline or fresh
-workers. It cannot supply a pool, cancel a worker or mutate captured
-data.
+for the precise boundary. This example uses inline or fresh
+workers. [Reusing workers](../pools/) requires an explicit pool
+parameter. Cancellation and mutation of captured data remain
+outside the checked fragment.

@@ -156,6 +156,8 @@ vox model examples/inbox/inbox.ml --goal peek
 vox prove examples/inbox/inbox.ml
 vox model examples/timers/timers.ml --goal tick
 vox prove examples/timers/timers.ml
+vox model examples/pools/batches.ml --goal repeat
+vox prove examples/pools/batches.ml
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml
 vox prove examples/parallel/samples.ml
@@ -168,6 +170,10 @@ vox prove examples/circuit/circuit.ml --using examples/circuit/polarity.ml
 ```
 
 </details>
+
+[What happens in the next batch?](GUIDE.md#what-happens-in-the-next-batch)
+Give the coordinator a [reusable pool](examples/pools/). Prove the
+two scheduling cases with the same four lines of AnTT.
 
 [Can these functions share a file?](GUIDE.md#can-these-functions-share-a-file)
 Check a state machine over lists and a parallel countdown over

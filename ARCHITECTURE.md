@@ -450,6 +450,38 @@ simultaneous induction may need a stronger lemma. The
 parametric proof of a linked provider still has its own
 interface rules.
 
+### Caller-owned worker pools
+
+[Capture the optional argument](vox/parallel_call.ml) after
+the compiler resolves `Aurox.Parallel.init`. Verify the actual
+scheduler signature UID and the matching implementation and
+native interfaces, even if the application's signature was the
+first place that needed Aurox. The [handle check](vox/machine_pool.py)
+accepts a single first parameter, bound directly to `~pool` at
+the top-level call. It excludes other occurrences, including
+a captured, returned or stored handle. The checked value
+equations omit this scheduling capability. Native metadata
+retains the original positions, compiler slot and source range.
+
+For a module with such a call, [the scheduler](vox/machine_parallel.py)
+includes the existing mailbox and pool proof fragments as
+well as the fresh schedule. Check the extracted dispatcher and
+adapter. The reused schedule in [the theorem](vox/parallel.in)
+includes receipts for every return and a trace for each live
+position. Its observation agrees with sequential execution
+by `pooled_init`. Review all 24 scheduler statements against
+the locked types with the generated namespace. Fresh-only
+modules retain twelve scheduler statements. No pool proof
+changes the frozen inputs or the native implementation.
+
+A coordinator still owes the dynamic lifetime of the handle
+and exclusive use of the pool on the owning domain. The
+scheduler relies on its mutex, condition variable and visibility
+assumptions. The [native replay](vox/module_diagnostic.py)
+creates a live pool for a concrete failing call. The
+[example](examples/pools/) checks reused and fresh operations
+against the same inputs and reuses two proofs by name.
+
 ### Mixed verification in one unit
 
 [Resolve components](vox/module_parts.py) after the interface
@@ -1112,8 +1144,9 @@ parameters, exceptions and runtime units. In addition to trusting
 the compiler and typed translation, it assumes successful resource
 allocation, atomic cursor claims, visibility at join, termination
 and projection of execution to the stated traces. The observation
-excludes timing and backtraces. A supplied pool, asynchronous
-cancellation and nested scheduling are outside the fragment.
+excludes timing and backtraces. For a [caller-owned pool](#caller-owned-worker-pools)
+also require the report and lifetime conditions. Asynchronous
+cancellation and nested scheduling remain outside the fragment.
 
 For `V110`, [replay one position](vox/machine_example.py) on
 sparse values in the editor. An explicit `--run` also computes

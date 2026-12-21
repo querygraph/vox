@@ -18,7 +18,7 @@ READINGS = ["Code.safe_raise_one", "Code.safe_adjust", "Code.check_monotone",
             "Code.safe_peaks", "Code.safe_accept", "Code.safe_copy", "law_copy"]
 
 
-def prove(project, name, claims, out=None, *, kind="vox-parallel-1"):
+def prove(project, name, claims, out=None, *, kind="vox-parallel-1", scheduler=SCHEDULER):
     out = out or name
     source = name + ".ml"
     model = project.vox("model", source)
@@ -26,8 +26,8 @@ def prove(project, name, claims, out=None, *, kind="vox-parallel-1"):
     folder = project.root / out
     if (model["proof"] or result["format"] != kind
             or model["parallel"] != result["parallel"]
-            or result["claims"] != claims + SCHEDULER
-            or result["parallel"]["scheduler"] != SCHEDULER
+            or result["claims"] != claims + scheduler
+            or result["parallel"]["scheduler"] != scheduler
             or result["parallel"]["runtime"] != [n + ".cmx" for n in RUNTIME]
             or result["kernels"] != ["new", "proved"] or result["axioms"]
             or not (folder / "Code.antt").read_text().startswith(model["code"])
@@ -38,7 +38,7 @@ def prove(project, name, claims, out=None, *, kind="vox-parallel-1"):
     for key, digest in saved["parallel"]["objects"].items():
         if result["native"][key] != digest:
             raise ValueError("runtime mismatch in " + key)
-    print(out, len(claims), "client claims and 12 scheduler claims passed.", flush=True)
+    print(out, len(claims), "client claims and", len(scheduler), "scheduler claims passed.", flush=True)
     return result
 
 

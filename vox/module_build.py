@@ -69,6 +69,7 @@ class Build:
         self.stdlib = Path(config["standard_library"])
         self.resolved = {}
         self.artifacts = {}
+        self.runtime = None
 
     def compile(self, file, contents, kind):
         file.write_bytes(contents)
@@ -78,14 +79,16 @@ class Build:
             return subprocess.run(command, cwd=self.work, capture_output=True, env=self.env, text=True)
 
         result = compile_once()
-        runtime = None
-        if result.returncode and kind == "module" and "Unbound module Aurox" in result.stderr:
+        # The signature may mention the abstract pool before the
+        # implementation calls init. Both see exactly the same objects.
+        if (result.returncode and self.runtime is None and kind in ("module", "module-interface")
+                and "Unbound module Aurox" in result.stderr):
             # Only a request to make the dependency available. A typed
             # call must still resolve to the actual signature UID below.
             reserved = {s.casefold() for s in parallel_runtime.STEMS}
             if any(unit.casefold() in reserved for unit in [file.stem, *self.resolved]):
                 raise ValueError("choose unit names distinct from Aurox and its scheduler")
-            runtime, objects = parallel_runtime.build(self.root, self.inputs, self.reader, self.jobs)
+            self.runtime, objects = parallel_runtime.build(self.root, self.inputs, self.reader, self.jobs)
             for name, binary in objects.items():
                 (self.work / name).write_bytes(binary)
             self.artifacts.update(objects)
@@ -102,8 +105,9 @@ class Build:
         if data["argv"] != command or file.read_bytes() != contents:
             raise ValueError("changed compiler invocation or source")
         search = [self.stdlib]
-        if runtime:
-            data["parallel"] = runtime
+        if self.runtime:
+            if kind == "module":
+                data["parallel"] = self.runtime
             search.insert(0, self.work)
         data["interfaces"] = import_digests(self.reader, data, search,
                                            self_cmi=file.with_suffix(".cmi"), resolved=self.resolved)

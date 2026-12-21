@@ -4,6 +4,7 @@ import re
 
 import contracts
 import lower
+import machine_pool
 from machine_ir import visit
 import parallel_runtime
 import policy
@@ -11,6 +12,7 @@ import replay
 
 ROOT = Path(__file__).parent
 CLAIMS = {"Code.Parallel." + name: name for name in contracts.init.claims}
+POOLED = {"Code.Parallel." + name: name for name in contracts.pool.claims}
 IMPORTS = """pub mod Checked
 pub mod Parallel
 from std.List use [], ◌∷◌
@@ -21,6 +23,12 @@ twice₀ x = x + x"""
 POSITION = "i₀"
 
 
+def claims(sites):
+    if not sites:
+        return {}
+    return POOLED if any("pool" in site for site in sites) else CLAIMS
+
+
 def support(file, report, sites):
     if not sites:
         if "parallel" in report:
@@ -29,21 +37,31 @@ def support(file, report, sites):
     init = parallel_runtime.validate(file, report, sites)
     # Only visibility changes. These types occur in the caller's
     # contract and must be accessible in an authored proof.
-    for name in (b"Phase", b"Trace", b"Outcome", b"Slot"):
+    pooled = any("pool" in site for site in sites)
+    exposed = [b"Phase", b"Trace", b"Outcome", b"Slot"]
+    if pooled:
+        exposed.append(b"Reports")
+    for name in exposed:
         declaration = b"\ndata " + name + b" "
         if init.count(declaration) != 1:
             raise ValueError("unexpected scheduler declaration " + name.decode())
         init = init.replace(declaration, b"\npub data " + name + b" ")
     header, body = (ROOT / "parallel.in").read_bytes().split(b"\n\n", 1)
+    # Keep the extra constructor, observation and proof together.
+    # A fresh-only module needs no mailbox definitions or assumptions.
+    body, n = re.subn(rb"-- BEGIN POOLED\n(.*?)-- END POOLED\n",
+                      lambda part: part[1] if pooled else b"", body, flags=re.S)
+    if n != 3:
+        raise ValueError("expected three pooled scheduler clauses")
     return {"Code/Checked.antt": (ROOT / "checked.in").read_bytes(),
             "Code/Parallel.antt": header + b"\n" + init + b"\n" + body}
 
 
-def audit(statements):
+def audit(statements, claims=CLAIMS):
     # Relocate the reviewed statements into the generated namespace.
     # A reference to a different module with the same basename fails.
     reviewed = policy.reviewed()["statements"]["antt"]
-    for claim, name in CLAIMS.items():
+    for claim, name in claims.items():
         expected = reviewed[name].replace('"vox.', '"vox.Code.Parallel.')
         if statements.get(claim) != expected:
             raise ValueError(f"unreviewed scheduler statement {claim}")
@@ -64,13 +82,14 @@ def call(fn, body):
     for index, p in enumerate(fn["params"]):
         if p.get("slot") in reads:
             captures.append(dict(parameter=index, name=p["name"], type=p["type"]))
-    return dict(operation="Aurox.Parallel.init", declaration=e["uid"], span=e["span"],
+    handle = dict(pool=e["pool"]) if "pool" in e else {}
+    return dict(**handle, operation="Aurox.Parallel.init", declaration=e["uid"], span=e["span"],
                 jobs=e["jobs"], grain=e["grain"], lengthParameter=length, captures=captures,
                 failures=failures, requiresTrue=bool(fn["check"]))
 
 
-def contract(functions):
-    calls = {name: d["task"] for name, (d, _) in functions.items() if "task" in d}
+def contract(functions, selected):
+    calls = {name: machine_pool.public(d["task"]) for name, (d, _) in functions.items() if "task" in d}
     if not calls:
         return {}
     assumptions = [
@@ -81,7 +100,13 @@ def contract(functions):
         "execution follows the checked protocol and projects to per-position traces",
         "only values or the first exception are observable, excluding timing and backtraces",
     ]
-    return dict(parallel=dict(calls=calls, scheduler=list(CLAIMS), assumptions=assumptions,
+    if selected is POOLED:
+        assumptions.extend([
+            "a live pool inside with_pool, one active batch on its owning coordinator",
+            "mutex release/acquire visibility and atomic condition waits",
+            "one worker report per return, projected onto the checked mailbox transitions",
+        ])
+    return dict(parallel=dict(calls=calls, scheduler=list(selected), assumptions=assumptions,
                               runtime=parallel_runtime.LINK))
 
 

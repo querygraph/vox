@@ -198,6 +198,14 @@ output, a model includes `proof: false`. A successful module
 check identifies the generated Code module, each theorem and
 its target in `vox-module-1`. See [the trusted translation](../ARCHITECTURE.md#authored-oxcaml-modules).
 
+A checked entry point can take an [explicit pool](../examples/pools/).
+Pass its first parameter directly as `~pool` to `Aurox.Parallel.init`.
+Use `with_pool` in the client and keep the handle on its owning
+coordinator with one active batch. Inspect `parallel.calls` and
+`parallel.assumptions` in the JSON result. The schedule proof
+includes the worker return reports. A native diagnostic with
+`--run` creates its own live pool.
+
 You can [check functions on data and machine values in one file](../examples/timers/)
 when their definitions are independent. Inspect `groups` with
 `vox model FILE.ml --json`. Calls, references and contract

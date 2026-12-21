@@ -2184,20 +2184,20 @@ Use a caller-owned `Aurox.Parallel.pool` in a verified entry
 point. Establish exactly what is checked at the call and what
 the coordinator must promise for the lifetime of the pool.
 
-- [ ] **Recognize the handle.** Read the actual optional
+- [x] **Recognize the handle.** Read the actual optional
   argument and the public pool type. Admit a first positional
   pool argument passed directly to `Parallel.init`. Reject
   captures, aliases, results and other uses of the handle.
-- [ ] **Check the reusable schedule.** Relate every reused
+- [x] **Check the reusable schedule.** Relate every reused
   batch to the existing mailbox and scheduler theorems.
   Require a report for each returning worker and retain the
   proof of least-index failure. Audit the exact checked
   scheduler statements without changing the reviewed inputs.
-- [ ] **Make the boundary visible.** Preserve the handle's
+- [x] **Make the boundary visible.** Preserve the handle's
   identity, source range and argument position. Display the
   single-coordinator assumption. Replay a concrete overflow
   with a live pool. Fail verification on changed evidence.
-- [ ] **Share the proof.** Check the same operation in fresh
+- [x] **Share the proof.** Check the same operation in fresh
   and reusable forms. Apply a proof of one to the other in the
   companion. Reject a change to the worker with the same
   argument and return types.

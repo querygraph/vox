@@ -9,7 +9,6 @@ from pathlib import Path
 
 from diagnostics import Issue
 import machine
-import machine_parallel
 import machine_types
 import module_api
 import module_parts
@@ -94,7 +93,7 @@ def prove(program, files, report, budget):
         targets = user_program.targets(name, text, native, generated=module.automatic)
         compiled = module.prove(text, budget, targets)
         if module.parallel:
-            targets.update(machine_parallel.CLAIMS)
+            targets.update(module.scheduler)
         return compiled, targets, text
 
     modules, targets = {}, {}

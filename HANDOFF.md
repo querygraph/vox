@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-20 · V24 · Mixed modules
+## Resume · 2026-12-20 · V25 · Reusing a worker pool
 
-All 125 checks through V24 passed. Render the Guide from
-the pushed revision. Check V25 · Reusing a worker pool next.
+The first four V25 checks passed. Inputs 47e87107 on
+Mac and standalone. Evidence cd286e24 (main25a),
+551c394e (sa25a), 2ae377fc (linux25a). Next check the
+installed examples and measure worker lifetime.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -25,7 +27,7 @@ claims, no axioms. Keep the Aurox prefixes in release4-verified
 and the guest checkout in release4d.project for measurements.
 Use only the Vox container for proof runs.
 
-Remaining labs are separate from main. Check p25 and later
+Remaining labs are separate from main. Check p26 and later
 with related installed clients on both platforms. Run every
 installed exercise on the actual releases. p38 now
 uses Dial. pilot38b and installed38c passed, with 32 checked
@@ -90,6 +92,20 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-20 · V25 · A caller-owned worker pool
+
+Keep the coordinator's first argument as a pool. Resolve the
+actual handle at the parallel call. Include the mailbox and
+restart theorems and record which coordinator assumptions
+the client must meet. The same proofs apply to entry points
+that borrow the pool. A changed worker fails that proof.
+The guest ran 56 comparisons, 16 ordered errors and eight
+successful recoveries at each capacity.
+
+main25a and linux25a passed 163 application and three Lean
+scheduler claims, sa25a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 47e87107.
 
 ## Checkpoint · 2026-12-20 · V24 · When one subtraction is too little work
 

@@ -63,6 +63,7 @@ builds its own small project.
 | What can I promise about the result? | [Splitting columns](GUIDE.md#what-belongs-in-the-result) |
 | Was every call allowed? | [Checking an inbox](GUIDE.md#when-is-a-call-allowed) |
 | Can I mix integers and variants in one file? | [A job timer](GUIDE.md#can-these-functions-share-a-file) |
+| Can the next batch reuse its workers? | [A pool and two proofs](GUIDE.md#what-happens-in-the-next-batch) |
 
 Your program stays in `.ml`. An optional `.mli` says what another
 module can use and which proofs it requires. A companion `.antt`
@@ -2039,9 +2040,9 @@ The caller supplies stable inputs, enough resources and a
 runtime that starts and joins workers correctly. The proof
 assumes a linearizable cursor and visibility of writes at join.
 It excludes asynchronous cancellation. The reader rejects
-mutation, unmodeled effects, nested scheduling and a supplied
-worker pool in this fragment. The [separate library contract](aurox/parallel.mli)
-also covers pool calls in native clients.
+mutation, unmodeled effects and nested scheduling. This example
+starts fresh workers. [The next batch](GUIDE.md#what-happens-in-the-next-batch)
+shows how to supply a pool and what the coordinator owes.
 
 From the checkout, run all the [examples and rejection tests](examples/parallel/)
 with the installed command.
@@ -5165,6 +5166,193 @@ loop and 10.711 ms with eight domains. On both hosts, for both
 operations, every run at two, four or eight domains took longer
 than its direct counterpart. For a loop this small I would keep
 the checked `left` function and call it directly.
+
+## What happens in the next batch?
+
+Imagine receiving a new batch of temperatures every second.
+Each batch needs the [same correction](GUIDE.md#which-reading-did-we-get).
+The first implementation asked the runtime to start and join
+workers on each call. Can the next batch borrow the same
+workers and keep the same guarantees?
+
+With [AnTT configured](GUIDE.md#configure-antt-once), start in
+an empty directory.
+
+```sh
+work=$(mktemp -d "${TMPDIR:-/tmp}/vox-pools.XXXXXXXX")
+cd "$work"
+```
+
+### Make ownership part of the interface
+
+Write `batches.mli`.
+
+```ocaml
+val bump : int option -> int option
+val batch : int option iarray -> int option iarray
+val repeat : Aurox.Parallel.pool -> int option iarray -> int option iarray
+val correct : int option iarray -> bool iarray [@@vox.check]
+val verify_batch : Aurox.Parallel.pool -> int option iarray -> bool iarray [@@vox.check]
+val require : Aurox.Parallel.pool -> int option iarray -> int iarray
+```
+
+Compare `batch` with `repeat`. The former takes the readings.
+The latter first takes an abstract handle to a pool, then the
+same kind of readings. The coordinator that owns the pool must
+call `repeat` during `with_pool`, with no other batch active
+on that pool. Giving the handle a name makes this assumption
+visible. Its lifetime is still a responsibility of the caller.
+
+Write `batches.ml`.
+
+```ocaml
+let bump = function
+  | None -> None
+  | Some x -> if x < max_int then Some (x + 1) else None
+
+let batch readings =
+  Aurox.Parallel.init ~jobs:8 ~grain:256 (Iarray.length readings)
+    (fun i -> bump (Iarray.get readings i))
+
+let repeat pool readings =
+  Aurox.Parallel.init ~pool ~jobs:8 ~grain:256 (Iarray.length readings)
+    (fun i -> bump (Iarray.get readings i))
+
+let correct readings =
+  Aurox.Parallel.init ~jobs:8 ~grain:256 (Iarray.length readings)
+    (fun i ->
+      let item = Iarray.get readings i in
+      match bump item with
+      | None -> (match item with None -> true | Some x -> x = max_int)
+      | Some y -> (match item with None -> false | Some x -> y = x + 1))
+
+let verify_batch pool readings =
+  Aurox.Parallel.init ~pool ~jobs:8 ~grain:256 (Iarray.length readings)
+    (fun i ->
+      let item = Iarray.get readings i in
+      match bump item with
+      | None -> (match item with None -> true | Some x -> x = max_int)
+      | Some y -> (match item with None -> false | Some x -> y = x + 1))
+
+let require pool readings =
+  Aurox.Parallel.init ~pool ~jobs:8 ~grain:256 (Iarray.length readings)
+    (fun i ->
+      match Iarray.get readings i with
+      | None -> invalid_arg "missing"
+      | Some x -> if x < max_int then x + 1 else invalid_arg "limit")
+```
+
+In each pair the change is in the call of `Parallel.init`.
+Pass the first argument directly as `~pool`. A worker can
+read its input, but it cannot capture the pool. The checked
+subset also rejects passing the pool through a helper or
+returning it from a function. Keep the coordinator in the
+client.
+
+### Read the scheduling assumptions
+
+```sh
+vox model batches.ml --goal repeat
+vox prove batches.ml --out automatic
+```
+
+Both kernels check six claims about our functions and
+twenty-four about the scheduler. The handle appears in the
+conditions on the native call. Its address has no role in the
+arithmetic or the answer at an array position. Read the
+`parallel.calls` entries of `automatic/result.json`. For
+`batch` the input is parameter zero. For `repeat` the pool is
+parameter zero and the array is parameter one.
+
+What tells the coordinator that a worker has finished? A
+worker taking a task off its queue still has work to do.
+The scheduler waits for a report when that work returns,
+even if it raises. In the checked model, the number of reports
+plus the number still expected equals the number of tasks
+sent to other domains. Once the expected count reaches zero,
+all have returned. The proof of `pooled_init` uses that fact
+to establish the same ordered result for a reused batch.
+
+The proof assumes the specified synchronization behavior,
+terminating callbacks, a coordinator obeying the ownership
+rule and enough resources. The order in which workers finish
+can change independently of the order of results.
+
+### Reuse a proof by name
+
+Try another way to prove the same program. Write the
+following four lines of declarations in `batches.antt`,
+including the import above them.
+
+```antt
+from Code use safe_batch, check_correct
+
+proof_repeat : Code.Goal_repeat
+proof_repeat = safe_batch
+
+proof_verify_batch : Code.Goal_verify_batch
+proof_verify_batch = check_correct
+```
+
+`safe_batch` is the proof Vox generated for the version with
+fresh workers. `Code.Goal_repeat` is the precise type Vox
+requires for the version that borrows the pool. AnTT can use
+one proof for both because they have the same plan for the
+data, the same worker and the same schedule guarantee. The
+second pair checks each worker's Boolean result in the same
+way. Both the fresh and pooled schedules are included in
+the module's theorem.
+
+```sh
+vox prove batches.ml --out shared
+vox verify --module batches.ml shared
+```
+
+An instructive edit is to apply `bump` twice in the body of
+`repeat` alone. The program still typechecks. The old proof
+no longer fits the new goal. Restore the worker before
+running the client.
+
+### Run two batches with one owner
+
+Write `main.ml`.
+
+```ocaml
+let print xs =
+  let show = function None -> "-" | Some n -> string_of_int n in
+  print_endline (String.concat ", " (List.map show (Iarray.to_list xs)))
+
+let () =
+  let readings = [: Some 40; None; Some max_int; Some (-1) :] in
+  Aurox.Parallel.with_pool (fun pool ->
+    let first = Batches.repeat pool readings in
+    let second = Batches.repeat pool first in
+    assert (Iarray.for_all Fun.id (Batches.verify_batch pool first));
+    print first;
+    print second)
+```
+
+```sh
+ocamlopt.opt -O3 -I shared shared/aurox.cmx \
+  shared/aurox__Parallel.cmx shared/batches.cmx main.ml -o run
+./run
+```
+
+The first line reads `41, -, -, 0`. The second reads
+`42, -, -, 1`. The same coordinator requested both arrays
+inside a single `with_pool`. Notice that the client never
+sends the pool to a worker.
+
+What if a batch fails? `require` raises for a missing value
+or an upper limit. When both occur, the lowest index wins.
+The [installed test](examples/pools/check.py) changes the
+order of those errors and follows each pair of failures
+with another successful batch on the same pool.
+
+```sh
+cd -
+make vox-pools JOBS=4
+```
 
 ## Ten squares
 

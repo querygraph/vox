@@ -1,0 +1,7 @@
+from Code use safe_batch, check_correct
+
+proof_repeat : Code.Goal_repeat
+proof_repeat = safe_batch
+
+proof_verify_batch : Code.Goal_verify_batch
+proof_verify_batch = check_correct

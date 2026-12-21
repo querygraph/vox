@@ -5,6 +5,7 @@ from diagnostics import Issue
 import data_domain
 import machine_contract
 import machine_types
+import machine_pool
 
 
 def shape(d):
@@ -19,7 +20,8 @@ def shape(d):
 
 def declarations(file, report):
     """Bind names in the effective interface without changing the captured CMT."""
-    body = list(machine_contract.bind(file, visible(file, report)))
+    checked = (machine_pool.prepare(file, d) for d in visible(file, report))
+    body = list(machine_contract.bind(file, checked))
     return body if machine_types.uses(body) else data_domain.prepare(file, body)
 
 
@@ -82,7 +84,7 @@ def data_conditions(declarations):
 
 
 def conditions(proof):
-    return {key: proof[key] for key in ("contracts", "dependency", "callbacks", "callSites", "groups") if key in proof}
+    return {key: proof[key] for key in ("contracts", "dependency", "callbacks", "callSites", "groups", "parallel") if key in proof}
 
 
 def required(file, report):

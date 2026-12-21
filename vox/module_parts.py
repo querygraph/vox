@@ -4,7 +4,6 @@ from data_shapes import terms
 import derive
 from diagnostics import Issue
 import lower
-import machine_parallel
 import machine_types
 import module_api
 import user_program
@@ -70,6 +69,7 @@ class Mixed:
         self.target = native.target
         self.wraps = native.wraps
         self.parallel = native.parallel
+        self.scheduler = native.scheduler
         self.names = {d["name"] for d in data if d["kind"] == "function"}
         self.automatic = native.automatic | derive.targets(data)
         self.extra = dict(native.extra, groups=dict(machine=list(native.functions),
@@ -91,7 +91,7 @@ class Mixed:
     def selected(self, targets):
         local, data = {}, {}
         for claim, name in targets.items():
-            if name in self.names and claim not in machine_parallel.CLAIMS:
+            if name in self.names and claim not in self.native.scheduler:
                 data[claim] = name
             else:
                 local[claim] = name

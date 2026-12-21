@@ -117,6 +117,10 @@ def diagnose(args, profile):
 
 
 def data_requirements(result, prefix="", *, stream=None):
+    for fn, site in result.get("parallel", {}).get("calls", {}).items():
+        if pool := site.get("pool"):
+            print(f"{prefix}{fn} requires {pool['name']} on its owning coordinator "
+                  "inside with_pool with no other active batch.", file=stream)
     for name, spec in result.get("callbacks", {}).items():
         for i in spec["positions"]:
             conditions = ", ".join(spec["requires"])
@@ -241,6 +245,8 @@ def execute(args, profile):
         if not args.json:
             if "target" not in result or "groups" in result:
                 conditions(result, "-- ")
+            else:
+                data_requirements(result, "-- ")
             print(result["code"], end="")
         return 0, result
     if args.command == "prove":

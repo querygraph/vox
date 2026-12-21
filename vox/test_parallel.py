@@ -8,6 +8,7 @@ import derive
 import diagnostics
 import machine
 import machine_parallel
+import module_api
 import module_project
 import parallel_runtime
 import policy
@@ -36,7 +37,8 @@ class Calls(Capture):
 
     def program(self, text=TEMPLATE, *, report=None):
         report = report if report is not None else self.report
-        return machine.Module(self.file.name, report, self.inspect(text))
+        items = module_api.declarations(self.file.name, dict(declarations=self.inspect(text)))
+        return machine.Module(self.file.name, report, items)
 
     def test_call_and_permission(self):
         program = self.program()
@@ -95,11 +97,47 @@ class Calls(Capture):
             TEMPLATE.replace("Iarray.get a i", 'invalid_arg (string_of_int i)'),
             TEMPLATE.replace("Iarray.get a i", "Domain.cpu_relax ()"),
             TEMPLATE.replace("Iarray.get a i", "Aurox.Parallel.init ~jobs:1 ~grain:1 i (fun j -> j)"),
-            TEMPLATE.replace("transform", "transform pool").replace("~jobs:4", "~pool ~jobs:4"),
+            TEMPLATE.replace("iarray) =", "iarray) pool =").replace("~jobs:4", "~pool ~jobs:4"),
             'let transform a = Iarray.length a\nlet f (x : int) = invalid_arg "outside"',
         ]:
             with self.subTest(changed=changed), self.assertRaises(diagnostics.Issue):
                 self.program(changed)
+
+    def test_pooled(self):
+        pooled = TEMPLATE.replace("transform", "transform pool").replace("~jobs:4", "~pool ~jobs:4")
+        program = self.program(pooled)
+        result = program.model()
+        site = result["parallel"]["calls"]["transform"]
+        self.assertEqual((site["pool"]["parameter"], site["lengthParameter"]), (0, 1))
+        self.assertEqual(site["pool"]["name"], "pool")
+        self.assertEqual(site["captures"][0]["parameter"], 1)
+        self.assertIn("Code.Parallel.pooled_init", result["parallel"]["scheduler"])
+        self.assertEqual(set(program.scheduler), set(machine_parallel.POOLED))
+        self.assertIn("order positive (reused", result["support"]["Code/Parallel.antt"])
+        self.assertNotIn("reused", self.program().model()["support"]["Code/Parallel.antt"])
+        self.assertEqual(result["goals"], self.program().model()["goals"])
+        program.prove(None, derive.Budget(128))
+
+        altered = deepcopy(self.report)
+        del altered["parallel"]["code"]["pool"]
+        with self.assertRaisesRegex(ValueError, "pool"):
+            self.program(pooled, report=altered)
+        for code in [pooled.replace("~pool", "~pool:(let other = pool in other)"),
+                     pooled.replace("pool (a", "pool (other : Aurox.Parallel.pool) (a"),
+                     pooled.replace("Iarray.get a i", "let _ = pool in Iarray.get a i"),
+                     "let f (pool : Aurox.Parallel.pool) = true",
+                     "let f (pool : Aurox.Parallel.pool) = pool"]:
+            with self.subTest(source=code), self.assertRaises(diagnostics.Issue):
+                self.program(code)
+
+    def test_pool_claims(self):
+        approved = policy.reviewed()["statements"]["antt"]
+        audited = {k: approved[v].replace('"vox.', '"vox.Code.Parallel.')
+                   for k, v in machine_parallel.POOLED.items()}
+        machine_parallel.audit(audited, machine_parallel.POOLED)
+        for proof in ("reusable", "restart", "all_returned", "pooled_init"):
+            with self.subTest(proof=proof), self.assertRaisesRegex(ValueError, "unreviewed"):
+                machine_parallel.audit({**audited, "Code.Parallel." + proof: "wrong"}, machine_parallel.POOLED)
 
     def test_index_and_exceptions(self):
         text = TEMPLATE.replace("Iarray.get a i", r'if i < 1 then invalid_arg "\000\255" else i')

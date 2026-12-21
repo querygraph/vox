@@ -2,7 +2,7 @@
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from contracts import init
+from contracts import init, pool
 
 
 @dataclass(frozen=True)
@@ -105,10 +105,19 @@ TIMERS = Program(Path("examples/timers"), ("timers",),
                  "timeouts.ml", [262144, 0], ("0",), RUNTIME, "vox-mixed-1")
 VALID = replace(TIMERS, expected=[262144, 1], arguments_at_run=("1",))
 
+BATCHES = Program(Path("examples/pools"), ("batches",),
+                  ["Code.safe_bump", "Code.safe_batch", "Code.check_correct",
+                   "Code.safe_require", "proof_repeat", "proof_verify_batch",
+                   *("Code.Parallel." + name for name in pool.claims)],
+                  "reuse.ml", [262144, 0], ("0",), RUNTIME)
+REUSE = replace(BATCHES, expected=[262144, 1], arguments_at_run=("1",))
+CONTROL = replace(BATCHES, expected=[262144, 2], arguments_at_run=("2",))
+RECHECK = replace(BATCHES, expected=[262144, 3], arguments_at_run=("3",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
-          "timers": TIMERS}
+          "timers": TIMERS, "batches": BATCHES}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -116,4 +125,5 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "reserve": RESERVE, "stock": STOCK, "badges": BADGES, "closed": CLOSED,
              "album": ALBUM, "spine": SPINE, "once": ONCE, "twice": TWICE,
              "split": SPLIT, "join": JOIN, "suffixes": SUFFIXES, "wrapped": WRAPPED,
-             "timers": TIMERS, "valid": VALID}
+             "timers": TIMERS, "valid": VALID, "batches": BATCHES, "reuse": REUSE,
+             "control": CONTROL, "recheck": RECHECK}
