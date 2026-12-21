@@ -26,3 +26,7 @@ the root, `make vox-duals JOBS=4` checks [both ways of
 proving compatibility](check.py), compares native objects
 and runs [the finite tests](tests/native.ml) at one to
 eight domains.
+
+[Compare the two clients](../../benchmarks/programs/MAPS.md).
+One keeps a peer for every input. The other checks each plan
+in the worker and returns a Boolean. Both inspect every result.

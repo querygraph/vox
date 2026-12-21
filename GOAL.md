@@ -20,11 +20,15 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V26, Parallel functions on data](VERIFIED_OXCAML.md#v26--parallel-functions-on-data) · in progress.**
-[Apply one proof to a batch of plans](GUIDE.md#can-one-proof-cover-a-whole-batch).
-Prove that the plan at every position has a compatible peer.
-Compare returning the peers with checking compatibility
-inside each worker.
+**[V27, Parallel maps across files](VERIFIED_OXCAML.md#v27--parallel-maps-across-files) · in progress.**
+[Use the provider's type and proof](VERIFIED_OXCAML.md#v27--parallel-maps-across-files).
+Put the worker in a different compilation unit and link
+the verified badge library.
+
+**[V26, Parallel functions on data](VERIFIED_OXCAML.md#v26--parallel-functions-on-data) · complete on main.**
+All 135 checks through V26 passed. [Make a peer for each plan](GUIDE.md#can-one-proof-cover-a-whole-batch).
+A proof about one plan applies at every position. A separate
+law catches the loss of a label. [Measure the two clients](benchmarks/programs/MAPS.md).
 
 **[V25, Reusing a worker pool](VERIFIED_OXCAML.md#v25--reusing-a-worker-pool) · complete on main.**
 All 130 checks through V25 passed. [Keep a pool of workers](GUIDE.md#what-happens-in-the-next-batch).

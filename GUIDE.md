@@ -5594,6 +5594,22 @@ cd -
 make vox-duals JOBS=4
 ```
 
+### Do I need the partner after checking it?
+
+If the caller just needs to know that each plan fits its
+partner, let the worker run `compatible`. It can discard
+one tree before constructing the next. Both versions
+[allocated the same number of bytes](benchmarks/programs/MAPS.md).
+At eight domains on the Mac the peak memory fell from
+199.3 MiB for the full plans to 67.7 MiB for the checks.
+
+For batches of 1,024 large plans, returning the partners
+ran 3.04 times as fast on eight Mac domains as in a direct
+loop. Checking compatibility in the workers ran 4.73 times
+as fast as its own direct loop. In the Linux guest the
+best times came at four domains. Try several capacities
+with trees like the ones in your own application.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

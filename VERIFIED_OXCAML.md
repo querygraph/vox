@@ -53,6 +53,7 @@ remove a real assumption from the previous one.
 | [V24 · Mixed modules](#v24--mixed-modules) | Can a single implementation contain state transitions and parallel arithmetic? |
 | [V25 · Reusing a worker pool](#v25--reusing-a-worker-pool) | Do the guarantees survive the next batch? |
 | [V26 · Parallel functions on data](#v26--parallel-functions-on-data) | Can the proof for one input verify a parallel batch? |
+| [V27 · Parallel maps across files](#v27--parallel-maps-across-files) | Can I use a verified data library from a parallel client? |
 
 [Vox 0.4.0](https://github.com/querygraph/vox/releases/tag/v0.4.0)
 covers all 110 checks through V21. Check
@@ -2240,7 +2241,46 @@ when the user takes over an obligation.
   plan a matching peer. Drop a label while preserving shape.
   Require a separate law that catches the change. Check
   rejection of a broken hand proof and changed metadata.
-- [ ] **Teach and measure.** Check recursive data, aliases,
+- [x] **Teach and measure.** Check recursive data, aliases,
   empty batches and reused workers in both installations.
   Compare direct and verified objects, build costs and native
   performance across domain counts on Mac and Linux.
+
+[Dual plans](examples/duals/) use a compatibility test on one
+input to check every element of a parallel result. Compatibility
+alone permits a lost label. A round-trip law caught it. The tests
+rejected a read at the wrong index and accepted both automatic
+and manual proofs of compatibility. Both systems ran 53,646
+small plans and 119,618 positions at each capacity. These are
+proofs about plans. They say nothing about network delivery.
+Run `make vox-duals JOBS=4` or
+[compare the two clients](benchmarks/programs/MAPS.md).
+
+## V27 · Parallel maps across files
+
+**Can I use a verified data library from a parallel client?**
+Build the worker in another compilation unit. Keep the
+library's type names and the proofs that belong to it. Reuse
+the library from the record example unchanged.
+
+- [ ] **Follow the typed interface.** Read a qualified data
+  family through the provider selected by the compiler, both
+  in the signature and in the implementation. Check the
+  compiled interface, value identities, shape and full type
+  substitution, including nested type parameters.
+- [ ] **Share the proofs.** Compile the provider once per
+  checked pair. Retain its data definitions, generated
+  results and required laws. Apply either a derived property
+  or a proof of its exact goal to every live worker position.
+- [ ] **Expose the dependency.** Show both units and the
+  mapping at each site. Keep the provider's assumptions
+  visible. Share the case budget. Verify the statements,
+  reuse a complete build and reject changed evidence.
+- [ ] **Try to substitute a different program.** Change a
+  type path, interface, operation identity, property, index
+  or hand proof. Reject a mismatched or unproved pair before
+  publishing its objects.
+- [ ] **Run the two units.** Teach the library path using
+  immutable records and lists. Compare both objects against
+  direct native compilation. Measure checking and execution
+  at multiple domain counts on Mac and Linux.

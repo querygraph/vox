@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-20 · V26 · Parallel functions on data
 
-The first four V26 checks passed. Inputs ae857e2d on
-Mac and standalone. Evidence b432291e (main26a),
-581d734d (sa26a), 91c9c3aa (linux26a). Next check the
-installed examples and measure returning or checking the peers.
+All 135 checks through V26 passed. Render the Guide from
+the pushed revision. Check V27 · Parallel maps across files next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -92,6 +90,16 @@ passed with the predicate first. The two-pixel failure
 reproduced with Lean blocked, then the stronger contract
 passed. Use the released package again before delivery.
 No blog edits yet.
+
+## Checkpoint · 2026-12-20 · V26 · Compare keeping plans with checking them in place
+
+clients26c and linux26b passed for
+duals, pools, data, inbox. Mac and Linux timed
+da8eadaf separately in timeMac26a and timeLinux26a.
+Eight domains sped up the two operations by 3.04 and
+4.73 times on the Mac. Four gave 2.00 and 3.29 times
+on Linux. The allocation profiles matched at every
+capacity. Returning trees increased peak memory.
 
 ## Checkpoint · 2026-12-20 · V26 · Apply a proof at each position
 

@@ -60,6 +60,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V26 · Parallel functions on data
+
+[A peer for every plan](benchmarks/programs/MAPS.md) measures
+1,024 trees. On the Mac, eight domains sped up returning
+their partners by 3.04× and checking compatibility by 4.73×.
+On Linux the best times came at four domains, with speedups
+of 2.00× and 3.29×. Each comparison uses its own direct loop.
+[Method](benchmarks/programs/PROTOCOL.md).
+
 ## V25 · Reusing a worker pool
 
 [Worker lifetime](benchmarks/programs/POOLS.md) compares

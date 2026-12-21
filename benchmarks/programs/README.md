@@ -52,6 +52,10 @@ updating the clocks with checking how they changed.
 Correct optional readings and check the result. Alternate
 fresh and retained workers doing identical work.
 
+[What does a plan cost in parallel?](MAPS.md)
+Construct a peer for each communication plan. Return the
+whole peer or check the shape before returning a Boolean.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.
