@@ -16,7 +16,7 @@ My last post here was about 0.6.0. The extension first shipped in 0.7.0, and 0.7
 
 [Download the VSIX](https://querygraph.github.io/vox/). It carries the Vox command, a private Python and the AnTT checker image. AnTT is the proof assistant from Rattle, and you don't have to build either one.
 
-You bring an OxCaml 5.4.0+ox switch and a running Docker. It works on Intel Macs, on Apple Silicon with Docker's x86-64 emulation, and on Linux x86-64 with glibc. The [download page](https://querygraph.github.io/vox/#mac) has the commands for a new Mac.
+You bring an OxCaml 5.4.0+ox switch and a running Docker. It works on Intel Macs, on Apple Silicon with Docker's x86-64 emulation, and on Linux x86-64 with glibc. The [download page](https://querygraph.github.io/vox/#mac) has the commands for a new Mac, and [the Guide](https://firstpair.org/read/vox/#start-with-vs-code) walks through each step.
 
 In VS Code choose **Extensions: Install from VSIX…**, open a folder you trust and run **Vox: Check Setup**. Vox compiles a small object on your machine, and both AnTT kernels check a sample. Then you know the tools work before you wonder about your own code.
 
@@ -58,9 +58,9 @@ The program still compiles. The contract fails, and the Problems panel points at
 ## What else can it do?
 
 - **Read the proof.** **Vox: Open Generated AnTT** opens it beside your code. You wrote OxCaml. Vox wrote the proof, and two kernels checked it.
-- **Find a bad input.** Run **Vox: Open Volume Example** and change its last 100 to 99. Vox reports input 101, where the answer should have been 100.
-- **Skip work you've already done.** Change only the code that calls a verified function. Vox compiles the file again and reuses the proof if the generated AnTT is identical.
-- **Run a larger program.** **Vox: Run TypeSec Demo** builds eleven native examples, checks 82 claims about the policy and search, and shows two broken edits that Vox rejects.
+- **Find a bad input.** Try [the volume control](https://firstpair.org/read/vox/#verify-a-function-in-vs-code). Run **Vox: Open Volume Example** and change its last 100 to 99. Vox reports input 101, where the answer should have been 100.
+- **Skip work you've already done.** [Change only the code that calls a verified function](https://firstpair.org/read/vox/#what-if-i-only-change-the-caller). Vox compiles the file again and reuses the proof if the generated AnTT is identical.
+- **Run a larger program.** **Vox: Run TypeSec Demo** [builds eleven native examples](https://firstpair.org/read/vox/#run-typesec-inside-vs-code), checks 82 claims about the policy and search, and shows two broken edits that Vox rejects.
 - **Leave the editor.** The same download [installs the command line](https://querygraph.github.io/vox/#cli).
 
 Verification never runs your program. It works on local tools, and the checker runs in a container with no network.
@@ -103,7 +103,7 @@ vox check privacy.ml --only search --summary \
   --review Privacy.search=e00d6885b1d1c9a4f92177ccb12413a2ef04cdda492bbdf16eeae0725194d98d
 ```
 
-That long number is a digest of the rule. The build now fails with `V306` when the rule changes, for everyone.
+That long number is a digest of the rule. The build now fails with `V306` when the rule changes, for everyone. [The Guide](https://firstpair.org/read/vox/#what-if-someone-changes-the-privacy-rule-too) has this whole exercise, in the terminal and in VS Code.
 
 ## What does the proof leave out?
 
@@ -111,6 +111,6 @@ Vox checks [a subset of OxCaml](https://github.com/querygraph/vox/blob/v0.7.2/vo
 
 ## Try it
 
-[Download Vox 0.7.2](https://querygraph.github.io/vox/), then follow [TypeSec from scratch](https://firstpair.org/read/vox/#typesec-from-scratch) in The Vox Guide. The Guide also shows [the same trick with a ticket price](https://firstpair.org/read/vox/#has-the-promise-itself-changed), where an adult rides for free and the proof stays green.
+[Download Vox 0.7.2](https://querygraph.github.io/vox/), then follow [TypeSec from scratch](https://firstpair.org/read/vox/#typesec-from-scratch) in [The Vox Guide](https://firstpair.org/read/vox/), now updated for 0.7.2. It also shows [the same trick with a ticket price](https://firstpair.org/read/vox/#has-the-promise-itself-changed), where an adult rides for free and the proof stays green.
 
 Then try it on a rule of your own. Who would notice if it changed?

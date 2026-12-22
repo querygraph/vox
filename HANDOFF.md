@@ -3,8 +3,8 @@
 ## Resume · 2026-12-22 · 0.7.2 released, V67 active
 
 Vox 0.7.2 is public at tag v0.7.2 on 9d4f134f. 0.7.1 is at e5b7822e.
-Pages has 0.7.2 and the narrated video. First Pair still has the 0.7.1 Guide with color screenshots, built
-from 02e73c78, at 187dc63. Leave the 0.7.0, 0.7.1 and 0.7.2
+Pages has 0.7.2 and the narrated video. First Pair has the 0.7.2 Guide,
+built from 7647e467, at a54e65a. Leave the 0.7.0, 0.7.1 and 0.7.2
 tags, assets and versioned Pages files unchanged. No release
 job is live.
 
