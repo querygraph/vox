@@ -19,7 +19,7 @@ def check_example(root, driver, example, jobs):
         raise ValueError("the volume example no longer has the expected edit")
     request = dict(file=source.name, provider=None, only="limit", jobs=jobs)
     line = json.dumps(request) + "\n"
-    timings = {}
+    timings, keys, modules = {}, {}, {}
     env = dict(os.environ, VOX_OUT=str(root / "driver"))
 
     def ask(name, text, *, reuse=False, broken=False):
@@ -40,6 +40,13 @@ def check_example(root, driver, example, jobs):
                 raise ValueError("missing counterexample to the changed example")
             return
         proof = report["evidence"]
+        if name == "edited":
+            if (report.get("replaySource") != keys["fresh"] or report["key"] == keys["fresh"]
+                    or proof["modules"] != modules["fresh"]):
+                raise ValueError("the edit should recompile without changing the proof")
+        elif "replaySource" in report:
+            raise ValueError("unexpected reuse of a session proof")
+        keys[name], modules[name] = report["key"], proof["modules"]
         boundary = proof["selections"]["Volume"]
         if (report["proof"] is not True or report["reused"] is not reuse
                 or proof["kernels"] != ["new", "proved"] or proof["axioms"]

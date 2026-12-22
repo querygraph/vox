@@ -197,11 +197,12 @@ async function activate(context) {
         '$(info) Vox: No direct claim for ' + fn.name
       log.appendLine(attempt.title + '\n' + result.proof.directory)
       const seconds = (performance.now() - started) / 1000
-      log.appendLine((report.reused ? 'Reused proof' : 'Fresh check') + ' · ' + seconds.toFixed(2) + ' s')
+      log.appendLine(result.work + ' · ' + seconds.toFixed(2) + ' s')
       results.set(checkedRows(result, snapshot, seconds), true)
       update()
       return {verified: result.confirmed, name: fn.name, statement: result.statement,
-        included: result.scope.included, outside: result.scope.outside, reused: report.reused, seconds}
+        included: result.scope.included, outside: result.scope.outside, reused: report.reused, seconds,
+        replaySource: report.replaySource, work: result.work}
     } catch (error) {
       if (!current()) return
       log.appendLine(error.stack || String(error))

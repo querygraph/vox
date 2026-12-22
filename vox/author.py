@@ -92,7 +92,7 @@ def assemble(root, data, is_recall):
 
 
 def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None,
-          shared=None, only=None, progress=None):
+          shared=None, only=None, progress=None, attempt=None):
     if jobs < 1:
         raise ValueError("expected positive jobs")
     reviewed = policy.reviewed()
@@ -138,11 +138,17 @@ def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None,
         except subprocess.CalledProcessError as error:
             raise RuntimeError(error.stderr or str(error)) from error
     capture.publish(folder / "native.json", report)
+    if attempt and (not package or not only or negatives):
+        raise ValueError("only an editor selection can use an earlier replay")
+    prior = attempt.lookup(package.files, claims) if attempt else None
     if progress:
-        progress("kernels")
+        progress("reuse" if prior else "kernels")
     try:
-        output, library = replay.kernel_run(folder, source, jobs, claims, negatives,
-                                             modules=package.files if package else None)
+        if prior:
+            output, library = prior.stage(folder)
+        else:
+            output, library = replay.kernel_run(folder, source, jobs, claims, negatives,
+                                                 modules=package.files if package else None)
     except (diagnostics.Issue, RuntimeError) as exc:
         if module:
             import module_feedback
@@ -186,6 +192,8 @@ def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None,
                      claims, statements, deps, output, package=package)
     # A directory left by a failed run has no result. Never reuse it.
     capture.publish(folder / "result.json", result)
+    if attempt and not prior:
+        attempt.remember(package.files, claims, output, library)
     return result
 
 

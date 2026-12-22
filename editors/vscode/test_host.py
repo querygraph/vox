@@ -24,7 +24,9 @@ def isolated(profile):
         blocker.chmod(0o700)
     tools = profile / "tools.json"
     tools.write_text(json.dumps(dict(binDirectories=[str(closed)], RATTLE=str(profile / "missing"))))
-    (directory / "settings.json").write_text(json.dumps({"vox.toolsFile": str(tools)}))
+    (directory / "settings.json").write_text(json.dumps({"vox.toolsFile": str(tools),
+                                                            "update.mode": "none",
+                                                            "extensions.autoCheckUpdates": False}))
     return env
 
 

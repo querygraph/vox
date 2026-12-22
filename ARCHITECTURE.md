@@ -55,11 +55,28 @@ transport is a machine setting. It sends a proof archive to a
 trusted host and never reads commands from a project file.
 
 A selected proof runs in a [single editor session](vox/editor_session.py).
-One worker serializes requests. Each job gets a fresh typed snapshot.
-Only the built OxCaml reader can stay alive between jobs. Its key covers
-the reader inputs, compiler and libraries. Proof reuse still compares
-the complete input and tool identity. Cancelling a request retires the
-worker and its process group. A subsequent request starts a new worker.
+One worker serializes requests. A hit on a complete build checks
+its inputs, toolchain and saved evidence. A different source gets
+a fresh typed snapshot. The reader key covers its own inputs, the
+compiler and the libraries.
+
+The session can also keep [one successful kernel result](vox/editor_replay.py).
+A new compilation has to produce exactly the same ordered AnTT
+filenames, file bytes and requested claims. The comparison keeps
+the driver, policy, toolchain, library, module names, selected
+function, proof budget, signatures and companions fixed. Only
+implementation bytes may change. A hit stages the identical
+generated files and the original log. Vox repeats the statement
+and dependency checks, writes the new native objects and audits
+the new evidence before showing a result.
+
+Only a successful fresh publication followed by a complete audit
+can supply a new session result. A failed request, an existing
+record or another process winning publication cannot seed it.
+`replaySource` reports the first build key when this comparison
+succeeds. The new build has its own key. A cancellation retires
+the whole worker, including its in-memory result. Ordinary command
+line builds and release proof runs have no session.
 
 The [AnTT driver](vox/antt.sh) overlaps independent controls with
 positive elaboration within the requested job budget. Each group has

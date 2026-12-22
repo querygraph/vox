@@ -42,6 +42,14 @@ test('never upgrade a missing claim, changed source or different selection to gr
   fn.claims = [{kind: 'safe', claim: 'Code.safe_f'}]
   assert.equal(verify().confirmed, true)
   assert.equal(verify().statement, 'Safety')
+  assert.equal(verify().work, 'Fresh check')
+  report.replaySource = 'a'.repeat(64)
+  assert.match(verify().work, /Recompiled/)
+  report.reused = true
+  assert.throws(verify, /reuse/)
+  report.replaySource = undefined
+  assert.equal(verify().work, 'Reused proof')
+  report.reused = false
   proof.axioms = ['assumed']
   assert.throws(verify, /both AnTT/)
   proof.axioms = []

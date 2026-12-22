@@ -34,6 +34,18 @@ current step. On a fresh check Vox compiles the source, generates AnTT
 and runs both kernels. Repeating an unchanged check can go straight
 from the source and tool fingerprints to the saved proof record.
 
+Try changing only the number in `display (limit 101)` to 37.
+Verify `limit` again. Look for **Recompiled · identical AnTT proof**.
+Vox compiled the new buffer and compared every generated AnTT
+file and requested claim with the last successful run in this
+editor session. The existing proof still applies to `limit`.
+The new initializer remains outside its scope.
+
+Change the comparison in `limit` from `>` to `>=`. The result
+is still correct. The generated code changed, so both kernels
+run again. Cancellation and a worker restart clear the in-memory
+proof. Saved evidence for completely unchanged inputs persists.
+
 You can check edits before saving. A check runs on a snapshot
 of the editor buffer, adjacent `.mli` and `.antt` files, and the
 provider specified in a saved `vox.project.json`. A change to an
@@ -48,12 +60,12 @@ selection overrides `[@@@vox.only]` for this check. Unselected functions
 can still have unproved obligations. Run the whole-file or project
 check before shipping.
 
-## Install the release extension
+## Install the extension
 
 Use VS Code 1.93 or later, an OxCaml 5.4.0+ox switch with the native
 assembler, and a running local Docker engine. In Extensions choose
-**Install from VSIX…**, then select `vox-0.1.3.vsix` from the Vox 0.7.0
-distribution. The development branch also has a smaller build for
+**Install from VSIX…**, then select `vox-0.1.4.vsix`. This preview is
+part of the work toward Vox 0.7.0. The development branch also has a smaller build for
 contributors who already have the tools.
 
 | Host | Local compiler and driver | AnTT in Docker |
@@ -124,7 +136,7 @@ and set `VOX_BUNDLE_DIR` first. With Node.js and npm on PATH, run
 
 ```sh
 python3 editors/vscode/build.py
-code --install-extension _build/vscode/vox-0.1.3.vsix
+code --install-extension _build/vscode/vox-0.1.4.vsix
 ```
 
 The build runs the JavaScript tests and uses the pinned VSCE

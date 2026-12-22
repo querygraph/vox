@@ -172,8 +172,7 @@ between those limits should come through unchanged.
 
 For this exercise you need the OxCaml switch, its native assembler,
 VS Code 1.93 or newer and a local Docker engine. Use **Extensions**,
-**Install from VSIX…** and select `vox-0.1.3.vsix` from the Vox 0.7.0
-distribution. A source checkout also has [instructions for building
+**Install from VSIX…** and select the `vox-0.1.4.vsix` preview. A source checkout also has [instructions for building
 the extension](editors/vscode/README.md). Open a trusted folder.
 From the Command Palette run **Vox: Check Setup**. Vox compiles
 a tiny native object and sends a sample declaration to both
@@ -232,6 +231,30 @@ the claim. Restore 100 and verify. With the same inputs and tools,
 Vox can reuse the checked proof. Watch the notification or open the
 Vox output channel. The fresh run includes compilation and AnTT.
 The repeat checks the source, tools and proof record.
+
+### What if I only change the caller?
+
+Replace `display (limit 101)` at the bottom with
+`display (limit 37)`. Verify `limit` again in the same session.
+The compiled program would print a different number. The proof
+about `limit` is still exactly the one that both kernels checked.
+
+| What you see | What Vox did |
+| --- | --- |
+| Fresh check | Compiled the module, generated AnTT and ran both kernels. |
+| Reused proof | Checked the local record for the same source, selection and tools. |
+| Recompiled · identical AnTT proof | Compiled the changed module, matched all generated proof files and claims with the last successful run, then audited the new build. |
+
+Now change `level > 100` to `level >= 100`. At exactly 100
+both branches give the same answer. The implementation of
+`limit` has changed, so Vox checks the new proof. It never
+offers to accept the old one just because the rule is still
+called `correct`.
+
+Only one successful kernel run stays in memory for this
+purpose. After cancellation or a restart, an edit needs
+another run. The proof still covers just the selected code,
+its helpers and its contract.
 
 The extension runs a private driver on your machine. Its image contains
 `antt`, `antt-core` and the exact standard library they need. The same

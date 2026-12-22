@@ -144,6 +144,12 @@ Keep the original file and every compiled binding.
   Code profile. Check new and reused results, source
   positions, cancellation and stale results.
 
+- [x] Compile a changed buffer even if only an unrelated
+  initializer changed. Reuse the last session proof only
+  after an exact match of all generated modules and claims.
+  Test a changed goal, a real counterexample, a restart
+  and a repair. Keep the scope visible in the editor.
+
 ### Use the editor with OxCaml and Docker
 
 - [x] Pin the two Linux x86-64 AnTT executables, their

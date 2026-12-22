@@ -43,9 +43,11 @@ class Session:
     def __init__(self):
         self.stack = ExitStack()
         self.version = self.reader = None
+        self.replay = self.attempt = None
 
     def close(self):
         self.version = self.reader = None
+        self.replay = self.attempt = None
         self.stack.close()
 
     def get(self, key, jobs):

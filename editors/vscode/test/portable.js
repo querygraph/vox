@@ -88,7 +88,13 @@ async function exercise(cwd) {
     const proof = protocol.verified(result, snapshot, 'limit')
     assert.deepEqual(proof.scope.included, ['nonnegative', 'correct', 'limit'])
     assert.equal(result.reused, reuse)
-    assert.deepEqual(stages, reuse ? ['inputs', 'audit'] : ['inputs', 'compile', 'kernels', 'audit'])
+    const identical = key === 'edited'
+    const stage = identical ? 'reuse' : 'kernels'
+    assert.deepEqual(stages, reuse ? ['inputs', 'audit'] : ['inputs', 'compile', stage, 'audit'])
+    if (identical) {
+      assert.match(result.replaySource, /^[a-f0-9]{64}$/)
+      assert.match(proof.work, /Recompiled/)
+    } else assert.equal(result.replaySource, undefined)
     assert.equal(proof.statement, 'Ensures correct')
     assert(proof.proof.claims.includes('Code.contract_limit'))
     assert.deepEqual(proof.proof.binaries.map(line => line.split('  ')[1]),
@@ -105,6 +111,9 @@ async function exercise(cwd) {
         e.diagnostics[0].observed.value === 99))
     assert.deepEqual(await prove('repair', example, true), expected)
     assert.deepEqual(await prove('edited', example + '(* Same contract. *)\n', false), expected)
+    await prove('newGoal', example.replace('level > 100', 'level >= 100'), false)
+    service.dispose()
+    await prove('restart', example + '(* A new session. *)\n', false)
     assert(!('bad' in timings))
     await measure('parallelAndLaw', () => checkExamples(tool, settings, signal))
     console.log(JSON.stringify(timings))

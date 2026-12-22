@@ -17,9 +17,10 @@ exercise](GUIDE.md#verify-a-function-in-vs-code) uses only
 an OxCaml switch and a local Docker engine. Both AnTT
 executables and their library travel inside the extension.
 Intel Mac, Apple Silicon and Linux x86-64 use one offline
-image. The 0.1.2 preview passed on all three hosts.
-Preview 0.1.3 adds **Vox: Check Setup** and shows
-the current step during interactive verification.
+image. The 0.1.4 preview includes **Vox: Check Setup**,
+live progress and [reuse after an unrelated edit](GUIDE.md#what-if-i-only-change-the-caller).
+The compiler checks the new buffer even when the AnTT
+inputs are byte-identical.
 See the [release checks
 for the editor](VERIFIED_OXCAML.md#ship-the-editor-with-vox-070).
 

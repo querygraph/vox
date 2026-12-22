@@ -79,7 +79,13 @@ function verified(report, snapshot, name) {
   const direct = fn.claims.filter(c => c.kind !== 'law' && c.kind !== 'calls')
   const confirmed = direct.length > 0 && direct.every(c => proof.claims.includes(c.claim))
   const statement = description(fn, proof.contracts?.[name])
-  return {name, target, scope, proof, report, confirmed, statement,
+  const from = report.replaySource
+  if (from !== undefined && (report.reused || typeof from !== 'string' || !/^[0-9a-f]{64}$/.test(from) ||
+      from === report.key)) {
+    throw Error('Inconsistent proof reuse information. Please retry.')
+  }
+  const work = report.reused ? 'Reused proof' : from ? 'Recompiled · identical AnTT proof' : 'Fresh check'
+  return {name, target, scope, proof, report, confirmed, statement, work,
     code: path.join(proof.directory, 'Code.antt')}
 }
 

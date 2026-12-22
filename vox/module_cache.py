@@ -7,6 +7,7 @@ import tempfile
 
 import author
 import capture
+import editor_replay
 import module_api
 import module_project
 import module_tools
@@ -39,13 +40,14 @@ def consistent(proof, key, path):
         raise ValueError("module proof and build inputs disagree")
 
 
-def publish(project, key, dest, jobs, shared, progress):
+def publish(project, key, dest, jobs, shared, progress, attempt):
     """A competing successful build may win the rename. Audit its full result too."""
     with tempfile.TemporaryDirectory(dir=dest.parent, prefix=".vox-") as temp:
         stage = Path(temp) / "entry"
         proof = stage / "proof"
         author.prove(project.file, proof, jobs, budget=key["cases"],
-                     provider=project.provider, shared=shared, only=project.only, progress=progress)
+                     provider=project.provider, shared=shared, only=project.only, progress=progress,
+                     attempt=attempt)
         if inputs(project, key["cases"], jobs) != key:
             raise ValueError("build tools or inputs changed while proving")
         result = author.verify_module(project.file, proof, project.provider, only=project.only)
@@ -87,11 +89,11 @@ def audit(project, dest, key):
     return result
 
 
-def obtain(project, root, key, jobs, *, shared=None, progress=None):
+def obtain(project, root, key, jobs, *, shared=None, progress=None, attempt=None):
     dest = root / capture.identity(key)
     fresh = False
     if not dest.exists() and not dest.is_symlink():
-        fresh = publish(project, key, dest, jobs, shared, progress)
+        fresh = publish(project, key, dest, jobs, shared, progress, attempt)
     if progress:
         progress("audit")
     return audit(project, dest, key), fresh
@@ -110,7 +112,10 @@ def checked(file, provider, root, budget, jobs, *, only=None, readers=None, prog
     if missing and progress:
         progress("compile")
     shared = readers.get(key, jobs) if readers is not None and missing else None
-    result, fresh = obtain(project, root, key, jobs, shared=shared, progress=progress)
+    attempt = editor_replay.Attempt(key, readers.replay) if shared is not None and only else None
+    result, fresh = obtain(project, root, key, jobs, shared=shared, progress=progress, attempt=attempt)
+    if fresh and attempt is not None:
+        readers.attempt = attempt
     return result, fresh, capture.identity(key)
 
 

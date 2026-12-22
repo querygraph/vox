@@ -7,6 +7,7 @@ const steps = {
   inputs: 'Checking source and tool identities',
   compile: 'Compiling OxCaml and generating AnTT',
   kernels: 'Running AnTT with both kernels',
+  reuse: 'Reusing both kernel results for identical AnTT inputs',
   audit: 'Checking the proof record against the source'
 }
 

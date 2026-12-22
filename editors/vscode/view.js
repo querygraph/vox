@@ -31,7 +31,7 @@ function checkedRows(result, snapshot, seconds) {
   rows.push(leaf(title, confirmed ? 'verified-filled' : 'info',
     statement, jump(target.file, selected.span)))
   const mode = snapshot.dirty ? 'Unsaved snapshot' : 'Saved source'
-  rows.push(leaf(mode, 'file-code', (report.reused ? 'Reused proof' : 'Fresh check') + ' · ' + seconds.toFixed(2) + ' s'))
+  rows.push(leaf(mode, 'file-code', result.work + ' · ' + seconds.toFixed(2) + ' s'))
   const included = [], outside = []
   for (const unit of report.files) {
     const rules = unit.role === 'client' ? proof.contracts : proof.dependency?.contracts

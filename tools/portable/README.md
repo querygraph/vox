@@ -45,10 +45,10 @@ after checking each digest. It never executes downloaded extension code.
 
 ```sh
 export VOX_BUNDLE_DIR="$PWD/_build/portable"
-python3 tools/portable/recover.py "$HOME/Downloads/vox-0.1.3.vsix" \
+python3 tools/portable/recover.py "$HOME/Downloads/vox-0.1.4.vsix" \
   "$HOME/Downloads/vox-antt-debian-sources.tar" "$VOX_BUNDLE_DIR"
 make vox-vsix
-cmp "$HOME/Downloads/vox-0.1.3.vsix" _build/vscode/vox-0.1.3.vsix
+cmp "$HOME/Downloads/vox-0.1.4.vsix" _build/vscode/vox-0.1.4.vsix
 cmp "$HOME/Downloads/vox-antt-linux-amd64.tar.gz" \
   "$VOX_BUNDLE_DIR/vox-antt-linux-amd64.tar.gz"
 ```

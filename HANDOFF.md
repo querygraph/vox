@@ -1,10 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V54 · Parallel replacement loops
+## Resume · 2026-12-21 · VS Code · Recompile a changed buffer
 
-All 275 checks through V54 passed. Render the Guide from
-the pushed revision. Check V55 · Find the first match next.
-Check the editor 0.1.4 change first, then V55.
+Editor 0.1.4 passed source, standalone and cross-platform
+package tests. Compare this change with f61ea412.
+Measure the Mac and Linux VM separately. The VSIX has
+SHA-256 prefix 6fe3a33ed2902293.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -46,16 +47,77 @@ both hosts while comparing timings. The Guide build uses
 the uv Python 3.15 installation and /usr/local/bin.
 The earlier pinned Homebrew tools are obsolete.
 
-0.7.0 is planned through V65. The packaging rehearsal
-prebook7b used cross7b to produce identical VSIX files
-on Intel and Linux, SHA-256 prefix 69100025. All three
-platform checks passed. Rebuild from the final sources.
+0.7.0 is planned through V65. cross7d matched the
+prebook7d VSIX on Intel and Linux, SHA-256 prefix
+b4da7e6e. All three bundle7d platform checks passed.
+preflight014 produced the same staged code and editor
+from the new V54 baseline. Rebuild at the release.
 
 Later work stays in p66, p67.project and p68.project,
 outside the release. readFare66b and guideRules67a
 verified the two exercises with bundled AnTT. See the
 V54 checkpoint for the editor prototype. A scratch
 package version is never a release identifier.
+
+## Checkpoint · 2026-12-21 · VS Code · Recompile the changed caller
+
+An unrelated initializer edit changed the native object
+and left every generated term intact. trialSession68a
+placed 63 to 64% of the edit time between kernels and the
+final audit. This interval also includes local checks.
+pilotReplay69a reduced the median edit time from 5.732 to
+2.905 seconds in two busy pairs. proof69aSilicon dropped
+from 6.260 seconds in bound68bSilicon to 0.797 seconds.
+
+Bring the reuse work forward independently of the later
+project rules. First compare the full build key as usual.
+If only implementation sources differ, compile and compare
+the exact generated files and requested claims. Check
+the original log and every new statement with the same
+policy. Only a successful local publication and audit can
+populate the one-entry history in this live editor process.
+Never persist the session entry or share it with CI.
+
+first014a passed 22 Python tests and 13 extension tests.
+fast014aIntel passed the isolated VS Code profile, including
+the unsaved edit, cancellation and restart. The extension
+host exited successfully before the system utility warning.
+The same package 7fc4858f passed headless on Intel, Linux
+and Apple Silicon. The comment edit took 0.802 seconds on
+Capitola and the changed goal took 6.448. firstCost014
+matched all objects and statements in a two-pair rehearsal.
+The final VSIX also includes the updated documentation.
+
+precheck7c omitted staged chapters and stopped on a
+missing cross-reference. precheck7d added V53 to V65
+before preparing the release copy. cross7d matched
+the Intel and Linux VSIX b4da7e6e. bundle7dIntel,
+bundle7dLinux and bundle7dSilicon passed on those
+bytes. preflight014 also applied the eleven steps to
+the new V54 baseline. Source, tools, Aurox and editor
+matched the staged tree. No public release.
+
+editor014bIntel also ran a new isolated VS Code profile.
+It verified the changed initializer and completed all
+assertions. A utility process warning followed the
+successful extension host exit. The installed driver
+in editor014bSilicon measured 8.587 s fresh, 0.232 s
+on repeat, 0.787 s on an edit to the comment, 6.234 s
+for the changed goal and 8.690 s after a restart.
+
+Separate later project rules experiment under
+staged68d.project. pilot68d missed the native reader.
+pilot68e built it, then passed 33 driver and 15 Node
+tests and two rounds of the six-request exercise.
+
+Both platforms built the same VSIX, SHA-256
+6fe3a33ed2902293502458a30e7c7e27150c96b6e3f7e452c4390b919f1ce4d5.
+editor014bIntel, editor014bSilicon and editor014bLinux
+passed with this exact package.
+
+mainEditor14a and linuxEditor14a passed 163 application and three Lean
+scheduler claims, saEditor14a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 35d65367.
 
 ## Checkpoint · 2026-12-21 · V54 · Compare the complete signal
 

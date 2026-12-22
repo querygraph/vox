@@ -97,6 +97,16 @@ async function run() {
   assert.equal(doc.getText(), saved)
   assert.equal(await fs.readFile(file, 'utf8'), saved)
   console.log('Verified the repair without changing the saved program')
+  await replace('display (limit 101)', 'display (limit 102)')
+  const onlyOutput = (await limit()).command
+  const unchanged = await execute(onlyOutput.command, ...onlyOutput.arguments)
+  assert.equal(unchanged?.verified, true, JSON.stringify(unchanged))
+  assert.equal(unchanged.reused, false)
+  assert.match(unchanged.replaySource, /^[a-f0-9]{64}$/)
+  assert.match(unchanged.work, /Recompiled/)
+  assert.equal(await fs.readFile(file, 'utf8'), saved)
+  console.log('Recompiled a changed initializer and retained the identical proof')
+  await replace('display (limit 102)', 'display (limit 101)')
   await replace('let limit n =', 'let limit n = (* cancel *)')
   const cancel = (await limit()).command
   const pending = execute(cancel.command, ...cancel.arguments)

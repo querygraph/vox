@@ -539,6 +539,13 @@ reusing a proof.
 
 ## Editor
 
+[Verify a selected function](../GUIDE.md#verify-a-function-in-vs-code)
+with the VS Code extension. Its `vox editor` worker can reuse
+the last matching AnTT run after a new compilation. In the
+result, `reused` describes the complete build. A new build
+can instead name a `replaySource` for identical proof inputs.
+Ordinary one-shot commands never use that memory.
+
 Set the language server command to `vox lsp`, with your workspace
 as the working directory. The standalone command works in a blank
 project. The server accepts full document changes. Open an ordinary

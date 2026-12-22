@@ -31,8 +31,14 @@ def request(data, origin, readers, progress=None):
     if not isinstance(name, str) or not name or type(jobs) is not int or jobs < 1:
         raise ValueError("expected one function and a positive number of jobs")
     os.environ["VOX_JOBS"] = str(jobs)
-    return file_check.check(file, provider, origin / "_build/vox", 4096, jobs,
-                            only=name, readers=readers, progress=progress)
+    try:
+        result = file_check.check(file, provider, origin / "_build/vox", 4096, jobs,
+                                  only=name, readers=readers, progress=progress)
+        if readers.attempt is not None:
+            readers.replay = readers.attempt.accept(result)
+        return result
+    finally:
+        readers.attempt = None
 
 
 def serve(origin, source, target, *, progress=False):
