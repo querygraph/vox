@@ -178,6 +178,14 @@ AnTT proof reduced the wait by 46% on the Intel Mac and
 definition with the same contract required fresh checks
 in both versions.
 
+## V55 · Find the first match
+
+[Look for the first slow request](benchmarks/programs/LATENCY.md).
+In batches of 1,024 histories, direct execution won
+every pair against two or more domains for early hits.
+Full scans ran 5.67× as fast with eight domains on the
+Mac and 2.91× as fast with four in the Linux guest.
+
 ## V54 · Parallel replacement loops
 
 [Split a loop while preserving every rise](benchmarks/programs/EDGES.md).

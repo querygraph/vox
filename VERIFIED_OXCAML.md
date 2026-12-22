@@ -82,6 +82,7 @@ remove a real assumption from the previous one.
 | [V53 · Range arguments](#v53--range-arguments) | Can the caller choose how to split the writes? |
 | [V54 · Parallel replacement loops](#v54--parallel-replacement-loops) | Can I split a working loop without changing its answers? |
 | [V55 · Find the first match](#v55--find-the-first-match) | Which reading first crossed the limit? |
+| [V56 · Retrieve the first match](#v56--retrieve-the-first-match) | Which item did the search find? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -3430,7 +3431,42 @@ that the whole batch was clear. Start with the standard
   and the modeled and native results. Keep native replay
   optional and bounded. Do not blame a callback the search
   never reaches.
-- [ ] **Try the installed program.** Check both kernels,
+- [x] **Try the installed program.** Check both kernels,
   stale code and changed claims. Measure direct search and
   a batch of independent searches with early, late and
   absent matches. Report the work and memory on both hosts.
+
+[The latency monitor](examples/latency/) checks whether
+a request exceeded its budget. The native test makes
+27,447 comparisons, including repeated and absent hits.
+Run `make vox-latency JOBS=4` or [time two batches](benchmarks/programs/LATENCY.md).
+
+## V56 · Retrieve the first match
+
+**Which item did the search find?**
+Sometimes a caller needs the value, with no second array
+read. Check a direct `Iarray.find_opt` and connect its answer
+to the same first position used by an index search.
+
+- [ ] **Read the actual library call.** Capture ordinary
+  applications to an immutable array and a checked test.
+  Retain the element type, captures and source location.
+  Reject a shadowed operator and a changed array identity.
+- [ ] **Identify the returned element.** Prove a present
+  result comes from the first matching position. A missing
+  result excludes every hit. Use the same induction as for
+  `Iarray.find_index`. Keep the test and extraction in
+  the correct order.
+- [ ] **Share one criterion.** Apply the same Boolean rule
+  to both kinds of search. Check the two results even
+  with a shared precondition and typed element options.
+  Check an authored proof at a single position.
+- [ ] **Replay a different answer.** Include a case with
+  more than one possible match. Check the actual value
+  that a native client received. Keep an unproved stronger
+  obligation distinct from an observable disagreement.
+- [ ] **Measure the choice.** Use an installed program
+  to compare returning an item with returning its position
+  and reading it. Exercise short and empty inputs, repeated
+  hits and an absent item. Report elapsed time, CPU,
+  allocation and memory on both systems.

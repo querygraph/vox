@@ -2,20 +2,8 @@
 
 ## Resume · 2026-12-21 · V55 · Find the first match
 
-Mac setup passed, including TypeSec. Restarted just
-vox-ox9-0nxaq3pg, with the original container id, after
-intelGui16a completed (02:20 UTC). Verified 16 CPUs and
-both existing checker files. LeanOx complete and timings
-cleared by the user. Check background load before each
-sample. Run timeMac55b first and then timeLinux55b.
-The originals timeMac55a and timeLinux55a date from
-before the VM restart. Keep them out of the new series.
-
-The installed groups passed on both hosts in clients55c
-and linux55b, revision de864d50. latency, edges, ledger, window, negative, signal, optional, dispatch, station, probes, turnstile, parallel, words, levels, arithmetic, defaults, limiter.
-The first four V55 checks passed. Inputs a3325406 on
-Mac and standalone. Evidence ba6f3743 (main55a),
-c229f09f (sa55a), b9f46b16 (linux55a).
+All 280 checks through V55 passed. Render the Guide from
+the pushed revision. Check V56 · Retrieve the first match next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -123,6 +111,19 @@ outside the release. readFare66b and guideRules67a
 verified the two exercises with bundled AnTT. See the
 V54 checkpoint for the editor prototype. A scratch
 package version is never a release identifier.
+
+## Checkpoint · 2026-12-21 · V55 · Where the first match occurs
+
+clients55c and linux55b passed for
+latency, edges, ledger, window, negative, signal, optional, dispatch, station, probes, turnstile, parallel, words, levels, arithmetic, defaults, limiter. Mac and Linux timed
+de864d50 separately in timeMac55b and timeLinux55b.
+The Colima restart cut timeLinux55a short. Repeat
+both trials against de864d50 on the 16-vCPU guest.
+For early hits every multi-domain run lost to direct
+execution. Full scans gained 5.67x on Mac at eight
+domains and 2.91x in the guest at four. The earlier
+Mac trial gave the same choice of direct or parallel
+in each pair. Never combine their timings.
 
 ## Checkpoint · 2026-12-21 · Install Vox on two clean Mac switches
 

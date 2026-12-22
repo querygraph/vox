@@ -68,10 +68,14 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V55, Find the first match](VERIFIED_OXCAML.md#v55--find-the-first-match) · in progress.**
-[Find the first slow request](GUIDE.md#which-request-was-slow-first).
-Check the position, the absence of earlier matches and
-the case where every request stays within budget.
+**[V56, Retrieve the first match](VERIFIED_OXCAML.md#v56--retrieve-the-first-match) · in progress.**
+[Return the matching value](VERIFIED_OXCAML.md#v56--retrieve-the-first-match).
+Use the same criterion for a value and its position.
+
+**[V55, Find the first match](VERIFIED_OXCAML.md#v55--find-the-first-match) · complete on main.**
+All 280 checks through V55 passed. [Identify the first slow request](GUIDE.md#which-request-was-slow-first).
+See what a negative result says about the entire input
+and [measure two distributions](benchmarks/programs/LATENCY.md).
 
 **[V54, Parallel replacement loops](VERIFIED_OXCAML.md#v54--parallel-replacement-loops) · complete on main.**
 All 275 checks through V54 passed. [Find a rise at a range boundary](GUIDE.md#can-i-split-a-loop-without-changing-the-answer).

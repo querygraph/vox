@@ -11216,6 +11216,22 @@ checked expression requires a separate rule.
 
 [Try the latency example](examples/latency/).
 
+### How much work is there in a search?
+
+Suppose every history has 1,024 readings. A search
+can still finish after one comparison. In the
+[latency experiment](benchmarks/programs/LATENCY.md)
+the first slow reading was among the first eight in
+one batch. Searching the histories directly beat
+every choice of two or more domains on both systems.
+
+In the second batch every search had to reach the end.
+Eight domains on the Mac got through those histories
+5.67× as fast as the direct loop. In the guest, four
+domains did best at 2.91×. The search, contract and
+compiled object stayed the same. Before deciding to
+use a pool, check how far your searches usually go.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

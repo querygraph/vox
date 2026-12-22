@@ -189,6 +189,11 @@ Check a parallel fill against an ordinary map and another
 against a sequential fill. Time each against the reference
 named in its contract.
 
+[Where does the search stop?](LATENCY.md)
+Each request history has 1,024 entries. Time a first
+match among the first eight and a batch that must
+inspect every position.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

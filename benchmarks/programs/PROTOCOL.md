@@ -6,7 +6,12 @@ commit, the example, the timed inputs and its own checks. These
 are measurements on one Mac and its Linux guest. We run the two
 experiments separately. Both use OxCaml 5.4.0+ox. The Mac has 18
 physical Xeon cores. It runs the two AnTT kernels in the same
-eight-vCPU Colima guest used for Linux measurements.
+Colima guest used for Linux measurements. The guest had eight
+virtual CPUs for the earlier reports. Starting with the repeated
+[latency experiment](LATENCY.md) in V55, it has sixteen. The
+native comparisons still use at most eight domains. Compare
+alternatives within each experiment, especially across this
+change in the guest configuration.
 
 ## Check the program
 

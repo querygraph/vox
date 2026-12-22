@@ -18,3 +18,7 @@ two wrong answers and an unreachable mismatch. The
 [native test](tests/native.ml) compares 27,447 answers
 with an independent scan from the end of the array.
 The [simple caller](main.ml) links without Aurox.
+
+[Measure two workloads](../../benchmarks/programs/LATENCY.md)
+with the same checked search and an outer batch of
+1,024 independent request histories.
