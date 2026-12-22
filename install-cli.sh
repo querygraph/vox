@@ -3,8 +3,8 @@
 set -eu
 umask 077
 die() { printf '%s\n' "$*" >&2; exit 1; }
-version='0.7.0'
-expected='30866d5eea54960b466733f58f273e04348d8888e8b7327389d1c0527b55d8bd'
+version='0.7.1'
+expected='b8a31fac3247ba4a7413464431a566f973e7010a906e988ee642d74ba193d86d'
 url="https://querygraph.github.io/vox/vox-$version.vsix"
 test "$#" -le 1 || die "Usage: sh install-cli.sh [path/to/vox-$version.vsix]"
 case $(uname -s)-$(uname -m) in
@@ -61,7 +61,7 @@ extract LICENSE.txt "$stage/LICENSE.txt"
 (
   cd "$stage"
   actual=$(bin/python3.13 -I -B -S bin/vox --version)
-  test "$actual" = "vox 0.7.0" || die "Unexpected Vox command version."
+  test "$actual" = "vox 0.7.1" || die "Unexpected Vox command version."
 )
 release="$version-$host-$expected"
 dest="$base/versions/$release"
@@ -101,6 +101,6 @@ for name in volume.ml privacy.ml; do
   fi
 done
 mv -f "$temp/launch" "$bin"
-echo "Installed Vox 0.7.0 for $host. In your terminal run"
+echo "Installed Vox 0.7.1 for $host. In your terminal run"
 echo 'export PATH="$HOME/.local/share/vox/bin:$PATH"'
 echo 'vox doctor --editor'
