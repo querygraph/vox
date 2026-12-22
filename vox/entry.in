@@ -13,21 +13,21 @@ Validator = Decision.Plan
 
 -- The decision chooses exactly one branch. Capture a witness W
 -- for the completed call and expose the value returned to the caller.
-mod _ (check : Decision.Plan) (A W : Type 0) (observe : W → A) where
-  abbrev run : Bool → (Option A → Type 0) → Type 0
-  run false k = k none
-  run true k = (w : W) × k (some (observe w))
+mod _ (check : Decision.Plan) (A W : Type 0) (reject : A) (observe : W → A) where
+  abbrev run : Bool → (A → Type 0) → Type 0
+  run false k = k reject
+  run true k = (w : W) × k (observe w)
 
-  abbrev Answer : Bool → Option A → Type 0
-  Answer false value = value ≡ none
-  Answer true value = (w : W) × (value ≡ some (observe w))
+  abbrev Answer : Bool → A → Type 0
+  Answer false value = value ≡ reject
+  Answer true value = (w : W) × (value ≡ observe w)
 
   accept : (b : Bool) → cond b W (Unit {0}) → run b (Answer b)
   accept false _ = refl
   accept true w = (w, (w, refl))
 
-  abbrev pub Both : Type 0
-  Both = (check.0 ≡ false) × (n : ℕ) × (pos n ≡ check.1.0) ×
+  abbrev pub Dispatch : Type 0
+  Dispatch = (check.0 ≡ false) × (n : ℕ) × (pos n ≡ check.1.0) ×
     (Decision.result check n).0 (λ b. run b (Answer b))
 
   strengthen : {T : Type 0} → (T → W) → (b : Bool) →
@@ -35,13 +35,22 @@ mod _ (check : Decision.Plan) (A W : Type 0) (observe : W → A) where
   strengthen _ false _ = tt
   strengthen finish true x = finish x
 
-  pub discharge : {T : Type 0} → (T → W) → Guard.given check T → Both
-  discharge {T} finish checked =
+  pub dispatch : {T : Type 0} → (T → W) → Guard.given check T → Dispatch
+  dispatch {T} finish checked =
     let test = Decision.result check checked.1 in
     let q = λ (b : Bool). cond b T (Unit {0}) in
     let verdict = test.1 q checked.3 in
     (checked.0, checked.1, checked.2, (verdict.1 (λ b. run b (Answer b))).1
       (accept verdict.0 (strengthen finish verdict.0 ((verdict.1 q).0 checked.3))))
+
+-- In the ordinary case the branches return None or Some value.
+mod _ (check : Decision.Plan) (A W : Type 0) (observe : W → A) where
+  abbrev pub Both : Type 0
+  Both = Dispatch check (Option A) W none (λ w. some (observe w))
+
+  pub discharge : {T : Type 0} → (T → W) → Guard.given check T → Both
+  discharge finish checked =
+    dispatch check (Option A) W none (λ w. some (observe w)) finish checked
 
 -- A caller which returns an option instead of asking its client to
 -- establish a precondition. Keep both actual calls in the plan.

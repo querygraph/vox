@@ -125,7 +125,8 @@ def data_requirements(result, prefix="", *, stream=None):
         if keys := machine_pool.parameters(site):
             order = reversed(keys) if "ranges" in site else keys
             labels = " then ".join("~" + k for k in order)
-            print(f"{prefix}{fn} checks {labels} and rejects nonpositive values.", file=stream)
+            when = " after input acceptance" if "validator" in site else ""
+            print(f"{prefix}{fn} checks {labels}{when} and rejects nonpositive values.", file=stream)
         if pool := site.get("pool"):
             print(f"{prefix}{fn} requires {pool['name']} on its owning coordinator "
                   "inside with_pool with no other active batch.", file=stream)

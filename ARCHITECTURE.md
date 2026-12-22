@@ -2119,6 +2119,32 @@ The caller owns the pool on one coordinator within
 the public function as well as the helper. Pool lifetime
 and exclusive use remain runtime assumptions.
 
+### Data before scheduling settings
+
+[Capture the typed application](vox/pure.ml) with its
+argument labels in formal parameter order. Accept those
+labels only at the checked call. [Resolve each setting](vox/machine_pool.py)
+to its original parameter and reject use in validation,
+data or a callback. Require agreement with the worker.
+Record the names and source positions at both calls.
+
+[Entry.Dispatch](vox/entry.in) follows the original
+Boolean decision. A rejection returns a successful
+`None`. [Parallel.Configured](vox/scheduled.in) handles
+the other branch. For every pair of settings it uses
+the initializer theorem to justify an invalid job count,
+an invalid grain or a complete publication. Each error
+must match the scheduler's actual decision. The success
+witness includes the exact length, ordered values and
+a result for every allowed schedule. As for a dynamic
+initializer, fixed positive labels simply specialize
+a theorem covering all settings.
+
+[The ticket caller](examples/tickets/tickets.ml) passes
+two labels and an existing pool. Only data go to the
+validator. The pool ownership requirement remains
+visible in the report.
+
 ### Induction over an immutable input
 
 [Traversal](vox/traversal.ml) retains the identity of

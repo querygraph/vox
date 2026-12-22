@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V61 · Reuse a pool behind a checked call
+## Resume · 2026-12-21 · V62 · Callers with settings
 
-All 310 checks through V61 passed. Render the Guide from
-the pushed revision. Check V62 · Callers with settings next.
+The first four V62 checks passed. Inputs d0b6b2da on
+Mac and standalone. Evidence b147e016 (main62a),
+ea7cacbb (sa62a), 659011b6 (linux62a). Next check the
+installed examples and measure different grain sizes passed through an input check.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -29,6 +31,12 @@ b1f8c18cc915deac9d429158b2577f9623b919eeee6d39469879d570469ebf71.
 All site files matched too. Compare the actual release
 build and downloads again. Development after V65 remains
 private until after the tag.
+
+See the local RESUME.md section on the retained editor.
+The VSIX, site, build tools and pinned image are saved
+outside _build. editorKit070ctest rebuilt the same VSIX
+from a clean local export with no Rattle rebuild. Run
+check.sh on the final release revision too.
 
 The staged 0.7.0 VSIX passed both isolated VS Code
 hosts in guiRehearse70 and capTest070. Verified the
@@ -93,7 +101,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p62 after finishing this checkpoint.
+Check p63 after finishing this checkpoint.
 Use the uv Python 3.15 installation and /usr/local/bin.
 Portable payloads in portable-vox/bundle. Keep AnTT in
 the Vox guest and leave the Rattle build alone.
@@ -105,6 +113,28 @@ delivery harness compiles after the local closure fix in
 routeSmoke70b. See checkWorkloadsLater7 for the remaining
 native comparisons. The V71 experiment is in chainPilot71.project.
 See resume-070/RESUME.md before running anything there.
+
+## Checkpoint · 2026-12-21 · V62 · Validate before inspecting settings
+
+Retain typed application labels in canonical argument
+order. Check every binding including the pool, and keep
+the data guard independent. Generalize the branch theorem
+to distinguish normal rejection, either scheduler error
+and an accepted list on every legal schedule.
+
+compile62a and ast62a passed. A Homebrew path change
+exposed the system Python during the a trials. Use
+uv CPython 3.15.0 on the Mac. unit-labels62b passed.
+label-call62b found a tuple that needed nesting.
+label-call62c and tickets62a passed including both
+labels, a pool and all setting errors. unit-labels62c
+passed 209 tests. tickets-pack62a checked 1,247 calls
+per capacity. reader-trial62a and objects62a passed.
+guide-makers62a checked 2,152 links.
+
+main62a and linux62a passed 163 application and three Lean
+scheduler claims, sa62a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input d0b6b2da.
 
 ## Checkpoint · 2026-12-21 · V61 · Compare fresh and reused workers on accepted frames
 

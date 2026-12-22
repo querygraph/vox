@@ -3664,18 +3664,18 @@ Let the caller pass worker counts and grain sizes
 through a checked validation. Preserve the evaluation
 order of the actual operations.
 
-- [ ] **Follow argument labels.** Read typed calls
+- [x] **Follow argument labels.** Read typed calls
   with `~jobs`, `~grain` or both. Resolve each formal
   argument. Keep the pool separate. Refuse changed
   settings or data.
-- [ ] **Respect branch order.** Validation happens
+- [x] **Respect branch order.** Validation happens
   first. A rejected input returns `None` even if a
   scheduling argument is invalid.
-- [ ] **Check the selected operation.** After acceptance
+- [x] **Check the selected operation.** After acceptance
   preserve the initializer's validation exceptions.
   With valid settings retain every checked result
   and publication for every allowed schedule.
-- [ ] **Show both obligations.** Explain settings at
+- [x] **Show both obligations.** Explain settings at
   the public call and in the audit. Exercise one or
   both labels, fresh workers and a reused pool.
 - [ ] **Run and measure.** Check an installed example

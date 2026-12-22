@@ -216,6 +216,14 @@ let rec expression ctx e =
         | _ -> origin in
       let fresh () = reserve ctx in
       begin match op with
+      | "call" when List.exists (fun (label,_) -> label <> Types.Nolabel) args ->
+          (* Preserve the typechecker's parameter order and every label.
+             Only a guarded call may pass through scheduler arguments. *)
+          let labels = Parallel_call.labels loc (List.map fst args) in
+          let actual = function
+            | _,Arg (a,_) -> read a
+            | _ -> fail loc "supply every argument of the worker" in
+          item op (["name",`String name; "args",`List (List.map actual args)] @ labels)
       | "traversal" ->
           Traversal.capture ~reserve:fresh ~annotations
             ~parameter:(fun p -> pattern ctx (argument p)) ~callee:(callee ctx) ~read ~ty

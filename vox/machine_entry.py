@@ -22,15 +22,25 @@ class Entry:
         return self.worker["body"]["op"] == "init"
 
     @property
+    def dynamic(self):
+        return machine_pool.configured(self.use)
+
+    @property
     def plan_type(self):
+        if self.dynamic:
+            return "Parallel.Scheduled"
         return "Parallel.Admission" if self.parallel else "Entry.Plan"
 
     @property
     def result_type(self):
+        if self.dynamic:
+            return "Parallel.Configured"
         return "Parallel.Admitted" if self.parallel else "Entry.Verified"
 
     @property
     def verify(self):
+        if self.dynamic:
+            return "Parallel.configure"
         return "Parallel.admit" if self.parallel else "Entry.verify"
 
     def plan(self, params):
@@ -42,6 +52,8 @@ class Entry:
             return dict(name=d["name"], uid=d["uid"], span=expr["span"], claim=claim(d))
         route = dict(validator=call(self.validator, self.test), worker=call(self.worker, self.use),
                      arguments=[p["slot"] for p in self.test["args"]])
+        for key in machine_pool.parameters(self.use):
+            route[key] = self.use[key]
         if "pool" in self.use:
             route["pool"] = self.use["pool"]
         return route
@@ -85,11 +97,11 @@ def read(d, earlier, fail):
     term = worker["body"]
     if ("pool" in use) != ("pool" in term):
         fail(use, "pass the original pool to the worker on acceptance")
+    if machine_pool.parameters(use) != machine_pool.parameters(term):
+        fail(use, "forward each scheduling argument to its own parameter")
     if "storage" in term or "same_as" in worker or "mapping" in worker:
         fail(use, "use a guarded traversal with its own result predicate")
     if term["op"] == "init":
-        if machine_pool.configured(term):
-            fail(use, "use a fixed schedule at the validated call")
         if worker["task"]["failures"] and "ensures_each" not in worker and not worker["check"]:
             fail(use, "the public call needs a worker that returns a value at every index")
     elif term["op"] != "tabulate":

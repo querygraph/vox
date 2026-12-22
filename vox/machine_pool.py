@@ -30,6 +30,11 @@ def accepted_call(body):
     return None
 
 
+def with_call(body, call):
+    test, yes, no = body["args"]
+    return dict(body, args=[test, dict(yes, args=[call]), no])
+
+
 def handle(file, d):
     """Typecheck against the original interface before erasing a pool slot.
 
@@ -63,9 +68,7 @@ def handle(file, d):
         fail(pool)
     marker = dict(parameter=0, name=handle["name"], slot=handle["slot"], span=pool["span"])
     if call:
-        test, yes, no = body["args"]
-        actual = dict(call, args=call["args"][1:], pool=marker)
-        body = dict(body, args=[test, dict(yes, args=[actual]), no])
+        body = with_call(body, dict(call, args=call["args"][1:], pool=marker))
     else:
         body = dict(body, pool=marker)
     clean = dict(d, inputs=d["inputs"][1:], params=d["params"][1:], body=body)
@@ -91,7 +94,12 @@ def prepare(file, declaration):
     d = handle(file, declaration)
     e = d.get("body", {})
     labels = d.get("scheduleLabels")
-    keys = parameters(e)
+    call = accepted_call(e) if optional_array(d.get("output", [])) and e else None
+    if call:
+        applied = call.get("scheduleLabels", [])
+        keys = tuple(k for k in SCHEDULE if k in applied)
+    else:
+        keys = parameters(e)
     if not labels and not keys:
         return d
 
@@ -100,26 +108,40 @@ def prepare(file, declaration):
                     "pass each labelled ~jobs or ~grain parameter directly to its own setting "
                     "after any pool and before the data, without capturing it")
 
-    start = int("pool" in e)
+    start = int("pool" in (call or e))
     count = len(keys)
     expected = [None] * len(declaration["inputs"])
     expected[start:start + count] = keys
-    if ((e.get("op") != "init" and "ranges" not in e) or d["recursive"] or labels != expected
+    if call:
+        if applied != expected or len(call["args"]) != len(d["params"]):
+            fail(call)
+    elif e.get("op") != "init" and "ranges" not in e:
+        fail(e)
+    if (d["recursive"] or labels != expected
             or not count or len(d["params"]) <= count or d["inputs"][:count] != [INT] * count):
         fail(d)
     sites, slots = {}, set()
     for i, key in enumerate(keys):
-        arg, param = e[key], d["params"][i]
+        arg = call["args"][i] if call else e[key]
+        param = d["params"][i]
         if (arg.get("op") != "var" or arg["type"] != INT
                 or param["op"] != "bind" or param["type"] != INT
                 or param["slot"] != arg["slot"] or param["slot"] in slots):
             fail(arg)
         slots.add(param["slot"])
         sites[key] = dict(parameter=start + i, name=param["name"], slot=param["slot"], span=arg["span"])
-    for item in terms([e["length"], e["body"], e.get("initial")]):
+    if call:
+        # The original labels remain available for comparison to the
+        # worker signature. Remove only those already accounted for.
+        body = with_call(e, dict(call, args=call["args"][count:], **sites))
+        remaining = [body]
+    else:
+        body = dict(e, **sites)
+        remaining = [e["length"], e["body"], e.get("initial")]
+    for item in terms(remaining):
         if item["op"] == "var" and item["slot"] in slots:
             fail(item)
-    return dict(d, params=d["params"][count:], inputs=d["inputs"][count:], body=dict(e, **sites))
+    return dict(d, params=d["params"][count:], inputs=d["inputs"][count:], body=body)
 
 
 def example(call):

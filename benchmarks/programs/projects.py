@@ -323,6 +323,12 @@ ONEFRAME = Program(Path("examples/photos"), ("photos",),
                    *POOLED], "negatives.ml", [262144, 0], ("0",), RUNTIME, "vox-parallel-1")
 ROLL = replace(ONEFRAME, expected=[262144, 1], arguments_at_run=("1",))
 
+NARROW = Program(Path("examples/tickets"), ("tickets",),
+                 ["Code.safe_valid", "Code.safe_advances", "Code.contract_step", "Code.entry_direct",
+                  "Code.contract_once", "Code.entry_fresh", "Code.contract_batch", "Code.entry_next",
+                  *POOLED], "tickets_run.ml", [262144, 0], ("0",), RUNTIME, "vox-parallel-1")
+WIDE = replace(NARROW, expected=[262144, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
@@ -333,7 +339,7 @@ BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": AD
           "deposits": DEPOSITS, "turnloop": TURNLOOP, "develop": DEVELOP, "online": ONLINE,
           "inverse": INVERSE, "slices": SLICES, "thermal": THERMAL, "rising": RISING,
           "early": EARLY, "price": PRICE, "ready": READY, "increment": INCREMENT, "admit": ADMIT,
-          "unpack": UNPACK, "oneframe": ONEFRAME}
+          "unpack": UNPACK, "oneframe": ONEFRAME, "narrow": NARROW}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -359,4 +365,5 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "rising": RISING, "edges": EDGES, "early": EARLY, "last": LAST,
              "price": PRICE, "locate": LOCATE, "ready": READY, "refuse": REFUSE,
              "increment": INCREMENT, "preflight": PREFLIGHT, "admit": ADMIT, "decline": DECLINE,
-             "unpack": UNPACK, "incomplete": INCOMPLETE, "oneframe": ONEFRAME, "roll": ROLL}
+             "unpack": UNPACK, "incomplete": INCOMPLETE, "oneframe": ONEFRAME, "roll": ROLL,
+             "narrow": NARROW, "wide": WIDE}

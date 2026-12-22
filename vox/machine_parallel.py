@@ -71,6 +71,8 @@ def support(file, report, sites, *, admissions=False):
     if any(map(machine_pool.configured, sites)):
         header += b"\nfrom std.Int use negsuc"
         body += b"\n" + (ROOT / "settings.in").read_bytes()
+        if admissions:
+            body += b"\n" + (ROOT / "scheduled.in").read_bytes()
         if any("ranges" in s and machine_pool.configured(s) for s in sites):
             body += b"\n" + (ROOT / "slice_settings.in").read_bytes()
     if any("mapping" in site for site in sites):

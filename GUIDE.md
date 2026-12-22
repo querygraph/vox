@@ -91,6 +91,7 @@ builds its own small project.
 | Can callers forget the check? | [Hide the precondition](GUIDE.md#can-i-hide-the-precondition) |
 | What about a parallel call? | [Validate before parallel work](GUIDE.md#can-a-parallel-call-hide-the-precondition) |
 | Can my caller reuse workers? | [Check a sequence of frames](GUIDE.md#can-a-checked-caller-reuse-my-pool) |
+| Which error gets reported? | [Follow the order of checks](GUIDE.md#which-error-comes-first) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -12344,6 +12345,156 @@ more workers. Try timing the whole operation before
 deciding. Here only the subtraction runs in parallel.
 The caller still checks every input and the driver
 compares every output.
+
+## Which error comes first?
+
+A caller passes an invalid ticket number and requests
+zero workers. Will the library reject the data or raise
+an exception? It matters to a caller that retries a
+batch when it receives `None`.
+
+The order here is part of the program. Check the data
+before invoking the initializer. Only on acceptance
+does the initializer check `jobs`, then `grain`.
+
+| Data | Jobs | Grain | Outcome |
+| --- | ---: | ---: | --- |
+| `[: max_int :]` | 0 | 0 | `None` |
+| `[: :]` | 0 | 0 | Invalid parallelism |
+| `[: 0; 9 :]` | 4 | 0 | Invalid parallel range |
+| `[: 0; 9 :]` | 4 | 1 | `Some [: 1; 10 :]` |
+
+The empty input passes the data check. It still needs
+valid settings. The bad ticket in the first row makes
+both settings irrelevant.
+
+### Keep the labelled arguments
+
+In an empty directory, save this as `tickets.mli`.
+
+```ocaml
+val direct : int iarray -> int iarray option
+val fresh : jobs:int -> int iarray -> int iarray option
+val next : Aurox.Parallel.pool -> jobs:int -> grain:int -> int iarray -> int iarray option
+```
+
+Save the implementation as `tickets.ml`.
+
+```ocaml
+let valid (ids : int iarray) =
+  Iarray.for_all (fun x -> 0 <= x && x < max_int) ids
+
+let advances (ids : int iarray) i n =
+  0 <= i && i < Iarray.length ids &&
+  let old = Iarray.get ids i in
+  old < max_int && n = old + 1
+
+let step (ids : int iarray) =
+  Iarray.map succ ids
+[@@vox.requires valid]
+[@@vox.ensures_each advances]
+
+let direct ids =
+  if valid ids then Some (step ids) else None
+
+let once ~jobs (ids : int iarray) =
+  Aurox.Parallel.init ~jobs ~grain:256 (Iarray.length ids)
+    (fun i -> Iarray.get ids i + 1)
+[@@vox.requires valid]
+[@@vox.ensures_each advances]
+
+let fresh ~jobs ids =
+  if valid ids then Some (once ~jobs ids) else None
+
+let batch pool ~jobs ~grain (ids : int iarray) =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length ids)
+    (fun i -> Iarray.get ids i + 1)
+[@@vox.requires valid]
+[@@vox.ensures_each advances]
+
+let next workers ~jobs ~grain ids =
+  if valid ids then Some (batch workers ~jobs ~grain ids) else None
+```
+
+There is just one rule about data. A ticket number must
+be nonnegative and small enough to advance by one.
+`direct` checks the rule and runs an ordinary map.
+`fresh` passes one setting through to the worker.
+`next` uses a pool and passes both settings.
+
+```sh
+vox check tickets.ml
+vox model tickets.ml --goal next
+```
+
+The second command shows the goal for `next`. The
+`Parallel.Configured` claim covers rejection, both
+configuration errors and success. For accepted data
+with valid settings the result has the same length.
+Every position contains its old value plus one.
+
+Vox checks which variable supplies each label. You can
+reorder the labels at the call. The variables must still
+reach their own parameters.
+
+### Swap two integers
+
+In the final line replace `~jobs ~grain` with
+`~jobs:grain ~grain:jobs`. The type checker sees two
+integers in either case.
+
+```sh
+vox check tickets.ml
+```
+
+Vox rejects the exchange. The client could ask for four
+workers with a grain of 1,024 and get a very different
+schedule. An invalid grain could also appear as a bad
+worker count.
+
+### Exercise the four paths
+
+Restore the labels and put this client in `main.ml`.
+
+```ocaml
+let () =
+  Aurox.Parallel.with_pool (fun workers ->
+    let show jobs grain ids =
+      match Tickets.next workers ~jobs ~grain ids with
+      | None -> print_endline "rejected data"
+      | Some xs ->
+          Printf.printf "accepted";
+          Iarray.iter (Printf.printf " %d") xs;
+          print_newline ()
+      | exception Invalid_argument why -> print_endline why in
+    show 0 0 [: max_int :];
+    show 0 0 [: :];
+    show 4 0 [: 0; 9 :];
+    show 4 1 [: 0; 9 :])
+```
+
+```sh
+dir=$(vox build tickets.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/aurox.cmx" "$dir/aurox__Parallel.cmx" \
+  "$dir/tickets.cmx" main.ml -o advance &&
+./advance
+```
+
+```text
+rejected data
+invalid parallelism
+invalid parallel range
+accepted 1 10
+```
+
+The client catches both `Invalid_argument` exceptions and
+prints the runtime messages. The proof distinguishes
+the two causes. The text is checked by running the client.
+As before, the pool must stay on its owning coordinator
+inside `with_pool`, with only one active batch.
+
+[Run the installed example](examples/tickets/) to check
+1,247 combinations of input and settings at each capacity.
 
 ## Ten squares
 

@@ -299,6 +299,12 @@ Use the pool as the first parameter of both the public
 caller and the worker. Keep it on the owning coordinator
 inside `with_pool`, with only one batch active.
 
+[Forward labelled arguments](../examples/tickets/).
+Pass either or both of `~jobs` and `~grain` to a
+guarded initializer. Vox follows the variable behind
+each label. Rejection comes first. On acceptance,
+the scheduler checks jobs before grain.
+
 [Accumulate an integer](../examples/ledger/) with
 `Iarray.fold_left step initial xs` at the return of a
 function. To check a loop invariant, give the function

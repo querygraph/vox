@@ -1,0 +1,43 @@
+-- Capture the two Invalid_argument outcomes separately. The caller
+-- validates its data before the initializer checks any setting.
+pub data SettingFault : Type 0 where
+  parallelism : SettingFault
+  range : SettingFault
+
+abbrev pub Scheduled : Type 0 → Type 1
+Scheduled A = Entry.Validator × Request A
+
+mod _ {A : Type 0} (calls : Scheduled A) (P : ℤ → A → Type 0) where
+  abbrev Received : Type 0
+  Received = Outcome (Option (List A)) SettingFault
+
+  -- The worker is called only after acceptance. Its result cannot
+  -- represent a validation failure. A success identifies its exact
+  -- settings and the list published under every legal schedule.
+  abbrev AnswerAt : ℤ → ℤ → Received → Type 0
+  AnswerAt j g (raised parallelism) = decide j g ≡ badJobs
+  AnswerAt j g (raised range) = decide j g ≡ badGrain
+  AnswerAt j g (value none) = ⊥
+  AnswerAt j g (value (some xs)) =
+    (workers : ℕ) × (grain : ℕ) × (decide j g ≡ launch workers grain) ×
+    (w : Complete P (calls.1.0, workers, grain, calls.1.1)) × (xs ≡ w.1.0)
+
+  abbrev At : ℤ → ℤ → Type 0
+  At j g = (r : Received) × AnswerAt j g r
+
+  resolve : (j g : ℤ) → AllSettings calls.1 (totalReply P) → At j g
+  resolve (negsuc n) g ok = (raised parallelism, ok.0 n g)
+  resolve (pos₀ zero) g ok = (raised parallelism, ok.1 g)
+  resolve (pos₀ (suc j)) (negsuc n) ok = (raised range, ok.2 j n)
+  resolve (pos₀ (suc j)) (pos₀ zero) ok = (raised range, ok.3 j)
+  resolve (pos₀ (suc j)) (pos₀ (suc g)) ok =
+    let permitted = ok.4 j g in
+    let w = finish P (calls.1.0, suc j, suc g, calls.1.1) permitted.1 in
+    (value (some w.1.0), (suc j, suc g, permitted.0, w, refl))
+
+  abbrev pub Configured : Type 0
+  Configured = (j g : ℤ) → Entry.Dispatch calls.0 Received (At j g) (value none) (λ w. w.0)
+
+  pub configure : Guard.given calls.0 (AllSettings calls.1 (totalReply P)) → Configured
+  configure checked j g =
+    Entry.dispatch calls.0 Received (At j g) (value none) (λ w. w.0) (resolve j g) checked

@@ -371,6 +371,8 @@ class Reader:
             return Expr("choose", e, args)
         name = e["name"]
         if op in ("call", "import"):
+            if "scheduleLabels" in e:
+                self.error(e, "use labelled arguments only in a validated parallel call")
             scope = self.functions
             if op == "import":
                 if self.provider is None or name not in self.provider.functions:

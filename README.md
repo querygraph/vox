@@ -82,7 +82,9 @@ the examples on [optional values](GUIDE.md#can-a-default-fail-when-the-value-is-
 and the [public caller](GUIDE.md#can-i-hide-the-precondition)
 of a direct or [parallel operation](GUIDE.md#can-a-parallel-call-hide-the-precondition).
 [Reuse a pool](GUIDE.md#can-a-checked-caller-reuse-my-pool)
-across a sequence of validated frames.
+across a sequence of validated frames. [Choose the
+schedule](GUIDE.md#which-error-comes-first) while
+keeping the input check first.
 Use the [0.6.0 tag](https://github.com/querygraph/vox/tree/v0.6.0)
 to follow the published Guide exactly.
 
@@ -231,6 +233,7 @@ vox check examples/counters/counters.ml
 vox check examples/intake/intake.ml
 vox check examples/telemetry/telemetry.ml
 vox check examples/photos/photos.ml
+vox check examples/tickets/tickets.ml
 vox check examples/station --summary
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml

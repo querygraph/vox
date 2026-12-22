@@ -71,9 +71,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V62, Callers with settings](VERIFIED_OXCAML.md#v62--callers-with-settings) · in progress.**
-[Choose the settings at the call](VERIFIED_OXCAML.md#v62--callers-with-settings).
-Keep the guard first even if the caller supplies
-an invalid number of workers.
+[Check data before scheduling](GUIDE.md#which-error-comes-first).
+See whether a bad input or a scheduling error wins
+when the two coincide.
 
 **[V61, Reuse a pool behind a checked call](VERIFIED_OXCAML.md#v61--reuse-a-pool-behind-a-checked-call) · complete on main.**
 All 310 checks through V61 passed. [Reuse an existing pool](GUIDE.md#can-a-checked-caller-reuse-my-pool).

@@ -87,6 +87,7 @@ def check(out, jobs, timeout=None, profile="vox"):
         ("Universal preconditions", "vox/test_universal.py", "-v"),
         ("Validated callers", "vox/test_entry.py", "-v"),
         ("Guarded parallel callers", "vox/test_admission.py", "-v"),
+        ("Configured callers", "vox/test_scheduled_entry.py", "-v"),
         ("Named contracts", "vox/test_conditions.py", "-v"),
         ("Polymorphic predicates", "vox/test_instances.py", "-v"),
         ("Data postconditions", "vox/test_postconditions.py", "-v"),
