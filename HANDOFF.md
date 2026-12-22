@@ -36,12 +36,9 @@ Open points
 - The public 0.7.1 VSIX passed the volume and TypeSec exercises
   on Intel and on Capitola, the Apple Silicon host. The four logs
   start with publicVsix71. Nothing remains open there.
-- The movies have no syntax colors because their VS Code profile
-  held only the Vox extension, and the VSIX has no grammar. The
-  OCaml Platform extension adds them. See highlight71. It also
-  asks to install ocaml-lsp-server, so dismiss that before a
-  take. It leaves local_, stack_, exclave_ and modes uncolored.
-  Rerecord with guide-screen-070, film.cjs and scripts.
+- The movies have no syntax colors. RECORDING.md explains why
+  and how to film them again. The scripts are only in _build and
+  the private home only in /private/tmp.
 - test_reviews, test_options and test_library_focus need
   native/vox/inspect.exe under VOX_OUT. The gate leaves one
   in its evidence directory.
