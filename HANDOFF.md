@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V59 · A checked entry point
 
-The first four V59 checks passed. Inputs 5b8491e9 on
-Mac and standalone. Evidence 9bde586d (main59a),
-785ad1a8 (sa59a), a3536af7 (linux59a). Next check the
-installed examples and measure accepting or declining a batch at its public entry.
+All 300 checks through V59 passed. Render the Guide from
+the pushed revision. Check V60 · Validate before parallel work next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -76,7 +74,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p60 on the current tree after V58.
+Check p60 after finishing this checkpoint.
 Use the uv Python 3.15 installation and /usr/local/bin.
 Portable payloads in portable-vox/bundle. Keep AnTT in
 the Vox guest and leave the Rattle build alone.
@@ -88,6 +86,18 @@ delivery harness compiles after the local closure fix in
 routeSmoke70b. See checkWorkloadsLater7 for the remaining
 native comparisons. The V71 experiment is in chainPilot71.project.
 See resume-070/RESUME.md before running anything there.
+
+## Checkpoint · 2026-12-21 · V59 · Check both outcomes of the public validation
+
+clients59c and linux59b passed for
+intake, counters, frames, offers, latency, limiter, window, heat, edges, arithmetic, ledger, station, panel, parallel, words, negative, optional, defaults, settings, workbook. Mac and Linux timed
+eb5279ae separately in timeMac59a and timeLinux59a.
+Each host passed twenty installed groups. Removing the
+last reading keeps all 262,144 input checks but skips the
+copy and output check. The median direct pair cost 5.95×
+as much for acceptance on Mac and 8.96× on Linux. Across
+independent batches Mac scaled to eight domains. The VM
+did best at four on success and two on rejection.
 
 ## Checkpoint · 2026-12-21 · V59 · Validate the caller
 

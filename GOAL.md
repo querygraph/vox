@@ -70,10 +70,15 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V59, A checked entry point](VERIFIED_OXCAML.md#v59--a-checked-entry-point) · in progress.**
-[Check the caller](GUIDE.md#can-i-hide-the-precondition).
-Verify that the public function validates its inputs
-before using a private worker. Check its rejection too.
+**[V60, Validate before parallel work](VERIFIED_OXCAML.md#v60--validate-before-parallel-work) · in progress.**
+[Validate before parallel work](VERIFIED_OXCAML.md#v60--validate-before-parallel-work).
+Give a parallel worker the same checked caller.
+Keep the publication argument in the proof.
+
+**[V59, A checked entry point](VERIFIED_OXCAML.md#v59--a-checked-entry-point) · complete on main.**
+All 300 checks through V59 passed. [Check a public caller](GUIDE.md#can-i-hide-the-precondition).
+Keep an input check inside the module. [Measure both
+answers](benchmarks/programs/INTAKE.md).
 
 **[V58, A condition on every input](VERIFIED_OXCAML.md#v58--a-condition-on-every-input) · complete on main.**
 All 295 checks through V58 passed. [Protect every worker](GUIDE.md#can-one-check-protect-every-worker).

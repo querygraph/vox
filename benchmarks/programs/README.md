@@ -207,6 +207,10 @@ with early, late and absent stops.
 Run the same validated increment directly and with a pool.
 Compare validation before reuse and before every call.
 
+[What if the last item is missing?](INTAKE.md)
+Compare successful admission and late rejection
+in a checked public interface.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

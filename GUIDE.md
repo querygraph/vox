@@ -12040,6 +12040,20 @@ call either private worker through this interface.
 swapped arguments, an unrelated check and a worker
 that silently replaces readings with zero.
 
+### How much does the last reading matter?
+
+Suppose each batch is missing exactly one reading,
+at the very end. The validator does just as many
+tests as on complete inputs. What work can it save?
+
+[Try 1,024 batches](benchmarks/programs/INTAKE.md).
+The direct Mac driver took 0.355 ms when every batch
+was missing its final reading. Complete batches took
+2.104 ms. Only on success did the program copy the
+readings and the caller check every answer. This
+difference matters when choosing how many batches
+to hand to each worker.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

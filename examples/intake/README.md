@@ -13,3 +13,6 @@ and compares the native objects to an ordinary build.
 Try [the caller](main.ml) or compare 13,237 calls to
 an independent list implementation in [the native
 test](tests/native.ml).
+
+[Time a public call](../../benchmarks/programs/INTAKE.md)
+on complete and incomplete batches.

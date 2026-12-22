@@ -178,6 +178,15 @@ AnTT proof reduced the wait by 46% on the Intel Mac and
 definition with the same contract required fresh checks
 in both versions.
 
+## V59 · A checked entry point
+
+[What if the last reading is missing?](benchmarks/programs/INTAKE.md)
+The validator examined the same 262,144 positions in
+both workloads. Copying and checking accepted results
+raised the direct time 5.95× on the Mac and 8.96× on
+Linux. The best guest worker count depended on whether
+the validator let the worker run.
+
 ## V58 · A condition on every input
 
 [Check the counters once or every time?](benchmarks/programs/COUNTERS.md)

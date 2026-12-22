@@ -86,6 +86,7 @@ remove a real assumption from the previous one.
 | [V57 · Check a whole batch](#v57--check-a-whole-batch) | Do all these readings meet the rule? |
 | [V58 · A condition on every input](#v58--a-condition-on-every-input) | Can one validation protect the rest of the work? |
 | [V59 · A checked entry point](#v59--a-checked-entry-point) | Can Vox check that my caller really tests the array? |
+| [V60 · Validate before parallel work](#v60--validate-before-parallel-work) | Can the public function start a pool only on acceptance? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -3579,7 +3580,37 @@ and returns an optional array.
   another argument, inverted branches, a removed check
   and an implementation whose promise no longer holds.
   Verify the accepted code with both kernels.
-- [ ] **Run a client.** Try a public interface, native
+- [x] **Run a client.** Try a public interface, native
   test and ordinary caller from the installed package.
   Measure acceptance and rejection separately, including
   proof and execution costs on both hosts.
+
+[The intake module](examples/intake/) exposes two
+public functions on arbitrary inputs. Each checks the
+condition of its private worker before invoking it.
+Run `make vox-intake JOBS=4` to check both paths and
+compare 13,237 native calls to list implementations.
+[Measure the complete operation](benchmarks/programs/INTAKE.md).
+
+## V60 · Validate before parallel work
+
+**Can the public function start a pool only on acceptance?**
+Keep the result check from the direct version when
+the worker constructs its output in parallel. Use the
+same input for validation and execution.
+
+- [ ] **Resolve the parallel call.** Require the actual
+  guard, the actual initializer and the original
+  arguments. Keep the direct case working.
+- [ ] **Keep the schedule.** Check the partition and
+  publication on the success branch. Rule out failing
+  callbacks. The other branch returns `None`.
+- [ ] **Preserve the promise.** Tie every position
+  of the successful answer to the checked worker result.
+  Retain the calls and settings in the report.
+- [ ] **Challenge the result.** Reject a bad predicate,
+  an invalid input on the success branch and a worker
+  that might fail. Require both kernels.
+- [ ] **Measure a full call.** Build and run a public
+  interface with the installed package. Compare
+  validation plus construction on both hosts.
