@@ -274,6 +274,14 @@ index. For an empty input, `for_all` returns true and
 `exists` returns false. The prover accounts for both
 possible answers including any first stopping position.
 
+[Guard the whole input](../examples/counters/) using an
+earlier `Iarray.for_all` definition as `[@@vox.requires p]`.
+For an array worker the validator takes the same data
+arguments and checks the same array. If it succeeds,
+the prover can rely on its test at each position.
+A caller can validate once and reuse the unchanged
+input. The result may need a new check.
+
 [Accumulate an integer](../examples/ledger/) with
 `Iarray.fold_left step initial xs` at the return of a
 function. To check a loop invariant, give the function

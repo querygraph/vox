@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V57 · Check a whole batch
+## Resume · 2026-12-21 · V58 · A condition on every input
 
-All 290 checks through V57 passed. Render the Guide from
-the pushed revision. Check V58 · A condition on every input next.
+The first four V58 checks passed. Inputs 2c166f1a on
+Mac and standalone. Evidence ef93278b (main58a),
+fdc981b9 (sa58a), bdec3bd9 (linux58a). Next check the
+installed examples and measure one check for all the counters.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -109,7 +111,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p58 on the current tree. Keep other builds off
+Check p59 on the current tree. Keep other builds off
 both hosts while comparing timings. The Guide build uses
 the uv Python 3.15 installation and /usr/local/bin.
 The earlier pinned Homebrew tools are obsolete.
@@ -125,6 +127,36 @@ outside the release. readFare66b and guideRules67a
 verified the two exercises with bundled AnTT. See the
 V54 checkpoint for the editor prototype. A scratch
 package version is never a release identifier.
+
+## Checkpoint · 2026-12-21 · V58 · Use one validation for every worker
+
+A universal guard ranges over the actual immutable input.
+Its checked evaluation guards the original result promise.
+Derive the whole implication from the local validator
+and each worker at a valid position. On native replay run
+the real validator and require its success first.
+
+guard-kernel58a needed a typed predicate. b passed.
+guard-simple58a and guard58a proved the increment and its
+parallel replacement. guard-trial58a found an overflow in
+each implementation, a call to Option.get on None and
+a different value from the reference. It rejected an
+existential test and a check of another argument.
+guard-demo58a, guard-manual58a and objects58a passed.
+unit-universal58b passed 160 cases. counters-pack58a
+compared 880 batches at each of four capacities.
+reader-trial58a ran with Lean blocked. guide-makers58a
+verified 2,062 links.
+
+Added Guard.at to type a position-dependent result before
+applying it to an index. try-exact59a exposed the missing
+type and try-exact59b passed after the fix. Checked the
+exact promise directly in counters-pack58b, then repeated
+reader-trial58b, unit-universal58c and guide-makers58b.
+
+main58a and linux58a passed 163 application and three Lean
+scheduler claims, sa58a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 2c166f1a.
 
 ## Checkpoint · 2026-12-21 · V57 · Compare two ways to accept a batch
 

@@ -340,12 +340,13 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason, *, 
         return None
     run = Evaluator(module)
     values, position = witness
-    if goal.search:
-        # A proof obligation at a later position need never be reached.
-        # Report only a complete replay within the case budget.
+    if goal.search or goal.universal:
+        # A validator has to accept the whole input before we may
+        # report a bad worker. Limit this complete search as well.
         if values[goal.inputs.index(goal.buffer)]["length"] > limit:
             return None
-        position = None
+        if goal.search:
+            position = None
     if goal.fold:
         index = goal.inputs.index(goal.buffer)
         if values[index]["length"] not in TRIAL_LENGTHS:

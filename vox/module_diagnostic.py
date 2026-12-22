@@ -141,6 +141,9 @@ def probe(unit, function, details, outcome, predicate=None):
     for i, value in enumerate(details["inputs"]):
         args.append(f"x{i}")
         lines.append(f"  let x{i} = {literal(value, unit)} in")
+    if function.get("requires", {}).get("universal"):
+        guard = unit + "." + function["requires"]["name"]
+        lines.append(f'  Printf.printf "%b\\n" ({guard} {" ".join(args)});')
     fn = unit + "." + function["name"]
     # Scheduling labels belong only to the worker call. Keep the
     # positional names aligned with the buffers in the predicate.
@@ -280,6 +283,9 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
     observed = run_probe(root, file, report, artifacts, code, program.provider)
     target = program.target
     expected = [f"{target['intBits']} {target['arrayLimit']}"]
+    universal = fn.get("requires", {}).get("universal")
+    if universal:
+        expected.append("true")
     if predicate:
         expected.append("false")
     if details["fault"]["kind"] == "overflow":
@@ -298,6 +304,10 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
     if observed != expected:
         raise RuntimeError(f"native replay disagrees with the model. Expected {expected}, got {observed}")
     details["native"] = outcome
+    if universal:
+        guard = fn["requires"]["name"]
+        details["nativePrecondition"] = dict(name=guard, value=True)
+        issue.message += f" Native {guard} accepted the entire input."
     if details["fault"]["kind"] in ("first", "test"):
         rule = details["fault"]["criterion"]
         details["nativeCriterion"] = dict(name=rule, value=details["fault"]["expected"])

@@ -1,0 +1,70 @@
+use vox.Code.Machine
+use vox.Code.Checked
+use vox.Code.Direct
+use vox.Code.Decision
+from std.Bool use Bool, true, false, cond
+from std.Int use ℤ, pos
+from std.Nat use ℕ, zero
+from std.Option use Option, none, some
+from std.Path use ◌≡◌, refl, sym, subst
+
+-- Give a position-dependent postcondition its type before applying
+-- it to an index. This works for both a value and a worker reply.
+abbrev pub at : {A : Type 0} → (ℤ → Checked.Program A) → (ℤ → A → Type 0) → ℤ → Type 0
+at worker P i = (worker i).0 (P i)
+
+-- Name the actual Boolean search in the exported proposition. An
+-- existential search cannot serve as this precondition. Evaluation of
+-- the validator must succeed even when its result is false.
+abbrev pub given : Decision.Plan → Type 0 → Type 0
+given check P = (check.0 ≡ false) × (n : ℕ) × (pos n ≡ check.1.0) ×
+  (Decision.result check n).0 (λ b. cond b P (Unit {0}))
+
+mod _ (plan : Direct.Plan Bool) (point : ℤ → Type 0) where
+  -- Check the validator on every live cell. The worker gets its
+  -- position's obligation only on the true branch of that test.
+  abbrev obligation : ℤ → Bool → Type 0
+  obligation i b = cond b (point i) (Unit {0})
+
+  abbrev pub Cases : Type 0
+  Cases = (i : ℤ) → Machine.Index plan.0 i →
+    (plan.1 i).0 (obligation i)
+
+  abbrev All : Type 0
+  All = (i : ℤ) → Machine.Index plan.0 i → point i
+
+  safe : Cases → Decision.Safe (false, plan)
+  safe cases i live =
+    let q = obligation i in
+    let v = (plan.1 i).1 q (cases i live) in
+    (v.1 (λ _. Unit {0})).1 tt
+
+  selected : Cases → Decision.Earlier (false, plan) plan.1 plan.0 → All
+  selected cases ok i live =
+    let q = obligation i in
+    let v = (plan.1 i).1 q (cases i live) in
+    let eq = (v.1 (λ b. b ≡ true)).0 (ok i live).0 in
+    subst q eq ((v.1 q).0 (cases i live))
+
+  mod _ (P : Type 0) (finish : All → P) (cases : Cases) where
+    abbrev require : Bool → Type 0
+    require b = cond b P (Unit {0})
+
+    apply : (stop : Option ℤ) → Decision.Evidence (false, plan) plan.1 stop →
+      require (Decision.verdict (false, plan) stop)
+    apply none ok = finish (selected cases ok)
+    apply (some i) bad = tt
+
+    derive : Machine.Le (pos zero) plan.0 → given (false, plan) P
+    derive bound =
+      let check : Decision.Plan = (false, plan) in
+      let computation = Decision.correct check bound (safe cases) in
+      let answer = Decision.Answer check plan.1 in
+      let run = (Decision.result check computation.0).1 answer computation.2 in
+      let evidence = (run.1 answer).0 computation.2 in
+      let ok = subst require (sym evidence.1) (apply evidence.0 evidence.2) in
+      (refl, computation.0, computation.1, (run.1 require).1 ok)
+
+  pub prove : (P : Type 0) → (All → P) →
+    Machine.Le (pos zero) plan.0 → Cases → given (false, plan) P
+  prove P finish bound cases = derive P finish cases bound

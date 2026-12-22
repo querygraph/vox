@@ -71,9 +71,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V58, A condition on every input](VERIFIED_OXCAML.md#v58--a-condition-on-every-input) · in progress.**
-[Use a whole-input precondition](VERIFIED_OXCAML.md#v58--a-condition-on-every-input).
-Explain why one validation protects all the reads
-in a later operation.
+[Protect every worker with one validation](GUIDE.md#can-one-check-protect-every-worker).
+Prove a safe increment and a parallel replacement.
+Measure how much a repeated validation adds.
 
 **[V57, Check a whole batch](VERIFIED_OXCAML.md#v57--check-a-whole-batch) · complete on main.**
 All 290 checks through V57 passed. [Decide whether to accept a batch](GUIDE.md#can-i-accept-this-whole-batch).

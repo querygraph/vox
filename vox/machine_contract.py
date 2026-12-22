@@ -89,7 +89,11 @@ def reference(d, pred, fail):
         fail("Use the same precondition on both functions.")
 
     # The claim compares the lengths as well, including for empty arrays.
-    def length_parameter(fn):
+    same_length(d, pred, fail)
+
+
+def same_length(d, pred, fail):
+    def parameter(fn):
         length = fn["body"]["length"]
         if length.get("name") == "Iarray.length" and length["args"][0]["op"] == "var":
             slot = length["args"][0]["slot"]
@@ -98,7 +102,7 @@ def reference(d, pred, fail):
                     return i
         fail("Use the length of an immutable array parameter.")
 
-    if length_parameter(d) != length_parameter(pred):
+    if parameter(d) != parameter(pred):
         fail("Use the same input array for both lengths.")
 
 
@@ -150,7 +154,13 @@ def resolve(file, d, earlier, machine):
         if any(k in pred for k in KEYS):
             fail("The predicate needs an unconditional definition.")
         if pred.get("body", {}).get("op") == "search":
-            fail("Return the result of a search directly. Use a scalar predicate here.")
+            if (key != "requires" or Search(pred["body"]["operation"]) is not Search.ALL
+                    or body.get("op") not in ("init", "tabulate")):
+                fail("Use Iarray.for_all as the precondition of an array worker.")
+            if pred["inputs"] != d["inputs"] or pred["output"] != BOOL:
+                fail("A universal check takes the same arguments and returns a Boolean.")
+            same_length(d, pred, fail)
+            resolved[key]["universal"] = True
         expected = d["inputs"]
         suffix = ""
         if key == "ensures":

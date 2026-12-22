@@ -268,6 +268,8 @@ class Module:
             for name in ("Search", "Found", "Decision"):
                 if name == "Search" or name in modules:
                     self.support[f"Code/{name}.antt"] = LIBRARY.with_name(name.lower() + ".in").read_bytes()
+        if any(d.get("requires", {}).get("universal") for d, _ in self.functions.values()):
+            self.support["Code/Guard.antt"] = LIBRARY.with_name("guard.in").read_bytes()
         if "folds" in self.extra:
             self.support["Code/Fold.antt"] = LIBRARY.with_name("fold.in").read_bytes()
         if any("cell" in d["body"] or "step" in d for d, _ in self.functions.values()):
@@ -318,7 +320,7 @@ class Module:
                 header += "\npub mod Product"
         if "Code/Fold.antt" in self.support:
             header += "\npub mod Fold"
-        for name in ("Interval", "Iteration", "Direct", "Fill", "Search", "Found", "Decision"):
+        for name in ("Interval", "Iteration", "Direct", "Fill", "Search", "Found", "Decision", "Guard"):
             if f"Code/{name}.antt" in self.support:
                 header += f"\npub mod {name}"
         if "Code/Reference.antt" in self.support:

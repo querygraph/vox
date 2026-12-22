@@ -2006,6 +2006,43 @@ checks the observed bit using an independent scan.
 The search order, immutable input and availability
 of resources remain assumptions.
 
+### A universal precondition for a worker
+
+[Resolve the precondition](vox/machine_contract.py) on a
+direct traversal or parallel initializer. It must be an
+earlier unconditional `Iarray.for_all` with the same
+argument types and the same array parameter supplying
+the length. Resolve by slot, so differently named
+variables are fine. The linked declaration identity
+and the universal marker travel in the contract.
+
+[Guard.given](vox/guard.in) fixes the stopping bit to
+false and names the actual Boolean result. The check
+must succeed at evaluating the predicate even when
+the result is false. The original worker conclusion
+is required when the result is true. The theorem
+reuses [Decision](vox/decision.in). Its evidence for
+a successful universal search shows that every valid
+position passed. At each one, apply a conditional
+worker proof to the very same test result. Finally
+use the original proof for the traversal, comparison
+or scheduler.
+
+The [obligation generator](vox/machine_goal.py) keeps
+the check in the audited type, including a hand proof.
+The [automatic proof](vox/machine_proof.py) uses the
+validator's bindings first and the worker's bindings
+only on acceptance. The validator must handle all
+positions safely. This is stronger than testing a
+prefix on rejected inputs.
+
+[Counterexample replay](vox/machine_example.py) evaluates
+the whole precondition before reproducing a bad worker,
+within the search budget. With explicit native replay,
+the external caller invokes the real validator and
+compares its verdict too. Guards are caller obligations.
+The native object never gains an implicit scan.
+
 ### Induction over an immutable input
 
 [Traversal](vox/traversal.ml) retains the identity of

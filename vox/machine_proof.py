@@ -94,7 +94,7 @@ class Solver:
         def body(p):
             return self.call(name, args, p, self.result)
 
-        if "requires" not in self.fn:
+        if "requires" not in self.fn or self.goal.universal:
             return body(path)
 
         def check(ok, p):
@@ -266,7 +266,24 @@ class Solver:
         w = self.fresh()
         path = path.extend(Fact(ORIGIN, i, w + ".0"), Fact(i.shift(1), length, w + ".1"))
         inner = bind(e.source["index"], i, env)
-        proof = self.eval(callback, inner, path, k)
+        def run(branch):
+            return self.eval(callback, inner, branch, k)
+
+        if self.goal.universal:
+            # Guard.Cases expects a checked local test followed by the
+            # worker only on its true branch. Use the guard's own slots.
+            check, test = self.module.functions[self.fn["requires"]["name"]]
+            checked = {}
+            for p, x in zip(check["params"], self.arguments, strict=True):
+                checked = bind(p, x, checked)
+            checked = bind(test.source["index"], i, checked)
+
+            def admit(ok, current):
+                return self.choose(ok, current, run, lambda _: self.leaf("tt"))
+
+            proof = self.eval(test.args[1], checked, path, admit)
+        else:
+            proof = run(path)
         return f"{self.goal.certify()} (λ {i} {w}. {proof})"
 
     def eval(self, e, env, path, k):

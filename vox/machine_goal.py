@@ -194,14 +194,25 @@ class Goal:
             self.result = f"{call} {post}"
             self.expected = f"{compiled} {actual}"
         self.guard = None
+        self.universal = d.get("requires", {}).get("universal", False)
         if "requires" in d:
             self.guard, expected = condition("requires")
-            self.expected = f'"vox.Code.Contract.given" {expected} ({self.expected})'
-            if self.task or self.fold or self.search:
+            library = "Guard" if self.universal else "Contract"
+            self.expected = f'"vox.Code.{library}.given" {expected} ({self.expected})'
+            if self.universal:
+                # A direct traversal and a dynamic request keep the callback
+                # beside the length. A fixed parallel plan also carries its
+                # worker count and grain before the callback.
+                callback = 1 if self.direct or self.dynamic else 3
+                self.point = f"(Guard.at ({call}).{callback} {predicate})"
+            elif self.task or self.fold or self.search:
                 self.test, _ = condition("requires", checked=True)
 
     def given(self, proposition):
-        return f"Contract.given {self.guard} ({proposition})" if self.guard else proposition
+        if not self.guard:
+            return proposition
+        library = "Guard" if self.universal else "Contract"
+        return f"{library}.given {self.guard} ({proposition})"
 
     def callback(self):
         if self.search:
@@ -322,6 +333,12 @@ class Goal:
         count = self.order.prove(ORIGIN, self.buffer.length)
         if not count:
             raise ValueError("missing length bound for the input")
+        base = self.finish(count)
+        if self.universal:
+            return f"Guard.prove {self.guard}.1 {self.point} ({self.result}) ({base}) {count}"
+        return base
+
+    def finish(self, count):
         if self.search:
             method = "verify" if self.criterion else "correct"
             return f"{self.lookup}.{method} {self.plan} {count}"
@@ -365,7 +382,9 @@ class Goal:
             params = [f"({a} : Type 0)" for a in self.parameters]
             types = [*params, *types[len(params):]]
         if worker:
-            types = [*types, self.given(self.callback())]
+            obligation = (f"Guard.Cases {self.guard}.1 {self.point}"
+                          if self.universal else self.given(self.callback()))
+            types = [*types, obligation]
         return " →\n  ".join([*types, self.given(self.result)])
 
     def manual(self):
@@ -383,7 +402,7 @@ class Goal:
             proof = self.certify()
             worker = ("(?, (λ i live x bounds. ?), (λ x bounds. ?))" if self.fold
                       else "(λ i live. ?)")
-            if self.guard:
+            if self.guard and not self.universal:
                 proof = f"Checked.under {self.test} ({self.callback()}) ({self.result}) ({proof})"
                 worker = "?"
             signature += (f"\n\npub {finish} : {self.statement(explicit=True, worker=True)}"

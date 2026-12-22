@@ -87,6 +87,7 @@ builds its own small project.
 | Did I find the first match? | [Find the first slow request](GUIDE.md#which-request-was-slow-first) |
 | Do I need a position or a value? | [Accept an offer](GUIDE.md#which-offer-should-i-take) |
 | Does the whole batch pass? | [Validate individual sizes](GUIDE.md#can-i-accept-this-whole-batch) |
+| Is one validation enough? | [Protect every counter](GUIDE.md#can-one-check-protect-every-worker) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -11708,6 +11709,171 @@ up 3.72×. Yet the second version finished sooner,
 in 0.115 ms for 1,024 arrays. Its direct version was
 already quicker. In the Linux VM it did best with
 just two domains.
+
+## Can one check protect every worker?
+
+A dashboard keeps counters in an immutable array. Your
+next job adds one to each counter. A single `max_int`
+would spoil the batch. You want to check once, then
+pass the same snapshot to whichever implementation
+is best for that machine.
+
+| Input | May I increment it? | Result |
+| --- | --- | --- |
+| `[: 3; 1; 4 :]` | Yes | `[: 4; 2; 5 :]` |
+| `[: max_int - 1 :]` | Yes | `[: max_int :]` |
+| `[: 3; max_int; 4 :]` | No | Caller declines the batch. |
+| `[: :]` | Yes | `[: :]` |
+
+### Describe the whole input
+
+Save this code as `counters.ml` in a new directory.
+
+```ocaml
+let usable (a : int iarray) = Iarray.for_all (fun x -> x < max_int) a
+
+let increment (a : int iarray) = Iarray.map succ a
+[@@vox.requires usable]
+
+let batch pool ~jobs ~grain (a : int iarray) =
+  Aurox.Parallel.init ~pool ~jobs ~grain (Iarray.length a)
+    (fun i -> Iarray.get a i + 1)
+[@@vox.requires usable]
+[@@vox.same_as increment]
+
+let present (a : int option iarray) =
+  Iarray.for_all (fun x -> Option.is_some x) a
+
+let extract (a : int option iarray) =
+  Iarray.map (fun x -> Option.get x) a
+[@@vox.requires present]
+```
+
+Read the first two functions together. The library
+function `succ` can overflow. `usable` checks exactly
+the bound it needs. On a successful check, **every**
+counter is strictly below the maximum. That includes
+the one about to be incremented, whichever position
+the loop is visiting.
+
+`batch` uses the same guard. It also promises to
+produce the same values as `increment`. The guard
+travels with the comparison even when the caller
+chooses the number of workers and the grain.
+
+`extract` needs a different guarantee. Every optional
+counter must be present for `Option.get` to be safe
+at every position. The same `Iarray.for_all` pattern
+supplies the proof.
+
+```sh
+vox check counters.ml
+vox model counters.ml --goal batch
+```
+
+The first command checks five claims about this
+module and 24 about the scheduler. The second shows
+the generated AnTT. Look for `Guard.given` and
+`Guard.Cases`. A successful validation supplies a
+fact at each live position. Vox uses it to check the
+arithmetic, the read and the comparison. No one has
+to write an induction for these functions.
+
+`[@@vox.requires usable]` is a promise **by the caller**.
+It does not insert a traversal. If you have several
+uses of the same unchanged input, you can run the test
+once before all of them. The result array is a new
+input. A value that used to be `max_int - 1` has just
+become `max_int`. Check again before incrementing it
+a second time.
+
+### Admit one counter too many
+
+Change `x < max_int` to `x <= max_int` in `usable`.
+
+```sh
+vox diagnose --module counters.ml
+vox diagnose --module counters.ml --run
+```
+
+The one-element array `[: max_int :]` now passes.
+Adding one wraps to `min_int`. The second command
+executes the code, so use it only with a trusted
+module. It first checks the **full native validator**
+on the proposed input. It then checks what the
+native operation returned.
+
+Other changes fail sooner. A validator using
+`Iarray.exists` only needs one harmless counter.
+A validator that checks a different array tells us
+nothing about the one being incremented. Vox requires
+a universal check over the same array argument.
+
+### Put the check at the boundary
+
+Restore `x < max_int` and save the interface in
+`counters.mli`.
+
+```ocaml
+val usable : int iarray -> bool
+
+val increment : int iarray -> int iarray
+  [@@vox.requires usable]
+
+val batch :
+  Aurox.Parallel.pool -> jobs:int -> grain:int -> int iarray -> int iarray
+  [@@vox.requires usable]
+  [@@vox.same_as increment]
+
+val present : int option iarray -> bool
+val extract : int option iarray -> int iarray
+  [@@vox.requires present]
+```
+
+Put this caller in `main.ml`. Notice where the
+validation actually runs.
+
+```ocaml
+let show values =
+  Iarray.to_list values |> List.map string_of_int |> String.concat " " |> print_endline
+
+let () =
+  Aurox.Parallel.with_pool (fun pool ->
+    let advance values =
+      if Counters.usable values then
+        show (Counters.batch pool ~jobs:4 ~grain:2 values)
+      else print_endline "would overflow" in
+    advance [: 3; 1; 4 :];
+    advance [: 3; max_int; 4 :]);
+  let read values =
+    if Counters.present values then show (Counters.extract values)
+    else print_endline "missing counter" in
+  read [: Some 7; Some 8 :];
+  read [: Some 7; None :]
+```
+
+```sh
+dir=$(vox build counters.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/aurox.cmx" "$dir/aurox__Parallel.cmx" \
+  "$dir/counters.cmx" main.ml -o next &&
+./next
+```
+
+```text
+4 2 5
+would overflow
+7 8
+missing counter
+```
+
+The caller owns the decision to decline an input.
+Only `counters.ml` is covered by this proof. Check
+the guard in your calling code just as carefully as
+you would check any other API precondition.
+
+[Run the counters example](examples/counters/) to see
+the installed checks, including a handwritten proof
+of a smaller guarded map.
 
 ## Ten squares
 

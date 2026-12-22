@@ -3526,19 +3526,19 @@ Many programs start by checking an entire array. Carry
 that fact to each worker. Start with an ordinary named
 `Iarray.for_all` precondition on an immutable input.
 
-- [ ] **Bind the real precondition.** Require a verified
+- [x] **Bind the real precondition.** Require a verified
   universal test over the same input arguments. Check
   types, the signature and dependencies. Reject a
   changed function or a switch to an existential test.
-- [ ] **Prove the implication.** If the real check succeeds,
+- [x] **Prove the implication.** If the real check succeeds,
   its test holds at every valid position. Instantiate
   this fact at the worker position. Keep the guard
   visible in the conclusion and in a handwritten proof.
-- [ ] **Use the fact.** Prove a direct and a parallel
+- [x] **Use the fact.** Prove a direct and a parallel
   computation that can overflow without the guard.
   Cover empty, repeated, edge and negative inputs.
   Distinguish an invalid input from an invalid worker.
-- [ ] **Find a weak guard.** Weaken the rule by one unit.
+- [x] **Find a weak guard.** Weaken the rule by one unit.
   Reproduce a reached error on an input passing the
   guard. Recheck the entire guard before blaming an
   actual call and exercise bounded native replay.
