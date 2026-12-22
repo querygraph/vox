@@ -67,12 +67,12 @@ class Proofs {
     })
   }
 
-  async check(tool, settings, args, name, signal, progress) {
+  async check(tool, settings, args, name, signal, progress, review) {
     signal.throwIfAborted()
     if (settings.executable) {
       this.dispose()
-      return runner.run(tool, settings, ['check', ...args, '--only', name, '-j', String(settings.jobs)],
-        undefined, signal)
+      return runner.run(tool, settings, ['check', ...args, '--only', name, '-j', String(settings.jobs),
+        ...(review ? ['--review', review] : [])], undefined, signal)
     }
     // Never reuse a process across a tool or transport change.
     const key = JSON.stringify([tool.command, tool.args, tool.env, settings.cwd])
@@ -82,6 +82,7 @@ class Proofs {
     }
     const worker = this.worker
     const data = {file: args[0], provider: args[2] || null, only: name, jobs: settings.jobs}
+    if (review) data.review = review
     return new Promise((resolve, reject) => {
       const stop = () => { if (this.worker === worker) this.dispose() }
       const finish = (error, result) => {

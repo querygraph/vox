@@ -1,28 +1,18 @@
 'use strict'
 
 const vscode = require('vscode')
-const {hash} = require('./protocol')
+const {documents} = require('./documents')
 const {catalog, files, run} = require('./typesec')
 const view = require('./typesecView')
-const {window, workspace, commands, Uri, ViewColumn} = vscode
+const {window, workspace, commands, ViewColumn} = vscode
 
 // The proof, both rejected edits and the examples come from the same run.
 // Read-only virtual documents keep the demo separate from the open project.
 function install(context, options, log) {
   let panel, abort, result
-  const texts = new Map()
   const register = (name, f) => context.subscriptions.push(commands.registerCommand(name, f))
-  const scheme = 'vox-typesec'
-  const document = (filename, text) => {
-    const uri = Uri.from({scheme, path: '/' + filename, query: hash(text)})
-    texts.set(uri.toString(), text)
-    return uri
-  }
-  context.subscriptions.push(workspace.registerTextDocumentContentProvider(scheme, {
-    provideTextDocumentContent: uri => texts.get(uri.toString())
-  }), workspace.onDidCloseTextDocument(doc => {
-    if (doc.uri.scheme === scheme) texts.delete(doc.uri.toString())
-  }), {dispose: () => { abort?.abort(); panel?.dispose() }})
+  const document = documents(context, 'vox-typesec')
+  context.subscriptions.push({dispose: () => { abort?.abort(); panel?.dispose() }})
 
   register('vox.typeSecSource', async (name, action) => {
     if (!result || typeof name !== 'string') return

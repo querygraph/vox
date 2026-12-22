@@ -64,6 +64,27 @@ selection overrides `[@@@vox.only]` for this check. Unselected functions
 can still have unproved obligations. Run the whole-file or project
 check before shipping.
 
+## Approve the rule
+
+A proof can stay green after someone weakens the rule. Verify a
+public function, then click **Review the rule…** in the Vox view or
+the checklist button in its title. Vox lists each predicate and
+type behind the promise. Click one to read it. If this is the rule
+you want, choose **Approve this rule**.
+
+From then on, **Verify** compares the rule with your approval.
+A new algorithm or a comment passes as before. If the rule itself
+has changed you'll see **Approved rule changed** and `V306`, even when
+the proof passes. **Compare** opens the source you approved
+beside the current one. Approve the new rule or go back.
+
+Approvals stay in VS Code on this machine, outside your project.
+They belong to one function in one file. Use **Vox: Forget the
+Approved Rule** to remove one. To hold a build to the same rule,
+choose **Copy the option for a build** and add
+it to `vox check`. Vox compares definitions. It doesn't
+decide whether two different rules mean the same thing.
+
 ## Run the TypeSec demo
 
 [Start with a clean Mac](https://firstpair.org/read/vox/#typesec-from-scratch)

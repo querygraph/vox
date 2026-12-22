@@ -9,7 +9,9 @@ const runner = require('./runner')
 const {Proofs} = require('./proofs')
 const {performance} = require('node:perf_hooks')
 const snapshots = require('./snapshots')
-const {Results, checkedRows, leaf, jump} = require('./view')
+const {Rules, option, changes, answer} = require('./rules')
+const {documents} = require('./documents')
+const {Results, checkedRows, ruleRows, reviewRow, compareRows, leaf, jump} = require('./view')
 
 const {window, workspace, commands} = vscode
 const setContext = (key, value) => commands.executeCommand('setContext', key, value)
@@ -45,6 +47,8 @@ async function activate(context) {
   }
   let state, requestId = 0
   const proofs = new Proofs()
+  const rules = new Rules(context.globalState)
+  const approvedText = documents(context, 'vox-approved')
   const results = new Results(context)
   const diagnostics = vscode.languages.createDiagnosticCollection('vox')
   const log = window.createOutputChannel('Vox')
@@ -61,6 +65,9 @@ async function activate(context) {
     setContext('vox.active', !!state || active)
     setContext('vox.running', !!state?.running)
     setContext('vox.hasProof', !!state?.result)
+    setContext('vox.canReview', !!state?.result?.reviewable || !!state?.ruleChanged)
+    setContext('vox.canApprove', !!state?.result?.review && !state.result.review.matched)
+    setContext('vox.hasRule', !!state && !!rules.get(state.file, state.name))
     outline.refresh()
     if (!active) return status.hide()
     status.command = current ? 'vox.showResults' : 'vox.verifyFunction'
@@ -97,6 +104,14 @@ async function activate(context) {
     await window.showTextDocument(document, {selection: range(document.getText(), span)})
   }
 
+  function show(attempt) {
+    const {result, snapshot, seconds} = attempt
+    const approved = rules.get(attempt.file, attempt.name)
+    const rule = ruleRows(result, approved, approved ? changes(approved, snapshot) : [])
+    results.set(checkedRows(result, snapshot, seconds, rule), true)
+    update()
+  }
+
   function problems(error, attempt) {
     const snapshot = attempt.snapshot
     const list = error.diagnostics || []
@@ -118,7 +133,7 @@ async function activate(context) {
     return details
   }
 
-  async function verify(pick, uri, version, requested) {
+  async function verify(pick, uri, version, requested, inspect = false) {
     // A CodeLens carries its own location. After opening a proof beside
     // the source, VS Code can keep focus in the other editor group.
     const active = window.activeTextEditor
@@ -138,9 +153,11 @@ async function activate(context) {
     const ticket = ++requestId
     const selection = editor.selection
     const sourceVersion = doc.version
-    const attempt = {file: doc.fileName, name: requested || '', abort: new AbortController()}
+    const attempt = {file: doc.fileName, name: requested || '', version: sourceVersion,
+      abort: new AbortController()}
     const current = () => ticket === requestId && !attempt.abort.signal.aborted &&
       doc.version === sourceVersion && !doc.isClosed
+    let approved
     try {
       const parsed = await outline.get(doc)
       if (!current()) return
@@ -165,6 +182,9 @@ async function activate(context) {
       attempt.watch = workspace.createFileSystemWatcher(pattern)
       for (const on of ['onDidChange', 'onDidCreate', 'onDidDelete']) attempt.watch[on](invalidate)
       update()
+      // Reviewing asks what the rule says now. Verifying holds it to the approval.
+      approved = inspect ? undefined : rules.get(attempt.file, fn.name)
+      const review = inspect ? api.unit(snapshot.file) + '.' + fn.name : approved && option(approved)
       const settings = options()
       const tool = await runner.tools(settings)
       if (state !== attempt) return
@@ -183,7 +203,7 @@ async function activate(context) {
         }
         try {
           return await snapshots.withSources(cwd, snapshot, args =>
-            proofs.check(tool, settings, args, fn.name, attempt.abort.signal, step))
+            proofs.check(tool, settings, args, fn.name, attempt.abort.signal, step, review))
         } finally { listener.dispose() }
       })
       if (state !== attempt || !current()) return
@@ -191,6 +211,7 @@ async function activate(context) {
       if (state !== attempt) return
       if (!snapshots.same(snapshot, fresh)) return reset('Inputs changed · verify again')
       const result = api.verified(report, snapshot, fn.name)
+      result.review = answer(report, review)
       attempt.result = result
       attempt.running = false
       attempt.title = result.confirmed ? '$(verified-filled) Vox: ' + fn.name + ' · ' + result.statement :
@@ -198,21 +219,33 @@ async function activate(context) {
       log.appendLine(attempt.title + '\n' + result.proof.directory)
       const seconds = (performance.now() - started) / 1000
       log.appendLine(result.work + ' · ' + seconds.toFixed(2) + ' s')
-      results.set(checkedRows(result, snapshot, seconds), true)
-      update()
+      attempt.seconds = seconds
+      show(attempt)
       return {verified: result.confirmed, name: fn.name, statement: result.statement,
         included: result.scope.included, outside: result.scope.outside, reused: report.reused, seconds,
-        replaySource: report.replaySource, work: result.work}
+        replaySource: report.replaySource, work: result.work,
+        rule: result.review && {digest: result.review.digest, matched: result.review.matched,
+          definitions: Object.keys(result.review.contract.definitions)}}
     } catch (error) {
       if (!current()) return
       log.appendLine(error.stack || String(error))
       const diagnostic = error.diagnostics?.[0]
-      const reason = diagnostic?.code === 'V110' ? 'Counterexample' :
+      // Vox compares the rule after the proof, so this proof has passed.
+      const ruleChanged = !!approved && diagnostic?.code === 'V306'
+      if (ruleChanged && diagnostic.expected) {
+        diagnostic.message = 'The proof passes, but the rule for ' + attempt.name + ' is not the one you approved.'
+      }
+      const reason = ruleChanged ? 'Approved rule changed' : diagnostic?.code === 'V110' ? 'Counterexample' :
         diagnostic?.code === 'V201' ? 'Unsupported code' : 'Check incomplete'
       if (state === attempt) {
         attempt.running = false
         attempt.title = '$(error) Vox: ' + reason
+        attempt.ruleChanged = ruleChanged
         const rows = problems(error, attempt)
+        if (ruleChanged) {
+          rows.push(...compareRows(changes(approved, attempt.snapshot)), reviewRow('Review the new rule…'),
+            leaf('Forget the approval', 'trash', '', {command: 'vox.forgetRule', title: 'Forget the approval'}))
+        }
         const seconds = (performance.now() - started) / 1000
         results.set([leaf(reason, 'warning', attempt.name + ' · ' + seconds.toFixed(2) + ' s'), ...rows,
           leaf('Show details', 'output', '', {command: 'vox.showOutput', title: 'Show details'})], true)
@@ -238,6 +271,44 @@ async function activate(context) {
     }), {dispose: () => { state?.watch?.dispose(); state?.abort.abort() }})
   register('vox.verifyFunction', (...args) => verify(false, ...args))
   register('vox.selectFunction', () => verify(true))
+  register('vox.reviewRule', async () => {
+    const now = state
+    if (!now?.result?.reviewable && !now?.ruleChanged) return
+    const uri = vscode.Uri.file(now.file)
+    if (!window.visibleTextEditors.some(e => e.document.uri.toString() === uri.toString())) {
+      await window.showTextDocument(uri, {preview: false})
+    }
+    if (now === state) return verify(false, uri, now.version, now.name, true)
+  })
+  register('vox.approveRule', async () => {
+    const now = state, review = now?.result?.review
+    if (!review || review.matched) return
+    await rules.approve(now.file, now.name, review, now.snapshot)
+    if (now === state) show(now)
+    return review.digest
+  })
+  register('vox.forgetRule', async () => {
+    const now = state
+    if (!now) return
+    await rules.forget(now.file, now.name)
+    if (now === state) reset('Approval removed · verify again')
+  })
+  register('vox.copyReview', async () => {
+    const review = state?.result?.review
+    if (!review) return
+    const text = '--review ' + option({function: review.contract.function, digest: review.digest})
+    await vscode.env.clipboard.writeText(text)
+    window.setStatusBarMessage('Vox · Copied the review option', 3000)
+    return text
+  })
+  register('vox.compareRule', async file => {
+    const rule = state?.snapshot && rules.get(state.file, state.name)
+    const change = rule && changes(rule, state.snapshot).find(c => c.file === file)
+    if (!change) return
+    await commands.executeCommand('vscode.diff', approvedText('approved/' + file, change.before),
+      approvedText('current/' + file, change.after), 'Approved rule · ' + file, {preview: true})
+    return change
+  })
   register('vox.checkSetup', () => window.withProgress({
     location: vscode.ProgressLocation.Notification,
     title: 'Vox · Testing OxCaml and both AnTT kernels', cancellable: true

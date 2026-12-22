@@ -9,11 +9,16 @@ import sys
 import diagnostics
 import file_check
 import project_reader
+import reviews
 
 
 def request(data, origin, readers, progress=None):
-    if not isinstance(data, dict) or set(data) != {"file", "provider", "only", "jobs"}:
+    if not isinstance(data, dict) or set(data) - {"review"} != {"file", "provider", "only", "jobs"}:
         raise ValueError("expected a file, an optional provider, one function and a job count")
+    rule = data.get("review")
+    if rule is not None and not isinstance(rule, str):
+        raise ValueError("expected one contract to review")
+    requested = reviews.parse([rule] if rule is not None else [])
 
     def local(value):
         if not isinstance(value, str):
@@ -36,6 +41,9 @@ def request(data, origin, readers, progress=None):
                                   only=name, readers=readers, progress=progress)
         if readers.attempt is not None:
             readers.replay = readers.attempt.accept(result)
+        # The proof stands on its own. A changed rule keeps it for the next review.
+        if requested:
+            result["reviews"] = reviews.compare(requested, [result], file.name)
         return result
     finally:
         readers.attempt = None

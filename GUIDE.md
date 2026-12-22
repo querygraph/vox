@@ -13330,6 +13330,14 @@ the approved digest where a change to the code cannot silently
 replace it. It records which rule you read. You still have to
 decide whether the rule protects your readers.
 
+Builds after 0.7.1 can do this in VS Code. Verify `search`, click
+**Review the rule…** in the Vox view, read `correct` and choose
+**Approve this rule**. Make the same two edits and verify again.
+The proof passes, and Vox reports that the approved rule changed.
+**Compare privacy.ml** shows both versions side by side.
+The approval stays in VS Code on your machine. A build still
+needs the `--review` option.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

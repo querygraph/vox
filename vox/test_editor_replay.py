@@ -92,7 +92,28 @@ class SessionEvidence(unittest.TestCase):
             (root / "a.ml").touch()
             with self.assertRaisesRegex(diagnostics.Issue, "changed"):
                 editor_session.request(args, root, session)
-        self.assertIs(session.replay, self.previous)
+            self.assertIs(session.replay, self.previous)
+            self.assertIsNone(session.attempt)
+            for rule in ("limit", "A.f=123", 7):
+                with self.assertRaises(ValueError):
+                    editor_session.request(dict(args, review=rule), root, session)
+
+            # A changed rule is reported after the proof, which stays reusable.
+            def succeed(*_args, **_kw):
+                session.attempt = replay.Attempt(self.edited, self.previous)
+                session.attempt.lookup(self.files, self.claims)
+                return dict(self.result, key=capture.identity(self.edited))
+
+            issue = diagnostics.Issue("a.ml", diagnostics.START, "V306", "contract", "changed")
+            with patch("file_check.check", side_effect=succeed), \
+                 patch("reviews.compare", side_effect=[["rule"], issue]) as compare:
+                result = editor_session.request(dict(args, review="A.f"), root, session)
+                self.assertEqual(result["reviews"], ["rule"])
+                session.replay = self.previous
+                with self.assertRaisesRegex(diagnostics.Issue, "changed"):
+                    editor_session.request(dict(args, review="A.f=" + "0" * 64), root, session)
+                self.assertEqual(compare.call_args.args[0], {"A.f": "0" * 64})
+        self.assertIsNotNone(session.replay)
         self.assertIsNone(session.attempt)
         session.close()
         self.assertIsNone(session.replay)

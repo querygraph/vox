@@ -19,7 +19,7 @@ async function until(action, message) {
   assert.fail(message)
 }
 
-async function exercisePolicy(ext) {
+async function openPolicy(ext) {
   await execute('vox.openTypeSecPolicy')
   // A proof can still have focus in the other group during the switch.
   const editor = await until(() => vscode.window.visibleTextEditors.find(e =>
@@ -39,24 +39,75 @@ async function exercisePolicy(ext) {
     }, 'missing Verify search')
     return execute(link.command, ...link.arguments)
   }
+  const replace = async (from, to) => {
+    const at = doc.getText().indexOf(from)
+    assert(at > 0, from)
+    const change = new vscode.WorkspaceEdit()
+    change.replace(doc.uri, new vscode.Range(doc.positionAt(at), doc.positionAt(at + from.length)), to)
+    assert(await vscode.workspace.applyEdit(change))
+  }
+  return {editor, doc, pathOnDisk, example, saved, check, replace}
+}
+
+async function exerciseReview(ext) {
+  const {doc, saved, check, replace} = await openPolicy(ext)
+  const problems = () => vscode.languages.getDiagnostics(doc.uri).filter(d => d.source === 'Vox')
+  const first = await check()
+  assert.equal(first?.verified, true, JSON.stringify(first))
+  assert.equal(first.rule, undefined)
+  const review = await execute('vox.reviewRule')
+  assert.equal(review?.verified, true, JSON.stringify(review))
+  assert.equal(review.reused, true)
+  assert.equal(review.rule.matched, false)
+  assert.deepEqual(review.rule.definitions, ['Privacy.correct'])
+  assert.equal(await execute('vox.approveRule'), review.rule.digest)
+  assert.equal(await execute('vox.copyReview'), '--review Privacy.search=' + review.rule.digest)
+  // A comment moves the rule without changing it.
+  await replace('let correct within', '(* Who may know? *)\nlet correct within')
+  const quiet = await check()
+  assert.equal(quiet?.verified, true, JSON.stringify(quiet))
+  assert.equal(quiet.rule.matched, true)
+  await replace('(* Who may know? *)\n', '')
+  // The leaking search satisfies a weaker rule with the same name.
+  await replace('disclosure within false', 'disclosure within true')
+  await replace('false, Suppress -> true', 'false, Redact -> true')
+  const weak = await check()
+  assert.equal(weak?.verified, false, JSON.stringify(weak))
+  assert.equal(weak.code, 'V306')
+  assert.match(weak.message, /proof passes.*not the one you approved/)
+  assert.equal((await until(() => problems()[0], 'missing changed rule')).code, 'V306')
+  const change = await execute('vox.compareRule', 'privacy.ml')
+  assert.equal(change.before, saved)
+  assert.equal(change.after, doc.getText())
+  await execute('workbench.action.closeActiveEditor')
+  // Reading the new rule isn't an approval.
+  const second = await execute('vox.reviewRule')
+  assert.equal(second?.verified, true, JSON.stringify(second))
+  assert.notEqual(second.rule.digest, review.rule.digest)
+  assert.equal((await check()).code, 'V306')
+  await replace('disclosure within true', 'disclosure within false')
+  await replace('false, Redact -> true', 'false, Suppress -> true')
+  assert.equal(doc.getText(), saved)
+  assert.equal((await check()).rule.matched, true)
+  await execute('vox.forgetRule')
+  assert.equal((await check()).rule, undefined)
+  await doc.save()
+  console.log('Reviewed and approved a rule, then caught a weaker one with a passing proof')
+}
+
+async function exercisePolicy(ext) {
+  const {editor, doc, pathOnDisk, example, saved, check, replace} = await openPolicy(ext)
   const correct = await check()
   assert.equal(correct?.verified, true, JSON.stringify(correct))
   assert.equal(correct.statement, 'Ensures correct')
   assert.deepEqual(correct.included, ['disclosure', 'correct', 'search'])
-  const change = async (from, to) => {
-    const start = doc.getText().indexOf('disclosure within ' + from)
-    assert(start > 0)
-    const at = start + 'disclosure within '.length
-    const range = new vscode.Range(doc.positionAt(at), doc.positionAt(at + from.length))
-    assert(await editor.edit(edit => edit.replace(range, to)))
-  }
-  await change('false', 'true')
+  await replace('disclosure within false', 'disclosure within true')
   const wrong = await check()
   assert.equal(wrong?.verified, false, JSON.stringify(wrong))
   assert.equal(wrong.code, 'V302')
   assert.match(wrong.message, /search false/)
   assert.equal(await fs.readFile(pathOnDisk, 'utf8'), saved)
-  await change('true', 'false')
+  await replace('disclosure within true', 'disclosure within false')
   assert.equal((await check())?.verified, true)
   assert.equal(doc.getText(), saved)
   await doc.save()
@@ -98,6 +149,7 @@ async function run() {
   assert.match(action.command.title, /Verify limit/)
   console.log('Verified parser positions and commands')
   const point = doc.positionAt(saved.indexOf('level >'))
+  assert.equal(await execute('vox.reviewRule'), undefined)
   editor.selection = new vscode.Selection(point, point)
   const good = await execute('vox.verifyFunction')
   assert.equal(good?.verified, true, JSON.stringify(good))
@@ -176,6 +228,7 @@ async function run() {
   assert.equal(resumed.reused, true)
   assert.equal(await fs.readFile(file, 'utf8'), saved)
   console.log('Reopened the proof connection')
+  await exerciseReview(ext)
   if (process.env.VOX_TEST_TYPESEC) {
     await exercisePolicy(ext)
     const dir = vscode.workspace.workspaceFolders[0].uri.fsPath

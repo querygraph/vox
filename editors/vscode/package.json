@@ -80,6 +80,34 @@
         "enablement": "vox.hasProof"
       },
       {
+        "command": "vox.reviewRule",
+        "title": "Review the Rule",
+        "category": "Vox",
+        "icon": "$(checklist)",
+        "enablement": "vox.canReview"
+      },
+      {
+        "command": "vox.approveRule",
+        "title": "Approve the Rule",
+        "category": "Vox",
+        "icon": "$(thumbsup)",
+        "enablement": "vox.canApprove"
+      },
+      {
+        "command": "vox.copyReview",
+        "title": "Copy the Review Option",
+        "category": "Vox",
+        "icon": "$(copy)",
+        "enablement": "vox.canApprove"
+      },
+      {
+        "command": "vox.forgetRule",
+        "title": "Forget the Approved Rule",
+        "category": "Vox",
+        "icon": "$(trash)",
+        "enablement": "vox.hasRule"
+      },
+      {
         "command": "vox.showResults",
         "title": "Show Verification Results",
         "category": "Vox"
@@ -117,6 +145,11 @@
           "command": "vox.cancel",
           "when": "view == vox.results && vox.running",
           "group": "navigation"
+        },
+        {
+          "command": "vox.reviewRule",
+          "when": "view == vox.results && vox.canReview",
+          "group": "navigation@1"
         },
         {
           "command": "vox.openProof",
@@ -187,6 +220,8 @@
   },
   "files": [
     "extension.js",
+    "documents.js",
+    "rules.js",
     "outline.js",
     "portable.js",
     "proofs.js",
