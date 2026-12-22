@@ -93,8 +93,14 @@ remove a real assumption from the previous one.
 | [V64 · Check part of a library](#v64--check-part-of-a-library) | Can I publish a checked function alongside ordinary I/O? |
 | [V65 · Keep a promised result](#v65--keep-a-promised-result) | Can a build catch a missing guarantee? |
 
+[Vox 0.7.0](https://github.com/querygraph/vox/releases/tag/v0.7.0)
+includes contract checks through V65. Choose one function in
+[VS Code](GUIDE.md#verify-a-function-in-vs-code). Compare
+[two implementations](GUIDE.md#can-i-replace-a-loop-without-changing-a-single-pixel)
+and [name a rule to keep in CI](GUIDE.md#can-ci-catch-a-deleted-contract).
+
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
-covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
+covered 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
 or [ask for a result at every position](GUIDE.md#what-did-each-worker-return).
 [Number the rows of an image](GUIDE.md#which-row-contains-this-pixel)
 to compare the approach with Rattle's parallel chunks.
@@ -139,7 +145,7 @@ Keep the original file and every compiled binding.
 
 ### Ship the editor with Vox 0.7.0
 
-- [ ] Include a versioned VSIX, its checksum and the
+- [x] Include a versioned VSIX, its checksum and the
   matching Vox command in the release. Rebuild the
   same package from the release sources.
 - [x] Show the first successful check, an unsaved
@@ -846,7 +852,7 @@ The Dune package `aurox` installs the `Aurox` library and `vox` command.
 `vox explain histogram_ok` and replay the current project with
 `vox check -j 8`. The full project has a `dune build @vox` alias.
 The [standalone package](aurox/README.md) has `dune build @aurox`.
-Vox 0.6.0 checks 163 AnTT claims and three Lean scheduler facts.
+Vox 0.7.0 checks 163 AnTT claims and three Lean scheduler facts.
 The standalone package checks 101 of the AnTT claims without Lean.
 Vox 0.3.0 checked 111 AnTT claims at the root and 68 in the package.
 V6 checked
@@ -974,6 +980,7 @@ domains agree on outputs and diagnostics. An independent reviewer can
 replay the evidence and name the remaining assumptions. A user ships
 ordinary OxCaml objects without a prover in the runtime.
 
+For the current release, [prepare the editor payloads](GUIDE.md#reproduce-a-release).
 Run `make vox-release JOBS=8` on a machine with at least two available
 domains. Inspect the three evidence identifiers and the archive digest
 in `_build/verified_oxcaml/releases/latest.json`. The full runs must

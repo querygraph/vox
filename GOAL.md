@@ -7,37 +7,17 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
-**Vox 0.7.0 · Verify the Code You Have** will include
-[Vox for VS Code](editors/vscode/README.md) as a VSIX.
-Select one function in an ordinary file, check its
-dependencies, review the boundary and keep the rest of
-the application. The terminal equivalent is
-`vox check file.ml --only name`. The [first editor
-exercise](GUIDE.md#verify-a-function-in-vs-code) uses only
-an OxCaml switch and a local Docker engine. Both AnTT
-executables and their library travel inside the extension.
-Intel Mac, Apple Silicon and Linux x86-64 use one offline
-image. The 0.1.7 preview includes **Vox: Check Setup**,
-live progress and [reuse after an unrelated edit](GUIDE.md#what-if-i-only-change-the-caller).
-[Install on a new Mac](GUIDE.md#getting-started-on-a-mac),
-use the same archive from [Terminal](GUIDE.md#start-with-the-command-line)
-and [run the TypeSec demo](GUIDE.md#run-typesec-inside-vs-code)
-in VS Code. [Write the search rule yourself](GUIDE.md#write-the-search-rule-yourself)
-or open the editable policy in the extension.
-Check the eleven native programs separately
-from the 82 AnTT claims before publishing the downloads.
-The [new Mac setup test](docs/start/README.md#try-the-first-check-with-a-clean-mac-switch)
-passed with clean opam roots on Intel and Apple Silicon.
-The VSIX and its command keep their packaged driver even
-when launched below a different development checkout.
-The compiler checks the new buffer even when the AnTT
-inputs are byte-identical.
-[Eight paired trials per host](benchmarks/programs/EDITOR.md)
-found a 46% shorter wait on Intel Mac and 39% on Linux
-after editing a caller outside the selected proof.
-
-See the [release checks
-for the editor](VERIFIED_OXCAML.md#ship-the-editor-with-vox-070).
+**[Vox 0.7.0 · Verify the Code You Have](https://github.com/querygraph/vox/releases/tag/v0.7.0)**
+includes the V65 contract check and ships the
+[VS Code extension](https://querygraph.github.io/vox/).
+[Set up a Mac](GUIDE.md#getting-started-on-a-mac) and
+[run TypeSec](GUIDE.md#typesec-from-scratch).
+[Choose a function](GUIDE.md#verify-a-function-in-vs-code),
+[prove a parallel replacement](GUIDE.md#can-i-replace-a-loop-without-changing-a-single-pixel)
+or [keep a promise in CI](GUIDE.md#can-ci-catch-a-deleted-contract).
+Read [the Guide](https://firstpair.org/read/vox/),
+[compare the two release runs](VOX_BENCHMARKS.md#replaying-the-070-downloads)
+or [reproduce the downloads](GUIDE.md#reproduce-a-release).
 
 **[The path for working programmers](VERIFIED_OXCAML.md#the-path-for-working-programmers).**
 Start with ordinary code, check it, add a result predicate and

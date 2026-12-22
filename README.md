@@ -10,42 +10,46 @@ Lean provides an independent check of the scheduler arithmetic.
 
 **[Read The Vox Guide](https://firstpair.org/read/vox/)** · [Chapters](https://firstpair.org/read/vox/chapters/) · [PDF](https://firstpair.org/vox/pdf/) · [EPUB](https://firstpair.org/vox/epub/)
 
-**[Try Vox in VS Code](editors/vscode/README.md)** on the development branch.
-Choose a function in an ordinary `.ml` file, check unsaved edits
-and open the generated AnTT beside the source. The preview VSIX
-includes both checkers and their library. Read the
-[Mac setup](GUIDE.md#getting-started-on-a-mac) and
-[TypeSec from scratch](GUIDE.md#typesec-from-scratch)
-for the next release. Bring an OxCaml switch
-and Docker on Intel Mac, Apple Silicon or Linux x86-64.
-[Try a first proof](GUIDE.md#verify-a-function-in-vs-code)
-or [edit the caller](GUIDE.md#what-if-i-only-change-the-caller)
-and see when that proof can be reused.
+**[Vox 0.7.0 · Verify the Code You Have](https://github.com/querygraph/vox/releases/tag/v0.7.0)**
 
-**[Vox 0.6.0 · Every Pixel in Its Place](https://github.com/querygraph/vox/releases/tag/v0.6.0)**
+**[Download Vox](https://querygraph.github.io/vox/)** ·
+[VS Code extension](https://querygraph.github.io/vox/vox-0.7.0.vsix) ·
+[Command line](https://querygraph.github.io/vox/#cli)
 
-Start with [a plain OCaml assertion](https://firstpair.org/read/vox/#can-vox-check-my-assertions).
-Vox checks it wherever the function or worker can reach it.
-Then ask for the [right value at every position](https://firstpair.org/read/vox/#what-did-each-worker-return).
-Try [the row-numbering problem from Rattle](https://firstpair.org/read/vox/#which-row-contains-this-pixel)
-on a three-column image with only two pixels in its last row.
-You can follow both exercises without writing a proof term.
+[Start on a new Mac](https://firstpair.org/read/vox/#getting-started-on-a-mac).
+Install OxCaml and Docker, then choose **VS Code** or **Terminal**.
+The same download contains the command, a private interpreter and
+the AnTT image. It works on Intel Mac, Apple Silicon with Docker’s
+x86-64 emulation and Linux x86-64 with glibc. No Rattle build.
 
-To see where the guarantees stop in a whole codebase, run
-`vox check . --summary` on [a project of 44 modules](https://firstpair.org/read/vox/#which-functions-have-proofs).
-Vox lists helpers without a direct claim alongside the properties
-it proved and those with an author's proof.
+Run **Vox: Check Setup**, then **Vox: Open Volume Example**.
+Click **Verify limit**. Change the last 100 to 99 and check
+the unsaved edit. The code still returns a legal volume.
+Vox shows the input where it returns the wrong one.
+[Follow the exercise](https://firstpair.org/read/vox/#verify-a-function-in-vs-code).
+
+[Run TypeSec from scratch](https://firstpair.org/read/vox/#typesec-from-scratch).
+Use **Vox: Open TypeSec Policy** to try a small editable file.
+Run all eleven examples and see why a public search must
+hide even the existence of a match. The editor opens the two
+rejected edits and an AnTT proof about the real selector.
+
+[Check one export in an existing library](https://firstpair.org/read/vox/#can-i-check-part-of-a-library),
+[catch a deleted guarantee in CI](https://firstpair.org/read/vox/#can-ci-catch-a-deleted-contract)
+or [prove two loops agree](https://firstpair.org/read/vox/#can-i-replace-a-loop-without-changing-a-single-pixel).
 
 [Guide in this checkout](GUIDE.md#getting-started-from-a-blank-directory) ·
 [Which files do I write?](ANTT.md#where-do-i-write-a-proof) ·
 [Examples](#verify-a-module-of-your-own)
 
-[Download Aurox 0.6.0](https://github.com/querygraph/vox/releases/download/v0.6.0/aurox-0.6.0.tar.gz)
-for the `Aurox` library and the `vox` command. The
-[proof archive](https://github.com/querygraph/vox/releases/download/v0.6.0/vox-0.6.0-proofs.tar.gz)
-contains the checked statements and examples that must fail.
-[Reproduce both downloads](https://firstpair.org/read/vox/#reproduce-a-release)
-or [compare the macOS and Linux runs](VOX_BENCHMARKS.md#replaying-the-060-downloads).
+[Download Aurox 0.7.0](https://github.com/querygraph/vox/releases/download/v0.7.0/aurox-0.7.0.tar.gz)
+for the `Aurox` library and the `vox` command.
+
+The [offline image](https://github.com/querygraph/vox/releases/download/v0.7.0/vox-antt-linux-amd64.tar.gz)
+is also available separately for the CLI. Set `VOX_ANTT_IMAGE`
+to its absolute path. Check the [release checksums](https://github.com/querygraph/vox/releases/download/v0.7.0/SHA256SUMS).
+[Reproduce the downloads](https://firstpair.org/read/vox/#reproduce-a-release)
+or [follow the release checks](VOX_BENCHMARKS.md#replaying-the-070-downloads).
 
 [Run a search with two failures](GUIDE.md#when-a-full-answer-can-still-fail)
 to see why a worker can stop saving results while it still has to
@@ -59,11 +63,11 @@ from the vault into the OxCaml decision. See how
 [Vermod checks the same policy](https://firstpair.org/read/vermod/#one-rule-in-two-programs)
 with slean and LeanOx or Rattle and Vox.
 
-[Measurements and raw samples](VOX_BENCHMARKS.md) · [Vox 0.5.0 · Check the Callers](https://github.com/querygraph/vox/releases/tag/v0.5.0) · [Vox 0.4.0 · A Module of Your Own](https://github.com/querygraph/vox/releases/tag/v0.4.0) · [Vox 0.3.0 · Bounded Ranges](https://github.com/querygraph/vox/releases/tag/v0.3.0) · [Vox 0.2.0 · Verified Parallel Recall](https://github.com/querygraph/vox/releases/tag/v0.2.0) · [Vox 0.1.0 · Verified Parallel Arrays](https://github.com/querygraph/vox/releases/tag/v0.1.0)
+[Measurements and raw samples](VOX_BENCHMARKS.md) · [Vox 0.6.0 · Every Pixel in Its Place](https://github.com/querygraph/vox/releases/tag/v0.6.0) · [Vox 0.5.0 · Check the Callers](https://github.com/querygraph/vox/releases/tag/v0.5.0) · [Vox 0.4.0 · A Module of Your Own](https://github.com/querygraph/vox/releases/tag/v0.4.0) · [Vox 0.3.0 · Bounded Ranges](https://github.com/querygraph/vox/releases/tag/v0.3.0) · [Vox 0.2.0 · Verified Parallel Recall](https://github.com/querygraph/vox/releases/tag/v0.2.0) · [Vox 0.1.0 · Verified Parallel Arrays](https://github.com/querygraph/vox/releases/tag/v0.1.0)
 
 [Install and use Vox](vox/README.md) · [Design](VERIFIED_OXCAML.md) · [Aurox](aurox/README.md) · [Proofs](vox/proofs/) · [Trust and limitations](ARCHITECTURE.md#vox)
 
-**Development after 0.6.0.** Use the command from `main` for
+Use the same command to try
 the examples on [optional values](GUIDE.md#can-a-default-fail-when-the-value-is-present),
 [direct loops](GUIDE.md#can-i-check-the-loop-i-already-have),
 [comparing a worker with a loop](GUIDE.md#can-i-use-my-old-loop-as-the-specification),
@@ -94,8 +98,6 @@ and tells you which code remains outside the proof.
 when your library also exports a printer or logger.
 [Ask CI for a result rule](GUIDE.md#can-ci-catch-a-deleted-contract)
 so a deleted contract fails the build.
-Use the [0.6.0 tag](https://github.com/querygraph/vox/tree/v0.6.0)
-to follow the published Guide exactly.
 
 ## Try it
 
@@ -142,7 +144,7 @@ vox check examples/lookup/lookup.ml
 
 ## Verify a module of your own
 
-Vox 0.6.0 checks ordinary OxCaml files.
+Vox 0.7.0 checks ordinary OxCaml files.
 
 With the switch and [AnTT configured](GUIDE.md#configure-antt-once),
 run `vox check examples/records/badge.ml`. The [file report](GUIDE.md#who-proved-what)

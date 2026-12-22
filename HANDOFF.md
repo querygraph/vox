@@ -1,125 +1,39 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V65 · Keep a promised result
+## Resume · 2026-12-21 · Vox 0.7.0 · Ship the editor and Guide
 
-The first four V65 checks passed. Inputs 056fdce5 on
-Mac and standalone. Evidence ed44129e (main65a),
-ea0c00b7 (sa65a), 972508ab (linux65a). Next check the
-installed examples and measure public guarantees for the shipping rule and its caller.
+The user requested publication of the download and Guide
+before the full release checks. Ship the first five files
+from first-070. Keep the tag fixed. Publish the Guide from
+that revision on First Pair and to iCloud. Then complete
+both replays and attach the proof archive, receipt and
+updated checksums. Do not substitute any tested binary.
+
+The 14 installed suites passed on both hosts at 7b592274.
+timeMac65a completed. timeLinux65a (45882) started on
+7b592274 before the release commit. Collect the timing
+tables after publication with readTimes(65). Keep all
+samples, including overlap with publication. Finish
+the last V65 report on main. Keep V66+ outside 0.7.0.
+
+The site is gh-pages 16de9c94. GitHub enabled Pages on
+push. A redundant POST gave 409. The source is confirmed.
+fastRepackMac7, fastRepackLinux7 and capBuildPost7
+produced identical VSIX 30866d5e. guiRepack7j and
+capRepack7j passed the 11 demos, 82 claims, repair,
+source and diffs. See editor-kit-070-j5 in the private
+handoff. Rattle stays built. Leave the blog unpublished.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
-Vox 0.7.0 is pending. The public tag remains v0.6.0.
-Read resume-070/RESUME.md for the local commands, release
-checklist and recovery instructions. Verify the processes
-and log endings before starting a replacement. Keep the Mac and
-Linux timings separate. Use the timings as they are.
-Report concurrent activity without rerunning for noise.
+## Checkpoint · 2026-12-21 · Vox 0.7.0 · Ship the editor and Guide
 
-Finish the checks through V65 and rebuild from clean matching
-sources before tagging 0.7.0. Publish the VSIX and CLI,
-their image, corresponding sources and checksums. Verify
-the live download, both setup paths and TypeSec in an
-empty folder. Publish the Guide on First Pair, verify the
-iCloud files and update Capitola from the public VSIX.
-Then notify the user with links. Keep the blog unpublished.
-Development after V65 stays outside this release.
-
-The final preflight includes the V65 Makefile change for
-parallel release checks. Both fastRepackMac7 and
-fastRepackLinux7 produced
-30866d5eea54960b466733f58f273e04348d8888e8b7327389d1c0527b55d8bd.
-Only source/Makefile inside the CLI differs from
-the earlier VSIX b1f8c18c. Rebuild and retest from
-the clean release sources. Use the retained kit
-editor-kit-070-j5 for comparison on the final tag.
-
-See the local RESUME.md section on the retained editor.
-The VSIX, site, build tools and pinned image are saved
-outside _build. editorKit070jtest rebuilt the same VSIX
-from a clean local export with no Rattle rebuild. Run
-check.sh on the final release revision too.
-
-guiRepack7j passed with 30866d5e in an isolated Intel
-profile, including the 11 native examples, 82 claims,
-proof and diffs, error and repair and retained edits.
-The same shutdown warning followed host exit code zero.
-
-The earlier 0.7.0 VSIX passed both isolated VS Code
-hosts in guiRehearse70 and capTest070. Verified the
-policy, an unsaved error, a repair and reopening. Eleven
-TypeSec examples passed and both kernels checked the 82
-claims. Both rejected edits and the proof opened.
-Rechecked the native vault alone. On Intel, VS Code
-1.93.0 logged a utility worker termination after the
-extension host exited successfully. Empty controls in
-guiControl70a and b without Vox reproduced the message,
-including with a short path. No Capitola setup changed.
-
-The TypeSec setup uses one copyable block in the Guide and
-on the site. See tsIntro7.py and simFixed7e.project,
-testSiteFix7t, testDirectPaths7, capSimRun7e, vmRehearse7za,
-linuxTrial7f. capSim7pack and simPack7e built the identical
-staged 0.7.0 preview b1f8c18c. The release must still be
-rebuilt and tested from matching sources through V65.
-Repeat these checks with the public site and reader.
-
-Editor preview 0.1.7 (227dd84e) passed guiIntel17fixed
-and capGui17f. The TypeSec policy survived an unsaved
-failure, repair and reopening. The demo ran 11 programs
-and checked 82 claims in both kernels without axioms.
-Capitola's regular profile remains on 0.1.5.
-
-Mac setup passed · Dec 22. On Intel, emptyIntel7a
-completed the clean opam build. verifyIntelOx7a confirmed
-the patch hashes and unchanged compilers after reinstall.
-intelEditor16 produced the same 0.1.6 VSIX as Capitola.
-fullIntel7c and intelGui16a passed the full command and
-VS Code exercise with the private interpreter. On Apple
-Silicon, emptyArm7a and cleanArmDeps7a installed OxCaml and
-the TypeSec dependencies. fullArm7c and guiV65c passed
-the staged V65 CLI and VS Code integration (capV65packC,
-1eff66ad). Both machines used existing developer tools,
-VS Code and Docker. Repeat against the public download.
-Capitola's regular profile remains on 0.1.5 until release.
-On Intel VS Code reports a utility process termination
-during shutdown after the extension host exits with code
-zero, as in setupguiIntel7a. The workspace success marker,
-the isolated interpreter and the external-tool checks
-all passed. Check shutdown again with the release VSIX.
-
-
-Vox 0.6.0 at 045e9bfb and First Pair 9988d2f are public.
-All four downloads and all 108 Guide responses matched.
-Receipts 95ce95a8 and 0782a327. notes6, public6review,
-lesson6 and extraReaders6 passed. The full build checks
-three Lean scheduler claims. Independent clients need none.
-The 0.6.0-8cfd4b textpack from 8cfd4bd was rebuilt byte
-for byte after 966056d and delivered via deliver6.
-cloudBlog6 confirmed the Guide, PDF and textpack uploads.
-Keep the article unpublished. The installed tests use
-release6-fixed on Mac and release6d.project on Linux.
-Use only the Vox container for AnTT.
-
-releasePDF6 completed 16:20 UTC, clean tag 045e9bfb.
-Commands from the published PDF completed the 1 and 8
-job checks. Rebuilt package and proof archive identical
-to public downloads. Matched all four assets and replayed
-83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
-See reader6.root and releasePDF6.log.
-
-Check p66 after finishing this checkpoint.
-Use the uv Python 3.15 installation and /usr/local/bin.
-Portable payloads in portable-vox/bundle. Keep AnTT in
-the Vox guest and leave the Rattle build alone.
-
-The prototypes for V66–V70 are in p66, p67.project,
-p68.project, previewSeats16.project and pilotResult70.project.
-Use previewRoute70a.project for the integrated draft. The
-delivery harness compiles after the local closure fix in
-routeSmoke70b. See checkWorkloadsLater7 for the remaining
-native comparisons. The V71 experiment is in chainPilot71.project.
-See resume-070/RESUME.md before running anything there.
+Version the VSIX, Aurox, the CLI, checker image and
+Guide together. Release the tested files first. Reserve
+the replay receipts for the completed cross-host checks.
+The isolated Intel host logged the same warning on
+shutdown as the controls. Its extension tests passed.
+The isolated Apple Silicon host exited normally.
 
 ## Checkpoint · 2026-12-21 · V65 · Keep a promised result
 

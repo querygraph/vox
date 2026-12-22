@@ -1,5 +1,15 @@
 # Measuring Vox
 
+## Replaying the 0.7.0 downloads
+
+The 0.7.0 editor, CLI, image and sources ship before the full
+release replay. The Mac and Linux checks of all 56 installed
+suites, the proof archive and the two receipts will follow.
+[See the current status](https://github.com/querygraph/vox/blob/main/VOX_BENCHMARKS.md#replaying-the-070-downloads).
+
+[Rebuild the editor and proof distribution](GUIDE.md#reproduce-a-release)
+or [inspect the release tests](tools/vox_release.py).
+
 ## Replaying the 0.6.0 downloads
 
 [The two release runs](release/0.6.0.md) used macOS

@@ -30,13 +30,12 @@ make that promise because each callback has its own place to put its
 answer. There is no race to decide who gets to announce the error.
 
 **Vox** checks parallel OxCaml programs with AnTT.
-The [published Guide](https://firstpair.org/read/vox/) uses
-[Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0).
-This working edition follows `main`. Use the command from that
-checkout to try the newer examples.
-If you have an [assertion in a function](GUIDE.md#can-vox-check-my-assertions),
-you already have a question to ask the prover. To see why a
-correct proof can still leave a bug, try the
+This edition follows [Vox 0.7.0](https://github.com/querygraph/vox/releases/tag/v0.7.0).
+[Set up a new Mac](GUIDE.md#getting-started-on-a-mac) and
+choose [VS Code](GUIDE.md#start-with-vs-code) or
+[the command line](GUIDE.md#start-with-the-command-line).
+Check a function, then [run the TypeSec vault](GUIDE.md#typesec-from-scratch).
+To see why a correct proof can still leave a bug, try the
 [lookup exercise](GUIDE.md#did-i-read-the-right-item).
 
 **Aurox** is the name of our aurochs and of the ecosystem around Vox.
@@ -180,11 +179,6 @@ conditions. Its callback and its use of the answer still need
 review. We’ll see where that distinction matters.
 
 ## Getting started on a Mac
-
-**Release preview.** The download links in this walkthrough
-are for Vox 0.7.0. Until the release, use the development
-[build instructions](GUIDE.md#build-and-run-vox) and
-[editor package](editors/vscode/README.md).
 
 Start on a Mac with no developer tools. We’ll install a compiler
 and a local Docker engine, then choose an editor or a terminal.
@@ -542,9 +536,10 @@ hidden note. In this example a search hides even that match.
 
 ### TypeSec from scratch
 
-The extension and the downloaded command both include the examples,
-local data, Vermod’s specification and the two AnTT checkers. You
-can start with an empty folder.
+Start with an empty folder. The download at
+[querygraph.github.io/vox/#typesec](https://querygraph.github.io/vox/#typesec)
+includes the examples, local data, Vermod’s specification and the
+two AnTT checkers for both VS Code and Terminal.
 
 **Prepare your Mac.** [Install the Mac tools](GUIDE.md#install-the-mac-tools).
 Use the same Terminal window to install OxCaml and the four extra
@@ -820,7 +815,7 @@ and can’t find the examples, check the parent directories
 for a `dune-project` file.
 
 ```sh
-git clone --branch main https://github.com/querygraph/vox.git
+git clone --branch v0.7.0 https://github.com/querygraph/vox.git
 cd vox
 export PATH="$PWD/aurox:$PATH"
 vox --version
@@ -13466,44 +13461,48 @@ a sandbox.
 In a fresh directory, check out the release you want to reproduce.
 
 ```sh
-git clone --branch v0.6.0 https://github.com/querygraph/vox.git
+git clone --branch v0.7.0 https://github.com/querygraph/vox.git
 cd vox
 ```
 
-The release check needs both proving environments and at least two available
-domains. From the repository root, run the following commands to
-compare your build with the [public downloads](https://github.com/querygraph/vox/releases/tag/v0.6.0).
+The full check needs both proving environments, at least two
+available domains, Node.js and the VSCE packager. Ordinary
+editor checks use the smaller setup at the beginning of the
+book. Here we will reproduce the editor itself as well as
+the CLI, proofs and checker distribution.
+
+Download the editor, checker image, source packages and
+checksum list from the [release page](https://github.com/querygraph/vox/releases/tag/v0.7.0).
+Use the VSIX and Debian sources to recover the exact pinned inputs
+without rebuilding Rattle. The recovery command checks the inputs
+and never runs downloaded extension code.
 
 ```sh
 (
   set -eu
-  downloads=$(mktemp -d "${TMPDIR:-/tmp}/vox-0.6.0.XXXXXXXX")
+  downloads=$(mktemp -d "${TMPDIR:-/tmp}/vox-0.7.0.XXXXXXXX")
   echo "$downloads"
-  url=https://github.com/querygraph/vox/releases/download/v0.6.0
-  for file in aurox-0.6.0.tar.gz vox-0.6.0-proofs.tar.gz \
-              receipt.json SHA256SUMS
+  url=https://github.com/querygraph/vox/releases/download/v0.7.0
+  for file in aurox-0.7.0.tar.gz vox-0.7.0.vsix vox-antt-linux-amd64.tar.gz vox-antt-debian-sources.tar SHA256SUMS
   do
     curl -fsSL --retry 3 "$url/$file" -o "$downloads/$file"
   done
-  (cd "$downloads" && shasum -a 256 -c SHA256SUMS)
-  make vox-release JOBS=8 VOX_COMPARE_RELEASE="$downloads"
+  (cd "$downloads" && grep -v -E '  (receipt.json|vox-0.7.0-proofs.tar.gz)$' SHA256SUMS | shasum -a 256 -c -)
+  export VOX_BUNDLE_DIR="$downloads/payload"
+  python3 -B tools/portable/recover.py "$downloads/vox-0.7.0.vsix" "$downloads/vox-antt-debian-sources.tar" "$VOX_BUNDLE_DIR"
+  make -j5 vox-release JOBS=8
 )
 cat _build/verified_oxcaml/releases/latest.json
 ```
 
-The first command prints a temporary directory and saves four files
-there. `shasum` checks the transfer. Vox compiles your checkout,
-replays the proofs and compares its own archives with the downloads.
-It reads the published receipt and hashes the two downloaded archives
-without running their contents. Look for two lines beginning with
-`Reproduced`. For a local check without downloads, run
-`make vox-release JOBS=8`.
-
-Compare the two entries in `full`. Their `observations` values must
-match **on the same host**. When we compared the Mac and Linux
-records, we compared portable inputs, claims and both archive
-hashes. Evidence identifiers and compiler binaries can differ
-across hosts. Both archives must match byte for byte.
+Make builds the example executable once. Up to five independent
+suites run at a time. Omit `-j5` to run them in order. Compare the
+two entries in `full`. Their `observations` values must match on
+the same host. Across hosts compare the five asset hashes.
+The [release report](https://github.com/querygraph/vox/blob/main/VOX_BENCHMARKS.md#replaying-the-070-downloads)
+tracks the full macOS and Linux replays separately. The editor
+and command-line setup at the beginning of the Guide work
+independently of those replays.
 
 Look at `pool.calls` to see whether workers actually ran.
 The one-job run has zero worker calls because the caller does the
@@ -13515,7 +13514,7 @@ the results of the two runs.
 
 The third entry, `standalone`, records a separate check of the
 unpacked Aurox archive. The receipt
-also gives both archives’ SHA-256 digests. Unpack the proof archive
+also gives the SHA-256 digest of each release asset. Unpack the proof archive
 and look at `vox/applications/Lib.antt`. Find `countBody`, then
 compare it with `vox/applications/reject/histogram_code.antt`.
 The example moves the result allocation across the wait for the

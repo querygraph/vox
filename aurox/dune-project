@@ -1,6 +1,6 @@
 (lang dune 3.20)
 (name aurox)
-(version 0.6.0)
+(version 0.7.0)
 (package
  (name aurox)
  (synopsis "Parallel immutable arrays and byte histograms checked by Vox")

@@ -22,8 +22,16 @@ without a prover.
 
 ## Tools
 
-For verification, install Python 3.10 or newer, Git, opam, OxCaml
-5.4.0+ox, Dune, ocamlfind, yojson and zarith. Use the AnTT sources
+For [VS Code](../editors/vscode/README.md), install the release VSIX,
+the OxCaml 5.4.0+ox switch with its native assembler and a local
+Docker engine. The [CLI installer](../GUIDE.md#start-with-the-command-line)
+uses the same bundled Python and AnTT. For a source checkout, point
+`VOX_ANTT_IMAGE` at the [downloaded checker image](../tools/portable/README.md).
+The first proof loads that image locally.
+
+For the complete repository, install Python 3.10 or newer, Git, opam, OxCaml
+5.4.0+ox, Dune, ocamlfind, yojson and zarith. For a separate AnTT
+installation, use the sources
 at [3237c149](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56)
 and the two Linux x86-64 executables built from that revision.
 The full Vox project also uses the [pinned Lean release](../lean-toolchain).
@@ -146,18 +154,22 @@ stderr. Use `--timeout SECONDS` on `check` to limit a run. Optional
 does not invoke proofs. Dune may reuse an unchanged alias. Run
 `vox check` for a clean, durable result.
 
-From the checkout, `make vox-release JOBS=8` runs the Guide examples,
+[Prepare the versioned editor payloads](../GUIDE.md#reproduce-a-release)
+and set `VOX_BUNDLE_DIR`. From the checkout,
+`make vox-release JOBS=8` runs the Guide examples,
 compares fresh checks at one and eight jobs, and replays the standalone
 package extracted in an empty directory. It needs at least two available
 domains. Read `_build/verified_oxcaml/releases/latest.json` for the
 directory, archive digest, worker counts and three evidence identifiers.
-If you have downloaded both archives and `receipt.json` from the
+If you have downloaded all seven files from the
 matching release, add `VOX_COMPARE_RELEASE=/path/to/downloads` to
 the make command. The release check hashes those files against its
 fresh build before publishing a local receipt. It never runs the
 downloaded command.
 
-The release directory contains two archives. `aurox-VERSION.tar.gz`
+The release directory includes the VSIX, a separate copy of its
+Docker image, the corresponding Debian sources and two Vox archives.
+`aurox-VERSION.tar.gz`
 builds the library and command on their own. The companion
 `vox-VERSION-proofs.tar.gz` holds the exact logical inputs. In each
 project directory, `program.json` describes the extracted program.

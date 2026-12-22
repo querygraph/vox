@@ -2,7 +2,7 @@
   "name": "vox",
   "publisher": "querygraph",
   "displayName": "Vox for OxCaml",
-  "version": "0.1.7",
+  "version": "0.7.0",
   "description": "Choose an OxCaml function, verify it with AnTT and follow the proof back to the source.",
   "license": "Apache-2.0",
   "repository": {

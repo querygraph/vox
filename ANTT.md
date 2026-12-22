@@ -2,7 +2,7 @@
 
 ## Where do I write a proof?
 
-With [Vox 0.6.0](GUIDE.md#build-and-run-vox),
+With [Vox 0.7.0](GUIDE.md#build-and-run-vox),
 write these two lines in `counter.ml`.
 
 ```ocaml
@@ -117,7 +117,7 @@ typed policy tables to the same specification as the Rattle
 functions. Rattle checks a closed client against every table row.
 Neither a Lean installation nor a Lean export enters this path.
 
-Vox 0.6.0 checks 163 AnTT claims at the root. They include
+Vox 0.7.0 checks 163 AnTT claims at the root. They include
 the 101 claims checked in standalone Aurox. The three Lean
 scheduler facts stay in the full root check. A file or project
 of your own adds its own named claims. See [the file report](GUIDE.md#who-proved-what).
