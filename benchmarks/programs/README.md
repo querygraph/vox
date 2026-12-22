@@ -179,6 +179,11 @@ writing to the same private array with returning each answer.
 Compare a parallel temperature scan with literal settings
 and one that gets the same values from the caller.
 
+[Does splitting the loop help?](EDGES.md)
+Check a parallel fill against an ordinary map and another
+against a sequential fill. Time each against the reference
+named in its contract.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

@@ -10645,6 +10645,23 @@ The rise at the start of the third range is there.
 [Open the example](examples/edges/) to try other
 partitions or see the one-position handwritten proof.
 
+### Is a pool enough to make this loop faster?
+
+For [this signal](benchmarks/programs/EDGES.md), keep
+the ordinary map. Its one output takes about 2 MiB.
+The private array and the immutable copy together
+take about 4 MiB. When all you need is one comparison
+per reading, even the pooled loop spends more time
+than its sequential reference at two, four and eight
+domains on both systems.
+
+The proof is useful either way. You can leave the
+direct version in service and try a different split
+with the same `[@@vox.same_as direct]` requirement.
+Each worker may read the previous immutable reading
+across a boundary. Only the worker responsible for
+the current position may write its flag.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

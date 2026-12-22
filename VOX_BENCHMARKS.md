@@ -169,6 +169,14 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## V54 · Parallel replacement loops
+
+[Split a loop while preserving every rise](benchmarks/programs/EDGES.md).
+The four implementations agreed on all 262,144 positions.
+The pool beat fresh workers at two domains in 23 out of
+24 pairs across the two systems. The direct references
+still won every multi-domain comparison.
+
 ## V53 · Range arguments
 
 [Pass the job count and grain to a range worker](benchmarks/programs/HEAT.md).

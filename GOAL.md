@@ -54,10 +54,15 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V54, Parallel replacement loops](VERIFIED_OXCAML.md#v54--parallel-replacement-loops) · in progress.**
-[Watch a rising signal](GUIDE.md#can-i-split-a-loop-without-changing-the-answer).
-Keep a direct reference, prove each worker agrees with it
-and report the first different answer in its range.
+**[V55, Find the first match](VERIFIED_OXCAML.md#v55--find-the-first-match) · in progress.**
+[Find the first reading above a limit](VERIFIED_OXCAML.md#v55--find-the-first-match).
+Check that the position returned is the first hit and
+that a missing result really means no match.
+
+**[V54, Parallel replacement loops](VERIFIED_OXCAML.md#v54--parallel-replacement-loops) · complete on main.**
+All 275 checks through V54 passed. [Find a rise at a range boundary](GUIDE.md#can-i-split-a-loop-without-changing-the-answer).
+Require the parallel result to match the original.
+[Compare the four implementations](benchmarks/programs/EDGES.md).
 
 **[V53, Range arguments](VERIFIED_OXCAML.md#v53--range-arguments) · complete on main.**
 All 270 checks through V53 passed. [Try two invalid settings](GUIDE.md#what-if-both-settings-are-wrong).

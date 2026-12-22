@@ -23,3 +23,7 @@ difference on a native run from a later proof failure.
 scan with all four implementations. It tries 1,152 schedules
 at each of four capacities including empty inputs, a short
 last range, equal values and both integer limits.
+
+[Time the four versions](../../benchmarks/programs/EDGES.md).
+Each timed batch checks all 262,144 flags against a separate
+comparison of adjacent inputs.

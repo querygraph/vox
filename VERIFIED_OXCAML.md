@@ -81,6 +81,7 @@ remove a real assumption from the previous one.
 | [V52 · Disjoint writes](#v52--disjoint-writes) | Can I give workers separate pieces of one output array? |
 | [V53 · Range arguments](#v53--range-arguments) | Can the caller choose how to split the writes? |
 | [V54 · Parallel replacement loops](#v54--parallel-replacement-loops) | Can I split a working loop without changing its answers? |
+| [V55 · Find the first match](#v55--find-the-first-match) | Which reading first crossed the limit? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -3372,7 +3373,41 @@ reference in the parallel implementation.
   the range that owns the position. Run both native versions
   when requested and account for temporary storage in the
   replay budget.
-- [ ] **Try a real replacement.** Exercise fixed settings
+- [x] **Try a real replacement.** Exercise fixed settings
   and caller-selected grains in an installed client. Compare
   the objects, outcomes and paired timings against the direct
   program. Include memory and allocation on both platforms.
+
+The [signal example](examples/edges/) keeps each reference
+in ordinary OxCaml. The first position in a range may
+read a neighbor outside that range on the immutable input.
+Each worker writes only its own positions. Run
+`make vox-edges JOBS=4` or [compare the results](benchmarks/programs/EDGES.md).
+
+## V55 · Find the first match
+
+**Which reading first crossed the limit?**
+A client wants an index it can use, or a reliable answer
+that the whole batch was clear. Start with the standard
+`Iarray.find_index` call and a Boolean function in OxCaml.
+
+- [ ] **Capture the search.** Follow the compiler identity,
+  data arguments, element type and predicate, including
+  captures and calls. Account for evaluations in their
+  actual order. Reject hidden effects and partial calls.
+- [ ] **Prove the answer.** A hit is in bounds and satisfies
+  the predicate. Every earlier position failed the test.
+  Absence rules out a hit at every live position. Include
+  the empty case, duplicate matches and signed limits.
+- [ ] **Check the intended test.** Let a programmer specify
+  the criterion in ordinary OxCaml. Distinguish a strict
+  comparison from a non-strict one. Preserve the criterion
+  through an exported signature and a companion proof.
+- [ ] **Reproduce an error.** Show the first relevant index
+  and the modeled and native results. Keep native replay
+  optional and bounded. Do not blame a callback the search
+  never reaches.
+- [ ] **Try the installed program.** Check both kernels,
+  stale code and changed claims. Measure direct search and
+  a batch of independent searches with early, late and
+  absent matches. Report the work and memory on both hosts.

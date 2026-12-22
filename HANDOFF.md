@@ -2,10 +2,9 @@
 
 ## Resume · 2026-12-21 · V54 · Parallel replacement loops
 
-The first four V54 checks passed. Inputs ec55d4c1 on
-Mac and standalone. Evidence b7bc32ce (main54a),
-73cd9d39 (sa54a), b3347212 (linux54a). Next check the
-installed examples and measure the parallel replacement loop.
+All 275 checks through V54 passed. Render the Guide from
+the pushed revision. Check V55 · Find the first match next.
+Check the editor 0.1.4 change first, then V55.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -57,6 +56,17 @@ outside the release. readFare66b and guideRules67a
 verified the two exercises with bundled AnTT. See the
 V54 checkpoint for the editor prototype. A scratch
 package version is never a release identifier.
+
+## Checkpoint · 2026-12-21 · V54 · Compare the complete signal
+
+clients54c and linux54b passed for
+edges, heat, words, negative, limiter, window, defaults, exposure, parallel, teams, probes, rows, settings, first, optional, pools, meter. Mac and Linux timed
+a393dfd9 separately in timeMac54a and timeLinux54a.
+The two-domain pool finished ahead of fresh workers
+in 23 of 24 pairs across both hosts. Each direct
+reference won every multi-domain comparison. get54
+matched allocations, inputs and statements. All six
+report tests and 1,003 links passed.
 
 ## Checkpoint · 2026-12-21 · V54 · Compare each written answer
 
