@@ -71,9 +71,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V59, A checked entry point](VERIFIED_OXCAML.md#v59--a-checked-entry-point) · in progress.**
-[Check the call itself](VERIFIED_OXCAML.md#v59--a-checked-entry-point).
-Return a result only if the input passes validation.
-Cover the success and rejection branches together.
+[Check the caller](GUIDE.md#can-i-hide-the-precondition).
+Verify that the public function validates its inputs
+before using a private worker. Check its rejection too.
 
 **[V58, A condition on every input](VERIFIED_OXCAML.md#v58--a-condition-on-every-input) · complete on main.**
 All 295 checks through V58 passed. [Protect every worker](GUIDE.md#can-one-check-protect-every-worker).

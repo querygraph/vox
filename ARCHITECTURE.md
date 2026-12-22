@@ -2043,6 +2043,33 @@ the external caller invokes the real validator and
 compares its verdict too. Guards are caller obligations.
 The native object never gains an implicit scan.
 
+### A caller that discharges a guard
+
+[Resolve both calls](vox/machine_entry.py) in the typed tree.
+The test must be the earlier worker's own universal
+precondition, with the same declaration identity.
+The two calls must apply the original arguments
+in order with matching concrete types. Recognize
+the built-in option constructors. On rejection only
+`None` is permitted. On success the value of the
+direct traversal is passed straight to `Some`.
+
+[Entry](vox/entry.in) pairs the decision plan with the
+worker plan. Its conclusion runs the decision on the
+input, then selects a single branch. The false branch
+needs no worker proof. The true branch returns the
+worker's checked buffer, with its length and predicate
+on every cell. The [generator](vox/machine_proof.py)
+instantiates the already checked guarded theorem with
+the same data. This avoids a second proof of the
+validation or the calculation.
+
+The [report](vox/file_check.py) names both calls at
+the public function and links to the claim for the
+private worker. The native interface can hide both
+helpers. The [example](examples/intake/) checks that
+no input condition appears at the public call.
+
 ### Induction over an immutable input
 
 [Traversal](vox/traversal.ml) retains the identity of

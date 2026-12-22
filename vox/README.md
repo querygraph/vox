@@ -282,6 +282,12 @@ the prover can rely on its test at each position.
 A caller can validate once and reuse the unchanged
 input. The result may need a new check.
 
+[Discharge the guard](../examples/intake/) at a public
+function. Write `if valid xs then Some (work xs) else None`.
+Use the direct worker's universal precondition and the
+same immutable arguments. The checked result covers
+both paths. You can hide both helpers in the interface.
+
 [Accumulate an integer](../examples/ledger/) with
 `Iarray.fold_left step initial xs` at the return of a
 function. To check a loop invariant, give the function

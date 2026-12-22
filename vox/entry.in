@@ -1,0 +1,47 @@
+use vox.Code.Machine
+use vox.Code.Direct
+use vox.Code.Decision
+use vox.Code.Guard
+from std.Bool use Bool, true, false, cond
+from std.Int use ℤ, pos
+from std.Nat use ℕ
+from std.Option use Option, some, none
+from std.Path use ◌≡◌, refl
+
+-- A caller which returns an option instead of asking its client to
+-- establish a precondition. Keep both actual calls in the plan.
+abbrev pub Plan : Type 0 → Type 1
+Plan A = Decision.Plan × Direct.Plan A
+
+mod _ {A : Type 0} (calls : Plan A) (P : ℤ → A → Type 0) where
+  abbrev pub Value : Type 0
+  Value = Option (Machine.Buffer A)
+
+  abbrev pub observe : Direct.Verified calls.1 P → Value
+  observe d = some (calls.1.0, d.2)
+
+  -- The false branch has no worker obligation. In the true branch
+  -- the exact cells supplied by the verified call reach its client.
+  abbrev pub run : Bool → (Value → Type 0) → Type 0
+  run false k = k none
+  run true k = (d : Direct.Verified calls.1 P) × k (observe d)
+
+  abbrev pub Answer : Bool → Value → Type 0
+  Answer false value = value ≡ none
+  Answer true value = (d : Direct.Verified calls.1 P) × (value ≡ observe d)
+
+  accept : (b : Bool) → cond b (Direct.Verified calls.1 P) (Unit {0}) → run b (Answer b)
+  accept false _ = refl
+  accept true d = (d, (d, refl))
+
+  abbrev pub Verified : Type 0
+  Verified = (calls.0.0 ≡ false) × (n : ℕ) × (pos n ≡ calls.0.1.0) ×
+    (Decision.result calls.0 n).0 (λ b. run b (Answer b))
+
+  pub verify : Guard.given calls.0 (Direct.Verified calls.1 P) → Verified
+  verify checked =
+    let test = Decision.result calls.0 checked.1 in
+    let q = λ (b : Bool). cond b (Direct.Verified calls.1 P) (Unit {0}) in
+    let verdict = test.1 q checked.3 in
+    (checked.0, checked.1, checked.2, (verdict.1 (λ b. run b (Answer b))).1
+      (accept verdict.0 ((verdict.1 q).0 checked.3)))

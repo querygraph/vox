@@ -135,6 +135,8 @@ def function(d, body, checked, *, expose=False):
     args = " → ".join([*types, "ℤ", "ℤ", *map(render, d["inputs"])])
     params = [slot(p) if p["op"] == "bind" else lower.indexed("z", i)
               for i, p in enumerate(d["params"])]
+    if body.op == "entry":
+        plan = body.atom.plan(params)
     params = " ".join([LO, HI, *params])
     name = d["name"]
 
@@ -143,6 +145,8 @@ def function(d, body, checked, *, expose=False):
         return (f"abbrev {visibility}{label} : {args} → {ty}\n"
                 f"{head} {params} =\n  {value}")
 
+    if body.op == "entry":
+        return define(name, "Entry.Plan " + render(d["output"][2][2]), plan)
     if body.op == "search":
         ty = Search(body.source["operation"]).plan_type(d["output"])
         return define(name, ty, parallel.plan(body, expression))
@@ -221,6 +225,8 @@ class Module:
             body = reader.function(d)
             if body.op == "init":
                 d = dict(d, task=parallel.call(d, body))
+            if body.op == "entry":
+                d = dict(d, entry=body.atom)
             self.functions[d["name"]] = d, body
         self.wraps = reader.wraps
         self.scheduler = parallel.claims(reader.sites)
@@ -270,6 +276,10 @@ class Module:
                     self.support[f"Code/{name}.antt"] = LIBRARY.with_name(name.lower() + ".in").read_bytes()
         if any(d.get("requires", {}).get("universal") for d, _ in self.functions.values()):
             self.support["Code/Guard.antt"] = LIBRARY.with_name("guard.in").read_bytes()
+        entries = {name: e.atom.describe() for name, (_, e) in self.functions.items() if e.op == "entry"}
+        if entries:
+            self.extra["entryPoints"] = entries
+            self.support["Code/Entry.antt"] = LIBRARY.with_name("entry.in").read_bytes()
         if "folds" in self.extra:
             self.support["Code/Fold.antt"] = LIBRARY.with_name("fold.in").read_bytes()
         if any("cell" in d["body"] or "step" in d for d, _ in self.functions.values()):
@@ -320,7 +330,7 @@ class Module:
                 header += "\npub mod Product"
         if "Code/Fold.antt" in self.support:
             header += "\npub mod Fold"
-        for name in ("Interval", "Iteration", "Direct", "Fill", "Search", "Found", "Decision", "Guard"):
+        for name in ("Interval", "Iteration", "Direct", "Fill", "Search", "Found", "Decision", "Guard", "Entry"):
             if f"Code/{name}.antt" in self.support:
                 header += f"\npub mod {name}"
         if "Code/Reference.antt" in self.support:

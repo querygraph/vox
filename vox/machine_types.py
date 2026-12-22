@@ -26,13 +26,17 @@ def native(node):
     return False
 
 
+def optional_array(ty):
+    return option(ty) and array(ty[2])
+
+
 def scalar_function(d):
     if d["kind"] != "function" or d.get("recursive"):
         return False
     result = d["output"]
     # A search wraps the original element, which may itself be
     # optional. Keep other functions at a single level of option.
-    if d.get("body", {}).get("operation") == "Iarray.find_opt" and option(result):
+    if optional_array(result) or (d.get("body", {}).get("operation") == "Iarray.find_opt" and option(result)):
         result = result[2]
     return all(value(t[2] if array(t) else t) for t in [*d["inputs"], result])
 
@@ -161,6 +165,8 @@ ZERO = "(pos₀ zero₀)"
 
 
 def claim(d):
+    if optional_array(d["output"]):
+        return "Code.entry_" + d["name"]
     if any(key in d for key in CONTRACT_KEYS):
         return "Code.contract_" + d["name"]
     prefix = "check_" if d["check"] else "safe_"

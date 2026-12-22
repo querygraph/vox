@@ -3563,19 +3563,19 @@ it for every call removes that obligation from the next
 caller. Check the ordinary branch that validates its input
 and returns an optional array.
 
-- [ ] **Follow the calls.** Read the validator, the
+- [x] **Follow the calls.** Read the validator, the
   guarded function, the actual arguments and both
   branches. Resolve names in the typed tree. Reject a
   different guard, false branch or input.
-- [ ] **Check the whole operation.** Establish a result
+- [x] **Check the whole operation.** Establish a result
   for every input without requiring the guard at entry.
   On rejection return `None`. On acceptance return the
   checked result wrapped in `Some`. Include empty arrays.
-- [ ] **Retain the worker result.** Preserve the original
+- [x] **Retain the worker result.** Preserve the original
   statement and the input guard. Keep proofs out of the
   executable. Expose the calls and linked statements in
   inspection, the audit and the project report.
-- [ ] **Break the connection.** Catch a validation on
+- [x] **Break the connection.** Catch a validation on
   another argument, inverted branches, a removed check
   and an implementation whose promise no longer holds.
   Verify the accepted code with both kernels.

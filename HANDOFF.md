@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V58 · A condition on every input
+## Resume · 2026-12-21 · V59 · A checked entry point
 
-All 295 checks through V58 passed. Render the Guide from
-the pushed revision. Check V59 · A checked entry point next.
+The first four V59 checks passed. Inputs 5b8491e9 on
+Mac and standalone. Evidence 9bde586d (main59a),
+785ad1a8 (sa59a), a3536af7 (linux59a). Next check the
+installed examples and measure accepting or declining a batch at its public entry.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -74,7 +76,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p59 on the current tree after V58.
+Check p60 on the current tree after V58.
 Use the uv Python 3.15 installation and /usr/local/bin.
 Portable payloads in portable-vox/bundle. Keep AnTT in
 the Vox guest and leave the Rattle build alone.
@@ -86,6 +88,32 @@ delivery harness compiles after the local closure fix in
 routeSmoke70b. See checkWorkloadsLater7 for the remaining
 native comparisons. The V71 experiment is in chainPilot71.project.
 See resume-070/RESUME.md before running anything there.
+
+## Checkpoint · 2026-12-21 · V59 · Validate the caller
+
+Resolve both typed calls and require the unchanged
+arguments in order. Keep the worker private behind an
+interface. The Entry proof consumes the actual decision.
+A failed validation yields None. The other branch
+preserves the worker's value and predicate at every
+position, reusing its checked theorem.
+
+compile59a and entry-kernel59a passed.
+The first caller in try-call59a passed. try-public59a
+accepted a signature with hidden helpers. try-exact59a
+exposed a missing type for an indexed result applied
+under Guard. Added Guard.at to p58 and p59. try-exact59b
+passed eight claims with both kernels, including the
+original reading at each position.
+intake-pack59a compared 13,237 public calls and rejected
+seven edits. reader-trial59a used the installed command
+with Lean blocked. unit-entry59b passed 168 cases.
+objects59a, guide-makers59a passed including 2,085
+links.
+
+main59a and linux59a passed 163 application and three Lean
+scheduler claims, sa59a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 5b8491e9.
 
 ## Checkpoint · 2026-12-21 · V58 · Validate one immutable snapshot once
 

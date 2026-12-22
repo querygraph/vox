@@ -88,6 +88,7 @@ builds its own small project.
 | Do I need a position or a value? | [Accept an offer](GUIDE.md#which-offer-should-i-take) |
 | Does the whole batch pass? | [Validate individual sizes](GUIDE.md#can-i-accept-this-whole-batch) |
 | Is one validation enough? | [Protect every counter](GUIDE.md#can-one-check-protect-every-worker) |
+| Can callers forget the check? | [Hide the precondition](GUIDE.md#can-i-hide-the-precondition) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -11889,6 +11890,155 @@ on every pass. For a direct map the first choice saved
 7% of the elapsed time on the Mac and 10% on Linux in
 the median pair. In this small computation a direct
 map also beat the pool at two, four and eight domains.
+
+## Can I hide the precondition?
+
+Someone will call your library without reading the
+chapter about preconditions. Can you make that safe?
+
+Imagine an instrument that sends a batch of readings.
+A missing reading invalidates the batch. You want to
+accept every complete batch, including an empty one,
+and preserve its readings in order.
+
+| Input | Result |
+| --- | --- |
+| `[: Some 4; Some 0 :]` | `Some [: 4; 0 :]` |
+| `[: Some 4; None :]` | `None` |
+| `[: :]` | `Some [: :]` |
+
+### Write the public interface first
+
+In an empty directory, save this as `intake.mli`.
+
+```ocaml
+val try_advance : int iarray -> int iarray option
+val collect : int option iarray -> int iarray option
+```
+
+Both functions accept any array of the indicated type.
+`try_advance` increments a batch of counters if all
+the increments are safe. `collect` handles the instrument.
+Neither function requires the caller to make a check.
+
+### Connect the calls
+
+Save the implementation as `intake.ml`.
+
+```ocaml
+let valid (xs : int iarray) =
+  Iarray.for_all (fun x -> x < max_int) xs
+
+let later (xs : int iarray) i n =
+  0 <= i && i < Iarray.length xs && Iarray.get xs i < n
+
+let advance (xs : int iarray) = Iarray.map succ xs
+[@@vox.requires valid]
+[@@vox.ensures_each later]
+
+let try_advance (xs : int iarray) =
+  if valid xs then Some (advance xs) else None
+
+let present (xs : int option iarray) =
+  Iarray.for_all (fun x -> Option.is_some x) xs
+
+let original (xs : int option iarray) i v =
+  0 <= i && i < Iarray.length xs &&
+  match Iarray.get xs i with None -> false | Some n -> n = v
+
+let copy (xs : int option iarray) =
+  Iarray.map (fun x -> Option.get x) xs
+[@@vox.requires present]
+[@@vox.ensures_each original]
+
+let collect (xs : int option iarray) =
+  if present xs then Some (copy xs) else None
+```
+
+Look at the last line. The decision is ordinary OxCaml.
+On a missing reading, the branch that would use
+`Option.get` never runs. On a complete batch, the test
+has already established what `copy` needs. The promise
+`original` says that the output in position `i` equals
+the reading that arrived in position `i`.
+
+The first function makes a weaker promise about the
+result. `later` says each admitted counter increases.
+An increase by two would satisfy that part of the
+specification wherever it fits. Always read what the
+predicate says before relying on a proof.
+
+```sh
+vox check intake.ml
+vox model intake.ml --goal collect
+```
+
+The check covers eight claims. Look for the lines
+that name `valid` then `advance`, and `present` then
+`copy`. The AnTT goal for `collect` says
+`Entry.Verified`. It includes the whole decision and
+the `original` predicate. Vox generates the proof by
+applying the theorem about `copy` on acceptance. It
+also checks that the other branch returns `None`.
+
+### Take away the test
+
+Replace the last line with `Some (copy xs)`.
+
+```sh
+vox check intake.ml
+```
+
+The implementation still has the type advertised in
+the interface. The condition protecting `Option.get`
+has disappeared. Vox rejects the call. It currently
+recognizes a specific pattern here. Use the worker's
+own `Iarray.for_all` validator, pass the same arguments
+in order to both functions, return `Some` of the
+direct traversal on success and `None` on failure.
+
+### Link a client
+
+Restore the last line. Save this code in `main.ml`.
+
+```ocaml
+let show = function
+  | None -> print_endline "rejected"
+  | Some ns ->
+      Printf.printf "accepted %d" (Iarray.length ns);
+      Iarray.iter (Printf.printf " %d") ns;
+      print_newline ()
+
+let () =
+  show (Intake.try_advance [: 1; -3; 8 :]);
+  show (Intake.try_advance [: 1; max_int; 8 :]);
+  show (Intake.collect [: Some 4; Some 0 :]);
+  show (Intake.collect [: Some 4; None :]);
+  show (Intake.collect [: :])
+```
+
+```sh
+dir=$(vox build intake.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/intake.cmx" main.ml -o client &&
+./client
+```
+
+```text
+accepted 3 2 -2 9
+rejected
+accepted 2 4 0
+rejected
+accepted 0
+```
+
+Each successful line begins with the number of
+readings. Only `intake.ml` and its interface are in
+the check. The client chooses what to print. It cannot
+call either private worker through this interface.
+
+[Run the complete example](examples/intake/) to try
+swapped arguments, an unrelated check and a worker
+that silently replaces readings with zero.
 
 ## Ten squares
 

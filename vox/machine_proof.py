@@ -52,6 +52,7 @@ class Solver:
         self.names = 0
         self.copies = budget.remaining
         self.ranges = {}
+        self.completed = {}
         self.fold_phase = None
 
     def fresh(self):
@@ -68,6 +69,18 @@ class Solver:
         self.fold_phase = None
         copies = self.copies if name in self.module.linear else None
         self.goal = Goal(self.fn, self.module.target, copies=copies)
+        if entry := self.fn.get("entry"):
+            name = entry.worker["name"]
+            prior = self.completed.get(name)
+            if prior is None:
+                raise Issue(self.module.file, entry.use["span"], "V302", "proof",
+                            f"the entry calls {name}. Supply its entry proof alongside the worker proof.")
+            for limit in prior.limits:
+                self.goal.limit(limit)
+            if self.goal.types != prior.types:
+                raise ValueError("different evidence required at the validated call")
+            call = " ".join([prior.name, *self.goal.binders])
+            return self.goal.theorem([({}, f"Entry.verify {self.goal.plan} ({call})")])
         clauses = []
         try:
             for patterns, args, order in self.goal.cases():
@@ -85,6 +98,7 @@ class Solver:
             raise Issue(self.module.file, self.fn["span"], "V402", "resource",
                         f"this arithmetic proof needs {error} copies of a bound, raise --cases") from None
         theorem = self.goal.theorem(clauses)
+        self.completed[name] = self.goal
         if (self.goal.range_only and not self.goal.task and "requires" not in self.fn
                 and all(t == INT for t in self.fn["inputs"])):
             self.ranges[name] = self.goal

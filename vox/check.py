@@ -85,6 +85,7 @@ def check(out, jobs, timeout=None, profile="vox"):
         ("First matching value", "vox/test_found.py", "-v"),
         ("Boolean searches", "vox/test_decision.py", "-v"),
         ("Universal preconditions", "vox/test_universal.py", "-v"),
+        ("Validated callers", "vox/test_entry.py", "-v"),
         ("Named contracts", "vox/test_conditions.py", "-v"),
         ("Polymorphic predicates", "vox/test_instances.py", "-v"),
         ("Data postconditions", "vox/test_postconditions.py", "-v"),

@@ -7,10 +7,11 @@ from dataclasses import dataclass
 
 from diagnostics import Issue
 from lower import indexed
+import machine_entry
 import machine_pool
 import machine_records
 from machine_search import Search
-from machine_types import BOOL, CONTRACT_KEYS, INT, array, instance, option, value
+from machine_types import BOOL, CONTRACT_KEYS, INT, array, instance, option, optional_array, value
 
 
 @dataclass(frozen=True)
@@ -86,6 +87,11 @@ class Reader:
         mapping = d.get("mapping")
         for p in d["params"]:
             self.bind(p, scope, data_buffer=mapping is not None)
+        if optional_array(d["output"]):
+            entry = machine_entry.read(d, self.functions, self.error)
+            if entry.worker["name"] in self.linear:
+                self.linear.add(d["name"])
+            return Expr("entry", d["body"], atom=entry)
         task = d["body"]["op"] in ("init", "tabulate")
         if mapping and any(key in d for key in CONTRACT_KEYS):
             self.error(d, "a pure data map already has its own pointwise result law")
@@ -375,8 +381,8 @@ class Reader:
             if name not in scope:
                 self.error(e, "expected an earlier function")
             fn, body = scope[name]
-            if body.op == "search":
-                self.error(e, "use a search as an entry point")
+            if body.op in ("entry", "search"):
+                self.error(e, "use a search or validated call as an entry point")
             if body.op == "fold":
                 self.error(e, "use a fold as an entry point, not a scalar helper")
             types = instance(fn, [a["type"] for a in e["args"]], e["type"])

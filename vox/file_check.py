@@ -12,7 +12,7 @@ import user_program
 
 # Keys are the names emitted by the checked proof generators. A hand
 # proof of an exact goal and a law stated by its author are distinct.
-LABELS = {"safe": "safety", "check": "property", "contract": "contract",
+LABELS = {"safe": "safety", "check": "property", "contract": "contract", "entry": "validated entry",
           "calls": "call conditions", "linked": "instantiated law",
           "proof": "exact goal", "law": "author's law", "lifted": "batch property"}
 
@@ -75,6 +75,13 @@ def files(file, provider, evidence):
         if (role, name) not in functions or target != name or kind not in LABELS:
             raise ValueError("unrecognized proof target " + claim)
         item = dict(claim=claim, kind=kind, origin="generated")
+        if kind == "entry":
+            route = evidence["entryPoints"][name]
+            item["validator"] = route["validator"]["name"]
+            item["worker"] = route["worker"]["name"]
+            item["using"] = route["worker"]["claim"]
+            if item["using"] not in evidence["claims"]:
+                raise ValueError("missing checked worker for " + claim)
         if kind == "lifted":
             cell = evidence["parallel"]["calls"][name]["mapping"]["name"]
             via = "proof_" + cell
@@ -194,6 +201,8 @@ def describe(item):
         leaf = item["claim"].split(".")[-1]
         source = f"{item['file']}:{item['span'][0][0]}"
         return f"{label} {leaf} in {source}"
+    if item["kind"] == "entry":
+        return f"{label} by Vox using {item['validator']} then {item['worker']}"
     if item["kind"] == "lifted":
         return label + " from " + item["using"]
     if item["kind"] == "linked":

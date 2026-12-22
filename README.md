@@ -77,8 +77,9 @@ the examples on [optional values](GUIDE.md#can-a-default-fail-when-the-value-is-
 [a split loop](GUIDE.md#can-i-split-a-loop-without-changing-the-answer),
 [a first position](GUIDE.md#which-request-was-slow-first),
 [a matching item](GUIDE.md#which-offer-should-i-take),
-[a batch decision](GUIDE.md#can-i-accept-this-whole-batch)
-and [a universal precondition](GUIDE.md#can-one-check-protect-every-worker).
+[a batch decision](GUIDE.md#can-i-accept-this-whole-batch),
+[a universal precondition](GUIDE.md#can-one-check-protect-every-worker)
+and [the public caller](GUIDE.md#can-i-hide-the-precondition).
 Use the [0.6.0 tag](https://github.com/querygraph/vox/tree/v0.6.0)
 to follow the published Guide exactly.
 
@@ -224,6 +225,7 @@ vox check examples/latency/timings.ml
 vox check examples/offers/quotes.ml
 vox check examples/frames/frames.ml
 vox check examples/counters/counters.ml
+vox check examples/intake/intake.ml
 vox check examples/station --summary
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml

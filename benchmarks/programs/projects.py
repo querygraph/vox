@@ -305,6 +305,12 @@ INCREMENT = Program(Path("examples/counters"), ("counters",),
                     "advancing.ml", [262144, 0], ("0",), RUNTIME, "vox-parallel-1")
 PREFLIGHT = replace(INCREMENT, expected=[262144, 1], arguments_at_run=("1",))
 
+ADMIT = Program(Path("examples/intake"), ("intake",),
+                ["Code.safe_valid", "Code.safe_later", "Code.contract_advance", "Code.entry_try_advance",
+                 "Code.safe_present", "Code.safe_original", "Code.contract_copy", "Code.entry_collect"],
+                "admission.ml", [1024, 0], ("0",), proof_format="vox-machine-1")
+DECLINE = replace(ADMIT, expected=[1024, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
@@ -314,7 +320,7 @@ BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": AD
           "prior": PRIOR, "defaults": DEFAULTS, "recent": RECENT, "limit": LIMIT,
           "deposits": DEPOSITS, "turnloop": TURNLOOP, "develop": DEVELOP, "online": ONLINE,
           "inverse": INVERSE, "slices": SLICES, "thermal": THERMAL, "rising": RISING,
-          "early": EARLY, "price": PRICE, "ready": READY, "increment": INCREMENT}
+          "early": EARLY, "price": PRICE, "ready": READY, "increment": INCREMENT, "admit": ADMIT}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -339,4 +345,4 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "slices": SLICES, "items": ITEMS, "thermal": THERMAL, "tuned": TUNED,
              "rising": RISING, "edges": EDGES, "early": EARLY, "last": LAST,
              "price": PRICE, "locate": LOCATE, "ready": READY, "refuse": REFUSE,
-             "increment": INCREMENT, "preflight": PREFLIGHT}
+             "increment": INCREMENT, "preflight": PREFLIGHT, "admit": ADMIT, "decline": DECLINE}
