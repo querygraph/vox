@@ -1,0 +1,394 @@
+[
+ [
+  "The question",
+  "Can a search give away a secret?",
+  "TypeSec 1.1.0",
+  [
+   [
+    5,
+    "Can a search reveal a secret|without showing a single private word?",
+    "title"
+   ],
+   [
+    5.5,
+    "Imagine I ask for the first note|that mentions espresso.",
+    "demo:92.90-93.72"
+   ],
+   [
+    5,
+    "The newest match is private.|A redacted hit still gives it away.",
+    "vault:0.76-3.51"
+   ],
+   [
+    5.5,
+    "I’ll use Vox to check whether a hidden note|changes the public answer.",
+    "vault:3.56-5.36"
+   ]
+  ]
+ ],
+ [
+  "Set up the Mac",
+  "Install the tools",
+  "querygraph.github.io/vox/",
+  [
+   [
+    5.5,
+    "Start at the Vox download page.|Save the extension for VS Code.",
+    "site:0.52-3.75"
+   ],
+   [
+    5,
+    "On a new Mac, install Apple’s command line|tools and Homebrew first.",
+    "site:8.04-9.47"
+   ],
+   [
+    5,
+    "These Homebrew commands install opam|and the other build tools.",
+    "site:tools"
+   ],
+   [
+    5.5,
+    "Start Docker Desktop. On Apple Silicon,|enable x86-64 emulation. Install VS Code.",
+    "site:9.59-10.97"
+   ],
+   [
+    5.5,
+    "Choose TypeSec from scratch.|Copy the whole Mac setup block.",
+    "site:11.05-16.78"
+   ],
+   [
+    5.5,
+    "In Terminal, make a folder|and move into it.",
+    "shell:0.65-2.70"
+   ],
+   [
+    5,
+    "Next, download the installer.|Look for the --typesec flag.",
+    "shell:2.70-7.45"
+   ],
+   [
+    6,
+    "The flag adds four libraries.|A first install also builds OxCaml.",
+    "shell:7.45-8.86"
+   ],
+   [
+    5.5,
+    "I’m reusing a compiler I tested earlier,|so your first run may take longer.",
+    "shell:8.86-10.02"
+   ],
+   [
+    5.5,
+    "Run the eval line.|Look for version 5.4.0+ox.",
+    "env:6.65-11.67"
+   ],
+   [
+    5,
+    "Check that Docker reports a client|and a server. Both are here.",
+    "env:11.71-14.94"
+   ]
+  ]
+ ],
+ [
+  "Install Vox",
+  "Use a trusted folder",
+  "VS Code",
+  [
+   [
+    5,
+    "Press Command, Shift, P in VS Code.|Choose Install from VSIX.",
+    "install:0.64-4.08"
+   ],
+   [
+    5,
+    "Select the Vox file in Downloads.|OCaml Platform colors the code.",
+    "vsix:1.84-4.61"
+   ],
+   [
+    5,
+    "I’ve made an empty folder, First Vox.|Open it in VS Code.",
+    [
+     [
+      2.1,
+      "open:1.12-4.04"
+     ],
+     [
+      2.9,
+      "folder:0.69-2.42"
+     ]
+    ]
+   ],
+   [
+    5.5,
+    "Vox runs a compiler on your Mac.|Only trust a folder you control.",
+    [
+     [
+      1.35,
+      "folder:2.43-3.20"
+     ],
+     [
+      4.15,
+      "folder:trusted"
+     ]
+    ]
+   ],
+   [
+    4,
+    "I’ll trust just this folder.",
+    "check:0.68-2.47"
+   ],
+   [
+    5,
+    "Reopen the Command Palette.|Choose Vox: Check Setup.",
+    "check:3.91-7.62"
+   ],
+   [
+    5,
+    "Vox compiles a small native object.|Docker runs both AnTT checkers.",
+    "setup:6.38-11.10"
+   ],
+   [
+    4.5,
+    "When you see Vox is ready,|you can run the demo.",
+    "setup:ready"
+   ]
+  ]
+ ],
+ [
+  "Run TypeSec",
+  "Check the vault",
+  "A, B or C?",
+  [
+   [
+    5.5,
+    "Choose Vox: Run TypeSec Demo.|This runs the proofs too.",
+    "demo:1.23-5.07"
+   ],
+   [
+    5,
+    "The examples and sample notes are included.|You can leave the folder empty.",
+    "demo:5.19-8.48"
+   ],
+   [
+    5.5,
+    "Vox builds the programs, runs the examples|and tries two deliberately broken edits.",
+    "demo:36.26-42.56"
+   ],
+   [
+    5,
+    "Now both kernels check the original.|I’ve shortened the wait here.",
+    "demo:57.97-60.19"
+   ],
+   [
+    5,
+    "Here’s the question again.|Which note should the public reader get?",
+    "demo:92.33-93.59"
+   ],
+   [
+    5,
+    "All three mention espresso.|A is internal. B and C are public.",
+    "vault:0.82-6.04"
+   ],
+   [
+    5.5,
+    "If we take A first and then hide it,|the answer is empty.",
+    "vault:6.05-7.78"
+   ],
+   [
+    5.5,
+    "That would let a hidden note push B|out of the public results.",
+    "vault:7.78-9.13"
+   ],
+   [
+    5.5,
+    "Check permission before counting.|Now the public reader gets B either way.",
+    "vault:ranking"
+   ],
+   [
+    5,
+    "An internal reader gets A.|Here’s what the checks cover.",
+    "vault:9.28-11.92"
+   ],
+   [
+    5.5,
+    "Both AnTT kernels checked 82 claims|about the policy and search without axioms.",
+    "vault:coverage"
+   ],
+   [
+    5.5,
+    "Eleven native programs also matched|their expected output. Those are tests.",
+    "vault:12.56-16.19"
+   ],
+   [
+    5.5,
+    "Expand Return the first visible match.|Compare the listing to the search.",
+    "vault:native-detail"
+   ]
+  ]
+ ],
+ [
+  "Find the leak",
+  "Two mistakes a test can miss",
+  "V104  /  V103",
+  [
+   [
+    5.5,
+    "A listing can show a stub.|A search must hide even the match.",
+    "vault:17.52-19.63"
+   ],
+   [
+    4.5,
+    "Open the first comparison, V104.",
+    "vault:19.63-20.46"
+   ],
+   [
+    5,
+    "On the left, the original passes false.|On the right, the edit passes true.",
+    "v104:0.99-4.28"
+   ],
+   [
+    5.5,
+    "One line below Reveal, both Suppress|and Redact give us no ID.",
+    "v104:4.28-5.78"
+   ],
+   [
+    5,
+    "An ID test can miss that.|Now open V103.",
+    "review:0.81-4.12"
+   ],
+   [
+    5.5,
+    "Here the policy itself changed.|False and false used to mean Suppress.",
+    "review:diff"
+   ],
+   [
+    4.5,
+    "The new table says Redact.|Vox rejected both edits.",
+    "review:11.72-13.23"
+   ],
+   [
+    5,
+    "Back in the panel, click Read source_hidden.",
+    "review:15.34-18.93"
+   ],
+   [
+    5.5,
+    "In this proof, InsertDenied lets us add|notes the reader cannot see.",
+    "source:0.84-3.18"
+   ],
+   [
+    5.5,
+    "Left equals right. Adding denied rows|preserves the returned IDs and their order.",
+    "source:3.19-5.49"
+   ],
+   [
+    5.5,
+    "The vault still supplies the ranking,|clearance and eligibility facts.",
+    "review:summary"
+   ]
+  ]
+ ],
+ [
+  "Edit the policy",
+  "Try an unsaved edit",
+  "privacy.ml",
+  [
+   [
+    5.5,
+    "Now open the editable policy.|This is a small copy you can change.",
+    "source:8.57-12.33"
+   ],
+   [
+    5,
+    "Start with correct. With permission,|we want Reveal.",
+    "policy:0.88-2.74"
+   ],
+   [
+    5,
+    "Without permission, only Suppress|satisfies the rule.",
+    "policy:2.77-4.20"
+   ],
+   [
+    5,
+    "Search passes false for the second flag.|That turns off redacted stubs.",
+    "policy:4.22-6.88"
+   ],
+   [
+    4.5,
+    "Click Verify search above the function.",
+    "policy:6.93-10.81"
+   ],
+   [
+    5,
+    "Vox lists three functions in scope.|Search satisfies the rule called correct.",
+    "mutant:0.69-4.33"
+   ],
+   [
+    5.5,
+    "Change just the last false to true.|Leave the file unsaved.",
+    "mutant:4.35-7.80"
+   ],
+   [
+    5,
+    "Verify again. The code compiles,|but the contract fails.",
+    "mutant:8.45-15.52"
+   ],
+   [
+    5.5,
+    "In Problems, V302 points to the case|called search false.",
+    "repair:0.77-3.05"
+   ],
+   [
+    5,
+    "Without permission, that true flag|now asks for a redacted stub.",
+    "repair:3.05-5.18"
+   ],
+   [
+    5,
+    "Restore false and click Verify search|one more time.",
+    "repair:8.30-13.54"
+   ],
+   [
+    5,
+    "The original code is back.|Vox can reuse the checked proof.",
+    "repair:13.57-17.08"
+   ]
+  ]
+ ],
+ [
+  "Check the proof",
+  "From OxCaml to AnTT",
+  "Code.antt",
+  [
+   [
+    4.5,
+    "Click Open generated AnTT in the Vox view.",
+    "generated:2.02-4.90"
+   ],
+   [
+    5,
+    "Find contract_search in the file|on the right.",
+    "generated:4.94-9.60"
+   ],
+   [
+    5.5,
+    "We wrote the function and its rule|in OxCaml. Vox wrote this proof.",
+    "generated:both"
+   ],
+   [
+    5.5,
+    "Both cases reduce to true.|That’s why each proof ends in refl.",
+    "generated:wide"
+   ],
+   [
+    5,
+    "One decision can change what|a search gives away.",
+    "vault:ranking"
+   ],
+   [
+    5,
+    "Try the exercise yourself in the Vox Guide.|Start with TypeSec from scratch.",
+    "end"
+   ]
+  ]
+ ]
+]

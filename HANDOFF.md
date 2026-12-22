@@ -22,7 +22,8 @@ Open points
   native/vox/inspect.exe under VOX_OUT. The gate leaves one
   in its evidence directory.
 - The recording kit for 0.7.1, with OCaml in color, is in
-  ~/icloud/books/Vox-TypeSec-0.7.1. No video, blog or social
+  ~/icloud/books/Vox-TypeSec-0.7.1. RECORDING.md has the steps
+  and tools/recording the scripts. No video, blog or social
   post was made.
 
 Use the existing AnTT executables in vox-ox9-0nxaq3pg.
