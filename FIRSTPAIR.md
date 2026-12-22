@@ -93,7 +93,16 @@ public reader URL in the release README.
 
 ## Published editions
 
-[The Vox Guide 0.7.1](https://firstpair.org/read/vox/) follows
+[The Vox Guide 0.7.1 in color](https://firstpair.org/read/vox/)
+replaces all twelve screenshots and explains
+[where the OCaml colors come from](https://firstpair.org/read/vox/#color-the-ocaml-code).
+First Pair published it as `0.7.1-02e73c78` in
+[187dc63](https://github.com/firstpair/firstpair/commit/187dc63).
+It has 374 pages and 713 examples. The public PDF, EPUB, iCloud
+copies and all twelve live screenshots matched the build. The
+software and its tag did not change.
+
+[The first Vox Guide 0.7.1](https://github.com/querygraph/vox/blob/v0.7.1/GUIDE.md) follows
 [the release tag](https://github.com/querygraph/vox/tree/v0.7.1).
 First Pair [published the full edition](https://github.com/firstpair/firstpair/commit/f651c6f1b2f724eaa8347378aa30732aaea7f9ba)
 as `0.7.1-e5b7822e`. The 373-page PDF, the EPUB and both readers

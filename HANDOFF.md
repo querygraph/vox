@@ -3,7 +3,8 @@
 ## Resume · 2026-12-22 · 0.7.1 released, V67 active
 
 Vox 0.7.1 is public at tag v0.7.1 on e5b7822e. Pages is at
-161acdc and First Pair at f651c6f. Leave the 0.7.0 and 0.7.1
+161acdc. First Pair has the Guide with color screenshots, built
+from 02e73c78, at 187dc63. Leave the 0.7.0 and 0.7.1
 tags, assets and versioned Pages files unchanged. No release
 job is live.
 
@@ -20,8 +21,9 @@ Open points
 - test_reviews, test_options and test_library_focus need
   native/vox/inspect.exe under VOX_OUT. The gate leaves one
   in its evidence directory.
-- The recording kit in ~/icloud/books/Vox-TypeSec-0.7.0 still
-  shows 0.7.0. No video, blog or social post was made.
+- The recording kit for 0.7.1, with OCaml in color, is in
+  ~/icloud/books/Vox-TypeSec-0.7.1. No video, blog or social
+  post was made.
 
 Use the existing AnTT executables in vox-ox9-0nxaq3pg.
 Keep rattle-build and LeanOx untouched. Do not run builds
