@@ -1,43 +1,45 @@
 # Vox development handoff
 
-## Resume · 2026-12-22 · Vox 0.7.0 · Record the public replay and V65 timings
+## Resume · 2026-12-22 · Vox 0.7.0 · Illustrate VS Code and the TypeSec walkthrough
 
-Vox 0.7.0 is public at 5e6c6037. Keep the tag and initial
-four data files fixed. GitHub Pages 16de9c94 and First Pair
-acb96c84 passed sitePublicEarly7, liveReader7 and cloud7.
-The user's Capitola installation passed install070. Public
-and offline paths passed on both Mac architectures. Linux
-uses the same amd64 image. The Intel extension host warning
-also occurred on exit without Vox.
+The public tag 5e6c6037 and four original files are fixed.
+The proof archive, receipt and checksums are live. The paired
+records and V65 results are in 9209bc75. See downloads7,
+negative7, receipt7A and updateReleaseBody77. Keep the two
+suite failures on the tag visible. Earlier Mac installation,
+Linux and public checks are recorded below. No new timings.
 
-The tag has two suite failures in release7a and release7b.
-V201 named the implementation for a signature attribute.
-The cache test replaced unused Dune. Both fixes are isolated
-in fix070-clone and fix070linux.project. fixedPair77a and
-fixedPairLinux77 passed the affected suites and eleven native
-reader tests. Full runs started on both patched checkouts.
-Inspect fullFix77mac and fullFix77linux before restarting.
-Keep failures on the tag explicit.
+This is the illustrated 0.7.0 Guide. From this clean, pushed
+commit run the First Pair builder and publication procedure
+in FIRSTPAIR.md. Record the source, publication and iCloud
+versions. Compare the live assets with the build and check
+the two reader layouts. Leave the movie and narration local.
 
-On the exact tag, remainder7mac and remainder7linux passed
-the other examples, the proof replays, evidence and vault.
-receipt7A, negative7 and downloads7 passed. GitHub now
-includes the proof archive, receipt and extended SHA256SUMS.
-The replay records and V65 timing tables are ready.
-Do not repeat timings. Publish the illustrated Guide
-from a clean revision before applying the three fixes.
-Keep the user's voice-over materials local.
-
-Guide screenshots and the seven-chapter TypeSec recording
-use an isolated profile and the published VSIX. The raw
-captures, cue list, scripts and final deliverables live in
-guide-screen-070. Both 1080p cuts, scripts and the offline
-prompter reached iCloud in books/Vox-TypeSec-0.7.0 and a
-sibling ZIP. kit-cloud77 confirmed all 23 uploads. The
-local resume and helper snapshots
-are in ~/.local/state/vox/handoff-070.
+Full tests of the three-file fix in fix070-clone and the guest
+listed in fix070linux.project are running in fullFix77mac and
+fullFix77linux. Inspect logs and live processes before restarts.
+The two affected suites and eleven native tests already passed
+there. The Guide reproduction commands from a fresh tagged clone
+are in repro-illustrated7. Apply only the reviewed three-file
+diff to main after publication. Keep the release tag fixed.
+Local snapshots are in ~/.local/state/vox/handoff-070.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
+
+## Checkpoint · 2026-12-22 · Vox 0.7.0 · Illustrate VS Code and the TypeSec walkthrough
+
+Use twelve original PNGs from VS Code with the downloaded VSIX.
+Five show installation and a volume check. Seven cover TypeSec
+through the generated proof and failed unsaved change. Compare
+captions, bytes and code in reading order. illustratedHtml77c
+checked 695 listings and eyeProbe77 checked four screen widths.
+
+The local guide-screen-070 folder holds the captures and edits.
+Both 1080p videos are silent for narration. The 336.5 seconds span
+seven chapters and 65 timed captions. Check both 10,095-frame
+decodes, the PDF and the prompter. kit-cloud77 confirmed the 22
+files in iCloud books/Vox-TypeSec-0.7.0 and its ZIP. Keep the
+files together for offline playback. No video was posted.
 
 ## Checkpoint · 2026-12-22 · Vox 0.7.0 · Record the public replay and V65 timings
 

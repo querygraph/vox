@@ -52,6 +52,11 @@ links point to the exact revision on GitHub. The builder checks
 the EPUB thumbnail and first page against the original PNG. It
 compares each displayed example in reading order with the manuscript
 and resolves local anchors in the EPUB and both HTML readers.
+Keep the original VS Code PNGs in `docs/book/screens`. Give each
+one a unique caption on a line of its own. The reader checks
+compare the captions, alt text, order and PNG bytes in the EPUB,
+continuous HTML and chapter files. Check the figures on narrow
+screens and in the finished PDF.
 Review the PDF, EPUB, continuous HTML and chapter reader under
 `docs/book/dist`. Keep generated files out of Git.
 
@@ -88,7 +93,14 @@ public reader URL in the release README.
 
 ## Published editions
 
-[The Vox Guide 0.6.0](https://firstpair.org/read/vox/) follows
+The first [Vox Guide 0.7.0](https://github.com/querygraph/vox/blob/v0.7.0/GUIDE.md)
+followed [the tag](https://github.com/querygraph/vox/tree/5e6c6037be6e184cc3512dd2f16d5688aa9512eb).
+First Pair [published the edition](https://github.com/firstpair/firstpair/commit/acb96c84a1aa2cbb20ad7453f7625e8ba19459e6)
+as `0.7.0-5e6c6037`. The PDF had 360 pages. Both HTML readers and
+the EPUB preserved 694 listings. All 157 public files and 19 links
+passed the live comparison, and both iCloud files matched.
+
+[The Vox Guide 0.6.0](https://github.com/querygraph/vox/blob/v0.6.0/GUIDE.md) follows
 [`0.6.0-045e9bfb`](https://github.com/querygraph/vox/tree/045e9bfb77e267ebda5512215476d59ed9e8221f),
 the [tagged release](https://github.com/querygraph/vox/releases/tag/v0.6.0).
 First Pair published the full edition in

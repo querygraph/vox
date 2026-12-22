@@ -112,6 +112,13 @@ def chapters(revision, source):
             code = not code
         elif not code:
             line = re.sub(r"^#(?=#+ )", "", line)
+            # Keep the PNG as a local resource for Pandoc and the offline editions.
+            if line.lstrip().startswith("!["):
+                shot = re.fullmatch(r" *!\[([^]\n]+)\]\((docs/book/screens/[a-z0-9-]+\.png)\)", line)
+                if not shot or not Path(shot[2]).is_file():
+                    raise ValueError(f"Expected a caption and a local screenshot in {line}")
+                yield line
+                continue
             line = re.sub(r"\]\(([^)]+)\)", lambda match:
                           "](" + source_link(revision, source, match[1]) + ")", line)
         yield line

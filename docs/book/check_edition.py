@@ -32,4 +32,4 @@ with ZipFile(epub) as book:
         raise SystemExit("The first EPUB page and thumbnail must use cover/vox-cover.png")
     print("EPUB first page and cover image match the original PNG")
     manuscript = Path("docs/book/build/vox.md").read_text()
-    check_readers(epub.parent, manuscript, ((p, book.read(p).decode()) for p in spine))
+    check_readers(epub.parent, manuscript, ((p, book.read(p).decode()) for p in spine), book)

@@ -15,7 +15,7 @@
   "primaryFormat": "typst",
   "mobi": false,
   "hooks": { "prepare": "python3 docs/book/prepare.py" },
-  "pandoc": { "reader": "gfm", "tocDepth": 2, "numberSections": false },
+  "pandoc": { "reader": "gfm+implicit_figures", "tocDepth": 2, "numberSections": false },
   "pdf": {
     "coverImage": "cover/vox-cover.png",
     "coverWidth": "7.333333in",

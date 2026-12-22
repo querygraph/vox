@@ -47,6 +47,9 @@
 #show quote.where(block:true): it => block(
   width:100%,inset:(x:14pt,y:10pt),stroke:(left:2pt+gold),breakable:false,
 )[#it.body]
+#set figure(gap: 7pt)
+#show figure.caption: set text(font:sans, size:10pt, fill:blue)
+#show figure.caption: set par(leading:.45em)
 #set table(inset:6pt, stroke:none, fill:(x,y)=>if y == 0 {night} else if calc.odd(y) {paper} else {rgb("#f9fbfd")})
 #show table: set text(font:sans, size:10.2pt)
 #show table.cell.where(y:0): set text(fill:white, weight:"bold")

@@ -307,6 +307,9 @@ without installing a `code` command.
    **Extensions: Install from VSIX…** and select `vox-0.7.0.vsix`
    in Downloads. Review the publisher **querygraph** and reload the
    window if VS Code asks.
+
+   ![Choose Extensions: Install from VSIX… in the Command Palette to install the downloaded file.](docs/book/screens/install.png)
+
 3. In Finder make an empty folder called **First Vox**. In VS Code
    choose **File**, **Open Folder…** and select that folder. Trust the
    empty folder you created. Vox calls a native compiler and requires
@@ -315,6 +318,8 @@ without installing a `code` command.
    Look for **Vox is ready**. Vox compiles a tiny native object
    and asks both kernels to check a sample declaration. **Show
    Details** opens the diagnostic if either step fails.
+
+![Expand the Vox is ready notification to see which checker ran. Here both kernels used the bundled Docker image.](docs/book/screens/setup.png)
 
 ### Verify a function in VS Code
 
@@ -354,6 +359,8 @@ answer. For example, `correct 101 99` is false even though 99 would be
 a perfectly playable volume. The predicate describes what you want.
 The code in `limit` decides how to achieve it.
 
+![Click Verify limit above line 11. The rule named on line 14 says which result the function owes its caller.](docs/book/screens/verify-limit.png)
+
 Click **Verify limit** above the definition. You can also put the cursor
 inside it and run **Vox: Verify Function**. If you don’t know which
 functions are available, **Vox: Select Function to Verify…** lists them.
@@ -367,6 +374,8 @@ on `limit` and safety of the two helpers. The print function and the
 initializer at the end are outside the proof. Verification never plays
 audio, prints the volume or runs the initializer.
 
+![The Vox view lists three functions in scope. The display function and the initializer stay outside the proof.](docs/book/screens/scope.png)
+
 Choose **Vox: Open Generated AnTT**. In `Code.antt`, find
 `contract_limit`. Vox wrote the model, statement and proof from the
 typed code and your condition. Both AnTT kernels checked the result
@@ -377,7 +386,12 @@ Lean has no role in either file check.
 Now edit just the last `then 100` to read `then 99`. Leave the file
 unsaved. Verify again. The old result disappears and the Problems panel
 points to a counterexample at 101. That one input is enough to disprove
-the claim. Restore 100 and verify. With the same inputs and tools,
+the claim. If Problems is closed, press Command, Shift and M.
+Choose **View as Table** in the panel to see the diagnostic code.
+
+![V110 in Problems shows why 99 is wrong for input 101. The blue selection marks the implementation Vox checked.](docs/book/screens/counterexample.png)
+
+Restore 100 and verify. With the same inputs and tools,
 Vox can reuse the checked proof. Watch the notification or open the
 Vox output channel. The fresh run includes compilation and AnTT.
 The repeat checks the source, tools and proof record.
@@ -564,6 +578,8 @@ Open a new empty folder you trust. Press Command, Shift and P.
 Run **Vox: Check Setup**, then **Vox: Run TypeSec Demo**.
 You can go straight to the demo without creating a source file.
 
+![Choose Run TypeSec Demo for the full check. Run TypeSec Example… lets you test one program.](docs/book/screens/run-typesec.png)
+
 **In Terminal**, [install the command](GUIDE.md#start-with-the-command-line)
 and [put it on your path](GUIDE.md#put-vox-on-the-path). You can
 skip VS Code. Run the demo from an empty directory.
@@ -626,6 +642,8 @@ reader can’t read A, so the answer is empty. Removing A would
 change the public answer. The real agent keeps looking until
 it finds B. An internal reader gets A.
 
+![The public search returns B with or without A. The internal search returns A. A listing can show a redacted stub.](docs/book/screens/vault.png)
+
 ### Follow the proof
 
 1. Click **Inspect the selector**. In `recall.ml`, find
@@ -636,6 +654,9 @@ it finds B. An internal reader gets A.
    policy table. Vox actually tried each broken edit. Both cause
    a search to ask for a redaction where suppression is required.
    The selector discards both outcomes. An ID-only test could pass.
+
+   ![V103 compares the original policy on the left with the rejected copy on the right. The first case changes from Suppress to Redact.](docs/book/screens/policy-diff.png)
+
 3. Click **Read source_hidden**. In the original program, inserting
    denied rows into a stable ranking leaves the first permitted
    IDs unchanged. The panel also opens Vermod’s specification,
@@ -650,12 +671,16 @@ Rattle or run Lean. A ranking, clearance and eligibility facts
 are inputs. TypeSec still supplies the authority behind those
 facts, the store, the clocks and the audit.
 
+![In Lib.antt, InsertDenied describes the edit to the ranking. The conclusion says that the two search results are equal.](docs/book/screens/hidden.png)
+
 ### Run one example
 
 Expand the eleven programs under **Native execution** to see
 each source and its actual output. Those comparisons are tests.
 Only the policy and search path described above have the additional
 AnTT proof.
+
+![Both kernels checked 82 claims about the policy and search. The eleven native examples below are separate output tests.](docs/book/screens/claims.png)
 
 | Try | Programs |
 | --- | --- |
@@ -739,12 +764,25 @@ Use **Vox: Open Generated AnTT** and find `contract_search`.
 You supplied the policy and the intended answers in OxCaml.
 There is no handwritten proof in this exercise.
 
+![On the left you write the search and its contract in OxCaml. On the right Vox generates a proof for each Boolean input in Code.antt.](docs/book/screens/search-proof.png)
+
+Read the two lines below `contract_search`. Both end in `refl`.
+For each possible input, evaluating the policy and its contract
+reduces the claim to the equality of a value with itself.
+
 Change just `disclosure within false` to `disclosure within true`.
 Verify again. The code still compiles. The case `search false`
 now returns `Redact`, which the contract forbids. The checker
-reports `V302` at the unproved obligation. To see the concrete
-failure, save this version and run the following with the CLI
-on the file you wrote.
+reports `V302` at the unproved obligation. In VS Code, open
+**Problems** and look for `correct false (search false)`. Trace the
+call by hand. The first flag is false because the reader lacks
+access. The second is now true, so the second branch of
+`disclosure` returns a stub.
+
+![After the change to true, V302 points to the failed claim for search false. The contract still requires Suppress.](docs/book/screens/search-failure.png)
+
+To see the concrete failure in Terminal, save this version and
+run the following with the CLI on the file you wrote.
 
 ```sh
 vox diagnose --module privacy.ml --run
@@ -12977,6 +13015,16 @@ helpers as carefully as the fee.
 [Open the postage example](examples/postage/) or
 [inspect the regression tests](examples/postage/check.py).
 
+### Does a CI expectation add work at checkout?
+
+[Measure the cart](benchmarks/programs/POSTAGE.md).
+Vox compares the requested rule with the claims it
+already checked. The native program still calls the
+same rate function. An order of exactly 5,000 cents
+gets free shipping. A negative amount has no quote.
+The report separates the build from those two paths
+through the running program.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use
@@ -13458,51 +13506,75 @@ a sandbox.
 
 ### Reproduce a release
 
-In a fresh directory, check out the release you want to reproduce.
+Start in a fresh directory. Check out the original release, then
+fetch the two records made after publication. Here `git restore`
+copies just the records into your working tree. The code stays
+at the tagged revision.
 
 ```sh
 git clone --branch v0.7.0 https://github.com/querygraph/vox.git
 cd vox
+git fetch origin 9209bc75fbe7dcadb5ec1a255f528f20b980b0ab
+git restore --source=FETCH_HEAD -- benchmarks/0.7.0
 ```
 
-The full check needs both proving environments, at least two
-available domains, Node.js and the VSCE packager. Ordinary
-editor checks use the smaller setup at the beginning of the
-book. Here we will reproduce the editor itself as well as
-the CLI, proofs and checker distribution.
+First check the seven [release files](https://github.com/querygraph/vox/releases/tag/v0.7.0).
+The script compares both hosts’ records with the tagged sources,
+checks the worker counts and verifies each download. This step
+uses Python and the saved records. It runs no new proofs.
 
-Download the editor, checker image, source packages and
-checksum list from the [release page](https://github.com/querygraph/vox/releases/tag/v0.7.0).
-Use the VSIX and Debian sources to recover the exact pinned inputs
-without rebuilding Rattle. The recovery command checks the inputs
-and never runs downloaded extension code.
+```sh
+downloads=$(mktemp -d "${TMPDIR:-/tmp}/vox-0.7.0.XXXXXXXX")
+(
+  set -eu
+  url=https://github.com/querygraph/vox/releases/download/v0.7.0
+  for file in aurox-0.7.0.tar.gz vox-0.7.0-proofs.tar.gz \
+      vox-0.7.0.vsix vox-antt-linux-amd64.tar.gz \
+      vox-antt-debian-sources.tar receipt.json SHA256SUMS
+  do
+    curl -fsSL --retry 3 "$url/$file" -o "$downloads/$file"
+  done
+  (cd "$downloads" && shasum -a 256 -c SHA256SUMS)
+  PYTHONPATH=vox:tools:benchmarks python3 -B \
+    benchmarks/verify_release.py "$downloads"
+)
+```
+
+For a fresh replay, stay in the same shell. You need the
+[full build environment](#build-and-run-vox), both proof
+environments, at least two available domains and Node.js.
+The editor build uses VSCE 4.1.1. The recovery command checks
+the pinned files inside the VSIX and the Debian source archive
+without running the extension or rebuilding Rattle.
 
 ```sh
 (
   set -eu
-  downloads=$(mktemp -d "${TMPDIR:-/tmp}/vox-0.7.0.XXXXXXXX")
-  echo "$downloads"
-  url=https://github.com/querygraph/vox/releases/download/v0.7.0
-  for file in aurox-0.7.0.tar.gz vox-0.7.0.vsix vox-antt-linux-amd64.tar.gz vox-antt-debian-sources.tar SHA256SUMS
-  do
-    curl -fsSL --retry 3 "$url/$file" -o "$downloads/$file"
-  done
-  (cd "$downloads" && grep -v -E '  (receipt.json|vox-0.7.0-proofs.tar.gz)$' SHA256SUMS | shasum -a 256 -c -)
   export VOX_BUNDLE_DIR="$downloads/payload"
-  python3 -B tools/portable/recover.py "$downloads/vox-0.7.0.vsix" "$downloads/vox-antt-debian-sources.tar" "$VOX_BUNDLE_DIR"
-  make -j5 vox-release JOBS=8
+  python3 -B tools/portable/recover.py \
+    "$downloads/vox-0.7.0.vsix" \
+    "$downloads/vox-antt-debian-sources.tar" "$VOX_BUNDLE_DIR"
+  make vox-package vox-vsix JOBS=8
+  PYTHONPATH=vox opam exec --switch=5.4.0+ox -- \
+    python3 -B tools/vox_release.py -j 8 --against "$downloads"
+  make vox-verify
+  cat _build/verified_oxcaml/releases/latest.json
 )
-cat _build/verified_oxcaml/releases/latest.json
 ```
 
-Make builds the example executable once. Up to five independent
-suites run at a time. Omit `-j5` to run them in order. Compare the
-two entries in `full`. Their `observations` values must match on
-the same host. Across hosts compare the five asset hashes.
+Why run the replay separately? The full `make vox-release`
+target also runs 56 installed example suites. On the 0.7.0 tag,
+54 passed on each host. One test caught a real diagnostic bug.
+Vox rejected a misplaced attribute in `signals.mli` but pointed
+to `signals.ml`. Another test changed Dune to force a rebuild
+after the reader had switched to calling the compiler directly.
 The [release report](https://github.com/querygraph/vox/blob/main/VOX_BENCHMARKS.md#replaying-the-070-downloads)
-tracks the full macOS and Linux replays separately. The editor
-and command-line setup at the beginning of the Guide work
-independently of those replays.
+records both failures and the separate checks of the fixes.
+
+Compare the two entries in `full`. Their `observations` values
+must match on the same host. Across hosts compare the five asset
+hashes. The `--against` option makes that comparison with the
+published files.
 
 Look at `pool.calls` to see whether workers actually ran.
 The one-job run has zero worker calls because the caller does the

@@ -5,8 +5,9 @@ h2 { font-size: 1.25em; }
 p { margin: 0.8em 0; }
 a { color: #075479; text-underline-offset: .13em; }
 img { max-width: 100%; height: auto; }
-figure { margin: 1em auto; text-align: center; }
-figure img { max-height: 70vh; }
+figure { margin: 1em auto; text-align: center; break-inside: avoid; }
+figure img { max-height: 70vh; width: auto; border-radius: .25rem; }
+figcaption { margin: .4rem auto 0; font: .93rem/1.45 system-ui, sans-serif; text-align: left; }
 blockquote { border-left: .24em solid #ce811b; margin: 1.4em 0; padding: .1em 1em; background: #fff4e7; color: #402619; }
 table { border-collapse: collapse; font: .9em/1.4 system-ui, sans-serif; }
 td, th { text-align: left; padding: .4em; border-bottom: 1px solid #a6c4d4; }
