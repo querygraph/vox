@@ -89,6 +89,7 @@ remove a real assumption from the previous one.
 | [V60 · Validate before parallel work](#v60--validate-before-parallel-work) | Can the public function start a pool only on acceptance? |
 | [V61 · Reuse a pool behind a checked call](#v61--reuse-a-pool-behind-a-checked-call) | Can the caller supply the pool? |
 | [V62 · Callers with settings](#v62--callers-with-settings) | Can the caller choose the schedule as well? |
+| [V63 · Check part of an existing file](#v63--check-part-of-an-existing-file) | Can I verify a function without rewriting the rest of the file? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -3678,7 +3679,40 @@ order of the actual operations.
 - [x] **Show both obligations.** Explain settings at
   the public call and in the audit. Exercise one or
   both labels, fresh workers and a reused pool.
-- [ ] **Run and measure.** Check an installed example
+- [x] **Run and measure.** Check an installed example
   through both kernels. Reproduce both invalid settings
   and an incorrect worker. Time the complete calls on
   both hosts.
+
+[The ticket module](examples/tickets/) checks a whole
+batch before it uses either scheduling argument. A
+legal schedule publishes the updated tickets in order.
+Try `make vox-tickets JOBS=4` or [time two chunk sizes](benchmarks/programs/TICKETS.md).
+
+## V63 · Check part of an existing file
+
+**Can I verify a function without rewriting the rest of the file?**
+Keep ordinary logging, I/O and a main program in the
+same source. Give the reader explicit roots. Verify
+their dependencies and show the part left outside.
+
+- [ ] **Select the functions.** Identify an explicit
+  source selection and follow references to earlier
+  helpers with the compiler's binding identities.
+  Keep whole-file checking as the default.
+- [ ] **Keep every obligation.** Include the functions
+  named by contracts and all selected bodies. Reject
+  a dependency the model cannot handle. Never infer
+  a proof for a call from its type.
+- [ ] **Explain coverage.** Print the requested roots,
+  dependencies and omissions. Tie those facts to the
+  verified source and native object. Distinguish
+  program effects from verified behavior.
+- [ ] **Test the boundary.** Break a selected helper,
+  change a root and try a hidden annotation. Check
+  the unverified main program never runs during
+  checking. Exercise both kernels and fresh replay.
+- [ ] **Ship a runnable example.** Link the checked
+  object containing the original caller. Run it as
+  an ordinary executable, time both hosts and show
+  how to check another file in the Guide.

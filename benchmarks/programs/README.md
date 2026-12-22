@@ -220,6 +220,10 @@ array.
 Compare new and reused workers on the same images.
 Both calls validate their input and preserve pixel order.
 
+[What if both settings are bad?](TICKETS.md)
+Verify a decision with two scheduler parameters.
+Compare small and large chunks in the same call.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

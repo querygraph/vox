@@ -70,10 +70,15 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V62, Callers with settings](VERIFIED_OXCAML.md#v62--callers-with-settings) · in progress.**
-[Check data before scheduling](GUIDE.md#which-error-comes-first).
-See whether a bad input or a scheduling error wins
-when the two coincide.
+**[V63, Check part of an existing file](VERIFIED_OXCAML.md#v63--check-part-of-an-existing-file) · in progress.**
+[Check part of an existing file](VERIFIED_OXCAML.md#v63--check-part-of-an-existing-file).
+Keep the main program in its original source and
+report the functions that have a proof.
+
+**[V62, Callers with settings](VERIFIED_OXCAML.md#v62--callers-with-settings) · complete on main.**
+All 315 checks through V62 passed. [Check data before settings](GUIDE.md#which-error-comes-first).
+Know which error wins. [Choose a grain size](benchmarks/programs/TICKETS.md)
+without changing a proof.
 
 **[V61, Reuse a pool behind a checked call](VERIFIED_OXCAML.md#v61--reuse-a-pool-behind-a-checked-call) · complete on main.**
 All 310 checks through V61 passed. [Reuse an existing pool](GUIDE.md#can-a-checked-caller-reuse-my-pool).

@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V62 · Callers with settings
 
-The first four V62 checks passed. Inputs d0b6b2da on
-Mac and standalone. Evidence b147e016 (main62a),
-ea7cacbb (sa62a), 659011b6 (linux62a). Next check the
-installed examples and measure different grain sizes passed through an input check.
+All 315 checks through V62 passed. Render the Guide from
+the pushed revision. Check V63 · Check part of an existing file next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -113,6 +111,18 @@ delivery harness compiles after the local closure fix in
 routeSmoke70b. See checkWorkloadsLater7 for the remaining
 native comparisons. The V71 experiment is in chainPilot71.project.
 See resume-070/RESUME.md before running anything there.
+
+## Checkpoint · 2026-12-21 · V62 · Measure two schedules under one contract
+
+clients62c and linux62b passed for
+tickets, photos, telemetry, intake, counters, frames, pools, limiter, window, heat, edges, arithmetic, ledger, station, panel, parallel, words, negative, optional, defaults, settings. Mac and Linux timed
+146adb49 separately in timeMac62a and timeLinux62a.
+Twenty-one installed clients passed on both hosts.
+Larger chunks won every pair with at least two domains.
+At eight the paired ratios of small to large were
+1.214 and 1.176. Allocations matched at every limit.
+Direct was faster at two, four and eight domains.
+See TICKETS.md. All 315 checks through V62 passed.
 
 ## Checkpoint · 2026-12-21 · V62 · Validate before inspecting settings
 

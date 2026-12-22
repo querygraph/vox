@@ -178,6 +178,15 @@ AnTT proof reduced the wait by 46% on the Intel Mac and
 definition with the same contract required fresh checks
 in both versions.
 
+## V62 · Callers with settings
+
+[What if both settings are bad?](benchmarks/programs/TICKETS.md)
+One proof covers both grain sizes. At eight domains
+increasing the grain from 16 to 1,024 cut paired time
+by 18% on the Mac and 15% in the guest. Both settings
+allocated the same number of bytes at every capacity.
+The direct implementation remained faster.
+
 ## V61 · Reuse a pool behind a checked call
 
 [Can a pool earn its keep?](benchmarks/programs/PHOTOS.md)

@@ -12496,6 +12496,16 @@ inside `with_pool`, with only one active batch.
 [Run the installed example](examples/tickets/) to check
 1,247 combinations of input and settings at each capacity.
 
+### Can I tune the schedule without a new proof?
+
+[Compare two grain sizes](benchmarks/programs/TICKETS.md).
+Pass 1,024 as the grain instead of 16 for a batch of
+262,144 tickets. The runtime now claims 256 chunks
+instead of 16,384. The same proof covers both calls.
+The larger chunks won every pair at two, four and
+eight domains on both systems. For this small amount
+of work per ticket the direct map was still quicker.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use
