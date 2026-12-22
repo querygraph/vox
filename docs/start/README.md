@@ -31,6 +31,36 @@ fresh switch, both editor commands and the CLI. The scripts in a
 preview still point to the public release. Give the CLI installer
 the downloaded VSIX as a local path to test it before publication.
 
+### Try the first check with a clean Mac switch
+
+The compiler test builds OxCaml once. It uses a different opam
+root from your normal switch. Start Docker before the last step.
+The path in `out` above must still contain the preview.
+
+```sh
+scratch=$(mktemp -d "$HOME/.vox-test.XXXXXXXX")
+(
+  export HOME="$scratch/home"
+  export OPAMROOT="$HOME/.opam"
+  mkdir "$HOME"
+  sh "$out/vox/mac-oxcaml.sh"
+  compiler="$OPAMROOT/5.4.0+ox/bin"
+  shasum -a 256 "$compiler/ocamlopt.opt" "$compiler/ocamlc.opt" > "$scratch/before"
+  sh "$out/vox/mac-oxcaml.sh" --typesec
+  shasum -a 256 -c "$scratch/before"
+)
+OPAMROOT="$scratch/home/.opam" sh docs/start/test-setup.sh "$out/vox"
+```
+
+The last command uses the local Docker socket and the new
+compiler in another temporary home. It exercises the setup
+check, a proof, a wrong answer, a repair and all eleven TypeSec
+examples. It fails if a host proof tool, Python or SSH runs
+through the test path. The compiler remains in `$scratch` so
+you can run the test again without a build. For an existing
+Mac or Linux x86-64 switch with the TypeSec dependencies, run
+`sh docs/start/test-setup.sh "$out/vox"` directly.
+
 ## Release check
 
 Start from the tagged checkout. Verify the seven release files

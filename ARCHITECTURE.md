@@ -171,6 +171,13 @@ assembler input and the result of guarding one ELF note for Mach-O.
 The proof command puts a time limit on Docker setup requests. It
 does not use a setup timeout to decide a theorem.
 
+[The setup test](docs/start/test-setup.sh) runs the installed command
+with an isolated home, a compiler switch and the local Docker socket.
+It checks a wrong answer and a repair before running TypeSec. Follow
+[the Mac test procedure](docs/start/README.md#try-the-first-check-with-a-clean-mac-switch)
+to build the switch from scratch and check that a second installation
+preserves both compiler binaries.
+
 ### A TypeSec lesson with two kinds of evidence
 
 The [source packer](tools/portable/typesec.py) selects the eleven

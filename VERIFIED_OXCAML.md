@@ -165,7 +165,7 @@ Keep the original file and every compiled binding.
 
 ### Start from a new Mac and run a complete application
 
-- [ ] Verify the [compiler installer](docs/start/mac-oxcaml.sh)
+- [x] Verify the [compiler installer](docs/start/mac-oxcaml.sh)
   with an empty opam root on both Mac architectures.
   Preserve existing compilers and check the Intel change.
 - [ ] Check the [VS Code](GUIDE.md#start-with-vs-code) and

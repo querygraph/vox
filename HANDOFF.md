@@ -2,36 +2,14 @@
 
 ## Resume · 2026-12-21 · V55 · Find the first match
 
-BENCHMARK HOLD · Dec 22 01:42 UTC. Wait for LeanOx to
-finish testing 16-core Colima before new timings. Check
-host and guest load including Talmud before comparisons.
-Leave the other projects and their containers alone.
-Isolated Intel bootstrap emptyIntel7a (70825) started
-00:47 UTC, prefix emptyIntel7a.prefix. Paused only its
-Dune 63241 at 01:01 UTC. Verify path and send SIGCONT
-once clear. After 00:46 and 01:10 Colima restarts the
-idle Vox shell started with the VM. Stopped it at
-00:56 and 01:12. User allows starting vox-ox9-0nxaq3pg
-after the Mac setup tests finish. timeLinux55a ended
-with VM stop (255). Discard those five partial rounds.
-Mac timings complete. Run timeLinux55b after the hold.
-guiSec7a passed volume, Docker hung during TypeSec,
-cancelled. On Capitola, the editor inherited a different
-opam prefix. Use doctor.environment for the Dune build
-as well. testcapUi7c passed in isolated real VS Code
-including the proof, two diffs and native-only rerun.
-LeanOx timing commands in leanox-linux at 01:41.
-Leave them undisturbed. The V65 dry run cliFuture15
-exercised postage, selected exports and TypeSec from
-an empty Arm opam root. Run those checks on the final
-release too. Capitola's regular profile stays on
-the installed 0.1.5 until the release.
-
-The VM changed from the one used for the initial Mac
-trial. Repeat both hosts with that 16-core VM once the
-LeanOx comparison is complete and Talmud has cleared.
-Keep the old Mac sample as a cross-check. Never combine
-it with the new run or the interrupted Linux sample.
+Mac setup passed, including TypeSec. Restarted just
+vox-ox9-0nxaq3pg, with the original container id, after
+intelGui16a completed (02:20 UTC). Verified 16 CPUs and
+both existing checker files. LeanOx complete and timings
+cleared by the user. Check background load before each
+sample. Run timeMac55b first and then timeLinux55b.
+The originals timeMac55a and timeLinux55a date from
+before the VM restart. Keep them out of the new series.
 
 The installed groups passed on both hosts in clients55c
 and linux55b, revision de864d50. latency, edges, ledger, window, negative, signal, optional, dispatch, station, probes, turnstile, parallel, words, levels, arithmetic, defaults, limiter.
@@ -40,6 +18,24 @@ Mac and standalone. Evidence ba6f3743 (main55a),
 c229f09f (sa55a), b9f46b16 (linux55a).
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
+
+Mac setup passed · Dec 22. On Intel, emptyIntel7a
+completed the clean opam build. verifyIntelOx7a confirmed
+the patch hashes and unchanged compilers after reinstall.
+intelEditor16 produced the same 0.1.6 VSIX as Capitola.
+fullIntel7c and intelGui16a passed the full command and
+VS Code exercise with the private interpreter. On Apple
+Silicon, emptyArm7a and cleanArmDeps7a installed OxCaml and
+the TypeSec dependencies. fullArm7c and guiV65c passed
+the staged V65 CLI and VS Code integration (capV65packC,
+1eff66ad). Both machines used existing developer tools,
+VS Code and Docker. Repeat against the public download.
+Capitola's regular profile remains on 0.1.5 until release.
+On Intel VS Code reports a utility process termination
+during shutdown after the extension host exits with code
+zero, as in setupguiIntel7a. The workspace success marker,
+the isolated interpreter and the external-tool checks
+all passed. Check shutdown again with the release VSIX.
 
 Editor preview 0.1.6 tested on Capitola, 8f8b34a0.
 See packEditor16, syntax016 and cliNested16, including
@@ -127,6 +123,26 @@ outside the release. readFare66b and guideRules67a
 verified the two exercises with bundled AnTT. See the
 V54 checkpoint for the editor prototype. A scratch
 package version is never a release identifier.
+
+## Checkpoint · 2026-12-21 · Install Vox on two clean Mac switches
+
+Run the CLI test from docs/start beside the installer
+tests. It starts in a private home under a second checkout,
+blocks host Python and proof tools and checks both the
+counterexample and the repair. The installed application
+must reproduce the two TypeSec mistakes, eleven native
+outputs and 82 claims in both kernels with no axioms.
+
+Intel and Apple Silicon compiled 5.4.0+ox from the pinned
+repository in separate empty opam roots. On Intel both
+assembler checksums matched. Both compilers kept their
+original hashes when the setup script ran again. The
+0.1.6 preview from 5f9db01 has the same bytes on each
+architecture. Its command is still 0.6.0. On Intel,
+fullIntel7c and intelGui16a exercised the new switch.
+On Capitola, fullArm7c and guiV65c also checked a staged
+V65 package in private CLI and editor homes. The public
+downloads still need checks from the final release.
 
 ## Checkpoint · 2026-12-21 · Editor 0.1.6 · Keep the packaged driver
 

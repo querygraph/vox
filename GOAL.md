@@ -24,6 +24,8 @@ use the same archive from [Terminal](GUIDE.md#start-with-the-command-line)
 and [run the TypeSec demo](GUIDE.md#run-typesec-inside-vs-code)
 in VS Code. Check the eleven native programs separately
 from the 82 AnTT claims before publishing the downloads.
+The [new Mac setup test](docs/start/README.md#try-the-first-check-with-a-clean-mac-switch)
+passed with clean opam roots on Intel and Apple Silicon.
 The VSIX and its command keep their packaged driver even
 when launched below a different development checkout.
 The compiler checks the new buffer even when the AnTT
