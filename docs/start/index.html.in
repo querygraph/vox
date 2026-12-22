@@ -44,6 +44,7 @@
   <aside>
     <div class="index">
       <div class="eyebrow">Get started</div>
+      <a href="#video">Watch the video</a>
       <a href="#mac">Set up a Mac</a>
       <a href="#editor">Use VS Code</a>
       <a href="#cli">Use Terminal</a>
@@ -53,6 +54,12 @@
     </div>
   </aside>
   <article>
+    <section id="video">
+      <div class="eyebrow">Get started</div>
+      <h2>Vox 0.7.1 in VS Code from scratch</h2>
+      <p class="lead">Alexy Khrabrov, the author of Vox, sets up a Mac, runs the TypeSec demo and breaks a search rule to see the proof fail. Narrated and captioned, under six minutes.</p>
+      <a class="video" href="https://youtu.be/Qob4Z0yWqVM"><img src="https://i.ytimg.com/vi/Qob4Z0yWqVM/maxresdefault.jpg" width="1280" height="720" loading="lazy" alt="The TypeSec demo in VS Code asks which note the public reader should get."><span>Watch on YouTube ↗</span></a>
+    </section>
     <section id="mac">
       <div class="eyebrow">Shared setup</div>
       <h2>Start on a new Mac</h2>

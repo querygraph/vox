@@ -17,6 +17,14 @@ Lean provides an independent check of the scheduler arithmetic.
 [Command line](https://querygraph.github.io/vox/#cli) ·
 [Watch Vox 0.7.1 in VS Code](https://youtu.be/Qob4Z0yWqVM)
 
+## Getting started
+
+[![Vox 0.7.1, verified OxCaml in VS Code from scratch. Watch the video on YouTube.](https://i.ytimg.com/vi/Qob4Z0yWqVM/maxresdefault.jpg)](https://youtu.be/Qob4Z0yWqVM)
+
+Watch [Vox 0.7.1, verified OxCaml in VS Code from scratch](https://youtu.be/Qob4Z0yWqVM).
+Alexy Khrabrov, the author of Vox, sets up a Mac and checks a search
+rule. The video is narrated and captioned.
+
 [Start on a new Mac](https://firstpair.org/read/vox/#getting-started-on-a-mac).
 Install OxCaml and Docker, then choose **VS Code** or **Terminal**.
 The same download contains the command, a private interpreter and
@@ -29,10 +37,7 @@ the unsaved edit. The code still returns a legal volume.
 Vox shows the input where it returns the wrong one.
 [Follow the illustrated exercise](https://firstpair.org/read/vox/#verify-a-function-in-vs-code).
 
-[![Vox 0.7.1, verified OxCaml in VS Code from scratch. Watch the video on YouTube.](https://i.ytimg.com/vi/Qob4Z0yWqVM/maxresdefault.jpg)](https://youtu.be/Qob4Z0yWqVM)
-
-Watch [Vox 0.7.1, verified OxCaml in VS Code from scratch](https://youtu.be/Qob4Z0yWqVM), then
-[run TypeSec from scratch](https://firstpair.org/read/vox/#typesec-from-scratch).
+[Run TypeSec from scratch](https://firstpair.org/read/vox/#typesec-from-scratch).
 Use **Vox: Open TypeSec Policy** to try a small editable file.
 Choose **Vox: Run TypeSec Demo** for all eleven examples.
 See why a public search must hide even the existence of a match.
