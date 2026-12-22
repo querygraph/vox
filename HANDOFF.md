@@ -11,7 +11,24 @@ V67 is on the local branch v67-project-graph in the worktree
 dev-v8/v67. It has the plan for V67 to V69 and a handwritten
 chain of three modules that both kernels accept. Run it with
 `python3 tools/v67/chain.py` and a directory for its logs.
-Next generate the interfaces and the abstract callers.
+vox/lawful.in and vox/machine_law.py generate the library half
+of the boundary. No vox command uses them yet. Repeat the
+70 laws and the control with tools/v67/laws.py, a log directory
+and native/vox/inspect.exe.
+
+Next, in order
+1. Generate one interface file per library with its predicates
+   and Meets, and instantiate Lawful.meets from the existing
+   contract proof.
+2. Quantify a caller over the functions it imports. Goal, the
+   printed statement and its audit all change, so add negative
+   tests for a missing or different hypothesis first.
+3. Accept several providers in inspect.ml, module_build,
+   vox.project.json and the link order. Report cycles.
+4. Reuse a kernel replay when the generated files are identical.
+   A private edit still recompiles callers, since -O3 can inline
+   the library, but should not prove them again.
+Then add rules for options, records, division and scaling.
 
 Open points
 - Nobody has repeated the VS Code exercise from the public
@@ -26,6 +43,20 @@ Open points
 Use the existing AnTT executables in vox-ox9-0nxaq3pg.
 Keep rattle-build and LeanOx untouched. Do not run builds
 on SUSE. Logs are relative to _build/verified_oxcaml/dev-v8.
+
+## Checkpoint · 2026-12-22 · V67 · Carry a contract to any caller
+
+A caller is a theorem about every function that meets a
+library's interface. chain.py checks three handwritten layers
+separately and linked. A private change leaves the files above
+it alone. A rule weakened to true is refused in the middle.
+
+Lawful proves monotonicity and the conjunction of two results
+for 18 scalar operations, then turns a contract proof into
+Meets. machine_law follows the compiled body. laws.py passed
+70 laws in 25 example modules in both kernels with no axioms
+and refused a law with one literal changed. Eleven modules
+were skipped, seven of them outside the scalar fragment.
 
 ## Checkpoint · 2026-12-22 · Vox 0.7.1 · Release the predicate review
 

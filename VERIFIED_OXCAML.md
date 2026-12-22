@@ -3878,6 +3878,19 @@ axioms. A different algorithm at the bottom changes no file
 above it. A bottom rule weakened to `true` still has a proof
 of its own, and the middle module is refused.
 
+**From a contract proof to a caller.** Vox already proves
+that a function establishes its own result rule. To hand
+that to a caller we need two facts about the function: a
+stronger property implies a weaker one, and two properties
+of one call hold together. [Lawful](vox/lawful.in) proves
+both once for each scalar operation and
+[the generator](vox/machine_law.py) composes them along the
+function's body. Both kernels accept 70 generated laws in 25
+of our example modules and refuse a law about a different
+program. Run [the check](tools/v67/laws.py) to repeat it. Options,
+records, division and multiplication by a literal still
+need rules. Whole-array traversals stay visible to callers.
+
 Two choices follow for the generated version. The definitions
 of predicates belong to the interface, so changing one
 affects its callers. A function with no result predicate has
