@@ -35,10 +35,8 @@ function stayed. VS Code 1.93 on Intel received version 2.3.0 and
 Capitola has 2.4.0.
 
 **It shows a message about `ocaml-lsp-server`.** The language server
-is not in our compiler switch. Colors work without it. Clear the
-message once before filming. It stayed away in our test when we
-opened a second file, returned to the first and edited it. Restart
-VS Code and you should expect it again.
+is not in our compiler switch. Colors and Vox work without it. The
+message returns each time VS Code opens a folder. New movies show it.
 
 **It changes the window a little.** There is a camel in the activity
 bar, camel icons on the files, a button that switches between `.ml`
@@ -144,13 +142,16 @@ the background keep frames coming when another window is in front.
 | Before | Do this |
 |---|---|
 | `shell` | New terminal at full height. Set `OPAMROOT="$HOME/.opam"` and put its switch first on `PATH`. Clear notifications and the screen |
-| `demo` | Open a scratch `.ml` file in First Vox, wait for the `ocaml-lsp-server` message, clear all notifications, close and delete the file |
 | `repair` | Run `before-repair.cjs`, then `problems-table.cjs`. Otherwise Vox's message covers the V302 row |
 | `env` | New terminal at full height in `vox-start`. Clear the screen |
 
-Opening a folder restarts the extensions, so clearing the language
-server message earlier does not help. The first version did these steps
-by hand and left no record. We found the `repair` one only in review.
+**Leave the OCaml Platform message in.** Hiding it is more trouble than
+it is worth. It appears when the first `.ml` file opens in a folder.
+Let the viewer see it, say in a caption that it can be dismissed, and
+close it on camera. In the 0.7.1 movies we cleared it off camera.
+
+The first version did the other steps by hand and left no record. We
+found the `repair` one only in review.
 
 ### 6. Film the takes in order
 
@@ -209,8 +210,8 @@ nice -n 8 bash edit/compose.sh > edit/render.log 2>&1
 - Decode both movies to the end. Compare the frame count with
   `edit/frames`. The 0.7.0 `compose.sh` decodes only the first frame,
   so run `ffmpeg -i MOVIE -map 0:v -f null -` as well.
-- Look at a frame from every chapter. Check for the message, a wrong
-  version and any private path or name.
+- Look at a frame from every chapter. Check for a message over
+  the code, a wrong version and any private path or name.
 - Run `node edit/check-read.cjs`. It plays the teleprompter offline.
 - Crop the twelve Guide screenshots. Eleven come from the takes.
   `counterexample.cjs` makes the other one.
