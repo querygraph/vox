@@ -121,7 +121,10 @@ class Patterns:
             head = head["left"] if head["op"] == "or" else head["pattern"]
         wrapped = head["op"] != "construct"
         if wrapped:
-            subject = app("pack₀", [subject])
+            # AnTT needs the product type before it can eliminate pack₀.
+            # OxCaml supplies it even for an alias or a wildcard.
+            domain = self.render_type(first["type"])
+            subject = f"(let packed₀ : Subject₀ {domain} = pack₀ {subject} in packed₀)"
         defs, branches = self.alternatives(cases, scope, answer, wrapped=wrapped)
         if default is not None:
             branches += f" | _ ↦ {default}"

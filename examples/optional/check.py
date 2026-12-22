@@ -99,6 +99,7 @@ def witnesses(project):
     for name, code, kind, tag in [
         ("payload", "let f = function None -> None | Some x -> Some (x + 1)", "overflow", "Some"),
         ("discard", "let f x = let _ = Some (x + 1) in None", "overflow", "None"),
+        ("keep", "let f x y = let _ = x + 1 in Some y", "overflow", "Some"),
         ("missing", "let f = function None -> false | Some x -> x <= max_int [@@vox.check]", "property", None),
         ("index", "let f a i = if i >= 0 && i <= Iarray.length a then Some (Iarray.get a i) else None",
          "bounds", None),

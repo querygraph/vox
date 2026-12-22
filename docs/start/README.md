@@ -54,8 +54,9 @@ OPAMROOT="$scratch/home/.opam" sh docs/start/test-setup.sh "$out/vox"
 
 The last command uses the local Docker socket and the new
 compiler in another temporary home. It exercises the setup
-check, a proof, a wrong answer, a repair and all eleven TypeSec
-examples. It fails if a host proof tool, Python or SSH runs
+check, the volume limit and a small disclosure policy. It
+introduces and repairs a mistake in each, runs a native replay
+of the broken policy and checks all eleven TypeSec examples. It fails if a host proof tool, Python or SSH runs
 through the test path. The compiler remains in `$scratch` so
 you can run the test again without a build. For an existing
 Mac or Linux x86-64 switch with the TypeSec dependencies, run

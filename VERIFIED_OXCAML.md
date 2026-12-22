@@ -177,6 +177,10 @@ Keep the original file and every compiled binding.
   Compare all eleven native examples, isolate the two bad edits,
   check 82 claims in both kernels and open the exact source proof.
   Verify that one native example alone cannot display a proof.
+- [x] [Write a search policy from scratch](GUIDE.md#write-the-search-rule-yourself).
+  Check the same starter file in the editor and CLI. Change a
+  hidden result into a redacted stub. Check the failed case,
+  reproduce it natively and preserve the learner’s edits.
 - [ ] Check the [download page](docs/start/) with the exact
   release files. Compare public downloads and copy the commands
   back out of the published Guide.

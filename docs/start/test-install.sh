@@ -41,6 +41,7 @@ echo 'raise SystemExit("unexpected checkout driver")' > vox/cli.py
 if TRUNCATE=yes sh "$script"; then exit 1; else test "$?" = 18; fi
 test ! -e "$vox"
 test ! -e "$base/volume.ml"
+test ! -e "$base/privacy.ml"
 test -z "$(find "$base" -name '.install.*')"
 
 sh "$script"
@@ -49,7 +50,9 @@ sh "$script"
 "$vox" typesec --help | grep -F -- '--example' >/dev/null
 cp "$vox" first
 test -s "$base/volume.ml"
+grep -Fq 'disclosure within false' "$base/privacy.ml"
 echo 'let mine = true' > "$base/volume.ml"
+echo 'let mine = false' > "$base/privacy.ml"
 sh "$script" "$VSIX"
 
 # A bad archive, a partial transfer and a locally changed command
@@ -66,5 +69,6 @@ if sh "$script" "$VSIX" 2>error; then exit 1; fi
 grep -F 'Preserving another command' error
 grep -qx 'user launcher' "$vox"
 grep -qx 'let mine = true' "$base/volume.ml"
+grep -qx 'let mine = false' "$base/privacy.ml"
 test -z "$(find "$base" -name '.install.*')"
 echo 'Checked offline install, transfer failure, both help commands, reinstall and user edits.'

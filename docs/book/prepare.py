@@ -30,7 +30,8 @@ def check_listing(guide, path, *, append=None):
 
 
 def check_programs(guide):
-    check_listing(guide, Path("editors/vscode/example/volume.ml"))
+    for name in ("volume.ml", "privacy.ml"):
+        check_listing(guide, Path("editors/vscode/example") / name)
     for name in ("decision.ml", "Spec.antt", "Law.antt", "main.ml"):
         check_listing(guide, Path("examples/first") / name)
     projects = ("lookup", "programs", "circuit",

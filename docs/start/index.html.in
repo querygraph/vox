@@ -47,7 +47,7 @@
       <a href="#mac">Set up a Mac</a>
       <a href="#editor">Use VS Code</a>
       <a href="#cli">Use Terminal</a>
-      <a href="#typesec">Run TypeSec</a>
+      <a href="#typesec">TypeSec from scratch</a>
       <a href="#downloads">Downloads</a>
       <a class="book" href="https://firstpair.org/read/vox/">The Vox Guide ↗</a>
     </div>
@@ -129,14 +129,25 @@ vox check volume.ml --only limit</code></pre></div>
       <p><a href="https://firstpair.org/read/vox/#check-the-volume-control">Break the contract and fix it →</a></p>
     </section>
     <section id="typesec">
-      <div class="eyebrow">Application</div>
+      <div class="eyebrow">TypeSec from scratch</div>
       <h2>Who can see the note?</h2>
       <p>Three notes mention espresso. A public reader wants the first match. The newest note is internal. Should a search reveal that it matched at all?</p>
-      <p>Install the extra libraries once in the same switch. Linux users also need the libcurl and GMP development headers.</p>
+      <p><strong>Starting with an empty Mac?</strong> <a href="#mac">Set up the Mac</a> using <code>sh mac-oxcaml.sh --typesec</code> at step 2. Start Docker. Then <a href="#editor">install the extension</a> or <a href="#cli">install the command</a>. You can skip the volume example. The download includes the TypeSec programs and local data. No other checkout or account is needed.</p>
+      <p>Already installed OxCaml without <code>--typesec</code>? Add the extra packages once. Linux users also need the libcurl and GMP development headers.</p>
       <div class="snippet" data-label="TypeSec libraries"><pre><code>opam install --switch=5.4.0+ox 'dune&gt;=3.22' re yojson zarith</code></pre></div>
-      <p>Run <strong>Vox: Run TypeSec Demo</strong> in VS Code or <code>vox typesec</code> in Terminal. Try both broken edits and open the proof of <code>source_hidden</code>. The two AnTT kernels check 82 claims about policy and search. Separately, all eleven native examples run on local fixtures.</p>
+      <h3>Run the vault</h3>
+      <p>In VS Code open an empty folder you trust. Press <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>P</kbd> and choose <strong>Vox: Run TypeSec Demo</strong>. In Terminal use the command below.</p>
+      <div class="snippet" data-label="TypeSec demo"><pre><code>vox typesec</code></pre></div>
+      <p>The public reader should see note B and the internal reader should see A. The demo deliberately triggers <code>V104</code> and <code>V103</code> on broken copies. Look for 11 matching native examples and 82 claims checked by both AnTT kernels on the original. In VS Code open each comparison and the proof of <code>source_hidden</code>.</p>
+      <h3>Check a rule you can edit</h3>
+      <p>Choose <strong>Vox: Open TypeSec Policy</strong> and click <strong>Verify search</strong>. Change <code>disclosure within false</code> to <code>disclosure within true</code>. Verify again. A hidden match now leaves a stub. Look for <code>search false</code>, restore <code>false</code> and verify the repair.</p>
+      <p>Try the same rule in Terminal. The small example only needs OxCaml and Docker.</p>
+      <div class="snippet" data-label="TypeSec policy"><pre><code>mkdir "$HOME/first-typesec"
+cd "$HOME/first-typesec"
+cp "$HOME/.local/share/vox/privacy.ml" .
+vox check privacy.ml --only search</code></pre></div>
       <p>Choose <strong>Vox: Run TypeSec Example…</strong> or <code>vox typesec --example vox_memory</code> for just the vault, without the prover.</p>
-      <p><a href="https://firstpair.org/read/vox/#run-typesec-inside-vs-code">Follow the full demo →</a></p>
+      <p><a href="https://firstpair.org/read/vox/#typesec-from-scratch">Follow the full demo →</a></p>
     </section>
     <section id="downloads">
       <div class="eyebrow">Release @VERSION@</div>

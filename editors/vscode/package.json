@@ -2,7 +2,7 @@
   "name": "vox",
   "publisher": "querygraph",
   "displayName": "Vox for OxCaml",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Choose an OxCaml function, verify it with AnTT and follow the proof back to the source.",
   "license": "Apache-2.0",
   "repository": {
@@ -55,6 +55,11 @@
       {
         "command": "vox.openExample",
         "title": "Open Volume Example",
+        "category": "Vox"
+      },
+      {
+        "command": "vox.openTypeSecPolicy",
+        "title": "Open TypeSec Policy",
         "category": "Vox"
       },
       {
@@ -191,6 +196,7 @@
     "view.js",
     "bin/vox",
     "example/volume.ml",
+    "example/privacy.ml",
     "typesec.js",
     "typesecPanel.js",
     "typesecView.js",

@@ -5,6 +5,7 @@ import derive
 from diagnostics import Issue
 import machine
 import module_api
+from module_diagnostic import printer
 from machine_types import BOOL, INT, MAYBE_INT, instance
 from test_programs import Capture
 
@@ -81,6 +82,15 @@ class Options(Capture):
   else false""")
         self.assertIn("Choice.observe", code)
         self.assertNotIn("Choice.valid", code)
+
+    def test_polymorphic_replay(self):
+        generic, concrete = ["param", 0], BOOL
+        for _ in range(3):
+            self.assertEqual(printer(generic), printer(concrete))
+            generic = ["data", "option", generic]
+            concrete = ["data", "option", concrete]
+        with self.assertRaisesRegex(ValueError, "unsupported native result"):
+            printer(["data", "list", INT])
 
     def test_concrete_faults(self):
         bad = self.witness("let step = function None -> None | Some i -> Some (i + 1)", "overflow")

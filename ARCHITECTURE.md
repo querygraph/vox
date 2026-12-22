@@ -180,6 +180,21 @@ preserves both compiler binaries.
 
 ### A TypeSec lesson with two kinds of evidence
 
+The [editable exercise](editors/vscode/example/privacy.ml)
+isolates the choice between a suppressed match and a redacted
+stub. The extension copies it on first open. The command-line
+installer preserves edits to both starter files on upgrade.
+The [Guide builder](docs/book/prepare.py) compares the printed
+exercises with those two sources.
+
+The [pattern translator](vox/data_patterns.py) wraps a pair
+before eliminating it. Give that wrapper the product type known
+to the compiler. Without this annotation AnTT cannot infer the
+parameter of the wrapper in a match on clearance and answer.
+The generated theorem still states the user’s original predicate.
+The small exercise has one contract and its own proof. Running
+the full lesson always reloads the original application.
+
 The [source packer](tools/portable/typesec.py) selects the eleven
 released TypeSec examples, their native dependencies, the expected
 transcripts, a vault snapshot test and Vermod’s law and definitions.

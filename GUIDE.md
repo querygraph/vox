@@ -48,7 +48,7 @@ Install the package `aurox`, open the module `Aurox` and run the command
 **New Mac?** [Install the compiler and Docker](GUIDE.md#getting-started-on-a-mac)
 once. Choose [VS Code](GUIDE.md#start-with-vs-code) or
 [the command line](GUIDE.md#start-with-the-command-line). Use either
-path to [run all eleven TypeSec programs](GUIDE.md#run-typesec-inside-vs-code)
+path to [run TypeSec from scratch](GUIDE.md#typesec-from-scratch)
 and check what a public reader can learn from a search.
 
 **Know your way around VS Code?** [Verify a volume control](GUIDE.md#verify-a-function-in-vs-code)
@@ -529,11 +529,46 @@ A listing can show a redacted item. A text search that shows the
 same stub would reveal that the reader guessed a word in the
 hidden note. In this example a search hides even that match.
 
+### TypeSec from scratch
+
+The extension and the downloaded command both contain the example
+programs, the data, Vermod’s specification and the two AnTT checkers.
+You can start with an empty folder. Here is the short route from
+a new Mac to a running vault.
+
+1. [Install the Mac tools](GUIDE.md#install-the-mac-tools).
+   Keep the Terminal window open. In the [OxCaml setup](GUIDE.md#install-oxcaml),
+   use `sh mac-oxcaml.sh --typesec` in place of `sh mac-oxcaml.sh`.
+   This installs the compiler and all four extra packages for
+   the demo. Check for `5.4.0+ox`.
+2. [Start Docker](GUIDE.md#start-docker) and check that
+   `docker version` shows a server. Both Macs use the same image.
+3. **VS Code.** [Install VS Code and the VSIX](GUIDE.md#start-with-vs-code).
+   Open a new empty folder you trust. Press Command, Shift and P.
+   Run **Vox: Check Setup**, then **Vox: Run TypeSec Demo**. You can
+   go directly to the demo without creating a source file.
+4. **Terminal.** If you prefer the command line, [install the command](GUIDE.md#start-with-the-command-line)
+   and [put it on your path](GUIDE.md#put-vox-on-the-path).
+   Run `vox typesec` in an empty directory. You can skip step 3.
+
+The demo prints two expected failures, `V104` and `V103`, for changes
+it makes in temporary copies. Let it finish checking the original.
+In Terminal, look for both of these lines at the end.
+
+```text
+Checked 82 claims in both AnTT kernels with no axioms.
+11 native TypeSec examples matched the expected output.
+```
+
+In VS Code look for the same counts on **Who can see the note?**.
+Then [write and break the search rule](GUIDE.md#write-the-search-rule-yourself).
+You only need OxCaml and Docker for that smaller exercise.
+
 ### Run the whole demo
 
-Use the same Vox extension. For these larger programs, install
-the extra OxCaml libraries once. Open Terminal or **Terminal**,
-**New Terminal** in VS Code and run
+If you already have Vox and skipped `--typesec`, add the libraries
+once. Open Terminal or choose **Terminal**, **New Terminal** in
+VS Code and run
 
 ```sh
 opam install --switch=5.4.0+ox 'dune>=3.22' re yojson zarith
@@ -625,6 +660,83 @@ vox typesec --example vox_memory
 Use `vox typesec --native` for all eleven native programs without
 Docker. To build these examples from the upstream repositories,
 follow [the two agents](GUIDE.md#run-the-two-agents).
+
+### Write the search rule yourself
+
+A hidden note may have a place in a listing. A search for a word
+must conceal even its existence. You can study this distinction
+in one small function without changing the packaged vault.
+
+Create a new file named `privacy.ml` in an empty folder and type
+the following program. In VS Code you can also choose **Vox: Open
+TypeSec Policy** to get an editable copy. The full demo has a link
+called **Open the editable policy**. Either action preserves your
+previous edits.
+
+```ocaml
+type answer = Suppress | Redact | Reveal
+
+let disclosure within report =
+  if within then Reveal
+  else if report then Redact
+  else Suppress
+
+let correct within answer =
+  match within, answer with
+  | true, Reveal -> true
+  | false, Suppress -> true
+  | _ -> false
+
+let search within =
+  disclosure within false
+[@@vox.ensures correct]
+```
+
+The first argument says whether the note is within the reader’s
+clearance. The second says whether the caller would like a stub
+for a note that the reader cannot see. The last line is your
+contract. It requires `correct within (search within)` for both
+possible values of `within`.
+
+| Within clearance | What the search must return | Why |
+| --- | --- | --- |
+| `true` | `Reveal` | The reader can see the note |
+| `false` | `Suppress` | Even a redacted match would reveal the word |
+
+Save your file. Click **Verify search** or run the command below
+from its directory. If you want the ready-made file in Terminal,
+first copy it from `$HOME/.local/share/vox/privacy.ml` to a new
+directory.
+
+```sh
+vox check privacy.ml --only search
+```
+
+Look for **Ensures correct** in the editor or
+`search ensures correct` in Terminal. Vox includes `disclosure`
+and `correct` in this check. It writes a proof for each input.
+Use **Vox: Open Generated AnTT** and find `contract_search`.
+You supplied the policy and the intended answers in OxCaml.
+There is no handwritten proof in this exercise.
+
+Change just `disclosure within false` to `disclosure within true`.
+Verify again. The code still compiles. The case `search false`
+now returns `Redact`, which the contract forbids. The checker
+reports `V302` at the unproved obligation. To see the concrete
+failure, save this version and run the following with the CLI
+on the file you wrote.
+
+```sh
+vox diagnose --module privacy.ml --run
+```
+
+This compiles and runs your file. You should see `V110` and
+`Privacy.correct false (Privacy.search false)` returning
+`false`. Restore the original call with `false` and verify
+again. You have checked the decision given a clearance flag.
+The full TypeSec example also checks how that decision acts
+on a ranked sequence of notes. The application still has to
+supply the right clearance.
 
 ## Build and run Vox
 

@@ -45,7 +45,7 @@ def build(assets, output, preview):
             project = command.read("source/aurox/dune-project").decode()
             if re.findall(r"^\(version (.+)\)$", project, re.M) != [driver]:
                 raise ValueError("command and Guide versions differ")
-        for name in ("example/typesec.py", "example/typesec.zip", "example/volume.ml"):
+        for name in ("example/typesec.py", "example/typesec.zip", "example/volume.ml", "example/privacy.ml"):
             archive.getinfo("extension/" + name)
         for name, pin in policy.items():
             if name == SOURCES:

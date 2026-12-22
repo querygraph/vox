@@ -54,7 +54,9 @@ extract bin/vox "$stage/bin/vox"
 extract example/typesec.py "$stage/example/typesec.py"
 extract example/typesec.zip "$stage/example/typesec.zip"
 extract runtime/vox-antt-linux-amd64.tar.gz "$stage/vox-antt-linux-amd64.tar.gz"
-extract example/volume.ml "$stage/volume.ml"
+for name in volume.ml privacy.ml; do
+  extract "example/$name" "$stage/$name"
+done
 extract LICENSE.txt "$stage/LICENSE.txt"
 (
   cd "$stage"
@@ -92,10 +94,12 @@ exec "$root/bin/python3.13" -I -B -S "$root/bin/vox" "$@"
 LAUNCH
 sed "s/__RELEASE__/$release/" "$temp/vox" > "$temp/launch"
 chmod 755 "$temp/launch"
-if ! test -e "$base/volume.ml" && ! test -L "$base/volume.ml"; then
-  cp "$dest/volume.ml" "$temp/volume.ml"
-  mv -n "$temp/volume.ml" "$base/volume.ml"
-fi
+for name in volume.ml privacy.ml; do
+  if ! test -e "$base/$name" && ! test -L "$base/$name"; then
+    cp "$dest/$name" "$temp/$name"
+    mv -n "$temp/$name" "$base/$name"
+  fi
+done
 mv -f "$temp/launch" "$bin"
 echo "Installed Vox @DRIVER_VERSION@ for $host. In your terminal run"
 echo 'export PATH="$HOME/.local/share/vox/bin:$PATH"'

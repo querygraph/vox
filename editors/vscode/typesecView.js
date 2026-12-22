@@ -8,7 +8,8 @@ const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '
 const open = 'vox.typeSecSource'
 const rerun = 'vox.runTypeSecDemo'
 const single = 'vox.runTypeSecExample'
-const commands = [open, rerun, single]
+const policy = 'vox.openTypeSecPolicy'
+const commands = [open, rerun, single, policy]
 function link(title, command, ...args) {
   const payload = encodeURIComponent(JSON.stringify(args))
   return `<a href="command:${command}?${escape(payload)}">${escape(title)}</a>`
@@ -40,6 +41,12 @@ function lesson(result) {
     that it matched. Vox checked these edits separately and rejected both.
     Each comparison opens the original on the left and the broken copy on the right.</p>
     <ol>${controls}</ol>
+    <h2>Try an edit yourself</h2>
+    <p>${link('Open the editable policy', policy)} and click <b>Verify search</b>.
+    Change <code>disclosure within false</code> to <code>disclosure within true</code>.
+    Verify again and look for <code>search false</code>. Restore <code>false</code>
+    and verify the repair. This small exercise has its own contract. The full demo
+    always uses the packaged TypeSec sources.</p>
     <h2>${proof.claims.length} claims checked in both kernels</h2>
     <p><b>new</b> and <b>proved</b> accepted the original selector with no axioms.
     The <code>source_hidden</code> proof covers inserting denied rows into an otherwise

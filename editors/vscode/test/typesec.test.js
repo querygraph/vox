@@ -34,6 +34,8 @@ test('the TypeSec lesson displays only a full run and escapes native output and 
   assert.doesNotMatch(html, /<script>/)
   assert.doesNotMatch(render({failure: '</pre><script>'}), /<script>/)
   assert.match(html, /source_hidden/)
+  assert.match(html, /command:vox.openTypeSecPolicy/)
+  assert.match(html, /Verify search/)
 })
 
 test('one native example cannot display a proof or reuse an earlier verdict', async () => {

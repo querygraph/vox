@@ -19,6 +19,57 @@ async function until(action, message) {
   assert.fail(message)
 }
 
+async function exercisePolicy(ext) {
+  await execute('vox.openTypeSecPolicy')
+  // A proof can still have focus in the other group during the switch.
+  const editor = await until(() => vscode.window.visibleTextEditors.find(e =>
+    path.basename(e.document.fileName) === 'privacy.ml'), 'policy did not open')
+  const doc = editor.document
+  const pathOnDisk = doc.fileName
+  const example = path.join(ext.extensionPath, 'example/privacy.ml')
+  assert.equal(path.basename(pathOnDisk), 'privacy.ml')
+  assert.notEqual(pathOnDisk, example)
+  const saved = await fs.readFile(example, 'utf8')
+  assert.equal(doc.getText(), saved)
+  const check = async () => {
+    const link = await until(async () => {
+      const lenses = await execute('vscode.executeCodeLensProvider', doc.uri, 20)
+      return lenses.find(l => l.command?.command === 'vox.verifyFunction' &&
+        l.command.arguments[2] === 'search')?.command
+    }, 'missing Verify search')
+    return execute(link.command, ...link.arguments)
+  }
+  const correct = await check()
+  assert.equal(correct?.verified, true, JSON.stringify(correct))
+  assert.equal(correct.statement, 'Ensures correct')
+  assert.deepEqual(correct.included, ['disclosure', 'correct', 'search'])
+  const change = async (from, to) => {
+    const start = doc.getText().indexOf('disclosure within ' + from)
+    assert(start > 0)
+    const at = start + 'disclosure within '.length
+    const range = new vscode.Range(doc.positionAt(at), doc.positionAt(at + from.length))
+    assert(await editor.edit(edit => edit.replace(range, to)))
+  }
+  await change('false', 'true')
+  const wrong = await check()
+  assert.equal(wrong?.verified, false, JSON.stringify(wrong))
+  assert.equal(wrong.code, 'V302')
+  assert.match(wrong.message, /search false/)
+  assert.equal(await fs.readFile(pathOnDisk, 'utf8'), saved)
+  await change('true', 'false')
+  assert.equal((await check())?.verified, true)
+  assert.equal(doc.getText(), saved)
+  await doc.save()
+  // Opening the lesson a second time must preserve the learner's file.
+  const mine = saved + '(* My note *)\n'
+  assert(await editor.edit(edit => edit.insert(doc.positionAt(saved.length), '(* My note *)\n')))
+  assert(await doc.save())
+  await execute('vox.openTypeSecPolicy')
+  assert.equal(await fs.readFile(pathOnDisk, 'utf8'), mine)
+  assert.equal(await fs.readFile(example, 'utf8'), saved)
+  console.log('TypeSec policy verified, rejected and repaired. Learner edits survived reopening.')
+}
+
 async function run() {
   const ext = vscode.extensions.getExtension('querygraph.vox')
   assert(ext && vscode.workspace.isTrusted)
@@ -126,6 +177,7 @@ async function run() {
   assert.equal(await fs.readFile(file, 'utf8'), saved)
   console.log('Reopened the proof connection')
   if (process.env.VOX_TEST_TYPESEC) {
+    await exercisePolicy(ext)
     const dir = vscode.workspace.workspaceFolders[0].uri.fsPath
     const sentinel = path.join(dir, 'recall.ml')
     const source = '(* This is not executable. The demo must use its own selector. *)\n'

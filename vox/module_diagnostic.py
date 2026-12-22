@@ -124,7 +124,9 @@ def printer(ty):
         return '(function None -> "None" | Some v -> "Some " ^ ' + payload + ' v)'
     if ty == machine_types.INT:
         return "string_of_int"
-    if ty == machine_types.BOOL:
+    # As in machine_values.inputs, instantiate a free scalar parameter
+    # with bool for this concrete replay only. The proof stays polymorphic.
+    if machine_types.scalar(ty):
         return "string_of_bool"
     raise ValueError("unsupported native result")
 

@@ -264,17 +264,19 @@ async function activate(context) {
     }
   }))
   require('./typesecPanel').install(context, options, log)
-  register('vox.openExample', async () => {
+  async function openExample(name) {
     const folder = path.join(cwd, 'example')
     await fs.mkdir(folder, {recursive: true, mode: 0o700})
-    const dest = path.join(folder, 'volume.ml')
+    const dest = path.join(folder, name)
     try {
-      await fs.copyFile(context.asAbsolutePath('example/volume.ml'), dest, fs.constants.COPYFILE_EXCL)
+      await fs.copyFile(context.asAbsolutePath('example/' + name), dest, fs.constants.COPYFILE_EXCL)
     } catch (error) {
       if (error.code !== 'EEXIST') throw error
     }
     await window.showTextDocument(vscode.Uri.file(dest), {preview: false})
-  })
+  }
+  register('vox.openExample', () => openExample('volume.ml'))
+  register('vox.openTypeSecPolicy', () => openExample('privacy.ml'))
   register('vox.goToSource', goTo)
   register('vox.showOutput', () => log.show(true))
   register('vox.cancel', () => {

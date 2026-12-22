@@ -43,6 +43,15 @@ grep V110 failure
 grep -q 101 failure
 cp volume.ml changed.ml
 vox check changed.ml --only limit
+cp "$HOME/.local/share/vox/privacy.ml" .
+vox check privacy.ml --only search
+sed 's/disclosure within false/disclosure within true/' privacy.ml > broken.ml
+if vox check broken.ml --only search > pending 2>&1; then exit 1; else test "$?" = 1; fi
+grep 'V302.*search false' pending
+if vox diagnose --module broken.ml --run > replay 2>&1; then exit 1; else test "$?" = 1; fi
+grep 'V110.*Broken.search false' replay
+cp privacy.ml broken.ml
+vox check broken.ml --only search
 vox typesec > demo || { cat demo; exit 1; }
 grep '^V104 ' demo
 grep '^V103 ' demo

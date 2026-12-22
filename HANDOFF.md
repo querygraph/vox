@@ -2,12 +2,21 @@
 
 ## Resume · 2026-12-21 · V56 · Retrieve the first match
 
-The first four V56 checks passed. Inputs 60fd3970 on
-Mac and standalone. Evidence 47c52a68 (main56a),
-1bb25d55 (sa56a), 7f479517 (linux56a). Next check the
+The first four V56 checks passed. Inputs 88a78363 on
+Mac and standalone. Evidence 20ec921c (main56a),
+d53e1440 (sa56a), edd32f34 (linux56a). Next check the
 installed examples and measure returning the first matching item.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
+
+Editor preview 0.1.7 (227dd84e) has the editable search
+policy. See replay56d.project, packEditor017fixed and
+guiIntel17fixed. Both setup paths use the same privacy.ml.
+fullIntel7d and fullArm7d passed, including the two policies,
+native V110, both rejections, all 11 programs and 82 claims.
+guiV65d3 passed on Capitola in a separate profile. simFixed7e
+rehearsed the 0.7.0 Guide with both type fixes. Verify the
+release bytes again before announcing the public links.
 
 Mac setup passed · Dec 22. On Intel, emptyIntel7a
 completed the clean opam build. verifyIntelOx7a confirmed
@@ -113,6 +122,35 @@ outside the release. readFare66b and guideRules67a
 verified the two exercises with bundled AnTT. See the
 V54 checkpoint for the editor prototype. A scratch
 package version is never a release identifier.
+
+## Checkpoint · 2026-12-21 · V56 · TypeSec from an empty folder
+
+The editor and CLI now teach the same search rule.
+Use the product type in the source when translating a
+match into an AnTT elimination. The untyped wrapper failed
+in privacy7a. The explicit pair passed in b. Check a true
+policy, an unsaved leak (V302), native replay (V110)
+and recovery. Reopening and reinstalling keep user edits.
+guiV65d and d2 needed to wait for the new active editor
+and the lens provider. guiV65d3 passed on Capitola.
+fullArm7d and fullIntel7d passed. packEditor017fixed
+checked downloads, eleven copy buttons and the new VSIX.
+guiIntel17fixed passed the policy and all eleven programs
+with both checkers. The Intel GUI still logged a worker
+exit on shutdown after the successful tests.
+
+At 0f2f24a3, arithmetic and optional both failed in the
+installed clients on Mac and Linux. See v56-original.
+The native result printer lost the bool instantiation
+for a free scalar. Preserve it for concrete replay only.
+discardOrig56 reproduced the failure. replayCheck56d
+pointed at a missing reader. e passed all 22 option tests
+and three native V110 probes for None, an invalid index
+and Some false. Repeat all installed checks before timing.
+
+main56a and linux56a passed 163 application and three Lean
+scheduler claims, sa56a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 88a78363.
 
 ## Checkpoint · 2026-12-21 · V56 · Return the item at the first hit
 

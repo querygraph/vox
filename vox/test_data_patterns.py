@@ -54,6 +54,17 @@ let keep = function
         self.assertIn("true w₁) = (some (", code)
         self.assertIn("true w₁))", code)
 
+    def test_product_before_elimination(self):
+        source = """type answer = Suppress | Redact | Reveal
+let correct within answer =
+  match within, answer with
+  | true, Reveal -> true
+  | false, Suppress -> true
+  | _ -> false
+"""
+        text = self.model(source)
+        self.assertIn("Subject₀ (Bool × answer) = pack₀", text)
+
     def test_nested_bindings(self):
         rows = self.inspect(PARCEL + """let pick d p =
   let packet = Some p in match packet with

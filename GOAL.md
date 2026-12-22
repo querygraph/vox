@@ -17,12 +17,14 @@ exercise](GUIDE.md#verify-a-function-in-vs-code) uses only
 an OxCaml switch and a local Docker engine. Both AnTT
 executables and their library travel inside the extension.
 Intel Mac, Apple Silicon and Linux x86-64 use one offline
-image. The 0.1.6 preview includes **Vox: Check Setup**,
+image. The 0.1.7 preview includes **Vox: Check Setup**,
 live progress and [reuse after an unrelated edit](GUIDE.md#what-if-i-only-change-the-caller).
 [Install on a new Mac](GUIDE.md#getting-started-on-a-mac),
 use the same archive from [Terminal](GUIDE.md#start-with-the-command-line)
 and [run the TypeSec demo](GUIDE.md#run-typesec-inside-vs-code)
-in VS Code. Check the eleven native programs separately
+in VS Code. [Write the search rule yourself](GUIDE.md#write-the-search-rule-yourself)
+or open the editable policy in the extension.
+Check the eleven native programs separately
 from the 82 AnTT claims before publishing the downloads.
 The [new Mac setup test](docs/start/README.md#try-the-first-check-with-a-clean-mac-switch)
 passed with clean opam roots on Intel and Apple Silicon.
