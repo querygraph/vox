@@ -2,7 +2,7 @@
 
 ## Resume · 2026-12-21 · V55 · Find the first match
 
-BENCHMARK HOLD · Dec 22 01:22 UTC. Wait for LeanOx to
+BENCHMARK HOLD · Dec 22 01:42 UTC. Wait for LeanOx to
 finish testing 16-core Colima before new timings. Check
 host and guest load including Talmud before comparisons.
 Leave the other projects and their containers alone.
@@ -20,8 +20,18 @@ cancelled. On Capitola, the editor inherited a different
 opam prefix. Use doctor.environment for the Dune build
 as well. testcapUi7c passed in isolated real VS Code
 including the proof, two diffs and native-only rerun.
-Capitola gui15a passed 0.1.5 from the extracted VSIX.
-Follow with candidate015 and install015 on Capitola.
+LeanOx timing commands in leanox-linux at 01:41.
+Leave them undisturbed. The V65 dry run cliFuture15
+exercised postage, selected exports and TypeSec from
+an empty Arm opam root. Run those checks on the final
+release too. Capitola's regular profile stays on
+the installed 0.1.5 until the release.
+
+The VM changed from the one used for the initial Mac
+trial. Repeat both hosts with that 16-core VM once the
+LeanOx comparison is complete and Talmud has cleared.
+Keep the old Mac sample as a cross-check. Never combine
+it with the new run or the interrupted Linux sample.
 
 The installed groups passed on both hosts in clients55c
 and linux55b, revision de864d50. latency, edges, ledger, window, negative, signal, optional, dispatch, station, probes, turnstile, parallel, words, levels, arithmetic, defaults, limiter.
@@ -31,7 +41,23 @@ c229f09f (sa55a), b9f46b16 (linux55a).
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
-Editor 0.1.5 tested on Capitola. packEditor15a built
+Editor preview 0.1.6 tested on Capitola, 8f8b34a0.
+See packEditor16, syntax016 and cliNested16, including
+a second vox/cli.py above the example. The isolated
+interpreter always picks its own driver. Developer
+invocations still pick the enclosing source tree.
+The V68 prototype with the same fix passed the new
+combined GUI checks in guiIso68b, session capRules15e.
+Integration directories under _build/vscode on Capitola.
+Prototype versions and output are private until release.
+
+Editor 0.1.5 from 16cf1b53 installed on Capitola.
+candidate015 matched, install015 verified all 23 files.
+Automatic and bundled checkers passed fresh, repeat, caller
+edit, definition edit and V110. Settings unchanged, no
+window restart. installedTS15 used the existing automatic
+settings with all eleven examples and 82 claims, both
+rejected edits and just the vault. packEditor15a built
 0468918b, path in editorCandidate15a.path under
 _build/vscode. gui15a on the isolated switch passed both
 volume and TypeSec with the bundled image. cliEditor15a
@@ -101,6 +127,31 @@ outside the release. readFare66b and guideRules67a
 verified the two exercises with bundled AnTT. See the
 V54 checkpoint for the editor prototype. A scratch
 package version is never a release identifier.
+
+## Checkpoint · 2026-12-21 · Editor 0.1.6 · Keep the packaged driver
+
+A preview built from later sources lived under an older
+checkout. The same VSIX reported different command versions
+in two directories. Its project rule test lost the parser
+when the enclosing checkout rejected new manifest fields.
+The file watcher was working. Keep it unchanged.
+
+Use Python's isolated mode to distinguish the command in
+the VSIX from the source and Dune development launchers.
+The TypeSec exercise uses one extracted copy for the
+reviewed diagnostics and both kernels. A first attempt
+used two source roots and failed to reproduce V104.
+
+On Capitola, candidate016Stage.path passed 16 JS and seven
+Python tests, the Guide build input and both launch modes.
+cliNested16 verified volume, V110, eleven examples, V104,
+V103 and 82 claims under an enclosing decoy checkout. The
+earlier installed launcher and settings were left alone.
+guiIso68b ran the real editor on the same nested path as
+the earlier failure. The saved project rule, pending rule,
+veto and repair passed, followed by the full TypeSec demo,
+proof source, rejected edits and a native-only rerun.
+The later project feature remains outside 0.7.0.
 
 ## Checkpoint · 2026-12-21 · Editor 0.1.5 · Run TypeSec from VS Code
 

@@ -32,6 +32,11 @@ cp "$VSIX" "$3"
 CURL
 chmod 755 bin/curl
 
+# Even inside a development tree the downloaded launcher uses its own
+# release. A plain development launcher still follows the enclosing tree.
+mkdir vox
+echo 'raise SystemExit("unexpected checkout driver")' > vox/cli.py
+
 # A failed first download leaves no command or example to confuse a reader.
 if TRUNCATE=yes sh "$script"; then exit 1; else test "$?" = 18; fi
 test ! -e "$vox"

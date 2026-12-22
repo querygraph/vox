@@ -17,13 +17,15 @@ exercise](GUIDE.md#verify-a-function-in-vs-code) uses only
 an OxCaml switch and a local Docker engine. Both AnTT
 executables and their library travel inside the extension.
 Intel Mac, Apple Silicon and Linux x86-64 use one offline
-image. The 0.1.5 preview includes **Vox: Check Setup**,
+image. The 0.1.6 preview includes **Vox: Check Setup**,
 live progress and [reuse after an unrelated edit](GUIDE.md#what-if-i-only-change-the-caller).
 [Install on a new Mac](GUIDE.md#getting-started-on-a-mac),
 use the same archive from [Terminal](GUIDE.md#start-with-the-command-line)
 and [run the TypeSec demo](GUIDE.md#run-typesec-inside-vs-code)
 in VS Code. Check the eleven native programs separately
 from the 82 AnTT claims before publishing the downloads.
+The VSIX and its command keep their packaged driver even
+when launched below a different development checkout.
 The compiler checks the new buffer even when the AnTT
 inputs are byte-identical.
 [Eight paired trials per host](benchmarks/programs/EDITOR.md)

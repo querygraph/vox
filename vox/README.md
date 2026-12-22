@@ -13,9 +13,10 @@ vox explain count
 
 The export applies to this shell. `command -v vox` shows which
 launcher is on your path. Run `vox --version` from your working
-directory to see the version it selects. Inside a Vox checkout,
-even an installed launcher uses the enclosing checkout's driver.
-To try a different release, work outside that tree. The OCaml
+directory to see the version it selects. The source and Dune
+launchers use the enclosing checkout's driver. The VSIX and
+[its CLI](../GUIDE.md#start-with-the-command-line) use their
+own driver even inside an older checkout. The OCaml
 library is the `aurox` package. You can [run the example](../aurox/README.md)
 without a prover.
 

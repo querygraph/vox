@@ -23,7 +23,8 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory "$out"
 The installer test uses the actual VSIX with a private home and
 a local stand-in for the download. It tries a partial transfer,
 a damaged archive, a second install and a modified example and
-launcher. It leaves the current account and its tools alone.
+launcher. It also checks that another checkout cannot supply
+the driver. It leaves the current account and its tools alone.
 
 Open `http://127.0.0.1:8080/vox/`. Check the installer on a
 fresh switch, both editor commands and the CLI. The scripts in a

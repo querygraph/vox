@@ -94,9 +94,12 @@ def native(ts, examples, jobs, emit):
         emit("example", name=name, output=actual, source=(ts / path.with_suffix(".ml")).read_text())
 
 
-def vox(cwd, *args, **options):
-    command = [sys.executable, "-I", "-B", "-S", DRIVER, *args, "--json"]
-    return json.loads(run(cwd, command, **options))
+def vox(source, *args, **options):
+    # The reviewed examples are identified relative to the driver's source
+    # directory. Use the launcher we just extracted from this same VSIX
+    # so a diagnostic checks the edits against that exact copy.
+    command = [sys.executable, "-I", "-B", "-S", source / "aurox/vox", *args, "--json"]
+    return json.loads(run(source, command, **options))
 
 
 def rejection(source, name, before, after, code, emit):
@@ -108,7 +111,7 @@ def rejection(source, name, before, after, code, emit):
     result = vox(source, "diagnose", str(path), "--stdin", text=text, status=1)
     issue, = result["diagnostics"]
     if result["proof"] is not False or issue["code"] != code:
-        raise ValueError("Expected a specific counterexample for " + name)
+        raise ValueError(f"Expected {code} for {name}. Received {issue.get('code')} · {issue.get('message')}")
     emit("rejected", name=name, source=original, edit=text, issue=issue)
 
 
@@ -129,7 +132,7 @@ def prove(ts, jobs, emit):
         (project / name).write_bytes(data)
         hashes[name] = digest(data)
     output = root / "checked"
-    answer = vox(project, "prove", project, "--recall", "-j", str(jobs), "--out", output)
+    answer = vox(root / "source", "prove", project, "--recall", "-j", str(jobs), "--out", output)
     verify(answer, output, hashes, json.loads((spec / "request.json").read_bytes()))
     emit("proof", claims=answer["claims"], kernels=answer["kernels"], axioms=answer["axioms"],
          model=answer["model"], files={**{k: p.read_text() for k, p in inputs.items()},

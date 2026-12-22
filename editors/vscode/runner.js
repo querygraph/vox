@@ -10,8 +10,8 @@ const toolKeys = ['VOX_SWITCH', 'RATTLE', 'ANTT', 'ANTT_CORE', 'ANTT_BIN',
   'ANTT_CONTAINER', 'ANTT_SSH', 'ANTT_DOCKER']
 
 // Only machine-scoped settings can select executable paths or an SSH host.
-// Keep the launch directory out of user checkouts, where Vox can also be
-// run as a development command using the checkout's own implementation.
+// Run the bundle under -I, even when VS Code keeps its workspace storage
+// inside a different Vox checkout. An explicit executable sets its own policy.
 async function tools(options) {
   const filename = options.toolsFile || path.join(os.homedir(), '.config', 'vox', 'tools.json')
   if (!path.isAbsolute(filename)) throw Error('Choose an absolute path for vox.toolsFile.')

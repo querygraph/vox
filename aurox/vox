@@ -14,7 +14,10 @@ def find(start, name):
 def launch(work):
     exe = Path(sys.argv[0]).resolve()
     here = Path.cwd()
-    project = find(here, "vox/cli.py")
+    # The VSIX and its CLI run the archive with Python -I. The working
+    # directory can be inside a different checkout, including a VS Code
+    # test profile below _build. Never import that checkout's Python here.
+    project = None if sys.flags.isolated else find(here, "vox/cli.py")
     client = find(here, "vox.json")
     if client and not (client / "scheduler.mli").is_file():
         client = None

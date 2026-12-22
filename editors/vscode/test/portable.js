@@ -49,6 +49,9 @@ async function exercise(cwd) {
     if (/^(ANTT|RATTLE|VOX_)/.test(key)) delete process.env[key]
   }
   await fs.writeFile(settings.toolsFile, JSON.stringify({RATTLE: path.join(cwd, 'missing')}))
+  // A test profile can itself live under a checkout of another version.
+  await fs.mkdir(path.join(cwd, 'vox'))
+  await fs.writeFile(path.join(cwd, 'vox/cli.py'), 'raise SystemExit("unexpected checkout driver")')
   const timings = {}
   async function measure(key, action) {
     const start = performance.now()

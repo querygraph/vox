@@ -93,7 +93,7 @@ project open in your editor.
 
 Use VS Code 1.93 or later, an OxCaml 5.4.0+ox switch with the native
 assembler, and a running local Docker engine. In Extensions choose
-**Install from VSIX…**, then select `vox-0.1.5.vsix`. This preview is
+**Install from VSIX…**, then select `vox-0.1.6.vsix`. This preview is
 part of the work toward Vox 0.7.0. The development branch also has a smaller build for
 contributors who already have the tools.
 
@@ -165,7 +165,7 @@ and set `VOX_BUNDLE_DIR` first. With Node.js and npm on PATH, run
 
 ```sh
 python3 editors/vscode/build.py
-code --install-extension _build/vscode/vox-0.1.5.vsix
+code --install-extension _build/vscode/vox-0.1.6.vsix
 ```
 
 The build runs the JavaScript tests and uses the pinned VSCE

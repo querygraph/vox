@@ -155,6 +155,16 @@ It publishes the original VSIX and an identical copy of the image
 inside it. The CLI installer checks the VSIX digest before extracting
 the matching private interpreter, command, image and examples. It
 installs a launcher last. A failed download keeps the earlier command.
+
+Both the extension and its CLI invoke the packaged command with
+Python’s `-I`. In this mode the [launcher](aurox/vox) loads the
+driver from that command even if a parent directory contains a
+checkout of another Vox version. The source and Dune launchers in
+their usual mode still select the enclosing development checkout.
+A local Aurox project can supply its library in either case.
+The editor and installer tests place a second `vox/cli.py` above
+the working directory and require the packaged command to ignore it.
+
 The [Mac installer](docs/start/mac-oxcaml.sh) creates the same named
 OxCaml switch that the extension searches. On Intel it verifies the
 assembler input and the result of guarding one ELF note for Mach-O.

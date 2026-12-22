@@ -693,9 +693,11 @@ The command is `vox`. The directory on your path is `aurox`, which
 also contains the OCaml library. The path above is absolute and
 lasts for this shell. From the checkout root, repeat the export in
 a new shell if you want to run the checkout’s version.
-Inside a Vox checkout, even an installed launcher uses
-the enclosing checkout’s driver. To compare two releases,
-try `vox --version` in a fresh directory outside both trees.
+The source command and a command installed with Dune use
+the enclosing checkout’s driver. The VS Code extension and
+the CLI from its download always use their own driver, even
+inside another checkout. Check `command -v vox` and
+`vox --version` before comparing two releases.
 
 Next, run the native byte counter.
 
