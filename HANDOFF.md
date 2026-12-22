@@ -1,23 +1,47 @@
 # Vox development handoff
 
-## Resume · 2026-12-22 · V66 · Review a change to a predicate
+## Resume · 2026-12-22 · V66 complete, preparing 0.7.1
 
-The first four V66 checks passed. Inputs 4aed3941 on
-all three runs. Evidence 1fbfdf67 (main66a),
-555003b0 (sa66a), 3790ad81 (linux66a). Next check the
-installed examples and measure the fare and TypeSec checks.
+All five V66 checks passed on main. No V66 job is live.
+timeMac66a and timeLinux66a both finished on 3f78227a with
+input 4aed3941. Their eight files are in benchmarks/programs/data.
 
-Logs and path records relative to _build/verified_oxcaml/dev-v8.
+Next prepare Vox 0.7.1 on the local branch release-0.7.1.
+It carries the two fixes from d6ed7e9 and `--review`. Run
+the full `make vox-release` on macOS and Linux and require
+all 57 example suites BEFORE anything is published. 0.7.0
+was published at 23:29 PST and its two suite failures were
+logged at 23:34 and 23:35. Publishing 0.7.1 needs explicit
+approval. Do not push the branch, tag or upload before then.
+
+Open points from the review of 0.7.0
+- `--expect` compares names. A weaker predicate with the same
+  name is still confirmed. The 0.7.0 notes don't say so.
+- No post-release log was found in dev-v8 for the public VSIX
+  on Apple Silicon. The recorded runs there predate the release.
 
 Vox 0.7.0 stays at 5e6c6037 with the public download on
 Pages at 16de9c94. The illustrated edition at 21538b46 is
-live on First Pair at 3a88bc24. See the 0.7.0 entries below.
+live on First Pair at 3a88bc24. All seven public files, the
+Pages copies and the receipts matched on 2026-12-22.
 The recording kit is in ~/icloud/books/Vox-TypeSec-0.7.0
 and its ZIP. Leave the release and published book unchanged.
 
 Use the existing AnTT executables in vox-ox9-0nxaq3pg.
 Keep rattle-build and LeanOx untouched. Do not run builds
-on SUSE.
+on SUSE. Logs are relative to _build/verified_oxcaml/dev-v8.
+
+## Checkpoint · 2026-12-22 · V66 · Measure a review
+
+Twelve pairs per contract and host compare a named rule with
+its approved digest on a reused proof. Paired wall ratios run
+from 0.994 to 1.017. Both hosts computed the same digests.
+[The report](benchmarks/programs/FARES.md) includes the load
+from another container during the Mac build trial. Every round
+is kept. test_predicate_report.py refuses reordered, missing
+and altered samples. clients66c and linux66b passed the 16
+installed groups. privateVsix66a passed 16 tests and the
+portable editor check.
 
 ## Checkpoint · 2026-12-22 · V66 · Follow a predicate through the library
 

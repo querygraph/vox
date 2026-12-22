@@ -24,3 +24,6 @@ weaker rule even if its name is unchanged.
 From the repository root, run `make vox-fares JOBS=4`.
 The [native client](tests/native.ml) compares 11,003
 ages with an independent calculation.
+
+[Measure a review](../../benchmarks/programs/FARES.md).
+Compare it with asking for the same rule by name.

@@ -59,10 +59,10 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V66, Review a change to a predicate](VERIFIED_OXCAML.md#v66--review-a-change-to-a-predicate) · in progress.**
-Four of five checks passed. [Review the price rule](GUIDE.md#has-the-promise-itself-changed)
+**[V66, Review a change to a predicate](VERIFIED_OXCAML.md#v66--review-a-change-to-a-predicate) · complete on main.**
+All 330 checks through V66 passed. [Review the price rule](GUIDE.md#has-the-promise-itself-changed)
 or [catch a disclosure in TypeSec](GUIDE.md#what-if-someone-changes-the-privacy-rule-too).
-Next check the installed clients and measure both hosts.
+[Measure a review](benchmarks/programs/FARES.md) on two hosts.
 Use the command from `main` for these exercises.
 
 **[V65, Keep a promised result](VERIFIED_OXCAML.md#v65--keep-a-promised-result) · complete on main.**

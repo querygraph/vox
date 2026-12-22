@@ -254,6 +254,16 @@ AnTT proof reduced the wait by 46% on the Intel Mac and
 definition with the same contract required fresh checks
 in both versions.
 
+## V66 · Review a change to a predicate
+
+[Does it cost more to check the promise itself?](benchmarks/programs/FARES.md)
+A weaker helper made a free adult ticket provable. The
+rule kept its name, so only the review caught it. On
+repeat checks the paired review took 0.994 to 1.017
+times as long as asking for the name. Both hosts got
+the same two digests. The direct loop beat every pool
+of two or more workers.
+
 ## V65 · Keep a promised result
 
 [What does the shipping rule catch?](benchmarks/programs/POSTAGE.md)

@@ -237,6 +237,10 @@ invalid positions.
 Check the free shipping rule in the library and the
 cart. Compare two distributions of order values.
 
+[Does it cost more to check the promise itself?](FARES.md)
+Compare asking for a rule by name with requiring its
+reviewed definition. Time ages on both sides of a price.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

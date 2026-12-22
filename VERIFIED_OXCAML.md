@@ -3820,7 +3820,12 @@ the actual condition or one of its dependencies.
   return true unconditionally and alter an indirect
   helper. Show the change both before and after local
   proof reuse. Offer a command a reviewer can repeat.
-- [ ] **Explain the decision.** Show how to record the
+- [x] **Explain the decision.** Show how to record the
   reviewed predicate, examine a change and accept a new
   version deliberately. Measure both hosts and describe
   why a change report cannot prove logical equivalence.
+
+[The ticket example](examples/fares/) keeps its rule's
+name while an adult rides for free. Run
+`make vox-fares JOBS=4` to see the review refuse it, or
+[measure the review](benchmarks/programs/FARES.md).
