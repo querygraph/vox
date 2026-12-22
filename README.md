@@ -26,13 +26,14 @@ Run **Vox: Check Setup**, then **Vox: Open Volume Example**.
 Click **Verify limit**. Change the last 100 to 99 and check
 the unsaved edit. The code still returns a legal volume.
 Vox shows the input where it returns the wrong one.
-[Follow the exercise](https://firstpair.org/read/vox/#verify-a-function-in-vs-code).
+[Follow the illustrated exercise](https://firstpair.org/read/vox/#verify-a-function-in-vs-code).
 
 [Run TypeSec from scratch](https://firstpair.org/read/vox/#typesec-from-scratch).
 Use **Vox: Open TypeSec Policy** to try a small editable file.
-Run all eleven examples and see why a public search must
-hide even the existence of a match. The editor opens the two
-rejected edits and an AnTT proof about the real selector.
+Choose **Vox: Run TypeSec Demo** for all eleven examples.
+See why a public search must hide even the existence of a match.
+The editor opens the two rejected edits and an AnTT proof about
+the real selector.
 
 [Check one export in an existing library](https://firstpair.org/read/vox/#can-i-check-part-of-a-library),
 [catch a deleted guarantee in CI](https://firstpair.org/read/vox/#can-ci-catch-a-deleted-contract)
@@ -511,8 +512,8 @@ The current scope includes the scheduler, the string-backed reader
 used by [LeanOx](LEANOX.md), the Aurox histogram, ordered selection,
 bounded prefix search and the TypeSec recall client. Run `make vox-release JOBS=8` to
 compare one and many domains and replay the standalone distribution.
-The [release walkthrough](GUIDE.md#reproduce-a-release) checks both
-archives against the public downloads.
+The [release walkthrough](GUIDE.md#reproduce-a-release) checks the
+five archives against the public downloads using the tagged code.
 
 Vox is experimental. The proofs cover the extracted programs under
 [explicit assumptions](ARCHITECTURE.md#vox). We trust the compiler,

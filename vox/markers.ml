@@ -72,7 +72,9 @@ let check ?(omitted=[]) ~interface source attributes =
       base.structure_item self item in
   let iter = {base with attribute; structure_item} in
   let buffer = Lexing.from_string (In_channel.with_open_bin source In_channel.input_all) in
-  Location.init buffer source;
+  (* Match the compiler's local filenames when we reparse attributes.
+     The driver distinguishes interface diagnostics from implementation ones. *)
+  Location.init buffer (Filename.basename source);
   if interface then iter.signature iter (Parse.interface buffer)
   else iter.structure iter (Parse.implementation buffer);
   if List.sort compare expected <> List.sort compare !found then

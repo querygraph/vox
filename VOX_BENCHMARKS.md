@@ -22,9 +22,14 @@ attribute in `signals.mli` was reported in `signals.ml`. In
 `vox-circuit` the test changed Dune to force a rebuild after the
 reader had switched to invoking `ocamlc.opt` directly. We ran
 the proof and packaging steps independently on the unchanged
-tag. The two corrected suites and the native reader tests passed
-on both hosts in separate checkouts. The downloads still contain
-the tagged code.
+tag. The downloads still contain the tagged code.
+
+With the fixes on main, each host passed all 56 installed suites,
+eleven native reader tests, the repository and standalone replays
+and the evidence check. Both produced the same five archives.
+The proof archive, Docker image and Debian sources retained their
+release hashes. The Aurox package and VSIX contain the new driver,
+so their hashes changed. Use the tag to reproduce the downloads.
 
 Both vault checks compared 1,412 replies, requests and audits.
 We also checked the installed TypeSec 1.1.0 policy on macOS.

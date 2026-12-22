@@ -1,30 +1,50 @@
 # Vox development handoff
 
-## Resume · 2026-12-22 · Vox 0.7.0 · Illustrate VS Code and the TypeSec walkthrough
+## Resume · 2026-12-22 · Vox 0.7.0 · Publish the illustrated Guide and fix both regressions
 
-The public tag 5e6c6037 and four original files are fixed.
-The proof archive, receipt and checksums are live. The paired
-records and V65 results are in 9209bc75. See downloads7,
-negative7, receipt7A and updateReleaseBody77. Keep the two
-suite failures on the tag visible. Earlier Mac installation,
-Linux and public checks are recorded below. No new timings.
+Vox 0.7.0 at 5e6c6037 is live. Public VSIX and CLI installer
+are on GitHub Pages at 16de9c94. Preserve the tag and downloads.
+The seven public files passed downloads7 and negative7. Check
+repro-illustrated7 for the fresh tagged reproduction. Both hosts
+passed 54 of 56 installed suites on the tag. With the two fixes
+in this checkpoint all 56 passed on each host. See fullFix77mac,
+fullFix77linux, checkedFixed77 and testedMain77. For a focused
+recheck use make -j2 vox-programs vox-circuit JOBS=4 with the
+existing Vox AnTT setup. No large test job remains active.
 
-This is the illustrated 0.7.0 Guide. From this clean, pushed
-commit run the First Pair builder and publication procedure
-in FIRSTPAIR.md. Record the source, publication and iCloud
-versions. Compare the live assets with the build and check
-the two reader layouts. Leave the movie and narration local.
+The illustrated Guide uses Vox 21538b46, First Pair 3a88bc24
+and stamp 0.7.0-21538b46. See FIRSTPAIR.md for the publication
+and checks. PDFs and EPUBs are in iCloud books. The local
+screen recording, script and captions were delivered alongside
+the ZIP. The user plans to narrate it. Do not post the video.
 
-Full tests of the three-file fix in fix070-clone and the guest
-listed in fix070linux.project are running in fullFix77mac and
-fullFix77linux. Inspect logs and live processes before restarts.
-The two affected suites and eleven native tests already passed
-there. The Guide reproduction commands from a fresh tagged clone
-are in repro-illustrated7. Apply only the reviewed three-file
-diff to main after publication. Keep the release tag fixed.
-Local snapshots are in ~/.local/state/vox/handoff-070.
+The next design item is V66. Keep the later prototypes separate
+from the released version. Use the existing Vox guest. Do not
+restart Rattle, build on SUSE, rerun V65 timings or touch LeanOx.
+Private helper snapshots live in ~/.local/state/vox/handoff-070.
+See the prior checkpoints below for earlier versions.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
+
+## Checkpoint · 2026-12-22 · Vox 0.7.0 · Publish the illustrated Guide and fix both regressions
+
+Report misplaced signature attributes in the interface and
+implementation attributes in the implementation. Cover both
+exact spans. The rebuild test now replaces the compiler the
+installed reader uses, keeping size, timestamps and path fixed.
+The full fixed replays on macOS and Linux reproduced the same
+five archives. The proof archive, checker and Debian sources
+kept their public hashes. The updated package and extension
+are development builds.
+
+buildIll77, testFinalReader77, pdfFinal77, dry77 and publishIll77
+passed. publicCheck77 matched all 170 responses and 19 anchors.
+Its follow-up expected the cover to be the first numbered PNG.
+With twelve new figures the EPUB assigns that role to file12.
+publicRead77 found the cover through the manifest and verified
+the first spine entry, 695 listings and all twelve images in both
+readers at four widths. cloud7art77 and kit-cloud77 confirmed the
+two edition files, 22 recording files and the ZIP.
 
 ## Checkpoint · 2026-12-22 · Vox 0.7.0 · Illustrate VS Code and the TypeSec walkthrough
 

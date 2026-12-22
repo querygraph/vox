@@ -45,6 +45,17 @@ class Library(unittest.TestCase):
         with self.assertRaises(diagnostics.Issue):
             self.module(source.replace("helper n + 1", "(helper n [@vox.wrap]) + 1"), only="step")
 
+    def test_nested_marker_points_to_its_source(self):
+        for file, source, spec in [
+            ("lib.mli", "let f (x : int) = x", "val f : (int [@vox.check]) -> int"),
+            ("lib.ml", "let f (x : int) = (x [@vox.check])", "val f : int -> int"),
+        ]:
+            with self.subTest(file=file), self.assertRaises(diagnostics.Issue) as error:
+                self.module(source, spec)
+            column = (spec if file == "lib.mli" else source).index("[@vox.check]")
+            self.assertEqual((error.exception.code, error.exception.path, error.exception.span),
+                             ("V201", file, [[1, column], [1, column + 1]]))
+
     def test_dependencies_from_the_interface(self):
         report = self.module()
         scope = report["selection"]

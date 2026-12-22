@@ -69,16 +69,17 @@ def exercise(project):
 
     # Two executables at the very same path have the same size and
     # timestamps. One of them cannot prove a build made by the other.
-    original = shutil.which("dune", path=project.env["PATH"])
-    dune = root / "dune"
+    # The installed module path builds its reader directly with ocamlc.
+    original = shutil.which("ocamlc.opt", path=project.env["PATH"])
+    compiler = root / "ocamlc.opt"
     script = "#!/bin/sh\n# revision %s\nexec " + shlex.quote(original) + " \"$@\"\n"
     try:
-        left = changed("tool", dune, script % "A", mode=0o755)
-        right = changed("tool", dune, script % "B", mode=0o755)
+        left = changed("tool", compiler, script % "A", mode=0o755)
+        right = changed("tool", compiler, script % "B", mode=0o755)
         if left["key"] == right["key"]:
             raise ValueError("tool drift under a stable path")
     finally:
-        dune.unlink(missing_ok=True)
+        compiler.unlink(missing_ok=True)
     if build() != dict(initial, reused=True):
         raise ValueError("failed to recover the original proof after restoring all inputs")
     print("Rebuilt for implementation, signature, theorem and same-path tool edits.", flush=True)

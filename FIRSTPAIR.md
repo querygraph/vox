@@ -93,6 +93,20 @@ public reader URL in the release README.
 
 ## Published editions
 
+[The illustrated Vox Guide 0.7.0](https://firstpair.org/read/vox/)
+follows [the Guide revision](https://github.com/querygraph/vox/tree/21538b463bbc823e961b9bbecdbc6599262836ad).
+First Pair [published the full edition](https://github.com/firstpair/firstpair/commit/3a88bc241e2a87cd496db2b33345f746a75ee3d9)
+as `0.7.0-21538b46`. Five screenshots show [the first check in VS Code](https://firstpair.org/read/vox/#start-with-vs-code).
+Seven more follow [TypeSec from scratch](https://firstpair.org/read/vox/#typesec-from-scratch)
+through the policy, generated proof and failed edit. The 368-page
+PDF keeps every caption and the original pixels on pages 19–32.
+The EPUB, continuous reader and 145 chapters preserve all twelve
+images and 695 listings in order. We checked the live reader at
+320, 390, 768 and 1280 pixels. All 170 public responses matched
+the build, 19 links resolved and both iCloud uploads matched
+the downloads. The fresh replay from the Guide reproduced all
+five archives on the release tag.
+
 The first [Vox Guide 0.7.0](https://github.com/querygraph/vox/blob/v0.7.0/GUIDE.md)
 followed [the tag](https://github.com/querygraph/vox/tree/5e6c6037be6e184cc3512dd2f16d5688aa9512eb).
 First Pair [published the edition](https://github.com/firstpair/firstpair/commit/acb96c84a1aa2cbb20ad7453f7625e8ba19459e6)

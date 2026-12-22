@@ -22,8 +22,11 @@ or [reproduce the downloads](GUIDE.md#reproduce-a-release).
 The macOS and Linux replays reproduced all five archives. Both
 hosts passed 54 of the 56 installed example suites on the tag.
 See the [two known issues](release/0.7.0.md#known-issues-on-the-tag)
-for the diagnostic and rebuild test. The VS Code TypeSec exercise
-passed on Intel and Apple Silicon.
+for the diagnostic and rebuild test. With both fixes on main,
+all 56 suites passed on each host. The
+[illustrated Guide](FIRSTPAIR.md#published-editions) walks through
+the first function and TypeSec with twelve VS Code screenshots.
+The exercise passed on Intel and Apple Silicon.
 
 **[The path for working programmers](VERIFIED_OXCAML.md#the-path-for-working-programmers).**
 Start with ordinary code, check it, add a result predicate and

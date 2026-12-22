@@ -479,8 +479,12 @@ independence claim.
 [Proof requests](vox/markers.ml) on a public `val` may name a
 Boolean property or require an authored law. A repeated property
 request on the implementation contributes just one obligation.
-The location in the public signature takes precedence. A missing
-authored theorem is an error even when every automatic check passes.
+The location in the public signature takes precedence. When
+checking attribute placement, the parser uses the same local
+filenames as the compiler. This keeps a rejected attribute in
+the right file even if the staged source has an absolute path.
+A missing authored theorem is an error even when every automatic
+check passes.
 
 [Pure_types](vox/pure_types.ml) resolves the paths of Booleans,
 options, lists and local algebraic types. It numbers type
