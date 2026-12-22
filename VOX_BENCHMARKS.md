@@ -2,13 +2,74 @@
 
 ## Replaying the 0.7.0 downloads
 
-The 0.7.0 editor, CLI, image and sources ship before the full
-release replay. The Mac and Linux checks of all 56 installed
-suites, the proof archive and the two receipts will follow.
-[See the current status](https://github.com/querygraph/vox/blob/main/VOX_BENCHMARKS.md#replaying-the-070-downloads).
+[The two release runs](release/0.7.0.md) used macOS
+and an x86-64 Linux guest. Both produced the same Aurox and proof archives, VSIX,
+checker image and Debian sources byte for byte. Check the [macOS receipt](benchmarks/0.7.0/macos-replay.json)
+and [Linux receipt](benchmarks/0.7.0/linux-replay.json).
 
-[Rebuild the editor and proof distribution](GUIDE.md#reproduce-a-release)
-or [inspect the release tests](tools/vox_release.py).
+After the introductory Guide exercises, both hosts checked
+the repository at one and eight jobs and the unpacked
+package at eight. Both AnTT
+kernels checked 163 application claims with no axioms. The
+standalone package checked 101 of those same statements.
+The full check also used Lean and `leanchecker` on three
+scheduler facts. The individual example modules have their
+own reports outside these totals.
+
+On the release tag, 54 of 56 installed example suites passed on
+each host. Two suites failed. In `vox-programs` a rejected
+attribute in `signals.mli` was reported in `signals.ml`. In
+`vox-circuit` the test changed Dune to force a rebuild after the
+reader had switched to invoking `ocamlc.opt` directly. We ran
+the proof and packaging steps independently on the unchanged
+tag. The two corrected suites and the native reader tests passed
+on both hosts in separate checkouts. The downloads still contain
+the tagged code.
+
+Both vault checks compared 1,412 replies, requests and audits.
+We also checked the installed TypeSec 1.1.0 policy on macOS.
+Using the public VSIX in VS Code on Intel and Apple Silicon,
+we ran eleven TypeSec examples, checked 82 claims in both
+AnTT kernels and reproduced both rejected edits. Those claims
+belong to the demo and have a separate report.
+
+The one-job runs used no workers. The table shows available
+capacity, worker count and calls handled by workers across
+96 batches at eight jobs. Scheduling can change the last
+number. The snapshot test verifies exactly 1,024 committed
+updates per writer and checks that retained views stay stable.
+
+| System | Full | Standalone |
+| --- | ---: | ---: |
+| macOS | 8 / 7 / 368 | 8 / 7 / 368 |
+| Linux | 8 / 7 / 368 | 8 / 7 / 368 |
+
+| Download | SHA-256 |
+| --- | --- |
+| `aurox-0.7.0.tar.gz` | `dfd674e4380a35ad743c48418bfcf762b6561884d8afaa4298ae02a4b8c492ef` |
+| `vox-0.7.0-proofs.tar.gz` | `7876e2d62d6f7e0b1494d0ed3cb47488bb8e398ff2da37e3424a252d096fcca1` |
+| `vox-0.7.0.vsix` | `30866d5eea54960b466733f58f273e04348d8888e8b7327389d1c0527b55d8bd` |
+| `vox-antt-linux-amd64.tar.gz` | `9eed10cb494f9a5b7b0c7551765ea4f341ee1efc4f582ee9faee5582cc852dc3` |
+| `vox-antt-debian-sources.tar` | `01659881bf8bd3f377b8b77381d3a657ffb6ac718584a258a231454c2578729d` |
+| `receipt.json` | `b5e3d3855321a730efff3a10d5a0e0d9011d12f25d8f2df2d00f210867a97648` |
+
+From the [tagged checkout](https://github.com/querygraph/vox/tree/v0.7.0),
+put all seven [release files](https://github.com/querygraph/vox/releases/tag/v0.7.0)
+in the same directory. The public receipt is the macOS one.
+The two records were committed after the tag. In a fresh clone,
+copy just these two files from the default branch.
+
+```sh
+git fetch origin main
+git restore --source=FETCH_HEAD -- benchmarks/0.7.0
+PYTHONPATH=vox:tools:benchmarks python3 -B benchmarks/verify_release.py \
+  /path/to/downloads
+```
+
+Omit the directory for an offline check of the two committed
+records. We changed each binary asset, the receipt and the checksum
+list separately and confirmed that the command rejected each
+change. For a fresh proof replay, [follow the Guide](GUIDE.md#reproduce-a-release).
 
 ## Replaying the 0.6.0 downloads
 
@@ -187,6 +248,16 @@ AnTT proof reduced the wait by 46% on the Intel Mac and
 39% on Linux in eight paired rounds per host. A changed
 definition with the same contract required fresh checks
 in both versions.
+
+## V65 · Keep a promised result
+
+[What does the shipping rule catch?](benchmarks/programs/POSTAGE.md)
+Five direct proofs survived removing the rule. The
+explicit expectation caught it. Restoring the contract
+exposed the wrong 499-cent fee on a 5,000-cent order.
+Both hosts ran the direct loop faster than a pool of
+two or more workers. The guest timings include load
+from the release builds.
 
 ## V64 · Check part of a library
 

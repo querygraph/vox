@@ -21,3 +21,6 @@ The [installed checks](check.py) verify each context,
 reject a changed domain and a missing result, find a fee
 of 499 cents on 5,000 and accept a different implementation.
 The [native client](tests/native.ml) compares 18,434 prices.
+
+[Measure 262,144 requests](../../benchmarks/programs/POSTAGE.md).
+Compare valid orders with a mix of orders and negative amounts.

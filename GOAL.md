@@ -19,6 +19,12 @@ Read [the Guide](https://firstpair.org/read/vox/),
 [compare the two release runs](VOX_BENCHMARKS.md#replaying-the-070-downloads)
 or [reproduce the downloads](GUIDE.md#reproduce-a-release).
 
+The macOS and Linux replays reproduced all five archives. Both
+hosts passed 54 of the 56 installed example suites on the tag.
+See the [two known issues](release/0.7.0.md#known-issues-on-the-tag)
+for the diagnostic and rebuild test. The VS Code TypeSec exercise
+passed on Intel and Apple Silicon.
+
 **[The path for working programmers](VERIFIED_OXCAML.md#the-path-for-working-programmers).**
 Start with ordinary code, check it, add a result predicate and
 reproduce a mistake. The [lookup exercise](GUIDE.md#did-i-read-the-right-item)
@@ -50,10 +56,15 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V65, Keep a promised result](VERIFIED_OXCAML.md#v65--keep-a-promised-result) · in progress.**
-[Protect a public rule](GUIDE.md#can-ci-catch-a-deleted-contract).
-Ask CI to catch a dropped contract. Check both uses of
-the rate library, the cart and the corrected fee.
+**[V66, Review a change to a predicate](VERIFIED_OXCAML.md#v66--review-a-change-to-a-predicate) · in progress.**
+[Review a changed predicate](VERIFIED_OXCAML.md#v66--review-a-change-to-a-predicate).
+Distinguish an implementation change from a change
+to the rule the implementation has to satisfy.
+
+**[V65, Keep a promised result](VERIFIED_OXCAML.md#v65--keep-a-promised-result) · complete on main.**
+[Keep a rule in CI](GUIDE.md#can-ci-catch-a-deleted-contract).
+Try a missing promise and a wrong fee with `make vox-postage JOBS=4`.
+[Compare two kinds of basket](benchmarks/programs/POSTAGE.md).
 
 **[V64, Check part of a library](VERIFIED_OXCAML.md#v64--check-part-of-a-library) · complete on main.**
 All 325 checks through V64 passed. [Use selected library exports](GUIDE.md#can-i-check-part-of-a-library).

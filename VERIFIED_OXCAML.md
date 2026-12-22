@@ -92,6 +92,7 @@ remove a real assumption from the previous one.
 | [V63 · Check part of an existing file](#v63--check-part-of-an-existing-file) | Can I verify a function without rewriting the rest of the file? |
 | [V64 · Check part of a library](#v64--check-part-of-a-library) | Can I publish a checked function alongside ordinary I/O? |
 | [V65 · Keep a promised result](#v65--keep-a-promised-result) | Can a build catch a missing guarantee? |
+| [V66 · Review a change to a predicate](#v66--review-a-change-to-a-predicate) | Can I tell when the promise itself has changed? |
 
 [Vox 0.7.0](https://github.com/querygraph/vox/releases/tag/v0.7.0)
 includes contract checks through V65. Choose one function in
@@ -184,7 +185,7 @@ Keep the original file and every compiled binding.
 - [x] Verify the [compiler installer](docs/start/mac-oxcaml.sh)
   with an empty opam root on both Mac architectures.
   Preserve existing compilers and check the Intel change.
-- [ ] Check the [VS Code](GUIDE.md#start-with-vs-code) and
+- [x] Check the [VS Code](GUIDE.md#start-with-vs-code) and
   [command-line](GUIDE.md#start-with-the-command-line) paths with
   one VSIX. Try a fresh download and a local copy. Reject a
   changed archive and keep a working installation intact.
@@ -196,7 +197,7 @@ Keep the original file and every compiled binding.
   Check the same starter file in the editor and CLI. Change a
   hidden result into a redacted stub. Check the failed case,
   reproduce it natively and preserve the learner’s edits.
-- [ ] Check the [download page](docs/start/) with the exact
+- [x] Check the [download page](docs/start/) with the exact
   release files. Compare public downloads and copy the commands
   back out of the published Guide.
 
@@ -3785,7 +3786,41 @@ when checking a file or project.
   imported contract and a project on fresh and reused
   evidence. Make the missing guarantee visible in
   text and JSON. Retain normal failures from the prover.
-- [ ] **Teach the regression.** Check a successful change
+- [x] **Teach the regression.** Check a successful change
   and an accidental weakening in a complete example.
   Measure build and native cost on both hosts. Explain
   which command a team can use in CI.
+
+[The shipping example](examples/postage/) requires a
+named result rule and a property on the caller. The check
+detects a missing promise even when coverage stays at five
+out of five. Run `make vox-postage JOBS=4` or [time both
+workloads](benchmarks/programs/POSTAGE.md).
+
+## V66 · Review a change to a predicate
+
+**Can I tell when the promise itself has changed?**
+A named condition can become weaker without changing
+its name. Give reviewers a way to recognize a change to
+the actual condition or one of its dependencies.
+
+- [ ] **Start with the checked terms.** Identify a public
+  contract and the typed definitions of its predicates
+  in the captured module. Include the domain, arguments
+  and result type. Report what the comparison covers.
+- [ ] **Include the helpers.** Follow calls by compiler
+  identity and keep the order of arguments, cases and
+  operations. Cover supported transitive dependencies
+  and diagnose unsupported ones.
+- [ ] **Keep routine edits quiet.** Moving a definition,
+  changing a comment or implementing the same API with
+  a different algorithm should not change an independent
+  result predicate. Exercise all three edits.
+- [ ] **Reject a weaker rule.** Change one comparison,
+  return true unconditionally and alter an indirect
+  helper. Show the change both before and after local
+  proof reuse. Offer a command a reviewer can repeat.
+- [ ] **Explain the decision.** Show how to record the
+  reviewed predicate, examine a change and accept a new
+  version deliberately. Measure both hosts and describe
+  why a change report cannot prove logical equivalence.

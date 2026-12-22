@@ -233,6 +233,10 @@ Verify the player and its library. Compare a full set
 of valid frame requests with a mix of valid and
 invalid positions.
 
+[Do invalid baskets cost less?](POSTAGE.md)
+Check the free shipping rule in the library and the
+cart. Compare two distributions of order values.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

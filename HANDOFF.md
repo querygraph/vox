@@ -1,30 +1,53 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · Vox 0.7.0 · Ship the editor and Guide
+## Resume · 2026-12-22 · Vox 0.7.0 · Record the public replay and V65 timings
 
-The user requested publication of the download and Guide
-before the full release checks. Ship the first five files
-from first-070. Keep the tag fixed. Publish the Guide from
-that revision on First Pair and to iCloud. Then complete
-both replays and attach the proof archive, receipt and
-updated checksums. Do not substitute any tested binary.
+Vox 0.7.0 is public at 5e6c6037. Keep the tag and initial
+four data files fixed. GitHub Pages 16de9c94 and First Pair
+acb96c84 passed sitePublicEarly7, liveReader7 and cloud7.
+The user's Capitola installation passed install070. Public
+and offline paths passed on both Mac architectures. Linux
+uses the same amd64 image. The Intel extension host warning
+also occurred on exit without Vox.
 
-The 14 installed suites passed on both hosts at 7b592274.
-timeMac65a completed. timeLinux65a (45882) started on
-7b592274 before the release commit. Collect the timing
-tables after publication with readTimes(65). Keep all
-samples, including overlap with publication. Finish
-the last V65 report on main. Keep V66+ outside 0.7.0.
+The tag has two suite failures in release7a and release7b.
+V201 named the implementation for a signature attribute.
+The cache test replaced unused Dune. Both fixes are isolated
+in fix070-clone and fix070linux.project. fixedPair77a and
+fixedPairLinux77 passed the affected suites and eleven native
+reader tests. Full runs started on both patched checkouts.
+Inspect fullFix77mac and fullFix77linux before restarting.
+Keep failures on the tag explicit.
 
-The site is gh-pages 16de9c94. GitHub enabled Pages on
-push. A redundant POST gave 409. The source is confirmed.
-fastRepackMac7, fastRepackLinux7 and capBuildPost7
-produced identical VSIX 30866d5e. guiRepack7j and
-capRepack7j passed the 11 demos, 82 claims, repair,
-source and diffs. See editor-kit-070-j5 in the private
-handoff. Rattle stays built. Leave the blog unpublished.
+On the exact tag, remainder7mac and remainder7linux passed
+the other examples, the proof replays, evidence and vault.
+receipt7A, negative7 and downloads7 passed. GitHub now
+includes the proof archive, receipt and extended SHA256SUMS.
+The replay records and V65 timing tables are ready.
+Do not repeat timings. Publish the illustrated Guide
+from a clean revision before applying the three fixes.
+Keep the user's voice-over materials local.
+
+Guide screenshots and the seven-chapter TypeSec recording
+use an isolated profile and the published VSIX. The raw
+captures, cue list, scripts and final deliverables live in
+guide-screen-070. Both 1080p cuts, scripts and the offline
+prompter reached iCloud in books/Vox-TypeSec-0.7.0 and a
+sibling ZIP. kit-cloud77 confirmed all 23 uploads. The
+local resume and helper snapshots
+are in ~/.local/state/vox/handoff-070.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
+
+## Checkpoint · 2026-12-22 · Vox 0.7.0 · Record the public replay and V65 timings
+
+Preserve the public tag. Record the post-release proof comparison
+and both failing example suites separately. Rebuild tables from
+the original V65 measurements at 7b592274. All rows matched.
+The release activity overlapped measurements. Both proofs and
+all 1,412 vault cases agreed across hosts. After publication
+we downloaded every file, checked its digest and ran the CLI.
+The offline mutation checks rejected each altered artifact.
 
 ## Checkpoint · 2026-12-21 · Vox 0.7.0 · Ship the editor and Guide
 
