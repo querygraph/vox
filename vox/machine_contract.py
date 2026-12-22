@@ -119,6 +119,10 @@ def resolve(file, d, earlier, machine):
 
         if key in ("invariant", "step") and d.get("body", {}).get("op") != "fold":
             fail(f"Use [@@vox.{key} p] on a left fold or a private counter loop.")
+        if key == "first" and d.get("body", {}).get("op") != "search":
+            fail("Use [@@vox.first p] on an Iarray.find_index search.")
+        if d.get("body", {}).get("op") == "search" and key not in ("requires", "first"):
+            fail("Use [@@vox.first p] for the search condition.")
         if key == "ensures_each":
             if not array(d["output"]) or d.get("body", {}).get("op") not in ("init", "tabulate"):
                 fail("Use [@@vox.ensures_each] on a Parallel.init worker or an Iarray traversal.")
@@ -146,6 +150,9 @@ def resolve(file, d, earlier, machine):
         if key == "ensures":
             expected = [*expected, d["output"]]
             suffix = " followed by the result"
+        elif key == "first":
+            expected = [*expected, INT]
+            suffix = " followed by the position to test"
         elif key == "step":
             expected = [*expected, INT, INT, INT]
             suffix = " followed by the position, old accumulator and new accumulator"

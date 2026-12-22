@@ -142,6 +142,8 @@ def function(d, body, checked, *, expose=False):
         return (f"abbrev {visibility}{label} : {args} → {ty}\n"
                 f"{head} {params} =\n  {value}")
 
+    if body.op == "search":
+        return define(name, "Direct.Plan Bool", parallel.plan(body, expression))
     if body.op == "fold":
         source, seed, step = body.args
         i = slot(body.source["index"])
@@ -210,7 +212,7 @@ class Module:
         # Use the same name rules as a pure algebraic module. Reserve
         # every generated declaration before reading the first body.
         seen = {claim(d).split(".")[1] for d in declarations if d["kind"] == "function"}
-        seen.update("finish_" + d["name"] for d in declarations if d.get("body", {}).get("op") in ("init", "tabulate", "fold"))
+        seen.update("finish_" + d["name"] for d in declarations if d.get("body", {}).get("op") in ("init", "tabulate", "fold", "search"))
         for d in declarations:
             lower.declare(d, seen, reader.error, reserved=RESERVED)
             d = direct(d)
@@ -257,7 +259,10 @@ class Module:
         if ((provider and "Code/Quotient.antt" in provider.support)
                 or any(e.op == "divide" for _, body in self.functions.values() for e in visit(body))):
             self.support["Code/Quotient.antt"] = LIBRARY.with_name("quotient.in").read_bytes()
-        self.checked = bool(self.parallel) or for_workers or "traversals" in self.extra or "folds" in self.extra
+        self.checked = bool(self.parallel) or for_workers or any(
+            section in self.extra for section in ("traversals", "folds", "searches"))
+        if "searches" in self.extra:
+            self.support["Code/Search.antt"] = LIBRARY.with_name("search.in").read_bytes()
         if "folds" in self.extra:
             self.support["Code/Fold.antt"] = LIBRARY.with_name("fold.in").read_bytes()
         if any("cell" in d["body"] or "step" in d for d, _ in self.functions.values()):
@@ -267,10 +272,10 @@ class Module:
             self.support["Code/Fill.antt"] = LIBRARY.with_name("fill.in").read_bytes()
         if slices or "Code/Iteration.antt" in self.support or "Code/Fill.antt" in self.support:
             self.support["Code/Interval.antt"] = LIBRARY.with_name("interval.in").read_bytes()
-        if slices or "traversals" in self.extra:
+        if slices or "traversals" in self.extra or "searches" in self.extra:
             self.support["Code/Direct.antt"] = LIBRARY.with_name("direct.in").read_bytes()
         comparisons = [d["body"] for d, _ in self.functions.values() if "same_as" in d]
-        if comparisons:
+        if comparisons or any("first" in d for d, _ in self.functions.values()):
             self.support["Code/Reference.antt"] = references(comparisons)
         if (self.checked or "Code/Quotient.antt" in self.support) and not self.parallel:
             self.support["Code/Checked.antt"] = LIBRARY.with_name("checked.in").read_bytes()
@@ -308,7 +313,7 @@ class Module:
                 header += "\npub mod Product"
         if "Code/Fold.antt" in self.support:
             header += "\npub mod Fold"
-        for name in ("Interval", "Iteration", "Direct", "Fill"):
+        for name in ("Interval", "Iteration", "Direct", "Fill", "Search"):
             if f"Code/{name}.antt" in self.support:
                 header += f"\npub mod {name}"
         if "Code/Reference.antt" in self.support:

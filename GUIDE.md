@@ -78,6 +78,7 @@ builds its own small project.
 | Can two workers write the same array? | [Mark the words](GUIDE.md#can-two-workers-fill-the-same-array) |
 | Which error comes first? | [Check the settings](GUIDE.md#what-if-both-settings-are-wrong) |
 | Does each range give the original answer? | [Check the rise at a boundary](GUIDE.md#can-i-split-a-loop-without-changing-the-answer) |
+| Did I find the first match? | [Find the first slow request](GUIDE.md#which-request-was-slow-first) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -10696,6 +10697,156 @@ with the same `[@@vox.same_as direct]` requirement.
 Each worker may read the previous immutable reading
 across a boundary. Only the worker responsible for
 the current position may write its flag.
+
+## Which request was slow first?
+
+A service has a budget of 50 milliseconds per request.
+The operations team wants to investigate the **first**
+request that exceeded it. The slowest request can be a
+different one.
+
+| Request | 0 | 1 | 2 | 3 | 4 |
+| --- | --- | --- | --- | --- | --- |
+| Milliseconds | 12 | 50 | 51 | 80 | 51 |
+| Over 50 | No | No | Yes | Yes | Yes |
+
+The answer is `Some 2`. On a budget of 80, the answer
+is `None`. Request 3 took exactly 80 milliseconds and
+that meets the budget.
+
+### Write a search and its rule
+
+Save this file as `timings.ml` in a new directory.
+
+```ocaml
+let too_slow budget (times : int iarray) i =
+  0 <= i && i < Iarray.length times && Iarray.get times i > budget
+
+let slow (budget : int) (times : int iarray) =
+  Iarray.find_index (fun ms -> ms > budget) times
+[@@vox.first too_slow]
+
+let negative ms = ms < 0
+
+let clock_error (times : int iarray) =
+  Iarray.find_index negative times
+
+let missing (times : int option iarray) =
+  Iarray.find_index (fun t -> Option.is_none t) times
+```
+
+Look at `clock_error` first. It passes the named
+function `negative` to `Iarray.find_index`. Vox knows
+what that standard operation does. You get a first-match
+claim even without a contract. The test in `missing`
+looks at an option. A recorded zero and a missing
+measurement give different answers.
+
+For `slow` we want to say more about the **choice of
+test**. A call using `>=` would still be a safe search.
+The rule `too_slow` has the arguments of `slow`, followed
+by a position. It returns a Boolean. Write it first and
+name it with `[@@vox.first too_slow]`.
+
+The guard makes the rule safe to call even with an
+invalid position. The implementation reads just the
+duration passed to it by the standard library.
+
+```sh
+vox check timings.ml
+vox model timings.ml --goal slow
+```
+
+Look for `Search.Verified` in the generated AnTT. For
+any input including the empty array, it establishes
+the following facts.
+
+- `Some i` means `i` is in bounds. The rule holds at
+  `i` and fails at every earlier position.
+- `None` means the rule fails at every position.
+
+Vox proves a local fact at an arbitrary valid index.
+The callback and your rule are safe and give the same
+Boolean. A library proof connects that fact to the
+first answer. You write no induction and no AnTT.
+
+### Try a request exactly on budget
+
+In `slow` change `ms > budget` to `ms >= budget`.
+Keep the original rule.
+
+```sh
+vox diagnose --module timings.ml
+vox diagnose --module timings.ml --run
+```
+
+The first command finds an input without executing the
+program. A budget of zero and the single duration
+`[: 0 :]` are enough. The modified search returns
+`Some 0`. Checking the rule at every position gives
+`None`. With trusted code, the second command runs the
+actual function and independently scans the same array
+using `too_slow`.
+
+The automatic proof tries the two tests at every valid
+index. A search can stop before it reaches a position
+where they differ. When Vox cannot reproduce a failure
+from the beginning it leaves a proof open. A proof
+obligation at one index alone is insufficient evidence
+of an incorrect first answer.
+
+### Use the position
+
+Restore `ms > budget`. Save this interface as
+`timings.mli`. The criterion is part of the public
+contract.
+
+```ocaml
+val too_slow : int -> int iarray -> int -> bool
+
+val slow : int -> int iarray -> int option
+  [@@vox.first too_slow]
+
+val negative : int -> bool
+val clock_error : int iarray -> int option
+val missing : int option iarray -> int option
+```
+
+Put the following ordinary caller in `main.ml`.
+
+```ocaml
+let report label = function
+  | None -> Printf.printf "%s none\n" label
+  | Some i -> Printf.printf "%s at %d\n" label i
+
+let () =
+  let times = [: 12; 50; 51; 80; 51 :] in
+  report "over 50" (Timings.slow 50 times);
+  report "over 80" (Timings.slow 80 times);
+  report "clock error" (Timings.clock_error [: 1; -3; -4 :]);
+  report "missing" (Timings.missing [: Some 0; Some 3; None; None :])
+```
+
+```sh
+dir=$(vox build timings.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/timings.cmx" main.ml -o requests &&
+./requests
+```
+
+```text
+over 50 at 2
+over 80 none
+clock error at 1
+missing at 2
+```
+
+The checked module uses just the standard library.
+The caller formats the results and sits outside the
+proof. Vox currently accepts a search returned directly
+by its function. Calling that function inside another
+checked expression requires a separate rule.
+
+[Try the latency example](examples/latency/).
 
 ## Ten squares
 

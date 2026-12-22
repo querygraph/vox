@@ -42,7 +42,7 @@ def check_programs(guide):
                 "quotas", "inventory", "pixels", "workbook",
                 "parcel", "shift", "meter", "panel", "rows",
                 "levels", "signal", "defaults", "window", "limiter", "ledger",
-                "turnstile", "exposure", "probes", "negative", "words", "heat", "edges")
+                "turnstile", "exposure", "probes", "negative", "words", "heat", "edges", "latency")
     for project in projects:
         for path in (Path("examples") / project).iterdir():
             if path.suffix in (".ml", ".mli", ".antt") or path.name == "vox.project.json":
@@ -125,7 +125,7 @@ def main():
     out = Path("docs/book/build/vox.md")
     out.parent.mkdir(exist_ok=True, parents=True)
     out.write_text("\n\n".join(sections) + "\n")
-    print(f"Checked the counter, lookup, authored modules, array proofs, parallel workers, signed arithmetic, project builds, data properties, optional readings, named contracts, stock imports, immutable records, structural induction, pure callbacks, data contracts, mixed modules, pooled workers, parallel maps, library workers, scheduler arguments, signed readings, shared bands, quotas, inventory, pixels, workbook, ordered alternatives, match guards, guarded options, indexed results, image rows, assertions, adjacent readings, optional values, direct loops, a reference, running totals, a turnstile, an exposure, shared predicates, replacement loops, word boundaries, temperature limits, rising signals, four clients, TypeSec search and source links in {out}")
+    print(f"Checked the counter, lookup, authored modules, array proofs, parallel workers, signed arithmetic, project builds, data properties, optional readings, named contracts, stock imports, immutable records, structural induction, pure callbacks, data contracts, mixed modules, pooled workers, parallel maps, library workers, scheduler arguments, signed readings, shared bands, quotas, inventory, pixels, workbook, ordered alternatives, match guards, guarded options, indexed results, image rows, assertions, adjacent readings, optional values, direct loops, a reference, running totals, a turnstile, an exposure, shared predicates, replacement loops, word boundaries, temperature limits, rising signals, first matches, four clients, TypeSec search and source links in {out}")
 
 
 if __name__ == "__main__":

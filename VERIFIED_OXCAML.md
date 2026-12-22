@@ -3397,19 +3397,19 @@ A client wants an index it can use, or a reliable answer
 that the whole batch was clear. Start with the standard
 `Iarray.find_index` call and a Boolean function in OxCaml.
 
-- [ ] **Capture the search.** Follow the compiler identity,
+- [x] **Capture the search.** Follow the compiler identity,
   data arguments, element type and predicate, including
   captures and calls. Account for evaluations in their
   actual order. Reject hidden effects and partial calls.
-- [ ] **Prove the answer.** A hit is in bounds and satisfies
+- [x] **Prove the answer.** A hit is in bounds and satisfies
   the predicate. Every earlier position failed the test.
   Absence rules out a hit at every live position. Include
   the empty case, duplicate matches and signed limits.
-- [ ] **Check the intended test.** Let a programmer specify
+- [x] **Check the intended test.** Let a programmer specify
   the criterion in ordinary OxCaml. Distinguish a strict
   comparison from a non-strict one. Preserve the criterion
   through an exported signature and a companion proof.
-- [ ] **Reproduce an error.** Show the first relevant index
+- [x] **Reproduce an error.** Show the first relevant index
   and the modeled and native results. Keep native replay
   optional and bounded. Do not blame a callback the search
   never reaches.

@@ -125,11 +125,15 @@ class Solver:
             kind = "loop" if self.goal.counter else "fold"
             reason += f" for the {kind}'s " + self.fold_phase
         else:
-            error = counterexample(self.module, self.goal, self.arguments, self.fn, e, path, missing, reason)
+            error = counterexample(self.module, self.goal, self.arguments, self.fn, e, path, missing, reason,
+                                   limit=self.copies)
         if error:
             raise error
         name = self.fn["name"]
         message = f"{name} needs a proof of {reason}."
+        if self.goal.search:
+            message += (" This check tries every live position. No failing search was reproduced"
+                        " from the start of the input.")
         if self.fold_phase in ("induction step", "return value"):
             marker = self.fn.get("invariant")
             if marker:
@@ -185,6 +189,18 @@ class Solver:
 
     def result(self, value, path):
         body = self.fn["body"]
+        if self.goal.search:
+            if not self.goal.first:
+                return self.leaf("tt")
+            criterion = self.fn["first"]["name"]
+
+            def failed(branch, missing=None):
+                self.fail(body, branch, "the first match of " + criterion, missing)
+
+            def compare(expected, branch):
+                return self.leaf(equality(self.goal, branch, expected, value, failed))
+
+            return self.call(criterion, [*self.arguments, Term(POSITION)], path, compare)
         if self.fn["check"]:
             return self.truth(value, path, body, "a true result on this path", self.leaf)
         safe = "tt"
@@ -256,7 +272,7 @@ class Solver:
         op = e.op
         if op == "fold":
             return machine_fold.prove(self, e, env, path, k)
-        if op == "init":
+        if op in ("init", "search"):
             return self.task(e, env, path, k)
         if op == "success":
             return self.eval(e.args[0], env, path, k)

@@ -118,7 +118,7 @@ def show_selections(result, prefix="", stream=None):
 
 def conditions(proof):
     kinds = ("contracts", "dependency", "callbacks", "callSites", "groups",
-             "traversals", "folds", "parallel", "assertions", "selections", "linkRuntime")
+             "traversals", "folds", "searches", "parallel", "assertions", "selections", "linkRuntime")
     return {key: proof[key] for key in kinds if key in proof}
 
 

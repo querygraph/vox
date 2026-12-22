@@ -69,6 +69,7 @@ def inputs(target, goal, args, path, missing):
     if goal.task:
         # A native replay allocates both the input and the result.
         lengths.append(goal.buffer.length.base)
+    if goal.task or goal.search:
         variables.append(POSITION)
     variables.extend(t.base for c in path.cells for _, t in c.fields if isinstance(t, Term))
 

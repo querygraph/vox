@@ -1,10 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · VS Code · Recompile a changed buffer
+## Resume · 2026-12-21 · V55 · Find the first match
 
-V54 and the 0.1.4 preview passed on 683e5f7c or later.
-See benchmarks/programs/EDITOR.md and the paired data.
-Build the Guide from this push. Continue V55 next.
+The first four V55 checks passed. Inputs a3325406 on
+Mac and standalone. Evidence ba6f3743 (main55a),
+c229f09f (sa55a), b9f46b16 (linux55a). Next check the
+installed examples and measure finding the first match.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -43,7 +44,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p55 on the current tree. Keep other builds off
+Check p56 on the current tree. Keep other builds off
 both hosts while comparing timings. The Guide build uses
 the uv Python 3.15 installation and /usr/local/bin.
 The earlier pinned Homebrew tools are obsolete.
@@ -59,6 +60,40 @@ outside the release. readFare66b and guideRules67a
 verified the two exercises with bundled AnTT. See the
 V54 checkpoint for the editor prototype. A scratch
 package version is never a release identifier.
+
+## Checkpoint · 2026-12-21 · V55 · Return the first match
+
+Iarray.find_index visits the prefix in order. Prove
+the first hit and rule out all earlier ones, or exclude
+every hit. An optional first marker names the criterion
+in ordinary OxCaml. Check a companion at one live
+position and lift the argument to the whole search.
+
+search-kernel55a needed matching clause arities. b passed
+for both theorems. search-trial55a and latency-pack55a
+found both directions of a threshold error, overflow
+and a zero divisor. A disagreement beyond the first
+match left an obligation open without a counterexample.
+The client checked 27,447 searches and rejected stale
+code and edited proofs. unit-search55b passed all 136
+tests. reader-trial55a used a fresh directory and a
+blocked Lean. objects55a checked both workloads.
+guide-makers55a checked 1,994 internal links.
+
+Separate work outside the release. next69.project
+transform69b reused a capture directory. c needed two
+test annotations. d passed six transform and 124
+related unit cases. seatPackage69a's identity bug
+accidentally made index polymorphic. b kept the int
+annotation and verified all four intended witnesses,
+840 pairs of batches per domain setting and the native
+objects. objects69a exercised both benchmark workloads.
+compare68e checks the later editor changes against the
+stronger test of the generated definition.
+
+main55a and linux55a passed 163 application and three Lean
+scheduler claims, sa55a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input a3325406.
 
 ## Checkpoint · 2026-12-21 · VS Code · Recheck the definition
 

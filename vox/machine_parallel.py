@@ -110,7 +110,7 @@ def call(fn, body):
         return dict(call, operation="Array.set")
     if e["op"] == "fold" and "cell" in e:
         return dict(call, operation="for", cell=e["cell"])
-    if e["op"] in ("tabulate", "fold"):
+    if e["op"] in ("tabulate", "fold", "search"):
         return dict(call, operation=e["operation"])
     if "pool" in e:
         call["pool"] = e["pool"]
@@ -120,8 +120,10 @@ def call(fn, body):
 
 
 def contract(functions, selected):
-    extra, calls, direct, folds = {}, {}, {}, {}
+    extra, calls, direct, folds, searches = {}, {}, {}, {}, {}
     for name, (d, body) in functions.items():
+        if body.op == "search":
+            searches[name] = call(d, body)
         if body.op == "fold":
             folds[name] = call(d, body)
         if "task" not in d:
@@ -130,6 +132,12 @@ def contract(functions, selected):
             direct[name] = d["task"]
         else:
             calls[name] = machine_pool.public(d["task"])
+    if searches:
+        extra["searches"] = dict(calls=searches, assumptions=[
+            "immutable inputs with stable contents, including any shared aliases",
+            "successful allocation and no asynchronous cancellation",
+            "Iarray.find_index tests increasing positions up to the first hit and returns its index or None",
+        ])
     if folds:
         assumptions = [
             "immutable inputs with stable contents, including any shared aliases",
@@ -240,6 +248,6 @@ def plan(body, render):
         callback = f"(Parallel.mapAt {data_map.term(reply.atom)} {buffer})"
     else:
         callback = f"(λ {binder}. {render(reply, 'Checked', binder)})"
-    if e["op"] == "tabulate" or machine_pool.configured(e):
+    if e["op"] in ("tabulate", "search") or machine_pool.configured(e):
         return lower.product([length, callback])
     return lower.product([length, positive(e["jobs"]), positive(e["grain"]), callback])

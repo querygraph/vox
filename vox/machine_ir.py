@@ -9,7 +9,7 @@ from diagnostics import Issue
 from lower import indexed
 import machine_pool
 import machine_records
-from machine_types import BOOL, CONTRACT_KEYS, INT, array, instance, option, value
+from machine_types import BOOL, CONTRACT_KEYS, INT, MAYBE_INT, array, instance, option, value
 
 
 @dataclass(frozen=True)
@@ -96,7 +96,7 @@ class Reader:
         if d["check"] and result != BOOL:
             raise Issue(d.get("check_file", self.file), d["check"], "V201", "unsupported",
                         "[@@vox.check] requires a Boolean property")
-        if task or d["body"]["op"] == "fold":
+        if task or d["body"]["op"] in ("fold", "search"):
             body = self.traversal(d["body"], scope, mapping)
         else:
             body = self.read(d["body"], scope)
@@ -131,6 +131,11 @@ class Reader:
         self.bind(e["index"], inner)
         if e["index"]["type"] != INT:
             self.error(e["index"], "expected an integer callback position")
+        if e["op"] == "search":
+            if (e.get("operation") != "Iarray.find_index" or e["index"]["op"] != "bind"
+                    or e["type"] != MAYBE_INT or e["body"]["type"] != BOOL):
+                self.error(e, "expected a search with a Boolean test and an optional position")
+            return Expr("search", e, (size.args[0], self.read(e["body"], inner)))
         if e["op"] == "fold":
             if (e.get("operation") not in ("Iarray.fold_left", "for") or
                     (e["operation"] == "for") != ("cell" in e)):
@@ -307,6 +312,8 @@ class Reader:
             return self.local(e, scope, self.read)
         if op == "match":
             return self.match(e, scope, self.read)
+        if op == "search":
+            self.error(e, "return Iarray.find_index directly, without nesting")
         if op == "fold":
             self.error(e, "return Iarray.fold_left directly, without nesting")
         if op == "tabulate":
@@ -357,6 +364,8 @@ class Reader:
             if name not in scope:
                 self.error(e, "expected an earlier function")
             fn, body = scope[name]
+            if body.op == "search":
+                self.error(e, "use a search as an entry point")
             if body.op == "fold":
                 self.error(e, "use a fold as an entry point, not a scalar helper")
             types = instance(fn, [a["type"] for a in e["args"]], e["type"])

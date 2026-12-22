@@ -157,13 +157,18 @@ def conditions(result, prefix="", *, stream=None):
 
 def array_claims(result, *, detail):
     seen = set()
-    for key in ("traversals", "folds", "parallel"):
+    for key in ("traversals", "folds", "searches", "parallel"):
         group = result.get(key)
         if not group:
             continue
         if detail:
             for fn, call in group["calls"].items():
                 promises = result.get("contracts", {}).get(fn, {})
+                if key == "searches":
+                    criterion = promises.get("first", {}).get("name", "the callback")
+                    print(f"{fn} uses {call['operation']}. Proved the first position satisfying {criterion} "
+                          "or None when every test fails.")
+                    continue
                 if key == "folds":
                     invariant = promises.get("invariant", {}).get("name", "integer bounds")
                     final = promises.get("ensures", {}).get("name", "integer bounds")

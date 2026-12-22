@@ -42,6 +42,8 @@ class Evaluator:
     def call(self, d, args):
         env = {p["slot"]: x for p, x in zip(d["params"], args, strict=True) if p["op"] == "bind"}
         body = d["body"]
+        if body["op"] == "search":
+            return self.search(d, args, env)
         if body["op"] == "fold":
             return self.fold(d, args, env)
         if body["op"] in ("init", "tabulate"):
@@ -54,6 +56,34 @@ class Evaluator:
                 env[body["index"]["slot"]] = self.position
             body = body["body"]
         return self.eval(body, env)
+
+    def search(self, fn, args, env):
+        body = fn["body"]
+        n = self.eval(body["length"], env)
+
+        def first(test):
+            for i in range(n):
+                start = len(self.errors)
+                try:
+                    if test(i):
+                        return dict(tag="Some", value=i)
+                finally:
+                    for _, fault in self.errors[start:]:
+                        fault["searchIndex"] = i
+            return dict(tag="None")
+
+        def callback(i):
+            env[body["index"]["slot"]] = i
+            return self.eval(body["body"], env)
+
+        answer = first(callback)
+        if "first" in fn and not self.errors:
+            wanted = first(lambda i: self.condition(fn, "first", [*args, i]))
+            if answer != wanted and not self.errors:
+                position = min(v["value"] for v in (answer, wanted) if v["tag"] == "Some")
+                self.errors.append((body, dict(kind="first", criterion=fn["first"]["name"],
+                                               expected=wanted, searchIndex=position)))
+        return answer
 
     def fold(self, fn, args, env):
         e = fn["body"]
@@ -286,12 +316,18 @@ def show(value, target):
     return str(value)
 
 
-def counterexample(module, goal, args, fn, operation, path, missing, reason):
+def counterexample(module, goal, args, fn, operation, path, missing, reason, *, limit):
     witness = inputs(module.target, goal, args, path, missing)
     if witness is None:
         return None
     run = Evaluator(module)
     values, position = witness
+    if goal.search:
+        # A proof obligation at a later position need never be reached.
+        # Report only a complete replay within the case budget.
+        if values[goal.inputs.index(goal.buffer)]["length"] > limit:
+            return None
+        position = None
     if goal.fold:
         index = goal.inputs.index(goal.buffer)
         if values[index]["length"] not in TRIAL_LENGTHS:
@@ -321,6 +357,8 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason):
                 owner = owned_range(position, length, grain)
                 extra["range"] = owner
                 bindings += f" in range [{owner['start']}, {owner['stop']})"
+        if "searchIndex" in fault:
+            bindings += f", search position {fault['searchIndex']}"
         if "step" in fault:
             label = "loop" if goal.counter else "fold"
             bindings += f", {label} index {fault['step']}"
@@ -338,6 +376,10 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason):
                 problem = f"the invariant {test} fails {stage}"
             else:
                 problem = f"the result violates {test}"
+        elif fault["kind"] == "first":
+            actual = show(observed["value"], module.target)
+            wanted = show(fault["expected"], module.target)
+            problem = f"it returned {actual} but the first match of {fault['criterion']} gives {wanted}"
         elif fault["kind"] == "difference":
             actual = show(observed["value"], module.target)
             expected = show(fault["expected"], module.target)

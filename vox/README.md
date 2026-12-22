@@ -247,6 +247,16 @@ Vox proves that computing the test is safe and that every
 reached test succeeds. A terminal `assert false` must be
 unreachable. See [brightness levels](../examples/levels/).
 
+[Find the first match](../examples/latency/) with
+`Iarray.find_index test xs` at the return of a function.
+A present index satisfies the test and no earlier index
+does. A missing result rules out every position. Use
+`[@@vox.first p]` to require this for a separate condition
+`p` on the same data and one more argument, the index.
+The automatic proof checks all valid positions. A search
+may stop before a later disagreement, so replay starts
+at position zero before offering a counterexample.
+
 [Accumulate an integer](../examples/ledger/) with
 `Iarray.fold_left step initial xs` at the return of a
 function. To check a loop invariant, give the function

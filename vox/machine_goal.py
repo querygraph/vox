@@ -68,6 +68,8 @@ class Goal:
             self.inputs.append(self.value(ty, x))
         self.order = Order(*self.facts, linear=self.linear if copies is not None else None)
         self.task = array(d["output"])
+        self.search = d.get("body", {}).get("op") == "search"
+        self.first = "first" in d
         self.fold = d.get("body", {}).get("op") == "fold"
         self.counter = self.fold and "cell" in d["body"]
         self.fill = self.task and "storage" in d["body"]
@@ -110,11 +112,22 @@ class Goal:
             post = f"(Contract.returns {post} {test})"
             returned = f'"vox.Code.Contract.returns" {core(self.output)} {actual} {expected}'
             actual = f"({returned})"
-        if self.task or self.fold:
+        if self.task or self.fold or self.search:
             source = d["body"]["length"]["args"][0]["slot"]
             self.buffer = next(x for p, x in zip(d["params"], self.inputs)
                                if p.get("slot") == source)
-        if self.fold:
+        if self.search:
+            self.plan = f"({call})"
+            terms = f"({compiled})"
+            theorem = "Correct"
+            if self.first:
+                criterion, head = condition("first", checked=True)
+                theorem = "Verified"
+                self.plan += " " + criterion
+                terms += " " + head
+            self.result = f"Search.{theorem} {self.plan}"
+            self.expected = f'"vox.Code.Search.{theorem}" {terms}'
+        elif self.fold:
             if "invariant" in d:
                 inv, test = condition("invariant", checked=True)
             else:
@@ -181,13 +194,15 @@ class Goal:
         if "requires" in d:
             self.guard, expected = condition("requires")
             self.expected = f'"vox.Code.Contract.given" {expected} ({self.expected})'
-            if self.task or self.fold:
+            if self.task or self.fold or self.search:
                 self.test, _ = condition("requires", checked=True)
 
     def given(self, proposition):
         return f"Contract.given {self.guard} ({proposition})" if self.guard else proposition
 
     def callback(self):
+        if self.search:
+            return ("Search.Checks " if self.first else "Search.Safe ") + self.plan
         if self.fold:
             return ("Iteration.Checks " if self.steps else "Fold.Checks ") + self.plan
         if self.direct:
@@ -303,6 +318,9 @@ class Goal:
         count = self.order.prove(ORIGIN, self.buffer.length)
         if not count:
             raise ValueError("missing length bound for the input")
+        if self.search:
+            method = "verify" if self.first else "correct"
+            return f"Search.{method} {self.plan} {count}"
         if self.counter or self.steps or self.fill:
             low = self.order.prove(LOW, ORIGIN.shift(-1))
             upper = self.order.prove(self.buffer.length, HIGH)
@@ -353,7 +371,7 @@ class Goal:
         signature = f"abbrev pub {goal} : Type {level}\n{goal} =\n  {self.statement(explicit=True)}"
         lhs = " ".join([declaration, *self.parameters, *self.binders])
         rhs = " ?"
-        if self.task or self.fold:
+        if self.task or self.fold or self.search:
             # Apply the same array theorem as in automatic proofs.
             # Leave the local obligations to the author.
             finish = "finish_" + name

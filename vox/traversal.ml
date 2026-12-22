@@ -21,9 +21,9 @@ let visit op read src i =
   length,cell
 
 let capture ~reserve ~annotations ~parameter ~callee ~read ~ty uid op loc args =
-  let fold = op = "fold_left" in
+  let fold = op = "fold_left" and search = op = "find_index" in
   if fold && ty <> integer_type then fail loc "use an int accumulator in Iarray.fold_left";
-  let result = if fold then ty else element loc ty in
+  let result = if fold then ty else if search then bool_type else element loc ty in
   let index,length,callback,arguments,extra =
     local reserve loc "position" (fun index i ->
       match op,args with
@@ -34,7 +34,7 @@ let capture ~reserve ~annotations ~parameter ~callee ~read ~ty uid op loc args =
       | _,[Types.Nolabel,Arg (a,_);Nolabel,Arg (b,_)] when not fold ->
           if op = "init" then index,read a,b,[i],[] else
           let length,cell = visit op read b i in
-          index,length,a,(if op = "map" then [cell] else [i;cell]),[]
+          index,length,a,(if op = "map" || search then [cell] else [i;cell]),[]
       | _ -> fail loc "supply every argument to Iarray.%s" op) in
   annotations callback.exp_extra;
   let at = callback.exp_loc in
@@ -55,7 +55,7 @@ let capture ~reserve ~annotations ~parameter ~callee ~read ~ty uid op loc args =
              int at "primitive" ["name",`String name; "args",`List arguments]
          | _ -> fail at "put the operation inside the Iarray.%s callback" op)
     | _ -> fail at "use a named function or a complete Iarray.%s callback" op in
-  node loc ty (if fold then "fold" else "tabulate")
+  node loc ty (if fold then "fold" else if search then "search" else "tabulate")
     (["operation",`String ("Iarray." ^ op);
       "uid",`String (Format.asprintf "%a" Shape.Uid.print uid);
       "length",length; "index",index; "body",body] @ extra)

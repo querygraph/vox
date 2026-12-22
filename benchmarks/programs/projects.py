@@ -281,6 +281,12 @@ RISING = replace(SLICES, folder=Path("examples/edges"), units=("edges",),
                  driver="edges_scan.ml")
 EDGES = replace(RISING, expected=[262144, 1], arguments_at_run=("1",))
 
+EARLY = Program(Path("examples/latency"), ("timings",),
+                ["Code.safe_too_slow", "Code.contract_slow", "Code.safe_negative",
+                 "Code.safe_clock_error", "Code.safe_missing"],
+                "requests.ml", [1024, 0], ("0",), proof_format="vox-machine-1")
+LAST = replace(EARLY, expected=[1024, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
@@ -289,7 +295,8 @@ BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": AD
           "marked": MARKED, "scan": SCAN, "ticks": TICKS, "press": PRESS, "lines": LINES, "light": LIGHT,
           "prior": PRIOR, "defaults": DEFAULTS, "recent": RECENT, "limit": LIMIT,
           "deposits": DEPOSITS, "turnloop": TURNLOOP, "develop": DEVELOP, "online": ONLINE,
-          "inverse": INVERSE, "slices": SLICES, "thermal": THERMAL, "rising": RISING}
+          "inverse": INVERSE, "slices": SLICES, "thermal": THERMAL, "rising": RISING,
+          "early": EARLY}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -312,4 +319,4 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "develop": DEVELOP, "expose": EXPOSE, "online": ONLINE, "partial": PARTIAL,
              "inverse": INVERSE, "inverted": INVERTED,
              "slices": SLICES, "items": ITEMS, "thermal": THERMAL, "tuned": TUNED,
-             "rising": RISING, "edges": EDGES}
+             "rising": RISING, "edges": EDGES, "early": EARLY, "last": LAST}

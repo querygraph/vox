@@ -1,0 +1,99 @@
+use vox.Code.Machine
+use vox.Code.Checked
+use vox.Code.Direct
+from std.Int use ℤ, pos, suc_ℤ, +ℤ_idl
+from std.Nat use ℕ, zero, suc
+from std.Bool use Bool, true, false, cond
+from std.Option use Option, none, some
+from std.Path use ◌≡◌, refl, sym, ◌∙◌, subst
+
+-- Process the prefix first. As soon as it has found an answer, no
+-- further predicate application is observed, even in a longer prefix.
+abbrev pub Test : Type 1
+Test = ℤ → Checked.Program Bool
+
+abbrev pub advance : Test → ℤ → Option ℤ → Checked.Program (Option ℤ)
+advance test i none = Checked.choose (test i) (Checked.value (some i)) (Checked.value none)
+advance test i (some j) = Checked.value (some j)
+
+pub prefix : Test → ℕ → Checked.Program (Option ℤ)
+prefix test zero = Checked.value none
+prefix test (suc n) = Checked.bind (prefix test n) (advance test (pos n))
+
+abbrev pub matches : Test → ℤ → Bool → Type 0
+matches rule i bit = (rule i).0 (λ expected. expected ≡ bit)
+
+mod _ (plan : Direct.Plan Bool) (rule : Test) where
+  -- The same first position belongs both to the test in the program
+  -- and to the independent Boolean condition named in the signature.
+  abbrev pub Seen : ℤ → Bool → Type 0
+  Seen i b = (plan.1 i).0 (λ v. v ≡ b) × matches rule i b
+
+  abbrev pub Clear : ℤ → Type 0
+  Clear n = (i : ℤ) → Machine.Index n i → Seen i false
+
+  abbrev pub First : ℤ → Option ℤ → Type 0
+  First n none = Clear n
+  First n (some j) = Machine.Index n j × Clear j × Seen j true
+
+  extend : (j : ℤ) → Clear j → Seen j false → Clear (suc_ℤ j)
+  extend j prior last i live =
+    let le = Machine.before (Machine.succ i)
+      (Machine.before (Machine.lower live.1) (Machine.unsucc j)) in
+    Machine.total j i
+      (λ ge. subst (λ k. Seen k false) (Machine.antisymmetric ge le) last)
+      (λ lt. prior i (live.0, lt))
+
+  abbrev pub Checks : Type 0
+  Checks = Direct.Safe plan (matches rule)
+
+  next : Checks → (j : ℤ) → Machine.Index plan.0 j → (answer : Option ℤ) →
+    First j answer → (advance plan.1 j answer).0 (First (suc_ℤ j))
+  next checks j live (some i) h =
+    ((h.0.0, Machine.before h.0.1 (Machine.step j)), h.1, h.2)
+  next checks j live none prior =
+    let test = plan.1 j in
+    let value = test.1 (matches rule j) (checks j live) in
+    let holds : Seen j value.0 =
+      ((value.1 (λ b. b ≡ value.0)).1 refl, (value.1 (matches rule j)).0 (checks j live)) in
+    let promise = λ (b : Bool). cond b (First (suc_ℤ j) (some j)) (Clear (suc_ℤ j)) in
+    (value.1 promise).1 (Machine.split value.0
+      (λ hit. ((live.0, Machine.same (suc_ℤ j)), prior, subst (Seen j) hit holds))
+      (λ miss. extend j prior (subst (Seen j) miss holds)))
+
+  induction : Checks → (n : ℕ) → Machine.Le (pos n) plan.0 →
+    (prefix plan.1 n).0 (First (pos n))
+  unfolding prefix
+  induction checks zero bound =
+    λ i live. Machine.impossible {x = i} (Machine.before live.1 live.0)
+  induction checks (suc n) bound =
+    let j = pos n in
+    let run = prefix plan.1 n in
+    let valid = induction checks n (Machine.before (Machine.step j) bound) in
+    let value = run.1 (First j) valid in
+    let goal = λ (result : Option ℤ). (advance plan.1 j result).0 (First (suc_ℤ j)) in
+    (value.1 goal).1 (next checks j ((n, +ℤ_idl j), bound) value.0 ((value.1 (First j)).0 valid))
+
+  abbrev pub Verified : Type 0
+  Verified = (n : ℕ) × (pos n ≡ plan.0) × (prefix plan.1 n).0 (First plan.0)
+
+  pub verify : Machine.Le (pos zero) plan.0 → Checks → Verified
+  verify bound checks =
+    let n = bound.0 in
+    let eq = sym (+ℤ_idl (pos n)) ∙ bound.1 in
+    (n, eq, subst (λ k. (prefix plan.1 n).0 (First k)) eq
+      (induction checks n (Machine.via eq)))
+
+-- An ordinary search needs only safety. The witness still describes
+-- the earliest hit, or a false result at every position.
+mod _ (plan : Direct.Plan Bool) where
+  abbrev pub Safe : Type 0
+  Safe = Direct.Safe plan (λ _ _. Unit {0})
+
+  abbrev pub Correct : Type 0
+  Correct = Verified plan plan.1
+
+  pub correct : Machine.Le (pos zero) plan.0 → Safe → Correct
+  correct bound safe = verify plan plan.1 bound (λ i live.
+    let run = (plan.1 i).1 (λ _. Unit {0}) (safe i live) in
+    (run.1 (matches plan.1 i)).1 ((run.1 (λ b. b ≡ run.0)).1 refl))

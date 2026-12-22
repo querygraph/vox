@@ -1835,6 +1835,44 @@ standard input for the proof archive. The remote process
 runs the same proof script, binary identity checks and
 negative controls. The prover host is trusted.
 
+### The first matching position
+
+[Capture the standard search](vox/traversal.ml) by its
+compiler identity. The length and the element passed to
+the callback come from the same immutable array. Lower
+the body to a Boolean direct plan. Keep all data parameters
+and the input array position. [The argument checker](vox/machine_contract.py)
+expects an optional `[@@vox.first p]` to name a Boolean
+function of the data inputs and a final integer index.
+An exported search exposes the predicate and its name.
+
+[Search](vox/search.in) evaluates a prefix before the next
+position. Once the result is present `advance` carries it
+forward without running another test. With no earlier hit
+the next application can either supply an index or extend
+the cleared prefix. Induction proves that a miss rules out
+every index. A hit supplies bounds, a true test and a false
+test at every smaller index. When a separate predicate is
+given, the same statements hold for that predicate.
+
+The [automatic proof](vox/machine_proof.py) establishes
+a sufficient local obligation over every live index.
+With no named condition, use determinism to compare the
+test with itself. Otherwise prove the criterion's answer
+equal to that of the callback. The [generated goal](vox/machine_goal.py)
+retains this condition when a person fills in the local
+proof. Standard library iteration order and immutable
+access are assumptions.
+
+[Reproduce a failure](vox/machine_example.py) by evaluating
+from the beginning within the case budget. A mismatch
+after an earlier common hit is insufficient for a
+counterexample. [Native replay](vox/module_diagnostic.py)
+compares the actual optional answer with an independent
+forward scan using the named condition. The replay
+budget includes the input arrays. There is no output
+array.
+
 ### Induction over an immutable input
 
 [Traversal](vox/traversal.ml) retains the identity of

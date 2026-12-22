@@ -139,6 +139,19 @@ def probe(unit, function, details, outcome, predicate=None):
         call = f"{fn} {passed}"
     result = function["output"]
     fault = details["fault"]
+    if fault["kind"] == "first":
+        # Recompute the requested first match, independently of find_index.
+        source = function["body"]["length"]["args"][0]["slot"]
+        array = next(x for p, x in zip(function["params"], args) if p.get("slot") == source)
+        condition = unit + "." + fault["criterion"]
+        lines.extend([
+            '  let show = function None -> "None" | Some i -> Printf.sprintf "Some %d" i in',
+            '  let rec first i =',
+            f'    if i = Iarray.length {array} then None',
+            f'    else if {condition} {passed} i then Some i else first (i + 1) in',
+            '  print_endline (show (first 0));',
+            f'  print_endline (show ({call}))'])
+        return "\n".join(lines) + "\n"
     if fault["kind"] == "difference" and "value" in outcome:
         return compare_native(lines, unit, result, call, args, fault)
     if "position" in fault:
@@ -263,6 +276,8 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
         a, b = (observed_value(dict(value=difference[k])) for k in ("reference", "worker"))
         expected.append(f"{difference['position']} {a} {b}")
         expected.append(observed_value(dict(value=details["fault"]["expected"])))
+    if details["fault"]["kind"] == "first":
+        expected.append(observed_value(dict(value=details["fault"]["expected"])))
     answer = observed_value(outcome)
     expected.append(answer)
     if "message" in outcome:
@@ -270,6 +285,11 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
     if observed != expected:
         raise RuntimeError(f"native replay disagrees with the model. Expected {expected}, got {observed}")
     details["native"] = outcome
+    if details["fault"]["kind"] == "first":
+        rule = details["fault"]["criterion"]
+        details["nativeCriterion"] = dict(name=rule, value=details["fault"]["expected"])
+        issue.message += f" Native search returned {answer}. Scanning with {rule} gave {expected[-2]}."
+        return
     if difference:
         ref = details["fault"]["reference"]
         details["nativeReference"] = dict(name=ref, value=details["fault"]["expected"])
