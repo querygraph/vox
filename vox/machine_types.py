@@ -27,9 +27,14 @@ def native(node):
 
 
 def scalar_function(d):
-    return (d["kind"] == "function" and not d.get("recursive") and
-            all(value(t[2] if array(t) else t)
-                for t in [*d["inputs"], d["output"]]))
+    if d["kind"] != "function" or d.get("recursive"):
+        return False
+    result = d["output"]
+    # A search wraps the original element, which may itself be
+    # optional. Keep other functions at a single level of option.
+    if d.get("body", {}).get("operation") == "Iarray.find_opt" and option(result):
+        result = result[2]
+    return all(value(t[2] if array(t) else t) for t in [*d["inputs"], result])
 
 
 def effects(node):

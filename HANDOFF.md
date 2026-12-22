@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V55 · Find the first match
+## Resume · 2026-12-21 · V56 · Retrieve the first match
 
-All 280 checks through V55 passed. Render the Guide from
-the pushed revision. Check V56 · Retrieve the first match next.
+The first four V56 checks passed. Inputs 60fd3970 on
+Mac and standalone. Evidence 47c52a68 (main56a),
+1bb25d55 (sa56a), 7f479517 (linux56a). Next check the
+installed examples and measure returning the first matching item.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -95,7 +97,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p56 on the current tree. Keep other builds off
+Check p57 on the current tree. Keep other builds off
 both hosts while comparing timings. The Guide build uses
 the uv Python 3.15 installation and /usr/local/bin.
 The earlier pinned Homebrew tools are obsolete.
@@ -111,6 +113,29 @@ outside the release. readFare66b and guideRules67a
 verified the two exercises with bundled AnTT. See the
 V54 checkpoint for the editor prototype. A scratch
 package version is never a release identifier.
+
+## Checkpoint · 2026-12-21 · V56 · Return the item at the first hit
+
+Use the same induction for Iarray.find_opt. Identify the
+retrieved item by a checked read in the original buffer.
+The first positions must agree. An observable mismatch
+also needs distinct answers, even when two positions
+hold equal values. Check both layers of a nested option.
+
+found-kernel56a passed. find-opt56a rejected an optional
+item. b passed all eight claims after preserving the
+outer return type. found-trial56a and b checked duplicate
+positions, two prices, None, Some None and Some (Some
+true). unit-found56b passed all 144 tests. quotes56a,
+objects56a and offers-pack56a passed. A hand proof went
+stale after changing either test. The caller compared
+27,447 answers. reader-trial56a used the wrong fixture
+path. b ran the full chapter with Lean blocked.
+guide-makers56a verified 2,015 internal links.
+
+main56a and linux56a passed 163 application and three Lean
+scheduler claims, sa56a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 60fd3970.
 
 ## Checkpoint · 2026-12-21 · V55 · Where the first match occurs
 

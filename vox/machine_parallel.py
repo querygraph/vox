@@ -133,11 +133,15 @@ def contract(functions, selected):
         else:
             calls[name] = machine_pool.public(d["task"])
     if searches:
-        extra["searches"] = dict(calls=searches, assumptions=[
+        assumptions = [
             "immutable inputs with stable contents, including any shared aliases",
             "successful allocation and no asynchronous cancellation",
-            "Iarray.find_index tests increasing positions up to the first hit and returns its index or None",
-        ])
+        ]
+        for operation, result in [("Iarray.find_index", "index"), ("Iarray.find_opt", "value")]:
+            if any(s["operation"] == operation for s in searches.values()):
+                assumptions.append(f"{operation} tests increasing positions up to the first hit "
+                                   f"and returns its {result} or None")
+        extra["searches"] = dict(calls=searches, assumptions=assumptions)
     if folds:
         assumptions = [
             "immutable inputs with stable contents, including any shared aliases",
@@ -248,6 +252,8 @@ def plan(body, render):
         callback = f"(Parallel.mapAt {data_map.term(reply.atom)} {buffer})"
     else:
         callback = f"(λ {binder}. {render(reply, 'Checked', binder)})"
+    if e.get("operation") == "Iarray.find_opt":
+        return lower.product([buffer, callback])
     if e["op"] in ("tabulate", "search") or machine_pool.configured(e):
         return lower.product([length, callback])
     return lower.product([length, positive(e["jobs"]), positive(e["grain"]), callback])

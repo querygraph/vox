@@ -89,7 +89,10 @@ def observed_value(outcome):
     if isinstance(value, dict) and "record" in value:
         return ",".join(str(x).lower() for x in value["fields"].values())
     if isinstance(value, dict) and value.get("tag") in ("None", "Some"):
-        return "None" if value["tag"] == "None" else "Some " + str(value["value"]).lower()
+        if value["tag"] == "None":
+            return "None"
+        nested = observed_value(dict(value=value["value"]))
+        return f"Some ({nested})" if nested.startswith("Some ") else "Some " + nested
     return str(value).lower()
 
 
@@ -98,13 +101,8 @@ def compare_native(lines, unit, result, call, args, fault):
     # first differing value as well as the solver's chosen index.
     reference = unit + "." + fault["reference"]
     position = fault["position"]
-    ty = result[2]
-    item = ty[2] if machine_types.option(ty) else ty
-    render = "string_of_int" if item == machine_types.INT else "string_of_bool"
-    if machine_types.option(ty):
-        render = 'function None -> "None" | Some x -> "Some " ^ ' + render + ' x'
     lines.extend([
-        f"  let show = {render} in",
+        f"  let show = {printer(result[2])} in",
         f"  let direct = {reference} {' '.join(args)} in",
         f"  let actual = {call} in",
         '  Printf.printf "%d %d\\n" (Iarray.length direct) (Iarray.length actual);',
@@ -115,6 +113,20 @@ def compare_native(lines, unit, result, call, args, fault):
         "  scan 0;",
         f'  Printf.printf "%s\\n%s\\n" (show (Iarray.get direct {position})) (show (Iarray.get actual {position}))'])
     return "\n".join(lines) + "\n"
+
+
+def printer(ty):
+    if machine_types.option(ty):
+        payload = printer(ty[2])
+        if machine_types.option(ty[2]):
+            return ('(function None -> "None" | Some None -> "Some None"'
+                    ' | Some v -> "Some (" ^ ' + payload + ' v ^ ")")')
+        return '(function None -> "None" | Some v -> "Some " ^ ' + payload + ' v)'
+    if ty == machine_types.INT:
+        return "string_of_int"
+    if ty == machine_types.BOOL:
+        return "string_of_bool"
+    raise ValueError("unsupported native result")
 
 
 def probe(unit, function, details, outcome, predicate=None):
@@ -140,15 +152,16 @@ def probe(unit, function, details, outcome, predicate=None):
     result = function["output"]
     fault = details["fault"]
     if fault["kind"] == "first":
-        # Recompute the requested first match, independently of find_index.
+        # Recompute the requested first match, independently of the library call.
         source = function["body"]["length"]["args"][0]["slot"]
         array = next(x for p, x in zip(function["params"], args) if p.get("slot") == source)
         condition = unit + "." + fault["criterion"]
+        answer = f"(Iarray.get {array} i)" if function["body"]["operation"] == "Iarray.find_opt" else "i"
         lines.extend([
-            '  let show = function None -> "None" | Some i -> Printf.sprintf "Some %d" i in',
+            f'  let show = {printer(result)} in',
             '  let rec first i =',
             f'    if i = Iarray.length {array} then None',
-            f'    else if {condition} {passed} i then Some i else first (i + 1) in',
+            f'    else if {condition} {passed} i then Some {answer} else first (i + 1) in',
             '  print_endline (show (first 0));',
             f'  print_endline (show ({call}))'])
         return "\n".join(lines) + "\n"
@@ -157,9 +170,6 @@ def probe(unit, function, details, outcome, predicate=None):
     if "position" in fault:
         call = f"Iarray.get ({call}) {fault['position']}"
         result = result[2]
-    optional = machine_types.option(result)
-    payload = result[2] if optional else result
-    fmt = "%d" if payload == machine_types.INT else "%b"
     if predicate:
         # The condition is ghost code at a native call. Run an
         # exported predicate explicitly, even for discarded results.
@@ -187,12 +197,8 @@ def probe(unit, function, details, outcome, predicate=None):
         spec = ",".join("%b" if t == machine_types.BOOL else "%d" for t in fields)
         access = " ".join("result." + unit + "." + k["name"] for k in record["labels"])
         lines.append(f'  try let result = {call} in Printf.printf "{spec}\\n" {access}')
-    elif optional:
-        lines.extend([f"  try match {call} with",
-                      '    | None -> print_endline "None"',
-                      f'    | Some x -> Printf.printf "Some {fmt}\\n" x'])
     else:
-        lines.append(f'  try Printf.printf "{fmt}\\n" ({call})')
+        lines.append(f"  try print_endline ({printer(result)} ({call}))")
     if outcome.get("exception") == "Assert_failure":
         lines.append('  with Assert_failure _ -> print_endline "Assert_failure"')
     elif outcome.get("exception") == "Division_by_zero":

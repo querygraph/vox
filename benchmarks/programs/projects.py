@@ -287,6 +287,12 @@ EARLY = Program(Path("examples/latency"), ("timings",),
                 "requests.ml", [1024, 0], ("0",), proof_format="vox-machine-1")
 LAST = replace(EARLY, expected=[1024, 1], arguments_at_run=("1",))
 
+PRICE = Program(Path("examples/offers"), ("quotes",),
+                ["Code.safe_funded", "Code.safe_affordable", "Code.contract_price",
+                 "Code.contract_position", "Code.safe_withdrawn"],
+                "bids.ml", [1024, 0], ("0",), proof_format="vox-machine-1")
+LOCATE = replace(PRICE, expected=[1024, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
@@ -296,7 +302,7 @@ BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": AD
           "prior": PRIOR, "defaults": DEFAULTS, "recent": RECENT, "limit": LIMIT,
           "deposits": DEPOSITS, "turnloop": TURNLOOP, "develop": DEVELOP, "online": ONLINE,
           "inverse": INVERSE, "slices": SLICES, "thermal": THERMAL, "rising": RISING,
-          "early": EARLY}
+          "early": EARLY, "price": PRICE}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -319,4 +325,5 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "develop": DEVELOP, "expose": EXPOSE, "online": ONLINE, "partial": PARTIAL,
              "inverse": INVERSE, "inverted": INVERTED,
              "slices": SLICES, "items": ITEMS, "thermal": THERMAL, "tuned": TUNED,
-             "rising": RISING, "edges": EDGES, "early": EARLY, "last": LAST}
+             "rising": RISING, "edges": EDGES, "early": EARLY, "last": LAST,
+             "price": PRICE, "locate": LOCATE}

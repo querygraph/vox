@@ -91,7 +91,10 @@ class Reader:
         if task and not array(d["output"]):
             self.error(d, "expected an immutable parallel result")
         result = d["output"][2] if task else d["output"]
-        if not mapping and not (value(result) or machine_records.get(self.records, result)):
+        if d["body"]["op"] == "search" and d["body"].get("operation") == "Iarray.find_opt":
+            if not option(result) or not value(result[2]):
+                self.error(d, "search for integers, Booleans or optional values of either")
+        elif not mapping and not (value(result) or machine_records.get(self.records, result)):
             self.error(d, "return a scalar or an option containing a scalar")
         if d["check"] and result != BOOL:
             raise Issue(d.get("check_file", self.file), d["check"], "V201", "unsupported",
@@ -132,9 +135,11 @@ class Reader:
         if e["index"]["type"] != INT:
             self.error(e["index"], "expected an integer callback position")
         if e["op"] == "search":
-            if (e.get("operation") != "Iarray.find_index" or e["index"]["op"] != "bind"
-                    or e["type"] != MAYBE_INT or e["body"]["type"] != BOOL):
-                self.error(e, "expected a search with a Boolean test and an optional position")
+            item = e["length"]["args"][0]["type"][2]
+            expected = {"Iarray.find_index": MAYBE_INT, "Iarray.find_opt": ["data", "option", item]}
+            if (e["type"] != expected.get(e.get("operation")) or e["index"]["op"] != "bind"
+                    or e["body"]["type"] != BOOL):
+                self.error(e, "expected a Boolean test and the corresponding optional result")
             return Expr("search", e, (size.args[0], self.read(e["body"], inner)))
         if e["op"] == "fold":
             if (e.get("operation") not in ("Iarray.fold_left", "for") or
@@ -313,7 +318,7 @@ class Reader:
         if op == "match":
             return self.match(e, scope, self.read)
         if op == "search":
-            self.error(e, "return Iarray.find_index directly, without nesting")
+            self.error(e, "return the Iarray search directly, without nesting")
         if op == "fold":
             self.error(e, "return Iarray.fold_left directly, without nesting")
         if op == "tabulate":

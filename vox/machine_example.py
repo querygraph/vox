@@ -32,6 +32,10 @@ class Outside(Exception):
         self.message = message
 
 
+def get_cell(array, index):
+    return next((c["value"] for c in array["cells"] if c["index"] == index), array["default"])
+
+
 class Evaluator:
     def __init__(self, module):
         self.module = module
@@ -76,11 +80,20 @@ class Evaluator:
             env[body["index"]["slot"]] = i
             return self.eval(body["body"], env)
 
-        answer = first(callback)
+        def result(index):
+            if body["operation"] == "Iarray.find_index" or index["tag"] == "None":
+                return index
+            source = env[body["length"]["args"][0]["slot"]]
+            return dict(tag="Some", value=get_cell(source, index["value"]))
+
+        hit = first(callback)
+        answer = result(hit)
         if "first" in fn and not self.errors:
-            wanted = first(lambda i: self.condition(fn, "first", [*args, i]))
+            expected = first(lambda i: self.condition(fn, "first", [*args, i]))
+            wanted = result(expected)
+            # With equal items a different position may be unobservable.
             if answer != wanted and not self.errors:
-                position = min(v["value"] for v in (answer, wanted) if v["tag"] == "Some")
+                position = min(v["value"] for v in (hit, expected) if v["tag"] == "Some")
                 self.errors.append((body, dict(kind="first", criterion=fn["first"]["name"],
                                                expected=wanted, searchIndex=position)))
         return answer
@@ -213,7 +226,7 @@ class Evaluator:
             if not 0 <= y < x["length"]:
                 self.errors.append((e, dict(kind="bounds", index=y, length=x["length"])))
                 raise Outside
-            return next((c["value"] for c in x["cells"] if c["index"] == y), x["default"])
+            return get_cell(x, y)
         if name == "~-" or name in ARITHMETIC:
             exact = -x if name == "~-" else ARITHMETIC[name](x, y)
             native = self.lo + (exact - self.lo) % (self.hi - self.lo + 1)

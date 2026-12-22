@@ -143,7 +143,9 @@ def function(d, body, checked, *, expose=False):
                 f"{head} {params} =\n  {value}")
 
     if body.op == "search":
-        return define(name, "Direct.Plan Bool", parallel.plan(body, expression))
+        item = body.source["operation"] == "Iarray.find_opt"
+        ty = "Found.Plan " + render(d["output"][2]) if item else "Direct.Plan Bool"
+        return define(name, ty, parallel.plan(body, expression))
     if body.op == "fold":
         source, seed, step = body.args
         i = slot(body.source["index"])
@@ -263,6 +265,8 @@ class Module:
             section in self.extra for section in ("traversals", "folds", "searches"))
         if "searches" in self.extra:
             self.support["Code/Search.antt"] = LIBRARY.with_name("search.in").read_bytes()
+            if any(c["operation"] == "Iarray.find_opt" for c in self.extra["searches"]["calls"].values()):
+                self.support["Code/Found.antt"] = LIBRARY.with_name("found.in").read_bytes()
         if "folds" in self.extra:
             self.support["Code/Fold.antt"] = LIBRARY.with_name("fold.in").read_bytes()
         if any("cell" in d["body"] or "step" in d for d, _ in self.functions.values()):
@@ -313,7 +317,7 @@ class Module:
                 header += "\npub mod Product"
         if "Code/Fold.antt" in self.support:
             header += "\npub mod Fold"
-        for name in ("Interval", "Iteration", "Direct", "Fill", "Search"):
+        for name in ("Interval", "Iteration", "Direct", "Fill", "Search", "Found"):
             if f"Code/{name}.antt" in self.support:
                 header += f"\npub mod {name}"
         if "Code/Reference.antt" in self.support:

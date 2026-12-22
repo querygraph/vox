@@ -166,7 +166,8 @@ def array_claims(result, *, detail):
                 promises = result.get("contracts", {}).get(fn, {})
                 if key == "searches":
                     criterion = promises.get("first", {}).get("name", "the callback")
-                    print(f"{fn} uses {call['operation']}. Proved the first position satisfying {criterion} "
+                    result_kind = "the value at the first position" if call["operation"] == "Iarray.find_opt" else "the first position"
+                    print(f"{fn} uses {call['operation']}. Proved {result_kind} satisfying {criterion} "
                           "or None when every test fails.")
                     continue
                 if key == "folds":

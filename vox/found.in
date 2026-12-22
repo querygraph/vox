@@ -1,0 +1,72 @@
+use vox.Code.Machine
+use vox.Code.Checked
+use vox.Code.Direct
+use vox.Code.Search
+from std.Int use ℤ, pos
+from std.Nat use ℕ, zero
+from std.Bool use Bool
+from std.Option use Option, none, some
+from std.Path use ◌≡◌, refl, ap
+
+-- Retain the source array. Its length alone cannot identify the item
+-- returned to the caller. The predicate uses that same buffer.
+abbrev pub Plan : Type 0 → Type 1
+Plan A = Machine.Buffer A × Search.Test
+
+mod _ {A : Type 0} (plan : Plan A) where
+  abbrev pub indices : Direct.Plan Bool
+  indices = (plan.0.0, plan.1)
+
+  abbrev pub pick : Option ℤ → Checked.Program (Option A)
+  pick none = Checked.value none
+  pick (some i) =
+    Checked.bind (Checked.read (Checked.value plan.0) (Checked.value i)) (λ v. Checked.value (some v))
+
+  abbrev pub result : ℕ → Checked.Program (Option A)
+  result n = Checked.bind (Search.prefix plan.1 n) pick
+
+  mod _ (rule : Search.Test) where
+    abbrev pub Checks : Type 0
+    Checks = Search.Checks indices rule
+
+    abbrev pub First : Option ℤ → Type 0
+    First = Search.First indices rule plan.0.0
+
+    abbrev pub selected : (position : Option ℤ) → First position → Option A
+    selected none _ = none
+    selected (some i) hit = some (plan.0.1 i hit.0)
+
+    exact : (position : Option ℤ) → (proof : First position) →
+      (pick position).0 (λ value. value ≡ selected position proof)
+    exact none _ = refl
+    exact (some i) hit =
+      (hit.0, λ live. ap some (Machine.sameCell plan.0 i i live hit.0 (Machine.same i) (Machine.same i)))
+
+    -- Both the position and the public answer belong to this run.
+    -- The witness for the index includes every earlier negative test.
+    abbrev pub Verified : Type 0
+    Verified = (n : ℕ) × (pos n ≡ plan.0.0) ×
+      (position : Option ℤ) × (proof : First position) ×
+      (Search.prefix plan.1 n).0 (λ actual. actual ≡ position) ×
+      (result n).0 (λ value. value ≡ selected position proof)
+
+    combine : Search.Verified indices rule → Verified
+    combine indexed =
+      let n = indexed.0 in
+      let run = (Search.prefix plan.1 n).1 First indexed.2 in
+      let proof = (run.1 First).0 indexed.2 in
+      let answer = λ (value : Option A). value ≡ selected run.0 proof in
+      (n, indexed.1, run.0, proof, (run.1 (λ actual. actual ≡ run.0)).1 refl,
+       (run.1 (λ position. (pick position).0 answer)).1 (exact run.0 proof))
+
+    pub verify : Machine.Le (pos zero) plan.0.0 → Checks → Verified
+    verify bound ok = combine (Search.verify indices rule bound ok)
+
+  abbrev pub Safe : Type 0
+  Safe = Search.Safe indices
+
+  abbrev pub Correct : Type 0
+  Correct = Verified plan.1
+
+  pub correct : Machine.Le (pos zero) plan.0.0 → Safe → Correct
+  correct bound safe = combine plan.1 (Search.correct indices bound safe)

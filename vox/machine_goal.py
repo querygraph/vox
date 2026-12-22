@@ -117,16 +117,18 @@ class Goal:
             self.buffer = next(x for p, x in zip(d["params"], self.inputs)
                                if p.get("slot") == source)
         if self.search:
+            item = d["body"]["operation"] == "Iarray.find_opt"
+            self.lookup = "Found" if item else "Search"
             self.plan = f"({call})"
-            terms = f"({compiled})"
+            terms = (core(d["output"][2]) + " " if item else "") + f"({compiled})"
             theorem = "Correct"
             if self.first:
                 criterion, head = condition("first", checked=True)
                 theorem = "Verified"
                 self.plan += " " + criterion
                 terms += " " + head
-            self.result = f"Search.{theorem} {self.plan}"
-            self.expected = f'"vox.Code.Search.{theorem}" {terms}'
+            self.result = f"{self.lookup}.{theorem} {self.plan}"
+            self.expected = f'"vox.Code.{self.lookup}.{theorem}" {terms}'
         elif self.fold:
             if "invariant" in d:
                 inv, test = condition("invariant", checked=True)
@@ -202,7 +204,8 @@ class Goal:
 
     def callback(self):
         if self.search:
-            return ("Search.Checks " if self.first else "Search.Safe ") + self.plan
+            method = "Checks" if self.first else "Safe"
+            return f"{self.lookup}.{method} {self.plan}"
         if self.fold:
             return ("Iteration.Checks " if self.steps else "Fold.Checks ") + self.plan
         if self.direct:
@@ -320,7 +323,7 @@ class Goal:
             raise ValueError("missing length bound for the input")
         if self.search:
             method = "verify" if self.first else "correct"
-            return f"Search.{method} {self.plan} {count}"
+            return f"{self.lookup}.{method} {self.plan} {count}"
         if self.counter or self.steps or self.fill:
             low = self.order.prove(LOW, ORIGIN.shift(-1))
             upper = self.order.prove(self.buffer.length, HIGH)

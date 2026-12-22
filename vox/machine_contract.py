@@ -120,7 +120,7 @@ def resolve(file, d, earlier, machine):
         if key in ("invariant", "step") and d.get("body", {}).get("op") != "fold":
             fail(f"Use [@@vox.{key} p] on a left fold or a private counter loop.")
         if key == "first" and d.get("body", {}).get("op") != "search":
-            fail("Use [@@vox.first p] on an Iarray.find_index search.")
+            fail("Use [@@vox.first p] on an Iarray.find_index or Iarray.find_opt search.")
         if d.get("body", {}).get("op") == "search" and key not in ("requires", "first"):
             fail("Use [@@vox.first p] for the search condition.")
         if key == "ensures_each":

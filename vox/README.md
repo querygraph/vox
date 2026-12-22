@@ -258,6 +258,14 @@ The automatic proof checks all valid positions. A search
 may stop before a later disagreement, so replay starts
 at position zero before offering a counterexample.
 
+[Return the matching element](../examples/offers/) with
+`Iarray.find_opt test xs`. Use the same optional `first`
+annotation and position argument. A hit now supplies
+the element at that position. For optional elements a
+hit on `None` gives `Some None`. The independent native
+scan compares what the caller sees. With duplicate
+prices two positions can yield the same result.
+
 [Accumulate an integer](../examples/ledger/) with
 `Iarray.fold_left step initial xs` at the return of a
 function. To check a loop invariant, give the function

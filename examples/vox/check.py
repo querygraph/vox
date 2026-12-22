@@ -99,6 +99,7 @@ def main():
     parser.add_argument("--meter", type=int, help="check guarded option workers")
     parser.add_argument("--window", type=int, help="check direct and parallel array results")
     parser.add_argument("--words", type=int, help="write disjoint ranges of one array")
+    parser.add_argument("--offers", type=int, help="return an affordable price or its position")
     parser.add_argument("--latency", type=int, help="find the first request exceeding its budget")
     parser.add_argument("--edges", type=int, help="compare a parallel fill with an existing loop")
     parser.add_argument("--heat", type=int, help="give a parallel fill its schedule at run time")
@@ -149,7 +150,7 @@ def main():
                  "defaults": args.defaults, "window": args.window, "limiter": args.limiter,
                  "ledger": args.ledger, "turnstile": args.turnstile, "exposure": args.exposure,
                  "probes": args.probes, "negative": args.negative, "words": args.words,
-                 "heat": args.heat, "edges": args.edges, "latency": args.latency}
+                 "heat": args.heat, "edges": args.edges, "latency": args.latency, "offers": args.offers}
         if any(jobs is not None for jobs in demos.values()):
             for example, jobs in demos.items():
                 if jobs is not None:

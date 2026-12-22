@@ -85,6 +85,7 @@ builds its own small project.
 | Which error comes first? | [Check the settings](GUIDE.md#what-if-both-settings-are-wrong) |
 | Does each range give the original answer? | [Check the rise at a boundary](GUIDE.md#can-i-split-a-loop-without-changing-the-answer) |
 | Did I find the first match? | [Find the first slow request](GUIDE.md#which-request-was-slow-first) |
+| Do I need a position or a value? | [Accept an offer](GUIDE.md#which-offer-should-i-take) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -11231,6 +11232,165 @@ Eight domains on the Mac got through those histories
 domains did best at 2.91×. The search, contract and
 compiled object stayed the same. Before deciding to
 use a pool, check how far your searches usually go.
+
+## Which offer should I take?
+
+You want to accept the first affordable offer in a queue.
+Your budget is 30. A negative price marks an invalid quote.
+
+| Position | 0 | 1 | 2 | 3 | 4 |
+| --- | --- | --- | --- | --- | --- |
+| Price | 40 | −1 | 30 | 10 | 30 |
+| Affordable | No | No | Yes | Yes | Yes |
+
+The person charging the account needs **30**. The
+person looking up the supplier needs **2**. The two
+questions share the same rule. The cheaper quote at
+position 3 arrived too late.
+
+### Return a value or a position
+
+Save this code as `quotes.ml` in an empty directory.
+
+```ocaml
+let funded (budget : int) (_ : int iarray) = 0 <= budget
+
+let affordable (budget : int) (prices : int iarray) i =
+  0 <= i && i < Iarray.length prices &&
+  let p = Iarray.get prices i in 0 <= p && p <= budget
+
+let price (budget : int) (prices : int iarray) =
+  Iarray.find_opt (fun p -> p >= 0 && budget >= p) prices
+[@@vox.requires funded]
+[@@vox.first affordable]
+
+let position (budget : int) (prices : int iarray) =
+  Iarray.find_index (fun p -> p >= 0 && budget >= p) prices
+[@@vox.requires funded]
+[@@vox.first affordable]
+
+let withdrawn (prices : int option iarray) =
+  Iarray.find_opt (fun x -> Option.is_none x) prices
+```
+
+`price` uses the standard `Iarray.find_opt` and
+`position` uses `Iarray.find_index`. Each has the same
+two annotations.
+
+- `funded` states what a caller must supply. A zero
+  budget makes sense. A negative budget does not.
+- `affordable` says whether to accept the offer at one
+  position. That last argument is an index even when
+  the function returns a price.
+
+```sh
+vox check quotes.ml
+vox model quotes.ml --goal price
+```
+
+Vox checks five claims. The generated AnTT for the price
+uses `Found.Verified`. It identifies the first eligible
+position, rules out any earlier one and proves that the
+returned amount comes from that position in the original
+array. For an empty queue, or one with no affordable
+price, both functions return `None`. Even repeated prices have a well-defined
+first position.
+
+The generated model uses an index to express the
+guarantee. The native program calls `Iarray.find_opt`
+directly. A caller asking for a price can use the result
+without reading the array again.
+
+### Lose the exact fit
+
+In `price` change `budget >= p` to `budget > p`.
+Keep the original rule and leave `position` alone.
+
+```sh
+vox diagnose --module quotes.ml
+vox diagnose --module quotes.ml --run
+```
+
+Vox can demonstrate the error with a budget of zero
+and one free offer. The changed function returns
+`None`. A scan using the rule returns `Some 0`.
+The second command executes the native code, so use
+it only with code you trust. It checks the function's
+answer against a fresh scan using `affordable`.
+
+When two positions hold the same price, a mistake
+about the chosen position can be invisible in the
+returned value. Vox can still ask for a stronger
+local proof. It reports a wrong value only when it
+can show two different answers on the same input.
+
+### Distinguish a missing quote from an empty search
+
+The last function, `withdrawn`, illustrates what happens
+when the array already contains optional prices. It looks
+for a missing price.
+
+| Input | Result | Meaning |
+| --- | --- | --- |
+| `[: :]` | `None` | No offers arrived. |
+| `[: Some 40 :]` | `None` | All the prices are present. |
+| `[: Some 40; None :]` | `Some None` | An offer arrived and its price is missing. |
+
+The outer option records the success of the search.
+The inner one is exactly what was stored. If you need
+to identify the withdrawn offer, ask for its position
+instead.
+
+Restore `budget >= p`. Save the public interface as
+`quotes.mli`.
+
+```ocaml
+val funded : int -> int iarray -> bool
+val affordable : int -> int iarray -> int -> bool
+
+val price : int -> int iarray -> int option
+  [@@vox.requires funded]
+  [@@vox.first affordable]
+
+val position : int -> int iarray -> int option
+  [@@vox.requires funded]
+  [@@vox.first affordable]
+
+val withdrawn : int option iarray -> int option option
+```
+
+Use this caller in `main.ml`.
+
+```ocaml
+let () =
+  let prices = [: 40; -1; 30; 10; 30 :] in
+  let print label = function
+    | None -> Printf.printf "%s none\n" label
+    | Some n -> Printf.printf "%s %d\n" label n in
+  print "position" (Quotes.position 30 prices);
+  print "price" (Quotes.price 30 prices);
+  print "under 10" (Quotes.price 9 prices);
+  match Quotes.withdrawn [: Some 40; None :] with
+  | Some None -> print_endline "found a withdrawal"
+  | _ -> failwith "expected a withdrawn quote"
+```
+
+```sh
+dir=$(vox build quotes.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/quotes.cmx" main.ml -o offers &&
+./offers
+```
+
+```text
+position 2
+price 30
+under 10 none
+found a withdrawal
+```
+
+Only the functions in `quotes.ml` have been checked.
+This caller chooses valid budgets and prints the
+answers. [Try the offers example](examples/offers/).
 
 ## Ten squares
 

@@ -47,21 +47,25 @@ let ok (xs : int iarray) = Iarray.find_index (fun _ -> true) xs
         raise ValueError("expected an actual failure at position zero")
 
 
-def handwritten(p):
+def handwritten(p, *, item=False):
     text = """let live (_ : int iarray) (_ : int) = true
 let first (xs : int iarray) = Iarray.find_index (fun _ -> true) xs
 [@@vox.first live]
 """
+    if item:
+        text = text.replace("find_index", "find_opt")
+    module = "Found" if item else "Search"
     p.write("flags.ml", text)
     goal = p.vox("model", "flags.ml", "--goal", "first")
-    if "Search.Checks" not in goal["goal"] or goal["template"].count("?") != 1:
+    if module + ".Checks" not in goal["goal"] or goal["template"].count("?") != 1:
         raise ValueError("expected just the local test obligation")
     p.write("flags.antt", goal["template"])
     p.reject("flags", "unfinished", "V302")
     proof = goal["template"].replace("λ i live. ?", "λ i live. (live, λ _. refl)")
     p.write("flags.antt", "from std.Path use refl\n\n" + proof)
-    result = scalar(p, "flags", ["Code.safe_live", "proof_first"], RULES)
-    if result["written"] != {"proof_first": goal["goal"]} or "Search.Verified" not in goal["goal"]:
+    support = (*RULES, "Found") if item else RULES
+    result = scalar(p, "flags", ["Code.safe_live", "proof_first"], support)
+    if result["written"] != {"proof_first": goal["goal"]} or module + ".Verified" not in goal["goal"]:
         raise ValueError("a hand proof must cover the same first-match result")
     p.write("flags.ml", text.replace("-> true", "-> false"))
     p.reject("flags", "changed-test", "V302")

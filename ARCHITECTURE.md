@@ -1933,6 +1933,35 @@ forward scan using the named condition. The replay
 budget includes the input arrays. There is no output
 array.
 
+### A first matching item
+
+[Found](vox/found.in) keeps the original buffer and
+a checked test. Project its length and test to the
+index search. Its proof gives a position or excludes
+all positions. The value proof binds that **same**
+result to a checked read. `Machine.sameCell` identifies
+the element even when the two bounds proofs differ.
+A miss uses no read. Selection wraps the original
+contents in `Some`, including an original `None`.
+
+The postcondition keeps both the witness and the
+observation. A single length witnesses the run of
+the prefix and the returned value. The result and
+the criterion still refer to the original plan.
+The library assumption is that `Iarray.find_opt`
+visits the input in order and returns the first
+matching value or `None`. No additional read is
+inserted into the native program.
+
+The typed reader, local proof search and manual cases
+share the test with [index searches](vox/search.in).
+Only this retrieval operation introduces a second
+option around a scalar option. [Native replay](vox/module_diagnostic.py)
+prints both layers. It compares the returned value
+to the item found by a new scan under the criterion.
+Different hit positions with equal items alone cannot
+justify a claim of different observable results.
+
 ### Induction over an immutable input
 
 [Traversal](vox/traversal.ml) retains the identity of

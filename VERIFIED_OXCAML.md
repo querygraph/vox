@@ -3448,20 +3448,20 @@ Sometimes a caller needs the value, with no second array
 read. Check a direct `Iarray.find_opt` and connect its answer
 to the same first position used by an index search.
 
-- [ ] **Read the actual library call.** Capture ordinary
+- [x] **Read the actual library call.** Capture ordinary
   applications to an immutable array and a checked test.
   Retain the element type, captures and source location.
   Reject a shadowed operator and a changed array identity.
-- [ ] **Identify the returned element.** Prove a present
+- [x] **Identify the returned element.** Prove a present
   result comes from the first matching position. A missing
   result excludes every hit. Use the same induction as for
   `Iarray.find_index`. Keep the test and extraction in
   the correct order.
-- [ ] **Share one criterion.** Apply the same Boolean rule
+- [x] **Share one criterion.** Apply the same Boolean rule
   to both kinds of search. Check the two results even
   with a shared precondition and typed element options.
   Check an authored proof at a single position.
-- [ ] **Replay a different answer.** Include a case with
+- [x] **Replay a different answer.** Include a case with
   more than one possible match. Check the actual value
   that a native client received. Keep an unproved stronger
   obligation distinct from an observable disagreement.
