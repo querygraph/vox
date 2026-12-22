@@ -90,6 +90,7 @@ remove a real assumption from the previous one.
 | [V61 · Reuse a pool behind a checked call](#v61--reuse-a-pool-behind-a-checked-call) | Can the caller supply the pool? |
 | [V62 · Callers with settings](#v62--callers-with-settings) | Can the caller choose the schedule as well? |
 | [V63 · Check part of an existing file](#v63--check-part-of-an-existing-file) | Can I verify a function without rewriting the rest of the file? |
+| [V64 · Check part of a library](#v64--check-part-of-a-library) | Can I publish a checked function alongside ordinary I/O? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -3712,7 +3713,38 @@ their dependencies and show the part left outside.
   change a root and try a hidden annotation. Check
   the unverified main program never runs during
   checking. Exercise both kernels and fresh replay.
-- [ ] **Ship a runnable example.** Link the checked
+- [x] **Ship a runnable example.** Link the checked
   object containing the original caller. Run it as
   an ordinary executable, time both hosts and show
   how to check another file in the Guide.
+
+[The radio](examples/radio/) selects a function and its
+helpers inside an executable file. The summary names the
+printer and the initializer outside the proof. Try
+`make vox-radio JOBS=4` or [measure both inputs](benchmarks/programs/RADIO.md).
+
+## V64 · Check part of a library
+
+**Can I publish a checked function alongside ordinary I/O?**
+Keep the original interface. Select a function in the
+implementation and put its contract in the signature.
+Keep every obligation and report every unchecked export.
+
+- [ ] **Read both typed files.** Resolve the selection
+  against the implementation. Include helpers named
+  by the interface. Preserve compiled signature identity
+  and the type checks on every selected export.
+- [ ] **Respect the boundary.** List every unchecked
+  public value with its signature location. Distinguish
+  exported functions, private helpers and omitted code.
+  Reject markers on excluded declarations.
+- [ ] **Protect callers.** Allow a second checked module
+  to use the selected export under its verified contract.
+  Reject calls to uncovered exports, even when their
+  types alone would be supported.
+- [ ] **Exercise replay.** Change an unchecked export,
+  a contract and an interface. Reject stale or misleading
+  evidence and check the compiled client on both systems.
+- [ ] **Teach gradual adoption.** Build and run an ordinary
+  client of the same library, then time verified calls.
+  Show how to read the report in the Guide.

@@ -12628,6 +12628,15 @@ Without a selection Vox checks the file as a whole.
 [Run the installed example](examples/radio/) to see the
 native and independent results compared on 10,003 inputs.
 
+### Does checking one function change startup?
+
+[Follow a volume control](benchmarks/programs/RADIO.md)
+from the typed source to the linked program. The test
+gave the initializer a visible effect. Running the checker
+left the marker file absent. Running the program created
+it. The proof says what the volume control returns. It
+makes no claim about the command line or the display.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

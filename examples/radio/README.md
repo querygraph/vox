@@ -12,3 +12,6 @@ environment. The [installed checks](check.py) compare
 the native objects with a normal build, test the source
 selection, run the original program and compare [10,003
 volumes](tests/native.ml) with an independent rule.
+
+[Measure the volume control](../../benchmarks/programs/RADIO.md)
+on ordinary requests and on values outside its range.

@@ -224,6 +224,10 @@ Both calls validate their input and preserve pixel order.
 Verify a decision with two scheduler parameters.
 Compare small and large chunks in the same call.
 
+[Can I check the volume control alone?](RADIO.md)
+Run a single executable with two distributions of
+requests. Compare the verified result at every position.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

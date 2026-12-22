@@ -70,10 +70,15 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V63, Check part of an existing file](VERIFIED_OXCAML.md#v63--check-part-of-an-existing-file) · in progress.**
-[Select one function in an existing file](GUIDE.md#can-i-check-one-function-in-an-existing-file).
-Keep the program and its I/O in place. See exactly
-which functions have a proof.
+**[V64, Check part of a library](VERIFIED_OXCAML.md#v64--check-part-of-a-library) · in progress.**
+[Check part of a library](VERIFIED_OXCAML.md#v64--check-part-of-a-library).
+Keep an explicit interface and report the boundary
+between checked exports and ordinary code.
+
+**[V63, Check part of an existing file](VERIFIED_OXCAML.md#v63--check-part-of-an-existing-file) · complete on main.**
+All 320 checks through V63 passed. [Choose a function to check](GUIDE.md#can-i-check-one-function-in-an-existing-file).
+Link and run the complete program. [Time the selected
+function](benchmarks/programs/RADIO.md).
 
 **[V62, Callers with settings](VERIFIED_OXCAML.md#v62--callers-with-settings) · complete on main.**
 All 315 checks through V62 passed. [Check data before settings](GUIDE.md#which-error-comes-first).

@@ -178,6 +178,15 @@ AnTT proof reduced the wait by 46% on the Intel Mac and
 definition with the same contract required fresh checks
 in both versions.
 
+## V63 · Check part of an existing file
+
+[Can I check the volume control alone?](benchmarks/programs/RADIO.md)
+Selecting one function also checked its helper and its
+predicate. The executable kept the original startup code.
+The direct driver beat two or more workers in all pairs
+on both systems. The guest run includes a late slowdown
+during a separate file transfer.
+
 ## V62 · Callers with settings
 
 [What if both settings are bad?](benchmarks/programs/TICKETS.md)

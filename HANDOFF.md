@@ -2,18 +2,17 @@
 
 ## Resume · 2026-12-21 · V63 · Check part of an existing file
 
-The first four V63 checks passed. Inputs d75e810e on
-Mac and standalone. Evidence 3ec0d339 (main63a),
-a5d223fe (sa63a), 8129a9f3 (linux63a). Next check the
-installed examples and measure in-range and extreme volume requests through the selected function.
+All 320 checks through V63 passed. Render the Guide from
+the pushed revision. Check V64 · Check part of a library next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
 Vox 0.7.0 is pending. The public tag remains v0.6.0.
 Read resume-070/RESUME.md for the local commands, release
 checklist and recovery instructions. Verify the processes
-and log endings before starting a replacement. Never run a
-benchmark while another proof or build is active.
+and log endings before starting a replacement. Keep the Mac and
+Linux timings separate. Use the timings as they are.
+Report concurrent activity without rerunning for noise.
 
 Finish the checks through V65 and rebuild from clean matching
 sources before tagging 0.7.0. Publish the VSIX and CLI,
@@ -113,6 +112,19 @@ delivery harness compiles after the local closure fix in
 routeSmoke70b. See checkWorkloadsLater7 for the remaining
 native comparisons. The V71 experiment is in chainPilot71.project.
 See resume-070/RESUME.md before running anything there.
+
+## Checkpoint · 2026-12-21 · V63 · Measure a selected function in an executable
+
+clients63c and linux63b passed for
+radio, arithmetic, contracts, optional, tickets, photos, ledger, words, parallel, window, limiter. Mac and Linux timed
+e79ffe93 separately in timeMac63a and timeLinux63a.
+All 320 checks through V63 passed. Direct beat every
+parallel run of at least two workers. Photos used one
+CPU at startup. A transfer overlapped the last three
+slower Linux rounds. Kept every original sample at
+the user's request. The repeat timeLinux63b was
+already running. It ended without replacing any
+data in RADIO.md.
 
 ## Checkpoint · 2026-12-21 · V63 · Check part of an existing file
 
