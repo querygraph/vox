@@ -93,6 +93,7 @@ builds its own small project.
 | Can my caller reuse workers? | [Check a sequence of frames](GUIDE.md#can-a-checked-caller-reuse-my-pool) |
 | Which error gets reported? | [Follow the order of checks](GUIDE.md#which-error-comes-first) |
 | Can I start with one function? | [Keep the whole program](GUIDE.md#can-i-check-one-function-in-an-existing-file) |
+| Which exports can I rely on? | [Check a library and its caller](GUIDE.md#can-i-check-part-of-a-library) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -12636,6 +12637,147 @@ gave the initializer a visible effect. Running the checker
 left the marker file absent. Running the program created
 it. The proof says what the volume control returns. It
 makes no claim about the command line or the display.
+
+## Can I check part of a library?
+
+A player advances to the next frame or wraps back to
+zero at the end. The library that handles that decision
+also offers a printer and a logger. Keep all three in
+the public API. Verify the decision and verify that
+the player calls it correctly.
+
+### Put the promise in the interface
+
+In an empty directory, save this as `timeline.mli`.
+
+```ocaml
+val display : int -> unit
+val trace : int -> int
+val valid : int -> int -> bool
+val follows : int -> int -> int -> bool
+val advance : int -> int -> int [@@vox.requires valid] [@@vox.ensures follows]
+```
+
+`last` is the largest valid frame number. Frame zero
+is valid in a film with one frame. A caller of `advance`
+has to establish `valid`. It can then rely on `follows`.
+
+Here is `timeline.ml`. Choose the operation in the
+implementation. The contract lives in one place.
+
+```ocaml
+[@@@vox.only advance]
+
+let display frame = Printf.printf "frame %d\n" frame
+let trace frame = display frame; frame
+
+let valid frame last = 0 <= frame && frame <= last
+let at_end (frame : int) last = frame = last
+
+let follows frame last next =
+  if frame < last then next = frame + 1 else next = 0
+
+let advance frame last =
+  if at_end frame last then 0 else frame + 1
+```
+
+```sh
+vox check timeline.ml --summary
+```
+
+The summary counts six functions and reports four
+with a direct claim. Follow where they came from.
+
+| Name | Why it appears in the proof |
+| --- | --- |
+| `advance` | You selected it in the implementation. |
+| `at_end` | The selected function uses this private helper. |
+| `valid` | The interface requires it on each call. |
+| `follows` | The interface promises it for each result. |
+
+You can also see the two excluded exports and their
+locations in the interface. They keep their ordinary
+OxCaml types. A client checked by Vox cannot assume
+anything about the result of `trace` from its type.
+
+### Check a caller
+
+Save this as `player.ml`.
+
+```ocaml
+let next frame last =
+  if Timeline.valid frame last then Some (Timeline.advance frame last)
+  else None
+
+let wraps frame last =
+  match next frame last with
+  | None -> frame < 0 || last < frame
+  | Some n -> 0 <= n && n <= last && (n = 0) = (frame = last)
+[@@vox.check]
+```
+
+```sh
+vox check player.ml --using timeline.ml
+```
+
+There are two ways to get a wrong answer. One is to
+call `advance` outside its domain. The other is to
+accept the right inputs and skip a frame. The caller
+checks the domain. The promise `follows` fixes the
+next frame exactly. The additional property `wraps`
+checks the meaning of rejection and the boundaries
+of the accepted answer.
+
+Try adding `let log frame = Timeline.trace frame` to
+the bottom of `player.ml`.
+
+```sh
+vox check player.ml --using timeline.ml
+```
+
+The compiler accepts the call. Vox points to the
+unverified export. Remove the added line. You can
+still print the result from a regular application.
+
+### Link all the exports
+
+Save this as `main.ml`.
+
+```ocaml
+let show frame last =
+  match Player.next frame last with
+  | None -> print_endline "no frame"
+  | Some n -> Timeline.display n
+
+let () =
+  show 4 8;
+  show 8 8;
+  show 9 8;
+  show max_int max_int
+```
+
+```sh
+dir=$(vox build player.ml --using timeline.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/timeline.cmx" "$dir/player.cmx" main.ml -o show &&
+./show
+```
+
+```text
+frame 5
+frame 0
+no frame
+frame 0
+```
+
+The last request exercises `max_int`. Adding one
+there would overflow. The test for the end of the
+film takes the branch that returns zero first.
+
+The proof covers the selected library code and the
+caller in `player.ml`. The display code and `main.ml`
+remain ordinary application code. [Run the installed
+checks](examples/cinema/) to try a broken contract,
+a missing guard and 66,355 moves.
 
 ## Ten squares
 

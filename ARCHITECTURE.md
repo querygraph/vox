@@ -2173,6 +2173,32 @@ file, the selection and the resulting objects. The
 checker never calls the initializer. A linked program
 runs it as usual.
 
+### A selection across two typed files
+
+[Compile the interface first](vox/module_build.py),
+then the implementation. Read their annotations together
+so [the selection](vox/focus.ml) can follow the contract
+names on a typed `val` as well as those on a binding.
+Verify the invocation, source, import digests and native
+interface identity on both sides.
+
+[Read the signature](vox/pure_signature.ml) using the
+same retained names. Skip an unselected value only
+after checking for a proof request on it. Compare all
+marker locations with the original interface. Record
+the name, location and inclusion of every exported
+value in the selection. Keep the full type equality
+and contract checks for included exports. Files with
+no selection still require the full interface.
+
+[Resolve checked imports](vox/module_api.py) by the
+actual interface, the name and the compiler UID.
+An unselected export has no proof declaration to
+import. The [player](examples/cinema/player.ml)
+can call `advance` after establishing its precondition.
+The ordinary [application](examples/cinema/main.ml)
+can use the same object's unchecked printer.
+
 ### Induction over an immutable input
 
 [Traversal](vox/traversal.ml) retains the identity of

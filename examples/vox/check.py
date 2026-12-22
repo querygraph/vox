@@ -99,6 +99,7 @@ def main():
     parser.add_argument("--meter", type=int, help="check guarded option workers")
     parser.add_argument("--window", type=int, help="check direct and parallel array results")
     parser.add_argument("--words", type=int, help="write disjoint ranges of one array")
+    parser.add_argument("--cinema", type=int, help="check the public boundary of a selected library")
     parser.add_argument("--radio", type=int, help="verify selected functions in an executable module")
     parser.add_argument("--tickets", type=int, help="check data before inspecting worker settings")
     parser.add_argument("--photos", type=int, help="pass a pool into a guarded parallel worker")
@@ -161,7 +162,7 @@ def main():
                  "frames": args.frames, "counters": args.counters,
                  "intake": args.intake, "telemetry": args.telemetry,
                  "photos": args.photos, "tickets": args.tickets,
-                 "radio": args.radio}
+                 "radio": args.radio, "cinema": args.cinema}
         if any(jobs is not None for jobs in demos.values()):
             for example, jobs in demos.items():
                 if jobs is not None:

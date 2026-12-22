@@ -3730,19 +3730,19 @@ Keep the original interface. Select a function in the
 implementation and put its contract in the signature.
 Keep every obligation and report every unchecked export.
 
-- [ ] **Read both typed files.** Resolve the selection
+- [x] **Read both typed files.** Resolve the selection
   against the implementation. Include helpers named
   by the interface. Preserve compiled signature identity
   and the type checks on every selected export.
-- [ ] **Respect the boundary.** List every unchecked
+- [x] **Respect the boundary.** List every unchecked
   public value with its signature location. Distinguish
   exported functions, private helpers and omitted code.
   Reject markers on excluded declarations.
-- [ ] **Protect callers.** Allow a second checked module
+- [x] **Protect callers.** Allow a second checked module
   to use the selected export under its verified contract.
   Reject calls to uncovered exports, even when their
   types alone would be supported.
-- [ ] **Exercise replay.** Change an unchecked export,
+- [x] **Exercise replay.** Change an unchecked export,
   a contract and an interface. Reject stale or misleading
   evidence and check the compiled client on both systems.
 - [ ] **Teach gradual adoption.** Build and run an ordinary

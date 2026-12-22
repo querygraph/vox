@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V63 · Check part of an existing file
+## Resume · 2026-12-21 · V64 · Check part of a library
 
-All 320 checks through V63 passed. Render the Guide from
-the pushed revision. Check V64 · Check part of a library next.
+The first four V64 checks passed. Inputs cd2aaa16 on
+Mac and standalone. Evidence 4080d56d (main64a),
+832797d9 (sa64a), e33cb0a5 (linux64a). Next check the
+installed examples and measure the selected function from an explicit library signature.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -100,7 +102,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p64 after finishing this checkpoint.
+Check p65 after finishing this checkpoint.
 Use the uv Python 3.15 installation and /usr/local/bin.
 Portable payloads in portable-vox/bundle. Keep AnTT in
 the Vox guest and leave the Rattle build alone.
@@ -112,6 +114,29 @@ delivery harness compiles after the local closure fix in
 routeSmoke70b. See checkWorkloadsLater7 for the remaining
 native comparisons. The V71 experiment is in chainPilot71.project.
 See resume-070/RESUME.md before running anything there.
+
+## Checkpoint · 2026-12-21 · V64 · Check part of a library
+
+Compile the interface before the implementation.
+Read both signatures and typed bindings together.
+Keep contract dependencies from the interface and
+reject excluded obligations. Surface every export,
+including unchecked operations, in the report.
+Check imports by the signature UID and selected name.
+
+compile64a passed. cinema64a needed an int annotation
+on a local equality. cinema64b checked six claims in
+the selected library and client and rejected a call to
+an unchecked export. library64a passed all seven cases.
+cinema-pack64a and objects64a passed 66,355 calls and
+four rejections. unit-cinema64a passed 155 tests. reader-trial64a
+combined two draft scripts. b passed the four sources
+including the omitted logger and link. guide-makers64a
+passed 2,196 links.
+
+main64a and linux64a passed 163 application and three Lean
+scheduler claims, sa64a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input cd2aaa16.
 
 ## Checkpoint · 2026-12-21 · V63 · Measure a selected function in an executable
 

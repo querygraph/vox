@@ -71,9 +71,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V64, Check part of a library](VERIFIED_OXCAML.md#v64--check-part-of-a-library) · in progress.**
-[Check part of a library](VERIFIED_OXCAML.md#v64--check-part-of-a-library).
-Keep an explicit interface and report the boundary
-between checked exports and ordinary code.
+[Check part of a library](GUIDE.md#can-i-check-part-of-a-library).
+Follow a public contract from the signature into the
+implementation and a different module that calls it.
 
 **[V63, Check part of an existing file](VERIFIED_OXCAML.md#v63--check-part-of-an-existing-file) · complete on main.**
 All 320 checks through V63 passed. [Choose a function to check](GUIDE.md#can-i-check-one-function-in-an-existing-file).
