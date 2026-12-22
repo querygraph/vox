@@ -263,6 +263,7 @@ async function activate(context) {
       listener.dispose()
     }
   }))
+  require('./typesecPanel').install(context, options, log)
   register('vox.openExample', async () => {
     const folder = path.join(cwd, 'example')
     await fs.mkdir(folder, {recursive: true, mode: 0o700})

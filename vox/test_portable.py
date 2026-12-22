@@ -17,6 +17,18 @@ class Portable(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Docker"):
                 portable.docker_command()
 
+    def test_unresponsive_docker_cannot_claim_success(self):
+        with patch("subprocess.run", side_effect=subprocess.TimeoutExpired("docker", 20)) as launch:
+            with self.assertRaisesRegex(RuntimeError, "20 seconds.*docker version"):
+                portable.inspect(["docker"])
+            self.assertEqual(launch.call_args.kwargs["timeout"], 20)
+            with patch.object(portable, "docker_command", return_value=["docker"]), \
+                    patch.object(portable, "inspect", return_value=None), \
+                    patch.object(portable, "checked_image", return_value=b"checked"):
+                with self.assertRaisesRegex(RuntimeError, "120 seconds.*docker version"):
+                    portable.command()
+                self.assertEqual(launch.call_args.kwargs["timeout"], 120)
+
     def test_no_implicit_remote(self):
         with patch.dict(os.environ, {"DOCKER_HOST": "ssh://other-host"}, clear=True), \
                 patch("shutil.which", return_value="/bin/docker"), patch("subprocess.run") as launch:

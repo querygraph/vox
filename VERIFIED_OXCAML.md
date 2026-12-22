@@ -163,6 +163,23 @@ Keep the original file and every compiled binding.
   Python installation. Check pin failures, offline reuse,
   restart and a real rejected program.
 
+### Start from a new Mac and run a complete application
+
+- [ ] Verify the [compiler installer](docs/start/mac-oxcaml.sh)
+  with an empty opam root on both Mac architectures.
+  Preserve existing compilers and check the Intel change.
+- [ ] Check the [VS Code](GUIDE.md#start-with-vs-code) and
+  [command-line](GUIDE.md#start-with-the-command-line) paths with
+  one VSIX. Try a fresh download and a local copy. Reject a
+  changed archive and keep a working installation intact.
+- [x] [Run TypeSec in the editor](GUIDE.md#run-typesec-inside-vs-code).
+  Compare all eleven native examples, isolate the two bad edits,
+  check 82 claims in both kernels and open the exact source proof.
+  Verify that one native example alone cannot display a proof.
+- [ ] Check the [download page](docs/start/) with the exact
+  release files. Compare public downloads and copy the commands
+  back out of the published Guide.
+
 ## What using it should feel like
 
 Keep the executable language **ordinary OxCaml**. A new project

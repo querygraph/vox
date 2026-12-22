@@ -2,24 +2,65 @@
 
 ## Resume · 2026-12-21 · V55 · Find the first match
 
+BENCHMARK HOLD · Dec 22 01:22 UTC. Wait for LeanOx to
+finish testing 16-core Colima before new timings. Check
+host and guest load including Talmud before comparisons.
+Leave the other projects and their containers alone.
+Isolated Intel bootstrap emptyIntel7a (70825) started
+00:47 UTC, prefix emptyIntel7a.prefix. Paused only its
+Dune 63241 at 01:01 UTC. Verify path and send SIGCONT
+once clear. After 00:46 and 01:10 Colima restarts the
+idle Vox shell started with the VM. Stopped it at
+00:56 and 01:12. User allows starting vox-ox9-0nxaq3pg
+after the Mac setup tests finish. timeLinux55a ended
+with VM stop (255). Discard those five partial rounds.
+Mac timings complete. Run timeLinux55b after the hold.
+guiSec7a passed volume, Docker hung during TypeSec,
+cancelled. On Capitola, the editor inherited a different
+opam prefix. Use doctor.environment for the Dune build
+as well. testcapUi7c passed in isolated real VS Code
+including the proof, two diffs and native-only rerun.
+Capitola gui15a passed 0.1.5 from the extracted VSIX.
+Follow with candidate015 and install015 on Capitola.
+
+The installed groups passed on both hosts in clients55c
+and linux55b, revision de864d50. latency, edges, ledger, window, negative, signal, optional, dispatch, station, probes, turnstile, parallel, words, levels, arithmetic, defaults, limiter.
 The first four V55 checks passed. Inputs a3325406 on
 Mac and standalone. Evidence ba6f3743 (main55a),
-c229f09f (sa55a), b9f46b16 (linux55a). Next check the
-installed examples and measure finding the first match.
+c229f09f (sa55a), b9f46b16 (linux55a).
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
-Capitola at 683e5f7c rebuilt and installed VSIX 0.1.4,
-6fe3a33e, identical to Mac and Linux. candidate014,
-install014 and verify014b. Verified 17 extension files
-and .vsixmanifest. Existing local and bundled checker
-passed on fresh, repeat, caller edit, changed definition
-and V110. The theorem type is unchanged for both edits.
-Code.antt changes only for the new comparison. Config
-unchanged. No restart. See editor014bIntel (also GUI),
-editor014bLinux and editor014bSilicon (on Capitola).
+Editor 0.1.5 tested on Capitola. packEditor15a built
+0468918b, path in editorCandidate15a.path under
+_build/vscode. gui15a on the isolated switch passed both
+volume and TypeSec with the bundled image. cliEditor15a
+checked the CLI installer offline including interrupted
+downloads. Current development driver is still 0.6.0.
+Use the real matching versions for the public release.
+
 Portable payloads in portable-vox/bundle. See stageSetup7b.
-No public 0.7.0 release until approved.
+0.7.0 publication now includes the dual Mac setup and
+a direct VSIX download via querygraph.github.io/vox/.
+Publish together with the Guide after passing the gates.
+Keep 0.6.0 online until then. See site7.project for
+staging and tsPilot7a.path for isolated example tests.
+Capitola clean opam tests emptyArm7a, cleanArmDeps7a
+passed. Use _build/vscode/emptyArm7a.prefix. Staged
+site7rcBuildA ff363698, sent to site7rcA.path on Cap.
+freshCLIarm7a passed check, V110 and repair with the
+VSIX installer. firstPanelArm7a used the clean switch
+to verify 82 claims, reject V103/V104 and match 11
+native demos in 91.72s. A single native vault run
+passed without AnTT. stageCLI7b on Intel rejected
+tampering and passed 11 programs. No separate
+Marciana build needed by TypeSec 1.1.0's memory agent.
+capTypeSecDeps7 added re.1.14.0+ox1. tsCapPilot7a ran
+all eleven pinned demos with the packaged Aurox, V104
+and V103 controls and 82 claims without axioms with
+bundled AnTT in 97.47s on Capitola. See site7.project,
+site7rc.project and docs/start. Finish the Intel installer,
+Linux checks and publish the site with 0.7.0.
 
 Archive of earlier Linux scratch output (22 through 42)
 in colima-labs-v22-to-v42, SHA-256 1b0db907. Original
@@ -60,6 +101,32 @@ outside the release. readFare66b and guideRules67a
 verified the two exercises with bundled AnTT. See the
 V54 checkpoint for the editor prototype. A scratch
 package version is never a release identifier.
+
+## Checkpoint · 2026-12-21 · Editor 0.1.5 · Run TypeSec from VS Code
+
+The release preview includes a Mac setup script, the two paths
+through the Guide and a static download site built from a VSIX.
+A single download supplies Python, the command and the checker
+to both paths. The release builder compares their identities.
+The CLI failure tests keep an existing launcher and user edits.
+Apple Silicon bootstrapped 5.4.0+ox in an empty opam root and
+ran a good contract, a counterexample and its repair. Intel
+bootstrap is paused during the 16-core LeanOx work.
+
+The editor runs pinned TypeSec 1.1.0 and Vermod sources with
+the current Aurox. Compare the native examples independently
+of the policy proof. Open the two actual bad edits and jump
+to the source_hidden declaration. Use the same OxCaml library
+path in Dune as in the proof command, even when the login
+shell exports another opam switch. Bound the Docker setup
+requests and allow interactive cancellation of the proof.
+
+site7integrity checked 7 Python and 16 Node tests, the source
+archive and the Guide. packEditor15a, gui15a and cliEditor15a
+passed on Capitola. The real extension host checked all eleven
+native replies, opened both diffs, inspected one of 82 AnTT
+claims and reran just the vault without displaying the proof.
+This is a preview. Release 0.7.0 and First Pair follow V65.
 
 ## Checkpoint · 2026-12-21 · V55 · Return the first match
 

@@ -3,9 +3,11 @@
 Vox checks ordinary OxCaml files on an Intel Mac, Apple Silicon Mac or
 Linux x86-64 workstation with glibc. Start with the [VS Code
 extension](../../editors/vscode/README.md). Its release VSIX contains
-the complete checker. A CLI user can download just
+the complete checker. The [download installer](../../GUIDE.md#start-with-the-command-line)
+uses the same VSIX from Terminal, including the Python runtime.
+A user with an existing source installation can also download just
 `vox-antt-linux-amd64.tar.gz` and set `VOX_ANTT_IMAGE` to the absolute
-path to that compressed file. The CLI still needs its own Python.
+path to that compressed file. This last option needs the interpreter for the source installation.
 Use the distribution's `SHA256SUMS` before installing a download.
 **Vox: Check Setup** and `vox doctor --editor` both try a small native
 compile and an independent AnTT check without reading user programs.
@@ -45,10 +47,10 @@ after checking each digest. It never executes downloaded extension code.
 
 ```sh
 export VOX_BUNDLE_DIR="$PWD/_build/portable"
-python3 tools/portable/recover.py "$HOME/Downloads/vox-0.1.4.vsix" \
+python3 tools/portable/recover.py "$HOME/Downloads/vox-0.1.5.vsix" \
   "$HOME/Downloads/vox-antt-debian-sources.tar" "$VOX_BUNDLE_DIR"
 make vox-vsix
-cmp "$HOME/Downloads/vox-0.1.4.vsix" _build/vscode/vox-0.1.4.vsix
+cmp "$HOME/Downloads/vox-0.1.5.vsix" _build/vscode/vox-0.1.5.vsix
 cmp "$HOME/Downloads/vox-antt-linux-amd64.tar.gz" \
   "$VOX_BUNDLE_DIR/vox-antt-linux-amd64.tar.gz"
 ```
@@ -100,3 +102,25 @@ a new proof, the parallel panel and a handwritten law about bands.
 Run `make vox-vscode-test` with `CODE` pointing to the installed
 VS Code command for the graphical test in an isolated profile.
 Check that both machines reproduce every artifact in the release.
+
+## Reproduce the TypeSec demonstration
+
+[The demo](../../GUIDE.md#run-typesec-inside-vs-code) uses a
+[source-only archive](../../editors/vscode/example/typesec.zip).
+Recreate it from the pinned Git objects in local TypeSec and Vermod
+clones. Both upstream licenses travel inside the archive. Use
+`--write` only after reviewing a source update, then review
+the pin in [the runner](../../editors/vscode/example/typesec.py).
+
+```sh
+python3 tools/portable/typesec.py ../typesec ../vermod
+VOX_TEST_TYPESEC=1 make vox-vscode-test
+```
+
+The graphical test uses a private VS Code profile. It includes the
+full eleven-program run and the single-program path, selects the
+actual theorem and opens both rejected diffs. The regular editor
+test deliberately blocks Dune. This extra run allows Dune and
+ocamlfind for the native TypeSec dependencies.
+
+To publish the HTML and downloads, use the [site builder](../../docs/start/).

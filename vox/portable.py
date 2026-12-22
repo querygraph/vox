@@ -60,6 +60,16 @@ def library():
     raise ValueError("missing AnTT standard library in " + ARCHIVE)
 
 
+def setup_request(args, *, timeout=20, **options):
+    # A dead socket can accept a connection and then never answer.
+    # Bound only daemon setup. Proof time depends on the actual claim.
+    try:
+        return subprocess.run(args, timeout=timeout, **options)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"Docker did not respond within {timeout} seconds. "
+                           "Check 'docker version' and wait for the local engine to be ready.") from None
+
+
 def docker_command():
     """Resolve once to a local socket, even if the current context changes."""
     docker = shutil.which("docker")
@@ -67,8 +77,8 @@ def docker_command():
         raise RuntimeError("Install Docker Desktop or Docker Engine and start it to verify with Vox.")
     host = os.environ.get("DOCKER_HOST")
     if not host or os.environ.get("DOCKER_CONTEXT"):
-        result = subprocess.run([docker, "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
-                                stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        result = setup_request([docker, "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
+                               stdin=subprocess.DEVNULL, capture_output=True, text=True)
         if result.returncode:
             raise RuntimeError("Choose a local Docker context. " + result.stderr.strip())
         host = result.stdout.strip()
@@ -78,8 +88,8 @@ def docker_command():
 
 
 def inspect(command):
-    result = subprocess.run([*command, "image", "inspect", TAG], stdin=subprocess.DEVNULL,
-                            capture_output=True, text=True)
+    result = setup_request([*command, "image", "inspect", TAG], stdin=subprocess.DEVNULL,
+                           capture_output=True, text=True)
     if result.returncode:
         reason = result.stderr.strip()
         if "No such image" in reason or "No such object" in reason:
@@ -103,8 +113,8 @@ def command():
     if image is None:
         # Load the bytes that were checked. Do not ask Docker to reopen a
         # mutable file, resolve a registry tag or pull an image from a network.
-        load = subprocess.run([*command, "image", "load", "--quiet"],
-                              input=checked_image(data=True), capture_output=True)
+        load = setup_request([*command, "image", "load", "--quiet"], timeout=120,
+                             input=checked_image(data=True), capture_output=True)
         if load.returncode:
             raise RuntimeError("Could not load the Vox checker. " + load.stderr.decode(errors="replace"))
         image = inspect(command)

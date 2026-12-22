@@ -5,6 +5,10 @@ The compiler sees the whole module. Vox checks the selected
 function, the helpers it uses and the predicates in its contract.
 A separate panel names the code outside the proof.
 
+[Start with a new Mac](https://querygraph.github.io/vox/#mac) ·
+[Download the complete VSIX](https://querygraph.github.io/vox/) ·
+[Use the same download in Terminal](https://querygraph.github.io/vox/#cli)
+
 ## First check
 
 Run **Vox: Check Setup** in a trusted folder. You can do this
@@ -60,11 +64,36 @@ selection overrides `[@@@vox.only]` for this check. Unselected functions
 can still have unproved obligations. Run the whole-file or project
 check before shipping.
 
+## Run the TypeSec demo
+
+In the same OxCaml switch, add the libraries for these programs.
+
+```sh
+opam install --switch=5.4.0+ox 'dune>=3.22' re yojson zarith
+```
+
+On Linux, install libcurl and GMP development headers first.
+The [Mac setup](https://querygraph.github.io/vox/#mac) includes them.
+
+Run **Vox: Run TypeSec Demo** in a trusted folder. Read the public
+and internal replies to an espresso search. Open either rejected
+edit and compare it with the policy or its caller. Jump directly
+to the proof of `source_hidden`. Both AnTT kernels check 82 claims
+on the original policy and selector, including Vermod’s law.
+Authority, clock, storage and audit remain outside the proof.
+
+Expand **Native execution** to browse the eleven TypeSec programs
+and their outputs. Use **Vox: Run TypeSec Example…** for a single
+native program without a proof. No TypeSec checkout, account,
+external provider or production data is needed. The command builds
+the released fixtures in a temporary directory. It never runs the
+project open in your editor.
+
 ## Install the extension
 
 Use VS Code 1.93 or later, an OxCaml 5.4.0+ox switch with the native
 assembler, and a running local Docker engine. In Extensions choose
-**Install from VSIX…**, then select `vox-0.1.4.vsix`. This preview is
+**Install from VSIX…**, then select `vox-0.1.5.vsix`. This preview is
 part of the work toward Vox 0.7.0. The development branch also has a smaller build for
 contributors who already have the tools.
 
@@ -136,7 +165,7 @@ and set `VOX_BUNDLE_DIR` first. With Node.js and npm on PATH, run
 
 ```sh
 python3 editors/vscode/build.py
-code --install-extension _build/vscode/vox-0.1.4.vsix
+code --install-extension _build/vscode/vox-0.1.5.vsix
 ```
 
 The build runs the JavaScript tests and uses the pinned VSCE

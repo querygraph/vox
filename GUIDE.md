@@ -45,7 +45,13 @@ Install the package `aurox`, open the module `Aurox` and run the command
 
 ### Choose your first project
 
-**Working in VS Code?** [Verify a volume control](GUIDE.md#verify-a-function-in-vs-code)
+**New Mac?** [Install the compiler and Docker](GUIDE.md#getting-started-on-a-mac)
+once. Choose [VS Code](GUIDE.md#start-with-vs-code) or
+[the command line](GUIDE.md#start-with-the-command-line). Use either
+path to [run all eleven TypeSec programs](GUIDE.md#run-typesec-inside-vs-code)
+and check what a public reader can learn from a search.
+
+**Know your way around VS Code?** [Verify a volume control](GUIDE.md#verify-a-function-in-vs-code)
 with the release extension. Start with a file you can type yourself
 and break its contract with a single unsaved edit.
 
@@ -163,7 +169,146 @@ A program can rely on a library's contract when it meets its
 conditions. Its callback and its use of the answer still need
 review. We’ll see where that distinction matters.
 
-## Build and run Vox
+## Getting started on a Mac
+
+**Release preview.** The download links in this walkthrough
+are for Vox 0.7.0. Until the release, use the development
+[build instructions](GUIDE.md#build-and-run-vox) and
+[editor package](editors/vscode/README.md).
+
+Start on a Mac with no developer tools. We’ll install a compiler
+and a local Docker engine, then choose an editor or a terminal.
+Both paths end with the same question. If you turn the volume
+up to 101, does the control give you exactly 100?
+
+[Download Vox](https://querygraph.github.io/vox/) for either path.
+One file, `vox-0.7.0.vsix`, contains the complete VS Code extension,
+the command, a private interpreter for each supported host, and an
+image with both AnTT kernels and their standard library. You can
+use the command without installing VS Code. You won’t need to
+install Python, Node, Lean, Rust or Rattle, or build AnTT.
+
+The host compiler builds your code. Only the proof checker runs
+inside Docker. Use a native terminal on Apple Silicon. The compiler
+and the Vox command run as Arm programs there. Docker runs the
+Linux x86-64 checker through emulation. An Intel Mac uses the same
+image. The first setup takes time because opam builds OxCaml once.
+
+### Install the Mac tools
+
+Press Command and Space, type Terminal and press Return. Run
+
+```sh
+uname -m
+xcode-select --install
+```
+
+`arm64` means Apple Silicon. An Intel Mac reports `x86_64`. If About
+This Mac shows an Apple chip but Terminal says `x86_64`, turn off
+**Open using Rosetta** in Terminal’s Get Info window and reopen it.
+Accept the [Command Line Tools](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools)
+installation and let it finish. If macOS says the tools are already
+installed, continue.
+
+Install [Homebrew](https://brew.sh/). Its home page links to the
+macOS `.pkg` installer. Open that file, finish the installation and
+follow Homebrew’s shell instructions. For the current Terminal
+window you can load Homebrew and install the build tools with
+
+```sh
+if [ "$(uname -m)" = arm64 ]; then
+  eval "$(/opt/homebrew/bin/brew shellenv)"
+else
+  eval "$(/usr/local/bin/brew shellenv)"
+fi
+xcrun --find clang
+brew install opam autoconf rsync pkgconf gmp
+opam --version
+```
+
+### Install OxCaml
+
+An opam *switch* is a named compiler and its own set of libraries.
+Download the [installer](https://querygraph.github.io/vox/0.7.0/mac-oxcaml.sh)
+to a new folder. You can [read the script](docs/start/mac-oxcaml.sh)
+before you run it. Leave Terminal open while it works.
+
+```sh
+mkdir -p "$HOME/vox-start"
+cd "$HOME/vox-start"
+curl -fL https://querygraph.github.io/vox/0.7.0/mac-oxcaml.sh \
+  -o mac-oxcaml.sh
+sh mac-oxcaml.sh
+eval "$(opam env --switch=5.4.0+ox --set-switch)"
+ocamlopt.opt -version
+```
+
+Expect `5.4.0+ox`. The installer initializes opam when necessary
+and uses the OxCaml repository revision for this edition. It
+leaves other switches and shell startup files alone. It checks
+an existing `5.4.0+ox` switch before reusing it. If that switch is
+incomplete, inspect `opam switch list` before changing it.
+
+On Intel the installer checks the exact source of ox9 and
+[guards one assembly directive](docs/intel-mac.md) for the Mac
+assembler. It checks the result as well. Keep the source under
+`~/.opam/vox-sources` while this compiler is installed. Apple
+Silicon uses the unmodified release.
+
+### Start Docker
+
+Download [Docker Desktop for Mac](https://docs.docker.com/desktop/setup/install/mac-install/)
+for your chip. Drag Docker to Applications, open it and finish setup.
+On Apple Silicon allow x86-64 Linux emulation. Once the engine is
+running, open a new Terminal window and check the server.
+
+```sh
+docker version
+```
+
+Look for both **Client** and **Server**. If you see only the client,
+start Docker and wait for it to finish starting. Vox uses a local
+Docker socket. The first check loads the compressed image itself.
+There’s no registry login, SSH host or long-running checker to set up.
+
+### Choose your path
+
+- [Start with VS Code](GUIDE.md#start-with-vs-code) to edit a
+  function and see a failed contract in Problems.
+- [Start with the command line](GUIDE.md#start-with-the-command-line)
+  to check the same function from Terminal. This path downloads the
+  archive itself or accepts the one you already have.
+- After either path, [run TypeSec](GUIDE.md#run-typesec-inside-vs-code)
+  to see how a vault returns the first note a reader is allowed to see.
+
+On Linux x86-64 with glibc, use [the switch instructions](GUIDE.md#set-up-the-switch)
+and a local Docker engine. The CLI installer also uses `curl`,
+`unzip`, `tar`, `diff` and either `sha256sum` or `shasum`. The two
+paths below use the same download on Linux and macOS.
+
+## Start with VS Code
+
+Install [Visual Studio Code for Mac](https://code.visualstudio.com/docs/setup/mac)
+1.93 or later. Open the downloaded file, drag **Visual Studio Code**
+to Applications and launch it. You can do everything in this chapter
+without installing a `code` command.
+
+1. [Download Vox for VS Code](https://querygraph.github.io/vox/vox-0.7.0.vsix).
+   Leave the `.vsix` file intact. If a browser adds `.zip`, remove
+   that extra suffix. The [download page](https://querygraph.github.io/vox/#downloads)
+   has the checksum and the corresponding sources.
+2. Press Command, Shift and P to open the Command Palette. Choose
+   **Extensions: Install from VSIX…** and select `vox-0.7.0.vsix`
+   in Downloads. Review the publisher **querygraph** and reload the
+   window if VS Code asks.
+3. In Finder make an empty folder called **First Vox**. In VS Code
+   choose **File**, **Open Folder…** and select that folder. Trust the
+   empty folder you created. Vox calls a native compiler and requires
+   a trusted local workspace.
+4. Open the Command Palette again and run **Vox: Check Setup**.
+   Look for **Vox is ready**. Vox compiles a tiny native object
+   and asks both kernels to check a sample declaration. **Show
+   Details** opens the diagnostic if either step fails.
 
 ### Verify a function in VS Code
 
@@ -171,17 +316,10 @@ A volume control should accept any machine integer. Negative input
 means silence. Anything over 100 should play at full volume. A setting
 between those limits should come through unchanged.
 
-For this exercise you need the OxCaml switch, its native assembler,
-VS Code 1.93 or newer and a local Docker engine. Use **Extensions**,
-**Install from VSIX…** and select the `vox-0.1.4.vsix` preview.
-A source checkout also has [instructions for building
-the extension](editors/vscode/README.md). Open a trusted folder.
 Leave **Vox: Checker** on **automatic** for a first install.
-If your machine already has a configured checker and you want
-to try the image in the extension, choose **bundled** instead.
-From the Command Palette run **Vox: Check Setup**. Vox compiles
-a tiny native object and sends a sample declaration to both
-AnTT kernels. If the check fails, choose **Show Details**.
+If you already configured a checker and want to try the packaged
+image, choose **bundled**. To build the extension from source,
+see [the development instructions](editors/vscode/README.md).
 
 Now choose **Vox: Open Volume Example**. Or make a new file
 called `volume.ml` and enter this program.
@@ -284,6 +422,216 @@ current context points to a local socket. On Apple Silicon, enable
 x86-64 Linux emulation. Already using a different AnTT installation?
 Choose **Vox: Checker** and **bundled** to try the included image
 without changing your terminal settings.
+
+## Start with the command line
+
+Use this path with or without VS Code. Finish the [Mac setup](GUIDE.md#getting-started-on-a-mac)
+first. In Terminal, download the [CLI installer](https://querygraph.github.io/vox/0.7.0/install-cli.sh)
+and choose **one** of the next two ways to run it.
+
+```sh
+mkdir -p "$HOME/vox-start"
+cd "$HOME/vox-start"
+curl -fL https://querygraph.github.io/vox/0.7.0/install-cli.sh \
+  -o install-cli.sh
+```
+
+**Starting in Terminal?** This downloads the complete archive for you.
+
+```sh
+sh install-cli.sh
+```
+
+**Already downloaded the extension?** Give the installer that file to
+skip the second download.
+
+```sh
+sh install-cli.sh "$HOME/Downloads/vox-0.7.0.vsix"
+```
+
+The installer checks the archive’s SHA-256 before unpacking the Vox
+command, this Mac’s interpreter, the examples and the very same
+Docker image. Everything lives under `~/.local/share/vox`. You can
+inspect [the installer](docs/start/install-cli.sh.in) in the repository.
+It never edits your shell settings.
+
+### Put Vox on the path
+
+```sh
+eval "$(opam env --switch=5.4.0+ox --set-switch)"
+export PATH="$HOME/.local/share/vox/bin:$PATH"
+command -v vox
+vox --version
+vox doctor --editor
+```
+
+The path should end in `.local/share/vox/bin/vox`. Expect
+`vox 0.7.0`, then `ok` beside OxCaml and AnTT. The command
+`vox doctor --editor` checks the tools you need for a file.
+The longer repository check needs extra development tools.
+
+For a new Terminal window, repeat the first two lines or put
+them at the end of `~/.zshrc` if you use the default Mac shell.
+Keep the PATH line **after** the opam setup. If you already
+installed the Aurox library, the switch may contain another
+command named `vox`. Check `command -v vox` if the version differs.
+
+### Check the volume control
+
+Create a fresh directory for the example. You can copy the program
+below or type [the whole file](GUIDE.md#verify-a-function-in-vs-code)
+yourself. The editor and CLI ship identical examples.
+
+```sh
+mkdir "$HOME/first-vox-cli"
+cd "$HOME/first-vox-cli"
+cp "$HOME/.local/share/vox/volume.ml" .
+cat volume.ml
+vox check volume.ml --only limit
+```
+
+Look for `limit ensures correct`. Vox includes the helper
+`nonnegative` and the predicate `correct`. It tells you that
+`display` and the initializer are outside the proof. Open the
+printed proof directory to read `Code.antt`. You wrote the rule
+in OxCaml. Vox wrote the AnTT definitions and proof.
+
+Try a version that returns 99 instead of 100. This makes a new
+file and leaves the good program intact.
+
+```sh
+sed 's/then 100 else level/then 99 else level/' volume.ml > bad.ml
+vox check bad.ml --only limit
+```
+
+This check **should fail**. Read `V110` and `n = 101`.
+A range check would let 99 through. Your contract asks for
+the exact answer. Repair the implementation and check it again.
+
+```sh
+sed 's/then 99 else level/then 100 else level/' bad.ml > fixed.ml
+vox check fixed.ml --only limit
+```
+
+Next, [write a counter from scratch](GUIDE.md#getting-started-from-a-blank-directory)
+or [run the TypeSec agent](GUIDE.md#run-typesec-inside-vs-code).
+The installed command selects its own copy of the image. You can
+skip the source build and the separate AnTT installation.
+
+## Run TypeSec inside VS Code
+
+A public user asks an assistant for the first note about espresso.
+Three notes match. The newest is internal. Should the assistant
+say that a hidden note matches the word?
+
+A listing can show a redacted item. A text search that shows the
+same stub would reveal that the reader guessed a word in the
+hidden note. In this example a search hides even that match.
+
+### Run the whole demo
+
+Use the same Vox extension. For these larger programs, install
+the extra OxCaml libraries once. Open Terminal or **Terminal**,
+**New Terminal** in VS Code and run
+
+```sh
+opam install --switch=5.4.0+ox 'dune>=3.22' re yojson zarith
+```
+
+The programs use the system curl library. The Mac developer tools
+supply the headers. On Linux, install the development headers for
+libcurl and GMP with your distribution’s package manager. Keep Docker
+running for the proof. The examples use in-memory records, local
+messages and simulated service responses. They need no credentials,
+external accounts, model server, database or Marciana installation.
+
+Open the Command Palette and run **Vox: Run TypeSec Demo**. Vox
+builds [TypeSec 1.1.0](https://github.com/querygraph/typesec/tree/v1.1.0/oxcaml/examples)
+from the sources in the VSIX and uses the Aurox library in this
+edition of Vox. It uses a temporary directory. Your open project
+is untouched. Give it time to compile the programs and check
+the proofs. Follow the progress in the editor.
+
+The page **Who can see the note?** shows what the vault did.
+Open the vault agent and look for the call to `remember`.
+The keeper adds notes in order C, B, A. Search visits them
+in the opposite order.
+
+| Note | Level | Text |
+| --- | --- | --- |
+| A | Internal | Espresso preference |
+| B | Public | Espresso beans |
+| C | Public | Espresso roast |
+
+Try to predict what happens if the store applies a limit of one
+before deciding who can read each note. It takes A. A public
+reader can’t read A, so the answer is empty. Removing A would
+change the public answer. The real agent keeps looking until
+it finds B. An internal reader gets A.
+
+### Follow the proof
+
+1. Click **Inspect the selector**. In `recall.ml`, find
+   `Verified.disclosure within false`. The caller explicitly
+   declines a stub for hidden content.
+2. Click **V104 · Compare recall.ml**. The right side passes
+   `true`. **V103 · Compare verified.ml** changes the underlying
+   policy table. Vox actually tried each broken edit. Both cause
+   a search to ask for a redaction where suppression is required.
+   The selector discards both outcomes. An ID-only test could pass.
+3. Click **Read source_hidden**. In the original program, inserting
+   denied rows into a stable ranking leaves the first permitted
+   IDs unchanged. The panel also opens Vermod’s specification,
+   the handwritten `Law.antt` and the complete generated `Lib.antt`.
+   [Read the proof in three steps](GUIDE.md#read-an-application-proof).
+
+The two AnTT kernels check **82 claims without axioms**. They
+cover the policy, the selector, its ordering properties and an
+extra law from [Vermod](GUIDE.md#check-both-implementations-through-vermod).
+This is the Vox side of the Rattle and Vox pair. You don’t build
+Rattle or run Lean. A ranking, clearance and eligibility facts
+are inputs. TypeSec still supplies the authority behind those
+facts, the store, the clocks and the audit.
+
+### Run one example
+
+Expand the eleven programs under **Native execution** to see
+each source and its actual output. Those comparisons are tests.
+Only the policy and search path described above have the additional
+AnTT proof.
+
+| Try | Programs |
+| --- | --- |
+| Permissions | A capability, a role-based agent and an ODRL policy |
+| Memory | Guarded tool calls, the Vox vault and consolidation |
+| Integrations | Offline provider fixtures, a company graph and its schema |
+| Messages | Local DID and TypeDID exchanges |
+
+Choose **Vox: Run TypeSec Example…** and pick **Return the first
+visible match** to run just the vault. That shorter run checks
+the reply without invoking the prover. Choose **Run full demo**
+to check the original proof again.
+
+The [CLI from the same download](GUIDE.md#start-with-the-command-line)
+has the same exercises. The first command runs everything.
+The second runs just the native vault.
+
+```sh
+vox typesec
+vox typesec --example vox_memory
+```
+
+Use `vox typesec --native` for all eleven native programs without
+Docker. To build these examples from the upstream repositories,
+follow [the two agents](GUIDE.md#run-the-two-agents).
+
+## Build and run Vox
+
+The [downloaded command](GUIDE.md#start-with-the-command-line)
+and [VS Code extension](GUIDE.md#start-with-vs-code) can check
+a function without this chapter. Use these instructions when
+you want to link the Aurox library, work on Vox itself or run
+the examples that use a checkout.
 
 ### Build the library and CLI
 
@@ -405,6 +753,10 @@ At the largest number the machine can store, the display should
 stay put. How do we know the button can never take the counter
 backwards?
 
+If this is your first exercise, [install the CLI](GUIDE.md#start-with-the-command-line).
+If you have already checked the volume control, you have all
+the tools you need. [Go to the counter](GUIDE.md#ask-for-one-proof-and-get-two).
+
 Start with **one ordinary OxCaml file**. Use Vox 0.4.0 or
 later for this exercise. Run `vox --version` in your shell.
 With the older 0.3.0 package, try
@@ -437,21 +789,35 @@ If you only want to run native clients, you can skip ahead to
 *Ten squares*. To write and check your own proof, keep the switch
 and the installed package from the previous chapter.
 
-The short path for the CLI uses the same image as VS Code. Download
-`vox-antt-linux-amd64.tar.gz` from the Vox distribution and check its
-digest against the release checksums. With Docker running locally,
-set the path to the file. Keep the compressed file in place.
+If you installed the CLI from the [VSIX](GUIDE.md#start-with-the-command-line),
+you already have both checkers. Keep Docker open and continue to
+[the first proof](GUIDE.md#ask-for-one-proof-and-get-two).
+
+If you installed the standalone Aurox package or are working from
+a source checkout, you can download **just the same image**.
+This command keeps the compressed file in place and checks it
+against the image digest for this edition.
 
 ```sh
-export VOX_ANTT_IMAGE="$HOME/Downloads/vox-antt-linux-amd64.tar.gz"
+mkdir -p "$HOME/.local/share/vox"
+export VOX_ANTT_IMAGE="$HOME/.local/share/vox/antt-0.7.0.tar.gz"
+url=https://github.com/querygraph/vox/releases/download/v0.7.0
+curl -fL "$url/vox-antt-linux-amd64.tar.gz" -o "$VOX_ANTT_IMAGE"
+sha=9eed10cb494f9a5b7b0c7551765ea4f341ee1efc4f582ee9faee5582cc852dc3
+echo "$sha  $VOX_ANTT_IMAGE" | shasum -a 256 -c -
 vox doctor --editor
 ```
 
-This runs the same setup check as the editor and loads the image
-automatically. Look for `ok` beside OxCaml and AnTT. You can go
-straight to [the first proof](GUIDE.md#ask-for-one-proof-and-get-two).
-The extension already includes its own copy. The CLI lets you select
-a different setup by running `unset VOX_ANTT_IMAGE`.
+Look for `ok` beside OxCaml and AnTT. The [release checksums](https://github.com/querygraph/vox/releases/download/v0.7.0/SHA256SUMS)
+cover every download. On Linux you can use `sha256sum -c -` in
+place of `shasum -a 256 -c -`. Repeat the export in a new shell
+for the standalone command. You can [start proving](GUIDE.md#ask-for-one-proof-and-get-two)
+without building AnTT.
+
+The next two sections are optional. If you want your own
+checker, unset `VOX_ANTT_IMAGE` and specify its executables.
+The bundled CLI selects the embedded image by default when
+there’s no explicit AnTT configuration.
 
 ### Use a separate AnTT installation
 
@@ -11619,6 +11985,11 @@ reasonable answers to a public reader. Ask for a listing. A stub
 can say that a record exists. Ask which notes contain *espresso*.
 A stub would now say that a particular hidden note contains that
 word. That is why a content search has a stricter disclosure rule.
+
+For the [VS Code walkthrough](GUIDE.md#run-typesec-inside-vs-code)
+you already have these programs. This chapter goes inside
+the two agents and into the selector proof. Use a source checkout
+to follow the commands below.
 
 ### Run the two agents
 

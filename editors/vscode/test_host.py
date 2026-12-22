@@ -19,6 +19,9 @@ def isolated(profile):
     closed.mkdir()
     for name in ("python3", "python", "git", "cargo", "lean", "leanchecker", "ssh", "antt", "antt-core",
                  "dune", "ocamlfind"):
+        if os.environ.get("VOX_TEST_TYPESEC") and name in {"dune", "ocamlfind"}:
+            env["VOX_TEST_TYPESEC"] = "1"
+            continue
         blocker = closed / name
         blocker.write_text('#!/bin/sh\necho "$0" >> "${0%/*}/../unexpected"\nexit 98\n')
         blocker.chmod(0o700)
@@ -61,7 +64,7 @@ def main():
                    "--extensionTestsPath=" + str(HERE / "test/extension.js"),
                    str(workspace)]
         env = isolated(profile) if bundled and not os.environ.get("VOX_TEST_EXTERNAL") else None
-        subprocess.run(command, check=True, timeout=420, env=env)
+        subprocess.run(command, check=True, timeout=1080 if os.environ.get("VOX_TEST_TYPESEC") else 420, env=env)
         if env:
             if (profile / "unexpected").exists():
                 raise RuntimeError("Invoked external tools " + (profile / "unexpected").read_text())

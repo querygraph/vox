@@ -13,7 +13,10 @@ Lean provides an independent check of the scheduler arithmetic.
 **[Try Vox in VS Code](editors/vscode/README.md)** on the development branch.
 Choose a function in an ordinary `.ml` file, check unsaved edits
 and open the generated AnTT beside the source. The preview VSIX
-includes both checkers and their library. Bring an OxCaml switch
+includes both checkers and their library. Read the
+[Mac setup](GUIDE.md#getting-started-on-a-mac) and
+[TypeSec walkthrough](GUIDE.md#run-typesec-inside-vs-code)
+for the next release. Bring an OxCaml switch
 and Docker on Intel Mac, Apple Silicon or Linux x86-64.
 [Try a first proof](GUIDE.md#verify-a-function-in-vs-code)
 or [edit the caller](GUIDE.md#what-if-i-only-change-the-caller)

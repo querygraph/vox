@@ -147,6 +147,49 @@ the proof inputs through stdin and a writable temporary filesystem.
 The release checks compare the VSIX, driver, image and matching
 Debian source distribution across hosts.
 
+### One download for two interfaces
+
+The [static site builder](docs/start/build.py) reads the version
+from the book and extension manifests and checks the release files.
+It publishes the original VSIX and an identical copy of the image
+inside it. The CLI installer checks the VSIX digest before extracting
+the matching private interpreter, command, image and examples. It
+installs a launcher last. A failed download keeps the earlier command.
+The [Mac installer](docs/start/mac-oxcaml.sh) creates the same named
+OxCaml switch that the extension searches. On Intel it verifies the
+assembler input and the result of guarding one ELF note for Mach-O.
+The proof command puts a time limit on Docker setup requests. It
+does not use a setup timeout to decide a theorem.
+
+### A TypeSec lesson with two kinds of evidence
+
+The [source packer](tools/portable/typesec.py) selects the eleven
+released TypeSec examples, their native dependencies, the expected
+transcripts, a vault snapshot test and Vermod’s law and definitions.
+It reads fixed Git objects and includes both upstream licenses. Each
+[demo run](editors/vscode/example/typesec.py) verifies the archive,
+compares the policy and selector with the Vox command’s own sources
+and builds those examples against the packaged Aurox in a fresh
+directory. No settings, tasks or build files in the open workspace
+choose code for this demonstration.
+
+The native run compares the ten upstream transcripts after the
+upstream normalizations and checks the separate Vox vault agent’s
+reply and assertions. A full run also tries a wrong disclosure
+flag and a wrong table cell on copies of the original files. The
+expected diagnostics are V104 and V103. It uses `vox prove --recall`
+on the original files with Vermod’s Spec and Law. Compare the
+82 statements, kernel pair, empty axiom list, Rattle revision,
+Vermod law type and source hashes. The standard recall proof
+checks the other 81 statements against the Vox review lock.
+
+The [extension](editors/vscode/typesec.js) only presents the
+proof after a successful exit with the full set of results. The
+[read-only view](editors/vscode/typesecPanel.js) links to exact
+source strings, diffs of the rejected edits and the generated AnTT.
+A new run clears the previous result. Choosing one program gives
+a native test alone. The installed CLI uses the same runner.
+
 ### Capture the repository
 
 [Capture](vox/capture.py) snapshots the library, project and

@@ -1,0 +1,55 @@
+# Publish the Vox download page
+
+The release host is the project site at
+[querygraph.github.io/vox](https://querygraph.github.io/vox/).
+Serve static files from the root of the separate `gh-pages` branch.
+Only the sources of the page belong on `main`. Keep the original
+headboard, the VSIX and the image byte-identical to their inputs.
+
+## Local check
+
+From the repository root, make the full VSIX as described in
+[the packaging notes](../../tools/portable/README.md).
+The following checks use a new temporary directory.
+
+```sh
+out=$(mktemp -d)
+python3 docs/start/build.py _build/vscode "$out/vox" --preview
+(cd "$out/vox" && shasum -a 256 -c SHA256SUMS)
+sh docs/start/test-install.sh "$out/vox"
+python3 -m http.server 8080 --bind 127.0.0.1 --directory "$out"
+```
+
+The installer test uses the actual VSIX with a private home and
+a local stand-in for the download. It tries a partial transfer,
+a damaged archive, a second install and a modified example and
+launcher. It leaves the current account and its tools alone.
+
+Open `http://127.0.0.1:8080/vox/`. Check the installer on a
+fresh switch, both editor commands and the CLI. The scripts in a
+preview still point to the public release. Give the CLI installer
+the downloaded VSIX as a local path to test it before publication.
+
+## Release check
+
+Start from the tagged checkout. Verify the seven release files
+together with the [normal release checks](../../GUIDE.md#reproduce-a-release).
+Build into an empty destination using the actual release folder
+in place of `$downloads`.
+
+```sh
+out=$(mktemp -d)
+python3 docs/start/build.py "$downloads" "$out/vox"
+(cd "$out/vox" && shasum -a 256 -c SHA256SUMS)
+```
+
+The builder checks the matching release hashes for the VSIX, image
+and corresponding sources. Preview mode permits a separate
+editor version and skips external checksums. The embedded command
+must still match the Guide. Publish the verified tree,
+including `.nojekyll`, on the project branch. Keep earlier
+versioned installers and VSIX URLs working for readers of prior
+editions. Link the larger Debian sources archive from the same
+GitHub release. Check the public site over HTTPS, compare all
+downloaded bytes and run the installer with and without the local
+archive. Test the final Guide, README and editor links.

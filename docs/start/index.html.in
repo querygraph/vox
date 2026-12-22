@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#022d3d">
+  <meta name="description" content="Download Vox for Visual Studio Code and the command line. Verify your first OxCaml function with AnTT and run the TypeSec demos.">
+  <meta property="og:image" content="https://querygraph.github.io/vox/vox-headboard.png">
+  <title>Vox · Verified OxCaml</title>
+  <link rel="icon" href="vox.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="copy.js" defer></script>
+</head>
+<body>
+<a href="#mac" class="skip">Skip to installation</a>
+<header>
+  <nav class="wrap">
+    <a class="brand" href="./"><img src="vox.svg" width="37" height="37" alt="">Vox</a>
+    <a href="#mac">Install</a>
+    <a href="#typesec">TypeSec</a>
+    <a href="https://firstpair.org/read/vox/">Guide <span aria-hidden="true">↗</span></a>
+    <a href="https://github.com/querygraph/vox">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+  <div class="wrap">
+    <img class="board" src="vox-headboard.png" width="2172" height="724" fetchpriority="high" alt="Aurox leaps across the sun over San Francisco, watched from the Golden Gate Bridge.">
+    <div class="hero">
+      <div class="intro">
+        <div class="eyebrow">Vox @VERSION@ <i></i> macOS &amp; Linux</div>
+        <h1>Verified OxCaml</h1>
+        <p>Give a function a contract. Vox checks it with AnTT and shows you where a wrong answer comes from.</p>
+      </div>
+      <div class="actions">
+        <a class="cta" href="vox-@VERSION@.vsix" download>
+          <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 12v5h14v-5"/></svg>
+          Download Vox for VS Code
+        </a>
+        <div><a href="#editor">Editor setup</a><a href="#cli">Command line →</a></div>
+        <small>VSIX · @VSIX_SIZE@ MiB · <a href="#downloads">Checksums</a></small>
+      </div>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <aside>
+    <div class="index">
+      <div class="eyebrow">Get started</div>
+      <a href="#mac">Set up a Mac</a>
+      <a href="#editor">Use VS Code</a>
+      <a href="#cli">Use Terminal</a>
+      <a href="#typesec">Run TypeSec</a>
+      <a href="#downloads">Downloads</a>
+      <a class="book" href="https://firstpair.org/read/vox/">The Vox Guide ↗</a>
+    </div>
+  </aside>
+  <article>
+    <section id="mac">
+      <div class="eyebrow">Shared setup</div>
+      <h2>Start on a new Mac</h2>
+      <p class="lead">Install OxCaml and Docker once. Both paths use the same download, including the Vox command, a private interpreter and both AnTT checkers.</p>
+      <p>Already have OxCaml 5.4.0+ox and a running Docker engine? Go to <a href="#editor">VS Code</a> or <a href="#cli">Terminal</a>. For Linux x86-64 with glibc, <a href="https://firstpair.org/read/vox/#set-up-the-switch">prepare the switch</a> and start Docker locally.</p>
+      <h3><span>1</span>Get the developer tools</h3>
+      <p>Open Terminal with <kbd>⌘</kbd> <kbd>Space</kbd>. Run the command below and finish the installer. If macOS says the tools are present, continue.</p>
+      <div class="snippet" data-label="developer tools command"><pre><code>xcode-select --install</code></pre></div>
+      <p>Install <a href="https://brew.sh/">Homebrew</a> with the macOS package on its website. In Terminal, load it for your chip and get the build tools.</p>
+      <div class="snippet" data-label="Homebrew setup"><pre><code>if [ "$(uname -m)" = arm64 ]; then
+  eval "$(/opt/homebrew/bin/brew shellenv)"
+else
+  eval "$(/usr/local/bin/brew shellenv)"
+fi
+brew install opam autoconf rsync pkgconf gmp</code></pre></div>
+      <h3><span>2</span>Install OxCaml</h3>
+      <p>This <a href="https://github.com/querygraph/vox/blob/v@VERSION@/docs/start/mac-oxcaml.sh">setup script</a> builds the compiler in a named opam switch or checks an existing switch. Allow time for the first build. Use a native Terminal window on Apple Silicon.</p>
+      <div class="snippet" data-label="OxCaml installer"><pre><code>mkdir -p "$HOME/vox-start"
+cd "$HOME/vox-start"
+curl -fL https://querygraph.github.io/vox/@VERSION@/mac-oxcaml.sh \
+  -o mac-oxcaml.sh
+sh mac-oxcaml.sh
+eval "$(opam env --switch=5.4.0+ox --set-switch)"
+ocamlopt.opt -version</code></pre></div>
+      <p>Expect <code>5.4.0+ox</code>. The script leaves other switches alone. On Intel it checks and applies <a href="https://github.com/querygraph/vox/blob/v@VERSION@/docs/intel-mac.md">a small assembler fix</a> for this compiler release.</p>
+      <h3><span>3</span>Start Docker Desktop</h3>
+      <p>Get <a href="https://docs.docker.com/desktop/setup/install/mac-install/">Docker Desktop for your Mac</a>. Drag it into Applications and open it. Finish setup, then run <code>docker version</code> in a new Terminal window. Look for both Client and Server.</p>
+      <p>Apple Silicon uses x86-64 Linux emulation for AnTT. Your OxCaml code runs natively. Vox loads the bundled image on the first check. No Rattle build or separate proof server is needed.</p>
+    </section>
+    <section id="editor">
+      <div class="eyebrow">Path A</div>
+      <h2>Verify a function in VS Code</h2>
+      <ol>
+        <li>Download <a href="https://code.visualstudio.com/docs/setup/mac">Visual Studio Code for Mac</a> 1.93 or newer. Drag it to Applications and open it.</li>
+        <li>Save <a href="vox-@VERSION@.vsix" download>vox-@VERSION@.vsix</a>. Press <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>P</kbd>, choose <strong>Extensions: Install from VSIX…</strong> and select the downloaded file.</li>
+        <li>Open a new, empty folder you trust. In the Command Palette run <strong>Vox: Check Setup</strong>. Wait for <strong>Vox is ready</strong>.</li>
+        <li>Run <strong>Vox: Open Volume Example</strong>. Click <strong>Verify limit</strong> above the function. Explorer shows <strong>Ensures correct</strong>.</li>
+      </ol>
+      <div class="editor">
+        <div>volume.ml</div>
+        <pre><code><span class="keyword">let</span> limit n =
+  <span class="keyword">let</span> level = nonnegative n <span class="keyword">in</span>
+  <span class="keyword">if</span> level &gt; 100 <span class="keyword">then</span> <mark>100</mark> <span class="keyword">else</span> level
+<span class="annotation">[@@vox.ensures correct]</span></code></pre>
+      </div>
+      <p>Change the highlighted <code>100</code> to <code>99</code>. Verify again without saving. Vox finds input <strong>101</strong>. The output is in range, yet the contract requires exactly 100. Restore 100 and verify the repair.</p>
+      <p><a href="https://firstpair.org/read/vox/#verify-a-function-in-vs-code">See the complete file and the proof →</a></p>
+    </section>
+    <section id="cli">
+      <div class="eyebrow">Path B</div>
+      <h2>Run Vox in Terminal</h2>
+      <p>You can skip VS Code. Download the <a href="@VERSION@/install-cli.sh" download>CLI installer</a> in Terminal. It verifies the VSIX digest before extracting the command and its checker.</p>
+      <div class="snippet" data-label="CLI installer download"><pre><code>mkdir -p "$HOME/vox-start"
+cd "$HOME/vox-start"
+curl -fL https://querygraph.github.io/vox/@VERSION@/install-cli.sh \
+  -o install-cli.sh</code></pre></div>
+      <p>Choose one command. To download the archive automatically, run</p>
+      <div class="snippet" data-label="automatic install"><pre><code>sh install-cli.sh</code></pre></div>
+      <p>Or reuse the extension you already downloaded.</p>
+      <div class="snippet" data-label="local archive install"><pre><code>sh install-cli.sh "$HOME/Downloads/vox-@VERSION@.vsix"</code></pre></div>
+      <p>Add Vox to your path and check the tools. Keep the first two lines at the end of <code>~/.zshrc</code> to use the same setup in new windows.</p>
+      <div class="snippet" data-label="CLI setup check"><pre><code>eval "$(opam env --switch=5.4.0+ox --set-switch)"
+export PATH="$HOME/.local/share/vox/bin:$PATH"
+command -v vox
+vox --version
+vox doctor --editor</code></pre></div>
+      <p>Look for <code>vox @DRIVER_VERSION@</code> and two <code>ok</code> lines. Now check the same volume control.</p>
+      <div class="snippet" data-label="first proof"><pre><code>mkdir "$HOME/first-vox-cli"
+cd "$HOME/first-vox-cli"
+cp "$HOME/.local/share/vox/volume.ml" .
+cat volume.ml
+vox check volume.ml --only limit</code></pre></div>
+      <p>Expect <strong>limit ensures correct</strong>. The output lists the two helpers it checked and the printing code outside the proof.</p>
+      <p><a href="https://firstpair.org/read/vox/#check-the-volume-control">Break the contract and fix it →</a></p>
+    </section>
+    <section id="typesec">
+      <div class="eyebrow">Application</div>
+      <h2>Who can see the note?</h2>
+      <p>Three notes mention espresso. A public reader wants the first match. The newest note is internal. Should a search reveal that it matched at all?</p>
+      <p>Install the extra libraries once in the same switch. Linux users also need the libcurl and GMP development headers.</p>
+      <div class="snippet" data-label="TypeSec libraries"><pre><code>opam install --switch=5.4.0+ox 'dune&gt;=3.22' re yojson zarith</code></pre></div>
+      <p>Run <strong>Vox: Run TypeSec Demo</strong> in VS Code or <code>vox typesec</code> in Terminal. Try both broken edits and open the proof of <code>source_hidden</code>. The two AnTT kernels check 82 claims about policy and search. Separately, all eleven native examples run on local fixtures.</p>
+      <p>Choose <strong>Vox: Run TypeSec Example…</strong> or <code>vox typesec --example vox_memory</code> for just the vault, without the prover.</p>
+      <p><a href="https://firstpair.org/read/vox/#run-typesec-inside-vs-code">Follow the full demo →</a></p>
+    </section>
+    <section id="downloads">
+      <div class="eyebrow">Release @VERSION@</div>
+      <h2>Downloads and sources</h2>
+      <div class="asset"><a href="vox-@VERSION@.vsix" download>Complete VSIX · @VSIX_SIZE@ MiB</a>
+        <span>SHA-256</span><code>@VSIX_SHA256@</code></div>
+      <div class="asset"><a href="vox-antt-linux-amd64.tar.gz" download>AnTT image only · @IMAGE_SIZE@ MiB</a>
+        <span>SHA-256</span><code>@IMAGE_SHA256@</code></div>
+      <p>Already using Vox from source? <a href="https://firstpair.org/read/vox/#configure-antt-once">Point it at this image</a> with <code>VOX_ANTT_IMAGE</code>. The VSIX already contains this exact file.</p>
+      <ul>
+        <li><a href="SHA256SUMS">Page checksums</a> and <a href="https://github.com/querygraph/vox/releases/download/v@VERSION@/SHA256SUMS">GitHub release checksums</a></li>
+        <li><a href="@VERSION@/mac-oxcaml.sh" download>Mac compiler setup</a> and <a href="@VERSION@/install-cli.sh" download>CLI installer</a></li>
+        <li><a href="https://github.com/querygraph/vox/releases/download/v@VERSION@/vox-antt-debian-sources.tar">Corresponding Debian sources</a> and <a href="https://github.com/querygraph/vox/tree/v@VERSION@/tools/portable">build instructions</a></li>
+        <li><a href="https://github.com/querygraph/vox/releases/tag/v@VERSION@">All release files</a> and <a href="https://github.com/querygraph/vox/tree/v@VERSION@">source code</a></li>
+      </ul>
+    </section>
+  </article>
+</main>
+<footer><div class="wrap"><a href="https://github.com/querygraph/vox">QueryGraph · Vox</a><a href="https://firstpair.org/read/vox/">Read The Vox Guide ↗</a></div></footer>
+</body>
+</html>

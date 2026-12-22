@@ -1,5 +1,10 @@
 # Building ox9 on an Intel Mac
 
+The [Mac setup in the Guide](../GUIDE.md#install-oxcaml) applies
+this fix for you. The [installer](start/mac-oxcaml.sh) checks both
+versions of the assembly file against known digests. Use the
+following steps to reproduce the change by hand.
+
 The Mac used to test this edition runs the x86-64 version of
 `oxcaml-compiler.5.4.0-ox9`. Its runtime omits the ELF note recording
 effect-handler offsets on Mach-O. Of the 13,154 regular files in
