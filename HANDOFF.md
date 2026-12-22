@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V62 · Callers with settings
+## Resume · 2026-12-21 · V63 · Check part of an existing file
 
-All 315 checks through V62 passed. Render the Guide from
-the pushed revision. Check V63 · Check part of an existing file next.
+The first four V63 checks passed. Inputs d75e810e on
+Mac and standalone. Evidence 3ec0d339 (main63a),
+a5d223fe (sa63a), 8129a9f3 (linux63a). Next check the
+installed examples and measure in-range and extreme volume requests through the selected function.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -99,7 +101,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p63 after finishing this checkpoint.
+Check p64 after finishing this checkpoint.
 Use the uv Python 3.15 installation and /usr/local/bin.
 Portable payloads in portable-vox/bundle. Keep AnTT in
 the Vox guest and leave the Rattle build alone.
@@ -111,6 +113,28 @@ delivery harness compiles after the local closure fix in
 routeSmoke70b. See checkWorkloadsLater7 for the remaining
 native comparisons. The V71 experiment is in chainPilot71.project.
 See resume-070/RESUME.md before running anything there.
+
+## Checkpoint · 2026-12-21 · V63 · Check part of an existing file
+
+Follow explicit roots using typed identities and
+local contracts. Check the annotations against the
+complete original source. Record exactly what was
+selected and outside, including top-level effects.
+Report omitted functions in the total count. Link
+the same object whether or not the selection is used.
+
+compile63b, partial63b, radio63a and objects63a passed.
+unit-focus63b passed 117 checks. radio-pack63a looked
+for the diagnostic envelope on a flat proof failure.
+radio-pack63b passed, including 10,003 native calls,
+an absolute initializer marker with a positive control,
+a changed root with the same dependencies and four
+rejections. reader-trial63a checked the new walkthrough.
+guide-makers63a checked 2,171 links.
+
+main63a and linux63a passed 163 application and three Lean
+scheduler claims, sa63a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input d75e810e.
 
 ## Checkpoint · 2026-12-21 · V62 · Measure two schedules under one contract
 

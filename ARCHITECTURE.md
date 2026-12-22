@@ -2145,6 +2145,34 @@ two labels and an existing pool. Only data go to the
 validator. The pool ownership requirement remains
 visible in the report.
 
+### Checking part of a module
+
+[Focus](vox/focus.ml) uses the compiler's identities
+for top-level bindings. `[@@@vox.only limit]` starts
+a selection. Scan back from those names, adding every
+reference in the typed body of an included function.
+The language accepted here allows self-recursion and
+references to earlier declarations. Require distinct
+top-level names. Inner bindings have their own identities.
+
+An attribute argument is outside the typed expression.
+Follow the names in proof requests as well. Reject a
+marker on an omitted binding and compare the marker
+locations against the original file, including nested
+expressions. Keep the regular type and expression checks
+for the remaining definitions. The default path keeps
+the complete module.
+
+[Module evidence](vox/module_api.py) records roots,
+included bindings and the name, kind and location of
+each omission. [Coverage](vox/file_check.py) counts
+unselected functions in its denominator. Initializers
+are reported separately. Native compilation still sees
+the entire original file, and proof replay checks that
+file, the selection and the resulting objects. The
+checker never calls the initializer. A linked program
+runs it as usual.
+
 ### Induction over an immutable input
 
 [Traversal](vox/traversal.ml) retains the identity of

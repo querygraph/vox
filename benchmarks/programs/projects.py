@@ -329,6 +329,11 @@ NARROW = Program(Path("examples/tickets"), ("tickets",),
                   *POOLED], "tickets_run.ml", [262144, 0], ("0",), RUNTIME, "vox-parallel-1")
 WIDE = replace(NARROW, expected=[262144, 1], arguments_at_run=("1",))
 
+VOLUME = Program(Path("examples/radio"), ("radio",),
+                 ["Code.safe_nonnegative", "Code.safe_correct", "Code.contract_limit"],
+                 "sound_levels.ml", [262144, 0], ("0",), proof_format="vox-machine-1")
+LOUD = replace(VOLUME, expected=[262144, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
@@ -339,7 +344,7 @@ BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": AD
           "deposits": DEPOSITS, "turnloop": TURNLOOP, "develop": DEVELOP, "online": ONLINE,
           "inverse": INVERSE, "slices": SLICES, "thermal": THERMAL, "rising": RISING,
           "early": EARLY, "price": PRICE, "ready": READY, "increment": INCREMENT, "admit": ADMIT,
-          "unpack": UNPACK, "oneframe": ONEFRAME, "narrow": NARROW}
+          "unpack": UNPACK, "oneframe": ONEFRAME, "narrow": NARROW, "volume": VOLUME}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -366,4 +371,4 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "price": PRICE, "locate": LOCATE, "ready": READY, "refuse": REFUSE,
              "increment": INCREMENT, "preflight": PREFLIGHT, "admit": ADMIT, "decline": DECLINE,
              "unpack": UNPACK, "incomplete": INCOMPLETE, "oneframe": ONEFRAME, "roll": ROLL,
-             "narrow": NARROW, "wide": WIDE}
+             "narrow": NARROW, "wide": WIDE, "volume": VOLUME, "loud": LOUD}

@@ -3696,19 +3696,19 @@ Keep ordinary logging, I/O and a main program in the
 same source. Give the reader explicit roots. Verify
 their dependencies and show the part left outside.
 
-- [ ] **Select the functions.** Identify an explicit
+- [x] **Select the functions.** Identify an explicit
   source selection and follow references to earlier
   helpers with the compiler's binding identities.
   Keep whole-file checking as the default.
-- [ ] **Keep every obligation.** Include the functions
+- [x] **Keep every obligation.** Include the functions
   named by contracts and all selected bodies. Reject
   a dependency the model cannot handle. Never infer
   a proof for a call from its type.
-- [ ] **Explain coverage.** Print the requested roots,
+- [x] **Explain coverage.** Print the requested roots,
   dependencies and omissions. Tie those facts to the
   verified source and native object. Distinguish
   program effects from verified behavior.
-- [ ] **Test the boundary.** Break a selected helper,
+- [x] **Test the boundary.** Break a selected helper,
   change a root and try a hidden annotation. Check
   the unverified main program never runs during
   checking. Exercise both kernels and fresh replay.

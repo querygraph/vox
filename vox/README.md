@@ -305,6 +305,13 @@ guarded initializer. Vox follows the variable behind
 each label. Rejection comes first. On acceptance,
 the scheduler checks jobs before grain.
 
+[Choose a function in an executable](../examples/radio/).
+Put `[@@@vox.only limit]` at top level. Inspect the
+selection in the report. Vox includes the helpers and
+contract functions it needs. It still compiles the
+whole file. Without a selection the default scope is
+the full module.
+
 [Accumulate an integer](../examples/ledger/) with
 `Iarray.fold_left step initial xs` at the return of a
 function. To check a loop invariant, give the function

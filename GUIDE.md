@@ -92,6 +92,7 @@ builds its own small project.
 | What about a parallel call? | [Validate before parallel work](GUIDE.md#can-a-parallel-call-hide-the-precondition) |
 | Can my caller reuse workers? | [Check a sequence of frames](GUIDE.md#can-a-checked-caller-reuse-my-pool) |
 | Which error gets reported? | [Follow the order of checks](GUIDE.md#which-error-comes-first) |
+| Can I start with one function? | [Keep the whole program](GUIDE.md#can-i-check-one-function-in-an-existing-file) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -12505,6 +12506,127 @@ instead of 16,384. The same proof covers both calls.
 The larger chunks won every pair at two, four and
 eight domains on both systems. For this small amount
 of work per ticket the direct map was still quicker.
+
+## Can I check one function in an existing file?
+
+Start with a program that already works. It reads
+a volume setting from the command line and prints
+the value it will send to a radio. The question
+worth proving is what value reaches the dial.
+
+You can keep the whole program in one file. Add
+`[@@@vox.only limit]` to select the function you
+want to check. Give it an ordinary Boolean predicate
+as its contract.
+
+### Pick a function
+
+Save this as `radio.ml` in an empty directory.
+
+```ocaml
+[@@@vox.only limit]
+
+let display n = Printf.printf "volume %d\n" n
+
+let nonnegative n =
+  if n < 0 then 0 else n
+
+let correct n level =
+  if n < 0 then level = 0
+  else if n > 100 then level = 100
+  else level = n
+
+let limit n =
+  let level = nonnegative n in
+  if level > 100 then 100 else level
+[@@vox.ensures correct]
+
+let () =
+  match Array.to_list Sys.argv with
+  | [_; value] -> display (limit (int_of_string value))
+  | _ -> ()
+```
+
+`correct` says what should happen for **every** machine
+integer. The dial should stay put for an in-range
+request. Below zero you should get zero. Above 100
+you should get 100. Checking only that the result
+lies in range would let a silent radio pass.
+
+```sh
+vox check radio.ml
+vox check radio.ml --summary
+vox model radio.ml --goal limit
+```
+
+You asked for one function. Why does the summary
+say three of four functions have a direct claim?
+
+| Source | What Vox checks |
+| --- | --- |
+| `nonnegative` | The helper called by `limit` is safe. |
+| `correct` | Evaluating the predicate is safe. |
+| `limit` | The function is safe and its result meets `correct`. |
+| `display` | Outside the proof. |
+| `let ()` | Outside the proof. This is an initializer. |
+
+The last command shows the AnTT goal that Vox
+generated for you. You wrote only OxCaml. Checking
+and replaying the proof leave the program idle.
+
+### A quiet radio
+
+Change `then 100 else level` in `limit` to
+`then 99 else level`. Leave `correct` alone.
+
+```sh
+vox diagnose --module radio.ml
+```
+
+The reported request is 101. Your new program returns
+99. Both 99 and 100 are legal volumes, but only 100
+is right for that request. The diagnostic comes from
+the model. You can read it without starting the program.
+
+### Run the whole file
+
+Restore the original line, then link the checked object.
+
+```sh
+dir=$(vox build radio.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/radio.cmx" -o listen &&
+./listen -7 &&
+./listen 35 &&
+./listen 113
+```
+
+```text
+volume 0
+volume 35
+volume 100
+```
+
+The compiler builds the whole source. A change to the
+printer invalidates the saved evidence too. The proof
+says nothing about command-line parsing, I/O, exceptions
+in the initializer or whether the printer shows the
+value it received.
+
+### Try your own file
+
+Start with a top-level function whose inputs and
+operations Vox supports. Add one `[@@@vox.only name]`
+per root. Vox follows local calls and contract names.
+If a helper does I/O, move the I/O to the caller so
+the selected part can stand on its own.
+
+Keep top-level names distinct and use single bindings.
+The usual restrictions on types and module structure
+still apply. Include every function with a Vox annotation.
+Without a selection Vox checks the file as a whole.
+
+[Run the installed example](examples/radio/) to see the
+native and independent results compared on 10,003 inputs.
 
 ## Ten squares
 
