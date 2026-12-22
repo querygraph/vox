@@ -1,5 +1,13 @@
 # Measuring Vox
 
+## Replaying the 0.7.1 downloads
+
+The full release check runs on macOS and x86-64 Linux before
+publication. The two receipts are committed after the tag.
+[See the current status](https://github.com/querygraph/vox/blob/main/VOX_BENCHMARKS.md#replaying-the-071-downloads),
+[reproduce the release](GUIDE.md#reproduce-a-release) or
+[inspect the release tests](tools/vox_release.py).
+
 ## Replaying the 0.7.0 downloads
 
 [The two release runs](release/0.7.0.md) used macOS

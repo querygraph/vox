@@ -7,6 +7,10 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
+**[Vox 0.7.1 · Review the Promise](release/0.7.1.md)** · in preparation.
+Adds the V66 predicate review and the two fixes for the
+known issues below. [Require a reviewed rule](GUIDE.md#has-the-promise-itself-changed).
+
 **[Vox 0.7.0 · Verify the Code You Have](https://github.com/querygraph/vox/releases/tag/v0.7.0)**
 includes the V65 contract check and ships the
 [VS Code extension](https://querygraph.github.io/vox/).
@@ -63,7 +67,6 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 All 330 checks through V66 passed. [Review the price rule](GUIDE.md#has-the-promise-itself-changed)
 or [catch a disclosure in TypeSec](GUIDE.md#what-if-someone-changes-the-privacy-rule-too).
 [Measure a review](benchmarks/programs/FARES.md) on two hosts.
-Use the command from `main` for these exercises.
 
 **[V65, Keep a promised result](VERIFIED_OXCAML.md#v65--keep-a-promised-result) · complete on main.**
 [Keep a rule in CI](GUIDE.md#can-ci-catch-a-deleted-contract).

@@ -30,10 +30,7 @@ make that promise because each callback has its own place to put its
 answer. There is no race to decide who gets to announce the error.
 
 **Vox** checks parallel OxCaml programs with AnTT.
-The [published Guide](https://firstpair.org/read/vox/) follows
-[Vox 0.7.0](https://github.com/querygraph/vox/releases/tag/v0.7.0).
-This working edition follows `main`. The Mac downloads give you
-0.7.0. For newer examples, [use the command from source](GUIDE.md#build-and-run-vox).
+This edition follows [Vox 0.7.1](https://github.com/querygraph/vox/releases/tag/v0.7.1).
 [Set up a new Mac](GUIDE.md#getting-started-on-a-mac) and
 choose [VS Code](GUIDE.md#start-with-vs-code) or
 [the command line](GUIDE.md#start-with-the-command-line).
@@ -190,7 +187,7 @@ Both paths end with the same question. If you turn the volume
 up to 101, does the control give you exactly 100?
 
 [Download Vox](https://querygraph.github.io/vox/) for either path.
-One file, `vox-0.7.0.vsix`, contains the complete VS Code extension,
+One file, `vox-0.7.1.vsix`, contains the complete VS Code extension,
 the command, a private interpreter for each supported host, and an
 image with both AnTT kernels and their standard library. You can
 use the command without installing VS Code. You won’t need to
@@ -237,7 +234,7 @@ opam --version
 ### Install OxCaml
 
 An opam *switch* is a named compiler and its own set of libraries.
-Download the [installer](https://querygraph.github.io/vox/0.7.0/mac-oxcaml.sh)
+Download the [installer](https://querygraph.github.io/vox/0.7.1/mac-oxcaml.sh)
 to a new folder. You can [read the script](docs/start/mac-oxcaml.sh)
 before you run it. Leave Terminal open while it works.
 If you want to try the vault demo, use the [TypeSec
@@ -246,7 +243,7 @@ setup](GUIDE.md#typesec-from-scratch) to include its libraries.
 ```sh
 mkdir -p "$HOME/vox-start"
 cd "$HOME/vox-start"
-curl -fL https://querygraph.github.io/vox/0.7.0/mac-oxcaml.sh \
+curl -fL https://querygraph.github.io/vox/0.7.1/mac-oxcaml.sh \
   -o mac-oxcaml.sh
 sh mac-oxcaml.sh
 eval "$(opam env --switch=5.4.0+ox --set-switch)"
@@ -303,12 +300,12 @@ Install [Visual Studio Code for Mac](https://code.visualstudio.com/docs/setup/ma
 to Applications and launch it. You can do everything in this chapter
 without installing a `code` command.
 
-1. [Download Vox for VS Code](https://querygraph.github.io/vox/vox-0.7.0.vsix).
+1. [Download Vox for VS Code](https://querygraph.github.io/vox/vox-0.7.1.vsix).
    Leave the `.vsix` file intact. If a browser adds `.zip`, remove
    that extra suffix. The [download page](https://querygraph.github.io/vox/#downloads)
    has the checksum and the corresponding sources.
 2. Press Command, Shift and P to open the Command Palette. Choose
-   **Extensions: Install from VSIX…** and select `vox-0.7.0.vsix`
+   **Extensions: Install from VSIX…** and select `vox-0.7.1.vsix`
    in Downloads. Review the publisher **querygraph** and reload the
    window if VS Code asks.
 
@@ -450,13 +447,13 @@ without changing your terminal settings.
 ## Start with the command line
 
 Use this path with or without VS Code. Finish the [Mac setup](GUIDE.md#getting-started-on-a-mac)
-first. In Terminal, download the [CLI installer](https://querygraph.github.io/vox/0.7.0/install-cli.sh)
+first. In Terminal, download the [CLI installer](https://querygraph.github.io/vox/0.7.1/install-cli.sh)
 and choose **one** of the next two ways to run it.
 
 ```sh
 mkdir -p "$HOME/vox-start"
 cd "$HOME/vox-start"
-curl -fL https://querygraph.github.io/vox/0.7.0/install-cli.sh \
+curl -fL https://querygraph.github.io/vox/0.7.1/install-cli.sh \
   -o install-cli.sh
 ```
 
@@ -470,7 +467,7 @@ sh install-cli.sh
 skip the second download.
 
 ```sh
-sh install-cli.sh "$HOME/Downloads/vox-0.7.0.vsix"
+sh install-cli.sh "$HOME/Downloads/vox-0.7.1.vsix"
 ```
 
 The installer checks the archive’s SHA-256 before unpacking the Vox
@@ -490,7 +487,7 @@ vox doctor --editor
 ```
 
 The path should end in `.local/share/vox/bin/vox`. Expect
-`vox 0.7.0`, then `ok` beside OxCaml and AnTT. The command
+`vox 0.7.1`, then `ok` beside OxCaml and AnTT. The command
 `vox doctor --editor` checks the tools you need for a file.
 The longer repository check needs extra development tools.
 
@@ -567,7 +564,7 @@ the compiler.
 ```sh
 mkdir -p "$HOME/vox-start"
 cd "$HOME/vox-start"
-curl -fL https://querygraph.github.io/vox/0.7.0/mac-oxcaml.sh \
+curl -fL https://querygraph.github.io/vox/0.7.1/mac-oxcaml.sh \
   -o mac-oxcaml.sh
 sh mac-oxcaml.sh --typesec
 eval "$(opam env --switch=5.4.0+ox --set-switch)"
@@ -801,8 +798,8 @@ on a ranked sequence of notes. The application still has to
 supply the right clearance.
 
 If someone changes both the program and the policy, a
-proof can succeed while a hidden note leaks. With the
-command on `main`, [try that change and catch it in review](GUIDE.md#what-if-someone-changes-the-privacy-rule-too).
+proof can succeed while a hidden note leaks. You can
+[try that change and catch it in review](GUIDE.md#what-if-someone-changes-the-privacy-rule-too).
 
 ## Build and run Vox
 
@@ -981,15 +978,15 @@ against the image digest for this edition.
 
 ```sh
 mkdir -p "$HOME/.local/share/vox"
-export VOX_ANTT_IMAGE="$HOME/.local/share/vox/antt-0.7.0.tar.gz"
-url=https://github.com/querygraph/vox/releases/download/v0.7.0
+export VOX_ANTT_IMAGE="$HOME/.local/share/vox/antt-0.7.1.tar.gz"
+url=https://github.com/querygraph/vox/releases/download/v0.7.1
 curl -fL "$url/vox-antt-linux-amd64.tar.gz" -o "$VOX_ANTT_IMAGE"
 sha=9eed10cb494f9a5b7b0c7551765ea4f341ee1efc4f582ee9faee5582cc852dc3
 echo "$sha  $VOX_ANTT_IMAGE" | shasum -a 256 -c -
 vox doctor --editor
 ```
 
-Look for `ok` beside OxCaml and AnTT. The [release checksums](https://github.com/querygraph/vox/releases/download/v0.7.0/SHA256SUMS)
+Look for `ok` beside OxCaml and AnTT. The [release checksums](https://github.com/querygraph/vox/releases/download/v0.7.1/SHA256SUMS)
 cover every download. On Linux you can use `sha256sum -c -` in
 place of `shasum -a 256 -c -`. Repeat the export in a new shell
 for the standalone command. You can [start proving](GUIDE.md#ask-for-one-proof-and-get-two)
@@ -13018,7 +13015,9 @@ the definitions of `valid` and `standard`. A change to
 either definition keeps its name. If someone replaces
 the body of `standard` with `true`, the two checkers can
 prove that weaker rule. Review the predicates and their
-helpers as carefully as the fee.
+helpers as carefully as the fee. Then
+[pin the definitions you read](GUIDE.md#has-the-promise-itself-changed)
+with `--review`.
 
 [Open the postage example](examples/postage/) or
 [inspect the regression tests](examples/postage/check.py).
@@ -13041,9 +13040,9 @@ A small change to a helper can let more people ride for
 free while the fee still meets its formal specification.
 
 Read the rule once, record its checked definition and ask
-Vox to flag a change. This exercise needs the [command from
-source](GUIDE.md#run-before-installing) on `main`. Check that
-`vox check --help` lists `--review`. Work in a new directory.
+Vox to flag a change. This exercise needs Vox 0.7.1 or
+later. Check that `vox check --help` lists `--review`.
+Work in a new directory.
 
 ### Read the price rule
 
@@ -13265,9 +13264,7 @@ the proof failed when a public search revealed the existence of
 a hidden note. Could someone change the rule to allow that leak
 and still get a green check?
 
-Use the command [from source](GUIDE.md#run-before-installing) on
-`main` for this exercise. The 0.7.0 download does not have
-`--review`. Start in a new directory with a copy of the original
+Use Vox 0.7.1 or later for this exercise. Start in a new directory with a copy of the original
 [`privacy.ml`](editors/vscode/example/privacy.ml). Read `correct`
 first. When `within` is false, only `Suppress` is acceptable.
 
@@ -13807,24 +13804,24 @@ copies just the records into your working tree. The code stays
 at the tagged revision.
 
 ```sh
-git clone --branch v0.7.0 https://github.com/querygraph/vox.git
+git clone --branch v0.7.1 https://github.com/querygraph/vox.git
 cd vox
-git fetch origin 9209bc75fbe7dcadb5ec1a255f528f20b980b0ab
-git restore --source=FETCH_HEAD -- benchmarks/0.7.0
+git fetch origin main
+git restore --source=FETCH_HEAD -- benchmarks/0.7.1
 ```
 
-First check the seven [release files](https://github.com/querygraph/vox/releases/tag/v0.7.0).
+First check the seven [release files](https://github.com/querygraph/vox/releases/tag/v0.7.1).
 The script compares both hosts’ records with the tagged sources,
 checks the worker counts and verifies each download. This step
 uses Python and the saved records. It runs no new proofs.
 
 ```sh
-downloads=$(mktemp -d "${TMPDIR:-/tmp}/vox-0.7.0.XXXXXXXX")
+downloads=$(mktemp -d "${TMPDIR:-/tmp}/vox-0.7.1.XXXXXXXX")
 (
   set -eu
-  url=https://github.com/querygraph/vox/releases/download/v0.7.0
-  for file in aurox-0.7.0.tar.gz vox-0.7.0-proofs.tar.gz \
-      vox-0.7.0.vsix vox-antt-linux-amd64.tar.gz \
+  url=https://github.com/querygraph/vox/releases/download/v0.7.1
+  for file in aurox-0.7.1.tar.gz vox-0.7.1-proofs.tar.gz \
+      vox-0.7.1.vsix vox-antt-linux-amd64.tar.gz \
       vox-antt-debian-sources.tar receipt.json SHA256SUMS
   do
     curl -fsSL --retry 3 "$url/$file" -o "$downloads/$file"
@@ -13847,7 +13844,7 @@ without running the extension or rebuilding Rattle.
   set -eu
   export VOX_BUNDLE_DIR="$downloads/payload"
   python3 -B tools/portable/recover.py \
-    "$downloads/vox-0.7.0.vsix" \
+    "$downloads/vox-0.7.1.vsix" \
     "$downloads/vox-antt-debian-sources.tar" "$VOX_BUNDLE_DIR"
   make vox-package vox-vsix JOBS=8
   PYTHONPATH=vox opam exec --switch=5.4.0+ox -- \
@@ -13857,14 +13854,14 @@ without running the extension or rebuilding Rattle.
 )
 ```
 
-Why run the replay separately? The full `make vox-release`
-target also runs 56 installed example suites. On the 0.7.0 tag,
-54 passed on each host. One test caught a real diagnostic bug.
-Vox rejected a misplaced attribute in `signals.mli` but pointed
-to `signals.ml`. Another test changed Dune to force a rebuild
-after the reader had switched to calling the compiler directly.
-The [release report](https://github.com/querygraph/vox/blob/main/VOX_BENCHMARKS.md#replaying-the-070-downloads)
-records both failures and the separate checks of the fixes.
+To run the 57 installed example suites as well, use
+`make -j5 vox-release JOBS=8` with the same `VOX_BUNDLE_DIR`.
+Two of the suites failed on the 0.7.0 tag. Vox rejected a
+misplaced attribute in `signals.mli` but pointed to
+`signals.ml`. A test of the build cache also changed the
+wrong tool. Both are fixed in 0.7.1.
+The [release report](https://github.com/querygraph/vox/blob/main/VOX_BENCHMARKS.md#replaying-the-071-downloads)
+records the runs on both hosts.
 
 Compare the two entries in `full`. Their `observations` values
 must match on the same host. Across hosts compare the five asset

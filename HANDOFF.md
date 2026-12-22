@@ -16,7 +16,8 @@ approval. Do not push the branch, tag or upload before then.
 
 Open points from the review of 0.7.0
 - `--expect` compares names. A weaker predicate with the same
-  name is still confirmed. The 0.7.0 notes don't say so.
+  name is still confirmed. The Guide says so. The 0.7.0
+  release notes do not.
 - No post-release log was found in dev-v8 for the public VSIX
   on Apple Silicon. The recorded runs there predate the release.
 
