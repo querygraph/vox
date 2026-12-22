@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V60 · Validate before parallel work
+## Resume · 2026-12-21 · V61 · Reuse a pool behind a checked call
 
-All 305 checks through V60 passed. Render the Guide from
-the pushed revision. Check V61 · Reuse a pool behind a checked call next.
+The first four V61 checks passed. Inputs 858204fc on
+Mac and standalone. Evidence 009f8380 (main61a),
+63e922be (sa61a), 6982206a (linux61a). Next check the
+installed examples and measure fresh workers and a persistent pool on the same photo sequence.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -93,7 +95,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p61 after finishing this checkpoint.
+Check p62 after finishing this checkpoint.
 Use the uv Python 3.15 installation and /usr/local/bin.
 Portable payloads in portable-vox/bundle. Keep AnTT in
 the Vox guest and leave the Rattle build alone.
@@ -105,6 +107,31 @@ delivery harness compiles after the local closure fix in
 routeSmoke70b. See checkWorkloadsLater7 for the remaining
 native comparisons. The V71 experiment is in chainPilot71.project.
 See resume-070/RESUME.md before running anything there.
+
+## Checkpoint · 2026-12-21 · V61 · One pool for a sequence of frames
+
+Read a first pool parameter on the public function and
+the first argument of the guarded call. Require the same
+binding. Retain both locations and the dynamic ownership
+requirement in the audit. Reuse the admission theorem
+with the schedule that includes reused batches.
+
+compile61a passed. ast61a ran outside the source tree.
+ast61b identified the pool and data by binding. The
+admit-pool61a and photos61a checks passed both kernels.
+unit-guarded-pool61b passed 204 tests. photos-pack61a
+compared 219 calls at each capacity and rejected six
+unsafe edits. objects61a, reader-trial61a and
+guide-makers61a passed, including 2,129 links.
+
+Caught a benchmark name collision with V49 before
+promotion. Registered photos as oneframe. Added
+checks for both pairs. pairs61b, objects61c and
+guide-makers61c passed.
+
+main61a and linux61a passed 163 application and three Lean
+scheduler claims, sa61a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 858204fc.
 
 ## Checkpoint · 2026-12-21 · V60 · Measure a rejection before starting parallel work
 

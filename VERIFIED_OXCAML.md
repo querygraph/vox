@@ -3630,18 +3630,18 @@ Keep an immutable input check in the public function.
 Pass an existing pool through the true branch only.
 Keep the capability out of the validator.
 
-- [ ] **Identify the handle.** Match a pool in first
+- [x] **Identify the handle.** Match a pool in first
   position on the caller and its worker. Check the
   input identities independently of the pool. Reject
   another capability or a different argument.
-- [ ] **Follow reuse.** Keep the worker in the checked
+- [x] **Follow reuse.** Keep the worker in the checked
   caller and carry the reused schedule into the
   publication result. Preserve the ordinary direct
   and fresh cases.
-- [ ] **Show the obligation.** State the ownership and
+- [x] **Show the obligation.** State the ownership and
   lifetime assumptions at the public boundary. Keep the
   data check and the pool distinct in the report.
-- [ ] **Exercise the boundary.** Accept, decline, then
+- [x] **Exercise the boundary.** Accept, decline, then
   accept another batch on the same pool. Reject a bad
   handle, an altered call and an unsafe result.
 - [ ] **Measure reuse.** Compare two verified entry

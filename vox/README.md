@@ -293,6 +293,12 @@ Use fixed positive settings and check the result at every
 position. The public claim covers rejection and publication
 under every permitted schedule.
 
+[Pass through an existing pool](../examples/photos/).
+Write `if valid xs then Some (work pool xs) else None`.
+Use the pool as the first parameter of both the public
+caller and the worker. Keep it on the owning coordinator
+inside `with_pool`, with only one batch active.
+
 [Accumulate an integer](../examples/ledger/) with
 `Iarray.fold_left step initial xs` at the return of a
 function. To check a loop invariant, give the function

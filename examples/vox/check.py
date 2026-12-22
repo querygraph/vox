@@ -99,6 +99,7 @@ def main():
     parser.add_argument("--meter", type=int, help="check guarded option workers")
     parser.add_argument("--window", type=int, help="check direct and parallel array results")
     parser.add_argument("--words", type=int, help="write disjoint ranges of one array")
+    parser.add_argument("--photos", type=int, help="pass a pool into a guarded parallel worker")
     parser.add_argument("--telemetry", type=int, help="guard a parallel call and its publication")
     parser.add_argument("--intake", type=int, help="discharge a precondition at the public call")
     parser.add_argument("--counters", type=int, help="protect every worker with a universal check")
@@ -156,7 +157,8 @@ def main():
                  "probes": args.probes, "negative": args.negative, "words": args.words,
                  "heat": args.heat, "edges": args.edges, "latency": args.latency, "offers": args.offers,
                  "frames": args.frames, "counters": args.counters,
-                 "intake": args.intake, "telemetry": args.telemetry}
+                 "intake": args.intake, "telemetry": args.telemetry,
+                 "photos": args.photos}
         if any(jobs is not None for jobs in demos.values()):
             for example, jobs in demos.items():
                 if jobs is not None:

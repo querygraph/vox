@@ -1,7 +1,7 @@
 """Isolate the scheduler parameters and preserve their caller-side identities."""
 from diagnostics import Issue
 from data_shapes import terms
-from machine_types import INT
+from machine_types import INT, optional_array
 
 POOL = ["capability", "Aurox.Parallel.pool"]
 
@@ -14,6 +14,22 @@ def contains(node):
     return False
 
 
+def accepted_call(body):
+    """A pool may reach a guarded worker only through Some (f pool ...).
+
+    Inspect just the route of the capability here. machine_entry checks
+    both branches, both declarations and all the data arguments.
+    """
+    if body["op"] == "if":
+        _, yes, _ = body["args"]
+        if (yes["op"] == "construct" and yes["family"] == "option"
+                and yes["name"] == "Some" and len(yes["args"]) == 1):
+            call, = yes["args"]
+            if call["op"] == "call":
+                return call
+    return None
+
+
 def handle(file, d):
     """Typecheck against the original interface before erasing a pool slot.
 
@@ -22,23 +38,37 @@ def handle(file, d):
     """
     def fail(node):
         raise Issue(file, node["span"], "V201", "unsupported",
-                    "pass a single first pool parameter directly as ~pool to Parallel.init or Scheduler.map")
+                    "pass a single first pool parameter directly as ~pool to Parallel.init or Scheduler.map, "
+                    "or as the first argument of a guarded parallel call")
 
     body = d.get("body", {})
     pool = body.get("pool")
+    call = None
+    if d.get("inputs", [])[:1] == [POOL] and optional_array(d["output"]):
+        call = accepted_call(body)
+        if call and call["args"]:
+            pool = call["args"][0]
     if not pool:
         if contains(d):
             fail(d)
         return d
-    if ((body["op"] != "init" and "ranges" not in body) or not d.get("params") or d["inputs"][0] != POOL
-            or d["recursive"] or d["params"][0]["op"] != "bind"):
+    if (not call and body["op"] != "init" and "ranges" not in body):
+        fail(body)
+    if (not d.get("params") or d["inputs"][0] != POOL or d["recursive"]
+            or d["params"][0]["op"] != "bind"):
         fail(d)
     handle = d["params"][0]
     if (pool["op"] != "var" or pool["slot"] != handle["slot"]
             or pool["type"] != POOL or handle["type"] != POOL):
         fail(pool)
     marker = dict(parameter=0, name=handle["name"], slot=handle["slot"], span=pool["span"])
-    clean = dict(d, inputs=d["inputs"][1:], params=d["params"][1:], body=dict(body, pool=marker))
+    if call:
+        test, yes, no = body["args"]
+        actual = dict(call, args=call["args"][1:], pool=marker)
+        body = dict(body, args=[test, dict(yes, args=[actual]), no])
+    else:
+        body = dict(body, pool=marker)
+    clean = dict(d, inputs=d["inputs"][1:], params=d["params"][1:], body=body)
     if contains(clean):
         fail(body)
     return clean

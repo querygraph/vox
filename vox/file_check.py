@@ -80,6 +80,8 @@ def files(file, provider, evidence):
             item["validator"] = route["validator"]["name"]
             item["worker"] = route["worker"]["name"]
             item["using"] = route["worker"]["claim"]
+            if "pool" in route:
+                item["pool"] = route["pool"]
             if item["using"] not in evidence["claims"]:
                 raise ValueError("missing checked worker for " + claim)
         if kind == "lifted":

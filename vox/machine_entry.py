@@ -40,8 +40,11 @@ class Entry:
     def describe(self):
         def call(d, expr):
             return dict(name=d["name"], uid=d["uid"], span=expr["span"], claim=claim(d))
-        return dict(validator=call(self.validator, self.test), worker=call(self.worker, self.use),
-                    arguments=[p["slot"] for p in self.test["args"]])
+        route = dict(validator=call(self.validator, self.test), worker=call(self.worker, self.use),
+                     arguments=[p["slot"] for p in self.test["args"]])
+        if "pool" in self.use:
+            route["pool"] = self.use["pool"]
+        return route
 
 
 def read(d, earlier, fail):
@@ -80,11 +83,13 @@ def read(d, earlier, fail):
     if not guard.get("universal") or guard["uid"] != validator["uid"] or guard["name"] != validator["name"]:
         fail(test, "use the worker's declared Iarray.for_all precondition here")
     term = worker["body"]
+    if ("pool" in use) != ("pool" in term):
+        fail(use, "pass the original pool to the worker on acceptance")
     if "storage" in term or "same_as" in worker or "mapping" in worker:
         fail(use, "use a guarded traversal with its own result predicate")
     if term["op"] == "init":
-        if machine_pool.configured(term) or "pool" in term:
-            fail(use, "use a fixed schedule and no pool argument at the validated call")
+        if machine_pool.configured(term):
+            fail(use, "use a fixed schedule at the validated call")
         if worker["task"]["failures"] and "ensures_each" not in worker and not worker["check"]:
             fail(use, "the public call needs a worker that returns a value at every index")
     elif term["op"] != "tabulate":

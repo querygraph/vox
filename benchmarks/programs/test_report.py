@@ -34,6 +34,14 @@ class PublishedTables(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "allocation"):
             next(report.executions(trial))
 
+    def test_registered_pairs_remain_distinct(self):
+        from trees import compatible
+        from projects import BUILDS
+        for first, second, folder in (("develop", "expose", "exposure"),
+                                      ("oneframe", "roll", "photos")):
+            self.assertTrue(compatible(first, second))
+            self.assertEqual(BUILDS[first].folder, Path("examples", folder))
+
     def test_schedule(self):
         from trees import JOBS, compatible, schedule
         self.assertFalse(compatible("inverting", "straight"))

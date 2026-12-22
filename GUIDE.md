@@ -90,6 +90,7 @@ builds its own small project.
 | Is one validation enough? | [Protect every counter](GUIDE.md#can-one-check-protect-every-worker) |
 | Can callers forget the check? | [Hide the precondition](GUIDE.md#can-i-hide-the-precondition) |
 | What about a parallel call? | [Validate before parallel work](GUIDE.md#can-a-parallel-call-hide-the-precondition) |
+| Can my caller reuse workers? | [Check a sequence of frames](GUIDE.md#can-a-checked-caller-reuse-my-pool) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -12195,6 +12196,142 @@ Both entries returned `None` and the allocation probe
 recorded zero bytes. With a complete batch the workers
 had something to do, but copying a reading was so
 little work that the direct map always finished sooner.
+
+## Can a checked caller reuse my pool?
+
+A camera sends many grayscale frames. Each pixel must
+be between 0 and 255. For an accepted frame you want
+the negative. Black turns white, white turns black and
+128 becomes 127. A bad frame should leave the next one
+free to run on the very same pool.
+
+### Start with the interface
+
+Save this as `photos.mli` in a new directory.
+
+```ocaml
+val direct : int iarray -> int iarray option
+val fresh : int iarray -> int iarray option
+val reuse : Aurox.Parallel.pool -> int iarray -> int iarray option
+```
+
+You can call the first two functions with just an array.
+The third takes a pool as well. In all three cases,
+`None` means a pixel was outside the allowed range.
+
+Save the following as `photos.ml`.
+
+```ocaml
+let pixels (xs : int iarray) =
+  Iarray.for_all (fun x -> 0 <= x && x <= 255) xs
+
+let inverted (xs : int iarray) i v =
+  0 <= i && i < Iarray.length xs &&
+  let x = Iarray.get xs i in
+  0 <= x && x <= 255 && v = 255 - x
+
+let loop (xs : int iarray) =
+  Iarray.map (fun x -> 255 - x) xs
+[@@vox.requires pixels]
+[@@vox.ensures_each inverted]
+
+let direct (xs : int iarray) =
+  if pixels xs then Some (loop xs) else None
+
+let frame (xs : int iarray) =
+  Aurox.Parallel.init ~jobs:8 ~grain:256 (Iarray.length xs)
+    (fun i -> 255 - Iarray.get xs i)
+[@@vox.requires pixels]
+[@@vox.ensures_each inverted]
+
+let fresh (xs : int iarray) =
+  if pixels xs then Some (frame xs) else None
+
+let next pool (xs : int iarray) =
+  Aurox.Parallel.init ~pool ~jobs:8 ~grain:256 (Iarray.length xs)
+    (fun i -> 255 - Iarray.get xs i)
+[@@vox.requires pixels]
+[@@vox.ensures_each inverted]
+
+let reuse workers (xs : int iarray) =
+  if pixels xs then Some (next workers xs) else None
+```
+
+There are two different responsibilities here.
+
+- The library checks its input with `pixels`. On a
+  successful check, `inverted` specifies the exact
+  negative at each position. All three workers use
+  that same specification.
+- The pool belongs to the caller. Use it on its owning
+  coordinator, inside `with_pool`, with no other batch
+  active. This responsibility stays with the caller
+  even though the helper `next` is private.
+
+```sh
+vox check photos.ml
+vox model photos.ml --goal reuse
+```
+
+The check covers eight client claims and 24 scheduler
+claims. The goal for `reuse` mentions `Parallel.Admitted`
+and `inverted`. The scheduler proof includes schedules
+that reuse earlier workers. The pool handle itself is
+a runtime resource. Vox checks where it goes and
+reports the ownership requirement.
+
+### Check the call as written
+
+In the last line change `next workers xs` to
+`next workers (Iarray.map succ xs)`.
+
+```sh
+vox check photos.ml
+```
+
+A white pixel can now become 256 **after** it passes
+the test. Vox requires the same immutable input at
+both calls. It rejects this change at the call site.
+
+### Keep the same pool
+
+Restore the original call. Save this client as
+`main.ml`.
+
+```ocaml
+let () =
+  Aurox.Parallel.with_pool (fun pool ->
+    let show xs =
+      match Photos.reuse pool xs with
+      | None -> print_endline "invalid frame"
+      | Some ys ->
+          Printf.printf "negative";
+          Iarray.iter (Printf.printf " %d") ys;
+          print_newline () in
+    show [: 0; 128; 255 :];
+    show [: -1; 128; 255 :];
+    show [: 255; 127; 0 :])
+```
+
+```sh
+dir=$(vox build photos.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/aurox.cmx" "$dir/aurox__Parallel.cmx" \
+  "$dir/photos.cmx" main.ml -o show &&
+./show
+```
+
+```text
+negative 255 127 0
+invalid frame
+negative 0 128 255
+```
+
+The three calls share the same pool. With just three
+pixels the runtime can stay on the calling domain.
+[Try the native checks](examples/photos/) for frames
+spanning multiple chunks. They compare each result to
+a second implementation that flips all eight bits of
+each valid pixel.
 
 ## Ten squares
 

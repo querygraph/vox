@@ -120,7 +120,8 @@ def diagnose(args, profile):
 def data_requirements(result, prefix="", *, stream=None):
     import module_api
     module_api.show_selections(result, prefix, stream)
-    for fn, site in result.get("parallel", {}).get("calls", {}).items():
+    calls = result.get("parallel", {}).get("calls", {})
+    for fn, site in (*calls.items(), *result.get("entryPoints", {}).items()):
         if keys := machine_pool.parameters(site):
             order = reversed(keys) if "ranges" in site else keys
             labels = " then ".join("~" + k for k in order)

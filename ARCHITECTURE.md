@@ -2097,6 +2097,28 @@ with a reachable failure cannot satisfy the claim.
 A dead exception branch is allowed with an explicit
 promise and a proof that no accepted input reaches it.
 
+### A pool in the accepted branch
+
+[Read the pool argument](vox/machine_pool.py) after the
+ordinary type and signature checks. Check the same slot
+at the first formal parameter and the actual call. The
+only accepted destination in this branch is the first
+argument of the worker. Reject additional references to
+the pool. Keep its source location, parameter number,
+name and slot for [the report](vox/file_check.py).
+
+[Resolve the worker](vox/machine_entry.py) with the same
+data already checked by the guard. It must accept a pool
+exactly when the caller passes one. The guard receives no
+pool. The proof terms see only data. The proof still uses
+the captured scheduler, with the additional constructor
+for a reused batch, its reports and per-slot traces.
+
+The caller owns the pool on one coordinator within
+`with_pool`. [Show that requirement](vox/cli.py) on
+the public function as well as the helper. Pool lifetime
+and exclusive use remain runtime assumptions.
+
 ### Induction over an immutable input
 
 [Traversal](vox/traversal.ml) retains the identity of

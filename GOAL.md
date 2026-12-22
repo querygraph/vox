@@ -71,9 +71,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V61, Reuse a pool behind a checked call](VERIFIED_OXCAML.md#v61--reuse-a-pool-behind-a-checked-call) · in progress.**
-[Bring a pool to the checked call](VERIFIED_OXCAML.md#v61--reuse-a-pool-behind-a-checked-call).
-Keep one coordinator and reuse its workers
-across multiple validated batches.
+[Reuse a pool in a checked caller](GUIDE.md#can-a-checked-caller-reuse-my-pool).
+Keep the public validation separate from pool ownership.
+Process another frame after a rejection.
 
 **[V60, Validate before parallel work](VERIFIED_OXCAML.md#v60--validate-before-parallel-work) · complete on main.**
 All 305 checks through V60 passed. [Validate a parallel call](GUIDE.md#can-a-parallel-call-hide-the-precondition).
