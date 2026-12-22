@@ -63,6 +63,13 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
+**[V67, Follow a promise through the project](VERIFIED_OXCAML.md#v67--follow-a-promise-through-the-project) · active.**
+Prove each module once and let its callers rely on its
+contract. Both kernels accept [a handwritten chain of three
+modules](tools/v67/chain.py) with each caller blind to the
+implementation below it. Next generate those files. V68 covers more
+everyday OxCaml and V69 brings reviews into the editor.
+
 **[V66, Review a change to a predicate](VERIFIED_OXCAML.md#v66--review-a-change-to-a-predicate) · complete on main.**
 All 330 checks through V66 passed. [Review the price rule](GUIDE.md#has-the-promise-itself-changed)
 or [catch a disclosure in TypeSec](GUIDE.md#what-if-someone-changes-the-privacy-rule-too).
