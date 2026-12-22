@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V60 · Validate before parallel work
 
-The first four V60 checks passed. Inputs f10755b8 on
-Mac and standalone. Evidence 8c3da5eb (main60a),
-3c207970 (sa60a), eb296d18 (linux60a). Next check the
-installed examples and measure checking a batch before any parallel work.
+All 305 checks through V60 passed. Render the Guide from
+the pushed revision. Check V61 · Reuse a pool behind a checked call next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -23,6 +21,25 @@ empty folder. Publish the Guide on First Pair, verify the
 iCloud files and update Capitola from the public VSIX.
 Then notify the user with links. Keep the blog unpublished.
 Development after V65 stays outside this release.
+
+The 0.7.0 VSIX assembled from the V60 checkpoint plus
+the staged V61–65 changes matched the existing rehearsal.
+See candidateFrom60.project and repackFrom60. SHA-256
+b1f8c18cc915deac9d429158b2577f9623b919eeee6d39469879d570469ebf71.
+All site files matched too. Compare the actual release
+build and downloads again. Development after V65 remains
+private until after the tag.
+
+The staged 0.7.0 VSIX passed both isolated VS Code
+hosts in guiRehearse70 and capTest070. Verified the
+policy, an unsaved error, a repair and reopening. Eleven
+TypeSec examples passed and both kernels checked the 82
+claims. Both rejected edits and the proof opened.
+Rechecked the native vault alone. On Intel, VS Code
+1.93.0 logged a utility worker termination after the
+extension host exited successfully. Empty controls in
+guiControl70a and b without Vox reproduced the message,
+including with a short path. No Capitola setup changed.
 
 The TypeSec setup uses one copyable block in the Guide and
 on the site. See tsIntro7.py and simFixed7e.project,
@@ -88,6 +105,37 @@ delivery harness compiles after the local closure fix in
 routeSmoke70b. See checkWorkloadsLater7 for the remaining
 native comparisons. The V71 experiment is in chainPilot71.project.
 See resume-070/RESUME.md before running anything there.
+
+## Checkpoint · 2026-12-21 · V60 · Measure a rejection before starting parallel work
+
+clients60c and linux60b passed for
+telemetry, intake, counters, frames, offers, latency, limiter, window, heat, edges, arithmetic, ledger, station, panel, parallel, words, negative, optional, defaults, settings. Mac and Linux timed
+761bb037 separately in timeMac60a and timeLinux60a.
+Both entry points returned None and allocated zero bytes
+after checking 262,144 readings with a missing final value.
+On complete inputs every paired comparison favored direct
+execution. On Linux, rejected calls to collect consistently
+took twice as long as direct rejection even at capacity one.
+The timing does not establish a cause.
+
+The 0.7.0 VSIX assembled from the V60 checkpoint plus
+the staged V61–65 changes matched the existing rehearsal.
+See candidateFrom60.project and repackFrom60. SHA-256
+b1f8c18cc915deac9d429158b2577f9623b919eeee6d39469879d570469ebf71.
+All site files matched too. Compare the actual release
+build and downloads again. Development after V65 remains
+private until after the tag.
+
+The staged 0.7.0 VSIX passed both isolated VS Code
+hosts in guiRehearse70 and capTest070. Verified the
+policy, an unsaved error, a repair and reopening. Eleven
+TypeSec examples passed and both kernels checked the 82
+claims. Both rejected edits and the proof opened.
+Rechecked the native vault alone. On Intel, VS Code
+1.93.0 logged a utility worker termination after the
+extension host exited successfully. Empty controls in
+guiControl70a and b without Vox reproduced the message,
+including with a short path. No Capitola setup changed.
 
 ## Checkpoint · 2026-12-21 · V60 · Validate a parallel call
 

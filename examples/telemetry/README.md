@@ -15,3 +15,7 @@ reported proofs and rejects four broken implementations.
 The [native test](tests/native.ml) compares both calls
 to lists at four capacities, including partial chunks
 and integer limits.
+
+[Compare both public calls](../../benchmarks/programs/TELEMETRY.md)
+when all readings are present and when only the last
+one is missing.

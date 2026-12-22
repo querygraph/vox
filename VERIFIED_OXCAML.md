@@ -87,6 +87,7 @@ remove a real assumption from the previous one.
 | [V58 · A condition on every input](#v58--a-condition-on-every-input) | Can one validation protect the rest of the work? |
 | [V59 · A checked entry point](#v59--a-checked-entry-point) | Can Vox check that my caller really tests the array? |
 | [V60 · Validate before parallel work](#v60--validate-before-parallel-work) | Can the public function start a pool only on acceptance? |
+| [V61 · Reuse a pool behind a checked call](#v61--reuse-a-pool-behind-a-checked-call) | Can the caller supply the pool? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -3611,6 +3612,39 @@ same input for validation and execution.
 - [x] **Challenge the result.** Reject a bad predicate,
   an invalid input on the success branch and a worker
   that might fail. Require both kernels.
-- [ ] **Measure a full call.** Build and run a public
+- [x] **Measure a full call.** Build and run a public
   interface with the installed package. Compare
   validation plus construction on both hosts.
+
+[The telemetry module](examples/telemetry/) checks two
+public functions on arbitrary arrays of optional readings.
+On acceptance every permitted schedule returns the complete
+result in order. On rejection the worker never runs.
+Check both with `make vox-telemetry JOBS=4` and [measure
+the whole call](benchmarks/programs/TELEMETRY.md).
+
+## V61 · Reuse a pool behind a checked call
+
+**Can the caller supply the pool?**
+Keep an immutable input check in the public function.
+Pass an existing pool through the true branch only.
+Keep the capability out of the validator.
+
+- [ ] **Identify the handle.** Match a pool in first
+  position on the caller and its worker. Check the
+  input identities independently of the pool. Reject
+  another capability or a different argument.
+- [ ] **Follow reuse.** Keep the worker in the checked
+  caller and carry the reused schedule into the
+  publication result. Preserve the ordinary direct
+  and fresh cases.
+- [ ] **Show the obligation.** State the ownership and
+  lifetime assumptions at the public boundary. Keep the
+  data check and the pool distinct in the report.
+- [ ] **Exercise the boundary.** Accept, decline, then
+  accept another batch on the same pool. Reject a bad
+  handle, an altered call and an unsafe result.
+- [ ] **Measure reuse.** Compare two verified entry
+  points over identical data. Isolate the cost of
+  constructing a pool. Include the installed example,
+  both kernels and measurements on both hosts.

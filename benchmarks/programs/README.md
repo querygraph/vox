@@ -211,6 +211,11 @@ Compare validation before reuse and before every call.
 Compare successful admission and late rejection
 in a checked public interface.
 
+[How much does it cost to reject a batch?](TELEMETRY.md)
+Run a whole validated operation through an ordinary loop
+and a fresh parallel call. A rejected batch has no output
+array.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

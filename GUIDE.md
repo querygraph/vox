@@ -12184,6 +12184,18 @@ answers. The claims cover the library and scheduler.
 Its native tests include complete and incomplete inputs
 on both sides of a chunk boundary.
 
+### What does a rejection allocate?
+
+Suppose the very last reading is missing. Do you
+pay to start workers who will have nothing to do?
+
+[Check the rejection path](benchmarks/programs/TELEMETRY.md).
+The consumer still had to visit all 262,144 readings.
+Both entries returned `None` and the allocation probe
+recorded zero bytes. With a complete batch the workers
+had something to do, but copying a reading was so
+little work that the direct map always finished sooner.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

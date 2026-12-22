@@ -178,6 +178,14 @@ AnTT proof reduced the wait by 46% on the Intel Mac and
 definition with the same contract required fresh checks
 in both versions.
 
+## V60 · Validate before parallel work
+
+[What does it cost to reject a batch?](benchmarks/programs/TELEMETRY.md)
+Both entry points inspected all 262,144 readings and
+allocated zero bytes when the last reading was absent.
+On success the direct map won every pair on both hosts.
+The parallel version starts workers anew on each call.
+
 ## V59 · A checked entry point
 
 [What if the last reading is missing?](benchmarks/programs/INTAKE.md)
