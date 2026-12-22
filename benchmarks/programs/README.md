@@ -216,6 +216,10 @@ Run a whole validated operation through an ordinary loop
 and a fresh parallel call. A rejected batch has no output
 array.
 
+[Can a pool earn its keep?](PHOTOS.md)
+Compare new and reused workers on the same images.
+Both calls validate their input and preserve pixel order.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

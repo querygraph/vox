@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V61 · Reuse a pool behind a checked call
 
-The first four V61 checks passed. Inputs 858204fc on
-Mac and standalone. Evidence 009f8380 (main61a),
-63e922be (sa61a), 6982206a (linux61a). Next check the
-installed examples and measure fresh workers and a persistent pool on the same photo sequence.
+All 310 checks through V61 passed. Render the Guide from
+the pushed revision. Check V62 · Callers with settings next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -107,6 +105,18 @@ delivery harness compiles after the local closure fix in
 routeSmoke70b. See checkWorkloadsLater7 for the remaining
 native comparisons. The V71 experiment is in chainPilot71.project.
 See resume-070/RESUME.md before running anything there.
+
+## Checkpoint · 2026-12-21 · V61 · Compare fresh and reused workers on accepted frames
+
+clients61c and linux61b passed for
+photos, telemetry, intake, counters, frames, pools, limiter, window, heat, edges, arithmetic, ledger, station, panel, parallel, words, negative, optional, defaults, settings. Mac and Linux timed
+91d718d2 separately in timeMac61a and timeLinux61a.
+The pool won 11 of 12 pairs at eight domains on the
+Mac and 12 of 12 in the guest. Fresh over reused time
+was 1.051 and 1.310 at the median. Direct won every
+pair at two, four and eight domains. See PHOTOS.md.
+The direct controls differed by less than one percent.
+All 310 milestone checks through V61 passed.
 
 ## Checkpoint · 2026-12-21 · V61 · One pool for a sequence of frames
 

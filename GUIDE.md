@@ -12333,6 +12333,18 @@ spanning multiple chunks. They compare each result to
 a second implementation that flips all eight bits of
 each valid pixel.
 
+### Should I keep workers between frames?
+
+[Compare a sequence of negatives](benchmarks/programs/PHOTOS.md).
+Reusing eight workers saved about 5% on the Mac and
+24% in the guest over starting them for every frame.
+The direct map still took about 2.6 ms per frame
+on both systems and won every pair against two or
+more workers. Try timing the whole operation before
+deciding. Here only the subtraction runs in parallel.
+The caller still checks every input and the driver
+compares every output.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

@@ -88,6 +88,7 @@ remove a real assumption from the previous one.
 | [V59 · A checked entry point](#v59--a-checked-entry-point) | Can Vox check that my caller really tests the array? |
 | [V60 · Validate before parallel work](#v60--validate-before-parallel-work) | Can the public function start a pool only on acceptance? |
 | [V61 · Reuse a pool behind a checked call](#v61--reuse-a-pool-behind-a-checked-call) | Can the caller supply the pool? |
+| [V62 · Callers with settings](#v62--callers-with-settings) | Can the caller choose the schedule as well? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -3644,7 +3645,40 @@ Keep the capability out of the validator.
 - [x] **Exercise the boundary.** Accept, decline, then
   accept another batch on the same pool. Reject a bad
   handle, an altered call and an unsafe result.
-- [ ] **Measure reuse.** Compare two verified entry
+- [x] **Measure reuse.** Compare two verified entry
   points over identical data. Isolate the cost of
   constructing a pool. Include the installed example,
   both kernels and measurements on both hosts.
+
+[The photos library](examples/photos/) passes a pool
+through the accepted branch. Every legal execution of
+the initializer must publish a negative in pixel order.
+The caller owns the pool. Run `make vox-photos JOBS=4` to
+test acceptance after a rejection, or [measure fresh
+and reused calls](benchmarks/programs/PHOTOS.md).
+
+## V62 · Callers with settings
+
+**Can the caller choose the schedule as well?**
+Let the caller pass worker counts and grain sizes
+through a checked validation. Preserve the evaluation
+order of the actual operations.
+
+- [ ] **Follow argument labels.** Read typed calls
+  with `~jobs`, `~grain` or both. Resolve each formal
+  argument. Keep the pool separate. Refuse changed
+  settings or data.
+- [ ] **Respect branch order.** Validation happens
+  first. A rejected input returns `None` even if a
+  scheduling argument is invalid.
+- [ ] **Check the selected operation.** After acceptance
+  preserve the initializer's validation exceptions.
+  With valid settings retain every checked result
+  and publication for every allowed schedule.
+- [ ] **Show both obligations.** Explain settings at
+  the public call and in the audit. Exercise one or
+  both labels, fresh workers and a reused pool.
+- [ ] **Run and measure.** Check an installed example
+  through both kernels. Reproduce both invalid settings
+  and an incorrect worker. Time the complete calls on
+  both hosts.

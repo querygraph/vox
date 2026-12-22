@@ -178,6 +178,15 @@ AnTT proof reduced the wait by 46% on the Intel Mac and
 definition with the same contract required fresh checks
 in both versions.
 
+## V61 · Reuse a pool behind a checked call
+
+[Can a pool earn its keep?](benchmarks/programs/PHOTOS.md)
+Reusing eight workers saved 5% on the Mac and 24% in
+the guest compared with starting workers for every
+frame. Neither implementation beat the direct map
+with two or more domains. Every frame still needed
+a full validation scan and a check of the result.
+
 ## V60 · Validate before parallel work
 
 [What does it cost to reject a batch?](benchmarks/programs/TELEMETRY.md)

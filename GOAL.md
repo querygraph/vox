@@ -70,10 +70,15 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V61, Reuse a pool behind a checked call](VERIFIED_OXCAML.md#v61--reuse-a-pool-behind-a-checked-call) · in progress.**
-[Reuse a pool in a checked caller](GUIDE.md#can-a-checked-caller-reuse-my-pool).
-Keep the public validation separate from pool ownership.
-Process another frame after a rejection.
+**[V62, Callers with settings](VERIFIED_OXCAML.md#v62--callers-with-settings) · in progress.**
+[Choose the settings at the call](VERIFIED_OXCAML.md#v62--callers-with-settings).
+Keep the guard first even if the caller supplies
+an invalid number of workers.
+
+**[V61, Reuse a pool behind a checked call](VERIFIED_OXCAML.md#v61--reuse-a-pool-behind-a-checked-call) · complete on main.**
+All 310 checks through V61 passed. [Reuse an existing pool](GUIDE.md#can-a-checked-caller-reuse-my-pool).
+Accept another frame after declining a bad one.
+[Measure fresh and reused workers](benchmarks/programs/PHOTOS.md).
 
 **[V60, Validate before parallel work](VERIFIED_OXCAML.md#v60--validate-before-parallel-work) · complete on main.**
 All 305 checks through V60 passed. [Validate a parallel call](GUIDE.md#can-a-parallel-call-hide-the-precondition).

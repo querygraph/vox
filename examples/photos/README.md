@@ -12,3 +12,6 @@ The [installed checks](check.py) compare native objects,
 run a [client](main.ml), reject six broken edits and
 check 219 calls per capacity against [an independent
 bitwise implementation](tests/native.ml).
+
+[Time a sequence of negatives](../../benchmarks/programs/PHOTOS.md).
+Compare the cost of starting and reusing workers.
