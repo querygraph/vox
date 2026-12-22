@@ -2,20 +2,21 @@
 
 ## Resume · 2026-12-21 · VS Code · Recompile a changed buffer
 
-Editor 0.1.4 passed source, standalone and cross-platform
-package tests. Compare this change with f61ea412.
-Measure the Mac and Linux VM separately. The VSIX has
-SHA-256 prefix 6fe3a33ed2902293.
+V54 and the 0.1.4 preview passed on 683e5f7c or later.
+See benchmarks/programs/EDITOR.md and the paired data.
+Build the Guide from this push. Continue V55 next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
-Capitola at 23b7cfb8 built and installed VSIX 0.1.3,
-b9dd3d3c. candidate013 and install013b passed for the
-existing local container and bundled Docker checker.
-Both validated setup, live progress, fresh and reused
-evidence. All 17 installed files match. Config unchanged.
-GUI profile, Linux and standalone package checks on
-Morrobay in gui013b, vmcheck013b and smoke013b.
+Capitola at 683e5f7c rebuilt and installed VSIX 0.1.4,
+6fe3a33e, identical to Mac and Linux. candidate014,
+install014 and verify014b. Verified 17 extension files
+and .vsixmanifest. Existing local and bundled checker
+passed on fresh, repeat, caller edit, changed definition
+and V110. The theorem type is unchanged for both edits.
+Code.antt changes only for the new comparison. Config
+unchanged. No restart. See editor014bIntel (also GUI),
+editor014bLinux and editor014bSilicon (on Capitola).
 Portable payloads in portable-vox/bundle. See stageSetup7b.
 No public 0.7.0 release until approved.
 
@@ -58,6 +59,39 @@ outside the release. readFare66b and guideRules67a
 verified the two exercises with bundled AnTT. See the
 V54 checkpoint for the editor prototype. A scratch
 package version is never a release identifier.
+
+## Checkpoint · 2026-12-21 · VS Code · Recheck the definition
+
+candidate014 rebuilt the exact VSIX on Capitola.
+install014 verified all 17 extension files and the
+manifest in the installed copy, then stopped on a bad
+test assumption. The type of the declaration stays
+the same when the implementation changes from > to >=.
+verify014b compared the generated module bytes instead.
+The new portable test requires equal statement types,
+different code and a run of both kernels after the edit.
+It also checks that a different startup call leads to a
+different native object and the same proof module bytes.
+Passed on compare014Intel, compare014Linux and compare014c.
+
+Capitola tested both existing and bundled checkers.
+Single bundled samples on the installed extension
+in verify014b were 8.501 s fresh, 0.210 s unchanged,
+0.770 s after editing a caller and 6.294 s on the changed
+definition. Both checkers rejected 99 at input 101.
+No settings changed and no forced window restart.
+
+timedEditor14Mac and timedEditor14Linux ran separately.
+Eight pairs each at f61ea412 and 683e5f7c.
+The caller edit won all 16 pairs with median ratios
+0.536 and 0.606. All other request ratios agreed to
+within 1%. table014 matched each report table and
+rejected six altered copies of each measurement file.
+All 725 internal links checked.
+
+Later experiment in next69.project. transform69a passed
+the option, traversal and search tests and both kernels
+for the seat index. Keep separate from the next release.
 
 ## Checkpoint · 2026-12-21 · VS Code · Recompile the changed caller
 

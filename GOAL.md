@@ -21,6 +21,10 @@ image. The 0.1.4 preview includes **Vox: Check Setup**,
 live progress and [reuse after an unrelated edit](GUIDE.md#what-if-i-only-change-the-caller).
 The compiler checks the new buffer even when the AnTT
 inputs are byte-identical.
+[Eight paired trials per host](benchmarks/programs/EDITOR.md)
+found a 46% shorter wait on Intel Mac and 39% on Linux
+after editing a caller outside the selected proof.
+
 See the [release checks
 for the editor](VERIFIED_OXCAML.md#ship-the-editor-with-vox-070).
 

@@ -99,7 +99,10 @@ async function exercise(cwd) {
     assert(proof.proof.claims.includes('Code.contract_limit'))
     assert.deepEqual(proof.proof.binaries.map(line => line.split('  ')[1]),
       ['/antt/bin/antt', '/antt/bin/antt-core'])
-    return proof.proof.statements
+    const code = await fs.readFile(proof.code)
+    assert.equal(proof.proof.sources['source/volume.ml'], protocol.hash(snapshot.files[file]))
+    return {statements: proof.proof.statements, modules: proof.proof.modules, code: protocol.hash(code),
+      object: proof.proof.native['volume.o'], key: result.key, origin: result.replaySource}
   }
 
   try {
@@ -110,8 +113,20 @@ async function exercise(cwd) {
       e => e.diagnostics?.[0]?.code === 'V110' && e.diagnostics[0].inputs[0] === 101 &&
         e.diagnostics[0].observed.value === 99))
     assert.deepEqual(await prove('repair', example, true), expected)
-    assert.deepEqual(await prove('edited', example + '(* Same contract. *)\n', false), expected)
-    await prove('newGoal', example.replace('level > 100', 'level >= 100'), false)
+    const edit = example.replace('display (limit 101)', 'display (limit 37)')
+    const edited = await prove('edited', edit, false)
+    assert.equal(edited.origin, expected.key)
+    assert.notEqual(edited.object, expected.object)
+    assert.deepEqual(edited.statements, expected.statements)
+    assert.deepEqual(edited.modules, expected.modules)
+    assert.equal(edited.code, expected.code)
+
+    // Both implementations satisfy the very same theorem. Comparing its type
+    // alone would miss the change to the definition that it refers to.
+    const changed = await prove('newGoal', example.replace('level > 100', 'level >= 100'), false)
+    assert.deepEqual(changed.statements, expected.statements)
+    assert.notDeepEqual(changed.modules, expected.modules)
+    assert.notEqual(changed.code, expected.code)
     service.dispose()
     await prove('restart', example + '(* A new session. *)\n', false)
     assert(!('bad' in timings))

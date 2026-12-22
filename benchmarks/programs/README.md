@@ -6,6 +6,11 @@ boundary. During development, how long do you wait for a model
 and a checked proof? In production, does the executable pay for
 that proof?
 
+[How long after I change a call?](EDITOR.md)
+follows six checks of the same function in a single editor
+session. Change the caller, change the implementation,
+break the contract and fix the mistake.
+
 [How much time do two kinds of proof take?](DATA.md)
 checks a channel with generated cases and a list processor with
 two hand proofs. [Read the protocol](PROTOCOL.md) to interpret

@@ -169,6 +169,15 @@ follow the [Guide](GUIDE.md#reproduce-a-release). The
 the 0.3.0 worker pool at the measured revision.
 
 
+## Checking a function in the editor
+
+[Change a caller, then change a definition](benchmarks/programs/EDITOR.md).
+When only the caller changed, recompilation with the same
+AnTT proof reduced the wait by 46% on the Intel Mac and
+39% on Linux in eight paired rounds per host. A changed
+definition with the same contract required fresh checks
+in both versions.
+
 ## V54 · Parallel replacement loops
 
 [Split a loop while preserving every rise](benchmarks/programs/EDGES.md).

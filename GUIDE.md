@@ -172,8 +172,12 @@ between those limits should come through unchanged.
 
 For this exercise you need the OxCaml switch, its native assembler,
 VS Code 1.93 or newer and a local Docker engine. Use **Extensions**,
-**Install from VSIX…** and select the `vox-0.1.4.vsix` preview. A source checkout also has [instructions for building
+**Install from VSIX…** and select the `vox-0.1.4.vsix` preview.
+A source checkout also has [instructions for building
 the extension](editors/vscode/README.md). Open a trusted folder.
+Leave **Vox: Checker** on **automatic** for a first install.
+If your machine already has a configured checker and you want
+to try the image in the extension, choose **bundled** instead.
 From the Command Palette run **Vox: Check Setup**. Vox compiles
 a tiny native object and sends a sample declaration to both
 AnTT kernels. If the check fails, choose **Show Details**.
@@ -208,7 +212,8 @@ The code in `limit` decides how to achieve it.
 Click **Verify limit** above the definition. You can also put the cursor
 inside it and run **Vox: Verify Function**. If you don’t know which
 functions are available, **Vox: Select Function to Verify…** lists them.
-The first check loads the local image. Wait for **Ensures correct** in
+If needed, Vox loads the local image on first use.
+Wait for **Ensures correct** in
 the Vox section of Explorer.
 
 The compiler saw all of `volume.ml`. Vox followed the chosen function
@@ -250,6 +255,13 @@ both branches give the same answer. The implementation of
 `limit` has changed, so Vox checks the new proof. It never
 offers to accept the old one just because the rule is still
 called `correct`.
+
+How much did that save? In [eight paired rounds per host](benchmarks/programs/EDITOR.md),
+updating just the caller took a median of 2.31 seconds
+on an Intel Mac and 2.51 on Linux. The previous editor
+took 4.26 and 4.12 seconds. These are measurements of
+the editor worker. The compiler, Docker setup and your
+program all affect the wait on your machine.
 
 Only one successful kernel run stays in memory for this
 purpose. After cancellation or a restart, an edit needs
