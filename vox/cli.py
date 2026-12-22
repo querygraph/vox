@@ -216,8 +216,10 @@ def assumptions(result, file):
 def check_sources(args):
     import expectations
     import file_check
+    import reviews
 
     expected = expectations.parse(args.expect)
+    requested = reviews.parse(args.review)
 
     def show(report, file):
         file_check.show(report)
@@ -236,9 +238,11 @@ def check_sources(args):
         root = args.origin / "_build" / "vox"
         result = file_check.check(args.project, args.using, root, args.cases, args.jobs, only=args.only)
         reports = [result]
+    source = "vox.project.json" if project else args.project.name
     if expected:
-        source = "vox.project.json" if project else args.project.name
         matched = expectations.compare(expected, reports, source)
+    if requested:
+        inspected = reviews.compare(requested, reports, source)
     if args.summary:
         result = file_check.summary(reports)
         if not args.json:
@@ -257,6 +261,10 @@ def check_sources(args):
         if not args.json:
             for item in matched:
                 print("Confirmed", item["function"], item["promise"])
+    if requested:
+        result["reviews"] = inspected
+        if not args.json:
+            reviews.show(inspected)
     return 0, result
 
 
@@ -403,6 +411,8 @@ def main(here=None):
                        help="show claims by function for one file or a vox.project.json directory")
     suite.add_argument("--summary", action="store_true",
                        help="show target function and claim counts for FILE.ml or DIR")
+    suite.add_argument("--review", action="append", default=[], metavar="UNIT.NAME[=SHA256]",
+                       help="describe a public contract or require its reviewed digest")
     suite.add_argument("--expect", action="append", default=[], metavar="RULE",
                        help="require a named public result, for example 'Dial.limit ensures correct'. Repeat for more")
     suite.add_argument("--cases", type=int, help="case budget per target (default 4096)")
@@ -482,6 +492,8 @@ def main(here=None):
                 raise ValueError("provide a .ml file or a directory containing vox.project.json")
             if args.cases is None:
                 args.cases = 4096
+        elif args.command == "check" and args.review:
+            raise ValueError("--review requires a caller FILE.ml or a project directory")
         elif args.command == "check" and args.expect:
             raise ValueError("--expect requires a caller FILE.ml or a project directory")
         elif args.command == "check" and args.summary:

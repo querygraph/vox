@@ -324,6 +324,16 @@ contract functions it needs. It still compiles the
 whole file. Without a selection the default scope is
 the full module.
 
+[Check the predicates too](../examples/fares/).
+Use `vox check DIR --review Unit.f` to read a contract, then
+`--review Unit.f=SHA256` with the full reviewed digest to
+require it. Repeat for more functions. The `reviews` in a JSON
+report include the checked type, definition table, domain and
+result. Locations and local variable names can change. An
+application of a callback supplied at runtime has no captured
+body to inspect. Review the terms again before accepting a new
+digest. A digest change alone cannot establish which rule is stronger.
+
 [Ask for a public result by name](../examples/postage/).
 On `vox check`, repeat `--expect 'Unit.f requires pre ensures post'`
 for each promised result. Omit the `requires pre` clause for an
@@ -692,6 +702,7 @@ The last case returns an empty interval for the single remaining item.
 | V302 | Open obligation, proof error or unfinished AnTT term |
 | V303 | A companion supplies a proof for a generated goal. An informational note, pending kernel checking |
 | V305 | Missing or changed public result requested with `--expect` |
+| V306 | Missing or changed predicate definition requested with `--review` |
 | V401, V501 | Timeout or tool failure, with no verdict. A rejected generated support file includes the AnTT location. |
 
 Only `check` runs the complete proof and publication steps. Its diagnostics

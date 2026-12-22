@@ -100,6 +100,12 @@ when your library also exports a printer or logger.
 [Ask CI for a result rule](GUIDE.md#can-ci-catch-a-deleted-contract)
 so a deleted contract fails the build.
 
+**Development after 0.7.0.** The command on `main` can
+[flag a weaker rule that kept its name](GUIDE.md#has-the-promise-itself-changed).
+[Try it on the TypeSec search](GUIDE.md#what-if-someone-changes-the-privacy-rule-too).
+The [illustrated Guide](https://firstpair.org/read/vox/) uses the
+[0.7.0 downloads](https://querygraph.github.io/vox/).
+
 ## Try it
 
 The command is **`vox`**. From the repository root, put the
@@ -249,6 +255,7 @@ vox check examples/tickets/tickets.ml
 vox check examples/radio/radio.ml
 vox check examples/cinema/player.ml --using examples/cinema/timeline.ml
 vox check examples/postage --expect 'Rate.quote requires valid ensures standard'
+vox check examples/fares --summary --review Fare.ticket
 vox check examples/station --summary
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml

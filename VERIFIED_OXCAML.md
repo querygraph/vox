@@ -3,7 +3,7 @@
 **Make OxCaml the fastest and most beautiful language in which to write
 verified parallel software.**
 
-Design and build plan · 2026-12-21 · [Active goal](GOAL.md) ·
+Design and build plan · 2026-12-22 · [Active goal](GOAL.md) ·
 [Research behind the choice of provers](ANTT.md)
 
 **Vox combines AnTT and OxCaml.** AnTT checks contracts over programs
@@ -3804,19 +3804,19 @@ A named condition can become weaker without changing
 its name. Give reviewers a way to recognize a change to
 the actual condition or one of its dependencies.
 
-- [ ] **Start with the checked terms.** Identify a public
+- [x] **Start with the checked terms.** Identify a public
   contract and the typed definitions of its predicates
   in the captured module. Include the domain, arguments
   and result type. Report what the comparison covers.
-- [ ] **Include the helpers.** Follow calls by compiler
+- [x] **Include the helpers.** Follow calls by compiler
   identity and keep the order of arguments, cases and
   operations. Cover supported transitive dependencies
   and diagnose unsupported ones.
-- [ ] **Keep routine edits quiet.** Moving a definition,
+- [x] **Keep routine edits quiet.** Moving a definition,
   changing a comment or implementing the same API with
   a different algorithm should not change an independent
   result predicate. Exercise all three edits.
-- [ ] **Reject a weaker rule.** Change one comparison,
+- [x] **Reject a weaker rule.** Change one comparison,
   return true unconditionally and alter an indirect
   helper. Show the change both before and after local
   proof reuse. Offer a command a reviewer can repeat.

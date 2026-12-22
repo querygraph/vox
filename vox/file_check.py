@@ -38,12 +38,18 @@ def authored(folder, evidence, file):
             for key, _, _, span in user_program.requests(data.decode())}
 
 
-def files(file, provider, evidence):
+def captured(evidence):
     """Use the very annotations and proofs named by the audited evidence."""
     folder = Path(evidence["directory"])
     native = json.loads((folder / "native.json").read_bytes())
     if capture.identity(native) != evidence["capture"]:
         raise ValueError("changed native capture while reporting the result")
+    return native
+
+
+def files(file, provider, evidence):
+    native = captured(evidence)
+    folder = Path(evidence["directory"])
     groups = [("client", file, native)]
     if provider:
         groups.insert(0, ("provider", provider, native["provider"]))

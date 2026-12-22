@@ -5,7 +5,7 @@ open Typedtree
 open Frontend
 module Data = Pure_types
 
-type fn = { id : Ident.t; name : string; arity : int }
+type fn = { id : Ident.t; uid : string; name : string; arity : int }
 type context = {
   types : Data.scope;
   functions : fn list;
@@ -100,7 +100,7 @@ let callee ctx loc path uid count =
   let arity name expected =
     if count <> expected then fail loc "expected %d arguments to %s" expected name in
   match List.find_opt (fun fn -> Path.same path (Path.Pident fn.id)) ctx.functions with
-  | Some fn -> arity fn.name fn.arity; "call",fn.name,[]
+  | Some fn -> arity fn.name fn.arity; "call",fn.name,["uid",`String fn.uid]
   | None ->
       match List.find_opt (fun (p,_,_,_) -> Path.same path p) primitives with
       | Some (_,op,name,n) -> arity name n; op,name,[]
@@ -147,7 +147,7 @@ let rec expression ctx e =
       | Some i -> item "var" ["slot",`Int i]
       | None ->
           match List.find_opt (fun fn -> Ident.same id fn.id) ctx.functions with
-          | Some fn when fn.arity = 1 -> item "reference" ["name",`String fn.name]
+          | Some fn when fn.arity = 1 -> item "reference" ["name",`String fn.name; "uid",`String fn.uid]
           | _ -> fail loc "expected a local value or unary function %s" (Ident.name id)
       end
   | Texp_function {params=[p];body=Tfunction_body e;_} ->
@@ -223,7 +223,7 @@ let rec expression ctx e =
           let actual = function
             | _,Arg (a,_) -> read a
             | _ -> fail loc "supply every argument of the worker" in
-          item op (["name",`String name; "args",`List (List.map actual args)] @ labels)
+          item op (["name",`String name; "args",`List (List.map actual args)] @ extra @ labels)
       | "traversal" ->
           Traversal.capture ~reserve:fresh ~annotations
             ~parameter:(fun p -> pattern ctx (argument p)) ~callee:(callee ctx) ~read ~ty
@@ -290,7 +290,8 @@ let definition wraps provider families functions flag binding =
   let params,body = match impl.exp_desc with
     | Texp_function {params;body;_} -> params,body
     | _ -> fail loc "expected a function definition for %s" name in
-  let fn = {name; id; arity=Typedtree.function_arity params body} in
+  let uid = Format.asprintf "%a" Shape.Uid.print uid in
+  let fn = {name; id; uid; arity=Typedtree.function_arity params body} in
   let types = Data.scope ?provider families in
   let ctx = {types; provider; cell=None; wraps; slots=[]; next_slot=0;
              functions=(if recursive then fn :: functions else functions)} in
@@ -323,7 +324,7 @@ let definition wraps provider families functions flag binding =
         ["cases",`List (List.map (branch ctx) fc_cases)] in
   let requests = Markers.request ~interface:false binding.vb_attributes in
   fn, `Assoc (["kind",`String "function"; "name",`String name;
-               "uid",`String (Format.asprintf "%a" Shape.Uid.print uid);
+               "uid",`String uid;
                "span",span loc; "recursive",`Bool recursive;
                "arity",`Int (Data.arity types); "inputs",`List inputs; "output",output;
                "params",`List patterns] @ labels @ requests @ code)

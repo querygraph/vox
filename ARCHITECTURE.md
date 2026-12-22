@@ -2229,6 +2229,46 @@ objects and the link recipe unchanged. It does not compare
 predicate bodies across versions. Review the definitions
 and keep checks and linking on a single source revision.
 
+### Compare the definitions in a reviewed contract
+
+[Contract review](vox/reviews.py) starts from the same
+[checked files](vox/file_check.py) as a named expectation.
+After verifying the result, open the matching native capture
+and compare its digest again. Use the public signature and
+the implementation together. A definition outside a selection
+or a law independent of the requested result has no review.
+
+[The reader](vox/pure.ml) resolves local applications and
+function values by compiler identity. It retains the defining
+UID on each use. The [term description](vox/contract_terms.py)
+follows these references, resolves imported UIDs against the
+provider's checked signature and includes the bodies reached
+from the predicates. Include the domain, instantiated types,
+argument order, result shape, constructor and field order,
+integer width and array limit. Identify a recursive reference
+by its entry in the table of definitions.
+
+Retain slots and expression order. Omit source locations and
+the local names of bound variables. A modular operation keeps
+its marker even though the marker's location disappears.
+Resolving the compiler identities first lets us use stable,
+qualified definition names in the record. Rechecking a file
+after a move can produce new UIDs and a new proof while
+the record stays the same. A callback application with no
+captured body cannot receive a review.
+
+An independent predicate leaves out the implementation that
+satisfies it. For `[@@vox.check]` the operation is the rule,
+so include its body and the helpers it uses. This is a
+structural change detector. It cannot certify the adequacy
+of a rule, the equivalence of two different descriptions
+or the origin of a digest. Put the reviewed digest under
+the same controls as the rest of the build policy.
+
+[The fare exercise](examples/fares/) weakens a private
+helper and changes a price. Both kernels still accept the
+new result. A build with the reviewed digest rejects it.
+
 ### Induction over an immutable input
 
 [Traversal](vox/traversal.ml) retains the identity of

@@ -30,7 +30,10 @@ make that promise because each callback has its own place to put its
 answer. There is no race to decide who gets to announce the error.
 
 **Vox** checks parallel OxCaml programs with AnTT.
-This edition follows [Vox 0.7.0](https://github.com/querygraph/vox/releases/tag/v0.7.0).
+The [published Guide](https://firstpair.org/read/vox/) follows
+[Vox 0.7.0](https://github.com/querygraph/vox/releases/tag/v0.7.0).
+This working edition follows `main`. The Mac downloads give you
+0.7.0. For newer examples, [use the command from source](GUIDE.md#build-and-run-vox).
 [Set up a new Mac](GUIDE.md#getting-started-on-a-mac) and
 choose [VS Code](GUIDE.md#start-with-vs-code) or
 [the command line](GUIDE.md#start-with-the-command-line).
@@ -94,6 +97,7 @@ builds its own small project.
 | Can I start with one function? | [Keep the whole program](GUIDE.md#can-i-check-one-function-in-an-existing-file) |
 | Which exports can I rely on? | [Check a library and its caller](GUIDE.md#can-i-check-part-of-a-library) |
 | Did we lose a guarantee? | [Require the public rule in CI](GUIDE.md#can-ci-catch-a-deleted-contract) |
+| Did we weaken the rule itself? | [Review the predicate](GUIDE.md#has-the-promise-itself-changed) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -796,6 +800,10 @@ The full TypeSec example also checks how that decision acts
 on a ranked sequence of notes. The application still has to
 supply the right clearance.
 
+If someone changes both the program and the policy, a
+proof can succeed while a hidden note leaks. With the
+command on `main`, [try that change and catch it in review](GUIDE.md#what-if-someone-changes-the-privacy-rule-too).
+
 ## Build and run Vox
 
 The [downloaded command](GUIDE.md#start-with-the-command-line)
@@ -853,7 +861,7 @@ and can’t find the examples, check the parent directories
 for a `dune-project` file.
 
 ```sh
-git clone --branch v0.7.0 https://github.com/querygraph/vox.git
+git clone --branch main https://github.com/querygraph/vox.git
 cd vox
 export PATH="$PWD/aurox:$PATH"
 vox --version
@@ -13024,6 +13032,293 @@ same rate function. An order of exactly 5,000 cents
 gets free shipping. A negative amount has no quote.
 The report separates the build from those two paths
 through the running program.
+
+## Has the promise itself changed?
+
+Children under 12 ride free. Riders aged 12 through 64
+pay 250 cents. From age 65 the price is 100 cents.
+A small change to a helper can let more people ride for
+free while the fee still meets its formal specification.
+
+Read the rule once, record its checked definition and ask
+Vox to flag a change. This exercise needs the [command from
+source](GUIDE.md#run-before-installing) on `main`. Check that
+`vox check --help` lists `--review`. Work in a new directory.
+
+### Read the price rule
+
+Write `fare.mli`. A client can rely on `correct` when it
+supplies an age that passes `valid`.
+
+```ocaml
+val valid : int -> bool
+val correct : int -> int -> bool
+val ticket : int -> int
+  [@@vox.requires valid]
+  [@@vox.ensures correct]
+```
+
+Write `fare.ml`. Start with the predicate `correct`.
+It calls `adult`. On the full fare branch, `adult`
+calls `standard`. You have to read three definitions
+to know what an adult of 35 should pay.
+
+```ocaml
+let valid age = 0 <= age
+
+let standard amount = amount = 250
+
+let adult age price =
+  if 65 <= age then price = 100 else standard price
+
+let correct age price =
+  if age < 12 then price = 0 else adult age price
+
+let ticket age =
+  if age < 12 then 0 else if age < 65 then 250 else 100
+```
+
+The rule and the implementation both mention 12.
+If you change just one threshold, the proof will
+fail. What if you also change the rule?
+
+### Check the caller as well
+
+In `gate.ml` decline a negative age at the entrance.
+The property `allowed` checks when the gate issues a
+ticket. A separate promise specifies its price.
+
+```ocaml
+let buy age =
+  if Fare.valid age then Some (Fare.ticket age) else None
+
+let allowed age =
+  match buy age with
+  | None -> age < 0
+  | Some _ -> 0 <= age
+[@@vox.check]
+```
+
+List both files in `vox.project.json`.
+
+```json
+{
+  "modules": [
+    "fare.ml",
+    {"file": "gate.ml", "using": "fare.ml"}
+  ]
+}
+```
+
+```sh
+vox check . --summary --review Fare.ticket
+```
+
+The review lists `Fare.valid`, `Fare.correct`,
+`Fare.adult` and `Fare.standard`. Two of those functions
+are private. Both still help decide whether the answer
+is right. The review leaves the algorithm inside
+`ticket` free to change. It covers the public type,
+the input rule, the result rule and their definitions.
+
+### Record one decision
+
+The last line of the report gives you a complete
+`--review` argument. You can copy it into a build
+script after reading the rule. To see the underlying
+terms as well, save the review and extract the same
+digest with Python.
+
+```sh
+vox check . --summary --review Fare.ticket --json > fare.json
+python3 - <<'PY'
+import json
+with open("fare.json") as source:
+    review, = json.load(source)["reviews"]
+terms = review["contract"]
+print(terms["promise"])
+print(terms["definitions"]["Fare.standard"]["body"])
+with open("fare.sha256", "w") as dest:
+    print(review["digest"], file=dest)
+PY
+```
+
+Keep the approved `fare.sha256` in source control.
+Use it again on every build. Generating it inside
+the build would accept any change automatically.
+
+```sh
+vox check . --review "Fare.ticket=$(cat fare.sha256)"
+```
+
+Vox checks the library twice, once on its own and
+again in the proof of the gate. Both must agree.
+A review also works on a single file or a selection.
+
+```sh
+vox check fare.ml --only ticket \
+  --review "Fare.ticket=$(cat fare.sha256)"
+```
+
+### Make the wrong price provable
+
+Save a copy of `fare.ml` outside the set of module
+names. Change the price for a full fare and loosen
+`standard` so that the new price passes.
+
+```sh
+cp fare.ml fare.original
+sed -e 's/amount = 250/amount <= 250/' \
+    -e 's/then 250 else 100/then 0 else 100/' \
+    fare.original > fare.ml
+vox check . --summary \
+  --expect 'Fare.ticket requires valid ensures correct'
+```
+
+The check succeeds. A price of zero is at most 250.
+The public names and the rule for admission at the
+gate are still intact. Try the reviewed version.
+
+```sh
+vox check . --review "Fare.ticket=$(cat fare.sha256)"
+```
+
+Expect `V306`. Run the command again. Even if a
+previous check left reusable evidence for the new
+program, the reviewed contract still differs.
+To inspect it, omit the digest and ask for
+`--review Fare.ticket`. Leave `fare.sha256` alone.
+
+### Change the implementation safely
+
+Restore the old rule. Use a different order to
+decide between the three prices.
+
+```sh
+sed '/^let ticket/,$d' fare.original > fare.ml
+cat >> fare.ml <<'ML'
+let ticket age =
+  if age >= 65 then 100
+  else if age < 12 then 0
+  else 250
+ML
+vox check . --review "Fare.ticket=$(cat fare.sha256)"
+```
+
+This requires fresh proofs of the new program.
+It keeps the reviewed contract. You can move a
+predicate or edit a comment without replacing the
+digest. Rewriting a comparison inside the predicate
+can change the digest even when the comparisons are
+equivalent. Vox compares typed expressions. Deciding
+whether two different expressions have the same
+meaning takes a separate argument.
+
+For a property marked `[@@vox.check]`, the function
+itself *is* the predicate. A review of `Gate.allowed`
+therefore includes `Gate.buy` and its calls into the
+library. Try it before changing the price again.
+For an intentional rule change, inspect the new terms
+and update the saved digest in a separate review.
+
+### Run the gate on a few ages
+
+Save this client as `main.ml`. It can use the library
+after the fresh proof succeeds.
+
+```ocaml
+let () =
+  List.iter (fun age ->
+    match Gate.buy age with
+    | None -> print_endline "invalid age"
+    | Some price -> Printf.printf "%d cents\n" price)
+    [-1; 11; 12; 65]
+```
+
+Keep the approved digest and the code fixed during the
+build. Stop if the contract has changed.
+
+```sh
+vox check . --review "Fare.ticket=$(cat fare.sha256)" &&
+dir=$(vox build .) &&
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o gate_demo &&
+./gate_demo
+```
+
+```text
+invalid age
+0 cents
+250 cents
+100 cents
+```
+
+The last command runs the native application. It needs
+neither Docker nor a proof checker.
+
+[Open the fare example](examples/fares/) or
+[try the other edits](examples/fares/check.py).
+
+### What if someone changes the privacy rule too?
+
+In [the TypeSec exercise](GUIDE.md#write-the-search-rule-yourself)
+the proof failed when a public search revealed the existence of
+a hidden note. Could someone change the rule to allow that leak
+and still get a green check?
+
+Use the command [from source](GUIDE.md#run-before-installing) on
+`main` for this exercise. The 0.7.0 download does not have
+`--review`. Start in a new directory with a copy of the original
+[`privacy.ml`](editors/vscode/example/privacy.ml). Read `correct`
+first. When `within` is false, only `Suppress` is acceptable.
+
+```sh
+vox check privacy.ml --only search --summary \
+  --review Privacy.search --json > privacy.json
+python3 - <<'PY'
+import json
+with open("privacy.json") as source:
+    review, = json.load(source)["reviews"]
+print(review["contract"]["promise"])
+with open("privacy.sha256", "w") as dest:
+    print(review["digest"], file=dest)
+PY
+```
+
+Keep this decision. Now change the search to disclose a stub
+and change the predicate to demand that stub.
+
+```sh
+cp privacy.ml privacy.original
+sed -e 's/false, Suppress/false, Redact/' \
+    -e 's/disclosure within false/disclosure within true/' \
+    privacy.original > privacy.ml
+vox check privacy.ml --only search --summary \
+  --expect 'Privacy.search ensures correct'
+```
+
+The proof passes. The new program satisfies the new rule,
+which still has the name `correct`. Try the rule you reviewed.
+
+```sh
+vox check privacy.ml --only search --summary \
+  --review "Privacy.search=$(cat privacy.sha256)"
+```
+
+Expect `V306`, even when Vox reuses the proof. Compare the
+two files to see which answer became acceptable, then restore
+the original and check it against the same decision.
+
+```sh
+diff -u privacy.original privacy.ml || test "$?" -eq 1
+cp privacy.original privacy.ml
+vox check privacy.ml --only search --summary \
+  --review "Privacy.search=$(cat privacy.sha256)"
+```
+
+The last check should say `Matched`. In a real project, keep
+the approved digest where a change to the code cannot silently
+replace it. It records which rule you read. You still have to
+decide whether the rule protects your readers.
 
 ## Ten squares
 

@@ -1,0 +1,6 @@
+{
+  "modules": [
+    "fare.ml",
+    {"file": "gate.ml", "using": "fare.ml"}
+  ]
+}

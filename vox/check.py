@@ -69,6 +69,7 @@ def check(out, jobs, timeout=None, profile="vox"):
         ("Selected definitions", "vox/test_focus.py", "-v"),
         ("Selected exports", "vox/test_library_focus.py", "-v"),
         ("Public expectations", "vox/test_expectations.py", "-v"),
+        ("Reviewed predicate definitions", "vox/test_reviews.py", "-v"),
         ("Properties over data", "vox/test_properties.py", "-v"),
         ("Integer fields", "vox/test_signed_data.py", "-v"),
         ("Record parameters", "vox/test_machine_records.py", "-v"),

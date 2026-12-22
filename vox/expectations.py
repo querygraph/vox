@@ -57,13 +57,18 @@ def observed(fn):
     return fn.get("promise") or "no public result rule"
 
 
-def compare(expected, reports, source):
-    """Check every occurrence, including repeated uses of a provider in a project."""
+def contexts(reports):
+    """Index every occurrence, including repeated uses of a provider in a project."""
     units = {}
     for report in reports:
         for unit in report["files"]:
             entries = {fn["name"]: fn for fn in unit["functions"]}
-            units.setdefault(unit["unit"], []).append((unit["file"], entries))
+            units.setdefault(unit["unit"], []).append((unit, entries, report))
+    return units
+
+
+def compare(expected, reports, source):
+    units = contexts(reports)
     accepted = []
     for target, promised in expected.items():
         unit, name = target.split(".")
@@ -71,7 +76,8 @@ def compare(expected, reports, source):
         if not found:
             raise Issue(source, START, "V305", "contract", f"expected {target} {promised}, unit was not checked",
                         function=target, expected=promised, actual="missing unit")
-        for file, entries in found:
+        for context, entries, _ in found:
+            file = context["file"]
             fn = entries.get(name)
             actual = observed(fn)
             if actual != promised:

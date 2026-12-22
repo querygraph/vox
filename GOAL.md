@@ -60,9 +60,10 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V66, Review a change to a predicate](VERIFIED_OXCAML.md#v66--review-a-change-to-a-predicate) · in progress.**
-[Review a changed predicate](VERIFIED_OXCAML.md#v66--review-a-change-to-a-predicate).
-Distinguish an implementation change from a change
-to the rule the implementation has to satisfy.
+Four of five checks passed. [Review the price rule](GUIDE.md#has-the-promise-itself-changed)
+or [catch a disclosure in TypeSec](GUIDE.md#what-if-someone-changes-the-privacy-rule-too).
+Next check the installed clients and measure both hosts.
+Use the command from `main` for these exercises.
 
 **[V65, Keep a promised result](VERIFIED_OXCAML.md#v65--keep-a-promised-result) · complete on main.**
 [Keep a rule in CI](GUIDE.md#can-ci-catch-a-deleted-contract).

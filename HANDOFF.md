@@ -1,30 +1,53 @@
 # Vox development handoff
 
-## Resume · 2026-12-22 · Vox 0.7.0 · Publish the illustrated Guide and fix both regressions
+## Resume · 2026-12-22 · V66 · Review a change to a predicate
 
-Vox 0.7.0 at 5e6c6037 is live. Public VSIX and CLI installer
-are on GitHub Pages at 16de9c94. Preserve the tag and downloads.
-The seven public files passed downloads7 and negative7. Check
-repro-illustrated7 for the fresh tagged reproduction. Both hosts
-passed 54 of 56 installed suites on the tag. With the two fixes
-in this checkpoint all 56 passed on each host. See fullFix77mac,
-fullFix77linux, checkedFixed77 and testedMain77. For a focused
-recheck use make -j2 vox-programs vox-circuit JOBS=4 with the
-existing Vox AnTT setup. No large test job remains active.
-
-The illustrated Guide uses Vox 21538b46, First Pair 3a88bc24
-and stamp 0.7.0-21538b46. See FIRSTPAIR.md for the publication
-and checks. PDFs and EPUBs are in iCloud books. The local
-screen recording, script and captions were delivered alongside
-the ZIP. The user plans to narrate it. Do not post the video.
-
-The next design item is V66. Keep the later prototypes separate
-from the released version. Use the existing Vox guest. Do not
-restart Rattle, build on SUSE, rerun V65 timings or touch LeanOx.
-Private helper snapshots live in ~/.local/state/vox/handoff-070.
-See the prior checkpoints below for earlier versions.
+The first four V66 checks passed. Inputs 4aed3941 on
+all three runs. Evidence 1fbfdf67 (main66a),
+555003b0 (sa66a), 3790ad81 (linux66a). Next check the
+installed examples and measure the fare and TypeSec checks.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
+
+Vox 0.7.0 stays at 5e6c6037 with the public download on
+Pages at 16de9c94. The illustrated edition at 21538b46 is
+live on First Pair at 3a88bc24. See the 0.7.0 entries below.
+The recording kit is in ~/icloud/books/Vox-TypeSec-0.7.0
+and its ZIP. Leave the release and published book unchanged.
+
+Use the existing AnTT executables in vox-ox9-0nxaq3pg.
+Keep rattle-build and LeanOx untouched. Do not run builds
+on SUSE.
+
+## Checkpoint · 2026-12-22 · V66 · Follow a predicate through the library
+
+Recover the result rule and its transitive environment
+from both audited captures. Compare typed terms across
+all contexts. Resolve references before dropping local
+names and positions. Keep public identities and order.
+
+compile66a exercised the shipping example. unitFares66a
+passed 107 tests. objects66a compared seven claims and
+both measured workloads. faresPack66a needed the native
+example in the Guide. faresPack66b and fares66a checked
+11,003 ages, three changed rules, a bad ticket price,
+proof reuse and a replacement implementation. readFare66b
+ran all 14 steps in the Guide with the portable image.
+
+Ignore location and compiler identity changes when an
+assertion or private loop moves. lookStability66a exposed
+that issue. Walk chains of helpers and types iteratively.
+longCheck66c checked 1,251 functions and all 15 focused
+tests. privacy66a showed how a weaker disclosure rule
+passes an ordinary proof and fails a pinned review.
+walk66a ran both tutorials in empty directories. It checked
+all twelve shell blocks, V306 twice in each example and
+the restored privacy rule. testPredicate66a checked the
+measurement harness on two pairs before collecting data.
+
+main66a and linux66a passed 163 application and three Lean
+scheduler claims, sa66a 101 standalone claims. Both vault
+comparisons passed. All three used input 4aed3941.
 
 ## Checkpoint · 2026-12-22 · Vox 0.7.0 · Publish the illustrated Guide and fix both regressions
 
