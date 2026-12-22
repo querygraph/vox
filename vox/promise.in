@@ -1,0 +1,35 @@
+from std.Bool use Bool, true, cond
+from std.Path use ◌≡◌, subst
+use vox.Code.Contract
+use vox.Code.Checked
+from vox.Code.Machine use Calc
+from vox.Code.Checked use Program
+
+-- What a caller may use once it establishes the precondition. The
+-- call has one result, in range, and the rule can be assumed about it.
+-- Two calls with the same arguments therefore share that result.
+abbrev pub Kept : {A : Type 0} → Calc Bool → (A → Type 0) → (A → Calc Bool) → Calc A → Type 1
+Kept {A} pre safe post body = pre (λ ok. ok ≡ true) →
+  (x : A) × (safe x ×
+    (((G : Type 0) → Contract.given (post x) G → G) ×
+     ((k : A → Type 0) → k x → body k)))
+
+-- Discharge a conditional whose test is known to be true.
+apply : (test : Program Bool) (P : Type 0) →
+  test.0 (λ ok. ok ≡ true) → Contract.given test.0 P → P
+apply test P h rule =
+  let run = test.1 (λ ok. ok ≡ true) h in
+  let branch = λ (b : Bool). cond b P (Unit {0}) in
+  subst branch ((run.1 (λ ok. ok ≡ true)).0 h) ((run.1 branch).0 rule)
+
+-- A checked program has one result, so the proof of a contract
+-- already determines what each caller can conclude from it.
+pub keep : {A : Type 0} (pre : Program Bool) (safe : A → Type 0) (post : A → Program Bool) (body : Program A) →
+  Contract.given pre.0 (body.0 (Contract.returns safe (λ a. (post a).0))) →
+  Kept pre.0 safe (λ a. (post a).0) body.0
+keep pre safe post body proof ok =
+  let promised = Contract.returns safe (λ a. (post a).0) in
+  let done = apply pre (body.0 promised) ok proof in
+  let run = body.1 promised done in
+  let result = (run.1 promised).0 done in
+  (run.0, (result.0, ((λ G rule. apply (post run.0) G result.1 rule), λ k. (run.1 k).1)))

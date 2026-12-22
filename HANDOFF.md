@@ -11,29 +11,38 @@ V67 is on the local branch v67-project-graph in the worktree
 dev-v8/v67. It has the plan for V67 to V69 and a handwritten
 chain of three modules that both kernels accept. Run it with
 `python3 tools/v67/chain.py` and a directory for its logs.
-vox/lawful.in and vox/machine_law.py generate the library half
-of the boundary. No vox command uses them yet. Repeat the
-70 laws and the control with tools/v67/laws.py, a log directory
-and native/vox/inspect.exe.
+vox/promise.in turns a checked contract into what a caller may
+use. tools/v67/promise.py checks it and a refused control. It
+replaces the per-operation laws, which could not show that two
+equal calls agree. No vox command uses it yet.
 
 Next, in order
-1. Generate one interface file per library with its predicates
-   and Meets, and instantiate Lawful.meets from the existing
-   contract proof.
-2. Quantify a caller over the functions it imports. Goal, the
-   printed statement and its audit all change, so add negative
-   tests for a missing or different hypothesis first.
-3. Accept several providers in inspect.ml, module_build,
+1. Give each library an Interface/Of_Unit module with its
+   predicates, visible functions and one rule per promised
+   function. The library proves the rule about run₀_f.
+2. Pass each promised function and its rule to the callers as
+   explicit arguments. Goal, the printed statement and its audit
+   change, so add tests for a missing or different premise first.
+3. Keep one proof folder per module. A caller's folder holds
+   only interfaces. The project requires the library's own
+   proof of the identical interface.
+4. Accept several libraries in inspect.ml, module_build,
    vox.project.json and the link order. Report cycles.
-4. Reuse a kernel replay when the generated files are identical.
+5. Reuse a kernel replay when the generated files are identical.
    A private edit still recompiles callers, since -O3 can inline
    the library, but should not prove them again.
-Then add rules for options, records, division and scaling.
 
 Open points
-- Nobody has repeated the VS Code exercise from the public
-  0.7.1 VSIX, on Intel or Apple Silicon. The release gate
-  tested the same bytes before publication.
+- The public 0.7.1 VSIX passed the volume and TypeSec exercises
+  on Intel, publicVsix71-intel and publicVsix71-typesec-intel.
+  Capitola, the Apple Silicon host, passed the volume exercise.
+  Its TypeSec run was still going at this checkpoint.
+- The movies have no syntax colors because their VS Code profile
+  held only the Vox extension, and the VSIX has no grammar. The
+  OCaml Platform extension adds them. See highlight71. It also
+  asks to install ocaml-lsp-server, so dismiss that before a
+  take. It leaves local_, stack_, exclave_ and modes uncolored.
+  Rerecord with guide-screen-070, film.cjs and scripts.
 - test_reviews, test_options and test_library_focus need
   native/vox/inspect.exe under VOX_OUT. The gate leaves one
   in its evidence directory.
@@ -43,6 +52,14 @@ Open points
 Use the existing AnTT executables in vox-ox9-0nxaq3pg.
 Keep rattle-build and LeanOx untouched. Do not run builds
 on SUSE. Logs are relative to _build/verified_oxcaml/dev-v8.
+
+## Checkpoint · 2026-12-22 · V67 · Name the result a caller may use
+
+A checked program has one result. Promise.keep combines that
+with the contract proof, so a caller gets a named answer, its
+range and its rule. Both kernels accept a caller that relies on
+two equal calls agreeing and refuse one that assumes a value the
+rule leaves open. Remove Lawful, machine_law and laws.py.
 
 ## Checkpoint · 2026-12-22 · V67 · Carry a contract to any caller
 

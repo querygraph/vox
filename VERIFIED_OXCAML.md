@@ -3879,17 +3879,17 @@ above it. A bottom rule weakened to `true` still has a proof
 of its own, and the middle module is refused.
 
 **From a contract proof to a caller.** Vox already proves
-that a function establishes its own result rule. To hand
-that to a caller we need two facts about the function: a
-stronger property implies a weaker one, and two properties
-of one call hold together. [Lawful](vox/lawful.in) proves
-both once for each scalar operation and
-[the generator](vox/machine_law.py) composes them along the
-function's body. Both kernels accept 70 generated laws in 25
-of our example modules and refuse a law about a different
-program. Run [the check](tools/v67/laws.py) to repeat it. Options,
-records, division and multiplication by a literal still
-need rules. Whole-array traversals stay visible to callers.
+that a function establishes its own result rule. The checked
+form of a program also records that it has exactly one
+result. Together these give a caller all it needs. There is
+one answer, it is in range and the caller may assume the
+rule about it. [Promise](vox/promise.in) proves this once
+for every checked function, so no library operation needs a
+rule of its own. Two calls with the same arguments share
+their answer, even with the implementation hidden. Run
+[the check](tools/v67/promise.py) to see both kernels accept
+such a caller and refuse one that assumes more. Whole-array
+traversals stay visible to callers.
 
 Two choices follow for the generated version. The definitions
 of predicates belong to the interface, so changing one
