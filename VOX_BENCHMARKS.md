@@ -2,11 +2,45 @@
 
 ## Replaying the 0.7.1 downloads
 
-The full release check runs on macOS and x86-64 Linux before
-publication. The two receipts are committed after the tag.
-[See the current status](https://github.com/querygraph/vox/blob/main/VOX_BENCHMARKS.md#replaying-the-071-downloads),
-[reproduce the release](GUIDE.md#reproduce-a-release) or
-[inspect the release tests](tools/vox_release.py).
+The full release check ran on macOS and an x86-64 Linux guest
+before publication, from clean clones of the tagged commit.
+All 57 installed example suites passed on both hosts. Both produced the
+same Aurox and proof archives, VSIX, checker image and Debian
+sources byte for byte. Check the [macOS receipt](benchmarks/0.7.1/macos-replay.json)
+and [Linux receipt](benchmarks/0.7.1/linux-replay.json).
+
+Both AnTT kernels checked 163 application claims with no axioms,
+at one and eight jobs. The unpacked package checked 101 of those
+same statements at eight jobs. Lean and `leanchecker` checked
+three scheduler facts. The files inside the proof archive and
+the checker image are identical to those in 0.7.0. The archive
+name and folder carry the new version, so its hash changed.
+The Linux gate also compared 1,412 vault replies, requests
+and audits.
+
+The one-job runs used no workers. At eight jobs each host had
+a capacity of eight and seven workers handled 368 calls across
+96 batches, in the full and standalone runs alike.
+
+| Download | SHA-256 |
+| --- | --- |
+| `aurox-0.7.1.tar.gz` | `589a1379b2cf0535895768d217ed67d9e091904363ae4f74ba9d3af376193c7e` |
+| `vox-0.7.1-proofs.tar.gz` | `9b0ad7ac09ce310baf02b7237bcdfe26db95bc8e1f5b6faf09024e57c7f35347` |
+| `vox-0.7.1.vsix` | `b8a31fac3247ba4a7413464431a566f973e7010a906e988ee642d74ba193d86d` |
+| `vox-antt-linux-amd64.tar.gz` | `9eed10cb494f9a5b7b0c7551765ea4f341ee1efc4f582ee9faee5582cc852dc3` |
+| `vox-antt-debian-sources.tar` | `01659881bf8bd3f377b8b77381d3a657ffb6ac718584a258a231454c2578729d` |
+| `receipt.json` | `050994f7325a22c4708dd83fe1ab93e81d20a9e53bbf2f8fb60f2c6f2a98db0a` |
+
+We downloaded the seven public files again and compared them
+with the tested ones. The installer test used the public VSIX's
+bytes on macOS. We did not repeat the VS Code exercise from the
+public 0.7.1 VSIX on Apple Silicon.
+
+From the [tagged checkout](https://github.com/querygraph/vox/tree/v0.7.1),
+put all seven [release files](https://github.com/querygraph/vox/releases/tag/v0.7.1)
+in one directory and copy the two receipts from the default
+branch, as [for 0.7.0](#replaying-the-070-downloads). Then run
+`python3 -B benchmarks/verify_release.py` with that directory.
 
 ## Replaying the 0.7.0 downloads
 

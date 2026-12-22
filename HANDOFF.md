@@ -1,36 +1,42 @@
 # Vox development handoff
 
-## Resume · 2026-12-22 · V66 complete, preparing 0.7.1
+## Resume · 2026-12-22 · 0.7.1 released, V67 active
 
-All five V66 checks passed on main. No V66 job is live.
-timeMac66a and timeLinux66a both finished on 3f78227a with
-input 4aed3941. Their eight files are in benchmarks/programs/data.
+Vox 0.7.1 is public at tag v0.7.1 on e5b7822e. Pages is at
+161acdc and First Pair at f651c6f. Leave the 0.7.0 and 0.7.1
+tags, assets and versioned Pages files unchanged. No release
+job is live.
 
-Next prepare Vox 0.7.1 on the local branch release-0.7.1.
-It carries the two fixes from d6ed7e9 and `--review`. Run
-the full `make vox-release` on macOS and Linux and require
-all 57 example suites BEFORE anything is published. 0.7.0
-was published at 23:29 PST and its two suite failures were
-logged at 23:34 and 23:35. Publishing 0.7.1 needs explicit
-approval. Do not push the branch, tag or upload before then.
+V67 is on the local branch v67-project-graph in the worktree
+dev-v8/v67. It has the plan for V67 to V69 and a handwritten
+chain of three modules that both kernels accept. Run it with
+`python3 tools/v67/chain.py` and a directory for its logs.
+Next generate the interfaces and the abstract callers.
 
-Open points from the review of 0.7.0
-- `--expect` compares names. A weaker predicate with the same
-  name is still confirmed. The Guide says so. The 0.7.0
-  release notes do not.
-- No post-release log was found in dev-v8 for the public VSIX
-  on Apple Silicon. The recorded runs there predate the release.
-
-Vox 0.7.0 stays at 5e6c6037 with the public download on
-Pages at 16de9c94. The illustrated edition at 21538b46 is
-live on First Pair at 3a88bc24. All seven public files, the
-Pages copies and the receipts matched on 2026-12-22.
-The recording kit is in ~/icloud/books/Vox-TypeSec-0.7.0
-and its ZIP. Leave the release and published book unchanged.
+Open points
+- Nobody has repeated the VS Code exercise from the public
+  0.7.1 VSIX, on Intel or Apple Silicon. The release gate
+  tested the same bytes before publication.
+- test_reviews, test_options and test_library_focus need
+  native/vox/inspect.exe under VOX_OUT. The gate leaves one
+  in its evidence directory.
+- The recording kit in ~/icloud/books/Vox-TypeSec-0.7.0 still
+  shows 0.7.0. No video, blog or social post was made.
 
 Use the existing AnTT executables in vox-ox9-0nxaq3pg.
 Keep rattle-build and LeanOx untouched. Do not run builds
 on SUSE. Logs are relative to _build/verified_oxcaml/dev-v8.
+
+## Checkpoint · 2026-12-22 · Vox 0.7.1 · Release the predicate review
+
+release71-mac and release71-linux ended with GATE PASSED and
+exit 0 before anything was published. All five archives match
+across hosts. The proof files and checker image are identical
+to 0.7.0. verify_release.py passed on the staged files and
+test-install.sh passed with the final VSIX. 67 unit tests in
+five modules passed with the inspector from the gate. The
+seven public files, eleven Pages files, PDF, EPUB and iCloud
+copies matched after publication.
 
 ## Checkpoint · 2026-12-22 · V66 · Measure a review
 

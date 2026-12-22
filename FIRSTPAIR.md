@@ -93,7 +93,15 @@ public reader URL in the release README.
 
 ## Published editions
 
-[The illustrated Vox Guide 0.7.0](https://firstpair.org/read/vox/)
+[The Vox Guide 0.7.1](https://firstpair.org/read/vox/) follows
+[the release tag](https://github.com/querygraph/vox/tree/v0.7.1).
+First Pair [published the full edition](https://github.com/firstpair/firstpair/commit/f651c6f1b2f724eaa8347378aa30732aaea7f9ba)
+as `0.7.1-e5b7822e`. The 373-page PDF, the EPUB and both readers
+keep 713 examples and twelve screenshots. The public PDF, EPUB
+and iCloud copies matched the build. It adds
+[how to review a changed rule](https://firstpair.org/read/vox/#has-the-promise-itself-changed).
+
+[The illustrated Vox Guide 0.7.0](https://github.com/querygraph/vox/blob/21538b463bbc823e961b9bbecdbc6599262836ad/GUIDE.md)
 follows [the Guide revision](https://github.com/querygraph/vox/tree/21538b463bbc823e961b9bbecdbc6599262836ad).
 First Pair [published the full edition](https://github.com/firstpair/firstpair/commit/3a88bc241e2a87cd496db2b33345f746a75ee3d9)
 as `0.7.0-21538b46`. Five screenshots show [the first check in VS Code](https://firstpair.org/read/vox/#start-with-vs-code).

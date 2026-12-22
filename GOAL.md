@@ -7,7 +7,7 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
-**[Vox 0.7.1 · Review the Promise](release/0.7.1.md)** · in preparation.
+**[Vox 0.7.1 · Review the Promise](https://github.com/querygraph/vox/releases/tag/v0.7.1)** · released December 22, 2026.
 Adds the V66 predicate review and the two fixes for the
 known issues below. [Require a reviewed rule](GUIDE.md#has-the-promise-itself-changed).
 

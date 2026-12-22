@@ -1,0 +1,205 @@
+{
+  "archive": "aurox-0.7.1.tar.gz",
+  "calls": 12552,
+  "checker": [
+    {
+      "archive": "vox-antt-linux-amd64.tar.gz",
+      "sha256": "9eed10cb494f9a5b7b0c7551765ea4f341ee1efc4f582ee9faee5582cc852dc3"
+    },
+    {
+      "archive": "vox-antt-debian-sources.tar",
+      "sha256": "01659881bf8bd3f377b8b77381d3a657ffb6ac718584a258a231454c2578729d"
+    }
+  ],
+  "claims": {
+    "applications": 163,
+    "lean": 3,
+    "library": 101
+  },
+  "counterexamples": {
+    "external": "lib/parallel.ml:21:20: unsupported callee foreign (expected a resolved Stdlib primitive)",
+    "overflow": {
+      "args": [
+        4611686018427387903,
+        2
+      ],
+      "compiled": -1,
+      "diagnostic": {
+        "arrayLimit": 70368744177663,
+        "binding": "Parallel.chunks",
+        "category": "program",
+        "code": "V101",
+        "compiled": -1,
+        "expected": 1,
+        "goal": "required 0 <= 2 + 4611686018427387903 <= 4611686018427387903",
+        "inputs": {
+          "grain": 4611686018427387903,
+          "n": 2
+        },
+        "intBits": 63,
+        "maximum": 4611686018427387903,
+        "message": "Parallel.chunks with grain=4611686018427387903, n=2 on 63-bit int\n  add out of range: 4611686018427387905\n  required 0 <= 2 + 4611686018427387903 <= 4611686018427387903\n  compiled -1, specified 1",
+        "operands": [
+          2,
+          4611686018427387903
+        ],
+        "operation": "add",
+        "path": "lib/parallel.ml",
+        "reason": "add out of range: 4611686018427387905",
+        "span": [
+          [
+            16,
+            24
+          ],
+          [
+            16,
+            33
+          ]
+        ]
+      },
+      "reason": "add out of range: 4611686018427387905"
+    },
+    "tail": {
+      "args": [
+        4,
+        9,
+        2
+      ],
+      "compiled": [
+        8,
+        8
+      ],
+      "diagnostic": {
+        "arrayLimit": 70368744177663,
+        "binding": "Parallel.range",
+        "category": "program",
+        "code": "V102",
+        "compiled": [
+          8,
+          8
+        ],
+        "expected": [
+          8,
+          9
+        ],
+        "goal": "expected [8, 9]",
+        "inputs": {
+          "grain": 4,
+          "k": 2,
+          "n": 9
+        },
+        "intBits": 63,
+        "maximum": 4611686018427387903,
+        "message": "Parallel.range with grain=4, n=9, k=2 on 63-bit int\n  obtained [8, 8]\n  expected [8, 9]\n  compiled [8, 8], specified [8, 9]",
+        "model": [
+          8,
+          8
+        ],
+        "path": "lib/parallel.ml",
+        "reason": "endpoint mismatch",
+        "span": [
+          [
+            20,
+            11
+          ],
+          [
+            20,
+            44
+          ]
+        ]
+      },
+      "reason": "endpoint mismatch"
+    },
+    "underflow": {
+      "args": [
+        1,
+        0
+      ],
+      "compiled": 0,
+      "diagnostic": {
+        "arrayLimit": 70368744177663,
+        "binding": "Parallel.chunks",
+        "category": "program",
+        "code": "V101",
+        "compiled": 0,
+        "expected": 0,
+        "goal": "required 0 <= 0 - 1 <= 4611686018427387903 (nonnegative fragment)",
+        "inputs": {
+          "grain": 1,
+          "n": 0
+        },
+        "intBits": 63,
+        "maximum": 4611686018427387903,
+        "message": "Parallel.chunks with grain=1, n=0 on 63-bit int\n  sub out of range: -1\n  required 0 <= 0 - 1 <= 4611686018427387903 (nonnegative fragment)\n  compiled 0, specified 0",
+        "operands": [
+          0,
+          1
+        ],
+        "operation": "sub",
+        "path": "lib/parallel.ml",
+        "reason": "sub out of range: -1",
+        "span": [
+          [
+            16,
+            6
+          ],
+          [
+            16,
+            11
+          ]
+        ]
+      },
+      "reason": "sub out of range: -1"
+    }
+  },
+  "editor": {
+    "archive": "vox-0.7.1.vsix",
+    "driver": "abf6d4dfafbb7e3e63048816320dea361bcb4106e6c003e99bc66404f70bf531",
+    "sha256": "b8a31fac3247ba4a7413464431a566f973e7010a906e988ee642d74ba193d86d"
+  },
+  "full": [
+    {
+      "capacity": 1,
+      "evidence": "72db535b8aaef207beef927df3e4b9b6eef88f82f5627b04127499a2689b2c41",
+      "jobs": 1,
+      "observations": "a6f08f0f565e7ed8d500814631e23f99d1b6b6b9606b065ba439313fa83b7148",
+      "pool": {
+        "batches": 96,
+        "calls": 0,
+        "workers": 0
+      },
+      "snapshot": "1 snapshot writers, 1024 committed updates. Retained views stayed stable."
+    },
+    {
+      "capacity": 8,
+      "evidence": "3e31bbe1baab4f908f5778845c0109e8926dd2fb0eecaf1129bf4d04bd96fb9c",
+      "jobs": 8,
+      "observations": "a6f08f0f565e7ed8d500814631e23f99d1b6b6b9606b065ba439313fa83b7148",
+      "pool": {
+        "batches": 96,
+        "calls": 368,
+        "workers": 7
+      },
+      "snapshot": "8 snapshot writers, 8192 committed updates. Retained views stayed stable."
+    }
+  ],
+  "proofs": {
+    "archive": "vox-0.7.1-proofs.tar.gz",
+    "sha256": "9b0ad7ac09ce310baf02b7237bcdfe26db95bc8e1f5b6faf09024e57c7f35347"
+  },
+  "sha256": "589a1379b2cf0535895768d217ed67d9e091904363ae4f74ba9d3af376193c7e",
+  "source": "9480829e7d47d7041f210e331fd5cc51d164475f2379dafe45acb46470045c4b",
+  "standalone": {
+    "capacity": 8,
+    "evidence": "7dfbd0ae664e8bfd16853509ee7ec66f86eaf36188d81bb0b9f7e605a1325a66",
+    "jobs": 8,
+    "observations": "6c4935ccfbb505f3156b2daa99665a9d682d2a646951a7dde294b167f0c3326c",
+    "pool": {
+      "batches": 96,
+      "calls": 368,
+      "workers": 7
+    },
+    "snapshot": "8 snapshot writers, 8192 committed updates. Retained views stayed stable."
+  },
+  "version": "0.7.1"
+}
