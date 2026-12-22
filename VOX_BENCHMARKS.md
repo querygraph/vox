@@ -3,10 +3,33 @@
 ## Replaying the 0.7.2 downloads
 
 0.7.2 changes the VS Code extension and its request to the
-driver. It had a shorter release check than 0.7.1. The package
-replay runs on macOS and x86-64 Linux before publication. The
-installed example suites were not run again.
-[See the results](https://github.com/querygraph/vox/blob/main/VOX_BENCHMARKS.md#replaying-the-072-downloads).
+driver, so it had a shorter check than 0.7.1. The package replay
+passed on macOS and an x86-64 Linux guest before publication,
+from clean clones of the tagged commit. Both produced the same
+five archives byte for byte. Check the [macOS receipt](benchmarks/0.7.2/macos-replay.json)
+and [Linux receipt](benchmarks/0.7.2/linux-replay.json).
+
+Both AnTT kernels checked 163 application claims at one and eight
+jobs, and 101 of those statements in the unpacked package. Lean and
+`leanchecker` checked three scheduler facts. The files inside the
+proof archive and the checker image are identical to those in 0.7.1.
+
+The released VSIX passed the full VS Code test on an Intel Mac with
+its own interpreter and checker image. That test approves a rule,
+weakens it and expects `V306` with a passing proof. It also runs the
+TypeSec demo. The installer test passed on macOS.
+
+We did not run the 57 installed example suites or the vault comparison
+again, and we did not test this version on Apple Silicon.
+
+| Download | SHA-256 |
+| --- | --- |
+| `aurox-0.7.2.tar.gz` | `5084856988e54e90cf6029bb3705d9587745f8eed12f201266d45ce3885abff2` |
+| `vox-0.7.2-proofs.tar.gz` | `6cc0b6d0bc38ad6bd2dc20c665b2e4be04ff412dbe6f1a851e4934c07439e569` |
+| `vox-0.7.2.vsix` | `add29266c1b896d4d955245c21fcd97c29494b62ec05dbf64c8b7b8f53d25fe2` |
+| `vox-antt-linux-amd64.tar.gz` | `9eed10cb494f9a5b7b0c7551765ea4f341ee1efc4f582ee9faee5582cc852dc3` |
+| `vox-antt-debian-sources.tar` | `01659881bf8bd3f377b8b77381d3a657ffb6ac718584a258a231454c2578729d` |
+| `receipt.json` | `f14d5753668b31a5a9e49a53a41b6ceaaec519661c74d4d521b35566238c5e9b` |
 
 ## Replaying the 0.7.1 downloads
 

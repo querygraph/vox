@@ -1,15 +1,15 @@
 # Vox development handoff
 
-## Resume · 2026-12-22 · 0.7.1 released, V67 active
+## Resume · 2026-12-22 · 0.7.2 released, V67 active
 
-Vox 0.7.1 is public at tag v0.7.1 on e5b7822e. Pages is at
-57e2101 with the narrated video. First Pair has the Guide with color screenshots, built
-from 02e73c78, at 187dc63. Leave the 0.7.0 and 0.7.1
+Vox 0.7.2 is public at tag v0.7.2 on 9d4f134f. 0.7.1 is at e5b7822e.
+Pages has 0.7.2 and the narrated video. First Pair still has the 0.7.1 Guide with color screenshots, built
+from 02e73c78, at 187dc63. Leave the 0.7.0, 0.7.1 and 0.7.2
 tags, assets and versioned Pages files unchanged. No release
 job is live.
 
-**Review the Rule** in VS Code is on main for 0.7.2,
-a short release without the example suites. The editor request takes an
+**Review the Rule** in VS Code shipped in 0.7.2,
+a short release without the example suites or Apple Silicon. The editor request takes an
 optional `review`, and `reviews.compare` does the comparison.
 `rules.js` keeps approvals in VS Code's global storage.
 `test/extension.js` approves the TypeSec rule, weakens it and

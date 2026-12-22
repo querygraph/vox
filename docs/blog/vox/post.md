@@ -1,16 +1,16 @@
-# Vox 0.7.1, Verified OxCaml in VS Code
+# Vox 0.7.2, Verified OxCaml in VS Code
 
 ![Aurox leaps over the Golden Gate as three friends look on](../../../cover/vox-headboard.png)
 
 Vox now lives in VS Code. Open an OxCaml file, click **Verify** above a function, and see which rule it keeps or which input breaks it.
 
-I recorded the whole thing, starting from a new Mac.
+I recorded the setup and a first proof, starting from a new Mac.
 
 <iframe width="560" height="315" src="https://www.youtube.com/embed/Qob4Z0yWqVM" title="Vox 0.7.1, Verified OxCaml in VS Code from Scratch" frameborder="0" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
 
-[Watch it on YouTube](https://youtu.be/Qob4Z0yWqVM). It takes less than six minutes, with captions.
+[Watch it on YouTube](https://youtu.be/Qob4Z0yWqVM). It takes less than six minutes, with captions. I recorded it with 0.7.1, before the button at the end of this post.
 
-My last post here was about 0.6.0. The extension first shipped in 0.7.0. [Vox 0.7.1](https://github.com/querygraph/vox/releases/tag/v0.7.1) adds a way to notice when somebody changes the rule itself. This post covers both.
+My last post here was about 0.6.0. The extension first shipped in 0.7.0, and 0.7.1 could notice when somebody changes the rule itself. [Vox 0.7.2](https://github.com/querygraph/vox/releases/tag/v0.7.2) puts that in the editor. This post covers all three.
 
 ## One file to install
 
@@ -67,7 +67,7 @@ Verification never runs your program. It works on local tools, and the checker r
 
 ## What if somebody changes the rule?
 
-This is the new part in 0.7.1, and it starts with an uncomfortable experiment.
+This is the new part, and it starts with an uncomfortable experiment.
 
 Take the broken version, the one that returns a stub. Leave it broken. Instead, change the `Suppress` line in `correct` to this one.
 
@@ -77,38 +77,40 @@ Take the broken version, the one that returns a stub. Leave it broken. Instead, 
 
 Verify. **It passes.** The program leaks the existence of a hidden note, the proof is valid, and the rule is still called `correct`. Vox proved exactly what the file asks for.
 
-A proof can't tell you that the question changed. So write down which question you approved. [Install the command](https://querygraph.github.io/vox/#cli) from the same download, save the original file as `privacy.ml` and run
+A proof can't tell you that the question changed. So tell Vox which question you approved.
 
-```sh
-vox check privacy.ml --only search --summary --review Privacy.search
+Restore the original file and verify `search`. In the Vox view, click **Review the rule…**. Vox lists every predicate and type behind the promise. Here that's `correct` and `answer`. Click `correct` to read it. If that's the rule you want, choose **Approve this rule**.
+
+Now make both edits again and verify.
+
+```text
+V306  The proof passes, but the rule for search
+      is not the one you approved.
 ```
 
-Vox lists the predicates and types behind the promise and prints a digest of their definitions. Read them. If that's the rule you want, keep the digest in your build script.
+**Compare privacy.ml** opens the source you approved beside the one you have now. The changed line is right there. Go back, or read the new rule and approve it.
+
+You can rewrite the algorithm, move a definition or edit a comment, and your approval still holds. Change what the rule says and somebody has to look at it again. If you rewrite a rule as a different expression with the same meaning, Vox asks for a review too. It compares definitions. It doesn't decide whether they are equivalent, or whether they are wise.
+
+## What about the rest of the team?
+
+Your approval stays in VS Code on your machine, outside the project. An edit to the program can't change it. Your team can't see it either.
+
+For a build, choose **Copy the option for a build** in the same list. [Install the command](https://querygraph.github.io/vox/#cli) from the same download and add what you copied to the check.
 
 ```sh
 vox check privacy.ml --only search --summary \
   --review Privacy.search=e00d6885b1d1c9a4f92177ccb12413a2ef04cdda492bbdf16eeae0725194d98d
 ```
 
-Run that on the version that leaks.
-
-```text
-privacy.ml:14:1: V306 changed contract for Privacy.search.
-Inspect the predicates with --review Privacy.search
-```
-
-You can rewrite the algorithm, move a definition or edit a comment, and the digest stays the same. Change what the rule says and somebody has to look at it again. If you rewrite a rule as a different expression with the same meaning, Vox asks for a review too. It compares definitions. It doesn't decide whether they are equivalent, or whether they are wise.
-
-For now `--review` is a command. The extension includes it but has no button for it yet.
-
-0.7.1 also fixes a small annoyance. When a Vox attribute is in the wrong place in an `.mli` file, the error now points to that file.
+That long number is a digest of the rule. The build now fails with `V306` when the rule changes, for everyone.
 
 ## What does the proof leave out?
 
-Vox checks [a subset of OxCaml](https://github.com/querygraph/vox/blob/v0.7.1/vox/README.md#supported-programs). We trust its translation to AnTT, the OxCaml compiler and the runtime. In the TypeSec demo, the vault still supplies the ranking, the clearance and the facts about each note. Vox shows what the search does with them.
+Vox checks [a subset of OxCaml](https://github.com/querygraph/vox/blob/v0.7.2/vox/README.md#supported-programs). We trust its translation to AnTT, the OxCaml compiler and the runtime. In the TypeSec demo, the vault still supplies the ranking, the clearance and the facts about each note. Vox shows what the search does with them.
 
 ## Try it
 
-[Download Vox 0.7.1](https://querygraph.github.io/vox/), then follow [TypeSec from scratch](https://firstpair.org/read/vox/#typesec-from-scratch) in The Vox Guide. The Guide also shows [the same trick with a ticket price](https://firstpair.org/read/vox/#has-the-promise-itself-changed), where an adult rides for free and the proof stays green.
+[Download Vox 0.7.2](https://querygraph.github.io/vox/), then follow [TypeSec from scratch](https://firstpair.org/read/vox/#typesec-from-scratch) in The Vox Guide. The Guide also shows [the same trick with a ticket price](https://firstpair.org/read/vox/#has-the-promise-itself-changed), where an adult rides for free and the proof stays green.
 
 Then try it on a rule of your own. Who would notice if it changed?
