@@ -233,6 +233,8 @@ An opam *switch* is a named compiler and its own set of libraries.
 Download the [installer](https://querygraph.github.io/vox/0.7.0/mac-oxcaml.sh)
 to a new folder. You can [read the script](docs/start/mac-oxcaml.sh)
 before you run it. Leave Terminal open while it works.
+If you want to try the vault demo, use the [TypeSec
+setup](GUIDE.md#typesec-from-scratch) to include its libraries.
 
 ```sh
 mkdir -p "$HOME/vox-start"
@@ -531,25 +533,40 @@ hidden note. In this example a search hides even that match.
 
 ### TypeSec from scratch
 
-The extension and the downloaded command both contain the example
-programs, the data, Vermod’s specification and the two AnTT checkers.
-You can start with an empty folder. Here is the short route from
-a new Mac to a running vault.
+The extension and the downloaded command both include the examples,
+local data, Vermod’s specification and the two AnTT checkers. You
+can start with an empty folder.
 
-1. [Install the Mac tools](GUIDE.md#install-the-mac-tools).
-   Keep the Terminal window open. In the [OxCaml setup](GUIDE.md#install-oxcaml),
-   use `sh mac-oxcaml.sh --typesec` in place of `sh mac-oxcaml.sh`.
-   This installs the compiler and all four extra packages for
-   the demo. Check for `5.4.0+ox`.
-2. [Start Docker](GUIDE.md#start-docker) and check that
-   `docker version` shows a server. Both Macs use the same image.
-3. **VS Code.** [Install VS Code and the VSIX](GUIDE.md#start-with-vs-code).
-   Open a new empty folder you trust. Press Command, Shift and P.
-   Run **Vox: Check Setup**, then **Vox: Run TypeSec Demo**. You can
-   go directly to the demo without creating a source file.
-4. **Terminal.** If you prefer the command line, [install the command](GUIDE.md#start-with-the-command-line)
-   and [put it on your path](GUIDE.md#put-vox-on-the-path).
-   Run `vox typesec` in an empty directory. You can skip step 3.
+**Prepare your Mac.** [Install the Mac tools](GUIDE.md#install-the-mac-tools).
+Use the same Terminal window to install OxCaml and the four extra
+packages for TypeSec. This command also works if you already have
+the compiler.
+
+```sh
+mkdir -p "$HOME/vox-start"
+cd "$HOME/vox-start"
+curl -fL https://querygraph.github.io/vox/0.7.0/mac-oxcaml.sh \
+  -o mac-oxcaml.sh
+sh mac-oxcaml.sh --typesec
+eval "$(opam env --switch=5.4.0+ox --set-switch)"
+ocamlopt.opt -version
+```
+
+Check for `5.4.0+ox`. [Start Docker](GUIDE.md#start-docker) and check
+that `docker version` shows a server. Choose either of these paths.
+
+**In VS Code**, [install the extension](GUIDE.md#start-with-vs-code).
+Open a new empty folder you trust. Press Command, Shift and P.
+Run **Vox: Check Setup**, then **Vox: Run TypeSec Demo**.
+You can go straight to the demo without creating a source file.
+
+**In Terminal**, [install the command](GUIDE.md#start-with-the-command-line)
+and [put it on your path](GUIDE.md#put-vox-on-the-path). You can
+skip VS Code. Run the demo from an empty directory.
+
+```sh
+vox typesec
+```
 
 The demo prints two expected failures, `V104` and `V103`, for changes
 it makes in temporary copies. Let it finish checking the original.
@@ -560,7 +577,7 @@ Checked 82 claims in both AnTT kernels with no axioms.
 11 native TypeSec examples matched the expected output.
 ```
 
-In VS Code look for the same counts on **Who can see the note?**.
+In VS Code the **Who can see the note?** panel shows the same counts.
 Then [write and break the search rule](GUIDE.md#write-the-search-rule-yourself).
 You only need OxCaml and Docker for that smaller exercise.
 
@@ -649,11 +666,9 @@ the reply without invoking the prover. Choose **Run full demo**
 to check the original proof again.
 
 The [CLI from the same download](GUIDE.md#start-with-the-command-line)
-has the same exercises. The first command runs everything.
-The second runs just the native vault.
+has the same exercises. Run just the native vault with
 
 ```sh
-vox typesec
 vox typesec --example vox_memory
 ```
 
@@ -11503,6 +11518,21 @@ found a withdrawal
 Only the functions in `quotes.ml` have been checked.
 This caller chooses valid budgets and prints the
 answers. [Try the offers example](examples/offers/).
+
+### Should I return the offer or its position?
+
+If the next step needs the supplier, a position can be
+useful. If you need only the price, returning the item
+makes the caller shorter. What does the extra read cost?
+
+[Measure both ways](benchmarks/programs/OFFERS.md) on
+1,024 queues with short, late and missing hits. At eight
+domains both took about 0.17 ms per batch on the Mac.
+In the Linux VM the version with the read was faster in
+every direct pair. It reads just once per successful
+search, after the two versions have tested the same
+offers. Both allocated the same number of bytes at
+each setting.
 
 ## Ten squares
 

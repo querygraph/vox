@@ -2,21 +2,24 @@
 
 ## Resume · 2026-12-21 · V56 · Retrieve the first match
 
-The first four V56 checks passed. Inputs 88a78363 on
-Mac and standalone. Evidence 20ec921c (main56a),
-d53e1440 (sa56a), edd32f34 (linux56a). Next check the
-installed examples and measure returning the first matching item.
+All 285 checks through V56 passed. Render the Guide from
+the pushed revision. Check V57 · Check a whole batch next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
-Editor preview 0.1.7 (227dd84e) has the editable search
-policy. See replay56d.project, packEditor017fixed and
-guiIntel17fixed. Both setup paths use the same privacy.ml.
-fullIntel7d and fullArm7d passed, including the two policies,
-native V110, both rejections, all 11 programs and 82 claims.
-guiV65d3 passed on Capitola in a separate profile. simFixed7e
-rehearsed the 0.7.0 Guide with both type fixes. Verify the
-release bytes again before announcing the public links.
+The TypeSec setup uses one copyable block in the Guide and
+on the site. See tsIntro7.py and simFixed7e.project,
+testSiteFix7t, testDirectPaths7, capSimRun7e, vmRehearse7za,
+linuxTrial7f. capSim7pack and simPack7e built the identical
+staged 0.7.0 preview b1f8c18c. The release must still be
+rebuilt and tested from matching sources through V65.
+Repeat these checks with the public site and reader.
+
+Editor preview 0.1.7 (227dd84e) passed guiIntel17fixed
+and capGui17f. The TypeSec policy survived an unsaved
+failure, repair and reopening. The demo ran 11 programs
+and checked 82 claims in both kernels without axioms.
+Capitola's regular profile remains on 0.1.5.
 
 Mac setup passed · Dec 22. On Intel, emptyIntel7a
 completed the clean opam build. verifyIntelOx7a confirmed
@@ -122,6 +125,39 @@ outside the release. readFare66b and guideRules67a
 verified the two exercises with bundled AnTT. See the
 V54 checkpoint for the editor prototype. A scratch
 package version is never a release identifier.
+
+## Checkpoint · 2026-12-21 · V56 · Measure a lookup and walk through the vault
+
+clients56c and linux56b passed for
+offers, latency, limiter, window, edges, levels, arithmetic, ledger, station, panel, parallel, words, negative, optional, defaults, dispatch. Mac and Linux timed
+68a62dc6 separately in timeMac56c and timeLinux56c.
+The first two attempts overlapped a nightly process in
+the VM. See review-timing56a and review-timing56b. Waited for the CPU
+work to finish. One transfer was still active when the
+Mac proof costs started. The nightly container exited
+before Mac native timing. Near the end of Linux a new
+process used about one guest CPU. inspectLookup56 compared object
+hashes after rebuilding (Mac 95f34cb8, Linux 67b3aa4b).
+Both use the same Iarray source, 9b6f9563.
+
+The setup page offers a single copy of the TypeSec
+compiler commands. Match both paths to the Guide. Use
+the exact file name privacy.ml for native replay. See
+simFixed7e.project. testSiteFix7t passed all 12 copy
+buttons plus interrupted and damaged transfers. tsIntro7.py
+checks 13 examples. testDirectPaths7 on Intel and
+capSimRun7e on Apple Silicon passed the full demo, the
+generated contract and both failure paths. The latter
+also checked the release examples. capSim7pack matched
+simPack7e (b1f8c18c). The Linux API passed vmRehearse7za
+without access to host Python, opam or Git during proof
+checks. The first harness assumed Git was absent.
+linuxTrial7f ran the CLI with prebuilt local AnTT.
+preflight7gArt verified the iCloud artwork.
+
+Eight domains gave 4.42x and 4.48x direct on Mac. In the
+VM, locate won all pairs through four domains. See
+finalReview56 for the matching regenerated tables.
 
 ## Checkpoint · 2026-12-21 · V56 · TypeSec from an empty folder
 

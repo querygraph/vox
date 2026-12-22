@@ -70,10 +70,15 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V56, Retrieve the first match](VERIFIED_OXCAML.md#v56--retrieve-the-first-match) · in progress.**
-[Compare two ways to accept an offer](GUIDE.md#which-offer-should-i-take).
-Choose the position or the matching value. Replay a
-different price on the same queue.
+**[V57, Check a whole batch](VERIFIED_OXCAML.md#v57--check-a-whole-batch) · in progress.**
+[Check a whole batch](VERIFIED_OXCAML.md#v57--check-a-whole-batch).
+Find out whether any input is faulty or every input
+satisfies a rule.
+
+**[V56, Retrieve the first match](VERIFIED_OXCAML.md#v56--retrieve-the-first-match) · complete on main.**
+All 285 checks through V56 passed. [Retrieve an affordable offer](GUIDE.md#which-offer-should-i-take).
+Choose a position or its value under the same criterion.
+[Measure both ways](benchmarks/programs/OFFERS.md).
 
 **[V55, Find the first match](VERIFIED_OXCAML.md#v55--find-the-first-match) · complete on main.**
 All 280 checks through V55 passed. [Identify the first slow request](GUIDE.md#which-request-was-slow-first).

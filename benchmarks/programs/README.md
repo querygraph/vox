@@ -194,6 +194,11 @@ Each request history has 1,024 entries. Time a first
 match among the first eight and a batch that must
 inspect every position.
 
+[Price or position?](OFFERS.md)
+Compare two ways to retrieve a price and check the final
+answer. Use empty queues, earlier and later hits, repeated
+prices and no affordable offer.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

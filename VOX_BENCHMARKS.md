@@ -178,6 +178,15 @@ AnTT proof reduced the wait by 46% on the Intel Mac and
 definition with the same contract required fresh checks
 in both versions.
 
+## V56 · Retrieve the first match
+
+[Price or position?](benchmarks/programs/OFFERS.md)
+tests a first affordable price against its position
+followed by a read. Both allocated the same amount at
+each setting. Their eight-domain medians on the Mac
+were 0.171 and 0.170 ms per 1,024 queues. In the VM the
+position won every pair through four domains.
+
 ## V55 · Find the first match
 
 [Look for the first slow request](benchmarks/programs/LATENCY.md).

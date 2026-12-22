@@ -83,6 +83,7 @@ remove a real assumption from the previous one.
 | [V54 · Parallel replacement loops](#v54--parallel-replacement-loops) | Can I split a working loop without changing its answers? |
 | [V55 · Find the first match](#v55--find-the-first-match) | Which reading first crossed the limit? |
 | [V56 · Retrieve the first match](#v56--retrieve-the-first-match) | Which item did the search find? |
+| [V57 · Check a whole batch](#v57--check-a-whole-batch) | Do all these readings meet the rule? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -3469,8 +3470,44 @@ to the same first position used by an index search.
   more than one possible match. Check the actual value
   that a native client received. Keep an unproved stronger
   obligation distinct from an observable disagreement.
-- [ ] **Measure the choice.** Use an installed program
+- [x] **Measure the choice.** Use an installed program
   to compare returning an item with returning its position
   and reading it. Exercise short and empty inputs, repeated
   hits and an absent item. Report elapsed time, CPU,
   allocation and memory on both systems.
+
+[The quote reader](examples/offers/) uses the same
+criterion for a position and a price. A separate search
+distinguishes an absent quote from an empty queue. Run
+`make vox-offers JOBS=4` to check both or [time the two
+versions](benchmarks/programs/OFFERS.md).
+
+## V57 · Check a whole batch
+
+**Do all these readings meet the rule?**
+Working programs often need one Boolean about the whole
+input. Support the two standard short-circuit searches
+and give both positive and negative results a meaning.
+
+- [ ] **Use both standard calls.** Capture `Iarray.exists`
+  and `Iarray.for_all`, their actual callback, the typed
+  input and captured values. Reject effects and forms that
+  would change the order of evaluation.
+- [ ] **Prove both directions.** A successful existential
+  test supplies a witness. Its failure excludes every
+  witness. Universal success covers all items. Failure
+  identifies a bad position. Derive these facts from
+  the checked search, including the empty input.
+- [ ] **Name the test in OxCaml.** Check the requested
+  Boolean criterion at a live index. Preserve the criterion
+  in a checked signature and in a local hand proof. Cover
+  optional readings, repeated values and signed limits.
+- [ ] **Explain a disagreement.** Run each check from
+  the beginning. Reproduce a wrong Boolean answer and a
+  reached failure on the native program. Never infer an
+  observable error from a different local verdict alone.
+- [ ] **Compare two formulations.** Use the installed
+  package to check a realistic batch. Measure two ways
+  to validate it on the same inputs. Record work,
+  allocation and memory for direct and pooled calls on
+  both hosts.

@@ -58,7 +58,7 @@
       <h2>Start on a new Mac</h2>
       <p class="lead">Install OxCaml and Docker once. Both paths use the same download, including the Vox command, a private interpreter and both AnTT checkers.</p>
       <p>Already have OxCaml 5.4.0+ox and a running Docker engine? Go to <a href="#editor">VS Code</a> or <a href="#cli">Terminal</a>. For Linux x86-64 with glibc, <a href="https://firstpair.org/read/vox/#set-up-the-switch">prepare the switch</a> and start Docker locally.</p>
-      <h3><span>1</span>Get the developer tools</h3>
+      <h3 id="mac-tools"><span>1</span>Get the developer tools</h3>
       <p>Open Terminal with <kbd>⌘</kbd> <kbd>Space</kbd>. Run the command below and finish the installer. If macOS says the tools are present, continue.</p>
       <div class="snippet" data-label="developer tools command"><pre><code>xcode-select --install</code></pre></div>
       <p>Install <a href="https://brew.sh/">Homebrew</a> with the macOS package on its website. In Terminal, load it for your chip and get the build tools.</p>
@@ -69,16 +69,10 @@ else
 fi
 brew install opam autoconf rsync pkgconf gmp</code></pre></div>
       <h3><span>2</span>Install OxCaml</h3>
-      <p>This <a href="https://github.com/querygraph/vox/blob/v@VERSION@/docs/start/mac-oxcaml.sh">setup script</a> builds the compiler in a named opam switch or checks an existing switch. Allow time for the first build. Use a native Terminal window on Apple Silicon.</p>
-      <div class="snippet" data-label="OxCaml installer"><pre><code>mkdir -p "$HOME/vox-start"
-cd "$HOME/vox-start"
-curl -fL https://querygraph.github.io/vox/@VERSION@/mac-oxcaml.sh \
-  -o mac-oxcaml.sh
-sh mac-oxcaml.sh
-eval "$(opam env --switch=5.4.0+ox --set-switch)"
-ocamlopt.opt -version</code></pre></div>
+      <p>This <a href="https://github.com/querygraph/vox/blob/v@VERSION@/docs/start/mac-oxcaml.sh">setup script</a> builds the compiler in a named opam switch or checks an existing switch. Allow time for the first build. Use a native Terminal window on Apple Silicon. For the vault demo, use the <a href="#typesec">TypeSec setup</a> to include its libraries.</p>
+      <div class="snippet" data-label="OxCaml installer"><pre><code>@MAC_SETUP@</code></pre></div>
       <p>Expect <code>5.4.0+ox</code>. The script leaves other switches alone. On Intel it checks and applies <a href="https://github.com/querygraph/vox/blob/v@VERSION@/docs/intel-mac.md">a small assembler fix</a> for this compiler release.</p>
-      <h3><span>3</span>Start Docker Desktop</h3>
+      <h3 id="docker"><span>3</span>Start Docker Desktop</h3>
       <p>Get <a href="https://docs.docker.com/desktop/setup/install/mac-install/">Docker Desktop for your Mac</a>. Drag it into Applications and open it. Finish setup, then run <code>docker version</code> in a new Terminal window. Look for both Client and Server.</p>
       <p>Apple Silicon uses x86-64 Linux emulation for AnTT. Your OxCaml code runs natively. Vox loads the bundled image on the first check. No Rattle build or separate proof server is needed.</p>
     </section>
@@ -132,8 +126,10 @@ vox check volume.ml --only limit</code></pre></div>
       <div class="eyebrow">TypeSec from scratch</div>
       <h2>Who can see the note?</h2>
       <p>Three notes mention espresso. A public reader wants the first match. The newest note is internal. Should a search reveal that it matched at all?</p>
-      <p><strong>Starting with an empty Mac?</strong> <a href="#mac">Set up the Mac</a> using <code>sh mac-oxcaml.sh --typesec</code> at step 2. Start Docker. Then <a href="#editor">install the extension</a> or <a href="#cli">install the command</a>. You can skip the volume example. The download includes the TypeSec programs and local data. No other checkout or account is needed.</p>
-      <p>Already installed OxCaml without <code>--typesec</code>? Add the extra packages once. Linux users also need the libcurl and GMP development headers.</p>
+      <p><strong>Starting with an empty Mac?</strong> <a href="#mac-tools">Get the developer tools</a>, then copy the block below into Terminal. It installs OxCaml and the four packages the demo needs. An existing switch can be reused.</p>
+      <div class="snippet" data-label="OxCaml with TypeSec"><pre><code>@TYPESEC_SETUP@</code></pre></div>
+      <p>Check for <code>5.4.0+ox</code>. <a href="#docker">Start Docker</a> and <a href="#editor">install the extension</a> or <a href="#cli">install the command</a>. You can skip the volume example. The download includes the TypeSec programs and local data. No other checkout or account is needed.</p>
+      <p>On Linux, install the libcurl and GMP development headers. With OxCaml set up, add the extra libraries once. On a Mac you can skip this if you used <code>--typesec</code>.</p>
       <div class="snippet" data-label="TypeSec libraries"><pre><code>opam install --switch=5.4.0+ox 'dune&gt;=3.22' re yojson zarith</code></pre></div>
       <h3>Run the vault</h3>
       <p>In VS Code open an empty folder you trust. Press <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>P</kbd> and choose <strong>Vox: Run TypeSec Demo</strong>. In Terminal use the command below.</p>

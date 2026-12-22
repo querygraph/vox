@@ -14,3 +14,6 @@ proof. Try different prices at competing positions
 and the same price at two positions. The [native
 tests](tests/native.ml) compare 27,447 answers with
 an independent list of eligible offers.
+
+[Compare two ways to retrieve a price](../../benchmarks/programs/OFFERS.md)
+across a mixed batch of 1,024 independent queues.

@@ -56,8 +56,9 @@ The last command uses the local Docker socket and the new
 compiler in another temporary home. It exercises the setup
 check, the volume limit and a small disclosure policy. It
 introduces and repairs a mistake in each, runs a native replay
-of the broken policy and checks all eleven TypeSec examples. It fails if a host proof tool, Python or SSH runs
-through the test path. The compiler remains in `$scratch` so
+of the broken policy and checks all eleven TypeSec examples.
+It fails if a host proof tool, Python or SSH runs through the test
+path. The compiler remains in `$scratch` so
 you can run the test again without a build. For an existing
 Mac or Linux x86-64 switch with the TypeSec dependencies, run
 `sh docs/start/test-setup.sh "$out/vox"` directly.
@@ -76,7 +77,9 @@ python3 docs/start/build.py "$downloads" "$out/vox"
 ```
 
 The builder checks the matching release hashes for the VSIX, image
-and corresponding sources. Preview mode permits a separate
+and corresponding sources. It also checks the two installation
+blocks in the Guide against `mac-setup.sh.in`. Both TypeSec
+paths use `--typesec`. Preview mode permits a separate
 editor version and skips external checksums. The embedded command
 must still match the Guide. Publish the verified tree,
 including `.nojekyll`, on the project branch. Keep earlier

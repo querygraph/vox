@@ -1,0 +1,7 @@
+mkdir -p "$HOME/vox-start"
+cd "$HOME/vox-start"
+curl -fL https://querygraph.github.io/vox/@VERSION@/mac-oxcaml.sh \
+  -o mac-oxcaml.sh
+sh mac-oxcaml.sh@OPTION@
+eval "$(opam env --switch=5.4.0+ox --set-switch)"
+ocamlopt.opt -version

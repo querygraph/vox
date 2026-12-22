@@ -1,6 +1,7 @@
 """Build a static Vox download page from an already checked release."""
 import argparse
 from hashlib import sha256
+from html import escape
 import io
 import json
 from pathlib import Path
@@ -82,6 +83,15 @@ def build(assets, output, preview):
     for name in ("install-cli.sh", "mac-oxcaml.sh"):
         shutil.copyfile(release / name, output / name)
         sums[name] = digest((output / name).read_bytes())
+    # Keep both copy buttons in step with the commands a reader
+    # gets in the book. A preview can have its own download URL.
+    setup = (HERE / "mac-setup.sh.in").read_text().strip().replace("@VERSION@", version)
+    guide = (ROOT / "GUIDE.md").read_text()
+    for key, flag in (("MAC_SETUP", ""), ("TYPESEC_SETUP", " --typesec")):
+        script = setup.replace("@OPTION@", flag)
+        if not preview and guide.count(f"```sh\n{script}\n```") != 1:
+            raise ValueError(f"{key} must match the Guide")
+        values[key] = escape(script, quote=False)
     render("index.html.in", output / "index.html", values)
     (output / "SHA256SUMS").write_text("".join(f"{value}  {key}\n" for key, value in sorted(sums.items())))
     print(f"Vox {version} {'preview' if preview else 'release'} at {output}")
