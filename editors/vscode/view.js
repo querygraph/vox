@@ -23,7 +23,39 @@ function jump(file, span) {
   return {title: 'Go to source', command: 'vox.goToSource', arguments: [file, span]}
 }
 
-function checkedRows(result, snapshot, seconds) {
+const reviewRow = (label, detail = '') => leaf(label, 'checklist', detail,
+  {command: 'vox.reviewRule', title: 'Review the rule'})
+
+function compareRows(files) {
+  return files.map(({file}) => leaf('Compare ' + file, 'diff', 'Approved · current',
+    {command: 'vox.compareRule', title: 'Compare with the approved source', arguments: [file]}))
+}
+
+// The definitions a person has to read before approving the promise.
+function ruleRows(result, approved, changed) {
+  const {review, report} = result
+  if (!review) return result.reviewable ? [reviewRow('Review the rule…', 'See what the promise depends on')] : []
+  if (review.matched) return [reviewRow('Matches the rule you approved', review.contract.promise)]
+  const {contract} = review
+  const definitions = Object.keys(contract.definitions).sort().map(key => {
+    const [unit, name] = key.split('.')
+    const file = report.files.find(f => f.unit === unit)
+    const fn = file?.functions.find(f => f.name === name)
+    return leaf(key, 'symbol-boolean', fn ? 'Line ' + fn.span[0][0] : '', fn && jump(file.file, fn.span))
+  })
+  const types = Object.keys(contract.types).sort().map(key => leaf(key, 'symbol-enum', 'Type'))
+  const same = approved?.digest === review.digest
+  const actions = same ? [leaf('You approved this rule', 'pass')] :
+    [...(approved ? compareRows(changed) : []),
+      leaf(approved ? 'Approve the new rule' : 'Approve this rule', 'thumbsup', 'Report later changes',
+        {command: 'vox.approveRule', title: 'Approve the rule'})]
+  const row = group('Rule · ' + contract.promise, 'checklist', [...definitions, ...types, ...actions,
+    leaf('Copy the option for a build', 'copy', '--review', {command: 'vox.copyReview', title: 'Copy --review'})], true)
+  row.description = 'Read each definition'
+  return [row]
+}
+
+function checkedRows(result, snapshot, seconds, rule = []) {
   const {target, scope, proof, name, report, confirmed, statement} = result
   const rows = []
   const selected = target.functions.find(fn => fn.name === name)
@@ -32,6 +64,7 @@ function checkedRows(result, snapshot, seconds) {
     statement, jump(target.file, selected.span)))
   const mode = snapshot.dirty ? 'Unsaved snapshot' : 'Saved source'
   rows.push(leaf(mode, 'file-code', result.work + ' · ' + seconds.toFixed(2) + ' s'))
+  rows.push(...rule)
   const included = [], outside = []
   for (const unit of report.files) {
     const rules = unit.role === 'client' ? proof.contracts : proof.dependency?.contracts
@@ -91,4 +124,4 @@ class Results {
   }
 }
 
-module.exports = {Results, checkedRows, leaf, jump}
+module.exports = {Results, checkedRows, ruleRows, reviewRow, compareRows, leaf, jump}

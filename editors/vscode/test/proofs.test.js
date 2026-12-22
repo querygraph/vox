@@ -35,6 +35,9 @@ test('reuse a reader for multiple snapshots and retire it on a transport change'
   await assert.rejects(check('invalid'), /Invalid response/)
   await assert.rejects(check('exit'), /stopped/)
   assert((await check('limit')).proof)
+  const reviewed = await service.check(tool, {cwd: os.tmpdir(), jobs: 3}, ['volume.ml'], 'limit',
+    new AbortController().signal, undefined, 'Volume.limit')
+  assert.equal(reviewed.request.review, 'Volume.limit')
 })
 
 test('a cancelled request cannot answer a subsequent request', async t => {

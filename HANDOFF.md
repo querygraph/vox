@@ -1,12 +1,19 @@
 # Vox development handoff
 
-## Resume · 2026-12-22 · 0.7.1 released, V67 active
+## Resume · 2026-12-22 · 0.7.2 released, V67 active
 
-Vox 0.7.1 is public at tag v0.7.1 on e5b7822e. Pages is at
-161acdc. First Pair has the Guide with color screenshots, built
-from 02e73c78, at 187dc63. Leave the 0.7.0 and 0.7.1
+Vox 0.7.2 is public at tag v0.7.2 on 9d4f134f. 0.7.1 is at e5b7822e.
+Pages has 0.7.2 and the narrated video. First Pair has the 0.7.2 Guide,
+built from 7647e467, at a54e65a. Leave the 0.7.0, 0.7.1 and 0.7.2
 tags, assets and versioned Pages files unchanged. No release
 job is live.
+
+**Review the Rule** in VS Code shipped in 0.7.2,
+a short release without the example suites or Apple Silicon. The editor request takes an
+optional `review`, and `reviews.compare` does the comparison.
+`rules.js` keeps approvals in VS Code's global storage.
+`test/extension.js` approves the TypeSec rule, weakens it and
+expects V306 with a passing proof.
 
 V67 is on the local branch v67-project-graph in the worktree
 dev-v8/v67, not pushed. Every command now uses the generated
@@ -46,8 +53,8 @@ Open points
   in its evidence directory.
 - The recording kit for 0.7.1, with OCaml in color, is in
   ~/icloud/books/Vox-TypeSec-0.7.1. RECORDING.md has the steps
-  and tools/recording the scripts. No video, blog or social
-  post was made.
+  and tools/recording the scripts. The narrated video is on YouTube. The blog
+  textpack is in docs/blog/vox and iCloud. Nobody posted the blog.
 
 Use the existing AnTT executables in vox-ox9-0nxaq3pg.
 Keep rattle-build and LeanOx untouched. Do not run builds

@@ -70,6 +70,13 @@ pre,code,kbd { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monos
 code { font-size: .9em; overflow-wrap: anywhere }
 :not(pre)>code, kbd { padding: .11em .28em; background: #f1f1e9; color: var(--ink); border-radius: .24rem }
 kbd { border: 1px solid #d5d9d3; box-shadow: 0 1px #c6cbc9; font-size: .85em }
+.video { position: relative; display: block; margin: 1rem 0 1.35rem }
+.video img { display: block; width: 100%; height: auto; border-radius: .55rem }
+.video span {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  padding: .5rem .9rem; white-space: nowrap;
+  border-radius: .4rem; color: #022d3d; background: var(--sun); font-weight: 650;
+}
 .snippet,.editor {
   position: relative; margin: 1rem 0 1.35rem; border-radius: .55rem;
   color: #f7f8f3; background: #073547; line-height: 1.6;

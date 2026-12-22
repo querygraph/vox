@@ -93,7 +93,15 @@ public reader URL in the release README.
 
 ## Published editions
 
-[The Vox Guide 0.7.1 in color](https://firstpair.org/read/vox/)
+[The Vox Guide 0.7.2](https://firstpair.org/read/vox/) installs
+[Vox 0.7.2](https://github.com/querygraph/vox/releases/tag/v0.7.2) and
+[approves a rule in VS Code](https://firstpair.org/read/vox/#what-if-someone-changes-the-privacy-rule-too).
+First Pair published it as `0.7.2-7647e467` in
+[a54e65a](https://github.com/firstpair/firstpair/commit/a54e65a).
+It has 374 pages. The public PDF, EPUB and iCloud copies matched
+the build.
+
+[The Vox Guide 0.7.1 in color](https://github.com/querygraph/vox/blob/02e73c78/GUIDE.md)
 replaces all twelve screenshots and explains
 [where the OCaml colors come from](https://firstpair.org/read/vox/#color-the-ocaml-code).
 First Pair published it as `0.7.1-02e73c78` in

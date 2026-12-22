@@ -64,6 +64,27 @@ selection overrides `[@@@vox.only]` for this check. Unselected functions
 can still have unproved obligations. Run the whole-file or project
 check before shipping.
 
+## Approve the rule
+
+A proof can stay green after someone weakens the rule. Verify a
+public function, then click **Review the rule…** in the Vox view or
+the checklist button in its title. Vox lists each predicate and
+type behind the promise. Click one to read it. If this is the rule
+you want, choose **Approve this rule**.
+
+From then on, **Verify** compares the rule with your approval.
+A new algorithm or a comment passes as before. If the rule itself
+has changed you'll see **Approved rule changed** and `V306`, even when
+the proof passes. **Compare** opens the source you approved
+beside the current one. Approve the new rule or go back.
+
+Approvals stay in VS Code on this machine, outside your project.
+They belong to one function in one file. Use **Vox: Forget the
+Approved Rule** to remove one. To hold a build to the same rule,
+choose **Copy the option for a build** and add
+it to `vox check`. Vox compares definitions. It doesn't
+decide whether two different rules mean the same thing.
+
 ## Run the TypeSec demo
 
 [Start with a clean Mac](https://firstpair.org/read/vox/#typesec-from-scratch)
@@ -102,7 +123,7 @@ project open in your editor.
 
 Use VS Code 1.93 or later, an OxCaml 5.4.0+ox switch with the native
 assembler, and a running local Docker engine. In Extensions choose
-**Install from VSIX…**, then select [vox-0.7.1.vsix](https://querygraph.github.io/vox/vox-0.7.1.vsix). The development branch also has a smaller build for
+**Install from VSIX…**, then select [vox-0.7.2.vsix](https://querygraph.github.io/vox/vox-0.7.2.vsix). The development branch also has a smaller build for
 contributors who already have the tools.
 
 | Host | Local compiler and driver | AnTT in Docker |
@@ -173,7 +194,7 @@ and set `VOX_BUNDLE_DIR` first. With Node.js and npm on PATH, run
 
 ```sh
 python3 editors/vscode/build.py
-code --install-extension _build/vscode/vox-0.7.1.vsix
+code --install-extension _build/vscode/vox-0.7.2.vsix
 ```
 
 The build runs the JavaScript tests and uses the pinned VSCE

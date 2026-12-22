@@ -59,6 +59,9 @@ function description(fn, rules) {
   return terms.join(' · ') || fn.claims.map(c => labels[c.kind] || c.kind).join(', ')
 }
 
+// OxCaml names a compilation unit after its file.
+const unit = file => file[0].toUpperCase() + file.slice(1, -3)
+
 function verified(report, snapshot, name) {
   const proof = report.evidence
   const target = report.files?.find(unit => unit.role === 'client' && unit.file === snapshot.file)
@@ -85,8 +88,10 @@ function verified(report, snapshot, name) {
     throw Error('Inconsistent proof reuse information. Please retry.')
   }
   const work = report.reused ? 'Reused proof' : from ? 'Recompiled · identical AnTT proof' : 'Fresh check'
-  return {name, target, scope, proof, report, confirmed, statement, work,
+  // Vox can only review a promise that a caller can see.
+  const reviewable = confirmed && fn.public === true && !!fn.promise
+  return {name, target, scope, proof, report, confirmed, statement, work, reviewable,
     code: path.join(proof.directory, 'Code.antt')}
 }
 
-module.exports = {hash, functions, atSelection, location, description, verified}
+module.exports = {hash, functions, atSelection, location, description, unit, verified}

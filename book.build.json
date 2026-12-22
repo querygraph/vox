@@ -8,7 +8,7 @@
   "cover": "docs/book/cover.md",
   "headboardImage": "cover/vox-headboard.png",
   "stem": "vox",
-  "version": { "source": "literal", "value": "0.7.1" },
+  "version": { "source": "literal", "value": "0.7.2" },
   "edition": "full",
   "dist": "docs/book/dist",
   "buildDir": "docs/book/build",

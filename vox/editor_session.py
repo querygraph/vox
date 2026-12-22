@@ -10,11 +10,16 @@ import diagnostics
 import file_check
 import project_manifest
 import project_reader
+import reviews
 
 
 def request(data, origin, readers, progress=None):
-    if not isinstance(data, dict) or set(data) != {"file", "only", "jobs"}:
+    if not isinstance(data, dict) or set(data) - {"review"} != {"file", "only", "jobs"}:
         raise ValueError("expected a file, one function and a job count")
+    rule = data.get("review")
+    if rule is not None and not isinstance(rule, str):
+        raise ValueError("expected one contract to review")
+    requested = reviews.parse([rule] if rule is not None else [])
 
     def local(value):
         if not isinstance(value, str):
@@ -31,7 +36,11 @@ def request(data, origin, readers, progress=None):
     os.environ["VOX_JOBS"] = str(jobs)
     # The editor copies the project file with the sources of its libraries.
     project = project_manifest.select(file, only=name)
-    return file_check.check(project, origin / "_build/vox", 4096, jobs, readers=readers, progress=progress)
+    result = file_check.check(project, origin / "_build/vox", 4096, jobs, readers=readers, progress=progress)
+    # The proof stands on its own. A changed rule keeps it for the next review.
+    if requested:
+        result["reviews"] = reviews.compare(requested, [*result.get("libraries", ()), result], file.name)
+    return result
 
 
 def serve(origin, source, target, *, progress=False):
