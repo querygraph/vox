@@ -70,10 +70,15 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V64, Check part of a library](VERIFIED_OXCAML.md#v64--check-part-of-a-library) · in progress.**
-[Check part of a library](GUIDE.md#can-i-check-part-of-a-library).
-Follow a public contract from the signature into the
-implementation and a different module that calls it.
+**[V65, Keep a promised result](VERIFIED_OXCAML.md#v65--keep-a-promised-result) · in progress.**
+[Keep a promised result](VERIFIED_OXCAML.md#v65--keep-a-promised-result).
+Make a build fail if a checked module loses a
+guarantee that a caller relies on.
+
+**[V64, Check part of a library](VERIFIED_OXCAML.md#v64--check-part-of-a-library) · complete on main.**
+All 325 checks through V64 passed. [Use selected library exports](GUIDE.md#can-i-check-part-of-a-library).
+Retain I/O in the same interface. [Time the verified
+caller](benchmarks/programs/CINEMA.md).
 
 **[V63, Check part of an existing file](VERIFIED_OXCAML.md#v63--check-part-of-an-existing-file) · complete on main.**
 All 320 checks through V63 passed. [Choose a function to check](GUIDE.md#can-i-check-one-function-in-an-existing-file).

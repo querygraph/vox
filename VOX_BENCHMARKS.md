@@ -178,6 +178,14 @@ AnTT proof reduced the wait by 46% on the Intel Mac and
 definition with the same contract required fresh checks
 in both versions.
 
+## V64 · Check part of a library
+
+[What happens at the last frame?](benchmarks/programs/CINEMA.md)
+The compiled player and its library agreed on 66,355
+cases. Four workers shortened repeat builds. The
+direct loop won 143 of 144 comparisons with a pool
+of two or more workers on the frame requests.
+
 ## V63 · Check part of an existing file
 
 [Can I check the volume control alone?](benchmarks/programs/RADIO.md)

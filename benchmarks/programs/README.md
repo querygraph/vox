@@ -228,6 +228,11 @@ Compare small and large chunks in the same call.
 Run a single executable with two distributions of
 requests. Compare the verified result at every position.
 
+[What happens at the last frame?](CINEMA.md)
+Verify the player and its library. Compare a full set
+of valid frame requests with a mix of valid and
+invalid positions.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

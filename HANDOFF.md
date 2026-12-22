@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V64 · Check part of a library
 
-The first four V64 checks passed. Inputs cd2aaa16 on
-Mac and standalone. Evidence 4080d56d (main64a),
-832797d9 (sa64a), e33cb0a5 (linux64a). Next check the
-installed examples and measure the selected function from an explicit library signature.
+All 325 checks through V64 passed. Render the Guide from
+the pushed revision. Check V65 · Keep a promised result next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -25,21 +23,27 @@ iCloud files and update Capitola from the public VSIX.
 Then notify the user with links. Keep the blog unpublished.
 Development after V65 stays outside this release.
 
-The 0.7.0 VSIX assembled from the V60 checkpoint plus
-the staged V61–65 changes matched the existing rehearsal.
-See candidateFrom60.project and repackFrom60. SHA-256
-b1f8c18cc915deac9d429158b2577f9623b919eeee6d39469879d570469ebf71.
-All site files matched too. Compare the actual release
-build and downloads again. Development after V65 remains
-private until after the tag.
+The final preflight includes the V65 Makefile change for
+parallel release checks. Both fastRepackMac7 and
+fastRepackLinux7 produced
+30866d5eea54960b466733f58f273e04348d8888e8b7327389d1c0527b55d8bd.
+Only source/Makefile inside the CLI differs from
+the earlier VSIX b1f8c18c. Rebuild and retest from
+the clean release sources. Use the retained kit
+editor-kit-070-j5 for comparison on the final tag.
 
 See the local RESUME.md section on the retained editor.
 The VSIX, site, build tools and pinned image are saved
-outside _build. editorKit070ctest rebuilt the same VSIX
+outside _build. editorKit070jtest rebuilt the same VSIX
 from a clean local export with no Rattle rebuild. Run
 check.sh on the final release revision too.
 
-The staged 0.7.0 VSIX passed both isolated VS Code
+guiRepack7j passed with 30866d5e in an isolated Intel
+profile, including the 11 native examples, 82 claims,
+proof and diffs, error and repair and retained edits.
+The same shutdown warning followed host exit code zero.
+
+The earlier 0.7.0 VSIX passed both isolated VS Code
 hosts in guiRehearse70 and capTest070. Verified the
 policy, an unsaved error, a repair and reopening. Eleven
 TypeSec examples passed and both kernels checked the 82
@@ -114,6 +118,23 @@ delivery harness compiles after the local closure fix in
 routeSmoke70b. See checkWorkloadsLater7 for the remaining
 native comparisons. The V71 experiment is in chainPilot71.project.
 See resume-070/RESUME.md before running anything there.
+
+## Checkpoint · 2026-12-21 · V64 · Measure a verified caller across an interface
+
+clients64c and linux64b passed for
+cinema, radio, dispatch, station, contracts, arithmetic, optional, data, teams, album, tickets, inbox. Mac and Linux timed
+9bf12818 separately in timeMac64a and timeLinux64a.
+All 325 checks through V64 passed. Four workers cut
+repeat build time. The direct loop won 143 of 144
+pairs with two or more workers. Retain every round.
+Photos used 0.76 CPU at the start.
+
+After lockTrial7 showed Dune contention, the V65 pilot
+built the client executable once. Both fastCases7mac
+and fastCases7linux passed. Only source/Makefile inside
+the CLI changed. See fastRepackMac7 and fastRepackLinux7,
+editorKit070jtest and guiRepack7j. Use the new retained
+kit for comparison with the final release.
 
 ## Checkpoint · 2026-12-21 · V64 · Check part of a library
 

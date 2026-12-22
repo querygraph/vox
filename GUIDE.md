@@ -12779,6 +12779,16 @@ remain ordinary application code. [Run the installed
 checks](examples/cinema/) to try a broken contract,
 a missing guard and 66,355 moves.
 
+### Where did parallelism help?
+
+[Time the build and the player](benchmarks/programs/CINEMA.md)
+separately. Four workers shortened the median repeat
+build from 1.64 to 0.92 seconds on the Mac and from
+1.49 to 0.81 seconds on Linux. The frame calculation
+itself is tiny. A direct loop won 143 of 144 comparisons
+with two or more workers. The same checked function
+can serve either caller.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

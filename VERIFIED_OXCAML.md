@@ -91,6 +91,7 @@ remove a real assumption from the previous one.
 | [V62 · Callers with settings](#v62--callers-with-settings) | Can the caller choose the schedule as well? |
 | [V63 · Check part of an existing file](#v63--check-part-of-an-existing-file) | Can I verify a function without rewriting the rest of the file? |
 | [V64 · Check part of a library](#v64--check-part-of-a-library) | Can I publish a checked function alongside ordinary I/O? |
+| [V65 · Keep a promised result](#v65--keep-a-promised-result) | Can a build catch a missing guarantee? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -3745,6 +3746,39 @@ Keep every obligation and report every unchecked export.
 - [x] **Exercise replay.** Change an unchecked export,
   a contract and an interface. Reject stale or misleading
   evidence and check the compiled client on both systems.
-- [ ] **Teach gradual adoption.** Build and run an ordinary
+- [x] **Teach gradual adoption.** Build and run an ordinary
   client of the same library, then time verified calls.
   Show how to read the report in the Guide.
+
+[The player](examples/cinema/) verifies a call across
+an interface that still exports two unverified functions.
+Try `make vox-cinema JOBS=4` or [measure the two kinds
+of request](benchmarks/programs/CINEMA.md).
+
+## V65 · Keep a promised result
+
+**Can a build catch a missing guarantee?**
+An edit can remove an annotation while leaving the code
+safe. Let a reviewer require a named public contract
+when checking a file or project.
+
+- [ ] **State the expectation.** Accept a qualified
+  function name and ordinary contract clauses on
+  `vox check`. Let a caller require several public
+  promises in one check.
+- [ ] **Use audited facts.** Inspect the effective
+  clauses and claims on each verified function.
+  Refuse an excluded or private binding, an unrelated
+  law or a proof of safety alone.
+- [ ] **Keep the domain.** Catch an added or changed
+  precondition as well as a dropped or replaced
+  postcondition. State what still needs review when
+  the same predicate name has a different body.
+- [ ] **Check every route.** Test a single unit, an
+  imported contract and a project on fresh and reused
+  evidence. Make the missing guarantee visible in
+  text and JSON. Retain normal failures from the prover.
+- [ ] **Teach the regression.** Check a successful change
+  and an accidental weakening in a complete example.
+  Measure build and native cost on both hosts. Explain
+  which command a team can use in CI.

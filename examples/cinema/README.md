@@ -11,3 +11,6 @@ or run `make vox-cinema JOBS=4` in the repository environment.
 The [installed checks](check.py) test the proof boundary,
 replay both modules and [compare 66,355 moves](tests/native.ml)
 including a wrap at the largest machine integer.
+
+[Time the player](../../benchmarks/programs/CINEMA.md)
+on valid and mixed requests.
