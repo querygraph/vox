@@ -100,6 +100,7 @@ def main():
     parser.add_argument("--window", type=int, help="check direct and parallel array results")
     parser.add_argument("--words", type=int, help="write disjoint ranges of one array")
     parser.add_argument("--fares", type=int, help="detect a change to a verified predicate")
+    parser.add_argument("--checkout", type=int, help="follow a price rule through four modules")
     parser.add_argument("--postage", type=int, help="keep a public result in a build")
     parser.add_argument("--cinema", type=int, help="check the public boundary of a selected library")
     parser.add_argument("--radio", type=int, help="verify selected functions in an executable module")
@@ -165,7 +166,7 @@ def main():
                  "intake": args.intake, "telemetry": args.telemetry,
                  "photos": args.photos, "tickets": args.tickets,
                  "radio": args.radio, "cinema": args.cinema, "postage": args.postage,
-                 "fares": args.fares}
+                 "fares": args.fares, "checkout": args.checkout}
         if any(jobs is not None for jobs in demos.values()):
             for example, jobs in demos.items():
                 if jobs is not None:

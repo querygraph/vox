@@ -29,7 +29,7 @@ def audit(report, side, source):
         expected = REBUILT.get(side, UNITS)
         if report["built"] != expected or report["reused"] != [k for k in UNITS if k not in expected]:
             raise ValueError(f"unexpected invalidation for {side}")
-    if report["format"] != "vox-project-1" or set(report["modules"]) != set(UNITS):
+    if report["format"] != "vox-project-2" or set(report["modules"]) != set(UNITS):
         raise ValueError("unexpected project")
     records = {}
     for unit, entry in report["modules"].items():

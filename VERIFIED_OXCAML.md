@@ -3861,41 +3861,35 @@ once and let its callers rely on what it promises.
   contract. Check independent modules in parallel and
   compare the result with a single job.
 
-**The boundary.** A linked call currently unfolds the
-library's implementation inside the caller's proof. We
-wrote [a chain of three modules](tools/v67/chain.py) by hand
-to replace it. Each library gets a small interface with its
-predicates and one statement, `Meets f`. For every desired
-property `k` and every input that satisfies the
-precondition, `f` establishes `k` if each result that
-satisfies the postcondition does. The library proves that its function
-meets the interface. The caller is a theorem about any
-function that does.
+**What a caller sees.** Each library gets a small generated
+interface. It has the library's predicates, the functions with
+no result rule and one rule for each function that has
+`[@@vox.ensures]`. The library proves that its own function
+keeps the rule. The caller is a theorem about any function that
+does. Vox reads the statements the kernels print and accepts
+only the rules of the libraries a function calls.
 
-Both kernels accept the middle and top modules with no
-implementation below them, and the linked whole rests on no
-axioms. A different algorithm at the bottom changes no file
-above it. A bottom rule weakened to `true` still has a proof
-of its own, and the middle module is refused.
+A different algorithm at the bottom changes no AnTT above it. A
+bottom rule weakened to `true` still has a proof of its own, and
+the middle module is refused.
 
-**From a contract proof to a caller.** Vox already proves
-that a function establishes its own result rule. The checked
-form of a program also records that it has exactly one
-result. Together these give a caller all it needs. There is
-one answer, it is in range and the caller may assume the
-rule about it. [Promise](vox/promise.in) proves this once
-for every checked function, so no library operation needs a
-rule of its own. Two calls with the same arguments share
-their answer, even with the implementation hidden. Run
-[the check](tools/v67/promise.py) to see both kernels accept
-such a caller and refuse one that assumes more. Whole-array
-traversals stay visible to callers.
+**One answer, in range.** Vox already proves that a function
+establishes its own result rule. The checked form of a program
+also records that it has exactly one result.
+[Promise](vox/promise.in) combines the two once, for every checked
+function. Two calls with the same arguments share their answer,
+even with the implementation hidden. Whole-array traversals stay
+visible to callers.
 
-Two choices follow for the generated version. The definitions
-of predicates belong to the interface, so changing one
-affects its callers. A function with no result predicate has
-nothing to promise, so callers still see its definition and
-depend on it.
+**The boundary.** The definitions of predicates belong to the
+interface, so changing one affects its callers. A function with
+no result rule has nothing to promise, so callers see its
+definition and depend on it. OxCaml may inline a library, so a
+private edit still compiles every caller again. A library of
+pure data keeps the older protocol, with one library and no
+dependencies of its own. The step from the separate theorems to
+one theorem about the whole program is an argument about the
+construction. The kernels do not check it as one term.
 
 ## V68 · More everyday OxCaml
 

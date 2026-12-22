@@ -59,7 +59,8 @@ class EditorSetup(unittest.TestCase):
 
 class EditorMessages(unittest.TestCase):
     def test_progress_is_optional_and_errors_finish_the_request(self):
-        def check(*args, only, progress, readers):
+        def check(project, *args, progress, readers):
+            only = project.only
             if progress:
                 progress("inputs")
             if only == "bad":
@@ -69,7 +70,7 @@ class EditorMessages(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp, patch("file_check.check", check), patch.dict(os.environ):
             root = Path(temp)
             (root / "level.ml").touch()
-            lines = [json.dumps(dict(file="level.ml", provider=None, jobs=2, only=name)) + "\n"
+            lines = [json.dumps(dict(file="level.ml", jobs=2, only=name)) + "\n"
                      for name in ("bad", "good")]
             old, live = io.StringIO(), io.StringIO()
             editor_session.serve(root, lines, old)

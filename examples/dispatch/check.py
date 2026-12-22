@@ -15,10 +15,8 @@ from station.check import reject
 
 SHELF = ["Code.safe_within", "Code.safe_empty", "Code.safe_ready", "Code.safe_shipped",
          "Code.contract_ship", "proof_take"]
-IMPORTED = ["Provider." + name for name in SHELF]
-CATALOG = IMPORTED + ["Code.safe_find", "Code.safe_available", "Code.check_exact", "law_find"]
-DISPATCH = IMPORTED + ["Code.safe_reserve", "Code.safe_batch", "Code.check_correct",
-                       "Code.safe_require"] + SCHEDULER
+CATALOG = ["Code.safe_find", "Code.safe_available", "Code.check_exact", "law_find"]
+DISPATCH = ["Code.safe_reserve", "Code.safe_batch", "Code.check_correct", "Code.safe_require"] + SCHEDULER
 USING = ("--using", "shelf.ml")
 
 
@@ -31,19 +29,23 @@ def prove(project, name, expected, operations):
     model = project.vox("model", *args)
     result = project.vox("prove", *args, "--out", name, "-j", project.jobs)
     folder = project.root / name
-    dependency = result["dependency"]
-    claim = result["statements"]["Provider.Code.contract_ship"]
-    if (result["format"] != "vox-machine-link-1" or model["proof"] or model["dependency"] != dependency
-            or dependency["unit"] != "Shelf" or [d["name"] for d in dependency["operations"]] != operations
+    shelf = folder / "libraries/Shelf"
+    library = json.loads((shelf / "result.json").read_text())
+    used = result["libraries"]["Shelf"]
+    claim = library["statements"]["Code.contract_ship"]
+    if (result["format"] != "vox-machine-graph-1" or model["proof"] or model["libraries"] != result["libraries"]
+            or used["file"] != "shelf.ml" or [d["name"] for d in used["operations"]] != operations
             or result["claims"] != expected or result["kernels"] != ["new", "proved"] or result["axioms"]
-            or result["statements"]["Provider.proof_take"] != '"vox.Provider.Code.Goal_take"'
-            or any('"vox.Provider.Code.' + k + '"' not in claim for k in ("ship", "ready", "shipped"))
-            or not (folder / "Provider/Code.antt").read_text().startswith(model["providerCode"])
+            or library["claims"] != [*SHELF, "keeps_ship"] or library["offers"] != result["relies"]
+            or library["statements"]["proof_take"] != '"vox.Code.Goal_take"'
+            or any('"vox.Code.' + k + '"' not in claim for k in ("ship", "ready", "shipped"))
+            or any((folder / name).read_text() != text or (shelf / name).read_text() != text
+                   for name, text in model["interfaces"].items())
             or not (folder / "Code.antt").read_text().startswith(model["code"])
             or any((folder / p).read_text() != code for p, code in model["support"].items())
             or result != project.vox("verify", "--module", *args, name)):
         raise ValueError("inconsistent provider, caller or proof")
-    if name == "dispatch" and "Checked.require (Provider.Code." not in model["code"]:
+    if name == "dispatch" and "Checked.require (Of_Shelf." not in model["code"]:
         raise ValueError("the worker has no import precondition")
     for ext in ("cmx", "cmi", "o"):
         file = "shelf." + ext
@@ -56,10 +58,11 @@ def prove(project, name, expected, operations):
 def changes(project):
     for name, paths in [
         ("catalog", ["shelf.ml", "shelf.mli", "shelf.antt", "catalog.mli", "catalog.antt",
-                     "catalog/Provider.antt", "catalog/Provider/Code.antt",
-                     "catalog/Provider/Code/Contract.antt", "catalog/Code.antt",
+                     "catalog/Interface.antt", "catalog/Interface/Of_Shelf.antt",
+                     "catalog/libraries/Shelf/Code/Contract.antt", "catalog/libraries/Shelf/Interface/Of_Shelf.antt",
+                     "catalog/libraries/Shelf/result.json", "catalog/Code.antt",
                      "catalog/shelf.cmti", "catalog/shelf.cmx", "catalog/catalog.o"]),
-        ("dispatch", ["dispatch.ml", "dispatch/Provider/Code/Checked.antt", "dispatch/Code/Checked.antt",
+        ("dispatch", ["dispatch.ml", "dispatch/libraries/Shelf/Code/Checked.antt", "dispatch/Code/Checked.antt",
                       "dispatch/Code/Parallel.antt", "dispatch/shelf.o", "dispatch/dispatch.cmx"]),
     ]:
         project.edits(name, name, paths, *USING)
@@ -78,7 +81,7 @@ def changes(project):
     file = project.root / "catalog/result.json"
     original = file.read_bytes()
     changed = json.loads(original)
-    changed["dependency"]["operations"][0]["uid"] = "different"
+    changed["libraries"]["Shelf"]["operations"][0]["uid"] = "different"
     file.write_text(json.dumps(changed))
     reject(project, "V301", "verify", "--module", "catalog.ml", *USING, "catalog")
     file.write_bytes(original)
@@ -136,25 +139,28 @@ def share(project, catalog, dispatch):
     compare(project, "dispatch", ("shelf", "catalog", "dispatch"))
     first = project.vox("build", "catalog.ml", *USING, "-j", project.jobs)
     summary = project.vox("check", "catalog.ml", *USING, "-j", "1")
-    library, client = summary["files"]
+    supplied, = summary["libraries"]
+    library, = supplied["files"]
+    client, = summary["files"]
     hidden = next(fn for fn in library["functions"] if fn["name"] == "empty")
     names = [fn["name"] for fn in client["functions"] if fn["claims"]]
     if (not summary["reused"] or first["key"] != summary["key"] or hidden["public"]
             or library["unit"] != "Shelf" or names != ["find", "available", "exact"]):
         raise ValueError("file check mixed up the two units")
-    if first["dependency"] != catalog["dependency"]:
+    if first["libraries"] != catalog["libraries"]:
         raise ValueError("missing library contract on a build")
     project.write("vox.project.json", source("vox.project.json"))
     original = project.vox("build", ".", "-j", project.jobs)
-    if (original["built"] != ["dispatch.ml"] or original["reused"] != ["catalog.ml"]
-            or original["modules"]["dispatch.ml"]["dependency"] != dispatch["dependency"]):
+    if (original["built"] != ["dispatch.ml"] or original["reused"] != ["shelf.ml", "catalog.ml"]
+            or original["modules"]["dispatch.ml"]["libraries"] != dispatch["libraries"]):
         raise ValueError("missing dependency or reuse")
     link(project, original)
     other = source("shelf.ml").replace("ship stock = stock - 1", "ship stock = if stock = 1 then 0 else stock - 1")
     project.write("shelf.ml", other)
     reject(project, "V304", "verify", "--project", ".")
     updated = project.vox("build", ".", "-j", project.jobs)
-    if updated["built"] != ["catalog.ml", "dispatch.ml"] or updated["native"] == original["native"]:
+    if (updated["built"] != ["shelf.ml", "catalog.ml", "dispatch.ml"]
+            or updated["recompiled"] != ["catalog.ml", "dispatch.ml"] or updated["native"] == original["native"]):
         raise ValueError("the provider replacement was lost")
     link(project, updated)
     project.write("shelf.ml", source("shelf.ml"))

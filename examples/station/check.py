@@ -48,7 +48,8 @@ def build(project, expected, *options):
 def verified(project, result, expected):
     reused = [unit for unit in TARGETS if unit not in expected]
     if (result.pop("built") != expected or result.pop("reused") != reused
-            or result["format"] != "vox-project-1" or result["link"] != LINK
+            or not set(result.pop("recompiled")) <= set(expected)
+            or result["format"] != "vox-project-2" or result["link"] != LINK
             or {k: v["claims"] for k, v in result["modules"].items()} != CLAIMS
             or result != project.vox("verify", "--project", ".", result["directory"])):
         raise ValueError("wrong selection, claims, link order or verification")

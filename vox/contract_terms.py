@@ -18,11 +18,14 @@ class Contract:
         self.families = {}
         self.imports = {}
         self.host = {key: native[key] for key in ("intBits", "arrayLimit")}
-        if provider := native.get("provider"):
-            self.add(provider, provider["unit"] + ".ml")
-            for spec, call in module_api.bindings(file, native, provider):
-                self.imports[spec["uid"]] = call["unit"] + "." + spec["name"]
-        self.add(native, file)
+        below = {}
+        for report in (*native.get("libraries", ()), native):
+            source = file if report is native else report["unit"] + ".ml"
+            for unit in sorted({call["unit"] for call in module_api.imports(report["declarations"])}):
+                for spec, call in module_api.bindings(source, report, below[unit]):
+                    self.imports[spec["uid"]] = call["unit"] + "." + spec["name"]
+            self.add(report, source)
+            below[report["unit"]] = report
 
     def fail(self, message):
         raise Issue(self.file, self.span, "V306", "contract",

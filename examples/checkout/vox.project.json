@@ -1,0 +1,8 @@
+{
+  "modules": [
+    "price.ml",
+    {"file": "cart.ml", "using": ["price.ml"]},
+    {"file": "checkout.ml", "using": ["cart.ml"]},
+    {"file": "receipt.ml", "using": ["price.ml", "cart.ml"]}
+  ]
+}

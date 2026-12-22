@@ -30,7 +30,7 @@ def collect(root, rounds, name):
         actual = Path(result["directory"])
         record = json.loads((actual / "result.json").read_bytes())
         if (record["kernels"] != ["new", "proved"] or record["axioms"]
-                or record["claims"] != program.claims or result["claims"] != record["claims"]):
+                or not program.proved(record) or result["claims"] != record["claims"]):
             raise ValueError("wrong proof")
         native = {p: v for p, v in record["native"].items() if p.endswith((".o", ".cmx", ".cmi"))}
         if record["format"] == "vox-module-1":
@@ -41,8 +41,6 @@ def collect(root, rounds, name):
             keys = ("modules", "target", "wraps", "written")
             if program.runtime and "parallel" not in record:
                 raise ValueError("missing scheduler evidence")
-        if program.proof_format and record["format"] != program.proof_format:
-            raise ValueError("wrong proof format")
         for field, value in module_api.conditions(record).items():
             if result.get(field) != value:
                 raise ValueError("changed conditions on a build or verification")

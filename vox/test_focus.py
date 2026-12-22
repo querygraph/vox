@@ -57,9 +57,9 @@ class Focus(Capture):
 
     def test_reports_are_separate_per_unit(self):
         data = dict(unit="Client", selection={"included": ["one"]},
-                    provider=dict(unit="Library", selection={"included": ["two"]}))
+                    libraries=[dict(unit="Library", selection={"included": ["two"]})])
         self.assertEqual(module_api.selections(data)["selections"],
-                         {"Client": data["selection"], "Library": data["provider"]["selection"]})
+                         {"Client": data["selection"], "Library": data["libraries"][0]["selection"]})
         self.assertEqual(module_api.selections({"unit": "Full"}), {})
 
 

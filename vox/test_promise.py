@@ -19,10 +19,11 @@ class Premises(unittest.TestCase):
             machine_promise.audit("contract_f", machine_promise.opening(promises) + END, promises)
 
     def test_type_parameters_come_first(self):
-        types = ["{A₀ : Type 0}"]
-        statement = machine_promise.opening((TICKET,), types) + END
-        machine_promise.audit("contract_f", statement, (TICKET,), types)
-        self.refuse(statement, (TICKET,))
+        types = "(A₀ : Type 0) → (Item : Type 0) → "
+        statement = types + machine_promise.opening((TICKET,)) + END
+        machine_promise.audit("contract_f", statement, (TICKET,))
+        self.refuse(types + END, (TICKET,))
+        self.refuse("(p : \"Prim.⊥\") → " + statement, (TICKET,))
 
     def test_missing(self):
         self.refuse(END, (TICKET,))
@@ -46,10 +47,14 @@ class Premises(unittest.TestCase):
         self.assertNotEqual(start, other)
         self.refuse(other + END, (TICKET, TOTAL))
 
+    def test_visible_predicate(self):
+        premise = '"vox.Interface.Of_Fare.valid" lo₀ hi₀ x → '
+        machine_promise.audit("contract_f", machine_promise.opening((TICKET,)) + premise + END, (TICKET,))
+
     def test_extra(self):
         extra = machine_promise.opening((TICKET,))
-        self.refuse(extra + END, ())
-        self.refuse(extra + extra + END, (TICKET,))
+        self.refuse(extra + END, (), "additional promise")
+        self.refuse(extra + extra + END, (TICKET,), "additional promise")
         late = '(x : "std.Int.ℤ") → "vox.Interface.Of_Fare.Rule₀ticket" x → "vox.Code.f" x'
         self.refuse(extra + late, (TICKET,), "additional promise")
         self.refuse(late, (), "additional promise")

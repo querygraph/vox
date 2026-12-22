@@ -36,6 +36,10 @@ def module(unit):
     return "Of_" + unit
 
 
+def path(unit):
+    return f"Interface/{module(unit)}.antt"
+
+
 def values(promises):
     return [p.value for p in promises]
 
@@ -49,21 +53,25 @@ def assumptions(promises):
     return [*functions(promises), *((p.proof, p.rule(p.value)) for p in promises)]
 
 
-def opening(promises, types=()):
+def opening(promises):
     """The premises printed by the kernels, before any input of the function."""
-    def path(p, kind):
+    def name(p, kind):
         return f'"vox.Interface.{module(p.unit)}.{kind}₀{p.name}"'
-    parts = [*types, *(f"({p.value} : {path(p, 'Shape')})" for p in promises),
-             *(" ".join([path(p, "Rule"), *values(p.given), p.value]) for p in promises)]
+    parts = [*(f"({p.value} : {name(p, 'Shape')})" for p in promises),
+             *(" ".join([name(p, "Rule"), *values(p.given), p.value]) for p in promises)]
     return "".join(part + " → " for part in parts)
 
 
-def audit(name, statement, promises, types=()):
+def audit(name, statement, promises):
     """Accept exactly the promises of this program, in order and each only once."""
-    start = opening(promises, types)
-    if not statement.startswith(start) or '"vox.Interface.' in statement[len(start):].split(" → ", 1)[0]:
+    # Every type has values here, so a type parameter assumes nothing.
+    statement = re.sub(r"^(?:\([^\s()]+ : Type 0\) → )*", "", statement)
+    start = opening(promises)
+    if not statement.startswith(start):
         raise ValueError(f"{name} must assume exactly the promises of the libraries it calls")
-    if ".Rule₀" in statement[len(start):]:
+    # The rest can mention what a caller sees, such as a predicate.
+    # A rule or an unknown function is a promise.
+    if re.search(r"\.(?:Shape|Rule)₀", statement[len(start):]):
         raise ValueError(f"{name} assumes an additional promise")
 
 
@@ -85,7 +93,7 @@ def merge(*groups):
 
 def promised(d):
     """Hide a body only when its rule can say everything a caller may use."""
-    return (d["kind"] == "function" and d.get("public", True) and "ensures" in d
+    return (d["kind"] == "function" and d.get("public", True) and "ensures" in d and not d.get("shown")
             and d["body"]["op"] not in ("fold", "search", "init", "tabulate") and scalar(d["output"])
             and all(scalar(t[2] if array(t) else t) for t in d["inputs"]))
 
@@ -246,7 +254,7 @@ def kept(library, name, manual):
         pred = d[key]
         return applied("Code.run₀_" + pred["name"], *values(pred.get("given", ())), *args)
 
-    pre = test("requires", "(Code.Checked.value true)")
+    pre = test("requires", "Code.Promise.always")
     post = test("ensures", None)
     program = applied(specialize("Code.run₀_" + name, parameters(d)), *values(outer), *args)
     theorem = library.evidence(name, goal, manual)
@@ -288,5 +296,5 @@ def files(libraries, render_function):
     for lib in libraries:
         text = interface(lib, render_function)
         text = header(lib, text) + "\n\n" + text
-        result[f"Interface/{module(lib.unit)}.antt"] = text.encode()
+        result[path(lib.unit)] = text.encode()
     return result

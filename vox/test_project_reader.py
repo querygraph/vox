@@ -144,7 +144,7 @@ class Reader(unittest.TestCase):
             with patch.object(module_project.Project, "compile", side_effect=replace), \
                     patch.object(replay, "kernel_run") as kernel:
                 with self.assertRaisesRegex(ValueError, "changed project reader"):
-                    author.prove(file, self.root / "proof", 2, shared=shared)
+                    author.prove(module_project.Project(file), self.root / "proof", 2, shared=shared)
                 kernel.assert_not_called()
         self.assertFalse(shared.tool.exists())
 

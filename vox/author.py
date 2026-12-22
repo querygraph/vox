@@ -13,6 +13,7 @@ import tempfile
 import capture
 from contracts import negative_programs, recall
 import diagnostics
+import machine_link
 import model
 import module_api
 import module_build
@@ -25,6 +26,9 @@ import schedules
 import tables
 import user_program
 from units import RECALL, RECALL_TEST, VERIFIED
+
+# Library proofs written by vox prove, next to the proof that needs them.
+LIBRARIES = "libraries"
 
 HEADER = """from std.Bool use Bool, false, true
 from std.Path use refl, ◌≡◌
@@ -91,18 +95,16 @@ def assemble(root, data, is_recall):
     return source, claims, negatives, report, native
 
 
-def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None,
-          shared=None, only=None, progress=None, attempt=None):
+def prove(source, folder, jobs, *, is_recall=False, budget=4096,
+          shared=None, progress=None, attempt=None):
+    """Prove one module, or a decision or recall project given by its directory."""
     if jobs < 1:
         raise ValueError("expected positive jobs")
     reviewed = policy.reviewed()
-    module = None
-    if project.suffix == ".ml" and not project.is_dir():
-        if is_recall:
-            raise ValueError("--recall needs a project directory")
-        module = module_project.Project(project, provider, only=only)
-    elif provider:
-        raise ValueError("--using requires an OxCaml file")
+    module = source if isinstance(source, module_project.Project) else None
+    project = module.file if module else source
+    if module and is_recall:
+        raise ValueError("--recall needs a project directory")
     original = sources(project, is_recall, module)
     kind = "module" if module else "recall" if is_recall else "decision"
     package = None
@@ -138,8 +140,8 @@ def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None,
         except subprocess.CalledProcessError as error:
             raise RuntimeError(error.stderr or str(error)) from error
     capture.publish(folder / "native.json", report)
-    if attempt and (not package or not only or negatives):
-        raise ValueError("only an editor selection can use an earlier replay")
+    if attempt and (not package or negatives):
+        raise ValueError("only a module can use an earlier replay")
     prior = attempt.lookup(package.files, claims) if attempt else None
     if progress:
         progress("reuse" if prior else "kernels")
@@ -157,7 +159,7 @@ def prove(project, folder, jobs, *, is_recall=False, budget=4096, provider=None,
                 raise generated from exc
             if package.link:
                 issue = package.link.locate(exc, folder, report)
-            elif module.provider:
+            elif package.arithmetic and package.arithmetic.provider:
                 # The two authored files have different wrappers.
                 issue = exc
             else:
@@ -212,33 +214,68 @@ def verdict(kind, folder, original, driver, native, report, source, library,
     return result
 
 
-def verify_module(project, folder, provider=None, *, only=None):
+def prove_all(module, folder, jobs, *, budget=4096):
+    """Prove a module and keep the evidence of its libraries beside its own."""
+    result = prove(module, folder, jobs, budget=budget)
+    proofs, folder = [result], Path(result["directory"])
+    try:
+        for unit, library in modules_below(module, result):
+            proofs.append(prove(library, folder / LIBRARIES / unit, jobs, budget=budget))
+        machine_link.agree(proofs)
+    except BaseException:
+        # Without its libraries this proof is only conditional.
+        for name in ("result.json", *result["native"]):
+            (folder / name).unlink()
+        raise
+    return result
+
+
+def verify_all(module, folder):
+    result = verify_module(module, folder, nested=True)
+    proofs = [result]
+    for unit, library in modules_below(module, result):
+        proofs.append(verify_module(library, folder / LIBRARIES / unit))
+    saved = folder / LIBRARIES
+    if saved.exists() and sorted(p.name for p in saved.iterdir()) != sorted(result.get("proved", ())):
+        raise ValueError("different set of library proofs")
+    machine_link.agree(proofs)
+    return result
+
+
+def modules_below(module, result):
+    units = {module_api.unit(p.file): p for p in module.closure}
+    return [(unit, units[unit]) for unit in result.get("proved", ())]
+
+
+def verify_module(module, folder, *, nested=False):
     """Check local integrity without running a compiler or prover."""
     policy.reviewed()
+    project, only = module.file, module.only
     if project.suffix != ".ml" or not project.is_file():
         raise ValueError("provide the original OxCaml file with --module")
     if not folder.is_dir() or not (folder / "result.json").is_file():
         raise ValueError("expected a completed module proof directory")
     folder = folder.resolve()
-    module = module_project.Project(project, provider, only=only)
     original = module.sources()
     actual = set()
     for f in folder.rglob("*"):
         if f.is_symlink():
             raise ValueError("unexpected link in module evidence")
-        if f.is_file():
-            actual.add(str(f.relative_to(folder)))
+        path = f.relative_to(folder)
+        if f.is_file() and not (nested and path.parts[0] == LIBRARIES):
+            actual.add(str(path))
     if not set(original) <= actual or any((folder / file).read_bytes() != v for file, v in original.items()):
         raise ValueError("edited OxCaml source, signature or AnTT law since proof")
     result = json.loads((folder / "result.json").read_bytes())
     report = json.loads((folder / "native.json").read_bytes())
     if (not isinstance(report, dict) or not isinstance(result, dict)
-            or ("provider" in report) != bool(provider)
+            or len(report.get("libraries", ())) != len(module.closure)
             or ("signature" in report) != ("source/" + project.name + "i" in original)
             or capture.identity(report) != result.get("capture")):
         raise ValueError("different captured module or signature")
     scope = report.get("selection", {})
-    if (scope.get("request") != only or report.get("provider", {}).get("selection", {}).get("request")
+    if (scope.get("request") != only or any(
+                library.get("selection", {}).get("request") for library in report.get("libraries", ()))
             or only is not None and ([r["name"] for r in scope["roots"]] != [only]
                                      or only not in scope["included"])):
         raise ValueError("different function selection. Replay a partial proof with the same --only name")

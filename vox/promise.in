@@ -2,7 +2,11 @@ from std.Bool use Bool, true, cond
 from std.Path use ◌≡◌, subst
 use vox.Code.Contract
 from vox.Code.Machine use Calc
-from vox.Code.Checked use Program
+from vox.Code.Checked use Program, value
+
+-- The precondition of a function that accepts every input.
+abbrev pub always : Program Bool
+always = value true
 
 -- What a caller may use once it establishes the precondition. The
 -- call has one result, in range, and the rule can be assumed about it.

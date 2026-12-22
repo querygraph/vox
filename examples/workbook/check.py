@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from programs.check import Project
 from workbook.assemble import assemble, SOURCES, USING
 
-EXPECTED = dict(functions=201, direct=161, generated=137, proofs=10, laws=24)
+EXPECTED = dict(functions=201, direct=161, generated=138, proofs=10, laws=24)
 OUTPUT = """3 level 0 fan false lamp false
 1 level 29 fan false lamp false
 8 level 30 fan true lamp true
@@ -57,7 +57,7 @@ def audit(p, targets):
                       proofs=kinds.count("proof"), laws=kinds.count("law"))
         provider = USING.get(Path(name).stem)
         if (row["file"] != client["file"] or client["role"] != "client"
-                or row.get("using") != (provider + ".ml" if provider else None)
+                or row.get("using") != ([provider + ".ml"] if provider else None)
                 or row["counts"] != counts or not report["reused"]
                 or row["without"] != [f["name"] for f in functions if not f["claims"]]
                 or row["key"] != report["key"] or row["key"] != verified["modules"][name]["key"]

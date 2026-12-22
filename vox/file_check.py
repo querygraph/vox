@@ -6,7 +6,6 @@ from pathlib import Path
 import capture
 import expectations
 import module_api
-import module_cache
 import project_build
 import user_program
 
@@ -15,7 +14,7 @@ import user_program
 # proof of an exact goal and a law stated by its author are distinct.
 LABELS = {"safe": "safety", "check": "property", "contract": "contract", "entry": "validated entry",
           "calls": "call conditions", "linked": "instantiated law",
-          "proof": "exact goal", "law": "author's law", "lifted": "batch property"}
+          "keeps": "rule for callers", "proof": "exact goal", "law": "author's law", "lifted": "batch property"}
 
 
 def subject(claim, target):
@@ -47,12 +46,14 @@ def captured(evidence):
     return native
 
 
-def files(file, provider, evidence):
+def files(project, evidence):
     native = captured(evidence)
     folder = Path(evidence["directory"])
-    groups = [("client", file, native)]
-    if provider:
-        groups.insert(0, ("provider", provider, native["provider"]))
+    groups = [("client", project.file, native)]
+    if "relies" not in evidence:
+        # A data library is checked in the same run as its caller.
+        groups[:0] = [("provider", library.file, report)
+                      for library, report in zip(project.closure, native.get("libraries", ()), strict=True)]
     units, functions, sources = [], {}, {}
     for role, path, report in groups:
         rows = []
@@ -107,24 +108,27 @@ def files(file, provider, evidence):
     return units
 
 
-def entry(file, provider, evidence, fresh, key):
-    return dict(format="vox-file-check-1", proof=True, reused=not fresh, key=key,
-                files=files(file, provider, evidence), evidence=evidence)
+def entry(checked):
+    result = dict(format="vox-file-check-1", proof=True, reused=not checked.fresh,
+                  key=capture.identity(checked.key),
+                  files=files(checked.project, checked.proof), evidence=checked.proof)
+    if checked.source:
+        result["replaySource"] = checked.source
+    return result
 
 
-def check(file, provider, root, cases, jobs, *, only=None, readers=None, progress=None):
-    checked = module_cache.checked(file, provider, root, cases, jobs,
-                                   only=only, readers=readers, progress=progress)
-    return entry(file, provider, *checked)
+def check(project, root, cases, jobs, *, readers=None, progress=None):
+    """Report a module, with one report for each library that has its own proof."""
+    *libraries, module = map(entry, project_build.prove([project], root, cases, jobs,
+                                                        readers=readers, progress=progress))
+    if libraries:
+        module["libraries"] = libraries
+    return module
 
 
 def project(folder, cases, jobs):
-    """Report each provider in the proof context of the client that used it."""
     result, entries = project_build.checked(folder, None, cases, jobs)
-    fresh = set(result["built"])
-    checks = [entry(p.file, p.provider, proof, p.file.name in fresh, capture.identity(key))
-              for p, key, proof in entries]
-    return dict(format="vox-project-check-1", proof=True, project=result, checks=checks)
+    return dict(format="vox-project-check-1", proof=True, project=result, checks=list(map(entry, entries)))
 
 
 def counts(functions):
@@ -138,7 +142,7 @@ def counts(functions):
 def summary(checks):
     """Only count a definition when its file is itself a target.
 
-    A provider may be proved again for several different clients.
+    A data library may be proved again for several different clients.
     A scheduler can contribute many claims for one source function.
     Neither should change the counts for those clients.
     """
@@ -152,9 +156,12 @@ def summary(checks):
                    without=[fn["name"] for fn in functions if not fn["claims"]])
         if scopes := check.get("evidence", {}).get("selections"):
             row["selections"] = scopes
-        if providers:
-            provider, = providers
-            row["using"] = provider["file"]
+        evidence = check.get("evidence", {})
+        if using := [p["file"] for p in providers] or [
+                library["file"] for library in evidence.get("libraries", {}).values()]:
+            row["using"] = using
+        if "replaySource" in check:
+            row["replaySource"] = check["replaySource"]
         rows.append(row)
     return dict(format="vox-check-summary-1", targets=rows, counts=counts(definitions))
 
@@ -163,10 +170,10 @@ def show_summary(report):
     print("Target functions with a direct claim")
     for row in report["targets"]:
         n = row["counts"]
-        status = "reused" if row["reused"] else "built"
+        status = "reused" if row["reused"] else "recompiled, same proof" if "replaySource" in row else "built"
         source = row["file"]
         if "using" in row:
-            source += " using " + row["using"]
+            source += " using " + ", ".join(row["using"])
         print(f"  {n['direct']:>3} / {n['functions']:<3}  {source} ({status})")
         module_api.show_selections(row, "             ")
         if row["without"]:
@@ -178,7 +185,7 @@ def show_summary(report):
     print("Omit --summary for the claims, assumptions and proof locations.")
 
 
-def next_step(issue, project, provider, origin):
+def next_step(issue, project, using, origin):
     """Suggest a local action. Checking a file never runs a failing program."""
     if issue.code == "V201":
         return "Vox cannot check this construct yet. No proof was issued."
@@ -200,8 +207,8 @@ def next_step(issue, project, provider, origin):
         return "./" + name if name.startswith("-") else name
 
     args = ["vox", "diagnose", "--module", path(project)]
-    if provider:
-        args.extend(["--using", path(provider)])
+    for library in using or ():
+        args.extend(["--using", path(library)])
     # Print a copyable shell command, including paths with quotes or spaces.
     return why + " To test trusted code locally, run\n  " + shlex.join([*args, "--run"])
 
@@ -231,6 +238,8 @@ def show(result):
         print(f"Reused local evidence for {count} {noun}{extra} checked by both AnTT kernels without axioms.")
     else:
         print(f"Both AnTT kernels checked {count} {noun}{extra} without axioms.")
+    if "replaySource" in result:
+        print("The generated proof is unchanged, so this build shares an earlier kernel run.")
     for unit in result["files"]:
         print(unit["file"])
         for fn in unit["functions"]:
@@ -240,6 +249,8 @@ def show(result):
                 continue  # The list of omissions includes initializers and functions.
             labels = ", ".join(map(describe, fn["claims"])) or "no direct claim"
             print(f"  {line:>4}  {name}  {labels}")
+    if assumed := sorted({rule for rules in evidence.get("assumes", {}).values() for rule in rules}):
+        print("Relies on the rules of", ", ".join(assumed) + ". Each library has its own proof.")
     if hypotheses := evidence.get("hypotheses"):
         print("The linked proof uses", ", ".join(hypotheses))
     kinds = {item["kind"] for unit in result["files"] for fn in unit["functions"]

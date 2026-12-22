@@ -9,32 +9,29 @@ tags, assets and versioned Pages files unchanged. No release
 job is live.
 
 V67 is on the local branch v67-project-graph in the worktree
-dev-v8/v67. The generator is done. A machine module can use several
-libraries. Each library U gets vox.Interface.Of_U with its predicates,
-its visible functions and one rule per promised function. The library
-proves the rule in Lib.antt, as keeps_f. A caller takes the function
-and its rule as arguments and never sees the definition.
-vox/machine_promise.py writes and audits this. vox/test_promise.py
-refuses a missing, different, reordered or extra premise.
-
-tools/v67/graph.py runs five cases through both kernels. A private
-edit leaves the callers' files byte for byte the same. A weakened
-rule at the bottom is refused in the middle. No vox command uses
-the interfaces yet, so --using and projects still link one library
-by unfolding it.
+dev-v8/v67, not pushed. Every command now uses the generated
+interfaces. A machine module can use several libraries, listed in
+vox.project.json or with a repeated --using. Each library is proved
+once in its own evidence folder and the caller records the digest
+of every interface it relies on. vox/replay_store.py keeps kernel
+runs, so a private edit recompiles the callers and reuses their
+proof. --expect and --review name direct and indirect callers.
+Follow a price through four modules in examples/checkout.
 
 Next, in order
-1. Accept a list of libraries in vox.project.json and --using. Sort
-   them, check a shared library once and report a cycle.
-2. Give each module its own evidence folder. A caller records the
-   digest of each interface it relies on, and the project requires
-   the library's own proof of the same bytes.
-3. Reuse a kernel replay on disk when the generated files are
-   identical. A private edit still recompiles callers, since -O3
-   can inline the library, but should not prove them again.
-4. Follow --expect and --review to callers at any depth.
-5. Add the pricing example with a checkout two layers up, measure
-   on both hosts, then remove tools/v67.
+1. Finish circuit, dispatch, workbook, station and checkout, then
+   run the full gate on both hosts. test_editor and test_replay
+   need the reader that the gate captures.
+2. Measure examples/checkout with benchmarks/programs/layer_cost.py
+   on both hosts and write the results beside PROJECTS.md.
+3. Tick the five boxes of V67 and merge.
+4. Start V68.
+
+Limits
+- A library of pure data keeps its old in-run protocol, with one
+  library and no dependencies.
+- The kernels check each module's theorem. The step to one theorem
+  about the whole project is by construction.
 
 Open points
 - The public 0.7.1 VSIX passed the volume and TypeSec exercises
@@ -55,6 +52,41 @@ Open points
 Use the existing AnTT executables in vox-ox9-0nxaq3pg.
 Keep rattle-build and LeanOx untouched. Do not run builds
 on SUSE. Logs are relative to _build/verified_oxcaml/dev-v8.
+
+## Checkpoint · 2026-12-22 · V67 · Use the interfaces in every command
+
+The project file accepts a list of libraries, sorts them and names
+the files of a cycle. A library with claims of its own is checked
+once, even when the project file leaves it out. verify --project
+refuses a caller whose recorded interface differs from the one its
+library proved. In examples/checkout two lower modules accept higher
+prices and the checkout two layers up is refused. Its mixer project
+covers a worker and generic functions.
+
+49 of the 51 unit test files passed. test_editor and test_replay
+wait for the reader from the gate. The workbook then showed that
+verify --project rebuilt the link order by name and could refuse a
+valid project. Plan.modules now gives the build and the check one
+order. test_projects passed with a new test for it. The other unit
+files have not run since that change.
+
+These example checks passed with both kernels before the fix: teams,
+sensors, duals, records, postage, station, cinema, dispatch, window
+and checkout without its mixer project. fares passed after it.
+After the fix, workbook, station and checkout were cut off by a time
+limit of 117 seconds. None had failed. The workbook had passed
+offline verification and its native runs. Run all three again with
+a longer limit. checkout has not reached the mixer in its own script,
+though that project passed by hand.
+
+circuit has no complete pass yet. Earlier runs stopped because the
+scratch wrapper hid a test compiler, then because the driver was
+edited during the run. circuit and dispatch were running again at
+this commit. Do not edit vox/ while an example check runs.
+layer_cost.py has not run yet.
+
+The workbook now counts 138 generated claims, one more than before,
+for the rule that Shelf offers. tools/v67 is gone.
 
 ## Checkpoint · 2026-12-22 · V67 · Name the result a caller may use
 

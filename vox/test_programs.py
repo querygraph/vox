@@ -10,6 +10,7 @@ from capture import OUT
 import derive
 import diagnostics
 import lower
+import machine_link
 import module_api
 import module_project
 import user_program
@@ -90,11 +91,14 @@ let holds b = hidden (hidden b) = b [@@vox.check]""")
                       compiler="same", declarations=calls)
         used = module_api.operations(self.file.name, client, provider)
         self.assertEqual([d["name"] for d in used], ["outer", "inner"])
-        for edit in (dict(uid=0), dict(unit="Other"), dict(name="outer"), dict(args=[]),
+        for edit in (dict(uid=0), dict(name="outer"), dict(args=[]),
                      dict(type=["data", "option", boolean])):
             changed = dict(client, declarations=[dict(calls[0], **edit)])
             with self.subTest(edit=edit), self.assertRaises(diagnostics.Issue):
                 module_api.operations(self.file.name, changed, provider)
+        elsewhere = dict(client, declarations=[dict(calls[0], unit="Other")])
+        with self.assertRaisesRegex(diagnostics.Issue, "Add other.ml"):
+            machine_link.undeclared(self.file.name, elsewhere, [module_project.Project(Path("wire.ml"))])
         for change in (dict(imports={"Wire": "old"}), dict(interfaces={"Wire": "wrong"}),
                        dict(compiler="other")):
             with self.subTest(edit=change), self.assertRaises(ValueError):

@@ -9,6 +9,12 @@ import machine_pool
 import parallel_runtime
 
 
+def unit(file):
+    """The name OCaml gives the compilation unit of this file."""
+    stem = Path(file).stem
+    return stem[0].upper() + stem[1:]
+
+
 def shape(d):
     # Compare structural types up to renaming, ignoring source locations,
     # UIDs and attributes. A valid OCaml signature can specialize a type.
@@ -91,8 +97,7 @@ def data_conditions(declarations):
 def selections(report):
     """Attach the omissions from each actual compilation unit to the result."""
     units = [report]
-    if "provider" in report:
-        units.append(report["provider"])
+    units.extend(report.get("libraries", ()))
     scopes = {unit["unit"]: unit["selection"] for unit in units if "selection" in unit}
     result = dict(selections=scopes) if scopes else {}
     if "selection" in report and "parallel" in report:
@@ -117,7 +122,7 @@ def show_selections(result, prefix="", stream=None):
 
 
 def conditions(proof):
-    kinds = ("contracts", "dependency", "callbacks", "callSites", "groups",
+    kinds = ("contracts", "dependency", "libraries", "assumes", "offers", "relies", "callbacks", "callSites", "groups",
              "traversals", "folds", "searches", "entryPoints", "parallel", "assertions", "selections", "linkRuntime")
     return {key: proof[key] for key in kinds if key in proof}
 
@@ -141,6 +146,12 @@ def imports(node):
             yield from imports(item)
 
 
+def library(report):
+    """The other half of a data pair."""
+    found, = report["libraries"]
+    return found
+
+
 def bindings(file, caller, provider):
     """Resolve the caller's actual external paths against this one signature.
 
@@ -154,13 +165,15 @@ def bindings(file, caller, provider):
         raise ValueError(f"{caller['unit']} must import the checked {unit} interface")
     functions = {d["name"]: d for d in signature["declarations"] if d["kind"] == "function"}
     for call in imports(caller["declarations"]):
+        if call["unit"] != unit:
+            continue
         name = call["name"]
         spec = functions.get(name)
         if spec is None and any(entry["name"] == name and not entry["included"]
                                 for entry in provider.get("selection", {}).get("exports", ())):
             raise Issue(file, call["span"], "V301", "contract",
                         f"{unit}.{name} is exported but outside the proof. Include it in {unit} before calling it")
-        if not spec or call["unit"] != unit or call["uid"] != spec["uid"]:
+        if not spec or call["uid"] != spec["uid"]:
             raise Issue(file, call["span"], "V301", "contract",
                         f"no matching declaration for {unit}.{name} in the verified interface")
         yield spec, call
@@ -181,7 +194,7 @@ def operations(file, caller, provider, *, machine=False):
             raise Issue(file, call["span"], "V201", "unsupported",
                         f"expected a full call to a monomorphic {unit}.{name}")
         used.add(name)
-    if not used:
+    if not used and "selection" not in caller:
         raise ValueError(f"no checked calls to {unit}")
     return [d for d in provider["signature"]["declarations"]
             if d["kind"] == "function" and d["name"] in used]

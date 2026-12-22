@@ -13,7 +13,7 @@ def report(**changes):
     row = dict(name="quote", public=True, span=[[7, 0], [7, 20]], promise=RULE,
                claims=[dict(kind="contract")])
     row.update(changes)
-    return dict(files=[dict(unit="Rate", file="rate.ml", functions=[row])])
+    return dict(files=[dict(unit="Rate", file="rate.ml", functions=[row])], evidence={})
 
 
 class Expectations(unittest.TestCase):
@@ -44,7 +44,19 @@ class Expectations(unittest.TestCase):
     def test_checked_each_time(self):
         reports = [report(), report(claims=[dict(kind="proof"), dict(kind="law")])]
         found = expectations.compare(expectations.parse([QUERY]), reports, "vox.project.json")
-        self.assertEqual(found, [dict(function="Rate.quote", promise=RULE, occurrences=2)])
+        self.assertEqual(found, [dict(function="Rate.quote", promise=RULE, occurrences=2,
+                                       callers=dict(direct=[], indirect=[]))])
+
+    def test_callers_at_any_depth(self):
+        def module(unit, **assumes):
+            return dict(files=[dict(unit=unit)], evidence=dict(assumes=assumes))
+
+        reports = [module("Rate"), module("Cart", total=["Rate.quote"], size=["Rate.other"]),
+                   module("Order", pay=["Cart.total"], print=["Cart.size"]),
+                   module("Shop", buy=["Order.pay", "Rate.quote"], open=["Order.pay"])]
+        self.assertEqual(expectations.callers("Rate.quote", reports),
+                         dict(direct=["Cart.total", "Shop.buy"], indirect=["Order.pay", "Shop.open"]))
+        self.assertEqual(expectations.callers("Shop.buy", reports), dict(direct=[], indirect=[]))
 
     def test_missing_or_changed(self):
         requests = expectations.parse([QUERY])

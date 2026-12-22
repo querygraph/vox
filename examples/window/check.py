@@ -77,8 +77,8 @@ def provider(p):
     p.write("linked.ml", "let clip xs = Iarray.map Floor.clean xs\n")
     args = ("linked.ml", "--using", "floor.ml")
     result = p.vox("prove", *args, "--out", "linked", "-j", p.jobs)
-    if (result["format"] != "vox-machine-link-1" or "parallel" in result
-            or result["claims"] != ["Provider.Code.safe_clean", "Code.safe_clip"]
+    if (result["format"] != "vox-machine-graph-1" or "parallel" in result
+            or result["claims"] != ["Code.safe_clip"] or result["proved"] != ["Floor"]
             or result["axioms"] or result["kernels"] != ["new", "proved"]
             or result != p.vox("verify", "--module", *args, "linked")):
         raise ValueError("different direct mapping or provider")

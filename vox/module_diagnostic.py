@@ -223,7 +223,7 @@ def probe(unit, function, details, outcome, predicate=None):
     return "\n".join(lines) + "\n"
 
 
-def run_probe(root, file, report, artifacts, code, provider=None):
+def run_probe(root, file, report, artifacts, code, libraries=()):
     work = root / "client"
     compiler = Path(report["argv"][0])
     if (capture.digest(compiler.read_bytes()) != report["compiler"]["sha256"]
@@ -237,7 +237,7 @@ def run_probe(root, file, report, artifacts, code, provider=None):
     source.write_text(code)
     exe = work / (name + ".exe")
     runtime = parallel_runtime.linked(report)
-    imports = [Path(provider.file).with_suffix(".cmx").name] if provider else []
+    imports = [Path(library.file).with_suffix(".cmx").name for library in libraries]
     command = [compiler, "-O3", *runtime, *imports, file.with_suffix(".cmx").name, source.name, "-o", exe.name]
     try:
         subprocess.run(command, cwd=work, check=True, capture_output=True, timeout=60, text=True)
@@ -276,11 +276,11 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
     first, outcome, difference = publication(program, fn, details)
     predicate = details["fault"].get("predicate")
     owner = details["fault"].get("unit")
-    library = program.provider if owner else program
+    library = program.units[owner] if owner else program
     if predicate and not library.functions[predicate][0].get("public", True):
         predicate = None
     code = probe(report["unit"], fn, details, outcome, predicate)
-    observed = run_probe(root, file, report, artifacts, code, program.provider)
+    observed = run_probe(root, file, report, artifacts, code, program.units.values())
     target = program.target
     expected = [f"{target['intBits']} {target['arrayLimit']}"]
     universal = fn.get("requires", {}).get("universal")
@@ -382,15 +382,13 @@ def stale(plan, project, overrides):
 
 
 def diagnose(file, *, text=None, signature=None, companion=None, run=False, limit=4096, readers=None,
-             max_elements=1_048_576, overlays=None, plan=None, provider=None):
+             max_elements=1_048_576, overlays=None, plan=None, project=None):
     if readers and run:
         raise ValueError("editor diagnostics cannot request native replay")
     if plan is None and readers is None:
         plan = project_manifest.read(file.parent, optional=True)
     target = plan.targets.get(file) if plan else None
-    if provider and target and (not target.provider or target.provider.resolve() != provider.resolve()):
-        raise ValueError("different provider in vox.project.json")
-    project = target or module_project.Project(file, provider)
+    project = target or project or module_project.Project(file)
     if target:
         project_manifest.check_paths(target)
     disk = text is None
@@ -404,10 +402,9 @@ def diagnose(file, *, text=None, signature=None, companion=None, run=False, limi
         overrides[file.with_suffix(".antt")] = companion.encode()
     names = user_program.manual(user_program.companion(file, overrides))
     warning = stale(plan, project, overrides)
-    if warning and project.provider:
-        for dep in (project.provider, project.provider.with_suffix(".mli")):
-            if dep not in overrides and not dep.is_file():
-                return text, warning
+    if warning and any(dep not in overrides and not dep.is_file() for library in project.closure
+                       for dep in (library.file, library.file.with_suffix(".mli"))):
+        return text, warning
     error = None
     try:
         with project.inspect(overrides, readers) as (root, report, artifacts):
@@ -415,7 +412,7 @@ def diagnose(file, *, text=None, signature=None, companion=None, run=False, limi
             budget = derive.Budget(limit)
             program = machine_link.read(project, report, body)
             combined = isinstance(program, module_parts.Mixed)
-            data = program.data if combined else body if not program and not project.provider else None
+            data = program.data if combined else body if not program and not project.closure else None
             if data is not None:
                 if combined:
                     program.equations(budget, names)
@@ -426,16 +423,18 @@ def diagnose(file, *, text=None, signature=None, companion=None, run=False, limi
                               if d["name"] in names), None)
             if program:
                 pending = error
-                if program.provider:
-                    other = user_program.companion(project.provider, overrides)
-                    pending = static(program.provider, budget, user_program.manual(other))
+                libraries = [program.provider] if program.provider else program.units.values()
+                # Explain a broken library before the callers that rely on it.
+                for library, unit in zip(project.closure, libraries, strict=True):
+                    other = user_program.companion(library.file, overrides)
+                    pending = pending or static(unit, budget, user_program.manual(other))
                 try:
                     error = static(program, budget, names) or pending
                 except Issue as issue:
                     if run and issue.code == "V110":
                         replay(root, file, program, report, artifacts, issue, max_elements)
                     error = issue
-            elif project.provider:
+            elif project.closure:
                 project.preview(report, limit)
             if run and data is not None and (error is None or error.category == "manual"):
                 def execute(code):

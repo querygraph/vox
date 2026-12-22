@@ -253,6 +253,7 @@ vox check examples/radio/radio.ml
 vox check examples/cinema/player.ml --using examples/cinema/timeline.ml
 vox check examples/postage --expect 'Rate.quote requires valid ensures standard'
 vox check examples/fares --summary --review Fare.ticket
+vox check examples/checkout --summary --review Price.line
 vox check examples/station --summary
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml

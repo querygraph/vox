@@ -10,6 +10,7 @@ import unittest
 import capture
 import cli
 import file_check
+import module_project
 from test_programs import Capture
 
 
@@ -34,7 +35,7 @@ class Guidance(unittest.TestCase):
 
         def tip(code, source="queue.ml"):
             return file_check.next_step(SimpleNamespace(code=code, path=source),
-                                        root / client, root / provider, root)
+                                        root / client, [root / provider], root)
         command = ["vox", "diagnose", "--module", str(client), "--using", "./" + str(provider), "--run"]
         self.assertEqual(shlex.split(tip("V110").splitlines()[-1]), command)
         self.assertIn("counterexample", tip("V110"))
@@ -62,7 +63,7 @@ class Report(Capture):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             result = self.example(folder, b"\nproof_always : Code.Goal_always\n")
-            files = file_check.files(Path("bits.ml"), None, result)
+            files = file_check.files(module_project.Project(Path("bits.ml")), result)
             plain, prop = files[0]["functions"]
             self.assertEqual(plain["claims"], [])
             item, = prop["claims"]
@@ -77,20 +78,20 @@ class Report(Capture):
             self.assertIn("Reused local evidence", text.getvalue())
             (folder / "source/bits.antt").write_bytes(b"")
             with self.assertRaisesRegex(ValueError, "changed proof"):
-                file_check.files(Path("bits.ml"), None, result)
+                file_check.files(module_project.Project(Path("bits.ml")), result)
 
     def test_unknown_or_changed(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             result = self.example(folder, b"")
             with self.assertRaisesRegex(ValueError, "missing source"):
-                file_check.files(Path("bits.ml"), None, result)
+                file_check.files(module_project.Project(Path("bits.ml")), result)
             result["targets"]["proof_always"] = "plain"
             with self.assertRaisesRegex(ValueError, "unrecognized proof"):
-                file_check.files(Path("bits.ml"), None, result)
+                file_check.files(module_project.Project(Path("bits.ml")), result)
             (folder / "native.json").write_bytes(b"{}")
             with self.assertRaisesRegex(ValueError, "changed native"):
-                file_check.files(Path("bits.ml"), None, result)
+                file_check.files(module_project.Project(Path("bits.ml")), result)
 
     def test_offline_verify_without_a_file(self):
         args = SimpleNamespace(command="verify", module=None, project=None, id="invalid")
@@ -113,7 +114,7 @@ class Report(Capture):
         self.assertEqual(result["counts"], dict(functions=7, direct=5, generated=2, proofs=2, laws=3))
         self.assertEqual([t["key"] for t in result["targets"]], ["a", "b", "c"])
         self.assertEqual(result["targets"][0]["without"], ["helper"])
-        self.assertEqual(result["targets"][1]["using"], "lib.ml")
+        self.assertEqual(result["targets"][1]["using"], ["lib.ml"])
         self.assertNotIn("using", result["targets"][2])
         text = StringIO()
         with redirect_stdout(text):

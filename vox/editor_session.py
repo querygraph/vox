@@ -8,12 +8,13 @@ import sys
 
 import diagnostics
 import file_check
+import project_manifest
 import project_reader
 
 
 def request(data, origin, readers, progress=None):
-    if not isinstance(data, dict) or set(data) != {"file", "provider", "only", "jobs"}:
-        raise ValueError("expected a file, an optional provider, one function and a job count")
+    if not isinstance(data, dict) or set(data) != {"file", "only", "jobs"}:
+        raise ValueError("expected a file, one function and a job count")
 
     def local(value):
         if not isinstance(value, str):
@@ -24,21 +25,13 @@ def request(data, origin, readers, progress=None):
         return path
 
     file = local(data["file"])
-    provider = local(data["provider"]) if data["provider"] is not None else None
-    if provider and provider.parent != file.parent:
-        raise ValueError("expected the provider beside the client")
     name, jobs = data["only"], data["jobs"]
     if not isinstance(name, str) or not name or type(jobs) is not int or jobs < 1:
         raise ValueError("expected one function and a positive number of jobs")
     os.environ["VOX_JOBS"] = str(jobs)
-    try:
-        result = file_check.check(file, provider, origin / "_build/vox", 4096, jobs,
-                                  only=name, readers=readers, progress=progress)
-        if readers.attempt is not None:
-            readers.replay = readers.attempt.accept(result)
-        return result
-    finally:
-        readers.attempt = None
+    # The editor copies the project file with the sources of its libraries.
+    project = project_manifest.select(file, only=name)
+    return file_check.check(project, origin / "_build/vox", 4096, jobs, readers=readers, progress=progress)
 
 
 def serve(origin, source, target, *, progress=False):

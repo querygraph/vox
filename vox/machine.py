@@ -19,7 +19,8 @@ from data_shapes import terms
 from machine_ir import BINARY, Reader, scale, slot, visit
 from machine_proof import Solver
 from machine_search import Search
-from machine_types import HI, LO, ZERO, array, claim, option, render, target
+from machine_types import HI, LO, ZERO, array, claim, option, render, target, uses
+import module_api
 import user_program
 
 RESERVED = lower.RESERVED.difference(("some", "none"))
@@ -222,11 +223,19 @@ def references(bodies):
 class Module:
     def __init__(self, file, report, declarations, *, provider=None, for_workers=False, libraries=None, offered=False):
         self.file = file
-        self.unit = report["unit"]
+        self.unit = module_api.unit(file)
         self.provider = provider
         self.libraries = libraries or {}
+        self.report = report
+        self.units = {}
         self.for_workers = for_workers or offered
-        self.offered = offered
+        # Machine arithmetic comes with a rule. A library without any
+        # shows its definitions and needs no proof of its own here.
+        self.offered = offered and uses(declarations)
+        if offered and not self.offered:
+            declarations = [dict(d, shown=True) for d in declarations]
+        # Digests of the interfaces proved and assumed, filled in by the proof.
+        self.offers, self.relies = ({}, {}) if offered or self.libraries else (None, None)
         self.completed = {}
         self.target = target(report)
         reader = Reader(file, self.target, provider, self.libraries)
@@ -244,7 +253,7 @@ class Module:
             if body.op == "entry":
                 d = dict(d, entry=body.atom)
             self.functions[d["name"]] = self.assuming(d, body), body
-            if offered and promise.promised(d):
+            if self.offered and promise.promised(d):
                 reader.linear.add(d["name"])
         self.wraps = reader.wraps
         self.scheduler = parallel.claims(reader.sites)
@@ -261,10 +270,9 @@ class Module:
         if self.assertions:
             self.extra["assertions"] = self.assertions
         surfaces = [lib.surface for lib in self.libraries.values()]
-        below = [*filter(None, [provider]), *surfaces]
-        if reader.checked_get or self.assertions or self.contracts or (provider and provider.contracts):
+        if reader.checked_get or self.assertions or self.contracts:
             self.support["Code/Contract.antt"] = LIBRARY.with_name("contract.in").read_bytes()
-        self.options = bool(provider and provider.options) or any(s.any(lambda x: x.options) for s in surfaces) or any(
+        self.options = any(s.any(lambda x: x.options) for s in surfaces) or any(
             any(option(t[2] if array(t) else t) for t in d["inputs"])
             or any(node.op in ("option", "match") for node in visit(body))
             for d, body in self.functions.values())
@@ -272,23 +280,20 @@ class Module:
             self.support["Code/Choice.antt"] = LIBRARY.with_name("choice.in").read_bytes()
         self.linear = reader.linear
         self.literals = reader.literals
-        self.products = bool(provider and provider.products) or any(s.any(lambda x: x.products) for s in surfaces) or any(
+        self.products = any(s.any(lambda x: x.products) for s in surfaces) or any(
             node.op == "scale" for _, body in self.functions.values() for node in visit(body))
         # Interfaces state their limits with the digits of this program.
         self.numbers = bool(self.linear) or any(s.any(lambda x: x.numbers) for s in surfaces)
         if self.numbers:
-            for p in below:
-                self.literals.update(p.literals)
-            name = "Code/Digits.antt"
-            share = bool(provider and name in provider.support)
-            self.support[name] = digits.library(self.target, self.literals, shared=share)
+            for surface in surfaces:
+                self.literals.update(surface.literals)
+            self.support["Code/Digits.antt"] = digits.library(self.target, self.literals)
             self.support["Code/Linear.antt"] = LIBRARY.with_name("linear.in").read_bytes()
             if self.products:
                 self.support["Code/Product.antt"] = LIBRARY.with_name("product.in").read_bytes()
         admissions = any(e.op == "entry" and e.atom.parallel for _, e in self.functions.values())
         self.parallel = parallel.support(file, report, reader.sites, admissions=admissions)
-        if ((provider and "Code/Quotient.antt" in provider.support)
-                or any(s.any(lambda x: x.quotients) for s in surfaces)
+        if (any(s.any(lambda x: x.quotients) for s in surfaces)
                 or any(e.op == "divide" for _, body in self.functions.values() for e in visit(body))):
             self.support["Code/Quotient.antt"] = LIBRARY.with_name("quotient.in").read_bytes()
         self.checked = bool(self.parallel or self.libraries) or self.for_workers or any(
@@ -481,8 +486,7 @@ class Module:
             if self.libraries and not name.startswith(("proof_", "lifted_")):
                 # The goal of a handwritten proof is compared as a whole.
                 d, _ = self.functions[function]
-                types = [f"{{{a} : Type 0}}" for a in lower.parameters(d)]
-                promise.audit(name, statements[name], d["context"], types)
+                promise.audit(name, statements[name], d["context"])
             if name in self.automatic:
                 d, _ = self.functions[function]
                 expected = Goal(d, self.target).expected
