@@ -3599,16 +3599,16 @@ Keep the result check from the direct version when
 the worker constructs its output in parallel. Use the
 same input for validation and execution.
 
-- [ ] **Resolve the parallel call.** Require the actual
+- [x] **Resolve the parallel call.** Require the actual
   guard, the actual initializer and the original
   arguments. Keep the direct case working.
-- [ ] **Keep the schedule.** Check the partition and
+- [x] **Keep the schedule.** Check the partition and
   publication on the success branch. Rule out failing
   callbacks. The other branch returns `None`.
-- [ ] **Preserve the promise.** Tie every position
+- [x] **Preserve the promise.** Tie every position
   of the successful answer to the checked worker result.
   Retain the calls and settings in the report.
-- [ ] **Challenge the result.** Reject a bad predicate,
+- [x] **Challenge the result.** Reject a bad predicate,
   an invalid input on the success branch and a worker
   that might fail. Require both kernels.
 - [ ] **Measure a full call.** Build and run a public

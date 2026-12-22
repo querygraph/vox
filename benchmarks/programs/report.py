@@ -63,8 +63,8 @@ def executions(data):
         raise ValueError("expected a positive batch count")
     for jobs in JOBS:
         summary = trials.summarize(rows, (0, jobs), data["rounds"])
-        allocation = data["allocation"][str(jobs)]
-        if allocation <= 0:
+        allocation = data["allocation"].get(str(jobs))
+        if type(allocation) is not int or allocation < 0:
             raise ValueError("missing allocation sample")
         yield (jobs or "direct", timing(summary, 1000 / data["runs"]),
                f"{1 / summary['seconds']['ratio']:.2f}×", ratio(summary, "cpu"),

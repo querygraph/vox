@@ -2070,6 +2070,33 @@ private worker. The native interface can hide both
 helpers. The [example](examples/intake/) checks that
 no input condition appears at the public call.
 
+### Validating a parallel entry
+
+[Entry.Both](vox/entry.in) lifts a guarded theorem to a
+branching call. On a positive result the caller finishes
+the proof of the worker and projects the observed value
+into `Some`. On a negative result it returns `None`.
+The same argument applies to direct and parallel calls.
+
+[Parallel.Admitted](vox/admission.in) specializes the
+argument to a parallel initializer with fixed settings.
+Each valid reply must satisfy the position's predicate.
+The error case implies false. Consequently the proof
+can read each value from its reply and build the list
+in order. It proves the length by induction, connects
+each cell to its callback and uses the scheduler's
+observation theorem to identify the published list
+for every allowed schedule. The model still assumes
+the runtime implements those schedules.
+
+[Read the call](vox/machine_entry.py) without exposing
+the private worker to the client. Keep its settings in
+the worker record and its actual position predicate in
+the [caller goal](vox/machine_goal.py). An initializer
+with a reachable failure cannot satisfy the claim.
+A dead exception branch is allowed with an explicit
+promise and a proof that no accepted input reaches it.
+
 ### Induction over an immutable input
 
 [Traversal](vox/traversal.ml) retains the identity of

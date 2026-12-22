@@ -34,7 +34,7 @@ def claims(sites):
     return POOLED if any("pool" in site for site in sites) else CLAIMS
 
 
-def support(file, report, sites):
+def support(file, report, sites, *, admissions=False):
     if not sites:
         # A selection still compiles and links the complete file. An
         # unselected worker contributes no scheduler theorem or call.
@@ -61,6 +61,9 @@ def support(file, report, sites):
                       lambda part: part[1] if pooled else b"", body, flags=re.S)
     if n != 3:
         raise ValueError("expected three pooled scheduler clauses")
+    if admissions:
+        header += b"\nuse vox.Code.Guard\nuse vox.Code.Entry"
+        body += b"\n" + (ROOT / "admission.in").read_bytes()
     if ranges:
         use, proof = (ROOT / "slices.in").read_bytes().split(b"\n\n", 1)
         header += b"\n" + use

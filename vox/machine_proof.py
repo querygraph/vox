@@ -80,7 +80,7 @@ class Solver:
             if self.goal.types != prior.types:
                 raise ValueError("different evidence required at the validated call")
             call = " ".join([prior.name, *self.goal.binders])
-            return self.goal.theorem([({}, f"Entry.verify {self.goal.plan} ({call})")])
+            return self.goal.theorem([({}, f"{entry.verify} {self.goal.plan} ({call})")])
         clauses = []
         try:
             for patterns, args, order in self.goal.cases():

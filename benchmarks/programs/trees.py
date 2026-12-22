@@ -114,16 +114,21 @@ def command(binary, program, jobs, count):
     return args
 
 
+def allocated(message):
+    # A call may return None before allocating any output.
+    match = re.fullmatch(rb"allocated (0|[1-9]\d*)\n", message)
+    if not match:
+        raise ValueError("missing allocation profile")
+    return int(match[1])
+
+
 def allocation(binary, program):
     profiles = {}
     for jobs in JOBS:
         proc = subprocess.run(command(binary, program, jobs, 0), capture_output=True, check=True, timeout=120)
         if trials.integers(proc.stdout) != program.expected:
             raise ValueError("bad allocation check")
-        match = re.fullmatch(rb"allocated ([1-9]\d*)\n", proc.stderr)
-        if not match:
-            raise ValueError("missing allocation profile")
-        profiles[str(jobs)] = int(match[1])
+        profiles[str(jobs)] = allocated(proc.stderr)
     return profiles
 
 

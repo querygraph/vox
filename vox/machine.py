@@ -146,7 +146,7 @@ def function(d, body, checked, *, expose=False):
                 f"{head} {params} =\n  {value}")
 
     if body.op == "entry":
-        return define(name, "Entry.Plan " + render(d["output"][2][2]), plan)
+        return define(name, body.atom.plan_type + " " + render(d["output"][2][2]), plan)
     if body.op == "search":
         ty = Search(body.source["operation"]).plan_type(d["output"])
         return define(name, ty, parallel.plan(body, expression))
@@ -263,7 +263,8 @@ class Module:
             self.support["Code/Linear.antt"] = LIBRARY.with_name("linear.in").read_bytes()
             if self.products:
                 self.support["Code/Product.antt"] = LIBRARY.with_name("product.in").read_bytes()
-        self.parallel = parallel.support(file, report, reader.sites)
+        admissions = any(e.op == "entry" and e.atom.parallel for _, e in self.functions.values())
+        self.parallel = parallel.support(file, report, reader.sites, admissions=admissions)
         if ((provider and "Code/Quotient.antt" in provider.support)
                 or any(e.op == "divide" for _, body in self.functions.values() for e in visit(body))):
             self.support["Code/Quotient.antt"] = LIBRARY.with_name("quotient.in").read_bytes()

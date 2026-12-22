@@ -89,6 +89,7 @@ builds its own small project.
 | Does the whole batch pass? | [Validate individual sizes](GUIDE.md#can-i-accept-this-whole-batch) |
 | Is one validation enough? | [Protect every counter](GUIDE.md#can-one-check-protect-every-worker) |
 | Can callers forget the check? | [Hide the precondition](GUIDE.md#can-i-hide-the-precondition) |
+| What about a parallel call? | [Validate before parallel work](GUIDE.md#can-a-parallel-call-hide-the-precondition) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -12053,6 +12054,135 @@ was missing its final reading. Complete batches took
 readings and the caller check every answer. This
 difference matters when choosing how many batches
 to hand to each worker.
+
+## Can a parallel call hide the precondition?
+
+A public function accepts a batch of optional readings.
+An incomplete batch must return `None`. A complete one
+must return **all** its readings in their original order.
+You want to be able to switch between a direct call and
+a parallel call without changing that rule.
+
+### Use one specification for both versions
+
+Save this interface as `telemetry.mli` in an empty
+directory.
+
+```ocaml
+val direct : int option iarray -> int iarray option
+val collect : int option iarray -> int iarray option
+```
+
+Save the implementation as `telemetry.ml`.
+
+```ocaml
+let complete (xs : int option iarray) =
+  Iarray.for_all (fun reading -> Option.is_some reading) xs
+
+let same (xs : int option iarray) i value =
+  0 <= i && i < Iarray.length xs &&
+  match Iarray.get xs i with
+  | None -> false
+  | Some reading -> value = reading
+
+let unpack (xs : int option iarray) =
+  Iarray.map (fun x -> Option.get x) xs
+[@@vox.requires complete]
+[@@vox.ensures_each same]
+
+let direct (xs : int option iarray) =
+  if complete xs then Some (unpack xs) else None
+
+let gather (xs : int option iarray) =
+  Aurox.Parallel.init ~jobs:8 ~grain:256 (Iarray.length xs)
+    (fun i -> Option.get (Iarray.get xs i))
+[@@vox.requires complete]
+[@@vox.ensures_each same]
+
+let collect (xs : int option iarray) =
+  if complete xs then Some (gather xs) else None
+```
+
+First read `direct` and `collect`. The decision in both
+is ordinary code. Only the successful branch can start
+a traversal. Now compare `unpack` and `gather`. Both
+use `complete` for admission and `same` for every result.
+The second asks for up to eight domains and gives each
+one a chunk of 256 positions at a time.
+
+```sh
+vox check telemetry.ml
+vox model telemetry.ml --goal collect
+```
+
+Vox checks six claims in your module and twelve about
+the scheduler. The goal for `collect` uses
+`Parallel.Admitted`. On success the proof connects
+each reading to the answer at its original position.
+It also shows that every allowed schedule publishes
+that answer. The proof relies on the runtime following
+the scheduler protocol. It says nothing about the
+order in which domains finish.
+
+For example, when there are 257 readings, the final
+chunk contains just one. Even if the second worker
+finishes first, its reading belongs at index 256.
+
+### Break the connection
+
+In `gather`, replace `Option.get (Iarray.get xs i)` with
+`0`. The validator still runs and every position still
+receives an integer.
+
+```sh
+vox check telemetry.ml
+```
+
+The proof fails. A complete batch can contain a nonzero
+reading. The successful branch has to preserve it. The
+postcondition on the private worker catches the mistake
+before the client receives a checked object.
+
+### Call the library
+
+Restore the original expression. Save this client in
+`main.ml`.
+
+```ocaml
+let () =
+  let show xs =
+    match Telemetry.collect xs with
+    | None -> print_endline "incomplete"
+    | Some readings ->
+        Printf.printf "%d readings" (Iarray.length readings);
+        Iarray.iter (Printf.printf " %d") readings;
+        print_newline () in
+  show [: Some 4; Some 0; Some (-3) :];
+  show [: Some 4; None; Some (-3) :];
+  show [: :]
+```
+
+```sh
+dir=$(vox build telemetry.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/aurox.cmx" "$dir/aurox__Parallel.cmx" \
+  "$dir/telemetry.cmx" main.ml -o receive &&
+./receive
+```
+
+```text
+3 readings 4 0 -3
+incomplete
+0 readings
+```
+
+The empty input returns a complete empty array. It
+can be useful to distinguish that answer from a batch
+with missing data. The client here only prints the
+answers. The claims cover the library and scheduler.
+
+[Try the installed example](examples/telemetry/).
+Its native tests include complete and incomplete inputs
+on both sides of a chunk boundary.
 
 ## Ten squares
 

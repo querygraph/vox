@@ -120,10 +120,11 @@ class Goal:
             # Input types and argument order agree by construction. Keep
             # the worker's actual predicate, including any postcondition.
             worker = Goal(entry.worker, target)
-            self.plan = f"({call}) {worker.predicate}"
-            self.result = f"Entry.Verified {self.plan}"
+            predicate, exact = worker.cell
+            self.plan = f"({call}) {predicate}"
+            self.result = f"{entry.result_type} {self.plan}"
             ty = core(entry.worker["output"][2])
-            self.expected = f'"vox.Code.Entry.Verified" {ty} ({compiled}) {worker.predicate_type}'
+            self.expected = f'"vox.Code.{entry.result_type}" {ty} ({compiled}) {exact}'
         elif self.search:
             search = Search(d["body"]["operation"])
             self.criterion = search.marker if search.marker in d else None
@@ -157,18 +158,20 @@ class Goal:
             ty = core(self.output)
             mapping = d.get("mapping") if not d["check"] else None
             self.direct = d["body"]["op"] == "tabulate"
+            # Retain the property of a successful cell for a caller that
+            # discharges a guard. A parallel call also checks publication.
+            if "ensures_each" in d:
+                self.cell = f"(λ {POSITION}. {post})", f"(λ {POSITION}. {returned})"
+            else:
+                self.cell = f"(Direct.each {post})", f'("vox.Code.Direct.each" {ty} {actual})'
             if "same_as" in d:
                 reference, ref_type = condition("same_as")
                 relation = "agrees" if self.direct else "matches"
                 predicate = f"(Reference.{relation} {reference} {post})"
                 bounds = f" {LO} {HI}" if self.fill else ""
                 self.reference = f"({call}) {reference}{bounds} {post}"
-            elif self.direct and "ensures_each" in d:
-                predicate = f"(λ {POSITION}. {post})"
-                exact = f"(λ {POSITION}. {returned})"
             elif self.direct:
-                predicate = f"(Direct.each {post})"
-                exact = f'("vox.Code.Direct.each" {ty} {actual})'
+                predicate, exact = self.cell
             elif mapping:
                 predicate, exact = data_map.predicate(mapping, self.buffer.name)
             elif "ensures_each" in d:
@@ -180,8 +183,6 @@ class Goal:
                 error_type = '("Prim.Unit" {0})' if allow_error else '"Prim.⊥"'
                 predicate = f"(Parallel.result {post} {error})"
                 exact = f'("vox.Code.Parallel.result" {ty} {actual} {error_type})'
-            if "same_as" not in d:
-                self.predicate, self.predicate_type = predicate, exact
             self.plan = f"({call}) {predicate}"
             self.dynamic = machine_pool.configured(d["task"])
             if "same_as" in d:

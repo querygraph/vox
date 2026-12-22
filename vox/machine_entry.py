@@ -6,6 +6,7 @@ There are no user expressions or worker applications on rejection.
 from dataclasses import dataclass
 
 import lower
+import machine_pool
 from machine_types import BOOL, CONTRACT_KEYS, HI, LO, claim
 
 
@@ -15,6 +16,22 @@ class Entry:
     worker: dict
     test: dict
     use: dict
+
+    @property
+    def parallel(self):
+        return self.worker["body"]["op"] == "init"
+
+    @property
+    def plan_type(self):
+        return "Parallel.Admission" if self.parallel else "Entry.Plan"
+
+    @property
+    def result_type(self):
+        return "Parallel.Admitted" if self.parallel else "Entry.Verified"
+
+    @property
+    def verify(self):
+        return "Parallel.admit" if self.parallel else "Entry.verify"
 
     def plan(self, params):
         args = " ".join([LO, HI, *params])
@@ -63,6 +80,13 @@ def read(d, earlier, fail):
     if not guard.get("universal") or guard["uid"] != validator["uid"] or guard["name"] != validator["name"]:
         fail(test, "use the worker's declared Iarray.for_all precondition here")
     term = worker["body"]
-    if term["op"] != "tabulate" or "storage" in term or "same_as" in worker:
-        fail(use, "use a guarded Iarray.map, mapi or init as the worker")
+    if "storage" in term or "same_as" in worker or "mapping" in worker:
+        fail(use, "use a guarded traversal with its own result predicate")
+    if term["op"] == "init":
+        if machine_pool.configured(term) or "pool" in term:
+            fail(use, "use a fixed schedule and no pool argument at the validated call")
+        if worker["task"]["failures"] and "ensures_each" not in worker and not worker["check"]:
+            fail(use, "the public call needs a worker that returns a value at every index")
+    elif term["op"] != "tabulate":
+        fail(use, "use a guarded traversal or parallel initializer")
     return Entry(validator, worker, test, use)

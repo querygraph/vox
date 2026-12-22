@@ -16,6 +16,24 @@ class PublishedTables(unittest.TestCase):
         self.assertEqual(native[0][4], "1.00×")
         self.assertEqual(native[-1][-1], "—")
 
+    def test_zero_is_a_real_measurement(self):
+        from trees import allocated
+        self.assertEqual(allocated(b"allocated 0\n"), 0)
+        self.assertEqual(allocated(b"allocated 24\n"), 24)
+        for invalid in (b"", b"allocated 00\n", b"allocated -1\n", b"allocated 0\nerror\n"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                allocated(invalid)
+        trial = report.read(self.root, "linux", "adjust")
+        trial["allocation"]["0"] = 0
+        self.assertEqual(next(report.executions(trial))[-2], "0.000")
+        for invalid in (-1, False, 0.0, None):
+            trial["allocation"]["0"] = invalid
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "allocation"):
+                next(report.executions(trial))
+        del trial["allocation"]["0"]
+        with self.assertRaisesRegex(ValueError, "allocation"):
+            next(report.executions(trial))
+
     def test_schedule(self):
         from trees import JOBS, compatible, schedule
         self.assertFalse(compatible("inverting", "straight"))

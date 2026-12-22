@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V59 · A checked entry point
+## Resume · 2026-12-21 · V60 · Validate before parallel work
 
-All 300 checks through V59 passed. Render the Guide from
-the pushed revision. Check V60 · Validate before parallel work next.
+The first four V60 checks passed. Inputs f10755b8 on
+Mac and standalone. Evidence 8c3da5eb (main60a),
+3c207970 (sa60a), eb296d18 (linux60a). Next check the
+installed examples and measure checking a batch before any parallel work.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -74,7 +76,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p60 after finishing this checkpoint.
+Check p61 after finishing this checkpoint.
 Use the uv Python 3.15 installation and /usr/local/bin.
 Portable payloads in portable-vox/bundle. Keep AnTT in
 the Vox guest and leave the Rattle build alone.
@@ -86,6 +88,42 @@ delivery harness compiles after the local closure fix in
 routeSmoke70b. See checkWorkloadsLater7 for the remaining
 native comparisons. The V71 experiment is in chainPilot71.project.
 See resume-070/RESUME.md before running anything there.
+
+## Checkpoint · 2026-12-21 · V60 · Validate a parallel call
+
+Share the branching rule with direct callers. For a
+fixed initializer, require a success at every live
+position. Induct on the remaining length to recover
+the complete list, each callback's value and its
+position predicate. Use the scheduler theorem to
+identify that list with every permitted observation.
+
+compile60a, admit60a, admit-simple60a, admit-pair60a
+and admit-branch60a passed. An explicitly checked
+result rules out any reachable exception. A branch
+that the guard excludes passed both kernels.
+unit-admit60b passed 173 tests. telemetry-pack60a
+used a polymorphic failing branch in one negative
+test. b pinned its result type and passed all four
+rejections. Compared both public calls to lists for
+68 batches at each capacity. reader-trial60a passed
+without Lean. guide-makers60a checked 2,107 links.
+
+objects60a hit an explicit zero in the allocation
+record for the rejected batch. alloc-probe60a checked
+the raw output at all capacities. Accept a real zero,
+reject missing and malformed samples. objects60b
+and seven tests in allocation-tests60a passed.
+
+mixed-schedule60b also tested a separate initializer
+with labelled arguments. It exposed a name conflict
+between the Boolean decision and schedule checks. Use
+Entry.Validator in Parallel. telemetry-pack60c passed
+both kernels for the original and mixed modules.
+
+main60a and linux60a passed 163 application and three Lean
+scheduler claims, sa60a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input f10755b8.
 
 ## Checkpoint · 2026-12-21 · V59 · Check both outcomes of the public validation
 

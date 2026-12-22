@@ -1,0 +1,56 @@
+-- A validated call with a total parallel worker. On acceptance
+-- the observable result is a list of the promised length and values
+-- for every legal schedule. No worker proof is needed on rejection.
+abbrev pub Admission : Type 0 → Type 1
+Admission A = Entry.Validator × Plan A
+
+mod _ {A : Type 0} (P : ℤ → A → Type 0) where
+  abbrev pub totalReply : ℤ → Reply A → Type 0
+  totalReply i = ensures (P i) ⊥
+
+  -- Each returned cell came from the callback at that very index.
+  abbrev Cells : (ℕ → Reply A) → ℕ → List A → Type 0
+  Cells f i [] = Unit {0}
+  Cells f i (x ∷ xs) = (f i ≡ value x) × P (pos₀ i) x × Cells f (suc i) xs
+
+  takeValue : (i : ℕ) → (r : Reply A) → totalReply (pos₀ i) r →
+    (x : A) × (r ≡ value x) × P (pos₀ i) x
+  takeValue i (raised e) bad = absurd bad
+  takeValue i (value x) ok = (x, refl, ok)
+
+  mod _ (plan : Plan A) (d : Verified plan totalReply) where
+    collect : (i n : ℕ) → i + n ≤ d.3 →
+      (xs : List A) × (length xs ≡ n) × Cells d.5 i xs ×
+      (sequential d.5 i n ≡ value xs)
+    collect i zero h = ([], refl, tt, refl)
+    collect i (suc n) h =
+      let live = le_trans (suc-le-suc (le-add_right i n)) h in
+      let x = takeValue i (d.5 i) (d.6 i live).0 in
+      let rest = collect (suc i) n (le_trans (le_of_eq (suc-add i n)) h) in
+      (x.0 ∷ rest.0, ap suc rest.1, (x.1, x.2, rest.2),
+       ap (λ r. step r (sequential d.5 (suc i) n)) x.1 ∙ ap (prepend x.0) rest.3)
+
+    abbrev Published : Type 0
+    Published = (xs : List A) × (length xs ≡ d.3) × Cells d.5 zero xs ×
+      ((s : Schedule d.3 plan.1 plan.2) →
+        observe d.5 d.3 plan.1 plan.2 s ≡ some (value xs))
+
+    published : Published
+    published =
+      let result = collect zero d.3 (le_of_eq (zero-add d.3)) in
+      (result.0, result.1, result.2, λ s. d.7 s ∙ ap some result.3)
+
+  abbrev Complete : Plan A → Type 0
+  Complete plan = (d : Verified plan totalReply) × Published plan d
+
+  finish : (plan : Plan A) → Verified plan totalReply → Complete plan
+  finish plan d = (d, published plan d)
+
+mod _ {A : Type 0} (calls : Admission A) (P : ℤ → A → Type 0) where
+  abbrev pub Admitted : Type 0
+  Admitted = Entry.Both calls.0 (List A) (Complete P calls.1) (λ w. w.1.0)
+
+  pub admit : Guard.given calls.0 (Verified calls.1 (totalReply P)) → Admitted
+  admit checked =
+    Entry.discharge calls.0 (List A) (Complete P calls.1) (λ w. w.1.0)
+      (finish P calls.1) checked

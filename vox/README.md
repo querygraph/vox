@@ -288,6 +288,11 @@ Use the direct worker's universal precondition and the
 same immutable arguments. The checked result covers
 both paths. You can hide both helpers in the interface.
 
+[Do the same for a parallel initializer](../examples/telemetry/).
+Use fixed positive settings and check the result at every
+position. The public claim covers rejection and publication
+under every permitted schedule.
+
 [Accumulate an integer](../examples/ledger/) with
 `Iarray.fold_left step initial xs` at the return of a
 function. To check a loop invariant, give the function

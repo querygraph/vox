@@ -71,9 +71,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V60, Validate before parallel work](VERIFIED_OXCAML.md#v60--validate-before-parallel-work) · in progress.**
-[Validate before parallel work](VERIFIED_OXCAML.md#v60--validate-before-parallel-work).
-Give a parallel worker the same checked caller.
-Keep the publication argument in the proof.
+[Validate a parallel call](GUIDE.md#can-a-parallel-call-hide-the-precondition).
+Take an immutable input. Return a complete array
+in order or decline the batch before starting work.
 
 **[V59, A checked entry point](VERIFIED_OXCAML.md#v59--a-checked-entry-point) · complete on main.**
 All 300 checks through V59 passed. [Check a public caller](GUIDE.md#can-i-hide-the-precondition).

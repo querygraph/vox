@@ -79,7 +79,8 @@ the examples on [optional values](GUIDE.md#can-a-default-fail-when-the-value-is-
 [a matching item](GUIDE.md#which-offer-should-i-take),
 [a batch decision](GUIDE.md#can-i-accept-this-whole-batch),
 [a universal precondition](GUIDE.md#can-one-check-protect-every-worker)
-and [the public caller](GUIDE.md#can-i-hide-the-precondition).
+and the [public caller](GUIDE.md#can-i-hide-the-precondition)
+of a direct or [parallel operation](GUIDE.md#can-a-parallel-call-hide-the-precondition).
 Use the [0.6.0 tag](https://github.com/querygraph/vox/tree/v0.6.0)
 to follow the published Guide exactly.
 
@@ -226,6 +227,7 @@ vox check examples/offers/quotes.ml
 vox check examples/frames/frames.ml
 vox check examples/counters/counters.ml
 vox check examples/intake/intake.ml
+vox check examples/telemetry/telemetry.ml
 vox check examples/station --summary
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml
