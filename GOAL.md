@@ -70,10 +70,15 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V57, Check a whole batch](VERIFIED_OXCAML.md#v57--check-a-whole-batch) · in progress.**
-[Check an entire batch](GUIDE.md#can-i-accept-this-whole-batch).
-Use ordinary Boolean searches and replay a test that
-accepts an empty frame.
+**[V58, A condition on every input](VERIFIED_OXCAML.md#v58--a-condition-on-every-input) · in progress.**
+[Use a whole-input precondition](VERIFIED_OXCAML.md#v58--a-condition-on-every-input).
+Explain why one validation protects all the reads
+in a later operation.
+
+**[V57, Check a whole batch](VERIFIED_OXCAML.md#v57--check-a-whole-batch) · complete on main.**
+All 290 checks through V57 passed. [Decide whether to accept a batch](GUIDE.md#can-i-accept-this-whole-batch).
+Check both possible answers to a Boolean search.
+[Compare two formulations](benchmarks/programs/FRAMES.md).
 
 **[V56, Retrieve the first match](VERIFIED_OXCAML.md#v56--retrieve-the-first-match) · complete on main.**
 All 285 checks through V56 passed. [Retrieve an affordable offer](GUIDE.md#which-offer-should-i-take).

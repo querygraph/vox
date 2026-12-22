@@ -178,6 +178,14 @@ AnTT proof reduced the wait by 46% on the Intel Mac and
 definition with the same contract required fresh checks
 in both versions.
 
+## V57 · Check a whole batch
+
+[All good or any bad?](benchmarks/programs/FRAMES.md)
+compares decisions on 1,024 arrays. The universal check
+won every direct pair on both hosts. On the Mac it also
+finished sooner in eleven of twelve eight-domain pairs,
+despite a smaller speedup over its own direct time.
+
 ## V56 · Retrieve the first match
 
 [Price or position?](benchmarks/programs/OFFERS.md)

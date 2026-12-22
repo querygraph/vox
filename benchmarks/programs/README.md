@@ -199,6 +199,10 @@ Compare two ways to retrieve a price and check the final
 answer. Use empty queues, earlier and later hits, repeated
 prices and no affordable offer.
 
+[All good or any bad?](FRAMES.md)
+Compare two forms of validation over identical batches
+with early, late and absent stops.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

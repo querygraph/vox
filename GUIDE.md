@@ -11695,6 +11695,20 @@ The checks cover the functions in `frames.ml`.
 The caller prints the results and needs only the
 standard library. [Run the full exercise](examples/frames/).
 
+### Does the faster check have a bigger speedup?
+
+Try asking whether all frames fit, then whether any
+frame fails. Stop at the same frame in both versions.
+Which one would you ship?
+
+[Compare the answers and the times](benchmarks/programs/FRAMES.md).
+On the Mac the search for a bad frame sped up 4.22×
+at eight domains. Checking that every frame fit sped
+up 3.72×. Yet the second version finished sooner,
+in 0.115 ms for 1,024 arrays. Its direct version was
+already quicker. In the Linux VM it did best with
+just two domains.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

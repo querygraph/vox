@@ -84,6 +84,7 @@ remove a real assumption from the previous one.
 | [V55 · Find the first match](#v55--find-the-first-match) | Which reading first crossed the limit? |
 | [V56 · Retrieve the first match](#v56--retrieve-the-first-match) | Which item did the search find? |
 | [V57 · Check a whole batch](#v57--check-a-whole-batch) | Do all these readings meet the rule? |
+| [V58 · A condition on every input](#v58--a-condition-on-every-input) | Can one validation protect the rest of the work? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -3506,8 +3507,42 @@ and give both positive and negative results a meaning.
   the beginning. Reproduce a wrong Boolean answer and a
   reached failure on the native program. Never infer an
   observable error from a different local verdict alone.
-- [ ] **Compare two formulations.** Use the installed
+- [x] **Compare two formulations.** Use the installed
   package to check a realistic batch. Measure two ways
   to validate it on the same inputs. Record work,
   allocation and memory for direct and pooled calls on
   both hosts.
+
+[The frame checker](examples/frames/) checks every
+size against the limit or stops at the first invalid
+one. The replay distinguishes an empty input from a
+zero-size frame. Try `make vox-frames JOBS=4` or
+[compare the two formulations](benchmarks/programs/FRAMES.md).
+
+## V58 · A condition on every input
+
+**Can one validation protect the rest of the work?**
+Many programs start by checking an entire array. Carry
+that fact to each worker. Start with an ordinary named
+`Iarray.for_all` precondition on an immutable input.
+
+- [ ] **Bind the real precondition.** Require a verified
+  universal test over the same input arguments. Check
+  types, the signature and dependencies. Reject a
+  changed function or a switch to an existential test.
+- [ ] **Prove the implication.** If the real check succeeds,
+  its test holds at every valid position. Instantiate
+  this fact at the worker position. Keep the guard
+  visible in the conclusion and in a handwritten proof.
+- [ ] **Use the fact.** Prove a direct and a parallel
+  computation that can overflow without the guard.
+  Cover empty, repeated, edge and negative inputs.
+  Distinguish an invalid input from an invalid worker.
+- [ ] **Find a weak guard.** Weaken the rule by one unit.
+  Reproduce a reached error on an input passing the
+  guard. Recheck the entire guard before blaming an
+  actual call and exercise bounded native replay.
+- [ ] **Use an installed build.** Check both kernels and
+  stale signatures, compile the unmodified OxCaml and
+  compare proof and run costs. Measure validation as
+  well as computation on both systems.

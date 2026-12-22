@@ -2,10 +2,8 @@
 
 ## Resume · 2026-12-21 · V57 · Check a whole batch
 
-The first four V57 checks passed. Inputs 44279bf3 on
-Mac and standalone. Evidence a6299de6 (main57a),
-957ecf97 (sa57a), 89068888 (linux57a). Next check the
-installed examples and measure two whole-batch decisions.
+All 290 checks through V57 passed. Render the Guide from
+the pushed revision. Check V58 · A condition on every input next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -127,6 +125,22 @@ outside the release. readFare66b and guideRules67a
 verified the two exercises with bundled AnTT. See the
 V54 checkpoint for the editor prototype. A scratch
 package version is never a release identifier.
+
+## Checkpoint · 2026-12-21 · V57 · Compare two ways to accept a batch
+
+clients57c and linux57b passed for
+frames, offers, latency, meter, limiter, window, edges, levels, arithmetic, ledger, station, panel, parallel, words, negative, optional, defaults, dispatch. Mac and Linux timed
+2ebe0331 separately in timeMac57a and timeLinux57a.
+Frames.ready won every direct pair on both systems.
+On the Mac the eight-domain medians were 0.115 ms
+for acceptance and 0.132 ms for negated rejection.
+The faster version had the smaller speedup.
+Two domains gave the best acceptance median in the VM.
+
+checkWorkloads7a also checked all nine remaining pairs
+with the staged 0.7.0 driver on macOS. Each matched the
+expected answers directly and at 1, 2, 4 and 8 domains.
+These checks precede the per-revision measurements.
 
 ## Checkpoint · 2026-12-21 · V57 · Prove the meaning of a batch decision
 
