@@ -71,9 +71,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V65, Keep a promised result](VERIFIED_OXCAML.md#v65--keep-a-promised-result) · in progress.**
-[Keep a promised result](VERIFIED_OXCAML.md#v65--keep-a-promised-result).
-Make a build fail if a checked module loses a
-guarantee that a caller relies on.
+[Protect a public rule](GUIDE.md#can-ci-catch-a-deleted-contract).
+Ask CI to catch a dropped contract. Check both uses of
+the rate library, the cart and the corrected fee.
 
 **[V64, Check part of a library](VERIFIED_OXCAML.md#v64--check-part-of-a-library) · complete on main.**
 All 325 checks through V64 passed. [Use selected library exports](GUIDE.md#can-i-check-part-of-a-library).

@@ -92,6 +92,8 @@ with `[@@@vox.only limit]`. Vox follows its helpers
 and tells you which code remains outside the proof.
 [Keep a wider interface](GUIDE.md#can-i-check-part-of-a-library)
 when your library also exports a printer or logger.
+[Ask CI for a result rule](GUIDE.md#can-ci-catch-a-deleted-contract)
+so a deleted contract fails the build.
 Use the [0.6.0 tag](https://github.com/querygraph/vox/tree/v0.6.0)
 to follow the published Guide exactly.
 
@@ -243,6 +245,7 @@ vox check examples/photos/photos.ml
 vox check examples/tickets/tickets.ml
 vox check examples/radio/radio.ml
 vox check examples/cinema/player.ml --using examples/cinema/timeline.ml
+vox check examples/postage --expect 'Rate.quote requires valid ensures standard'
 vox check examples/station --summary
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml

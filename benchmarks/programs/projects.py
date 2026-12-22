@@ -340,6 +340,12 @@ CINEMA = Program(Path("examples/cinema"), ("timeline", "player"),
                  "cinema.ml", [262144, 0], ("0",), proof_format="vox-machine-link-1")
 OFFSCREEN = replace(CINEMA, expected=[262144, 1], arguments_at_run=("1",))
 
+POSTAGE = Program(Path("examples/postage"), ("rate", "cart"),
+                  ["Provider.Code.safe_valid", "Provider.Code.safe_standard",
+                   "Provider.Code.contract_quote", "Code.safe_postage", "Code.check_handles"],
+                  "postage.ml", [262144, 0], ("0",), proof_format="vox-machine-link-1")
+REFUNDS = replace(POSTAGE, expected=[262144, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
@@ -350,7 +356,8 @@ BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": AD
           "deposits": DEPOSITS, "turnloop": TURNLOOP, "develop": DEVELOP, "online": ONLINE,
           "inverse": INVERSE, "slices": SLICES, "thermal": THERMAL, "rising": RISING,
           "early": EARLY, "price": PRICE, "ready": READY, "increment": INCREMENT, "admit": ADMIT,
-          "unpack": UNPACK, "oneframe": ONEFRAME, "narrow": NARROW, "volume": VOLUME, "cinema": CINEMA}
+          "unpack": UNPACK, "oneframe": ONEFRAME, "narrow": NARROW, "volume": VOLUME, "cinema": CINEMA,
+          "postage": POSTAGE}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -377,4 +384,5 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "price": PRICE, "locate": LOCATE, "ready": READY, "refuse": REFUSE,
              "increment": INCREMENT, "preflight": PREFLIGHT, "admit": ADMIT, "decline": DECLINE,
              "unpack": UNPACK, "incomplete": INCOMPLETE, "oneframe": ONEFRAME, "roll": ROLL,
-             "narrow": NARROW, "wide": WIDE, "volume": VOLUME, "loud": LOUD, "cinema": CINEMA, "offscreen": OFFSCREEN}
+             "narrow": NARROW, "wide": WIDE, "volume": VOLUME, "loud": LOUD, "cinema": CINEMA, "offscreen": OFFSCREEN,
+             "postage": POSTAGE, "refunds": REFUNDS}

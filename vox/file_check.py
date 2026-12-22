@@ -4,6 +4,7 @@ import shlex
 from pathlib import Path
 
 import capture
+import expectations
 import module_api
 import module_cache
 import project_build
@@ -53,6 +54,8 @@ def files(file, provider, evidence):
         for d in module_api.declarations(path.name, report):
             if d["kind"] == "function":
                 row = dict(name=d["name"], span=d["span"], public=d.get("public", True), claims=[])
+                if promise := expectations.promise(d):
+                    row["promise"] = promise
                 rows.append(row)
                 functions[role, d["name"]] = row
         if scope := report.get("selection"):

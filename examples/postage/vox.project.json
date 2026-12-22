@@ -1,0 +1,6 @@
+{
+  "modules": [
+    "rate.ml",
+    {"file": "cart.ml", "using": "rate.ml"}
+  ]
+}

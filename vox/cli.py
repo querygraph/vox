@@ -214,7 +214,10 @@ def assumptions(result, file):
 
 
 def check_sources(args):
+    import expectations
     import file_check
+
+    expected = expectations.parse(args.expect)
 
     def show(report, file):
         file_check.show(report)
@@ -233,6 +236,9 @@ def check_sources(args):
         root = args.origin / "_build" / "vox"
         result = file_check.check(args.project, args.using, root, args.cases, args.jobs, only=args.only)
         reports = [result]
+    if expected:
+        source = "vox.project.json" if project else args.project.name
+        matched = expectations.compare(expected, reports, source)
     if args.summary:
         result = file_check.summary(reports)
         if not args.json:
@@ -246,6 +252,11 @@ def check_sources(args):
             print("Link directory", selection["directory"])
         else:
             show(result, args.project)
+    if expected:
+        result["expectations"] = matched
+        if not args.json:
+            for item in matched:
+                print("Confirmed", item["function"], item["promise"])
     return 0, result
 
 
@@ -392,6 +403,8 @@ def main(here=None):
                        help="show claims by function for one file or a vox.project.json directory")
     suite.add_argument("--summary", action="store_true",
                        help="show target function and claim counts for FILE.ml or DIR")
+    suite.add_argument("--expect", action="append", default=[], metavar="RULE",
+                       help="require a named public result, for example 'Dial.limit ensures correct'. Repeat for more")
     suite.add_argument("--cases", type=int, help="case budget per target (default 4096)")
     suite.add_argument("--dune", action="store_true", help=argparse.SUPPRESS)
     suite.add_argument("--timeout", type=float, help="total suite budget in seconds (without a path)")
@@ -469,6 +482,8 @@ def main(here=None):
                 raise ValueError("provide a .ml file or a directory containing vox.project.json")
             if args.cases is None:
                 args.cases = 4096
+        elif args.command == "check" and args.expect:
+            raise ValueError("--expect requires a caller FILE.ml or a project directory")
         elif args.command == "check" and args.summary:
             raise ValueError("--summary requires a caller FILE.ml or a project directory")
         elif args.command == "check" and (args.using is not None or args.cases is not None):

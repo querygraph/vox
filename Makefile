@@ -515,11 +515,14 @@ vox-package:
 vox-install: vox-package
 	$(DUNE) install --root $(VOX_PACKAGE) --profile release --prefix "$(VOX_PREFIX)" aurox
 
-VOX_EXAMPLES = vox-first vox-programs vox-circuit vox-bounds vox-parallel vox-arithmetic vox-station vox-data vox-optional vox-contracts vox-dispatch vox-records vox-album vox-pipeline vox-columns vox-inbox vox-timers vox-pools vox-duals vox-teams vox-settings vox-sensors vox-bands vox-quotas vox-inventory vox-pixels vox-workbook vox-parcel vox-shift vox-meter vox-panel vox-rows vox-levels vox-signal vox-defaults vox-window vox-limiter vox-ledger vox-turnstile vox-exposure vox-probes vox-negative vox-words vox-heat vox-edges vox-latency vox-offers vox-frames vox-counters vox-intake vox-telemetry vox-photos vox-tickets vox-radio vox-cinema
-.PHONY: vox-guide vox-typesec $(VOX_EXAMPLES)
+VOX_EXAMPLES = vox-first vox-programs vox-circuit vox-bounds vox-parallel vox-arithmetic vox-station vox-data vox-optional vox-contracts vox-dispatch vox-records vox-album vox-pipeline vox-columns vox-inbox vox-timers vox-pools vox-duals vox-teams vox-settings vox-sensors vox-bands vox-quotas vox-inventory vox-pixels vox-workbook vox-parcel vox-shift vox-meter vox-panel vox-rows vox-levels vox-signal vox-defaults vox-window vox-limiter vox-ledger vox-turnstile vox-exposure vox-probes vox-negative vox-words vox-heat vox-edges vox-latency vox-offers vox-frames vox-counters vox-intake vox-telemetry vox-photos vox-tickets vox-radio vox-cinema vox-postage
+.PHONY: vox-example-build vox-guide vox-typesec $(VOX_EXAMPLES)
 TYPESEC ?= $(HOME)/src/typesec
-vox-guide vox-typesec $(VOX_EXAMPLES): vox-package
+# One Dune writer, even when make runs the installed clients in parallel.
+vox-example-build: vox-package
 	$(DUNE) build --root $(VOX_PACKAGE) -j $(JOBS) --profile release frequencies.exe
+
+vox-guide vox-typesec $(VOX_EXAMPLES): vox-example-build
 	opam exec --switch=$(SWITCH) -- python3 -B examples/vox/check.py --install $(VOX_PACKAGE) \
 	  $(if $(filter $(VOX_EXAMPLES),$@),--$(patsubst vox-%,%,$@) $(JOBS)) $(if $(filter vox-typesec,$@),--typesec "$(TYPESEC)")
 	$(if $(filter-out $(VOX_EXAMPLES),$@),python3 -B docs/book/prepare.py)

@@ -3762,19 +3762,19 @@ An edit can remove an annotation while leaving the code
 safe. Let a reviewer require a named public contract
 when checking a file or project.
 
-- [ ] **State the expectation.** Accept a qualified
+- [x] **State the expectation.** Accept a qualified
   function name and ordinary contract clauses on
   `vox check`. Let a caller require several public
   promises in one check.
-- [ ] **Use audited facts.** Inspect the effective
+- [x] **Use audited facts.** Inspect the effective
   clauses and claims on each verified function.
   Refuse an excluded or private binding, an unrelated
   law or a proof of safety alone.
-- [ ] **Keep the domain.** Catch an added or changed
+- [x] **Keep the domain.** Catch an added or changed
   precondition as well as a dropped or replaced
   postcondition. State what still needs review when
   the same predicate name has a different body.
-- [ ] **Check every route.** Test a single unit, an
+- [x] **Check every route.** Test a single unit, an
   imported contract and a project on fresh and reused
   evidence. Make the missing guarantee visible in
   text and JSON. Retain normal failures from the prover.

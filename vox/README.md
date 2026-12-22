@@ -312,6 +312,15 @@ contract functions it needs. It still compiles the
 whole file. Without a selection the default scope is
 the full module.
 
+[Ask for a public result by name](../examples/postage/).
+On `vox check`, repeat `--expect 'Unit.f requires pre ensures post'`
+for each promised result. Omit the `requires pre` clause for an
+unconditional rule. Choose `ensures`, `ensures_each`, `same_as`,
+`first` or `test` followed by a name, or use `check` on its own.
+Every use of the unit must have that public rule and a direct
+proof. The result includes the matches in `expectations`. Review
+the bodies of the predicates when changing a contract.
+
 [Check an exported operation](../examples/cinema/).
 A selected function can take its precondition and
 postcondition from its `.mli`. A checked client must
@@ -670,6 +679,7 @@ The last case returns an empty interval for the single remaining item.
 | V301 | Contract, policy or evidence mismatch |
 | V302 | Open obligation, proof error or unfinished AnTT term |
 | V303 | A companion supplies a proof for a generated goal. An informational note, pending kernel checking |
+| V305 | Missing or changed public result requested with `--expect` |
 | V401, V501 | Timeout or tool failure, with no verdict. A rejected generated support file includes the AnTT location. |
 
 Only `check` runs the complete proof and publication steps. Its diagnostics

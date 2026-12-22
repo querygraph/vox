@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V64 · Check part of a library
+## Resume · 2026-12-21 · V65 · Keep a promised result
 
-All 325 checks through V64 passed. Render the Guide from
-the pushed revision. Check V65 · Keep a promised result next.
+The first four V65 checks passed. Inputs 056fdce5 on
+Mac and standalone. Evidence ed44129e (main65a),
+ea0c00b7 (sa65a), 972508ab (linux65a). Next check the
+installed examples and measure public guarantees for the shipping rule and its caller.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -106,7 +108,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p65 after finishing this checkpoint.
+Check p66 after finishing this checkpoint.
 Use the uv Python 3.15 installation and /usr/local/bin.
 Portable payloads in portable-vox/bundle. Keep AnTT in
 the Vox guest and leave the Rattle build alone.
@@ -118,6 +120,43 @@ delivery harness compiles after the local closure fix in
 routeSmoke70b. See checkWorkloadsLater7 for the remaining
 native comparisons. The V71 experiment is in chainPilot71.project.
 See resume-070/RESUME.md before running anything there.
+
+## Checkpoint · 2026-12-21 · V65 · Keep a promised result
+
+Check each --expect against the audited claims of every
+occurrence of a public function. Compare the domain and
+result clauses. Safety, an author's law and an excluded
+definition cannot discharge an expectation. Keep the names
+review separate from reviewing the body of a predicate.
+
+postage65a reported both Rate.quote occurrences and all
+five direct proofs. postage65b found the enclosing driver
+during a nested source test. The isolated postage65c run
+reported V305 for the absent contract and V110 for 499 at
+5,000 cents. cart65a passed 18,434 native cases and both
+repairs. unit-postage65a passed four checks. objects65a
+validated five statements and both native trials.
+reader-shipping65a ran all twelve steps from the Guide
+with the portable image and driver. guide-preview65a
+needed the saved negative cases report. The second run
+passed with the report in place.
+
+The staged 0.7.0 editor ran on Intel Mac, Apple Silicon
+and Linux. See guiRehearse70, capTest070, vmRehearse7za
+and linuxTrial7f. Keep the five pinned inputs for the
+clean release builds.
+
+Make now builds frequencies.exe once before installing
+the examples. Concurrent requests to build the same Dune
+target had blocked on the Mac or failed on Linux. With
+the shared prerequisite, make -j5 passed all six suites in
+fastCases7mac and fastCases7linux. Each suite still has
+its own installation, proof directory and exit check.
+The full gate must run all 56 on each host.
+
+main65a and linux65a passed 163 application and three Lean
+scheduler claims, sa65a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 056fdce5.
 
 ## Checkpoint · 2026-12-21 · V64 · Measure a verified caller across an interface
 

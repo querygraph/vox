@@ -2199,6 +2199,32 @@ can call `advance` after establishing its precondition.
 The ordinary [application](examples/cinema/main.ml)
 can use the same object's unchecked printer.
 
+### Require a public contract at the build boundary
+
+[Expectations](vox/expectations.py) are requests to inspect
+a verified report. They supply no fact to either kernel.
+The [file report](vox/file_check.py) recovers the effective
+clauses after signature resolution from the same capture
+whose identity it checked. A public promise includes the
+precondition when one applies. Match the exact result kind
+and its predicate or the property requested by `vox.check`.
+
+The command verifies or audits each target first. It then
+requires a direct result claim for the named public binding
+in every occurrence of its compilation unit, including
+a repeated provider. A law supplied by an author cannot
+stand in for the result. Neither an unchecked export nor
+a private helper qualifies. A failed proof keeps its own
+diagnostic. A missing contract produces V305 even after
+a cache hit. Match before summarizing to retain the
+provider contexts.
+
+The cache key stays independent of the requested list.
+The check consumes existing judgments and leaves native
+objects and the link recipe unchanged. It does not compare
+predicate bodies across versions. Review the definitions
+and keep checks and linking on a single source revision.
+
 ### Induction over an immutable input
 
 [Traversal](vox/traversal.ml) retains the identity of

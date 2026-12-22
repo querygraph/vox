@@ -94,6 +94,7 @@ builds its own small project.
 | Which error gets reported? | [Follow the order of checks](GUIDE.md#which-error-comes-first) |
 | Can I start with one function? | [Keep the whole program](GUIDE.md#can-i-check-one-function-in-an-existing-file) |
 | Which exports can I rely on? | [Check a library and its caller](GUIDE.md#can-i-check-part-of-a-library) |
+| Did we lose a guarantee? | [Require the public rule in CI](GUIDE.md#can-ci-catch-a-deleted-contract) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -12788,6 +12789,198 @@ build from 1.64 to 0.92 seconds on the Mac and from
 itself is tiny. A direct loop won 143 of 144 comparisons
 with two or more workers. The same checked function
 can serve either caller.
+
+## Can CI catch a deleted contract?
+
+Orders of 5,000 cents or more ship free. Someone moves
+the boundary by one cent. The test suite checks 4,000
+and 6,000. Both totals still get the right fee. You
+want the build to catch the error at 5,000.
+
+There is a second way for the error to reach a customer.
+A refactor might drop the free shipping rule altogether.
+Ask the build for the rule by name, then try both mistakes.
+
+### Give the library a public rule
+
+Start in an empty directory. Put the following in
+`rate.mli`. Callers must supply a valid subtotal. The
+library promises to return the standard fee.
+
+```ocaml
+val valid : int -> bool
+val standard : int -> int -> bool
+val quote : int -> int
+  [@@vox.requires valid]
+  [@@vox.ensures standard]
+```
+
+Save the implementation in `rate.ml`. Amounts are
+integer cents. Look at the two ways of stating the
+boundary. The rule starts with the free orders and
+the implementation starts with the paid ones.
+
+```ocaml
+let valid subtotal = 0 <= subtotal
+
+let standard subtotal fee =
+  if subtotal >= 5000 then fee = 0 else fee = 499
+
+let quote subtotal =
+  if subtotal < 5000 then 499 else 0
+```
+
+```sh
+vox check rate.ml --expect 'Rate.quote requires valid ensures standard'
+```
+
+Vox compiles the module and generates AnTT terms for
+the predicates, the implementation and the obligation.
+The two kernels check that the fee satisfies `standard`
+whenever the input satisfies `valid`. After checking
+the evidence, Vox confirms that the public function
+has the exact pair of clauses you asked for.
+
+The command records what you expect to find on review.
+It cannot add a missing condition to the program. A new
+precondition would exclude some orders. Asking for
+`Rate.quote ensures standard` fails because the current
+proof already has a precondition.
+
+### Check the cart
+
+Put this in `cart.ml`. A negative subtotal produces
+`None`. The cart has a separate property about which
+orders get an answer. Notice how little that property
+says about the actual fee.
+
+```ocaml
+let postage subtotal =
+  if Rate.valid subtotal then Some (Rate.quote subtotal) else None
+
+let handles subtotal =
+  match postage subtotal with
+  | None -> subtotal < 0
+  | Some _ -> 0 <= subtotal
+[@@vox.check]
+```
+
+Save the project as `vox.project.json`.
+
+```json
+{
+  "modules": [
+    "rate.ml",
+    {"file": "cart.ml", "using": "rate.ml"}
+  ]
+}
+```
+
+Use the following command in continuous integration.
+Your shell passes each quoted rule as one argument.
+Keep the command in a reviewed build script or CI job.
+
+```sh
+vox check . --summary \
+  --expect 'Rate.quote requires valid ensures standard' \
+  --expect 'Cart.handles check'
+```
+
+All five functions have a direct claim. Both rules get
+a confirmation line. With `--json`, look for the two
+entries in `expectations`. The rule for `Rate.quote`
+occurs twice. The build checked the library on its
+own and also as a provider for the cart. Both uses
+have to match. Try the same command a second time.
+Vox can reuse audited evidence and still checks the
+expectations on this run.
+
+### Lose the guarantee
+
+Remove just the line `[@@vox.ensures standard]` from
+`rate.mli`. In the last line of `rate.ml`, replace
+`subtotal < 5000` with `subtotal <= 5000`.
+Leave the Boolean function `standard` as it was.
+
+```sh
+vox check . --summary
+```
+
+You still have five direct claims. The price calculation
+is safe. The cart still returns an answer on every valid
+order. Even the calculation of the intended price in
+`standard` is safe. Nothing asks whether that price is
+what `quote` actually returns.
+
+Run the CI command again. It exits with status 1 and
+`V305`. The caller expected a public result rule on
+`Rate.quote` and there is none. Restore the missing
+annotation and leave the wrong comparison in place.
+
+```sh
+vox check rate.ml --expect 'Rate.quote requires valid ensures standard'
+```
+
+Now the failure is `V110`. The rule is present. For
+a subtotal of 5,000 the implementation charges 499
+cents. The answer should be zero.
+
+### Change the code and keep the promise
+
+Replace the last two lines of `rate.ml` with this
+equivalent implementation of the original calculation.
+
+```ocaml
+let quote subtotal =
+  if subtotal >= 5000 then 0 else 499
+```
+
+Save an ordinary client as `main.ml`.
+
+```ocaml
+let show subtotal =
+  match Cart.postage subtotal with
+  | None -> print_endline "invalid subtotal"
+  | Some fee -> Printf.printf "%d cents\n" fee
+
+let () =
+  show (-1);
+  show 4999;
+  show 5000;
+  show max_int
+```
+
+Check the promises before linking the client.
+
+```sh
+vox check . --expect 'Rate.quote requires valid ensures standard' \
+  --expect 'Cart.handles check' &&
+dir=$(vox build .) &&
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o cart_demo &&
+./cart_demo
+```
+
+```text
+invalid subtotal
+499 cents
+0 cents
+0 cents
+```
+
+The build script should run against one fixed revision.
+An expectation applies to the `check` command that names
+it. A failed expectation does not erase the underlying
+proofs. Keep the failure status in your pipeline.
+
+There is one more thing for the reviewer to do. Read
+the definitions of `valid` and `standard`. A change to
+either definition keeps its name. If someone replaces
+the body of `standard` with `true`, the two checkers can
+prove that weaker rule. Review the predicates and their
+helpers as carefully as the fee.
+
+[Open the postage example](examples/postage/) or
+[inspect the regression tests](examples/postage/check.py).
 
 ## Ten squares
 
