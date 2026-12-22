@@ -34,9 +34,8 @@ Next, in order
 
 Open points
 - The public 0.7.1 VSIX passed the volume and TypeSec exercises
-  on Intel, publicVsix71-intel and publicVsix71-typesec-intel.
-  Capitola, the Apple Silicon host, passed the volume exercise.
-  Its TypeSec run was still going at this checkpoint.
+  on Intel and on Capitola, the Apple Silicon host. The four logs
+  start with publicVsix71. Nothing remains open there.
 - The movies have no syntax colors because their VS Code profile
   held only the Vox extension, and the VSIX has no grammar. The
   OCaml Platform extension adds them. See highlight71. It also
