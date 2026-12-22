@@ -1,5 +1,13 @@
 # Measuring Vox
 
+## Replaying the 0.7.2 downloads
+
+0.7.2 changes the VS Code extension and its request to the
+driver. It had a shorter release check than 0.7.1. The package
+replay runs on macOS and x86-64 Linux before publication. The
+installed example suites were not run again.
+[See the results](https://github.com/querygraph/vox/blob/main/VOX_BENCHMARKS.md#replaying-the-072-downloads).
+
 ## Replaying the 0.7.1 downloads
 
 The full release check ran on macOS and an x86-64 Linux guest

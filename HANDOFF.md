@@ -8,8 +8,8 @@ from 02e73c78, at 187dc63. Leave the 0.7.0 and 0.7.1
 tags, assets and versioned Pages files unchanged. No release
 job is live.
 
-**Review the Rule** in VS Code is on the branch review-button,
-after 0.7.1 and in no release. The editor request takes an
+**Review the Rule** in VS Code is on main for 0.7.2,
+a short release without the example suites. The editor request takes an
 optional `review`, and `reviews.compare` does the comparison.
 `rules.js` keeps approvals in VS Code's global storage.
 `test/extension.js` approves the TypeSec rule, weakens it and

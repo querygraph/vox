@@ -10,10 +10,10 @@ Lean provides an independent check of the scheduler arithmetic.
 
 **[Read The Vox Guide](https://firstpair.org/read/vox/)** · [Chapters](https://firstpair.org/read/vox/chapters/) · [PDF](https://firstpair.org/vox/pdf/) · [EPUB](https://firstpair.org/vox/epub/)
 
-**[Vox 0.7.1 · Review the Promise](https://github.com/querygraph/vox/releases/tag/v0.7.1)**
+**[Vox 0.7.2 · Review in the Editor](https://github.com/querygraph/vox/releases/tag/v0.7.2)**
 
 **[Download Vox](https://querygraph.github.io/vox/)** ·
-[VS Code extension](https://querygraph.github.io/vox/vox-0.7.1.vsix) ·
+[VS Code extension](https://querygraph.github.io/vox/vox-0.7.2.vsix) ·
 [Command line](https://querygraph.github.io/vox/#cli) ·
 [Watch Vox 0.7.1 in VS Code](https://youtu.be/Qob4Z0yWqVM)
 
@@ -52,14 +52,14 @@ or [prove two loops agree](https://firstpair.org/read/vox/#can-i-replace-a-loop-
 [Which files do I write?](ANTT.md#where-do-i-write-a-proof) ·
 [Examples](#verify-a-module-of-your-own)
 
-[Download Aurox 0.7.1](https://github.com/querygraph/vox/releases/download/v0.7.1/aurox-0.7.1.tar.gz)
+[Download Aurox 0.7.2](https://github.com/querygraph/vox/releases/download/v0.7.2/aurox-0.7.2.tar.gz)
 for the `Aurox` library and the `vox` command.
 
-The [offline image](https://github.com/querygraph/vox/releases/download/v0.7.1/vox-antt-linux-amd64.tar.gz)
+The [offline image](https://github.com/querygraph/vox/releases/download/v0.7.2/vox-antt-linux-amd64.tar.gz)
 is also available separately for the CLI. Set `VOX_ANTT_IMAGE`
-to its absolute path. Check the [release checksums](https://github.com/querygraph/vox/releases/download/v0.7.1/SHA256SUMS).
+to its absolute path. Check the [release checksums](https://github.com/querygraph/vox/releases/download/v0.7.2/SHA256SUMS).
 [Reproduce the downloads](https://firstpair.org/read/vox/#reproduce-a-release)
-or [follow the release checks](VOX_BENCHMARKS.md#replaying-the-071-downloads).
+or [follow the release checks](VOX_BENCHMARKS.md#replaying-the-072-downloads).
 
 [Run a search with two failures](GUIDE.md#when-a-full-answer-can-still-fail)
 to see why a worker can stop saving results while it still has to
@@ -73,7 +73,7 @@ from the vault into the OxCaml decision. See how
 [Vermod checks the same policy](https://firstpair.org/read/vermod/#one-rule-in-two-programs)
 with slean and LeanOx or Rattle and Vox.
 
-[Measurements and raw samples](VOX_BENCHMARKS.md) · [Vox 0.7.0 · Verify the Code You Have](https://github.com/querygraph/vox/releases/tag/v0.7.0) · [Vox 0.6.0 · Every Pixel in Its Place](https://github.com/querygraph/vox/releases/tag/v0.6.0) · [Vox 0.5.0 · Check the Callers](https://github.com/querygraph/vox/releases/tag/v0.5.0) · [Vox 0.4.0 · A Module of Your Own](https://github.com/querygraph/vox/releases/tag/v0.4.0) · [Vox 0.3.0 · Bounded Ranges](https://github.com/querygraph/vox/releases/tag/v0.3.0) · [Vox 0.2.0 · Verified Parallel Recall](https://github.com/querygraph/vox/releases/tag/v0.2.0) · [Vox 0.1.0 · Verified Parallel Arrays](https://github.com/querygraph/vox/releases/tag/v0.1.0)
+[Measurements and raw samples](VOX_BENCHMARKS.md) · [Vox 0.7.1 · Review the Promise](https://github.com/querygraph/vox/releases/tag/v0.7.1) · [Vox 0.7.0 · Verify the Code You Have](https://github.com/querygraph/vox/releases/tag/v0.7.0) · [Vox 0.6.0 · Every Pixel in Its Place](https://github.com/querygraph/vox/releases/tag/v0.6.0) · [Vox 0.5.0 · Check the Callers](https://github.com/querygraph/vox/releases/tag/v0.5.0) · [Vox 0.4.0 · A Module of Your Own](https://github.com/querygraph/vox/releases/tag/v0.4.0) · [Vox 0.3.0 · Bounded Ranges](https://github.com/querygraph/vox/releases/tag/v0.3.0) · [Vox 0.2.0 · Verified Parallel Recall](https://github.com/querygraph/vox/releases/tag/v0.2.0) · [Vox 0.1.0 · Verified Parallel Arrays](https://github.com/querygraph/vox/releases/tag/v0.1.0)
 
 [Install and use Vox](vox/README.md) · [Design](VERIFIED_OXCAML.md) · [Aurox](aurox/README.md) · [Proofs](vox/proofs/) · [Trust and limitations](ARCHITECTURE.md#vox)
 
@@ -110,7 +110,7 @@ when your library also exports a printer or logger.
 so a deleted contract fails the build.
 
 [Flag a weaker rule that kept its name](GUIDE.md#has-the-promise-itself-changed)
-with `--review`. [Try it on the TypeSec search](GUIDE.md#what-if-someone-changes-the-privacy-rule-too).
+with `--review` or **Review the rule…** in VS Code. [Try it on the TypeSec search](GUIDE.md#what-if-someone-changes-the-privacy-rule-too).
 
 ## Try it
 
@@ -157,7 +157,7 @@ vox check examples/lookup/lookup.ml
 
 ## Verify a module of your own
 
-Vox 0.7.1 checks ordinary OxCaml files.
+Vox 0.7.2 checks ordinary OxCaml files.
 
 With the switch and [AnTT configured](GUIDE.md#configure-antt-once),
 run `vox check examples/records/badge.ml`. The [file report](GUIDE.md#who-proved-what)
