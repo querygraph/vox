@@ -85,6 +85,7 @@ remove a real assumption from the previous one.
 | [V56 · Retrieve the first match](#v56--retrieve-the-first-match) | Which item did the search find? |
 | [V57 · Check a whole batch](#v57--check-a-whole-batch) | Do all these readings meet the rule? |
 | [V58 · A condition on every input](#v58--a-condition-on-every-input) | Can one validation protect the rest of the work? |
+| [V59 · A checked entry point](#v59--a-checked-entry-point) | Can Vox check that my caller really tests the array? |
 
 [Vox 0.6.0](https://github.com/querygraph/vox/releases/tag/v0.6.0)
 covers 215 checks through V42. [Check a worker's assertion](GUIDE.md#can-vox-check-my-assertions)
@@ -3542,7 +3543,43 @@ that fact to each worker. Start with an ordinary named
   Reproduce a reached error on an input passing the
   guard. Recheck the entire guard before blaming an
   actual call and exercise bounded native replay.
-- [ ] **Use an installed build.** Check both kernels and
+- [x] **Use an installed build.** Check both kernels and
   stale signatures, compile the unmodified OxCaml and
   compare proof and run costs. Measure validation as
   well as computation on both systems.
+
+[The counter module](examples/counters/) protects a
+direct increment and its parallel replacement with
+the same universal check. It also unwraps an array
+of optional readings under a different rule. Run
+`make vox-counters JOBS=4` to check the signature and
+the mistake or [measure both callers](benchmarks/programs/COUNTERS.md).
+
+## V59 · A checked entry point
+
+**Can Vox check that my caller really tests the array?**
+A precondition is useful. A public function that discharges
+it for every call removes that obligation from the next
+caller. Check the ordinary branch that validates its input
+and returns an optional array.
+
+- [ ] **Follow the calls.** Read the validator, the
+  guarded function, the actual arguments and both
+  branches. Resolve names in the typed tree. Reject a
+  different guard, false branch or input.
+- [ ] **Check the whole operation.** Establish a result
+  for every input without requiring the guard at entry.
+  On rejection return `None`. On acceptance return the
+  checked result wrapped in `Some`. Include empty arrays.
+- [ ] **Retain the worker result.** Preserve the original
+  statement and the input guard. Keep proofs out of the
+  executable. Expose the calls and linked statements in
+  inspection, the audit and the project report.
+- [ ] **Break the connection.** Catch a validation on
+  another argument, inverted branches, a removed check
+  and an implementation whose promise no longer holds.
+  Verify the accepted code with both kernels.
+- [ ] **Run a client.** Try a public interface, native
+  test and ordinary caller from the installed package.
+  Measure acceptance and rejection separately, including
+  proof and execution costs on both hosts.

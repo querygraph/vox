@@ -11875,6 +11875,21 @@ you would check any other API precondition.
 the installed checks, including a handwritten proof
 of a smaller guarded map.
 
+### Can I use the same check twice?
+
+Suppose two reports start from the same snapshot.
+If every counter is below the maximum, both reports can
+safely add one. Now feed the first report’s output into
+the second. A counter that started one below the maximum
+is at the maximum. The first check no longer helps.
+
+[Measure repeated use of the original snapshot](benchmarks/programs/COUNTERS.md).
+The caller checked it once before the loop, or again
+on every pass. For a direct map the first choice saved
+7% of the elapsed time on the Mac and 10% on Linux in
+the median pair. In this small computation a direct
+map also beat the pool at two, four and eight domains.
+
 ## Ten squares
 
 Here is a complete client. You can type it into `squares.ml` or use

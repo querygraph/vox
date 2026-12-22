@@ -15,3 +15,6 @@ and a different worker. Try the [native tests](tests/native.ml)
 for the empty input and the integer limits. The input
 is immutable. A guard on an old snapshot says nothing
 about a later result.
+
+[Compare validation once and on every call](../../benchmarks/programs/COUNTERS.md)
+with 262,144 counters in an immutable snapshot.

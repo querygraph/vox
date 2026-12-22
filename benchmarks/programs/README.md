@@ -203,6 +203,10 @@ prices and no affordable offer.
 Compare two forms of validation over identical batches
 with early, late and absent stops.
 
+[How often should I validate the counters?](COUNTERS.md)
+Run the same validated increment directly and with a pool.
+Compare validation before reuse and before every call.
+
 [How much does a shared proof change the wait?](PROJECTS.md)
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.

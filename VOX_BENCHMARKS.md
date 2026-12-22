@@ -178,6 +178,14 @@ AnTT proof reduced the wait by 46% on the Intel Mac and
 definition with the same contract required fresh checks
 in both versions.
 
+## V58 · A condition on every input
+
+[Check the counters once or every time?](benchmarks/programs/COUNTERS.md)
+Reusing a valid immutable input saved 7% on the Mac and
+10% in the guest in the median direct pair. A direct map
+beat two or more domains in every pair. Every result is
+checked, including increments at the signed limits.
+
 ## V57 · Check a whole batch
 
 [All good or any bad?](benchmarks/programs/FRAMES.md)

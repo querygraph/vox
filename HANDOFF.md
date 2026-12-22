@@ -2,12 +2,25 @@
 
 ## Resume · 2026-12-21 · V58 · A condition on every input
 
-The first four V58 checks passed. Inputs 2c166f1a on
-Mac and standalone. Evidence ef93278b (main58a),
-fdc981b9 (sa58a), bdec3bd9 (linux58a). Next check the
-installed examples and measure one check for all the counters.
+All 295 checks through V58 passed. Render the Guide from
+the pushed revision. Check V59 · A checked entry point next.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
+
+Vox 0.7.0 is pending. The public tag remains v0.6.0.
+Read resume-070/RESUME.md for the local commands, release
+checklist and recovery instructions. Verify the processes
+and log endings before starting a replacement. Never run a
+benchmark while another proof or build is active.
+
+Finish the checks through V65 and rebuild from clean matching
+sources before tagging 0.7.0. Publish the VSIX and CLI,
+their image, corresponding sources and checksums. Verify
+the live download, both setup paths and TypeSec in an
+empty folder. Publish the Guide on First Pair, verify the
+iCloud files and update Capitola from the public VSIX.
+Then notify the user with links. Keep the blog unpublished.
+Development after V65 stays outside this release.
 
 The TypeSec setup uses one copyable block in the Guide and
 on the site. See tsIntro7.py and simFixed7e.project,
@@ -41,56 +54,6 @@ zero, as in setupguiIntel7a. The workspace success marker,
 the isolated interpreter and the external-tool checks
 all passed. Check shutdown again with the release VSIX.
 
-Editor preview 0.1.6 tested on Capitola, 8f8b34a0.
-See packEditor16, syntax016 and cliNested16, including
-a second vox/cli.py above the example. The isolated
-interpreter always picks its own driver. Developer
-invocations still pick the enclosing source tree.
-The V68 prototype with the same fix passed the new
-combined GUI checks in guiIso68b, session capRules15e.
-Integration directories under _build/vscode on Capitola.
-Prototype versions and output are private until release.
-
-Editor 0.1.5 from 16cf1b53 installed on Capitola.
-candidate015 matched, install015 verified all 23 files.
-Automatic and bundled checkers passed fresh, repeat, caller
-edit, definition edit and V110. Settings unchanged, no
-window restart. installedTS15 used the existing automatic
-settings with all eleven examples and 82 claims, both
-rejected edits and just the vault. packEditor15a built
-0468918b, path in editorCandidate15a.path under
-_build/vscode. gui15a on the isolated switch passed both
-volume and TypeSec with the bundled image. cliEditor15a
-checked the CLI installer offline including interrupted
-downloads. Current development driver is still 0.6.0.
-Use the real matching versions for the public release.
-
-Portable payloads in portable-vox/bundle. See stageSetup7b.
-0.7.0 publication now includes the dual Mac setup and
-a direct VSIX download via querygraph.github.io/vox/.
-Publish together with the Guide after passing the gates.
-Keep 0.6.0 online until then. See site7.project for
-staging and tsPilot7a.path for isolated example tests.
-Capitola clean opam tests emptyArm7a, cleanArmDeps7a
-passed. Use _build/vscode/emptyArm7a.prefix. Staged
-site7rcBuildA ff363698, sent to site7rcA.path on Cap.
-freshCLIarm7a passed check, V110 and repair with the
-VSIX installer. firstPanelArm7a used the clean switch
-to verify 82 claims, reject V103/V104 and match 11
-native demos in 91.72s. A single native vault run
-passed without AnTT. stageCLI7b on Intel rejected
-tampering and passed 11 programs. No separate
-Marciana build needed by TypeSec 1.1.0's memory agent.
-capTypeSecDeps7 added re.1.14.0+ox1. tsCapPilot7a ran
-all eleven pinned demos with the packaged Aurox, V104
-and V103 controls and 82 claims without axioms with
-bundled AnTT in 97.47s on Capitola. See site7.project,
-site7rc.project and docs/start. Finish the Intel installer,
-Linux checks and publish the site with 0.7.0.
-
-Archive of earlier Linux scratch output (22 through 42)
-in colima-labs-v22-to-v42, SHA-256 1b0db907. Original
-sources remain in the Vox guest.
 
 Vox 0.6.0 at 045e9bfb and First Pair 9988d2f are public.
 All four downloads and all 108 Guide responses matched.
@@ -111,22 +74,34 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p59 on the current tree. Keep other builds off
-both hosts while comparing timings. The Guide build uses
-the uv Python 3.15 installation and /usr/local/bin.
-The earlier pinned Homebrew tools are obsolete.
+Check p59 on the current tree after V58.
+Use the uv Python 3.15 installation and /usr/local/bin.
+Portable payloads in portable-vox/bundle. Keep AnTT in
+the Vox guest and leave the Rattle build alone.
 
-0.7.0 is planned through V65. cross7d matched the
-prebook7d VSIX on Intel and Linux, SHA-256 prefix
-b4da7e6e. All three bundle7d platform checks passed.
-preflight014 produced the same staged code and editor
-from the new V54 baseline. Rebuild at the release.
+The prototypes for V66–V70 are in p66, p67.project,
+p68.project, previewSeats16.project and pilotResult70.project.
+Use previewRoute70a.project for the integrated draft. The
+delivery harness compiles after the local closure fix in
+routeSmoke70b. See checkWorkloadsLater7 for the remaining
+native comparisons. The V71 experiment is in chainPilot71.project.
+See resume-070/RESUME.md before running anything there.
 
-Later work stays in p66, p67.project and p68.project,
-outside the release. readFare66b and guideRules67a
-verified the two exercises with bundled AnTT. See the
-V54 checkpoint for the editor prototype. A scratch
-package version is never a release identifier.
+## Checkpoint · 2026-12-21 · V58 · Validate one immutable snapshot once
+
+clients58c and linux58b passed for
+counters, frames, offers, latency, limiter, window, heat, edges, arithmetic, ledger, station, panel, parallel, words, negative, optional, defaults, settings. Mac and Linux timed
+7fb4babb separately in timeMac58a and timeLinux58a.
+The median paired saving over repeated validation was
+7% on the Mac and 10% in the guest for a direct map.
+Two, four and eight domains took longer than the direct
+path in every pair with either validation policy.
+
+The resume section now points to the release runbook.
+Two independent local copies include the command texts,
+state and recovery steps. A fresh reader restored every
+entry and compared each one with the running session.
+They are development records, outside the release.
 
 ## Checkpoint · 2026-12-21 · V58 · Use one validation for every worker
 

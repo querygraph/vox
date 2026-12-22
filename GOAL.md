@@ -70,10 +70,15 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [Reproduce the two archives](GUIDE.md#reproduce-a-release) or
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
-**[V58, A condition on every input](VERIFIED_OXCAML.md#v58--a-condition-on-every-input) · in progress.**
-[Protect every worker with one validation](GUIDE.md#can-one-check-protect-every-worker).
-Prove a safe increment and a parallel replacement.
-Measure how much a repeated validation adds.
+**[V59, A checked entry point](VERIFIED_OXCAML.md#v59--a-checked-entry-point) · in progress.**
+[Check the call itself](VERIFIED_OXCAML.md#v59--a-checked-entry-point).
+Return a result only if the input passes validation.
+Cover the success and rejection branches together.
+
+**[V58, A condition on every input](VERIFIED_OXCAML.md#v58--a-condition-on-every-input) · complete on main.**
+All 295 checks through V58 passed. [Protect every worker](GUIDE.md#can-one-check-protect-every-worker).
+Show that every valid input can be incremented directly
+or in parallel. [Measure a repeated validation](benchmarks/programs/COUNTERS.md).
 
 **[V57, Check a whole batch](VERIFIED_OXCAML.md#v57--check-a-whole-batch) · complete on main.**
 All 290 checks through V57 passed. [Decide whether to accept a batch](GUIDE.md#can-i-accept-this-whole-batch).
