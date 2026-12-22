@@ -86,6 +86,7 @@ builds its own small project.
 | Does each range give the original answer? | [Check the rise at a boundary](GUIDE.md#can-i-split-a-loop-without-changing-the-answer) |
 | Did I find the first match? | [Find the first slow request](GUIDE.md#which-request-was-slow-first) |
 | Do I need a position or a value? | [Accept an offer](GUIDE.md#which-offer-should-i-take) |
+| Does the whole batch pass? | [Validate individual sizes](GUIDE.md#can-i-accept-this-whole-batch) |
 | Which array cell did I get? | [An optional lookup](GUIDE.md#which-reading-did-we-get) |
 | Can the guard itself overflow? | [A signed window](GUIDE.md#how-far-does-a-window-reach) |
 | Can I prove a multiplication safe? | [Finding a color channel](GUIDE.md#which-channel-did-we-read) |
@@ -707,16 +708,17 @@ let search within =
 [@@vox.ensures correct]
 ```
 
-The first argument says whether the note is within the reader’s
-clearance. The second says whether the caller would like a stub
-for a note that the reader cannot see. The last line is your
-contract. It requires `correct within (search within)` for both
-possible values of `within`.
+In `disclosure within report`, `within` says whether the reader
+can see the note. The `report` flag lets a listing show a stub
+for a hidden note. A search always passes `false` for that flag.
 
-| Within clearance | What the search must return | Why |
+The last line is your contract. It requires
+`correct within (search within)` for both inputs.
+
+| Input | Required result | Why |
 | --- | --- | --- |
-| `true` | `Reveal` | The reader can see the note |
-| `false` | `Suppress` | Even a redacted match would reveal the word |
+| `true` | `Reveal` | The reader has access |
+| `false` | `Suppress` | A stub would reveal a match |
 
 Save your file. Click **Verify search** or run the command below
 from its directory. If you want the ready-made file in Terminal,
@@ -11533,6 +11535,165 @@ every direct pair. It reads just once per successful
 search, after the two versions have tested the same
 offers. Both allocated the same number of bytes at
 each setting.
+
+## Can I accept this whole batch?
+
+A sender hands you the sizes of a batch of frames.
+An empty frame would be a mistake. Every frame must
+fit under the agreed limit, including a frame that
+fills the entire allowance. Test the **whole batch**
+before accepting it.
+
+| Sizes with a limit of 64 | All valid | Any invalid |
+| --- | --- | --- |
+| `[: 12; 64; 32 :]` | true | false |
+| `[: 12; 0; 32 :]` | false | true |
+| `[: 12; 65 :]` | false | true |
+| `[: :]` | true | false |
+
+An empty batch has no invalid frame. A batch with
+an empty frame has one. Write the two tests to see
+how each handles that distinction.
+
+### Give a rule for one position
+
+In a new directory create `frames.ml`.
+
+```ocaml
+let fits cap (sizes : int iarray) i =
+  0 <= i && i < Iarray.length sizes &&
+  let n = Iarray.get sizes i in 0 < n && n <= cap
+
+let invalid cap (sizes : int iarray) i =
+  0 <= i && i < Iarray.length sizes &&
+  let n = Iarray.get sizes i in n <= 0 || n > cap
+
+let ready (cap : int) (sizes : int iarray) =
+  Iarray.for_all (fun n -> n > 0 && cap >= n) sizes
+[@@vox.test fits]
+
+let rejected (cap : int) (sizes : int iarray) =
+  Iarray.exists (fun n -> n <= 0 || cap < n) sizes
+[@@vox.test invalid]
+
+let incomplete (sizes : int option iarray) =
+  Iarray.exists (fun n -> Option.is_none n) sizes
+```
+
+Start with `ready`. Write the implementation you
+want to ship using `Iarray.for_all`. The callback
+gets a size. Separately write `fits` and use
+`[@@vox.test fits]` to say what the test means.
+
+Why does `fits` get a position? You can refer to other
+inputs and look at the same position in each one.
+You can also handle the endpoints differently. Here
+the rule only needs the original size. The guard
+makes reading it safe even when a caller asks about
+a position outside the input.
+
+```sh
+vox check frames.ml
+vox model frames.ml --goal ready
+```
+
+Vox checks five claims. Look for `Decision.Verified`
+in the AnTT. You can read the two search results as
+follows.
+
+| Function | If it returns true | If it returns false |
+| --- | --- | --- |
+| `ready` | Every position satisfies `fits`. | There is a first position that fails `fits`. |
+| `rejected` | There is a first position satisfying `invalid`. | No position satisfies `invalid`. |
+
+Vox establishes the agreement of each callback with
+its rule at one arbitrary valid position. A library
+proof handles the iteration and the early exit.
+The proof contains a witness when a search stops
+early. The native function returns just a Boolean.
+To display the position itself, [return the first
+matching index](GUIDE.md#which-request-was-slow-first).
+
+Each rule stands on its own. Vox checks the two
+functions separately. The tests also compare the two
+decisions on representative batches. The example
+does not ask for a separate proof that the rules
+are each other's negation.
+
+`incomplete` looks at optional sizes. For that function
+we use the default guarantee. A true result means
+at least one entry is missing. A zero inside `Some`
+counts as a recorded size.
+
+### Accept a bad frame by mistake
+
+In `ready` change `n > 0` to `n >= 0`. Leave the rule
+as written.
+
+```sh
+vox diagnose --module frames.ml
+vox diagnose --module frames.ml --run
+```
+
+A single zero is enough. The changed function returns
+`true` and a scan using `fits` returns `false`. The
+second command checks the disagreement by running the
+program. Use it only on code you trust.
+
+For a short-circuit search, the first answer can make
+a later error unreachable. Vox tries to prove the
+callback safe at **every** live position. That can
+leave a proof open even if the actual traversal never
+reaches the questionable operation. Vox checks the
+execution from the beginning before reporting a
+counterexample.
+
+### Use the Boolean in a caller
+
+Restore `n > 0`. Save this interface as `frames.mli`.
+
+```ocaml
+val fits : int -> int iarray -> int -> bool
+val invalid : int -> int iarray -> int -> bool
+
+val ready : int -> int iarray -> bool
+  [@@vox.test fits]
+
+val rejected : int -> int iarray -> bool
+  [@@vox.test invalid]
+
+val incomplete : int option iarray -> bool
+```
+
+Put the printing code in `main.ml`.
+
+```ocaml
+let () =
+  let report sizes =
+    Printf.printf "ready %b, rejected %b\n"
+      (Frames.ready 64 sizes) (Frames.rejected 64 sizes) in
+  report [: 12; 64; 32 :];
+  report [: 12; 0; 32 :];
+  report [: :];
+  Printf.printf "incomplete %b\n" (Frames.incomplete [: Some 12; None :])
+```
+
+```sh
+dir=$(vox build frames.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/frames.cmx" main.ml -o batches &&
+./batches
+```
+
+```text
+ready true, rejected false
+ready false, rejected true
+ready true, rejected false
+incomplete true
+```
+
+The checks cover the functions in `frames.ml`.
+The caller prints the results and needs only the
+standard library. [Run the full exercise](examples/frames/).
 
 ## Ten squares
 

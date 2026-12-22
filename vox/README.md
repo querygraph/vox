@@ -266,6 +266,14 @@ hit on `None` gives `Some None`. The independent native
 scan compares what the caller sees. With duplicate
 prices two positions can yield the same result.
 
+[Check a batch](../examples/frames/) with
+`Iarray.for_all test xs` or `Iarray.exists test xs`.
+Use `[@@vox.test p]` to state what the callback should
+decide. The predicate takes the data arguments and an
+index. For an empty input, `for_all` returns true and
+`exists` returns false. The prover accounts for both
+possible answers including any first stopping position.
+
 [Accumulate an integer](../examples/ledger/) with
 `Iarray.fold_left step initial xs` at the return of a
 function. To check a loop invariant, give the function

@@ -75,8 +75,9 @@ the examples on [optional values](GUIDE.md#can-a-default-fail-when-the-value-is-
 [a parallel fill](GUIDE.md#can-two-workers-fill-the-same-array),
 [its settings](GUIDE.md#what-if-both-settings-are-wrong),
 [a split loop](GUIDE.md#can-i-split-a-loop-without-changing-the-answer),
-[a first position](GUIDE.md#which-request-was-slow-first)
-and [a matching item](GUIDE.md#which-offer-should-i-take).
+[a first position](GUIDE.md#which-request-was-slow-first),
+[a matching item](GUIDE.md#which-offer-should-i-take)
+and [a batch decision](GUIDE.md#can-i-accept-this-whole-batch).
 Use the [0.6.0 tag](https://github.com/querygraph/vox/tree/v0.6.0)
 to follow the published Guide exactly.
 
@@ -220,6 +221,7 @@ vox check examples/heat/heat.ml
 vox check examples/edges/edges.ml
 vox check examples/latency/timings.ml
 vox check examples/offers/quotes.ml
+vox check examples/frames/frames.ml
 vox check examples/station --summary
 vox prove examples/dispatch/catalog.ml --using examples/dispatch/shelf.ml
 vox prove examples/dispatch/dispatch.ml --using examples/dispatch/shelf.ml

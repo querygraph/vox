@@ -190,12 +190,13 @@ class Solver:
     def result(self, value, path):
         body = self.fn["body"]
         if self.goal.search:
-            if not self.goal.first:
+            if not self.goal.criterion:
                 return self.leaf("tt")
-            criterion = self.fn["first"]["name"]
+            criterion = self.fn[self.goal.criterion]["name"]
 
             def failed(branch, missing=None):
-                self.fail(body, branch, "the first match of " + criterion, missing)
+                what = "the first match of " if self.goal.criterion == "first" else "the outcome using "
+                self.fail(body, branch, what + criterion, missing)
 
             def compare(expected, branch):
                 return self.leaf(equality(self.goal, branch, expected, value, failed))

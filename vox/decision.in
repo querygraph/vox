@@ -1,0 +1,109 @@
+use vox.Code.Machine
+use vox.Code.Checked
+use vox.Code.Direct
+use vox.Code.Search
+from std.Int use ℤ, pos
+from std.Nat use ℕ, zero
+from std.Bool use Bool, true, false, cond
+from std.Option use Option, none, some
+from std.Path use ◌≡◌, refl, ap, sym, ◌∙◌
+
+-- The first field is the result that stops the loop. Existential
+-- search stops on true and universal search stops on false.
+abbrev pub Plan : Type 1
+Plan = Bool × Direct.Plan Bool
+
+abbrev gate : Bool → Bool → Bool
+gate true b = b
+gate false b = cond b false true
+
+undo : (stop b : Bool) → gate stop (gate stop b) ≡ b
+undo true true = refl
+undo true false = refl
+undo false true = refl
+undo false false = refl
+
+mod _ (plan : Plan) where
+  abbrev trigger : Bool → Bool
+  trigger = gate plan.0
+
+  abbrev signal : Search.Test → Search.Test
+  signal test i = Checked.bind (test i) (λ b. Checked.value (trigger b))
+
+  abbrev scan : Direct.Plan Bool
+  scan = (plan.1.0, signal plan.1.1)
+
+  abbrev pub verdict : Option ℤ → Bool
+  verdict none = trigger false
+  verdict (some j) = trigger true
+
+  abbrev pub result : ℕ → Checked.Program Bool
+  result n = Checked.bind (Search.prefix scan.1 n) (λ p. Checked.value (verdict p))
+
+  lift : (test : Search.Test) (i : ℤ) (b : Bool) →
+    Search.matches test i b → Search.matches (signal test) i (trigger b)
+  lift test i b ok =
+    let v = (test i).1 (λ actual. actual ≡ b) ok in
+    (v.1 (λ actual. trigger actual ≡ trigger b)).1
+      (ap trigger ((v.1 (λ actual. actual ≡ b)).0 ok))
+
+  restore : (test : Search.Test) (i : ℤ) (b : Bool) →
+    Search.matches (signal test) i b → Search.matches test i (trigger b)
+  restore test i b ok =
+    let v = (test i).1 (λ actual. trigger actual ≡ b) ok in
+    let eq = (v.1 (λ actual. trigger actual ≡ b)).0 ok in
+    (v.1 (λ actual. actual ≡ trigger b)).1 (sym (undo plan.0 v.0) ∙ ap trigger eq)
+
+  mod _ (rule : Search.Test) where
+    abbrev pub Checks : Type 0
+    Checks = Search.Checks plan.1 rule
+
+    toScan : Checks → Search.Checks scan (signal rule)
+    toScan checks i live =
+      let e = plan.1.1 i in
+      let v = e.1 (Search.matches rule i) (checks i live) in
+      (v.1 (λ b. Search.matches (signal rule) i (trigger b))).1
+        (lift rule i v.0 ((v.1 (Search.matches rule i)).0 (checks i live)))
+
+    abbrev pub Earlier : ℤ → Type 0
+    Earlier n = (i : ℤ) → Machine.Index n i → Search.Seen plan.1 rule i (trigger false)
+
+    -- No stop means the opposite verdict at every live position.
+    -- A stop supplies a witness and accounts for the prefix before it.
+    abbrev pub Evidence : Option ℤ → Type 0
+    Evidence none = Earlier plan.1.0
+    Evidence (some j) =
+      Machine.Index plan.1.0 j × Earlier j × Search.Seen plan.1 rule j (trigger true)
+
+    earlier : (n : ℤ) → Search.Clear scan (signal rule) n → Earlier n
+    earlier n clear i live =
+      (restore plan.1.1 i false (clear i live).0, restore rule i false (clear i live).1)
+
+    explain : (p : Option ℤ) → Search.First scan (signal rule) plan.1.0 p → Evidence p
+    explain none all = earlier plan.1.0 all
+    explain (some j) hit =
+      (hit.0, earlier j hit.1,
+       (restore plan.1.1 j true hit.2.0, restore rule j true hit.2.1))
+
+    abbrev pub Answer : Bool → Type 0
+    Answer b = (p : Option ℤ) × (b ≡ verdict p) × Evidence p
+
+    abbrev pub Verified : Type 0
+    Verified = (n : ℕ) × (pos n ≡ plan.1.0) × (result n).0 Answer
+
+    pub verify : Machine.Le (pos zero) plan.1.0 → Checks → Verified
+    verify bound checks =
+      let ok = Search.verify scan (signal rule) bound (toScan checks) in
+      let first = Search.First scan (signal rule) plan.1.0 in
+      let run = (Search.prefix scan.1 ok.0).1 first ok.2 in
+      (ok.0, ok.1, (run.1 (λ p. Answer (verdict p))).1
+        (run.0, refl, explain run.0 ((run.1 first).0 ok.2)))
+
+  abbrev pub Safe : Type 0
+  Safe = Search.Safe plan.1
+
+  abbrev pub Correct : Type 0
+  Correct = Verified plan.1.1
+
+  pub correct : Machine.Le (pos zero) plan.1.0 → Safe → Correct
+  correct bound safe = verify plan.1.1 bound (Search.selfCheck plan.1 safe)

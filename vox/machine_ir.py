@@ -9,7 +9,8 @@ from diagnostics import Issue
 from lower import indexed
 import machine_pool
 import machine_records
-from machine_types import BOOL, CONTRACT_KEYS, INT, MAYBE_INT, array, instance, option, value
+from machine_search import Search
+from machine_types import BOOL, CONTRACT_KEYS, INT, array, instance, option, value
 
 
 @dataclass(frozen=True)
@@ -96,6 +97,9 @@ class Reader:
                 self.error(d, "search for integers, Booleans or optional values of either")
         elif not mapping and not (value(result) or machine_records.get(self.records, result)):
             self.error(d, "return a scalar or an option containing a scalar")
+        if d["check"] and d["body"]["op"] == "search":
+            raise Issue(d.get("check_file", self.file), d["check"], "V201", "unsupported",
+                        "a search may find no match. Name its criterion instead of requiring true")
         if d["check"] and result != BOOL:
             raise Issue(d.get("check_file", self.file), d["check"], "V201", "unsupported",
                         "[@@vox.check] requires a Boolean property")
@@ -136,10 +140,12 @@ class Reader:
             self.error(e["index"], "expected an integer callback position")
         if e["op"] == "search":
             item = e["length"]["args"][0]["type"][2]
-            expected = {"Iarray.find_index": MAYBE_INT, "Iarray.find_opt": ["data", "option", item]}
-            if (e["type"] != expected.get(e.get("operation")) or e["index"]["op"] != "bind"
-                    or e["body"]["type"] != BOOL):
-                self.error(e, "expected a Boolean test and the corresponding optional result")
+            try:
+                expected = Search(e.get("operation")).output(item)
+            except ValueError:
+                self.error(e, "expected a standard search operation")
+            if e["type"] != expected or e["index"]["op"] != "bind" or e["body"]["type"] != BOOL:
+                self.error(e, "expected a Boolean test and the corresponding search result")
             return Expr("search", e, (size.args[0], self.read(e["body"], inner)))
         if e["op"] == "fold":
             if (e.get("operation") not in ("Iarray.fold_left", "for") or

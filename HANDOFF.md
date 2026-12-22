@@ -1,9 +1,11 @@
 # Vox development handoff
 
-## Resume · 2026-12-21 · V56 · Retrieve the first match
+## Resume · 2026-12-21 · V57 · Check a whole batch
 
-All 285 checks through V56 passed. Render the Guide from
-the pushed revision. Check V57 · Check a whole batch next.
+The first four V57 checks passed. Inputs 44279bf3 on
+Mac and standalone. Evidence a6299de6 (main57a),
+957ecf97 (sa57a), 89068888 (linux57a). Next check the
+installed examples and measure two whole-batch decisions.
 
 Logs and path records relative to _build/verified_oxcaml/dev-v8.
 
@@ -109,7 +111,7 @@ to public downloads. Matched all four assets and replayed
 83a20b5c. Standalone 0bb02c96, receipt 6ce85b67.
 See reader6.root and releasePDF6.log.
 
-Check p57 on the current tree. Keep other builds off
+Check p58 on the current tree. Keep other builds off
 both hosts while comparing timings. The Guide build uses
 the uv Python 3.15 installation and /usr/local/bin.
 The earlier pinned Homebrew tools are obsolete.
@@ -125,6 +127,39 @@ outside the release. readFare66b and guideRules67a
 verified the two exercises with bundled AnTT. See the
 V54 checkpoint for the editor prototype. A scratch
 package version is never a release identifier.
+
+## Checkpoint · 2026-12-21 · V57 · Prove the meaning of a batch decision
+
+Use the stopping bit to turn Iarray.exists and
+Iarray.for_all into two instances of a checked search.
+A stop supplies the first decisive position. A miss
+explains the predicate at every position. Allow an
+independent Boolean rule in OxCaml. Always replay
+from the start before claiming a discrepancy.
+
+decision-kernel57a needed a nested pair. b needed a
+plan in the shared safety proof. c passed both
+kernels. decide57a shadowed a marker. trace57b and
+decide57b passed after the rename. decide-trial57a
+distinguished reached errors and an unreachable
+one. unit-decisions57b passed all 152 cases. Used
+frame_sizes.ml because packets.ml was already taken.
+frames-pack57a checked 43,131 answers, both wrong
+Booleans, the replay limit, stale proofs and signatures.
+reader-trial57a used a blank directory with Lean blocked.
+objects57a and guide-makers57a passed. The latter checked
+2,038 internal links.
+
+introRender56 checked all 13 onboarding listings in
+both reading modes and the EPUB (626 blocks) against the
+site and VSIX. It checked the PDF commands too. reader56Type
+exercised both setup paths, the policy and its links at
+four sizes. Shorten the table headings for narrow screens
+and name both arguments of disclosure in the lesson.
+
+main57a and linux57a passed 163 application and three Lean
+scheduler claims, sa57a 101 standalone claims. Both vault
+comparisons passed. Mac and standalone input 44279bf3.
 
 ## Checkpoint · 2026-12-21 · V56 · Measure a lookup and walk through the vault
 

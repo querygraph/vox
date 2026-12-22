@@ -5,6 +5,8 @@ open Typedtree
 open Frontend
 open Pure_expr
 
+let searches = ["find_index"; "find_opt"; "exists"; "for_all"]
+
 let element loc = function
   | `List [`String "data";`String "iarray";ty] -> ty
   | _ -> fail loc "expected an immutable array"
@@ -21,7 +23,7 @@ let visit op read src i =
   length,cell
 
 let capture ~reserve ~annotations ~parameter ~callee ~read ~ty uid op loc args =
-  let fold = op = "fold_left" and search = op = "find_index" || op = "find_opt" in
+  let fold = op = "fold_left" and search = List.mem op searches in
   if fold && ty <> integer_type then fail loc "use an int accumulator in Iarray.fold_left";
   let result = if fold then ty else if search then bool_type else element loc ty in
   let index,length,callback,arguments,extra =

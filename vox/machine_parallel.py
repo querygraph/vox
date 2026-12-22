@@ -8,6 +8,7 @@ import lower
 import machine_pool
 from machine_ir import visit
 from machine_types import POSITION
+from machine_search import Search
 import parallel_runtime
 import policy
 import replay
@@ -137,10 +138,8 @@ def contract(functions, selected):
             "immutable inputs with stable contents, including any shared aliases",
             "successful allocation and no asynchronous cancellation",
         ]
-        for operation, result in [("Iarray.find_index", "index"), ("Iarray.find_opt", "value")]:
-            if any(s["operation"] == operation for s in searches.values()):
-                assumptions.append(f"{operation} tests increasing positions up to the first hit "
-                                   f"and returns its {result} or None")
+        used = {Search(s["operation"]) for s in searches.values()}
+        assumptions.extend(s.assumption() for s in Search if s in used)
         extra["searches"] = dict(calls=searches, assumptions=assumptions)
     if folds:
         assumptions = [
@@ -252,8 +251,10 @@ def plan(body, render):
         callback = f"(Parallel.mapAt {data_map.term(reply.atom)} {buffer})"
     else:
         callback = f"(λ {binder}. {render(reply, 'Checked', binder)})"
-    if e.get("operation") == "Iarray.find_opt":
-        return lower.product([buffer, callback])
-    if e["op"] in ("tabulate", "search") or machine_pool.configured(e):
+    if e["op"] == "search":
+        search = Search(e["operation"])
+        test = lower.product([buffer if search is Search.ITEM else length, callback])
+        return lower.product([str(search.stop).lower(), test]) if search.decision else test
+    if e["op"] == "tabulate" or machine_pool.configured(e):
         return lower.product([length, callback])
     return lower.product([length, positive(e["jobs"]), positive(e["grain"]), callback])

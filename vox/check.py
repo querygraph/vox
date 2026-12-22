@@ -83,6 +83,7 @@ def check(out, jobs, timeout=None, profile="vox"):
         ("Equivalent worker writes", "vox/test_replace.py", "-v"),
         ("First matching index", "vox/test_search.py", "-v"),
         ("First matching value", "vox/test_found.py", "-v"),
+        ("Boolean searches", "vox/test_decision.py", "-v"),
         ("Named contracts", "vox/test_conditions.py", "-v"),
         ("Polymorphic predicates", "vox/test_instances.py", "-v"),
         ("Data postconditions", "vox/test_postconditions.py", "-v"),

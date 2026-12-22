@@ -165,10 +165,9 @@ def array_claims(result, *, detail):
             for fn, call in group["calls"].items():
                 promises = result.get("contracts", {}).get(fn, {})
                 if key == "searches":
-                    criterion = promises.get("first", {}).get("name", "the callback")
-                    result_kind = "the value at the first position" if call["operation"] == "Iarray.find_opt" else "the first position"
-                    print(f"{fn} uses {call['operation']}. Proved {result_kind} satisfying {criterion} "
-                          "or None when every test fails.")
+                    from machine_search import Search
+                    operation = Search(call["operation"])
+                    print(f"{fn} uses {operation.value}. {operation.statement(promises)}")
                     continue
                 if key == "folds":
                     invariant = promises.get("invariant", {}).get("name", "integer bounds")

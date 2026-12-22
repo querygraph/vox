@@ -16,6 +16,7 @@ from data_patterns import direct
 from data_shapes import terms
 from machine_ir import BINARY, Reader, scale, slot, visit
 from machine_proof import Solver
+from machine_search import Search
 from machine_types import HI, LO, ZERO, array, claim, option, render, target
 import user_program
 
@@ -143,8 +144,7 @@ def function(d, body, checked, *, expose=False):
                 f"{head} {params} =\n  {value}")
 
     if body.op == "search":
-        item = body.source["operation"] == "Iarray.find_opt"
-        ty = "Found.Plan " + render(d["output"][2]) if item else "Direct.Plan Bool"
+        ty = Search(body.source["operation"]).plan_type(d["output"])
         return define(name, ty, parallel.plan(body, expression))
     if body.op == "fold":
         source, seed, step = body.args
@@ -264,9 +264,10 @@ class Module:
         self.checked = bool(self.parallel) or for_workers or any(
             section in self.extra for section in ("traversals", "folds", "searches"))
         if "searches" in self.extra:
-            self.support["Code/Search.antt"] = LIBRARY.with_name("search.in").read_bytes()
-            if any(c["operation"] == "Iarray.find_opt" for c in self.extra["searches"]["calls"].values()):
-                self.support["Code/Found.antt"] = LIBRARY.with_name("found.in").read_bytes()
+            modules = {Search(c["operation"]).library for c in self.extra["searches"]["calls"].values()}
+            for name in ("Search", "Found", "Decision"):
+                if name == "Search" or name in modules:
+                    self.support[f"Code/{name}.antt"] = LIBRARY.with_name(name.lower() + ".in").read_bytes()
         if "folds" in self.extra:
             self.support["Code/Fold.antt"] = LIBRARY.with_name("fold.in").read_bytes()
         if any("cell" in d["body"] or "step" in d for d, _ in self.functions.values()):
@@ -279,7 +280,7 @@ class Module:
         if slices or "traversals" in self.extra or "searches" in self.extra:
             self.support["Code/Direct.antt"] = LIBRARY.with_name("direct.in").read_bytes()
         comparisons = [d["body"] for d, _ in self.functions.values() if "same_as" in d]
-        if comparisons or any("first" in d for d, _ in self.functions.values()):
+        if comparisons or any("first" in d or "test" in d for d, _ in self.functions.values()):
             self.support["Code/Reference.antt"] = references(comparisons)
         if (self.checked or "Code/Quotient.antt" in self.support) and not self.parallel:
             self.support["Code/Checked.antt"] = LIBRARY.with_name("checked.in").read_bytes()
@@ -317,7 +318,7 @@ class Module:
                 header += "\npub mod Product"
         if "Code/Fold.antt" in self.support:
             header += "\npub mod Fold"
-        for name in ("Interval", "Iteration", "Direct", "Fill", "Search", "Found"):
+        for name in ("Interval", "Iteration", "Direct", "Fill", "Search", "Found", "Decision"):
             if f"Code/{name}.antt" in self.support:
                 header += f"\npub mod {name}"
         if "Code/Reference.antt" in self.support:

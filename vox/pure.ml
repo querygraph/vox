@@ -93,7 +93,7 @@ let primitives =
   List.map (fun (name,n) -> Frontend.path ["Option";name], "option_call", name, n)
     ["is_some",1; "is_none",1; "get",1; "value",2] @
   List.map (fun name -> Frontend.path ["Iarray";name], "traversal", name, 2)
-    ["init"; "map"; "mapi"; "find_index"; "find_opt"] @
+    (["init"; "map"; "mapi"] @ Traversal.searches) @
   [Frontend.path ["Iarray";"fold_left"], "traversal", "fold_left", 3]
 
 let callee ctx loc path uid count =

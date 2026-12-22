@@ -14,6 +14,7 @@ import data_link
 import machine_link
 import machine_records
 import machine_types
+from machine_search import Search
 from machine_example import owned_range, publication
 import module_api
 import module_parts
@@ -153,17 +154,21 @@ def probe(unit, function, details, outcome, predicate=None):
         call = f"{fn} {passed}"
     result = function["output"]
     fault = details["fault"]
-    if fault["kind"] == "first":
+    if fault["kind"] in ("first", "test"):
         # Recompute the requested first match, independently of the library call.
         source = function["body"]["length"]["args"][0]["slot"]
         array = next(x for p, x in zip(function["params"], args) if p.get("slot") == source)
         condition = unit + "." + fault["criterion"]
-        answer = f"(Iarray.get {array} i)" if function["body"]["operation"] == "Iarray.find_opt" else "i"
+        op = Search(function["body"]["operation"])
+        stop = str(op.stop).lower()
+        cell = f"(Iarray.get {array} i)" if op is Search.ITEM else "i"
+        hit = stop if op.decision else "Some " + cell
+        miss = str(not op.stop).lower() if op.decision else "None"
         lines.extend([
             f'  let show = {printer(result)} in',
             '  let rec first i =',
-            f'    if i = Iarray.length {array} then None',
-            f'    else if {condition} {passed} i then Some {answer} else first (i + 1) in',
+            f'    if i = Iarray.length {array} then {miss}',
+            f'    else if {condition} {passed} i = {stop} then {hit} else first (i + 1) in',
             '  print_endline (show (first 0));',
             f'  print_endline (show ({call}))'])
         return "\n".join(lines) + "\n"
@@ -284,7 +289,7 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
         a, b = (observed_value(dict(value=difference[k])) for k in ("reference", "worker"))
         expected.append(f"{difference['position']} {a} {b}")
         expected.append(observed_value(dict(value=details["fault"]["expected"])))
-    if details["fault"]["kind"] == "first":
+    if details["fault"]["kind"] in ("first", "test"):
         expected.append(observed_value(dict(value=details["fault"]["expected"])))
     answer = observed_value(outcome)
     expected.append(answer)
@@ -293,7 +298,7 @@ def replay(root, file, program, report, artifacts, issue, max_elements):
     if observed != expected:
         raise RuntimeError(f"native replay disagrees with the model. Expected {expected}, got {observed}")
     details["native"] = outcome
-    if details["fault"]["kind"] == "first":
+    if details["fault"]["kind"] in ("first", "test"):
         rule = details["fault"]["criterion"]
         details["nativeCriterion"] = dict(name=rule, value=details["fault"]["expected"])
         issue.message += f" Native search returned {answer}. Scanning with {rule} gave {expected[-2]}."

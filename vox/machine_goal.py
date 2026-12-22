@@ -11,6 +11,7 @@ import machine_limits
 import machine_parallel
 import machine_pool
 import machine_records
+from machine_search import Search
 from machine_order import Term, Order, Fact
 from machine_types import LO, HI, CAP, ZERO, POSITION, INT, array, claim, core, option, render, valid
 
@@ -69,7 +70,6 @@ class Goal:
         self.order = Order(*self.facts, linear=self.linear if copies is not None else None)
         self.task = array(d["output"])
         self.search = d.get("body", {}).get("op") == "search"
-        self.first = "first" in d
         self.fold = d.get("body", {}).get("op") == "fold"
         self.counter = self.fold and "cell" in d["body"]
         self.fill = self.task and "storage" in d["body"]
@@ -117,13 +117,14 @@ class Goal:
             self.buffer = next(x for p, x in zip(d["params"], self.inputs)
                                if p.get("slot") == source)
         if self.search:
-            item = d["body"]["operation"] == "Iarray.find_opt"
-            self.lookup = "Found" if item else "Search"
+            search = Search(d["body"]["operation"])
+            self.criterion = search.marker if search.marker in d else None
+            self.lookup = search.library
             self.plan = f"({call})"
-            terms = (core(d["output"][2]) + " " if item else "") + f"({compiled})"
+            terms = (core(d["output"][2]) + " " if search is Search.ITEM else "") + f"({compiled})"
             theorem = "Correct"
-            if self.first:
-                criterion, head = condition("first", checked=True)
+            if self.criterion:
+                criterion, head = condition(self.criterion, checked=True)
                 theorem = "Verified"
                 self.plan += " " + criterion
                 terms += " " + head
@@ -204,7 +205,7 @@ class Goal:
 
     def callback(self):
         if self.search:
-            method = "Checks" if self.first else "Safe"
+            method = "Checks" if self.criterion else "Safe"
             return f"{self.lookup}.{method} {self.plan}"
         if self.fold:
             return ("Iteration.Checks " if self.steps else "Fold.Checks ") + self.plan
@@ -322,7 +323,7 @@ class Goal:
         if not count:
             raise ValueError("missing length bound for the input")
         if self.search:
-            method = "verify" if self.first else "correct"
+            method = "verify" if self.criterion else "correct"
             return f"{self.lookup}.{method} {self.plan} {count}"
         if self.counter or self.steps or self.fill:
             low = self.order.prove(LOW, ORIGIN.shift(-1))

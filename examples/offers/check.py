@@ -88,7 +88,7 @@ def check(p):
     p.reject("quotes", "weakened", "V301")
     p.write("quotes.mli", interface)
     faults(p)
-    handwritten(p, item=True)
+    handwritten(p, "find_opt")
 
 
 if __name__ == "__main__":

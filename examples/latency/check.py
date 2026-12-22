@@ -47,14 +47,13 @@ let ok (xs : int iarray) = Iarray.find_index (fun _ -> true) xs
         raise ValueError("expected an actual failure at position zero")
 
 
-def handwritten(p, *, item=False):
-    text = """let live (_ : int iarray) (_ : int) = true
-let first (xs : int iarray) = Iarray.find_index (fun _ -> true) xs
-[@@vox.first live]
+def handwritten(p, operation="find_index"):
+    module, marker = {"find_opt": ("Found", "first"), "find_index": ("Search", "first"),
+                      "for_all": ("Decision", "test"), "exists": ("Decision", "test")}[operation]
+    text = f"""let live (_ : int iarray) (_ : int) = true
+let first (xs : int iarray) = Iarray.{operation} (fun _ -> true) xs
+[@@vox.{marker} live]
 """
-    if item:
-        text = text.replace("find_index", "find_opt")
-    module = "Found" if item else "Search"
     p.write("flags.ml", text)
     goal = p.vox("model", "flags.ml", "--goal", "first")
     if module + ".Checks" not in goal["goal"] or goal["template"].count("?") != 1:
@@ -63,10 +62,10 @@ let first (xs : int iarray) = Iarray.find_index (fun _ -> true) xs
     p.reject("flags", "unfinished", "V302")
     proof = goal["template"].replace("λ i live. ?", "λ i live. (live, λ _. refl)")
     p.write("flags.antt", "from std.Path use refl\n\n" + proof)
-    support = (*RULES, "Found") if item else RULES
+    support = RULES if module == "Search" else (*RULES, module)
     result = scalar(p, "flags", ["Code.safe_live", "proof_first"], support)
     if result["written"] != {"proof_first": goal["goal"]} or module + ".Verified" not in goal["goal"]:
-        raise ValueError("a hand proof must cover the same first-match result")
+        raise ValueError("a hand proof must cover the same search result")
     p.write("flags.ml", text.replace("-> true", "-> false"))
     p.reject("flags", "changed-test", "V302")
     p.write("flags.ml", text.replace("= true", "= false", 1))

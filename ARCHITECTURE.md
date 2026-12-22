@@ -1977,6 +1977,35 @@ to the item found by a new scan under the criterion.
 Different hit positions with equal items alone cannot
 justify a claim of different observable results.
 
+### Evidence for a Boolean decision
+
+[Decision](vox/decision.in) reuses [Search](vox/search.in).
+A stopping bit selects the first true test for
+`Iarray.exists` or the first false one for
+`Iarray.for_all`. Map each result to whether it causes
+a stop. This transformation is its own inverse, so
+the proof can recover the original test outcomes.
+
+The checked program binds the result of a prefix search
+to a Boolean. At a stop it returns the stopping bit.
+After a miss it returns the opposite bit. The proof
+supplies the actual observation, a first stop with
+its prefix or a complete traversal with no stop. The
+test on the source and the criterion hold with the
+same Boolean at each of those positions.
+
+[Each operation](vox/machine_search.py) names its AnTT
+library, marker, result type, stop condition and
+assumptions. `[@@vox.test p]` compares a Boolean
+criterion at one valid position. A companion proof
+can fill in that comparison. A Boolean result alone
+does not mean a proposition holds. Reject
+`[@@vox.check]` on these searches until the stronger
+goal has a proof rule. [Replay](vox/module_diagnostic.py)
+checks the observed bit using an independent scan.
+The search order, immutable input and availability
+of resources remain assumptions.
+
 ### Induction over an immutable input
 
 [Traversal](vox/traversal.ml) retains the identity of

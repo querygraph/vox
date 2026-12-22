@@ -2,6 +2,7 @@
 from diagnostics import Issue
 from machine_types import BOOL, INT, array, option, value, uses, CONTRACT_KEYS as KEYS
 import type_instance
+from machine_search import Search
 
 
 def interface(file, d, path, spec):
@@ -119,10 +120,13 @@ def resolve(file, d, earlier, machine):
 
         if key in ("invariant", "step") and d.get("body", {}).get("op") != "fold":
             fail(f"Use [@@vox.{key} p] on a left fold or a private counter loop.")
-        if key == "first" and d.get("body", {}).get("op") != "search":
-            fail("Use [@@vox.first p] on an Iarray.find_index or Iarray.find_opt search.")
-        if d.get("body", {}).get("op") == "search" and key not in ("requires", "first"):
-            fail("Use [@@vox.first p] for the search condition.")
+        body = d.get("body", {})
+        if body.get("op") == "search":
+            criterion = Search(body["operation"]).marker
+            if key not in ("requires", criterion):
+                fail(f"Use [@@vox.{criterion} p] for the search condition.")
+        elif key in ("first", "test"):
+            fail(f"Use [@@vox.{key} p] on a standard immutable array search.")
         if key == "ensures_each":
             if not array(d["output"]) or d.get("body", {}).get("op") not in ("init", "tabulate"):
                 fail("Use [@@vox.ensures_each] on a Parallel.init worker or an Iarray traversal.")
@@ -145,12 +149,14 @@ def resolve(file, d, earlier, machine):
             continue
         if any(k in pred for k in KEYS):
             fail("The predicate needs an unconditional definition.")
+        if pred.get("body", {}).get("op") == "search":
+            fail("Return the result of a search directly. Use a scalar predicate here.")
         expected = d["inputs"]
         suffix = ""
         if key == "ensures":
             expected = [*expected, d["output"]]
             suffix = " followed by the result"
-        elif key == "first":
+        elif key in ("first", "test"):
             expected = [*expected, INT]
             suffix = " followed by the position to test"
         elif key == "step":

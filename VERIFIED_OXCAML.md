@@ -3489,20 +3489,20 @@ Working programs often need one Boolean about the whole
 input. Support the two standard short-circuit searches
 and give both positive and negative results a meaning.
 
-- [ ] **Use both standard calls.** Capture `Iarray.exists`
+- [x] **Use both standard calls.** Capture `Iarray.exists`
   and `Iarray.for_all`, their actual callback, the typed
   input and captured values. Reject effects and forms that
   would change the order of evaluation.
-- [ ] **Prove both directions.** A successful existential
+- [x] **Prove both directions.** A successful existential
   test supplies a witness. Its failure excludes every
   witness. Universal success covers all items. Failure
   identifies a bad position. Derive these facts from
   the checked search, including the empty input.
-- [ ] **Name the test in OxCaml.** Check the requested
+- [x] **Name the test in OxCaml.** Check the requested
   Boolean criterion at a live index. Preserve the criterion
   in a checked signature and in a local hand proof. Cover
   optional readings, repeated values and signed limits.
-- [ ] **Explain a disagreement.** Run each check from
+- [x] **Explain a disagreement.** Run each check from
   the beginning. Reproduce a wrong Boolean answer and a
   reached failure on the native program. Never infer an
   observable error from a different local verdict alone.

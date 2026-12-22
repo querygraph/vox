@@ -93,7 +93,10 @@ mod _ (plan : Direct.Plan Bool) where
   abbrev pub Correct : Type 0
   Correct = Verified plan plan.1
 
-  pub correct : Machine.Le (pos zero) plan.0 → Safe → Correct
-  correct bound safe = verify plan plan.1 bound (λ i live.
+  pub selfCheck : Safe → Checks plan plan.1
+  selfCheck safe i live =
     let run = (plan.1 i).1 (λ _. Unit {0}) (safe i live) in
-    (run.1 (matches plan.1 i)).1 ((run.1 (λ b. b ≡ run.0)).1 refl))
+    (run.1 (matches plan.1 i)).1 ((run.1 (λ b. b ≡ run.0)).1 refl)
+
+  pub correct : Machine.Le (pos zero) plan.0 → Safe → Correct
+  correct bound safe = verify plan plan.1 bound (selfCheck safe)

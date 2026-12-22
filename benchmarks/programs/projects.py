@@ -293,6 +293,12 @@ PRICE = Program(Path("examples/offers"), ("quotes",),
                 "bids.ml", [1024, 0], ("0",), proof_format="vox-machine-1")
 LOCATE = replace(PRICE, expected=[1024, 1], arguments_at_run=("1",))
 
+READY = Program(Path("examples/frames"), ("frames",),
+                ["Code.safe_fits", "Code.safe_invalid", "Code.contract_ready",
+                 "Code.contract_rejected", "Code.safe_incomplete"],
+                "frame_sizes.ml", [1024, 0], ("0",), proof_format="vox-machine-1")
+REFUSE = replace(READY, expected=[1024, 1], arguments_at_run=("1",))
+
 BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": ADJUST,
           "channel": CHANNEL, "pack": PACK, "bump": BUMP, "counts": COUNTS, "reserve": RESERVE,
           "badges": BADGES, "album": ALBUM, "once": ONCE, "split": SPLIT, "suffixes": SUFFIXES,
@@ -302,7 +308,7 @@ BUILDS = {"circuit": CIRCUIT, "cursor": CURSOR, "samples": SAMPLES, "adjust": AD
           "prior": PRIOR, "defaults": DEFAULTS, "recent": RECENT, "limit": LIMIT,
           "deposits": DEPOSITS, "turnloop": TURNLOOP, "develop": DEVELOP, "online": ONLINE,
           "inverse": INVERSE, "slices": SLICES, "thermal": THERMAL, "rising": RISING,
-          "early": EARLY, "price": PRICE}
+          "early": EARLY, "price": PRICE, "ready": READY}
 WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "cursor": CURSOR, "grouped": GROUPED, "samples": SAMPLES, "invalid": INVALID,
              "adjust": ADJUST, "monotone": MONOTONE, "channel": CHANNEL, "pack": PACK,
@@ -326,4 +332,4 @@ WORKLOADS = {"forest": FOREST, "inverting": CIRCUIT, "straight": CIRCUIT,
              "inverse": INVERSE, "inverted": INVERTED,
              "slices": SLICES, "items": ITEMS, "thermal": THERMAL, "tuned": TUNED,
              "rising": RISING, "edges": EDGES, "early": EARLY, "last": LAST,
-             "price": PRICE, "locate": LOCATE}
+             "price": PRICE, "locate": LOCATE, "ready": READY, "refuse": REFUSE}

@@ -9,6 +9,7 @@ from diagnostics import Issue
 from machine_values import inputs
 from machine_fold import TRIAL_LENGTHS
 import machine_pool
+from machine_search import Search
 
 
 def quotient(x, y):
@@ -65,11 +66,13 @@ class Evaluator:
         body = fn["body"]
         n = self.eval(body["length"], env)
 
+        op = Search(body["operation"])
+
         def first(test):
             for i in range(n):
                 start = len(self.errors)
                 try:
-                    if test(i):
+                    if test(i) == op.stop:
                         return dict(tag="Some", value=i)
                 finally:
                     for _, fault in self.errors[start:]:
@@ -81,20 +84,22 @@ class Evaluator:
             return self.eval(body["body"], env)
 
         def result(index):
-            if body["operation"] == "Iarray.find_index" or index["tag"] == "None":
+            if op.decision:
+                return op.stop if index["tag"] == "Some" else not op.stop
+            if op is Search.INDEX or index["tag"] == "None":
                 return index
             source = env[body["length"]["args"][0]["slot"]]
             return dict(tag="Some", value=get_cell(source, index["value"]))
 
         hit = first(callback)
         answer = result(hit)
-        if "first" in fn and not self.errors:
-            expected = first(lambda i: self.condition(fn, "first", [*args, i]))
+        if op.marker in fn and not self.errors:
+            expected = first(lambda i: self.condition(fn, op.marker, [*args, i]))
             wanted = result(expected)
             # With equal items a different position may be unobservable.
             if answer != wanted and not self.errors:
                 position = min(v["value"] for v in (hit, expected) if v["tag"] == "Some")
-                self.errors.append((body, dict(kind="first", criterion=fn["first"]["name"],
+                self.errors.append((body, dict(kind=op.marker, criterion=fn[op.marker]["name"],
                                                expected=wanted, searchIndex=position)))
         return answer
 
@@ -389,10 +394,11 @@ def counterexample(module, goal, args, fn, operation, path, missing, reason, *, 
                 problem = f"the invariant {test} fails {stage}"
             else:
                 problem = f"the result violates {test}"
-        elif fault["kind"] == "first":
+        elif fault["kind"] in ("first", "test"):
             actual = show(observed["value"], module.target)
             wanted = show(fault["expected"], module.target)
-            problem = f"it returned {actual} but the first match of {fault['criterion']} gives {wanted}"
+            query = "the first match of" if fault["kind"] == "first" else "a scan using"
+            problem = f"it returned {actual} but {query} {fault['criterion']} gives {wanted}"
         elif fault["kind"] == "difference":
             actual = show(observed["value"], module.target)
             expected = show(fault["expected"], module.target)

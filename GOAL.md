@@ -71,9 +71,9 @@ or [read the Guide on First Pair](https://firstpair.org/read/vox/).
 [read the release evidence](VOX_BENCHMARKS.md#replaying-the-040-downloads).
 
 **[V57, Check a whole batch](VERIFIED_OXCAML.md#v57--check-a-whole-batch) · in progress.**
-[Check a whole batch](VERIFIED_OXCAML.md#v57--check-a-whole-batch).
-Find out whether any input is faulty or every input
-satisfies a rule.
+[Check an entire batch](GUIDE.md#can-i-accept-this-whole-batch).
+Use ordinary Boolean searches and replay a test that
+accepts an empty frame.
 
 **[V56, Retrieve the first match](VERIFIED_OXCAML.md#v56--retrieve-the-first-match) · complete on main.**
 All 285 checks through V56 passed. [Retrieve an affordable offer](GUIDE.md#which-offer-should-i-take).
