@@ -36,9 +36,10 @@ Open points
 - The public 0.7.1 VSIX passed the volume and TypeSec exercises
   on Intel and on Capitola, the Apple Silicon host. The four logs
   start with publicVsix71. Nothing remains open there.
-- The movies have no syntax colors. RECORDING.md explains why
-  and how to film them again. The scripts are only in _build and
-  the private home only in /private/tmp.
+- The TypeSec movies were filmed again on 2026-12-22 with Vox 0.7.1
+  and syntax colors. The kit is Vox-TypeSec-0.7.1 beside the 0.7.0 one
+  in iCloud. RECORDING.md has the steps and tools/recording the scripts.
+  Nothing was posted.
 - test_reviews, test_options and test_library_focus need
   native/vox/inspect.exe under VOX_OUT. The gate leaves one
   in its evidence directory.

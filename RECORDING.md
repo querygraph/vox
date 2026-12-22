@@ -1,30 +1,28 @@
 # Recording Vox in VS Code
 
-How we made the silent TypeSec movies for Vox 0.7.0, why they have
-no syntax colors and how to film them again with colors. The steps
-come from the scripts that made them. Nobody has filmed the colored
-version yet.
+How we made the silent TypeSec movies in VS Code, first for Vox 0.7.0
+and then again, with syntax colors, for Vox 0.7.1.
 
 ## What we have
 
-Two movies of 5 minutes 36.5 seconds, 1920 × 1080 at 30 frames per
-second, 10,095 frames in seven chapters with 65 captions. Both are
-silent, ready for narration.
+Each version has two movies of 5 minutes 36.5 seconds, 1920 × 1080 at
+30 frames per second, 10,095 frames in seven chapters with 65 captions.
+All are silent, ready for narration.
 
 | Where | What |
 |---|---|
-| `~/icloud/books/Vox-TypeSec-0.7.0` | The finished kit. Start with `START HERE.txt` |
-| `_build/verified_oxcaml/dev-v8/guide-screen-070` | Scripts, takes, edits and logs |
+| `~/icloud/books/Vox-TypeSec-0.7.1` | The kit with colors, filmed 2026-12-22 |
+| `~/icloud/books/Vox-TypeSec-0.7.0` | The first kit, without colors |
+| `tools/recording` | The scripts and timeline for 0.7.1 |
+| `_build/verified_oxcaml/dev-v8/guide-screen-071` | Takes, retakes, edits and logs |
 | `workspace-root` in that folder | The path of the private VS Code profile and home |
-| `_build/verified_oxcaml/dev-v8/highlight71` | Two frames from the test with colors |
 
-**These sources are fragile.** `_build` is not in Git, and the
-private home is a 15 GB folder under `/private/tmp`. Copy the
-scripts and `edit/lesson.json` somewhere safe before cleaning up.
+The takes are not in Git, and the private home is under `/private/tmp`,
+where a cleanup can remove it. The scripts are enough to film again.
 
 ## Findings
 
-**The movies have no colors because the profile was too clean.** It
+**The 0.7.0 movies have no colors because the profile was too clean.** It
 held only the Vox extension. VS Code does not color OCaml without an
 extension, and the Vox VSIX does not include a grammar. Installing
 Vox again changes nothing.
@@ -82,10 +80,8 @@ Work in a copy. Leave the 0.7.0 kit and its folder as they are.
 
 ```sh
 cd ~/src/vox/_build/verified_oxcaml/dev-v8
-mkdir guide-screen-071 && cd guide-screen-071
-cp -R ../guide-screen-070/{scripts,film.cjs,connect.cjs,board.cjs,setup.sh} .
-mkdir -p edit deliver
-cp ../guide-screen-070/edit/{*.cjs,compose.sh,lesson.json} edit/
+cp -R PATH-TO-VOX/tools/recording guide-screen-NEW && cd guide-screen-NEW
+mkdir -p deliver cuts
 ```
 
 You also need
@@ -98,8 +94,9 @@ You also need
   finds the root through `$lab/emptyIntel7a.prefix`, where `lab` is
   the `dev-v8` folder. Set `lab` first or edit that line.
 
-Update the version in `edit/cards.cjs`, `edit/timeline.cjs` and the
-text files. `edit/check-read.cjs` expects exactly 336.5 seconds, so
+Update the version in `edit/cards.cjs`, which draws the title card,
+`edit/{timeline,readalong,pdf}.cjs`, `scripts/{site,shell,vsix}.cjs`
+and the kit's `START HERE.txt` and `Screenshots.html`. `edit/check-read.cjs` expects exactly 336.5 seconds, so
 change that too if the length changes.
 
 ### 2. Make a clean home
@@ -109,9 +106,12 @@ it create `profile/User`, `extensions`, `working`, `tmp`, `Downloads`
 and an empty folder named `First Vox`. Write its path to
 `workspace-root`.
 
-Copy `profile/User/settings.json` from the old home. It sets the dark
+Copy `settings.json` to `profile/User`. It sets the dark
 theme and an 18 point font and turns off updates, hints and hover.
-Copy `.zshrc` for the short prompt.
+Copy `zshrc` to `.zshrc` for the short prompt.
+
+Clone an opam root with the 5.4.0+ox switch to `.opam` with `cp -cR`.
+The terminal prints its path, so it must not contain an account name.
 
 ### 3. Add OCaml Platform
 
@@ -128,33 +128,33 @@ their screen will not look like ours.
 
 ### 4. Start VS Code
 
-`setup.sh` changes `HOME`, so use a separate shell.
-
-```sh
-media=$PWD; . ./setup.sh; cd "$dir/working"
-exec "/Applications/Visual Studio Code.app/Contents/MacOS/Electron" \
-  --user-data-dir="$dir/profile" --extensions-dir="$dir/extensions" \
-  --disable-telemetry --skip-welcome --skip-release-notes --new-window \
-  --disable-gpu --remote-debugging-address=127.0.0.1 \
-  --remote-debugging-port=0 --disable-renderer-backgrounding \
-  --disable-background-timer-throttling \
-  --disable-backgrounding-occluded-windows \
-  "$dir/First Vox" >"$media/session.log" 2>&1
-```
+Run `./start.sh`. It sets the private home, starts VS Code with no
+folder open and writes its process id to `code.pid`. `edit/cards.cjs`
+and every take need it running.
 
 Keep the address at 127.0.0.1. Whoever reaches the port controls that
 VS Code. Quit it when filming ends. The three `disable` options about
 the background keep frames coming when another window is in front.
 
-### 5. Clear the message
+### 5. Know the steps off camera
 
-Open any `.ml` file, wait for the `ocaml-lsp-server` message, press
-F1 and run **Notifications: Clear All Notifications**. Close the file.
-Do not restart VS Code between takes. If you have to, clear it again.
+`off.cjs` presses keys and runs commands without filming, then saves
+`look.png`. Look at it before each group of takes.
+
+| Before | Do this |
+|---|---|
+| `shell` | New terminal at full height. Set `OPAMROOT="$HOME/.opam"` and put its switch first on `PATH`. Clear notifications and the screen |
+| `demo` | Open a scratch `.ml` file in First Vox, wait for the `ocaml-lsp-server` message, clear all notifications, close and delete the file |
+| `repair` | Run `before-repair.cjs`, then `problems-table.cjs`. Otherwise Vox's message covers the V302 row |
+| `env` | New terminal at full height in `vox-start`. Clear the screen |
+
+Opening a folder restarts the extensions, so clearing the language
+server message earlier does not help. The first version did these steps
+by hand and left no record. We found the `repair` one only in review.
 
 ### 6. Film the takes in order
 
-From the folder with `film.cjs`, run `node scripts/NAME.cjs NAME`.
+From the folder with `film.cjs`, run `bash takes.sh NAME ...`.
 A take continues from the screen the last one left. We filmed them in
 this order.
 
@@ -181,7 +181,7 @@ Two things to know
   before you repeat it, and bring the editor back to its starting
   state.
 - Some clicks use fixed positions, for example in `repair.cjs` and
-  `v104.cjs`. Look at the first and last PNG of each take.
+  `mutant.cjs`. They fit VS Code 1.93 at the size each take sets. Look at the first and last PNG of each take.
 
 OCaml Platform does not color AnTT. The Rattle checkout has a grammar
 for it in `antt/editors/antt.tmLanguage.json`, but no extension
@@ -190,7 +190,9 @@ installs it yet.
 ### 7. Edit
 
 Each take prints its markers with their times. Adjust the start and
-end times in `edit/lesson.json` until they match. A caption has at
+end times in `edit/lesson.json` until they match. When a new take has
+the same markers, clicks and keys in the same order, scale the old times
+between them. That worked for every clip but the installer's output. A caption has at
 most two lines of 46 characters. `timeline.cjs` stops on a longer
 line and warns about more than 18.3 characters per second.
 
@@ -210,7 +212,10 @@ nice -n 8 bash edit/compose.sh > edit/render.log 2>&1
 - Look at a frame from every chapter. Check for the message, a wrong
   version and any private path or name.
 - Run `node edit/check-read.cjs`. It plays the teleprompter offline.
-- Take the twelve Guide screenshots again from the new takes.
+- Crop the twelve Guide screenshots. Eleven come from the takes.
+  `counterexample.cjs` makes the other one.
+- Look at a frame under every caption. That is how we saw a message
+  covering the row that a caption described.
 - Put the kit in a new folder beside the 0.7.0 one. Compare the
   copies in iCloud with the originals.
 

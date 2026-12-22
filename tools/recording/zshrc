@@ -1,0 +1,4 @@
+unset RPS1
+export PS1='%F{cyan}%1~%f %F{green}❯%f '
+unset HISTFILE
+setopt no_beep
