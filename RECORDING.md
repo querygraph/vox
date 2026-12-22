@@ -31,8 +31,8 @@ Vox again changes nothing.
 `ocamllabs.ocaml-platform` next to the public Vox 0.7.1 in a fresh
 profile. Keywords, constructors, types, comments and the
 `[@@vox.ensures ...]` line were colored. The buttons above each
-function stayed. VS Code 1.93 on Intel received version 2.3.0 and
-Capitola has 2.4.0.
+function stayed. VS Code 1.93 received version 2.3.0. A newer
+VS Code has 2.4.0.
 
 **It shows a message about `ocaml-lsp-server`.** The language server
 is not in our compiler switch. Colors and Vox work without it. The
@@ -94,8 +94,9 @@ You also need
 
 Update the version in `edit/cards.cjs`, which draws the title card,
 `edit/{timeline,readalong,pdf}.cjs`, `scripts/{site,shell,vsix}.cjs`
-and the kit's `START HERE.txt` and `Screenshots.html`. `edit/check-read.cjs` expects exactly 336.5 seconds, so
-change that too if the length changes.
+and the kit's `START HERE.txt` and `Screenshots.html`.
+`edit/check-read.cjs` expects exactly 336.5 seconds, so change that
+too if the length changes.
 
 ### 2. Make a clean home
 
@@ -163,12 +164,12 @@ this order.
 |---|---|---|
 | `site` `shell` | Download page, Mac commands in the terminal | |
 | `install` `vsix` `open` `folder` | Install the VSIX, trust a folder | |
-| `check` | The volume program and its proof | yes |
+| `check` | Trust the folder and check the setup | |
 | `demo` `vault` | Run TypeSec, read the panel | |
 | `diff` `v104` `review` | The two rejected edits side by side | yes |
 | `source` `policy` `mutant` `problems` `repair` | Break and repair `privacy.ml` | yes |
 | `generated` | The generated AnTT | AnTT |
-| `volume` | The volume program again | yes |
+| `volume` | The volume program and its proof | yes |
 | `setup` `env` | The setup message, tool versions | |
 
 `timeline.cjs` does not use `diff`, `problems` or `volume`. They
@@ -182,7 +183,8 @@ Two things to know
   before you repeat it, and bring the editor back to its starting
   state.
 - Some clicks use fixed positions, for example in `repair.cjs` and
-  `mutant.cjs`. They fit VS Code 1.93 at the size each take sets. Look at the first and last PNG of each take.
+  `mutant.cjs`. They fit VS Code 1.93 at the size each take sets.
+  Look at the first and last PNG of each take.
 
 OCaml Platform does not color AnTT. The Rattle checkout has a grammar
 for it in `antt/editors/antt.tmLanguage.json`, but no extension
@@ -193,8 +195,8 @@ installs it yet.
 Each take prints its markers with their times. Adjust the start and
 end times in `edit/lesson.json` until they match. When a new take has
 the same markers, clicks and keys in the same order, scale the old times
-between them. That worked for every clip but the installer's output. A caption has at
-most two lines of 46 characters. `timeline.cjs` stops on a longer
+between them. That worked for every clip but the installer's output.
+A caption has at most two lines of 46 characters. `timeline.cjs` stops on a longer
 line and warns about more than 18.3 characters per second.
 
 ```sh
@@ -236,8 +238,6 @@ done
 
 ## Filming on Apple Silicon
 
-We filmed on the Intel Mac. Capitola has VS Code, Docker, ffmpeg and
-the 5.4.0+ox switch, and the public 0.7.1 VSIX passed our editor
-tests there on 2026-12-22, started over SSH. We have not filmed on
-it. Its own VS Code and Codex are usually running, so use a private
-profile and stop only what you started.
+We filmed on an Intel Mac. The public 0.7.1 VSIX also passed our
+editor tests on Apple Silicon on 2026-12-22, but we have not filmed
+there. Use a private profile and stop only what you started.

@@ -322,6 +322,18 @@ without installing a `code` command.
 
 ![Expand the Vox is ready notification to see which checker ran. Here both kernels used the bundled Docker image.](docs/book/screens/setup.png)
 
+### Color the OCaml code
+
+Vox works without this step. VS Code shows OCaml as plain text until
+you add an extension that knows the language. The screenshots in this
+Guide use OCaml Platform. Open the Extensions view, search for
+**OCaml Platform** by **ocamllabs** and choose **Install**.
+
+When you open your first `.ml` file, OCaml Platform may say that
+`ocaml-lsp-server` is not installed. You can close that message.
+Colors and Vox both work without the language server. OCaml Platform
+does not color the AnTT files that Vox generates.
+
 ### Verify a function in VS Code
 
 A volume control should accept any machine integer. Negative input
@@ -578,6 +590,7 @@ that `docker version` shows a server. Choose either of these paths.
 Open a new empty folder you trust. Press Command, Shift and P.
 Run **Vox: Check Setup**, then **Vox: Run TypeSec Demo**.
 You can go straight to the demo without creating a source file.
+To color the programs you open, [add OCaml Platform](GUIDE.md#color-the-ocaml-code).
 
 ![Choose Run TypeSec Demo for the full check. Run TypeSec Example… lets you test one program.](docs/book/screens/run-typesec.png)
 
