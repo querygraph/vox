@@ -3,7 +3,7 @@
 A choice or match evaluates only the reached branch. Let bindings
 remain explicit even when the continuation never reads the binder.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from diagnostics import Issue
 from lower import indexed
@@ -23,6 +23,7 @@ class Expr:
     types: tuple = ()
     callee: tuple | None = None
     guard: tuple | None = None
+    library: object = field(default=None, compare=False, repr=False)
 
     @property
     def requires(self):
@@ -65,9 +66,10 @@ def visit(expr):
 
 
 class Reader:
-    def __init__(self, file, target, provider=None):
+    def __init__(self, file, target, provider=None, libraries=None):
         self.target = target
         self.provider = provider
+        self.libraries = libraries or {}
         self.linear = set()
         self.literals = set()
         self.file = file
@@ -125,6 +127,8 @@ class Reader:
         return body
 
     def linear_call(self, e):
+        if e.library:
+            return e.atom in e.library.linear
         if e.imported:
             return e.atom in self.provider.linear
         return e.atom in self.linear
@@ -374,10 +378,12 @@ class Reader:
             if "scheduleLabels" in e:
                 self.error(e, "use labelled arguments only in a validated parallel call")
             scope = self.functions
+            library = self.libraries.get(e["unit"]) if op == "import" else None
             if op == "import":
-                if self.provider is None or name not in self.provider.functions:
+                source = library or self.provider
+                if source is None or name not in source.functions:
                     self.error(e, "expected the checked provider for this call")
-                scope = self.provider.functions
+                scope = source.functions
                 if not scope[name][0].get("public", True):
                     self.error(e, "the imported operation is private")
             if name not in scope:
@@ -394,7 +400,7 @@ class Reader:
             # provider and its private helpers without changing scope
             # in the caller's continuation. Names may overlap.
             guard = scope[fn["requires"]["name"]] if "requires" in fn else None
-            return Expr("call", e, args, name, types, scope[name], guard)
+            return Expr("call", e, args, name, types, scope[name], guard, library)
         if name == "/":
             return Expr("divide", e, args)
         if name == "*":

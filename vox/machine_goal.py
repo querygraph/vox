@@ -10,6 +10,7 @@ import machine_digits as digits
 import machine_limits
 import machine_parallel
 import machine_pool
+import machine_promise
 import machine_records
 from machine_search import Search
 from machine_order import Term, Order, Fact
@@ -52,6 +53,10 @@ class Goal:
         self.binders, self.arguments, self.facts, self.inputs = [], [], [], []
         self.options = {}
         self.records = d.get("layouts", {})
+        given = [p.value for p in d.get("given", ())]
+        for name, ty in machine_promise.assumptions(d.get("context", ())):
+            self.parameter(name, ty)
+        self.context = len(self.binders)
         self.parameter(LO, "ℤ")
         self.parameter(HI, "ℤ")
         self.less(LOW, ORIGIN.shift(-1))
@@ -89,18 +94,20 @@ class Goal:
             post = "(λ _. Unit {0})"
             actual = '(λ x. "Prim.Unit" {0})'
 
+        self.safe = post
+        self.clauses = {k: machine_contract.arguments(d[k]) for k in ("requires", "ensures") if k in d}
         # Compare the conclusion printed by the core checker, including
         # all implicit arguments and the result predicate.
         head = f'"vox.Code.{self.function}"'
-        call = " ".join([specialize(self.function, self.parameters), LO, HI, *self.arguments])
-        compiled = " ".join([head, *self.parameters, LO, HI, *self.arguments])
+        call = " ".join([specialize(self.function, self.parameters), *given, LO, HI, *self.arguments])
+        compiled = " ".join([head, *self.parameters, *given, LO, HI, *self.arguments])
         def condition(key, *extras, checked=False):
             name = d[key]["name"]
             if checked:
                 name = machine_parallel.run(name)
             types = machine_contract.arguments(d[key])
             fn = specialize(name, map(render, types))
-            args = [LO, HI, *self.arguments, *extras]
+            args = [*(p.value for p in d[key].get("given", ())), LO, HI, *self.arguments, *extras]
             text = " ".join([fn, *args])
             obj = " ".join([f'"vox.Code.{name}"', *map(core, types), *args])
             return f"({text})", f"({obj})"
@@ -109,6 +116,7 @@ class Goal:
             # Bind the input arrays once. A worker's postcondition sees
             # its actual position, never the number of domains or grain.
             test, expected = condition("ensures_each", POSITION) if self.task else condition("ensures")
+            self.rule = test
             post = f"(Contract.returns {post} {test})"
             returned = f'"vox.Code.Contract.returns" {core(self.output)} {actual} {expected}'
             actual = f"({returned})"
@@ -218,6 +226,14 @@ class Goal:
                 self.point = f"(Guard.at ({call}).{callback} {predicate})"
             elif self.task or self.fold or self.search:
                 self.test, _ = condition("requires", checked=True)
+
+    @property
+    def premises(self):
+        """The inputs and bounds, without type parameters or library functions."""
+        return self.types[len(self.parameters) + self.context:]
+
+    def instance(self, key):
+        return self.clauses[key]
 
     def given(self, proposition):
         if not self.guard:

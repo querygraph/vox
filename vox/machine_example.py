@@ -204,7 +204,7 @@ class Evaluator:
             args = [self.eval(a, env) for a in e["args"]]
             owner = self
             if op == "import":
-                owner = Evaluator(self.module.provider)
+                owner = Evaluator(self.module.libraries.get(e["unit"]) or self.module.provider)
                 owner.check, owner.errors = self.check, self.errors
             fn, _ = owner.module.functions[name]
             if "requires" in fn and not owner.condition(fn, "requires", args):

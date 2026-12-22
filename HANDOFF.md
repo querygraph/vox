@@ -9,29 +9,32 @@ tags, assets and versioned Pages files unchanged. No release
 job is live.
 
 V67 is on the local branch v67-project-graph in the worktree
-dev-v8/v67. It has the plan for V67 to V69 and a handwritten
-chain of three modules that both kernels accept. Run it with
-`python3 tools/v67/chain.py` and a directory for its logs.
-vox/promise.in turns a checked contract into what a caller may
-use. tools/v67/promise.py checks it and a refused control. It
-replaces the per-operation laws, which could not show that two
-equal calls agree. No vox command uses it yet.
+dev-v8/v67. The generator is done. A machine module can use several
+libraries. Each library U gets vox.Interface.Of_U with its predicates,
+its visible functions and one rule per promised function. The library
+proves the rule in Lib.antt, as keeps_f. A caller takes the function
+and its rule as arguments and never sees the definition.
+vox/machine_promise.py writes and audits this. vox/test_promise.py
+refuses a missing, different, reordered or extra premise.
+
+tools/v67/graph.py runs five cases through both kernels. A private
+edit leaves the callers' files byte for byte the same. A weakened
+rule at the bottom is refused in the middle. No vox command uses
+the interfaces yet, so --using and projects still link one library
+by unfolding it.
 
 Next, in order
-1. Give each library an Interface/Of_Unit module with its
-   predicates, visible functions and one rule per promised
-   function. The library proves the rule about run₀_f.
-2. Pass each promised function and its rule to the callers as
-   explicit arguments. Goal, the printed statement and its audit
-   change, so add tests for a missing or different premise first.
-3. Keep one proof folder per module. A caller's folder holds
-   only interfaces. The project requires the library's own
-   proof of the identical interface.
-4. Accept several libraries in inspect.ml, module_build,
-   vox.project.json and the link order. Report cycles.
-5. Reuse a kernel replay when the generated files are identical.
-   A private edit still recompiles callers, since -O3 can inline
-   the library, but should not prove them again.
+1. Accept a list of libraries in vox.project.json and --using. Sort
+   them, check a shared library once and report a cycle.
+2. Give each module its own evidence folder. A caller records the
+   digest of each interface it relies on, and the project requires
+   the library's own proof of the same bytes.
+3. Reuse a kernel replay on disk when the generated files are
+   identical. A private edit still recompiles callers, since -O3
+   can inline the library, but should not prove them again.
+4. Follow --expect and --review to callers at any depth.
+5. Add the pricing example with a checkout two layers up, measure
+   on both hosts, then remove tools/v67.
 
 Open points
 - The public 0.7.1 VSIX passed the volume and TypeSec exercises

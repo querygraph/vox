@@ -44,8 +44,9 @@ class Entry:
         return "Parallel.admit" if self.parallel else "Entry.verify"
 
     def plan(self, params):
-        args = " ".join([LO, HI, *params])
-        return lower.product([f"({fn['name']} {args})" for fn in (self.validator, self.worker)])
+        def call(fn):
+            return lower.app(fn["name"], [*(p.value for p in fn.get("given", ())), LO, HI, *params])
+        return lower.product([call(self.validator), call(self.worker)])
 
     def describe(self):
         def call(d, expr):

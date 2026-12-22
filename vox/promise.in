@@ -1,7 +1,6 @@
 from std.Bool use Bool, true, cond
 from std.Path use ◌≡◌, subst
 use vox.Code.Contract
-use vox.Code.Checked
 from vox.Code.Machine use Calc
 from vox.Code.Checked use Program
 
@@ -24,10 +23,10 @@ apply test P h rule =
 
 -- A checked program has one result, so the proof of a contract
 -- already determines what each caller can conclude from it.
-pub keep : {A : Type 0} (pre : Program Bool) (safe : A → Type 0) (post : A → Program Bool) (body : Program A) →
+pub keep : {A : Type 0} {safe : A → Type 0} (pre : Program Bool) (post : A → Program Bool) (body : Program A) →
   Contract.given pre.0 (body.0 (Contract.returns safe (λ a. (post a).0))) →
   Kept pre.0 safe (λ a. (post a).0) body.0
-keep pre safe post body proof ok =
+keep {safe = safe} pre post body proof ok =
   let promised = Contract.returns safe (λ a. (post a).0) in
   let done = apply pre (body.0 promised) ok proof in
   let run = body.1 promised done in

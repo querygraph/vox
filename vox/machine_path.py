@@ -1,7 +1,7 @@
 """Assumptions along one execution path. Reconcile reads from an
 immutable buffer only when the actual indices are provably equal.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
 from itertools import combinations
 
@@ -77,9 +77,17 @@ class Branch:
     order: Order
     bits: dict
     cells: tuple = ()
+    # The results of promised calls so far. Equal calls share one.
+    calls: tuple = ()
 
     def extend(self, *facts):
-        return Branch(self.order.extend(*facts), self.bits, self.cells).reconcile()
+        return replace(self, order=self.order.extend(*facts)).reconcile()
+
+    def answer(self, key):
+        return next((found for call, found in self.calls if call == key), None)
+
+    def remember(self, key, found):
+        return replace(self, calls=(*self.calls, (key, found)))
 
     def read(self, array, index, valid, *, tag=None, payload=None):
         if array.optional != (tag is not None):
@@ -89,7 +97,7 @@ class Branch:
         facts = tuple(entry.bounds())
         order = self.order.extend(*facts) if facts else self.order
         result = Optional(value) if array.optional else value
-        return result, Branch(order, self.bits, (*self.cells, entry)).reconcile()
+        return result, replace(self, order=order, cells=(*self.cells, entry)).reconcile()
 
     def reconcile(self):
         # An equality can be established *after* the reads. A newly
@@ -116,10 +124,10 @@ class Branch:
             if not learned:
                 break
             order = order.extend(*learned)
-        return Branch(order, self.bits, self.cells)
+        return replace(self, order=order)
 
     def record(self, name, value, proof):
-        return Branch(self.order, {**self.bits, name: (value, proof)}, self.cells)
+        return replace(self, bits={**self.bits, name: (value, proof)})
 
     def observations(self):
         for cell in self.cells:
