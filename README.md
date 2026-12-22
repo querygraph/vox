@@ -14,7 +14,8 @@ Lean provides an independent check of the scheduler arithmetic.
 
 **[Download Vox](https://querygraph.github.io/vox/)** ·
 [VS Code extension](https://querygraph.github.io/vox/vox-0.7.1.vsix) ·
-[Command line](https://querygraph.github.io/vox/#cli)
+[Command line](https://querygraph.github.io/vox/#cli) ·
+[Watch the walkthrough](https://youtu.be/Qob4Z0yWqVM)
 
 [Start on a new Mac](https://firstpair.org/read/vox/#getting-started-on-a-mac).
 Install OxCaml and Docker, then choose **VS Code** or **Terminal**.
@@ -28,7 +29,10 @@ the unsaved edit. The code still returns a legal volume.
 Vox shows the input where it returns the wrong one.
 [Follow the illustrated exercise](https://firstpair.org/read/vox/#verify-a-function-in-vs-code).
 
-[Run TypeSec from scratch](https://firstpair.org/read/vox/#typesec-from-scratch).
+[![Three notes mention espresso. Which one should the public reader get? Watch the six-minute walkthrough on YouTube.](https://i.ytimg.com/vi/Qob4Z0yWqVM/maxresdefault.jpg)](https://youtu.be/Qob4Z0yWqVM)
+
+[Watch the walkthrough](https://youtu.be/Qob4Z0yWqVM), then
+[run TypeSec from scratch](https://firstpair.org/read/vox/#typesec-from-scratch).
 Use **Vox: Open TypeSec Policy** to try a small editable file.
 Choose **Vox: Run TypeSec Demo** for all eleven examples.
 See why a public search must hide even the existence of a match.
