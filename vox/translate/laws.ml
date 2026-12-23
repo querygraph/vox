@@ -37,14 +37,17 @@ let requests text = List.filter_map Fun.id (List.mapi (fun i -> request (i + 1))
 (* Functions whose generated proof the author replaces. *)
 let manual text = List.filter_map (fun r -> if r.kind = Proof then Some r.subject else None) (requests text)
 
+let file source = Filename.remove_extension source ^ ".antt"
+
 let main_module = function None -> "pub mod Code\n" | Some text -> "mod Code\n" ^ text
 
-(* Every claim to check, with the function that it is about. *)
-let targets ~file ~generated ~required text declarations =
+(* Every claim to check, with the function that it is about. Without [replace] the author can
+   only add laws. *)
+let targets ?(replace = true) ?(allow_empty = false) ~file ~generated ~required text declarations =
   let exported = List.filter_map (fun f -> if f.public then Some f.name else None) (functions declarations) in
   let fail span = Issue.contract ~file span in
   let add targets { claim; kind; subject; span } =
-    let replaced = List.find_opt (fun (_, f) -> f = subject) generated in
+    let replaced = if replace then List.find_opt (fun (_, f) -> f = subject) generated else None in
     if kind = Proof && replaced = None then fail span "no generated obligation for %s in this module" subject;
     if List.mem_assoc claim targets || not (List.mem subject exported) then
       fail span "expected one %s for exported function %s" (if kind = Law then "law" else "proof") subject;
@@ -60,7 +63,8 @@ let targets ~file ~generated ~required text declarations =
       Issue.contract ~file:path span "the signature requires %s in %s" claim file in
   List.iter missing required;
   if text <> None && found = [] then
-    failwith (Printf.sprintf "write at least one law_function or proof_function : ... in %s naming an exported function" file);
-  if targets = [] then
+    failwith (Printf.sprintf "write at least one law_function%s : ... in %s naming an exported function"
+      (if replace then " or proof_function" else "") file);
+  if targets = [] && not allow_empty then
     failwith (Printf.sprintf "mark a Boolean property with [@@vox.check] or write a law in %s" file);
   targets

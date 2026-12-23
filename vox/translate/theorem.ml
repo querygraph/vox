@@ -77,10 +77,9 @@ let prove prover (d : Resolved.definition) =
   let goal = goal t d in
   match d.body with
   | Entry { worker; call; _ } -> entry prover goal worker call
-  | Map { func; types; _ } ->
-    let m = { Data_map.func; types } in
-    let holds = Option.map (fun _ -> Data_map.apply (Splits.claim func) m) f.check in
-    Goal.theorem goal [ [], map t (subject t goal goal.inputs d) m ~holds ]
+  | Map { mapped; _ } ->
+    let holds = Option.map (fun _ -> Data_map.theorem mapped) f.check in
+    Goal.theorem goal [ [], map t (subject t goal goal.inputs d) mapped ~holds ]
   | _ ->
     t.phase <- None;
     let case (patterns, arguments, order) =

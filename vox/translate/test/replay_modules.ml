@@ -2,8 +2,7 @@
 open Vox_translate
 module J = Yojson.Safe.Util
 
-(* A skipped module needs a part that isn't in OxCaml yet. Keep what Python said about it. *)
-type outcome = Same | Skipped of string | Different of string
+type outcome = Same | Different of string
 
 let first_difference a b =
   let a = String.split_on_char '\n' a and b = String.split_on_char '\n' b in
@@ -17,7 +16,7 @@ let first_difference a b =
 let compare_module input output =
   let file = J.to_string (J.member "name" input) in
   let sources = J.to_assoc (J.member "sources" input) in
-  let laws = Option.map J.to_string (List.assoc_opt ("source/" ^ Filename.remove_extension file ^ ".antt") sources) in
+  let laws = List.map (fun (path, text) -> Filename.basename path, J.to_string text) sources in
   let cases = Option.value (J.to_int_option (J.member "cases" input)) ~default:4096 in
   let said name = if output = `Null then `Null else J.member name output in
   let expected = said "error" in
@@ -27,13 +26,9 @@ let compare_module input output =
   match
     Translate.translate ~cases { file; report = Decode.report (J.member "report" input); uses; offered; laws }
   with
-  | None ->
-    let words = String.split_on_char ' ' (Option.value (J.to_string_option (said "text")) ~default:"") in
-    let code word = String.length word = 4 && word.[0] = 'V' in
-    Skipped (if output = `Null || expected = `Null then "accepted" else Option.value (List.find_opt code words) ~default:"other")
   | _ when output = `Null -> Different "expected no translation"
-  | Some _ when expected <> `Null -> Different ("expected " ^ J.to_string (said "text"))
-  | Some proof ->
+  | _ when expected <> `Null -> Different ("expected " ^ J.to_string (said "text"))
+  | proof ->
     let files = List.map (fun (name, text) -> name, J.to_string text) (J.to_assoc (said "files")) in
     let names l = List.sort compare (List.map fst l) in
     if names files <> names proof.files then Different ("files " ^ String.concat " " (names files))
@@ -88,14 +83,8 @@ let () =
   let start = Unix.gettimeofday () in
   let results = List.map (fun (name, input, output) -> name, compare_module input output) modules in
   let seconds = Unix.gettimeofday () -. start in
-  let wrong = List.filter_map (function name, Different why -> Some (name, why) | _ -> None) results in
+  let wrong = List.filter_map (function name, Different why -> Some (name, why) | _, Same -> None) results in
   List.iteri (fun i (name, why) -> if i < 12 then Printf.printf "%s: %s\n" name why) wrong;
   let same = List.length (List.filter (fun (_, r) -> r = Same) results) in
   Printf.printf "%d the same, %d different, %.3f s\n" same (List.length wrong) seconds;
-  if Sys.getenv_opt "SKIPPED" <> None then List.iter (function name, Skipped why -> prerr_endline (name ^ " " ^ why) | _ -> ()) results;
-  let skipped = List.filter_map (function _, Skipped why -> Some why | _ -> None) results in
-  let count why = Printf.sprintf "%s %d" why (List.length (List.filter (( = ) why) skipped)) in
-  if skipped <> [] then
-    Printf.printf "%d not translated yet. Python: %s\n" (List.length skipped)
-      (String.concat ", " (List.map count (List.sort_uniq compare skipped)));
   if wrong <> [] then exit 1

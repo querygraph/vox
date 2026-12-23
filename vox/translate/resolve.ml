@@ -1,8 +1,6 @@
 (* Resolve the functions of a module that computes with machine integers. *)
 open Program
 
-exception Later  (* This part of the language isn't translated in OxCaml yet. *)
-
 type t = {
   file : string;
   target : Target.t;
@@ -270,8 +268,7 @@ let traverse t scope ?map (e : expr) { operation; length; index; body; _ } : Res
   let name p = Resolved.slot p in
   match operation, name index with
   | Parallel _, _ when map <> None ->
-    let { Data_map.func; types } = Option.get map in
-    Map { array; func; types }
+    Map { array; mapped = Option.get map }
   | Search search, Some index ->
     let item = match length.term with Primitive { args = a :: _; _ } -> Fragment.element a.ty | _ -> int in
     if e.ty <> Search.output search item || body.ty <> bool then
@@ -299,6 +296,7 @@ let traverse t scope ?map (e : expr) { operation; length; index; body; _ } : Res
   | Parallel _, place -> Each { array; index = place; item = reply t inner body }
 
 let add t f =
+  if f.recursive then fail t f.span "expected a nonrecursive machine function with a direct body";
   let func, source = direct f in
   let map = List.assoc_opt func.name t.maps in
   let scope = List.fold_left (fun scope p -> bind t scope p ~any_element:(map <> None)) [] func.params in

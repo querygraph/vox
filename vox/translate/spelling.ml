@@ -6,12 +6,18 @@ let types = [ "int", "ℤ"; "bool", "Bool"; "list", "List"; "option", "Option" ]
 let constructors =
   [ "[]", "[]"; "::", "◌∷◌"; "Some", "some"; "None", "none"; "false", "false"; "true", "true" ]
 
+(* A caller spells a type of its data library with the name of the library in front. *)
+let family name =
+  match String.index_opt name '.' with
+  | Some dot -> "Provider.Code" ^ String.sub name dot (String.length name - dot)
+  | None -> Option.value (List.assoc_opt name types) ~default:name
+
 let rec ty = function
   | Param i -> Text.indexed "A" i
   | Arrow parts -> Text.parens " → " (List.map ty parts)
   | Tuple parts -> Text.parens " × " (List.map ty parts)
   | Data ("iarray", args) -> Text.app "Machine.Buffer" (List.map ty args)
-  | Data (name, args) -> Text.app (Option.value (List.assoc_opt name types) ~default:name) (List.map ty args)
+  | Data (name, args) -> Text.app (family name) (List.map ty args)
   | Capability _ -> invalid_arg "Spelling.ty"
 
 let make tag args =

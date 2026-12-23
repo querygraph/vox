@@ -3926,8 +3926,11 @@ difference is a bug in one of them, so find out which.
   invariant, searches, validated entries and comparisons with a
   simpler function. Parallel calls are done too, with and without
   a pool, over ranges, with settings from the caller, and with a
-  plain data function on each element. These match Python on 44
-  examples and about 240,000 damaged programs. Next are libraries.
+  plain data function on each element. A module can use libraries,
+  through the rules that they promise, and a library of plain data
+  can be checked in the same run. The translation is complete. It
+  matches Python on all 72 examples and about 310,000 damaged
+  programs. Nothing calls it yet, which is the next part.
 - [ ] **Run the build.** Move the store, the kernel runs, the
   audits, the command line and the editor connection. One
   native command replaces the reader that is now compiled again

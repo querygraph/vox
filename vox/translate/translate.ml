@@ -7,7 +7,7 @@ type project = {
   report : Decode.report;
   uses : (string * string list) list;
   offered : bool;
-  laws : string option;
+  laws : (string * string) list;
 }
 
 (* The laws that the signature promises. *)
@@ -30,49 +30,62 @@ let provider ~file (report : Decode.report) =
 (* The declarations with their contracts, once settings and pools are out of the way. *)
 let declarations ~file report =
   let prepared = Settings.prepare ~file (Interface.visible ~file report) in
-  Interface.bind ~file ~machine:(Fragment.uses_machine prepared) prepared
+  let machine = Fragment.uses_machine prepared in
+  let bound = Interface.bind ~file ~machine prepared in
+  if machine then bound else Conditions.prepare ~file bound
+
+let read project file report : Data_link.t =
+  { file; report; declarations = declarations ~file report; laws = List.assoc_opt (Laws.file file) project.laws;
+    required = required ~file report }
 
 (* Libraries of plain data have a simpler protocol, without machine integers. *)
-let plain ~(report : Decode.report) body every =
-  let parallel = Yojson.Safe.Util.member "parallel" report.compiled <> `Null in
+type protocol = Machine | Abstract | Mapped
+
+let protocol (client : Data_link.t) (libraries : Data_link.t list) =
+  let below = List.concat_map (fun (m : Data_link.t) -> m.declarations) libraries in
+  let every = client.declarations @ below in
+  let parallel = Yojson.Safe.Util.member "parallel" client.report.compiled <> `Null in
   let scalar = function Function_def f -> Fragment.scalar_function f | Data_type _ -> false in
-  let data = parallel && not (List.for_all scalar (body @ every)) in
-  let ruled = List.exists (fun f -> f.rules <> []) (functions (body @ every)) in
-  let machine = Fragment.uses_machine every in
-  not (Fragment.uses_machine body || machine || ruled) || (data && not machine)
+  let data = parallel && not (List.for_all scalar every) in
+  if data && not (Fragment.uses_machine below) then Mapped
+  else if Fragment.uses_machine every || List.exists (fun f -> f.rules <> []) (functions every) then Machine
+  else if data then Mapped else Abstract
 
 (* Give each module only the libraries that it names itself. *)
-let link { file; report; uses; _ } body =
-  let named file = Option.value (List.assoc_opt file uses) ~default:[] in
-  let read (library : Decode.report) =
-    let file = String.uncapitalize_ascii (Yojson.Safe.Util.(to_string (member "unit" library.compiled))) ^ ".ml" in
-    file, library, declarations ~file library in
-  let saved = List.map read report.libraries in
-  List.iter (fun (file, library, _) -> Links.undeclared ~file library (named file)) saved;
-  Links.undeclared ~file report (named file);
-  let below file caller found =
+let connect ~named (client : Data_link.t) (libraries : Data_link.t list) =
+  let below (caller : Data_link.t) found =
     let find name =
-      let _, library, _ = List.find (fun (file, _, _) -> file = name) saved in
-      Links.check ~file caller library;
+      let library = List.find (fun (m : Data_link.t) -> m.file = name) libraries in
+      ignore (Links.operations ~file:caller.file ~whole:(Links.whole ~file:caller.file) caller.report library.report);
       List.assoc name found in
-    List.map find (named file) in
-  let add found (file, library, declarations) =
-    (file, Machine_module.library ~libraries:(below file library found) ~file library declarations) :: found in
-  let every = List.concat_map (fun (_, _, declarations) -> declarations) saved in
-  if plain ~report body every then raise Resolve.Later;
-  below file report (List.fold_left add [] saved)
+    List.map find (named caller.file) in
+  let add found (m : Data_link.t) =
+    (m.file, Machine_module.library ~libraries:(below m found) ~file:m.file m.report m.declarations) :: found in
+  below client (List.fold_left add [] libraries)
 
-let translate ~cases ({ file; report; offered; laws; _ } as project) =
-  let declarations = declarations ~file report in
-  let required = required ~file report in
-  let translated () =
-    if report.libraries <> [] then
-      Machine_module.translate ~libraries:(link project declarations) ~offered ~file ~cases ~laws ~required report declarations
+let translate ~cases ({ file; report; offered; uses; _ } as project) =
+  let budget = ref cases in
+  let source (library : Decode.report) =
+    String.uncapitalize_ascii Yojson.Safe.Util.(to_string (member "unit" library.compiled)) ^ ".ml" in
+  List.iter (fun library -> provider ~file:(source library) library) report.libraries;
+  let client = read project file report in
+  let libraries = List.map (fun library -> read project (source library) library) report.libraries in
+  let named file = Option.value (List.assoc_opt file uses) ~default:[] in
+  let { Data_link.declarations; laws; required; _ } = client in
+  let files, targets =
+    if libraries <> [] then begin
+      List.iter (fun (m : Data_link.t) -> Links.undeclared ~file:m.file m.report (named m.file)) (libraries @ [ client ]);
+      match protocol client libraries, libraries with
+      | Machine, _ ->
+        Machine_module.read ~libraries:(connect ~named client libraries) ~offered ~file report declarations ~laws ~required ~budget
+      | Abstract, [ library ] -> Data_link.abstract ~budget client library
+      | Mapped, [ library ] -> Data_link.mapped ~budget client library
+      | (Abstract | Mapped), _ ->
+        Issue.unsupported ~file (Interface.place (List.hd declarations)) "use one library of data types at a time"
+    end
     else if Fragment.uses_machine declarations then begin
       if offered then provider ~file report;
-      Machine_module.translate ~offered ~file ~cases ~laws ~required report declarations
+      Machine_module.read ~offered ~file report declarations ~laws ~required ~budget
     end
-    else Data_module.translate ~file ~laws ~cases ~required declarations in
-  match translated () with
-  | files, targets -> Some { files; targets }
-  | exception Resolve.Later -> None
+    else Data_module.translate ~file ~laws ~budget ~required declarations in
+  { files; targets }

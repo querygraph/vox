@@ -19,8 +19,9 @@ let undeclared ~file (report : Decode.report) uses =
         (String.uncapitalize_ascii c.unit_name) in
   List.iter check (calls report.declarations)
 
-(* The calls into one library, each with its declaration in the library's interface. *)
-let bindings ~file (caller : Decode.report) (library : Decode.report) =
+(* Visit the calls into one library, each with its declaration in the library's interface.
+   Return the functions that they use. *)
+let operations ~file ~whole (caller : Decode.report) (library : Decode.report) =
   let field names json = List.fold_left (fun json name -> J.member name json) json names in
   let own = field [ "unit" ] library.compiled in
   let unit_name = J.to_string own in
@@ -42,15 +43,22 @@ let bindings ~file (caller : Decode.report) (library : Decode.report) =
     | None when outside c.name ->
       Issue.contract ~file c.at.span "%s.%s is exported but outside the proof. Include it in %s before calling it" unit_name c.name unit_name
     | _ -> Issue.contract ~file c.at.span "no matching declaration for %s.%s in the verified interface" unit_name c.name in
-  List.map bind (List.filter (fun c -> c.unit_name = unit_name) (calls caller.declarations))
+  let visit c =
+    let f, _ = bind c in
+    whole f c;
+    f.name in
+  let used = List.map visit (List.filter (fun c -> c.unit_name = unit_name) (calls caller.declarations)) in
+  if used = [] && not caller.selected then failwith (Printf.sprintf "no checked calls to %s" unit_name);
+  List.filter (fun (f : func) -> List.mem f.name used) exported
+
+let inputs c = List.map (fun (a : expr) -> a.ty) c.args
 
 (* Every call has to be a full one, with one type for each type parameter. *)
-let check ~file (caller : Decode.report) (library : Decode.report) =
-  let unit_name = J.to_string (J.member "unit" library.compiled) in
-  let found = bindings ~file caller library in
-  let whole ((f : func), c) =
-    let inputs = List.map (fun (a : expr) -> a.ty) c.args in
-    if Instance.arguments ~admissible:Fragment.scalar f inputs c.at.ty = None then
-      Issue.unsupported ~file c.at.span "expected a full, consistently typed call to %s.%s" unit_name f.name in
-  List.iter whole found;
-  if found = [] && not caller.selected then failwith (Printf.sprintf "no checked calls to %s" unit_name)
+let whole ~file (f : func) c =
+  if Instance.arguments ~admissible:Fragment.scalar f (inputs c) c.at.ty = None then
+    Issue.unsupported ~file c.at.span "expected a full, consistently typed call to %s.%s" c.unit_name f.name
+
+(* A module takes a function as an argument only if it has no type parameters. *)
+let monomorphic ~file (f : func) c =
+  if f.arity > 0 || f.inputs <> inputs c || f.output <> c.at.ty then
+    Issue.unsupported ~file c.at.span "expected a full call to a monomorphic %s.%s" c.unit_name f.name

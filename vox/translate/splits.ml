@@ -243,23 +243,29 @@ let split s f index ty =
   | Param _ -> outer s ty (field_name prefix 0) tested
   | _ -> outer s ty prefix tested
 
-(* The rows of cases that prove each marked function, or [None] if the author proves it. All
-   of them share [budget]. *)
-let proofs ~file ~budget ~manual declarations =
+(* The rows of cases that prove a marked function, or [None] if the author proves it. They are
+   taken from [budget]. Without [symbolic] every input needs a type with a few known values. *)
+let prover ?(symbolic = true) ~file ~budget ~manual declarations =
   let s = splitter declarations in
   let prove f =
     let path, span = marker ~file f in
     if f.check <> None && f.output <> bool then
       Issue.unsupported ~file:path span "[@@vox.check] requires a Boolean property";
-    if List.mem f.name manual then f, None
+    if List.mem f.name manual then None
     else begin
-      let input i ty = match enumeration s ty with Some all -> all | None -> split s f i ty in
+      let input i ty =
+        match enumeration s ty with
+        | Some all -> all
+        | None when symbolic -> split s f i ty
+        | None ->
+          Issue.unsupported ~file:path span
+            "automatic cases need bool or enumerations without fields, use an AnTT law here" in
       let inputs = List.mapi input f.inputs in
       let count = count inputs in
       if Z.gt count (Z.of_int !budget) then
         Issue.resource ~file:path span "%s needs %s %s with %d remaining. Raise --cases or write a proof."
           f.name (Z.to_string count) (if Z.equal count Z.one then "case" else "cases") !budget;
       budget := !budget - Z.to_int count;
-      f, Some (product (List.map (fun c -> Lazy.force c.items) inputs))
+      Some (product (List.map (fun c -> Lazy.force c.items) inputs))
     end in
-  List.map prove (marked declarations)
+  prove

@@ -26,8 +26,9 @@ on 1,011 recorded and 6,000 random systems, about 19 times faster on
 the recorded ones. Nothing calls it yet.
 vox/translate builds order and arithmetic proofs, equal on 6,730 recorded
 questions, and translates modules of plain data and functions on machine
-integers: 58 of the 72 example modules, byte for byte. Python still runs
-everything.
+integers, with their libraries: all 72 example modules, byte for byte.
+Python still runs everything. Next is the build, with the store, the kernel
+runs and the audits.
 
 The machine route is Resolve (the checked program), Model (its AnTT), Goal,
 Path and Prove (its proofs) and Machine_module (the files). When a proof fails,
@@ -38,17 +39,32 @@ that has plain data as well. Loops, Claims and Theorem
 prove loops, on top of Prove. Settings takes pools, ~jobs and ~grain out of
 the parameters, Scheduler builds the proof about the captured scheduler, and
 Parallel adds the library for parallel calls to it. Data_map handles a
-worker that only applies a plain data function. Later marks what isn't moved,
-which is libraries: the other 14 example modules.
+worker that only applies a plain data function.
+
+Libraries take one of three routes, chosen in Translate.protocol. Machine
+connects modules through interfaces: Links matches calls with the compiler's
+identifiers, Promise has the names of the rules, and Surface writes what a
+library shows and proves. Abstract gives a client of plain data the library's
+functions as arguments, and Mapped applies them in parallel. Both are in
+Data_link and check the two modules in one run.
+
+Writing new library programs for this found three bugs in Vox itself, fixed in
+the Python and the OxCaml. 0.7.2 has them. None accepts a wrong program.
+- A module that reaches a rule through a library in between was refused by the
+  kernels, since Code.antt didn't import the deeper interface.
+- A last call of a function that relies on a library's rule crashed (KeyError).
+- A library function with a type parameter, used to return an int, crashed.
 Goal does not build the statement that the audit expects yet (Goal.expected
 in Python). Port that together with the audit. The report's list of wrapped
 operations is not kept yet either.
 
 To compare again, use replay_modules.exe and replay_orders.exe in
-vox/translate/test on the recordings in dev-v8: corpus, tests-corpus,
-fuzz.jsonl, tests-machine, fuzz-machine.jsonl, fuzz-records.jsonl, fuzz-loops*.jsonl, tests-loops, fuzz-parallel*.jsonl, tests-parallel, written and orders. The scripts
+vox/translate/test on the recordings in dev-v8: corpus2, tests-corpus,
+fuzz.jsonl, tests-machine, fuzz-machine.jsonl, fuzz-records.jsonl, fuzz-loops*.jsonl, tests-loops, fuzz-parallel*.jsonl, tests-parallel, tests-libs, written-libs, fuzz-libs*.jsonl, written and orders. The scripts
 that made them are in dev-v8/oracle. golden.py picks the committed machine
-cases, and damage.sh checks that they notice 48 kinds of damage. planted.py adds small wrong reports about the scheduler.
+cases, golden_libs.py those with libraries. damage.sh and damage_libs.sh check that
+they notice 71 kinds of damage. mklibs.py has library programs written for this, and
+kern.py runs both kernels on what the OxCaml translation makes of a recording. planted.py adds small wrong reports about the scheduler.
 Record again after any change to the Python translation.
 
 A first look at the slow rule changes in LAYERS.md blamed the solver

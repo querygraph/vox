@@ -141,7 +141,7 @@ let rec make ?sums ~records (target : Target.t) (functions : (string * Resolved.
       let suffix = if direct || dynamic then "" else positive in
       let other = predicate Same_as in
       let mapped = match d.body with
-        | Map { func; types; _ } when f.check = None -> Some { Data_map.func; types }
+        | Map { mapped; _ } when f.check = None -> Some mapped
         | _ -> None in
       let predicate =
         match other, direct with

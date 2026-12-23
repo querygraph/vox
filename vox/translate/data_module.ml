@@ -31,10 +31,9 @@ let proof ~functions f rows =
     | calls -> Printf.sprintf "%s = Prim.simp %s" (left generic) (Text.product calls) in
   String.concat "\n" (Printf.sprintf "pub %s : %s" name (predicate ~functions f ~explicit:false) :: List.map line rows)
 
-(* The import lines and the definitions. [budget] is how many cases are left for proofs. A module that also computes with machine integers
-   has names of its own in [taken], and imports [imported] already. *)
-let sections ?(taken = []) ?(imported = []) ~file ~budget ~manual declarations =
-  let context = { Equations.file; functions = Hashtbl.create 16; compared = Equations.Names.empty } in
+(* Each declaration with its equations. Those that compare values come before their first use. *)
+let define context ?(taken = []) declarations =
+  let file = context.Equations.file in
   let claims = List.concat_map (fun f -> [ Splits.claim f; "Goal_" ^ f.name ]) (Splits.marked declarations) in
   let declare = Names.checker ~file ~taken:(Names.reserved @ claims @ taken) in
   Records.check ~file declarations;
@@ -50,26 +49,44 @@ let sections ?(taken = []) ?(imported = []) ~file ~budget ~manual declarations =
       let part = String.concat "\n\n" (own :: List.map define (Option.to_list f.gate)) in
       let needed = Equations.Names.elements (Equations.Names.diff context.compared before) in
       List.map (fun family -> Splits.compare family (List.assoc family domains)) needed @ [ part ] in
-  let definitions = List.concat_map definition declarations in
-  let functions = context.functions in
-  let prove (f, rows) = match rows with None -> goal ~functions f | Some rows -> proof ~functions f rows in
-  let proofs = List.map prove (Splits.proofs ~file ~budget ~manual declarations) in
-  let body = String.concat "\n\n" (definitions @ proofs) in
+  List.map (fun d -> d, definition d) declarations
+
+(* The import lines, and the code with the general definitions that it needs. *)
+let complete ?(imported = []) parts =
+  let body = String.concat "\n\n" parts in
   let body = String.concat "\n\n" (Spelling.support body @ [ body ]) in
   (* The machine library imports these two under other names. *)
   let body = if List.mem "some₀" imported then Text.map_tokens (function "some" -> "some₀" | "none" -> "none₀" | t -> t) body else body in
   Spelling.imports ~except:imported body, body
 
-let code ~file ~cases ~manual declarations =
-  let imports, body = sections ~file ~budget:(ref cases) ~manual declarations in
-  String.concat "\n\n" (List.filter (( <> ) "") [ imports; body ]) ^ "\n"
+(* [budget] is how many cases are left for proofs. A module that also computes with machine
+   integers has names of its own in [taken], and imports [imported] already. *)
+let sections ?symbolic ?taken ?imported ~file ~budget ~manual declarations =
+  let context = Equations.context ~file [] in
+  let definitions = List.concat_map snd (define context ?taken declarations) in
+  let functions = context.functions in
+  let prove = Splits.prover ?symbolic ~file ~budget ~manual declarations in
+  let prove f = match prove f with None -> goal ~functions f | Some rows -> proof ~functions f rows in
+  complete ?imported (definitions @ List.map prove (Splits.marked declarations))
+
+let text (imports, body) = String.concat "\n\n" (List.filter (( <> ) "") [ imports; body ]) ^ "\n"
+
+(* A module that receives the functions of its library as arguments. Its own types don't depend
+   on them. *)
+let client ~file ~(operations : func list) declarations =
+  let context = Equations.context ~file (List.map (fun (f : func) -> f.name) operations) in
+  let types, functions = List.partition (function Data_type _, _ -> true | _ -> false) (define context declarations) in
+  let parts found = List.concat_map snd found in
+  let indent line = if String.trim line = "" then line else "  " ^ line in
+  let block = String.split_on_char '\n' (String.concat "\n\n" (parts functions)) |> List.map indent |> String.concat "\n" in
+  let argument i f = Printf.sprintf "(%s : %s)" (Equations.operation i) (Equations.arrow f) in
+  let header = Printf.sprintf "mod _ %s where\n" (String.concat " " (List.mapi argument operations)) in
+  text (complete (parts types @ [ header ^ block ]))
 
 let generated declarations = List.map (fun f -> "Code." ^ Splits.claim f, f.name) (Splits.marked declarations)
 
-let translate ~file ~laws ~cases ~required declarations =
-  let declarations = Conditions.prepare ~file declarations in
+let translate ~file ~laws ~budget ~required declarations =
   let manual = Laws.manual (Option.value laws ~default:"") in
-  let code = code ~file ~cases ~manual declarations in
-  let law_file = Filename.remove_extension file ^ ".antt" in
-  let targets = Laws.targets ~file:law_file ~generated:(generated declarations) ~required laws declarations in
+  let code = text (sections ~file ~budget ~manual declarations) in
+  let targets = Laws.targets ~file:(Laws.file file) ~generated:(generated declarations) ~required laws declarations in
   [ "Code.antt", code; "Lib.antt", Laws.main_module laws ], targets

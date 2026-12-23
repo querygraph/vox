@@ -61,10 +61,13 @@ and library = {
   hides : bool;  (* It has machine arithmetic, so functions with a rule keep their bodies private. *)
 }
 
+(* A plain data function, here or in a library, that a worker uses without looking inside. *)
+and mapped = { func : Program.func; types : ty list; imported : bool }
+
 and body =
   | Compute of expr
   | Each of { array : int; index : int option; item : expr }  (* One result for every position of [array]. *)
-  | Map of { array : int; func : Program.func; types : ty list }
+  | Map of { array : int; mapped : mapped }
       (* A parallel worker that applies a plain data function to every element. *)
   | Fold of { array : int; seed : expr; index : int; accumulator : int; step : expr }
   | Search of { search : search; array : int; index : int; test : expr }

@@ -10,10 +10,8 @@ type project = {
   report : Decode.report;  (** With the reports of all the libraries below it, each after those that it uses. *)
   uses : (string * string list) list;  (** The files that each of these files names as its libraries. *)
   offered : bool;  (** Other modules use this one. *)
-  laws : string option;  (** The author's own AnTT. *)
+  laws : (string * string) list;  (** The AnTT that the authors wrote for these modules, by file. *)
 }
 
-(** [cases] limits how many paths the proofs may follow. The result is [None] for what isn't in
-    OxCaml yet: libraries of
-    plain data. *)
-val translate : cases:int -> project -> proof option
+(** [cases] limits how many paths the proofs may follow. *)
+val translate : cases:int -> project -> proof

@@ -136,7 +136,7 @@ let plan ~parameters (f : func) (body : Resolved.body) =
   | Each { array; index; item } ->
     let position = position index in
     each array (Printf.sprintf "(λ %s. %s)" position (expression ~position item))
-  | Map { array; func; types } -> each array (Data_map.callback { func; types } (local (Some array)))
+  | Map { array; mapped } -> each array (Data_map.callback mapped (local (Some array)))
   | Fold { array; seed; index; accumulator; step } ->
     let step = Printf.sprintf "(λ %s %s. %s)" (local (Some index)) (local (Some accumulator)) (expression step) in
     "Fold.Plan", Text.product [ length array; expression seed; step ]

@@ -62,21 +62,21 @@ let references functions =
   String.concat "" imports ^ String.concat "\n" parts
 
 (* The parts of the library that a module uses, with the lines that import them. *)
-let support ~stored ~checked ~scheduler ~interfaces ~relies (t : Resolve.t) definitions =
+let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Resolve.t) definitions =
   let bodies = List.concat_map (fun (d : Resolved.definition) -> Resolved.parts d.body) definitions in
   let functions = List.map (fun (d : Resolved.definition) -> d.func) definitions in
-  let uses test = List.exists (Resolved.exists (fun e -> test e.Resolved.node)) bodies in
+  let has_node test = List.exists (Resolved.exists (fun e -> test e.Resolved.node)) bodies in
   let ruled = List.filter (fun f -> f.rules <> []) functions in
   let shown test = List.exists test interfaces in
-  let contract = relies || ruled <> [] || t.unwraps || uses (function Assert _ | Unreachable _ -> true | _ -> false) in
-  let quotient = shown Surface.quotients || uses (function Divide _ -> true | _ -> false) in
+  let contract = relies || ruled <> [] || t.unwraps || has_node (function Assert _ | Unreachable _ -> true | _ -> false) in
+  let quotient = shown Surface.quotients || has_node (function Divide _ -> true | _ -> false) in
   let optional t = Fragment.option (Fragment.element t) in
   let choice =
     List.exists (fun f -> List.exists optional f.inputs) functions
-    || shown Surface.options || uses (function Optional _ | Match _ -> true | _ -> false) in
+    || shown Surface.options || has_node (function Optional _ | Match _ -> true | _ -> false) in
   let linear = shown Surface.numbers || List.exists (fun (d : Resolved.definition) -> d.linear) definitions in
   let literals = t.literals @ List.concat_map Surface.literals interfaces in
-  let product = linear && (shown Surface.products || uses (function Scale _ -> true | _ -> false)) in
+  let product = linear && (shown Surface.products || has_node (function Scale _ -> true | _ -> false)) in
   let has test = List.exists (fun (d : Resolved.definition) -> test d.body) definitions in
   let loop test = List.exists (fun f -> match traversal f with Some t -> test t.operation | None -> false) functions in
   let ruled_by kinds = List.exists (fun f -> List.exists (fun kind -> rule kind f <> None) kinds) functions in
@@ -120,8 +120,7 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies (t : Resolve.t) defi
          |> List.map (fun (lines, file) -> if fst file = "" && lines = None then None else Some (Option.value lines ~default:[], file)) in
   let parts = List.filter_map Fun.id parts in
   let files = List.filter (fun (name, _) -> name <> "") (List.map snd parts) in
-  let uses = List.map (fun (l : Resolved.library) -> "use vox.Interface." ^ Promise.interface l.library) t.libraries in
-  String.concat "\n" (((if stored then header ^ equal_fields else header) :: uses) @ List.concat_map fst parts), ("Code/Machine.antt", Library.file "machine") :: files
+  String.concat "\n" (((if stored then header ^ equal_fields else header) :: above) @ List.concat_map fst parts), ("Code/Machine.antt", Library.file "machine") :: files
 
 (* The names that the generated machine code defines or imports next to plain data. *)
 let provided = [ "Machine"; "Parallel"; "Contract"; "Checked"; "Direct"; "Linear"; "Digits"; "Product"; "Choice"; "ℤ" ]
@@ -142,17 +141,26 @@ let resolve ?libraries ?offers ?(records = []) ?(maps = []) ~file target declara
   List.iter add declarations;
   t
 
+let agree caller library =
+  if caller <> library then failwith "provider and caller have different native targets"
+
 (* A module of this project, as those that use it see it. *)
 let library ~libraries ~file (report : Decode.report) declarations : Resolved.library =
   let hides = Fragment.uses_machine declarations in
   let t = resolve ~libraries ~offers:hides ~file (Target.of_report report) declarations in
+  List.iter (fun (l : Resolved.library) -> agree t.target l.target) libraries;
   { library = Links.unit_of file; file; target = t.target; definitions = List.rev t.functions; below = libraries; hides }
 
-let translate ?(libraries = []) ?(offered = false) ~file ~cases ~laws ~required (report : Decode.report) declarations =
+(* Read a module. The result proves it. [maps] are its workers if they all apply functions of
+   a library of plain data. *)
+let read ?(libraries = []) ?(offered = false) ?maps ~file (report : Decode.report) declarations =
+  let imported = maps <> None in
   let { Groups.machine = functions; data; maps } =
+    match maps with
+    | Some maps -> { Groups.machine = functions declarations; data = []; maps }
     (* A module that uses others has no plain data of its own. *)
-    if libraries <> [] then { Groups.machine = functions declarations; data = []; maps = [] }
-    else Groups.split ~file declarations in
+    | None when libraries <> [] -> { machine = functions declarations; data = []; maps = [] }
+    | None -> Groups.split ~file declarations in
   let offered = offered && data = [] in
   let hides = offered && Fragment.uses_machine declarations in
   let records = Records.layouts data in
@@ -178,7 +186,16 @@ let translate ?(libraries = []) ?(offered = false) ~file ~cases ~laws ~required 
         failwith "the imported scheduler has no checked call";
       None
     end in
-  let head, files = support ~stored ~checked ~scheduler ~interfaces ~relies:(offered || libraries <> []) t definitions in
+  (* A call can also depend on a rule from further down. *)
+  let assumed (l : Resolved.library) =
+    let promise (p : Promise.t) = p.unit_name = l.library in
+    List.exists (fun (d : Resolved.definition) -> List.exists promise d.context) definitions in
+  let direct l = List.memq l libraries in
+  let relied = List.filter (fun l -> direct l || assumed l) (Surface.reachable libraries) in
+  let uses =
+    (if imported then [ "use vox.Provider" ] else [])
+    @ List.map (fun (l : Resolved.library) -> "use vox.Interface." ^ Promise.interface l.library) relied in
+  let head, files = support ~stored ~checked ~scheduler ~interfaces ~relies:(offered || libraries <> []) ~uses t definitions in
   let own = List.concat_map (fun f -> [ f.name; Model.claim f; "Goal_" ^ f.name ]) functions @ provided in
   let distinct f =
     let check name =
@@ -187,31 +204,32 @@ let translate ?(libraries = []) ?(offered = false) ~file ~cases ~laws ~required 
     List.iter check [ Splits.claim f; "Goal_" ^ f.name ] in
   List.iter distinct (Splits.marked data);
   let generated = List.map (fun f -> "Code." ^ Model.claim f, f.name) functions @ Data_module.generated data in
+  List.iter (fun (l : Resolved.library) -> agree target l.target) libraries;
+  fun ~laws ~required ~budget ->
   let manual = Laws.manual (Option.value laws ~default:"") in
-  let law_file = Filename.remove_extension file ^ ".antt" in
-  let targets = Laws.targets ~file:law_file ~generated ~required laws declarations in
+  let targets = Laws.targets ~file:(Laws.file file) ~generated ~required laws declarations in
   (* A theorem that the author writes about an element is only complete after this code. The
      theorem about the worker follows it there. *)
   let lifted (claim, name) =
     match List.assoc_opt name maps with
-    | Some m when claim = "Code.check_" ^ name && List.mem m.Data_map.func.name manual -> "lifted_" ^ name, name
+    | Some m when (not imported) && claim = "Code.check_" ^ name && List.mem m.Data_map.func.name manual -> "lifted_" ^ name, name
     | _ -> claim, name in
   let targets = List.map lifted targets in
   let linear = List.exists (fun (d : Resolved.definition) -> d.linear) definitions in
-  (* Both parts of the module draw on the same cases. *)
-  let budget = ref cases in
+  (* A worker can have a type, such as a list, that no data function here mentions. *)
+  let mapped = List.filter (fun f -> List.mem_assoc f.name maps) functions in
+  let types = List.concat_map (fun f -> List.map Spelling.ty (f.inputs @ [ f.output ])) mapped in
+  let options = if List.mem_assoc "Code/Choice.antt" files then List.assoc "Option" Spelling.library else [] in
   let head =
-    if data = [] then head
+    if data = [] then
+      let imports = Spelling.imports ~except:([ "Bool"; "ℤ" ] @ options) (String.concat " " types) in
+      String.concat "\n" (List.filter (( <> ) "") [ imports; head ])
     else begin
-      let options = List.mem_assoc "Code/Choice.antt" files in
       let imported =
         [ "Bool"; "true"; "false"; "refl"; "◌≡◌"; "ℤ"; "pos₀"; "zero₀" ]
         @ (if linear then [ "suc₀" ] else [])
-        @ (if scheduler = None then [] else [ "[]"; "◌∷◌"; "suc₀"; "ℕ"; "◌+◌" ]) @ (if options then List.assoc "Option" Spelling.library else []) in
+        @ (if scheduler = None then [] else [ "[]"; "◌∷◌"; "suc₀"; "ℕ"; "◌+◌" ]) @ options in
       let imports, equations = Data_module.sections ~taken:own ~imported ~file ~budget ~manual data in
-      (* A worker can have a type, such as a list, that the data functions don't mention. *)
-      let mapped = List.filter (fun f -> List.mem_assoc f.name maps) functions in
-      let types = List.concat_map (fun f -> List.map Spelling.ty (f.inputs @ [ f.output ])) mapped in
       let imports =
         if mapped = [] then imports else Spelling.imports ~except:imported (String.concat " " (equations :: types)) in
       let lines = List.filter (( <> ) "") [ imports; head ] in

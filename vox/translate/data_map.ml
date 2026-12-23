@@ -2,10 +2,7 @@
    its own translation, and the worker uses it without looking inside. *)
 open Program
 
-type t = {
-  func : func;  (* The data function. *)
-  types : ty list;
-}
+type t = Resolved.mapped = { func : func; types : ty list; imported : bool }
 
 let rec payload = function
   | Param _ -> true
@@ -13,19 +10,27 @@ let rec payload = function
   | Data (_, args) -> List.for_all payload args
   | _ -> false
 
+let applied ~imported (body : expr) =
+  match body.term with
+  | Call (name, [ access ]) when not imported -> Some (name, access)
+  | Import { name; args = [ access ]; _ } when imported -> Some (name, access)
+  | _ -> None
+
 (* The function that a worker of this shape names. Anything else uses the machine model. *)
-let candidate f =
+let candidate ?(imported = false) f =
   let array t = Fragment.array t && payload (Fragment.element t) in
   match traversal f with
-  | Some { operation = Parallel _; body = { term = Call (name, [ _ ]); _ }; _ }
-    when List.length f.params = 1 && (not f.recursive) && List.for_all array (f.output :: f.inputs) -> Some name
+  | Some { operation = Parallel _; body; _ }
+    when List.length f.params = 1 && (not f.recursive) && List.for_all array (f.output :: f.inputs) ->
+    Option.map fst (applied ~imported body)
   | _ -> None
 
 (* Account for every read and argument between the worker and [func]. *)
-let resolve ~file worker (func : func) =
+let resolve ?(imported = false) ~file worker (func : func) =
   let fail span = Issue.unsupported ~file span "%s" in
   match traversal worker, worker.params, worker.inputs with
-  | Some { length; index; body = { term = Call (_, [ access ]); _ } as call; _ }, [ buffer ], [ input ] ->
+  | Some { length; index; body = call; _ }, [ buffer ], [ input ] ->
+    let _, access = Option.get (applied ~imported call) in
     let same (arg : expr) p =
       match Resolved.slot p with Some slot -> arg.term = Var slot && arg.ty = p.pattern_type | None -> false in
     (match length.term with
@@ -43,11 +48,17 @@ let resolve ~file worker (func : func) =
       | _ -> fail call.span "the cell operation must have the input and result element types" in
     if worker.check <> None && (func.check = None || result <> bool || func.gate <> None) then
       fail call.span "mark a total Boolean data property with [@@vox.check] before lifting it";
-    { func; types }
+    { func; types; imported }
   | _ -> invalid_arg "Data_map.resolve"
 
 let apply name t = "(" ^ Spelling.instance name (List.map Spelling.ty t.types) ^ ")"
-let term t = apply t.func.name t
+let term t = apply ((if t.imported then "Provider.Code." else "") ^ t.func.name) t
+
+(* The theorem that the data function always returns true. A library gives it a name that
+   doesn't depend on who wrote the proof. *)
+let theorem t =
+  if t.imported then "(" ^ String.concat " " (("Provider.witness₀" ^ t.func.name) :: List.map Spelling.ty t.types) ^ ")"
+  else apply (Splits.claim t.func) t
 
 let callback t array = Printf.sprintf "(Parallel.mapAt %s %s)" (term t) array
 let predicate t array = Printf.sprintf "(Parallel.maps %s %s)" (term t) array

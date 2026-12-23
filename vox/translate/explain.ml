@@ -125,10 +125,15 @@ let failure ~file ~libraries ~records ~limit ~phase target functions (goal : Goa
       | None -> ""
       | Some Start -> "initial value" | Some Induction -> "induction step" | Some Return -> "return value" in
     let reason = if phase = None then reason else Printf.sprintf "%s for the %s's %s" reason kind part in
+    (* Each promised function that this path has called, in order. *)
+    let promises = Promise.merge [ List.rev_map (fun ((call : Path.call), _) -> call.promise) path.answers ] in
+    let known (p : Promise.t) =
+      Printf.sprintf " Vox knows only the rule of %s.%s here, not its definition." p.unit_name p.promised in
+    let promises = String.concat "" (List.map known promises) in
     let search = match operation with
       | Some (Search _) ->
         " This check tries every live position. No failing search was reproduced from the start of the input."
       | _ -> "" in
     let fold = Option.fold ~none:"" ~some:(fold_help f) phase in
     let help = if f.public then Printf.sprintf " Use vox model %s --goal %s for a template." file f.name else "" in
-    Issue.raise_ ~file ~code:"V302" ~category:"proof" span "%s needs a proof of %s.%s%s%s" f.name reason search fold help
+    Issue.raise_ ~file ~code:"V302" ~category:"proof" span "%s needs a proof of %s.%s%s%s%s" f.name reason promises search fold help

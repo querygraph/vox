@@ -260,9 +260,11 @@ and integers t s a b env path follow =
 
 and call t s ~at ?library ~types callee guard args path k =
   let name = callee.func.name in
+  (* A library can have a private function with the same name. *)
+  let own = match List.assoc_opt name t.functions with Some d -> d == callee | None -> false in
   let reused =
     match k, List.assoc_opt name t.ranges with
-    | Result, Some theorem when s.goal.range_only && library = None ->
+    | Result, Some theorem when s.goal.range_only && own ->
       (* Only charge for the proofs that are needed. *)
       (try Goal.at_integers theorem ~caller:s.goal (List.map integer args) path.order
        with Certificate.Large _ -> None)
@@ -302,11 +304,13 @@ and receive t s ~at library ~types callee guard args path k =
     let kept = String.concat " " ((Promise.proof promise :: List.map Spelling.ty types) @ premises @ [ accepted ]) in
     let answer = fresh t in
     let x = fresh t in
+    let value = Term.atom x in
     let value, path =
-      if f.output = int then
-        let value = Term.atom x in
-        Path.Int value, Path.extend path (Path.within Path.low value Path.high (answer ^ ".1.0"))
-      else Path.Opaque x, path in
+      match f.output with
+      | t when t = int -> Path.Int value, Path.extend path (Path.within Path.low value Path.high (answer ^ ".1.0"))
+      (* The rule holds for every type, so it can't say that an integer is in range. *)
+      | Param i when List.nth types i = int -> Path.Int value, path
+      | _ -> Path.Opaque x, path in
     let path = Path.remember path key (answer, value) in
     let follow ok path = choose t s ok path (continue s k value) (fun _ -> leaf t s "tt") in
     let rule = List.assoc (Option.get (rule Ensures f)).predicate library.definitions in

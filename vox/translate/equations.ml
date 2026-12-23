@@ -9,6 +9,7 @@ type scope = (ty * string) Slots.t
 type context = {
   file : string;
   functions : (string, func) Hashtbl.t;  (* Those defined so far. *)
+  operations : string list;  (* The library's functions that this module takes as arguments. *)
   mutable compared : Names.t;  (* Types that need an equality test. *)
 }
 
@@ -22,7 +23,11 @@ type clause = {
   mutable blanks : int;
 }
 
+let context ~file operations = { file; functions = Hashtbl.create 16; operations; compared = Names.empty }
+
 let error context span message = Issue.unsupported ~file:context.file span "%s" message
+
+let operation = Text.indexed "op"
 
 let blank c =
   c.blanks <- c.blanks + 1;
@@ -132,7 +137,12 @@ let rec expression c scope (e : expr) =
   | Pair args -> Text.product (List.map (expression c scope) args)
   | If (a, b, d) -> Text.app "cond" (List.map (expression c scope) [ a; b; d ])
   | Primitive { name; family; args; _ } -> primitive c scope e name family args
-  | Import _ -> fail "call has no verified dependency"
+  | Import { name; args; _ } ->
+    (match List.find_index (( = ) name) c.context.operations with
+     | Some i ->
+       let args = List.map (expression c scope) args in
+       Text.app (operation i) args
+     | None -> fail "call has no verified dependency")
   | Schedule_call _ | Traverse _ | Raise _ | Smallest | Largest | Assert _ | Unreachable _ | Empty_option -> fail "unsupported operation"
 
 and primitive c scope e name family args =

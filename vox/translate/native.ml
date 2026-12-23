@@ -172,12 +172,12 @@ and eval run env (e : expr) =
   | Unreachable _ -> stop False_assertion
   | Empty_option -> stop Missing_option
   | Raise _ -> if run.strict then stop Raised else raise Stopped
-  | Call (name, args) -> apply run e ~owner:run ~called:name name (List.map sub args)
+  | Call (name, args) -> apply run e ~owner:run name (List.map sub args)
   | Import { unit_name; name; args; _ } ->
     let arguments = List.map sub args in
     let library = List.find (fun (l : Resolved.library) -> l.library = unit_name) run.libraries in
     let owner = { run with functions = library.definitions; libraries = library.below } in
-    apply run e ~owner ~called:(unit_name ^ "." ^ name) name arguments
+    apply run e ~owner ~prefix:(unit_name ^ ".") name arguments
   | Primitive { name = "&&"; args = [ a; b ]; _ } -> if boolean (sub a) then sub b else Boolean false
   | Primitive { name = "||"; args = [ a; b ]; _ } -> if boolean (sub a) then Boolean true else sub b
   | Primitive { name; args; wraps; _ } ->
@@ -186,11 +186,11 @@ and eval run env (e : expr) =
   | _ -> invalid_arg "Native.eval"
 
 (* Call a function of [owner], which is this module or one of its libraries. *)
-and apply run e ~owner ~called name arguments =
+and apply run e ~owner ?(prefix = "") name arguments =
   let f = (List.assoc name owner.functions).func in
   let check r =
     if not (holds owner r.predicate arguments) then
-      note run e (Broken_requirement { callee = called; predicate = r.predicate; arguments }) in
+      note run e (Broken_requirement { callee = prefix ^ name; predicate = prefix ^ r.predicate; arguments }) in
   Option.iter check (rule Requires f);
   call owner f arguments
 

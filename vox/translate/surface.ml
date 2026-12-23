@@ -52,6 +52,11 @@ let closure libraries =
     else let t = make l in List.fold_left add found (below t) @ [ t ] in
   List.fold_left add [] libraries
 
+(* These first, then those further down that their interfaces need. *)
+let reachable (libraries : Resolved.library list) =
+  let direct (l : Resolved.library) = List.exists (fun (d : Resolved.library) -> d.library = l.library) libraries in
+  libraries @ List.filter (fun l -> not (direct l)) (List.map (fun t -> t.library) (closure libraries))
+
 let uses test t = List.exists (fun d -> List.exists (fun (e : Resolved.expr) -> test e.node) (nodes d)) t.shown
 
 let options t =
@@ -116,7 +121,7 @@ let header t text =
     match List.filter spelled names with
     | [] -> None
     | names -> Some (Printf.sprintf "from std.%s use %s" source (String.concat ", " names)) in
-  String.concat "\n" (code @ List.filter_map interface (below t) @ List.filter_map line names)
+  String.concat "\n" (code @ List.filter_map interface (reachable (below t)) @ List.filter_map line names)
 
 let text t =
   let show = Model.func ~place:Interface_file ~checked:true in
