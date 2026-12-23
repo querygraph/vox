@@ -141,6 +141,118 @@ A law about a function in a module. AnTT has another dot in the name.
   lamp.ml
        3  M·flip  author's law law_M·flip in lamp.antt:3
 
+A signature with a module inside, and another file that uses it
+
+  $ mkdir shared && cp oven.ml shared && cd shared
+  $ cat > oven.mli <<'EOF'
+  > module Heat : sig
+  >   type t = { degrees : int }
+  >
+  >   val hottest : int
+  >   val safe : int -> t -> bool
+  >   val set : int -> t [@@vox.ensures safe]
+  > end
+  >
+  > val fair : int -> int -> bool
+  > val bake : int -> int [@@vox.ensures fair]
+  > EOF
+  $ cat > supper.ml <<'EOF'
+  > open Oven
+  >
+  > let share degrees = 100 / (Heat.set degrees).degrees
+  > let warm degrees = Heat.hottest - (Heat.set degrees).degrees
+  > EOF
+  $ check oven.ml
+  Both AnTT kernels checked 4 claims without axioms.
+  oven.ml
+       7  Heat.safe  safety by Vox
+       9  Heat.set  contract by Vox
+      16  Door.push (private)  no direct claim
+      19  ready (private)  no direct claim
+      22  fair  safety by Vox
+      25  bake  contract by Vox
+  Heat.set ensures Heat.safe
+  bake ensures fair
+  $ check supper.ml --using oven.ml
+  supper.ml:3:21: V110 share with degrees = 0 fails because dividing 100 by zero raises Division_by_zero.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose supper.ml --using oven.ml --run
+  [1]
+  $ sed -i.bak 's/100 .*/if degrees > 0 then 100 \/ (Heat.set degrees).degrees else 0/' supper.ml
+  $ check supper.ml --using oven.ml
+  Reused local evidence for 4 claims checked by both AnTT kernels without axioms.
+  oven.ml
+       7  Heat.safe  safety by Vox
+       9  Heat.set  contract by Vox
+      16  Door.push (private)  no direct claim
+      19  ready (private)  no direct claim
+      22  fair  safety by Vox
+      25  bake  contract by Vox
+  Heat.set ensures Heat.safe
+  bake ensures fair
+  Both AnTT kernels checked 2 claims without axioms.
+  supper.ml
+       3  share  safety by Vox
+       4  warm  safety by Vox
+  Safety only. To check which answer you get, add a Boolean property with [@@vox.check] or a result predicate such as [@@vox.ensures right].
+
+Constants, second names for types and modules, and a rule that a caller breaks
+
+  $ cat > units.ml <<'EOF'
+  > module Time = struct
+  >   type minutes = int
+  >   let hour = 60
+  >   let some n = n > 0
+  >   let hours (n : minutes) = n / hour
+  >   let pace n = 100 / n
+  > end
+  > module T = Time
+  > EOF
+  $ cat > units.mli <<'EOF'
+  > module Time : sig
+  >   type minutes = int
+  >   val hour : int
+  >   val some : int -> bool
+  >   val hours : minutes -> int
+  >   val pace : int -> int [@@vox.requires some]
+  > end
+  > module T = Time
+  > EOF
+  $ cat > late.ml <<'EOF'
+  > let late (n : Units.T.minutes) = Units.Time.hours n > 24
+  > module Inner = struct open Units.Time let left n = hour - n mod hour end
+  > let all l = List.map Units.T.hours l
+  > EOF
+  $ check late.ml --using units.ml
+  Both AnTT kernels checked 3 claims without axioms.
+  units.ml
+       4  Time.some  safety by Vox
+       5  Time.hours  safety by Vox
+       6  Time.pace  contract by Vox
+  Time.pace requires Time.some
+  Both AnTT kernels checked 4 claims without axioms.
+  late.ml
+       1  late  safety by Vox
+       2  Inner.left  safety by Vox
+       3  all  safety by Vox
+  Safety only. To check which answer you get, add a Boolean property with [@@vox.check] or a result predicate such as [@@vox.ensures right].
+  $ echo 'let f n = Units.T.pace n' > late.ml
+  $ check late.ml --using units.ml
+  late.ml:1:11: V110 f with n = 0 fails because the call to Units.Time.pace requires Units.Time.some(0).
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose late.ml --using units.ml --run
+  [1]
+
+A file may use only a constant of a library.
+
+  $ echo 'let f n = 100 / (n / Units.Time.hour)' > late.ml
+  $ check late.ml --using units.ml
+  late.ml:1:11: V110 f with n = 0 fails because dividing 100 by zero raises Division_by_zero.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose late.ml --using units.ml --run
+  [1]
+  $ cd ..
+
 What Vox refuses
 
   $ refuse() { echo "$1" > refused.ml; check refused.ml; }

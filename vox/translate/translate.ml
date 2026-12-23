@@ -88,11 +88,21 @@ type connection =
   | Alone  (* There are no libraries, or this module has copies of what it uses. *)
   | Linked of { protocol : protocol; client : Data_link.t; libraries : Data_link.t list }
 
+(* Every module with its report, and the client first. *)
+let modules ({ file; report; _ } : project) = (file, report) :: List.map (fun library -> source library, library) report.libraries
+
+(* Does a module call no function of a library that it names? It may use only a constant of it. *)
+let idle project =
+  let without_call (file, (caller : Decode.report)) =
+    let called = List.map (fun (c : Links.call) -> c.unit_name) (Links.calls caller.declarations) in
+    List.exists (fun name -> not (List.mem (Links.unit_of name) called)) (Option.value (List.assoc_opt file project.uses) ~default:[]) in
+  List.exists without_call (modules project)
+
 (* A caller normally sees what a library offers, and no more. That doesn't work when they share a
-   type, when either has types of its own next to machine code, or for several libraries of plain
-   data. Then the caller's proof has copies of the types and functions that it uses. *)
+   type, when either has types of its own next to machine code, without a call, or for several
+   libraries of plain data. Then the caller's proof has copies of the types and functions that it uses. *)
 let connection ({ file; report; _ } as project) =
-  if report.libraries = [] || shares ~file (visible ~file report) then Alone
+  if report.libraries = [] || idle project || shares ~file (visible ~file report) then Alone
   else begin
     let client = read project file report in
     let libraries = List.map (fun library -> read project (source library) library) report.libraries in
@@ -135,9 +145,9 @@ let connect ~named (client : Data_link.t) (libraries : Data_link.t list) =
   below client made, List.rev_map snd made
 
 (* Copies are only as good as the interfaces that the compiler used. *)
-let check_links ({ file; report; uses; _ } : project) =
-  let named file = Option.value (List.assoc_opt file uses) ~default:[] in
-  let modules = (file, report) :: List.map (fun library -> source library, library) report.libraries in
+let check_links project =
+  let named file = Option.value (List.assoc_opt file project.uses) ~default:[] in
+  let modules = modules project in
   let check (file, (caller : Decode.report)) =
     Links.undeclared ~file caller (named file);
     let used name = Links.operations ~idle:true ~file ~whole:(fun _ _ -> ()) caller (List.assoc name modules) in

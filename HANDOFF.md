@@ -21,8 +21,17 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
 - The checker runs in the container vox-ox9-0nxaq3pg. After a restart of Colima, run `docker start` on it.
 - dev-v8/session-notes (ignored by Git) has the scripts and probes of the session.
 - `fst` and `snd` are read as a match on the pair (`part` in pure_expr.ml).
-- Next: modules in a `.mli`, types that need each other, the extension tests
-  on these commits, and a full Linux run. Docker has 170 GB free now.
+- A `.mli` can show modules, and clients use `Oven.Heat.set`. reader/submodules.ml has one table of names for
+  implementations, signatures and compiled interfaces. Aliases and constants use it too.
+- A client that only used a constant of a library failed with "no checked calls to". Fixed (`idle` in
+  translate.ml), it checks with copies.
+- Linux at 63e63db, in the container: units, 163 claims and all examples passed, except two that expected the
+  colours of a terminal. examples/test.sh sets TERM=dumb now. The switch there needed `cmdliner` and `spawn`.
+  RATTLE has to be a Git checkout, and DUNE_BUILD_DIR must not reach the suite.
+- The extension at 63e63db: 24 tests passed, and it works in a real VS Code with the TypeSec lesson.
+- Next: abstract types in a `.mli`. The translator takes types from the implementation already. The reader
+  has to replace `type t` by what it stands for, and a counterexample with a value that no other file can make
+  must say so. Then types that need each other, an install on an empty machine, timings and Apple Silicon.
 
 ## Resume · 2026-12-22 · 0.7.2 released, V67 and the shared editor done
 

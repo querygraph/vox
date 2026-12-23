@@ -11553,6 +11553,44 @@ Put it in
 8 minutes
 ```
 
+Another file can use the modules too. Write `oven.mli`, which says
+what others may see.
+
+```ocaml
+module Heat : sig
+  type t = { degrees : int }
+
+  val hottest : int
+  val safe : int -> t -> bool
+  val set : int -> t [@@vox.ensures safe]
+end
+
+val fair : int -> int -> bool
+val bake : int -> int [@@vox.ensures fair]
+```
+
+Then write `supper.ml`.
+
+```ocaml
+open Oven
+
+let share degrees = 100 / (Heat.set degrees).degrees
+let warm degrees = Heat.hottest - (Heat.set degrees).degrees
+```
+
+```sh
+vox check supper.ml --using oven.ml
+```
+
+```text
+supper.ml:3:21: V110 share with degrees = 0 fails because dividing
+100 by zero raises Division_by_zero.
+```
+
+The heat is safe at 0 degrees, and `share` divides by it. Change
+`share` to `if degrees > 0 then 100 / (Heat.set degrees).degrees else 0`
+and check again. Now Vox accepts both files.
+
 ### Take away the limit
 
 Change `max 0 (min hottest degrees)` to `max 0 degrees` and run
@@ -11567,8 +11605,9 @@ violates Heat.safe(251, { degrees = 251 }).
 
 A module can be inside another one, have a signature, be opened or get
 another name, as in `module H = Heat`. A functor
-has to become a module that is written out. A `.mli` file can't show
-a module yet, so other files can't use one. If you write a law in
+has to become a module that is written out. In a `.mli` file, write
+the signature of a module out too, with `sig` and `end`. The types
+there have to be public. If you write a law in
 AnTT, the name there has another dot, as in `law_Heat·set`.
 [The example](examples/oven/) tries all of these.
 

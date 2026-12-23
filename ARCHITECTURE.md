@@ -2378,6 +2378,8 @@ compiler has resolved every path, and the reader replaces those that
 lead to a submodule. Everything that Vox prints about the program has the
 usual dot again. Only AnTT files keep the other one. A program inside
 a module gives the same AnTT as outside of it, apart from the names.
+A signature gets the same treatment, and so do the paths that lead into
+a library. `Oven.Heat.set` is the function `Heat·set` of `Oven`.
 
 Functions that need each other [come next](vox/reader/together.ml).
 One that never calls itself becomes an inner function of the

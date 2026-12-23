@@ -108,20 +108,19 @@ let report unit_name (info : Cmt_format.cmt_infos) fields =
 (* The constants that a library exports, from its implementation next to its interface. *)
 let constants (unit_name,interface) =
   let info = Cmt_format.read_cmt (Filename.remove_extension interface ^ ".cmt") in
-  let items,_ = (Cmi_format.read_cmi interface).cmi_sign in
-  let exported = List.filter_map (function Types.Sig_value (id,_,_) -> Some (Ident.name id) | _ -> None) items in
+  let exported = List.map (fun (_,path) -> Path.last path) (fst (Submodules.exported (unit_name,interface))).values in
   match info.cmt_annots with
-  | Implementation s -> Constants.library unit_name ~exported s.str_items
+  | Implementation s -> Constants.library unit_name ~exported (snd (Submodules.flatten ~libraries:[] s.str_items))
   | _ -> failwith "expected complete implementation"
 
-let read_signature ~libraries ~temporary source file =
+let read_signature ~libraries ~temporary ~inside source file =
   let providers = List.map fst libraries in
   let path = Filename.basename source in
   let unit_name = String.capitalize_ascii (Filename.chop_suffix path ".mli") in
   let info = annotation unit_name path source file in
   match info.cmt_annots,info.cmt_interface_digest with
   | Interface s,Some crc ->
-      let items = Pure_signature.checked source s in
+      let items = Pure_signature.checked ~libraries ~inside source s in
       Aliases.in_signature (List.concat_map Aliases.library libraries) items;
       let finish keep =
         report unit_name info ["digest",`String (Digest.to_hex crc);
@@ -171,12 +170,13 @@ let inspect ?(libraries=[]) ?signature ?request kind source file : Reader_json.t
     | "module" ->
         (* Read a pair together. Include the functions requested in
            the signature before lowering either side to declarations. *)
+        let inside,flat = Submodules.flatten ~libraries structure.str_items in
         let items,interface = match signature with
           | None -> [],(fun _ -> [])
           | Some (src,cmti) ->
-              let items,finish = read_signature ~libraries ~temporary:(Option.is_some request) src cmti in
+              let items,finish = read_signature ~libraries ~temporary:(Option.is_some request) ~inside src cmti in
               items,(fun keep -> ["signature",finish keep]) in
-        let items_here = Together.rewrite items (Submodules.flatten structure.str_items) in
+        let items_here = Together.rewrite items flat in
         let structure = {structure with str_items=snd (Constants.write_out (List.concat_map constants libraries) items_here)} in
         Aliases.in_structure (List.concat_map Aliases.library libraries) structure.str_items;
         let definitions,keep = Pure.inspect ~providers:(List.map fst libraries) ~request ~interface:items source structure in

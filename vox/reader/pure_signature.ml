@@ -29,8 +29,8 @@ let constant v =
   v.val_attributes = [] && v.val_prim = []
   && match Types.get_desc v.val_val.val_type with Tarrow _ | Tpoly _ -> false | _ -> true
 
-let checked source signature =
-  let items = Signatures.public signature in
+let checked ~libraries ~inside source signature =
+  let items = Submodules.flatten_signature ~libraries ~inside signature.sig_items in
   let attributes = List.concat_map (fun item -> match item.sig_desc with
     | Tsig_value v -> v.val_attributes
     | _ -> []) items in
@@ -55,6 +55,5 @@ let inspect ~providers ~temporary ~keep items =
         | Tsig_exception _ -> read families rest
         | Tsig_value v when constant v -> read families rest
         | Tsig_value v -> value providers families v :: read families rest
-        | Tsig_module _ -> fail item.sig_loc "a signature can't show a submodule yet. Leave it out here, or move the module to a file of its own"
         | _ -> fail item.sig_loc "expected a type or one function per declaration" in
   `List (read Data.builtins items)

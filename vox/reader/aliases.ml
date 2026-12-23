@@ -14,22 +14,16 @@ let own ds : t =
   List.filter_map entry ds
 
 (* Those of a library, from its compiled interface. Inside it, the names of its types lack the unit. *)
-let library (unit_name,file) : t =
-  let unit = Path.Pident (Ident.create_persistent unit_name) in
-  let items,_ = (Cmi_format.read_cmi file).cmi_sign in
-  let types = List.filter_map (function Types.Sig_type (id,d,_,_) -> Some (id,d) | _ -> None) items in
-  let outside id = Path.Pdot (unit,Ident.name id) in
-  let rec complete ty =
-    (match Types.get_desc ty with
-    | Tconstr (Pident id,args,_) when List.exists (fun (other,_) -> Ident.same id other) types ->
-        Types.set_type_desc ty (Tconstr (outside id,args,ref Types.Mnil))
-    | _ -> ());
-    Btype.iter_type_expr complete ignore ty in
-  let entry (id,(d : Types.type_declaration)) =
-    match d.type_kind,d.type_manifest,d.type_private with
-    | Type_abstract _,Some ty,Public -> complete ty; Some (outside id,d.type_params,ty)
-    | _ -> None in
-  List.filter_map entry types
+let library file : t =
+  let names,items = Submodules.exported file in
+  let complete = Submodules.retype names in
+  let rec entries item = match item,Submodules.compiled item with
+    | Types.Sig_type (id,({type_kind=Type_abstract _;type_manifest=Some ty;type_private=Public;_} as d),_,_),_ ->
+        complete ty;
+        [Submodules.ty names (Path.Pident id),d.type_params,ty]
+    | _,Module (_,items) -> List.concat_map entries items
+    | _ -> [] in
+  List.concat_map entries items
 
 (* Types are graphs that the compiler can link, so one change reaches every use. *)
 let iterator (aliases : t) =
