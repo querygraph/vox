@@ -1,0 +1,7 @@
+(executable
+ (name replay)
+ (libraries vox_solver yojson unix))
+
+(rule
+ (alias runtest)
+ (action (run ./replay.exe %{dep:cases.json})))
