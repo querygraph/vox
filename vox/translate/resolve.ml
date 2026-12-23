@@ -55,13 +55,12 @@ let rec read t scope (e : expr) : Resolved.expr =
     let test, body = pair test body in
     node (Assert (test, body))
   | Empty_option ->
-    if e.ty <> int then fail "expected int as the result of Option.get";
     t.unwraps <- true;
-    node (Unreachable { missing_option = true })
+    node (Unreachable "a present value in Option.get")
   | Unreachable { test; _ } ->
     if not (is_true false test) then
       Issue.unsupported ~file:t.file test.span "use assert condition followed by a semicolon and the result";
-    node (Unreachable { missing_option = false })
+    node (Unreachable "an unreachable branch")
   | Let (p, value, body) when not (simple p) -> sub { e with term = Match (value, [ plainly p body ]) }
   | Let (p, value, body) ->
     let value = sub value in
@@ -94,7 +93,7 @@ let rec read t scope (e : expr) : Resolved.expr =
   | Traverse { operation = Fold _; _ } -> fail "return Iarray.fold_left directly, without nesting"
   | Traverse { operation = Tabulate | Fill _; _ } -> fail "return the immutable array directly, without nesting"
   | Traverse { operation = Parallel _; _ } -> fail "return Parallel.init directly, without nesting or cancellation"
-  | Raise _ -> fail "invalid_arg is supported only as a callback outcome"
+  | Raise { name; _ } -> node (Unreachable ("never raising " ^ name))
   | Record { base; fields; record; _ } ->
     let types = match e.ty, Layouts.fields t.layouts e.ty with
       | Data (name, _), Some types when name = record.family -> types
@@ -273,7 +272,7 @@ and choice t scope ~follow (e : expr) (subject : expr) cases : Resolved.expr =
 let rec reply t scope (e : expr) : Resolved.expr =
   let node node : Resolved.expr = { node; source = e } in
   match e.term with
-  | Raise message -> node (Fail message)
+  | Raise { message = Some message; _ } -> node (Fail message)
   | If (test, yes, no) ->
     let test = read t scope test in
     let yes = reply t scope yes in

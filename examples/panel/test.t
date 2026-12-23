@@ -46,7 +46,7 @@ Distinguish safe parallel execution from the answer at every live index.
   >     (fun i -> advance (Iarray.get counts i))' '256 (Iarray.length counts)
   >     (fun i -> if i = 0 then invalid_arg "stopped" else advance (Iarray.get counts i))'
   $ vox diagnose panel.ml --run
-  panel.ml:10:29: V110 press with counts = [: 0 :], callback position 0 fails because the checked callback raises Invalid_argument. Sequential publication stops at position 0. Native call produced Invalid_argument "stopped".
+  panel.ml:10:29: V110 press with counts = [: 0 :], callback position 0 fails because it raises Invalid_argument. Sequential publication stops at position 0. Native call produced Invalid_argument "stopped".
   [1]
   $ restore panel.ml
   $ edit panel.mli '> int iarray -> int iarray

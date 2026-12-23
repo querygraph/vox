@@ -52,6 +52,7 @@ let inspect ~providers ~temporary ~keep items =
                   v.val_name.txt v.val_name.txt) v.val_attributes;
             read families rest
         | Tsig_open {open_expr=path,_;_} when Data.library providers path -> read families rest
+        | Tsig_exception _ -> read families rest
         | Tsig_value v when constant v -> read families rest
         | Tsig_value v -> value providers families v :: read families rest
         | _ -> fail item.sig_loc "expected a type or one function per declaration" in

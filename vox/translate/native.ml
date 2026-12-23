@@ -27,13 +27,13 @@ type fault =
   | Broken_step of { before : value; after : value; predicate : string; arguments : value list }
   | Wrong_search of { rule : rule_kind; predicate : string; returned : value; expected : value }
   | Difference of { reference : string; returned : value; expected : value }
-  | Raised  (* A callback raises an exception that the rules don't allow. *)
+  | Raises of string  (* An exception that the rules don't allow. *)
   | False_property
 
 (* Where it goes wrong, and in which round of a loop. *)
 type report = { at : expr; fault : fault; searched : int option; visited : int option }
 
-type exception_ = Assert_failure | Division | Invalid_argument of string
+type exception_ = Assert_failure | Division | Invalid_argument of string | Other of string
 
 exception Stopped of exception_  (* The program raises this exception. *)
 
@@ -42,7 +42,7 @@ type run = {
   target : Target.t;
   functions : (string * Resolved.definition) list;
   libraries : Resolved.library list;
-  strict : bool;  (* Every callback has to return. *)
+  reply : bool;  (* [invalid_arg] is a permitted answer here. *)
   position : Z.t option;  (* The result of a traversal to compute. *)
   faults : report list ref;  (* The latest first. *)
   calls : int ref;  (* How many more calls of recursive functions to follow. *)
@@ -111,6 +111,7 @@ let rec matches p value env =
 let assign p value env = Option.get (matches p value env)
 
 let rec call run (f : func) arguments =
+  let run = { run with reply = false } in
   if f.recursive then follow run.calls;
   let env = List.fold_left2 (fun env p v -> assign p v env) [] f.params arguments in
   match f.body with
@@ -126,7 +127,10 @@ and traverse run f arguments env { operation; length; index; body; _ } =
   | Tabulate | Fill _ | Parallel _ ->
     (* Compute only the result in question. The array can be too large to fill. *)
     match run.position with
-    | Some i when Z.sign i >= 0 && Z.lt i n -> eval run (assign index (Integer i) env) body
+    | Some i when Z.sign i >= 0 && Z.lt i n ->
+      let parallel = match operation with Parallel _ -> true | _ -> false in
+      let promises = f.check <> None || List.exists (fun kind -> rule kind f <> None) [ Ensures_each; Same_as ] in
+      eval { run with reply = parallel && not promises } (assign index (Integer i) env) body
     | _ -> raise (Stopped (Invalid_argument "index out of bounds"))
 
 and scan run f arguments env search ~length ~index ~body n =
@@ -186,6 +190,9 @@ and fold run f arguments env ~accumulator ~seed ~index ~body length =
 and holds run predicate arguments = boolean (call run (List.assoc predicate run.functions).func arguments)
 
 and eval run env (e : expr) =
+  let outer = run in
+  let last = eval outer env in
+  let run = { outer with reply = false } in
   let sub = eval run env in
   let stop fault raised = note run e fault; raise (Stopped raised) in
   match e.term with
@@ -198,8 +205,8 @@ and eval run env (e : expr) =
   | Make ({ family = "bool"; tag }, _) -> Boolean (tag = "true")
   | Make ({ family = "option"; _ }, args) -> Optional (match args with [] -> None | a :: _ -> Some (sub a))
   | Make ({ tag; _ }, args) -> Constructor (tag, List.map sub args)
-  | Let (p, value, body) -> eval run (assign p (sub value) env) body
-  | If (test, yes, no) -> sub (if boolean (sub test) then yes else no)
+  | Let (p, value, body) -> eval outer (assign p (sub value) env) body
+  | If (test, yes, no) -> last (if boolean (sub test) then yes else no)
   | Match (subject, cases) ->
     let subject = sub subject in
     let rec choose = function
@@ -207,7 +214,7 @@ and eval run env (e : expr) =
       | c :: rest ->
         let admits env = match c.guard with None -> true | Some g -> boolean (eval run env g) in
         match matches c.pattern subject env with
-        | Some env when admits env -> eval run env c.body
+        | Some env when admits env -> eval outer env c.body
         | _ -> choose rest in
     choose cases
   | Pair parts -> Together (List.map sub parts)
@@ -218,12 +225,12 @@ and eval run env (e : expr) =
     Record (List.map2 field labels fields)
   | Field { base; label; _ } ->
     (match sub base with Record fields -> List.assoc label fields | _ -> invalid_arg "expected a record")
-  | Assert { test; body; _ } -> if boolean (sub test) then sub body else stop False_assertion Assert_failure
+  | Assert { test; body; _ } -> if boolean (sub test) then last body else stop False_assertion Assert_failure
   | Unreachable _ -> stop False_assertion Assert_failure
   | Empty_option -> stop Missing_option (Invalid_argument "option is None")
-  | Raise message ->
-    if run.strict then note run e Raised;
-    raise (Stopped (Invalid_argument message))
+  | Raise { name; message } ->
+    if not (outer.reply && message <> None) then note run e (Raises name);
+    raise (Stopped (match message with Some m -> Invalid_argument m | None -> Other name))
   | Call (name, args) -> apply run e ~owner:run name (List.map sub args)
   | Import { unit_name; name; args; _ } ->
     let arguments = List.map sub args in
@@ -276,14 +283,13 @@ and primitive run e name ~wraps args =
   | _, [ Character a; Character b ] -> ordered name (Char.compare a b)
   | _ -> invalid_arg "Native.primitive"
 
-let start ~libraries ~layouts ?position target functions f =
-  let strict = f.check <> None || rule Ensures_each f <> None || rule Same_as f <> None in
-  { layouts; strict; target; functions; position; faults = ref []; calls = ref patience; libraries }
+let start ~libraries ~layouts ?position target functions =
+  { layouts; reply = false; target; functions; position; faults = ref []; calls = ref patience; libraries }
 
 (* Everything that goes wrong for these arguments, in order. [None] if the function doesn't
    accept them. *)
 let faults ~libraries ~layouts ?position target functions (f : func) arguments =
-  let run = start ~libraries ~layouts ?position target functions f in
+  let run = start ~libraries ~layouts ?position target functions in
   let body = match f.body with Expression e -> e | Function_cases _ -> invalid_arg "Native.faults" in
   let accepted () =
     match rule Requires f with None -> true | Some r -> holds run r.predicate arguments in
@@ -306,16 +312,16 @@ let faults ~libraries ~layouts ?position target functions (f : func) arguments =
 
 (* What the caller sees. This raises [Endless] if the call takes too long. *)
 let outcome ~libraries ~layouts ?position target functions f arguments =
-  match call (start ~libraries ~layouts ?position target functions f) f arguments with
+  match call (start ~libraries ~layouts ?position target functions) f arguments with
   | value -> Ok value
   | exception Stopped raised -> Error raised
 
 (* The same, with whether an operation had no answer on the way, even if the program went on. *)
 let watched ~libraries ~layouts ?position target functions f arguments =
-  let run = start ~libraries ~layouts ?position target functions f in
+  let run = start ~libraries ~layouts ?position target functions in
   let outcome = match call run f arguments with value -> Ok value | exception Stopped raised -> Error raised in
   let operation report =
     match report.fault with
-    | Overflow _ | Division_by_zero _ | Bounds _ | Missing_option | False_assertion | Broken_requirement _ -> true
+    | Overflow _ | Division_by_zero _ | Bounds _ | Missing_option | False_assertion | Broken_requirement _ | Raises _ -> true
     | _ -> false in
   outcome, List.exists operation !(run.faults)

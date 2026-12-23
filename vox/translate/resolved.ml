@@ -39,7 +39,7 @@ and node =
   | Field of { index : int; base : expr }  (* A part of a record or a tuple. *)
   | Is of { tag : string; operand : expr }  (* Does the value have this constructor? *)
   | Assert of expr * expr
-  | Unreachable of { missing_option : bool }
+  | Unreachable of string  (* What would have to be shown to get past it. *)
   | Succeed of expr  (* The outcome of a parallel callback, which can also fail. *)
   | Fail of string
   | Call of { callee : definition; types : ty list; guard : definition option; args : expr list; library : library option }

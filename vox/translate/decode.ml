@@ -104,7 +104,10 @@ let rec expr j =
        | [ test; body ] -> Assert { test; check = span (get "check" j); body }
        | _ -> failwith "assert")
     | "unreachable" -> Unreachable { test = sub "test"; check = span (get "check" j) }
-    | "invalid_arg" -> Raise (String.concat "" (list "bytes" (fun b -> String.make 1 (Char.chr (J.to_int b))) j))
+    | "invalid_arg" ->
+      let message = String.concat "" (list "bytes" (fun b -> String.make 1 (Char.chr (J.to_int b))) j) in
+      Raise { name = "Invalid_argument"; message = Some message }
+    | "raise" -> Raise { name = text "name" j; message = None }
     | "init" | "tabulate" | "fold" | "search" as op ->
       Traverse { operation = operation op j; declaration = text "uid" j; length = sub "length";
                  index = pattern (get "index" j); body = sub "body" }

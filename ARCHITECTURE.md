@@ -405,7 +405,7 @@ first and keep its native outputs under their own, distinct names. The caller
 sees the same compiler, working directory and provider interface.
 After compiling it, check the retained bytes of every dependency.
 
-[The reader](vox/reader/pure.ml) accepts a nonlocal operation only under
+[The reader](vox/reader/pure_term.ml) accepts a nonlocal operation only under
 the requested persistent path. [Resolve its UID](vox/translate/translate.ml)
 against the public value declaration from the typed signature.
 Compare the imported CRC and interface bytes to the verified CMI.
@@ -486,7 +486,7 @@ interface rules.
 ### Optional integers and strict defaults
 
 Use the resolved paths of the four `Stdlib.Option` functions.
-The [typed reader](vox/reader/pure.ml) checks the option type and
+The [typed reader](vox/reader/pure_term.ml) checks the option type and
 the `default` label. In a full application the typed tree
 puts the arguments in parameter order. A reordered label
 therefore denotes the same argument.
@@ -692,7 +692,7 @@ settings.
 
 ### Match guards
 
-[The reader](vox/reader/pure.ml) resolves a guard in the pattern
+[The reader](vox/reader/pure_term.ml) resolves a guard in the pattern
 scope before resolving its result. The standard compiler checks
 that the plain arms cover every input. For the algebraic model,
 [pattern translation](vox/translate/product.ml) binds the subject
@@ -817,7 +817,7 @@ boundary. Native comparisons exercise that composition.
 ### Multiplication by an integer literal
 
 Resolve the predefined path for integer multiplication in
-[the native reader](vox/reader/pure.ml). Always send this operation
+[the native reader](vox/reader/pure_term.ml). Always send this operation
 through checked arithmetic. [Scale the operand](vox/translate/program.ml)
 by binding it once and using the shared addition, subtraction
 and binding rules. The proof model grows with the number of
@@ -1169,7 +1169,7 @@ The [typed reader](vox/reader/pure_types.ml) admits a unary positional
 arrow at the outer level of an argument. Its domain and codomain
 are data. The compiler represents its argument with an empty
 quantifier list. Reject local quantification, nested arrows and
-function-valued fields and results. The [expression reader](vox/reader/pure.ml)
+function-valued fields and results. The [expression reader](vox/reader/pure_term.ml)
 distinguishes a local slot, a named unary function and a direct
 call by resolved identity. A named function in callback position
 must come from an earlier definition. A recursive call still
@@ -1261,7 +1261,7 @@ without a path selects the repository or package suite.
 
 ### Signed arithmetic and immutable reads
 
-The [typed traversal](vox/reader/pure.ml) resolves the standard operator,
+The [typed traversal](vox/reader/pure_term.ml) resolves the standard operator,
 `min_int`, `max_int` and `Iarray` paths while compiler identities
 are available. A local called max_int still denotes its own slot.
 An explicit [wrap attribute](vox/reader/markers.ml) has to occur exactly
@@ -2010,7 +2010,7 @@ and exclusive use remain runtime assumptions.
 
 ### Data before scheduling settings
 
-[Capture the typed application](vox/reader/pure.ml) with its
+[Capture the typed application](vox/reader/pure_term.ml) with its
 argument labels in formal parameter order. Accept those
 labels only at the checked call. [Resolve each setting](vox/translate/settings.ml)
 to its original parameter and reject use in validation,
@@ -2123,7 +2123,7 @@ and compare its digest again. Use the public signature and
 the implementation together. A definition outside a selection
 or a law independent of the requested result has no review.
 
-[The reader](vox/reader/pure.ml) resolves local applications and
+[The reader](vox/reader/pure_term.ml) resolves local applications and
 function values by compiler identity. It retains the defining
 UID on each use. The [term description](vox/translate/statement.ml)
 follows these references, resolves imported UIDs against the
@@ -2238,7 +2238,7 @@ so nothing after it has a case for them.
 ### Functions that are given to functions
 
 A proof on machine integers knows only functions that are called by
-name. The [reader](vox/reader/pure.ml) writes out the others. It puts
+name. The [reader](vox/reader/pure_term.ml) writes out the others. It puts
 the body of a `fun`, of an inner function or of a partial
 call where the function would be called, with a `let` for
 each argument, so that every argument is still evaluated once.
@@ -2351,7 +2351,7 @@ one definition it doesn't open others for a smaller part, because
 that would not end.
 
 A recursive function inside another one [becomes a
-function](vox/reader/pure.ml) of its own, next to the one around
+function](vox/reader/pure_term.ml) of its own, next to the one around
 it. What it uses from outside comes first among its
 parameters. The functions of `List` are [written
 out](vox/reader/lists.ml) in the same way, so neither prover has a
@@ -2367,6 +2367,11 @@ way. The invariant of a fold becomes two predicates,
 one that the fold requires and one that it ensures. When something
 inside goes wrong, [the search for an
 example](vox/translate/explain.ml) calls the function around it.
+
+An exception outside a parallel callback is like `assert false`.
+The proof has to show that nothing gets there, so its
+arguments don't matter and nobody has to catch it. In the last step of a
+callback, `invalid_arg` is still an outcome.
 
 A module of plain data that compares integers can go to either
 prover. The one for arithmetic knows more about their order, and it finds
@@ -2404,7 +2409,7 @@ tests](vox/reader/constant_match.ml). The compiler has shown
 that the cases cover every value, so the last one needs no
 test. An interval arrives as all of its members and is put
 back together. A constant further inside a pattern gets a
-name, and [the guard](vox/reader/pure.ml) tests it. If it is in one
+name, and [the guard](vox/reader/pure_term.ml) tests it. If it is in one
 of several alternatives, each of them becomes a case. A comparison with a constant string tests the
 length first, then each byte. That is why the constant has
 at most 64 bytes. The [samples](vox/translate/samples.ml)

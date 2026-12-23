@@ -63,7 +63,7 @@ let problem target (fault : Native.fault) =
     Printf.sprintf "it returned %s but %s %s gives %s" (show target returned) what predicate (show target expected)
   | Difference { reference; returned; expected } ->
     Printf.sprintf "it returned %s where %s returned %s" (show target returned) reference (show target expected)
-  | Raised -> "the checked callback raises Invalid_argument"
+  | Raises name -> "it raises " ^ name
   | False_property -> "the checked property returns false"
 
 (* What is missing when a fold has no wrong run on a short array. *)

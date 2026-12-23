@@ -45,7 +45,7 @@ Use only the installed command to prove and link a higher-order program.
   $ restore pipeline.ml
   $ edit pipeline.ml '-> g (f x)' '-> if true then g (f x) else failwith "stop"'
   $ check pipeline.ml
-  pipeline.ml:15:59: V201 unsupported callee Stdlib.failwith in a pure module
+  pipeline.ml:1:1: V201 keep functions on this type apart from integer arithmetic, exceptions and loops
   Vox cannot check this construct yet. No proof was issued.
   [1]
   $ restore pipeline.ml

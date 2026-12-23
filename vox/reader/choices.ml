@@ -1,10 +1,11 @@
-(* The functions of [Option] and [Result], written as the match that each one stands for. *)
+(* The functions of [Option] and [Result], and two of [List], written as the match that each one stands for. *)
 open Frontend
 open Pure_expr
 
 let functions = [
   "Option",["is_some",1; "is_none",1; "get",1; "value",2; "map",2; "bind",2; "fold",3; "to_result",2];
-  "Result",["is_ok",1; "is_error",1; "value",2; "map",2; "bind",2; "map_error",2; "fold",3; "to_option",1]
+  "Result",["is_ok",1; "is_error",1; "value",2; "map",2; "bind",2; "map_error",2; "fold",3; "to_option",1];
+  "List",["hd",1; "tl",1]
 ]
 
 let make loc ty family tag args =
@@ -13,8 +14,8 @@ let construct loc ty tag args = make loc ty (if tag = "Some" then "option" else 
 let truth loc b = make loc bool_type "bool" (string_of_bool b) []
 
 let payloads loc : Reader_json.t -> Reader_json.t list = function
-  | `List (`String "data" :: `String ("option" | "result") :: types) -> types
-  | _ -> fail loc "expected an option or a result"
+  | `List (`String "data" :: `String ("option" | "result" | "list") :: types) -> types
+  | _ -> fail loc "expected an option, a result or a list"
 
 (* An argument is an expression of the source, and [apply] gives a callback its argument. [ty] is
    the type of the whole call. Every argument is evaluated, so a default must be safe even if it
@@ -24,18 +25,20 @@ let expand ~reserve ~type_of ~read ~apply loc ty unit_name name args =
   let cases subject arms =
     let of_type = type_of subject in
     let family,types = match unit_name,payloads loc of_type with
-      | "Option",[item] -> "option",["None",None; "Some",Some item]
-      | "Result",[ok;error] -> "result",["Ok",Some ok; "Error",Some error]
+      | "Option",[item] -> "option",["None",[]; "Some",[item]]
+      | "Result",[ok;error] -> "result",["Ok",[ok]; "Error",[error]]
+      | "List",[item] -> "list",["[]",[]; "::",[item;of_type]]
       | _ -> fail loc "unexpected argument of %s.%s" unit_name name in
-    let arm (tag,payload) body =
+    let arm (tag,parts) body =
       let case parts body =
         let pattern = node loc of_type "construct" ["family",`String family; "name",`String tag; "args",`List parts] in
         `Assoc ["pattern",pattern; "body",body] in
-      match payload,body with
-      | None,`Constant body -> case [] body
-      | Some ty,`Constant body -> case [any ty] body
-      | Some ty,`Part body -> local ~ty reserve loc "part" (fun pattern x -> case [pattern] (body ty x))
-      | None,`Part _ -> assert false in
+      match parts,body with
+      | _,`Constant body -> case (List.map any parts) body
+      | [ty],`Part body -> local ~ty reserve loc "part" (fun pattern x -> case [pattern] (body ty x))
+      | [ty;rest],`First -> local ~ty reserve loc "part" (fun pattern x -> case [pattern; any rest] x)
+      | [first;ty],`Rest -> local ~ty reserve loc "part" (fun pattern x -> case [any first; pattern] x)
+      | _ -> assert false in
     node loc ty "match" ["subject",read subject; "cases",`List (List.map2 arm types arms)] in
   let default e k =
     local ~ty:(type_of e) reserve loc "default" (fun pattern x ->
@@ -52,6 +55,8 @@ let expand ~reserve ~type_of ~read ~apply loc ty unit_name name args =
   (* This branch must be impossible even in a worker that can report other, deliberate
      Invalid_argument outcomes. *)
   | "Option","get",[o] -> cases o [`Constant (node loc ty "empty_option" []); same]
+  | "List","hd",[l] -> cases l [`Constant (node loc ty "raise" ["name",`String "Failure"]); `First]
+  | "List","tl",[l] -> cases l [`Constant (node loc ty "raise" ["name",`String "Failure"]); `Rest]
   | "Option","value",[o;z] -> default z (fun z -> cases o [`Constant z; same])
   | "Option","map",[f;o] -> cases o [nothing; mapped "option" "Some" f (List.hd (payloads loc ty))]
   | "Option","bind",[o;f] -> cases o [nothing; next f]

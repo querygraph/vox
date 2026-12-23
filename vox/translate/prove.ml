@@ -248,8 +248,7 @@ and eval t s (e : Resolved.expr) env path k =
     if s.goal.func.check <> None || List.exists (fun kind -> rule kind s.goal.func <> None) [ Ensures_each; Same_as ] then
       fail t s ~at:e.source path "a successful callback on this path";
     leaf t s "tt"
-  | Unreachable { missing_option } ->
-    fail t s ~at:e.source path (if missing_option then "a present value in Option.get" else "an unreachable branch")
+  | Unreachable wanted -> fail t s ~at:e.source path wanted
   | Assert (test, body) ->
     let confirm ok path = truth t s ~at:e.source "a true assertion" ok path (fun proof -> pair proof (eval t s body env path k)) in
     eval t s test env path (Then confirm)

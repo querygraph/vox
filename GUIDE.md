@@ -11329,6 +11329,90 @@ let count_up n =
 If such a function needs a rule, move it to the top level.
 [The example](examples/basket/) tries all of these.
 
+## What about a case that can't happen?
+
+OxCaml wants an answer for every case, also for one that you know
+can't come up. Raise an exception there. Vox proves that you are
+right.
+
+Make a directory and write `rota.ml`.
+
+```ocaml
+(* Who opens the shop, and what if nobody does? *)
+
+exception Closed
+
+type person = { name : string; hours : int }
+
+let staffed rota = match rota with [] -> false | _ :: _ -> true
+
+let opener rota = match rota with [] -> raise Closed | person :: _ -> person
+[@@vox.requires staffed]
+
+let hours rota = if staffed rota then (opener rota).hours else 0
+
+(* 0 is the first Monday. *)
+let shift day =
+  if day < 0 then 0
+  else match day mod 7 with
+    | 0 | 1 | 2 | 3 | 4 -> 8
+    | 5 -> 6
+    | 6 -> 4
+    | _ -> failwith "no such day"
+```
+
+```sh
+vox check rota.ml
+```
+
+```text
+     9  opener  contract by Vox
+    12  hours  safety by Vox
+    15  shift  safety by Vox
+```
+
+Nobody opens an empty rota, so `opener` requires one with
+somebody on it. Vox checks that at each call. `hours` asks first.
+In `shift`, no remainder of 7 is above 6.
+
+Write `main.ml`.
+
+```ocaml
+open Rota
+
+let rota = [ { name = "Ines"; hours = 8 }; { name = "Omar"; hours = 6 } ]
+
+let () =
+  if staffed rota then print_endline (opener rota).name;
+  Printf.printf "%d hours on day 12\n" (shift 12)
+```
+
+```sh
+dir=$(vox build rota.ml) &&
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o rota &&
+./rota
+```
+
+```text
+Ines
+6 hours on day 12
+```
+
+### Count to eight
+
+Change `day mod 7` to `day mod 8` and run
+`vox diagnose rota.ml --run`. Now there is a day without a shift.
+
+```text
+shift with day = 7 fails because it raises Failure.
+Native call produced Failure.
+```
+
+You can write `raise`, `raise_notrace`, `failwith`, `invalid_arg`
+and `assert false`. `List.hd`, `List.tl` and `Option.get` raise
+one by themselves, and Vox proves that they don't. If an exception is a
+real answer, return an option or a result instead.
+
 ## Can two files share a type?
 
 An account lives in one file and the till that charges it in

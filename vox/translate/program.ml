@@ -63,7 +63,8 @@ and term =
   | Unreachable of { test : expr; check : span }  (* [assert false] *)
   | Empty_option  (* What [Option.get] does with [None]. *)
   | Traverse of traversal
-  | Raise of string  (* [invalid_arg] with this message. *)
+  | Raise of { name : string; message : string option }
+      (* An exception. The message is only known for [invalid_arg], which a callback may use. *)
 
 (* A loop over the positions of an array. The [body] is evaluated for each [index]. *)
 and traversal = { operation : operation; declaration : string; length : expr; index : pattern; body : expr }

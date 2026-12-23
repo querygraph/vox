@@ -128,12 +128,14 @@ let answer : _ -> string = function
   | Ok value -> printed value
   | Error Native.Assert_failure -> "Assert_failure"
   | Error Division -> "Division_by_zero"
+  | Error (Other name) -> name
   | Error (Invalid_argument message) -> Printf.sprintf "Invalid_argument %S" message
 
 let guarded print =
   Printf.sprintf
     "(try %s with Assert_failure _ -> \"Assert_failure\" | Division_by_zero -> \"Division_by_zero\" \
-     | Invalid_argument m -> Printf.sprintf \"Invalid_argument %%S\" m)" print
+     | Invalid_argument m -> Printf.sprintf \"Invalid_argument %%S\" m \
+     | e -> List.hd (List.rev (String.split_on_char '.' (Printexc.exn_slot_name e))))" print
 
 
 let make t (f : func) inputs (settings : string list) position (fault : Native.fault) : Issue.replay =

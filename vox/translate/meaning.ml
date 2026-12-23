@@ -151,7 +151,7 @@ let disagrees ~file (f : func) =
 
 (* Compare one function of a module. Its contract is another program, and is left out. *)
 let compare_ ~file ~libraries ~layouts ~literals target functions (d : Resolved.definition) =
-  let f = { d.func with rules = [] } in
+  let f = { d.func with rules = []; check = None } in
   let agrees args position =
     match Native.watched ~libraries ~layouts ~position target functions f args with
     | exception Native.Endless -> true

@@ -124,7 +124,7 @@ let split ?alone ~file declarations =
       let within t = match t with Data (_, args) | Tuple args -> List.exists (Fragment.exists_type Fragment.native) args | _ -> false in
       if List.exists (fun t -> within (Fragment.element t)) (f.output :: f.inputs) then
         "keep arrays, strings and characters out of options, tuples and other data"
-      else "keep functions on this type apart from integer arithmetic" in
+      else "keep functions on this type apart from integer arithmetic, exceptions and loops" in
     let machine f =
       List.mem f.name native
       && (List.mem_assoc f.name crossing || supported layouts f

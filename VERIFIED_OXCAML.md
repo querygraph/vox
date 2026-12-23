@@ -3991,7 +3991,7 @@ of the standard library, tried one at a time.
 | `Option.map`, `Result.bind` and the like | a match | Accepted |
 | `List.fold_left`, `map`, `filter` and nine more | a function that calls itself | Accepted |
 | A function inside a function, also a recursive one | a top-level one | Accepted |
-| `raise`, `invalid_arg` as a value | an option | Open |
+| `raise`, `failwith`, `invalid_arg` as a value | an option | Accepted, where nothing gets there |
 | Optional parameters | an option | Accepted |
 | `unit`, as in `Error ()` | a type of your own | Accepted |
 | A type of your own next to calls into an arithmetic library | integers | Accepted |

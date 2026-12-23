@@ -84,7 +84,7 @@ expected `Some (0)`. The script now reports the real status, and this checkpoint
 
 - Types with parameters, `result`, the functions of Option and Result, functions as arguments,
   inner functions and `a * b` when both vary are accepted. examples/pizza and
-  examples/board show them. The reader unfolds functions (reader/pure.ml, choices.ml),
+  examples/board show them. The reader unfolds functions (reader/pure_term.ml, choices.ml),
   translate/multiples.ml has the facts about products and quotients, and
   translate/scope.ml has the names in a proof. test/native_meaning.ml compares each
   operation with the compiler's. Digits.antt has every number that a proof mentions.
@@ -108,8 +108,10 @@ expected `Some (0)`. The script now reports the real status, and this checkpoint
   first and then the one for data (Groups.either). smaller.ml shortens a counterexample.
   examples/setlist shows all of it, with a sort and a search tree.
 - Recursive functions inside others, and twelve functions of List, are read as functions of their own
-  (reader/pure.ml `lift`, reader/lists.ml). func.inside names the function around them, and reports leave them
+  (reader/pure_term.ml `lift`, reader/lists.ml). func.inside names the function around them, and reports leave them
   out. `keep` turns the invariant of a fold into a precondition and a rule. examples/basket.
+- `raise`, `failwith` and `invalid_arg` as values become Resolved.Unreachable. Only the last step of a parallel
+  callback keeps `invalid_arg` as an outcome (Resolve.reply, and `reply` in native.ml). examples/rota.
 - Next: the open rows of that table, and timings on both hosts.
 
 Shared editor core
