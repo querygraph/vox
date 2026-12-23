@@ -76,15 +76,17 @@ let abstract ~budget client library =
     List.map (fun (claim, name) -> "Link.Provider." ^ claim, "Link.Provider.Code." ^ name) supplied
     @ List.concat_map snd (checked @ proved) in
   (* Each theorem has to be about the module applied to the real functions, in this order. *)
-  let applied statements (claim, name) =
+  let applied statements (claim, f) =
     let functions = List.map (Printf.sprintf "\"vox.Link.%s\"") actual in
-    let body = Audit.conclusion (List.assoc ("Link." ^ claim) statements) in
-    let subject = Printf.sprintf "(\"vox.Client.%s\" %s " name (words functions) in
+    let statement = List.assoc ("Link." ^ claim) statements in
+    let body = Audit.conclusion statement in
+    let subject = Printf.sprintf "(\"vox.Client.%s\" %s " f.name (words functions) in
     if not (Text.contains subject body && Audit.(ends is_true) body) then
-      failwith (claim ^ " does not specialize the captured operation") in
+      failwith (claim ^ " does not specialize the captured operation");
+    Audit.assumes claim (Statement.inputs ~namespace:"Client" f) statement in
   let sites =
-    List.map (fun f -> "check_" ^ f.name, f.name) (Splits.marked client.declarations)
-    @ (if client.laws = None then [] else List.map (fun (_, name) -> "linked_" ^ name, name) authored) in
+    List.map (fun f -> "check_" ^ f.name, f) (Splits.marked client.declarations)
+    @ (if client.laws = None then [] else List.map (fun (_, name) -> "linked_" ^ name, List.find (fun f -> f.name = name) (functions client.declarations)) authored) in
   let audit statements =
     Audit.data [] targets statements;
     List.iter (applied statements) sites in

@@ -268,7 +268,7 @@ let read ?(libraries = []) ?(offered = false) ?maps ~file (report : Decode.repor
     List.exists (fun f -> f.name = name) (Program.functions data) && not (List.mem claim about_scheduler) in
   let on_data, on_machine = List.partition about_data targets in
   let checked =
-    { Audit.records; functions = List.rev t.functions; claims = about_scheduler;
+    { Audit.target; records; functions = List.rev t.functions; claims = about_scheduler;
       linked = libraries <> [] } in
   let audit statements =
     List.iter (fun (claim, name) -> Audit.kept own (name, claim) statements) keeps;

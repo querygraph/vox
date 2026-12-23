@@ -19,18 +19,26 @@ let outside_names statement visit =
       end in
   go 0 false
 
-(* What follows the last premise. A claim that only occurs in a premise proves nothing. *)
-let conclusion statement =
-  let start = ref 0 and depth = ref 0 in
+(* The premises of a statement and what follows the last one. A claim that only occurs in a premise
+   proves nothing. *)
+let parts statement =
+  let start = ref 0 and depth = ref 0 and premises = ref [] in
   let is_arrow i = i + String.length arrow <= String.length statement && String.sub statement i (String.length arrow) = arrow in
+  let upto i = String.trim (String.sub statement !start (i - !start)) in
   outside_names statement (fun i symbol ->
     (match symbol with
      | '(' | '{' -> incr depth
      | ')' | '}' -> decr depth
-     | _ -> if !depth = 0 && is_arrow i then start := i + String.length arrow);
+     | _ ->
+       if !depth = 0 && is_arrow i then begin
+         premises := upto i :: !premises;
+         start := i + String.length arrow
+       end);
     if !depth < 0 then failwith "malformed AnTT statement");
   if !depth <> 0 then failwith "incomplete AnTT statement";
-  String.trim (String.sub statement !start (String.length statement - !start))
+  List.rev !premises, upto (String.length statement)
+
+let conclusion statement = snd (parts statement)
 
 let fail format = Printf.ksprintf failwith format
 let starts prefix text = String.starts_with ~prefix text
@@ -44,6 +52,16 @@ let without prefix text =
 let goal ~namespace claim name statement =
   if statement <> Printf.sprintf "\"vox.%s.Goal_%s\"" namespace name then
     fail "%s must have exactly the generated type Code.Goal_%s" claim name
+
+(* A theorem that Vox writes itself assumes what every call provides, in this order. After that it
+   can only use the numbers of this machine. *)
+let assumes ?(known = fun _ -> false) claim expected statement =
+  let rec go expected found =
+    match expected, found with
+    | [], rest -> List.for_all known rest
+    | e :: expected, f :: found -> e = f && go expected found
+    | _ :: _, [] -> false in
+  if not (go expected (fst (parts statement))) then fail "%s must assume only what every call provides" claim
 
 let is_true = {| "std.Bool.true"|}
 
@@ -75,17 +93,15 @@ let data ?(namespace = "Code") declarations targets (statements : statements) =
           if not (mentions (namespace ^ "." ^ r.predicate)) then
             fail "%s must include %s %s" claim (List.assoc kind rule_kinds) r.predicate in
         List.iter includes rules;
-        if sites <> [] && not (mentions admitted) then fail "%s must establish every call precondition" claim
+        if sites <> [] && not (mentions admitted) then fail "%s must establish every call precondition" claim;
+        Option.iter (fun f -> assumes claim (Statement.inputs ~namespace f) statement) f
       end
     end in
   List.iter check targets
 
 (* The premises about the libraries' functions, which come before all others. *)
 let opening promises =
-  let name (p : Promise.t) kind = Printf.sprintf "\"vox.Interface.%s.%s₀%s\"" (Promise.interface p.unit_name) kind p.promised in
-  let shape p = Printf.sprintf "(%s : %s)" (Promise.value p) (name p "Shape") in
-  let rule (p : Promise.t) = String.concat " " ((name p "Rule" :: Promise.values p.needs) @ [ Promise.value p ]) in
-  String.concat "" (List.map (fun part -> part ^ " " ^ arrow ^ " ") (List.map shape promises @ List.map rule promises))
+  String.concat "" (List.map (fun part -> part ^ " " ^ arrow ^ " ") (Statement.promises promises))
 
 (* A theorem assumes exactly the promises of this program, in order and each only once. *)
 let promises claim context statement =
@@ -132,6 +148,7 @@ let scheduler claims (statements : statements) =
   List.iter check claims
 
 type machine = {
+  target : Target.t;
   records : data list;
   functions : (string * Resolved.definition) list;  (* In the order of the source. *)
   claims : string list;  (* About the scheduler. *)
@@ -163,7 +180,8 @@ let machine t targets (statements : statements) =
     if t.linked && not written then promises claim d.context statement;
     if List.mem_assoc claim automatic then begin
       if body <> Statement.expected ~records:t.records t.functions d then
-        fail "incorrect checked predicate for %s" name
+        fail "incorrect checked predicate for %s" name;
+      assumes ~known:(Statement.known t.target) claim (Statement.premises ~records:t.records d) statement
     end
     else if written then goal ~namespace:"Code" claim name statement
     else

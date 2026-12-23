@@ -31,7 +31,9 @@ let () =
       if got = expected then incr same
       else begin
         incr wrong;
-        if !wrong < 12 then Printf.printf "%s %s\n  expected %s\n  got      %s\n" file (String.concat " " (List.map fst changed)) expected got
+        if Array.length Sys.argv > 2 then
+          print_endline (Yojson.Safe.to_string (`Assoc [ "name", `String file; "changed", `Assoc changed; "expected", `String expected; "got", `String got ]))
+        else if !wrong < 12 then Printf.printf "%s %s\n  expected %s\n  got      %s\n" file (String.concat " " (List.map fst changed)) expected got
       end in
     List.iter check (J.to_list (J.member "cases" j)) in
   List.iter modules (List.filter (( <> ) "") (String.split_on_char '\n' (In_channel.with_open_bin path In_channel.input_all)));

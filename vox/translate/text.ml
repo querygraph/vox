@@ -26,6 +26,12 @@ let indexed letter i =
 let parens separator items = "(" ^ String.concat separator items ^ ")"
 let product = parens ", "
 
+(* The text between a prefix and a suffix. *)
+let inside prefix suffix text =
+  let start = String.length prefix and length = String.length text - String.length prefix - String.length suffix in
+  if length >= 0 && String.starts_with ~prefix text && String.ends_with ~suffix text then Some (String.sub text start length)
+  else None
+
 let contains part whole =
   let n = String.length part and last = String.length whole - String.length part in
   let rec same i k = k = n || (whole.[i + k] = part.[k] && same i (k + 1)) in

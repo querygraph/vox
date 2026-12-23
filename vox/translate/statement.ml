@@ -7,7 +7,9 @@ let code name = Printf.sprintf "\"vox.Code.%s\"" name
 let words = String.concat " "
 let parens parts = "(" ^ words parts ^ ")"
 
-let rec ty = function
+let rec ty ?(namespace = "Code") t =
+  let ty = ty ~namespace in
+  match t with
   | Param i -> Text.indexed "A" i
   | Data ("bool", []) -> {|"std.Bool.Bool"|}
   | Data ("int", []) -> {|"std.Int.ℤ"|}
@@ -17,9 +19,87 @@ let rec ty = function
   | Data (name, args) ->
     let own = match String.index_opt name '.' with
       | Some dot -> Printf.sprintf "\"vox.Provider.Code%s\"" (String.sub name dot (String.length name - dot))
-      | None -> code name in
+      | None -> Printf.sprintf "\"vox.%s.%s\"" namespace name in
     Text.app own (List.map ty args)
-  | Arrow _ | Tuple _ | Capability _ -> failwith "unexpected checked worker type"
+  | Arrow parts -> Text.parens " → " (List.map ty parts)
+  | Tuple parts -> Text.parens " × " (List.map ty parts)
+  | Capability _ -> failwith "unexpected checked worker type"
+
+(* What a theorem assumes. A function's theorem may only ask for what every call provides. *)
+
+(* The parentheses around a type are not printed next to a name. *)
+let binder name ty =
+  let bare = if ty.[0] = '(' then String.sub ty 1 (String.length ty - 2) else ty in
+  Printf.sprintf "(%s : %s)" name bare
+
+let type_parameters f = List.map (fun name -> binder name "Type 0") (Spelling.parameters f.arity)
+
+(* Plain data: any inputs of the right types. *)
+let inputs ~namespace f =
+  type_parameters f @ List.mapi (fun i t -> binder (Text.indexed "p" i) (ty ~namespace t)) f.inputs
+
+(* The functions of the libraries, and then the rules that they keep. *)
+let promises context =
+  let name (p : Promise.t) kind =
+    Printf.sprintf "\"vox.Interface.%s.%s₀%s\"" (Promise.interface p.unit_name) kind p.promised in
+  let rule (p : Promise.t) = words ((name p "Rule" :: Promise.values p.needs) @ [ Promise.value p ]) in
+  List.map (fun p -> binder (Promise.value p) (name p "Shape")) context @ List.map rule context
+
+let zero = {|("std.Int.pos" "std.Nat.zero")|}
+let next = {|"std.Int.suc_ℤ"|}
+let previous = {|"std.Int.pred_ℤ"|}
+let at_most a b = words [ code "Machine.Le"; a; b ]
+
+(* Machine integers and arrays: every integer is in its range, wherever it is. *)
+let premises ~records (d : Resolved.definition) =
+  let f = d.func in
+  let records = match d.body with Map _ -> [] | _ -> records in
+  let integer = ty int in
+  let holds condition x = words [ code condition; Target.low; Target.high; x ] in
+  let rec ranges t x =
+    match t, Records.find records t with
+    | t, _ when t = int -> [ at_most Target.low x; at_most x Target.high ]
+    | Data ("option", _), _ -> List.map (fun c -> holds c x) (Option.to_list (Goal.validity records t))
+    | Data ("iarray", [ element ]), _ ->
+      let cells condition =
+        Printf.sprintf {|((j : %s) → (w : %s %s.0 j) → %s)|} integer (code "Machine.Index") x
+          (holds condition (Printf.sprintf "(%s.1 j w)" x)) in
+      at_most zero (x ^ ".0") :: at_most (x ^ ".0") Target.cap
+      :: List.map cells (Option.to_list (Goal.validity records element))
+    | _, Some record ->
+      List.concat (List.mapi (fun i t -> ranges t (parens [ code (Records.projection record i); x ])) (Records.fields record))
+    | _, None -> [] in
+  let input i t = let x = Text.indexed "p" i in binder x (ty t) :: ranges t x in
+  let capacity =
+    if List.exists Fragment.array f.inputs then
+      [ binder Target.cap integer; at_most zero Target.cap; at_most Target.cap Target.high ]
+    else [] in
+  type_parameters f @ promises d.context
+  @ [ binder Target.low integer; binder Target.high integer;
+      at_most Target.low (parens [ previous; zero ]); at_most (parens [ next; zero ]) Target.high ]
+  @ capacity @ List.concat (List.mapi input f.inputs)
+
+(* A proof can also use the numbers of the machine that the program was compiled for. *)
+let known (target : Target.t) premise =
+  let limits = List.map (fun (name, _) -> name, Target.value target name) Digits.limits in
+  let is (name, number) =
+    premise = words [ {|"std.Path.◌≡◌" {0}|}; ty int; name; code ("Digits." ^ number) ] in
+  let rec value text =
+    let inside step = Text.inside ("(" ^ step ^ " ") ")" text in
+    match inside next, inside previous with
+    | Some text, _ -> Option.map Z.succ (value text)
+    | _, Some text -> Option.map Z.pred (value text)
+    | None, None -> if text = zero then Some Z.zero else List.assoc_opt text limits in
+  let in_order text =
+    (* Try each space, since a term contains some. *)
+    let split i =
+      if text.[i] <> ' ' then false
+      else match value (String.sub text 0 i), value (Str.string_after text (i + 1)) with
+        | Some a, Some b -> Z.leq a b
+        | _ -> false in
+    List.exists split (List.init (String.length text) Fun.id) in
+  List.exists is Digits.limits
+  || Option.fold ~none:false ~some:in_order (Text.inside (code "Machine.Le" ^ " ") "" premise)
 
 let arguments f = Target.low :: Target.high :: List.mapi (fun i _ -> Text.indexed "p" i) f.inputs
 
