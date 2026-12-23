@@ -294,6 +294,32 @@ let enabled (xs : bool iarray) = read xs 0
         self.assertEqual(limit.exception.code, "V402")
         self.assertIn("advance", self.project.preview(report, 0, goals_only=True)["goals"])
 
+    def test_rule_from_further_down(self):
+        """A module can call a visible function that relies on a library it doesn't name."""
+        base = module_project.Project(Path("base.ml"), offered=True)
+        middle = module_project.Project(Path("middle.ml"), [base], offered=True)
+        top = module_project.Project(Path("top.ml"), [middle])
+        files = {"source/base.mli": b"val up : int -> int -> bool\nval bump : int -> int [@@vox.ensures up]",
+                 "source/base.ml": b"let up (x : int) answer = answer >= x\nlet bump x = if x < 9 then x + 1 else x",
+                 "source/middle.mli": b"val go : int -> int\nval twice : int -> int",
+                 "source/middle.ml": b"let go x = Base.bump x\nlet twice x = go x",
+                 "source/top.ml": b"let last x = Middle.twice x"}
+        with tempfile.TemporaryDirectory(prefix="vox-link-") as folder:
+            report, _ = top.compile(Path(folder), files, inspector=self.inspector)
+        code = top.proof(files, report, 4096).files["Code.antt"].decode()
+        self.assertIn("use vox.Interface.Of_Middle\nuse vox.Interface.Of_Base\n", code)
+        # The final call in twice reuses the range theorem of go, with the rule that it assumes.
+        supplied = middle.proof(files, report["libraries"][1] | {"libraries": report["libraries"][:1]}, 4096)
+        self.assertIn(b"(safe_go given\xe2\x82\x80Base\xe2\x82\x80bump ", supplied.files["Code.antt"])
+
+    def test_type_parameter_gives_no_range(self):
+        # With machine arithmetic in the library, its callers only see the rules.
+        impl = "let any (x : 'a) (answer : 'a) = true\nlet same x = x\nlet small x = x < 9"
+        api = "val any : 'a -> 'a -> bool\nval same : 'a -> 'a [@@vox.ensures any]\nval small : int -> bool"
+        report = self.build("let f (x : int) = Counter.same x", impl, api)
+        with self.assertRaisesRegex(Issue, "f needs a proof of a result within min_int and max_int"):
+            self.proof(report)
+
     def test_propagate_linear_bounds(self):
         impl = "let room x = x <= max_int - 5\nlet more x = x + 5"
         api = "val room : int -> bool\nval more : int -> int [@@vox.requires room]"

@@ -509,8 +509,10 @@ class Solver:
         pre = self.enter(e.guard, args, path, holds) if e.requires else "refl"
         kept = " ".join([ref.proof, *map(render, e.types), *self.discharge(library.contract(fn["name"]), args, path), pre])
         answer, x = self.fresh(), self.fresh()
-        value = Term(x) if fn["output"] == INT else x
-        if fn["output"] == INT:
+        # The rule holds for every type, so it can't say that an integer is in range.
+        output = fn["output"]
+        value = Term(x) if INT in (output, e.types[output[1]] if output[0] == "param" else None) else x
+        if output == INT:
             path = path.extend(*bounds(LOW, value, HIGH, answer + ".1.0"))
         path = path.remember(key, (answer, value))
 

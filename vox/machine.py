@@ -394,8 +394,11 @@ class Module:
             header += ", ap as ap₀"
         if self.provider:
             header += "\nuse vox.Provider"
-        for unit in self.libraries:
-            header += f"\nuse vox.Interface.{promise.module(unit)}"
+        # A call can also depend on a rule from further down.
+        assumed = {p.unit for d, _ in self.functions.values() for p in d.get("context", ())}
+        for lib in promise.reachable(self.libraries.values()):
+            if lib.unit in self.libraries or lib.unit in assumed:
+                header += f"\nuse vox.Interface.{promise.module(lib.unit)}"
         if "Code/Contract.antt" in self.support:
             header += "\npub mod Contract"
             for line in machine_contract.describe(self.contracts):

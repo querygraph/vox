@@ -197,6 +197,12 @@ def closure(libraries):
     return list(found.values())
 
 
+def reachable(libraries):
+    """The given libraries first, then those further down that their interfaces need."""
+    direct = list(libraries)
+    return [*direct, *(lib for lib in closure(direct) if lib not in direct)]
+
+
 def shape(d):
     types = [f"({a} : Type 0)" for a in parameters(d)]
     args = " → ".join([*types, "ℤ", "ℤ", *map(render, d["inputs"])])
@@ -277,8 +283,8 @@ def header(library, text):
     prefixes = {word.split(".")[0] for word in words if "." in word}
     words |= {part for word in words for part in word.split(".")[:1]}
     lines = [f"use vox.Code.{name}" for name in SUPPORT if name in prefixes]
-    lines.extend(f"use vox.Interface.{module(unit)}" for unit in library.surface.libraries
-                 if module(unit) in prefixes)
+    lines.extend(f"use vox.Interface.{module(lib.unit)}" for lib in reachable(library.surface.libraries.values())
+                 if module(lib.unit) in prefixes)
     for source, names in NAMES:
         used = [n for n in names if n.split()[-1].replace("◌", "") in words]
         if used:

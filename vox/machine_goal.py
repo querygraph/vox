@@ -354,6 +354,8 @@ class Goal:
             terms[f.proof] = proof
         for x, premise in self.limits.items():
             terms[premise] = caller.limit(x)
+        # The caller has the same promises, under the same names.
+        terms.update((x, x) for x in self.binders[:self.context])
         return "(" + " ".join([self.name, *(terms[b] for b in self.binders)]) + ")"
 
     def certify(self):
