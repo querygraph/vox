@@ -29,9 +29,12 @@ let rows columns =
     List.mapi pick columns in
   if columns = [] then [ [] ] else List.concat_map (fun step -> List.init height (row step)) (if List.length columns = 1 then [ 0 ] else [ 0; 1; 2 ])
 
+(* How often a list or a tree can contain another one. *)
+let deepest = 3
+
 (* Values that are likely to tell two programs apart. Types that a function leaves open are Booleans. *)
-let rec values (target : Target.t) ~literals ~texts layouts ty : Native.value list =
-  let sub = values target ~literals ~texts layouts in
+let rec values ?(depth = deepest) (target : Target.t) ~literals ~texts layouts ty : Native.value list =
+  let sub t = values ~depth:(if t = ty then depth - 1 else deepest) target ~literals ~texts layouts t in
   match ty with
   | Data ("int", []) ->
     let near n = [ Z.pred n; n; Z.succ n ] in
@@ -57,6 +60,7 @@ let rec values (target : Target.t) ~literals ~texts layouts ty : Native.value li
     | Some types, _ ->
       List.map (Native.build layouts ty (Layouts.tag layouts ty)) (rows (List.map sub types))
     | None, Some constructors ->
+      let constructors = if depth > 0 then constructors else List.filter (fun (_, types) -> not (List.mem ty types)) constructors in
       List.concat_map (fun (tag, types) -> List.map (Native.build layouts ty tag) (rows (List.map sub types))) constructors
     | None, None -> [ Boolean false; Boolean true ]
 

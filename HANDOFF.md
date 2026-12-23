@@ -102,6 +102,11 @@ expected `Some (0)`. The script now reports the real status, and this checkpoint
   and one without steps left has no proof. theorem.ml `measures` lists what may get smaller, and
   `by_steps` proves the theorem for any number of steps by induction. templates/recursion.in shows that
   `plenty` steps are always enough. Every caller sees only the rule (prove.ml `finished`, `again`).
+- So can a function on a list or a tree next to integers. Resolved.structure finds those that AnTT can
+  define by cases. The others count steps, with Eliminators.depth added. Prove.learn uses such a
+  definition when the constructor of an argument is known. Translate.attempt tries the prover for arithmetic
+  first and then the one for data (Groups.either). smaller.ml shortens a counterexample.
+  examples/setlist shows all of it, with a sort and a search tree.
 - Next: the open rows of that table, and timings on both hosts.
 
 Shared editor core

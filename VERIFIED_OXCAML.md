@@ -3985,7 +3985,7 @@ of the standard library, tried one at a time.
 | `a * b`, when both vary | a table, or repeated addition | Accepted |
 | `result`, and types with parameters next to integers | a type of your own | Accepted |
 | Recursion on integers, with a proof that it ends | a fold over an array | Accepted |
-| Recursion on a list next to integers | a fold over an array | Open |
+| Recursion on a list or a tree next to integers | a fold over an array | Accepted |
 | Arrays, strings and characters inside a declared type | separate arguments | Accepted |
 | A string constant as a value | a match where it is used | Accepted, up to 256 bytes |
 | `Option.map`, `Result.bind` and the like | a match | Accepted |

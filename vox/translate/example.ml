@@ -121,7 +121,9 @@ let inputs ~literals ~layouts target (goal : Goal.t) (arguments : Path.value lis
   let rec blank ty : Native.value =
     match Layouts.constructors layouts ty with
     | _ when Fragment.array ty -> Array { length = Z.zero; default = blank (Fragment.element ty); cells = [] }
-    | Some ((tag, types) :: _) -> Native.build layouts ty tag (List.map blank types)
+    | Some constructors ->
+      let tag, types = List.find (fun (_, types) -> not (List.mem ty types)) constructors in
+      Native.build layouts ty tag (List.map blank types)
     | _ -> if ty = Program.char then Character '.' else if ty = Program.int then Integer Z.zero else Boolean false in
   (* [cells] finds what is known about the contents of an array. *)
   let rec concrete ~cells values ty (value : Path.value) : Native.value =

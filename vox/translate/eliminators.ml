@@ -4,7 +4,11 @@ open Program
 
 let option = function Data ("option", _) -> true | _ -> false
 
-let test ty tag = if option ty then "Choice.is" ^ tag else "is₀" ^ tag
+(* The constructors of a list need a name that can be a part of another one. *)
+let word = function "[]" -> "nil" | "::" -> "cons" | tag -> tag
+let construct tag parts = match tag with "[]" | "::" -> Spelling.make tag parts | _ -> Text.app tag parts
+
+let test ty tag = if option ty then "Choice.is" ^ tag else "is₀" ^ word tag
 let suffix = function Data ("option", _) -> invalid_arg "Eliminators.suffix" | Data (name, _) -> name | _ -> invalid_arg "Eliminators.suffix"
 
 (* The program that follows the constructor of a value. *)
@@ -17,7 +21,7 @@ let cases = function Data ("option", _) -> "Choice.cases" | ty -> "cases₀" ^ s
 
 (* Use such an equation to follow a match in a goal. *)
 let enter ty tag =
-  if not (option ty) then "enter₀" ^ tag else if tag = "None" then "Choice.missing" else "Choice.present"
+  if not (option ty) then "enter₀" ^ word tag else if tag = "None" then "Choice.missing" else "Choice.present"
 
 let lines = String.concat "\n"
 let arrows = String.concat " → "
@@ -26,13 +30,12 @@ let names letter items = List.mapi (fun i _ -> Text.indexed letter i) items
 (* What to do for each constructor, as a function of its parts. *)
 let arms d result = List.map (fun v -> match v.fields with [] -> result | fields -> Printf.sprintf "(%s)" (arrows (List.map Spelling.ty fields @ [ result ]))) d.variants
 
-(* The type itself, for any types in place of its parameters. *)
-let general d = Data (d.data_name, List.init d.data_arity (fun i -> Param i))
+let general = Layouts.general
 let spelled d = Spelling.ty (general d)
 let given d = if d.data_arity = 0 then "" else Printf.sprintf "{%s : Type 0} → " (String.concat " " (Spelling.parameters d.data_arity))
 
 (* The parts don't always say what the types are, so a constructor is given them. *)
-let make tag = "make₀" ^ tag
+let make tag = "make₀" ^ word tag
 
 let makers d =
   let types = Spelling.parameters d.data_arity in
@@ -40,7 +43,7 @@ let makers d =
     let blank = List.map (fun _ -> "_") types and parts = names "x" v.fields in
     Printf.sprintf "abbrev pub %s : (%s : Type 0) → %s\n%s = %s" (make v.variant) (String.concat " " types)
       (arrows (List.map Spelling.ty v.fields @ [ spelled d ])) (String.concat " " (make v.variant :: blank @ parts))
-      (Text.app v.variant parts) in
+      (construct v.variant parts) in
   if types = [] then [] else List.map maker d.variants
 
 let applied name fields = String.concat " " (name :: names "x" fields)
@@ -49,7 +52,7 @@ let tests d =
   let test tag = test (general d) tag in
   let test v =
     let row other =
-      let pattern = Text.app other.variant (List.map (fun _ -> "_") other.fields) in
+      let pattern = construct other.variant (List.map (fun _ -> "_") other.fields) in
       Printf.sprintf "%s %s = %b" (test v.variant) pattern (v == other) in
     lines (Printf.sprintf "abbrev pub %s : %s%s → Bool" (test v.variant) (given d) (spelled d) :: List.map row d.variants) in
   List.map test d.variants
@@ -58,14 +61,14 @@ let tests d =
 let rows d head result =
   let row i v =
     let used j _ = if i = j then Text.indexed "p" i else "_" in
-    let pattern = Text.app v.variant (names "x" v.fields) in
+    let pattern = construct v.variant (names "x" v.fields) in
     Printf.sprintf "%s %s %s = %s" head pattern (String.concat " " (List.mapi used d.variants)) (result i v) in
   List.mapi row d.variants
 
 let split d =
   let premise v =
     let binders = List.map2 (fun x ty -> Printf.sprintf "(%s : %s) → " x (Spelling.ty ty)) (names "y" v.fields) v.fields in
-    Printf.sprintf "(%sx₀ ≡ %s → R₀)" (String.concat "" binders) (Text.app v.variant (names "y" v.fields)) in
+    Printf.sprintf "(%sx₀ ≡ %s → R₀)" (String.concat "" binders) (construct v.variant (names "y" v.fields)) in
   let name = "cases₀" ^ d.data_name in
   let head = Printf.sprintf "pub %s : %s{R₀ : Type 0} → (x₀ : %s) → %s → R₀" name (given d) (spelled d) (arrows (List.map premise d.variants)) in
   lines (head :: rows d name (fun i v -> applied (Text.indexed "p" i) v.fields ^ " refl"))
@@ -103,10 +106,10 @@ let entries d =
   let implicit name ty = Printf.sprintf "{%s : %s} → " name ty in
   let motive = Printf.sprintf "(λ x₀. match₀%s x₀ %s)" d.data_name (String.concat " " results) in
   let entry i v =
-    let name = "enter₀" ^ v.variant and result = List.nth results i in
+    let name = "enter₀" ^ word v.variant and result = List.nth results i in
     let parts = String.concat "" (List.map2 implicit (names "y" v.fields) (List.map Spelling.ty v.fields)) in
     let arms = String.concat "" (List.map2 implicit results (arms d "Type 0")) in
-    let value = Text.app v.variant (names "y" v.fields) in
+    let value = construct v.variant (names "y" v.fields) in
     let head = Printf.sprintf "pub %s : %s%s%s%sx₀ ≡ %s → %s → match₀%s x₀ %s" name (given d) (implicit "x₀" (spelled d)) parts arms value
         (String.concat " " (result :: names "y" v.fields)) d.data_name (String.concat " " results) in
     let bound = String.concat " " (List.map (fun x -> Printf.sprintf "{%s = %s}" x x) results) in
@@ -128,9 +131,41 @@ let fits layouts d =
   let signature, left = condition d in
   let row v =
     let parts = List.filter_map Fun.id (List.map2 (part_fits layouts) v.fields (names "x" v.fields)) in
-    let pattern = Text.app v.variant (names "x" v.fields) in
+    let pattern = construct v.variant (names "x" v.fields) in
     Printf.sprintf "%s %s = %s" left pattern (if parts = [] then "Unit {0}" else String.concat " × " parts) in
   lines (signature :: List.map row d.variants)
+
+(* A value that contains others of its type has a depth, and they have a smaller one. *)
+let depth d = "depth₀" ^ d.data_name
+let closer tag i = Text.indexed ("closer₀" ^ word tag) i
+
+let depths d =
+  let inner v x = List.concat (List.mapi (fun i t -> if Layouts.itself d t then [ i, Text.app (depth d) [ Text.indexed x i ] ] else []) v.fields) in
+  let rec both = function [] -> "zero₀" | [ (_, n) ] -> n | (_, n) :: rest -> Printf.sprintf "(Recursion.both %s %s)" n (both rest) in
+  let row v =
+    let depths = inner v "x" in
+    Printf.sprintf "%s %s = %s" (depth d) (construct v.variant (names "x" v.fields))
+      (if depths = [] then "zero₀" else Text.app "suc₀" [ both depths ]) in
+  let define = lines (Printf.sprintf "abbrev pub %s : %s%s → ℕ" (depth d) (given d) (spelled d) :: List.map row d.variants) in
+  let number text = Printf.sprintf "(pos₀ (%s %s))" (depth d) text in
+  let rule v (i, _) =
+    let implicit x t = Printf.sprintf "{%s : %s} → " x (Spelling.ty t) in
+    let rec path = function
+      | [ _ ] | [] -> None
+      | (j, n) :: rest when i = j -> Some (Printf.sprintf "(Recursion.first %s %s)" n (both rest))
+      | (_, n) :: rest ->
+        let second = Printf.sprintf "(Recursion.second %s %s)" n (both rest) in
+        Some (match path rest with None -> second | Some inner -> Text.app "Machine.before" [ inner; second ]) in
+    let head =
+      Printf.sprintf "pub %s : %s%s%sx₀ ≡ %s → Machine.Le (suc_ℤ %s) %s" (closer v.variant i) (given d) (implicit "x₀" (general d))
+        (String.concat "" (List.map2 implicit (names "y" v.fields) v.fields)) (construct v.variant (names "y" v.fields))
+        (number (Text.indexed "y" i)) (number "x₀") in
+    let whole = Printf.sprintf "(Machine.reverse (ap₀ (λ v₀. %s) e₀))" (number "v₀") in
+    let known = String.concat "" (List.map (fun (j, _) -> let y = Text.indexed "y" j in Printf.sprintf " {%s = %s}" y y) (inner v "y")) in
+    match path (inner v "y") with
+    | None -> Printf.sprintf "%s\n%s e₀ = %s" head (closer v.variant i) whole
+    | Some path -> Printf.sprintf "%s\n%s%s e₀ = Machine.before (Machine.raise %s) %s" head (closer v.variant i) known path whole in
+  define :: List.concat_map (fun v -> List.map (rule v) (inner v "y")) d.variants
 
 let getters d =
   let getter fields tag i field =
@@ -164,10 +199,10 @@ let always layouts d =
     let part field x = if Layouts.covered layouts field then Some (proof field x) else None in
     let parts = List.filter_map Fun.id (List.map2 part v.fields (names "x" v.fields)) in
     let result = match parts with [] -> "tt" | [ part ] -> part | parts -> Text.product parts in
-    Printf.sprintf "%s %s low₀ high₀ %s = %s" name (String.concat " " proofs) (Text.app v.variant (names "x" v.fields)) result in
+    Printf.sprintf "%s %s low₀ high₀ %s = %s" name (String.concat " " proofs) (construct v.variant (names "x" v.fields)) result in
   lines (signature :: List.map row d.variants)
 
-let definitions ~checked layouts functions =
+let definitions ~checked ~recursive layouts functions =
   let add found d = if List.memq d found then found else found @ [ d ] in
   let used = List.fold_left add [] (List.concat_map (Layouts.used layouts) functions) in
   let define d =
@@ -177,5 +212,6 @@ let definitions ~checked layouts functions =
     makers d
     @ (if d.record <> None then getters d else tests d @ [ split d; eliminate d ] @ program ~checked d @ entries d)
     @ (if covered then [ condition layouts d ] else [])
+    @ (if recursive && Layouts.contains_itself d then depths d else [])
     @ if covered && free then [ always layouts d ] else [] in
   List.concat_map define used

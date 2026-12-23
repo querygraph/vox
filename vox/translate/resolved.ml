@@ -146,3 +146,30 @@ let scale ~zero ~plus ~minus factor x =
   else multiple ~known:(fun _ -> None) ~plus:(fun _ -> plus) (Z.abs factor) (if Z.sign factor < 0 then minus zero x else x)
 
 let fails body = List.exists (exists (fun e -> match e.node with Fail _ -> true | _ -> false)) (parts body)
+
+(* A function that first matches on one of its arguments, and passes a part of it to every call of
+   itself, can be defined by cases on that argument. *)
+type structure = { place : int; slot : int; cases : (string * int option list * expr) list }
+
+let rec opened e =
+  match e.node with
+  | Switch { subject = { node = Var slot; _ }; arms } -> Some (slot, arms)
+  | Share s ->
+    let share (tag, slots, body) = tag, slots, { e with node = Share { s with body } } in
+    Option.map (fun (slot, arms) -> slot, List.map share arms) (opened s.body)
+  | _ -> None
+
+let structure (d : definition) =
+  let rec closer place slots e =
+    (match e.node with
+     | Again { args; _ } -> (match (List.nth args place).node with Var x -> List.mem (Some x) slots | _ -> false)
+     | _ -> true)
+    && List.for_all (closer place slots) (children e) in
+  match d.body with
+  | Compute e when d.func.recursive ->
+    let of_ (slot, arms) =
+      match List.find_index (fun p -> Option.equal Int.equal (match p.shape with Bind { slot; _ } -> Some slot | _ -> None) (Some slot)) d.func.params with
+      | Some place when List.for_all (fun (_, slots, body) -> closer place slots body) arms -> Some { place; slot; cases = arms }
+      | _ -> None in
+    Option.bind (opened e) of_
+  | _ -> None

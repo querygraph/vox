@@ -22,7 +22,7 @@ one that starts outside it
 
   $ edit directory.ml '(middle + 1) high' 'middle high'
   $ check directory.ml
-  directory.ml:14:1: V302 search needs a proof that it ends. In every call to itself, make one integer argument, or the difference or sum of two, smaller, or make one larger.
+  directory.ml:14:1: V302 search needs a proof that it ends. In every call to itself, pass on a part of a list or a tree, or make an integer argument, or the difference or sum of two, smaller or larger.
   The proof is incomplete. A small input may help explain why. To test trusted code locally, run
     vox diagnose directory.ml --run
   [1]
@@ -125,7 +125,7 @@ What Vox refuses
 
   $ refuse() { echo "$1" > refused.ml; check refused.ml; }
   $ refuse 'let rec forever n = if n = 0 then 0 else forever n'
-  refused.ml:1:1: V302 forever needs a proof that it ends. In every call to itself, make one integer argument, or the difference or sum of two, smaller, or make one larger.
+  refused.ml:1:1: V302 forever needs a proof that it ends. In every call to itself, pass on a part of a list or a tree, or make an integer argument, or the difference or sum of two, smaller or larger.
   The proof is incomplete. A small input may help explain why. To test trusted code locally, run
     vox diagnose refused.ml --run
   [1]

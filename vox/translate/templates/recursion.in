@@ -1,8 +1,10 @@
-from vox.Code.Machine use Le, raise, via, plus, minus
+from vox.Code.Machine use along, Le, raise, via, plus, minus
 from std.Int use ℤ, pos, negsuc, suc_ℤ, neg_ℤ, ◌+ℤ◌, ◌-ℤ◌, +ℤ_assoc, +ℤ_comm, +ℤ_idl,
   +ℤ_invl, pos-+ℤ-pos, +ℤ-neg_ℤ_cancel, neg_ℤ-+ℤ, neg_ℤ-neg_ℤ
-from std.Nat use ℕ, suc, ◌+◌
-from std.Path use ◌≡◌, ap, sym, ◌∙◌
+from std.Nat use ℕ, zero, suc, ◌+◌
+from std.Bool use Bool, true, false
+from std.Path use ◌≡◌, refl, ap, sym, ◌∙◌
+from vox.Code.Checked use Program
 
 -- A recursive function takes a number of steps, and has no result
 -- when they run out. The difference of two integers in range takes
@@ -37,3 +39,36 @@ enough {lo} {hi} (i, p) =
     ap (λ k. neg_ℤ (pos i) +ℤ k) (pos-+ℤ-pos i i) ∙
     ap (λ k. neg_ℤ (pos i) +ℤ pos (k + k)) (sym eq) ∙
     ap (λ k. k +ℤ pos (n + n)) (sym (opposite lo hi ∙ ap neg_ℤ d))))
+
+-- Values that contain others of the same type can be of any size, so
+-- their own depth counts as well.
+abbrev pub both : ℕ → ℕ → ℕ
+both m n = m + n
+
+pub natural : (n : ℕ) → Le (pos zero) (pos n)
+natural n = (n, +ℤ_idl (pos n))
+
+pub add : (m n : ℕ) → Le (plus (pos m) (pos n)) (pos (both m n))
+add m n = via (pos-+ℤ-pos m n)
+
+pub first : (m n : ℕ) → Le (pos m) (pos (both m n))
+first m n = (n, pos-+ℤ-pos m n)
+
+pub second : (m n : ℕ) → Le (pos n) (pos (both m n))
+second m n = (m, +ℤ_comm (pos n) (pos m) ∙ pos-+ℤ-pos m n)
+
+-- [r] is what [f] returns for [x], and [x] turns out to equal [y]. What
+-- the definition of [f] says about [y] is then true of [r].
+pub learn : {A R G : Type 0} (f : A → Program R) {x y : A} (r : R) → x ≡ y →
+  (f x).0 (λ v. v ≡ r) → (f y).0 (λ v. r ≡ v → G) → G
+learn {G = G} f {x = x} r eq known look =
+  let run = (f x).1 (λ v. v ≡ r) known in
+  let same = (run.1 (λ v. v ≡ r)).0 known in
+  (run.1 (λ v. r ≡ v → G)).0 (along (λ v. (f v).0 (λ w. r ≡ w → G)) eq look) (sym same)
+
+pub chain : {A : Type 0} {x y z : A} → x ≡ y → y ≡ z → x ≡ z
+chain p q = p ∙ q
+
+pub either : {G : Type 0} (b : Bool) → (b ≡ true → G) → (b ≡ false → G) → G
+either true p _ = p refl
+either false _ q = q refl

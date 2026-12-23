@@ -77,6 +77,7 @@ let name t ?checked z =
   let spelled : Order.fact list =
     if exact then [] else [ { left = x; right = z; proof = same }; { left = z; right = x; proof = same } ] in
   extend t (facts @ List.map (fun (f, _, _) -> f) hints @ spelled);
+  t.path <- { t.path with sums = (z, x) :: t.path.sums };
   let remember ((f : Order.fact), proof, _) body =
     if not (Text.contains f.proof body) then body
     else
@@ -93,3 +94,12 @@ let name t ?checked z =
         Text.app "Linear.within" [ Target.low; Target.high; Term.show x; proof; lambda h body ] in
     Printf.sprintf "(let %s = %s in %s)" (Term.show x) (Term.show z) body);
   x
+
+(* The same value computed again keeps its name, so that calls with it have the same arguments. *)
+let name t ?checked z =
+  match Path.named t.path z with
+  | None -> name t ?checked z
+  | Some x ->
+    let within proof body = Text.app "Linear.within" [ Target.low; Target.high; Term.show x; proof; lambda (t.fresh ()) body ] in
+    Option.iter (fun proof -> step t (within proof)) checked;
+    x

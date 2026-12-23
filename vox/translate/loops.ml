@@ -40,7 +40,7 @@ let fold t s (loop : Goal.loop) ~seed ~index ~accumulator ~step env path =
   let f = s.goal.func and at = s.body in
   let name = "acc₀" and within = "fit₀" and i = Path.position in
   let call r extra path follow =
-    enter t s (List.assoc r.predicate t.functions) (s.arguments @ extra) path (Then follow) in
+    enter t s ?types:r.types (List.assoc r.predicate t.functions) (s.arguments @ extra) path (Then follow) in
   let test count value path follow =
     match rule Invariant f with
     | None -> follow (Path.Bit true) path
@@ -90,7 +90,7 @@ let rehearse t s ~length ~seed ~index ~accumulator ~step env path =
         if kind = Requires then leaf t s "tt"
         else fail t s ~at:s.body path (Printf.sprintf "%s %s" (List.assoc kind rule_kinds) r.predicate) in
       let test ok path = choose t s ok path accept reject in
-      ignore (enter t s (List.assoc r.predicate t.functions) (s.arguments @ extra) path (Then test));
+      ignore (enter t s ?types:r.types (List.assoc r.predicate t.functions) (s.arguments @ extra) path (Then test));
       List.rev !paths in
   let rec visit j states =
     let position = Path.Int (Term.shift j Term.zero) in

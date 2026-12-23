@@ -12,6 +12,8 @@ let builtin name arity variants record =
 
 let option = builtin "option" 1 [ "None", []; "Some", [ Param 0 ] ] None
 
+let list = builtin "list" 1 [ "[]", []; "::", [ Param 0; Data ("list", [ Param 0 ]) ] ] None
+
 let widest = 4
 
 let tuple n =
@@ -21,6 +23,7 @@ let tuple n =
 (* The declaration of a type, with its type arguments. *)
 let find layouts = function
   | Data ("option", args) -> Some (option, args)
+  | Data ("list", args) -> Some (list, args)
   | Tuple parts -> Some (tuple (List.length parts), parts)
   | Data (name, args) -> Option.map (fun d -> d, args) (List.find_opt (fun d -> d.data_name = name) layouts)
   | _ -> None
@@ -62,9 +65,19 @@ let rec supported layouts t =
   | Data (_, args) -> find layouts t <> None && List.for_all (supported layouts) args
   | _ -> false
 
-(* A type can mention only those before it, so none of these contains itself. *)
+(* The type itself, for any types in place of its parameters. *)
+let general d = Data (d.data_name, List.init d.data_arity (fun i -> Param i))
+let itself d field = field = general d
+let contains_itself d = List.exists (fun v -> List.exists (itself d) v.fields) d.variants
+let recursive layouts ty = match find layouts ty with Some (d, _) -> contains_itself d | None -> false
+
+(* A type can mention those before it. It can also have itself as a part, if some constructor
+   has no such part. *)
 let make declarations =
-  let add layouts d = if List.for_all (fun v -> List.for_all (supported layouts) v.fields) d.variants then layouts @ [ d ] else layouts in
+  let add layouts d =
+    let field t = itself d t || supported layouts t in
+    let ends = d.record = None && List.exists (fun v -> not (List.exists (itself d) v.fields)) d.variants in
+    if List.for_all (fun v -> List.for_all field v.fields) d.variants && (ends || not (contains_itself d)) then layouts @ [ d ] else layouts in
   List.fold_left add [] (data_types declarations)
 
 (* The declared types that a function uses, each after those that it mentions. *)
@@ -72,8 +85,9 @@ let used layouts f =
   let rec add found t =
     let found = match t with Data (_, args) | Tuple args -> List.fold_left add found args | _ -> found in
     match find layouts t with
-    | Some (d, _) when List.memq d layouts && not (List.memq d found) ->
-      List.fold_left (fun found v -> List.fold_left add found v.fields) found d.variants @ [ d ]
+    | Some (d, _) when (List.memq d layouts || d == list) && not (List.memq d found) ->
+      let fields = List.filter (fun t -> not (itself d t)) (List.concat_map (fun v -> v.fields) d.variants) in
+      List.fold_left add found fields @ [ d ]
     | _ -> found in
   List.fold_left add [] (List.map Fragment.element (Fragment.types f))
 
@@ -100,6 +114,7 @@ type condition = Named of string | Applied of { name : string; types : ty list; 
 let parameter = Text.indexed "P"
 
 (* In a declaration, [generic], a parameter has the condition that the type is given for it. *)
+(* What holds for a value holds for a part of the same type, so that part decides nothing. *)
 let rec condition ?(generic = false) layouts ty =
   let condition = condition ~generic layouts in
   if ty = int then Some (Named "Machine.Fits")
@@ -111,7 +126,7 @@ let rec condition ?(generic = false) layouts ty =
     | t, _, _ when Fragment.array t ->
       let element = Fragment.element t in
       Some (Applied { name = "Machine.Cells"; types = [ element ]; conditions = [ condition element ] })
-    | _, Some constructors, Some (_, args) when List.exists (fun (_, parts) -> List.exists (fun t -> condition t <> None) parts) constructors ->
+    | _, Some constructors, Some (_, args) when List.exists (fun (_, parts) -> List.exists (fun t -> t <> ty && condition t <> None) parts) constructors ->
       let name = match ty with
         | Data ("option", _) -> "Choice.holds"
         | Tuple parts -> Text.indexed "Tuple.fits" (List.length parts)

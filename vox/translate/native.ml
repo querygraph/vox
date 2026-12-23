@@ -87,6 +87,8 @@ let cell index = function
   | Array { default; cells; _ } -> Option.value (List.assoc_opt index cells) ~default
   | _ -> invalid_arg "expected an array"
 
+let rec elements = function Constructor ("::", [ x; rest ]) -> x :: elements rest | _ -> []
+
 let byte text i = match cell (Z.of_int i) text with Character c -> c | _ -> invalid_arg "expected a character"
 
 (* The variables that a pattern binds, or nothing if the value is of another kind. *)

@@ -74,8 +74,8 @@ let entry t (goal : Goal.t) (worker : Resolved.definition) (call : Program.expr)
     Goal.theorem goal [ [], proof ]
 
 (* What may get smaller in every call: an integer argument, its distance from the largest integer,
-   or the difference or the sum of two arguments. One that some call passes on unchanged can't. *)
-let measures (d : Resolved.definition) =
+   the difference or the sum of two arguments, or the depth of a list. One that some call passes on unchanged can't. *)
+let measures layouts (d : Resolved.definition) =
   let f = d.func in
   let rec calls (e : Resolved.expr) =
     (match e.node with Again { args; _ } -> [ args ] | _ -> []) @ List.concat_map calls (Resolved.children e) in
@@ -91,7 +91,9 @@ let measures (d : Resolved.definition) =
     let a = argument i and b = argument j in
     if i = j || not (changes [ i; j ]) then []
     else Goal.difference a b :: (if i < j then [ Goal.sum a b ] else []) in
-  List.concat_map alone integers @ List.concat_map (fun i -> List.concat_map (both i) integers) integers
+  let depth i ty =
+    if changes [ i ] then Option.map Goal.deeper (Model.depth layouts ty (Text.indexed "p" i)) else None in
+  List.filter_map Fun.id (List.mapi depth f.inputs) @ List.concat_map alone integers @ List.concat_map (fun i -> List.concat_map (both i) integers) integers
 
 (* A recursive function gets a theorem for every number of steps, by induction, and then one for
    the number that is always enough. *)
@@ -102,8 +104,10 @@ let by_steps t (d : Resolved.definition) clauses =
     t.cases <- cases; t.names <- names; t.ranges <- ranges;
     let inner = goal ~measure t d in
     let proof = snd (Option.get inner.steps) in
+    let natural x : Order.fact = { left = Term.zero; right = Term.atom (Text.app "pos₀" [ x ]); proof = Text.app "Recursion.natural" [ x ] } in
+    let depths = List.filter_map Fun.id (List.mapi (fun i ty -> Model.depth t.layouts ty (Text.indexed "p" i)) f.inputs) in
     let stepped (left, pattern) prove =
-      let order = [ Goal.enough measure left proof ] in
+      let order = Goal.enough measure left proof :: List.map natural depths in
       List.map (fun (patterns, proof) -> (Model.left, pattern) :: patterns, proof) (prove inner order) in
     t.step <- Some inner;
     let none (goal : Goal.t) facts =
@@ -117,17 +121,23 @@ let by_steps t (d : Resolved.definition) clauses =
     let outer = goal t d in
     let known a b = match Goal.prove outer (Goal.order outer) a b with Some proof -> proof | None -> failwith "the limits are in order" in
     let plenty = Printf.sprintf "(Recursion.plenty %s %s)" Target.low Target.high in
-    let count = Term.atom (Text.app "pos₀" [ plenty ]) in
-    let widest = Goal.enough (Goal.difference Path.high Path.low) count (Text.app "Recursion.enough" [ known Path.low Path.high ]) in
-    let wanted = Goal.enough measure count "" in
-    let enough = match Order.prove (Order.extend (Goal.order outer) [ widest ]) wanted.left wanted.right with
+    let number x = Term.atom (Text.app "pos₀" [ x ]) in
+    let add (total, facts) depth =
+      let sum = Printf.sprintf "(Recursion.both %s %s)" depth total in
+      let fact : Order.fact =
+        { left = Term.combine Plus (number depth) (number total); right = number sum; proof = Text.app "Recursion.add" [ depth; total ] } in
+      sum, fact :: natural depth :: facts in
+    let total, sums = List.fold_left add (plenty, []) depths in
+    let widest = Goal.enough (Goal.difference Path.high Path.low) (number plenty) (Text.app "Recursion.enough" [ known Path.low Path.high ]) in
+    let wanted = Goal.enough measure (number total) "" in
+    let enough = match Order.prove (Order.extend (Goal.order outer) (widest :: sums)) wanted.left wanted.right with
       | Some proof -> proof
       | None -> failwith "every measure needs fewer steps" in
     let limits = List.map (fun (name, proof) -> proof, Goal.limit outer name) inner.limits in
     let facts = List.map2 (fun (a : Order.fact) (b : Order.fact) -> a.proof, b.proof) inner.facts outer.facts in
     let others = List.filter (fun name -> name <> Model.left && name <> proof && not (List.mem_assoc name (limits @ facts))) inner.binders in
     let same = List.combine others (List.filter (fun name -> not (List.exists (fun (_, x) -> x = name) (limits @ facts))) outer.binders) in
-    let terms = ((Model.left, plenty) :: (proof, enough) :: limits) @ facts @ same in
+    let terms = ((Model.left, total) :: (proof, enough) :: limits) @ facts @ same in
     let applied = Text.app (Spelling.instance inner.name inner.parameters) (List.map (fun name -> List.assoc name terms) inner.binders) in
     t.step <- None;
     t.recursive <- (f.name, outer) :: t.recursive;
@@ -135,10 +145,10 @@ let by_steps t (d : Resolved.definition) clauses =
   let rec first = function
     | [] ->
       Issue.raise_ ~file:t.file ~code:"V302" ~category:"proof" f.span
-        "%s needs a proof that it ends. In every call to itself, make one integer argument, or the difference or sum of two, \
-         smaller, or make one larger." f.name
+        "%s needs a proof that it ends. In every call to itself, pass on a part of a list or a tree, or make \
+         an integer argument, or the difference or sum of two, smaller or larger." f.name
     | measure :: rest -> try attempt measure with Unbounded _ -> first rest in
-  first (measures d)
+  first (measures t.layouts d)
 
 let prove prover (d : Resolved.definition) =
   let t = prover.search and f = d.func in
@@ -157,17 +167,28 @@ let prove prover (d : Resolved.definition) =
         match rule Requires f with
         | Some r when not r.universal ->
           let admitted ok path = choose t s ok path (body t s d) (fun _ -> leaf t s "tt") in
-          enter t s (List.assoc r.predicate t.functions) arguments path (Then admitted)
+          enter t s ?types:r.types (List.assoc r.predicate t.functions) arguments path (Then admitted)
         | _ -> body t s d path in
       patterns, proof in
     let explained case ((_, arguments, _) as inputs) =
       try case inputs with
       | Issue.Found { code = "V302"; _ } as unproved when t.phase <> None ->
         raise (Option.value (example t d arguments) ~default:unproved) in
-    let clauses goal facts =
+    let clauses ?structure goal facts =
       let started (patterns, arguments, order) = patterns, arguments, if facts = [] then order else Order.extend order facts in
-      List.map (fun inputs -> explained (case goal) (started inputs)) (Goal.cases goal) in
-    match if f.recursive then by_steps t d clauses else (let clauses = clauses goal [] in goal, Goal.theorem goal clauses) with
+      List.map (fun inputs -> explained (case goal) (started inputs)) (Goal.cases ~layouts:t.layouts ?structure goal) in
+    let directly ?structure () = goal, Goal.theorem goal (clauses ?structure goal []) in
+    match
+      match Resolved.structure d with
+      | Some structure ->
+        (* The theorem calls itself for the parts, as the function does. *)
+        t.step <- Some goal;
+        let found = directly ~structure () in
+        t.step <- None;
+        t.recursive <- (f.name, goal) :: t.recursive;
+        found
+      | None -> if f.recursive then by_steps t d (clauses ?structure:None) else directly ()
+    with
     | exception Certificate.Large n ->
       Issue.resource ~file:t.file f.span "this arithmetic proof needs %s copies of a bound, raise --cases" (Z.to_string n)
     | goal, theorem ->

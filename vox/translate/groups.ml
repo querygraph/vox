@@ -13,7 +13,7 @@ type t = {
 let connected ~links functions names =
   let linked = List.map (fun f -> f.name, links f) functions in
   let neighbors name =
-    List.assoc name linked @ List.filter_map (fun (f, links) -> if List.mem name links then Some f else None) linked in
+    Option.value (List.assoc_opt name linked) ~default:[] @ List.filter_map (fun (f, links) -> if List.mem name links then Some f else None) linked in
   let rec reach found = function
     | [] -> found
     | name :: rest when List.mem name found -> reach found rest
@@ -26,20 +26,21 @@ let links f =
 
 (* Comparing integers next to records and enumerations needs no safety proof, but the prover for
    arithmetic is the one that knows about their order. It takes a contract or a property if it can
-   read all that belongs with it. A comparison with zero or one stays, because splitting the
-   integer into cases settles it. *)
+   read all that belongs with it. A comparison with zero or one stays if the function isn't
+   recursive, because splitting the integer into cases settles it. *)
 let compares declarations =
   let layouts = Layouts.make declarations and functions = functions declarations in
   let supported = Layouts.supported layouts in
   let small e = match e.term with Integer n -> Z.leq (Z.abs n) Z.one | _ -> false in
-  let compares e = match e.term with Primitive { family = Some "int"; args; _ } -> not (List.exists small args) | _ -> false in
+  let compares f e =
+    match e.term with Primitive { family = Some "int"; args; _ } -> f.recursive || not (List.exists small args) | _ -> false in
   let readable f =
     let expression e = match e.term with Lambda _ | Cases _ | Function _ | Not | Apply _ | Import _ -> false | _ -> true in
     let ty = function Tuple parts -> List.for_all supported parts | t -> supported t in
-    (not f.recursive) && List.for_all supported (f.output :: f.inputs)
+    List.for_all supported (f.output :: f.inputs)
     && List.for_all ty (Fragment.types f) && List.for_all expression (expressions f) in
   let eligible f =
-    List.exists compares (expressions f)
+    List.exists (compares f) (expressions f)
     && begin
       let group = connected ~links functions [ f.name ] in
       let group = List.filter (fun f -> List.mem f.name group) functions in
@@ -47,19 +48,57 @@ let compares declarations =
     end in
   List.filter eligible functions
 
+let supported layouts f =
+  Fragment.scalar_function f || List.for_all (fun t -> Layouts.supported layouts (Fragment.element t)) (f.output :: f.inputs)
+
+(* A recursive function on plain data matches on the argument that gets smaller, and does nothing
+   before. The prover for arithmetic can count the steps of any other. *)
+let unstructured f =
+  f.recursive
+  && (Fragment.guarded f
+      || match f.body with
+      | Function_cases _ -> false
+      | Expression { term = Match ({ term = Var slot; _ }, _); _ } ->
+        not (List.exists (fun p -> match p.shape with Bind b -> b.slot = slot | _ -> false) f.params)
+      | Expression _ -> true)
+
+(* Those that the other prover can take, with all that belongs to them. *)
+let counted declarations =
+  let layouts = Layouts.make declarations and functions = functions declarations in
+  let readable f =
+    let group = connected ~links functions [ f.name ] in
+    List.for_all (fun g -> supported layouts g || not (List.mem g.name group)) functions in
+  List.filter (fun f -> unstructured f && readable f) functions
+
+(* The functions that belong with [name], if either prover can take them. The one for arithmetic
+   knows more about integers. The one for data can find an induction about several functions. *)
+let either declarations name =
+  let functions = functions declarations in
+  let group = connected ~links functions [ name ] in
+  let mine f = List.mem f.name group in
+  let bound f = Fragment.needs_machine f || List.memq f (counted declarations) in
+  if List.exists (fun f -> mine f && f.recursive) functions && not (List.exists (fun f -> mine f && bound f) functions) then group else []
+
 (* Another module can only use a library's records as plain data, so records count only in a
-   module that stands [alone]. *)
-let uses_machine ?(alone = false) declarations =
+   module that stands [alone]. There, the functions in [kept] still go to the prover for data. *)
+type alone = { kept : string list }
+
+let compared alone declarations = match alone with
+  | Some { kept } -> List.filter (fun f -> not (List.mem f.name kept)) (compares declarations)
+  | None -> []
+
+let uses_machine ?alone declarations =
   let fs = functions declarations in
   let scalar_only f = (not f.recursive) && List.for_all Fragment.value (f.output :: f.inputs) && not (Fragment.guarded f) in
   let data_effect d = List.exists (fun v -> List.exists (Fragment.exists_type Fragment.native) v.fields) d.variants in
   List.exists Fragment.needs_machine fs
-  || (alone && compares declarations <> [])
+  || compared alone declarations <> []
+  || (alone <> None && counted declarations <> [])
   || List.exists data_effect (data_types declarations)
   || (List.exists (fun f -> rule Requires f <> None) fs && data_types declarations = [] && List.for_all scalar_only fs)
 
-let split ?(alone = false) ~file declarations =
-  let own = if alone then compares declarations else [] in
+let split ?alone ~file declarations =
+  let own = compared alone declarations @ (if alone = None then [] else counted declarations) and layouts = Layouts.make declarations in
   let functions = functions declarations in
   let scalar = function Function_def f -> Fragment.scalar_function f | Data_type _ -> false in
   if List.for_all scalar declarations then { machine = functions; data = []; maps = [] }
@@ -81,19 +120,14 @@ let split ?(alone = false) ~file declarations =
     let native = connected ~links functions (List.map (fun f -> f.name) (List.filter needs functions)) in
     let crossing = List.filter_map (fun f -> Option.map (fun name -> f.name, name) (maps_to f)) functions in
     let crossing = List.filter (fun (_, name) -> not (List.mem name native)) crossing in
-    let layouts = Layouts.make declarations in
-    let supported f =
-      Fragment.scalar_function f
-      || List.for_all (fun t -> Layouts.supported layouts (Fragment.element t)) (f.output :: f.inputs) in
     let reason f =
       let within t = match t with Data (_, args) | Tuple args -> List.exists (Fragment.exists_type Fragment.native) args | _ -> false in
-      if f.recursive then "a recursive function next to integer arithmetic can't take or return a list or another recursive type yet"
-      else if List.exists (fun t -> within (Fragment.element t)) (f.output :: f.inputs) then
+      if List.exists (fun t -> within (Fragment.element t)) (f.output :: f.inputs) then
         "keep arrays, strings and characters out of options, tuples and other data"
       else "keep functions on this type apart from integer arithmetic" in
     let machine f =
       List.mem f.name native
-      && (List.mem_assoc f.name crossing || supported f
+      && (List.mem_assoc f.name crossing || supported layouts f
           || Issue.unsupported ~file f.span "%s" (reason f)) in
     let machine = List.filter machine functions in
     let with_records = List.filter (fun f -> (not (List.mem_assoc f.name crossing)) && Layouts.used layouts f <> []) machine in

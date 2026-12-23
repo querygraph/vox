@@ -58,7 +58,7 @@ let returned t s value path =
     let safe = fitting t s ~at (Fragment.result f) value path in
     let promise r extra =
       let holds ok path = truth t s ~at ("postcondition " ^ r.predicate) ok path (leaf t s) in
-      pair safe (enter t s (List.assoc r.predicate t.functions) (s.arguments @ extra @ [ value ]) path (Then holds)) in
+      pair safe (enter t s ?types:r.types (List.assoc r.predicate t.functions) (s.arguments @ extra @ [ value ]) path (Then holds)) in
     match rule Same_as f, rule Ensures_each f, rule Ensures f with
     | Some r, _, _ -> pair safe (reference t s path r.predicate value)
     | _, Some r, _ -> promise r [ Path.Int Path.position ]
@@ -74,4 +74,4 @@ let tested t s search value path =
   | Some r ->
     let what = if kind = First then "the first match of " else "the outcome using " in
     let compare expected path = leaf t s (equal t s ~at:s.body (what ^ r.predicate) expected value path) in
-    enter t s (List.assoc r.predicate t.functions) (s.arguments @ [ Int Path.position ]) path (Then compare)
+    enter t s ?types:r.types (List.assoc r.predicate t.functions) (s.arguments @ [ Int Path.position ]) path (Then compare)

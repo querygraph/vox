@@ -31,6 +31,8 @@ type subject = {
 type environment = {
   locals : (int * Path.value) list;
   shared : (int * (Resolved.expr * environment)) list;
+  within : (Resolved.definition * ty list) option;
+      (* The recursive function whose definition this is, if it isn't the one that is being proved. *)
 }
 
 type continuation =
@@ -41,7 +43,7 @@ type continuation =
 (* What a call may use about a function without looking at its definition. *)
 type contract = {
   promise : Promise.t;
-  types : ty list;
+  instance : ty list;  (* Its type arguments. *)
   contract : Goal.t;
   kept : string list -> string -> string;  (* The evidence, from the premises and the precondition. *)
   requirement : string option;
@@ -52,7 +54,7 @@ type contract = {
 let make ?(libraries = []) ~file ~cases ~layouts target functions =
   { file; target; layouts; functions; libraries; copies = cases; cases; names = 0; ranges = []; step = None; recursive = []; phase = None }
 
-let nothing = { locals = []; shared = [] }
+let nothing = { locals = []; shared = []; within = None }
 let fresh t = t.names <- t.names + 1; Text.indexed "q" t.names
 let pair a b = Text.product [ a; b ]
 let lambda = Scope.lambda
@@ -150,7 +152,7 @@ let assume t s path inequalities follow =
   let proof = match Path.contradiction path with Some proof -> leaf t s proof | None -> follow path in
   List.fold_right (fun (f : Order.fact) proof -> lambda f.proof proof) facts proof
 
-let choose t s (value : Path.value) path yes no =
+let choose ?(by = "Machine.split") t s (value : Path.value) path yes no =
   match value with
   | Bit true -> yes path
   | Bit false -> no path
@@ -166,7 +168,7 @@ let choose t s (value : Path.value) path yes no =
       lambda p proof in
     let yes = branch true yes in
     let no = branch false no in
-    Printf.sprintf "(Machine.split %s %s %s)" name yes no
+    Text.app by [ name; yes; no ]
 
 (* Follow an unknown value once for each constructor, unless it is known here. [follow] gets the
    constructor, its parts and an equation. *)
@@ -188,7 +190,16 @@ let distinguish t s ~ty ~text ~fits (path : Path.t) follow =
       let part (ty, name) fits = Path.known t.layouts ?fits ty name in
       let parts, facts = List.split (List.map2 part (List.combine types names) proofs) in
       let path = Path.mark path ~ty text tag parts equation ~tags in
-      let path = match List.concat facts with [] -> path | facts -> Path.extend path facts in
+      let depth x = Option.map (fun d -> Term.atom (Text.app "pos₀" [ d ])) (Model.depth t.layouts ty x) in
+      (* In a recursive function, a part of the same type is a step closer to the end. *)
+      let closer i (ty', x) : Order.fact option =
+        if Option.bind t.step (fun (goal : Goal.t) -> goal.steps) = None || ty' <> ty then None
+        else
+          let less part whole : Order.fact =
+            { left = Term.shift 1 part; right = whole; proof = Text.app (Eliminators.closer tag i) [ equation ] } in
+          Option.bind (depth x) (fun part -> Option.map (less part) (depth text)) in
+      let closer = List.filter_map Fun.id (List.mapi closer (List.combine types names)) in
+      let path = match List.concat facts @ closer with [] -> path | facts -> Path.extend path facts in
       let proof = match Path.contradiction path with Some proof -> leaf t s proof | None -> follow (tag, parts, equation) path in
       lambda (String.concat " " (names @ [ equation ])) proof in
     Text.app (Eliminators.cases ty) (text :: List.map case constructors)
@@ -202,10 +213,11 @@ let rec continue s k value path =
   | Result -> s.accept value path
   | Named follow | Then follow -> follow value path
 
-and enter t s (callee : Resolved.definition) arguments path k =
+and enter ?types t s (callee : Resolved.definition) arguments path k =
   match callee.body with
   | Compute _ when callee.func.recursive ->
-    finished t s ~at:s.body ~types:(List.init callee.func.arity (fun i -> Param i)) callee None arguments path k
+    let types = Option.value types ~default:(List.init callee.func.arity (fun i -> Param i)) in
+    rely t s ~at:s.body ~types callee None arguments path k
   | Compute body -> eval t s body (parameters callee.func arguments) path k
   | _ -> invalid_arg "Prove.enter"
 
@@ -257,7 +269,7 @@ and eval t s (e : Resolved.expr) env path k =
       match value with
       | Made (tag, values) -> arm tag values path
       | Unknown { ty; text; fits } ->
-        distinguish t s ~ty ~text ~fits path (fun (tag, values, equation) path ->
+        apart t s ~inside:(env.within <> None) ~ty ~text ~fits path (fun (tag, values, equation) path ->
           Text.app (Eliminators.enter ty tag) [ equation; arm tag values path ])
       | _ -> invalid_arg "expected a value with a constructor" in
     eval t s subject env path (Then branch)
@@ -269,7 +281,7 @@ and eval t s (e : Resolved.expr) env path k =
       match value with
       | Made (other, _) -> continue s k (Bit (other = tag)) path
       | Unknown { ty; text; fits } ->
-        distinguish t s ~ty ~text ~fits path (fun _ -> continue s k (Opaque (Text.app (Eliminators.test ty tag) [ text ])))
+        apart t s ~inside:(env.within <> None) ~ty ~text ~fits path (fun _ -> continue s k (Opaque (Text.app (Eliminators.test ty tag) [ text ])))
       | _ -> invalid_arg "expected an enumeration" in
     eval t s operand env path (Then test)
   | Field { index; base; _ } ->
@@ -309,7 +321,12 @@ and eval t s (e : Resolved.expr) env path k =
     all ~named:true t s args env path (fun args path -> call t s ~at:e.source ?library ~types callee guard args path k)
 
   | Again { guard; args } ->
-    all ~named:true t s args env path (fun args path -> again t s ~at:e.source guard args path k)
+    let call args path =
+      match env.within with
+      | None -> again t s ~at:e.source guard args path k
+      | Some (callee, types) ->
+        admitted t s ~at:e.source ~types callee.func guard args path (fun path -> rely ~inside:true t s ~at:e.source ~types callee guard args path k) in
+    all ~named:true t s args env path call
 
 and integers ?named t s a b env path follow =
   let both values path = match values with [ x; y ] -> follow (integer x) (integer y) path | _ -> assert false in
@@ -331,19 +348,22 @@ and call t s ~at ?library ~types callee guard args path k =
     | Some l when Promise.promised l callee -> receive t s ~at l ~types callee guard args path k
     | Some l when callee.func.recursive ->
       Issue.unsupported ~file:t.file at.span "say what %s.%s returns with [@@vox.ensures], because it calls itself" l.library name
-    | None when callee.func.recursive -> finished t s ~at ~types callee guard args path k
+    | None when callee.func.recursive -> rely t s ~at ~types callee guard args path k
     | _ -> enter t s callee args path k in
   match reused, guard with
   | Some proof, _ -> leaf t s proof
-  | None, _ -> admitted t s ~at ?library callee.func guard args path run
+  | None, _ -> admitted t s ~at ?library ~types callee.func guard args path run
 
 (* First show that a call satisfies the precondition. *)
-and admitted t s ~at ?library f guard args path run =
+and admitted t s ~at ?library ~types f guard args path run =
   match guard with
   | None -> run path
   | Some guard ->
     let invoke ok path = truth t s ~at (requires library f guard) ok path (fun proof -> pair proof (run path)) in
-    enter t s guard args path (Then invoke)
+    enter t s guard ~types:(tested guard types f []) args path (Then invoke)
+
+(* The type arguments of a predicate about a call. *)
+and tested (d : Resolved.definition) types f extra = Instance.test d.func (List.map (Instance.apply types) (f.inputs @ extra))
 
 (* Continue with the one result of a promised call, knowing only its rule. *)
 and receive t s ~at library ~types callee guard args path k =
@@ -352,7 +372,82 @@ and receive t s ~at library ~types callee guard args path k =
     String.concat " " ((Promise.proof promise :: List.map Spelling.ty types) @ premises @ [ accepted ]) in
   let requirement = Option.map (requires (Some library) f) guard in
   let rule = List.assoc (Option.get (rule Ensures f)).predicate library.definitions in
-  answered t s ~at { promise; types; contract = Goal.contract library f.name; kept; requirement; guard; rule = Some rule } args path k
+  answered t s ~at { promise; instance = types; contract = Goal.contract library f.name; kept; requirement; guard; rule = Some rule } args path k
+
+(* The definition of a recursive function can be followed for a value whose constructor is known.
+   Any other call only gives what was proved about the function. *)
+and rely ?(inside = false) t s ~at ~types callee guard args path k =
+  match Resolved.structure callee with
+  | Some { place; _ } when (match List.nth args place with Path.Made _ -> true | _ -> false) ->
+    look t s ~types callee args path k
+  | _ ->
+    let before = path.answers in
+    let follow value (path : Path.t) =
+      let rest = continue s k value in
+      if path.answers == before then rest path else learn t s ~inside (List.hd path.answers) path rest in
+    finished t s ~at ~types callee guard args path (Then follow)
+
+and look t s ~types callee args path k =
+  match callee.body with
+  | Compute body -> eval t s body { (parameters callee.func args) with within = Some (callee, types) } path k
+  | _ -> invalid_arg "Prove.look"
+
+(* Once the constructor of an argument is known, the definition says more about an earlier answer.
+   While a definition is being followed, this is only done for a constructor without a smaller
+   part. It would not end otherwise. The same goes for the function that is being proved, because
+   its own proof can only be used for the parts that the theorem names. *)
+and learn t s ~inside ((call : Path.call), (answer : Path.answer)) path follow =
+  let own = if call.promise.unit_name = "" then List.assoc_opt call.promise.promised t.functions else None in
+  match Option.bind own (fun callee -> Option.map (fun structure -> callee, structure) (Resolved.structure callee)) with
+  | None -> follow path
+  | Some (callee, { place; _ }) ->
+    match List.nth answer.inputs place with
+    | Unknown { ty; text; _ } when List.mem_assoc text path.tags ->
+      let tag, parts, equation = List.assoc text path.tags in
+      let own = callee.func.name = s.goal.func.name in
+      if (inside || own) && List.mem ty (List.assoc tag (Option.get (Layouts.choices t.layouts ty))) then follow path
+      else begin
+        let replace x xs = List.mapi (fun i other -> if i = place then x else other) xs in
+        let run = Spelling.instance (Model.run callee.func.name) (List.map Spelling.ty call.types) in
+        let run = Text.app run (Promise.values callee.given @ (Target.low :: Target.high :: replace "v₀" call.arguments)) in
+        let output = Instance.apply call.types callee.func.output in
+        let returned value path =
+          let same = fresh t in
+          lambda same (agree t s output answer.value value same path follow) in
+        let looked = look t s ~types:call.types callee (replace (Path.Made (tag, parts)) answer.inputs) path (Then returned) in
+        Text.app "Recursion.learn" [ lambda "v₀" run; spell t output answer.value; equation; Printf.sprintf "(%s.1.1.1 _ refl)" answer.given; looked ]
+      end
+    | _ -> follow path
+
+(* Two values are equal, by a proof [same]. *)
+and agree t s ty (known : Path.value) (value : Path.value) same path follow =
+  match known, value with
+  | Opaque name, Bit bit ->
+    (match Path.bit path name with
+     | Some (other, proof) when other <> bit -> leaf t s (Text.app "Machine.conflict" (if bit then [ proof; same ] else [ same; proof ]))
+     | Some _ -> follow path
+     | None -> follow (Path.record path name bit same))
+  | Opaque _, Opaque other when ty = bool ->
+    let case bit (path : Path.t) =
+      let _, proof = Option.get (Path.bit path other) in
+      agree t s ty known (Bit bit) (Text.app "Recursion.chain" [ same; proof ]) path follow in
+    choose ~by:"Recursion.either" t s value path (case true) (case false)
+  | Int x, Int y ->
+    let path = Path.extend path
+        [ { left = x; right = y; proof = Text.app "Machine.via" [ same ] }; { left = y; right = x; proof = Text.app "Machine.reverse" [ same ] } ] in
+    (match Path.contradiction path with Some proof -> leaf t s proof | None -> follow path)
+  | _ -> follow path
+
+(* Find out which constructor a value has, and what that says about the calls with this value. *)
+and apart t s ~inside ~ty ~text ~fits (path : Path.t) follow =
+  let news = not (List.mem_assoc text path.tags) in
+  let about (_, (answer : Path.answer)) =
+    List.exists (function Path.Unknown { text = other; _ } -> other = text | _ -> false) answer.inputs in
+  let calls = if news then List.filter about path.answers else [] in
+  let follow found path =
+    let rec go calls path = match calls with [] -> follow found path | call :: rest -> learn t s ~inside call path (go rest) in
+    go calls path in
+  distinguish t s ~ty ~text ~fits path follow
 
 (* A call of a recursive function of this module, after its proof. *)
 and finished t s ~at ~types callee guard args path k =
@@ -367,8 +462,8 @@ and again t s ~at guard args path k =
   let f = s.goal.func and contract = Option.get t.step in
   let types = List.init f.arity (fun i -> Param i) in
   let given = List.map fst (Promise.functions (List.assoc f.name t.functions).given) in
-  admitted t s ~at f guard args path @@ fun path ->
-  recurring t s ~at ~types ~run:(Model.steps f.name) ~extra:(given @ [ Model.left ]) ~contract [] guard args path k
+  let run, extra = if contract.steps = None then Model.run f.name, given else Model.steps f.name, given @ [ Model.left ] in
+  admitted t s ~at ~types f guard args path @@ fun path -> recurring t s ~at ~types ~run ~extra ~contract [] guard args path k
 
 and recurring t s ~at ~types ~run ~extra ~(contract : Goal.t) given guard args path k =
   let f = contract.func in
@@ -378,7 +473,7 @@ and recurring t s ~at ~types ~run ~extra ~(contract : Goal.t) given guard args p
   let bounds = Target.low :: Target.high :: texts in
   let applied name types given = Text.app (Spelling.instance name (List.map Spelling.ty types)) (given @ bounds) in
   let test extra (d : Resolved.definition) =
-    applied (Model.run d.func.name) (Instance.test d.func (inputs @ extra)) (Promise.values d.given) in
+    applied (Model.run d.func.name) (tested d types f extra) (Promise.values d.given) in
   let program = applied run types (Promise.values given @ extra) in
   let rule = Option.map (fun r -> List.assoc r.predicate t.functions) (rule Ensures f) in
   let kept premises accepted =
@@ -386,25 +481,25 @@ and recurring t s ~at ~types ~run ~extra ~(contract : Goal.t) given guard args p
     let evidence = Text.app (Spelling.instance contract.name spelled) premises in
     let proof = match rule with
       | None -> [ "Promise.settle"; before; program; evidence ]
-      | Some rule -> [ "Promise.keep"; before; test [ Instance.apply types f.output ] rule; program; evidence ] in
+      | Some rule -> [ "Promise.keep"; before; test [ f.output ] rule; program; evidence ] in
     String.concat " " (proof @ [ accepted ]) in
   let promise = { Promise.unit_name = ""; promised = f.name; needs = [] } in
   let requirement = Option.map (requires None f) guard in
-  answered t s ~at { promise; types; contract; kept; requirement; guard; rule } args path k
+  answered t s ~at { promise; instance = types; contract; kept; requirement; guard; rule } args path k
 
-and answered t s ~at { promise; types; contract; kept; requirement; guard; rule } args path k =
+and answered t s ~at { promise; instance = types; contract; kept; requirement; guard; rule } args path k =
   let f = contract.func in
   let texts = List.map2 (spell t) (List.map (Instance.apply types) f.inputs) args in
   let key = { Path.promise; types; arguments = texts } in
   match Path.answer path key with
-  | Some (answer, value) -> Printf.sprintf "(%s.1.1.1 _ %s)" answer (continue s k value path)
+  | Some { given; value; _ } -> Printf.sprintf "(%s.1.1.1 _ %s)" given (continue s k value path)
   | None ->
     let accepted =
       match guard with
       | None -> "refl"
       | Some guard ->
         let holds ok path = truth t s ~at (Option.get requirement) ok path (leaf t s) in
-        enter t s guard args path (Then holds) in
+        enter t s guard ~types:(tested guard types f []) args path (Then holds) in
     let kept = kept (discharge t s ~at contract ~texts args path) accepted in
     let answer = fresh t in
     let x = fresh t in
@@ -416,13 +511,13 @@ and answered t s ~at { promise; types; contract; kept; requirement; guard; rule 
       | ty -> Path.known t.layouts ~fits:(answer ^ ".1.0") ty x in
     let path = if facts = [] then path else Path.extend path facts in
     let path = if f.check = None then path else Path.record path x true (answer ^ ".1.0") in
-    let path = Path.remember path key (answer, value) in
+    let path = Path.remember path key { given = answer; value; inputs = args } in
     let rest =
       match rule with
       | None -> continue s k value path
       | Some rule ->
         let follow ok path = choose t s ok path (continue s k value) (fun _ -> leaf t s "tt") in
-        enter t s rule (args @ [ value ]) path (Then follow) in
+        enter t s rule ~types:(tested rule types f [ f.output ]) (args @ [ value ]) path (Then follow) in
     Printf.sprintf "(let %s = %s in (let %s = %s.0 in (%s.1.1.1 _ (%s.1.1.0 _ %s))))" answer kept x answer answer answer rest
 
 (* Give a rule the actual inputs, and a proof of each premise about them. *)
@@ -435,7 +530,10 @@ and discharge t s ~at (contract : Goal.t) ~texts args (path : Path.t) =
     | Buffer a, Buffer b ->
       let cells = Option.map (fun proof -> proof, Option.value b.cells ~default:"(λ _ _. tt)") a.cells in
       [ (Path.length a).base, Path.length b ], Option.to_list cells
-    | Unknown { fits = Some proof; _ }, _ -> [], [ proof, fitting t s ~at ty arg path ]
+    | Unknown { fits; text; _ }, _ ->
+      let depth x = Option.map (fun d -> Text.app "pos₀" [ d ]) (Model.depth t.layouts ty x) in
+      let depths = match depth text, depth (spell t ty arg) with Some a, Some b -> [ a, Term.atom b ] | _ -> [] in
+      depths, List.map (fun proof -> proof, fitting t s ~at ty arg path) (Option.to_list fits)
     | Made (_, xs), Made (_, ys) when Layouts.fields t.layouts ty <> None ->
       let parts = List.map2 (fun ty (x, y) -> meet ty x y) (Option.get (Layouts.fields t.layouts ty)) (List.combine xs ys) in
       List.concat_map fst parts, List.concat_map snd parts

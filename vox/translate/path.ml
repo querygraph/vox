@@ -34,13 +34,16 @@ type read = {
 (* A call of a promised function. Two calls with the same arguments have one result. *)
 type call = { promise : Promise.t; types : Program.ty list; arguments : string list }
 
+type answer = { given : string; value : value; inputs : value list }
+
 type t = {
   order : Order.t;
   bits : (string * (bool * string)) list;  (* The latest first, with proofs. *)
   tags : (string * (string * value list * string)) list;
       (* The constructors of unknown values, with their parts and proofs. *)
   reads : read list;
-  answers : (call * (string * value)) list;  (* The latest first. *)
+  answers : (call * answer) list;  (* The latest first. *)
+  sums : (Term.t * Term.t) list;  (* The names of computed integers. *)
   quotients : ((Term.t * Term.t) * (Term.t * Term.t)) list;  (* The quotient and remainder of two integers. *)
   areas : ((Term.t * Term.t) * Term.t) list;  (* The product of two integers that both vary. *)
   products : ((string * string) * Term.t) list;  (* A quotient times a positive constant. *)
@@ -146,7 +149,7 @@ let reconcile t =
   | [] | [ _ ] -> t
   | reads -> { t with order = settle t.order (List.concat_map integers (pairs reads)) }
 
-let start order = { order; bits = []; tags = []; reads = []; answers = []; quotients = []; areas = []; products = [] }
+let start order = { order; bits = []; tags = []; reads = []; answers = []; sums = []; quotients = []; areas = []; products = [] }
 let extend t facts = reconcile { t with order = Order.extend t.order facts }
 let record t name bit proof = { t with bits = (name, (bit, proof)) :: List.remove_assoc name t.bits }
 
@@ -158,6 +161,8 @@ let mark t ~ty text tag parts proof ~tags =
 
 let remember t call answer = { t with answers = (call, answer) :: t.answers }
 let answer t call = List.assoc_opt call t.answers
+
+let named t z = List.find_map (fun (sum, name) -> if Term.equal sum z then Some name else None) t.sums
 
 let find x y entries =
   Option.map snd (List.find_opt (fun ((a, b), _) -> Term.equal a x && Term.equal b y) entries)

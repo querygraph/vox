@@ -104,10 +104,22 @@ let connection ({ file; report; _ } as project) =
     | _ -> Linked { protocol; client; libraries }
   end
 
-(* The declarations of a module that is checked by itself, and whether nobody depends on it. *)
-let standalone { file; report; offered; _ } =
-  let alone = not offered in
-  alone, prepare ~alone ~merge:(report.libraries <> []) ~file (visible ~file report)
+(* The declarations of a module that is checked by itself, and what the prover for arithmetic may
+   take if nobody depends on it. A proof by hand is about the goals of the prover for data, where
+   there is a choice. *)
+let standalone ?(kept = []) ({ file; report; offered; laws; _ } : project) =
+  let prepare alone = prepare ?alone ~merge:(report.libraries <> []) ~file (visible ~file report) in
+  if offered then None, prepare None
+  else begin
+    let every = Some { Groups.kept = [] } in
+    let kept =
+      if List.mem_assoc (Laws.file file) laws then
+        let declarations = prepare every in
+        List.concat_map (fun (f : func) -> Groups.either declarations f.name) (functions declarations)
+      else kept in
+    let alone = Some { Groups.kept } in
+    alone, prepare alone
+  end
 
 (* Give each module only the libraries that it names itself. *)
 let connect ~named (client : Data_link.t) (libraries : Data_link.t list) =
@@ -141,6 +153,18 @@ let with_claims project =
     else None in
   List.filter_map claims (snd (visible ~file:project.file project.report))
 
+(* Let the prover for arithmetic try first. Without a proof, the other one gets the functions that
+   it can take. A counterexample stands. *)
+let rec attempt kept (project : project) prove =
+  let alone, declarations = standalone ~kept project in
+  try prove (alone, declarations) with
+  | Issue.Found { code = "V201" | "V302" | "V402"; span; _ } as problem when alone <> None && not (List.mem_assoc (Laws.file project.file) project.laws) ->
+    let trap = Printexc.get_raw_backtrace () in
+    let inside (f : func) = f.owner = None && f.span.first <= span.first && span.last <= f.span.last in
+    let mine : func list = List.filter inside (functions declarations) in
+    let more = List.filter (fun name -> not (List.mem name kept)) (List.concat_map (fun (f : func) -> Groups.either declarations f.name) mine) in
+    if more = [] then Printexc.raise_with_backtrace problem trap else attempt (more @ kept) project prove
+
 let translate ~cases ({ file; report; offered; uses; _ } as project) =
   let budget = ref cases in
   List.iter (fun library -> provider ~file:(source library) library) report.libraries;
@@ -162,14 +186,15 @@ let translate ~cases ({ file; report; offered; uses; _ } as project) =
   | Alone ->
     let copies = report.libraries <> [] in
     if copies then check_links project;
-    let alone, declarations = standalone project in
+    attempt [] project @@ fun (alone, declarations) ->
     let client, imported = List.partition (fun d -> owner d = None) declarations in
     Imported.explained imported @@ fun () ->
+    let budget = ref cases in
     let laws = List.assoc_opt (Laws.file file) project.laws and required = required ~file report in
     let proof =
-      if Groups.uses_machine ~alone declarations then begin
+      if Groups.uses_machine ?alone declarations then begin
         if offered then provider ~file report;
-        Machine_module.read ~offered ~alone ~file report declarations ~laws ~required ~budget
+        Machine_module.read ~offered ?alone ~file report declarations ~laws ~required ~budget
       end
       else Data_module.translate ~allow_empty:offered ~file ~laws ~budget ~required declarations in
     if not copies then proof
@@ -185,7 +210,7 @@ let open_ ~cases ({ file; report; laws; _ } as project) =
     | Linked { client; _ } -> client.declarations, functions client.declarations
     | Alone ->
       let alone, declarations = standalone project in
-      declarations, if Groups.uses_machine ~alone declarations then (Groups.split ~alone ~file declarations).machine else [] in
+      declarations, if Groups.uses_machine ?alone declarations then (Groups.split ?alone ~file declarations).machine else [] in
   let wanted (f : func) =
     f.owner = None && f.public
     && (List.exists (fun (m : func) -> m.name = f.name) machine || List.memq f (Splits.marked declarations)) in
@@ -209,7 +234,7 @@ let split ~cases ({ file; _ } as project) name =
     | Alone ->
       let alone, declarations = standalone project in
       let found = List.find_opt (fun f -> f.name = name) (Splits.marked declarations) in
-      if Groups.uses_machine ~alone declarations then None else Option.map (fun f -> declarations, f) found in
+      if Groups.uses_machine ?alone declarations then None else Option.map (fun f -> declarations, f) found in
   match marked with
   | Some (declarations, f) -> Data_module.split ~file ~budget:(ref cases) declarations f
   | None -> failwith "use --split with a property of plain data in one module"

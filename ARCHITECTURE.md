@@ -2318,8 +2318,12 @@ the number of machine integers. The theorem about `f` has the
 same statement as for any other function. It could not be
 proved if `f` ran out of steps, so it says that `f` ends.
 
+A list or a tree can be larger than any integer, so its
+[depth](vox/translate/eliminators.ml) is added to the steps.
+
 The proof needs a measure: an integer argument, its distance from
-`max_int`, or the difference or the sum of two arguments.
+`max_int`, the difference or the sum of two arguments, or the
+depth of a list or a tree.
 [The search](vox/translate/theorem.ml) leaves out each one that
 some call passes on unchanged and tries the others in order.
 With a measure `m` and a least value `floor`, a
@@ -2333,6 +2337,30 @@ as a name, with its range and its rule, in the way that it uses
 [a promise of a library](vox/translate/prove.ml). The same step
 serves the calls inside, where the theorem for one step less
 takes the place of the library's proof.
+
+Many functions on a list need no steps. One that first matches on
+an argument and passes a part of it to every call [has a
+structure](vox/translate/resolved.ml). It is defined by cases on
+that argument, and AnTT sees that it ends. Its theorem has the same
+cases and calls itself for the parts. Such a
+definition also helps callers. When a path finds out which
+constructor an argument has, the prover follows the
+definition for it, and `Recursion.learn` says that the
+result is the one that the caller already has. While it follows
+one definition it doesn't open others for a smaller part, because
+that would not end.
+
+A module of plain data that compares integers can go to either
+prover. The one for arithmetic knows more about their order, and it finds
+counterexamples. The one for data can find an induction
+about several functions without any rule. So
+[Vox tries the first](vox/translate/translate.ml), and gives the
+functions of a failed proof to the other. A module with proofs by
+hand keeps the goals of the prover for data.
+
+A counterexample with a list is [made
+smaller](vox/translate/smaller.ml) while the same thing goes
+wrong.
 
 [The comparison](vox/translate/meaning.ml) of the model with the typed
 program follows up to 300 calls, and skips an input that

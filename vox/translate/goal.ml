@@ -13,7 +13,7 @@ type loop = {
 }
 
 (* What gets smaller in every call that a function makes to itself: the difference or the sum of
-   two integers. [floor] is the least value that it can have. *)
+   two integers, or the depth of a value. [floor] is the least value that it can have. *)
 type measure = { value : Term.t; floor : Term.t }
 
 let difference a b = { value = Term.combine Minus a b; floor = Term.combine Minus Path.low Path.high }
@@ -112,6 +112,8 @@ let given t proposition =
   | Some condition -> Printf.sprintf "%s.given %s (%s)" (library t) condition proposition
 
 (* Enough steps for a measure, given their number. *)
+let deeper depth = { value = Term.atom (Text.app "pos₀" [ depth ]); floor = Term.zero }
+
 let enough { value; floor } left proof : Order.fact =
   { left = Term.shift 1 value; right = Term.combine Plus floor left; proof }
 
@@ -286,8 +288,22 @@ let order t =
     Certificate.derive ~anchors:t.anchors ~assume:(limit t) ~limit:limit_ facts goal in
   Order.make ?search:(Option.map search t.sums) t.facts
 
+(* One case for each constructor of the argument that a function is defined by cases on. *)
+let split layouts place (patterns, inputs, facts) =
+  match List.nth inputs place with
+  | Path.Unknown { ty; text; fits } ->
+    let case (tag, types) =
+      let names = List.mapi (fun i _ -> Text.indexed "c" i) types in
+      let proofs = Option.fold ~none:(List.map (fun _ -> None) types) ~some:(Layouts.parts_fit layouts ty tag) fits in
+      let part (ty, name) fits = Path.known layouts ?fits ty name in
+      let parts, known = List.split (List.map2 part (List.combine types names) proofs) in
+      let inputs = List.mapi (fun i v -> if i = place then Path.Made (tag, parts) else v) inputs in
+      (text, Eliminators.construct tag names) :: patterns, inputs, facts @ List.concat known in
+    List.map case (Option.get (Layouts.choices layouts ty))
+  | _ -> [ patterns, inputs, facts ]
+
 (* One case for each way that the optional inputs can be present or absent. *)
-let cases t =
+let cases ?(layouts = []) ?structure t =
   let order = order t in
   let choose rest (name, (place, payload, known, _)) =
     let absent (patterns, inputs, facts) = (name, "none₀") :: patterns, inputs, facts in
@@ -295,9 +311,9 @@ let cases t =
       let inputs = List.mapi (fun i v -> if i = place then Path.Made ("Some", [ payload ]) else v) inputs in
       (name, Printf.sprintf "(some₀ %s)" name) :: patterns, inputs, facts @ known in
     List.concat_map (fun case -> [ absent case; present case ]) rest in
-  List.fold_left choose [ [], t.inputs, [] ] t.options
-  |> List.map (fun (patterns, inputs, facts) ->
-    patterns, inputs, if t.options = [] then order else Order.extend order facts)
+  let all = List.fold_left choose [ [], t.inputs, [] ] t.options in
+  let all = match structure with Some { Resolved.place; _ } -> List.concat_map (split layouts place) all | None -> all in
+  List.map (fun (patterns, inputs, facts) -> patterns, inputs, if facts = [] then order else Order.extend order facts) all
 
 (* A relation between limits becomes a premise. It must hold on this machine. *)
 let refine t order missing =

@@ -27,7 +27,7 @@ let built ty tag parts =
   match ty with
   | Data (_, (_ :: _ as types)) -> Text.app (Eliminators.make tag) (List.map Spelling.ty types @ parts)
   | Tuple _ -> Text.product parts
-  | _ -> Text.app tag parts
+  | _ -> Eliminators.construct tag parts
 
 (* A loop needs more than that its body is safe: it runs the body, so each result comes with
    the reason why it is the only one. Then the helper functions are written that way too. *)
@@ -36,6 +36,16 @@ let run name = "run₀_" ^ name
 (* A recursive function takes the number of steps that it has left, so AnTT can see that it ends. *)
 let steps name = "steps₀_" ^ name
 let left = "n₀"
+
+(* Enough steps for any measure: more than an integer can count, and the depth of each argument. *)
+let depth layouts ty text =
+  match Layouts.find layouts ty with
+  | Some (d, _) when Layouts.contains_itself d -> Some (Text.app (Eliminators.depth d) [ text ])
+  | _ -> None
+
+let total layouts inputs =
+  let add n (ty, x) = match depth layouts ty x with Some d -> Printf.sprintf "(Recursion.both %s %s)" d n | None -> n in
+  List.fold_left add (Printf.sprintf "(Recursion.plenty %s %s)" low high) inputs
 
 let rec expression ?(position = "") ?(again = "") ~checked (e : Resolved.expr) =
   let impl = if checked then "Checked" else "Machine" in
@@ -113,7 +123,10 @@ let rec expression ?(position = "") ?(again = "") ~checked (e : Resolved.expr) =
     Printf.sprintf "(Parallel.failure %s (%s))" position (String.concat " ∷ " (bytes @ [ "[]" ]))
   | Unreachable _ -> Printf.sprintf "(%s.stop {A = %s})" gate (Spelling.ty e.source.ty)
   | Again { guard; args } ->
-    let names = List.mapi (fun i _ -> Text.indexed "a" i) args in
+    (* AnTT has to see that a variable is passed on as it is, because it may be the smaller part. *)
+    let name i (arg : Resolved.expr) = match arg.node with Var slot -> local (Some slot) | _ -> Text.indexed "a" i in
+    let bind (arg : Resolved.expr) name rest = match arg.node with Var _ -> rest | _ -> bind arg name rest in
+    let names = List.mapi name args in
     let call = Text.app again (low :: high :: names) in
     let require ({ func; given; _ } : Resolved.definition) =
       let test = Spelling.instance (run func.name) (List.map Spelling.ty (Instance.test func (List.map Resolved.ty args))) in
@@ -179,7 +192,7 @@ let plan ~parameters (f : func) (body : Resolved.body) =
    and a rule in its interface can use a private function. *)
 type place = Code | Library_code | Interface_file
 
-let func ?(place = Code) ~checked ({ func = f; body; given; _ } : Resolved.definition) =
+let func ?(place = Code) ~layouts ~checked ({ func = f; body; given; _ } as d : Resolved.definition) =
   let access = if f.public || place = Interface_file then "pub " else "" in
   let arguments = Spelling.parameters f.arity in
   let types = List.map (Printf.sprintf "{%s : Type 0}") arguments
@@ -196,6 +209,18 @@ let func ?(place = Code) ~checked ({ func = f; body; given; _ } : Resolved.defin
     let helper = run f.name in
     let program = "Checked.Program " ^ result in
     let access' = if place = Code then "" else access in
+    let by_cases { Resolved.place; slot; cases } =
+      let head = Spelling.instance helper arguments and given = Promise.values given in
+      let again = Text.app head given in
+      let clause (tag, slots, body) =
+        let whole = Resolved.exists (fun e -> e.node = Var slot) body in
+        let names = List.mapi (fun i slot -> if slot = None && whole then Text.indexed "w" i else local slot) slots in
+        let value = Eliminators.construct tag names in
+        let body = expression ~again ~checked body in
+        let body = if whole then Printf.sprintf "(Checked.bind (Checked.value %s) (λ %s. %s))" value (local (Some slot)) body else body in
+        let parameters = List.mapi (fun i x -> if i = place then value else x) parameters in
+        Printf.sprintf "%s =\n  %s" (String.concat " " ((head :: given) @ (low :: high :: parameters))) body in
+      String.concat "\n" (Printf.sprintf "abbrev %s%s : %s → %s" access' helper (String.concat " → " types) program :: List.map clause cases) in
     let recursive () =
       let name = steps f.name in
       let head = Spelling.instance name arguments and given = Promise.values given in
@@ -208,9 +233,14 @@ let func ?(place = Code) ~checked ({ func = f; body; given; _ } : Resolved.defin
           clause "zero₀" (List.map (fun _ -> "_") (low :: high :: parameters)) "Checked.stop";
           clause (Text.app "suc₀" [ left ]) (low :: high :: parameters) ("\n  " ^ expression ~again ~checked e) ]
       ^ "\n\n",
-      Text.app head (given @ [ Printf.sprintf "(Recursion.plenty %s %s)" low high; low; high ] @ parameters) in
-    let before, body = if f.recursive then recursive () else "", expression ~checked e in
-    before ^ define access' helper program body ^ "\n\n"
+      Text.app head (given @ [ total layouts (List.combine f.inputs parameters); low; high ] @ parameters) in
+    let own =
+      match Resolved.structure d with
+      | Some structure -> by_cases structure
+      | None ->
+        let before, body = if f.recursive then recursive () else "", expression ~checked e in
+        before ^ define access' helper program body in
+    own ^ "\n\n"
     ^ define access f.name ("Machine.Calc " ^ result) (Printf.sprintf "(%s %s).0" (Spelling.instance helper arguments) bound)
   | Compute e -> define access f.name ("Machine.Calc " ^ result) (expression ~checked e)
   | _ -> let ty, value = plan ~parameters f body in define access f.name ty value

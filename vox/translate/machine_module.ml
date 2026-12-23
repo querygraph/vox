@@ -91,8 +91,10 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
   let quotient = shown Surface.quotients || has_node (function Divide _ -> true | _ -> false) in
   let times = shown Surface.times || has_node (function Multiply _ -> true | _ -> false) in
   let optional t = Fragment.exists_type Fragment.option (Fragment.element t) in
+  (* A worker that applies a data function never looks inside a type. *)
+  let inside (d : Resolved.definition) = match d.body with Map _ -> false | _ -> Layouts.inside t.layouts Fragment.option d.func in
   let choice =
-    List.exists (fun f -> List.exists optional f.inputs || Layouts.inside t.layouts Fragment.option f) functions
+    List.exists (fun f -> List.exists optional f.inputs) functions || List.exists inside definitions
     || shown Surface.options || List.exists Resolved.options bodies in
   let linear = shown Surface.numbers || List.exists (fun (d : Resolved.definition) -> d.linear) definitions in
   let characters (d : Resolved.definition) = Layouts.characters t.layouts d.func in
@@ -253,8 +255,9 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
   let mapped = List.filter (fun f -> List.mem_assoc f.name maps) functions in
   let types = List.concat_map (fun f -> List.map Spelling.ty (f.inputs @ [ f.output ])) mapped in
   let options = if List.mem_assoc "Code/Choice.antt" files then List.assoc "Option" Spelling.library else [] in
+  let eliminators = Eliminators.definitions ~checked ~recursive layouts looks_inside in
   let head =
-    if data = [] then
+    if data = [] && eliminators = [] then
       let imports = Spelling.imports ~except:([ "Bool"; "ℤ" ] @ options) (String.concat " " types) in
       String.concat "\n" (List.filter (( <> ) "") [ imports; head ])
     else begin
@@ -264,9 +267,10 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
         @ (if scheduler = None then [] else [ "[]"; "◌∷◌"; "suc₀"; "ℕ"; "◌+◌" ]) @ options in
       let imports, equations = Data_module.sections ~taken:own ~imported ~file ~budget ~manual data in
       let imports =
-        if mapped = [] then imports else Spelling.imports ~except:imported (String.concat " " (equations :: types)) in
+        if mapped = [] && eliminators = [] then imports
+        else Spelling.imports ~except:imported (String.concat " " ((equations :: types) @ eliminators)) in
       let lines = List.filter (( <> ) "") [ imports; head ] in
-      String.concat "\n\n" (String.concat "\n" lines :: equations :: Eliminators.definitions ~checked layouts looks_inside)
+      String.concat "\n\n" (List.filter (( <> ) "") (String.concat "\n" lines :: equations :: eliminators))
     end in
   let prover = Theorem.make ~libraries ~file ~cases:!budget ~layouts t.target t.functions in
   let automatic (d : Resolved.definition) = List.mem_assoc ("Code." ^ Model.claim d.func) targets || (d.func.recursive && d.func.owner <> None) in
@@ -277,7 +281,7 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
       let goal = Goal.make ~layouts t.target t.functions d in
       Some (claim, Goal.manual (if d.linear then Goal.with_limits goal else goal))
     | _ -> None in
-  let code = String.concat "\n\n" (head :: List.map (Model.func ~place:(if offered then Library_code else Code) ~checked) definitions) ^ "\n" in
+  let code = String.concat "\n\n" (head :: List.map (Model.func ~place:(if offered then Library_code else Code) ~layouts ~checked) definitions) ^ "\n" in
   let lift (claim, name) =
     if String.starts_with ~prefix:"lifted_" claim then
       Some (Theorem.lift prover (List.assoc name t.functions) (List.assoc name maps))

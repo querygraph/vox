@@ -9,6 +9,7 @@ let longest_fold = 2
 let rec show (target : Target.t) : Native.value -> string = function
   | Boolean b -> string_of_bool b
   | Character c -> Printf.sprintf "%C" c
+  | Constructor (("[]" | "::"), _) as list -> Printf.sprintf "[%s]" (String.concat "; " (List.map (show target) (Native.elements list)))
   | Constructor (tag, []) -> Standard.written tag
   | Constructor (tag, [ v ]) -> tag ^ " " ^ Text.argument (show target v)
   | Constructor (tag, parts) -> tag ^ " " ^ show target (Together parts)
@@ -110,7 +111,11 @@ let failure ~file ~libraries ~layouts ~limit ~phase target functions (goal : Goa
       match Seq.find_map confirmed (Example.inputs ~literals ~layouts target goal arguments path missing) with
       | None -> sampled ()
       | found -> found in
-  match example with
+  let simplest (inputs, position, report) =
+    let fails inputs = Option.map (fun (_, _, report) -> report) (confirmed (inputs, position)) in
+    let inputs, report = Smaller.example target layouts f.inputs ~fails inputs report in
+    inputs, position, report in
+  match Option.map simplest example with
   | Some (inputs, position, { fault; searched; visited; _ }) ->
     let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in
     let binding (i, p) v = Printf.sprintf "%s = %s" (name i p) (show target v) in

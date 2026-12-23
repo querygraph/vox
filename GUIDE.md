@@ -11053,8 +11053,8 @@ line left, the search looks at it again and again.
 
 ```text
 directory.ml:14:1: V302 search needs a proof that it ends. In every
-call to itself, make one integer argument, or the difference or sum
-of two, smaller, or make one larger.
+call to itself, pass on a part of a list or a tree, or make an integer
+argument, or the difference or sum of two, smaller or larger.
 ```
 
 Put it back, and replace `if low = high` with `if low > high`. Now
@@ -11081,13 +11081,141 @@ let tile a = if a > 0 then common a 12 <= 12 else true [@@vox.check]
 ```
 
 Here the sum of the two gets smaller. The arguments can be
-integers, Booleans, strings, arrays, options, tuples or types
-of your own. A function that calls itself on a list has to
-stay apart from integer arithmetic for now, and two functions
-can't call each other yet.
+integers, Booleans, strings, arrays, lists, options, tuples or
+types of your own. Two functions can't call each other yet.
 
 [The example](examples/directory/) compares the compiled program
 with a scan for 1,034 numbers.
+
+## Can Vox check a function on a list?
+
+A band has an hour. Go through the list of songs and take each
+one that still fits. Do the songs really fit, for any list?
+
+Make a directory and write `setlist.ml`.
+
+```ocaml
+(* Which songs fit in the show? Take each one that still has room. *)
+
+type song = { title : string; seconds : int }
+
+let rec fits room songs =
+  match songs with
+  | [] -> room >= 0
+  | song :: rest -> 0 <= song.seconds && song.seconds <= room && fits (room - song.seconds) rest
+
+let in_time room (_ : song list) chosen = room < 0 || fits room chosen
+
+let rec choose room songs =
+  match songs with
+  | [] -> []
+  | song :: rest ->
+    if 0 <= song.seconds && song.seconds <= room then song :: choose (room - song.seconds) rest
+    else choose room rest
+[@@vox.ensures in_time]
+
+let show songs = choose 3600 songs
+
+let ends_in_time songs = fits 3600 (show songs) [@@vox.check]
+```
+
+`fits` says what we want, one song at a time. `choose` does the
+work, and its rule says that the songs it returns fit in the
+time that it got.
+
+```sh
+vox check setlist.ml
+```
+
+```text
+    12  choose  contract by Vox
+    22  ends_in_time  property by Vox
+```
+
+The proof goes through the list in the same way as the
+function. The rule holds for the rest of the list, so Vox only has to look
+at one more song. The rest is shorter, so this ends.
+
+Write `main.ml`.
+
+```ocaml
+open Setlist
+
+let songs =
+  [ { title = "Opening"; seconds = 1500 }; { title = "The long one"; seconds = 2400 };
+    { title = "Slow dance"; seconds = 1800 }; { title = "Encore"; seconds = 300 } ]
+
+let () = List.iter (fun song -> print_endline song.title) (show songs)
+```
+
+```sh
+dir=$(vox build setlist.ml) &&
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o setlist &&
+./setlist
+```
+
+```text
+Opening
+Slow dance
+Encore
+```
+
+### Forget the time
+
+Replace `choose (room - song.seconds) rest` with
+`choose room rest`, so a song takes no time. Then run
+`vox diagnose setlist.ml --run`.
+
+```text
+choose with room = 1, songs = [{ title = ""; seconds = 1 };
+{ title = ""; seconds = 1 }] fails
+```
+
+Two songs of a second don't fit in one second. Vox looks for a short list
+that shows the mistake, and runs it.
+
+### Sort a list
+
+A rule can use a function that calls itself. `sorted` is one.
+
+```ocaml
+let rec sorted l =
+  match l with
+  | x :: (y :: _ as rest) -> x <= (y : int) && sorted rest
+  | _ -> true
+
+let right (x : int) l r =
+  not (sorted l)
+  || (sorted r
+      && (match r with
+          | [] -> false
+          | z :: _ -> z = x || (match l with [] -> false | y :: _ -> z = y)))
+
+let rec insert (x : int) l =
+  match l with
+  | [] -> [ x ]
+  | y :: rest -> if x <= y then x :: l else y :: insert x rest
+[@@vox.ensures right]
+
+let good (_ : int list) r = sorted r
+
+let rec sort l =
+  match l with [] -> [] | x :: rest -> insert x (sort rest)
+[@@vox.ensures good]
+```
+
+The rule of `insert` also says which number comes first.
+Without that, Vox can't know that `y` still belongs in
+front. When a proof is missing, ask what the function that calls itself has
+to say about the rest of the list.
+
+This rule doesn't say that `sort` keeps every number. A
+function that returns `[]` would pass too. Read a rule as the
+whole promise.
+
+Trees work in the same way. [The example](examples/setlist/)
+adds to a search tree, cleans up a list of orders and
+compares 46,655 set lists with a loop.
 
 ## Can two files share a type?
 
