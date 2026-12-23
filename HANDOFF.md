@@ -27,15 +27,21 @@ Follow a price through four modules in examples/checkout.
 
 main with 0.7.2 is merged at 9e660ee1. The review request now goes
 through the project selection, and its test is in test_editor_setup.
-After the merge 49 of 51 unit files pass. test_editor and test_replay
-stop on missing or stale capture files, which only the gate makes.
-Circuit and dispatch passed before the merge.
+The first full round, on 9e660ee1, failed only in data, pipeline,
+workbook and checkout, the same on both hosts. All four are fixed
+and pass on their own at 4b2987de
+- workbook found a real error. A hole in a library's proof was
+  refused with V501, not V302, when its caller had no laws.
+- checkout compiled its mixer without the interfaces of Aurox.
+- data and pipeline did not expect the new list `recompiled`.
 
-Live since 16:00 on 2026-12-22, all on 9e660ee1
-- Mac gate, gate67-mac.sh, log gate67-mac.log.
-- Linux gate, gate67-linux.sh, log gate67-linux.log. The clone's path
-  is in gate67-linux.project. Each log ends with an exit line.
-- Workbook, station and checkout on their own, outside the gate.
+Live since 16:35 on 2026-12-22, the second round on 4b2987de
+- Mac gate, gate67b-mac.sh, log gate67b-mac.log.
+- Linux gate, gate67b-linux.sh, log gate67b-linux.log. The clone's
+  path is in gate67b-linux.project. The release tests run first and
+  print RELEASE STAGE PASSED. The first round never reached them,
+  so test_editor and test_replay have not passed on V67 yet.
+  Each log ends with an exit line.
 
 Next, in order
 1. Read both gate logs. Fix and rerun whatever failed.
