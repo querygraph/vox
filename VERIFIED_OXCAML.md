@@ -3998,7 +3998,7 @@ of the standard library, tried one at a time.
 | `land`, `lsl`, `lor`, `Char.chr` | a table or arithmetic | Open |
 | Functions or types that need each other | one type or function | Open |
 | Submodules | a file for each | Open |
-| `while`, `for` and references in general code | the loops of the Guide | Open |
+| `while`, `for` and references in general code | the loops of the Guide | Accepted, for references that stay inside |
 | Floating point | integers | Open |
 | A negative divisor | divide the opposite | Open |
 

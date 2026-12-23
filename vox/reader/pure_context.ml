@@ -15,12 +15,14 @@ type lifted = {
   mutable taken : string list;  (* Every name at the top level. *)
 }
 
-(* The invariant of a fold over a list, from the function around it. *)
-type invariant = {
-  keeps : string * Reader_json.t;  (* A predicate and the place that names it. *)
-  accepts : string option;  (* What the function around it requires. *)
-  givens : (Ident.t * Types.type_expr) list;  (* The parameters of that function. *)
-  mutable used : bool;
+(* The rules of the function at the top level, for a loop inside it. Each is a predicate and the
+   place that names it. *)
+type rules = {
+  keeps : (string * Reader_json.t) option;  (* The invariant. *)
+  accepts : (string * Reader_json.t) option;  (* What the function requires. *)
+  answers : (string * Reader_json.t) option;  (* What it ensures. *)
+  givens : (Ident.t * Types.type_expr) list;  (* Its parameters. *)
+  mutable used : Location.t option;  (* The loop that has the invariant. *)
 }
 
 type context = {
@@ -38,7 +40,10 @@ type context = {
   enclosing : context option;  (* Where a lifted function comes from. *)
   mutable captured : (Ident.t * int * Types.type_expr) list;  (* What it uses from there, the latest first. *)
   lifted : lifted;
-  invariant : invariant option;
+  mutable rules : rules option;
+  mutable cells : (Ident.t * Types.type_expr) list;  (* The references that it makes. Their slots change. *)
+  mutable constants : (int * int) list;  (* The slots of references with a value that is a constant. *)
+  mutable final : expression list;  (* The loops that nothing but the answer follows. *)
 }
 
 (* Source identifiers come from a saved typed tree. Reserve slots for
@@ -185,13 +190,6 @@ let variable ctx ty path =
 let rec root ctx = match ctx.enclosing with Some outer -> root outer | None -> ctx.owner
 
 let inner ctx id = List.find_opt (fun i -> Ident.same id i.fn.id) ctx.lifted.known
-
-(* Call a lifted function, with what it needs from here. *)
-let call_inner ctx loc ty { fn; outside } args =
-  let held (id,ty) =
-    let slot = Option.get (variable ctx ty (Path.Pident id)) in
-    node loc (Data.read ~callback:true ctx.types loc ty) "var" ["slot",`Int slot] in
-  node loc ty "call" ["name",`String fn.name; "args",`List (List.map held outside @ args); "uid",`String fn.uid]
 
 (* The types of the parameters of a function, and of its answer. *)
 let rec arrows ty =

@@ -112,6 +112,9 @@ expected `Some (0)`. The script now reports the real status, and this checkpoint
   out. `keep` turns the invariant of a fold into a precondition and a rule. examples/basket.
 - `raise`, `failwith` and `invalid_arg` as values become Resolved.Unreachable. Only the last step of a parallel
   callback keeps `invalid_arg` as an outcome (Resolve.reply, and `reply` in native.ml). examples/rota.
+- `while`, `for`, `List.iter` and references are read by reader/statements.ml: `run` takes what follows as a
+  continuation, and `loop` lifts a function whose exit runs it. Counter and Fill still take the loops over
+  arrays that they know; Counter falls back to this. examples/shelves.
 - Next: the open rows of that table, and timings on both hosts.
 
 Shared editor core

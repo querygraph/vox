@@ -2355,8 +2355,8 @@ function](vox/reader/pure_term.ml) of its own, next to the one around
 it. What it uses from outside comes first among its
 parameters. The functions of `List` are [written
 out](vox/reader/lists.ml) in the same way, so neither prover has a
-rule about them. [A test](vox/reader/test/compare_lists.ml)
-compares 65,520 calls with the standard library. `List.length`
+rule about them. [A test](vox/reader/test/compare_compiled.ml)
+compares 114,660 calls with the compiled program. `List.length`
 stops at `max_int`. No list is that long, because each element
 takes memory.
 
@@ -2367,6 +2367,18 @@ way. The invariant of a fold becomes two predicates,
 one that the fold requires and one that it ensures. When something
 inside goes wrong, [the search for an
 example](vox/translate/explain.ml) calls the function around it.
+
+References and loops [become values](vox/reader/statements.ml)
+too. Each assignment gives the reference a new variable. A loop
+is a function of the references that it assigns, after the index
+of a `for`. When its test fails, it goes on with the rest of the
+code, so that part knows how the loop ended. A loop inside another
+one can't call it, and returns the values of its references
+instead. The invariant is a precondition of this function, next to
+what the reader sees by itself about an index or a counter.
+The rule of the whole function about its result is also the
+rule of a loop in its last step. The upper bound of a `for` may
+be `max_int`, so the function stops there before it adds 1.
 
 An exception outside a parallel callback is like `assert false`.
 The proof has to show that nothing gets there, so its

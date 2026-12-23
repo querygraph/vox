@@ -121,7 +121,7 @@ Run the published command surface in a blank, isolated client.
   > let f x = let r = ref x in !r [@@vox.check]
   > EOF
   $ check broken.ml
-  broken.ml:1:19: V201 use a fresh int ref for the running value
+  broken.ml:1:31: V201 [@@vox.check] requires a Boolean property
   Vox cannot check this construct yet. No proof was issued.
   [1]
   $ cat > broken.ml <<'EOF'

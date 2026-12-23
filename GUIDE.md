@@ -11329,6 +11329,120 @@ let count_up n =
 If such a function needs a rule, move it to the top level.
 [The example](examples/basket/) tries all of these.
 
+## Can I write a loop?
+
+Yes, with `while`, `for` and references that stay inside the
+function. A library finds the place of a book on a sorted shelf.
+
+Make a directory and write `shelves.ml`.
+
+```ocaml
+(* Where does a book belong, and how many do we have? *)
+
+(* Before each round, the place is somewhere from [low] to [high]. *)
+let between shelf (_ : int) low high = 0 <= low && low <= high && high <= Iarray.length (shelf : int iarray)
+let on_shelf shelf (_ : int) place = 0 <= place && place <= Iarray.length (shelf : int iarray)
+
+let place (shelf : int iarray) (book : int) =
+  let low = ref 0 and high = ref (Iarray.length shelf) in
+  while !low < !high do
+    let middle = !low + (!high - !low) / 2 in
+    if Iarray.get shelf middle < book then low := middle + 1 else high := middle
+  done;
+  !low
+[@@vox.invariant between] [@@vox.ensures on_shelf]
+
+let counting (_ : int iarray) (_ : int) i count = 0 <= i && 0 <= count
+
+let copies (shelf : int iarray) (book : int) =
+  let count = ref 0 in
+  for i = place shelf book to Iarray.length shelf - 1 do
+    if Iarray.get shelf i = book && !count < 1000 then incr count
+  done;
+  !count
+[@@vox.invariant counting]
+
+let newest books =
+  let latest = ref 0 in
+  List.iter (fun year -> if year > !latest then latest := year) books;
+  !latest
+```
+
+```sh
+vox check shelves.ml
+```
+
+```text
+     7  place  contract by Vox
+    18  copies  safety by Vox
+    26  newest  no direct claim
+```
+
+Vox reads a loop as a function that calls itself. The references
+that the loop assigns are its arguments, and each round is a
+call. So Vox also proves that the loop ends. Here `high - low`
+gets smaller in every round.
+
+What do you know halfway? `[@@vox.invariant between]` says it.
+The function `between` takes the inputs of `place` and then the
+references of the loop, in the order in which you made them. In a
+`for` loop the index comes before them. Vox proves that
+the invariant holds at the start and after every round. Then it uses
+the invariant to prove that no index leaves the shelf.
+
+You can leave out what is plain to see. An index never gets back
+past its start, and neither does a counter that starts at a constant
+and only goes one way. `newest` needs no rule at all.
+
+Write `main.ml`.
+
+```ocaml
+open Shelves
+
+let shelf = [: 1922; 1949; 1949; 1961; 1984 :]
+
+let () =
+  Printf.printf "1949 goes to place %d\n" (place shelf 1949);
+  Printf.printf "%d copies\n" (copies shelf 1949);
+  Printf.printf "The newest is from %d\n" (newest [ 1949; 1984; 1922 ])
+```
+
+```sh
+dir=$(vox build shelves.ml) &&
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o shelves &&
+./shelves
+```
+
+```text
+1949 goes to place 1
+2 copies
+The newest is from 1984
+```
+
+### Forget one place
+
+Change `low := middle + 1` to `low := middle` and run
+`vox check shelves.ml`. With one book left, the loop would go on
+forever.
+
+```text
+The loop in place needs a proof that it ends. In every round,
+make an integer, or the difference or sum of two, smaller or
+larger.
+```
+
+### What are the limits?
+
+A loop stands in a function that returns a value. Its references can't leave the function
+or be assigned in another one inside it. Assign them in statements of their own, and not on the
+way to a value. A function has one loop with an invariant. After a loop inside another one, Vox knows nothing
+about the references that the inner loop assigned. `List.iter`, `Iarray.iter`,
+`Iarray.iteri` and `String.iter` are loops too, if you write the
+function right there.
+
+[Can I check the loop I already have?](#can-i-check-the-loop-i-already-have)
+has rules for the elements of an array.
+
 ## What about a case that can't happen?
 
 OxCaml wants an answer for every case, also for one that you know

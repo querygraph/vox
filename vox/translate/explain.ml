@@ -50,6 +50,8 @@ let problem target (fault : Native.fault) =
   | False_assertion -> "the assertion is false"
   | Broken_requirement { callee; predicate; arguments } ->
     Printf.sprintf "the call to %s requires %s" callee (test predicate arguments)
+  | Broken_round bindings ->
+    "the invariant is false before a round with " ^ String.concat ", " (List.map (fun (name, v) -> name ^ " = " ^ show target v) bindings)
   | Broken_promise { predicate; arguments } -> "the result violates " ^ test predicate arguments
   | Broken_invariant { visited; predicate; arguments } ->
     let stage = match visited with
@@ -78,14 +80,15 @@ let fold_help f phase =
   else invariant ^ " No example was found starting from the initial value on a short input."
 
 (* What the author calls a function. One that was inside another has a name like [bill_go], or
-   [bill_fold_left] for [List.fold_left]. *)
+   [bill_fold_left] for [List.fold_left]. Its number says whether it was a loop. *)
 let called (f : func) =
   match f.inside with
   | None -> f.name
   | Some outer ->
     let start = String.length outer + 1 in
     let own = String.sub f.name start (String.length f.name - start) in
-    Printf.sprintf "%s%s in %s" (if String.starts_with ~prefix:"lifted." f.uid then "List." else "") own outer
+    let is prefix = String.starts_with ~prefix f.uid in
+    if is "loop." then "The loop in " ^ outer else Printf.sprintf "%s%s in %s" (if is "List." then "List." else "") own outer
 
 (* A function that was written inside another one can only be called from there. Look for a call of
    the outer one that goes wrong at the same place. *)
@@ -151,12 +154,16 @@ let failure ~file ~libraries ~layouts ~limit ~phase target functions (goal : Goa
   | Some (inputs, _, { fault; _ }) when f.inside <> None ->
     let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in
     let bindings = List.map2 (fun name v -> Printf.sprintf "%s = %s" name (show target v)) (List.mapi name f.params) inputs in
-    let fold = String.ends_with ~suffix:"_fold_left" f.name && String.starts_with ~prefix:"lifted." f.uid in
+    let fold = String.ends_with ~suffix:"_fold_left" f.name && String.starts_with ~prefix:"List." f.uid in
+    let loop = String.starts_with ~prefix:"loop." f.uid in
     Issue.raise_ ~file ~code:"V302" ~category:"proof" span
       "%s needs a proof of %s. It would go wrong with %s because %s. Vox found no such call, but can't rule it out. %s" (called f) reason
       (String.concat ", " bindings) (problem target fault)
       (if fold then
          Printf.sprintf "Say what stays true with [@@vox.invariant keeps] on %s. The function keeps takes the same inputs and then the accumulator."
+           (Option.get f.inside)
+       else if loop then
+         Printf.sprintf "Say what stays true with [@@vox.invariant keeps] on %s. The function keeps takes the same inputs, then the index of a for loop, and then each reference that the loop assigns."
            (Option.get f.inside)
        else "Move the function to the top level, and say what it accepts with [@@vox.requires].")
   | Some (inputs, position, { fault; searched; visited; _ }) ->
@@ -199,7 +206,12 @@ let failure ~file ~libraries ~layouts ~limit ~phase target functions (goal : Goa
     let promises = Promise.merge [ List.rev_map (fun ((call : Path.call), _) -> call.promise) path.answers ] in
     let known (p : Promise.t) =
       let ruled = p.unit_name <> "" || rule Ensures (List.assoc p.promised functions).Resolved.func <> None in
-      if not ruled then
+      let own = if p.unit_name = "" then List.assoc_opt p.promised functions else None in
+      let inside = Option.bind own (fun (d : Resolved.definition) -> d.func.inside) <> None in
+      if not ruled && inside then
+        Printf.sprintf " Vox doesn't look inside %s from here. To say what it returns, move it to the top level and add [@@vox.ensures]."
+          (called (Option.get own).func)
+      else if not ruled then
         Printf.sprintf " Say what %s returns with [@@vox.ensures], because Vox doesn't look inside a function that calls itself." p.promised
       else
       Printf.sprintf " Vox knows only the rule of %s%s here, not its definition." (if p.unit_name = "" then "" else p.unit_name ^ ".") p.promised in

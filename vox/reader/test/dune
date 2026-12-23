@@ -3,8 +3,8 @@
  (modules shelf))
 
 (executable
- (name compare_lists)
- (modules compare_lists)
+ (name compare_compiled)
+ (modules compare_compiled)
  (libraries shelf vox_reader vox_translate yojson))
 
 ; The reader wants a typed tree whose source is in the same directory.
@@ -21,4 +21,4 @@
 (rule
  (alias runtest)
  (action
-  (run ./compare_lists.exe %{dep:taken.ml} %{dep:taken.cmt})))
+  (run ./compare_compiled.exe %{dep:taken.ml} %{dep:taken.cmt})))

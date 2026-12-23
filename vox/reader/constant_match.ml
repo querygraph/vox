@@ -70,19 +70,19 @@ let test reserve loc ty subject constants =
   let tests = List.map within (ranges codes) @ List.map (same_text reserve loc subject) texts in
   List.fold_left (fun a b -> both "||" [a;b]) (List.hd tests) (List.tl tests)
 
-(* [name] binds a variable of the source, and [read] an expression. *)
-let chain ~reserve ~name ~read loc ty result subject cases =
+(* [name] binds a variable of the source, [read] reads a guard and [last] the answer of a case. *)
+let chain ~reserve ~name ~read ~last loc ty result subject cases =
   let rec go = function
     | [] -> fail loc "expected an exhaustive match"
     | (p,guard,rhs) :: rest ->
         let choose tests =
-          if rest = [] && guard = None then read rhs
+          if rest = [] && guard = None then last rhs
           else match tests @ Option.to_list (Option.map read guard) with
-            | [] -> read rhs
+            | [] -> last rhs
             | first :: others ->
                 let test = List.fold_left (fun a b ->
                   node loc bool_type "primitive" ["name",`String "&&"; "args",`List [a;b]]) first others in
-                let yes = read rhs in
+                let yes = last rhs in
                 node loc result "if" ["args",`List [test;yes;go rest]] in
         let rec take (p : pattern) = match p.pat_desc with
           | Tpat_any -> choose []

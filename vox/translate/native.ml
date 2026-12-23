@@ -22,6 +22,7 @@ type fault =
   | Missing_option
   | False_assertion
   | Broken_requirement of { callee : string; predicate : string; arguments : value list }
+  | Broken_round of (string * value) list  (* The invariant of a loop fails for these arguments. *)
   | Broken_promise of { predicate : string; arguments : value list }
   | Broken_invariant of { visited : int; predicate : string; arguments : value list }
   | Broken_step of { before : value; after : value; predicate : string; arguments : value list }
@@ -249,7 +250,10 @@ and apply run e ~owner ?(prefix = "") name arguments =
   let f = (List.assoc name owner.functions).func in
   let check r =
     if not (holds owner r.predicate arguments) then
-      note run e (Broken_requirement { callee = prefix ^ name; predicate = prefix ^ r.predicate; arguments }) in
+      if f.inside <> None then
+        let name p = match p.shape with Bind { name; _ } -> name | _ -> "_" in
+        note run e (Broken_round (List.map2 (fun p v -> name p, v) f.params arguments))
+      else note run e (Broken_requirement { callee = prefix ^ name; predicate = prefix ^ r.predicate; arguments }) in
   Option.iter check (rule Requires f);
   call owner f arguments
 
@@ -322,6 +326,6 @@ let watched ~libraries ~layouts ?position target functions f arguments =
   let outcome = match call run f arguments with value -> Ok value | exception Stopped raised -> Error raised in
   let operation report =
     match report.fault with
-    | Overflow _ | Division_by_zero _ | Bounds _ | Missing_option | False_assertion | Broken_requirement _ | Raises _ -> true
+    | Overflow _ | Division_by_zero _ | Bounds _ | Missing_option | False_assertion | Broken_requirement _ | Broken_round _ | Raises _ -> true
     | _ -> false in
   outcome, List.exists operation !(run.faults)

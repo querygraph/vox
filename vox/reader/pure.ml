@@ -70,7 +70,7 @@ let definition lifted wraps providers families functions flag binding =
   let uid = Format.asprintf "%a" Shape.Uid.print uid in
   let fn = {name; id; uid; arity=Typedtree.function_arity params body} in
   let types = Data.scope ~providers families in
-  let invariant =
+  let rules =
     let rule key = List.find_map (fun (a : Parsetree.attribute) -> match a.attr_payload with
       | PStr [{pstr_desc=Pstr_eval ({pexp_desc=Pexp_ident {txt=Lident name;_};_},[]);_}] when a.attr_name.txt = key ->
           Some (name,span a.attr_loc)
@@ -80,8 +80,9 @@ let definition lifted wraps providers families functions flag binding =
       | _ -> None in
     let givens = if List.exists (fun p -> default p <> None) params then [] else List.filter_map named params in
     if List.compare_lengths givens params <> 0 then None
-    else Option.map (fun keeps -> {keeps; accepts=Option.map fst (rule "vox.requires"); givens; used=false}) (rule "vox.invariant") in
-  let ctx = {types; providers; cell=None; wraps; slots=[]; next_slot=0; tests=None; locals=[]; copies=0; owner=name; enclosing=None; captured=[]; lifted; invariant;
+    else Some {keeps=rule "vox.invariant"; accepts=rule "vox.requires"; answers=rule "vox.ensures"; givens; used=None} in
+  let ctx = {types; providers; cell=None; wraps; slots=[]; next_slot=0; tests=None; locals=[]; copies=0; owner=name; enclosing=None; captured=[]; lifted; rules; cells=[]; constants=[];
+             final=(match body with Tfunction_body e -> Statements.final e | Tfunction_cases _ -> []);
              functions=(if recursive then fn :: functions else functions)} in
   let labels,optional = Parallel_call.labels (List.map (fun p -> p.fp_arg_label) params) in
   let given = List.map (fun p -> match default p with Some d -> Either.Right d | None -> Left (argument ~top:true p)) params in
@@ -139,7 +140,9 @@ let definition lifted wraps providers families functions flag binding =
         let reserve () = reserve ctx in
         let read = expression ctx in
         let body = match Counter.allocation e with
-          | Some init -> Counter.capture ~reserve ~annotations ~read ~scope e init
+          | Some init ->
+              (* A plain loop over an array has rules of its own. *)
+              (try Counter.capture ~reserve ~annotations ~read ~scope e init with Failure _ -> read e)
           | None ->
               match Fill.allocation e with
               | Some init -> Fill.capture ~reserve ~annotations ~read ~scope ~output e init
@@ -149,7 +152,7 @@ let definition lifted wraps providers families functions flag binding =
     | Tfunction_cases {fc_cases;_} ->
         ["cases",`List (List.concat_map (branch ctx) fc_cases)] in
   let requests = Markers.request ~interface:false binding.vb_attributes in
-  let kept = Option.fold ~none:false ~some:(fun v -> v.used) invariant in
+  let kept = Option.fold ~none:false ~some:(fun v -> v.used <> None) rules in
   let requests = List.filter (fun (key,_) -> not (kept && key = "invariant")) requests in
   fn, `Assoc (["kind",`String "function"; "name",`String name;
                "uid",`String uid;
