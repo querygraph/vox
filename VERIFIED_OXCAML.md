@@ -923,7 +923,7 @@ Run one, eight and the largest practical domain count. Record actual
 parallelism, hardware, revisions, flags and input hashes. Warm up, then
 alternate order for at least six paired rounds. Report minimum, median,
 paired time and instruction ratios, allocations and peak RSS. Investigate
-noise before accepting a regression or a win. Use [tools/ab.sh](tools/ab.sh)
+noise before accepting a regression or a win. Use `tools/ab.sh` in the LeanOx repository
 for Lean checker comparisons and its pairing method for new workloads.
 For proof builds also report cold replay, no-op rebuild, private-body edit,
 interface edit and the number of obligations invalidated.

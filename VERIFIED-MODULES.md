@@ -19,7 +19,7 @@ python3 -B vermod/request.py
 ```
 
 The first target verifies [the pin](vermod.lock) offline and exercises
-the shared tools. Dune runs the [LeanOx adapter](tools/vermod_leanox.py)
+the shared tools. Dune runs the [LeanOx adapter](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/tools/vermod_leanox.py)
 for each [request](vermod/requests). It passes exports, mandatory proofs,
 integer bounds and allowed assumptions to a single compiler invocation.
 The compiler checks the proofs and emits the interface and implementation.
@@ -31,7 +31,7 @@ Request validation alone cannot authorize an export.
 | [Access](vermod/requests/Access.json) | `Policies.Access` | Records, variants, optional tickets and recursive rules |
 | [Scheduler](vermod/requests/Scheduler.json) | `Plan` | Range proofs, stock kernel and parallel [client](examples/verified_scheduler/demo.ml) |
 
-The policy rules use the built-in prelude. The [scheduler rules](examples/verified_scheduler/dune)
+The policy rules use the built-in prelude. The [scheduler rules](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/examples/verified_scheduler/dune)
 supply a [larger prelude](tools/scheduler.sh) and request stock replay.
 The OCaml adapter only supports the 63-bit signed int profile for bounded
 naturals. The [negative tests](test/verified_module.sh) compile shared

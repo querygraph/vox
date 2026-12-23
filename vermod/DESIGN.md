@@ -328,11 +328,11 @@ LeanOx program driver and does not require JSON in a deployed library.
   `["granted", request, n]`, `["single", request]` and `["both", left, right]`.
   Resolve the tag within the expected type. Compare whole values.
 
-[check_vectors.py](../examples/verified_access/check_vectors.py) imports
+[check_vectors.py](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/examples/verified_access/check_vectors.py) imports
 the originals into stock Lean and checks every row as
 `example : f args = expected := by rfl`. This works for these concrete
 examples. Other modules may need lemmas or an explicit observation
-function. Run each host adapter through [compare.py](compare.py).
+function. Run each host adapter through [compare.py](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/vermod/compare.py).
 
 ```sh
 python3 -B vermod/compare.py examples/verified_access/parity.jsonl ./host-adapter

@@ -10,5 +10,5 @@ let () =
   if metadata Sys.argv.(3) <> (version,commit) ||
      Sys.argv.(1) <> "leanprover/lean4:v" ^ version ||
      String.length commit <> 40 || String.length version > 33 then
-    failwith "Lean pin and snapshots disagree, run python3 tools/refresh_prelude.py";
+    failwith "Lean pin and snapshots disagree, run tools/refresh_prelude.py in the LeanOx repository";
   Printf.printf "let version = %S\nlet commit = %S\n" version commit

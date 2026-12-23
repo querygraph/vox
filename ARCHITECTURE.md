@@ -3893,9 +3893,9 @@ A `module` source produces two declaration sets. The public root omits private n
 
 The parser evaluates built-in priority names and arithmetic for instance declarations and simp attributes. Addition and saturating subtraction associate to the left. Intermediate values use arbitrary precision. Only the final value must fit the compact reader. The command carries the priority into both local instance registration and module emission. Readback verifies it alongside synthesis order. The stock test option `--names-instances` compares private and public instance entries as well as name registrations.
 
-The extension writer sorts lookup tables by Lean's `Name.quickLt`. The instance index encodes the class and rigid inductive type heads, using wildcard keys for other arguments. The writer stores the computed order of prerequisites and uses the default priority for source instances. It also records the positions of output parameters and output-only universes, and marks abbreviations reducible. The [client tests](test/module_writer.py) ask Lean for the axiom dependencies of three theorems and the generated `LawfulBEq` tree instance. They also exercise namespace opening, record literals, projections, recursive instance search, overriding an imported instance, named arguments, arbitrary-precision naturals and mixed binary builds.
+The extension writer sorts lookup tables by Lean's `Name.quickLt`. The instance index encodes the class and rigid inductive type heads, using wildcard keys for other arguments. The writer stores the computed order of prerequisites and uses the default priority for source instances. It also records the positions of output parameters and output-only universes, and marks abbreviations reducible. The [client tests](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/module_writer.py) ask Lean for the axiom dependencies of three theorems and the generated `LawfulBEq` tree instance. They also exercise namespace opening, record literals, projections, recursive instance search, overriding an imported instance, named arguments, arbitrary-precision naturals and mixed binary builds.
 
-For simplification the writer stores a path with the head and arity, nested rigid data applications and literals. Implicit parameters, proofs and unknown heads use wildcards. Lean checks the retrieved candidate against the full theorem. The writer leaves the reflexivity optimization flags unset and emits `toUnfold` for definitions without generating equation lists. [Cross-import tests](test/simp.py) check all four combinations of producer and consumer for priority ties, ordered commutativity, a private rule, a locally erased rule and nested keys with both small and large numerals. They also compare the complete output directories on one and eight domains.
+For simplification the writer stores a path with the head and arity, nested rigid data applications and literals. Implicit parameters, proofs and unknown heads use wildcards. Lean checks the retrieved candidate against the full theorem. The writer leaves the reflexivity optimization flags unset and emits `toUnfold` for definitions without generating equation lists. [Cross-import tests](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/simp.py) check all four combinations of producer and consumer for priority ties, ordered commutativity, a private rule, a locally erased rule and nested keys with both small and large numerals. They also compare the complete output directories on one and eight domains.
 
 [Modules](bin/modules.ml) stages files on the destination filesystem. The binary reader checks the imports and selected registrations per file. Workers independently decode declaration chunks and compare types, bodies, binders and recursor rules with the checked environment. The optional [Lean bridge](bridge/Replay.lean) reconstructs expression and universe caches with Lean constructors, replays the staged declarations against each module's own imports and imports the entry module. The ordinary Lean frontend also checks the source separately. These checks leave equivalence of source elaboration and the full binary format unproved.
 
@@ -3909,13 +3909,13 @@ The backend passes tagged objects, with erased arguments occupying their origina
 
 The interpreter constructs `Lean.Name` with Lean’s runtime overrides so that each nonempty name has its cached hash. Case analysis reads the prefix and final component from the object fields. Character operations and comparisons use boxed entry points. Packed character fields in custom records remain unsupported.
 
-The interpreter represents `Array` as a dedicated object, even though the logical constructor stores one list. The layout pass excludes it from single-field unwrapping. Construction calls Init's `Array.mk`. Projection and elimination by `Array.rec` both convert the owned object with `Array.toList` before exposing the list. The [interpreter tests](test/ir.py) run the same client against both producers' modules, including records holding arrays, array patterns and a custom `GetElem` instance.
+The interpreter represents `Array` as a dedicated object, even though the logical constructor stores one list. The layout pass excludes it from single-field unwrapping. Construction calls Init's `Array.mk`. Projection and elimination by `Array.rec` both convert the owned object with `Array.toList` before exposing the list. The [interpreter tests](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/ir.py) run the same client against both producers' modules, including records holding arrays, array patterns and a custom `GetElem` instance.
 
 [Lean_abi](lib/lean_abi.ml) scans imported IR declarations in parallel for compatible parameter and result types and borrowed argument positions. For the bundled prelude the backend uses pinned signatures for supported operations. Some imported projections have no IR after optimization. Leanox recognizes simple projections from the checked lambda body. [Lean_layout](lib/lean_layout.ml) reconstructs a subset of Lean's monomorphic types and field layouts. It handles unwrapped one-field records, small enumerations, object fields and natural indices. For a type constructor parameter between non-propositional sorts, the parameter is erased and its applications become `lcAny`. Natural number parameters retain their `Nat` type in the monomorphic constructor signature without adding a stored field. For a parameter such as `[Key β]`, the backend can use the type of the single field of a local class applied to type variables. The interpreter tests compare constructor type hashes for `DependentOutputs.ReadKey`, `Methods.Transform` and `Anonymous.Offset` against Lean and check the field representations of the first two. It omits unsupported layouts and rejects local entry signatures that require them. [Lean_ir_encode](lib/lean_ir_encode.ml) writes `Lean.IR.declMapExt`, impure signatures and constructor metadata in the pinned 4.36.0 representation.
 
 A backward pass computes live variables and adds reference operations. It retains a value before a consuming use if another argument borrows it in the same call. A projection result must take a reference before its parent can be released. A cached global also requires a fresh reference on each read. Each branch releases any incoming values it does not need. A separate forward check tracks the reference count for each variable and requires all paths to return with no references outstanding. [Ownership.lean](proofs/Ownership.lean) models linear sequences of borrows and transfers for one variable. Correctness of calling conventions, branch generation, memory management and erasure remains an assumption.
 
-Staging includes reading the function signatures back. With `--oracle`, the bridge also runs Lean's `IR.checkDecls` against each file's imports. [Client tests](test/ir.py) compare standard Lean execution with the same clients using Leanox-built dependencies, exercise both producers of a binary library, check serial and parallel bytes, and check that failed builds preserve the previous output.
+Staging includes reading the function signatures back. With `--oracle`, the bridge also runs Lean's `IR.checkDecls` against each file's imports. [Client tests](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/ir.py) compare standard Lean execution with the same clients using Leanox-built dependencies, exercise both producers of a binary library, check serial and parallel bytes, and check that failed builds preserve the previous output.
 
 ## Native project builds
 
@@ -3947,7 +3947,7 @@ Local exports live in a persistent map attached to each command. [Scope.rank](li
 
 ## Incremental builds
 
-[Incremental](lib/incremental.ml) implements a resident session following the keyed reads design in [slean's incremental plan](https://github.com/vjeux/slean/blob/b88a41db64449c185dfcbd6ad9344b8466340dfc/INCREMENTAL.md). It retains exact source bytes, parsed syntax, elaboration outputs and successful kernel checks. The session fixes the entry point, root, axiom policy and fuel. Changing the bytes of a replacement prelude invalidates the whole snapshot. For binary inputs this includes the ordered roots, search results and bytes of all transitive module parts. On every request the server resolves previous imports and compares the full bytes in parallel. It can skip decoding when they agree. [The cache regression](test/olean_cache.py) edits only the private part of an indirect import and checks that evaluation changes. Every request rediscovers the import graph, checking canonical paths and contents in parallel. An unchanged graph and unchanged bytes permit a full hit. A changed file is lexed and parsed again. Scope resolution, scheduling, duplicate detection, instance publication and axiom checks run again on a changed build.
+[Incremental](lib/incremental.ml) implements a resident session following the keyed reads design in [slean's incremental plan](https://github.com/vjeux/slean/blob/b88a41db64449c185dfcbd6ad9344b8466340dfc/INCREMENTAL.md). It retains exact source bytes, parsed syntax, elaboration outputs and successful kernel checks. The session fixes the entry point, root, axiom policy and fuel. Changing the bytes of a replacement prelude invalidates the whole snapshot. For binary inputs this includes the ordered roots, search results and bytes of all transitive module parts. On every request the server resolves previous imports and compares the full bytes in parallel. It can skip decoding when they agree. [The cache regression](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/olean_cache.py) edits only the private part of an indirect import and checks that evaluation changes. Every request rediscovers the import graph, checking canonical paths and contents in parallel. An unchanged graph and unchanged bytes permit a full hit. A changed file is lexed and parsed again. Scope resolution, scheduling, duplicate detection, instance publication and axiom checks run again on a changed build.
 
 A command is keyed by source path and declared name, with a command index for `variable`. Reuse requires equal syntax including lexical scope, the same local context and matching environment reads. The syntax comparison ignores the absolute source line. The coordinator relocates the resulting declarations and projections by a common offset. New arenas use disjoint progressions starting above the previous high-water mark for term ids, even after an insertion or deletion changes the stride. The coordinator publishes a new snapshot only after all checks and optional reference validation succeed.
 
@@ -4046,7 +4046,7 @@ The parser retains the binder kinds of constructor fields. The printer includes 
 
 After elaborating a helper, Leanox follows free variables in its value and type, including dependencies in the types of captures. It closes these variables in introduction order, retaining implicit and instance binders. Until elaboration finishes, callers use a fresh local head applied to the captured arguments. Ordinary abstraction therefore also binds occurrences hidden inside sibling calls. Leanox then replaces the temporary heads by constants with the selected universe parameters, checks that no locals escape, and publishes the helpers ahead of their parent. The kernel checks each generated declaration against its own prefix.
 
-A non-exposed public definition in a Lean module has private helpers. The private module part carries the implementations. A normal importer sees only the parent's signature. A helper of an exposed public definition remains visible. [Visibility tests](test/visibility.py) exercise ordinary imports and `import all` with both producers.
+A non-exposed public definition in a Lean module has private helpers. The private module part carries the implementations. A normal importer sees only the parent's signature. A helper of an exposed public definition remains visible. [Visibility tests](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/visibility.py) exercise ordinary imports and `import all` with both producers.
 
 For an exposed public data definition or instance, the parser reserves names for nested `by` proofs before elaboration runs in parallel. The elaborator abstracts captured variables and checks the resulting auxiliary theorem. The public interface includes its type. The proof term and any private lemmas it uses stay in the implementation. An `import all` can select safe private declarations without selecting unrelated partial compiler workers. Selecting a partial worker explicitly or needing it as a dependency still fails.
 
@@ -4083,7 +4083,7 @@ A match on a family with several recursor motives uses its checked `casesOn` def
 
 [Match_pattern](lib/match_pattern.ml) opens the tagged definition’s telescope and infers implicit arguments and universes from the scrutinee type. It reduces the application on fresh locals, then replaces each local by its original pattern exactly once. The ordinary matrix compiler processes the resulting constructor and literal tree. The scheduler includes pattern heads in the dependency graph. Incremental readers record both tag hits and misses. Leanox preserves the `Lean.matchPatternAttr` extension separately for private and public module views.
 
-[ReplayExport](bridge/ReplayExport.lean) is a separate diagnostic for a scheduling issue in Lean 4.36’s export checker. Lean’s `getUsedConstantsAsSet` sees explicit constants in proof terms. The kernel also uses `Char.ofNat` and `String.ofList` when reducing string literals. The diagnostic partitions the supplied declaration map into the transitive closure of those two names and the remaining entries. It replays both groups in a fresh Lean kernel environment and checks the quotient declarations. The [regression test](test/replay_export.py) also requires the kernel to reject a substituted proof.
+[ReplayExport](bridge/ReplayExport.lean) is a separate diagnostic for a scheduling issue in Lean 4.36’s export checker. Lean’s `getUsedConstantsAsSet` sees explicit constants in proof terms. The kernel also uses `Char.ofNat` and `String.ofList` when reducing string literals. The diagnostic partitions the supplied declaration map into the transitive closure of those two names and the remaining entries. It replays both groups in a fresh Lean kernel environment and checks the quotient declarations. The [regression test](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/replay_export.py) also requires the kernel to reject a substituted proof.
 
 The match compiler specializes rows of patterns in source order. An all-variable column binds names without splitting. A constructor column creates a branch for each constructor and prepends field patterns to the remaining columns. The return motive abstracts the scrutinee and variable indices. When generalization is enabled, the matcher walks the local telescope in creation order, adding any variable whose type depends on a target or on an earlier addition. This includes fields in later columns of the pattern matrix. Branches receive those variables again with specialized types. Let bindings and instance parameters stay fixed. For structural recursion it also quantifies independent parameters so an accumulator can change. A recursive reference becomes an application of an induction hypothesis. Nested natural patterns can use the `Nat.below` history supplied by `Nat.brecOn`. The compiled declaration has no reference to its own name. Missing and unused alternatives are errors.
 
@@ -4233,7 +4233,7 @@ python3 tools/refresh_prelude.py
 
 The build checks the trusted prelude and primitive exports against each other and the toolchain pin. Their version and commit generate Lean_release for binary I/O, the CLI and exports.
 
-The two optional iterator fragments extend that same export. [tools/loops.sh](tools/loops.sh) produces the full list and array snapshot. With `--ranges` it adds the range iterator. Run the same binder extraction on each snapshot. Save only the extra bytes after the preceding snapshot in `lib/loops.{ndjson,binders}` and `lib/ranges.{ndjson,binders}` respectively. [The oracle test](test/loops.py) compares both concatenations with fresh exports. Dune freezes the three environments separately. The parser records which fragment the commands require and the incremental import key includes this choice. Only one snapshot needs decoding per project. Explicit preludes and binary imports retain their own selection rules.
+The two optional iterator fragments extend that same export. [tools/loops.sh](tools/loops.sh) produces the full list and array snapshot. With `--ranges` it adds the range iterator. Run the same binder extraction on each snapshot. Save only the extra bytes after the preceding snapshot in `lib/loops.{ndjson,binders}` and `lib/ranges.{ndjson,binders}` respectively. [The oracle test](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/loops.py) compares both concatenations with fresh exports. Dune freezes the three environments separately. The parser records which fragment the commands require and the incremental import key includes this choice. Only one snapshot needs decoding per project. Explicit preludes and binary imports retain their own selection rules.
 
 ## Pattern syntax and conversions
 
@@ -4341,7 +4341,7 @@ The same signature seals the runtime and supplies the public .mli.
 Both files are staged before publication. Individual renames are
 atomic, so use the Dune rule to coordinate readers of the pair.
 
-The [scheduler example](examples/verified_scheduler/dune) generates
+The [scheduler example](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/examples/verified_scheduler/dune) generates
 the partition functions from [their proofs' source](proofs/Scheduler.lean).
 The host enforces positive grain and schedules the resulting intervals.
 The kernel checks the Lean definitions and proofs. Correct translation,
@@ -4380,7 +4380,7 @@ The runtime represents inductive values by constructor names and immutable field
 
 A compiled batch divides the domain budget among requests. A request with at least two domains can split a map or filter over more than 2,048 elements. Chunk size is the larger of 1,024 and the length divided by four times the domain budget, rounded up. Each worker builds its chunk privately with a nested budget of one. Joining in input order preserves the order of retained elements. The code generator disables splitting for each entry point that can reach a panic diagnostic or a checked access with a runtime bounds error. Folds and short-circuiting predicates keep their sequential traversal.
 
-[ArrayChunks.lean](proofs/ArrayChunks.lean) proves the ordered join law for arbitrary trees of mapped or filtered arrays. For a positive grain it then constructs a partition using the scheduler's chunk count and slices at successive multiples of the grain. Induction on the chunk count shows that the first k pieces reconstruct the prefix up to the kth boundary, clipped to the array size. The final boundary covers the input. Tests compile this model and compare it with the optimized traversals and independent Python calculations. The proofs leave memory ownership, allocation and scheduling to the implementation. [Array tests](test/arrays.py) compare 3,169 outputs to Lean on one and eight domains, exercise competing pushes on a shared prefix across batch boundaries and check diagnostic order.
+[ArrayChunks.lean](proofs/ArrayChunks.lean) proves the ordered join law for arbitrary trees of mapped or filtered arrays. For a positive grain it then constructs a partition using the scheduler's chunk count and slices at successive multiples of the grain. Induction on the chunk count shows that the first k pieces reconstruct the prefix up to the kth boundary, clipped to the array size. The final boundary covers the input. Tests compile this model and compare it with the optimized traversals and independent Python calculations. The proofs leave memory ownership, allocation and scheduling to the implementation. [Array tests](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/arrays.py) compare 3,169 outputs to Lean on one and eight domains, exercise competing pushes on a shared prefix across batch boundaries and check diagnostic order.
 
 [Lower](lib/lower.ml) checks the reachable native implementations of printing, string operations, array operations and hashing against the pinned reference declarations and their dependencies before emitting code. This extra check is specific to compilation. Kernel conversion keeps opaque operations opaque. [Hash64](lib/hash64.ml) supplies wrapping 64-bit mixing and UTF-8 string hashing to both the module writer and the generated executable. The runtime preserves the `UInt64` wrapper around `BitVec` and `Fin` so projections see the unsigned result.
 
@@ -4388,7 +4388,7 @@ A compiled batch divides the domain budget among requests. A request with at lea
 
 ## Verification and outstanding work
 
-[The reference benchmark](tools/bench_references.py) rebuilds the
+[The reference benchmark](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/tools/bench_references.py) rebuilds the
 Rust checkers, logs revisions and validates each verdict. For installed
 modules it disables the LeanOx cache and uses slean's cold proofs mode.
 For exports it passes the same NDJSON path to all three checkers.
@@ -4397,7 +4397,7 @@ times a second Gruszka invocation on a freshly generated Susz file.
 Wall times include process startup. [FASTER.md](FASTER.md) records the
 workloads, revisions and results.
 
-With `STOCK_BATCH` above one, [the stock runner](test/stock.py) reads the import graph from the header checker after it verifies the source headers against the binaries. The runner selects a large dependency closure, then adds modules with overlapping closures. It excludes candidates that import a group member or are imported by one, including transitive paths. A generated empty module imports the group. Leanox checks shared dependencies once. For each source the Lean replay bridge creates an environment with only that source’s imports. A failed build marks every member of the group as failed. Comparison failures remain specific to a single member.
+With `STOCK_BATCH` above one, [the stock runner](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/stock.py) reads the import graph from the header checker after it verifies the source headers against the binaries. The runner selects a large dependency closure, then adds modules with overlapping closures. It excludes candidates that import a group member or are imported by one, including transitive paths. A generated empty module imports the group. Leanox checks shared dependencies once. For each source the Lean replay bridge creates an environment with only that source’s imports. A failed build marks every member of the group as failed. Comparison failures remain specific to a single member.
 
 The source oracle stages the installed dependencies of a local package next to the locally compiled files. This preserves lookup of installed siblings once the first local file creates a package directory. It links individual module parts and IR companions. The temporary directories are removed without following the links.
 
@@ -4423,11 +4423,11 @@ For `--cases` the kernel compares applications to constructor arguments with sym
 - `make test` runs without Lean. The suite covers the four slean inductive/eta fixtures, a modified proof, invalid references and universes, native positive and negative programs, evaluation, serial and parallel verdicts, and work distribution. It compares 320 evaluations of six native functions with the corresponding terms compiled by Lean and stored in `test/data/functions.ndjson`. Both sides use Leanox reduction. The oracle suite separately checks the generated terms using Lean's kernel, including the 766 arithmetic equations.
 - The executable tests check 2,148 Boolean comparisons with standard and custom instances, check 766 arithmetic equations against machine-integer calculations and explicit boundary values on one and four domains, compare 640 compiled results against kernel reduction, check dependency partitioning and output order across batch boundaries, and exercise malformed input, partial application, recursive structures and proof erasure.
 - `make oracle` checks the embedded instance metadata against the pinned toolchain and runs Lean source checks and Lean's replay checker against generated exports. It compiles [Library.lean](examples/Library.lean) through both the bootstrap and native frontends, checks Unicode string handling and tests compiled merge sort on 48 additional lists against the host sort. Standard Lean verifies by reflexivity that the default order on natural-number lists agrees with the specialized comparator. It also confirms rejection of a constructor type referencing an unavailable constructor. The nonterminating structure-eta fixture is deliberately confined to the native suite.
-- [Interpolation tests](test/interpolate.py) compare 1,878 interpolated strings and 938 evaluations of the [joining model](proofs/Interpolation.lean) with standard Lean on one and eight domains. They include escaped braces, multibyte characters, embedded nulls, nested interpolation, custom dictionaries, format rendering and integers larger than a machine word.
-- [Display tests](test/display.py) compare 1,893 results with standard Lean, including widths 0 through 139, large naturals and embedded nulls. A separate module built by both compilers checks eight signatures and four instance bodies. A Lean client imports the generated module and synthesizes instances.
+- [Interpolation tests](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/interpolate.py) compare 1,878 interpolated strings and 938 evaluations of the [joining model](proofs/Interpolation.lean) with standard Lean on one and eight domains. They include escaped braces, multibyte characters, embedded nulls, nested interpolation, custom dictionaries, format rendering and integers larger than a machine word.
+- [Display tests](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/display.py) compare 1,893 results with standard Lean, including widths 0 through 139, large naturals and embedded nulls. A separate module built by both compilers checks eight signatures and four instance bodies. A Lean client imports the generated module and synthesizes instances.
 - `make arena` exercises four suites from an external Lean Kernel Arena checkout. See the [instructions](LEANOX.md#lean-kernel-arena) and [results](BENCHMARKS.md).
 - `make compare-olean MODULE=Lean` compares binary declarations against `leanexport` and checks argument binders independently against the Lean environment. The smaller oracle suite covers `Init.Prelude` and a freshly compiled three-part module. [Compacted region tests](test/compact_test.ml) exercise malformed inputs without Lean.
-- `make compare-extensions MODULE=Lean` compares decoded aliases, protected names, classes with output positions, structure fields and parents, global instance priorities and synthesis orders, and inline attributes with the environment loaded by [Extensions.lean](bridge/Extensions.lean). The reference program enables Lean initializers. Use only trusted modules. [Mixed project tests](test/mixed.py) exercise import order, shadowing, cache invalidation, compilation, replay and sibling isolation.
+- `make compare-extensions MODULE=Lean` compares decoded aliases, protected names, classes with output positions, structure fields and parents, global instance priorities and synthesis orders, and inline attributes with the environment loaded by [Extensions.lean](bridge/Extensions.lean). The reference program enables Lean initializers. Use only trusted modules. [Mixed project tests](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/mixed.py) exercise import order, shadowing, cache invalidation, compilation, replay and sibling isolation.
 - Further kernel work includes proving arithmetic shortcuts, conversion corner cases and connecting the Lean models to the executable algorithms. Full native elaboration, runtime and compiler coverage, complete phase and visibility checks, remaining environment extensions, persistent incremental builds and the language server remain separate substantial ports.
 
 ### Reading executable Lean IR
@@ -5124,7 +5124,7 @@ address Lean derives from the key's hash, walking the graph once and
 sharing by identity. A `Compactor` remembers what earlier parts of a
 module wrote, so `.server` and `.private` parts point into them. Lean
 imports the `.olean` files Lean's front end writes on LeanOx.
-[The front-end test](test/front_end.py) runs Lean's front end on LeanOx
+[The front-end test](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/front_end.py) runs Lean's front end on LeanOx
 over [fixtures](test/data/front) through [Ir_compile](lib/ir_compile.ml),
 compares the messages with `lean -o` byte for byte and compares the
 public and full declaration views with the same comparator as the
@@ -5147,8 +5147,8 @@ Its [client](test/data/front/LeanDeclaration.use.lean) checks the
 generated recursors, rewrites with the imported theorem and reduces
 a concrete tree.
 
-[The library build](test/init_build.py) uses the same
-[front-end comparison](test/frontend_oracle.py). The [stage planner](test/bootstrap_stage.py)
+[The library build](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/init_build.py) uses the same
+[front-end comparison](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/frontend_oracle.py). The [stage planner](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/bootstrap_stage.py)
 sends each round of newly discovered source paths to the
 [OxCaml scanner](tools/check_headers.ml) in one batch. Domains parse
 headers independently. Documentation commands end the scan before the
@@ -5170,7 +5170,7 @@ The rule therefore rereads it on each requested build and lets Dune
 compare generated files by content. Ordinary builds leave this rule
 disabled. The runner still checks each linked input before execution.
 
-The [build queue](test/bootstrap_queue.py) walks the graph in reverse
+The [build queue](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/bootstrap_queue.py) walks the graph in reverse
 topological order. Each module's priority is its estimated cost plus the
 largest priority among its direct dependents. Source bytes estimate
 compilation work. One average file's worth of bytes per module accounts
@@ -5195,7 +5195,7 @@ undergoes the IR comparison again, including older manifests that
 predate the check. The negative test swaps executable code while
 preserving identical logical declarations.
 
-For a full-source comparison, [bootstrap_stage](test/bootstrap_stage.py)
+For a full-source comparison, [bootstrap_stage](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/bootstrap_stage.py)
 records the toolchain and a SHA-256 digest per module over both trees'
 sources, three object parts, IR and IR signature. The driver removes
 stale outputs before each compilation and publishes the manifest
@@ -5344,7 +5344,7 @@ frontend invocation and diagnostics. The option processor can return
 an exit status directly. The shell uses the same IO error path as main.
 No separately compiled Lean entry module is needed.
 
-The [Mathlib driver](test/mathlib.py) assembles a temporary source
+The [Mathlib driver](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/mathlib.py) assembles a temporary source
 tree from the checkout and its Lake packages. The bootstrap queue
 retains external Lean imports and builds the selected source closure
 in two separate trees. The driver scopes compiler options by library
@@ -5370,7 +5370,7 @@ compiler product before use. Only imports from declared installed
 libraries can lie outside the recorded subset. Full toolchain stages
 still require every requested module to succeed.
 
-[bootstrap-shell](test/bootstrap_shell.py) reuses a verified Lean
+[bootstrap-shell](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/bootstrap_shell.py) reuses a verified Lean
 compiler tree. The direct compiler entry compiles Run.lean. This shell
 compiles Run.lean into a fresh directory. The second shell compiles
 LeanRoot.lean. All three LeanOx processes run with PATH pointing to
@@ -5393,7 +5393,7 @@ The bootstrap sets only the fresh output directory. Partial builds and
 standalone fixtures explicitly add the pinned installed library.
 The compiler's own `-I` roots provide executable IR independently. An
 empty import tree must therefore reject even `import Init`, as tested
-in [front_end.py](test/front_end.py).
+in [front_end.py](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/front_end.py).
 
 `bootstrap-lake` adds `Lake` and `LakeMain`. The source path resolver
 accounts for the pinned distribution's separate `src/lean/lake` tree
@@ -5402,7 +5402,7 @@ module names. [The client](test/data/front/LakeProjects.use.lean)
 loads a TOML library target, rejects a duplicate key and exercises
 the CLI version command.
 
-[The CLI comparison](test/lake_cli.py) runs the upstream LakeMain
+[The CLI comparison](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/lake_cli.py) runs the upstream LakeMain
 entry on the evaluator after comparing its library, with a fresh
 workspace at the same absolute path as the stock run. This preserves
 the paths in setup-file JSON and prevents reuse of prior build results.
@@ -5412,7 +5412,7 @@ providers agree on a public interface but differ in its implementation,
 so an ordinary import succeeds and an all import fails. Identical and
 conflicting legacy modules exercise both outcomes too.
 
-[The cache comparison](test/lake_cache.py) gives each driver a fresh
+[The cache comparison](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/lake_cache.py) gives each driver a fresh
 local cache at the same path. Only the dependency opts in. After two
 edits, the other driver restores its first version from the cache while
 the importing module proves the expected value by reflexivity. Check
@@ -5464,7 +5464,7 @@ alpha-renaming and erased expression metadata can agree. Extensions
 and IR are outside this comparison. Stock clients and independent
 kernel checks still run.
 
-The optional [slean comparison](test/slean_kernel.py) uses source
+The optional [slean comparison](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/slean_kernel.py) uses source
 fixtures from a local checkout. Lean 4.36.0 supplies the expected
 messages. A negative case must fail compilation on both frontends
 with the expected diagnostic. One fixture exercises parser recovery
@@ -5704,7 +5704,7 @@ program. A binding pairs a canonical library path and exact symbol with
 a trusted module from the same build. Lookup still goes through the Unix
 loader. The symbol must belong to that handle. The evaluator calls the
 module's compiled IR initializer and shares its results with the host.
-The [oracle](test/ir_plugin.py) checks the order of nested loads, a
+The [oracle](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/ir_plugin.py) checks the order of nested loads, a
 shared registry, repeated calls after failure and concurrent requests.
 The broken plugin records a second event if initialization ever
 continues past the error. Neither execution may record it.
@@ -5785,7 +5785,7 @@ _build/default/tools/ir_run.exe -I "$(lean --print-libdir)" Nat.toSuperscriptStr
 
 `ir_run` links the given directories and runs one function, or with
 `--calls FILE` one call per line on separate domains. Arguments are natural
-numbers or strings with a leading quote. [The oracle test](test/ir_eval.py)
+numbers or strings with a leading quote. [The oracle test](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/ir_eval.py)
 builds [Probe.lean](test/data/ir/Probe.lean) with Lake and compares the
 output of each batch byte for byte with stock Lean on one and eight domains. The probe
 covers loops and ranges, lists, array insertion and sorting, Unicode strings,
@@ -5847,7 +5847,7 @@ width 120. When the renderer cannot display a value, the command is
 elaborated again as `repr e` and then as `toString e`, as in Lean.
 
 Declaration and proof checking build their checkers without the hook, so a
-theorem cannot observe compiled code. [The oracle test](test/eval_command.py)
+theorem cannot observe compiled code. [The oracle test](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/eval_command.py)
 checks that `rfl` cannot prove a call to a partial function, compares
 partial functions from a Lake-built module with standard Lean, and compares
 thirteen evaluations over `import Lean` that need compiled code: a comparison

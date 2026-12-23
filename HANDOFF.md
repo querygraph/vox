@@ -1,30 +1,27 @@
 # Vox development handoff
 
-## Resume · 2026-12-23, 11:00 · Stopped for a restart of Colima
+## Resume · 2026-12-23 · Function groups and no Python, on the local main
 
-The user asked for a checkpoint. No job of Vox is running. All of this is local, nothing is pushed.
+All of this is local, nothing is pushed. The user approved the merge of native-vox and everyday-oxcaml into the
+local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/native.
 
-- `everyday-oxcaml` at 82fa5a7 is the verified baseline: units, examples and suite pass on the Intel Mac.
-- `mutual-recursion`, this branch, is on top of it and **not finished**. The full gate, the Guide and an example
-  are missing.
 - Functions that need each other: reader/together.ml puts one that doesn't call itself inside the others.
   reader/merged.ml makes one loop of those that all do, if their types agree. reader/copies.ml gives each copy
-  variables of its own.
+  variables of its own. examples/till.
 - A copy keeps its `requires`, also from the `.mli`, and each call in the group asserts it (`callee` of `Assert`).
-  Without that, a call could break the rule unnoticed. Turn k.ml and i2/p.ml below into tests.
+  Without that, a call could break the rule unnoticed.
 - `Frontend.variable` numbers new variables from 1 lsl 60. `Ident.create_local` could give one the
   number of a variable in the file. No release has that mistake.
-- Inner functions may end in `function`, and recursion that skips a level (`half (S (S m))`) goes to the
-  arithmetic prover (`steps_into` in groups.ml).
-- Checked: seven seeds of random_programs.ml agree with the compiled program, 170,000 calls each. A fuzz of
-  16,650 functions found no wrong verdict, but it ran before `requires` in copies and before merged.ml. Repeat it.
-- Next: the recordings and the fuzz again, an example such as session-notes/tests/till.ml, a Guide chapter, the
-  plan table, then the gate. After that `fst` and `snd`, which Vox refuses, and modules in a `.mli`.
-- dev-v8/session-notes (ignored by Git) has the scripts, the probes and zz_try. They came from a
-  temporary folder, so their paths need a change if that is gone.
-- The container vox-ox9-0nxaq3pg stops with Colima. `docker start vox-ox9-0nxaq3pg` brings it back. Its files stay.
-- Open questions for the user: merge native-vox and everyday-oxcaml into the local main, delete the 87 LeanOx
-  Python files here, delete two old Vox test copies in the container.
+- A fuzz of 16,650 functions, many with such groups, found no wrong verdict: 8,750 proved, 5,953 with a
+  counterexample, 1,922 open and right as far as known, 25 open and wrong. The numbers can't be compared with
+  the older ones, because the programs are others.
+- The 87 Python files of LeanOx are gone, with the build rules, Makefile targets and four files that only
+  served them. The originals are in ~/src/leanox. The Git history keeps them.
+- `dune build @examples/check` already failed before in examples/typesec/vault and test/aot (needs `lean`).
+- The checker runs in the container vox-ox9-0nxaq3pg. After a restart of Colima, run `docker start` on it.
+- dev-v8/session-notes (ignored by Git) has the scripts and probes of the session.
+- Next: `fst` and `snd`, which Vox refuses, modules in a `.mli`, types that need each other, the extension tests
+  on these commits, and a full Linux run. Docker has 170 GB free now.
 
 ## Resume · 2026-12-22 · 0.7.2 released, V67 and the shared editor done
 
@@ -59,9 +56,6 @@ the worktree dev-v8/native, not merged or pushed.
 - An example's test.t needs AnTT: dune build --profile release @examples/examples.
 - Still to do: a Linux and an Apple Silicon executable, an install on an
   empty machine, and the timings on both hosts.
-- The LeanOx files in this repository (test, tools, vermod) still use
-  Python. They are the same as in the LeanOx repository. Ask the user
-  whether to remove this copy.
 
 V68 is under way on the branch everyday-oxcaml, on top of native-vox in
 the same worktree. Nothing is pushed.

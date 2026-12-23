@@ -61,7 +61,7 @@ Add a tactic in supported increments. Keep its grammar and import visibility
 at the syntax boundary. Reuse existing elaboration and proof construction
 when the upstream tactic's semantics permit it. Check accepted and rejected
 examples with stock Lean and LeanOx, and replay the emitted proofs independently.
-[test/native_use.py](test/native_use.py) also compares theorem statements by
+[test/native_use.py](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/native_use.py) also compares theorem statements by
 name after replay. Strict module comparisons still require matching
 declaration order and bodies. Further `use` forms and scoped instances
 remain open.
@@ -69,7 +69,7 @@ remain open.
 ## Lean version boundaries
 
 [lean-toolchain](lean-toolchain) pins the release.
-[tools/refresh_prelude.py](tools/refresh_prelude.py) regenerates the trusted
+[tools/refresh_prelude.py](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/tools/refresh_prelude.py) regenerates the trusted
 prelude, primitives, iterator fragments, binder data and instance metadata.
 The build derives the supported binary version and commit from the pin and
 the trusted exports. The reader checks them before decoding compacted

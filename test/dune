@@ -95,7 +95,6 @@
    (with-accepted-exit-codes 1
     (run leanchecker --from-export data/ctor-type-names-own-ctor.ndjson)))))
 
-
 (rule
  (alias runtest)
  (deps data/Assumption.lean data/altered-add.ndjson ../proofs/Induction.lean ../proofs/Modules.lean ../proofs/Incremental.lean ../proofs/Batches.lean)
@@ -174,16 +173,6 @@
  (libraries leanox zarith)
  (action (setenv LEAN_NAT_MAX_SIZE 16 (run %{test}))))
 
-(rule
- (alias runtest)
- (deps store_indices.py data/eta-struct-major-and.ndjson)
- (action (run python3 store_indices.py %{bin:leanox})))
-
-(rule
- (alias oracle)
- (deps module_compare.py ../lean-toolchain)
- (action (run python3 module_compare.py %{exe:../tools/compare_modules.exe} %{bin:leanox})))
-
 (test
  (name export_store_test)
  (modules export_store_test)
@@ -214,11 +203,6 @@
  (action (run sh olean.sh %{bin:leanox} %{exe:compare_olean.exe})))
 
 (rule
- (alias oracle)
- (deps olean_cache.py data/Imported.lean)
- (action (run python3 olean_cache.py %{bin:leanox})))
-
-(rule
  (alias runtest)
  (deps ../proofs/Closure.lean)
  (action (run %{bin:leanox} native --no-axioms ../proofs/Closure.lean)))
@@ -232,42 +216,6 @@
  (name compare_extensions)
  (modules compare_extensions)
  (libraries leanox unix yojson))
-
-(rule
- (alias oracle)
- (deps interpolate.py ../tools/prelude.sh ../examples/Interpolate.lean ../proofs/Interpolation.lean)
- (action (run python3 interpolate.py %{bin:leanox})))
-
-(rule
- (alias oracle)
- (deps helpers.py ../examples/Helpers.lean ../proofs/LocalRec.lean)
- (action (run python3 helpers.py %{bin:leanox})))
-
-(rule
- (alias oracle)
- (deps names.py ../examples/Names.lean ../proofs/NameParts.lean)
- (action (run python3 names.py %{bin:leanox})))
-
-(rule
- (alias oracle)
- (deps arrays.py ../examples/Arrays.lean ../examples/ParallelArrays.lean ../proofs/ArrayChunks.lean
-       ../tools/arrays.sh ../tools/prelude.sh ../bridge/Replay.lean)
- (action (run python3 arrays.py %{bin:leanox})))
-
-(rule
- (alias oracle)
- (deps display.py Stock.lean ../bridge/Replay.lean ../examples/Display.lean ../proofs/Representation.lean)
- (action (run python3 display.py %{bin:leanox})))
-
-(rule
- (alias oracle)
- (deps simp.py (source_tree ../examples/Simplify))
- (action (run python3 simp.py %{bin:leanox})))
-
-(rule
- (alias oracle)
- (deps mixed.py ../bridge/Extensions.lean (source_tree ../examples/Mixed))
- (action (run python3 mixed.py %{bin:leanox} %{exe:compare_extensions.exe})))
 
 (rule
  (alias oracle)
@@ -288,97 +236,6 @@
    (run %{bin:leanox} native --oracle --no-axioms ../proofs/Inlining.lean))))
 
 (rule
- (alias runtest)
- (deps module_writer.py Stock.lean ../examples/Sections.lean ../proofs/Relocation.lean ../proofs/BooleanEquality.lean (source_tree ../examples/Modules) ../examples/Classes.lean)
- (action (run python3 module_writer.py %{bin:leanox} native)))
-
-(rule
- (alias oracle)
- (deps module_writer.py Stock.lean data/BinderChecks.lean ../examples/Sections.lean ../proofs/Relocation.lean ../proofs/BooleanEquality.lean (source_tree ../examples/Modules) (source_tree ../examples/Mixed)
-       ../examples/Classes.lean ../examples/Inductive.lean ../examples/Equations.lean ../proofs/Quantifiers.lean ../proofs/MatchPatterns.lean ../bridge/Replay.lean)
- (action (run python3 module_writer.py %{bin:leanox} oracle %{exe:compare_extensions.exe})))
-
-(rule
- (alias runtest)
- (deps ir.py ../examples/Helpers.lean ../proofs/LocalRec.lean ../proofs/Resolution.lean ../examples/Names.lean ../examples/Arrays.lean ../examples/Anonymous.lean ../examples/BooleanEquality.lean ../examples/Actions.lean ../examples/Outputs.lean ../examples/Arguments.lean ../examples/Inline.lean ../examples/Defaults.lean ../examples/Derived.lean ../proofs/Ownership.lean ../examples/Conditions.lean (source_tree ../examples/Modules) ../examples/Native.lean ../examples/Shared.lean
-       ../examples/Classes.lean ../examples/Equations.lean)
- (action (run python3 ir.py %{bin:leanox} native)))
-
-(rule
- (alias oracle)
- (deps ir.py ../examples/Helpers.lean ../proofs/LocalRec.lean ../proofs/Resolution.lean ../examples/Names.lean ../examples/Arrays.lean ../examples/Anonymous.lean ../examples/BooleanEquality.lean ../examples/Actions.lean ../examples/Outputs.lean ../examples/Arguments.lean ../examples/Inline.lean ../examples/Defaults.lean ../examples/Derived.lean ../proofs/Ownership.lean ../examples/Conditions.lean (source_tree ../examples/Modules) (source_tree ../examples/Mixed)
-       ../examples/Native.lean ../examples/Shared.lean ../examples/Classes.lean ../examples/Equations.lean)
- (action (run python3 ir.py %{bin:leanox} oracle)))
-
-(rule
- (alias runtest)
- (deps visibility.py ../proofs/Visibility.lean (source_tree ../examples/Visibility))
- (action (run python3 visibility.py %{bin:leanox} native)))
-
-(rule
- (alias oracle)
- (deps visibility.py ../proofs/Visibility.lean (source_tree ../examples/Visibility) ../bridge/Replay.lean)
- (action (run python3 visibility.py %{bin:leanox} oracle)))
-
-(rule
- (alias oracle)
- (deps stock.py Stock.lean ../bridge/Replay.lean)
- (action (run python3 stock.py %{bin:leanox} --extensions %{exe:compare_extensions.exe}
-              --headers %{exe:../tools/check_headers.exe} --batch-size 4)))
-
-(rule
- (alias oracle)
- (deps loops.py ../examples/Loops.lean ../proofs/Loops.lean ../tools/loops.sh ../tools/prelude.sh
-       ../bridge/Binders.lean ../lib/prelude.ndjson ../lib/prelude.binders
-       ../lib/loops.ndjson ../lib/loops.binders ../lib/ranges.ndjson ../lib/ranges.binders)
- (action (run python3 loops.py %{bin:leanox})))
-
-(rule
- (alias oracle)
- (deps operators.py ../examples/Operators.lean ../proofs/Operators.lean ../tools/prelude.sh ../bridge/Replay.lean)
- (action
-  (progn
-   (run lean ../proofs/Operators.lean)
-   (run %{bin:leanox} native --oracle --no-axioms ../proofs/Operators.lean)
-   (run python3 operators.py %{bin:leanox}))))
-
-(rule
- (alias oracle)
- (deps stock.py stock_plan.py)
- (action (run python3 stock_plan.py %{bin:leanox} %{exe:../tools/check_headers.exe})))
-
-(rule
- (alias oracle)
- (deps replay_export.py ../bridge/ReplayExport.lean ../proofs/MatchPatterns.lean data/quotient.ndjson)
- (action (run python3 replay_export.py %{bin:leanox})))
-
-(rule
- (alias runtest)
- (deps eval_command.py)
- (action (run python3 eval_command.py %{bin:leanox})))
-
-(rule
- (alias oracle)
- (deps eval_command.py ../tools/prelude.sh ../lean-toolchain)
- (action (run python3 eval_command.py %{bin:leanox} --oracle)))
-
-(rule
- (alias oracle)
- (deps probe_batch.py)
- (action (run python3 probe_batch.py %{exe:../tools/probe_batch.exe} %{bin:leanox})))
-
-(rule
- (alias runtest)
- (deps verso.py)
- (action (run python3 verso.py %{bin:leanox})))
-
-(rule
- (alias oracle)
- (deps verso.py)
- (action (run python3 verso.py %{bin:leanox} --oracle)))
-
-
-(rule
  (alias oracle)
  (action (bash "%{exe:../tools/ir_census.exe} \"$(lean --print-libdir)\" > /dev/null")))
 
@@ -392,11 +249,6 @@
  (deps ../lean-toolchain)
  (action (bash "%{exe:ir_link_test.exe} \"$(lean --print-libdir)\"")))
 
-(rule
- (alias oracle)
- (deps ir_reach.py ../lean-toolchain)
- (action (run python3 ir_reach.py %{exe:../tools/ir_reach.exe} %{exe:../tools/ir_run.exe})))
-
 (alias
  (name oracle)
  (deps (alias lake-cli) (alias lake-cache) (alias lake-codegen)))
@@ -404,56 +256,6 @@
 (alias
  (name oracle)
  (deps (alias ir-embedded)))
-
-(rule
- (alias ir-embedded)
- (deps ir_embedded.py lake_cli.py frontend_oracle.py ../lean-toolchain)
- (action (run python3 -B ir_embedded.py %{exe:../tools/ir_run.exe})))
-
-(rule
- (alias lake-codegen)
- (deps lake_codegen.py lake_cli.py frontend_oracle.py ../lean-toolchain ../tools/Run.lean)
- (action (run python3 -B lake_codegen.py %{exe:../tools/ir_run.exe} %{exe:../tools/compare_modules.exe})))
-
-(rule
- (alias lake-cache)
- (deps lake_cache.py lake_cli.py frontend_oracle.py ../lean-toolchain)
- (action (run python3 -B lake_cache.py %{exe:../tools/ir_run.exe})))
-
-(rule
- (alias lake-cli)
- (deps lake_cli.py frontend_oracle.py ../lean-toolchain)
- (action (run python3 -B lake_cli.py %{exe:../tools/ir_run.exe})))
-
-(rule
- (alias oracle)
- (deps ir_main.py frontend_oracle.py ../tools/Run.lean ../lean-toolchain)
- (action (run python3 ir_main.py %{exe:../tools/ir_run.exe})))
-
-(rule
- (alias oracle)
- (deps ir_plugin.py frontend_oracle.py (glob_files data/plugin/*.lean) ../tools/Run.lean ../lean-toolchain)
- (action (run python3 ir_plugin.py %{exe:../tools/ir_run.exe})))
-
-(rule
- (alias oracle)
- (deps ir_eval.py data/ir/Probe.lean (glob_files data/ir/Probe/*.lean) ../lean-toolchain)
- (action (run python3 ir_eval.py %{exe:../tools/ir_run.exe})))
-
-(rule
- (alias runtest)
- (deps bootstrap_queue_test.py bootstrap_queue.py)
- (action (run python3 -B bootstrap_queue_test.py)))
-
-(rule
- (alias runtest)
- (deps bootstrap_stage_test.py bootstrap_stage.py frontend_oracle.py ../lean-toolchain)
- (action (run python3 -B bootstrap_stage_test.py)))
-
-(rule
- (alias oracle)
- (deps front_end.py frontend_oracle.py (glob_files data/front/*.lean) ../lean-toolchain)
- (action (run python3 front_end.py %{exe:../tools/ir_run.exe} %{exe:../tools/compare_modules.exe})))
 
 (rule
  (alias oracle)
@@ -605,38 +407,13 @@
  (name oracle)
  (deps (alias ir-profile)))
 
-(rule
- (alias ir-profile)
- (deps ir_profile.py data/ProfileProbe.lean ../lean-toolchain)
- (action (run python3 -B ir_profile.py %{exe:../tools/ir_run.exe})))
-
-(rule
- (alias runtest)
- (deps bootstrap_headers.py bootstrap_stage.py frontend_oracle.py ../lean-toolchain)
- (action (run python3 -B bootstrap_headers.py %{exe:../tools/check_headers.exe})))
-
-(rule
- (alias bootstrap-headers)
- (deps bootstrap_headers.py bootstrap_stage.py frontend_oracle.py ../lean-toolchain)
- (action (run python3 -B bootstrap_headers.py %{exe:../tools/check_headers.exe} --oracle)))
-
 (alias
  (name oracle)
  (deps (alias bootstrap-headers)))
 
-(rule
- (alias ir-options)
- (deps ir_options.py frontend_oracle.py ../lean-toolchain)
- (action (run python3 -B ir_options.py %{exe:../tools/ir_run.exe} %{exe:../tools/compare_modules.exe})))
-
 (alias
  (name oracle)
  (deps (alias ir-options)))
-
-(rule
- (alias ir-family)
- (deps ir_family.py frontend_oracle.py ../lean-toolchain)
- (action (run python3 -B ir_family.py %{exe:../tools/ir_run.exe} %{exe:../tools/compare_modules.exe} %{bin:leanox})))
 
 (alias
  (name oracle)

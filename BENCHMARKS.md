@@ -2,7 +2,7 @@
 
 ## Stateful loops
 
-`make bench-loops JOBS=8` compiles [Loops.stride](examples/Loops.lean) with oracle checking on the 10-core arm64 Mac. The [benchmark](tools/bench_loops.py) checks 256 independent calls with exclusive upper bounds from 120,000 through 120,255. Each loop sums natural numbers starting at 2 with stride 3. The expected result is `k * (3*k + 1) / 2` for `k = floor(n/3)`.
+`make bench-loops JOBS=8` compiles [Loops.stride](examples/Loops.lean) with oracle checking on the 10-core arm64 Mac. The [benchmark](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/tools/bench_loops.py) checks 256 independent calls with exclusive upper bounds from 120,000 through 120,255. Each loop sums natural numbers starting at 2 with stride 3. The expected result is `k * (3*k + 1) / 2` for `k = floor(n/3)`.
 
 | Generated implementation | 1 domain | 8 domains | Speedup |
 | --- | ---: | ---: | ---: |
@@ -13,7 +13,7 @@ These are medians of three runs per configuration, alternating order. Timings in
 
 ## Constructors and equality proofs
 
-[The constructor benchmark](tools/bench_constructors.py) generates 16 independent families with 32 constructors each. Each family has a proof of field recovery, a proof of disjointness and a check of the last constructor index. The driver requires byte-identical `.olean` output on one and eight domains before timing native elaboration and kernel checking.
+[The constructor benchmark](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/tools/bench_constructors.py) generates 16 independent families with 32 constructors each. Each family has a proof of field recovery, a proof of disjointness and a check of the last constructor index. The driver requires byte-identical `.olean` output on one and eight domains before timing native elaboration and kernel checking.
 
 | Workload | 1 domain | 8 domains | Speedup |
 | --- | ---: | ---: | ---: |
@@ -53,7 +53,7 @@ Each cell reports median wall time for five runs of 512 independent calls on a 1
 
 The stock comparison tool reads the generated and official public interfaces once and indexes their declarations by name. It also indexes each private part once for structural body comparison. Previously each signature comparison read both public interfaces again.
 
-For `Std.Time.Format.Modifier` the comparison produced byte-identical output for 348 signatures and 236 bodies. The table gives medians of three runs on the 10-core arm64 Mac with `lean -j 2 --run test/Stock.lean`. The order was old, indexed, indexed, old, old, indexed. Each run used the same two prebuilt modules and the arguments from `modifier_checks()` in [the stock runner](test/stock.py). We measured elapsed time around the subprocess and peak resident set size with `/usr/bin/time -l`.
+For `Std.Time.Format.Modifier` the comparison produced byte-identical output for 348 signatures and 236 bodies. The table gives medians of three runs on the 10-core arm64 Mac with `lean -j 2 --run test/Stock.lean`. The order was old, indexed, indexed, old, old, indexed. Each run used the same two prebuilt modules and the arguments from `modifier_checks()` in [the stock runner](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/stock.py). We measured elapsed time around the subprocess and peak resident set size with `/usr/bin/time -l`.
 
 | Interface lookup | Seconds | Peak resident memory (decimal GB) |
 | --- | ---: | ---: |
@@ -75,15 +75,15 @@ These are median wall times from five process runs per configuration on a 10-cor
 | Compiled calls, fresh workers | 0.0733 s | 0.0447 s | 1.64× |
 | Compiled calls, reused workers and larger chunks | 0.0742 s | 0.0362 s | 2.05× |
 
-`make bench-waves JOBS=8` generates 128 layers of 16 definitions each. Each definition after the first layer calls its predecessor in the same column. The [driver](tools/bench_waves.py) times startup, parsing, elaboration and kernel checking. It also checks byte equality of the exports outside the timed runs. Reusing workers cut eight-domain wall time by 50% on this workload, where individual declarations are inexpensive and layers synchronize frequently.
+`make bench-waves JOBS=8` generates 128 layers of 16 definitions each. Each definition after the first layer calls its predecessor in the same column. The [driver](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/tools/bench_waves.py) times startup, parsing, elaboration and kernel checking. It also checks byte equality of the exports outside the timed runs. Reusing workers cut eight-domain wall time by 50% on this workload, where individual declarations are inexpensive and layers synchronize frequently.
 
-`make bench-names JOBS=8` compiles [Names.lean](examples/Names.lean) and sends 24 repetitions of 2,085 requests to a single process per run. The [driver](tools/bench_names.py) includes startup and JSON processing in the timing and excludes compilation and comparison with Lean. All 50,040 results matched. Eight-domain wall time fell by 19% with both changes together. The single-domain measurements changed by less than 2% on both workloads.
+`make bench-names JOBS=8` compiles [Names.lean](examples/Names.lean) and sends 24 repetitions of 2,085 requests to a single process per run. The [driver](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/tools/bench_names.py) includes startup and JSON processing in the timing and excludes compilation and comparison with Lean. All 50,040 results matched. Eight-domain wall time fell by 19% with both changes together. The single-domain measurements changed by less than 2% on both workloads.
 
 Both Python drivers accept an optional second argument for before-and-after measurements. Pass the previous checker to `bench_waves.py` and a previous executable built with the same entry points to `bench_names.py`.
 
 ## Parallel array traversal
 
-Run `make bench-arrays JOBS=8` to measure the current compiler. One request maps 65,536 elements through 256 steps each of `(48271 * x + 1) % 2147483647`, then sums the results sequentially. [The driver](tools/bench_arrays.py) computes the expected checksum independently by composing the affine transformation once. All runs returned `70364160082904`.
+Run `make bench-arrays JOBS=8` to measure the current compiler. One request maps 65,536 elements through 256 steps each of `(48271 * x + 1) % 2147483647`, then sums the results sequentially. [The driver](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/tools/bench_arrays.py) computes the expected checksum independently by composing the affine transformation once. All runs returned `70364160082904`.
 
 | Generated arithmetic loop | 1 domain | 8 domains | Parallel speedup |
 | --- | ---: | ---: | ---: |
@@ -94,7 +94,7 @@ These are medians of three process runs per configuration on a 10-core arm64 Mac
 
 ## Deriving and running printers and hashes
 
-On the 10-core arm64 Mac, [the display benchmark](tools/bench_display.py) generated 256 independent recursive tree families in one file. Each derives `Repr` and `Hashable`. The serial and parallel exports had the same SHA-256 digest. In a separate run, standard Lean accepted the source and replayed the 3,657 declarations, including the prelude, with zero axioms.
+On the 10-core arm64 Mac, [the display benchmark](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/tools/bench_display.py) generated 256 independent recursive tree families in one file. Each derives `Repr` and `Hashable`. The serial and parallel exports had the same SHA-256 digest. In a separate run, standard Lean accepted the source and replayed the 3,657 declarations, including the prelude, with zero axioms.
 
 | Workload | 1 domain | 8 domains | Parallel speedup |
 | --- | ---: | ---: | ---: |
@@ -102,13 +102,13 @@ On the 10-core arm64 Mac, [the display benchmark](tools/bench_display.py) genera
 | 4,096 formatted reports and 4,096 hashes, eager string expansion | 0.0887 s | 0.0308 s | 2.88× |
 | Same requests, compact UTF-8 strings | 0.0523 s | 0.0225 s | 2.33× |
 
-The runtime keeps strings compact until a projection or recursor requires Lean's byte array. The change cut execution time by 41% on one domain and 27% on eight for this batch. Every run produced identical ordered JSON output. The [oracle test](test/display.py) independently compares a separate set of 1,893 results with standard Lean.
+The runtime keeps strings compact until a projection or recursor requires Lean's byte array. The change cut execution time by 41% on one domain and 27% on eight for this batch. Every run produced identical ordered JSON output. The [oracle test](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/display.py) independently compares a separate set of 1,893 results with standard Lean.
 
 The medians include process startup and, for the batch, JSON parsing and serialization. Compilation of the executable is outside the batch timing. The driver runs domain counts 1, 8, 8, 1, 1, 8 and alternates the order of the two executables. Run `make bench-display JOBS=8` for the current implementation or pass a saved executable as the last argument to `python3 -B tools/bench_display.py 8 PATH` to include a comparison.
 
 ## Simplification across declarations
 
-On the 10-core arm64 Mac, `make bench-simp JOBS=8` generated [two sources](tools/bench_simp.py) with 1,024 registered equality rules and 1,024 proofs each. In the first, each proof applies the corresponding rule to two nested calls with its own head. In the second, every left side has the form `tagged (marker i) x`. The tag contributes to the sum, so each proof needs the rule with the matching literal. Independent declarations run in parallel within each layer. Rewriting within a proof is sequential.
+On the 10-core arm64 Mac, `make bench-simp JOBS=8` generated [two sources](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/tools/bench_simp.py) with 1,024 registered equality rules and 1,024 proofs each. In the first, each proof applies the corresponding rule to two nested calls with its own head. In the second, every left side has the form `tagged (marker i) x`. The tag contributes to the sum, so each proof needs the rule with the matching literal. Independent declarations run in parallel within each layer. Rewriting within a proof is sequential.
 
 | Parse, elaborate and check, including the prelude | 1 domain | 8 domains | Parallel speedup |
 | --- | ---: | ---: | ---: |
@@ -121,7 +121,7 @@ The matcher checks heads, arities and natural literal arguments before attemptin
 
 ## Concurrent module checks
 
-We measured [the stock runner](test/stock.py) on `Init/Data/Nat/Package` using four domains per process. Each concurrent build used a separate temporary directory, built the unmodified module against installed dependencies, replayed it with Lean and checked the selected signatures. The table reports the median of three batches at each setting. Timing begins after source synchronization and the checker build.
+We measured [the stock runner](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/stock.py) on `Init/Data/Nat/Package` using four domains per process. Each concurrent build used a separate temporary directory, built the unmodified module against installed dependencies, replayed it with Lean and checked the selected signatures. The table reports the median of three batches at each setting. Timing begins after source synchronization and the checker build.
 
 | Host | Concurrent modules | Total domain budget | Batch times in seconds | Checks per minute |
 | --- | ---: | ---: | --- | ---: |
@@ -212,7 +212,7 @@ Use `make check-stock JOBS=6 STOCK_WORKERS=2 STOCK_BATCH=16 STOCK_SHARD=1/2` on 
 
 ## Boolean equality and proofs
 
-On the 10-core arm64 Mac, `make bench-beq JOBS=8` generated [256 independent recursive tree families](tools/bench_beq.py) in separate namespaces in a single source file. Each derives `BEq`, `ReflBEq` and `LawfulBEq`. The exports on one and eight domains had identical SHA-256 digests. Leanox and standard Lean accepted the 3,508 declarations with zero axioms.
+On the 10-core arm64 Mac, `make bench-beq JOBS=8` generated [256 independent recursive tree families](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/tools/bench_beq.py) in separate namespaces in a single source file. Each derives `BEq`, `ReflBEq` and `LawfulBEq`. The exports on one and eight domains had identical SHA-256 digests. Leanox and standard Lean accepted the 3,508 declarations with zero axioms.
 
 | Workload | 1 domain | 8 domains | Parallel speedup |
 | --- | ---: | ---: | ---: |
@@ -228,7 +228,7 @@ All times are medians over three fresh processes per configuration, in order 1, 
 
 ## Compiled Option fold
 
-On the 10-core arm64 Mac, [bench_actions.py](tools/bench_actions.py) ran 256 independent sums over ranges of length 10,000 through 10,255. Each step performs two `Option` binds. The driver checked every result against `n * (n + 1) / 2`. The two executables used the same input and prelude.
+On the 10-core arm64 Mac, [bench_actions.py](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/tools/bench_actions.py) ran 256 independent sums over ranges of length 10,000 through 10,255. Each step performs two `Option` binds. The driver checked every result against `n * (n + 1) / 2`. The two executables used the same input and prelude.
 
 | Compiled code | 1 domain | 8 domains | Parallel speedup |
 | --- | ---: | ---: | ---: |
@@ -241,7 +241,7 @@ Run `make bench-actions JOBS=8` for the current compiler. To compare with a prev
 
 ## Dependent instance search
 
-On the 10-core arm64 Mac, `make bench-instances JOBS=8` generated [512 independent definitions and proofs](tools/bench_instances.py) using [Outputs](examples/Outputs.lean). Each definition needs a second instance to determine the first prerequisite's input type. It also uses a separate search that retries a candidate after an unsatisfied prerequisite. The native frontend and kernel accepted 1,684 declarations with zero axioms, including the 585-declaration prelude.
+On the 10-core arm64 Mac, `make bench-instances JOBS=8` generated [512 independent definitions and proofs](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/tools/bench_instances.py) using [Outputs](examples/Outputs.lean). Each definition needs a second instance to determine the first prerequisite's input type. It also uses a separate search that retries a candidate after an unsatisfied prerequisite. The native frontend and kernel accepted 1,684 declarations with zero axioms, including the 585-declaration prelude.
 
 | Domains | Median process wall time over three runs | Speedup |
 | ---: | ---: | ---: |
@@ -252,7 +252,7 @@ The exports had identical SHA-256 hashes. The timed runs used fresh processes in
 
 ## Named calls and dependent defaults
 
-On the 10-core arm64 Mac, `make bench-arguments JOBS=8` generated [512 independent recursive definitions](tools/bench_arguments.py). Each recursive call mixes named and positional arguments. Each definition has a partial application using a dependent default and a proof checking the result. The native frontend and kernel accepted 2,120 declarations including the 584-declaration prelude, with zero axioms.
+On the 10-core arm64 Mac, `make bench-arguments JOBS=8` generated [512 independent recursive definitions](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/tools/bench_arguments.py). Each recursive call mixes named and positional arguments. Each definition has a partial application using a dependent default and a proof checking the result. The native frontend and kernel accepted 2,120 declarations including the 584-declaration prelude, with zero axioms.
 
 | Domains | Median process wall time over three runs | Speedup |
 | ---: | ---: | ---: |
@@ -265,7 +265,7 @@ With `make compare-olean MODULE=Init`, the binary decoder matched the names and 
 
 ## Inlining and compiled arithmetic loops
 
-On the 10-core arm64 Mac, `make bench-inline JOBS=8` ran [a higher-order loop](tools/bench_inline.py) that applies a function twice per iteration. Each process evaluated 256 independent calls of 100,000 to 100,255 iterations. Every output was checked against `n * (n - 1) + initial`. The two variants differed only in the `@[inline]` annotation. They produced identical kernel exports, and standard Lean accepted both sources and replays.
+On the 10-core arm64 Mac, `make bench-inline JOBS=8` ran [a higher-order loop](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/tools/bench_inline.py) that applies a function twice per iteration. Each process evaluated 256 independent calls of 100,000 to 100,255 iterations. Every output was checked against `n * (n - 1) + initial`. The two variants differed only in the `@[inline]` annotation. They produced identical kernel exports, and standard Lean accepted both sources and replays.
 
 | Compiler and call | 1 domain | 8 domains | Parallel speedup |
 | --- | ---: | ---: | ---: |
@@ -330,7 +330,7 @@ A separate one-shot source check imported `Init.Data.Nat.Gcd` with implicit `Ini
 
 `make compare-extensions MODULE=Lean` compared the binary decoder to the pinned Lean environment. The 407 class names, 2,386 ordered structure field lists, 10,018 global instance priorities, 19,386 protected names, 279 aliases and 23,863 compiler inline annotations agreed on all 56,339 entries. After including output positions, output universe positions and synthesis order in the comparison, the decoder again agreed on all 56,339 entries for `Lean` and 14,756 for `Init`. With the simp extension included, all 77,531 entries for `Lean` matched, including 21,148 constant theorem registrations and 46 unfolding directives. With pattern tags included, all 77,588 entries for `Lean` matched, including 57 tags. All 25,143 entries for `Init` matched, including 23 tags. The comparison covers the decoded metadata. It leaves the behavior of instance search and simplification as separate questions.
 
-A separate eight-domain test imported `Shapes` and selected `Nat.gcd` from `Init.olean` with `--prelude-root`. It defined a function using both the instance and the GCD, then proved its result on 18. The median load and elaboration time over three invocations fell from 1.0739 s to 0.1709 s after deferring the decoding of terms used only by the restricted prelude. All six exports of 2,165 declarations matched byte for byte. The old runs preceded the new ones. These times exclude kernel checking and export writing. The source and oracle check are in [the mixed project test](test/mixed.py).
+A separate eight-domain test imported `Shapes` and selected `Nat.gcd` from `Init.olean` with `--prelude-root`. It defined a function using both the instance and the GCD, then proved its result on 18. The median load and elaboration time over three invocations fell from 1.0739 s to 0.1709 s after deferring the decoding of terms used only by the restricted prelude. All six exports of 2,165 declarations matched byte for byte. The old runs preceded the new ones. These times exclude kernel checking and export writing. The source and oracle check are in [the mixed project test](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/test/mixed.py).
 
 ## Binary module import
 
@@ -368,11 +368,11 @@ On the 10-core arm64 Mac, `make bench-derive JOBS=8` generated 256 independent m
 | --- | ---: | ---: | ---: |
 | Parse, elaborate and kernel-check 257 source files | 2.2859 s | 0.3781 s | 6.05× |
 
-The [benchmark](tools/bench_derive.py) compares exports before timing. Each measurement starts a fresh process. Times are medians over three runs per configuration, ordered 1, 8, 8, 1, 1, 8. The separate replay in standard Lean is outside the timed region. Parallelism comes from the independent modules and kernel declarations. A single equality instance is generated on one domain.
+The [benchmark](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/tools/bench_derive.py) compares exports before timing. Each measurement starts a fresh process. Times are medians over three runs per configuration, ordered 1, 8, 8, 1, 1, 8. The separate replay in standard Lean is outside the timed region. Parallelism comes from the independent modules and kernel declarations. A single equality instance is generated on one domain.
 
 ## Dependent defaults and deriving in one file
 
-On the 10-core arm64 Mac, `make bench-defaults JOBS=8` generated a [single source file](tools/bench_defaults.py) containing 256 structures. Each has three fields, a default that uses two later fields, two derived instances (`Inhabited` and `DecidableEq`) and two proofs. With the prelude before the addition of panic diagnostics, the native frontend and kernel checked 4,918 declarations with zero axioms. Both domain counts produced identical SHA-256 digests. Standard Lean accepted the source and replayed the generated export. To repeat both checks after timing, run `_build/default/bin/main.exe native --oracle --no-axioms -j 8 _build/bench/Defaults.lean`.
+On the 10-core arm64 Mac, `make bench-defaults JOBS=8` generated a [single source file](https://github.com/querygraph/leanox/blob/6de387af751627d7b5bbb090538c1de8c95c011d/tools/bench_defaults.py) containing 256 structures. Each has three fields, a default that uses two later fields, two derived instances (`Inhabited` and `DecidableEq`) and two proofs. With the prelude before the addition of panic diagnostics, the native frontend and kernel checked 4,918 declarations with zero axioms. Both domain counts produced identical SHA-256 digests. Standard Lean accepted the source and replayed the generated export. To repeat both checks after timing, run `_build/default/bin/main.exe native --oracle --no-axioms -j 8 _build/bench/Defaults.lean`.
 
 | Release build | One domain | Eight domains | Speedup |
 | --- | ---: | ---: | ---: |
