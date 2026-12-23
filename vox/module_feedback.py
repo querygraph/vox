@@ -28,7 +28,8 @@ def positions(row, line, col, length=1):
 def companions(module, modules):
     client = module.file.with_suffix(".antt").name
     # The launcher prepends module declarations except to Proof.antt.
-    if "Proof.antt" in modules:
+    # A linked caller may have no laws of its own, so ask for the link.
+    if "Link.antt" in modules:
         names = {"Proof.antt": client, "Link/Provider.antt": module.provider.with_suffix(".antt").name}
     elif "Provider.antt" in modules:
         names = {"Lib.antt": client, "Provider.antt": module.provider.with_suffix(".antt").name}

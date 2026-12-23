@@ -1,5 +1,7 @@
 """Exercise machine contracts over typed native input."""
+from pathlib import Path
 import subprocess
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -353,6 +355,15 @@ let end_is_safe a = two_more a > Iarray.length a [@@vox.check]"""
         self.assertIn("⊢ false ≡ false", issues[1].detail["goal"])
         self.assertNotIn("proof_g", issues[0].detail["goal"])
         self.assertNotIn("holes", issues[1].detail["goal"])
+
+    def test_companions_of_a_linked_caller(self):
+        module = SimpleNamespace(file=Path("fan.ml"), provider=Path("wire.ml"))
+        linked = {name: b"mod Code\n" for name in ("Lib.antt", "Client.antt", "Link.antt", "Link/Provider.antt")}
+        library = {"Link/Provider.antt": ("wire.antt", 1)}
+        # The library can have a hole even when its caller has no laws.
+        self.assertEqual(module_feedback.companions(module, linked), library)
+        self.assertEqual(module_feedback.companions(module, {**linked, "Proof.antt": b""}),
+                         {"Proof.antt": ("fan.antt", 0), **library})
 
     def test_manual_proof(self):
         report = dict(intBits=63, arrayLimit=100, declarations=self.inspect(

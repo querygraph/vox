@@ -94,6 +94,7 @@ class Project:
         print(f"Offline verification rejected all {len(files)} source and evidence edits.", flush=True)
 
     def compare_objects(self, checked, units):
+        """The checked folder also has the interfaces of Aurox for a module that uses it."""
         with tempfile.TemporaryDirectory(dir=self.root) as tmp:
             fresh = Path(tmp)
             for unit in units:
@@ -102,7 +103,8 @@ class Project:
                     if suffix == ".mli" and not (self.root / name).exists():
                         continue
                     shutil.copyfile(self.root / name, fresh / name)
-                    subprocess.run(["ocamlopt.opt", "-O3", "-bin-annot", "-c", name], cwd=fresh, check=True)
+                    subprocess.run(["ocamlopt.opt", "-O3", "-bin-annot", "-I", checked, "-c", name],
+                                   cwd=fresh, check=True)
                 for suffix in (".cmi", ".cmx", ".o"):
                     if digest(fresh / (unit + suffix)) != digest(checked / (unit + suffix)):
                         raise ValueError(f"native mismatch in {unit}{suffix}")
