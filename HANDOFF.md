@@ -41,8 +41,8 @@ Shared editor core
 - Rox is the Rust counterpart, in ~/src/rox, built by another session.
   Its editors/core has everything in the extension that is not about
   a language, and COMMON.md has the ideas both tools share.
-- Both extensions are TypeScript, and nothing under editors may be
-  JavaScript. Run `npm ci` in editors once. Node then runs the sources
+- Both extensions are TypeScript, and so is every other script for Node or
+  a browser. Write no JavaScript. Run `npm ci` in editors once. Node then runs the sources
   directly, and the build compiles what goes into the VSIX.
 - The core lives in Rox. editors/vscode/dev/core.ts copies it whole from a clean
   checkout to editors/core, and editors/core.json has the revision and hashes. A test fails if

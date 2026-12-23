@@ -58,12 +58,12 @@ Film every scene that shows code again.
 
 1. A private VS Code runs with its own home, profile and extensions.
    It opens a debugging port on this machine only.
-2. Playwright drives it through that port. `film.cjs` types, clicks
+2. Playwright drives it through that port. `film.ts` types, clicks
    and saves each changed screen as a PNG with its time. It writes
    the pointer's path to `frames.jsonl` but does not draw it.
 3. `edit/lesson.json` lists the captions and the piece of a take
    under each one, for example `repair:8.52-14.32`.
-4. `edit/timeline.cjs` turns that into a frame list, captions,
+4. `edit/timeline.ts` turns that into a frame list, captions,
    chapters and the drawn pointer.
 5. `edit/compose.sh` runs ffmpeg once for both movies.
 
@@ -84,7 +84,7 @@ mkdir -p deliver cuts
 
 You also need
 
-- Playwright from `~/src/firstpair/node_modules`. We used 1.61.1.
+- Playwright 1.61.1, which `npm ci` installs from the lock file.
 - ffmpeg with libass and libx264. We used 9.0.2, from the
   `imageio_ffmpeg` package in `guide-screen-070/.videoenv`. The
   scripts call it as `ffmpeg`, so put it on your `PATH` by that name.
@@ -92,10 +92,10 @@ You also need
   finds the root through `$lab/emptyIntel7a.prefix`, where `lab` is
   the `dev-v8` folder. Set `lab` first or edit that line.
 
-Update the version in `edit/cards.cjs`, which draws the title card,
-`edit/{timeline,readalong,pdf}.cjs`, `scripts/{site,shell,vsix}.cjs`
+Update the version in `edit/cards.ts`, which draws the title card,
+`edit/{timeline,readalong,pdf}.ts`, `scripts/{site,shell,vsix}.ts`
 and the kit's `START HERE.txt` and `Screenshots.html`.
-`edit/check-read.cjs` expects exactly 336.5 seconds, so change that
+`edit/check-read.ts` expects exactly 336.5 seconds, so change that
 too if the length changes.
 
 ### 2. Make a clean home
@@ -128,7 +128,7 @@ their screen will not look like ours.
 ### 4. Start VS Code
 
 Run `./start.sh`. It sets the private home, starts VS Code with no
-folder open and writes its process id to `code.pid`. `edit/cards.cjs`
+folder open and writes its process id to `code.pid`. `edit/cards.ts`
 and every take need it running.
 
 Keep the address at 127.0.0.1. Whoever reaches the port controls that
@@ -137,13 +137,13 @@ the background keep frames coming when another window is in front.
 
 ### 5. Know the steps off camera
 
-`off.cjs` presses keys and runs commands without filming, then saves
+`off.ts` presses keys and runs commands without filming, then saves
 `look.png`. Look at it before each group of takes.
 
 | Before | Do this |
 |---|---|
 | `shell` | New terminal at full height. Set `OPAMROOT="$HOME/.opam"` and put its switch first on `PATH`. Clear notifications and the screen |
-| `repair` | Run `before-repair.cjs`, then `problems-table.cjs`. Otherwise Vox's message covers the V302 row |
+| `repair` | Run `before-repair.ts`, then `problems-table.ts`. Otherwise Vox's message covers the V302 row |
 | `env` | New terminal at full height in `vox-start`. Clear the screen |
 
 **Leave the OCaml Platform message in.** Hiding it is more trouble than
@@ -156,7 +156,8 @@ found the `repair` one only in review.
 
 ### 6. Film the takes in order
 
-From the folder with `film.cjs`, run `bash takes.sh NAME ...`.
+The scripts are TypeScript, which Node 22.18 or later runs as it is.
+Run `npm ci` once in the folder with `film.ts`, for Playwright. From there, run `bash takes.sh NAME ...`.
 A take continues from the screen the last one left. We filmed them in
 this order.
 
@@ -172,18 +173,18 @@ this order.
 | `volume` | The volume program and its proof | yes |
 | `setup` `env` | The setup message, tool versions | |
 
-`timeline.cjs` does not use `diff`, `problems` or `volume`. They
+`timeline.ts` does not use `diff`, `problems` or `volume`. They
 served the screenshots or brought the editor to the right state, so
 keep them in the sequence. The window with OCaml Platform differs
 even without code, so film all the takes for a consistent movie.
 
 Two things to know
 
-- `film.cjs` refuses to overwrite a take. Move `cuts/NAME` away
+- `film.ts` refuses to overwrite a take. Move `cuts/NAME` away
   before you repeat it, and bring the editor back to its starting
   state.
-- Some clicks use fixed positions, for example in `repair.cjs` and
-  `mutant.cjs`. They fit VS Code 1.93 at the size each take sets.
+- Some clicks use fixed positions, for example in `repair.ts` and
+  `mutant.ts`. They fit VS Code 1.93 at the size each take sets.
   Look at the first and last PNG of each take.
 
 OCaml Platform does not color AnTT. The Rattle checkout has a grammar
@@ -196,14 +197,14 @@ Each take prints its markers with their times. Adjust the start and
 end times in `edit/lesson.json` until they match. When a new take has
 the same markers, clicks and keys in the same order, scale the old times
 between them. That worked for every clip but the installer's output.
-A caption has at most two lines of 46 characters. `timeline.cjs` stops on a longer
+A caption has at most two lines of 46 characters. `timeline.ts` stops on a longer
 line and warns about more than 18.3 characters per second.
 
 ```sh
-node edit/cards.cjs        # title and end cards
-node edit/timeline.cjs     # frame list, captions, chapters, script
-node edit/readalong.cjs    # teleprompter page
-node edit/pdf.cjs          # script with a page per chapter
+node edit/cards.ts        # title and end cards
+node edit/timeline.ts     # frame list, captions, chapters, script
+node edit/readalong.ts    # teleprompter page
+node edit/pdf.ts          # script with a page per chapter
 nice -n 8 bash edit/compose.sh > edit/render.log 2>&1
 ```
 
@@ -214,9 +215,9 @@ nice -n 8 bash edit/compose.sh > edit/render.log 2>&1
   so run `ffmpeg -i MOVIE -map 0:v -f null -` as well.
 - Look at a frame from every chapter. Check for a message over
   the code, a wrong version and any private path or name.
-- Run `node edit/check-read.cjs`. It plays the teleprompter offline.
+- Run `node edit/check-read.ts`. It plays the teleprompter offline.
 - Crop the twelve Guide screenshots. Eleven come from the takes.
-  `counterexample.cjs` makes the other one.
+  `counterexample.ts` makes the other one.
 - Look at a frame under every caption. That is how we saw a message
   covering the row that a caption described.
 - Put the kit in a new folder beside the 0.7.0 one. Compare the

@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "strict": true, "target": "es2023", "lib": ["es2023", "dom", "dom.iterable"], "types": ["node"],
+    "module": "esnext", "moduleResolution": "bundler", "allowImportingTsExtensions": true, "noEmit": true,
+    "erasableSyntaxOnly": true, "noUnusedLocals": true
+  },
+  "include": ["*.ts", "scripts/*.ts", "edit/*.ts"]
+}

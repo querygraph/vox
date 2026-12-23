@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "What it takes to film and edit the Vox movies.",
+  "engines": {"node": ">=22.18"},
+  "dependencies": {
+    "playwright": "1.61.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "7.1.2"
+  }
+}

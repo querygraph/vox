@@ -25,6 +25,17 @@ let member file name =
   | { status = Exited 0; out; _ } -> out
   | _ -> refuse "%s has no %s" file name
 
+(* The page's own script is TypeScript. The compiler is the one that builds the editor. *)
+let script name =
+  let compiler = "editors/node_modules/typescript/bin/tsc" in
+  if not (Sys.file_exists compiler) then failwith "Run `npm ci` in editors first.";
+  let out = Filename.temp_dir "vox-site" "" in
+  let file = Filename.concat out (name ^ ".js") in
+  Fun.protect ~finally:(fun () -> if Sys.file_exists file then Sys.remove file; Sys.rmdir out) (fun () ->
+    match Process.run [ "node"; compiler; "-p"; here; "--outDir"; out ] with
+    | { status = Exited 0; _ } -> read file
+    | { out; err; _ } -> refuse "%s.ts does not compile\n%s%s" name out err)
+
 let version () =
   let field name json = Yojson.Safe.Util.(to_string (member name json)) in
   let extension = field "version" (Yojson.Safe.from_file "editors/vscode/package.json") in
@@ -83,7 +94,8 @@ let build ~preview downloads folder =
   let scripts = [ "install-cli.sh", rendered "install-cli.sh.in" values; "mac-oxcaml.sh", read (Filename.concat here "mac-oxcaml.sh") ] in
   let sums = List.sort compare (sums @ List.map (fun (name, text) -> name, Sha256.string text) scripts) in
   let list = String.concat "" (List.map (fun (name, sum) -> sum ^ "  " ^ name ^ "\n") sums) in
-  let copied = List.map (fun name -> name, read (Filename.concat here name)) [ "style.css"; "copy.js"; "vox.svg" ] in
+  let copied = List.map (fun name -> name, read (Filename.concat here name)) [ "style.css"; "vox.svg" ] in
+  let copied = ("copy.js", script "copy") :: copied in
   let page = rendered "index.html.in" (values @ List.map setup [ "MAC_SETUP", ""; "TYPESEC_SETUP", " --typesec" ]) in
   if Sys.file_exists folder then refuse "%s exists already" folder;
   List.iter (Vox_build.Files.write folder)
