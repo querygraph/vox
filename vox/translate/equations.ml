@@ -415,14 +415,32 @@ let arrow f =
 
 let access public = if public then "pub " else ""
 
+(* Does [p] match everything that [q] does? *)
+let rec covers p q =
+  match p.shape, q.shape with
+  | (Any | Omitted | Bind _), _ -> true
+  | Alias (p, _), _ -> covers p q
+  | _, Alias (q, _) -> covers p q
+  | _, Or (a, b) -> covers p a && covers p b
+  | Or (a, b), _ -> covers a q || covers b q
+  | Case a, Case b -> a.constructor = b.constructor && List.for_all2 covers a.parts b.parts
+  | Product a, Product b -> List.for_all2 covers a b
+  | _ -> false
+
+(* Without the rows that an earlier one covers. OCaml only warns about those, and AnTT refuses them. *)
+let reachable rows =
+  let add kept (equation, row) = if List.exists (fun (_, earlier) -> List.for_all2 covers earlier row) kept then kept else (equation, row) :: kept in
+  List.rev (List.fold_left add [] rows)
+
 let func context block (f, equations) =
-  let lines equation =
+  let rows_of equation =
     let types = List.map (fun p -> p.pattern_type) equation.patterns in
     if types <> f.inputs || equation.answer.ty <> f.output then
       error context equation.answer.span "clause disagrees with its signature";
-    List.map (clause context block f equation) (rows context equation.patterns) in
+    List.map (fun row -> equation, row) (rows context equation.patterns) in
+  let lines = List.map (fun (equation, row) -> clause context block f equation row) (reachable (List.concat_map rows_of equations)) in
   let head = Printf.sprintf "%s%s : %s" (access f.public) f.name (arrow f) in
-  String.concat "\n" (head :: List.concat_map lines equations)
+  String.concat "\n" (head :: lines)
 
 (* Functions that need each other, or one of them. *)
 let functions context fs =

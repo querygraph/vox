@@ -218,6 +218,21 @@ Patterns that look into a smaller part
        4  swap  no direct claim
        5  twice  property by Vox
 
+A case that nothing reaches. OCaml only warns about it.
+
+  $ cat > spare.ml <<'EOF'
+  > type expr = Lit of bool | Not of expr
+  > let rec eval = function Lit b -> b | Not e -> not (eval e)
+  > let rec copy = function Not e -> Not (copy e) | Not (Not e) -> copy e | Lit b -> Lit b
+  > let same e = eval (copy e) = eval e [@@vox.check]
+  > EOF
+  $ check spare.ml
+  Both AnTT kernels checked 1 claim without axioms.
+  spare.ml
+       2  eval  no direct claim
+       3  copy  no direct claim
+       4  same  property by Vox
+
 Not yet
 
   $ refuse() { echo "$1" > refused.ml; check refused.ml; }

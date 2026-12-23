@@ -58,8 +58,16 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   docs/start/test-setup.sh passed there with the new Linux VSIX. The container is stopped, not removed.
 - Rox 0.2.0 is out. Its session moves the editor core to querygraph/grotto by pull request. Hold larger changes
   to editors/core until then.
-- Next: sums on nested types, and proved properties as lemmas for others.
-- 0b1f3b8 (nested types) passed everything on the Mac and on Linux.
+- Next: sums on nested types, such as the size of a tree (session-notes/v68-probes/types/s1.ml), and proved
+  properties as lemmas for others. For the sums the arithmetic prover needs the types of nested.ml, `depth₀` and
+  `fits₀` for a whole block of types in eliminators.ml and layouts.ml, and functions that need each other with
+  different types. Try the last by hand in AnTT first.
+- 460 changed programs with nested types (mutate.py) got no wrong verdict: 106 proved without a counterexample,
+  107 with one. Cases that nothing reaches gave V501, and are left out now (`reachable` in equations.ml).
+- `flip (flip t) = t` isn't proved if the function for the list doesn't call the one for the tree.
+- 0b1f3b8 (nested types) and 2f15cbd (types joined with `and`) passed everything on the Mac and on Linux.
+- The editor core moves to querygraph/grotto, pull request 1. At 6543422 it suits Vox (37 tests). After the merge, let
+  dev/core.ts copy from there.
 - Still open: `(x :> int)`, timings and Apple Silicon.
 
 ## Resume · 2026-12-22 · 0.7.2 released, V67 and the shared editor done
