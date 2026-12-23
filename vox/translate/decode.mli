@@ -17,4 +17,6 @@ type report = {
 (** An integer of any size. *)
 val whole : Yojson.Safe.t -> Z.t
 
+val span : Yojson.Safe.t -> Issue.span
+
 val report : Yojson.Safe.t -> report

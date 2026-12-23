@@ -3924,8 +3924,10 @@ difference is a bug in one of them, so find out which.
   in the same module, and the example that shows why a proof fails.
   Loops over arrays too: traversals, private fills, folds with an
   invariant, searches, validated entries and comparisons with a
-  simpler function. They match Python on 22 examples and about
-  170,000 damaged programs. Next are parallel calls and libraries.
+  simpler function. Parallel calls are done too, with and without
+  a pool, over ranges, with settings from the caller, and with a
+  plain data function on each element. These match Python on 44
+  examples and about 240,000 damaged programs. Next are libraries.
 - [ ] **Run the build.** Move the store, the kernel runs, the
   audits, the command line and the editor connection. One
   native command replaces the reader that is now compiled again

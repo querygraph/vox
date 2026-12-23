@@ -18,3 +18,8 @@
 (rule
  (alias runtest)
  (action (run ./replay_modules.exe %{dep:loops.jsonl})))
+
+(rule
+ (alias runtest)
+ (deps scheduler.json)
+ (action (run ./replay_modules.exe %{dep:parallel.jsonl})))

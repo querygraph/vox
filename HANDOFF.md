@@ -26,7 +26,7 @@ on 1,011 recorded and 6,000 random systems, about 19 times faster on
 the recorded ones. Nothing calls it yet.
 vox/translate builds order and arithmetic proofs, equal on 6,730 recorded
 questions, and translates modules of plain data and functions on machine
-integers: 36 of the 72 example modules, byte for byte. Python still runs
+integers: 58 of the 72 example modules, byte for byte. Python still runs
 everything.
 
 The machine route is Resolve (the checked program), Model (its AnTT), Goal,
@@ -35,17 +35,20 @@ Example suggests inputs, Native runs the original program on them, and Explain
 writes the message. An issue has only its text so far. The report also needs
 the inputs and the fault as data, for the editor. Groups splits a module
 that has plain data as well. Loops, Claims and Theorem
-prove loops, on top of Prove. Later marks what isn't moved: parallel
-calls and libraries.
+prove loops, on top of Prove. Settings takes pools, ~jobs and ~grain out of
+the parameters, Scheduler builds the proof about the captured scheduler, and
+Parallel adds the library for parallel calls to it. Data_map handles a
+worker that only applies a plain data function. Later marks what isn't moved,
+which is libraries: the other 14 example modules.
 Goal does not build the statement that the audit expects yet (Goal.expected
 in Python). Port that together with the audit. The report's list of wrapped
 operations is not kept yet either.
 
 To compare again, use replay_modules.exe and replay_orders.exe in
 vox/translate/test on the recordings in dev-v8: corpus, tests-corpus,
-fuzz.jsonl, tests-machine, fuzz-machine.jsonl, fuzz-records.jsonl, fuzz-loops*.jsonl, tests-loops, written and orders. The scripts
+fuzz.jsonl, tests-machine, fuzz-machine.jsonl, fuzz-records.jsonl, fuzz-loops*.jsonl, tests-loops, fuzz-parallel*.jsonl, tests-parallel, written and orders. The scripts
 that made them are in dev-v8/oracle. golden.py picks the committed machine
-cases, and damage.sh checks that they notice 28 kinds of damage.
+cases, and damage.sh checks that they notice 48 kinds of damage. planted.py adds small wrong reports about the scheduler.
 Record again after any change to the Python translation.
 
 A first look at the slow rule changes in LAYERS.md blamed the solver

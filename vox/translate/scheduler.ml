@@ -70,7 +70,11 @@ let protocol fragment datatype part =
       | _ -> None) (String.split_on_char '\n' declared) in
   let step event =
     let op = text "op" event in
-    if not (List.mem op allowed) then failwith (Printf.sprintf "unknown %s in the scheduler" datatype);
+    if not (List.mem op allowed) then begin
+      let { first; last } : Issue.span = Decode.span (get "span" event) in
+      failwith
+        (Printf.sprintf "unknown %s at [[%d, %d], [%d, %d]]" datatype first.line first.column last.line last.column)
+    end;
     op in
   match List.map step (J.to_list (get "events" part)) with
   | [] -> failwith (Printf.sprintf "no %s sites" datatype)
@@ -106,6 +110,16 @@ let same_import base user context =
   if not (field "imports" && field "interfaces") then
     failwith (Printf.sprintf "inconsistent %s import for %s" context name)
 
+(* How the scheduler was compiled. The proof is about code from this compilation only. *)
+let environment = `Assoc [ "LEANOX_VOX", `String "1"; "OCAMLPARAM", `String "_,bin-annot=1,g=0" ]
+
+(* Every file that a program links or reads for a parallel call, and no other. *)
+let objects ~adapter =
+  let files unit_ ~interface =
+    List.map (( ^ ) unit_) ([ ".cmi"; ".cmx"; ".o"; ".cmt" ] @ if interface then [ ".cmti" ] else []) in
+  files "aurox" ~interface:false @ files "aurox__Parallel" ~interface:true
+  @ if adapter then files "aurox__Scheduler" ~interface:true else []
+
 let same_target a b = get "intBits" a = get "intBits" b && get "arrayLimit" a = get "arrayLimit" b
 let expect condition message = if not condition then failwith message
 
@@ -120,8 +134,11 @@ let source ~file ~report sites =
   else expect (not ranges) "missing range scheduler";
   same_import code report "parallel";
   let object_ name = get name (get "objects" runtime) in
+  let found = List.sort compare (J.keys (get "objects" runtime)) in
   expect
-    (text "unit" code = "Aurox__Parallel" && get "uid" api <> `Null
+    (Yojson.Safe.sort (get "environment" runtime) = environment
+     && found = List.sort compare (objects ~adapter:(adapter <> `Null))
+     && text "unit" code = "Aurox__Parallel" && get "uid" api <> `Null
      && get "digest" api = get "Aurox__Parallel" (get "imports" code) && same_target code report)
     "different parallel interface, implementation or target";
   let same_wrapper unit_ user =
@@ -144,6 +161,8 @@ let source ~file ~report sites =
   let chunks, interval =
     match J.to_list (get "definitions" code) with
     | [ a; b ] when text "name" a = "chunks" && text "name" b = "range" ->
+      let arity part = List.length (J.to_list (get "params" part)) in
+      expect (arity a = 2 && arity b = 3) "unexpected arities";
       term ~depth:2 "int" (get "body" a), term ~depth:3 "int#int" (get "body" b)
     | _ -> failwith "unexpected bindings" in
   if List.exists (fun (_, s) -> Program.supplied s <> []) sites then

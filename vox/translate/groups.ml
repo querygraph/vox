@@ -24,12 +24,12 @@ let split ~file declarations =
       List.filter_map callee (expressions f) @ List.map (fun (_, r) -> r.predicate) f.rules in
     (* Such a worker has its own rule for the call, so the two can stay apart. *)
     let maps_to f =
-      let earlier g = g.name <> f.name && List.memq g functions && g.span.first < f.span.first in
+      let rec before = function g :: rest when g != f -> g :: before rest | _ -> [] in
       match Data_map.candidate f with
       | None -> None
       | Some name ->
-        let apart g = g.name = name && earlier g && not (Fragment.scalar_function f && Fragment.scalar_function g) in
-        if List.exists apart functions then Some name else None in
+        let apart g = g.name = name && not (Fragment.scalar_function f && Fragment.scalar_function g) in
+        if List.exists apart (before functions) then Some name else None in
     let links f =
       let rules = List.map (fun (_, r) -> r.predicate) f.rules in
       match maps_to f with
