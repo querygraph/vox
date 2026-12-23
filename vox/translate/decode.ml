@@ -1,12 +1,15 @@
 open Program
 module J = Yojson.Safe.Util
 
-type signature = { declarations : Program.declaration list }
+type target = { int_bits : int; array_limit : Z.t }
+
+type signature = { declarations : Program.declaration list; signature_target : target option }
 
 type report = {
   declarations : Program.declaration list;
   signature : signature option;
   selected : bool;
+  target : target option;
   libraries : report list;
 }
 
@@ -36,6 +39,8 @@ let rec ty j =
   | [ `String "capability"; `String name ] -> Capability name
   | _ -> failwith "unexpected type in the typed program"
 
+let whole = function `Int n -> Z.of_int n | `Intlit n -> Z.of_string n | _ -> failwith "expected an integer"
+
 let constructor j = { family = text "family" j; tag = text "name" j }
 
 let rec pattern j =
@@ -59,7 +64,7 @@ let rec expr j =
     match text "op" j with
     | "var" -> Var (number "slot" j)
     | "integer" ->
-      Integer (match get "value" j with `Int n -> Z.of_int n | `Intlit n -> Z.of_string n | _ -> failwith "integer")
+      Integer (whole (get "value" j))
     | "negation" -> Not
     | "reference" -> Function (text "name" j)
     | "lambda" -> Lambda (pattern (get "pattern" j), sub "body")
@@ -83,9 +88,16 @@ let rec expr j =
       let logical = List.assoc_opt name [ "not", 1; "&&", 2; "||", 2 ] in
       if Option.fold ~none:false ~some:(( <> ) (List.length args)) logical then
         failwith ("wrong number of operands for " ^ name);
-      Primitive { name; family = maybe "family" J.to_string j; args }
-    | "min_int" | "max_int" | "init" | "tabulate" | "fold" | "search" | "invalid_arg" | "assert" | "unreachable"
-    | "empty_option" as op -> Machine op
+      Primitive { name; family = maybe "family" J.to_string j; args; wraps = get "wrap" j <> `Null }
+    | "min_int" -> Smallest
+    | "max_int" -> Largest
+    | "empty_option" -> Empty_option
+    | "assert" ->
+      (match args () with
+       | [ test; body ] -> Assert { test; check = span (get "check" j); body }
+       | _ -> failwith "assert")
+    | "unreachable" -> Unreachable { test = sub "test"; check = span (get "check" j) }
+    | "init" | "tabulate" | "fold" | "search" | "invalid_arg" as op -> Machine op
     | op -> failwith ("unknown operation " ^ op) in
   { term; ty = ty (get "type" j); span = at j }
 
@@ -93,7 +105,7 @@ and case j =
   { pattern = pattern (get "pattern" j); guard = maybe "guard" expr j; admitted = maybe "admitted" expr j;
     body = expr (get "body" j) }
 
-let rule j = { predicate = text "name" j; rule_file = maybe "file" J.to_string j; rule_span = at j }
+let rule j = { predicate = text "name" j; rule_file = maybe "file" J.to_string j; rule_span = at j; types = None }
 
 (* A signature has the types of a function without its body. *)
 let func j =
@@ -123,9 +135,15 @@ let declaration j =
   | "function" -> Function_def (func j)
   | kind -> failwith ("unknown declaration " ^ kind)
 
+let target j =
+  match get "intBits" j, get "arrayLimit" j with
+  | `Int int_bits, limit when limit <> `Null -> Some { int_bits; array_limit = whole limit }
+  | _ -> None
+
 let rec report j =
-  let signature j : signature = { declarations = list "declarations" declaration j } in
+  let signature j = { declarations = list "declarations" declaration j; signature_target = target j } in
   { declarations = list "declarations" declaration j;
     signature = maybe "signature" signature j;
     selected = get "selection" j <> `Null;
+    target = target j;
     libraries = list "libraries" report j }

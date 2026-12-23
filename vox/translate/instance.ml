@@ -1,10 +1,11 @@
 (* The type arguments that make a function's type equal to the one at a call. *)
 open Program
 
-let arguments f inputs output =
+let arguments ?(admissible = fun _ -> true) f inputs output =
   let rec matches found template actual =
     match found, template, actual with
     | None, _, _ -> None
+    | _, Param _, _ when not (admissible actual) -> None
     | Some known, Param i, _ ->
       (match List.assoc_opt i known with
        | None -> Some ((i, actual) :: known)

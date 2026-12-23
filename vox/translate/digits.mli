@@ -15,4 +15,4 @@ val literal : Z.t -> Term.t
 
 (** Prove that a sum of signed names is more than zero. [assume] gives a premise that a
     limit has the value captured for this machine. *)
-val positive : anchors:(string * Z.t) list -> assume:(string -> string) -> (string * int) list -> string
+val positive : anchors:(string * Z.t) list -> assume:(string -> string) -> (string * int) list -> Text.tree

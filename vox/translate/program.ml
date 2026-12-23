@@ -47,8 +47,14 @@ and term =
   | Call of string * expr list
   | Apply of int * expr list  (* Call the function in a local variable. *)
   | Import of { unit_name : string; name : string; uid : string; args : expr list }
-  | Primitive of { name : string; family : string option; args : expr list }
-  | Machine of string  (* An operation on machine integers or arrays. Its parts aren't read yet. *)
+  | Primitive of { name : string; family : string option; args : expr list; wraps : bool }
+      (* The author may allow an operation to wrap around at the machine limits. *)
+  | Smallest  (* [min_int] *)
+  | Largest
+  | Assert of { test : expr; check : span; body : expr }
+  | Unreachable of { test : expr; check : span }  (* [assert false] *)
+  | Empty_option  (* What [Option.get] does with [None]. *)
+  | Machine of string  (* A traversal or a parallel call. Its parts aren't read yet. *)
 
 and case = {
   pattern : pattern;
@@ -60,7 +66,12 @@ and case = {
 type body = Expression of expr | Function_cases of case list
 
 (* A contract names an earlier function. *)
-type rule = { predicate : string; rule_file : string option; rule_span : span }
+type rule = {
+  predicate : string;
+  rule_file : string option;
+  rule_span : span;
+  types : ty list option;  (* Its type arguments, unless they are the caller's own. *)
+}
 
 type rule_kind = Requires | Ensures | Ensures_each | Same_as | Invariant | Step | First | Test
 
@@ -123,7 +134,9 @@ let case_parts c = Option.to_list c.guard @ Option.to_list c.admitted @ [ c.body
 
 let children e =
   match e.term with
-  | Var _ | Integer _ | Not | Function _ | Machine _ -> []
+  | Var _ | Integer _ | Not | Function _ | Machine _ | Smallest | Largest | Empty_option -> []
+  | Assert { test; body; _ } -> [ test; body ]
+  | Unreachable { test; _ } -> [ test ]
   | Lambda (_, body) -> [ body ]
   | Cases cases -> List.concat_map case_parts cases
   | Let (_, value, body) -> [ value; body ]

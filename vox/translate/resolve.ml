@@ -1,0 +1,218 @@
+(* Resolve the functions of a module that computes with machine integers. *)
+open Program
+
+exception Later  (* This part of the language isn't translated in OxCaml yet. *)
+
+type t = {
+  file : string;
+  target : Target.t;
+  mutable functions : (string * Resolved.definition) list;  (* The latest first. *)
+  mutable literals : Z.t list;
+  mutable unwraps : bool;  (* Some function uses [Option.get]. *)
+}
+
+type scope = (int * (ty * int)) list  (* The slot in the source, its type and the slot in the model. *)
+
+let make ~file target = { file; target; functions = []; literals = []; unwraps = false }
+let fail t span format = Issue.unsupported ~file:t.file span format
+let is_true value (e : expr) = e.term = Make ({ family = "bool"; tag = string_of_bool value }, [])
+
+let bind t ?payload (scope : scope) p : scope =
+  let element = Fragment.element p.pattern_type in
+  match p.shape with
+  | Bind _ | Any when not (Fragment.value element) ->
+    fail t p.pattern_span "expected a checked value or an immutable array of checked values"
+  | Any -> scope
+  | Bind { slot; _ } ->
+    if List.mem_assoc slot scope then fail t p.pattern_span "duplicate local slot";
+    (slot, (p.pattern_type, Option.value payload ~default:slot)) :: scope
+  | _ -> fail t p.pattern_span "expected a variable or wildcard"
+
+(* Read in evaluation order, so that the first problem is the one to report. *)
+let rec read t scope (e : expr) : Resolved.expr =
+  let fail message = fail t e.span "%s" message in
+  let node node : Resolved.expr = { node; ty = e.ty; span = e.span } in
+  let sub = read t scope in
+  let pair a b = let a = sub a in let b = sub b in a, b in
+  match e.term with
+  | Var slot ->
+    (match List.assoc_opt slot scope with
+     | Some (ty, model) when ty = e.ty -> node (Var model)
+     | _ -> fail "unbound or polymorphic local variable")
+  | Assert { test; check; body } ->
+    if test.ty <> bool then Issue.unsupported ~file:t.file test.span "expected a Boolean assertion";
+    let test, body = pair test body in
+    { node = Assert (test, body); ty = e.ty; span = check }
+  | Empty_option ->
+    if e.ty <> int then fail "expected int as the result of Option.get";
+    t.unwraps <- true;
+    node (Unreachable { missing_option = true })
+  | Unreachable { test; check } ->
+    if not (is_true false test) then
+      Issue.unsupported ~file:t.file test.span "use assert condition followed by a semicolon and the result";
+    { node = Unreachable { missing_option = false }; ty = e.ty; span = check }
+  | Let (p, value, body) ->
+    let value = sub value in
+    let body = read t (bind t scope p) body in
+    node (Bind (Resolved.slot p, value, body))
+  | Match (subject, cases) -> node (choice t scope e subject cases)
+  | Integer n ->
+    if Z.lt n t.target.minimum || Z.gt n t.target.maximum then fail "integer literal outside the captured target";
+    if Z.gt (Z.abs n) Z.one then t.literals <- n :: t.literals;
+    node (Integer n)
+  | Smallest -> node (Limit Down)
+  | Largest -> node (Limit Up)
+  | Make ({ family = "bool"; tag }, _) -> node (Boolean (tag = "true"))
+  | Make ({ family = "option"; _ }, args) ->
+    if not (Fragment.option e.ty && Fragment.value e.ty) then fail "an option must contain a scalar";
+    node (Optional (match args with [] -> None | arg :: _ -> Some (sub arg)))
+  | If (test, yes, no) ->
+    let test = sub test in
+    let yes, no = pair yes no in
+    node (Choose (test, yes, no))
+  | Primitive { name; family; args; wraps } ->
+    let args = List.map sub args in
+    (match primitive t e ~name ~family ~wraps args with
+     | Some found -> node found
+     | None -> fail "expected a signed comparison or Boolean connective")
+  | Call (name, args) -> call t e name (List.map sub args)
+  | Machine "search" -> fail "return the Iarray search directly, without nesting"
+  | Machine "fold" -> fail "return Iarray.fold_left directly, without nesting"
+  | Machine "tabulate" -> fail "return the immutable array directly, without nesting"
+  | Machine "init" -> fail "return Parallel.init directly, without nesting or cancellation"
+  | Machine _ -> fail "invalid_arg is supported only as a callback outcome"
+  | Record _ | Field _ | Import _ -> raise Later
+  | Make _ | Not | Function _ | Lambda _ | Cases _ | Pair _ | Apply _ ->
+    fail "expected a scalar expression, a local call or an immutable array read"
+
+and primitive t e ~name ~family ~wraps (args : Resolved.expr list) : Resolved.node option =
+  let like node ty : Resolved.expr = { node; ty; span = e.span } in
+  let yes = like (Resolved.Boolean true) bool and no = like (Resolved.Boolean false) bool in
+  let one (x : Resolved.expr) = match x.node with Integer n -> Z.equal (Z.abs n) Z.one | _ -> false in
+  let constant (x : Resolved.expr) = match x.node with Integer _ -> true | _ -> false in
+  let sum op (left : Resolved.expr) (right : Resolved.expr) : Resolved.node =
+    match right.node with
+    | Integer n when one right ->
+      let step = if (op = Resolved.Plus) = (Z.sign n > 0) then Resolved.Up else Down in
+      Step { step; wraps; operand = left }
+    | _ -> Arithmetic { op; wraps; left; right } in
+  match name, args with
+  | "/", [ a; b ] -> Some (Divide (a, b))
+  | "*", [ operand; { node = Integer factor; _ } ] when not (constant operand) ->
+    Some (Scale { factor; swapped = false; operand })
+  | "*", [ { node = Integer factor; _ }; operand ] -> Some (Scale { factor; swapped = true; operand })
+  | "*", _ -> fail t e.span "multiply by an integer literal on either side"
+  | "~-", [ x ] -> Some (sum Minus (like (Integer Z.zero) int) x)
+  | "+", [ a; b ] when one a && not (constant b) -> Some (sum Plus b a)
+  | "+", [ a; b ] -> Some (sum Plus a b)
+  | "-", [ a; b ] -> Some (sum Minus a b)
+  | "Iarray.length", [ a ] -> Some (Length a)
+  | "Iarray.get", [ a; i ] -> Some (Read (a, i))
+  | "not", [ a ] -> Some (Choose (a, no, yes))
+  | "&&", [ a; b ] -> Some (Choose (a, b, no))
+  | "||", [ a; b ] -> Some (Choose (a, yes, b))
+  | "=", [ a; b ] when family = Some "bool" -> Some (Choose (a, b, like (Choose (b, no, yes)) bool))
+  | _, [ a; b ] when family = Some "int" ->
+    (match name with
+     | "<" -> Some (Compare (Less, a, b))
+     | "<=" -> Some (Compare (At_most, a, b))
+     | ">" -> Some (Compare (Less, b, a))
+     | ">=" -> Some (Compare (At_most, b, a))
+     | "=" -> Some (Compare (Equal, a, b))
+     | "<>" -> Some (Choose (like (Compare (Equal, a, b)) bool, no, yes))
+     | _ -> None)
+  | _ -> None
+
+and call t e name args =
+  match List.assoc_opt name t.functions with
+  | None -> fail t e.span "expected an earlier function"
+  | Some callee ->
+    let inputs = List.map (fun (a : Resolved.expr) -> a.ty) args in
+    let types = Instance.arguments ~admissible:Fragment.scalar callee.func inputs e.ty in
+    match types with
+    | Some types when not (Fragment.array callee.func.output) ->
+      let guard = Option.map (fun r -> List.assoc r.predicate t.functions) (rule Requires callee.func) in
+      { node = Call { callee; types; guard; args }; ty = e.ty; span = e.span }
+    | _ -> fail t e.span "expected a full call with consistent scalar types"
+
+(* Match an option of a scalar. Each constructor may have guarded cases before its last one,
+   and a wildcard may end the whole match. *)
+and choice t scope (e : expr) subject cases =
+  let ty = subject.ty in
+  if not (Fragment.option ty && Fragment.value ty) then
+    fail t subject.span "expected an option of a scalar in this match";
+  let argument = read t scope subject in
+  let payload_type = match ty with Data (_, [ t ]) -> t | _ -> assert false in
+  let covered group = match group with { guard = None; _ } :: _ -> true | _ -> false in
+  (* The groups hold the latest case first. *)
+  let sort (none, some, default) c =
+    let fail message = fail t c.pattern.pattern_span "%s" message in
+    if c.pattern.pattern_type <> ty then fail "option pattern has a different type from its subject";
+    Option.iter (fun (g : expr) ->
+      if g.ty <> bool then Issue.unsupported ~file:t.file g.span "expected a Boolean guard") c.guard;
+    if default <> None then fail "put the default at the end of an option match";
+    let add fields group parts =
+      if List.map (fun p -> p.pattern_type) parts <> fields then fail "wrong payload for this option constructor";
+      if covered group then fail "a preceding arm already covers this constructor";
+      c :: group in
+    match c.pattern.shape with
+    | Any when c.guard = None -> none, some, Some c.body
+    | Case { constructor = { family = "option"; tag = "None" }; parts; _ } -> add [] none parts, some, default
+    | Case { constructor = { family = "option"; tag = "Some" }; parts; _ } ->
+      none, add [ payload_type ] some parts, default
+    | _ -> fail "use None, Some or a final unguarded wildcard" in
+  let none, some, default = List.fold_left sort ([], [], None) cases in
+  let missing = List.length (List.filter (fun g -> not (covered g)) [ none; some ]) in
+  if default = None && missing > 0 then fail t e.span "expected an exhaustive option match";
+  if default <> None && missing = 0 then fail t e.span "both constructors already have a default";
+  let parts c = match c.pattern.shape with Case { parts; _ } -> parts | _ -> [] in
+  (* Every name for the payload means the one value that the match provides. *)
+  let payload = List.find_map Resolved.slot (List.concat_map parts (List.rev some)) in
+  let default = Option.map (read t scope) default in
+  let share = missing = 2 in
+  let otherwise : Resolved.expr option =
+    if share then Option.map (fun (d : Resolved.expr) -> { d with node = Resolved.Otherwise }) default else default in
+  let arm next c =
+    let inner = List.fold_left (fun scope p -> bind t ?payload scope p) scope (parts c) in
+    let body = read t inner c.body in
+    match c.guard with
+    | None -> Some body
+    | Some guard ->
+      let test = read t inner guard in
+      Some { body with node = Choose (test, body, Option.get next) } in
+  let group cases = Option.get (List.fold_left arm otherwise cases) in
+  let none = group none in
+  let some = group some in
+  Resolved.Match { subject = argument; none; payload; some; shared = (if share then default else None) }
+
+(* A function by cases matches on its last argument. *)
+let direct f =
+  match f.body with
+  | Expression body -> f, body
+  | Function_cases cases ->
+    let patterns = f.params @ List.map (fun c -> c.pattern) (all_cases f) @ List.concat_map bound (expressions f) in
+    let largest = List.fold_left (fun m p -> match p.shape with Bind { slot; _ } -> max m slot | _ -> m) (-1) in
+    let slot = 1 + largest (List.concat_map inside patterns) in
+    let ty = List.nth f.inputs (List.length f.inputs - 1) in
+    let argument = { shape = Bind { slot; name = "arg" }; pattern_type = ty; pattern_span = f.span } in
+    let body = { term = Match ({ term = Var slot; ty; span = f.span }, cases); ty = f.output; span = f.span } in
+    { f with params = f.params @ [ argument ]; body = Expression body }, body
+
+let add t f =
+  let func, body = direct f in
+  let scope = List.fold_left (fun scope p -> bind t scope p) [] func.params in
+  if not (Fragment.value func.output) then fail t func.span "return a scalar or an option containing a scalar";
+  (match func.check with
+   | Some (path, span) when func.output <> bool ->
+     Issue.unsupported ~file:(Option.value path ~default:t.file) span "[@@vox.check] requires a Boolean property"
+   | _ -> ());
+  let body = read t scope body in
+  let sums (e : Resolved.expr) =
+    match e.node with
+    | Arithmetic _ | Scale _ -> true
+    | Integer n -> Z.gt (Z.abs n) Z.one
+    | Call { callee; _ } -> callee.linear
+    | _ -> false in
+  let from_rule (_, r) = (List.assoc r.predicate t.functions).Resolved.linear in
+  let linear = Resolved.exists sums body || List.exists from_rule func.rules in
+  t.functions <- (f.name, { Resolved.func; body; linear }) :: t.functions

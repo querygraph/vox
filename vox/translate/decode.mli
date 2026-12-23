@@ -1,11 +1,15 @@
 (** Read the typed program that the reader writes as JSON. *)
 
-type signature = { declarations : Program.declaration list }
+(** The machine that the code was compiled for. *)
+type target = { int_bits : int; array_limit : Z.t }
+
+type signature = { declarations : Program.declaration list; signature_target : target option }
 
 type report = {
   declarations : Program.declaration list;
   signature : signature option;
   selected : bool;  (** Only part of the source file is included. *)
+  target : target option;
   libraries : report list;
 }
 

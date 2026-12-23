@@ -3919,7 +3919,11 @@ difference is a bug in one of them, so find out which.
   Modules of plain data are done in [vox/translate](vox/translate/).
   They match Python on 14 examples, 72 programs from the unit
   tests and about 60,000 damaged programs, with the same errors.
-  Modules with machine integers, arrays or libraries are next.
+  Functions on machine integers are done as well: arithmetic,
+  options, array reads, conditions and results. They match Python
+  on 14 examples and about 8,500 damaged programs.
+  Next are the search for an example when a proof fails, records
+  beside arithmetic, traversals, parallel calls and libraries.
 - [ ] **Run the build.** Move the store, the kernel runs, the
   audits, the command line and the editor connection. One
   native command replaces the reader that is now compiled again

@@ -26,16 +26,16 @@ let literal n =
   | None -> Term.atom ("Digits." ^ (if Z.sign n < 0 then "neg" else "n") ^ Z.to_string (Z.abs n))
 
 (* Prove Sum a (b + carry) (a + b + carry). *)
-let rec add ?(carry = 0) a b =
+let rec add ?(carry = 0) a b : Text.tree =
   if Z.sign a = 0 && Z.sign b = 0 then
-    if carry = 1 then "(Digits.right (suc₀ zero₀))" else "(Digits.left zero₀)"
+    if carry = 1 then App ("Digits.right", [ Word "(suc₀ zero₀)" ]) else App ("Digits.left", [ Word "zero₀" ])
   else
     let rule =
       match odd a, odd b + carry with
       | 0, 0 -> "even" | 0, 1 -> "oddRight" | 0, _ -> "two"
       | _, 0 -> "oddLeft" | _, 1 -> "both" | _, _ -> "three" in
     let carry = (odd a + odd b + carry) / 2 in
-    Text.app ("Digits." ^ rule) [ add ~carry (half a) (half b) ]
+    App ("Digits." ^ rule, [ add ~carry (half a) (half b) ])
 
 (* A signed name as a difference of naturals, with its proof. *)
 let difference ~anchors ~assume (x, sign) =
@@ -44,18 +44,18 @@ let difference ~anchors ~assume (x, sign) =
   let magnitude =
     if limit || String.starts_with ~prefix:"Digits." x then "Digits.magnitude" ^ Z.to_string size
     else numeral size in
-  let swap (a, b, proof) = b, a, Text.app "Digits.swap" [ proof ] in
+  let swap (a, b, proof) = b, a, Text.App ("Digits.swap", [ proof ]) in
   let when_ condition f x = if condition then f x else x in
-  (size, Z.zero, Text.app "Digits.natural" [ magnitude ])
+  (size, Z.zero, Text.App ("Digits.natural", [ Word magnitude ]))
   |> when_ (Z.sign n < 0) swap
-  |> when_ limit (fun (a, b, proof) -> a, b, Text.app "Digits.replace" [ assume x; proof ])
+  |> when_ limit (fun (a, b, proof) -> a, b, Text.App ("Digits.replace", [ Word (assume x); proof ]))
   |> when_ (sign = -1) swap
 
 let positive ~anchors ~assume atoms =
   let join atom (a, b, proof) =
     let c, d, part = difference ~anchors ~assume atom in
-    Z.add c a, Z.add d b, Text.app "Digits.join" [ part; proof; add c a; add d b ] in
-  let a, b, proof = List.fold_right join atoms (Z.zero, Z.zero, "(Digits.natural zero₀)") in
+    Z.add c a, Z.add d b, Text.App ("Digits.join", [ part; proof; add c a; add d b ]) in
+  let a, b, proof = List.fold_right join atoms (Z.zero, Z.zero, Text.App ("Digits.natural", [ Word "zero₀" ])) in
   if Z.leq a b then invalid_arg "Digits.positive";
   let gap = Z.pred (Z.sub a b) in
-  Text.app "Digits.positive" [ proof; add ~carry:1 b gap ]
+  Text.App ("Digits.positive", [ proof; add ~carry:1 b gap ])

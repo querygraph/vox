@@ -10,6 +10,7 @@ let rec ty = function
   | Param i -> Text.indexed "A" i
   | Arrow parts -> Text.parens " → " (List.map ty parts)
   | Tuple parts -> Text.parens " × " (List.map ty parts)
+  | Data ("iarray", args) -> Text.app "Machine.Buffer" (List.map ty args)
   | Data (name, args) -> Text.app (Option.value (List.assoc_opt name types) ~default:name) (List.map ty args)
   | Capability _ -> invalid_arg "Spelling.ty"
 

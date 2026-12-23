@@ -131,9 +131,9 @@ let rec expression c scope (e : expr) =
   | Make (constructor, args) -> Spelling.make constructor.tag (List.map (expression c scope) args)
   | Pair args -> Text.product (List.map (expression c scope) args)
   | If (a, b, d) -> Text.app "cond" (List.map (expression c scope) [ a; b; d ])
-  | Primitive { name; family; args } -> primitive c scope e name family args
+  | Primitive { name; family; args; _ } -> primitive c scope e name family args
   | Import _ -> fail "call has no verified dependency"
-  | Machine _ -> fail "unsupported operation"
+  | Machine _ | Smallest | Largest | Assert _ | Unreachable _ | Empty_option -> fail "unsupported operation"
 
 and primitive c scope e name family args =
   let fail message = error c.context e.span message in

@@ -1,6 +1,23 @@
 (* The spelling of generated AnTT. *)
 let app head args = if args = [] then head else "(" ^ String.concat " " (head :: args) ^ ")"
 
+(* A large term is built as a tree and written once. Joining texts at every level would copy
+   the innermost ones over and over. *)
+type tree = Word of string | App of string * tree list | Line of tree
+
+let write tree =
+  let buffer = Buffer.create 1024 in
+  let rec go = function
+    | Word word -> Buffer.add_string buffer word
+    | App (head, args) ->
+      Buffer.add_char buffer '(';
+      Buffer.add_string buffer head;
+      List.iter (fun arg -> Buffer.add_char buffer ' '; go arg) args;
+      Buffer.add_char buffer ')'
+    | Line tree -> Buffer.add_string buffer "\n      "; go tree in
+  go tree;
+  Buffer.contents buffer
+
 (* Source programs cannot use subscript digits, so these names never collide with theirs. *)
 let indexed letter i =
   let digit c = Printf.sprintf "\xe2\x82%c" (Char.chr (0x80 + Char.code c - Char.code '0')) in
@@ -10,9 +27,10 @@ let parens separator items = "(" ^ String.concat separator items ^ ")"
 let product = parens ", "
 
 let contains part whole =
-  let n = String.length part in
-  let rec at i = i + n <= String.length whole && (String.sub whole i n = part || at (i + 1)) in
-  at 0
+  let n = String.length part and last = String.length whole - String.length part in
+  let rec same i k = k = n || (whole.[i + k] = part.[k] && same i (k + 1)) in
+  let rec from i = i <= last && (same i 0 || from (i + 1)) in
+  from 0
 
 (* The names in generated code. Only spaces, parentheses and commas separate them. *)
 let tokens body =

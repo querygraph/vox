@@ -1,3 +1,11 @@
 (library
  (name vox_translate)
- (libraries vox_solver yojson zarith))
+ (libraries vox_solver str yojson zarith))
+
+(rule
+ (deps
+  (glob_files ../*.in))
+ (action
+  (with-stdout-to
+   library.ml
+   (run library/embed.exe %{deps}))))

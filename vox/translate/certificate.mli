@@ -8,5 +8,5 @@ exception Large of Z.t
     used only if the goal doesn't hold on every machine. [positive] proves that a sum of
     signed anchors is more than zero. *)
 val derive :
-  anchors:(string * Z.t) list -> positive:((string * int) list -> string) -> limit:int ->
+  anchors:(string * Z.t) list -> positive:((string * int) list -> Text.tree) -> limit:int ->
   Order.search

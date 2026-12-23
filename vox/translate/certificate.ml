@@ -18,13 +18,13 @@ let rec sum (t : Term.t) =
   String.fold_left (fun e step -> Add (e, if step = '+' then unit_ else Neg unit_)) base t.steps
 
 let rec show = function
-  | Atom x -> x
-  | Neg e -> Text.app "Machine.negative" [ show e ]
-  | Add (a, b) -> Text.app "Machine.plus" [ show a; show b ]
+  | Atom x -> Text.Word x
+  | Neg e -> Text.App ("Machine.negative", [ show e ])
+  | Add (a, b) -> Text.App ("Machine.plus", [ show a; show b ])
 
 let signed (x, sign) = if sign = 1 then Atom x else Neg (Atom x)
 let spell atoms =
-  List.fold_right (fun atom rest -> Text.app "Machine.plus" [ show (signed atom); rest ]) atoms Term.origin
+  List.fold_right (fun atom rest -> Text.App ("Machine.plus", [ show (signed atom); rest ])) atoms (Text.Word Term.origin)
 
 (* Add one signed atom to a normal sum. Cancel it with its opposite if there is one. *)
 let collect ((x, sign) as atom) tail =
@@ -32,16 +32,16 @@ let collect ((x, sign) as atom) tail =
     | [] -> None
     | other :: rest when other = (x, -sign) ->
       let rule = if sign = 1 then "Linear.cancel" else "Linear.cancelNeg" in
-      Some (rest, Text.app rule [ x; spell rest ])
+      Some (rest, Text.App (rule, [ Word x; spell rest ]))
     | other :: rest ->
-      let pass (rest, proof) = other :: rest, Text.app "Linear.pass" [ show (signed other); proof ] in
+      let pass (rest, proof) = other :: rest, Text.App ("Linear.pass", [ show (signed other); proof ]) in
       Option.map pass (cancel rest)
   in
-  if x = Term.origin then tail, Text.app "Linear.skip" [ spell tail ]
+  if x = Term.origin then tail, Text.App ("Linear.skip", [ spell tail ])
   else
     match cancel tail with
     | Some found -> found
-    | None -> atom :: tail, Text.app "Linear.keep" [ show (signed atom); spell tail ]
+    | None -> atom :: tail, Text.App ("Linear.keep", [ show (signed atom); spell tail ])
 
 (* Bring a sum to normal form in front of [tail], with a proof that it has the same value. *)
 let rec normal e tail =
@@ -51,24 +51,24 @@ let rec normal e tail =
   | Add (a, b) ->
     let middle, right = normal b tail in
     let result, left = normal a middle in
-    result, Text.app "Linear.push" [ right; left ]
+    result, Text.App ("Linear.push", [ right; left ])
   | Neg (Neg e) ->
     let result, proof = normal e tail in
-    result, Text.app "Linear.twiceNeg" [ proof ]
+    result, Text.App ("Linear.twiceNeg", [ proof ])
   | Neg (Add (a, b)) ->
     let result, proof = normal (Add (Neg a, Neg b)) tail in
-    result, Text.app "Linear.distribute" [ show a; show b; proof ]
+    result, Text.App ("Linear.distribute", [ show a; show b; proof ])
 
 (* Add up facts, halving the list so that the proof stays shallow. *)
 let rec combine (facts : Order.fact array) =
   match facts with
   | [| f |] ->
-    Add (sum f.left, Neg (sum f.right)), "\n      " ^ Text.app "Linear.difference" [ f.proof ]
+    Add (sum f.left, Neg (sum f.right)), Text.Line (App ("Linear.difference", [ Word f.proof ]))
   | _ ->
     let middle = Array.length facts / 2 in
     let a, p = combine (Array.sub facts 0 middle) in
     let b, q = combine (Array.sub facts middle (Array.length facts - middle)) in
-    Add (a, b), Text.app "Linear.sum" [ p; q ]
+    Add (a, b), Text.App ("Linear.sum", [ p; q ])
 
 (* Use the two leading bits of each multiplier directly, then double and add one bit at a
    time. Opposite terms cancel before each doubling, and the proof so far gets a name. So a
@@ -83,14 +83,14 @@ let weighted weights =
     else begin
       let name = Text.indexed "carry" bit in
       let carry = List.fold_right (fun atom rest -> Add (signed atom, rest)) atoms (Atom Term.origin) in
-      let line = Printf.sprintf "(let %s = Linear.reduce %s %s in " name bound proof in
-      let twice = Add (carry, carry), Text.app "Linear.sum" [ name; name ] in
+      let line = Printf.sprintf "(let %s = Linear.reduce %s %s in " name (Text.write bound) (Text.write proof) in
+      let twice = Add (carry, carry), Text.App ("Linear.sum", [ Word name; Word name ]) in
       let next =
         match List.filter_map (fun (f, n) -> if (n lsr bit) land 1 = 1 then Some f else None) weights with
         | [] -> twice
         | facts ->
           let extra, part = combine (Array.of_list facts) in
-          Add (fst twice, extra), Text.app "Linear.sum" [ snd twice; part ]
+          Add (fst twice, extra), Text.App ("Linear.sum", [ snd twice; part ])
       in
       doubled (bit - 1) next (line :: lets)
     end
@@ -104,12 +104,12 @@ let certificate ~positive ~limit weights =
   let above_zero =
     if atoms <> [] && List.for_all (( = ) (Term.one, 1)) atoms then
       let step i = Text.app "Machine.step" [ Term.show (Term.shift (i + 1) Term.zero) ] in
-      Option.value (Order.compose (List.init (List.length atoms - 1) step))
-        ~default:(Text.app "Machine.same" [ Term.one ])
+      Text.Word (Option.value (Order.compose (List.init (List.length atoms - 1) step))
+        ~default:(Text.app "Machine.same" [ Term.one ]))
     else positive atoms
   in
   String.concat "" lets
-  ^ Text.app "Linear.finish" [ bound; proof; above_zero ]
+  ^ Text.write (App ("Linear.finish", [ bound; proof; above_zero ]))
   ^ String.make (List.length lets) ')'
 
 (* Each fact says that right - left is at least zero. Unknowns are numbered as they appear. *)

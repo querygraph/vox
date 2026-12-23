@@ -25,13 +25,23 @@ first part, vox/solver. It gives the same answers as machine_linear.py
 on 1,011 recorded and 6,000 random systems, about 19 times faster on
 the recorded ones. Nothing calls it yet.
 vox/translate builds order and arithmetic proofs, equal on 6,730 recorded
-questions, and translates modules of plain data. The other 58 of the 72
-example modules need the machine route, from vox/machine_ir.py to
-vox/machine_proof.py, and the library links. Python still runs everything.
+questions, and translates modules of plain data and functions on machine
+integers: 28 of the 72 example modules, byte for byte. Python still runs
+everything.
+
+The machine route is Resolve (the checked program), Model (its AnTT), Goal,
+Path and Prove (its proofs) and Machine_module (the files). Later marks what
+isn't moved: vox/machine_example.py (why a proof fails, so every V110 and
+V302), records beside arithmetic, traversals, parallel calls and libraries.
+Goal does not build the statement that the audit expects yet (Goal.expected
+in Python). Port that together with the audit. The report's list of wrapped
+operations is not kept yet either.
 
 To compare again, use replay_modules.exe and replay_orders.exe in
 vox/translate/test on the recordings in dev-v8: corpus, tests-corpus,
-fuzz.jsonl and orders. The scripts that made them are in dev-v8/oracle.
+fuzz.jsonl, tests-machine, fuzz-machine.jsonl, written and orders. The scripts
+that made them are in dev-v8/oracle. golden.py picks the committed machine
+cases, and damage.sh checks that they notice eight kinds of damage.
 Record again after any change to the Python translation.
 
 A first look at the slow rule changes in LAYERS.md blamed the solver

@@ -10,7 +10,7 @@ let truth like = { like with term = Make ({ family = "bool"; tag = "true" }, [])
 let both like a b =
   match a, b with
   | None, other | other, None -> other
-  | Some a, Some b -> Some { like with term = Primitive { name = "&&"; family = None; args = [ a; b ] }; ty = bool }
+  | Some a, Some b -> Some { like with term = Primitive { name = "&&"; family = None; args = [ a; b ]; wraps = false }; ty = bool }
 
 let branch like test a b =
   match a, b with
@@ -60,7 +60,8 @@ let prepare_function ~file restricted f =
          sites := { callee = name; site = e.span; needs } :: !sites;
          both e inputs (Some (of_type_bool (Call (needs, args)))))
     | Make (_, args) | Primitive { args; _ } | Pair args | Apply (_, args) | Import { args; _ } -> all e args
-    | Machine _ -> fail e "unknown operation in a preconditioned data module"
+    | Machine _ | Smallest | Largest | Assert _ | Unreachable _ | Empty_option ->
+      fail e "unknown operation in a preconditioned data module"
   (* The callee decides whether to run a closure, so don't assume that its calls are safe. *)
   and closure e bodies =
     if all e bodies <> None then fail e "put restricted calls in a named helper with a checked domain";

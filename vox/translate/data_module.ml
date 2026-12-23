@@ -1,31 +1,5 @@
 open Program
 
-type proof = { files : (string * string) list; targets : (string * string) list }
-
-let reserved =
-  List.concat_map (fun (a, b) -> [ a; b ]) (Spelling.types @ Spelling.constructors)
-  @ [ "iarray"; "cond"; "not"; "yes"; "no"; "refl"; "Prim"; "Type"; "pub"; "abbrev"; "data"; "mod"; "where";
-      "elim"; "use"; "from"; "mutual"; "record"; "axiom"; "infix"; "prefix"; "postfix"; "open" ]
-
-(* Source names become AnTT names, so they must be simple and distinct. *)
-let check_names ~file declarations =
-  let seen = Hashtbl.create 64 in
-  let take name = Hashtbl.replace seen name () in
-  List.iter take reserved;
-  List.iter (fun f -> take (Splits.claim f); take ("Goal_" ^ f.name)) (Splits.marked declarations);
-  let simple name =
-    let letter c = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') in
-    name <> "" && letter name.[0]
-    && String.for_all (fun c -> letter c || (c >= '0' && c <= '9') || c = '_') name in
-  let declare (name, span) =
-    if Hashtbl.mem seen name || not (simple name) then
-      Issue.unsupported ~file span "choose a distinct, unreserved name for %s using letters, digits and _" name;
-    take name in
-  let names = function
-    | Function_def f -> [ f.name, f.span ]
-    | Data_type d -> (d.data_name, d.data_span) :: List.map (fun v -> v.variant, v.variant_span) d.variants in
-  fun d -> List.iter declare (names d)
-
 (* The reader resolved each field. Check it again against the declaration. *)
 let check_records ~file declarations =
   let records = List.filter (fun d -> d.record <> None) (data_types declarations) in
@@ -107,7 +81,8 @@ let proof ~functions f rows =
 
 let code ~file ~cases ~manual declarations =
   let context = { Equations.file; functions = Hashtbl.create 16; compared = Equations.Names.empty } in
-  let declare = check_names ~file declarations in
+  let claims = List.concat_map (fun f -> [ Splits.claim f; "Goal_" ^ f.name ]) (Splits.marked declarations) in
+  let declare = Names.checker ~file ~taken:(Names.reserved @ claims) in
   check_records ~file declarations;
   let domains = Splits.enumerations declarations in
   let definition d =
@@ -130,22 +105,11 @@ let code ~file ~cases ~manual declarations =
   let imports = Spelling.imports body in
   String.concat "\n\n" (List.filter (( <> ) "") [ imports; body ]) ^ "\n"
 
-let required ~file (report : Decode.report) =
-  let interface = Filename.remove_extension file ^ ".mli" in
-  let law = function
-    | Function_def { name; law = Some span; _ } -> Some ("law_" ^ name, (interface, span))
-    | _ -> None in
-  match report.signature with None -> [] | Some s -> List.filter_map law s.declarations
-
-let translate ~file ~laws ~cases (report : Decode.report) =
-  let declarations = Interface.visible ~file report in
-  if report.libraries <> [] || Fragment.uses_machine declarations then None
-  else begin
-    let declarations = Interface.bind_data ~file declarations |> Conditions.prepare ~file in
-    let manual = Laws.manual (Option.value laws ~default:"") in
-    let code = code ~file ~cases ~manual declarations in
-    let generated = List.map (fun f -> "Code." ^ Splits.claim f, f.name) (Splits.marked declarations) in
-    let law_file = Filename.remove_extension file ^ ".antt" in
-    let targets = Laws.targets ~file:law_file ~generated ~required:(required ~file report) laws declarations in
-    Some { files = [ "Code.antt", code; "Lib.antt", Laws.main_module laws ]; targets }
-  end
+let translate ~file ~laws ~cases ~required declarations =
+  let declarations = Interface.bind ~file ~machine:false declarations |> Conditions.prepare ~file in
+  let manual = Laws.manual (Option.value laws ~default:"") in
+  let code = code ~file ~cases ~manual declarations in
+  let generated = List.map (fun f -> "Code." ^ Splits.claim f, f.name) (Splits.marked declarations) in
+  let law_file = Filename.remove_extension file ^ ".antt" in
+  let targets = Laws.targets ~file:law_file ~generated ~required laws declarations in
+  [ "Code.antt", code; "Lib.antt", Laws.main_module laws ], targets

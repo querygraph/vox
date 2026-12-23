@@ -34,7 +34,7 @@ let visible ~file (report : Decode.report) =
   let interface = Filename.remove_extension file ^ ".mli" in
   match report.signature with
   | None -> report.declarations
-  | Some { declarations = specs } ->
+  | Some { declarations = specs; _ } ->
     let public = Hashtbl.create 16 in
     let publish spec =
       if Hashtbl.mem public (key spec) then
@@ -79,9 +79,10 @@ let rec display = function
 
 let signature inputs output = String.concat " -> " (List.map display (inputs @ [ output ]))
 
-(* Contracts of a module without machine operations. There are no loops, searches or arrays
-   to describe, so only a condition on the arguments and one on the result remain. *)
-let resolve_data ~file f earlier =
+(* The contracts of a function without a traversal: a condition on the arguments and one on
+   the result. A predicate for machine code may be more general than the function. It can
+   ignore an argument, or need only the length of an array. *)
+let resolve ~file ~machine f earlier =
   let resolve (kind, rule) =
     let label = List.assoc kind rule_kinds in
     let where = Option.value rule.rule_file ~default:file in
@@ -93,6 +94,8 @@ let resolve_data ~file f earlier =
      | First | Test -> fail "Use [@@vox.%s p] on a standard immutable array search." label
      | Ensures_each -> fail "Use [@@vox.ensures_each] on a Parallel.init worker or an Iarray traversal."
      | Requires | Ensures | Same_as -> ());
+    if kind = Ensures && Fragment.array f.output then
+      fail "Use [@@vox.ensures_each p] to check each result of an array traversal.";
     if kind <> Requires && f.check <> None then fail "Use one result predicate or [@@vox.check].";
     let predicate =
       match List.find_opt (fun p -> p.name = rule.predicate) earlier with
@@ -101,21 +104,26 @@ let resolve_data ~file f earlier =
         fail "Define the %s earlier in the implementation." (if kind = Same_as then "reference" else "predicate") in
     if f.public && not predicate.public then
       fail "Export the %s in the signature." (if kind = Same_as then "reference" else "predicate");
+    let application inputs =
+      let admissible t = Fragment.value (Fragment.element t) in
+      if machine then Instance.arguments ~admissible predicate inputs bool else None in
     if kind = Same_as then
       fail "Use [@@vox.same_as f] on an Iarray traversal, Parallel.init or a private fill. \
             Define f first with a direct traversal or a private fill.";
     if predicate.rules <> [] then fail "The predicate needs an unconditional definition.";
     let expected, suffix =
       if kind = Ensures then f.inputs @ [ f.output ], " followed by the result" else f.inputs, "" in
-    if predicate.inputs <> expected || predicate.output <> bool then
+    let general = predicate.inputs <> expected || predicate.output <> bool in
+    let types = if general then application expected else None in
+    if general && types = None then
       fail "Expected the same arguments%s and a Boolean answer. %s has type %s. This use needs %s."
         suffix rule.predicate (signature predicate.inputs predicate.output) (signature expected bool);
-    kind, { rule with rule_file = Some where }
+    kind, { rule with rule_file = Some where; types }
   in
   { f with rules = List.map resolve f.rules }
 
-let bind_data ~file declarations =
+let bind ~file ~machine declarations =
   let bind (earlier, result) = function
     | Data_type _ as d -> earlier, d :: result
-    | Function_def f -> let f = resolve_data ~file f earlier in f :: earlier, Function_def f :: result in
+    | Function_def f -> let f = resolve ~file ~machine f earlier in f :: earlier, Function_def f :: result in
   List.rev (snd (List.fold_left bind ([], []) declarations))

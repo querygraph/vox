@@ -22,16 +22,18 @@ let mentions test f = List.exists (exists_type test) (types f)
 let effects f =
   let unsafe e =
     match e.term with
-    | Machine _ -> true
+    | Machine _ | Smallest | Largest | Assert _ | Unreachable _ | Empty_option -> true
     | Primitive { name = "+" | "-" | "*" | "/" | "~-" | "Iarray.get" | "Iarray.length"; _ } -> true
     | _ -> false in
   mentions array f || List.exists unsafe (expressions f)
+
+let option = function Data ("option", [ _ ]) -> true | _ -> false
+let element = function Data ("iarray", [ t ]) -> t | t -> t
 
 let scalar t = t = int || t = bool || match t with Param _ -> true | _ -> false
 let value = function Data ("option", [ t ]) -> scalar t | t -> scalar t
 
 let scalar_function f =
-  let element = function Data ("iarray", [ t ]) -> t | t -> t in
   let result = match f.output with Data ("option", [ t ]) when array t -> t | t -> t in
   (not f.recursive) && List.for_all (fun t -> value (element t)) (f.inputs @ [ result ])
 
