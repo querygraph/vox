@@ -61,7 +61,11 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
 - Next: sums on nested types, such as the size of a tree (session-notes/v68-probes/types/s1.ml), and proved
   properties as lemmas for others. For the sums the arithmetic prover needs the types of nested.ml, `depth₀` and
   `fits₀` for a whole block of types in eliminators.ml and layouts.ml, and functions that need each other with
-  different types. Try the last by hand in AnTT first.
+  different types. A trial by hand passes both kernels without axioms (session-notes/v68-probes/mutual-sums): the
+  `run₀_` functions in one `abbrev mutual` block, then the plain names, then the contracts in one `mutual` block.
+  It has two functions on one tree. machine_module.ml writes one definition and one proof at a time now, so
+  `definitions` has to become blocks (Blocks.sort), and resolve.ml has to know a whole block before its bodies.
+- b492e74 passed everything on the Mac. Linux is still to do.
 - 460 changed programs with nested types (mutate.py) got no wrong verdict: 106 proved without a counterexample,
   107 with one. Cases that nothing reaches gave V501, and are left out now (`reachable` in equations.ml).
 - `flip (flip t) = t` isn't proved if the function for the list doesn't call the one for the tree.
