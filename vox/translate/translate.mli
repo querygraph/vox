@@ -29,5 +29,5 @@ val outline : cases:int -> project -> string
 val split : cases:int -> project -> string -> string
 (** The start of a proof by cases about a function on plain data. *)
 
-val declarations : ?alone:bool -> file:string -> Decode.report -> Program.declaration list
+val declarations : file:string -> Decode.report -> Program.declaration list
 (** The functions and types of one module, with each contract resolved. *)

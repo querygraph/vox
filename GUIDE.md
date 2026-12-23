@@ -10281,6 +10281,119 @@ as a string, because a string can be longer than any array.
 [The example](examples/names/) compares every function with
 a simple version on all 256 bytes and on short strings.
 
+## Can two files share a type?
+
+An account lives in one file and the till that charges it in
+another. The till needs the type of the account, its
+fields and its functions. Write both the usual way.
+
+Make a directory and start with `account.mli`.
+
+```ocaml
+type account = { balance : int; frozen : bool }
+
+val can_pay : int -> account -> bool
+val pay : int -> account -> account [@@vox.requires can_pay]
+```
+
+The implementation goes in `account.ml`.
+
+```ocaml
+type account = { balance : int; frozen : bool }
+
+let can_pay price account =
+  not account.frozen && 0 <= price && price <= account.balance
+
+let pay price account = { account with balance = account.balance - price }
+```
+
+`pay` never asks whether the price is fair. It requires
+`can_pay`, so its callers have to find out.
+
+`till.ml` is a caller.
+
+```ocaml
+open Account
+
+(* Nobody gains money or ends up in debt, and a frozen account stays as it is. *)
+let fair _price before after =
+  after.frozen = before.frozen && after.balance <= before.balance
+  && (before.balance < 0 || 0 <= after.balance)
+  && (not before.frozen || after = before)
+
+let charge price account =
+  if can_pay price account then pay price account else account
+[@@vox.ensures fair]
+```
+
+`fair` is the till's own rule. It compares two accounts,
+the one before and the one after.
+
+Tell Vox which file uses which in `vox.project.json`.
+
+```json
+{
+  "modules": [
+    "account.ml",
+    {"file": "till.ml", "using": "account.ml"}
+  ]
+}
+```
+
+```sh
+vox check .
+```
+
+Vox checks each file on its own. All of the proofs are
+automatic. Write `main.ml` and run it.
+
+```ocaml
+open Account
+
+let () =
+  let show name account =
+    let left = Till.charge 30 account in
+    Printf.printf "%s has %d left\n" name left.balance in
+  show "Ada" { balance = 100; frozen = false };
+  show "Ben" { balance = 20; frozen = false };
+  show "Cy" { balance = 100; frozen = true }
+```
+
+```sh
+dir=$(vox build .) &&
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o accounts &&
+./accounts
+```
+
+```text
+Ada has 70 left
+Ben has 20 left
+Cy has 100 left
+```
+
+### Try to break it
+
+Take `not account.frozen &&` out of `can_pay`. Nothing is
+wrong with `account.ml` itself, so it still passes. The
+till doesn't. `vox check .` finds a frozen account that
+loses its money, and points at `charge` in `till.ml`.
+
+### What does the till see?
+
+The compiled interface of `account.ml`, and the definitions
+behind it. A change to the body of `can_pay` means a new
+proof for the till. When two files share no type, a
+caller relies on the [rule of a function](#which-callers-relied-on-the-price-i-just-changed)
+instead, and a private edit leaves its proof alone.
+
+A type has to be visible in the interface. Vox refuses
+an abstract one. A file with only types, or without any
+rules, is fine as long as another file uses it.
+
+[The example](examples/accounts/) also has two libraries
+that share a type with each other, and constructors with
+the same name in two files.
+
 ## Can I fill a private array safely?
 
 A camera calibrates each reading against a black level

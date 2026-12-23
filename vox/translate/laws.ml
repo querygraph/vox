@@ -44,7 +44,7 @@ let file source = Filename.remove_extension source ^ ".antt"
 let main_module = function None -> "pub mod Code\n" | Some text -> "mod Code\n" ^ text
 
 (* Every claim to check, with the function that it is about. Without [replace] the author can
-   only add laws. *)
+   only add laws. A library may have nothing to prove, as its callers can still use its types. *)
 let targets ?(replace = true) ?(allow_empty = false) ~file ~generated ~required text declarations =
   let exported = List.filter_map (fun f -> if f.public then Some f.name else None) (functions declarations) in
   let fail span = Issue.contract ~file span in

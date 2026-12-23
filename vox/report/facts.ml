@@ -215,9 +215,14 @@ let assumes (contents : Proof.contents) =
   List.filter_map rules contents.machine
 
 (* The functions of libraries that a module calls. *)
-let imports declarations =
-  let import e = match e.term with Import { unit_name; name; _ } -> Some (unit_name, name) | _ -> None in
-  let found = List.concat_map (fun f -> List.filter_map import (expressions f)) (functions declarations) in
+let imports (contents : Proof.contents) =
+  let copied name = List.find_opt (fun (f : func) -> f.name = name) (functions contents.imported) in
+  let import e =
+    match e.term with
+    | Import { unit_name; name; _ } -> Some (unit_name, name)
+    | Call (name, _) | Function name -> Option.map (fun (f : func) -> Option.get f.owner, original f.owner name) (copied name)
+    | _ -> None in
+  let found = List.concat_map (fun f -> List.filter_map import (expressions f)) (functions contents.client) in
   let units = List.sort_uniq compare (List.map fst found) in
   List.map (fun u -> u, List.sort_uniq compare (List.filter_map (fun (v, name) -> if u = v then Some name else None) found)) units
 
@@ -263,7 +268,7 @@ let json report (proof : Proof.t) =
   @ Json.nonempty "entryPoints" (Json.object_ entry) (entries contents)
   @ machine @ groups
   @ Json.optional "dependency" dependency contents.provider
-  @ Json.nonempty "libraries" (Json.object_ (fun (unit, names) -> unit, Json.texts names)) (imports contents.client)
+  @ Json.nonempty "libraries" (Json.object_ (fun (unit, names) -> unit, Json.texts names)) (imports contents)
   @ Json.nonempty "assumes" (Json.object_ (fun (name, rules) -> name, Json.texts rules)) (assumes contents)
   @ Json.optional "offers" digest contents.offers
   @ Json.nonempty "relies" (Json.object_ (fun (unit, path) -> unit, digest path)) contents.relies

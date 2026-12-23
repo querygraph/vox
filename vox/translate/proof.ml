@@ -1,6 +1,7 @@
 (* What a report can say about the program besides the claims. *)
 type contents = {
   client : Program.declaration list;
+  imported : Program.declaration list;  (* What the client uses of its libraries, if it was copied into this proof. *)
   provider : Program.declaration list option;  (* The library of plain data checked in the same run. *)
   machine : Resolved.definition list;  (* The functions of [client] on machine integers. *)
   scheduler : string list;  (* The claims about the scheduler. *)
@@ -21,7 +22,7 @@ type t = {
 
 (* A module on its own, without machine integers. *)
 let plain client =
-  { client; provider = None; machine = []; scheduler = []; written = []; hypotheses = []; offers = None; relies = []; proved = [] }
+  { client; imported = []; provider = None; machine = []; scheduler = []; written = []; hypotheses = []; offers = None; relies = []; proved = [] }
 
 (* Run the audit of one part on its own claims, without the prefix that they have here. *)
 let part prefix audit statements =

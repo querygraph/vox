@@ -32,19 +32,44 @@ let provider ~file (report : Decode.report) =
   if List.exists loops (functions report.declarations) then fail "put the immutable array traversal in the client";
   if Yojson.Safe.Util.member "parallel" report.compiled <> `Null then fail "put the parallel entry point in the client"
 
-(* The declarations with their contracts, once settings and pools are out of the way. *)
-let declarations ?alone ~file report =
-  let prepared = Settings.prepare ~file (Equality.prepare ~file (Interface.visible ~file report)) in
+(* The file of a library. *)
+let source (library : Decode.report) =
+  String.uncapitalize_ascii Yojson.Safe.Util.(to_string (member "unit" library.compiled)) ^ ".ml"
+
+let visible ~file report =
+  let of_library (library : Decode.report) : Imported.library =
+    let file = source library in
+    let declarations = Interface.visible ~file library in
+    { unit_name = Links.unit_of file; declarations;
+      interface = match library.signature with Some s -> s.declarations | None -> [] } in
+  Interface.visible ~file report, List.map of_library report.libraries
+
+(* A module that only maps functions of its library over arrays leaves the types there. *)
+let maps ~file declarations =
+  let maps f = Data_map.candidate ~imported:true f <> None in
+  functions declarations <> [] && List.for_all maps (functions (Settings.prepare ~file declarations))
+
+(* Does the module, or a library below it, use a type of another one? *)
+let shares ~file (own, libraries) =
+  let mentions (l : Imported.library) = Imported.mentions l.declarations in
+  (Imported.mentions own && not (maps ~file own)) || List.exists mentions libraries
+
+(* The declarations with their contracts, once settings and pools are out of the way. With [merge]
+   they include copies of what the module uses from its libraries. *)
+let prepare ?alone ~merge ~file (own, libraries) =
+  let own = if merge then Imported.merge ~libraries own else own in
+  let prepared = Settings.prepare ~file (Equality.prepare ~file own) in
   let machine = Groups.uses_machine ?alone prepared in
   let bound = Interface.bind ~file ~machine prepared in
   if machine then bound else Conditions.prepare ~file bound
 
-(* No other module uses this one, and it uses none. *)
-let alone { offered; report; _ } = (not offered) && report.libraries = []
+let declarations ~file report =
+  let modules = visible ~file report in
+  prepare ~merge:(shares ~file modules) ~file modules
 
-let read ?alone project file report : Data_link.t =
-  { file; report; declarations = declarations ?alone ~file report; laws = List.assoc_opt (Laws.file file) project.laws;
-    required = required ~file report }
+let read project file report : Data_link.t =
+  { file; report; declarations = prepare ~merge:false ~file (visible ~file report);
+    laws = List.assoc_opt (Laws.file file) project.laws; required = required ~file report }
 
 (* Libraries of plain data have a simpler protocol, without machine integers. *)
 type protocol = Machine | Abstract | Mapped
@@ -59,6 +84,31 @@ let protocol (client : Data_link.t) (libraries : Data_link.t list) =
   else if Groups.uses_machine every || List.exists (fun f -> f.rules <> []) (functions every) then Machine
   else if data then Mapped else Abstract
 
+type connection =
+  | Alone  (* There are no libraries, or this module has copies of what it uses. *)
+  | Linked of { protocol : protocol; client : Data_link.t; libraries : Data_link.t list }
+
+(* A caller normally sees what a library offers, and no more. That doesn't work when they share a
+   type, when a library of machine code has types of its own, or for several libraries of plain
+   data. Then the caller's proof has copies of the types and functions that it uses. *)
+let connection ({ file; report; _ } as project) =
+  if report.libraries = [] || shares ~file (visible ~file report) then Alone
+  else begin
+    let client = read project file report in
+    let libraries = List.map (fun library -> read project (source library) library) report.libraries in
+    let protocol = protocol client libraries in
+    let typed = List.exists (fun (m : Data_link.t) -> data_types m.declarations <> []) libraries in
+    match protocol, libraries with
+    | Machine, _ when typed -> Alone
+    | Abstract, _ :: _ :: _ -> Alone
+    | _ -> Linked { protocol; client; libraries }
+  end
+
+(* The declarations of a module that is checked by itself, and whether nobody depends on it. *)
+let standalone { file; report; offered; _ } =
+  let alone = not offered in
+  alone, prepare ~alone ~merge:(report.libraries <> []) ~file (visible ~file report)
+
 (* Give each module only the libraries that it names itself. *)
 let connect ~named (client : Data_link.t) (libraries : Data_link.t list) =
   let below (caller : Data_link.t) found =
@@ -72,44 +122,73 @@ let connect ~named (client : Data_link.t) (libraries : Data_link.t list) =
   let made = List.fold_left add [] libraries in
   below client made, List.rev_map snd made
 
+(* Copies are only as good as the interfaces that the compiler used. *)
+let check_links ({ file; report; uses; _ } : project) =
+  let named file = Option.value (List.assoc_opt file uses) ~default:[] in
+  let modules = (file, report) :: List.map (fun library -> source library, library) report.libraries in
+  let check (file, (caller : Decode.report)) =
+    Links.undeclared ~file caller (named file);
+    let used name = Links.operations ~idle:true ~file ~whole:(fun _ _ -> ()) caller (List.assoc name modules) in
+    List.iter (fun name -> ignore (used name)) (named file) in
+  List.iter check modules
+
+(* The libraries with claims of their own, which need a check of their own. *)
+let with_claims project =
+  let claims (l : Imported.library) =
+    let file = String.uncapitalize_ascii l.unit_name ^ ".ml" in
+    let own = l.declarations in
+    if List.mem_assoc (Laws.file file) project.laws || Splits.marked own <> [] || Groups.uses_machine own then Some l.unit_name
+    else None in
+  List.filter_map claims (snd (visible ~file:project.file project.report))
+
 let translate ~cases ({ file; report; offered; uses; _ } as project) =
   let budget = ref cases in
-  let source (library : Decode.report) =
-    String.uncapitalize_ascii Yojson.Safe.Util.(to_string (member "unit" library.compiled)) ^ ".ml" in
   List.iter (fun library -> provider ~file:(source library) library) report.libraries;
-  let alone = alone project in
-  let client = read ~alone project file report in
-  let libraries = List.map (fun library -> read project (source library) library) report.libraries in
-  let named file = Option.value (List.assoc_opt file uses) ~default:[] in
-  let { Data_link.declarations; laws; required; _ } = client in
-  if libraries <> [] then begin
+  match connection project with
+  | Linked { protocol; client; libraries } ->
+    let named file = Option.value (List.assoc_opt file uses) ~default:[] in
+    let { Data_link.declarations; laws; required; _ } = client in
     List.iter (fun (m : Data_link.t) -> Links.undeclared ~file:m.file m.report (named m.file)) (libraries @ [ client ]);
-    match protocol client libraries, libraries with
-    | Machine, _ ->
-      let own, all = connect ~named client libraries in
-      let with_laws (m : Data_link.t) = if m.laws = None then None else Some m.file in
-      let proved_by_author = List.filter_map with_laws libraries in
-      Machine_module.read ~libraries:own ~all ~proved_by_author ~offered ~file report declarations ~laws ~required ~budget
-    | Abstract, [ library ] -> Data_link.abstract ~budget client library
-    | Mapped, [ library ] -> Data_link.mapped ~budget client library
-    | (Abstract | Mapped), _ ->
-      Issue.unsupported ~file (Interface.place (List.hd declarations)) "use one library of data types at a time"
-  end
-  else if Groups.uses_machine ~alone declarations then begin
-    if offered then provider ~file report;
-    Machine_module.read ~offered ~alone ~file report declarations ~laws ~required ~budget
-  end
-  else Data_module.translate ~file ~laws ~budget ~required declarations
+    (match protocol, libraries with
+     | Machine, _ ->
+       let own, all = connect ~named client libraries in
+       let with_laws (m : Data_link.t) = if m.laws = None then None else Some m.file in
+       let proved_by_author = List.filter_map with_laws libraries in
+       Machine_module.read ~libraries:own ~all ~proved_by_author ~offered ~file report declarations ~laws ~required ~budget
+     | Abstract, [ library ] -> Data_link.abstract ~budget client library
+     | Mapped, [ library ] -> Data_link.mapped ~budget client library
+     | (Abstract | Mapped), _ ->
+       Issue.unsupported ~file (Interface.place (List.hd declarations)) "use one library of data types at a time")
+  | Alone ->
+    let copies = report.libraries <> [] in
+    if copies then check_links project;
+    let alone, declarations = standalone project in
+    let client, imported = List.partition (fun d -> owner d = None) declarations in
+    Imported.explained imported @@ fun () ->
+    let laws = List.assoc_opt (Laws.file file) project.laws and required = required ~file report in
+    let proof =
+      if Groups.uses_machine ~alone declarations then begin
+        if offered then provider ~file report;
+        Machine_module.read ~offered ~alone ~file report declarations ~laws ~required ~budget
+      end
+      else Data_module.translate ~allow_empty:offered ~file ~laws ~budget ~required declarations in
+    if not copies then proof
+    else begin
+      let machine = List.filter (fun (d : Resolved.definition) -> d.func.owner = None) proof.contents.machine in
+      { proof with contents = { proof.contents with client; imported; machine; proved = with_claims project } }
+    end
 
 (* Translate as if the author proved everything. This works for a program that Vox cannot prove. *)
 let open_ ~cases ({ file; report; laws; _ } as project) =
-  let alone = alone project in
-  let declarations = declarations ~alone ~file report in
-  let machine =
-    if report.libraries <> [] then functions declarations
-    else if Groups.uses_machine ~alone declarations then (Groups.split ~alone ~file declarations).machine
-    else [] in
-  let wanted f = f.public && (List.exists (fun (m : func) -> m.name = f.name) machine || List.memq f (Splits.marked declarations)) in
+  let declarations, machine =
+    match connection project with
+    | Linked { client; _ } -> client.declarations, functions client.declarations
+    | Alone ->
+      let alone, declarations = standalone project in
+      declarations, if Groups.uses_machine ~alone declarations then (Groups.split ~alone ~file declarations).machine else [] in
+  let wanted (f : func) =
+    f.owner = None && f.public
+    && (List.exists (fun (m : func) -> m.name = f.name) machine || List.memq f (Splits.marked declarations)) in
   let proofs = List.map (fun f -> "proof_" ^ f.name) (List.filter wanted (functions declarations)) in
   let promised = List.map fst (required ~file report) in
   let text = String.concat "" (List.map (Printf.sprintf "%s : ?\n") (proofs @ promised)) in
@@ -123,9 +202,14 @@ let drafts ~cases project =
 
 let outline ~cases project = List.assoc "Code.antt" (snd (open_ ~cases project)).files
 
-let split ~cases ({ file; report; _ } as project) name =
-  let alone = alone project in
-  let declarations = declarations ~alone ~file report in
-  match List.find_opt (fun f -> f.name = name) (Splits.marked declarations) with
-  | Some f when not (Groups.uses_machine ~alone declarations) -> Data_module.split ~file ~budget:(ref cases) declarations f
-  | _ -> failwith "use --split with a property of plain data in one module"
+let split ~cases ({ file; _ } as project) name =
+  let marked =
+    match connection project with
+    | Linked _ -> None
+    | Alone ->
+      let alone, declarations = standalone project in
+      let found = List.find_opt (fun f -> f.name = name) (Splits.marked declarations) in
+      if Groups.uses_machine ~alone declarations then None else Option.map (fun f -> declarations, f) found in
+  match marked with
+  | Some (declarations, f) -> Data_module.split ~file ~budget:(ref cases) declarations f
+  | None -> failwith "use --split with a property of plain data in one module"

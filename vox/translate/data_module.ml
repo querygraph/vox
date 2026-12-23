@@ -102,10 +102,10 @@ let written ~manual declarations =
 
 let generated declarations = List.map (fun f -> "Code." ^ Splits.claim f, f.name) (Splits.marked declarations)
 
-let translate ~file ~laws ~budget ~required declarations =
+let translate ?allow_empty ~file ~laws ~budget ~required declarations =
   let manual = Laws.manual (Option.value laws ~default:"") in
   let code = text (sections ~file ~budget ~manual declarations) in
-  let targets = Laws.targets ~file:(Laws.file file) ~generated:(generated declarations) ~required laws declarations in
+  let targets = Laws.targets ?allow_empty ~file:(Laws.file file) ~generated:(generated declarations) ~required laws declarations in
   { Proof.files = [ "Code.antt", code; "Lib.antt", Laws.main_module laws ]; targets;
     audit = Audit.data declarations targets;
     contents = { (Proof.plain declarations) with written = written ~manual declarations } }

@@ -54,7 +54,11 @@ the same worktree. Nothing is pushed.
 - Strings and characters can be read, matched, scanned and compared with
   constants. A char is a scalar with values 0 to 255. A string's length is
   bounded by max_int and not by the array limit. examples/names shows it.
-- Next: types from another module's interface, then refusals from real
+- A module can use the types of its libraries, with contracts, `open`, project
+  files, reviews and replays. The caller's proof has copies of what it
+  uses (translate/imported.ml). examples/accounts shows it. A library
+  without claims of its own is accepted if another module uses it.
+- Next: records that mix integers with variants, then refusals from real
   files, and native comparisons at the boundaries on both hosts.
 
 Shared editor core

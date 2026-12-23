@@ -20,22 +20,22 @@ let rec product : 'a list Seq.t -> 'a Seq.t list -> 'a list Seq.t = fun nothing 
   | items :: rest -> Seq.concat_map (fun x -> Seq.map (List.cons x) (product nothing rest)) items
 let product lists = product (Seq.return []) lists
 
-let construct ~unit_name tag fields =
+let construct ~name tag fields =
   match tag, fields with
   | "::", [ x; rest ] -> Printf.sprintf "(%s :: %s)" x rest
   | _ ->
-    let name = if List.mem tag [ "None"; "Some"; "true"; "false"; "[]" ] then tag else unit_name ^ "." ^ tag in
+    let name = if List.mem tag [ "None"; "Some"; "true"; "false"; "[]" ] then tag else name tag in
     match fields with
     | [] -> name
     | [ x ] -> Printf.sprintf "(%s %s)" name x
     | _ -> Printf.sprintf "(%s (%s))" name (String.concat ", " fields)
 
-let record ~unit_name d labels fields =
-  let ty = unit_name ^ "." ^ d.type_name in
+let record ~name d labels fields =
+  let ty = name d.type_name in
   let ty = match d.data_arity with
     | 0 -> ty | 1 -> "_ " ^ ty
     | n -> Printf.sprintf "(%s) %s" (String.concat ", " (List.init n (fun _ -> "_"))) ty in
-  let field l x = Printf.sprintf "%s.%s = %s" unit_name l.label x in
+  let field l x = Printf.sprintf "%s = %s" (name l.label) x in
   Printf.sprintf "({ %s } : %s)" (String.concat "; " (List.map2 field labels fields)) ty
 
 (* Expressions of a type, up to this many constructors deep. *)
@@ -52,10 +52,11 @@ let rec values ~unit_name declarations ty depth =
       Seq.map (fun fields -> "(" ^ String.concat ", " fields ^ ")") (product (List.map (fun t -> values t (depth - 1)) types))
     | Data (name, arguments) ->
       let d = List.find_opt (fun d -> d.data_name = name) (data_types declarations) in
+      let native = Program.native ~unit_name (Option.bind d (fun (d : data) -> d.owner)) in
       let make tag fields =
         match d with
-        | Some ({ record = Some labels; _ } as d) -> record ~unit_name d labels fields
-        | _ -> construct ~unit_name tag fields in
+        | Some ({ record = Some labels; _ } as d) -> record ~name:native d labels fields
+        | _ -> construct ~name:native tag fields in
       let one (tag, fields) =
         if fields <> [] && depth = 0 then Seq.empty
         else Seq.map (make tag) (product (List.map (fun t -> values (specialize arguments t) (depth - 1)) fields)) in
@@ -63,12 +64,11 @@ let rec values ~unit_name declarations ty depth =
     | _ -> Seq.empty in
   Seq.take most choices
 
-let apply ~unit_name name arguments = String.concat " " ((unit_name ^ "." ^ name) :: arguments)
-
 (* What has to be true of one call. *)
 let tests ~unit_name declarations f inputs =
-  let public name = List.exists (fun (f : func) -> f.name = name && f.public) (functions declarations) in
-  let apply = apply ~unit_name in
+  let find name = List.find_opt (fun (f : func) -> f.name = name) (functions declarations) in
+  let public name = match find name with Some f -> f.public | None -> false in
+  let apply name arguments = String.concat " " (native ~unit_name (Option.bind (find name) (fun (f : func) -> f.owner)) name :: arguments) in
   let admitted test =
     match rule Requires f with
     | Some r -> Printf.sprintf "not (%s) || (%s)" (apply r.predicate inputs) test

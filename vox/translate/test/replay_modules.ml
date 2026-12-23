@@ -31,6 +31,12 @@ let refusal = function
   | Laws.Nothing_to_prove file -> Some ("mark a Boolean property with [@@vox.check] or write a law in " ^ file)
   | _ -> None
 
+(* The committed cases leave out the texts that only repeat a template. *)
+let repeats name text =
+  match Library.file (String.lowercase_ascii Filename.(remove_extension (basename name))) with
+  | template -> text = template
+  | exception _ -> false
+
 let compare_module input output =
   let said name = if output = `Null then `Null else J.member name output in
   let expected = said "error" in
@@ -44,10 +50,8 @@ let compare_module input output =
     else
       let differs (name, text) =
         let got = List.assoc name proof.files in
-        (* The committed cases leave out the texts that only repeat vox/*.in. They have a digest of
-           the scheduler's proof. *)
-        if got = text || text = "md5 " ^ Digest.to_hex (Digest.string got) || (text = "" && got = Library.file (String.lowercase_ascii Filename.(remove_extension (basename name))))
-        then None else Some (name ^ " " ^ first_difference text got) in
+        (* They have a digest of the scheduler's proof. *)
+        if got = text || text = "md5 " ^ Digest.to_hex (Digest.string got) || (text = "" && repeats name got) then None else Some (name ^ " " ^ first_difference text got) in
       let targets = List.map J.to_string (J.to_list (said "targets")) in
       (match List.find_map differs files with
        | Some difference -> Different difference
@@ -67,6 +71,10 @@ let accept input output =
   let old = J.to_assoc output in
   let replace name value = List.map (fun (key, v) -> key, if key = name then value else v) in
   match translate input with
+  | proof when J.member "files" output = `Null ->
+    let file (name, text) = name, `String (if repeats name text then "" else text) in
+    let targets = List.map (fun (claim, _) -> `String claim) proof.Proof.targets in
+    `Assoc [ "files", `Assoc (List.map file proof.files); "targets", `List targets ]
   | proof ->
     let text (name, recorded) =
       let got = List.assoc name proof.Proof.files in

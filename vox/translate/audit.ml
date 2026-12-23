@@ -158,7 +158,9 @@ type machine = {
 let machine t targets (statements : statements) =
   scheduler t.claims statements;
   let targets = List.filter (fun (claim, _) -> not (List.mem claim t.claims)) targets in
-  let automatic = List.map (fun (name, (d : Resolved.definition)) -> "Code." ^ Model.claim d.func, name) t.functions in
+  (* The claims about a copy from a library are checked with that library. *)
+  let own = List.filter (fun (_, (d : Resolved.definition)) -> d.func.owner = None) t.functions in
+  let automatic = List.map (fun (name, (d : Resolved.definition)) -> "Code." ^ Model.claim d.func, name) own in
   let once (claim, name) =
     let d = List.assoc name t.functions in
     let lifted =

@@ -153,7 +153,9 @@ let result (r : Result.t) =
   let count = List.length r.entry.checked.proof.targets - scheduler in
   let extra = if scheduler > 0 then line " and %d scheduler claims" scheduler else "" in
   let head =
-    if r.entry.fresh then line "Both AnTT kernels checked %d %s%s without axioms." count (plural count) extra
+    if count = 0 && scheduler = 0 then
+      line "%s has no claims of its own. Both AnTT kernels checked its definitions." (Entry.name r.entry)
+    else if r.entry.fresh then line "Both AnTT kernels checked %d %s%s without axioms." count (plural count) extra
     else line "Reused local evidence for %d %s%s checked by both AnTT kernels without axioms." count (plural count) extra in
   let shared = if r.entry.replay = None then [] else [ "The generated proof is unchanged, so this build shares an earlier kernel run." ] in
   let unit_ (u : Functions.unit_) =

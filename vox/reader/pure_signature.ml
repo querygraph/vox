@@ -37,7 +37,7 @@ let inspect ~providers ~temporary ~keep items =
     | item :: rest ->
         match item.sig_desc with
         | Tsig_type (_,[d]) ->
-            let f,code = Data.declaration families d in
+            let f,code = Data.declaration ~providers families d in
             code :: read (f :: families) rest
         | Tsig_value v when not (keep v.val_name.txt) ->
             List.iter (fun a ->
@@ -45,6 +45,7 @@ let inspect ~providers ~temporary ~keep items =
                 fail a.attr_loc "a Vox annotation on %s is outside the selection. Include it with [@@@vox.only %s]"
                   v.val_name.txt v.val_name.txt) v.val_attributes;
             read families rest
+        | Tsig_open {open_expr=path,_;_} when Data.library providers path -> read families rest
         | Tsig_value v -> value providers families v :: read families rest
         | _ -> fail item.sig_loc "expected one data type or function per declaration" in
   `List (read Data.builtins items)

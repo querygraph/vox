@@ -45,7 +45,8 @@ let compare family tags =
 (* What to prove *)
 
 let observed f = f.check <> None || rule Ensures f <> None
-let requested f = observed f || f.gate <> None
+(* The claims about a copy are checked with its owner. *)
+let requested (f : func) = f.owner = None && (observed f || f.gate <> None)
 let marked declarations = List.filter requested (functions declarations)
 
 let claim f =

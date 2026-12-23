@@ -17,11 +17,17 @@ let undeclared ~file (report : Decode.report) uses =
     if not (List.mem c.unit_name (List.map unit_of uses)) then
       Issue.contract ~file c.at.span "%s calls %s.%s. Add %s.ml to the libraries it uses" file c.unit_name c.name
         (String.uncapitalize_ascii c.unit_name) in
-  List.iter check (calls report.declarations)
+  List.iter check (calls report.declarations);
+  let known unit_name = List.mem unit_name (List.map unit_of uses) in
+  match List.find_opt (fun (unit_name, _) -> not (known unit_name)) (Imported.units report.declarations) with
+  | None -> ()
+  | Some (unit_name, span) ->
+    Issue.contract ~file span "%s uses a type of %s. Add %s.ml to the libraries it uses" file unit_name
+      (String.uncapitalize_ascii unit_name)
 
 (* Visit the calls into one library, each with its declaration in the library's interface.
-   Return the functions that they use. *)
-let operations ~file ~whole (caller : Decode.report) (library : Decode.report) =
+   Return the functions that they use. Only an [idle] library may have none. *)
+let operations ?(idle = false) ~file ~whole (caller : Decode.report) (library : Decode.report) =
   let field names json = List.fold_left (fun json name -> J.member name json) json names in
   let own = field [ "unit" ] library.compiled in
   let unit_name = J.to_string own in
@@ -48,7 +54,7 @@ let operations ~file ~whole (caller : Decode.report) (library : Decode.report) =
     whole f c;
     f.name in
   let used = List.map visit (List.filter (fun c -> c.unit_name = unit_name) (calls caller.declarations)) in
-  if used = [] && not caller.selected then failwith (Printf.sprintf "no checked calls to %s" unit_name);
+  if used = [] && not (idle || caller.selected) then failwith (Printf.sprintf "no checked calls to %s" unit_name);
   List.filter (fun (f : func) -> List.mem f.name used) exported
 
 let inputs c = List.map (fun (a : expr) -> a.ty) c.args

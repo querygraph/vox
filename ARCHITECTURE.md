@@ -2140,6 +2140,37 @@ options of scalars and scalar records. The module has to
 stand alone. A library's records are plain data for its
 callers, so its proofs stay with the simpler prover.
 
+### Types of another module
+
+The reader gives a type from a library its unit as a prefix,
+as in `Shape.color`. It reads the constructors and fields
+from the compiler's own description. The library's interface
+was read before, so its declarations are supported ones, and
+its digest has to match the import.
+
+A caller and its library can be proved in two ways. Usually
+the caller's proof gets only what the library offers. That
+needs types which both already know. [Translate](vox/translate/translate.ml)
+picks the other way when a module mentions a library's type,
+when a library of machine code has types, or when there
+are several libraries of plain data. [Imported](vox/translate/imported.ml)
+then copies the types and functions that the caller can
+reach, in front of the caller's own declarations. The
+rest of the translation sees one module.
+
+A copy keeps its owner in its name. `Shape.color` becomes
+`Shape_color`, so two modules can both have a constructor
+`Red`. It has the conditions on its callers and no other
+rule. The library's claims belong to its own check, which
+`proved` in the report requires. A caller's proof depends on
+the bodies it copied, so it has to be redone when one of
+them changes. Messages and native replays turn the names
+back into OxCaml ones, and problems inside a copy are shown
+where the caller first needs the library.
+
+A module that others use may have nothing to prove. The
+kernels still check its definitions.
+
 ### Characters and strings
 
 In a proof, a character is its code, and a string is an

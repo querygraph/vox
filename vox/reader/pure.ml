@@ -50,6 +50,7 @@ let bind_variable ctx loc ty id =
 let rec pattern ctx (p : pattern) =
   List.iter (function
     | (Tpat_constraint _ | Tpat_inspected_type _),_,_ -> ()
+    | Tpat_open (path,_,_),_,_ when Data.library ctx.providers path -> ()
     | _,loc,_ -> fail loc "unsupported pattern annotation") p.pat_extra;
   let loc = p.pat_loc in
   let item = node loc (Data.read ~callback:true ctx.types loc p.pat_type) in
@@ -67,7 +68,8 @@ let rec pattern ctx (p : pattern) =
   | Tpat_tuple xs ->
       item "tuple" ["args",`List (List.map read (Protocol.unlabelled loc xs))]
   | Tpat_record (fields,_,_) ->
-      let f = Data.record_family ctx.types.families loc p.pat_type in
+      let some_label = match fields with (_,l,_) :: _ -> l | [] -> fail loc "expected a field" in
+      let f = Data.record_family ctx.types loc p.pat_type some_label in
       let args = Array.make (List.length f.labels) None in
       List.iter (fun (_,label,sub) ->
         let i = Data.label f loc label in
@@ -79,7 +81,7 @@ let rec pattern ctx (p : pattern) =
       item "construct" (("args",`List (List.map arg (Array.to_list args))) :: Data.shape f)
   | Tpat_construct (_,desc,_,args,None) ->
       let fields = List.map (fun (_,p) -> read p) args in
-      item "construct" (Data.constructor ctx.types.families loc desc fields)
+      item "construct" (Data.constructor ctx.types loc desc fields)
   | Tpat_constant _ -> fail loc "bind this part to a variable and test it in a guard"
   | _ -> fail loc "expected a variable, wildcard, product or constructor pattern"
 
@@ -168,12 +170,13 @@ let rec expression ctx e =
       annotations (List.map (fun extra -> extra,loc,[]) fc_exp_extra);
       item "lambda_cases" ["cases",`List (List.map (branch ctx) fc_cases)]
   | Texp_record {fields;extended_expression;_} ->
-      let f = Data.record_family ctx.types.families loc e.exp_type in
+      let some_label = match fields.(0) with label,_,_ -> label in
+      let f = Data.record_family ctx.types loc e.exp_type some_label in
       if Array.length fields <> List.length f.labels then fail loc "wrong field count";
       let base = match extended_expression with
         | None -> `Null
         | Some (b,_,_) ->
-            let source = Data.record_family ctx.types.families loc b.exp_type in
+            let source = Data.record_family ctx.types loc b.exp_type some_label in
             if not (Path.same source.path f.path) then fail loc "changed record type";
             read b in
       let field i (label,_,definition) =
@@ -185,14 +188,14 @@ let rec expression ctx e =
       let args = Array.to_list (Array.mapi field fields) in
       item "record" (["base",base; "args",`List args] @ Data.shape f)
   | Texp_field {record;label;_} ->
-      let f = Data.record_family ctx.types.families loc record.exp_type in
+      let f = Data.record_family ctx.types loc record.exp_type label in
       let i = Data.label f loc label in
       item "field" (["base",read record; "index",`Int i; "label",`String label.lbl_name;
                      "uid",`String (Format.asprintf "%a" Shape.Uid.print label.lbl_uid)]
                     @ Data.shape f)
   | Texp_construct (_,desc,_,args,_) ->
       let fields = List.map (fun (_,arg) -> read arg) args in
-      item "construct" (Data.constructor ctx.types.families loc desc fields)
+      item "construct" (Data.constructor ctx.types loc desc fields)
   | Texp_tuple (xs,_) ->
       item "tuple" ["args",`List (List.map read (Protocol.unlabelled loc xs))]
   | Texp_apply ({exp_desc=Texp_ident {path=p;desc;_};exp_extra;_},args,_,_,_,None)
@@ -294,6 +297,7 @@ let rec expression ctx e =
       else item "match" ["subject",subject;
                          "cases",`List (List.map (fun (p,guard,rhs) -> clause ctx p guard rhs) cases)]
   | Texp_match _ -> fail loc "expected an exhaustive match without effects"
+  | Texp_open ({open_expr;_},body) when Data.opens ctx.providers open_expr -> read body
   | _ -> fail loc "unsupported expression in a pure module"
 
 and chain ctx loc of_type result subject cases =
@@ -382,16 +386,18 @@ let inspect ~providers ~request ~interface source structure =
     | _ -> []) items in
   let wraps = ref [] in
   let rec read families functions = function
-    | [] -> if functions = [] then failwith "expected at least one function" else []
+    | [] -> []
     | item :: rest ->
         match item.str_desc with
         | Tstr_type (_,[d]) ->
-            let f,code = Data.declaration families d in
+            let f,code = Data.declaration ~providers families d in
             code :: read (f :: families) functions rest
+        | Tstr_open {open_expr;_} when Data.opens providers open_expr -> read families functions rest
         | Tstr_value (flag,[binding]) ->
             let fn,code = definition wraps providers families functions flag binding in
             code :: read families (fn :: functions) rest
         | _ -> fail item.str_loc "expected one data type or function per declaration" in
   let declarations = read Data.builtins [] items in
+  if declarations = [] then failwith "expected at least one type or function";
   Markers.check ~omitted ~interface:false source (selected @ attributes @ !wraps);
   ("declarations",`List declarations) :: coverage,keep

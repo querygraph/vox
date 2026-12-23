@@ -144,7 +144,7 @@ let func j =
     match get "body" j with
     | `Null -> Function_cases (list "cases" case j)
     | body -> Expression (expr body) in
-  { name = text "name" j; uid = text "uid" j; span = at j;
+  { name = text "name" j; owner = None; uid = text "uid" j; span = at j;
     recursive = Option.value (maybe "recursive" J.to_bool j) ~default:false;
     arity = number "arity" j; inputs = list "inputs" ty j; output = ty (get "output" j);
     params = list "params" pattern j; body;
@@ -155,7 +155,7 @@ let func j =
 let data j =
   let variant j = { variant = text "name" j; fields = list "fields" ty j; variant_span = at j } in
   let label j = { label = text "name" j; label_uid = text "uid" j } in
-  { data_name = text "name" j; type_name = text "name" j; data_arity = number "arity" j; data_span = at j;
+  { data_name = text "name" j; type_name = text "name" j; owner = None; data_arity = number "arity" j; data_span = at j;
     data_public = true; variants = list "constructors" variant j;
     record = maybe "labels" (fun l -> List.map label (J.to_list l)) j }
 
@@ -187,7 +187,7 @@ let report j =
   let foreign = List.concat_map foreign r.libraries in
   let rename (r : report) =
     let names = Type_names.shared r.declarations @ foreign in
-    let all = List.map (Type_names.declaration (fun name -> Option.value (List.assoc_opt name names) ~default:name)) in
+    let all = List.map (Rename.(declaration (types (fun name -> Option.value (List.assoc_opt name names) ~default:name)))) in
     if names = [] then r
     else { r with declarations = all r.declarations;
                   signature = Option.map (fun (s : signature) -> { s with declarations = all s.declarations }) r.signature } in

@@ -10,6 +10,8 @@ type context = {
   unit_name : string;
 }
 
+let native t record name = Program.native ~unit_name:t.unit_name record.owner name
+
 let rec literal t ty : Native.value -> string = function
   | Integer n -> Printf.sprintf "(%s)" (Z.to_string n)
   | Boolean b -> string_of_bool b
@@ -18,8 +20,8 @@ let rec literal t ty : Native.value -> string = function
   | Optional (Some v) -> Printf.sprintf "(Some %s)" (literal t (match ty with Data (_, [ payload ]) -> payload | _ -> ty) v)
   | Record fields ->
     let record = Option.get (Records.find t.records ty) in
-    let field ty (label, v) = Printf.sprintf "%s.%s = %s" t.unit_name label (literal t ty v) in
-    Printf.sprintf "({ %s } : %s.%s)" (String.concat "; " (List.map2 field (Records.fields record) fields)) t.unit_name record.type_name
+    let field ty (label, v) = Printf.sprintf "%s = %s" (native t record label) (literal t ty v) in
+    Printf.sprintf "({ %s } : %s)" (String.concat "; " (List.map2 field (Records.fields record) fields)) (native t record record.type_name)
   | Array { length; default; cells } ->
     let literal = literal t (Fragment.element ty) in
     let cell (i, v) rest = Printf.sprintf "if i = %s then %s else %s" (Z.to_string i) (literal v) rest in
@@ -35,8 +37,8 @@ let rec printer t = function
     match Records.find t.records ty with
     | None -> "string_of_bool"
     | Some record ->
-      let field ty label = Printf.sprintf "\"%s = \" ^ %s r.%s.%s" label (printer t ty) t.unit_name label in
-      Printf.sprintf "(fun (r : %s.%s) -> \"{ \" ^ %s ^ \" }\")" t.unit_name record.type_name
+      let field ty label = Printf.sprintf "\"%s = \" ^ %s r.%s" label (printer t ty) (native t record label) in
+      Printf.sprintf "(fun (r : %s) -> \"{ \" ^ %s ^ \" }\")" (native t record record.type_name)
         (String.concat " ^ \"; \" ^ " (List.map2 field (Records.fields record) (Records.labels record)))
 
 let rec printed : Native.value -> string = function
@@ -79,7 +81,7 @@ let make t (f : func) inputs (settings : string list) position (fault : Native.f
     let quiet prints expected = observe prints expected "" in
     let public name =
       match String.split_on_char '.' name with
-      | [ name ] -> let d = List.assoc name t.functions in if d.func.public then Some (t.unit_name ^ "." ^ name, d.func) else None
+      | [ name ] -> let d = List.assoc name t.functions in if d.func.public then Some (Program.native ~unit_name:t.unit_name d.func.owner name, d.func) else None
       | [ unit_name; own ] ->
         let library = List.find (fun (l : Resolved.library) -> l.library = unit_name) t.libraries in
         let d = List.assoc own library.definitions in

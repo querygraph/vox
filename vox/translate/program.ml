@@ -14,6 +14,9 @@ let bool = Data ("bool", [])
 let char = Data ("char", [])
 let string = Data ("string", [])  (* An immutable array of characters, as far as proofs go. *)
 
+(* The types that no module declares. *)
+let builtin = [ "int"; "bool"; "char"; "string"; "iarray"; "list"; "option" ]
+
 type constructor = { family : string; tag : string }
 type binder = { slot : int; name : string }
 
@@ -102,6 +105,7 @@ type call_site = { callee : string; site : span; needs : string }
 
 type func = {
   name : string;
+  owner : string option;  (* The library that this is a copy from. *)
   uid : string;
   span : span;
   recursive : bool;
@@ -125,6 +129,7 @@ type variant = { variant : string; fields : ty list; variant_span : span }
 type data = {
   data_name : string;  (* Its name in AnTT. *)
   type_name : string;  (* Its name in OxCaml. *)
+  owner : string option;
   data_arity : int;
   data_span : span;
   data_public : bool;
@@ -148,6 +153,22 @@ let traversal f = match f.body with Expression { term = Traverse t; _ } -> Some 
 
 let functions = List.filter_map (function Function_def f -> Some f | Data_type _ -> None)
 let data_types = List.filter_map (function Data_type d -> Some d | Function_def _ -> None)
+
+let owner = function Function_def f -> f.owner | Data_type d -> d.owner
+
+(* The name of a copy in AnTT. *)
+let joined owner name = owner ^ "_" ^ name
+
+let original owner name =
+  match owner with
+  | Some owner when String.starts_with ~prefix:(joined owner "") name ->
+    let from = String.length owner + 1 in
+    String.sub name from (String.length name - from)
+  | _ -> name
+
+(* The full name in OxCaml of something that is called [name] in AnTT. *)
+let native ~unit_name owner name =
+  Option.value owner ~default:unit_name ^ "." ^ original owner name
 
 (* Every pattern inside a pattern, itself first. *)
 let rec inside p =

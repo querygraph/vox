@@ -51,7 +51,7 @@ let confirm ~most run (i : Issue.t) =
 let search ~file run (contents : Proof.contents) =
   let machine = List.map (fun (d : Resolved.definition) -> d.func.name) contents.machine in
   let candidates = List.filter (fun (f : Program.func) -> not (List.mem f.name machine)) (Splits.marked contents.client) in
-  let calls = Trial.calls ~unit_name:(Compiler.unit_name file) contents.client candidates in
+  let calls = Trial.calls ~unit_name:(Compiler.unit_name file) (contents.imported @ contents.client) candidates in
   if calls = [] then None
   else
     let line i (c : Trial.call) = Printf.sprintf "let () = if not (%s) then (print_endline \"%d\"; exit 0)\n" c.test i in
@@ -83,9 +83,9 @@ let diagnose ?(overrides = []) ?runtime ~cases ~mode compiler project =
     match mode, Checked.translate ~cases project sources report with
     | exception Issue.Found ({ code = "V110"; _ } as issue) ->
       Some (match mode with Run { most } -> confirm ~most run issue | Read -> issue)
-    | Run _, { contents; _ } when project.uses = [] ->
+    | Run _, { contents; _ } ->
       (match search ~file run contents with Some issue -> Some issue | None -> pending ~file contents)
-    | _, { contents; _ } -> pending ~file contents
+    | Read, { contents; _ } -> pending ~file contents
   with
   | Issue.Found issue -> Some issue
   | Laws.Nothing_to_prove _ -> None

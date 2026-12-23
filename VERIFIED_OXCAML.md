@@ -3951,8 +3951,11 @@ The move made three more limits plain.
   and lists when choosing the automatic cases.
 - [x] **Share a name.** Accept a type and a function with
   the same name, also in a library.
-- [ ] **Import a type.** Use a data type from another
-  module's interface.
+- [x] **Import a type.** Use a data type from another
+  module's interface, with the functions on it.
+  [Two files share an account](GUIDE.md#can-two-files-share-a-type).
+- [ ] **Mix fields.** Prove facts about integers in a record
+  that also has a variant, an option or another record.
 
 ## V69 · Review in the editor
 

@@ -15,7 +15,7 @@ Start with an installed Vox, two ordinary modules and a blank directory.
   The proof budget ran out. The result is inconclusive.
   [2]
   $ vox diagnose channel.ml --stdin --run
-  channel.ml:1:1: V201 expected at least one function
+  channel.ml:1:1: V201 expected at least one type or function
   [1]
   $ cat > bad.ml <<'EOF'
   > let f a = match a with None -> false | Some _ -> true [@@vox.check]

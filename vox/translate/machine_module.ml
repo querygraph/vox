@@ -165,6 +165,7 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
     (* A module that uses others has no plain data of its own. *)
     | None when libraries <> [] -> { machine = functions declarations; data = []; maps = [] }
     | None -> Groups.split ?alone ~file declarations in
+  let allow_empty = offered in
   let offered = offered && data = [] in
   let hides = offered && Groups.uses_machine declarations in
   let records = Records.layouts data in
@@ -207,11 +208,12 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
         Issue.unsupported ~file f.span "choose a different name for %s, generated proof name in use" name in
     List.iter check [ Splits.claim f; "Goal_" ^ f.name ] in
   List.iter distinct (Splits.marked data);
-  let generated = List.map (fun f -> "Code." ^ Model.claim f, f.name) functions @ Data_module.generated data in
+  let claimed = List.filter (fun (f : func) -> f.owner = None) functions in
+  let generated = List.map (fun f -> "Code." ^ Model.claim f, f.name) claimed @ Data_module.generated data in
   List.iter (fun (l : Resolved.library) -> agree target l.target) libraries;
   fun ~laws ~required ~budget ->
   let manual = Laws.manual (Option.value laws ~default:"") in
-  let targets = Laws.targets ~file:(Laws.file file) ~generated ~required laws declarations in
+  let targets = Laws.targets ~allow_empty ~file:(Laws.file file) ~generated ~required laws declarations in
   (* A theorem that the author writes about an element is only complete after this code. The
      theorem about the worker follows it there. *)
   let lifted (claim, name) =
@@ -288,7 +290,7 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
   { Proof.files = ("Code.antt", code ^ "\n" ^ proofs ^ "\n") :: ("Lib.antt", main) :: files @ Surface.files interfaces;
     targets = targets @ shared @ keeps; audit;
     contents =
-      { client = declarations; provider = None; machine = definitions; scheduler = about_scheduler; hypotheses = [];
+      { client = declarations; imported = []; provider = None; machine = definitions; scheduler = about_scheduler; hypotheses = [];
         written = goals @ Data_module.written ~manual data;
         offers = if surface.promises = [] then None else Some (Promise.path own.library);
         relies = List.filter_map relied_rules interfaces;

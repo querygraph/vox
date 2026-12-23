@@ -188,7 +188,7 @@ Install and run the cursor. The driver itself has no AnTT dependencies.
   bad.ml:1:32: V110 f with i = max_int fails because max_int + 1 wraps to min_int. Native call produced -4611686018427387904.
   [1]
   $ vox diagnose bad.ml --stdin --run
-  bad.ml:1:1: V201 expected at least one function
+  bad.ml:1:1: V201 expected at least one type or function
   [1]
   $ cat > bad.ml <<'EOF'
   > let f i = i - 1
@@ -197,7 +197,7 @@ Install and run the cursor. The driver itself has no AnTT dependencies.
   bad.ml:1:11: V110 f with i = min_int fails because min_int - 1 wraps to max_int. Native call produced 4611686018427387903.
   [1]
   $ vox diagnose bad.ml --stdin --run
-  bad.ml:1:1: V201 expected at least one function
+  bad.ml:1:1: V201 expected at least one type or function
   [1]
   $ cat > bad.ml <<'EOF'
   > let f i = i + 1 - 1 = i [@@vox.check]
@@ -206,7 +206,7 @@ Install and run the cursor. The driver itself has no AnTT dependencies.
   bad.ml:1:11: V110 f with i = max_int fails because max_int + 1 wraps to min_int. Native call produced true.
   [1]
   $ vox diagnose bad.ml --stdin --run
-  bad.ml:1:1: V201 expected at least one function
+  bad.ml:1:1: V201 expected at least one type or function
   [1]
   $ cat > bad.ml <<'EOF'
   > let f i = let _ = i - 1 in false
@@ -215,7 +215,7 @@ Install and run the cursor. The driver itself has no AnTT dependencies.
   bad.ml:1:19: V110 f with i = min_int fails because min_int - 1 wraps to max_int. Native call produced false.
   [1]
   $ vox diagnose bad.ml --stdin --run
-  bad.ml:1:1: V201 expected at least one function
+  bad.ml:1:1: V201 expected at least one type or function
   [1]
   $ cat > bad.ml <<'EOF'
   > let f a i d = if 0 <= i && i <= Iarray.length a then Iarray.get a i else d
@@ -224,7 +224,7 @@ Install and run the cursor. The driver itself has no AnTT dependencies.
   bad.ml:1:54: V110 f with a = [: :], i = 0, d = false fails because index 0 is outside an array of length 0. Native call produced Invalid_argument "index out of bounds".
   [1]
   $ vox diagnose bad.ml --stdin --run
-  bad.ml:1:1: V201 expected at least one function
+  bad.ml:1:1: V201 expected at least one type or function
   [1]
   $ cat > bad.ml <<'EOF'
   > let f a b i d = if 0 <= i && i < Iarray.length a then Iarray.get b i else d
@@ -233,7 +233,7 @@ Install and run the cursor. The driver itself has no AnTT dependencies.
   bad.ml:1:55: V110 f with a = [: false :], b = [: :], i = 0, d = false fails because index 0 is outside an array of length 0. Native call produced Invalid_argument "index out of bounds".
   [1]
   $ vox diagnose bad.ml --stdin --run
-  bad.ml:1:1: V201 expected at least one function
+  bad.ml:1:1: V201 expected at least one type or function
   [1]
   $ cat > bad.ml <<'EOF'
   > let f a = if Iarray.length a > 0 then Iarray.get a 0 + 1 else 0
@@ -242,7 +242,7 @@ Install and run the cursor. The driver itself has no AnTT dependencies.
   bad.ml:1:39: V110 f with a = [: max_int :] fails because max_int + 1 wraps to min_int. Native call produced -4611686018427387904.
   [1]
   $ vox diagnose bad.ml --stdin --run
-  bad.ml:1:1: V201 expected at least one function
+  bad.ml:1:1: V201 expected at least one type or function
   [1]
   $ cat > bad.ml <<'EOF'
   > let f i = (i + 1 [@vox.wrap]) > i [@@vox.check]
@@ -251,7 +251,7 @@ Install and run the cursor. The driver itself has no AnTT dependencies.
   bad.ml:1:11: V110 f with i = max_int fails because the checked property returns false. Native call produced false.
   [1]
   $ vox diagnose bad.ml --stdin --run
-  bad.ml:1:1: V201 expected at least one function
+  bad.ml:1:1: V201 expected at least one type or function
   [1]
   $ cat > bad.ml <<'EOF'
   > let f a i =

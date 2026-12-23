@@ -40,13 +40,6 @@ let family families loc path =
   | Some f -> f
   | None -> fail loc "unsupported type %s in a pure module" (Path.name path)
 
-let constructor families loc desc args =
-  let f = family families loc (Data_types.cstr_res_type_path desc) in
-  let name = desc.Data_types.cstr_name in
-  if List.assoc_opt name f.constructors <> Some (List.length args) then
-    fail loc "unexpected constructor %s of %s" name f.name;
-  ["family",`String f.name; "name",`String name; "args",`List args]
-
 type scope = {
   families : family list;
   providers : string list;
@@ -55,6 +48,29 @@ type scope = {
 
 let scope ?(providers=[]) families = {families; providers; params=[]}
 let arity s = List.length s.params
+
+let library providers path =
+  List.exists (fun name -> Path.same path (Path.Pident (Ident.create_persistent name))) providers
+
+(* Opening a library only changes how names are written. The compiler has resolved them. *)
+let opens providers m =
+  match m.mod_desc with Tmod_ident (path,_) -> library providers path | _ -> false
+
+(* The name of a type that belongs to a library, with the unit in front. Reading the library's
+   signature has checked its declaration. It is the same in a .cmti and a .cmt. *)
+let foreign s = function
+  | Path.Pdot (base,name) when library s.providers base -> Some (Path.name base ^ "." ^ name)
+  | _ -> None
+
+let constructor s loc (desc : Data_types.constructor_description) args =
+  let path = Data_types.cstr_res_type_path desc in
+  let name = desc.cstr_name in
+  let family,arity = match foreign s path with
+    | Some family -> family,if desc.cstr_inlined = None then Some desc.cstr_arity else None
+    | None -> let f = family s.families loc path in f.name,List.assoc_opt name f.constructors in
+  if arity <> Some (List.length args) then
+    fail loc "unexpected constructor %s of %s" name family;
+  ["family",`String family; "name",`String name; "args",`List args]
 
 let pool_type path =
   Path.same path (Protocol.module_path "Aurox" "Parallel.pool") ||
@@ -75,13 +91,8 @@ let rec read ?(introduce=false) ?(callback=false) s loc ty : Reader_json.t =
       `List [`String "param"; `Int index]
   | Tconstr (path,[],_) when callback && pool_type path ->
       `List [`String "capability"; `String "Aurox.Parallel.pool"]
-  | Tconstr (Path.Pdot (base,name),args,_)
-    when List.exists (fun unit_name ->
-        Path.same base (Path.Pident (Ident.create_persistent unit_name))) s.providers ->
-      (* The name for an imported family is qualified in both .cmti
-         and .cmt. It can only be consumed at a checked library call. *)
-      let name = Path.name base ^ "." ^ name in
-      `List (`String "data" :: `String name :: List.map field args)
+  | Tconstr (path,args,_) when foreign s path <> None ->
+      `List (`String "data" :: `String (Option.get (foreign s path)) :: List.map field args)
   | Tconstr (path,args,_) ->
       let f = family s.families loc path in
       if List.length args <> f.arity then fail loc "unexpected parameters to %s" f.name;
@@ -116,15 +127,26 @@ let enumeration s ty =
       Option.map (fun f -> f.name) (List.find_opt plain s.families)
   | _ -> None
 
-let record_name name = "Make_" ^ name
+(* The constructor of a record. A record of a library has the one from its own declaration. *)
+let record_name name =
+  let own = match String.rindex_opt name '.' with
+    | Some dot -> String.sub name (dot + 1) (String.length name - dot - 1)
+    | None -> name in
+  "Make_" ^ own
 
-let record_family families loc ty =
+(* The type of a record with a field like [desc]. *)
+let record_family s loc ty (desc : Data_types.label_description) =
   match Types.get_desc ty with
   | Tconstr (path,_,_) ->
-      let f = family families loc path in
+      let f = match foreign s path with
+        | Some name ->
+            let labels = List.map (fun (l : Data_types.label_description) -> l.lbl_name,l.lbl_uid)
+                (Array.to_list desc.lbl_all) in
+            {path; name; arity=0; labels; constructors=[]}
+        | None -> family s.families loc path in
       if f.labels = [] then fail loc "expected an immutable record";
       f
-  | _ -> fail loc "expected a local record type"
+  | _ -> fail loc "expected an immutable record"
 
 let label f loc (desc : Data_types.label_description) =
   let name = desc.lbl_name in
@@ -140,7 +162,7 @@ let shape f =
   ["family",`String f.name; "name",`String (record_name f.name);
    "width",`Int (List.length f.labels)]
 
-let declaration families d =
+let declaration ?providers families d =
   let name = d.typ_name.txt in
   (* From here on a type of the module and a built-in one differ only by name. *)
   if List.exists (fun f -> f.name = name) builtins then
@@ -155,7 +177,7 @@ let declaration families d =
   let f = {path=Pident d.typ_id; name; arity=List.length d.typ_params;
            constructors=List.map (fun c -> c.cd_name.txt, List.length (fields c)) constructors;
            labels=List.map (fun l -> l.ld_name.txt, l.ld_uid) labels} in
-  let s = scope (f :: families) in
+  let s = scope ?providers (f :: families) in
   List.iter (fun (p,_) ->
     match Types.get_desc p.ctyp_type with
     | Tvar _ -> ignore (signature s p.ctyp_loc p.ctyp_type)
