@@ -80,7 +80,7 @@ def imported(ty):
 
 
 def maps(file, other, report, body, declarations):
-    dep = report["provider"]
+    dep = module_api.library(report)
     if machine_types.target(report) != machine_types.target(dep):
         raise ValueError("provider and caller have different native targets")
     unit = dep["unit"]

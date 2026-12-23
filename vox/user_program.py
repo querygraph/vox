@@ -154,9 +154,14 @@ def case_issues(implementation, row, reason, properties, *, standalone=False):
                 prover="AnTT", goal=goal, function=d["name"])
 
 
-def local_issue(file, failure):
-    # One leading module declaration precedes the user file.
-    span = [[max(1, line - 1), col] for line, col in failure.span]
+def leading(text):
+    """Count the module declarations that Vox puts before the author's proofs."""
+    match = re.match(r"(?:(?:pub )?mod (?:Provider|Interface|Code)\n)*", text)
+    return match[0].count("\n")
+
+
+def local_issue(file, failure, added):
+    span = [[max(1, line - added), col] for line, col in failure.span]
     return diagnostics.Issue(file, span, failure.code, failure.category,
                              failure.message, **failure.detail)
 
@@ -179,14 +184,16 @@ def locate(failure, file, folder, report):
             continue
         row = generated[line - 1]
         issues.extend(case_issues(implementation, row, case[3], properties, standalone=True))
+    lib = (folder / "Lib.antt").read_text()
+    added = leading(lib)
     if isinstance(failure, diagnostics.Issue):
-        issues.append(local_issue(file, failure))
+        issues.append(local_issue(file, failure, added))
     else:
-        source = (folder / "Lib.antt").read_text().split("\n")
+        source = lib.split("\n")
         for m in re.finditer(r"^src/Lib\.antt:(\d+):(\d+): (.+)$", text, re.M):
-            line, col = int(m[1]) - 1, int(m[2]) - 1
-            if 1 <= line < len(source):
-                span = [[line, len(source[line][:i].encode())] for i in (col, col + 1)]
+            row, col = int(m[1]), int(m[2]) - 1
+            if added < row <= len(source):
+                span = [[row - added, len(source[row - 1][:i].encode())] for i in (col, col + 1)]
                 issues.append(diagnostics.Issue(file, span, "V302", "proof", m[3], prover="AnTT"))
     if not issues:
         return failure

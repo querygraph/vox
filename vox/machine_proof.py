@@ -6,19 +6,20 @@ string must elaborate against the generated program in both kernels.
 """
 import data_map
 import machine_fold
+import machine_promise as promise
 import machine_records
 from diagnostics import Issue
 from lower import indexed
 from machine_example import counterexample
 from machine_equality import equality
 from machine_certificate import Large
-from machine_goal import Goal, LOW, HIGH, ORIGIN, Optional, bounds
+from machine_goal import Buffer, Goal, LIMIT, LOW, HIGH, ORIGIN, Optional, bounds
 from machine_order import Fact, Term
 from machine_path import Branch
 from machine_digits import literal, constant, product
 from machine_limits import endpoint
 from machine_ir import scale
-from machine_types import POSITION, INT, MAYBE_INT
+from machine_types import POSITION, INT, MAYBE_INT, render
 
 
 def bind(pattern, value, env):
@@ -145,6 +146,8 @@ class Solver:
             raise error
         name = self.fn["name"]
         message = f"{name} needs a proof of {reason}."
+        for ref in dict.fromkeys(call[0] for call, _ in path.calls):
+            message += f" Vox knows only the rule of {ref.unit}.{ref.name} here, not its definition."
         if self.goal.search:
             message += (" This check tries every live position. No failing search was reproduced"
                         " from the start of the input.")
@@ -492,6 +495,52 @@ class Solver:
         value = self.fresh()
         return pair(case(None), lam(value, case(value)))
 
+    def receive(self, e, args, path, k):
+        """Continue with the one result of a promised call, knowing only its rule."""
+        library, (fn, _) = e.library, e.callee
+        ref = promise.of(library.unit, fn)
+        key = ref, tuple(map(str, e.types)), tuple(map(str, args))
+        if found := path.answer(key):
+            answer, value = found
+            return f"({answer}.1.1.1 _ {k(value, path)})"
+
+        def holds(ok, p):
+            return self.truth(ok, p, e.source, f"{library.unit}.{fn['name']} requires {e.requires}", self.leaf)
+        pre = self.enter(e.guard, args, path, holds) if e.requires else "refl"
+        kept = " ".join([ref.proof, *map(render, e.types), *self.discharge(library.contract(fn["name"]), args, path), pre])
+        answer, x = self.fresh(), self.fresh()
+        value = Term(x) if fn["output"] == INT else x
+        if fn["output"] == INT:
+            path = path.extend(*bounds(LOW, value, HIGH, answer + ".1.0"))
+        path = path.remember(key, (answer, value))
+
+        def accept(ok, p):
+            return self.choose(ok, p, lambda q: k(value, q), lambda _: self.leaf("tt"))
+        rule = library.functions[fn["ensures"]["name"]]
+        rest = self.enter(rule, [*args, value], path, accept)
+        return (f"(let {answer} = {kept} in (let {x} = {answer}.0 in "
+                f"({answer}.1.1.1 _ ({answer}.1.1.0 _ {rest}))))")
+
+    def discharge(self, contract, args, path):
+        """Give a library's rule the actual inputs and a proof of each premise."""
+        terms, known = {LOW.base: LOW, HIGH.base: HIGH, LIMIT.base: LIMIT, ORIGIN.base: ORIGIN}, {}
+        for name, formal, x in zip(contract.arguments, contract.inputs, args, strict=True):
+            known[name] = str(x.name if isinstance(x, Buffer) else str(x).lower() if isinstance(x, bool) else x)
+            if isinstance(formal, Buffer):
+                terms[formal.length.base] = x.length
+                if formal.cells:
+                    known[formal.cells] = x.cells
+            elif isinstance(formal, Term):
+                terms[formal.base] = x
+        for fact in contract.facts:
+            a, b = (terms[t.base].shift(t.offset) for t in (fact.left, fact.right))
+            proof = self.goal.prove(path.order, a, b)
+            if not proof:
+                raise ValueError("a checked argument must satisfy the library's bounds")
+            known[fact.proof] = proof
+        known.update((proof, self.goal.limit(x)) for x, proof in contract.limits.items())
+        return [known.get(x, x) for x in contract.binders[contract.context:]]
+
     def apply(self, e, args, path, k):
         op = e.op
         if op == "record":
@@ -510,12 +559,14 @@ class Solver:
                     proof = None
                 if proof:
                     return self.leaf(proof)
+            promised = e.library and promise.promised(e.callee[0])
             if not e.requires:
-                return self.enter(e.callee, args, path, k)
+                return self.receive(e, args, path, k) if promised else self.enter(e.callee, args, path, k)
 
             def invoke(ok, current):
                 def checked(proof):
-                    return pair(proof, self.enter(e.callee, args, current, k))
+                    body = self.receive(e, args, current, k) if promised else self.enter(e.callee, args, current, k)
+                    return pair(proof, body)
                 name = e.source["unit"] + "." + e.atom if e.imported else e.atom
                 return self.truth(ok, current, e.source, f"{name} requires {e.requires}", checked)
             return self.enter(e.guard, args, path, invoke)

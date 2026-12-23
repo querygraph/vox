@@ -64,8 +64,9 @@ a capacity of eight and seven workers handled 368 calls across
 
 We downloaded the seven public files again and compared them
 with the tested ones. The installer test used the public VSIX's
-bytes on macOS. We did not repeat the VS Code exercise from the
-public 0.7.1 VSIX on Apple Silicon.
+bytes on macOS. The VS Code exercise from the
+public 0.7.1 VSIX passed on Intel and Apple Silicon, with
+TypeSec's eleven examples and 82 claims on both.
 
 From the [tagged checkout](https://github.com/querygraph/vox/tree/v0.7.1),
 put all seven [release files](https://github.com/querygraph/vox/releases/tag/v0.7.1)
@@ -326,6 +327,13 @@ AnTT proof reduced the wait by 46% on the Intel Mac and
 39% on Linux in eight paired rounds per host. A changed
 definition with the same contract required fresh checks
 in both versions.
+
+## V67 · Edit the bottom of a project
+
+[Time a private edit and a changed rule under three layers](benchmarks/programs/LAYERS.md).
+The callers keep their proofs after a private edit, but the wait was
+still 0.91× a first build on the Mac and 0.99× in the Linux VM. Four
+jobs were 2.14× and 1.94× faster than one.
 
 ## V66 · Review a change to a predicate
 

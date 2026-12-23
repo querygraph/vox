@@ -131,7 +131,7 @@ class Link:
                 if row.split(" ", 1)[0] in self.sites:
                     issues.append(self.location(row, msg))
             elif path == "Link/Provider/Code.antt":
-                marked = module_api.declarations(self.provider, report["provider"])
+                marked = module_api.declarations(self.provider, module_api.library(report))
                 issues.extend(user_program.case_issues(self.provider, row, msg, derive.marked(marked)))
             else:
                 user = self.client if path == "Proof.antt" else self.provider

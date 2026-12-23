@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import diagnostics
 import doctor
 import editor_session
 import policy
@@ -59,7 +60,8 @@ class EditorSetup(unittest.TestCase):
 
 class EditorMessages(unittest.TestCase):
     def test_progress_is_optional_and_errors_finish_the_request(self):
-        def check(*args, only, progress, readers):
+        def check(project, *args, progress, readers):
+            only = project.only
             if progress:
                 progress("inputs")
             if only == "bad":
@@ -69,7 +71,7 @@ class EditorMessages(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp, patch("file_check.check", check), patch.dict(os.environ):
             root = Path(temp)
             (root / "level.ml").touch()
-            lines = [json.dumps(dict(file="level.ml", provider=None, jobs=2, only=name)) + "\n"
+            lines = [json.dumps(dict(file="level.ml", jobs=2, only=name)) + "\n"
                      for name in ("bad", "good")]
             old, live = io.StringIO(), io.StringIO()
             editor_session.serve(root, lines, old)
@@ -79,6 +81,26 @@ class EditorMessages(unittest.TestCase):
             self.assertEqual(good, {"proof": True, "only": "good"})
             self.assertEqual(list(map(json.loads, live.getvalue().splitlines())),
                              [{"phase": "inputs"}, bad, {"phase": "inputs"}, good])
+
+    def test_a_review_follows_the_proof(self):
+        proof = {"proof": True, "evidence": {}}
+        issue = diagnostics.Issue("a.ml", diagnostics.START, "V306", "contract", "changed")
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ), \
+                patch("file_check.check", side_effect=lambda *_args, **_kw: dict(proof)) as check, \
+                patch("reviews.compare", side_effect=[["rule"], issue]) as compare:
+            root = Path(temp).resolve()
+            (root / "a.ml").touch()
+            args = dict(file="a.ml", only="f", jobs=2)
+            for wrong in (dict(review="limit"), dict(review="A.f=123"), dict(review=7), dict(provider="b.ml")):
+                with self.assertRaises(ValueError):
+                    editor_session.request({**args, **wrong}, root, None)
+            check.assert_not_called()
+            self.assertEqual(editor_session.request(args, root, None), proof)
+            compare.assert_not_called()
+            self.assertEqual(editor_session.request(dict(args, review="A.f"), root, None)["reviews"], ["rule"])
+            with self.assertRaisesRegex(diagnostics.Issue, "changed"):
+                editor_session.request(dict(args, review="A.f=" + "0" * 64), root, None)
+            self.assertEqual(compare.call_args.args[0], {"A.f": "0" * 64})
 
 
 if __name__ == "__main__":

@@ -105,7 +105,7 @@ let report unit_name (info : Cmt_format.cmt_infos) fields =
            "imports",`Assoc (List.map import (Array.to_list info.cmt_imports));
            "intBits",`Int Sys.int_size;"arrayLimit",`Int Sys.max_array_length] @ fields)
 
-let read_signature ?provider ~temporary source file =
+let read_signature ~providers ~temporary source file =
   let path = Filename.basename source in
   let unit_name = String.capitalize_ascii (Filename.chop_suffix path ".mli") in
   let info = annotation unit_name path source file in
@@ -114,15 +114,15 @@ let read_signature ?provider ~temporary source file =
       let items = Pure_signature.checked source s in
       let finish keep =
         report unit_name info ["digest",`String (Digest.to_hex crc);
-                               "declarations",Pure_signature.inspect ?provider ~temporary ~keep items] in
+                               "declarations",Pure_signature.inspect ~providers ~temporary ~keep items] in
       items,finish
   | _ -> failwith ("expected complete interface for " ^ unit_name)
 
-let module_interface ?provider source file =
-  let _,finish = read_signature ?provider ~temporary:false source file in
+let module_interface ~providers source file =
+  let _,finish = read_signature ~providers ~temporary:false source file in
   finish (fun _ -> true)
 
-let inspect ?provider ?signature ?request kind source file =
+let inspect ?(providers=[]) ?signature ?request kind source file =
   let unit_name,path = match kind with
     | "parallel" | "worker" | "pool" | "scheduler-body" -> "Leanox_core__Parallel","lib/parallel.ml"
     | "stream" -> "Leanox_core__Record_stream","lib/record_stream.ml"
@@ -166,9 +166,9 @@ let inspect ?provider ?signature ?request kind source file =
         let items,interface = match signature with
           | None -> [],(fun _ -> [])
           | Some (src,cmti) ->
-              let items,finish = read_signature ?provider ~temporary:(Option.is_some request) src cmti in
+              let items,finish = read_signature ~providers ~temporary:(Option.is_some request) src cmti in
               items,(fun keep -> ["signature",finish keep]) in
-        let definitions,keep = Pure.inspect ?provider ~request ~interface:items source structure in
+        let definitions,keep = Pure.inspect ~providers ~request ~interface:items source structure in
         definitions @ interface keep
     | "decision" -> ["decision",Finite.decision structure]
     | "ranked" -> ["ranked",Ranked.inspect structure]
@@ -206,9 +206,8 @@ let () =
               (`Assoc ["uid",`String (uid s);"digest",`String (Digest.to_hex crc)])
         | _ -> failwith "expected a complete Aurox signature"
         end
-    | [_;"module-interface";src;cmti;provider] ->
-        Reader_json.to_channel stdout (module_interface ~provider src cmti)
-    | [_;"module-interface";src;cmti] -> Reader_json.to_channel stdout (module_interface src cmti)
+    | _ :: "module-interface" :: src :: cmti :: providers ->
+        Reader_json.to_channel stdout (module_interface ~providers src cmti)
     | [_;"signature";src;cmt] -> Reader_json.to_channel stdout
         (interface "Aurox__Scheduler" "aurox/scheduler.mli" Signatures.scheduler src cmt)
     | [_;"snapshot-interface";src;cmt] -> Reader_json.to_channel stdout
@@ -219,13 +218,11 @@ let () =
         let request,options = match options with
           | "--only" :: name :: rest -> Some name,rest
           | rest -> None,rest in
-        let signature,imports = match options with
+        let signature,providers = match options with
           | "--interface" :: mli :: cmti :: rest -> Some (mli,cmti),rest
           | rest -> None,rest in
-        let provider = match imports with
-          | [] -> None | [name] -> Some name | _ -> failwith "expected at most one provider" in
         Reader_json.to_channel stdout
-          (inspect ?provider ?signature ?request "module" src cmt)
+          (inspect ~providers ?signature ?request "module" src cmt)
     | [_;kind;src;cmt] -> Reader_json.to_channel stdout (inspect kind src cmt)
     | _ -> failwith "expected contract, source and annotation"
   with Failure msg -> prerr_endline msg;exit 1

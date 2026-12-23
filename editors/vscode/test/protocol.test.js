@@ -73,7 +73,21 @@ test('snapshot includes changed companions, rejects traversal and cleans up on f
   await fs.writeFile(file + 'i', 'val f : int -> int')
   const now = await snapshots.capture(file, data, open)
   assert.equal(snapshots.same(previous, now), false)
-  await assert.rejects(snapshots.capture(file, {...data, using: '../other.ml'}, open))
+  await assert.rejects(snapshots.capture(file, {...data, using: ['../other.ml']}, open))
+  // Each library of the project travels with the file that uses it.
+  const plan = '{"modules":[{"file":"demo.ml","using":["base.ml","rate.ml"]}]}'
+  await fs.writeFile(path.join(dir, 'vox.project.json'), plan)
+  await fs.writeFile(path.join(dir, 'base.ml'), 'let b = 1')
+  const graph = {...data, manifest: api.hash(plan), using: ['base.ml', 'rate.ml']}
+  await assert.rejects(snapshots.capture(file, graph, open), {code: 'ENOENT'})
+  await fs.writeFile(path.join(dir, 'rate.ml'), 'let r = 1')
+  const linked = await snapshots.capture(file, graph, open)
+  assert.deepEqual(Object.keys(linked.files), ['demo.ml', 'demo.mli', 'base.ml', 'rate.ml'])
+  assert.equal(snapshots.same(linked, {...linked, plan: Buffer.from(plan + ' ')}), false)
+  await snapshots.withSources(dir, linked, async args => {
+    assert.equal(args.length, 1)
+    assert.equal(await fs.readFile(path.join(path.dirname(args[0]), 'vox.project.json'), 'utf8'), plan)
+  })
   let input
   await assert.rejects(snapshots.withSources(dir, now, async args => {
     input = args[0]

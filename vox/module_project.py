@@ -1,4 +1,4 @@
-"""A direct file project, optionally with a separately verified dependency."""
+"""One OxCaml module and the checked libraries it uses."""
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -44,6 +44,9 @@ class Proof:
                 kind = "vox-mixed-1"
             if self.arithmetic.provider:
                 kind = "vox-machine-link-1"
+            elif self.arithmetic.relies is not None:
+                kind = "vox-machine-graph-1"
+                common.update(offers=self.arithmetic.offers, relies=self.arithmetic.relies)
             return dict(**common, **self.arithmetic.extra, format=kind, modules=capture.fingerprint(self.files),
                         target=self.arithmetic.target, wraps=self.arithmetic.wraps,
                         written=machine_link.written(self.arithmetic, self.targets))
@@ -58,14 +61,31 @@ class Proof:
         return dict(**common, format="vox-module-1", code=capture.digest(self.files["Code.antt"]))
 
 
+def below(uses):
+    """Every library under these, each once and after its own libraries."""
+    return tuple(dict.fromkeys(p for library in uses for p in (*library.closure, library)))
+
+
 class Project:
-    def __init__(self, file, provider=None, *, only=None):
-        self.file, self.provider = file, provider
+    def __init__(self, file, uses=(), *, only=None, offered=False):
+        self.file, self.uses = file, tuple(uses)
         self.only = only
+        # A library also proves the rules that its callers assume.
+        self.offered = offered
+        self.closure = below(self.uses)
         if only is not None and not only:
             raise ValueError("provide a top-level function name after --only")
-        if provider and file.stem.casefold() == provider.stem.casefold():
+        names = [p.file.stem.casefold() for p in (*self.closure, self)]
+        if len(set(names)) != len(names):
             raise ValueError("choose distinct compilation units for the provider and caller")
+
+    @property
+    def provider(self):
+        """The library of a data pair, which is checked in the same run as its caller."""
+        if self.closure:
+            library, = self.closure
+            return library.file
+        return None
 
     def sources(self, *, laws=True, overrides=None, partial=False):
         # Keep user input separate from Code.antt and Lib.antt. Allow
@@ -74,10 +94,10 @@ class Project:
             return user_program.source(file, overrides, laws=laws, partial=partial)
 
         files = read(self.file)
-        if self.provider:
-            files.update(read(self.provider))
-            if not partial and "source/" + self.provider.name + "i" not in files:
-                raise ValueError("--using needs an implementation and its explicit .mli")
+        for library in self.closure:
+            files.update(read(library.file))
+            if not partial and "source/" + library.file.name + "i" not in files:
+                raise ValueError(f"{library.file.name} needs an explicit .mli before another module can use it")
         return files
 
     def objects(self, files, report):
@@ -85,8 +105,8 @@ class Project:
             return module_build.objects(file.name, "source/" + file.name + "i" in files)
 
         objects = names(self.file)
-        if self.provider:
-            objects.extend(names(self.provider))
+        for library in self.closure:
+            objects.extend(names(library.file))
         if "parallel" in report:
             objects.extend(parallel_runtime.files(report["parallel"]))
         return set(objects)
@@ -100,19 +120,20 @@ class Project:
                                    only=self.only if file == self.file else None)
             return report
 
-        if self.provider:
-            provider = unit(self.provider)
-            machine_link.check_provider(self.provider.name, provider)
+        libraries = []
+        for library in self.closure:
+            libraries.append(unit(library.file))
+            machine_link.check_provider(library.file.name, libraries[-1])
         caller = unit(self.file)
-        if self.provider:
-            caller["provider"] = provider
+        if libraries:
+            caller["libraries"] = libraries
         return caller, build.artifacts
 
     def translate(self, report, budget, *, manual=()):
         body = module_api.declarations(self.file.name, report)
         if not self.provider:
             return lower.render(self.file.name, body, budget, manual=manual), None, None
-        provider = report["provider"]
+        provider = module_api.library(report)
         exports = module_api.declarations(self.provider.name, provider)
         for file, declarations in [(self.file, body), (self.provider, exports)]:
             for d in declarations:
@@ -155,10 +176,10 @@ class Project:
     def model(self, limit, *, goals_only=False):
         with self.inspect() as (_, report, _):
             manual = set()
-            if not goals_only and not self.provider:
+            if not goals_only and not self.closure:
                 manual = user_program.manual(user_program.companion(self.file))
             provider_manual = (user_program.manual(user_program.companion(self.provider))
-                               if self.provider and not goals_only else ())
+                               if len(self.closure) == 1 and not goals_only else ())
             return self.preview(report, limit, goals_only=goals_only, manual=manual,
                                 provider_manual=provider_manual)
 
@@ -175,7 +196,7 @@ class Project:
             if program.provider:
                 other = self.provider.with_suffix(".antt").name
                 record["required"] += [machine_link.PREFIX + name
-                                      for name, _ in module_api.required(other, report["provider"])]
+                                      for name, _ in module_api.required(other, module_api.library(report))]
             return dict(**record, **machine_link.model(program, budget, provider_manual, goals_only))
         automatic = derive.targets(body)
         if goals_only:
@@ -216,6 +237,6 @@ class Project:
             return Proof({"Code.antt": code, "Lib.antt": user_program.main_module(text)},
                          targets, None, written=written, conditions=module_api.data_conditions(body))
         code, provider, link = self.translate(report, budget)
-        modules = link.render(report, report["provider"], files, budget)
+        modules = link.render(report, module_api.library(report), files, budget)
         modules.update({"Client.antt": code, "Link/Provider/Code.antt": provider})
         return Proof(modules, link.targets, link)

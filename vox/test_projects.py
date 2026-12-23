@@ -3,6 +3,7 @@ import io
 import json
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -50,6 +51,8 @@ class Project(unittest.TestCase):
                    [True], [{"file": "a.ml"}], [{"file": "a.ml", "using": 7}],
                    [{"file": "a.ml", "using": "a.ml"}],
                    [{"file": "a.ml", "using": "b.ml", "extra": True}],
+                   [{"file": "a.ml", "using": []}], [{"file": "a.ml", "using": ["b.ml", "b.ml"]}],
+                   [{"file": "a.ml", "using": ["b.ml", "../c.ml"]}],
                    [*CLIENTS, {"file": "bits.ml", "using": "push.ml"}]]
         for obj in invalid:
             with self.subTest(obj=obj), self.assertRaises(ValueError):
@@ -59,6 +62,26 @@ class Project(unittest.TestCase):
             with self.assertRaises(ValueError):
                 config.parse(self.root, data)
         self.assertEqual([p.name for p in self.plan.targets], ["wave.ml", "push.ml", "limit.ml"])
+
+    def test_graph(self):
+        layout = [{"file": "shop.ml", "using": ["cart.ml", "tax.ml"]},
+                  {"file": "cart.ml", "using": ["rate.ml"]}, {"file": "tax.ml", "using": "rate.ml"}]
+        targets = config.parse(self.root, json.dumps({"modules": layout}))
+        shop, cart, tax = targets.values()
+        self.assertEqual([p.file.name for p in shop.closure], ["rate.ml", "cart.ml", "tax.ml"])
+        self.assertIs(cart.uses[0], tax.uses[0])
+        self.assertEqual([p.offered for p in (shop, cart, tax, cart.uses[0])], [False, True, True, True])
+        layout.append({"file": "rate.ml", "using": "shop.ml"})
+        with self.assertRaisesRegex(ValueError, "cycle.*shop.ml uses cart.ml, cart.ml uses rate.ml, rate.ml uses shop.ml$"):
+            config.parse(self.root, json.dumps({"modules": layout}))
+
+    def test_select(self):
+        wave = config.select(self.root / "wave.ml", only="ok")
+        self.assertEqual(([p.file.name for p in wave.uses], wave.only), (["bits.ml"], "ok"))
+        self.assertTrue(config.select(self.root / "bits.ml").offered)
+        self.assertFalse(config.select(self.root / "limit.ml").offered)
+        with self.assertRaisesRegex(ValueError, "different libraries for wave.ml"):
+            config.select(self.root / "wave.ml", [self.root / "limit.ml"])
 
     def test_changed_files(self):
         snapshot = self.plan.snapshot()
@@ -82,6 +105,20 @@ class Project(unittest.TestCase):
         (self.root / "_build").symlink_to(self.root)
         with self.assertRaisesRegex(ValueError, "unexpected link"):
             store.latest(self.root)
+
+    def test_link_order(self):
+        """The saved record lists modules by name. It must give the order of the build."""
+        def entry(project):
+            units = [p.file.stem for p in (*project.closure, project)]
+            native = {unit + suffix: unit for unit in units for suffix in (".cmi", ".cmx", ".o")}
+            proof = dict(claims=[], native=native, directory=self.root)
+            return SimpleNamespace(project=project, key=dict(using={}, sources={}), proof=proof)
+
+        entries = [entry(p) for p in self.plan.modules.values()]
+        report, _ = store.describe(self.plan, 0, entries)
+        self.assertEqual(report["link"], ["bits.cmx", "wave.cmx", "push.cmx", "limit.cmx"])
+        saved = sorted(entries, key=lambda e: e.project.file.name)
+        self.assertEqual(store.describe(self.plan, 0, saved)[0], report)
 
     def hint(self):
         # Only the source hints are read by the editor. These dummy

@@ -9,7 +9,7 @@ type fn = { id : Ident.t; uid : string; name : string; arity : int }
 type context = {
   types : Data.scope;
   functions : fn list;
-  provider : string option;
+  providers : string list;
   cell : (Ident.t * int) option;
   mutable slots : (Ident.t * int) list;
   mutable next_slot : int;
@@ -105,9 +105,11 @@ let callee ctx loc path uid count =
       match List.find_opt (fun (p,_,_,_) -> Path.same path p) primitives with
       | Some (_,op,name,n) -> arity name n; op,name,[]
       | None ->
-          match ctx.provider,path with
-          | Some unit_name,Path.Pdot (base,name)
-            when Path.same base (Path.Pident (Ident.create_persistent unit_name)) ->
+          let from base unit_name =
+            Path.same base (Path.Pident (Ident.create_persistent unit_name)) in
+          match path with
+          | Path.Pdot (base,name) when List.exists (from base) ctx.providers ->
+              let unit_name = List.find (from base) ctx.providers in
               "import",name,["unit",`String unit_name;
                              "uid",`String (Format.asprintf "%a" Shape.Uid.print uid)]
           | _ -> fail loc "unsupported callee %s in a pure module" (Path.name path)
@@ -278,7 +280,7 @@ and branch ctx c =
   if c.c_cont <> None then fail c.c_lhs.pat_loc "expected a plain case";
   clause ctx c.c_lhs c.c_guard c.c_rhs
 
-let definition wraps provider families functions flag binding =
+let definition wraps providers families functions flag binding =
   let loc = binding.vb_loc in
   let id,uid = match binding.vb_pat.pat_desc with
     | Tpat_var {id;uid;_} when binding.vb_pat.pat_extra = [] -> id,uid
@@ -292,8 +294,8 @@ let definition wraps provider families functions flag binding =
     | _ -> fail loc "expected a function definition for %s" name in
   let uid = Format.asprintf "%a" Shape.Uid.print uid in
   let fn = {name; id; uid; arity=Typedtree.function_arity params body} in
-  let types = Data.scope ?provider families in
-  let ctx = {types; provider; cell=None; wraps; slots=[]; next_slot=0;
+  let types = Data.scope ~providers families in
+  let ctx = {types; providers; cell=None; wraps; slots=[]; next_slot=0;
              functions=(if recursive then fn :: functions else functions)} in
   let labels = Parallel_call.labels loc (List.map (fun p -> p.fp_arg_label) params) in
   let pats = List.map (argument ~top:true) params in
@@ -329,7 +331,7 @@ let definition wraps provider families functions flag binding =
                "arity",`Int (Data.arity types); "inputs",`List inputs; "output",output;
                "params",`List patterns] @ labels @ requests @ code)
 
-let inspect ?provider ~request ~interface source structure =
+let inspect ~providers ~request ~interface source structure =
   let items,(selected,omitted),coverage,keep = Focus.select ~request ~interface structure.str_items in
   let attributes = List.concat_map (fun item -> match item.str_desc with
     | Tstr_value (_,[binding]) -> binding.vb_attributes
@@ -343,7 +345,7 @@ let inspect ?provider ~request ~interface source structure =
             let f,code = Data.declaration families d in
             code :: read (f :: families) functions rest
         | Tstr_value (flag,[binding]) ->
-            let fn,code = definition wraps provider families functions flag binding in
+            let fn,code = definition wraps providers families functions flag binding in
             code :: read families (fn :: functions) rest
         | _ -> fail item.str_loc "expected one data type or function per declaration" in
   let declarations = read Data.builtins [] items in

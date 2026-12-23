@@ -1,4 +1,4 @@
-"""The checked units of a directory. Dependencies use the existing --using rule."""
+"""The checked units of a directory and the libraries each of them uses."""
 from dataclasses import dataclass
 import json
 from pathlib import Path
@@ -22,9 +22,7 @@ def parse(folder, data):
     if (not isinstance(obj, dict) or set(obj) != {"modules"}
             or not isinstance(obj["modules"], list) or not obj["modules"]):
         raise ValueError(f"expected a nonempty modules list in {FILE}")
-    units = {}
-    targets = {}
-    providers = set()
+    units, uses = {}, {}
 
     def unit(name):
         if not isinstance(name, str) or not user_program.FILENAME.fullmatch(name):
@@ -35,31 +33,61 @@ def parse(folder, data):
 
     for item in obj["modules"]:
         if isinstance(item, str):
-            target, provider = unit(item), None
+            target, libraries = unit(item), []
         elif isinstance(item, dict) and set(item) == {"file", "using"}:
-            target, provider = unit(item["file"]), unit(item["using"])
-            providers.add(provider)
+            target, using = unit(item["file"]), item["using"]
+            libraries = [unit(name) for name in (using if isinstance(using, list) else [using])]
+            if not libraries or len(set(libraries)) != len(libraries):
+                raise ValueError(f"list each library of {target.name} once in {FILE}")
         else:
             raise ValueError(f"expected a .ml name or file and using in {FILE}")
-        if target in targets:
+        if target in uses:
             raise ValueError(f"duplicate target {target.name}")
-        targets[target] = Project(target, provider)
+        uses[target] = libraries
+    return connect(uses)
 
-    # A unit may be a checked root and a shared provider, but the
-    # provider itself must stand alone in every compilation.
-    for provider in providers:
-        if provider in targets and targets[provider].provider:
-            raise ValueError(f"{provider.name} as a provider cannot depend on another unit")
-    return targets
+
+def connect(uses):
+    """Make one project of each module and share it between its callers."""
+    projects, path = {}, []
+    libraries = {lib for found in uses.values() for lib in found}
+
+    def visit(file):
+        if file in path:
+            cycle = [*path[path.index(file):], file]
+            steps = ", ".join(f"{a.name} uses {b.name}" for a, b in zip(cycle, cycle[1:]))
+            raise ValueError(f"cycle in {FILE}, {steps}")
+        if file not in projects:
+            path.append(file)
+            below = tuple(visit(lib) for lib in uses.get(file, ()))
+            path.pop()
+            projects[file] = Project(file, below, offered=file in libraries)
+        return projects[file]
+
+    return {file: visit(file) for file in uses}
+
+
+def select(file, using=(), *, only=None):
+    """Find one module in its project, or connect it to the libraries named by the caller."""
+    plan = read(file.parent, optional=True)
+    listed = {p.file.resolve(): p for p in plan.modules.values()} if plan else {}
+    found = listed.get(file.resolve())
+    if using:
+        libraries = tuple(listed.get(lib.resolve()) or Project(lib, offered=True) for lib in using)
+        if found and {p.file.resolve() for p in found.uses} != {p.file.resolve() for p in libraries}:
+            raise ValueError(f"different libraries for {file.name} in {FILE}")
+        return Project(file, libraries, only=only, offered=bool(found and found.offered))
+    if found:
+        return Project(file, found.uses, only=only, offered=found.offered)
+    return Project(file, only=only)
 
 
 def check_paths(project):
-    for source in (project.file, project.provider):
-        if source:
-            for ext in (".ml", ".mli", ".antt"):
-                p = source.with_suffix(ext)
-                if p.is_symlink() or p.exists() and not p.is_file():
-                    raise ValueError(f"expected a regular file for {p.name}")
+    for unit in (*project.closure, project):
+        for ext in (".ml", ".mli", ".antt"):
+            p = unit.file.with_suffix(ext)
+            if p.is_symlink() or p.exists() and not p.is_file():
+                raise ValueError(f"expected a regular file for {p.name}")
 
 
 @dataclass
@@ -67,6 +95,11 @@ class Plan:
     folder: Path
     digest: str
     targets: dict
+
+    @property
+    def modules(self):
+        """Every module by name, each library before the first module that uses it."""
+        return {p.file.name: p for target in self.targets.values() for p in (*target.closure, target)}
 
     def snapshot(self, *, partial=False):
         result = {}

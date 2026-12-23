@@ -9,6 +9,7 @@ import subprocess
 
 from diagnostics import Issue, START
 import replay
+import user_program
 
 GOALS = """set -eu
 root=$(mktemp -d)
@@ -24,16 +25,18 @@ def positions(row, line, col, length=1):
     return [[line, len(row[:i].encode())] for i in (col, col + length)]
 
 
-def companions(module, modules=()):
+def companions(module, modules):
     client = module.file.with_suffix(".antt").name
-    # The launcher prepends a module declaration except to Proof.antt.
-    if module.provider is None:
-        return {"Lib.antt": (client, 1)}
-    if "Provider.antt" in modules:
-        return {"Lib.antt": (client, 2),
-                "Provider.antt": (module.provider.with_suffix(".antt").name, 1)}
-    return {"Proof.antt": (client, 0),
-            "Link/Provider.antt": (module.provider.with_suffix(".antt").name, 1)}
+    # The launcher prepends module declarations except to Proof.antt.
+    # A linked caller may have no laws of its own, so ask for the link.
+    if "Link.antt" in modules:
+        names = {"Proof.antt": client, "Link/Provider.antt": module.provider.with_suffix(".antt").name}
+    elif "Provider.antt" in modules:
+        names = {"Lib.antt": client, "Provider.antt": module.provider.with_suffix(".antt").name}
+    else:
+        names = {"Lib.antt": client}
+    return {path: (file, 0 if path == "Proof.antt" else user_program.leading(modules[path].decode()))
+            for path, file in names.items() if path in modules}
 
 
 def holes(modules, names, jobs):

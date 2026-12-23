@@ -3,6 +3,7 @@
 The bounds are variables. A safety proof will apply to any target
 satisfying the displayed ordering, including the recorded target.
 """
+from functools import cached_property
 from pathlib import Path
 
 import lower
@@ -10,6 +11,7 @@ import machine_contract
 import machine_digits as digits
 import machine_parallel as parallel
 import machine_pool
+import machine_promise as promise
 import machine_records
 from machine_goal import Goal
 from data_patterns import direct
@@ -17,7 +19,8 @@ from data_shapes import terms
 from machine_ir import BINARY, Reader, scale, slot, visit
 from machine_proof import Solver
 from machine_search import Search
-from machine_types import HI, LO, ZERO, array, claim, option, render, target
+from machine_types import HI, LO, ZERO, array, claim, option, render, target, uses
+import module_api
 import user_program
 
 RESERVED = lower.RESERVED.difference(("some", "none"))
@@ -104,13 +107,21 @@ def expression(e, impl="Machine", position=None):
             return lower.app(gate + ".require", args)
         if op == "call":
             xs = [lower.indexed("a", i) for i in range(len(args))]
-            def invoke(name, types):
+            def invoke(fn, types):
+                name = fn["name"]
                 label = name if impl == "Machine" else parallel.run(name)
-                if e.imported:
+                if e.library:
+                    if promise.promised(fn):
+                        # The caller received this function as an argument.
+                        term = lower.app(promise.of(e.library.unit, fn).value, [*map(render, types), LO, HI, *xs])
+                        return term + ".0" if impl == "Machine" else term
+                    label = promise.module(e.library.unit) + "." + label
+                elif e.imported:
                     label = "Provider.Code." + label
-                return lower.app(lower.specialize(label, map(render, types)), [LO, HI, *xs])
+                given = promise.values(fn.get("given", ()))
+                return lower.app(lower.specialize(label, map(render, types)), [*given, LO, HI, *xs])
 
-            term = invoke(e.atom, e.types)
+            term = invoke(e.callee[0], e.types)
             if e.requires:
                 gate = "Contract" if impl == "Machine" else "Checked"
                 # Infer the guard's instance independently. Its type
@@ -118,7 +129,7 @@ def expression(e, impl="Machine", position=None):
                 types = machine_contract.application(e.guard[0], [a["type"] for a in e.source["args"]])
                 if types is None:
                     raise ValueError(f"inconsistent precondition for {e.atom}")
-                check = invoke(e.requires, types)
+                check = invoke(e.guard[0], types)
                 term = f"({gate}.require {check} {term})"
             for x, a in reversed(list(zip(xs, args))):
                 term = f"({impl}.bind {a} (λ {x}. {term}))"
@@ -129,15 +140,17 @@ def expression(e, impl="Machine", position=None):
     return f"({impl}.value {v})"
 
 
-def function(d, body, checked, *, expose=False):
-    access = "pub " if d.get("public", True) else ""
-    types = [f"{{{a} : Type 0}}" for a in lower.parameters(d)]
+def function(d, body, checked, *, expose=False, shared=False):
+    # A rule in an interface can use a private helper of the library.
+    access = "pub " if shared or d.get("public", True) else ""
+    given = promise.functions(d.get("given", ()))
+    types = [*(f"{{{a} : Type 0}}" for a in lower.parameters(d)), *(f"({x} : {ty})" for x, ty in given)]
     args = " → ".join([*types, "ℤ", "ℤ", *map(render, d["inputs"])])
     params = [slot(p) if p["op"] == "bind" else lower.indexed("z", i)
               for i, p in enumerate(d["params"])]
     if body.op == "entry":
         plan = body.atom.plan(params)
-    params = " ".join([LO, HI, *params])
+    params = " ".join([*(x for x, _ in given), LO, HI, *params])
     name = d["name"]
 
     def define(label, ty, value, visibility=access):
@@ -208,12 +221,24 @@ def references(bodies):
 
 
 class Module:
-    def __init__(self, file, report, declarations, *, provider=None, for_workers=False):
+    def __init__(self, file, report, declarations, *, provider=None, for_workers=False, libraries=None, offered=False):
         self.file = file
+        self.unit = module_api.unit(file)
         self.provider = provider
-        self.for_workers = for_workers
+        self.libraries = libraries or {}
+        self.report = report
+        self.units = {}
+        self.for_workers = for_workers or offered
+        # Machine arithmetic comes with a rule. A library without any
+        # shows its definitions and needs no proof of its own here.
+        self.offered = offered and uses(declarations)
+        if offered and not self.offered:
+            declarations = [dict(d, shown=True) for d in declarations]
+        # Digests of the interfaces proved and assumed, filled in by the proof.
+        self.offers, self.relies = ({}, {}) if offered or self.libraries else (None, None)
+        self.completed = {}
         self.target = target(report)
-        reader = Reader(file, self.target, provider)
+        reader = Reader(file, self.target, provider, self.libraries)
         self.functions = reader.functions
         # Use the same name rules as a pure algebraic module. Reserve
         # every generated declaration before reading the first body.
@@ -227,7 +252,9 @@ class Module:
                 d = dict(d, task=parallel.call(d, body))
             if body.op == "entry":
                 d = dict(d, entry=body.atom)
-            self.functions[d["name"]] = d, body
+            self.functions[d["name"]] = self.assuming(d, body), body
+            if self.offered and promise.promised(d):
+                reader.linear.add(d["name"])
         self.wraps = reader.wraps
         self.scheduler = parallel.claims(reader.sites)
         self.extra = parallel.contract(self.functions, self.scheduler)
@@ -242,9 +269,10 @@ class Module:
                 self.assertions[name] = sites
         if self.assertions:
             self.extra["assertions"] = self.assertions
-        if reader.checked_get or self.assertions or self.contracts or (provider and provider.contracts):
+        surfaces = [lib.surface for lib in self.libraries.values()]
+        if reader.checked_get or self.assertions or self.contracts:
             self.support["Code/Contract.antt"] = LIBRARY.with_name("contract.in").read_bytes()
-        self.options = bool(provider and provider.options) or any(
+        self.options = any(s.any(lambda x: x.options) for s in surfaces) or any(
             any(option(t[2] if array(t) else t) for t in d["inputs"])
             or any(node.op in ("option", "match") for node in visit(body))
             for d, body in self.functions.values())
@@ -252,24 +280,27 @@ class Module:
             self.support["Code/Choice.antt"] = LIBRARY.with_name("choice.in").read_bytes()
         self.linear = reader.linear
         self.literals = reader.literals
-        self.products = bool(provider and provider.products) or any(
+        self.products = any(s.any(lambda x: x.products) for s in surfaces) or any(
             node.op == "scale" for _, body in self.functions.values() for node in visit(body))
-        if self.linear:
-            if provider:
-                self.literals.update(provider.literals)
-            name = "Code/Digits.antt"
-            share = bool(provider and name in provider.support)
-            self.support[name] = digits.library(self.target, self.literals, shared=share)
+        # Interfaces state their limits with the digits of this program.
+        self.numbers = bool(self.linear) or any(s.any(lambda x: x.numbers) for s in surfaces)
+        if self.numbers:
+            for surface in surfaces:
+                self.literals.update(surface.literals)
+            self.support["Code/Digits.antt"] = digits.library(self.target, self.literals)
             self.support["Code/Linear.antt"] = LIBRARY.with_name("linear.in").read_bytes()
             if self.products:
                 self.support["Code/Product.antt"] = LIBRARY.with_name("product.in").read_bytes()
         admissions = any(e.op == "entry" and e.atom.parallel for _, e in self.functions.values())
         self.parallel = parallel.support(file, report, reader.sites, admissions=admissions)
-        if ((provider and "Code/Quotient.antt" in provider.support)
+        if (any(s.any(lambda x: x.quotients) for s in surfaces)
                 or any(e.op == "divide" for _, body in self.functions.values() for e in visit(body))):
             self.support["Code/Quotient.antt"] = LIBRARY.with_name("quotient.in").read_bytes()
-        self.checked = bool(self.parallel) or for_workers or any(
+        self.checked = bool(self.parallel or self.libraries) or self.for_workers or any(
             section in self.extra for section in ("traversals", "folds", "searches"))
+        if offered or self.libraries:
+            self.support["Code/Promise.antt"] = LIBRARY.with_name("promise.in").read_bytes()
+            self.support["Code/Contract.antt"] = LIBRARY.with_name("contract.in").read_bytes()
         if "searches" in self.extra:
             modules = {Search(c["operation"]).library for c in self.extra["searches"]["calls"].values()}
             for name in ("Search", "Found", "Decision"):
@@ -300,6 +331,52 @@ class Module:
         self.support.update(self.parallel)
         self.automatic = {claim(d): name for name, (d, _) in self.functions.items()}
 
+    def assuming(self, d, body):
+        """Record the promises used by a function, then by its statement."""
+        if not self.libraries:
+            return d
+        clauses = {key: dict(d[key], given=self.functions[d[key]["name"]][0]["given"])
+                   for key in machine_contract.KEYS if key in d}
+        given = promise.needed(body)
+        if "entry" in d:
+            given = promise.merge(*(fn["given"] for fn in (d["entry"].validator, d["entry"].worker)))
+        context = promise.merge(given, *(c["given"] for c in clauses.values()))
+        if "entry" in d:
+            context = promise.merge(context, d["entry"].worker["context"])
+        return dict(d, **clauses, given=given, context=context)
+
+    def settle(self, budget, manual=()):
+        """Find the contract proofs of a library without publishing them."""
+        solver = Solver(self, budget)
+        for name in self.functions:
+            if name not in manual:
+                solver.theorem(name)
+        self.completed = solver.completed
+
+    def contract(self, name):
+        """State the same premises whether Vox or the author proved the contract."""
+        goal = Goal(self.functions[name][0], self.target)
+        for x in digits.NAMES:
+            if x in goal.anchors:
+                goal.limit(x)
+        return goal
+
+    @cached_property
+    def surface(self):
+        return promise.Surface(self)
+
+    def evidence(self, name, goal, manual):
+        """Apply the proof of a contract to the premises of its rule."""
+        d, _ = self.functions[name]
+        if name in manual:
+            return lower.app("proof_" + name, [*goal.parameters, *goal.binders])
+        found = self.completed[name]
+        if found.required:
+            raise ValueError("an offered contract must state the exact limits")
+        terms = {found.limits[x]: goal.limits[x] for x in found.limits}
+        head = lower.specialize("Code." + found.name, found.parameters)
+        return lower.app(head, [terms.get(x, x) for x in found.binders])
+
     def mapped_imports(self, equations="", imported=()):
         types = [render(t) for d, _ in self.functions.values()
                  if "mapping" in d for t in [*d["inputs"], d["output"]]]
@@ -317,6 +394,8 @@ class Module:
             header += ", ap as ap₀"
         if self.provider:
             header += "\nuse vox.Provider"
+        for unit in self.libraries:
+            header += f"\nuse vox.Interface.{promise.module(unit)}"
         if "Code/Contract.antt" in self.support:
             header += "\npub mod Contract"
             for line in machine_contract.describe(self.contracts):
@@ -325,20 +404,20 @@ class Module:
             header += "\npub mod Quotient"
         if self.options:
             header += "\npub mod Choice\nfrom std.Option use Option, none as none₀, some as some₀"
-        if self.linear:
+        if self.numbers:
             header += "\npub mod Linear\npub mod Digits"
             if self.products:
                 header += "\npub mod Product"
         if "Code/Fold.antt" in self.support:
             header += "\npub mod Fold"
-        for name in ("Interval", "Iteration", "Direct", "Fill", "Search", "Found", "Decision", "Guard", "Entry"):
+        for name in ("Interval", "Iteration", "Direct", "Fill", "Search", "Found", "Decision", "Guard", "Entry", "Promise"):
             if f"Code/{name}.antt" in self.support:
                 header += f"\npub mod {name}"
         if "Code/Reference.antt" in self.support:
             header += "\npub mod Reference"
         if self.parallel:
             header += "\n" + parallel.IMPORTS
-        elif self.linear:
+        elif self.numbers:
             header += "\nfrom std.Nat use suc as suc₀"
         if not self.parallel and "Code/Checked.antt" in self.support:
             header += "\npub mod Checked"
@@ -378,6 +457,7 @@ class Module:
         targets = self.automatic if targets is None else targets
         solver = Solver(self, budget)
         proofs = [solver.theorem(fn) for key, fn in self.automatic.items() if key in targets]
+        self.completed = solver.completed
         proofs.extend(self.written(targets).values())
         lib = user_program.main_module(text)
         for key, fn in targets.items():
@@ -403,6 +483,10 @@ class Module:
                 raise ValueError(f"expected exactly one proof of {name}")
         for name, function in targets.items():
             end = user_program.conclusion(statements[name])
+            if self.libraries and not name.startswith(("proof_", "lifted_")):
+                # The goal of a handwritten proof is compared as a whole.
+                d, _ = self.functions[function]
+                promise.audit(name, statements[name], d["context"])
             if name in self.automatic:
                 d, _ = self.functions[function]
                 expected = Goal(d, self.target).expected

@@ -84,7 +84,8 @@ def split(file, body):
 class Mixed:
     """Share the namespace, case budget and proofs of mapped operations."""
 
-    provider = None
+    provider = offers = relies = None
+    units = {}
 
     def __init__(self, native, data):
         self.native = native

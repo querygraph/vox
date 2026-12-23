@@ -1,4 +1,4 @@
-"""Resolve machine operations across files and keep both names in evidence."""
+"""Connect modules through interfaces and data libraries in the same run."""
 from copy import deepcopy
 from pathlib import Path
 import tempfile
@@ -6,6 +6,7 @@ import unittest
 
 import capture
 from diagnostics import Issue
+import machine_link
 import module_api
 import module_build
 import module_project
@@ -36,7 +37,7 @@ class DataProviders(unittest.TestCase):
         inspector = module_build.Inspector(
             tool=(capture.OUT / "native/vox/inspect.exe").resolve(), inputs=capture.inputs(),
             config=module_build.compiler_info(module_build.native()))
-        cls.project = module_project.Project(Path("dispatch.ml"), Path("pack.ml"))
+        cls.project = module_project.Project(Path("dispatch.ml"), [module_project.Project(Path("pack.ml"))])
         cls.files = {
             "source/pack.mli": b"""type 'a item = Item of 'a
 val tag : 'a -> 'a item
@@ -136,7 +137,8 @@ class Pairs(unittest.TestCase):
             config=module_build.compiler_info(module_build.native()))
 
     def build(self, source=CLIENT, dependency=COUNTER, signature=COUNTER_API):
-        self.project = module_project.Project(Path("counter_client.ml"), Path("counter.ml"))
+        self.library = module_project.Project(Path("counter.ml"), offered=True)
+        self.project = module_project.Project(Path("counter_client.ml"), [self.library])
         self.files = {"source/counter_client.ml": source.encode(),
                       "source/counter.ml": dependency.encode(), "source/counter.mli": signature.encode()}
         with tempfile.TemporaryDirectory(prefix="vox-link-") as folder:
@@ -146,21 +148,53 @@ class Pairs(unittest.TestCase):
     def proof(self, report):
         return self.project.proof(self.files, report, 4096)
 
+    def supplied(self, report):
+        """The library's own run, from the same capture."""
+        return self.library.proof(self.files, module_api.library(report), 4096)
+
     def test_bindings(self):
         report = self.build()
         model = self.project.preview(report, 0)
-        self.assertIn("Provider.Code.room", model["code"])
-        self.assertIn("Contract.require (Provider.Code.room", model["code"])
-        self.assertEqual([d["name"] for d in model["dependency"]["operations"]], ["room", "step"])
-        proof = self.proof(report)
-        code = proof.files["Provider/Code.antt"].decode()
-        self.assertIn("Contract.given", code)
-        self.assertIn("Contract.returns", code)
-        self.assertIn("Provider.Code.contract_step", proof.targets)
-        self.assertIn("Code.check_forward", proof.targets)
-        self.assertIn(b"vox.Provider.Code.Machine", proof.files["Provider/Code/Contract.antt"])
-        self.assertEqual("vox-machine-link-1", proof.fields("log")["format"])
-        self.assertEqual(model["dependency"], proof.fields("log")["dependency"])
+        self.assertIn("Checked.require (Of_Counter.run₀_room lo₀ hi₀ a₀) (given₀Counter₀step ", model["code"])
+        operations = model["libraries"]["Counter"]["operations"]
+        self.assertEqual([d["name"] for d in operations], ["room", "step"])
+        self.assertIn("Rule₀step", model["interfaces"]["Interface/Of_Counter.antt"])
+        fields = self.proof(report).fields("log")
+        self.assertEqual(fields["format"], "vox-machine-graph-1")
+        self.assertEqual(fields["libraries"], model["libraries"])
+        self.assertEqual(fields["assumes"], {"advance": ["Counter.step"], "forward": ["Counter.step"]})
+        self.assertEqual(fields["proved"], ["Counter"])
+
+    def test_both_sides_of_an_interface(self):
+        report = self.build()
+        client, library = self.proof(report), self.supplied(report)
+        path = "Interface/Of_Counter.antt"
+        self.assertEqual(client.files[path], library.files[path])
+        self.assertIn("keeps_step", library.targets)
+        self.assertNotIn("keeps_step", client.targets)
+        self.assertIn("Code.check_forward", client.targets)
+        # The caller cannot see how the library computes its answer.
+        self.assertFalse(any(b"run\xe2\x82\x80_step" in data for data in client.files.values()))
+        self.assertIn(b"run\xe2\x82\x80_step", library.files["Code.antt"])
+        proofs = [side.fields("log") for side in (client, library)]
+        machine_link.agree(proofs)
+        self.assertEqual(proofs[0]["relies"], proofs[1]["offers"])
+        with self.assertRaisesRegex(ValueError, "does not establish"):
+            machine_link.agree(proofs[:1])
+        with self.assertRaisesRegex(ValueError, "does not establish"):
+            machine_link.agree([proofs[0], dict(proofs[1], offers={"Counter": "0" * 64})])
+
+    def test_private_edit_keeps_the_caller(self):
+        before = self.proof(self.build())
+        after = self.proof(self.build(dependency=COUNTER.replace("= x + 1", "= let y = x in y + 1")))
+        self.assertEqual(before.files, after.files)
+        weaker = self.proof(self.build(dependency=COUNTER.replace("x < y", "x <= y")))
+        self.assertNotEqual(before.files["Interface/Of_Counter.antt"], weaker.files["Interface/Of_Counter.antt"])
+
+    def test_undeclared_library(self):
+        report = self.build()
+        with self.assertRaisesRegex(Issue, "Add counter.ml to the libraries it uses"):
+            machine_link.undeclared("counter_client.ml", report, [])
 
     def test_identity(self):
         record = self.build()
@@ -189,10 +223,12 @@ class Pairs(unittest.TestCase):
         self.assertEqual(issue.detail["fault"]["predicate"], "room")
         self.assertEqual(issue.detail["inputs"], [issue.detail["target"]["maximum"]])
 
-    def test_provider_fails_first(self):
+    def test_broken_library(self):
+        # The caller relies on the rule. Only the library's own run can refuse it.
         report = self.build(dependency=COUNTER.replace("= x + 1", "= x"))
+        self.proof(report)
         with self.assertRaises(Issue) as failure:
-            self.proof(report)
+            self.supplied(report)
         issue = failure.exception
         self.assertEqual(issue.code, "V110")
         self.assertEqual(str(issue.path), "counter.ml")
@@ -202,17 +238,15 @@ class Pairs(unittest.TestCase):
         client = "let step (x : int) = 0\nlet same n = Counter.step n\nlet via n = Counter.via n"
         counter = "let step (x : int) = x\nlet via n = step n"
         signature = "val step : int -> int\nval via : int -> int"
-        project = self.proof(self.build(client, counter, signature))
-        code = project.files["Code.antt"].decode()
+        proof = self.proof(self.build(client, counter, signature))
+        code = proof.files["Code.antt"].decode()
         self.assertNotIn("(safe_step ", code.split("pub safe_same :", 1)[1])
-        self.assertIn(b"(safe_step ", project.files["Provider/Code.antt"])
 
     def test_private_name_does_not_capture(self):
         report = self.build(dependency=COUNTER.replace("let room x = x < max_int",
                                                        "let advance n = n < max_int\nlet room x = advance x"))
-        proof = self.proof(report)
-        self.assertIn("Provider.Code.safe_advance", proof.targets)
-        self.assertIn("Code.safe_advance", proof.targets)
+        self.assertIn("Code.safe_advance", self.proof(report).targets)
+        self.assertIn("Code.safe_advance", self.supplied(report).targets)
 
     def test_two_instances(self):
         text = """let read xs i = if Counter.inside xs i then Some (Counter.read xs i) else None
@@ -221,7 +255,7 @@ let enabled (xs : bool iarray) = read xs 0
 """
         report = self.build(text, ARRAY, ARRAY_API)
         proof = self.proof(report)
-        self.assertIn(b"Provider.Code.read {A", proof.files["Code.antt"])
+        self.assertIn(b"Of_Counter.", proof.files["Code.antt"])
         self.assertIn("Code.safe_first", proof.targets)
         self.assertIn("Code.safe_enabled", proof.targets)
 
@@ -229,24 +263,25 @@ let enabled (xs : bool iarray) = read xs 0
         report = self.build()
         self.files["source/counter.antt"] = b"proof_step : Code.Goal_step\nproof_step = ?\n"
         self.files["source/counter_client.antt"] = b"proof_room : Code.Goal_room\nproof_room = ?\n"
-        package = self.proof(report)
-        self.assertIn("Provider.proof_step", package.targets)
-        self.assertIn("proof_room", package.targets)
-        self.assertEqual({"Provider.proof_step", "proof_room"}, set(package.fields("x")["written"]))
-        self.assertTrue(package.files["Provider.antt"].endswith(self.files["source/counter.antt"]))
-        self.assertTrue(package.files["Lib.antt"].endswith(self.files["source/counter_client.antt"]))
-        other = package.arithmetic.provider
-        for symbol in ('"vox.Code.Goal_step"', '"Prim.Unit" → "vox.Provider.Code.Goal_step"'):
-            targets = {name: fn for name, fn in other.automatic.items() if fn != "step"}
+        client, library = self.proof(report), self.supplied(report)
+        self.assertNotIn("proof_step", client.targets)
+        self.assertEqual({"proof_room"}, set(client.fields("x")["written"]))
+        self.assertEqual({"proof_step"}, set(library.fields("x")["written"]))
+        # A handwritten proof of the contract also supports the rule for callers.
+        lib = library.files["Lib.antt"].decode()
+        self.assertIn(self.files["source/counter.antt"].decode(), lib)
+        self.assertIn("(proof_step ", lib.split("keeps_step", 1)[1])
+        for symbol in ('"vox.Interface.Goal_step"', '"Prim.Unit" → "vox.Code.Goal_step"'):
+            targets = {name: fn for name, fn in library.arithmetic.automatic.items() if fn != "step"}
             targets = {"proof_step": "step", **targets}
             with self.assertRaisesRegex(ValueError, "exactly the generated type"):
-                other.audit(targets, {"proof_step": symbol}, "Provider.Code")
+                library.arithmetic.audit(targets, {"proof_step": symbol})
 
-    def test_provider_contract_law(self):
+    def test_library_law(self):
         report = self.build(signature=COUNTER_API + "[@@vox.law]\n")
+        self.proof(report)
         with self.assertRaisesRegex(Issue, "requires law_step"):
-            self.proof(report)
-        self.assertEqual(self.project.preview(report, 0)["required"], ["Provider.law_step"])
+            self.supplied(report)
 
     def test_target_and_limits(self):
         report = self.build()
@@ -265,12 +300,9 @@ let enabled (xs : bool iarray) = read xs 0
         text = "let f x = if Counter.room x then Counter.more x else x"
         report = self.build(text, impl, api)
         package = self.proof(report)
-        for prefix in ("", "Provider/"):
-            self.assertIn(b"magnitude5", package.files[prefix + "Code/Digits.antt"])
-        self.assertIn(b"pub block", package.files["Provider/Code/Digits.antt"])
-        client = package.files["Code/Digits.antt"]
-        self.assertNotIn(b"pub block", client)
-        self.assertIn(b"from vox.Provider.Code.Digits use twice", client)
+        # The caller sees the definition of a function without a rule.
+        self.assertIn(b"magnitude5", package.files["Code/Digits.antt"])
+        self.assertEqual(package.fields("log")["relies"], {})
 
 
 if __name__ == "__main__":

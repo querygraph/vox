@@ -131,12 +131,12 @@ The name and implementation of the new function belong to its author.
 | `vox lsp` | Serve editor diagnostics on standard input and output |
 | `vox model shapes.ml` | Inspect generated AnTT for a native module, without proving anything |
 | `vox check shapes.ml` | See which claims belong to each function |
-| `vox check catalog.ml --using shelf.ml` | Include both sides of a library boundary |
+| `vox check catalog.ml --using shelf.ml` | Check a caller and its library, each in its own proof |
 | `vox prove shapes.ml --out checked` | Check marked properties and any laws in shapes.antt |
 | `vox build circuit.ml --using polarity.ml` | Print a checked object directory, validating a previous local build when possible |
 | `vox model FILE.ml --goal f --split` | Draft one open clause per case of a data goal. Check the completed companion with `vox prove` |
 | `vox check . --summary` | Count target functions, generated claims, hand proofs and laws. Also accepts a file |
-| `vox check .` | Show claims in manifest order, including each client's provider |
+| `vox check .` | Show the claims of every module, with the rules each one relies on |
 | `vox build .` | Check the modules in vox.project.json and return one native directory |
 | `vox verify --project .` | Check the last selected project and all its link objects offline |
 | `vox verify --module shapes.ml checked` | Validate this saved module result against local sources offline |
@@ -222,7 +222,7 @@ failing call. It tries up to 64 calls per data property with up
 to three layers of constructors with fields and Booleans for
 free type parameters. A successful sample is inconclusive. This
 search never runs during proof checking or editor requests.
-For pure data, checks through `--using` use the [linked proof rules](../examples/circuit/).
+Libraries of pure data use the [linked proof rules](../examples/circuit/).
 
 Paths are relative to the invoking directory. In `--json`
 output, a model includes `proof: false`. A successful module
@@ -560,17 +560,24 @@ read-only captures, failure sites and exact runtime link order.
 For native counterexamples, `--max-elements N` adjusts the default
 replay allocation budget of 1,048,576 total array elements.
 
-Use `--using provider.ml` on `model`, `prove`, `build`, `diagnose` and `verify --module`
-to compile an implementation with an explicit `.mli` as a dependency.
-A [pair with arithmetic or array operations](../examples/dispatch/)
-checks the actual library and client together. The `vox-machine-link-1`
-result lists the imported signature operations, provider conditions
-and proof obligations of both units. A changed implementation
-requires a fresh proof. The library can use private helpers,
-a companion proof and polymorphic scalar operations. Keep any
-parallel entry point in the client. The command
-`vox diagnose client.ml --using provider.ml --run` can replay a
-failed call against the library that supplied its predicate.
+Use `--using library.ml` on `check`, `model`, `prove`, `build`, `diagnose`
+and `verify --module` to call a library with an explicit `.mli`. Repeat it
+for several libraries. Inside a project, Vox reads the libraries
+from `vox.project.json` and you can leave it out.
+
+Each [library with arithmetic or arrays](../examples/dispatch/) has
+its own proof. A caller sees its predicates, the functions without
+a result rule and the rule of each function with `[@@vox.ensures]`.
+It cannot see how that function works. If a proof needs more,
+strengthen the rule. The library can use private helpers, a
+companion proof and polymorphic scalar operations. Keep any
+parallel entry point in the caller.
+
+`vox prove` puts the proof of each library under `libraries/` in
+the output folder. The `vox-machine-graph-1` result lists the rules
+each function `assumes`. See [how the proofs connect](../ARCHITECTURE.md#machine-calls-across-files).
+The command `vox diagnose client.ml --using library.ml --run` can
+replay a failed call against the library that supplied its predicate.
 
 A [linked data project](../examples/circuit/) produces a `vox-link-1`
 result, including the operations and theorem arguments in order.
@@ -588,16 +595,24 @@ For a [directory of modules](../examples/station/) run
 `vox build .` beside `vox.project.json`. Its `modules` list
 contains filenames or entries such as
 `{"file":"lamp.ml","using":"wire.ml"}`. Use simple names within
-one directory. One provider can serve several clients. The
-current rule supports one direct provider per client. Give it an
-explicit signature. Omit launchers and independent tests you
-do not intend to check.
+one directory. For several libraries write a list, as in
+[the checkout](../examples/checkout/vox.project.json). A library can
+use other libraries, and Vox proves each module once. A cycle is
+an error. Give each library an explicit signature. A caller of
+[pure data](../examples/circuit/) can use one library with no
+dependencies. Omit launchers and independent tests you do not
+intend to check.
+
+`--expect` and `--review` accept a function of any module and list
+its callers. The first list relies on the rule itself. The second
+relies on rules proved from it.
 
 The default store is `_build/vox` under the project directory.
 Each target uses its own `--cases` budget. The `-j` budget is
 shared among independent proofs. A successful build prints one
 native directory. Use `--json` to see per-module claims, link
-order, and the lists `built` and `reused`. For example, in
+order, and the lists `built` and `reused`. The modules in
+`recompiled` were built again with an unchanged proof. For example, in
 `examples/station` run
 
 ```sh
@@ -642,11 +657,11 @@ reusing a proof.
 ## Editor
 
 [Verify a selected function](../GUIDE.md#verify-a-function-in-vs-code)
-with the VS Code extension. Its `vox editor` worker can reuse
-the last matching AnTT run after a new compilation. In the
-result, `reused` describes the complete build. A new build
-can instead name a `replaySource` for identical proof inputs.
-Ordinary one-shot commands never use that memory.
+with the VS Code extension. After an edit that leaves the
+generated AnTT unchanged, Vox compiles again and shares the
+earlier kernel run. In the result, `reused` describes the
+complete build and `replaySource` names the build that ran the
+kernels. The command line and projects do the same.
 
 Set the language server command to `vox lsp`, with your workspace
 as the working directory. The standalone command works in a blank
@@ -658,7 +673,7 @@ It rechecks the implementation when the interface changes or closes.
 An open `.antt` file can supply a pending `proof_f` declaration.
 The editor can report V303 for a supplied proof. In a project,
 a change from the last locally selected sources can produce
-a V304 warning instead. Edits to a provider also recheck
+a V304 warning instead. Edits to a library also recheck
 the open clients listed in `vox.project.json`.
 Only a proof run checks the term.
 Only the reader and compiler configuration are reusable. The editor

@@ -8,7 +8,7 @@ const {hash} = require('./protocol')
 // and its companions. Nothing is saved to the user's project.
 async function capture(source, outline, buffer) {
   const directory = path.dirname(source), file = path.basename(source)
-  const provider = outline.using
+  const libraries = outline.using || []
   const files = {}, watched = new Set()
   let dirty = false
   async function read(name, required) {
@@ -36,7 +36,7 @@ async function capture(source, outline, buffer) {
   if ((plan && hash(plan)) !== outline.manifest) {
     throw Error('The project manifest changed. Save it and retry the check.')
   }
-  for (const unit of provider ? [file, provider] : [file]) {
+  for (const unit of [file, ...libraries]) {
     if (!/^[A-Za-z][A-Za-z0-9_]*\.ml$/.test(unit)) throw Error('Choose a file with a simple OxCaml module name.')
     for (const suffix of ['.ml', '.mli', '.antt']) {
       const name = unit.slice(0, -3) + suffix
@@ -45,11 +45,11 @@ async function capture(source, outline, buffer) {
     }
   }
   if (hash(files[file]) !== outline.source) throw Error('The editor content changed. Please retry.')
-  return {directory, file, provider, files, watched, dirty}
+  return {directory, file, plan, files, watched, dirty}
 }
 
 function same(a, b) {
-  return a.file === b.file && a.provider === b.provider &&
+  return a.file === b.file && (a.plan ? !!b.plan?.equals(a.plan) : !b.plan) &&
     Object.keys(a.files).length === Object.keys(b.files).length &&
     Object.keys(a.files).every(file => b.files[file]?.equals(a.files[file]))
 }
@@ -60,9 +60,9 @@ async function withSources(cwd, snapshot, action) {
     for (const [file, data] of Object.entries(snapshot.files)) {
       await fs.writeFile(path.join(root, file), data, {flag: 'wx', mode: 0o600})
     }
-    const args = [path.join(root, snapshot.file)]
-    if (snapshot.provider) args.push('--using', path.join(root, snapshot.provider))
-    return await action(args)
+    // The project file tells Vox which library each module uses.
+    if (snapshot.plan) await fs.writeFile(path.join(root, 'vox.project.json'), snapshot.plan, {flag: 'wx', mode: 0o600})
+    return await action([path.join(root, snapshot.file)])
   } finally {
     await fs.rm(root, {recursive: true, force: true})
   }

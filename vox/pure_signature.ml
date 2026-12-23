@@ -4,9 +4,9 @@ open Typedtree
 open Frontend
 module Data = Pure_types
 
-let value provider families v =
+let value providers families v =
   if v.val_prim <> [] then fail v.val_loc "expected a function, not an external";
-  let scope = Data.scope ?provider families in
+  let scope = Data.scope ~providers families in
   let read t = Data.signature scope t.ctyp_loc t.ctyp_type in
   let rec arrows t =
     match t.ctyp_desc with
@@ -31,7 +31,7 @@ let checked source signature =
   Markers.check ~interface:true source attributes;
   items
 
-let inspect ?provider ~temporary ~keep items =
+let inspect ~providers ~temporary ~keep items =
   let rec read families = function
     | [] -> []
     | item :: rest ->
@@ -45,6 +45,6 @@ let inspect ?provider ~temporary ~keep items =
                 fail a.attr_loc "a Vox annotation on %s is outside the selection. Include it with [@@@vox.only %s]"
                   v.val_name.txt v.val_name.txt) v.val_attributes;
             read families rest
-        | Tsig_value v -> value provider families v :: read families rest
+        | Tsig_value v -> value providers families v :: read families rest
         | _ -> fail item.sig_loc "expected one data type or function per declaration" in
   `List (read Data.builtins items)

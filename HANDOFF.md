@@ -1,6 +1,6 @@
 # Vox development handoff
 
-## Resume · 2026-12-22 · 0.7.2 released, V67 active
+## Resume · 2026-12-22 · 0.7.2 released, V67 done
 
 Vox 0.7.2 is public at tag v0.7.2 on 9d4f134f. 0.7.1 is at e5b7822e.
 Pages has 0.7.2 and the narrated video. First Pair has the 0.7.2 Guide,
@@ -15,16 +15,42 @@ optional `review`, and `reviews.compare` does the comparison.
 `test/extension.js` approves the TypeSec rule, weakens it and
 expects V306 with a passing proof.
 
-V67 is on the local branch v67-project-graph in the worktree
-dev-v8/v67. It has the plan for V67 to V69 and a handwritten
-chain of three modules that both kernels accept. Run it with
-`python3 tools/v67/chain.py` and a directory for its logs.
-Next generate the interfaces and the abstract callers.
+V67 is done and merged to the local main, not pushed. Its record is
+in the checkpoint below.
+
+Next, in order
+1. Merge the branch shared-editor, which moves the VS Code extension
+   to the core it shares with Rox.
+2. Make the search for arithmetic proofs faster. See LAYERS.md. The
+   solver in vox/machine_linear.py is pure Python, so modules that are
+   proved side by side also share one interpreter for it.
+3. Start V68.
+
+Shared editor core
+- Rox is the Rust counterpart, in ~/src/rox, built by another session.
+  Its editors/core has everything in the extension that is not about
+  a language, and COMMON.md has the ideas both tools share.
+- The user asked both sessions to collaborate. Proposed to Rox on
+  2026-12-22: the core lives there, Vox keeps a copy with its hash and
+  owns its adapter. Don't edit ~/src/rox from here.
+- Vox is public and Rox is not. Ask the user before pushing the copy.
+- To settle: the core keeps approvals out of the project, while V69
+  wants a review file that CI can check.
+
+Limits
+- A library of pure data keeps its old in-run protocol, with one
+  library and no dependencies.
+- The kernels check each module's theorem. The step to one theorem
+  about the whole project is by construction.
 
 Open points
-- Nobody has repeated the VS Code exercise from the public
-  0.7.1 VSIX, on Intel or Apple Silicon. The release gate
-  tested the same bytes before publication.
+- The public 0.7.1 VSIX passed the volume and TypeSec exercises
+  on Intel and on Capitola, the Apple Silicon host. The four logs
+  start with publicVsix71. Nothing remains open there.
+- The TypeSec movies were filmed again on 2026-12-22 with Vox 0.7.1
+  and syntax colors. The kit is Vox-TypeSec-0.7.1 beside the 0.7.0 one
+  in iCloud. RECORDING.md has the steps and tools/recording the scripts.
+  Nothing was posted.
 - test_reviews, test_options and test_library_focus need
   native/vox/inspect.exe under VOX_OUT. The gate leaves one
   in its evidence directory.
@@ -36,6 +62,91 @@ Open points
 Use the existing AnTT executables in vox-ox9-0nxaq3pg.
 Keep rattle-build and LeanOx untouched. Do not run builds
 on SUSE. Logs are relative to _build/verified_oxcaml/dev-v8.
+
+## Checkpoint · 2026-12-22 · V67 · Follow a promise through the project
+
+Every command uses the generated interfaces. A machine module can use
+several libraries, listed in vox.project.json or with a repeated
+--using. Each library is proved once in its own evidence folder and the
+caller records the digest of every interface it relies on.
+vox/replay_store.py keeps kernel runs, so a private edit recompiles the
+callers and reuses their proof. --expect and --review name direct and
+indirect callers. Follow a price through four modules in examples/checkout.
+
+Both full gates passed at 4b2987de, on the Mac and on Linux, with the
+release tests, every example and, on Linux, the vault comparison. The
+logs are gate67b-mac.log and gate67b-linux.log in dev-v8. Later commits
+change only notes, the measurement report and one indentation.
+
+The first round, on 9e660ee1, failed only in data, pipeline, workbook
+and checkout, the same on both hosts.
+- workbook found a real error. A hole in a library's proof was
+  refused with V501, not V302, when its caller had no laws.
+- checkout compiled its mixer without the interfaces of Aurox.
+- data and pipeline did not expect the new list `recompiled`.
+
+The gate does not run test/portable.js on the packaged extension. On
+V67 it still expects new kernel runs after a restart, where Vox now
+reuses them. The branch shared-editor corrects the test and passes it.
+
+A private edit saves little waiting. Read benchmarks/programs/LAYERS.md.
+
+## Checkpoint · 2026-12-22 · V67 · Use the interfaces in every command
+
+The project file accepts a list of libraries, sorts them and names
+the files of a cycle. A library with claims of its own is checked
+once, even when the project file leaves it out. verify --project
+refuses a caller whose recorded interface differs from the one its
+library proved. In examples/checkout two lower modules accept higher
+prices and the checkout two layers up is refused. Its mixer project
+covers a worker and generic functions.
+
+49 of the 51 unit test files passed. test_editor and test_replay
+wait for the reader from the gate. The workbook then showed that
+verify --project rebuilt the link order by name and could refuse a
+valid project. Plan.modules now gives the build and the check one
+order. test_projects passed with a new test for it. The other unit
+files have not run since that change.
+
+These example checks passed with both kernels before the fix: teams,
+sensors, duals, records, postage, station, cinema, dispatch, window
+and checkout without its mixer project. fares passed after it.
+After the fix, workbook, station and checkout were cut off by a time
+limit of 117 seconds. None had failed. The workbook had passed
+offline verification and its native runs. Run all three again with
+a longer limit. checkout has not reached the mixer in its own script,
+though that project passed by hand.
+
+circuit has no complete pass yet. Earlier runs stopped because the
+scratch wrapper hid a test compiler, then because the driver was
+edited during the run. circuit and dispatch were running again at
+this commit. Do not edit vox/ while an example check runs.
+layer_cost.py has not run yet.
+
+The workbook now counts 138 generated claims, one more than before,
+for the rule that Shelf offers. tools/v67 is gone.
+
+## Checkpoint · 2026-12-22 · V67 · Name the result a caller may use
+
+A checked program has one result. Promise.keep combines that
+with the contract proof, so a caller gets a named answer, its
+range and its rule. Both kernels accept a caller that relies on
+two equal calls agreeing and refuse one that assumes a value the
+rule leaves open. Remove Lawful, machine_law and laws.py.
+
+## Checkpoint · 2026-12-22 · V67 · Carry a contract to any caller
+
+A caller is a theorem about every function that meets a
+library's interface. chain.py checks three handwritten layers
+separately and linked. A private change leaves the files above
+it alone. A rule weakened to true is refused in the middle.
+
+Lawful proves monotonicity and the conjunction of two results
+for 18 scalar operations, then turns a contract proof into
+Meets. machine_law follows the compiled body. laws.py passed
+70 laws in 25 example modules in both kernels with no axioms
+and refused a law with one literal changed. Eleven modules
+were skipped, seven of them outside the scalar fragment.
 
 ## Checkpoint · 2026-12-22 · Vox 0.7.1 · Release the predicate review
 

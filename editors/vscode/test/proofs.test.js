@@ -24,9 +24,9 @@ test('reuse a reader for multiple snapshots and retire it on a transport change'
   t.after(() => service.dispose())
   const tool = {command: process.execPath, args: ['-e', script, '--'], env: {...process.env}}
   const check = name => service.check(tool, {cwd: os.tmpdir(), jobs: 3},
-    ['a file.ml', '--using', 'other.ml'], name, new AbortController().signal)
+    ['a file.ml'], name, new AbortController().signal)
   const first = await check('limit')
-  assert.deepEqual(first.request, {file: 'a file.ml', provider: 'other.ml', only: 'limit', jobs: 3})
+  assert.deepEqual(first.request, {file: 'a file.ml', only: 'limit', jobs: 3})
   await assert.rejects(check('bad'), /rejected/)
   assert.equal((await check('other')).pid, first.pid)
   tool.env.ANTT_CONTAINER = 'new'
@@ -54,7 +54,6 @@ test('a cancelled request cannot answer a subsequent request', async t => {
   const second = await check('second')
   assert.notEqual(first.pid, second.pid)
   assert.equal(second.request.only, 'second')
-  assert.equal(second.request.provider, null)
 })
 
 test('progress never completes a check or rescues a cancelled one', async t => {

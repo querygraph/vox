@@ -95,7 +95,7 @@ def replay(project):
     obligations(first)
     project.write("vox.project.json", '{"modules":["pipeline.ml"]}\n')
     linked = project.vox("build", ".", "-j", project.jobs)
-    if first["reused"] or linked.pop("built") or linked.pop("reused") != ["pipeline.ml"]:
+    if first["reused"] or linked.pop("built") or linked.pop("recompiled") or linked.pop("reused") != ["pipeline.ml"]:
         raise ValueError("the project should reuse the single checked module")
     obligations(linked["modules"]["pipeline.ml"])
     if linked != project.vox("verify", "--project", "."):

@@ -93,6 +93,9 @@ remove a real assumption from the previous one.
 | [V64 · Check part of a library](#v64--check-part-of-a-library) | Can I publish a checked function alongside ordinary I/O? |
 | [V65 · Keep a promised result](#v65--keep-a-promised-result) | Can a build catch a missing guarantee? |
 | [V66 · Review a change to a predicate](#v66--review-a-change-to-a-predicate) | Can I tell when the promise itself has changed? |
+| [V67 · Follow a promise through the project](#v67--follow-a-promise-through-the-project) | Which callers relied on the rule I just changed? |
+| [V68 · More everyday OxCaml](#v68--more-everyday-oxcaml) | Can I keep the accumulator and the equality I wrote? |
+| [V69 · Review in the editor](#v69--review-in-the-editor) | Can I read and accept a changed rule where I edit it? |
 
 [Vox 0.7.0](https://github.com/querygraph/vox/releases/tag/v0.7.0)
 includes contract checks through V65. Choose one function in
@@ -3829,3 +3832,112 @@ the actual condition or one of its dependencies.
 name while an adult rides for free. Run
 `make vox-fares JOBS=4` to see the review refuse it, or
 [measure the review](benchmarks/programs/FARES.md).
+
+## V67 · Follow a promise through the project
+
+**Which callers relied on the rule I just changed?**
+Today a checked caller uses one library and that library
+stands alone. A real program has layers. Prove each module
+once and let its callers rely on what it promises.
+
+- [x] **Accept a real graph.** Let a module use several
+  checked modules, each with its own dependencies. Check
+  them in dependency order, share one proof of a common
+  library and report a cycle with the files that form it.
+- [x] **Compose the proofs.** Check a caller against the
+  contract of each library, with the implementation left
+  abstract. Show that a private change to the library
+  leaves its callers' proofs alone and a changed contract
+  does not.
+- [x] **Keep promises across layers.** Accept `--expect`
+  and `--review` for a module at any depth. List every
+  caller that depends on a changed rule.
+- [x] **Catch a realistic mistake.** Weaken a pricing rule
+  in the bottom module and show the failure in a checkout
+  two layers above it. Repair it and check the whole
+  project again.
+- [x] **Measure the project.** On both hosts, time a first
+  build, a private edit to the bottom module and a changed
+  contract. Check independent modules in parallel and
+  compare the result with a single job.
+
+[Measure the project](benchmarks/programs/LAYERS.md) shows that a
+private edit saves the callers' kernel runs but little waiting.
+
+**What a caller sees.** Each library gets a small generated
+interface. It has the library's predicates, the functions with
+no result rule and one rule for each function that has
+`[@@vox.ensures]`. The library proves that its own function
+keeps the rule. The caller is a theorem about any function that
+does. Vox reads the statements the kernels print and accepts
+only the rules of the libraries a function calls.
+
+A different algorithm at the bottom changes no AnTT above it. A
+bottom rule weakened to `true` still has a proof of its own, and
+the middle module is refused.
+
+**One answer, in range.** Vox already proves that a function
+establishes its own result rule. The checked form of a program
+also records that it has exactly one result.
+[Promise](vox/promise.in) combines the two once, for every checked
+function. Two calls with the same arguments share their answer,
+even with the implementation hidden. Whole-array traversals stay
+visible to callers.
+
+**The boundary.** The definitions of predicates belong to the
+interface, so changing one affects its callers. A function with
+no result rule has nothing to promise, so callers see its
+definition and depend on it. OxCaml may inline a library, so a
+private edit still compiles every caller again. A library of
+pure data keeps the older protocol, with one library and no
+dependencies of its own. The step from the separate theorems to
+one theorem about the whole program is an argument about the
+construction. The kernels do not check it as one term.
+
+## V68 · More everyday OxCaml
+
+**Can I keep the accumulator and the equality I wrote?**
+Remove the rewrites that programmers meet most often.
+
+- [ ] **Fold into more types.** Accept Boolean, option and
+  immutable record accumulators with the invariants that
+  integer folds have now.
+- [ ] **Compare more values.** Support structural equality
+  on immutable data with supported fields. Keep refusing
+  functions and mutable values, and say why.
+- [ ] **Read text.** Give string length, indexing and
+  equality a model that matches the native bytes. Prove a
+  small validator before adding any library functions.
+- [ ] **Start from existing programs.** Choose the cases
+  from real files that Vox refuses, and record each
+  refusal and rewrite before adding the feature.
+- [ ] **Check the native meaning.** Compare every new
+  operation with the compiled program at its boundaries,
+  and measure the proofs on both hosts.
+
+## V69 · Review in the editor
+
+**Can I read and accept a changed rule where I edit it?**
+Bring the V66 review into VS Code.
+
+- [ ] **Show the whole promise.** Open the predicates,
+  helpers and types behind a contract from its name.
+- [ ] **Show what changed.** Compare the current
+  definitions with the reviewed version and open each
+  difference at its source.
+- [ ] **Accept it deliberately.** Record a new review only
+  on request, in a file the project can commit and CI can
+  check with the same command.
+- [ ] **Name the callers.** List the modules from V67 that
+  depend on the rule before the reviewer accepts it.
+- [ ] **Try it as a new user.** Repeat the exercise from an
+  installed extension on Intel and Apple Silicon.
+
+## Trust less
+
+This runs alongside the milestones above. The kernels
+check the generated AnTT. They do not check that it means
+what the OxCaml program means. Write down each step of
+that translation, shrink the code that performs it, and
+check a step independently wherever a second reading of
+the typed tree can be compared with the first.

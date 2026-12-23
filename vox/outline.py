@@ -41,6 +41,6 @@ def read(file, *, stdin=False):
     if plan:
         result["manifest"] = plan.digest
         target = plan.targets.get(file)
-        if target and target.provider:
-            result["using"] = target.provider.name
+        if target and target.closure:
+            result["using"] = [p.file.name for p in target.closure]
     return result

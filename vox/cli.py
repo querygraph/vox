@@ -17,6 +17,8 @@ import examples
 import evidence
 import machine_pool
 import policy
+import project_manifest
+
 
 def package_version():
     project = Path(__file__).resolve().parents[1] / "aurox" / "dune-project"
@@ -99,8 +101,9 @@ def diagnose(args, profile):
         display = args.module or file
         if args.max_elements < 0:
             raise ValueError("expected a nonnegative --max-elements budget")
-        text, issue = module_diagnostic.diagnose(args.origin / display, text=text, run=args.run,
-                                                 max_elements=args.max_elements, provider=args.using)
+        path = args.origin / display
+        text, issue = module_diagnostic.diagnose(path, text=text, run=args.run, max_elements=args.max_elements,
+                                                 project=project_manifest.select(path, args.using))
         action = "vox prove"
     else:
         if source is None:
@@ -231,13 +234,14 @@ def check_sources(args):
     project = args.project.is_dir()
     if project:
         if args.using:
-            raise ValueError("list each provider in vox.project.json for a project check")
+            raise ValueError("list each library in vox.project.json for a project check")
         result = file_check.project(args.project, args.cases, args.jobs)
         reports = result["checks"]
     else:
         root = args.origin / "_build" / "vox"
-        result = file_check.check(args.project, args.using, root, args.cases, args.jobs, only=args.only)
-        reports = [result]
+        module = project_manifest.select(args.project, args.using, only=args.only)
+        result = file_check.check(module, root, args.cases, args.jobs)
+        reports = [*result.get("libraries", ()), result]
     source = "vox.project.json" if project else args.project.name
     if expected:
         matched = expectations.compare(expected, reports, source)
@@ -255,7 +259,8 @@ def check_sources(args):
                 show(report, args.project / name)
             print("Link directory", selection["directory"])
         else:
-            show(result, args.project)
+            for report in reports:
+                show(report, args.project.with_name(report["files"][-1]["file"]))
     if expected:
         result["expectations"] = matched
         if not args.json:
@@ -289,7 +294,7 @@ def execute(args, profile):
         return 0, result
     if args.command == "verify" and args.module is not None:
         import author
-        result = author.verify_module(args.module, args.folder, args.using, only=args.only)
+        result = author.verify_all(project_manifest.select(args.module, args.using, only=args.only), args.folder)
         if not args.json:
             print("Consistent with", args.module, "and its proof inputs.")
             conditions(result)
@@ -297,13 +302,13 @@ def execute(args, profile):
     if args.command == "build":
         if args.project.is_dir():
             if args.using:
-                raise ValueError("list each provider in vox.project.json for a project build")
+                raise ValueError("list each library in vox.project.json for a project build")
             import project_build
             result = project_build.build(args.project, args.out, args.cases, args.jobs)
         else:
-            import module_cache
+            import project_build
             root = args.out or args.origin / "_build" / "vox"
-            result = module_cache.build(args.project, args.using, root, args.cases, args.jobs)
+            result = project_build.single(project_manifest.select(args.project, args.using), root, args.cases, args.jobs)
         if not args.json:
             # stdout is a single directory used in shell substitutions.
             conditions(result, stream=sys.stderr)
@@ -312,10 +317,10 @@ def execute(args, profile):
             print(result["directory"])
         return 0, result
     if args.command == "model":
-        import module_project
         if args.split and (not args.goal or args.using):
             raise ValueError("--split requires --goal FUNCTION on one OxCaml data module")
-        result = module_project.Project(args.project, args.using).model(args.cases, goals_only=args.goal is not None)
+        module = project_manifest.select(args.project, args.using)
+        result = module.model(args.cases, goals_only=args.goal is not None)
         if args.goal is not None:
             goal = result.get("goals", {}).get(args.goal)
             if not goal:
@@ -345,8 +350,13 @@ def execute(args, profile):
         return 0, result
     if args.command == "prove":
         import author
-        result = author.prove(args.project, args.out, args.jobs, is_recall=args.recall,
-                              budget=args.cases, provider=args.using)
+        if args.project.suffix == ".ml" and not args.project.is_dir() and not args.recall:
+            module = project_manifest.select(args.project, args.using)
+            result = author.prove_all(module, args.out, args.jobs, budget=args.cases)
+        elif args.using:
+            raise ValueError("--using requires an OxCaml file")
+        else:
+            result = author.prove(args.project, args.out, args.jobs, is_recall=args.recall, budget=args.cases)
         if not args.json:
             count = len(result["claims"])
             noun = "claim" if count == 1 else "claims"
@@ -452,8 +462,8 @@ def main(here=None):
     for c in (suite, verify):
         c.add_argument("--only", metavar="FUNCTION", help="check or replay just one function and its dependencies")
     for c in (model, project, build, verify, scan, suite):
-        c.add_argument("--using", type=Path, metavar="PROVIDER.ml",
-                       help="compile a provider with its .mli and check calls against it")
+        c.add_argument("--using", type=Path, metavar="LIBRARY.ml", action="append", default=[],
+                       help="check calls against a library with its own .mli (repeat for several)")
     scan.add_argument("file", nargs="?", help="project source path, default parallel.ml")
     scan.add_argument("--module", metavar="FILE.ml", help="use the general reader for a single module")
     scan.add_argument("--stdin", action="store_true", help="read the complete unsaved buffer")
@@ -470,10 +480,10 @@ def main(here=None):
     try:
         origin = here or Path.cwd()
         args.origin = origin
-        if getattr(args, "using", None) is not None:
+        if getattr(args, "using", None):
             if args.command == "verify" and args.module is None:
                 raise ValueError("--using requires --module for offline verification")
-            args.using = origin / args.using
+            args.using = [origin / file for file in args.using]
         if args.command == "verify" and args.module is not None:
             if not args.id:
                 raise ValueError("provide the proof folder after --module FILE.ml")
@@ -498,7 +508,7 @@ def main(here=None):
             raise ValueError("--expect requires a caller FILE.ml or a project directory")
         elif args.command == "check" and args.summary:
             raise ValueError("--summary requires a caller FILE.ml or a project directory")
-        elif args.command == "check" and (args.using is not None or args.cases is not None):
+        elif args.command == "check" and (args.using or args.cases is not None):
             raise ValueError("--using and --cases require a caller FILE.ml")
         if sources or args.command in ("model", "prove", "build"):
             if args.cases < 0:

@@ -17,7 +17,7 @@ def check_example(root, driver, example, jobs):
     edit = example.replace("then 100 else level", "then 99 else level")
     if edit == example:
         raise ValueError("the volume example no longer has the expected edit")
-    request = dict(file=source.name, provider=None, only="limit", jobs=jobs)
+    request = dict(file=source.name, only="limit", jobs=jobs)
     line = json.dumps(request) + "\n"
     timings, keys, modules = {}, {}, {}
     env = dict(os.environ, VOX_OUT=str(root / "driver"))

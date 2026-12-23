@@ -106,7 +106,7 @@ class Documents:
         self.check_module(unit, plan)
         if plan:
             for file, target in plan.targets.items():
-                if target.provider == unit and file in self.open:
+                if file in self.open and any(p.file == unit for p in target.closure):
                     self.check_module(file, plan)
 
     def check_module(self, file, plan):
@@ -121,9 +121,9 @@ class Documents:
         try:
             overlays = {}
             target = plan.targets.get(file) if plan else None
-            if target and target.provider:
+            for library in target.closure if target else ():
                 for suffix in (".ml", ".mli", ".antt"):
-                    p = target.provider.with_suffix(suffix)
+                    p = library.file.with_suffix(suffix)
                     if p in self.open:
                         overlays[p] = self.open[p][2].encode()
             _, issue = module_diagnostic.diagnose(file, text=self.open[file][2],

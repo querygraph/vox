@@ -60,23 +60,14 @@ its inputs, toolchain and saved evidence. A different source gets
 a fresh typed snapshot. The reader key covers its own inputs, the
 compiler and the libraries.
 
-The session can also keep [one successful kernel result](vox/editor_replay.py).
-A new compilation has to produce exactly the same ordered AnTT
-filenames, file bytes and requested claims. The comparison keeps
-the driver, policy, toolchain, library, module names, selected
-function, proof budget, signatures and companions fixed. Only
-implementation bytes may change. A hit stages the identical
-generated files and the original log. Vox repeats the statement
-and dependency checks, writes the new native objects and audits
-the new evidence before showing a result.
-
-Only a successful fresh publication followed by a complete audit
-can supply a new session result. A failed request, an existing
-record or another process winning publication cannot seed it.
-`replaySource` reports the first build key when this comparison
-succeeds. The new build has its own key. A cancellation retires
-the whole worker, including its in-memory result. Ordinary command
-line builds and release proof runs have no session.
+The session shares [kernel runs](#local-module-builds) with the
+command line. When an edit leaves the generated AnTT, the claims,
+the tools and the policy unchanged, stage the same files and the
+original log. Vox repeats the statement and dependency checks,
+writes the new native objects and audits the new evidence before
+showing a result. `replaySource` reports the build that ran the
+kernels. The new build has its own key. A failed or cancelled
+request leaves nothing for a later one to reuse.
 
 The [AnTT driver](vox/antt.sh) overlaps independent controls with
 positive elaboration within the requested job budget. Each group has
@@ -576,10 +567,12 @@ that the surrounding program supplied it the correct data.
 
 ### Checked calls between units
 
-[`--using`](vox/module_project.py) currently takes one other
-implementation with an explicit signature. Copy the caller and
-provider inputs into a fresh project. Build the provider first and
-keep its native outputs under their own, distinct names. The caller
+[`--using`](vox/module_project.py) names a library with an
+explicit signature. This section is about libraries of pure data,
+where a caller can use one. Libraries with arithmetic or
+contracts [have interfaces](#machine-calls-across-files). Copy the
+caller and provider inputs into a fresh project. Build the provider
+first and keep its native outputs under their own, distinct names. The caller
 sees the same compiler, working directory and provider interface.
 After compiling it, check the retained bytes of every dependency.
 
@@ -1591,54 +1584,74 @@ search can discharge an obligation.
 
 ### Machine calls across files
 
-A [pair of machine modules](vox/machine_link.py) uses the
-same compile order and interface checks as the data protocol.
-Also require equal native integer widths and array limits on
-the client, the provider and their signatures. Check a uniform
-scalar substitution for every type parameter in each actual
-call, including its result. A polymorphic provider can serve
-a generic caller and a concrete integer worker. Keep the
-parallel entry point in the client.
+A module can use [several libraries](vox/machine_link.py), and
+each of those can use others. Compile them in dependency order
+and check their interfaces as for the data protocol. Require
+equal native integer widths and array limits throughout. Check a
+uniform scalar substitution for every type parameter in each
+actual call, including its result. Keep a parallel entry point
+in the caller.
 
-Bind each call and any guard to the earlier definition in
-the correct scope. The [IR](vox/machine_ir.py) keeps both
-resolved definitions, including the bodies that resolve the
-provider's private names. Proof search enters those definitions
-with the caller's symbolic arguments. A local definition
-with the same spelling cannot change the selected predicate.
+Each module has its own proof. A caller never imports the
+implementation of a library. It reads `Interface.Of_U`, which
+[Vox writes](vox/machine_promise.py) for each library `U`.
 
-The AnTT proof of a pair contains two branches.
-
-| AnTT module | Owner |
+| In the interface | For |
 | --- | --- |
-| `Provider.Code` | Generated library, with its own support modules and obligations |
-| `Provider` | Handwritten library companion |
-| `Code` | Generated client and any scheduler proof |
-| Root | Handwritten client companion |
+| The transparent definition | Predicates, and functions with no result rule |
+| `Shape₀f` | The type of a function with `[@@vox.ensures]` |
+| `Rule₀f` | What such a function promises, for any function of that type |
 
-The client can unfold an operation of `Provider.Code`. It
-still has to meet the precondition. A worker uses a definition
-that carries its deterministic value. The exposed sequential
-operation is its first projection. Relocate references in
-generated support sources only. Neither author's text changes.
-Check the exact qualified statement of every obligation and
-the exact goal of each supplied proof in its own namespace.
-Both units consume a common proof budget. Include the used
-signature UIDs, provider conditions and wrapping sites in
-`dependency` in a `vox-machine-link-1` report.
+A caller of `f` is a theorem about any function that keeps the
+rule. It takes the function and the rule as arguments, named
+`given₀U₀f` and `kept₀U₀f`. The library proves `keeps_f`, that its
+own compiled function keeps the same rule. [Promise](vox/promise.in)
+gets this from the contract proof once, for generated and
+handwritten proofs alike. Two calls with equal arguments share
+their answer.
 
-This result is specific to the recorded implementation. It
-does not establish a theorem for every implementation that
-satisfies the signature. That use case still has the separate
-[parametric proof](#checked-calls-between-units). Both protocols
-can use the same project store. The [stock example](examples/dispatch/)
-runs two clients with each of two providers.
+The interface is generated from the library alone. Its text is
+the same in the library's folder and in the folder of every
+caller. A private edit leaves it unchanged, and so leaves the
+caller's AnTT unchanged. Editing a predicate or a visible
+function changes it. A library with no machine arithmetic has
+no rules to assume, so its interface only shows definitions.
+
+The audit reads the statements printed by the kernels. A theorem
+of a caller must start with exactly the expected promises, in
+order, and mention no other rule later. `keeps_f` must state the
+rule applied to the compiled `f` and nothing else. The
+[tests](vox/test_promise.py) refuse a missing, different,
+reordered or extra premise.
+
+A `vox-machine-graph-1` result has these fields.
+
+| Field | Contents |
+| --- | --- |
+| `offers` | Digest of the interface this module proved |
+| `relies` | Digest of each interface with rules that it read |
+| `assumes` | The rules assumed by each function |
+| `proved` | Libraries that need evidence of their own |
+| `libraries` | The operations it calls, with their signature UIDs |
+
+Accept a set of modules only when every digest in `relies` is in
+the `offers` of that library's own proof. Together with the
+shared driver, policy, tools and native target, this connects
+the theorems. The final step from the linked theorems to one
+closed theorem about the whole program is by construction. We
+do not ask the kernels to check it as a single term.
 
 On a failed import, the counterexample interpreter evaluates
 the arguments in the client and the guard and body in the
-provider. Native replay links the exact provider before the
-client and calls the exported predicate in the qualified
-module. The editor performs no native replay.
+library. A counterexample is therefore about the real program,
+even though the proof only knows the rule. Native replay links
+the exact libraries before the client. The editor performs no
+native replay.
+
+A library of pure data keeps the older protocols. Its caller
+proves [a parametric theorem](#checked-calls-between-units) or maps
+[its operations in parallel](vox/data_link.py) in the same run.
+Those accept one library with no dependencies.
 
 ### Taking over an induction
 
@@ -1655,14 +1668,12 @@ the author puts a proof in the companion.
 ### Shared integer literals
 
 A binary [radix](vox/radix.in) keeps large literals small.
-Its doubling block is opaque, so separate definitions in a
-provider and its client can denote mathematically equal
-integers that fail to match by computation. When a provider
-uses binary digits, [import its doubling function and
-proof](vox/machine_digits.py) in the client. Each module can
-still choose its own literals. The [installed test](examples/dispatch/check.py)
-uses five both in the provider's limit and the caller's
-postcondition. Check the entire pair in both kernels.
+Its doubling block is opaque, so every definition in one proof
+must share it. The interfaces a module reads and its own code
+use one `Digits` module, with [the literals of all of
+them](vox/machine_digits.py). The [installed test](examples/dispatch/check.py)
+uses five both in the library's limit and the caller's
+postcondition.
 
 ### Arithmetic on two operands
 
@@ -2610,8 +2621,18 @@ against replacement by a party that can also rewrite the records.
 It assumes a stable machine, operating system, tool installation,
 dynamic libraries and search paths for the duration of a command.
 A caller must link the returned files before any further edits.
-The cache key covers a file or a pair. Changing one provider
-rechecks the parametric theorem even when its text is identical.
+The key covers a file and every library under it. An edit to any
+of them compiles the callers again, since the native optimizer
+can copy library code into them.
+
+[A second store](vox/replay_store.py) holds kernel runs. Its key
+has the generated files, the claims, the driver, the policy and
+the tool identities, but no OxCaml source. When all of these are
+equal, both kernels would repeat the same work, so the new build
+takes the earlier log and audits it as if it were new. The report
+names the earlier build in `replaySource`. The editor, single
+files and projects share this store. A run enters it only after
+its whole build passed the audit.
 
 [Measure the build and the application separately](benchmarks/programs/INTERFACES.md).
 The build driver requires agreement on every generated module,
@@ -2625,17 +2646,20 @@ warmed loop separately.
 ### Several checked roots
 
 A [manifest](vox/project_manifest.py) contains one ordered
-`modules` list. An entry selects a file or a file with a single
-provider. Restrict entries to ordinary filenames in the project
-directory. Reject repeated JSON keys, ambiguous case, duplicate
-targets and transitive provider dependencies. Look up the same
+`modules` list. An entry selects a file, or a file and the
+libraries it calls. Sort them by dependency and share one
+project node between all the callers of a library. Report a
+cycle with the files that form it. Restrict entries to ordinary filenames in the project
+directory. Reject repeated JSON keys, ambiguous case and duplicate
+targets. Look up the same
 optional interfaces and proofs as for a direct file command.
 The project owns no compiler or prover flags.
 
 [Take a snapshot](vox/project_build.py) of all selected sources,
-including the shared provider in each of its clients. Fingerprint
+including the libraries under each target. A library with claims
+is checked once, even if the manifest does not list it. Fingerprint
 the current tools once for the lookup. The key for one target is
-exactly its single-file key. Give the available jobs to targets
+its single-file key. Give the available jobs to targets
 that need new proofs, splitting the Dune and AnTT budgets between
 them. Queue work beyond the requested concurrency. Replaying one
 changed client can use every requested job. Fresh entries recheck

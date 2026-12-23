@@ -11,21 +11,26 @@ from programs.check import Project
 
 
 ARGS = ("player.ml", "--using", "timeline.ml")
-CLAIMS = ["Provider.Code.safe_valid", "Provider.Code.safe_at_end", "Provider.Code.safe_follows",
-          "Provider.Code.contract_advance", "Code.safe_next", "Code.check_wraps"]
+CLAIMS = ["Code.safe_next", "Code.check_wraps"]
+LIBRARY = ["Code.safe_valid", "Code.safe_at_end", "Code.safe_follows", "Code.contract_advance", "keeps_advance"]
 
 
 def check_scope(p):
     model = p.vox("model", *ARGS)
     proof = p.vox("prove", *ARGS, "--out", "cinema", "-j", p.jobs)
-    if (proof["format"] != "vox-machine-link-1" or proof["claims"] != CLAIMS
+    if (proof["format"] != "vox-machine-graph-1" or proof["claims"] != CLAIMS
             or proof["axioms"] or proof["kernels"] != ["new", "proved"]
             or proof != p.vox("verify", "--module", *ARGS, "cinema")
-            or [entry["name"] for entry in proof["dependency"]["operations"]] != ["valid", "advance"]):
+            or [entry["name"] for entry in proof["libraries"]["Timeline"]["operations"]] != ["valid", "advance"]):
         raise ValueError("incomplete proof of the two modules")
     report = p.vox("check", *ARGS, "-j", p.jobs)
     summary = p.vox("check", *ARGS, "--summary", "-j", p.jobs)
-    for row in (model, report["evidence"], summary["targets"][0]):
+    supplied, = report["libraries"]
+    if (supplied["evidence"]["claims"] != LIBRARY or proof["assumes"] != dict(next=["Timeline.advance"],
+                                                                               wraps=["Timeline.advance"])
+            or proof["relies"] != supplied["evidence"]["offers"]):
+        raise ValueError("the caller and its library disagree on the interface")
+    for row in (model, report["evidence"], summary["targets"][1]):
         if row.get("selections") != proof["selections"]:
             raise ValueError("different boundaries on the same provider")
     scope = proof["selections"]["Timeline"]
@@ -33,12 +38,13 @@ def check_scope(p):
             or [e["name"] for e in scope["exports"] if not e["included"]] != ["display", "trace"]
             or [e["name"] for e in scope["exports"] if e["included"]] != ["valid", "follows", "advance"]):
         raise ValueError("wrong selection or visibility")
-    library, client = report["files"]
+    library, = supplied["files"]
+    client, = report["files"]
     functions = library["functions"]
     if ([f["name"] for f in functions if not f["public"]] != ["at_end"]
             or [f["name"] for f in functions if not f["claims"]] != ["display", "trace"]
-            or len(client["functions"]) != 2 or summary["counts"]["direct"] != 2
-            or summary["counts"]["functions"] != 2):
+            or len(client["functions"]) != 2 or summary["counts"]["direct"] != 6
+            or summary["counts"]["functions"] != 8):
         raise ValueError("the client and its provider need their own coverage")
     print("Two unchecked exports and one private helper identified.", flush=True)
 
@@ -46,7 +52,8 @@ def check_scope(p):
 def edits(p):
     p.edits("player", "cinema", ["player.ml", "timeline.ml", "timeline.mli", "cinema/timeline.cmti",
                                  "cinema/timeline.cmi", "cinema/timeline.o", "cinema/player.o",
-                                 "cinema/Provider/Code.antt", "cinema/native.json", "cinema/result.json"],
+                                 "cinema/Interface/Of_Timeline.antt",
+                                 "cinema/libraries/Timeline/Code.antt", "cinema/native.json", "cinema/result.json"],
             *ARGS[1:])
     record = p.root / "cinema/result.json"
     original = record.read_bytes()

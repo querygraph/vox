@@ -17,7 +17,8 @@ def review(p):
     whole = p.vox("check", ".", "-j", p.jobs, *EXPECT, "--review", TARGET, "--review", "Gate.allowed")
     rule, caller = whole["reviews"]
     terms = rule["contract"]
-    if (rule["matched"] or rule["occurrences"] != 2 or terms["promise"] != EXPECT[1].split(" ", 1)[1]
+    if (rule["matched"] or rule["occurrences"] != 1
+            or rule["callers"] != dict(direct=["Gate.allowed", "Gate.buy"], indirect=[]) or terms["promise"] != EXPECT[1].split(" ", 1)[1]
             or sorted(terms["definitions"]) != ["Fare.adult", "Fare.correct", "Fare.standard", "Fare.valid"]):
         raise ValueError("unexpected fare terms")
     if (caller["occurrences"] != 1 or sorted(caller["contract"]["definitions"])
@@ -32,7 +33,8 @@ def review(p):
         raise ValueError("a review should leave the proof key unchanged")
     for args in (("fare.ml",), ("fare.ml", "--only", "ticket"), ("gate.ml", "--using", "fare.ml")):
         result = p.vox("check", *args, "-j", p.jobs, "--review", request)
-        if result["reviews"] != [dict(rule, matched=True, occurrences=1)]:
+        callers = rule["callers"] if args[0] == "gate.ml" else dict(direct=[], indirect=[])
+        if result["reviews"] != [dict(rule, matched=True, callers=callers)]:
             raise ValueError("expected the same promise in a different context")
     return request
 

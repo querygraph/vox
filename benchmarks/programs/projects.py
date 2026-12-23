@@ -5,6 +5,9 @@ from pathlib import Path
 from contracts import init, pool, ranges
 
 
+GRAPH = "vox-machine-graph-1"
+
+
 @dataclass(frozen=True)
 class Program:
     folder: Path
@@ -21,6 +24,17 @@ class Program:
         if self.provider and unit == self.units[0]:
             return self.provider
         return self.folder
+
+    def proved(self, record):
+        """Check the claims and format of a proof made now.
+
+        The saved measurements predate separate library proofs. There the
+        claims of a library appear in its caller's proof, under `Provider`.
+        """
+        claims, expected = self.claims, self.proof_format
+        if record["format"] == GRAPH and len(self.units) > 1:
+            claims, expected = [name for name in claims if not name.startswith("Provider.")], GRAPH
+        return record["claims"] == claims and (not expected or record["format"] == expected)
 
     def arguments(self, root=None):
         source = root or self.folder.resolve()

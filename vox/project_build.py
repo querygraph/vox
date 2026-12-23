@@ -1,7 +1,11 @@
-"""Verify a set of standalone modules and checked client/provider pairs."""
+"""Prove a set of modules and the libraries under them, each module once."""
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 
+import author
 import capture
+import machine_link
+import module_api
 import module_cache
 import module_tools
 import project_manifest
@@ -18,6 +22,70 @@ def shares(keys, root, jobs):
     return {file: max(1, each + (i < extra)) for i, file in enumerate(missing)}
 
 
+def promising(project):
+    """Start on a library with contracts before a caller turns out to need it."""
+    return any(b"vox.ensures" in text for name, text in project.sources(laws=False).items()
+               if name.startswith("source/" + project.file.stem + "."))
+
+
+def prove(projects, root, budget, jobs, *, readers=None, progress=None):
+    """Return the evidence of these modules, after that of every library they rely on."""
+    if jobs < 1:
+        raise ValueError("expected positive jobs")
+    if progress:
+        progress("inputs")
+    root.mkdir(parents=True, exist_ok=True)
+    root = root.resolve()
+    # Hash the toolchain once before the group. A fresh module
+    # checks it again before publication, just like a single build.
+    env = dict(**module_cache.driver(), toolchain=module_tools.identity(jobs))
+    done = {}
+    first = [lib for p in projects for lib in p.closure if promising(lib)]
+    batch = list({p.file: p for p in (*first, *projects)}.values())
+    while batch:
+        done.update(run(batch, root, budget, jobs, env, readers, progress))
+        batch = [lib for checked in list(done.values())
+                 for _, lib in author.modules_below(checked.project, checked.proof) if lib.file not in done]
+        batch = list({p.file: p for p in batch}.values())
+    machine_link.agree([checked.proof for checked in done.values()])
+    wanted = {p.file for p in projects}
+    return [c for file, c in done.items() if file not in wanted] + [done[p.file] for p in projects]
+
+
+def run(batch, root, budget, jobs, env, readers, progress):
+    keys = {p.file: module_cache.key_for(p, budget, capture.fingerprint(p.sources()), env) for p in batch}
+    fresh_jobs = shares(keys, root, jobs)
+    # An editor keeps its reader. Otherwise build one for the group.
+    if readers is not None and fresh_jobs:
+        source = nullcontext(readers.get(dict(env), jobs))
+    else:
+        source = project_reader.prepare(len(fresh_jobs), env["driver"], jobs)
+
+    def obtain(project):
+        # Report the progress of the requested module, not of its libraries.
+        report = progress if project is batch[-1] else None
+        if report and project.file in fresh_jobs:
+            report("compile")
+        return module_cache.obtain(project, root, keys[project.file], fresh_jobs.get(project.file, 1),
+                                   shared=shared, progress=report)
+
+    # Only misses launch compilers or kernels. If every entry is warm,
+    # one worker can audit the small files in order without making
+    # several threads contend for the same interpreter.
+    workers = min(jobs, max(1, len(fresh_jobs)))
+    with source as shared, ThreadPoolExecutor(max_workers=workers) as executor:
+        return {c.project.file: c for c in executor.map(obtain, batch)}
+
+
+def single(project, root, budget, jobs):
+    """Build one module. Its directory has the objects of the libraries too."""
+    module = prove([project], root, budget, jobs)[-1]
+    result = dict(directory=module.proof["directory"], key=capture.identity(module.key),
+                  reused=not module.fresh, claims=module.proof["claims"])
+    result.update(module_api.conditions(module.proof))
+    return result
+
+
 def build(folder, out, budget, jobs):
     result, _ = checked(folder, out, budget, jobs)
     return result
@@ -25,46 +93,22 @@ def build(folder, out, budget, jobs):
 
 def checked(folder, out, budget, jobs):
     """Keep the per-target evidence available for a single project report."""
-    if jobs < 1:
-        raise ValueError("expected positive jobs")
     plan = project_manifest.read(folder)
     snapshot = plan.snapshot()
     root = out or store.local(folder)
-    root.mkdir(parents=True, exist_ok=True)
+    entries = prove(list(plan.targets.values()), root, budget, jobs)
     root = root.resolve()
-    # Hash the toolchain once before the group. A fresh module
-    # checks it again before publication, just like a single build.
-    env = dict(**module_cache.driver(), toolchain=module_tools.identity(jobs))
-    keys = {file: module_cache.key_for(project, budget, snapshot[file.name], env)
-            for file, project in plan.targets.items()}
-    fresh_jobs = shares(keys, root, jobs)
-
-    def obtain(project):
-        file = project.file
-        key = keys[file]
-        if file in fresh_jobs:
-            proof, fresh = module_cache.obtain(project, root, key, fresh_jobs[file], shared=shared)
-        else:
-            proof = module_cache.audit(project, root / capture.identity(key), key)
-            fresh = False
-        return (project, key, proof), fresh
-
-    # Only misses launch compilers or kernels. If every entry is warm,
-    # one worker can audit the small files in manifest order without
-    # making several threads contend for the same interpreter.
-    workers = min(jobs, max(1, len(fresh_jobs)))
-    with project_reader.prepare(len(fresh_jobs), env["driver"], jobs) as shared:
-        with ThreadPoolExecutor(max_workers=workers) as executor:
-            results = list(executor.map(obtain, plan.targets.values()))
-    entries = [entry for entry, _ in results]
     report, objects = store.describe(plan, budget, entries)
     plan.validate(snapshot)
     dest = store.assemble(root, report, objects)
     plan.validate(snapshot)
     capture.publish(store.selection(folder, root), dest.name)
+    fresh = [c for c in entries if c.fresh]
     result = dict(**report, directory=str(dest),
-                  built=[p.file.name for (p, _, _), fresh in results if fresh],
-                  reused=[p.file.name for (p, _, _), fresh in results if not fresh])
+                  built=[c.project.file.name for c in fresh],
+                  # These share the kernel run of an identical earlier proof.
+                  recompiled=[c.project.file.name for c in fresh if c.source],
+                  reused=[c.project.file.name for c in entries if not c.fresh])
     return result, entries
 
 
@@ -90,16 +134,23 @@ def verify(folder, dest):
 
     env = module_cache.driver()
     entries = []
-    for file, project in plan.targets.items():
-        item = result["modules"][file.name]
+    known = plan.modules
+    if not set(p.name for p in plan.targets) <= set(result["modules"]) <= set(known):
+        raise ValueError("different modules in the project record")
+    for name, item in result["modules"].items():
+        project = known[name]
         path = root / store.identifier(item["key"])
         # Reuse the historical tool identity offline. The build
         # command checks it against the installed tools on a hit.
         if "toolchain" not in env:
             env["toolchain"] = module_cache.receipt(path)["toolchain"]
-        key = module_cache.key_for(project, budget, snapshot[file.name], env)
-        proof = module_cache.audit(project, path, key)
-        entries.append((project, key, proof))
+        key = module_cache.key_for(project, budget, capture.fingerprint(project.sources()), env)
+        entries.append(module_cache.Checked(project, key, module_cache.audit(project, path, key)))
+    for entry in entries:
+        for _, library in author.modules_below(entry.project, entry.proof):
+            if library.file.name not in result["modules"]:
+                raise ValueError("missing the proof of " + library.file.name)
+    machine_link.agree([entry.proof for entry in entries])
     report, _ = store.describe(plan, budget, entries)
     store.check(dest, report)
     plan.validate(snapshot)

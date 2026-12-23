@@ -119,7 +119,7 @@ def assembled(project):
 
     def build(expected):
         result = project.vox("build", ".", "--cases", "7", "-j", project.jobs)
-        if (result.pop("built") != expected
+        if (result.pop("built") != expected or result.pop("recompiled")
                 or result.pop("reused") != [t for t in ["channel.ml", "pack.ml"] if t not in expected]
                 or result["modules"]["channel.ml"]["claims"] != CHECKS
                 or result["modules"]["pack.ml"]["claims"] != PROOFS

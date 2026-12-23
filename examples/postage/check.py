@@ -11,9 +11,10 @@ from programs.check import Project
 
 QUOTE = "Rate.quote requires valid ensures standard"
 EXPECT = ("--expect", QUOTE, "--expect", "Cart.handles check")
-BOTH = [dict(function="Rate.quote", promise="requires valid ensures standard", occurrences=1),
-        dict(function="Cart.handles", promise="check", occurrences=1)]
-ALL = [dict(BOTH[0], occurrences=2), BOTH[1]]
+NOBODY = dict(direct=[], indirect=[])
+RATE = dict(function="Rate.quote", promise="requires valid ensures standard", occurrences=1)
+BOTH = [dict(RATE, callers=dict(direct=["Cart.handles", "Cart.postage"], indirect=[])),
+        dict(function="Cart.handles", promise="check", occurrences=1, callers=NOBODY)]
 
 
 def missing(p, args, expectation, actual):
@@ -29,17 +30,17 @@ def verified(p):
     args = ("check", ".", "-j", p.jobs, *EXPECT)
     report = p.vox(*args)
     checks = report["checks"]
-    if (report["expectations"] != ALL or len(checks) != 2
+    if (report["expectations"] != BOTH or len(checks) != 2
             or any(r["reused"] or r["evidence"]["axioms"]
                    or r["evidence"]["kernels"] != ["new", "proved"] for r in checks)):
         raise ValueError("expected fresh proofs in both contexts")
     summary = p.vox(*args, "--summary")
-    if (summary["expectations"] != ALL or summary["counts"]["direct"] != 5
+    if (summary["expectations"] != BOTH or summary["counts"]["direct"] != 5
             or not all(t["reused"] for t in summary["targets"])):
         raise ValueError("expected two reused proofs")
     one = p.vox("check", "rate.ml", "--expect", QUOTE, "-j", p.jobs)
     pair = p.vox("check", "cart.ml", "--using", "rate.ml", *EXPECT, "-j", p.jobs)
-    if (one["expectations"] != BOTH[:1] or pair["expectations"] != BOTH
+    if (one["expectations"] != [dict(RATE, callers=NOBODY)] or pair["expectations"] != BOTH
             or not one["reused"] or not pair["reused"]):
         raise ValueError("an expectation should leave the proof key unchanged")
     missing(p, ["."], "Rate.quote ensures standard", "requires valid ensures standard")
@@ -69,7 +70,7 @@ def regression(p):
     p.write("rate.ml", body.replace("subtotal < 5000 then 499 else 0",
                                    "subtotal >= 5000 then 0 else 499"))
     fixed = p.vox("check", ".", "--summary", "-j", p.jobs, *EXPECT)
-    if fixed["expectations"] != ALL or any(t["reused"] for t in fixed["targets"]):
+    if fixed["expectations"] != BOTH or any(t["reused"] for t in fixed["targets"]):
         raise ValueError("expected fresh evidence for both changed targets")
     print("Caught a missing rule and a wrong fee. Verified the repair.", flush=True)
 

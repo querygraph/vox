@@ -11,7 +11,7 @@ import module_api
 from diagnostics import Issue, START
 from project_manifest import FILE, unique
 
-FORMAT = "vox-project-1"
+FORMAT = "vox-project-2"
 RESULT = "project.json"
 ARGS = "link.args0"
 
@@ -78,18 +78,20 @@ def changed(plan, result, file, sources):
 
 def describe(plan, budget, entries):
     modules, objects, link = {}, {}, []
-    for project, key, proof in entries:
+    # One order for a build and for the check of its saved record.
+    order = list(plan.modules)
+    for entry in sorted(entries, key=lambda e: order.index(e.project.file.name)):
+        project, key, proof = entry.project, entry.key, entry.proof
         name = project.file.name
-        modules[name] = dict(key=capture.identity(key), using=key["using"],
+        modules[name] = dict(key=capture.identity(key), using=key["using"].get(name, []),
                              sources=key["sources"], claims=proof["claims"])
         modules[name].update(module_api.conditions(proof))
         # Omitted functions can import extra native units. Keep their
         # link dependencies separate from the verified scheduler calls.
-        order = list(proof.get("linkRuntime", proof.get("parallel", {}).get("runtime", [])))
-        if project.provider:
-            order.append(project.provider.with_suffix(".cmx").name)
-        order.append(project.file.with_suffix(".cmx").name)
-        for unit in order:
+        units = list(proof.get("linkRuntime", proof.get("parallel", {}).get("runtime", [])))
+        units.extend(p.file.with_suffix(".cmx").name for p in project.closure)
+        units.append(project.file.with_suffix(".cmx").name)
+        for unit in units:
             if unit not in link:
                 link.append(unit)
             for suffix in (".cmi", ".cmx", ".o"):

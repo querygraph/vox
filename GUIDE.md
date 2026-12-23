@@ -3272,7 +3272,7 @@ Save this list as `vox.project.json`.
 }
 ```
 
-Each entry names a complete proof we could check on its own.
+Each entry names a proof we could check on its own.
 The first two correspond to `--using wire.ml`. Vox checks each
 client against the provider's public signature and connects the
 proof to the compiled provider. The last entry stands alone.
@@ -3373,10 +3373,11 @@ successful directory remains intact. Always check that a build
 succeeds before linking. In a script use `set -e` or join the
 build and the link commands with `&&`.
 
-Vox currently supports independent modules and clients of a
-single provider in one directory. A provider can serve several
-clients. It cannot itself import another checked provider in
-this format. Use [the local store](ARCHITECTURE.md#local-module-builds)
+A provider can serve several clients. The wire is pure data
+with a law of its own, and a client can use one library of
+that kind. Libraries with arithmetic or contracts can form
+[several layers](GUIDE.md#which-callers-relied-on-the-price-i-just-changed).
+Use [the local store](ARCHITECTURE.md#local-module-builds)
 on a machine you trust. Offline verification compares the
 saved result with the source and driver. Use a fresh store
 to replay the proofs with the installed tools.
@@ -4396,8 +4397,8 @@ val exact : int iarray -> int -> bool [@@vox.check]
 vox model catalog.ml --using shelf.ml
 ```
 
-Find `Provider.Code.take`. Look just before that call for
-`Contract.require`. That is where Vox checks the library's rule
+Find `Of_Shelf.run₀_take`. Look just before that call for
+`Checked.require`. That is where Vox checks the library's rule
 inside the client. Why twice? One test is the branch you wrote
 in OxCaml. The second is the proof that the chosen branch meets
 the library's requirement. It adds nothing to the executable.
@@ -4436,9 +4437,10 @@ vox prove catalog.ml --using shelf.ml --out catalog-proof
 vox verify --module catalog.ml --using shelf.ml catalog-proof
 ```
 
-Check `catalog-proof/result.json` for `Provider.proof_take`
-and `law_find`. The first certifies safety in the library. The
-second says which element a successful catalog lookup delivers.
+Find `law_find` in `catalog-proof/result.json`. It says which
+element a successful catalog lookup delivers. The library has
+its own result in `catalog-proof/libraries/Shelf`. There
+`proof_take` certifies that the library reads inside the array.
 
 ### A worker is a caller too
 
@@ -4499,8 +4501,8 @@ The failure is at the call site. No overflow was needed.
 
 ### One provider, two clients
 
-Write `vox.project.json`. The two clients have separate proofs,
-including the proof for the library each imported.
+Write `vox.project.json`. The two clients have separate proofs
+and share one proof of the library.
 
 ```json
 {
@@ -4541,8 +4543,9 @@ paper unavailable
 clips, 0 left
 ```
 
-The build checks that both proofs selected byte-identical
-library objects. Only one copy goes into the link.
+Vox proved the shelf once, though the list never mentions it.
+Both clients rely on that result, and one copy goes into
+the link.
 
 Change the last line in `shelf.ml` to the following.
 
@@ -4550,18 +4553,18 @@ Change the last line in `shelf.ml` to the following.
 let ship stock = if stock = 1 then 0 else stock - 1
 ```
 
-Run `vox build . --json`. Both clients rebuild. The catalog
-uses a different part of the library, but the unit that it
-compiled against has changed. Neither team's source or
-handwritten proof needed to change.
+Run `vox build . --json`. Vox proves the shelf again. Both
+clients are in the list `recompiled`. Their native code can
+contain a copy of `ship`, but their proofs know only its rule.
+Neither team's source or handwritten proof needed to change.
 
 There is a difference between this and the
 [earlier circuit](GUIDE.md#a-proof-that-survives-a-change-of-library).
 The circuit theorem can quantify over any operation obeying
-the assumed law. The stock proofs can unfold the actual
-implementation. A different implementation needs its own check,
-even when it exports the same signature. This also means
-changing a private helper can require a new proof.
+the assumed law. The stock proofs do the same with the rule
+for `ship`, which Vox reads from the signature. They can still
+unfold `take`, since it has no result rule. Change how `take`
+works and both clients need a new proof.
 
 ```sh
 cd -
@@ -7622,7 +7625,7 @@ Keep the last lines of the report in view.
 
 ```text
 161 of 201 target functions have a direct claim.
-Generated claims 137, hand proofs 10, author's laws 24.
+Generated claims 138, hand proofs 10, author's laws 24.
 Counts exclude scheduler claims and provider copies.
 Omit --summary for the claims, assumptions and proof locations.
 ```
@@ -7634,10 +7637,11 @@ claim of its own. Neither count tells us whether the
 specification is complete.
 
 The report counts a library under its own name when it is a
-target. A second copy that justifies an import contributes
-nothing to these totals. A project can use a library without
-listing it as a target at all. Use the detailed report for
-those dependencies.
+target. A library with arithmetic or contracts is always a
+target, even if the project file leaves it out. A copy of a
+pure data library that justifies an import contributes
+nothing to these totals. Use the detailed report for those
+dependencies.
 
 ### Find the argument before changing the code
 
@@ -12940,9 +12944,8 @@ vox check . --summary \
 All five functions have a direct claim. Both rules get
 a confirmation line. With `--json`, look for the two
 entries in `expectations`. The rule for `Rate.quote`
-occurs twice. The build checked the library on its
-own and also as a provider for the cart. Both uses
-have to match. Try the same command a second time.
+lists `Cart.handles` and `Cart.postage` as callers. Both
+rely on it. Try the same command a second time.
 Vox can reuse audited evidence and still checks the
 expectations on this run.
 
@@ -13163,9 +13166,8 @@ the build would accept any change automatically.
 vox check . --review "Fare.ticket=$(cat fare.sha256)"
 ```
 
-Vox checks the library twice, once on its own and
-again in the proof of the gate. Both must agree.
-A review also works on a single file or a selection.
+The report also names `Gate.allowed` and `Gate.buy`, the
+callers that rely on this rule. A review also works on a single file or a selection.
 
 ```sh
 vox check fare.ml --only ticket \
@@ -13217,8 +13219,8 @@ ML
 vox check . --review "Fare.ticket=$(cat fare.sha256)"
 ```
 
-This requires fresh proofs of the new program.
-It keeps the reviewed contract. You can move a
+The library needs a fresh proof. The gate is compiled
+again and keeps its proof. The reviewed contract is the same. You can move a
 predicate or edit a comment without replacing the
 digest. Rewriting a comparison inside the predicate
 can change the digest even when the comparisons are
@@ -13337,6 +13339,236 @@ The proof passes, and Vox reports that the approved rule changed.
 **Compare privacy.ml** shows both versions side by side.
 The approval stays in VS Code on your machine. A build still
 needs the `--review` option.
+
+## Which callers relied on the price I just changed?
+
+A customer with 100 dollars can always pay for one line of
+books and one line of pens. The checkout counts on that.
+Nothing in the price list says so. If someone raises the
+prices, will you hear about it from the build or from a
+customer?
+
+Vox proves each file once and gives its callers the rule in
+its interface. Follow one rule through four files. This
+exercise needs a version of Vox that lists several files
+under `using`. Work in a new directory.
+
+### Start with the price list
+
+Write `price.mli`. A line has at most 100 items. The rule
+`fair` limits what it can cost.
+
+```ocaml
+val valid : int -> bool
+val limit : int -> int
+  [@@vox.requires valid]
+val fair : int -> int -> bool
+val line : int -> int
+  [@@vox.requires valid]
+  [@@vox.ensures fair]
+```
+
+Write `price.ml`. Ten items or more get a discount. The rule
+mentions only the full price.
+
+```ocaml
+let valid quantity = 0 <= quantity && quantity <= 100
+
+let limit quantity = quantity * 50
+
+let fair quantity total =
+  valid quantity && 0 <= total && total <= limit quantity
+
+let line quantity =
+  if quantity >= 10 then quantity * 45 else quantity * 50
+```
+
+### Add two layers
+
+Write `cart.mli` and `cart.ml`. The cart adds two lines and
+makes a promise of its own.
+
+```ocaml
+val valid : int -> int -> bool
+val fair : int -> int -> int -> bool
+val total : int -> int -> int
+  [@@vox.requires valid]
+  [@@vox.ensures fair]
+```
+
+```ocaml
+let valid books pens = Price.valid books && Price.valid pens
+
+let fair books pens total =
+  valid books pens && 0 <= total
+  && total <= Price.limit books + Price.limit pens
+
+let total books pens = Price.line books + Price.line pens
+```
+
+Write `checkout.mli` and `checkout.ml`. Look at the 10,000
+cents in `ready`. Two lines of 100 items at 50 cents cost
+exactly that.
+
+```ocaml
+val ready : int -> int -> int -> bool
+val covered : int -> int -> int -> int -> bool
+val pay : int -> int -> int -> int
+  [@@vox.requires ready]
+  [@@vox.ensures covered]
+```
+
+```ocaml
+let ready balance books pens = 10_000 <= balance && Cart.valid books pens
+
+let covered balance (books : int) (pens : int) left =
+  0 <= left && left <= balance
+
+let pay balance books pens = balance - Cart.total books pens
+```
+
+A receipt uses the cart and the price list. Write
+`receipt.mli` and `receipt.ml`.
+
+```ocaml
+val valid : int -> int -> bool
+val nonnegative : int -> int -> int -> bool
+val saving : int -> int -> int
+  [@@vox.requires valid]
+  [@@vox.ensures nonnegative]
+```
+
+```ocaml
+let valid books pens = Cart.valid books pens
+
+let nonnegative (_ : int) (_ : int) amount = 0 <= amount
+
+let saving books pens =
+  Price.limit books + Price.limit pens - Cart.total books pens
+```
+
+Save `vox.project.json`. Each file names the libraries it
+calls. The order is up to you.
+
+```json
+{
+  "modules": [
+    "price.ml",
+    {"file": "cart.ml", "using": ["price.ml"]},
+    {"file": "checkout.ml", "using": ["cart.ml"]},
+    {"file": "receipt.ml", "using": ["price.ml", "cart.ml"]}
+  ]
+}
+```
+
+```sh
+vox check . --summary --review Price.line
+```
+
+```text
+    4 / 4    price.ml (built)
+    3 / 3    cart.ml using price.ml (built)
+    3 / 3    checkout.ml using cart.ml (built)
+    3 / 3    receipt.ml using cart.ml, price.ml (built)
+```
+
+After the review of the rule itself, Vox names its callers.
+
+```text
+  Callers that rely on it Cart.total
+  Callers above those Checkout.pay, Receipt.saving
+```
+
+`Cart.total` calls `Price.line` and its proof uses the rule.
+The other two never call it. They rely on what the cart
+proved from it.
+
+### Pay for an order
+
+Write `main.ml`. An order of 12 books and 3 pens gets one
+discount.
+
+```ocaml
+let () =
+  Printf.printf "%d cents left, %d saved\n"
+    (Checkout.pay 12_000 12 3) (Receipt.saving 12 3)
+```
+
+```sh
+dir=$(vox build . -j 4) &&
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o shop &&
+./shop
+```
+
+```text
+11310 cents left, 60 saved
+```
+
+### Give a bigger discount
+
+In the last line of `price.ml` change 45 to 40.
+
+```sh
+vox check . --summary
+```
+
+```text
+    4 / 4    price.ml (built)
+    3 / 3    cart.ml using price.ml (recompiled, same proof)
+    3 / 3    checkout.ml using cart.ml (recompiled, same proof)
+    3 / 3    receipt.ml using cart.ml, price.ml (recompiled, same proof)
+```
+
+The price list needs a new proof. The other three proofs
+only ever knew that a line is `fair`, which is still true.
+Vox compiles them again because the optimizer may have
+copied the discount into them. The generated AnTT is the
+same, byte for byte, so the kernels have nothing new to check.
+
+### Raise the prices
+
+Now change both prices and the rule with them.
+
+```sh
+sed -e 's/\* 50/* 60/' -e 's/then quantity \* 40/then quantity * 55/' \
+    -e 's/else quantity \* 50/else quantity * 60/' price.ml > raised.txt
+mv raised.txt price.ml
+vox check price.ml --summary
+vox check cart.ml --summary
+```
+
+Both pass. Each file does what it says. Then check them all.
+
+```sh
+vox check . --summary
+```
+
+```text
+checkout.ml:6:30: V302 pay needs a proof of postcondition covered.
+Vox knows only the rule of Cart.total here, not its definition.
+```
+
+The rule now lets two full lines cost 120 dollars. The error is in a
+file nobody edited, at the subtraction that could go below
+zero. You can restore the prices, sell fewer items on a line
+or ask for a larger balance in `ready`. Which one is right
+is a question for the shop.
+
+### When a rule says too little
+
+A caller cannot look inside a function that has a rule. Suppose
+the receipt has to show that ten books cost exactly 450
+cents. The rule `fair` allows less, so the proof fails even
+though the program is right. Say it in `fair`, and every
+caller can use it.
+
+A function without `[@@vox.ensures]` has no rule to rely on.
+Its callers see the definition, as they see `limit` here.
+They have to be proved again when you edit it.
+
+[Run every edit](examples/checkout/check.py) with
+`make vox-checkout JOBS=4`, or read
+[how the proofs connect](ARCHITECTURE.md#machine-calls-across-files).
 
 ## Ten squares
 

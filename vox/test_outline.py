@@ -28,7 +28,7 @@ let () = print_endline message
             manifest.write_text('{"modules":[{"file":"sound.ml","using":"base.ml"}]}')
             result = outline.read(file)
             self.assertFalse(result["proof"])
-            self.assertEqual(result["using"], "base.ml")
+            self.assertEqual(result["using"], ["base.ml"])
             rows = result["functions"]
             self.assertEqual([r["name"] for r in rows], ["clip", "first"])
             for row in rows:

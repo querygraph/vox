@@ -38,11 +38,11 @@ let constructor families loc desc args =
 
 type scope = {
   families : family list;
-  provider : string option;
+  providers : string list;
   mutable params : int list;
 }
 
-let scope ?provider families = {families; provider; params=[]}
+let scope ?(providers=[]) families = {families; providers; params=[]}
 let arity s = List.length s.params
 
 let pool_type path =
@@ -65,8 +65,8 @@ let rec read ?(introduce=false) ?(callback=false) s loc ty : Reader_json.t =
   | Tconstr (path,[],_) when callback && pool_type path ->
       `List [`String "capability"; `String "Aurox.Parallel.pool"]
   | Tconstr (Path.Pdot (base,name),args,_)
-    when Option.fold ~none:false ~some:(fun unit_name ->
-        Path.same base (Path.Pident (Ident.create_persistent unit_name))) s.provider ->
+    when List.exists (fun unit_name ->
+        Path.same base (Path.Pident (Ident.create_persistent unit_name))) s.providers ->
       (* The name for an imported family is qualified in both .cmti
          and .cmt. It can only be consumed at a checked library call. *)
       let name = Path.name base ^ "." ^ name in

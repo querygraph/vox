@@ -38,7 +38,7 @@ def prove(root, workload):
         ["vox", "prove", *inputs, "--out", checked, "--json", "-j", "4"]))
     repeated = json.loads(subprocess.check_output(
         ["vox", "verify", "--module", *inputs, checked, "--json"]))
-    if (proof != repeated or proof["claims"] != program.claims
+    if (proof != repeated or not program.proved(proof)
             or proof["axioms"] or proof["kernels"] != ["new", "proved"]):
         raise ValueError("missing proof")
     return directory, driver, units, proof
@@ -47,8 +47,7 @@ def prove(root, workload):
 def runtime(program, directory, checked, proof):
     if program.runtime:
         order = [unit + ".cmx" for unit in program.runtime]
-        kind = "vox-machine-link-1" if len(program.units) == 2 else "vox-parallel-1"
-        if proof["format"] != (program.proof_format or kind) or proof["parallel"]["runtime"] != order:
+        if proof["parallel"]["runtime"] != order:
             raise ValueError("wrong checked runtime")
         objects = {}
         for unit in program.runtime:

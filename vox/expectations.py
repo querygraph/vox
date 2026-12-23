@@ -67,6 +67,34 @@ def contexts(reports):
     return units
 
 
+def callers(target, reports):
+    """Follow a rule to every function whose proof assumes it.
+
+    The first list assumes this rule itself. The second assumes a rule
+    that was proved from it, in any number of steps.
+    """
+    assumes = {}
+    for report in reports:
+        client = report["files"][-1]
+        for name, rules in report["evidence"].get("assumes", {}).items():
+            assumes[client["unit"] + "." + name] = rules
+    direct = sorted(fn for fn, rules in assumes.items() if target in rules)
+    seen, pending = {target, *direct}, list(direct)
+    while pending:
+        rule = pending.pop()
+        above = [fn for fn, rules in assumes.items() if rule in rules and fn not in seen]
+        seen.update(above)
+        pending.extend(above)
+    return dict(direct=direct, indirect=sorted(seen - {target, *direct}))
+
+
+def show_callers(found):
+    if found["direct"]:
+        print("  Callers that rely on it", ", ".join(found["direct"]))
+    if found["indirect"]:
+        print("  Callers above those", ", ".join(found["indirect"]))
+
+
 def compare(expected, reports, source):
     units = contexts(reports)
     accepted = []
@@ -84,5 +112,6 @@ def compare(expected, reports, source):
                 span = fn["span"] if fn else START
                 raise Issue(file, span, "V305", "contract", f"expected {target} {promised}, found {actual}",
                             function=target, expected=promised, actual=actual)
-        accepted.append(dict(function=target, promise=promised, occurrences=len(found)))
+        accepted.append(dict(function=target, promise=promised, occurrences=len(found),
+                             callers=callers(target, reports)))
     return accepted
