@@ -6,6 +6,7 @@ type loop = {
   array : Path.buffer;
   callback : string;  (* What has to be proved about the body. *)
   conclude : string;  (* Apply the theorem of the library. *)
+  suffix : string;  (* What the theorem asks after the bounds. *)
   bounded : bool;  (* It also asks that the positions fit. *)
   admitted : string option;  (* The function's condition, as a program to run. *)
   point : string option;  (* What holds at one position, when the condition tests each of them. *)
@@ -88,6 +89,8 @@ let given t proposition =
 
 let rec make ?sums ~records (target : Target.t) (functions : (string * Resolved.definition) list) (d : Resolved.definition) =
   let f = d.func in
+  (* A map never looks inside the elements. *)
+  let records = match d.body with Map _ -> [] | _ -> records in
   let parameters = Spelling.parameters f.arity in
   let arguments = List.mapi (fun i _ -> Text.indexed "p" i) f.inputs in
   let bounded = Target.low :: Target.high :: arguments in
@@ -115,9 +118,9 @@ let rec make ?sums ~records (target : Target.t) (functions : (string * Resolved.
   let filled = match traversal f with Some { operation = Fill _; _ } -> true | _ -> false in
   let admitted = predicate ~checked:true Requires in
   let universal = match rule Requires f with Some r -> r.universal | None -> false in
-  let loop ?(bounded = false) ?point plan ~callback ~conclude result =
+  let loop ?(bounded = false) ?(suffix = "") ?point plan ~callback ~conclude result =
     let make array =
-      { array; callback = callback ^ " " ^ plan; conclude; bounded; admitted; point = (if universal then point else None) } in
+      { array; callback = callback ^ " " ^ plan; conclude; suffix; bounded; admitted; point = (if universal then point else None) } in
     plan, result, Some make in
   let plan, result, loop =
     match d.body with
@@ -125,20 +128,47 @@ let rec make ?sums ~records (target : Target.t) (functions : (string * Resolved.
     | Entry { worker; _ } ->
       (* Keep all that the worker promises about each result. *)
       let plan = Printf.sprintf "(%s) %s" call (make ~records target functions worker).cell in
-      plan, "Entry.Verified " ^ plan, None
-    | Each _ ->
+      plan, (Entry.names worker.func).theorem ^ " " ^ plan, None
+    | Each _ | Map _ ->
       let place = if filled then range else "" in
-      let name, method_, subject, predicate =
-        match predicate Same_as with
-        | Some other ->
-          (if filled then "Reference.Filled" else "Reference.Equivalent"), (if filled then "Reference.fill" else "Reference.replace"),
-          Printf.sprintf "(%s) %s%s %s" call other place promise, Printf.sprintf "(Reference.agrees %s %s)" other promise
-        | None ->
-          (if filled then "Fill.Verified" else "Direct.Verified"), (if filled then "Fill.verify" else "Direct.verify"),
-          Printf.sprintf "(%s)%s %s" call place cell, cell in
-      let same = if rule Same_as f = None then "" else " refl" in
-      loop (Printf.sprintf "(%s) %s" call predicate) ~bounded:filled ~callback:"Direct.Safe"
-        ~point:(Printf.sprintf "(Guard.at (%s).1 %s)" call predicate)
+      let dynamic = match schedule f with Some s -> supplied s <> [] | None -> false in
+      let direct = match traversal f with Some { operation = Parallel _; _ } -> false | _ -> true in
+      let sliced = filled && schedule f <> None in
+      let positive = " (suc-le-suc zero-le) (suc-le-suc zero-le)" in
+      let suffix = if direct || dynamic then "" else positive in
+      let other = predicate Same_as in
+      let mapped = match d.body with
+        | Map { func; types; _ } when f.check = None -> Some { Data_map.func; types }
+        | _ -> None in
+      let predicate =
+        match other, direct with
+        | _ when mapped <> None -> Data_map.predicate (Option.get mapped) (List.hd arguments)
+        | Some other, _ -> Printf.sprintf "(Reference.%s %s %s)" (if direct then "agrees" else "matches") other promise
+        | None, true -> cell
+        | None, false when each <> None -> Printf.sprintf "(λ i₀. Parallel.ensures %s ⊥)" promise
+        | None, false ->
+          (* Without a rule, a callback may also raise an exception. *)
+          let error = if Resolved.fails d.body && f.check = None then "(Unit {0})" else "⊥" in
+          Printf.sprintf "(Parallel.result %s %s)" promise error in
+      let plan = Printf.sprintf "(%s) %s" call predicate in
+      let name, method_ =
+        match other, sliced, filled, direct with
+        | Some _, true, _, _ -> if dynamic then "Reference.AllSlices", "Reference.allSlices" else "Reference.Slices", "Reference.slices"
+        | Some _, _, true, _ -> "Reference.Filled", "Reference.fill"
+        | Some _, _, _, true -> "Reference.Equivalent", "Reference.replace"
+        | Some _, _, _, false -> if dynamic then "Reference.AllSettings", "Reference.everySetting" else "Reference.Verified", "Reference.verify"
+        | None, true, _, _ -> if dynamic then "Parallel.AllSlices", "Parallel.allSlices" else "Parallel.Slices", "Parallel.slices"
+        | None, _, true, _ -> "Fill.Verified", "Fill.verify"
+        | None, _, _, true -> "Direct.Verified", "Direct.verify"
+        | None, _, _, false -> if dynamic then "Parallel.AllSettings", "Parallel.everySetting" else "Parallel.Verified", "Parallel.verify" in
+      let subject =
+        match other with
+        | Some other -> Printf.sprintf "(%s) %s%s %s" call other place promise
+        | None -> Printf.sprintf "(%s)%s %s" call place predicate in
+      let same = if other = None then "" else " refl" in
+      let callback = if direct then "Direct.Safe" else if dynamic then "Parallel.Worker" else "Parallel.Safe" in
+      loop plan ~bounded:filled ~suffix ~callback
+        ~point:(Printf.sprintf "(Guard.at (%s).%d %s)" call (if direct || dynamic then 1 else 3) predicate)
         ~conclude:(method_ ^ " " ^ subject ^ same) (name ^ " " ^ subject)
     | Fold _ ->
       let counter = match traversal f with Some { operation = Fold { counter; _ }; _ } -> counter | _ -> false in
@@ -190,7 +220,7 @@ let rec make ?sums ~records (target : Target.t) (functions : (string * Resolved.
   let inputs = List.mapi (fun i (ty, x) -> read i ty x) (List.combine f.inputs arguments) in
   let array =
     match d.body with
-    | Each { array; _ } | Fold { array; _ } | Search { array; _ } ->
+    | Each { array; _ } | Map { array; _ } | Fold { array; _ } | Search { array; _ } ->
       let place = List.find_index (fun p -> Resolved.slot p = Some array) f.params in
       (match List.nth inputs (Option.get place) with Path.Buffer b -> Some b | _ -> None)
     | Compute _ | Entry _ -> None in
@@ -279,7 +309,7 @@ let certify t loop =
     match Order.prove (order t) a b with Some proof -> proof | None -> failwith "missing bound for a loop" in
   let count = known Term.zero (Path.length loop.array) in
   let proof =
-    if not loop.bounded then Printf.sprintf "%s %s" loop.conclude count
+    if not loop.bounded then Printf.sprintf "%s %s%s" loop.conclude count loop.suffix
     else
       let low = known Path.low (Term.shift (-1) Term.zero) in
       let high = known (Path.length loop.array) Path.high in

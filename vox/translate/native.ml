@@ -24,6 +24,7 @@ type fault =
   | Broken_step of { before : value; after : value; predicate : string; arguments : value list }
   | Wrong_search of { rule : rule_kind; predicate : string; returned : value; expected : value }
   | Difference of { reference : string; returned : value; expected : value }
+  | Raised  (* A callback raises an exception that the rules don't allow. *)
   | False_property
 
 (* Where it goes wrong, and in which round of a loop. *)
@@ -35,6 +36,7 @@ type run = {
   records : data list;
   target : Target.t;
   functions : (string * Resolved.definition) list;
+  strict : bool;  (* Every callback has to return. *)
   position : Z.t option;  (* The result of a traversal to compute. *)
   mutable faults : report list;  (* The latest first. *)
 }
@@ -168,6 +170,7 @@ and eval run env (e : expr) =
   | Assert { test; body; _ } -> if boolean (sub test) then sub body else stop False_assertion
   | Unreachable _ -> stop False_assertion
   | Empty_option -> stop Missing_option
+  | Raise _ -> if run.strict then stop Raised else raise Stopped
   | Call (name, args) ->
     let arguments = List.map sub args in
     let f = (List.assoc name run.functions).func in
@@ -213,7 +216,8 @@ and primitive run e name ~wraps args =
 (* Everything that goes wrong for these arguments, in order. [None] if the function doesn't
    accept them. *)
 let faults ~records ?position target functions (f : func) arguments =
-  let run = { records; target; functions; position; faults = [] } in
+  let strict = f.check <> None || rule Ensures_each f <> None || rule Same_as f <> None in
+  let run = { records; strict; target; functions; position; faults = [] } in
   let body = match f.body with Expression e -> e | Function_cases _ -> invalid_arg "Native.faults" in
   let accepted () =
     match rule Requires f with None -> true | Some r -> holds run r.predicate arguments in

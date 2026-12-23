@@ -28,10 +28,10 @@ let multiply ~impl ~factor ~swapped operand =
    the reason why it is the only one. Then the helper functions are written that way too. *)
 let run name = "run₀_" ^ name
 
-let rec expression ~checked (e : Resolved.expr) =
+let rec expression ?(position = "") ~checked (e : Resolved.expr) =
   let impl = if checked then "Checked" else "Machine" in
   let gate = if checked then "Checked" else "Contract" in
-  let expression = expression ~checked in
+  let expression = expression ~position ~checked in
   let value text = Printf.sprintf "(%s.value %s)" impl text in
   let bind a name body = Printf.sprintf "(%s.bind %s (λ %s. %s))" impl (expression a) name body in
   let apply name args = Text.app (impl ^ "." ^ name) (List.map expression args) in
@@ -87,6 +87,10 @@ let rec expression ~checked (e : Resolved.expr) =
     let row = value (Printf.sprintf "(%s)" (String.concat " " (Records.tag record :: parts 0 supplied fields))) in
     List.fold_right2 bind values names row
   | Assert (test, body) -> Text.app (gate ^ ".require") [ expression test; expression body ]
+  | Succeed e -> Text.app "Parallel.success" [ expression e ]
+  | Fail message ->
+    let bytes = List.map (fun c -> Parallel.number (Z.of_int (Char.code c))) (List.of_seq (String.to_seq message)) in
+    Printf.sprintf "(Parallel.failure %s (%s))" position (String.concat " ∷ " (bytes @ [ "[]" ]))
   | Unreachable _ -> Printf.sprintf "(%s.stop {A = %s})" gate (Spelling.ty e.source.ty)
   | Call { callee; types; guard; args } ->
     let names = List.mapi (fun i _ -> Text.indexed "a" i) args in
@@ -108,15 +112,23 @@ let rec expression ~checked (e : Resolved.expr) =
 
 (* What a function that isn't a plain computation stands for: its type and its definition. *)
 let plan ~parameters (f : func) (body : Resolved.body) =
-  let expression = expression ~checked:true in
+  let expression ?position = expression ?position ~checked:true in
   let length array = local (Some array) ^ ".0" in
   let element = match f.output with Data (_, [ t ]) -> t | t -> t in
   let position = function None -> Target.position | slot -> local slot in
+  let each array callback =
+    let kind, settings =
+      match traversal f with
+      | Some { operation = Parallel s; _ } when supplied s <> [] -> "Parallel.Request ", []
+      | Some { operation = Parallel s; _ } -> "Parallel.Plan ", [ Parallel.setting s.jobs; Parallel.setting s.grain ]
+      | _ -> "Direct.Plan ", [] in
+    kind ^ Spelling.ty element, Text.product ((length array :: settings) @ [ callback ]) in
   match body with
   | Compute _ -> invalid_arg "Model.plan"
   | Each { array; index; item } ->
-    "Direct.Plan " ^ Spelling.ty element,
-    Text.product [ length array; Printf.sprintf "(λ %s. %s)" (position index) (expression item) ]
+    let position = position index in
+    each array (Printf.sprintf "(λ %s. %s)" position (expression ~position item))
+  | Map { array; func; types } -> each array (Data_map.callback { func; types } (local (Some array)))
   | Fold { array; seed; index; accumulator; step } ->
     let step = Printf.sprintf "(λ %s %s. %s)" (local (Some index)) (local (Some accumulator)) (expression step) in
     "Fold.Plan", Text.product [ length array; expression seed; step ]
@@ -129,7 +141,7 @@ let plan ~parameters (f : func) (body : Resolved.body) =
      | First_index -> "Direct.Plan Bool", scan)
   | Entry { validator; worker; _ } ->
     let call (d : Resolved.definition) = Text.app d.func.name (low :: high :: parameters) in
-    "Entry.Plan " ^ Spelling.ty (Fragment.element element), Text.product [ call validator; call worker ]
+    (Entry.names worker.func).plan ^ " " ^ Spelling.ty (Fragment.element element), Text.product [ call validator; call worker ]
 
 let func ~checked ({ func = f; body; _ } : Resolved.definition) =
   let access = if f.public then "pub " else "" in

@@ -54,6 +54,7 @@ let problem target (fault : Native.fault) =
     Printf.sprintf "it returned %s but %s %s gives %s" (show target returned) what predicate (show target expected)
   | Difference { reference; returned; expected } ->
     Printf.sprintf "it returned %s where %s returned %s" (show target returned) reference (show target expected)
+  | Raised -> "the checked callback raises Invalid_argument"
   | False_property -> "the checked property returns false"
 
 (* What is missing when a fold has no wrong run on a short array. *)
@@ -100,8 +101,21 @@ let failure ~file ~records ~limit ~phase target functions (goal : Goal.t) argume
     let slot = match operation with Some (Fill _) -> "output slot" | _ -> "callback position" in
     let round = match operation with Some (Fold { counter = true; _ }) -> "loop index" | _ -> "fold index" in
     let place label = Option.map (fun i -> Printf.sprintf "%s %s" label i) in
+    let supplied = match schedule f with Some s -> List.map fst (supplied s) | None -> [] in
+    let settings = List.map (fun name -> if name = "jobs" then "~jobs:2" else "~grain:1") supplied in
+    (* A worker computes a whole range of positions. *)
+    let range i =
+      match operation, goal.loop with
+      | Some (Fill { ranges = Some s; _ }), Some { array; _ } ->
+        let grain = match s.grain with Fixed n -> n | Given _ -> Z.one in
+        let length = List.fold_left2 (fun length input v ->
+          match v with Native.Array a when input = Path.Buffer array -> a.length | _ -> length) Z.zero goal.inputs inputs in
+        let start = Z.mul (Z.div i grain) grain in
+        Printf.sprintf " in range [%s, %s)" (Z.to_string start) (Z.to_string (Z.min length (Z.add start grain)))
+      | _ -> "" in
+    let bindings = if settings = [] then bindings else String.concat " " settings :: bindings in
     let places =
-      [ place slot (Option.map Z.to_string position); place "search position" (Option.map string_of_int searched);
+      [ place slot (Option.map (fun i -> Z.to_string i ^ range i) position); place "search position" (Option.map string_of_int searched);
         place round (Option.map string_of_int visited) ] in
     Issue.raise_ ~file ~code:"V110" ~category:"counterexample" span "%s with %s fails because %s." f.name
       (String.concat ", " (bindings @ List.filter_map Fun.id places)) (problem target fault)

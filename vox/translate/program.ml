@@ -45,6 +45,8 @@ and term =
       (* A field without a value comes from [base]. *)
   | Field of { base : expr; index : int; label : string; uid : string; record : constructor; width : int }
   | Call of string * expr list
+  | Schedule_call of { callee : string; args : expr list; labels : string option list; settings : (string * expr) list }
+      (* Call a parallel function with a pool or labelled settings. [Settings] moves them out of [args]. *)
   | Apply of int * expr list  (* Call the function in a local variable. *)
   | Import of { unit_name : string; name : string; uid : string; args : expr list }
   | Primitive of { name : string; family : string option; args : expr list; wraps : bool }
@@ -71,8 +73,8 @@ and operation =
 (* The first position or element that passes a test, or whether any or every element does. *)
 and search = First_index | First_item | Any | All
 
-and schedule = { jobs : setting; grain : setting; pool : expr option }
-and setting = Fixed of Z.t | Given of expr
+and schedule = { jobs : setting; grain : setting; pool : expr option; scheduler : string; place : span }
+and setting = Fixed of Z.t | Given of expr  (* A parameter of the function can set it. *)
 
 and case = {
   pattern : pattern;
@@ -135,6 +137,10 @@ let rule_kinds =
 
 let rule kind f = List.assoc_opt kind f.rules
 
+(* The settings of a schedule that the caller supplies. *)
+let supplied { jobs; grain; _ } =
+  List.filter_map (function name, Given e -> Some (name, e) | _, Fixed _ -> None) [ "jobs", jobs; "grain", grain ]
+
 let traversal f = match f.body with Expression { term = Traverse t; _ } -> Some t | _ -> None
 
 let functions = List.filter_map (function Function_def f -> Some f | Data_type _ -> None)
@@ -163,12 +169,12 @@ let children e =
   | Let (_, value, body) -> [ value; body ]
   | Match (subject, cases) -> subject :: List.concat_map case_parts cases
   | If (a, b, c) -> [ a; b; c ]
-  | Make (_, args) | Pair args | Call (_, args) | Apply (_, args) | Import { args; _ } | Primitive { args; _ } -> args
+  | Make (_, args) | Pair args | Call (_, args) | Schedule_call { args; _ } | Apply (_, args) | Import { args; _ } | Primitive { args; _ } -> args
   | Record { base; fields; _ } -> Option.to_list base @ List.filter_map Fun.id fields
   | Field { base; _ } -> [ base ]
   | Traverse { operation; length; body; _ } ->
     let own = function Fixed _ -> [] | Given e -> [ e ] in
-    let schedule { jobs; grain; pool } = own jobs @ own grain @ Option.to_list pool in
+    let schedule { jobs; grain; pool; _ } = own jobs @ own grain @ Option.to_list pool in
     let extra = match operation with
       | Tabulate | Search _ -> []
       | Fill { initial; ranges } -> initial :: Option.fold ~none:[] ~some:schedule ranges
@@ -203,3 +209,10 @@ let all_cases f =
   List.concat_map direct (bodies f) @ List.concat_map (fun e -> cases e.term) (expressions f)
 
 let has_guard = List.exists (fun c -> c.guard <> None)
+
+let schedule f =
+  match traversal f with
+  | Some { operation = Parallel s | Fill { ranges = Some s; _ }; _ } -> Some s
+  | _ -> None
+
+let pool = Capability "Aurox.Parallel.pool"

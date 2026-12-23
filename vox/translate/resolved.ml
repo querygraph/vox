@@ -34,6 +34,8 @@ and node =
   | Field of { record : data; index : int; base : expr }
   | Assert of expr * expr
   | Unreachable of { missing_option : bool }
+  | Succeed of expr  (* The outcome of a parallel callback, which can also fail. *)
+  | Fail of string
   | Call of { callee : definition; types : ty list; guard : definition option; args : expr list }
 
 (* A checked function. The rules of [func] name definitions that come before it. *)
@@ -47,6 +49,8 @@ and definition = {
 and body =
   | Compute of expr
   | Each of { array : int; index : int option; item : expr }  (* One result for every position of [array]. *)
+  | Map of { array : int; func : Program.func; types : ty list }
+      (* A parallel worker that applies a plain data function to every element. *)
   | Fold of { array : int; seed : expr; index : int; accumulator : int; step : expr }
   | Search of { search : search; array : int; index : int; test : expr }
   | Entry of { validator : definition; worker : definition; call : Program.expr }
@@ -58,9 +62,9 @@ let ty e = e.source.ty
 let parts = function
   | Compute e | Each { item = e; _ } | Search { test = e; _ } -> [ e ]
   | Fold { seed; step; _ } -> [ seed; step ]
-  | Entry _ -> []
+  | Entry _ | Map _ -> []
 
-let loops = function Compute _ -> false | Each _ | Fold _ | Search _ | Entry _ -> true
+let loops = function Compute _ -> false | Each _ | Map _ | Fold _ | Search _ | Entry _ -> true
 
 let children e =
   match e.node with
@@ -71,7 +75,8 @@ let children e =
   | Choose (a, b, c) -> [ a; b; c ]
   | Match { subject; none; some; shared; _ } -> [ subject; none; some ] @ Option.to_list shared
   | Record { base; fields; _ } -> Option.to_list base @ List.filter_map Fun.id fields
-  | Field { base; _ } -> [ base ]
+  | Field { base; _ } | Succeed base -> [ base ]
+  | Fail _ -> []
   | Call { args; _ } -> args
 
 let rec exists test e = test e || List.exists (exists test) (children e)
@@ -92,3 +97,5 @@ let scale ~zero ~plus ~minus factor x =
         go (bit - 1) (if Z.testbit size bit then plus twice unit_ else twice) in
     go (Z.numbits size - 2) unit_
   end
+
+let fails body = List.exists (exists (fun e -> match e.node with Fail _ -> true | _ -> false)) (parts body)

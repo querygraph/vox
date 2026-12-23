@@ -11,6 +11,7 @@ type report = {
   selected : bool;
   target : target option;
   libraries : report list;
+  compiled : Yojson.Safe.t;
 }
 
 let get = J.member
@@ -57,6 +58,8 @@ let rec pattern j =
     | op -> failwith ("unknown pattern " ^ op) in
   { shape; pattern_type = (if shape = Omitted then Tuple [] else ty (get "type" j)); pattern_span = at j }
 
+let labels j = List.map (J.to_option J.to_string) (J.to_list j)
+
 let rec expr j =
   let args () = list "args" expr j in
   let sub name = expr (get name j) in
@@ -80,7 +83,10 @@ let rec expr j =
     | "field" ->
       Field { base = sub "base"; index = number "index" j; label = text "label" j; uid = text "uid" j;
               record = constructor j; width = number "width" j }
-    | "call" -> Call (text "name" j, args ())
+    | "call" ->
+      (match maybe "scheduleLabels" labels j with
+       | None -> Call (text "name" j, args ())
+       | Some labels -> Schedule_call { callee = text "name" j; args = args (); labels; settings = [] })
     | "apply" -> Apply (number "slot" j, args ())
     | "import" -> Import { unit_name = text "unit" j; name = text "name" j; uid = text "uid" j; args = args () }
     | "primitive" ->
@@ -110,9 +116,10 @@ and operation op j =
     match get name j with
     | `Int _ | `Intlit _ as n -> Fixed (whole n)
     | e -> Given (expr e) in
-  let schedule () = { jobs = setting "jobs"; grain = setting "grain"; pool = maybe "pool" expr j } in
+  let schedule call =
+    { jobs = setting "jobs"; grain = setting "grain"; pool = maybe "pool" expr j; scheduler = text "uid" call; place = at call } in
   match op, get "operation" j with
-  | "init", _ -> Parallel (schedule ())
+  | "init", _ -> Parallel (schedule j)
   | "fold", _ ->
     Fold { accumulator = pattern (get "accumulator" j); seed = sub "seed"; counter = get "cell" j <> `Null }
   | "search", `String "Iarray.find_index" -> Search First_index
@@ -120,7 +127,7 @@ and operation op j =
   | "search", `String "Iarray.exists" -> Search Any
   | "search", `String "Iarray.for_all" -> Search All
   | "tabulate", `String "Array.set" ->
-    Fill { initial = sub "initial"; ranges = (if get "ranges" j = `Null then None else Some (schedule ())) }
+    Fill { initial = sub "initial"; ranges = maybe "ranges" schedule j }
   | "tabulate", _ -> Tabulate
   | _ -> failwith "unknown array operation"
 
@@ -141,7 +148,7 @@ let func j =
     recursive = Option.value (maybe "recursive" J.to_bool j) ~default:false;
     arity = number "arity" j; inputs = list "inputs" ty j; output = ty (get "output" j);
     params = list "params" pattern j; body;
-    labels = maybe "scheduleLabels" (fun l -> List.map (J.to_option J.to_string) (J.to_list l)) j;
+    labels = maybe "scheduleLabels" labels j;
     check = maybe "check" (fun s -> None, span s) j; law = maybe "law" span j;
     rules; public = true; gate = None; sites = [] }
 
@@ -169,4 +176,4 @@ let rec report j =
     signature = maybe "signature" signature j;
     selected = get "selection" j <> `Null;
     target = target j;
-    libraries = list "libraries" report j }
+    libraries = list "libraries" report j; compiled = j }

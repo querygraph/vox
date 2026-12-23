@@ -11,6 +11,10 @@ type report = {
   selected : bool;  (** Only part of the source file is included. *)
   target : target option;
   libraries : report list;
+  compiled : Yojson.Safe.t;  (** Everything else that the reader found, for {!Scheduler}. *)
 }
+
+(** An integer of any size. *)
+val whole : Yojson.Safe.t -> Z.t
 
 val report : Yojson.Safe.t -> report

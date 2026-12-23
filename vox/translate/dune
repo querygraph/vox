@@ -4,7 +4,17 @@
 
 (rule
  (deps
-  (glob_files ../*.in))
+  (glob_files ../*.in)
+  ; The scheduler's proof
+  ../proofs/Claims.antt
+  ../proofs/Schedule.antt
+  ../proofs/Slots.antt
+  ../proofs/Init.antt
+  ../proofs/Mailbox.antt
+  ../proofs/Pool.antt
+  ../proofs/Ranges.antt
+  ../proofs/Partition.antt
+  ../proofs/Adapters.antt)
  (action
   (with-stdout-to
    library.ml

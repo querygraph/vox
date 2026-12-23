@@ -184,6 +184,12 @@ and eval t s (e : Resolved.expr) env path k =
     let value = Digits.literal n in
     if Z.gt (Z.abs n) Z.one then Goal.anchor s.goal value.base n;
     give (Int value)
+  | Succeed e -> eval t s e env path k
+  | Fail _ ->
+    (* An exception is only wrong if the function promises something about every result. *)
+    if s.goal.func.check <> None || List.exists (fun kind -> rule kind s.goal.func <> None) [ Ensures_each; Same_as ] then
+      fail t s ~at:e.source path "a successful callback on this path";
+    leaf t s "tt"
   | Unreachable { missing_option } ->
     fail t s ~at:e.source path (if missing_option then "a present value in Option.get" else "an unreachable branch")
   | Assert (test, body) ->

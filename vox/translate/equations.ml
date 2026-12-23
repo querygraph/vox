@@ -133,7 +133,7 @@ let rec expression c scope (e : expr) =
   | If (a, b, d) -> Text.app "cond" (List.map (expression c scope) [ a; b; d ])
   | Primitive { name; family; args; _ } -> primitive c scope e name family args
   | Import _ -> fail "call has no verified dependency"
-  | Traverse _ | Raise _ | Smallest | Largest | Assert _ | Unreachable _ | Empty_option -> fail "unsupported operation"
+  | Schedule_call _ | Traverse _ | Raise _ | Smallest | Largest | Assert _ | Unreachable _ | Empty_option -> fail "unsupported operation"
 
 and primitive c scope e name family args =
   let fail message = error c.context e.span message in

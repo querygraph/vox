@@ -2,6 +2,17 @@
    relies on what the validator tests, so both calls have to pass the same arguments. *)
 open Program
 
+(* The names of the theorem in the library, for a worker that runs in parallel or not. *)
+type names = { plan : string; theorem : string; verify : string }
+
+let names (worker : func) =
+  match traversal worker with
+  | Some { operation = Parallel s; _ } when supplied s <> [] ->
+    { plan = "Parallel.Scheduled"; theorem = "Parallel.Configured"; verify = "Parallel.configure" }
+  | Some { operation = Parallel _; _ } ->
+    { plan = "Parallel.Admission"; theorem = "Parallel.Admitted"; verify = "Parallel.admit" }
+  | _ -> { plan = "Entry.Plan"; theorem = "Entry.Verified"; verify = "Entry.verify" }
+
 let read ~file functions (f : func) (body : expr) : Resolved.body =
   let fail span message = Issue.unsupported ~file span "%s" message in
   if f.check <> None || f.rules <> [] then
@@ -22,7 +33,9 @@ let read ~file functions (f : func) (body : expr) : Resolved.body =
   ignore (payload no "None");
   let call = List.hd (payload yes "Some") in
   let callee (e : expr) result : Resolved.definition =
-    let name, args = match e.term with Call (name, args) -> name, args | _ -> "", [] in
+    let name, args = match e.term with
+      | Call (name, args) | Schedule_call { callee = name; args; _ } -> name, args
+      | _ -> "", [] in
     expect ~at:e.span (List.mem_assoc name functions) "call a function defined earlier in this module";
     let callee : Resolved.definition = List.assoc name functions in
     let g = callee.func in
@@ -39,10 +52,20 @@ let read ~file functions (f : func) (body : expr) : Resolved.body =
   (match rule Requires worker.func with
    | Some { universal = true; predicate; _ } when predicate = validator.func.name -> ()
    | _ -> fail test.span "use the worker's declared Iarray.for_all precondition here");
+  let given = match call.term with Schedule_call { settings; _ } -> List.map fst settings | _ -> [] in
+  let pooled names = List.mem "pool" names and settings = List.filter (( <> ) "pool") in
+  let own = match schedule worker.func with
+    | None -> []
+    | Some s -> (if s.pool = None then [] else [ "pool" ]) @ List.map fst (supplied s) in
+  expect ~at:call.span (pooled given = pooled own) "pass the original pool to the worker on acceptance";
+  expect ~at:call.span (settings given = settings own) "forward each scheduling argument to its own parameter";
   (match traversal worker.func with
    | Some { operation = Tabulate | Fill _ | Parallel _; _ } ->
      let filled = match traversal worker.func with Some { operation = Fill _; _ } -> true | _ -> false in
-     expect ~at:call.span (not filled && rule Same_as worker.func = None)
-       "use a guarded traversal with its own result predicate"
+     expect ~at:call.span (match worker.body with Map _ -> false | _ -> not filled && rule Same_as worker.func = None)
+       "use a guarded traversal with its own result predicate";
+     expect ~at:call.span
+       (not (Resolved.fails worker.body) || rule Ensures_each worker.func <> None || worker.func.check <> None)
+       "the public call needs a worker that returns a value at every index"
    | _ -> fail call.span "use a guarded traversal or parallel initializer");
   Entry { validator; worker; call }

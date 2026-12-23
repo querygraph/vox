@@ -11,7 +11,7 @@ let required ~file (report : Decode.report) =
   match report.signature with None -> [] | Some s -> List.filter_map law s.declarations
 
 let translate ?(offered = false) ~file ~laws ~cases (report : Decode.report) =
-  let declarations = Interface.visible ~file report in
+  let declarations = Settings.prepare ~file (Interface.visible ~file report) in
   let required = required ~file report in
   if report.libraries <> [] then None
   else

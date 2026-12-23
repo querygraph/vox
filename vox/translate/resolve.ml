@@ -7,6 +7,7 @@ type t = {
   file : string;
   target : Target.t;
   records : data list;
+  maps : (string * Data_map.t) list;  (* The workers that only apply a data function. *)
   mutable functions : (string * Resolved.definition) list;  (* The latest first. *)
   mutable literals : Z.t list;
   mutable unwraps : bool;  (* Some function uses [Option.get]. *)
@@ -14,14 +15,14 @@ type t = {
 
 type scope = (int * (ty * int)) list  (* The slot in the source, its type and the slot in the model. *)
 
-let make ~file ~records target = { file; target; records; functions = []; literals = []; unwraps = false }
+let make ~file ~records ~maps target = { file; target; records; maps; functions = []; literals = []; unwraps = false }
 let fail t span format = Issue.unsupported ~file:t.file span format
 let is_true value (e : expr) = e.term = Make ({ family = "bool"; tag = string_of_bool value }, [])
 
-let bind t ?payload (scope : scope) p : scope =
+let bind t ?payload ?(any_element = false) (scope : scope) p : scope =
   let element = Fragment.element p.pattern_type in
   match p.shape with
-  | Bind _ | Any when not (Records.supported t.records element) ->
+  | Bind _ | Any when not (Records.supported t.records element || (any_element && Fragment.array p.pattern_type)) ->
     fail t p.pattern_span "expected a checked value or an immutable array of checked values"
   | Any -> scope
   | Bind { slot; _ } ->
@@ -56,7 +57,7 @@ let rec read t scope (e : expr) : Resolved.expr =
     let value = sub value in
     let body = read t (bind t scope p) body in
     node (Bind (Resolved.slot p, value, body))
-  | Match (subject, cases) -> node (choice t scope e subject cases)
+  | Match (subject, cases) -> node (choice t scope ~follow:(read t) e subject cases)
   | Integer n ->
     if Z.lt n t.target.minimum || Z.gt n t.target.maximum then fail "integer literal outside the captured target";
     if Z.gt (Z.abs n) Z.one then t.literals <- n :: t.literals;
@@ -100,6 +101,7 @@ let rec read t scope (e : expr) : Resolved.expr =
      | Some known when known.data_name = record.family && List.nth_opt (Records.fields known) index = Some e.ty ->
        node (Field { record = known; index; base = sub base })
      | _ -> fail "expected a typed field of a scalar record parameter")
+  | Schedule_call _ -> fail "use labelled arguments only in a validated parallel call"
   | Import _ -> raise Later
   | Make _ | Not | Function _ | Lambda _ | Cases _ | Pair _ | Apply _ ->
     fail "expected a scalar expression, a local call or an immutable array read"
@@ -158,7 +160,7 @@ and call t e name args =
 
 (* Match an option of a scalar. Each constructor may have guarded cases before its last one,
    and a wildcard may end the whole match. *)
-and choice t scope (e : expr) subject cases =
+and choice t scope ~follow (e : expr) subject cases =
   let ty = subject.ty in
   if not (Fragment.option ty && Fragment.value ty) then
     fail t subject.span "expected an option of a scalar in this match";
@@ -189,13 +191,13 @@ and choice t scope (e : expr) subject cases =
   let parts c = match c.pattern.shape with Case { parts; _ } -> parts | _ -> [] in
   (* Every name for the payload means the one value that the match provides. *)
   let payload = List.find_map Resolved.slot (List.concat_map parts (List.rev some)) in
-  let default = Option.map (read t scope) default in
+  let default = Option.map (follow scope) default in
   let share = missing = 2 in
   let otherwise : Resolved.expr option =
     if share then Option.map (fun (d : Resolved.expr) -> { d with node = Resolved.Otherwise }) default else default in
   let arm next c =
     let inner = List.fold_left (fun scope p -> bind t ?payload scope p) scope (parts c) in
-    let body = read t inner c.body in
+    let body = follow inner c.body in
     match c.guard with
     | None -> Some body
     | Some guard ->
@@ -205,6 +207,26 @@ and choice t scope (e : expr) subject cases =
   let none = group none in
   let some = group some in
   Resolved.Match { subject = argument; none; payload; some; shared = (if share then default else None) }
+
+(* What a parallel callback gives. An exception is an outcome of the whole call here, and never a
+   value that the rest of the callback could use. *)
+let rec reply t scope (e : expr) : Resolved.expr =
+  let node node : Resolved.expr = { node; source = e } in
+  match e.term with
+  | Raise message -> node (Fail message)
+  | If (test, yes, no) ->
+    let test = read t scope test in
+    let yes = reply t scope yes in
+    node (Choose (test, yes, reply t scope no))
+  | Assert { test; body; _ } ->
+    if test.ty <> bool then Issue.unsupported ~file:t.file test.span "expected a Boolean assertion";
+    let test = read t scope test in
+    node (Assert (test, reply t scope body))
+  | Let (p, value, body) ->
+    let value = read t scope value in
+    node (Bind (Resolved.slot p, value, reply t (bind t scope p) body))
+  | Match (subject, cases) -> node (choice t scope ~follow:(reply t) e subject cases)
+  | _ -> node (Succeed (read t scope e))
 
 (* A function by cases matches on its last argument. *)
 let direct f =
@@ -220,16 +242,26 @@ let direct f =
     { f with params = f.params @ [ argument ]; body = Expression body }, body
 
 (* A loop over an array parameter. *)
-let traverse t scope (e : expr) { operation; length; index; body; _ } : Resolved.body =
+let traverse t scope ?map (e : expr) { operation; length; index; body; _ } : Resolved.body =
   let fail span message = fail t span "%s" message in
   let array =
     match (read t scope length).node with
     | Length { node = Var slot; _ } -> slot
     | _ -> fail length.span "expected the length of an immutable array parameter" in
+  let positive (name, setting) =
+    match setting with
+    | Fixed n when Z.sign n <= 0 -> fail e.span (Printf.sprintf "expected a positive constant for ~%s" name)
+    | _ -> () in
+  (match operation with
+   | Parallel s | Fill { ranges = Some s; _ } -> List.iter positive [ "jobs", s.jobs; "grain", s.grain ]
+   | _ -> ());
   let inner = bind t scope index in
   if index.pattern_type <> int then fail index.pattern_span "expected an integer callback position";
   let name p = Resolved.slot p in
   match operation, name index with
+  | Parallel _, _ when map <> None ->
+    let { Data_map.func; types } = Option.get map in
+    Map { array; func; types }
   | Search search, Some index ->
     let item = match length.term with Primitive { args = a :: _; _ } -> Fragment.element a.ty | _ -> int in
     if e.ty <> Search.output search item || body.ty <> bool then
@@ -245,7 +277,7 @@ let traverse t scope (e : expr) { operation; length; index; body; _ } : Resolved
        let seed = read t scope seed in
        Fold { array; seed; index; accumulator = slot; step = read t inner body }
      | _ -> fail e.span "expected a position and accumulator binding")
-  | Fill { initial; ranges = None }, place ->
+  | Fill { initial; _ }, place ->
     if place = None then fail e.span "expected a complete series of stores to a private array";
     (* The initial value must be safe to compute even if the loop never runs. *)
     let simple =
@@ -254,13 +286,15 @@ let traverse t scope (e : expr) { operation; length; index; body; _ } : Resolved
       fail e.span "initialize the private array with a literal or an argument";
     Each { array; index = place; item = read t inner body }
   | Tabulate, place -> Each { array; index = place; item = read t inner body }
-  | (Fill _ | Parallel _), _ -> raise Later
+  | Parallel _, place -> Each { array; index = place; item = reply t inner body }
 
 let add t f =
   let func, source = direct f in
-  let scope = List.fold_left (fun scope p -> bind t scope p) [] func.params in
+  let map = List.assoc_opt func.name t.maps in
+  let scope = List.fold_left (fun scope p -> bind t scope p ~any_element:(map <> None)) [] func.params in
   let entry = match func.output with Data ("option", [ t ]) -> Fragment.array t | _ -> false in
   let loop = match source.term with Traverse loop -> Some loop | _ -> None in
+  if map <> None && func.rules <> [] then fail t func.span "a pure data map already has its own pointwise result law";
   let result () =
     let item = Fragment.element func.output in
     (match loop with
@@ -270,7 +304,7 @@ let add t f =
        (match func.output with
         | Data ("option", [ item ]) when Fragment.value item -> ()
         | _ -> fail t func.span "search for integers, Booleans or optional values of either")
-     | Some { operation = Tabulate | Fill _ | Parallel _; _ } when Records.supported t.records item -> ()
+     | Some { operation = Tabulate | Fill _ | Parallel _; _ } when map <> None || Records.supported t.records item -> ()
      | _ when Records.supported t.records func.output -> ()
      | _ -> fail t func.span "return a scalar or an option containing a scalar");
     match func.check, loop with
@@ -285,7 +319,7 @@ let add t f =
     else begin
       result ();
       match loop with
-      | Some loop -> traverse t scope source loop
+      | Some loop -> traverse t scope ?map source loop
       | None -> Compute (read t scope source)
     end in
   let sums (e : Resolved.expr) =

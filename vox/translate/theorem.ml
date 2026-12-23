@@ -27,7 +27,7 @@ let body t s (d : Resolved.definition) path =
   | Each { index; item; _ } -> Loops.each t s (loop ()) index item env path
   | Search { index; test; _ } -> Loops.each t s (loop ()) (Some index) test env path
   | Fold { seed; index; accumulator; step; _ } -> Loops.fold t s (loop ()) ~seed ~index ~accumulator ~step env path
-  | Entry _ -> invalid_arg "Theorem.body"
+  | Entry _ | Map _ -> invalid_arg "Theorem.body"
 
 (* Look for a run of the fold that fails, on arrays with up to [longest] elements. *)
 let example t (d : Resolved.definition) arguments =
@@ -56,6 +56,10 @@ let example t (d : Resolved.definition) arguments =
     List.find_map try_ (List.init (Explain.longest_fold + 1) Fun.id)
   | _ -> None
 
+let map t s (m : Data_map.t) ~holds =
+  let goal = s.goal in
+  Goal.certify goal (Option.get goal.loop) ^ " " ^ leaf t s (Data_map.proof m (List.hd goal.arguments) ~holds)
+
 let entry t (goal : Goal.t) (worker : Resolved.definition) (call : Program.expr) =
   let name = worker.func.name in
   match List.assoc_opt name t.proved with
@@ -65,7 +69,7 @@ let entry t (goal : Goal.t) (worker : Resolved.definition) (call : Program.expr)
   | Some prior ->
     List.iter (fun (limit, _) -> ignore (Goal.limit goal limit)) prior.limits;
     if goal.types <> prior.types then failwith "different evidence required at the validated call";
-    let proof = Printf.sprintf "Entry.verify %s (%s)" goal.plan (String.concat " " (prior.name :: goal.binders)) in
+    let proof = Printf.sprintf "%s %s (%s)" (Entry.names worker.func).verify goal.plan (String.concat " " (prior.name :: goal.binders)) in
     Goal.theorem goal [ [], proof ]
 
 let prove prover (d : Resolved.definition) =
@@ -73,6 +77,10 @@ let prove prover (d : Resolved.definition) =
   let goal = goal t d in
   match d.body with
   | Entry { worker; call; _ } -> entry prover goal worker call
+  | Map { func; types; _ } ->
+    let m = { Data_map.func; types } in
+    let holds = Option.map (fun _ -> Data_map.apply (Splits.claim func) m) f.check in
+    Goal.theorem goal [ [], map t (subject t goal goal.inputs d) m ~holds ]
   | _ ->
     t.phase <- None;
     let case (patterns, arguments, order) =
@@ -97,3 +105,15 @@ let prove prover (d : Resolved.definition) =
       if goal.range_only && goal.loop = None && rule Requires f = None && List.for_all (( = ) int) f.inputs then
         t.ranges <- (f.name, goal) :: t.ranges;
       Goal.theorem goal clauses
+
+(* The author proved that a data function always returns true. Conclude it for the worker that
+   applies it. The result is a definition for the code and one that joins it to the proof. *)
+let lift prover (d : Resolved.definition) (m : Data_map.t) =
+  let t = prover.search and name = d.func.name in
+  let goal = Goal.make ~records:t.records t.target t.functions d in
+  let arguments = String.concat " " (goal.parameters @ goal.binders) in
+  let holds = "(" ^ String.concat " " ("ok₀" :: List.map Spelling.ty m.types) ^ ")" in
+  let proof = leaf t (subject t goal goal.inputs d) (Data_map.proof m (List.hd goal.arguments) ~holds:(Some holds)) in
+  Printf.sprintf "%s\n\npub lift₀%s : Goal_%s → Goal_%s\nlift₀%s ok₀ %s =\n  finish_%s %s %s"
+    (Goal.manual goal) name m.func.name name name arguments name arguments proof,
+  Printf.sprintf "lifted_%s : Code.Goal_%s\nlifted_%s = Code.lift₀%s proof_%s" name name name name m.func.name
