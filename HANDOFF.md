@@ -25,10 +25,20 @@ runs, so a private edit recompiles the callers and reuses their
 proof. --expect and --review name direct and indirect callers.
 Follow a price through four modules in examples/checkout.
 
+main with 0.7.2 is merged at 9e660ee1. The review request now goes
+through the project selection, and its test is in test_editor_setup.
+After the merge 49 of 51 unit files pass. test_editor and test_replay
+stop on missing or stale capture files, which only the gate makes.
+Circuit and dispatch passed before the merge.
+
+Live since 16:00 on 2026-12-22, all on 9e660ee1
+- Mac gate, gate67-mac.sh, log gate67-mac.log.
+- Linux gate, gate67-linux.sh, log gate67-linux.log. The clone's path
+  is in gate67-linux.project. Each log ends with an exit line.
+- Workbook, station and checkout on their own, outside the gate.
+
 Next, in order
-1. Finish circuit, dispatch, workbook, station and checkout, then
-   run the full gate on both hosts. test_editor and test_replay
-   need the reader that the gate captures.
+1. Read both gate logs. Fix and rerun whatever failed.
 2. Measure examples/checkout with benchmarks/programs/layer_cost.py
    on both hosts and write the results beside PROJECTS.md.
 3. Tick the five boxes of V67 and merge.
