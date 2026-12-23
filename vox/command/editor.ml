@@ -18,7 +18,8 @@ let describe results (main : Result.t) json name =
 let check ~origin ~progress request =
   let fields = List.sort compare (List.map fst (J.to_assoc request)) in
   if fields <> [ "file"; "jobs"; "only" ] then failwith "expected a file, one function and a job count";
-  let path = Unix.realpath (Filename.concat origin (J.to_string (J.member "file" request))) in
+  let file = J.to_string (J.member "file" request) in
+  let path = Unix.realpath (if Filename.is_relative file then Filename.concat origin file else file) in
   if not (String.starts_with ~prefix:(origin ^ "/") path && Filename.check_suffix path ".ml") then
     failwith "expected an OxCaml file in the editor snapshot";
   let only = J.to_string (J.member "only" request) and jobs = J.to_int (J.member "jobs" request) in

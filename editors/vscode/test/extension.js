@@ -126,6 +126,9 @@ async function run() {
   const ext = vscode.extensions.getExtension('querygraph.vox')
   assert(ext && vscode.workspace.isTrusted)
   await ext.activate()
+  if (process.env.VOX_TEST_TOOLS) {
+    await vscode.workspace.getConfiguration('vox').update('toolsFile', process.env.VOX_TEST_TOOLS, vscode.ConfigurationTarget.Global)
+  }
   const setup = await execute('vox.checkSetup')
   assert.equal(setup?.OxCaml.ok, true)
   assert.equal(setup?.AnTT.ok, true)

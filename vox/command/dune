@@ -1,6 +1,17 @@
 ; The vox command
+; Zarith's GMP becomes part of the program, so that it also runs where nobody installed GMP.
+(rule
+ (targets
+  (dir static))
+ (action
+  (system
+   "mkdir static; for d in $(pkg-config --variable=libdir gmp 2>/dev/null) /opt/homebrew/opt/gmp/lib /usr/local/opt/gmp/lib /usr/lib/*-linux-gnu; do if test -f $d/libgmp.a; then cp $d/libgmp.a static/; break; fi; done")))
+
 (executable
  (name vox)
+ (link_deps static)
+ (link_flags
+  (-ccopt -Lvox/command/static))
  (libraries cmdliner compiler-libs.common vox_build vox_kernels vox_report vox_system vox_translate str unix yojson))
 
 ; The version that everything released together has

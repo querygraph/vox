@@ -32,5 +32,5 @@ test('name the active proof host or local image', () => {
   assert.equal(route({ANTT_SSH: 'remote', ANTT_CONTAINER: 'box'}), 'remote')
   assert.equal(route({ANTT_CONTAINER: 'box'}), 'box')
   assert.equal(route({VOX_ANTT_IMAGE: '/tmp/image.tar.gz'}), 'bundled Docker')
-  assert.equal(route({}), 'local')
+  assert.equal(route({ANTT_BIN: '/tools'}), 'local')
 })

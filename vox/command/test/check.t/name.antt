@@ -1,0 +1,2 @@
+proof_nothing : Code.Goal_nothing
+proof_nothing = ?

@@ -21,21 +21,37 @@ let output command =
 let digest_of path = Digest.BLAKE256.(to_hex (file path))
 let unchanged t = if digest_of t.path <> t.digest then Process.unavailable "changed compiler"
 
+let field config name =
+  let prefix = name ^ ": " in
+  match List.find_opt (String.starts_with ~prefix) (String.split_on_char '\n' config) with
+  | Some line -> Str.string_after line (String.length prefix)
+  | None -> Process.unavailable "the compiler doesn't say its %s" name
+
+(* The compiler on PATH, or the one of an opam switch if that is another version or the user names
+   the switch. *)
+let choose () =
+  let with_config path = let path = Unix.realpath path in path, output [ path; "-config" ] in
+  let on_path = lazy (Option.map with_config (Process.find "ocamlopt.opt")) in
+  let named = match Sys.getenv_opt "VOX_SWITCH" with Some "" | None -> None | found -> found in
+  match named, Lazy.force on_path with
+  | None, Some (path, config) when field config "version" = version -> path, config
+  | _ ->
+    let switch = Option.value named ~default:version in
+    let in_switch =
+      match Process.run [ "opam"; "var"; "--switch"; switch; "bin" ] with
+      | { status = Exited 0; out; _ } -> Process.find (Filename.concat (String.trim out) "ocamlopt.opt")
+      | _ | exception Process.Unavailable _ -> None in
+    match in_switch, Lazy.force on_path with
+    | Some path, _ -> with_config path
+    | None, Some found when named = None -> found
+    | None, _ -> Process.unavailable "expected ocamlopt.opt from the %s switch" switch
+
 let find () =
-  match Process.find "ocamlopt.opt" with
-  | None -> Process.unavailable "expected ocamlopt.opt from the %s switch" version
-  | Some path ->
-    let path = Unix.realpath path in
-    let config = output [ path; "-config" ] in
-    let field name =
-      let prefix = name ^ ": " in
-      match List.find_opt (String.starts_with ~prefix) (String.split_on_char '\n' config) with
-      | Some line -> Str.string_after line (String.length prefix)
-      | None -> Process.unavailable "the compiler doesn't say its %s" name in
-    let found = field "version" in
-    if found <> version then Process.unavailable "expected OxCaml %s, got %s" version found;
-    { path; digest = digest_of path; standard_library = field "standard_library"; int_size = int_of_string (field "int_size");
-      assembler = field "asm"; config }
+  let path, config = choose () in
+  let found = field config "version" in
+  if found <> version then Process.unavailable "expected OxCaml %s, got %s" version found;
+  { path; digest = digest_of path; standard_library = field config "standard_library"; int_size = int_of_string (field config "int_size");
+    assembler = field config "asm"; config }
 
 (* Everything outside the project that a compiled module can depend on. *)
 let identity t =

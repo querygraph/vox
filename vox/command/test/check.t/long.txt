@@ -1,0 +1,1 @@
+let f a b c = (if a then 1 else 2) + (if b then 1 else 2) + (if c then 1 else 2)

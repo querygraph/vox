@@ -1,0 +1,16 @@
+; What the command says. [check] also needs AnTT, so it is not a part of runtest.
+(env
+ (_
+  (binaries
+   (../vox.exe as vox))))
+
+(cram
+ (applies_to diagnose lsp)
+ (deps %{bin:vox})
+ (alias diagnose))
+
+(cram
+ (applies_to check projects)
+ (deps %{bin:vox})
+ (runtest_alias false)
+ (alias check))

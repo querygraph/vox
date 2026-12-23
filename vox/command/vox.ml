@@ -52,7 +52,7 @@ let next_step path ~using (i : Vox_translate.Issue.t) =
     if not same then ""
     else
       " To test trusted code locally, run\n  "
-      ^ String.concat " " ([ "vox diagnose --module"; word path ] @ List.concat_map (fun l -> [ "--using"; word l ]) using @ [ "--run" ]) in
+      ^ String.concat " " ([ "vox diagnose"; word path ] @ List.concat_map (fun l -> [ "--using"; word l ]) using @ [ "--run" ]) in
   match i.code with
   | "V201" -> [ "Vox cannot check this construct yet. No proof was issued." ]
   | "V402" -> [ "The proof budget ran out. The result is inconclusive." ]

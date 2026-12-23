@@ -1,0 +1,4 @@
+from std.Path use refl
+
+proof_twice : Code.Goal_twice
+proof_twice x = refl

@@ -74,15 +74,25 @@ test('local tools never inherit an old remote destination', async t => {
   t.after(() => { process.env = previous })
   process.env.ANTT_SSH = 'another-host'
   process.env.ANTT_DOCKER = '/remote/docker'
+  delete process.env.VOX_ANTT_IMAGE
   await fs.writeFile(toolsFile, JSON.stringify({ANTT_CONTAINER: 'local'}))
-  const {env} = await runner.tools({cwd, toolsFile})
+  const {env} = await runner.tools({cwd, toolsFile, extension: cwd})
   assert.equal(env.ANTT_CONTAINER, 'local')
   assert.equal(env.ANTT_DOCKER, undefined)
   assert.equal(env.ANTT_SSH, undefined)
   await fs.writeFile(toolsFile, JSON.stringify({ANTT_SSH: 'trusted', ANTT_DOCKER: '/tool'}))
-  const remote = await runner.tools({cwd, toolsFile})
+  const remote = await runner.tools({cwd, toolsFile, extension: cwd})
   assert.equal(remote.env.ANTT_SSH, 'trusted')
   assert.equal(remote.env.ANTT_DOCKER, '/tool')
+  assert.equal(remote.command, path.join(cwd, 'tool/bin/vox'))
+  const image = path.join(cwd, 'tool/vox-antt-linux-amd64.tar.gz')
+  await fs.mkdir(path.dirname(image))
+  await fs.writeFile(image, '')
+  assert.equal((await runner.tools({cwd, toolsFile, extension: cwd})).env.VOX_ANTT_IMAGE, undefined)
+  const bundled = await runner.tools({cwd, toolsFile, extension: cwd, checker: 'bundled'})
+  assert.equal(bundled.env.ANTT_SSH, undefined)
+  assert.equal(bundled.env.VOX_ANTT_IMAGE, image)
+  await assert.rejects(runner.tools({cwd, toolsFile, extension: cwd, executable: 'vox'}), /absolute path/)
 })
 
 test('report tool errors even when no source span is available', async () => {

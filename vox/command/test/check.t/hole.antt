@@ -1,0 +1,2 @@
+proof_twice : Code.Goal_twice
+proof_twice x = ?

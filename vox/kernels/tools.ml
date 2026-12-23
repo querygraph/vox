@@ -6,8 +6,31 @@ type t = {
   library : string; library_digest : string; binaries : string list option;
 }
 
-let setting name = match Sys.getenv_opt name with Some "" | None -> None | found -> found
 let fail = Process.unavailable
+let in_environment name = match Sys.getenv_opt name with Some "" | None -> None | found -> found
+let places = [ "ANTT"; "ANTT_CORE"; "ANTT_BIN"; "ANTT_CONTAINER"; "ANTT_SSH" ]
+
+(* The user's own file with local tools. The environment comes first, and the two never mix. A file
+   that names another host is for the editor, where a person can see the host. *)
+let on_file = lazy (
+  let path = Filename.concat (Option.value (Sys.getenv_opt "HOME") ~default:"") ".config/vox/tools.json" in
+  if List.exists (fun name -> in_environment name <> None) places || not (Sys.file_exists path) then []
+  else
+    match Yojson.Safe.from_file path with
+    | `Assoc settings when (match List.assoc_opt "ANTT_SSH" settings with Some (`String s) -> s = "" | found -> found = None) ->
+      let text (name, value) =
+        match value with
+        | `String value -> Some (name, value)
+        | _ when name = "RATTLE" || List.mem name places -> fail "expected a string for %s in %s" name path
+        | _ -> None in
+      List.filter_map text settings
+    | `Assoc _ -> []
+    | _ | exception Yojson.Json_error _ -> fail "expected an object in %s" path)
+
+let setting name =
+  match in_environment name with
+  | None when name = "RATTLE" || List.mem name places -> List.assoc_opt name (Lazy.force on_file)
+  | found -> found
 
 (* {1 The release} *)
 
@@ -137,8 +160,18 @@ let own () =
   { command; elaborator = default "ANTT" (binaries ^ "/antt"); checker = default "ANTT_CORE" (binaries ^ "/antt-core");
     library; library_digest = Sha256.string library; binaries = None }
 
-let find () =
+(* The released checker is beside the program in an installed Vox. A developer's settings come
+   before that one, but not before one that the caller names. *)
+let released () =
   match setting "VOX_ANTT_IMAGE" with
+  | Some path -> Some path
+  | None ->
+    let own = List.exists (fun name -> setting name <> None) places in
+    let beside = Filename.concat (Filename.dirname (Filename.dirname (Unix.realpath Sys.executable_name))) archive in
+    if (not own) && Sys.file_exists beside then Some beside else None
+
+let find () =
+  match released () with
   | Some path ->
     let bytes, command = release path in
     { command; elaborator = List.nth programs 0; checker = List.nth programs 1; library = library_of bytes;
@@ -152,7 +185,7 @@ let wrap command =
   | None -> command
 
 let identity () =
-  match setting "VOX_ANTT_IMAGE" with
+  match released () with
   | Some path -> ignore (image path); released_binaries (), pinned_text [ "library" ]
   | None ->
     let t = own () in

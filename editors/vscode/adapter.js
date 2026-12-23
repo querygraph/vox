@@ -9,8 +9,6 @@ const sources = require('./sources')
 const {Proofs} = require('./proofs')
 const {rows, ruleRows} = require('./rows')
 
-const settings = options => ({...options, bundle: path.join(options.extension, 'bin/vox')})
-
 // Only a concrete input shows that code is wrong. An open proof doesn't.
 const outcomes = {
   V110: ['refuted', 'Counterexample'],
@@ -36,8 +34,8 @@ function create(proofs = new Proofs()) {
     id: 'vox', name: 'Vox', extension: '.ml',
 
     async outline({file, text, options, signal}) {
-      const config = settings(options), tool = await runner.tools(config)
-      const data = await runner.run(tool, config, ['functions', file, '--stdin'], Buffer.from(text), signal)
+      const tool = await runner.tools(options)
+      const data = await runner.run(tool, options, ['functions', file, '--stdin'], Buffer.from(text), signal)
       if (data.format !== 'vox-functions-1') throw Error('This extension needs another version of Vox.')
       return data
     },
@@ -48,11 +46,11 @@ function create(proofs = new Proofs()) {
     affectsOutline: filename => path.basename(filename) === sources.PLAN,
 
     async check({snapshot, id, options, signal, progress}) {
-      const config = settings(options), tool = await runner.tools(config)
+      const tool = await runner.tools(options)
       progress('Using AnTT · ' + runner.destination(tool))
       try {
-        return await sources.stage(config.cwd, snapshot, file =>
-          proofs.check(tool, config, file, id, signal, progress))
+        return await sources.stage(options.cwd, snapshot, file =>
+          proofs.check(tool, options, file, id, signal, progress))
       } catch (error) {
         if (!error.diagnostics) throw error
         return {diagnostics: error.diagnostics}
@@ -81,7 +79,7 @@ function create(proofs = new Proofs()) {
         contract: {promise, definitions: Object.keys(definitions).sort()}}
     },
 
-    commands: tools => require('./commands').install({...tools, options: () => settings(tools.options())}),
+    commands: tools => require('./commands').install(tools),
     dispose: () => proofs.dispose()
   }
 }

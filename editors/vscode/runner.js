@@ -1,17 +1,16 @@
 'use strict'
 
+const {existsSync} = require('node:fs')
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const os = require('node:os')
 const core = require('./core/process')
-const portable = require('./portable')
 
 const toolKeys = ['VOX_SWITCH', 'RATTLE', 'ANTT', 'ANTT_CORE', 'ANTT_BIN',
   'ANTT_CONTAINER', 'ANTT_SSH', 'ANTT_DOCKER']
+const checkerKeys = ['ANTT', 'ANTT_CORE', 'ANTT_BIN', 'ANTT_CONTAINER', 'ANTT_SSH']
 
 // Only machine-scoped settings can select executable paths or an SSH host.
-// Run the bundle under -I, even when VS Code keeps its workspace storage
-// inside a different Vox checkout. An explicit executable sets its own policy.
 async function tools(options) {
   const filename = options.toolsFile || path.join(os.homedir(), '.config', 'vox', 'tools.json')
   if (!path.isAbsolute(filename)) throw Error('Choose an absolute path for vox.toolsFile.')
@@ -44,15 +43,13 @@ async function tools(options) {
   const switchBin = path.join(home, '.opam', '5.4.0+ox', 'bin')
   const search = [...bins, switchBin, ...(env.PATH || '').split(path.delimiter), ...defaults]
   env.PATH = [...new Set(search.filter(p => path.isAbsolute(p)))].join(path.delimiter)
-  env.VOX_OUT = path.join(options.cwd, 'driver')
-  delete env.VOX_AUROX
-  delete env.PYTHONPATH
   delete env.OCAMLPARAM
-  const bundled = !options.executable
-  const command = bundled ? await portable.configure(options, env) : options.executable
-  if (!bundled && !path.isAbsolute(command)) throw Error('Choose an absolute path for vox.executable.')
-  const args = bundled ? ['-I', '-B', '-S', options.bundle] : []
-  return {command, args, env}
+  if (options.checker === 'bundled') for (const key of checkerKeys) delete env[key]
+  const image = path.join(options.extension, 'tool', 'vox-antt-linux-amd64.tar.gz')
+  if (!env.VOX_ANTT_IMAGE && !checkerKeys.some(key => env[key]) && existsSync(image)) env.VOX_ANTT_IMAGE = image
+  const command = options.executable || path.join(options.extension, 'tool', 'bin', 'vox')
+  if (!path.isAbsolute(command)) throw Error('Choose an absolute path for vox.executable.')
+  return {command, args: [], env}
 }
 
 const command = (tool, options, args) => ({...tool, args: [...tool.args, ...args], cwd: options.cwd})
