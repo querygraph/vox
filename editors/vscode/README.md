@@ -67,14 +67,13 @@ check before shipping.
 ## Approve the rule
 
 A proof can stay green after someone weakens the rule. Verify a
-public function, then click **Review the rule…** in the Vox view or
-the checklist button in its title. Vox lists each predicate and
-type behind the promise. Click one to read it. If this is the rule
-you want, choose **Approve this rule**.
+public function, then open **Review the rule** in the Vox view. Vox
+lists each predicate and type behind the promise. Click one to read
+it. If this is the rule you want, choose **Approve this rule**.
 
 From then on, **Verify** compares the rule with your approval.
 A new algorithm or a comment passes as before. If the rule itself
-has changed you'll see **Approved rule changed** and `V306`, even when
+has changed you'll see **approved rule changed** above the function, even when
 the proof passes. **Compare** opens the source you approved
 beside the current one. Approve the new rule or go back.
 
@@ -185,6 +184,19 @@ CodeLens runs only the navigation parser automatically. Disable
 are cancellable. **Vox: Jobs** defaults to two. **Vox: Executable**
 can point to a compatible standalone command instead of the
 bundled driver.
+
+## The code
+
+`core/` has what every tool needs from VS Code. It holds the links above
+functions, the results view, snapshots, approvals and cancelling, and
+names no language. Vox shares it with Rox, a verifier for Rust. Change it
+in Rox, then run `python3 tools/editor_core.py` with the path of
+that checkout. `core.json` has the hash of each file.
+
+[`adapter.js`](adapter.js) says what is particular to Vox, and
+[`protocol.js`](protocol.js) decides what counts as a proof.
+[`manifest.json`](manifest.json) has Vox's own commands and settings.
+The build makes `package.json` from it.
 
 ## Build locally
 

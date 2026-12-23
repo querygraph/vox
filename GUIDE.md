@@ -13333,7 +13333,7 @@ replace it. It records which rule you read. You still have to
 decide whether the rule protects your readers.
 
 Vox 0.7.2 can do this in VS Code. Verify `search`, click
-**Review the rule…** in the Vox view, read `correct` and choose
+**Review the rule** in the Vox view, read `correct` and choose
 **Approve this rule**. Make the same two edits and verify again.
 The proof passes, and Vox reports that the approved rule changed.
 **Compare privacy.ml** shows both versions side by side.

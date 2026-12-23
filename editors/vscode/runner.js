@@ -3,7 +3,7 @@
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const os = require('node:os')
-const {spawn} = require('node:child_process')
+const core = require('./core/process')
 const portable = require('./portable')
 
 const toolKeys = ['VOX_SWITCH', 'RATTLE', 'ANTT', 'ANTT_CORE', 'ANTT_BIN',
@@ -55,22 +55,8 @@ async function tools(options) {
   return {command, args, env}
 }
 
-function cancel(child) {
-  if (child.exitCode !== null || !child.pid) return
-  try {
-    if (process.platform === 'win32') child.kill()
-    else process.kill(-child.pid, 'SIGTERM')
-  } catch (error) {
-    if (error.code !== 'ESRCH') throw error
-  }
-}
-
-function launch(tool, options, args) {
-  return spawn(tool.command, [...tool.args, ...args], {
-    cwd: options.cwd, env: tool.env, shell: false,
-    detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe']
-  })
-}
+const command = (tool, options, args) => ({...tool, args: [...tool.args, ...args], cwd: options.cwd})
+const launch = (tool, options, args) => core.launch(command(tool, options, args))
 
 function failure(data, errors) {
   if (data?.OxCaml && data.AnTT) {
@@ -85,32 +71,16 @@ function failure(data, errors) {
 }
 
 async function run(tool, options, args, input, signal) {
-  signal.throwIfAborted()
-  return new Promise((resolve, reject) => {
-    const child = launch(tool, options, [...args, '--json'])
-    const stop = () => cancel(child)
-    signal.addEventListener('abort', stop, {once: true})
-    const out = [], err = []
-    let processError
-    child.stdout.on('data', data => out.push(data))
-    child.stderr.on('data', data => err.push(data))
-    child.on('error', error => { processError = error })
-    child.stdin.on('error', error => { if (error.code !== 'EPIPE') processError = error })
-    child.once('close', status => {
-      signal.removeEventListener('abort', stop)
-      if (signal.aborted) return reject(signal.reason)
-      if (processError) return reject(processError)
-      const errors = Buffer.concat(err).toString().trim()
-      try {
-        const data = JSON.parse(Buffer.concat(out).toString())
-        if (status === 0) return resolve(data)
-        reject(failure(data, errors))
-      } catch {
-        reject(Error(errors.slice(-1600) || 'Expected JSON from a Vox build supporting function selection.'))
-      }
-    })
-    child.stdin.end(input)
-  })
+  const {status, out, err} = await core.run(command(tool, options, [...args, '--json']), input, signal)
+  const errors = err.trim()
+  let data
+  try {
+    data = JSON.parse(out)
+  } catch {
+    throw Error(errors.slice(-1600) || 'Expected JSON from a Vox build supporting function selection.')
+  }
+  if (status !== 0) throw failure(data, errors)
+  return data
 }
 
 function destination(tool) {
@@ -128,4 +98,4 @@ async function checkSetup(tool, options, signal) {
   return data
 }
 
-module.exports = {tools, run, launch, cancel, failure, destination, checkSetup}
+module.exports = {tools, run, launch, failure, destination, checkSetup}

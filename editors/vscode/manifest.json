@@ -1,0 +1,121 @@
+{
+  "id": "vox",
+  "name": "Vox",
+  "extension": ".ml",
+  "publisher": "querygraph",
+  "displayName": "Vox for OxCaml",
+  "version": "0.7.2",
+  "description": "Choose an OxCaml function, verify it with AnTT and follow the proof back to the source.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/querygraph/vox.git",
+    "directory": "editors/vscode"
+  },
+  "commands": [
+    {
+      "command": "vox.checkSetup",
+      "title": "Check Setup",
+      "category": "Vox"
+    },
+    {
+      "command": "vox.openExample",
+      "title": "Open Volume Example",
+      "category": "Vox"
+    },
+    {
+      "command": "vox.openTypeSecPolicy",
+      "title": "Open TypeSec Policy",
+      "category": "Vox"
+    },
+    {
+      "command": "vox.runTypeSecDemo",
+      "title": "Run TypeSec Demo",
+      "category": "Vox"
+    },
+    {
+      "command": "vox.runTypeSecExample",
+      "title": "Run TypeSec Example…",
+      "category": "Vox"
+    },
+    {
+      "command": "vox.openProof",
+      "title": "Open Generated AnTT",
+      "category": "Vox",
+      "icon": "$(go-to-file)",
+      "enablement": "vox.hasResult"
+    },
+    {
+      "command": "vox.copyReview",
+      "title": "Copy the Review Option",
+      "category": "Vox",
+      "icon": "$(copy)",
+      "enablement": "vox.hasResult"
+    }
+  ],
+  "menus": {
+    "view/title": [
+      {
+        "command": "vox.openProof",
+        "when": "view == vox.results && vox.hasResult",
+        "group": "navigation"
+      }
+    ]
+  },
+  "settings": {
+    "vox.checker": {
+      "type": "string",
+      "scope": "machine",
+      "default": "automatic",
+      "enum": [
+        "automatic",
+        "bundled"
+      ],
+      "enumDescriptions": [
+        "Use explicit machine settings when available and the bundled checker otherwise.",
+        "Use the local Docker image in the VSIX even if a separate AnTT installation is configured."
+      ],
+      "description": "Where the bundled Vox command checks proofs."
+    },
+    "vox.python": {
+      "type": "string",
+      "scope": "machine",
+      "default": "",
+      "description": "Optional Python override. The release VSIX uses its own private interpreter."
+    },
+    "vox.jobs": {
+      "type": "integer",
+      "default": 2,
+      "minimum": 1,
+      "maximum": 64,
+      "description": "Workers for a requested proof."
+    },
+    "vox.toolsFile": {
+      "type": "string",
+      "scope": "machine",
+      "default": "",
+      "description": "Optional absolute path to the local Vox tools.json file. The default is ~/.config/vox/tools.json."
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "files": [
+    "commands.js",
+    "portable.js",
+    "proofs.js",
+    "protocol.js",
+    "rows.js",
+    "runner.js",
+    "sources.js",
+    "typesec.js",
+    "typesecPanel.js",
+    "typesecView.js",
+    "bin/vox",
+    "example/volume.ml",
+    "example/privacy.ml",
+    "example/typesec.py",
+    "example/typesec.zip",
+    "LICENSE.txt"
+  ]
+}

@@ -24,7 +24,7 @@ test('reuse a reader for multiple snapshots and retire it on a transport change'
   t.after(() => service.dispose())
   const tool = {command: process.execPath, args: ['-e', script, '--'], env: {...process.env}}
   const check = name => service.check(tool, {cwd: os.tmpdir(), jobs: 3},
-    ['a file.ml'], name, new AbortController().signal)
+    'a file.ml', name, new AbortController().signal)
   const first = await check('limit')
   assert.deepEqual(first.request, {file: 'a file.ml', only: 'limit', jobs: 3})
   await assert.rejects(check('bad'), /rejected/)
@@ -35,9 +35,6 @@ test('reuse a reader for multiple snapshots and retire it on a transport change'
   await assert.rejects(check('invalid'), /Invalid response/)
   await assert.rejects(check('exit'), /stopped/)
   assert((await check('limit')).proof)
-  const reviewed = await service.check(tool, {cwd: os.tmpdir(), jobs: 3}, ['volume.ml'], 'limit',
-    new AbortController().signal, undefined, 'Volume.limit')
-  assert.equal(reviewed.request.review, 'Volume.limit')
 })
 
 test('a cancelled request cannot answer a subsequent request', async t => {
@@ -45,7 +42,7 @@ test('a cancelled request cannot answer a subsequent request', async t => {
   t.after(() => service.dispose())
   const tool = {command: process.execPath, args: ['-e', script, '--'], env: process.env}
   const check = (name, abort = new AbortController()) => service.check(tool,
-    {cwd: os.tmpdir(), jobs: 1}, ['volume.ml'], name, abort.signal)
+    {cwd: os.tmpdir(), jobs: 1}, 'volume.ml', name, abort.signal)
   const first = await check('first')
   const abort = new AbortController()
   const pending = check('hang', abort)
@@ -62,7 +59,7 @@ test('progress never completes a check or rescues a cancelled one', async t => {
   const tool = {command: process.execPath, args: ['-e', script, '--'], env: process.env}
   const stages = []
   const check = (name, abort = new AbortController()) => service.check(tool,
-    {cwd: os.tmpdir(), jobs: 1}, ['volume.ml'], name, abort.signal,
+    {cwd: os.tmpdir(), jobs: 1}, 'volume.ml', name, abort.signal,
     (message, stage) => {
       stages.push([message, stage])
       if (name === 'waiting') abort.abort()
@@ -75,4 +72,18 @@ test('progress never completes a check or rescues a cancelled one', async t => {
   await assert.rejects(check('mixed'), /Unexpected progress/)
   await assert.rejects(check('unknown'), /Unexpected progress/)
   assert.equal((await check('limit')).request.only, 'limit')
+})
+
+test('another executable reviews a public rule in a second call', async () => {
+  const script = `
+    const args = process.argv.slice(1), private_ = args.includes('hidden')
+    const f = {name: args[args.indexOf('--only') + 1], public: !private_, promise: 'ensures ok'}
+    const at = args.indexOf('--review')
+    if (at > 0 && private_) process.exit(9)
+    console.log(JSON.stringify({proof: true, files: [{functions: [f]}], ...(at > 0 ? {reviews: [args[at + 1]]} : {})}))`
+  const tool = {command: process.execPath, args: ['-e', script, '--'], env: process.env}
+  const check = name => new Proofs().check(tool, {cwd: os.tmpdir(), jobs: 1, executable: '/x/vox'}, '/x/volume.ml', name,
+    new AbortController().signal)
+  assert.deepEqual((await check('limit')).reviews, ['Volume.limit'])
+  assert.equal((await check('hidden')).reviews, undefined)
 })
