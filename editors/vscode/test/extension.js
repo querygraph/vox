@@ -50,13 +50,22 @@ async function openPolicy(ext) {
 }
 
 async function exerciseReview(ext) {
-  const {doc, saved, check, replace} = await openPolicy(ext)
+  const {doc, pathOnDisk, saved, check, replace} = await openPolicy(ext)
   const problems = () => vscode.languages.getDiagnostics(doc.uri).filter(d => d.source === 'Vox')
   const first = await check()
   assert.equal(first?.verdict, 'proved', JSON.stringify(first))
   // The rule comes with the proof, and nobody has approved it yet.
   assert.equal(first.rule, 'new')
   assert.equal(await execute('vox.approveRule'), first.digest)
+  const exported = vscode.Uri.file(path.join(path.dirname(pathOnDisk), 'vox-approvals.json'))
+  await execute('vox.exportApprovals', exported)
+  const approvals = JSON.parse(await fs.readFile(exported.fsPath, 'utf8'))
+  assert.deepEqual([approvals.format, approvals.tool, approvals.rules.length], ['approved-rules-1', 'vox', 1])
+  const [entry] = approvals.rules
+  assert.deepEqual([entry.file, entry.function, entry.digest], [path.basename(pathOnDisk), first.id, first.digest])
+  assert(entry.contract.promise && entry.contract.definitions.length)
+  assert(!JSON.stringify(approvals).includes(path.dirname(pathOnDisk)))
+  await fs.unlink(exported.fsPath)
   assert.equal(await execute('vox.copyReview'), '--review Privacy.search=' + first.digest)
   // A comment moves the rule without changing it.
   await replace('let correct within', '(* Who may know? *)\nlet correct within')
