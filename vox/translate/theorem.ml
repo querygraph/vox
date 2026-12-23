@@ -146,7 +146,7 @@ let by_steps t (d : Resolved.definition) clauses =
     | [] ->
       Issue.raise_ ~file:t.file ~code:"V302" ~category:"proof" f.span
         "%s needs a proof that it ends. %s smaller or larger." (Explain.called f)
-        (if String.starts_with ~prefix:"loop." f.uid then "In every round, make an integer, or the difference or sum of two,"
+        (if Explain.is_loop f then "In every round, make an integer, or the difference or sum of two,"
          else "In every call to itself, pass on a part of a list or a tree, or make an integer argument, or the difference or sum of two,")
     | measure :: rest -> try attempt measure with Unbounded _ -> first rest in
   first (measures t.layouts d)

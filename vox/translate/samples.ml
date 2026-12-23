@@ -21,6 +21,11 @@ let texts f =
     | _ -> None in
   List.concat_map (fun e -> let tests = tests e in List.filter_map (text tests) tests) (expressions f)
 
+(* The integers that these functions mention. *)
+let literals functions =
+  let literal e = match e.term with Integer n when e.ty = int -> Some n | _ -> None in
+  List.sort_uniq Z.compare (List.concat_map (fun f -> List.filter_map literal (expressions f)) functions)
+
 (* Different steps through the columns, so that equal parts and different ones both occur. *)
 let rows columns =
   let height = List.fold_left (fun n column -> max n (List.length column)) 0 columns in
@@ -31,6 +36,10 @@ let rows columns =
 
 (* How often a list or a tree can contain another one. *)
 let deepest = 3
+
+(* A sum or a counter needs the same element more than once to get anywhere. *)
+let most_repeated = 12
+let repeated items make = List.concat_map (fun n -> List.map (make n) (List.filteri (fun i _ -> i < most_repeated) items)) [ 2; 3; 4 ]
 
 (* Values that are likely to tell two programs apart. Types that a function leaves open are Booleans. *)
 let rec values ?(depth = deepest) (target : Target.t) ~literals ~texts layouts ty : Native.value list =
@@ -54,14 +63,22 @@ let rec values ?(depth = deepest) (target : Target.t) ~literals ~texts layouts t
       let cell i = Z.of_int i, List.nth items ((first + (i * 5)) mod count) in
       Array { length = Z.of_int n; default = List.hd items; cells = List.init n cell } in
     let known = if ty = string then List.map Native.text texts else [] in
-    (array 0 0 :: known) @ List.concat_map (fun n -> List.init (min count 6) (array n)) [ 1; 2; 3 ]
+    let same n item : Native.value = Array { length = Z.of_int n; default = item; cells = [] } in
+    (array 0 0 :: known) @ List.concat_map (fun n -> List.init (min count 6) (array n)) [ 1; 2; 3 ] @ repeated items same
   | ty ->
     match Layouts.fields layouts ty, Layouts.choices layouts ty with
     | Some types, _ ->
       List.map (Native.build layouts ty (Layouts.tag layouts ty)) (rows (List.map sub types))
     | None, Some constructors ->
       let constructors = if depth > 0 then constructors else List.filter (fun (_, types) -> not (List.mem ty types)) constructors in
-      List.concat_map (fun (tag, types) -> List.map (Native.build layouts ty tag) (rows (List.map sub types))) constructors
+      let some = List.concat_map (fun (tag, types) -> List.map (Native.build layouts ty tag) (rows (List.map sub types))) constructors in
+      (* A list has one constructor without anything and one with an element and a list. *)
+      (match constructors with
+       | [ (nil, []); (cons, [ item; rest ]) ] when depth = deepest && rest = ty && item <> ty ->
+         let link item rest = Native.build layouts ty cons [ item; rest ] in
+         let same n item = List.fold_right link (List.init n (fun _ -> item)) (Native.build layouts ty nil []) in
+         some @ repeated (sub item) same
+       | _ -> some)
     | None, None -> [ Boolean false; Boolean true ]
 
 let limit = 800

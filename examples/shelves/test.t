@@ -26,7 +26,7 @@ A search that skips a place, one that never ends, and an index that goes too far
 
   $ edit shelves.ml 'low := middle + 1' 'low := middle + 2'
   $ check shelves.ml
-  shelves.ml:7:3: V302 The loop in place needs a proof of postcondition place_loop_after. It would go wrong with shelf = [: 0; 0; 0; 0 :], book = 0, low = 4, high = 0 because the result violates place_loop_after([: 0; 0; 0; 0 :], 0, 4, 0, 4). Vox found no such call, but can't rule it out. Say what stays true with [@@vox.invariant keeps] on place. The function keeps takes the same inputs, then the index of a for loop, and then each reference that the loop assigns.
+  shelves.ml:7:3: V302 The loop in place needs a proof of the right result. It would go wrong with shelf = [: :], book = 0, low = max_int, high = 0 because it returns max_int. Vox found no such call, but can't rule it out. Say what stays true with [@@vox.invariant keeps] on place. The function keeps takes the same inputs, then the index of a for loop, and then each reference that the loop assigns.
   The proof is incomplete. A small input may help explain why. To test trusted code locally, run
     vox diagnose shelves.ml --run
   [1]

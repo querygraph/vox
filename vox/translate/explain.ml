@@ -34,7 +34,27 @@ let rec show (target : Target.t) : Native.value -> string = function
     let kind = match default with Character _ -> "string" | _ -> "iarray" in
     Printf.sprintf "%s(%s)" kind (String.concat ", " parts)
 
-let problem target (fault : Native.fault) =
+(* What the author calls a function. One that was inside another has a name like [bill_go], or
+   [bill_fold_left] for [List.fold_left]. Its number says whether it was a loop. *)
+let called (f : func) =
+  match f.inside with
+  | None -> f.name
+  | Some outer ->
+    let start = String.length outer + 1 in
+    let own = String.sub f.name start (String.length f.name - start) in
+    let is prefix = String.starts_with ~prefix f.uid in
+    if is "loop." then "The loop in " ^ outer else Printf.sprintf "%s%s in %s" (if is "List." then "List." else "") own outer
+
+let is_loop (f : func) = String.starts_with ~prefix:"loop." f.uid
+let mention f = if is_loop f then String.uncapitalize_ascii (called f) else called f
+
+(* The rules of a function inside another one have names that nobody wrote. *)
+let hidden functions name =
+  match List.assoc_opt name functions with
+  | Some ({ func; _ } : Resolved.definition) when func.inside <> None -> Some func
+  | _ -> None
+
+let problem functions target (fault : Native.fault) =
   let number n = show target (Integer n) in
   let test predicate arguments = Printf.sprintf "%s(%s)" predicate (String.concat ", " (List.map (show target) arguments)) in
   match fault with
@@ -48,10 +68,15 @@ let problem target (fault : Native.fault) =
     Printf.sprintf "index %s is outside %s of length %s" (Z.to_string index) (if text then "a string" else "an array") (Z.to_string length)
   | Missing_option -> "Option.get receives None"
   | False_assertion -> "the assertion is false"
+  | Broken_requirement { callee; predicate; arguments } when hidden functions predicate <> None ->
+    let name = match hidden functions callee with Some f -> mention f | None -> callee in
+    Printf.sprintf "%s can't take %s" name (String.concat ", " (List.map (show target) arguments))
   | Broken_requirement { callee; predicate; arguments } ->
     Printf.sprintf "the call to %s requires %s" callee (test predicate arguments)
   | Broken_round bindings ->
     "the invariant is false before a round with " ^ String.concat ", " (List.map (fun (name, v) -> name ^ " = " ^ show target v) bindings)
+  | Broken_promise { predicate; arguments } when hidden functions predicate <> None ->
+    "it returns " ^ show target (List.nth arguments (List.length arguments - 1))
   | Broken_promise { predicate; arguments } -> "the result violates " ^ test predicate arguments
   | Broken_invariant { visited; predicate; arguments } ->
     let stage = match visited with
@@ -79,17 +104,6 @@ let fold_help f phase =
   if phase = Start then ""
   else invariant ^ " No example was found starting from the initial value on a short input."
 
-(* What the author calls a function. One that was inside another has a name like [bill_go], or
-   [bill_fold_left] for [List.fold_left]. Its number says whether it was a loop. *)
-let called (f : func) =
-  match f.inside with
-  | None -> f.name
-  | Some outer ->
-    let start = String.length outer + 1 in
-    let own = String.sub f.name start (String.length f.name - start) in
-    let is prefix = String.starts_with ~prefix f.uid in
-    if is "loop." then "The loop in " ^ outer else Printf.sprintf "%s%s in %s" (if is "List." then "List." else "") own outer
-
 (* A function that was written inside another one can only be called from there. Look for a call of
    the outer one that goes wrong at the same place. *)
 let from_outside ~file ~libraries ~layouts target functions (f : func) ~literals ~at span =
@@ -105,7 +119,7 @@ let from_outside ~file ~libraries ~layouts target functions (f : func) ~literals
       let unit_name = String.capitalize_ascii (Filename.remove_extension (Filename.basename file)) in
       let replay = if func.public then Some (Replay.make { target; layouts; functions; libraries; unit_name } func inputs [] None found.fault) else None in
       Issue.raise_ ?replay ~file ~code:"V110" ~category:"counterexample" span "%s with %s fails because %s." func.name
-        (String.concat ", " bindings) (problem target found.fault) in
+        (String.concat ", " bindings) (problem functions target found.fault) in
     if schedule func = None then
       Option.iter show_
         (List.find_map (fun inputs -> Option.map (fun found -> inputs, found) (fails inputs)) (Samples.inputs target ~literals layouts func)) in
@@ -143,6 +157,10 @@ let failure ~file ~libraries ~layouts ~limit ~phase target functions (goal : Goa
       Option.map (fun report -> inputs, position, report) (List.find_opt (fun (r : Native.report) -> r.at == at) faults) in
   (* The solver looks for an input that takes this path. If it finds none, try likely ones. *)
   let literals = List.filter_map (fun (name, n) -> if List.mem_assoc name Digits.limits then None else Some n) goal.anchors in
+  (* A function inside this one, or next to it, may wait for a number that this proof never mentions. *)
+  let root = Option.value f.inside ~default:f.name in
+  let related (name, (d : Resolved.definition)) = if name = root || d.func.inside = Some root then Some d.func else None in
+  let literals = List.sort_uniq Z.compare (literals @ Samples.literals (List.filter_map related functions)) in
   let sampled () =
     if operation <> None || goal.loop <> None then None
     else List.find_map (fun inputs -> confirmed (inputs, None)) (Samples.inputs target ~literals layouts f) in
@@ -162,14 +180,13 @@ let failure ~file ~libraries ~layouts ~limit ~phase target functions (goal : Goa
     let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in
     let bindings = List.map2 (fun name v -> Printf.sprintf "%s = %s" name (show target v)) (List.mapi name f.params) inputs in
     let fold = String.ends_with ~suffix:"_fold_left" f.name && String.starts_with ~prefix:"List." f.uid in
-    let loop = String.starts_with ~prefix:"loop." f.uid in
     Issue.raise_ ~file ~code:"V302" ~category:"proof" span
       "%s needs a proof of %s. It would go wrong with %s because %s. Vox found no such call, but can't rule it out. %s" (called f) reason
-      (String.concat ", " bindings) (problem target fault)
+      (String.concat ", " bindings) (problem functions target fault)
       (if fold then
          Printf.sprintf "Say what stays true with [@@vox.invariant keeps] on %s. The function keeps takes the same inputs and then the accumulator."
            (Option.get f.inside)
-       else if loop then
+       else if is_loop f then
          Printf.sprintf "Say what stays true with [@@vox.invariant keeps] on %s. The function keeps takes the same inputs, then the index of a for loop, and then each reference that the loop assigns."
            (Option.get f.inside)
        else "Move the function to the top level, and say what it accepts with [@@vox.requires].")
@@ -202,7 +219,7 @@ let failure ~file ~libraries ~layouts ~limit ~phase target functions (goal : Goa
         Some (Replay.make { target; layouts; functions; libraries; unit_name } f inputs settings (Option.map Z.to_int position) fault)
       else None in
     Issue.raise_ ?replay ~file ~code:"V110" ~category:"counterexample" span "%s with %s fails because %s." f.name
-      (String.concat ", " (bindings @ List.filter_map Fun.id places)) (problem target fault)
+      (String.concat ", " (bindings @ List.filter_map Fun.id places)) (problem functions target fault)
   | None ->
     let kind = match operation with Some (Fold { counter = true; _ }) -> "loop" | _ -> "fold" in
     let part = match phase with
@@ -221,7 +238,8 @@ let failure ~file ~libraries ~layouts ~limit ~phase target functions (goal : Goa
       else if not ruled then
         Printf.sprintf " Say what %s returns with [@@vox.ensures], because Vox doesn't look inside a function that calls itself." p.promised
       else
-      Printf.sprintf " Vox knows only the rule of %s%s here, not its definition." (if p.unit_name = "" then "" else p.unit_name ^ ".") p.promised in
+        let name = match own with Some d -> mention d.func | None -> p.unit_name ^ "." ^ p.promised in
+        Printf.sprintf " Vox knows only the rule of %s here, not its definition." name in
     let promises = String.concat "" (List.map known promises) in
     let search = match operation with
       | Some (Search _) ->

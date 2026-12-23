@@ -210,6 +210,9 @@ let distinguish t s ~ty ~text ~fits (path : Path.t) follow =
     Text.app (Eliminators.cases ty) (text :: List.map case constructors)
 
 let requires library (callee : func) (guard : Resolved.definition) =
+  if guard.func.inside <> None then
+    if Explain.is_loop callee then "a true invariant before each round" else "the right arguments for " ^ Explain.mention callee
+  else
   let prefix = match library with Some (l : Resolved.library) -> l.library ^ "." | None -> "" in
   Printf.sprintf "%s%s requires %s" prefix callee.name guard.func.name
 

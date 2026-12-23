@@ -226,6 +226,17 @@ What a fold and an inner function need, Vox can find by itself
        2  down  safety by Vox
   Safety only. To check which answer you get, add a Boolean property with [@@vox.check] or a result predicate such as [@@vox.ensures right].
 
+A total that only gets too large when an element comes back
+
+  $ cat > often.ml <<'EOF'
+  > let small (_ : int list) r = r < 10
+  > let threes l = List.fold_left (fun a x -> if x = 3 && a < 50 then a + 4 else a) 0 l
+  > [@@vox.ensures small]
+  > EOF
+  $ vox diagnose often.ml --run
+  often.ml:2:16: V110 threes with l = [3; 3; 3] fails because the result violates small([3; 3; 3], 12). Native test small returned false. Native call produced 12.
+  [1]
+
 What Vox refuses
 
   $ refuse() { echo "$1" > refused.ml; check refused.ml; }

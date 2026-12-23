@@ -218,8 +218,7 @@ let find ~libraries ~layouts ~resolve ~gaps target declarations =
       let inner = List.filter (fun f -> watched f && f.inside = Some root.name) all in
       if inner = [] then []
       else
-        let literal e = match e.term with Integer n when e.ty = int -> Some n | _ -> None in
-        let literals = List.sort_uniq Z.compare (List.concat_map (fun f -> List.filter_map literal (expressions f)) (root :: inner)) in
+        let literals = Samples.literals (root :: inner) in
         let constants = List.sort_uniq Z.compare (Z.zero :: Z.one :: List.concat_map (fun n -> [ Z.pred n; n; Z.succ n ]) literals) in
         let rows = observe ~libraries ~layouts target known ~literals root in
         let rules = List.map (fun (f : func) -> f.name, first_guesses (Option.value (Hashtbl.find_opt rows f.name) ~default:[]) ~constants f) inner in
