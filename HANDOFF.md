@@ -1,6 +1,6 @@
 # Vox development handoff
 
-## Resume · 2026-12-22 · 0.7.2 released, V67 active
+## Resume · 2026-12-22 · 0.7.2 released, V67 done
 
 Vox 0.7.2 is public at tag v0.7.2 on 9d4f134f. 0.7.1 is at e5b7822e.
 Pages has 0.7.2 and the narrated video. First Pair has the 0.7.2 Guide,
@@ -15,41 +15,16 @@ optional `review`, and `reviews.compare` does the comparison.
 `test/extension.js` approves the TypeSec rule, weakens it and
 expects V306 with a passing proof.
 
-V67 is on the local branch v67-project-graph in the worktree
-dev-v8/v67, not pushed. Every command now uses the generated
-interfaces. A machine module can use several libraries, listed in
-vox.project.json or with a repeated --using. Each library is proved
-once in its own evidence folder and the caller records the digest
-of every interface it relies on. vox/replay_store.py keeps kernel
-runs, so a private edit recompiles the callers and reuses their
-proof. --expect and --review name direct and indirect callers.
-Follow a price through four modules in examples/checkout.
-
-main with 0.7.2 is merged at 9e660ee1. The review request now goes
-through the project selection, and its test is in test_editor_setup.
-The first full round, on 9e660ee1, failed only in data, pipeline,
-workbook and checkout, the same on both hosts. All four are fixed
-and pass on their own at 4b2987de
-- workbook found a real error. A hole in a library's proof was
-  refused with V501, not V302, when its caller had no laws.
-- checkout compiled its mixer without the interfaces of Aurox.
-- data and pipeline did not expect the new list `recompiled`.
-
-Live since 16:35 on 2026-12-22, the second round on 4b2987de
-- Mac gate, gate67b-mac.sh, log gate67b-mac.log.
-- Linux gate, gate67b-linux.sh, log gate67b-linux.log. The clone's
-  path is in gate67b-linux.project. The release tests run first and
-  print RELEASE STAGE PASSED. The first round never reached them,
-  so test_editor and test_replay have not passed on V67 yet.
-  Each log ends with an exit line.
+V67 is done and merged to the local main, not pushed. Its record is
+in the checkpoint below.
 
 Next, in order
-1. Read both gate logs. Fix and rerun whatever failed.
-2. Measure examples/checkout with benchmarks/programs/layer_cost.py
-   on both hosts and write the results beside PROJECTS.md.
-3. Tick the five boxes of V67 and merge.
-4. Move the VS Code extension to the core it shares with Rox.
-5. Start V68.
+1. Merge the branch shared-editor, which moves the VS Code extension
+   to the core it shares with Rox.
+2. Make the search for arithmetic proofs faster. See LAYERS.md. The
+   solver in vox/machine_linear.py is pure Python, so modules that are
+   proved side by side also share one interpreter for it.
+3. Start V68.
 
 Shared editor core
 - Rox is the Rust counterpart, in ~/src/rox, built by another session.
@@ -87,6 +62,34 @@ Open points
 Use the existing AnTT executables in vox-ox9-0nxaq3pg.
 Keep rattle-build and LeanOx untouched. Do not run builds
 on SUSE. Logs are relative to _build/verified_oxcaml/dev-v8.
+
+## Checkpoint · 2026-12-22 · V67 · Follow a promise through the project
+
+Every command uses the generated interfaces. A machine module can use
+several libraries, listed in vox.project.json or with a repeated
+--using. Each library is proved once in its own evidence folder and the
+caller records the digest of every interface it relies on.
+vox/replay_store.py keeps kernel runs, so a private edit recompiles the
+callers and reuses their proof. --expect and --review name direct and
+indirect callers. Follow a price through four modules in examples/checkout.
+
+Both full gates passed at 4b2987de, on the Mac and on Linux, with the
+release tests, every example and, on Linux, the vault comparison. The
+logs are gate67b-mac.log and gate67b-linux.log in dev-v8. Later commits
+change only notes, the measurement report and one indentation.
+
+The first round, on 9e660ee1, failed only in data, pipeline, workbook
+and checkout, the same on both hosts.
+- workbook found a real error. A hole in a library's proof was
+  refused with V501, not V302, when its caller had no laws.
+- checkout compiled its mixer without the interfaces of Aurox.
+- data and pipeline did not expect the new list `recompiled`.
+
+The gate does not run test/portable.js on the packaged extension. On
+V67 it still expects new kernel runs after a restart, where Vox now
+reuses them. The branch shared-editor corrects the test and passes it.
+
+A private edit saves little waiting. Read benchmarks/programs/LAYERS.md.
 
 ## Checkpoint · 2026-12-22 · V67 · Use the interfaces in every command
 

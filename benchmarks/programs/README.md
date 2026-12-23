@@ -245,6 +245,10 @@ reviewed definition. Time ages on both sides of a price.
 compares a clean project build, a repeat, two edits and an
 offline check with a common set of statements and objects.
 
+[What does a private edit cost under three layers?](LAYERS.md)
+Time a project where callers keep their proofs, and one
+where the rule at the bottom changes.
+
 See also [two modules, three theorems, one native program](INTERFACES.md)
 for the cost of checking library calls, reusing a build and
 running both implementations with a parallel client.
