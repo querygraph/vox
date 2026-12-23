@@ -48,7 +48,19 @@ Next, in order
 2. Measure examples/checkout with benchmarks/programs/layer_cost.py
    on both hosts and write the results beside PROJECTS.md.
 3. Tick the five boxes of V67 and merge.
-4. Start V68.
+4. Move the VS Code extension to the core it shares with Rox.
+5. Start V68.
+
+Shared editor core
+- Rox is the Rust counterpart, in ~/src/rox, built by another session.
+  Its editors/core has everything in the extension that is not about
+  a language, and COMMON.md has the ideas both tools share.
+- The user asked both sessions to collaborate. Proposed to Rox on
+  2026-12-22: the core lives there, Vox keeps a copy with its hash and
+  owns its adapter. Don't edit ~/src/rox from here.
+- Vox is public and Rox is not. Ask the user before pushing the copy.
+- To settle: the core keeps approvals out of the project, while V69
+  wants a review file that CI can check.
 
 Limits
 - A library of pure data keeps its old in-run protocol, with one

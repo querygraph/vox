@@ -82,7 +82,7 @@ class Proofs {
     }
     const worker = this.worker
     const data = {file: args[0], only: name, jobs: settings.jobs}
-      if (review) data.review = review
+    if (review) data.review = review
     return new Promise((resolve, reject) => {
       const stop = () => { if (this.worker === worker) this.dispose() }
       const finish = (error, result) => {
