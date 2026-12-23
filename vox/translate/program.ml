@@ -59,7 +59,9 @@ and term =
   | Text of string
   | Smallest  (* [min_int] *)
   | Largest
-  | Assert of { test : expr; check : span; body : expr }
+  (* What has to be true before [body]. If it is the rule of a function that is written out here,
+     [callee] is its name, and a program that breaks the rule goes on. *)
+  | Assert of { test : expr; check : span; callee : string option; body : expr }
   | Unreachable of { test : expr; check : span }  (* [assert false] *)
   | Empty_option  (* What [Option.get] does with [None]. *)
   | Traverse of traversal

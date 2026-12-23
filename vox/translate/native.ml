@@ -232,6 +232,10 @@ and eval run env (e : expr) =
     Record (List.map2 field labels fields)
   | Field { base; label; _ } ->
     (match sub base with Record fields -> List.assoc label fields | _ -> invalid_arg "expected a record")
+  | Assert { test = { term = Call (predicate, args); _ }; callee = Some callee; body; _ } ->
+    let arguments = List.map sub args in
+    if not (holds run predicate arguments) then note run e (Broken_requirement { callee; predicate; arguments });
+    last body
   | Assert { test; body; _ } -> if boolean (sub test) then last body else stop False_assertion Assert_failure
   | Unreachable _ -> stop False_assertion Assert_failure
   | Empty_option -> stop Missing_option (Invalid_argument "option is None")

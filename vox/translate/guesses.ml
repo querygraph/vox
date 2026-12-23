@@ -151,7 +151,7 @@ let add declarations rules =
 
 (* The same program, with an assertion for each guess where it has to hold. *)
 let ask declarations numbered =
-  let assert_ body (i, g) ~argument ~result = { body with term = Assert { test = expression g ~argument ~result; check = guess i; body } } in
+  let assert_ body (i, g) ~argument ~result = { body with term = Assert { test = expression g ~argument ~result; check = guess i; callee = None; body } } in
   let all name kind = List.filter_map (fun (i, (f, k, guess)) -> if f = name && k = kind then Some (i, guess) else None) numbered in
   let change (f : func) =
     let next = ref (unused_slot f) in

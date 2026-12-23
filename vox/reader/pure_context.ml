@@ -49,7 +49,7 @@ type context = {
   cell : (Ident.t * int) option;
   mutable slots : (Ident.t * int) list;
   mutable next_slot : int;
-  mutable locals : (Ident.t * expression) list;  (* The functions that are defined inside this one. *)
+  mutable locals : (Ident.t * value_binding) list;  (* The functions that are defined inside this one. *)
   mutable copies : int;  (* How often one of these was written out. *)
   mutable tests : Reader_json.t list option;  (* What the constants in the pattern of a case ask, the latest first. *)
   wraps : Parsetree.attribute list ref;

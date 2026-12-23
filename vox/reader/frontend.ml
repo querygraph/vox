@@ -16,6 +16,12 @@ let binder pat =
   | Tpat_var {id;_} when pat.pat_extra = [] -> id
   | _ -> fail pat.pat_loc "expected a simple binding"
 
+(* A new variable. The compiler numbered those of the file from zero, and two with the same name
+   and number are the same one. So count from where no file gets to. *)
+let variable =
+  let last = ref (1 lsl 60) in
+  fun name -> incr last; Ident.rename_with_stamp !last (Ident.create_local name)
+
 let stdlib = Path.Pident (Ident.create_persistent "Stdlib")
 
 let exported structure name =

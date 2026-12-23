@@ -106,6 +106,17 @@ let numbers x (l : int list) =
 let bits x l = List.map (fun n -> ((n land 7, 1 land n), (n asr 3, n asr 0), (n / -2, n mod -4))) (numbers x l)
 let shifted x (_ : int list) = (if -9 < x && x < 9 then x lsl 5 else 0) + (min_int asr 60)
 
+(* Functions that need each other. The first calls itself in two ways. *)
+let rec plus x l = match l with [] -> x | y :: rest -> if y > 3 then minus (x + y) rest else count 3 (x - 1) rest
+and minus x = function [] -> - x | y :: rest -> plus (x - y) rest
+and count n x l = if n > x then minus x l else plus (x * 2) l
+
+(* All of these call themselves. *)
+let rec rise (x, step) l n = match l with [] -> x | y :: rest when y < n -> rise (x + y, step) rest n | _ :: rest -> fall (x, step + 1) rest n
+and fall (x, step) l n = match l with [] -> - x | y :: rest when y < n -> fall (x * step, 2) rest n | _ -> swing (x, n) l step
+and swing p l = function 0 -> (let a, _ = p in a) | n when n > 3 -> swing p l (n / 2) | n when n > 0 -> (let _, b = p in rise (b, n) (List.filter (fun y -> y > n) l) (n - 1)) | _ -> 7
+let climb x l = rise (x, 1) l 2
+
 (* A loop inside others, which knows their ranges and some definitions. *)
 let around (x : int) l =
   let n = x + 4 in

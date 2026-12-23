@@ -51,15 +51,28 @@ let compares declarations =
 let supported layouts f =
   Fragment.scalar_function f || List.for_all (fun t -> Layouts.supported layouts (Fragment.element t)) (f.output :: f.inputs)
 
+(* Whether each call to itself in these cases passes on a part of what was matched, as argument [i]. *)
+let steps_into f i cases =
+  let one (c : case) =
+    let rec parts p = match p.shape with Alias (p, _) -> parts p | Bind _ -> [] | _ -> List.tl (inside p) in
+    let smaller = List.filter_map (fun p -> match p.shape with Bind b -> Some b.slot | _ -> None) (parts c.pattern) in
+    let fine e = match e.term with
+      | Call (name, args) when name = f.name ->
+        (match List.nth_opt args i with Some { term = Var slot; _ } -> List.mem slot smaller | _ -> false)
+      | _ -> true in
+    List.for_all fine (within c.body) in
+  List.for_all one cases
+
 (* A recursive function on plain data matches on the argument that gets smaller, and does nothing
    before. The prover for arithmetic can count the steps of any other. *)
 let unstructured f =
   f.recursive
   && (Fragment.guarded f
       || match f.body with
-      | Function_cases _ -> false
-      | Expression { term = Match ({ term = Var slot; _ }, _); _ } ->
-        not (List.exists (fun p -> match p.shape with Bind b -> b.slot = slot | _ -> false) f.params)
+      | Function_cases cases -> not (steps_into f (List.length f.params) cases)
+      | Expression { term = Match ({ term = Var slot; _ }, cases); _ } ->
+        let argument = List.find_index (fun p -> match p.shape with Bind b -> b.slot = slot | _ -> false) f.params in
+        not (Option.fold ~none:false ~some:(fun i -> steps_into f i cases) argument)
       | Expression _ -> true)
 
 (* Those that the other prover can take, with all that belongs to them. *)

@@ -71,10 +71,7 @@ let definition lifted wraps providers families functions flag binding =
   let fn = {name; id; uid; arity=Typedtree.function_arity params body} in
   let types = Data.scope ~providers families in
   let rules =
-    let rule key = List.find_map (fun (a : Parsetree.attribute) -> match a.attr_payload with
-      | PStr [{pstr_desc=Pstr_eval ({pexp_desc=Pexp_ident {txt=Lident name;_};_},[]);_}] when a.attr_name.txt = key ->
-          Some (name,span a.attr_loc)
-      | _ -> None) binding.vb_attributes in
+    let rule key = Markers.rule key binding.vb_attributes in
     let named p = match argument ~top:true p with
       | {pat_desc=Tpat_var {id;_};pat_type;_} -> Some (id,pat_type)
       | _ -> None in

@@ -1,5 +1,31 @@
 # Vox development handoff
 
+## Resume · 2026-12-23, 11:00 · Stopped for a restart of Colima
+
+The user asked for a checkpoint. No job of Vox is running. All of this is local, nothing is pushed.
+
+- `everyday-oxcaml` at 82fa5a7 is the verified baseline: units, examples and suite pass on the Intel Mac.
+- `mutual-recursion`, this branch, is on top of it and **not finished**. The full gate, the Guide and an example
+  are missing.
+- Functions that need each other: reader/together.ml puts one that doesn't call itself inside the others.
+  reader/merged.ml makes one loop of those that all do, if their types agree. reader/copies.ml gives each copy
+  variables of its own.
+- A copy keeps its `requires`, also from the `.mli`, and each call in the group asserts it (`callee` of `Assert`).
+  Without that, a call could break the rule unnoticed. Turn k.ml and i2/p.ml below into tests.
+- `Frontend.variable` numbers new variables from 1 lsl 60. `Ident.create_local` could give one the
+  number of a variable in the file. No release has that mistake.
+- Inner functions may end in `function`, and recursion that skips a level (`half (S (S m))`) goes to the
+  arithmetic prover (`steps_into` in groups.ml).
+- Checked: seven seeds of random_programs.ml agree with the compiled program, 170,000 calls each. A fuzz of
+  16,650 functions found no wrong verdict, but it ran before `requires` in copies and before merged.ml. Repeat it.
+- Next: the recordings and the fuzz again, an example such as session-notes/tests/till.ml, a Guide chapter, the
+  plan table, then the gate. After that `fst` and `snd`, which Vox refuses, and modules in a `.mli`.
+- dev-v8/session-notes (ignored by Git) has the scripts, the probes and zz_try. They came from a
+  temporary folder, so their paths need a change if that is gone.
+- The container vox-ox9-0nxaq3pg stops with Colima. `docker start vox-ox9-0nxaq3pg` brings it back. Its files stay.
+- Open questions for the user: merge native-vox and everyday-oxcaml into the local main, delete the 87 LeanOx
+  Python files here, delete two old Vox test copies in the container.
+
 ## Resume · 2026-12-22 · 0.7.2 released, V67 and the shared editor done
 
 Vox 0.7.2 is public at tag v0.7.2 on 9d4f134f. 0.7.1 is at e5b7822e.
@@ -122,8 +148,8 @@ expected `Some (0)`. The script now reports the real status, and this checkpoint
 - Vox guesses rules for loops and inner functions when a proof fails (translate/guesses.ml, called by
   `guessing` in translate.ml). `Prove.t.quiet` stops at a gap without looking for an example, and spans with a
   negative line mark the guesses. Of 16,650
-  random functions (seeds 10 to 120), 10,626 have a proof instead of 9,987 and 5,294 a counterexample instead
-  of 4,947, with no wrong verdict. 730 are still open.
+  random functions (seeds 10 to 120), 10,626 have a proof instead of 9,987 and 5,517 a counterexample instead
+  of 4,947, with no wrong verdict. 507 are still open.
   A recursive function that called a library had no proof before, because `recurring` left out the promises.
   Next for it: rules about `mod`, and more relations.
 - A refusal first tries samples of the whole outer function and reports whatever goes wrong there, not only

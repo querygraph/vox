@@ -17,7 +17,7 @@ let text = Printf.sprintf
 let rec integer d s =
   let sub () = integer (d - 1) s in
   if d <= 0 then pick ([ string_of_int (Random.int 9); text "(-%d)" (1 + Random.int 5) ] @ s.ints @ List.map (( ^ ) "!") s.refs)
-  else match Random.int 22 with
+  else match Random.int 24 with
     | 0 | 1 -> text "(%s + %s)" (sub ()) (sub ())
     | 2 -> text "(%s - %s)" (sub ()) (sub ())
     | 3 -> text "(%s * %s)" (sub ()) (sub ())
@@ -51,6 +51,19 @@ let rec integer d s =
       let f = fresh "f" and y = fresh "y" in
       let body = integer (d - 1) { s with ints = y :: s.ints; owned = false } in
       text "(let %s (%s : int) = %s in %s %s + %s (%s))" f y body f (pick [ "2"; "(-1)" ]) f (sub ())
+    | 18 | 19 ->
+      (* Two or three functions that need each other. The last one also calls the first twice, and
+         sometimes all of them call themselves. *)
+      let all = Random.bool () in
+      let names = List.init (2 + Random.int 2) (fun _ -> fresh "m") in
+      let i = fresh "i" and a = fresh "a" in
+      let inner = { s with ints = i :: a :: s.ints; owned = false } in
+      let step name = text "%s (%s - 1) %s" name i (integer (d - 1) inner) in
+      let define j name =
+        let next = if j + 1 < List.length names then step (List.nth names (j + 1)) else text "%s + %s" (step (List.hd names)) (step (List.hd names)) in
+        let next = if all then text "(if %s then %s else %s)" (boolean (d - 1) inner) (step name) next else next in
+        text "%s (%s : int) (%s : int) = if %s <= 0 then %s else %s" name i a i (integer (d - 1) inner) next in
+      text "(let rec %s in %s (%s land 7) %s)" (String.concat " and " (List.mapi define names)) (pick names) (sub ()) (sub ())
     | _ -> block d s
 
 (* A value that needs statements. It can only assign the references that it makes. *)

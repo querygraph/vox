@@ -264,7 +264,10 @@ and eval t s (e : Resolved.expr) env path k =
         (* Note a wrong guess, and see what else is wrong. *)
         | Program.Assert { check; _ } when t.quiet && Program.guessed check -> Some (fun () -> t.wrong <- check :: t.wrong; follow "")
         | _ -> None in
-      truth t s ?missing ~at:e.source "a true assertion" ok path follow in
+      let wanted = match e.source.term, test.node with
+        | Program.Assert { callee = Some callee; _ }, Call { callee = rule; _ } -> Printf.sprintf "%s requires %s" callee rule.func.name
+        | _ -> "a true assertion" in
+      truth t s ?missing ~at:e.source wanted ok path follow in
     eval t s test env path (Then confirm)
   | Bind (slot, value, body) ->
     eval t s value env path (Named (fun x path -> eval t s body (bind slot x env) path k))

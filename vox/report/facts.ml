@@ -189,7 +189,7 @@ let written (f : func) = Option.value f.inside ~default:f.name
 
 (* Where the author asserts something, by function. *)
 let checks (contents : Proof.contents) =
-  let test e = match e.term with Assert { check; _ } | Unreachable { check; _ } -> Some check | _ -> None in
+  let test e = match e.term with Assert { check; callee = None; _ } | Unreachable { check; _ } -> Some check | _ -> None in
   let tests (d : Resolved.definition) = List.map (fun s -> written d.func, s) (List.filter_map test (expressions d.func)) in
   let found = List.concat_map tests contents.machine in
   let add names (name, _) = if List.mem name names then names else names @ [ name ] in

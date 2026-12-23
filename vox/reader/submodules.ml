@@ -43,7 +43,7 @@ let rec contents m =
 (* Both ways to write each name: inside its module and outside of it. *)
 let collect names items =
   let rec visit prefix outside item =
-    let add id = Ident.create_local (join prefix (Ident.name id)) in
+    let add id = Frontend.variable (join prefix (Ident.name id)) in
     let both id = Path.Pident id :: List.map (fun base -> Path.Pdot (base,Ident.name id)) outside in
     match item.str_desc with
     | Tstr_module {mb_id=Some id;mb_expr;_} when other_name mb_expr <> None ->

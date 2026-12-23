@@ -9,6 +9,12 @@ let vox a =
   a.Parsetree.attr_name.txt = "vox" ||
   String.starts_with ~prefix a.attr_name.txt
 
+(* The function that an attribute names. *)
+let rule key attributes = List.find_map (fun (a : Parsetree.attribute) -> match a.attr_payload with
+  | PStr [{pstr_desc=Pstr_eval ({pexp_desc=Pexp_ident {txt=Lident name;_};_},[]);_}] when a.attr_name.txt = key ->
+      Some (name,span a.attr_loc)
+  | _ -> None) attributes
+
 let request ~interface attributes =
   let conditions, requests =
     List.partition (fun a ->

@@ -27,7 +27,7 @@ let compiled : (string * (int -> int list -> Native.value)) list =
     "assoc_opt", !(fun o -> Native.Optional (Option.map number o)) Shelf.assoc_opt; "mem_assoc", !truth Shelf.mem_assoc;
     "nth_opt", !(fun o -> Native.Optional (Option.map number o)) Shelf.nth_opt; "order", !numbers Shelf.order;
     "bits", !(list (fun (a, b, c) -> Native.Together [ pair a; pair b; pair c ])) Shelf.bits;
-    "shifted", !number Shelf.shifted; "around", !number Shelf.around ]
+    "shifted", !number Shelf.shifted; "plus", !number Shelf.plus; "climb", !number Shelf.climb; "minus", !number Shelf.minus; "around", !number Shelf.around ]
 
 let rec lists n = if n = 0 then [ [] ] else [] :: List.concat_map (fun l -> List.map (fun x -> x :: l) [ -1; 0; 1; 2 ]) (lists (n - 1))
 

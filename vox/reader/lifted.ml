@@ -16,7 +16,7 @@ let own ctx source name =
   match noted ctx.lifted.own source name with
   | Some id -> id
   | None ->
-      let id = Ident.create_local name in
+      let id = Frontend.variable name in
       ctx.lifted.own <- (source,name,id) :: ctx.lifted.own;
       id
 
@@ -42,16 +42,19 @@ let rec relevant facts outside =
   let all = List.fold_left (fun ids f -> join ids f.about) outside about in
   if List.compare_lengths all outside = 0 then about,all else relevant facts all
 
+(* Ask whether these values obey the rule with this name. *)
+let obeys ctx loc name ?(what="the inputs") args =
+  let fn = match List.find_opt (fun fn -> fn.name = name) ctx.functions with
+    | Some fn -> fn
+    | None -> fail loc "define %s before the function with this rule" name in
+  if List.length args <> fn.arity then
+    fail loc "expected %d arguments to %s, %s" (List.length args) name what;
+  node loc Pure_expr.bool_type "call" ["name",`String name; "args",`List args; "uid",`String fn.uid]
+
 (* A rule that the source names, about these variables. *)
 let named loc (name,at) about =
   let ids = List.map fst about in
-  let holds ctx var =
-    let fn = match List.find_opt (fun fn -> fn.name = name) ctx.functions with
-      | Some fn -> fn
-      | None -> fail loc "define %s before the function with this rule" name in
-    if List.length ids <> fn.arity then
-      fail loc "expected %d arguments to %s, the inputs and then what changes in the loop" (List.length ids) name;
-    node loc Pure_expr.bool_type "call" ["name",`String name; "args",`List (List.map var ids); "uid",`String fn.uid] in
+  let holds ctx var = obeys ctx loc name ~what:"the inputs and then what changes in the loop" (List.map var ids) in
   {key=name; about; at=Some at; holds}
 
 (* What a function is told next to the facts around it. [params] are its variables after those from

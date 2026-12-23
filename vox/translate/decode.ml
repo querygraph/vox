@@ -101,7 +101,7 @@ let rec expr j =
     | "empty_option" -> Empty_option
     | "assert" ->
       (match args () with
-       | [ test; body ] -> Assert { test; check = span (get "check" j); body }
+       | [ test; body ] -> Assert { test; check = span (get "check" j); callee = maybe "callee" J.to_string j; body }
        | _ -> failwith "assert")
     | "unreachable" -> Unreachable { test = sub "test"; check = span (get "check" j) }
     | "invalid_arg" ->

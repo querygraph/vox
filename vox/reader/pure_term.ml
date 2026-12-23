@@ -207,8 +207,8 @@ and statements = {Statements.read=(fun ctx e -> pure ctx e);
 and definition ctx e next =
   let loc = e.exp_loc in
   match e.exp_desc with
-  | Texp_let (Nonrecursive,[{vb_pat={pat_desc=Tpat_var {id;_};_};vb_expr={exp_desc=Texp_function _;_} as value;_}],body) ->
-      ctx.locals <- (id,value) :: ctx.locals;
+  | Texp_let (Nonrecursive,[{vb_pat={pat_desc=Tpat_var {id;_};_};vb_expr={exp_desc=Texp_function _;_};_} as binding],body) ->
+      ctx.locals <- (id,binding) :: ctx.locals;
       next ctx body
   | Texp_let (Nonrecursive,[{vb_pat={pat_desc=Tpat_var {id;_};_};vb_expr={exp_desc=Texp_apply ({exp_desc=Texp_ident {path=p;_};exp_extra;_},[Nolabel,Arg (first,_)],_,_,_,_);_};_}],body)
     when Path.same p (path ["ref"]) ->
@@ -246,27 +246,45 @@ and cases ctx e ty last =
       matching ~last ctx loc ty of_type (pure ctx arg) cases
   | _ -> fail loc "expected an exhaustive match without effects"
 
+(* Read [next] with variables for these values, so that it can use them twice. *)
+and with_names ctx loc values next =
+  match values with
+  | [] -> next []
+  | value :: rest ->
+      Pure_expr.local ~ty:(Statements.type_of value) (fun () -> reserve ctx) loc "x" (fun pat x ->
+        Statements.bind_in loc pat value (with_names ctx loc rest (fun xs -> next (x :: xs))))
+
 (* Give a callback all of its arguments. A function that is defined on the spot is written out,
    with new variables each time. *)
 and apply ctx f result args =
   annotations f.exp_extra;
   let loc = f.exp_loc in
   let known = ctx.slots in
+  let named params args body =
+    let patterns = List.map (fun p -> pattern ctx (argument ~top:true p)) params in
+    List.fold_right2 (fun pat value body -> node loc result "let" ["pattern",pat; "value",value; "body",body])
+      patterns args (body ()) in
   let body = match f.exp_desc with
     | Texp_function {params;body=Tfunction_body body;_} when List.compare_lengths params args = 0 ->
-        let patterns = List.map (fun p -> pattern ctx (argument ~top:true p)) params in
-        List.fold_right2 (fun pat value body -> node loc result "let" ["pattern",pat; "value",value; "body",body])
-          patterns args (pure ctx body)
-    | Texp_function {params=[];body=Tfunction_cases {fc_cases=c :: _ as cases;fc_partial=Total;fc_exp_extra;_};_} ->
+        named params args (fun () -> pure ctx body)
+    | Texp_function {params;body=Tfunction_cases {fc_cases=c :: _ as cases;fc_partial=Total;fc_exp_extra;_};_}
+      when List.length args = List.length params + 1 ->
         annotations (List.map (fun extra -> extra,loc,[]) fc_exp_extra);
-        let subject = match args with [x] -> x | _ -> fail loc "supply one argument" in
+        let first = List.filteri (fun i _ -> i < List.length params) args and subject = List.nth args (List.length params) in
         let of_type () = Data.read ctx.types c.c_lhs.pat_loc c.c_lhs.pat_type in
-        matching ctx loc result of_type subject (List.map plain cases)
+        named params first (fun () -> matching ctx loc result of_type subject (List.map plain cases))
+    | Texp_function _ -> fail loc "supply every argument here"
     | Texp_ident {path=Pident id;_} when List.exists (fun (other,_) -> Ident.same id other) ctx.locals ->
-        let _,f = List.find (fun (other,_) -> Ident.same id other) ctx.locals in
+        let _,binding = List.find (fun (other,_) -> Ident.same id other) ctx.locals in
         ctx.copies <- ctx.copies + 1;
         if ctx.copies > longest_unfolding then fail loc "move %s to the top level, because it is used too often here" (Ident.name id);
-        apply ctx f result args
+        let call args = apply ctx binding.vb_expr result args in
+        (* Only a function that belongs with others that need each other has a rule here. *)
+        (match Markers.rule "vox.requires" binding.vb_attributes with
+        | None -> call args
+        | Some (rule,_) ->
+            with_names ctx loc args (fun args ->
+              node loc result "assert" ["check",span loc; "callee",`String (Ident.name id); "args",`List [Lifted.obeys ctx loc rule args;call args]]))
     | Texp_ident {path=Pident id;_} when inner ctx id <> None ->
         let i = Option.get (inner ctx id) in
         if List.length args <> i.fn.arity then fail loc "supply %d arguments to %s" i.fn.arity (Ident.name id);
