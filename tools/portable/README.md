@@ -16,6 +16,9 @@ compile and an independent AnTT check without reading user programs.
 
 The host runs `vox` and its own native OxCaml compiler. There is a VSIX
 for each computer that `vox` runs on.
+On Linux the C library is a part of `vox`, so it doesn't matter how old
+the one on the computer is. The linker warns about functions such as
+`getpwnam`, which `vox` never calls.
 
 One Docker image works on all three systems. The [AnTT
 overview](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt/docs/overview.md#L57)

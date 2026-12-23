@@ -7,13 +7,20 @@
   (system
    "mkdir static; for d in $(pkg-config --variable=libdir gmp 2>/dev/null) /opt/homebrew/opt/gmp/lib /usr/local/opt/gmp/lib /usr/lib/*-linux-gnu; do if test -f $d/libgmp.a; then cp $d/libgmp.a static/; break; fi; done")))
 
+; On Linux the C library too, so that it also runs where that is older or another one.
+(rule
+ (with-stdout-to
+  link_flags.sexp
+  (system
+   "case %{system} in linux*) echo '(-ccopt -static -ccopt -Lvox/command/static)' ;; *) echo '(-ccopt -Lvox/command/static)' ;; esac")))
+
 (executable
  (name vox)
  (public_name vox)
  (package vox)
  (link_deps static)
  (link_flags
-  (-ccopt -Lvox/command/static))
+  (:include link_flags.sexp))
  (libraries cmdliner compiler-libs.common vox_build vox_kernels vox_report vox_system vox_translate str unix yojson))
 
 ; The version that everything released together has

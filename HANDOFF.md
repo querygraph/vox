@@ -40,11 +40,16 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   "Broken pipe" when `head` had read enough. vox.ml now exits with 141 then.
 - A type inside a list, option, tuple, array or other type in its own definition ended in V501. The reader
   refuses it now, with the place. Next is to support it. VERIFIED_OXCAML.md, before V69, has the plan. The trial
-  in session-notes/v68-probes/nest/B.antt has the types and functions accepted. The proof still needs its one
-  `unfolding` line first in the `mutual` block, with all names.
+  in session-notes/v68-probes/nest/B.antt passes both kernels: one `mutual` block for the types, one for each pair
+  of functions, and one for the proofs, with a single `unfolding` line first that names all functions.
+- The extension at 69a3b3c passed its 24 tests and works in a real VS Code on the Intel Mac.
+- The native Linux `vox` needed glibc 2.38. vox/command/dune links it statically on Linux now. It starts on Debian 12
+  and Alpine. The offline installer test passed on Linux.
+- Empty machine: container vox-empty, a plain Debian 12 with the compiler built by the commands of the Guide.
+  docs/start/test-setup.sh passed there with the new Linux VSIX. The container is stopped, not removed.
 - Rox 0.2.0 is out. Its session moves the editor core to querygraph/grotto by pull request. Hold larger changes
   to editors/core until then.
-- Still open: `(x :> int)`, an install on an empty machine, timings and Apple Silicon.
+- Still open: `(x :> int)`, timings and Apple Silicon.
 
 ## Resume · 2026-12-22 · 0.7.2 released, V67 and the shared editor done
 
