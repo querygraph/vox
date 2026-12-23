@@ -3959,10 +3959,10 @@ The move made three more limits plain.
   [A traffic light counts down](GUIDE.md#can-a-record-mix-a-choice-with-a-number).
 - [ ] **Nest them.** Put options and records into records, and
   return tuples, next to machine arithmetic.
-- [ ] **Match on constants inside patterns.** Accept `0, _`
-  and `Some 'a'`.
-- [ ] **Keep my names.** Accept a prime in a name, and names
-  that AnTT reserves.
+- [x] **Match on constants inside patterns.** Accept `0, _`
+  and `{ size = 0 | 1; _ }`.
+- [x] **Keep my names.** Accept a prime in a name. Refuse only
+  the names that the proof itself uses, and say so.
 
 ## V69 · Review in the editor
 

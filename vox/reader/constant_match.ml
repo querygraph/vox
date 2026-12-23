@@ -21,6 +21,36 @@ let rec tested (p : pattern) =
   | Tpat_alias {pattern;_} -> tested pattern
   | _ -> false
 
+(* The patterns that a pattern stands for, with no constant inside an alternative. *)
+let rec alternatives (p : pattern) =
+  let some inside build = List.map (fun d -> { p with pat_desc = build d }) inside in
+  let rec each = function
+    | [] -> [[]]
+    | first :: rest -> let rest = each rest in List.concat_map (fun a -> List.map (List.cons a) rest) first in
+  if tested p then [p]
+  else match p.pat_desc with
+    | Tpat_or (a,b,_) ->
+        (match alternatives a, alternatives b with
+         | [_],[_] when not (inside a || inside b) -> [p]
+         | a,b -> a @ b)
+    | Tpat_alias a -> some (alternatives a.pattern) (fun pattern -> Tpat_alias { a with pattern })
+    | Tpat_tuple parts ->
+        some (each (List.map (fun (l,p) -> List.map (fun p -> l,p) (alternatives p)) parts)) (fun parts -> Tpat_tuple parts)
+    | Tpat_construct (l,d,m,parts,None) ->
+        some (each (List.map (fun (s,p) -> List.map (fun p -> s,p) (alternatives p)) parts))
+          (fun parts -> Tpat_construct (l,d,m,parts,None))
+    | Tpat_record (fields,r,closed) ->
+        some (each (List.map (fun (l,d,p) -> List.map (fun p -> l,d,p) (alternatives p)) fields))
+          (fun fields -> Tpat_record (fields,r,closed))
+    | _ -> [p]
+
+(* Does it have a constant anywhere? *)
+and inside (p : pattern) =
+  let found = ref false in
+  let visit (type k) (p : k general_pattern) = match p.pat_desc with Tpat_constant _ -> found := true | _ -> () in
+  iter_general_pattern { f = visit } p;
+  !found
+
 (* An interval of characters arrives as all of its members. *)
 let ranges codes =
   let add found n = match found with

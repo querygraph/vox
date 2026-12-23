@@ -164,8 +164,8 @@ let resolve ~file ~machine f earlier =
         | Requires | Same_as -> [], "" in
       let expected = f.inputs @ extra in
       let general = predicate.inputs <> expected || predicate.output <> bool in
-      let admissible t = Fragment.value (Fragment.element t) in
-      let types = if general && machine then Instance.arguments ~admissible predicate expected bool else None in
+      let admissible t = not (Fragment.exists_type (function Arrow _ | Capability _ -> true | _ -> false) t) in
+      let types = if general then Instance.arguments ~admissible predicate expected bool else None in
       if general && types = None then
         fail (Printf.sprintf "Expected the same arguments%s and a Boolean answer. %s has type %s. This use needs %s."
           suffix rule.predicate (signature predicate.inputs predicate.output) (signature expected bool));

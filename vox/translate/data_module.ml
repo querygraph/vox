@@ -6,8 +6,9 @@ let predicate ~functions f ~explicit =
   let parameter = Printf.sprintf (if explicit then "(%s : Type 0)" else "{%s : Type 0}") in
   let input name ty = Printf.sprintf "(%s : %s)" name (Spelling.ty ty) in
   let binders = List.map parameter (Spelling.parameters f.arity) @ List.map2 input variables f.inputs in
-  let head name = Spelling.generic (Hashtbl.find functions name) in
-  let head name = if Hashtbl.mem functions name then head name else Spelling.instance name (Spelling.parameters f.arity) in
+  let head ?types name =
+    let arity = match Hashtbl.find_opt functions name with Some known -> known.arity | None -> f.arity in
+    Spelling.instance name (match types with Some types -> List.map Spelling.ty types | None -> Spelling.parameters arity) in
   String.concat " → " (binders @ [ Splits.application f ~head variables ^ " ≡ true" ])
 
 let goal ~functions f =

@@ -13,6 +13,7 @@ type context = {
   cell : (Ident.t * int) option;
   mutable slots : (Ident.t * int) list;
   mutable next_slot : int;
+  mutable tests : Reader_json.t list option;  (* What the constants in the pattern of a case ask, the latest first. *)
   wraps : Parsetree.attribute list ref;
 }
 
@@ -57,14 +58,28 @@ let rec pattern ctx (p : pattern) =
   let read = pattern ctx in
   let bind id = bind_variable ctx loc (Data.read ~callback:true ctx.types loc p.pat_type) id in
   match p.pat_desc with
+  | Tpat_constant _ | Tpat_or _ when Constant_match.tested p ->
+      let tests = match ctx.tests with
+        | Some tests -> tests
+        | None -> fail loc "bind this part to a variable and test it in a guard" in
+      let ty = Data.read ctx.types loc p.pat_type in
+      Pure_expr.local ~ty (fun () -> reserve ctx) loc "part" (fun pat x ->
+        let test = Constant_match.(test (fun () -> reserve ctx) loc ty x (constants p)) in
+        ctx.tests <- Some (test :: tests);
+        pat)
   | Tpat_any -> item "any" []
   | Tpat_var {id;_} -> bind id
   | Tpat_alias {pattern;id;_} ->
       let part = read pattern in
       item "alias" ["pattern",part; "binder",bind id]
   | Tpat_or (left,right,None) ->
+      (* A constant on one side asks nothing about the other. *)
+      let tests = ctx.tests in
+      ctx.tests <- None;
       let first = read left in
-      item "or" ["left",first; "right",read right]
+      let pat = item "or" ["left",first; "right",read right] in
+      ctx.tests <- tests;
+      pat
   | Tpat_tuple xs ->
       item "tuple" ["args",`List (List.map read (Protocol.unlabelled loc xs))]
   | Tpat_record (fields,_,_) ->
@@ -82,7 +97,6 @@ let rec pattern ctx (p : pattern) =
   | Tpat_construct (_,desc,_,args,None) ->
       let fields = List.map (fun (_,p) -> read p) args in
       item "construct" (Data.constructor ctx.types loc desc fields)
-  | Tpat_constant _ -> fail loc "bind this part to a variable and test it in a guard"
   | _ -> fail loc "expected a variable, wildcard, product or constructor pattern"
 
 let primitives =
@@ -170,7 +184,7 @@ let rec expression ctx e =
       item "lambda" ["pattern",param; "body",read e]
   | Texp_function {params=[];body=Tfunction_cases {fc_cases;fc_partial=Total;fc_exp_extra;_};_} ->
       annotations (List.map (fun extra -> extra,loc,[]) fc_exp_extra);
-      item "lambda_cases" ["cases",`List (List.map (branch ctx) fc_cases)]
+      item "lambda_cases" ["cases",`List (List.concat_map (branch ctx) fc_cases)]
   | Texp_record {fields;extended_expression;_} ->
       let some_label = match fields.(0) with label,_,_ -> label in
       let f = Data.record_family ctx.types loc e.exp_type some_label in
@@ -297,7 +311,7 @@ let rec expression ctx e =
         Pure_expr.local ~ty:of_type (fun () -> reserve ctx) loc "subject" (fun pat x ->
           item "let" ["pattern",pat; "value",subject; "body",chain ctx loc of_type ty x cases])
       else item "match" ["subject",subject;
-                         "cases",`List (List.map (fun (p,guard,rhs) -> clause ctx p guard rhs) cases)]
+                         "cases",`List (List.concat_map (fun (p,guard,rhs) -> clauses ctx p guard rhs) cases)]
   | Texp_match _ -> fail loc "expected an exhaustive match without effects"
   | Texp_open ({open_expr;_},body) when Data.opens ctx.providers open_expr -> read body
   | _ -> fail loc "unsupported expression in a pure module"
@@ -310,16 +324,28 @@ and chain ctx loc of_type result subject cases =
   Constant_match.chain ~reserve:(fun () -> reserve ctx) ~name ~read:(expression ctx)
     loc of_type result subject cases
 
+(* If the guard fails, OxCaml goes on with the next case, and not with another alternative of
+   this one. That is the same only if the alternatives don't bind anything. *)
+and clauses ctx (p : pattern) guard rhs =
+  let split = match guard with
+    | Some _ when pat_bound_idents p <> [] -> [p]
+    | _ -> Constant_match.alternatives p in
+  List.map (fun p -> clause ctx p guard rhs) split
+
 and clause ctx p guard rhs =
+  ctx.tests <- Some [];
   let pat = pattern ctx p in
-  let guard = match guard with
-    | None -> []
-    | Some test -> ["guard",expression ctx test] in
+  let tests = List.rev (Option.get ctx.tests) in
+  ctx.tests <- None;
+  let both a b = node p.pat_loc Pure_expr.bool_type "primitive" ["name",`String "&&"; "args",`List [a;b]] in
+  let guard = match tests @ Option.to_list (Option.map (expression ctx) guard) with
+    | [] -> []
+    | first :: rest -> ["guard",List.fold_left both first rest] in
   `Assoc (["pattern",pat; "body",expression ctx rhs] @ guard)
 
 and branch ctx c =
   if c.c_cont <> None then fail c.c_lhs.pat_loc "expected a plain case";
-  clause ctx c.c_lhs c.c_guard c.c_rhs
+  clauses ctx c.c_lhs c.c_guard c.c_rhs
 
 let definition wraps providers families functions flag binding =
   let loc = binding.vb_loc in
@@ -336,7 +362,7 @@ let definition wraps providers families functions flag binding =
   let uid = Format.asprintf "%a" Shape.Uid.print uid in
   let fn = {name; id; uid; arity=Typedtree.function_arity params body} in
   let types = Data.scope ~providers families in
-  let ctx = {types; providers; cell=None; wraps; slots=[]; next_slot=0;
+  let ctx = {types; providers; cell=None; wraps; slots=[]; next_slot=0; tests=None;
              functions=(if recursive then fn :: functions else functions)} in
   let labels = Parallel_call.labels loc (List.map (fun p -> p.fp_arg_label) params) in
   let pats = List.map (argument ~top:true) params in
@@ -373,7 +399,7 @@ let definition wraps providers families functions flag binding =
               | None -> read e in
         ["body",body]
     | Tfunction_cases {fc_cases;_} ->
-        ["cases",`List (List.map (branch ctx) fc_cases)] in
+        ["cases",`List (List.concat_map (branch ctx) fc_cases)] in
   let requests = Markers.request ~interface:false binding.vb_attributes in
   fn, `Assoc (["kind",`String "function"; "name",`String name;
                "uid",`String uid;

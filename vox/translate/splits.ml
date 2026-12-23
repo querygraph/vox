@@ -60,12 +60,14 @@ let marker ~file f =
   | None, Some (path, span) -> Option.value path ~default:file, span
   | None, None -> file, (List.hd f.sites).site
 
+(* [head] spells a function with its types. A rule can be more general than its function. *)
 let application f ~head args =
-  let call name = String.concat " " (head name :: args) in
+  let call ?types name = String.concat " " (head ?types name :: args) in
+  let apply (r : rule) = call ?types:r.types r.predicate in
   let value = if observed f then Some (call f.name) else None in
   let value =
     match rule Ensures f, value with
-    | Some rule, Some value -> Some (Printf.sprintf "%s (%s)" (call rule.predicate) value)
+    | Some rule, Some value -> Some (Printf.sprintf "%s (%s)" (apply rule) value)
     | _ -> value in
   let value =
     match f.gate, value with
@@ -75,7 +77,7 @@ let application f ~head args =
     | None, None -> invalid_arg "Splits.application" in
   match rule Requires f with
   | None -> value
-  | Some rule -> Printf.sprintf "cond (%s) (%s) true" (call rule.predicate) value
+  | Some rule -> Printf.sprintf "cond (%s) (%s) true" (apply rule) value
 
 (* Which arguments to use induction on *)
 

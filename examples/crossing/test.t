@@ -106,6 +106,86 @@ Patterns take options, records and choices apart, in parameters and in arrays to
   [1]
   $ restore parts.ml
 
+Constants can be anywhere in a pattern, and a name can have a prime
+
+  $ cat > constants.ml <<'EOF'
+  > type color = Red | Green
+  > type item = { color : color; size : int }
+  > let least a b = match a, b with 0, _ | _, 0 -> 0 | _ -> if a < b then a else b
+  > let small a b r = r = 0 || (r <= a && r <= b)
+  > let least' a b = least a b [@@vox.ensures small]
+  > let points item = match item with
+  >   | { size = 0 | 1; color = Red } -> item.size + 1
+  >   | { size = 0; _ } | { color = Red; _ } -> 2
+  >   | _ -> 3
+  > let below _ r = 0 <= r && r <= 3
+  > let points' item = points item [@@vox.ensures below]
+  > let key c k n = match c, k with
+  >   | Red, 'a' .. 'f' -> n
+  >   | Green, ('0' | '9') -> 5
+  >   | (Red | Green), _ -> 7
+  > EOF
+  $ check constants.ml
+  Both AnTT kernels checked 7 claims without axioms.
+  constants.ml
+       3  least  safety by Vox
+       4  small  safety by Vox
+       5  least'  contract by Vox
+       6  points  safety by Vox
+      10  below  safety by Vox
+      11  points'  contract by Vox
+      12  key  safety by Vox
+  least' ensures small
+  points' ensures below [item]
+  $ edit constants.ml '{ size = 0 | 1; color' '{ size = 0 | 2 | 3; color'
+  $ vox diagnose constants.ml --run
+  constants.ml:11:20: V110 points' with item = { color = Red; size = 3 } fails because the result violates below({ color = Red; size = 3 }, 4). Native test below returned false. Native call produced 4.
+  [1]
+  $ restore constants.ml
+  $ cat > guarded.ml <<'EOF'
+  > let f a b = match a, b with (0 as x), (y : int) | x, (0 as y) when x < 5 -> x < y | _ -> true [@@vox.check]
+  > EOF
+  $ check guarded.ml
+  guarded.ml:1:30: V201 bind this part to a variable and test it in a guard
+  Vox cannot check this construct yet. No proof was issued.
+  [1]
+
+A general rule can serve a function on particular types
+
+  $ cat > general.ml <<'EOF'
+  > let kept a _ r = match a with None -> r | Some _ -> true
+  > let given a _ = match a with None -> true | Some _ -> false
+  > let keep a (b : bool) = match a with None -> true | Some c -> b && c
+  > [@@vox.requires given] [@@vox.ensures kept]
+  > let used (b : bool) = keep None b [@@vox.check]
+  > EOF
+  $ check general.ml
+  Both AnTT kernels checked 4 claims without axioms.
+  general.ml
+       1  kept  safety by Vox
+       2  given  safety by Vox
+       3  keep  contract by Vox
+       5  used  property by Vox
+  keep requires given [bool, bool] ensures kept [bool, bool]
+  $ edit general.ml 'None -> true | Some c' 'None -> b | Some c'
+  $ vox diagnose general.ml --run
+  general.ml:3:25: V110 keep with a = None, b = false fails because the result violates kept(None, false, false). Native test kept returned false. Native call produced false.
+  [1]
+  $ restore general.ml
+
+A few names belong to the proof
+
+  $ echo 'let use a = not a || a [@@vox.check]' > use.ml
+  $ check use.ml
+  use.ml:1:1: V201 choose another name for use, because the proof already uses this one
+  Vox cannot check this construct yet. No proof was issued.
+  [1]
+  $ echo 'let _use a = not a || a [@@vox.check]' > use.ml
+  $ check use.ml
+  use.ml:1:1: V201 start the name _use with a letter, and use only the letters a to z, digits, _ and '
+  Vox cannot check this construct yet. No proof was issued.
+  [1]
+
 Vox still wants an option in a match of its own
 
   $ cat > nested.ml <<'EOF'

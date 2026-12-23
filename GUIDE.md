@@ -10386,7 +10386,8 @@ streets matters, `symmetric` finds a pair that shows it.
 ### Which patterns can I use?
 
 Variables, `_`, `as`, `|`, constructors without arguments,
-and records and tuples of these. They work in `match`,
+constants such as `0` and `'a' .. 'z'`, and records and
+tuples of these. They work in `match`,
 `let`, `fun` and parameters. An option can have such a
 pattern inside, as in `Some (Green | Blue as c)`, but it
 needs a match of its own.

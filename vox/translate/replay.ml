@@ -12,18 +12,26 @@ type context = {
 
 let native t record name = Program.native ~unit_name:t.unit_name record.owner name
 
+(* The declaration of a value. A general rule doesn't say it, so then go by the names inside. *)
+let declared t ty (value : Native.value) =
+  match Records.find t.records ty, value with
+  | Some d, _ -> d
+  | None, Record fields -> List.find (fun d -> d.record <> None && Records.labels d = List.map fst fields) (List.rev t.records)
+  | None, Constructor tag -> List.find (fun d -> List.exists (fun v -> v.variant = tag) d.variants) t.records
+  | None, _ -> invalid_arg "Replay.declared"
+
 let rec literal t ty : Native.value -> string = function
   | Integer n -> Printf.sprintf "(%s)" (Z.to_string n)
   | Boolean b -> string_of_bool b
   | Character c -> Printf.sprintf "%C" c
-  | Constructor tag ->
-    let family = Option.get (Records.find t.records ty) in
+  | Constructor tag as value ->
+    let family = declared t ty value in
     Printf.sprintf "(%s : %s)" (native t family tag) (native t family family.type_name)
   | Optional None -> "None"
   | Optional (Some v) -> Printf.sprintf "(Some %s)" (literal t (match ty with Data (_, [ payload ]) -> payload | _ -> ty) v)
   | Together _ -> invalid_arg "Replay.literal"
-  | Record fields ->
-    let record = Option.get (Records.record t.records ty) in
+  | Record fields as value ->
+    let record = declared t ty value in
     let field ty (label, v) = Printf.sprintf "%s = %s" (native t record label) (literal t ty v) in
     Printf.sprintf "({ %s } : %s)" (String.concat "; " (List.map2 field (Records.fields record) fields)) (native t record record.type_name)
   | Array { length; default; cells } ->
@@ -122,7 +130,9 @@ let make t (f : func) inputs (settings : string list) position (fault : Native.f
         let argument ty v =
           let same = List.find_map Fun.id (List.map2 (fun name input -> if input == v then Some name else None) names inputs) in
           match same, v with Some name, Native.Array _ -> name | _ -> literal t ty v in
-        let call = apply name (List.map2 argument tested.inputs arguments) in
+        let types = List.find_map (fun (_, r) -> if r.predicate = predicate then r.types else None) f.rules in
+        let expected = match types with Some types -> List.map (Instance.apply types) tested.inputs | None -> tested.inputs in
+        let call = apply name (List.map2 argument expected arguments) in
         [ observe (Printf.sprintf "string_of_bool (%s)" call) "false" (Printf.sprintf " Native test %s returned false." predicate) ] in
     let evidence =
       match fault with

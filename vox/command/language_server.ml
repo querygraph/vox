@@ -92,6 +92,8 @@ let look t (plan : Manifest.t option) path =
   | exception (Failure _ | Sys_error _) -> warning
   | exception Vox_system.Process.Unavailable message -> Some (problem path ~code:"V501" ~category:"tool" message)
   | exception Vox_system.Process.Timeout -> Some (problem path ~code:"V401" ~category:"timeout" "a program took too long")
+  | exception ((Invalid_argument _ | Not_found | Assert_failure _ | Match_failure _) as error) ->
+    Some (problem path ~code:"V501" ~category:"tool" (Outcome.mistake error))
 
 let check t plan path =
   let interface = beside path ".mli" in

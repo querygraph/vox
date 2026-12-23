@@ -75,7 +75,7 @@ let case (r : Checked.refused) ~file ~standalone declarations m =
     if not (String.starts_with ~prefix:(claim ^ " ") text && (String.ends_with ~suffix:" = refl" text || head <> text)) then None
     else
       let arguments = Str.global_replace (Str.regexp " = refl$") "" (Str.string_after head (String.length claim)) in
-      let goal = Splits.application f ~head:Fun.id [ String.trim (without_types arguments) ] in
+      let goal = Splits.application f ~head:(fun ?types:_ name -> name) [ String.trim (without_types arguments) ] in
       let calls = List.sort_uniq compare (List.map (fun s -> Printf.sprintf "%s requires %s" s.callee s.needs) f.sites) in
       let calls = if calls = [] then "" else Printf.sprintf " Check calls where %s." (String.concat ", " calls) in
       let model = if standalone then Printf.sprintf " Run vox model %s --goal %s for the full goal." file f.name else "" in

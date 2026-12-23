@@ -6,6 +6,9 @@ open Vox_report
 
 type 'a t = Done of 'a | Problems of Issue.t list | Failed of { code : string; category : string; message : string }
 
+(* No exception should get this far. *)
+let mistake error = "Vox made a mistake, and has no answer. Please report this file with the text " ^ Printexc.to_string error
+
 let run ~jobs f =
   let failed code category message = Failed { code; category; message } in
   match f () with
@@ -18,6 +21,8 @@ let run ~jobs f =
     failed "V301" "contract" (Printf.sprintf "mark a Boolean property with [@@vox.check] or write a law in %s" file)
   | exception (Failure message | Sys_error message | Yojson.Json_error message) -> failed "V301" "contract" message
   | exception Unix.Unix_error (error, _, path) -> failed "V501" "tool" (Printf.sprintf "%s %s" (Unix.error_message error) path)
+  | exception ((Invalid_argument _ | Not_found | Assert_failure _ | Match_failure _ | Division_by_zero) as error) ->
+    failed "V501" "tool" (mistake error)
 
 let status = function
   | Done _ -> 0

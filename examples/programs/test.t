@@ -107,7 +107,7 @@ Run the published command surface in a blank, isolated client.
   > let f a = not a
   > EOF
   $ check broken.ml
-  broken.ml:1:1: V201 choose a distinct, unreserved name for not using letters, digits and _
+  broken.ml:1:1: V201 choose another name for not, because the proof already uses this one
   Vox cannot check this construct yet. No proof was issued.
   [1]
   $ cat > broken.ml <<'EOF'

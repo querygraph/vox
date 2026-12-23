@@ -81,7 +81,7 @@ another machine’s files. Use a fresh proof for that.
   Set `--cases N` for larger products. A budget failure leaves
   the check open. For induction in a standalone module, take
   `vox model FILE.ml --goal f` into `FILE.antt`.
-- Use distinct names from ASCII letters, digits and underscores,
+- Use distinct names from ASCII letters, digits, underscores and primes,
   starting with a letter. Avoid collisions with imported AnTT
   names. Unsupported constructs are errors. In particular, calling
   arbitrary library functions, sharing mutable values, effects

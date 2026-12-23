@@ -2225,7 +2225,9 @@ A match on constants becomes [a chain of
 tests](vox/reader/constant_match.ml). The compiler has shown
 that the cases cover every value, so the last one needs no
 test. An interval arrives as all of its members and is put
-back together. A comparison with a constant string tests the
+back together. A constant further inside a pattern gets a
+name, and [the guard](vox/reader/pure.ml) tests it. If it is in one
+of several alternatives, each of them becomes a case. A comparison with a constant string tests the
 length first, then each byte. That is why the constant has
 at most 64 bytes.
 

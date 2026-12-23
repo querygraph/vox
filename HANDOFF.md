@@ -63,7 +63,10 @@ the same worktree. Nothing is pushed.
   examples/crossing shows them. translate/meaning.ml compares the resolved
   program with the typed one before each proof. It found nothing in the
   recorded modules, and it catches a mistake that this work had made.
-- Next: constants inside patterns, names with primes, nested options and
+- Constants can be inside patterns, and names can have primes. A general
+  rule can serve a function on particular types, also in plain data.
+  An unexpected exception in Vox is V501 with exit code 2, not a crash.
+- Next: nested options and
   records, then refusals from real files, and native comparisons at the boundaries on both hosts.
 
 Shared editor core
