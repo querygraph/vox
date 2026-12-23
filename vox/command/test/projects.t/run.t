@@ -27,18 +27,56 @@ The record is audited without the compiler or AnTT, and names what a new build k
   Consistent PROJECT
   $ echo '(* new *)' >> push.ml
   $ vox verify --project .
-  V301 Vox verify failed. edited source or different build inputs since this proof
+  push.ml:1:1: V304 Rebuild with vox build . after changes to push.ml.
   [1]
   $ vox build . --json | grep -o '"built".*'
   "built":["push.ml"],"recompiled":["push.ml"],"reused":["wave.ml","limit.ml"]}
   $ vox verify --project . > /dev/null; echo $?
   0
 
-Nothing else may be in the folder with the objects.
+Every file counts, in the folder with the objects and in the checks behind it. Nothing may be
+added, and a link is not a file.
 
-  $ folder=$(vox build .); chmod +w $folder; echo > $folder/other.cmx
-  $ vox verify --project . 2>&1 | sed 's/ in .*//'
+  $ folder=$(vox build .); proof=$(dirname $(dirname $folder))/$(grep -o '"wave.ml":{"key":"[0-9a-f]*' $folder/project.json | grep -o '[0-9a-f]*$')
+  $ chmod -R +w _build
+  $ for file in $folder/* $proof/*; do
+  >   test -f $file || continue
+  >   cp $file saved; echo x >> $file
+  >   vox verify --project . > /dev/null 2>&1; verify=$?; vox build . > /dev/null 2>&1; build=$?
+  >   echo "$(basename $file) $verify $build"; cat saved > $file
+  > done | sort | uniq
+  Client.antt 1 1
+  Lib.antt 1 1
+  Link.antt 1 1
+  bits.cmi 1 1
+  bits.cmt 1 1
+  bits.cmti 1 1
+  bits.cmx 1 1
+  bits.o 1 1
+  inputs.json 1 1
+  limit.cmi 1 1
+  limit.cmx 1 1
+  limit.o 1 1
+  link.args0 1 1
+  log 1 1
+  native.json 1 1
+  project.json 1 1
+  push.cmi 1 1
+  push.cmx 1 1
+  push.o 1 1
+  result.json 1 1
+  wave.cmi 1 1
+  wave.cmt 1 1
+  wave.cmx 1 1
+  wave.o 1 1
+  $ vox verify --project . | sed 's/ .*projects.*/ PROJECT/'
+  Consistent PROJECT
+  $ echo > $folder/other.cmx; vox verify --project . 2>&1 | sed 's/ in .*//'; rm $folder/other.cmx
   V301 Vox verify failed. different project contents
+  $ mv $folder/wave.o real.o; ln -s $PWD/real.o $folder/wave.o; vox verify --project . 2>&1 | sed 's/ in .*//'
+  V301 Vox verify failed. expected only regular files
+  $ rm $folder/wave.o; mv real.o $folder/wave.o; vox verify --project . | sed 's/ .*projects.*/ PROJECT/'
+  Consistent PROJECT
 
 One file of a project knows its libraries. An option can name them for a file outside of one.
 

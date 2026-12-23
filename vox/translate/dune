@@ -4,7 +4,7 @@
 
 (rule
  (deps
-  (glob_files ../*.in)
+  (glob_files templates/*.in)
   ; The reviewed statements about the scheduler
   ../contracts.lock.json
   ; The scheduler's proof

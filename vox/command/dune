@@ -21,3 +21,12 @@
   (with-stdout-to
    release.ml
    (run sed -n "s/^(version \\([0-9.]*\\))$/let version = \"\\1\"/p" %{deps}))))
+
+(rule
+ (deps
+  (:sources ../contracts.json ../../aurox/vox.json ../contracts.lock.json)
+  ../translate/library/embed.exe)
+ (action
+  (with-stdout-to
+   reviewed.ml
+   (run ../translate/library/embed.exe --names %{sources}))))

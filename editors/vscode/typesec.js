@@ -1,10 +1,11 @@
 'use strict'
 
-// Only names in this catalog can reach the packaged demonstration.
+// The TypeSec lesson. It runs the released programs in a folder of its own, and asks Vox about the
+// policy that they share. Only names in this catalog can reach the packaged programs.
+const fs = require('node:fs/promises')
+const os = require('node:os')
 const path = require('node:path')
-const readline = require('node:readline')
-const {cancel} = require('./core/process')
-const {hash} = require('./core/text')
+const core = require('./core/process')
 const runner = require('./runner')
 
 const catalog = new Map([
@@ -21,77 +22,110 @@ const catalog = new Map([
   ['typedid_agent_communications', 'Exchange messages between agents']
 ])
 
-const edits = new Map([['recall.ml', 'V104'], ['verified.ml', 'V103']])
-const files = ['verified.ml', 'recall.ml', 'Spec.antt', 'Law.antt', 'Lib.antt']
+const POLICY = 'policy.ml'
+const vault = `Reader write denied
+Public listing returned B, C and one redacted stub
+Public text search returned B, with or without A
+Internal text search returned A
+Inline, fresh and pooled searches agree
+`
+const rules = ['labels_agree', 'verdict_agrees', 'disclosure_agrees', 'finds_what_is_allowed']
 
-// A partial run, a successful native build and a closed stream are each
-// insufficient evidence. Publish proof links only after all checks pass.
-function completed(events, example) {
-  const check = ok => { if (!ok) throw Error('Incomplete TypeSec results. Reinstall the Vox extension.') }
-  const native = events.filter(e => e.event === 'example')
-  const expected = example ? [example] : [...catalog.keys()]
-  check(native.length === expected.length && native.every((e, i) =>
-    e.name === expected[i] && e.source && e.output))
-  const rejected = events.filter(e => e.event === 'rejected')
-  const proofs = events.filter(e => e.event === 'proof')
-  check(events.at(-1)?.event === 'done' && events.filter(e => e.event === 'done').length === 1)
-  if (example) {
-    check(catalog.has(example) && !rejected.length && !proofs.length)
-    return {native, rejected}
+// Each edit breaks one rule. Vox has to refuse it for that reason.
+const edits = [
+  {name: 'leak', title: 'Show a note that is too secret', rule: 'finds_what_is_allowed',
+    before: 'match disclosure within false with', after: 'match disclosure true false with'},
+  {name: 'hint', title: 'Tell a searcher that a hidden note matched', rule: 'disclosure_agrees',
+    before: '| false, false -> Suppress', after: '| false, false -> Redact'}
+]
+
+function edited(source, {before, after}) {
+  if (source.split(before).length !== 2) throw Error('An edit of the lesson no longer applies. Reinstall the Vox extension.')
+  return source.replace(before, () => after)
+}
+
+function proved(report) {
+  const {claims, kernels, axioms} = report.evidence || {}
+  const names = (claims || []).map(claim => claim.replace(/^Code\.check_/, ''))
+  if (!report.proof || kernels?.join() !== 'new,proved' || axioms?.length !== 0 ||
+      names.length !== rules.length || !rules.every(rule => names.includes(rule))) {
+    throw Error('Incomplete proof of the TypeSec policy.')
   }
-  const [proof] = proofs
-  check(proofs.length === 1 && proof.kernels?.join(',') === 'new,proved' &&
-    proof.axioms?.length === 0 && proof.claims?.length === 82 && new Set(proof.claims).size === 82 &&
-    ['law', 'source_hidden', 'source_order', 'source_decision'].every(name => proof.claims.includes(name)) &&
-    files.every(name => typeof proof.files?.[name] === 'string') && hash(proof.files['Lib.antt']) === proof.model)
-  check(rejected.length === edits.size && [...edits].every(([name, code]) =>
-    rejected.some(e => e.name === name && e.issue?.code === code && e.source === proof.files[name] &&
-      e.edit && e.edit !== e.source)))
-  return {native, rejected, proof}
+  return {rules, kernels}
+}
+
+function refused(edit, error) {
+  const issue = error?.diagnostics?.[0]
+  if (issue?.code !== 'V302' || !issue.message.includes(edit.rule)) {
+    throw error || Error('Vox accepted a broken policy.')
+  }
+  return issue
+}
+
+async function programs(tool, options, root, names, signal, progress) {
+  const example = path.join(options.extension, 'example'), home = path.join(root, 'typesec')
+  const run = async (command, args, input) => {
+    const {status, out, err} = await core.run({command, args, cwd: home, env: tool.env}, input, signal)
+    if (status !== 0) throw Error((out + '\n' + err).trim().slice(-3000) || path.basename(command) + ' failed.')
+    return out
+  }
+  await fs.mkdir(home)
+  await run('tar', ['xzf', path.join(example, 'typesec.tar.gz'), '-C', root])
+  // Dune prefers this copy to an installed Aurox.
+  await fs.cp(path.join(example, 'aurox'), path.join(home, 'aurox'), {recursive: true})
+  progress('Compiling TypeSec 1.1.0 and Aurox')
+  const targets = names.map(name => `examples/${name}/${name}.exe`)
+  const snapshot = names.includes('vox_memory') ? ['vox/test/snapshot.exe'] : []
+  await run('dune', ['build', '--root', '.', '--cache=disabled', '--profile=release', '-j', String(options.jobs), ...targets, ...snapshot])
+  const built = name => path.join(home, '_build/default', name)
+  for (const name of snapshot) await run(built(name), [])
+  const results = []
+  for (const name of names) {
+    progress(catalog.get(name))
+    const output = await run(built(`examples/${name}/${name}.exe`), [])
+    const [expected, found] = name === 'vox_memory' ? [vault, output] : [
+      await fs.readFile(path.join(home, 'examples/expected', name + '.out'), 'utf8'),
+      await run('/bin/sh', ['examples/normalize.sh'], output)]
+    if (found !== expected) throw Error('Unexpected output from ' + name)
+    results.push({name, output, source: await fs.readFile(path.join(home, 'examples', name, name + '.ml'), 'utf8')})
+  }
+  return results
+}
+
+async function policy(tool, options, root, signal, progress) {
+  const source = await fs.readFile(path.join(options.extension, 'example', POLICY), 'utf8')
+  const cwd = path.join(root, 'policy'), file = path.join(cwd, POLICY)
+  await fs.mkdir(cwd)
+  const check = async text => {
+    await fs.writeFile(file, text)
+    return runner.run(tool, {...options, cwd}, ['check', POLICY, '-j', String(options.jobs)], undefined, signal)
+  }
+  progress('Checking the policy in both AnTT kernels')
+  const proof = proved(await check(source))
+  progress('Checking two broken policies')
+  const rejected = []
+  for (const edit of edits) {
+    const text = edited(source, edit)
+    const error = await check(text).then(() => undefined, error => error)
+    signal.throwIfAborted()
+    rejected.push({...edit, source, edit: text, issue: refused(edit, error)})
+  }
+  return {proof: {...proof, source}, rejected}
 }
 
 async function run(options, example, signal, progress) {
   if (example !== undefined && !catalog.has(example)) throw Error('Unknown TypeSec example.')
-  // Always use the matching packaged driver and sources. The user's
-  // choice of interpreter and AnTT destination continues to apply.
-  const tool = await runner.tools({...options, executable: ''})
-  const program = path.join(path.dirname(options.bundle), '..', 'example', 'typesec.py')
-  const args = ['--json', '-j', String(options.jobs)]
-  if (example) args.push('--example', example)
-  const command = {...tool, args: ['-I', '-B', '-S', program]}
-  signal.throwIfAborted()
-  const child = runner.launch(command, options, args)
-  const stop = () => cancel(child)
-  signal.addEventListener('abort', stop, {once: true})
+  const tool = await runner.tools(options)
+  // An extension host can come from a shell with another switch, which Dune would prefer to PATH.
+  for (const key of Object.keys(tool.env)) if (/^(OPAM|OCAML|CAML_LD)/.test(key)) delete tool.env[key]
+  tool.env.TYPESEC_VOX = '1'
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'vox-typesec-'))
   try {
-    child.stdin.end()
-    const events = []
-    let errors = '', invalid
-    child.stderr.setEncoding('utf8')
-    child.stderr.on('data', text => { errors = (errors + text).slice(-4096) })
-    const lines = readline.createInterface({input: child.stdout, crlfDelay: Infinity})
-    lines.on('line', line => {
-      try {
-        const event = JSON.parse(line)
-        events.push(event)
-        if (event.event === 'step') progress(event.message)
-        if (event.event === 'example') progress(catalog.get(event.name))
-      } catch (error) {
-        invalid = error
-        stop()
-      }
-    })
-    const status = await new Promise((resolve, reject) => {
-      child.once('error', reject)
-      child.once('close', resolve)
-    })
-    signal.throwIfAborted()
-    if (invalid) throw invalid
-    if (status !== 0) throw Error(errors.trim() || 'TypeSec exited before completing the demo.')
-    return completed(events, example)
+    const native = await programs(tool, options, root, example ? [example] : [...catalog.keys()], signal, progress)
+    return {native, rejected: [], ...(example ? {} : await policy(tool, options, root, signal, progress))}
   } finally {
-    signal.removeEventListener('abort', stop)
+    await fs.rm(root, {recursive: true, force: true, maxRetries: 3})
   }
 }
 
-module.exports = {catalog, files, completed, run}
+module.exports = {POLICY, catalog, edits, edited, proved, refused, rules, run}

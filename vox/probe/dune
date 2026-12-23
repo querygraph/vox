@@ -1,0 +1,22 @@
+; Programs that run the compiled scheduler and reader, for the suite
+
+(executable
+ (name probe)
+ (modules probe pool_probe)
+ (enabled_if
+  (= %{env:LEANOX_VOX=0} 1))
+ (libraries leanox_core yojson))
+
+(rule
+ (enabled_if
+  (= %{env:LEANOX_VOX=0} 1))
+ (target reader_test.ml)
+ (action
+  (copy ../../test/reader_test.ml %{target})))
+
+(executable
+ (name reader_test)
+ (modules reader_test)
+ (enabled_if
+  (= %{env:LEANOX_VOX=0} 1))
+ (libraries leanox_core))

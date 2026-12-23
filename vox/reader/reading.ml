@@ -140,7 +140,7 @@ let inspect ?(providers=[]) ?signature ?request kind source file : Reader_json.t
     | "queries" -> "Dune__exe__Queries","examples/typesec/queries.ml"
     | "ranked" -> "Dune__exe__Ranked","examples/typesec/ranked.ml"
     | "recall" -> "Dune__exe__Recall","examples/typesec/recall.ml"
-    | "client" -> "Dune__exe__Probe","vox/probe.ml"
+    | "client" -> "Dune__exe__Probe","vox/probe/probe.ml"
     | _ -> failwith ("unknown contract " ^ kind) in
   let info = annotation unit_name path source file in
   let structure = match info.cmt_annots with

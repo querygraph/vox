@@ -12,7 +12,7 @@ let compiler () =
 
 let antt () =
   let source = "data Bit : Type 0 where\n  on : Bit\nready : Bit\nready = on\n" in
-  let log, _ = Vox_kernels.Check.run ~jobs:2 ~files:[ "Lib.antt", source ] ~claims:[ "ready" ] in
+  let log, _ = Vox_kernels.Check.run ~jobs:2 ~files:[ "Lib.antt", source ] ~claims:[ "ready" ] () in
   if (Vox_kernels.Log.read ~claims:[ "ready" ] log).statements <> [ "ready", "\"vox.Bit\"" ] then
     failwith "unexpected statement in the setup proof";
   "antt and antt-core · both kernels accepted ready · no axioms"

@@ -106,9 +106,10 @@ The [Mac setup](https://querygraph.github.io/vox/#mac) includes them.
 
 Run **Vox: Run TypeSec Demo** in a trusted folder. Read the public
 and internal replies to an espresso search. Open either rejected
-edit and compare it with the policy or its caller. Jump directly
-to the proof of `source_hidden`. Both AnTT kernels check 82 claims
-on the original policy and selector, including Vermod’s law.
+edit and compare it with the policy. Both AnTT kernels check four
+rules about the released policy tables and the decision on one note,
+for every input. The same tables decide in the programs. That a whole
+search keeps the order and the limit is tested here, not proved.
 Authority, clock, storage and audit remain outside the proof.
 
 Expand **Native execution** to browse the eleven TypeSec programs

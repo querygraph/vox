@@ -1,66 +1,69 @@
 'use strict'
 
-const assert = require('node:assert/strict')
 const {test} = require('node:test')
-const {catalog, completed, run} = require('../typesec')
+const assert = require('node:assert/strict')
+const {execFileSync} = require('node:child_process')
+const fs = require('node:fs')
+const path = require('node:path')
+const {catalog, edits, edited, proved, refused, rules, run} = require('../typesec')
 const {render} = require('../typesecView')
-const {hash} = require('../core/text')
 
-function examples() {
-  const program = {event: 'example', output: 'ID <script>alert(1)</script> & B', source: 'let () = ()'}
-  return [...catalog.keys()].map(name => ({...program, name}))
-}
+const example = path.join(__dirname, '../example')
+const source = fs.readFileSync(path.join(example, 'policy.ml'), 'utf8')
+const program = {output: 'ID <script>alert(1)</script> & B', source: 'let () = ()'}
+const report = () => ({proof: true, evidence: {kernels: ['new', 'proved'], axioms: [], claims: rules.map(rule => 'Code.check_' + rule)}})
 
-function story() {
-  const claims = ['law', 'source_hidden', 'source_order', 'source_decision',
-    ...Array.from({length: 78}, (_, i) => 'property' + i)]
-  const rejected = (name, code) => ({
-    name, event: 'rejected', source: 'correct', edit: 'broken', issue: {code, message: 'wrong result'}})
-  const proof = {event: 'proof', kernels: ['new', 'proved'], axioms: [], claims,
-    model: hash('model'), files: {'Lib.antt': 'model', 'Spec.antt': 'spec', 'Law.antt': 'law',
-      'recall.ml': 'correct', 'verified.ml': 'correct'}}
-  return [...examples(), rejected('recall.ml', 'V104'), rejected('verified.ml', 'V103'), proof, {event: 'done'}]
-}
-
-test('the TypeSec lesson displays only a full run and escapes native output and errors', () => {
-  const result = completed(story())
-  const html = render({result, seconds: '42'})
-  assert.match(html, /82 claims/)
-  assert.match(html, /All 11 examples passed/)
-  assert.match(html, /V104/)
-  assert.match(html, /V103/)
-  assert.match(html, /default-src 'none'/)
-  assert.match(html, /&lt;script&gt;/)
-  assert.doesNotMatch(html, /<script>/)
-  assert.doesNotMatch(render({failure: '</pre><script>'}), /<script>/)
-  assert.match(html, /source_hidden/)
-  assert.match(html, /command:vox.openTypeSecPolicy/)
-  assert.match(html, /Verify search/)
+test('the lesson has the tables that TypeSec released', () => {
+  const released = execFileSync('tar', ['xzOf', path.join(example, 'typesec.tar.gz'), 'typesec/memory/verified.ml'], {encoding: 'utf8'})
+  const renamed = released.replace('type verdict = ', 'type reason = ').replace('type disclosure = ', 'type answer = ')
+  const code = text => text.replace(/\(\*[^]*?\*\)\n/, '')
+  assert.ok(code(source).startsWith(code(renamed)))
 })
 
-test('one native example cannot display a proof or reuse an earlier verdict', async () => {
-  const result = completed([examples()[1], {event: 'done'}], 'vox_memory')
-  assert.equal(result.proof, undefined)
-  assert.doesNotMatch(render({result}), /82 claims|V104|source_hidden/)
-  assert.throws(() => completed(story(), 'vox_memory'))
-  await assert.rejects(run({}, '../../bin/vox'), /Unknown TypeSec/)
-})
-
-test('reject missing checks, changed models, different edits and added axioms', () => {
-  const edits = [
-    events => events.pop(),
-    events => events.shift(),
-    events => { events[1] = events[0] },
-    events => { events.at(-2).kernels.pop() },
-    events => { events.at(-2).axioms.push('sorry') },
-    events => { events.at(-2).claims[1] = 'somethingElse' },
-    events => { events.at(-2).files['Lib.antt'] += '!' },
-    events => { events.at(-3).source = 'wrong input' },
-    events => { events.at(-4).issue.code = 'V201' }
-  ]
+test('each edit applies once and names a rule of the lesson', () => {
   for (const edit of edits) {
-    const events = story()
-    edit(events)
-    assert.throws(() => completed(events), /Incomplete TypeSec/)
+    assert.notEqual(edited(source, edit), source)
+    assert.ok(rules.includes(edit.rule) && source.includes('let ' + edit.rule + ' '))
+  }
+  assert.throws(() => edited(source, {before: 'no such text', after: ''}), /no longer applies/)
+})
+
+test('only a complete proof counts', () => {
+  assert.deepEqual(proved(report()), {rules, kernels: ['new', 'proved']})
+  for (const change of [
+    r => { r.proof = false },
+    r => { r.evidence.kernels.pop() },
+    r => { r.evidence.axioms.push('sorry') },
+    r => { r.evidence.claims.pop() },
+    r => { r.evidence.claims[0] = r.evidence.claims[1] }
+  ]) {
+    const wrong = report()
+    change(wrong)
+    assert.throws(() => proved(wrong), /Incomplete proof/)
   }
 })
+
+test('only the failure of its own rule refuses an edit', () => {
+  const [leak] = edits, issue = {code: 'V302', message: 'could not prove finds_what_is_allowed Public'}
+  assert.equal(refused(leak, {diagnostics: [issue]}), issue)
+  assert.throws(() => refused(leak, undefined), /accepted a broken policy/)
+  const docker = Error('Start Docker')
+  assert.throws(() => refused(leak, docker), docker)
+  assert.throws(() => refused(leak, {diagnostics: [{code: 'V302', message: 'labels_agree'}]}))
+})
+
+test('the page escapes what a program prints, and a single program shows no proof', () => {
+  const native = [...catalog.keys()].map(name => ({...program, name}))
+  const rejected = edits.map(edit => ({...edit, issue: {code: 'V302', message: '<b>wrong</b>'}}))
+  const html = render({result: {native, rejected, proof: {rules, kernels: ['new', 'proved'], source}}, seconds: '42'})
+  assert.match(html, /4 rules, checked in both kernels/)
+  assert.match(html, /All 11 examples passed/)
+  assert.match(html, /default-src 'none'/)
+  assert.match(html, /&lt;script&gt;.*/)
+  assert.match(html, /&lt;b&gt;wrong/)
+  assert.doesNotMatch(html, /<script>/)
+  assert.doesNotMatch(render({failure: '</pre><script>'}), /<script>/)
+  assert.doesNotMatch(render({result: {native: [native[1]], rejected: []}}), /both kernels/)
+})
+
+test('only names in the catalog run', () => assert.rejects(run({}, '../../bin/vox'), /Unknown TypeSec/))

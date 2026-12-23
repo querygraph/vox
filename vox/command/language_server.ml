@@ -67,13 +67,10 @@ let publish t path found =
 let problem path ~code ~category message =
   Diagnose.in_file (Filename.basename path) (Issue.make ~file:(Filename.basename path) ~code ~category Messages.start "%s" message)
 
-(* A project that changed after its last build still links the old objects. *)
 let stale plan (project : Project.t) overrides =
   match plan with
   | Some (plan : Manifest.t) when List.exists (fun (m : Project.t) -> m.file = project.file) plan.targets ->
-    (match Builds.changed plan project (Project.sources ~overrides ~partial:true project) with
-     | [] -> None
-     | names -> Some (Printf.sprintf "Rebuild with vox build . after changes to %s." (String.concat ", " names)))
+    Option.map (Diagnose.in_file (Project.name project)) (Builds.stale plan project (Project.sources ~overrides ~partial:true project))
   | _ -> None
 
 let look t (plan : Manifest.t option) path =
@@ -87,13 +84,12 @@ let look t (plan : Manifest.t option) path =
     List.filter_map one [ ".ml"; ".mli"; ".antt" ] in
   let overrides = List.concat_map texts (project :: Project.closure project) in
   let warning = stale plan project overrides in
-  let warn message = Some (problem path ~code:"V304" ~category:"stale" message) in
   match Diagnose.diagnose ~overrides ~runtime:t.runtime ~cases:4096 ~mode:Read (Lazy.force t.compiler) project with
-  | None -> Option.bind warning warn
-  | Some { category = "manual"; _ } when warning <> None -> Option.bind warning warn
+  | None -> warning
+  | Some { category = "manual"; _ } when warning <> None -> warning
   | Some issue -> Some (Diagnose.in_file (Filename.basename path) issue)
   | exception (Failure message | Sys_error message) when warning = None -> Some (problem path ~code:"V301" ~category:"contract" message)
-  | exception (Failure _ | Sys_error _) -> Option.bind warning warn
+  | exception (Failure _ | Sys_error _) -> warning
   | exception Vox_system.Process.Unavailable message -> Some (problem path ~code:"V501" ~category:"tool" message)
   | exception Vox_system.Process.Timeout -> Some (problem path ~code:"V401" ~category:"timeout" "a program took too long")
 

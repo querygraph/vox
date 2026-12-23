@@ -201,6 +201,15 @@ let functions =
     print (List.map (fun f -> to_string (member "name" f)) (to_list (member "functions" json))) in
   finish ~command:"functions" ~as_json ~to_json:Fun.id ~to_text (Outcome.run ~jobs:1 run)
 
+let explain =
+  let doc = "Read a reviewed contract of the scheduler or of Aurox, or the exact statement of a claim." in
+  let contract = Arg.(value & pos 0 (some string) None & info [] ~docv:"NAME" ~doc:"A binding or a claim. Without one, list every contract.") in
+  Cmd.v (Cmd.info "explain" ~doc)
+  @@
+  let+ name = contract and+ as_json in
+  let run () = match name with None -> Explain.all () | Some name -> Explain.one name in
+  finish ~command:"explain" ~as_json ~to_json:fst ~to_text:(fun (_, lines) -> print lines) (Outcome.run ~jobs:1 run)
+
 let doctor =
   let doc = "Compile a small file and check a small proof, to see whether Vox can work here." in
   let editor = Arg.(value & flag & info [ "editor" ] ~doc:"The same. The editor asks for it by this name.") in
@@ -287,7 +296,7 @@ let lsp =
 
 exception Interrupted of int
 
-let commands = Cmd.group (Cmd.info "vox" ~version:("vox " ^ Release.version) ~doc:"Verify parallel OxCaml programs.") [ check; build; prove; verify; diagnose; model; functions; doctor; editor; lsp ]
+let commands = Cmd.group (Cmd.info "vox" ~version:("vox " ^ Release.version) ~doc:"Verify parallel OxCaml programs.") [ check; build; prove; verify; diagnose; model; functions; explain; doctor; editor; lsp ]
 
 let () =
   (* Unwind, so that private folders go away and no compiler or prover stays behind. *)

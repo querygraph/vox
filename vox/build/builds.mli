@@ -33,8 +33,8 @@ val local : string -> string
 val project : ?root:string -> cases:int -> jobs:int -> string -> project
 
 val verify : ?saved:string -> string -> project
-(** Audit the last build of a project, or the one in [saved]. *)
+(** Audit the last build of a project, or the one in [saved]. An edit since then is an issue. *)
 
-val changed : Manifest.t -> Project.t -> Project.sources -> string list
-(** The files of this module that differ from the last build of the project. This only serves as a
+val stale : Manifest.t -> Project.t -> Project.sources -> Vox_translate.Issue.t option
+(** Which files of this module differ from the last build of the project. This only serves as a
     hint for an editor. It reads the record of that build without an audit. *)

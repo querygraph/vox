@@ -2,7 +2,7 @@
 
 const vscode = require('vscode')
 const {documents} = require('./core/documents')
-const {catalog, files, run} = require('./typesec')
+const {POLICY, catalog, run} = require('./typesec')
 const view = require('./typesecView')
 const {window, workspace, commands, ViewColumn} = vscode
 
@@ -19,24 +19,22 @@ function install(context, options, log) {
     if (action === 'diff') {
       const row = result.rejected.find(e => e.name === name)
       if (!row) return
-      const before = document('original/' + name, row.source)
-      const after = document('rejected/' + name, row.edit)
-      await commands.executeCommand('vscode.diff', before, after, row.issue.code + ' · ' + name,
+      const before = document('original/' + POLICY, row.source)
+      const after = document(name + '/' + POLICY, row.edit)
+      await commands.executeCommand('vscode.diff', before, after, row.issue.code + ' · ' + row.title,
         {viewColumn: ViewColumn.Beside, preview: true})
       return row.issue.code
     }
     const program = result.native.find(e => e.name === name)
-    const body = program?.source || (files.includes(name) && result.proof?.files[name])
+    const body = program?.source || (name === POLICY && result.proof?.source)
     if (!body) return
     const uri = document(program ? name + '.ml' : name, body)
     const editor = await window.showTextDocument(uri, {viewColumn: ViewColumn.Beside, preview: true})
-    if (action === 'source_hidden' && name === 'Lib.antt') {
-      const line = body.indexOf('source_hidden :')
-      if (line >= 0) {
-        const pos = editor.document.positionAt(line)
-        editor.selection = new vscode.Selection(pos, pos)
-        editor.revealRange(editor.selection, vscode.TextEditorRevealType.AtTop)
-      }
+    const line = action ? body.indexOf('let ' + action + ' ') : -1
+    if (line >= 0) {
+      const at = editor.document.positionAt(line)
+      editor.selection = new vscode.Selection(at, at)
+      editor.revealRange(editor.selection, vscode.TextEditorRevealType.AtTop)
     }
     return uri.toString()
   })
@@ -76,7 +74,7 @@ function install(context, options, log) {
           const seconds = ((Date.now() - then) / 1000).toFixed(1)
           draw({result, seconds})
           const summary = {programs: result.native.map(e => e.name),
-            rejected: result.rejected.map(e => e.issue.code), claims: result.proof?.claims.length || 0,
+            rejected: result.rejected.map(e => e.name), rules: result.proof?.rules.length || 0,
             kernels: result.proof?.kernels || []}
           log.appendLine('TypeSec · ' + JSON.stringify(summary) + ' · ' + seconds + ' s')
           return summary

@@ -4,7 +4,7 @@
 
 (rule
  (deps
-  (:sources ../antt.sh ../portable.json ../contracts.lock.json)
+  (:sources antt.sh portable.json ../contracts.lock.json)
   ../translate/library/embed.exe)
  (action
   (with-stdout-to

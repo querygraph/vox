@@ -1,7 +1,7 @@
 'use strict'
 
 // No scripts, network, disk access or workspace markup in this view.
-const {catalog} = require('./typesec')
+const {POLICY, catalog} = require('./typesec')
 const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
 
@@ -18,7 +18,7 @@ function link(title, command, ...args) {
 function lesson(result) {
   const proof = result.proof
   const controls = result.rejected.map(e =>
-    `<li>${link(e.issue.code + ' · Compare ' + e.name, open, e.name, 'diff')}
+    `<li>${link(e.title, open, e.name, 'diff')}
     <p>${escape(e.issue.message)}</p></li>`).join('')
   return `<section>
     <div class="label">Typed OxCaml · AnTT</div>
@@ -35,31 +35,27 @@ function lesson(result) {
     An internal reader gets <b>A</b>.</p>
     <pre>${escape(result.native.find(e => e.name === 'vox_memory').output.trimEnd())}</pre>
     <p>${link('Open the vault agent', open, 'vox_memory')} ·
-    ${link('Inspect the selector', open, 'recall.ml')} · ${link('Read the policy', open, 'verified.ml')}</p>
+    ${link('Read the policy', open, POLICY)}</p>
     <h2>Two edits that a test of IDs can miss</h2>
     <p>A listing may mention a hidden note. A word search must hide even the fact
-    that it matched. Vox checked these edits separately and rejected both.
+    that it matched. Vox checked these edits separately and refused both.
     Each comparison opens the original on the left and the broken copy on the right.</p>
     <ol>${controls}</ol>
     <h2>Try an edit yourself</h2>
     <p>${link('Open the editable policy', policy)} and click <b>Verify search</b>.
     Change <code>disclosure within false</code> to <code>disclosure within true</code>.
     Verify again and look for <code>search false</code>. Restore <code>false</code>
-    and verify the repair. This small exercise has its own contract. The full demo
-    always uses the packaged TypeSec sources.</p>
-    <h2>${proof.claims.length} claims checked in both kernels</h2>
-    <p><b>new</b> and <b>proved</b> accepted the original selector with no axioms.
-    The <code>source_hidden</code> proof covers inserting denied rows into an otherwise
-    unchanged ranking. The result preserves order, the limit and repeated IDs.</p>
-    <p>${link('Read source_hidden', open, 'Lib.antt', 'source_hidden')} ·
-    ${link('Open Vermod’s specification', open, 'Spec.antt')} ·
-    ${link('See the handwritten law', open, 'Law.antt')}</p>
-    <details><summary>View every claim</summary>
-      <p>${proof.claims.map(escape).join(' · ')}</p>
-      <p class="muted">Lib.antt SHA-256 <code>${escape(proof.model)}</code></p></details>
-    <p class="scope">The proof starts with the ranked rows, facts and clearance.
-    TypeSec supplies the policy authority, store, clocks and audit. This run checks
-    the OxCaml side of Vermod’s pair. It does not run the Rattle compiler.</p>
+    and verify the repair. This small exercise has its own rule.</p>
+    <h2>${proof.rules.length} rules, checked in both kernels</h2>
+    <p>The policy is the tables that TypeSec 1.1.0 generated from its own proofs, with
+    the decision about one note. The rules are ordinary OxCaml, and
+    <b>new</b> and <b>proved</b> accepted them for every input, with no axioms.</p>
+    <ul>${proof.rules.map(rule => '<li>' + link(rule, open, POLICY, rule) + '</li>').join('')}</ul>
+    <p>The last one says that a search finds a note exactly when nothing speaks against
+    it and the reader may see its level.</p>
+    <p class="scope">The proof starts with the facts about a note and the reader's
+    clearance. TypeSec supplies those, and the store, clocks and audit. That a search
+    keeps the order and the limit is tested here, not proved.</p>
   </section>`
 }
 

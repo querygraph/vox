@@ -1,4 +1,5 @@
 open Vox_system
+module Issue = Vox_translate.Issue
 module J = Yojson.Safe.Util
 
 type options = { root : string; cases : int; jobs : int }
@@ -180,18 +181,30 @@ let last_saved folder =
     Some (Filename.concat (Filename.dirname file) (J.to_string (Yojson.Safe.from_file file)))
   else None
 
-let changed (plan : Manifest.t) project sources =
-  match last_saved plan.folder with
-  | None -> []
-  | Some folder ->
-    let record = Yojson.Safe.from_file (Filename.concat folder record_file) in
-    if J.member "format" record <> text format then []
-    else if J.member "manifest" record <> text plan.digest then [ Manifest.file ]
-    else
-      let saved = J.to_assoc (J.member "sources" (J.member (Project.name project) (J.member "modules" record))) in
-      let now = J.to_assoc (digests sources) in
+(* The files of a target that differ from those in the record of a build. *)
+let changed_since record (plan : Manifest.t) project sources =
+  if J.member "format" record <> text format then []
+  else if J.member "manifest" record <> text plan.digest then [ Manifest.file ]
+  else
+    match J.member (Project.name project) (J.member "modules" record) with
+    | `Null -> []
+    | item ->
+      let saved = J.to_assoc (J.member "sources" item) and now = J.to_assoc (digests sources) in
       let names = List.sort_uniq compare (List.map fst (saved @ now)) in
       List.filter (fun name -> List.assoc_opt name saved <> List.assoc_opt name now) names
+
+(* A project that changed after its last build still links the old objects. *)
+let changes record plan project sources =
+  match changed_since record plan project sources with
+  | [] -> None
+  | names ->
+    Some (Issue.make ~file:(Project.name project) ~code:"V304" ~category:"stale" Messages.start
+            "Rebuild with vox build . after changes to %s." (String.concat ", " names))
+
+let read_record folder = Yojson.Safe.from_file (Filename.concat folder record_file)
+
+let stale (plan : Manifest.t) project sources =
+  Option.bind (last_saved plan.folder) (fun folder -> changes (read_record folder) plan project sources)
 
 let verify ?saved folder =
   let plan = Manifest.read folder in
@@ -201,7 +214,10 @@ let verify ?saved folder =
     | None ->
       match last_saved folder with Some dest -> dest | None -> failwith "no local project result, run vox build first" in
   if Files.is_link dest || not (Sys.file_exists (Filename.concat dest record_file)) then failwith "missing or linked project directory";
-  let record = Yojson.Safe.from_file (Filename.concat dest record_file) in
+  let record = read_record dest in
+  let check_target m =
+    Option.iter (fun issue -> raise (Issue.Found issue)) (changes record plan m (Project.sources ~partial:true m)) in
+  List.iter check_target plan.targets;
   let modules = J.to_assoc (J.member "modules" record) in
   let root = Filename.dirname (Filename.dirname (Unix.realpath dest)) in
   let one (name, item) =

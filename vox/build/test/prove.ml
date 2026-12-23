@@ -6,7 +6,7 @@ let () =
   let one file =
     let start = Unix.gettimeofday () in
     let verdict =
-      match Checked.run ~cases:4096 ~kernels:(Vox_kernels.Check.run ~jobs:4) compiler (Manifest.select file) with
+      match Checked.run ~cases:4096 ~kernels:(fun ~files ~claims -> Vox_kernels.Check.run ~jobs:4 ~files ~claims ()) compiler (Manifest.select file) with
       | c -> Printf.sprintf "proved %d" (List.length c.statements)
       | exception Vox_translate.Issue.Found i -> i.code ^ " " ^ i.message
       | exception Checked.Failed { output; _ } -> "refused " ^ output

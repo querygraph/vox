@@ -9,56 +9,8 @@ let text name j = J.to_string (get name j)
 let replace a b whole = String.concat b (Str.split_delim (Str.regexp_string a) whole)
 let occurrences part whole = List.length (Str.split_delim (Str.regexp_string part) whole) - 1
 
-(* A term of the scheduler, as the proof writes it. Types are checked on every branch. *)
-let rec term ~depth expected node =
-  let op = text "op" node and args = J.to_list (get "args" node) in
-  let fail () = failwith (Printf.sprintf "unsupported %s at %s" op expected) in
-  if text "type" node <> expected then fail ();
-  let sub ?(depth = depth) expected node = term ~depth expected node in
-  let binary name result =
-    match args with
-    | [ a; b ] when result = expected -> let a = sub "int" a in Text.app name [ a; sub "int" b ]
-    | _ -> fail () in
-  let numeral = Digits.spell ~zero:"zero" ~suc:"suc" ~twice:"twiceNat" in
-  match op, expected, args with
-  | "Stdlib.+", _, _ -> binary "add" "int"
-  | "Stdlib.-", _, _ -> binary "sub" "int"
-  | "Stdlib.*", _, _ -> binary "mul" "int"
-  | "Stdlib./", _, _ -> binary "div" "int"
-  | "Stdlib.min", _, _ -> binary "minimum" "int"
-  | "Stdlib.<", _, _ -> binary "lt" "bool"
-  | "Stdlib.>", _, _ -> binary "gt" "bool"
-  | "Stdlib.=", _, _ -> binary "eq" "bool"
-  | "literal", "int", [ (`Int _ | `Intlit _ as n) ] when Z.sign (Decode.whole n) >= 0 ->
-    Text.app "lit" [ numeral (Decode.whole n) ]
-  | "var", "int", [ `Int i ] when i >= 0 && i < depth -> Text.app "arg" [ numeral (Z.of_int i) ]
-  | "Stdlib.Sys.max_array_length", "int", [] -> "(limit)"
-  | "Stdlib.||", "bool", [ a; b ] -> let a = sub "bool" a in Text.app "either" [ a; sub "bool" b ]
-  | "if", "int", [ test; a; b ] ->
-    let test = sub "bool" test in
-    let a = sub "int" a in
-    Text.app "branch" [ test; a; sub "int" b ]
-  | "seq", "int", [ guard; rest ] ->
-    (* The only effect is a guard that raises [Invalid_argument]. *)
-    let raises failure =
-      text "op" failure = "Stdlib.invalid_arg" && text "type" failure = "unit"
-      && match J.to_list (get "args" failure) with
-         | [ message ] -> text "op" message = "string" && text "type" message = "string"
-         | _ -> false in
-    (match text "op" guard, text "type" guard, J.to_list (get "args" guard) with
-     | "if", "unit", [ test; failure ] when raises failure ->
-       let test = sub "bool" test in
-       Text.app "guard" [ test; sub "int" rest ]
-     | _ -> fail ())
-  | "let", "int#int", [ value; body ] ->
-    let value = sub "int" value in
-    Text.app "bind" [ value; sub ~depth:(depth + 1) expected body ]
-  | "pair", "int#int", [ a; b ] -> let a = sub "int" a in Text.app "pair" [ a; sub "int" b ]
-  | _ -> fail ()
-
 (* The steps of a protocol. Only constructors that the reviewed proof declares may appear. *)
-let protocol fragment datatype part =
-  let proof = Library.file fragment in
+let protocol ~proof datatype part =
   let declared =
     match Str.bounded_split_delim (Str.regexp_string ("data " ^ datatype ^ " : Type 0 where\n")) proof 2 with
     | [ _; rest ] -> List.hd (Str.split_delim (Str.regexp_string "\n\n") rest)
@@ -79,6 +31,25 @@ let protocol fragment datatype part =
   match List.map step (J.to_list (get "events" part)) with
   | [] -> failwith (Printf.sprintf "no %s sites" datatype)
   | steps -> String.concat " ∷ " (steps @ [ "[]" ])
+
+(* {1 The text} *)
+
+let once slot value whole =
+  if occurrences slot whole <> 1 then failwith ("missing or ambiguous slot " ^ slot);
+  replace slot value whole
+
+(* The arithmetic and then each fragment. A module has all its imports first, and those of a
+   fragment are its first paragraph. *)
+let assemble ~file fragments (chunks, interval) =
+  let arithmetic = once "@COUNT@" chunks (file "check.antt") |> once "@RANGE@" interval in
+  let parts name =
+    match Str.bounded_split_delim (Str.regexp_string "\n\n") (file name) 2 with
+    | [ imports; body ] -> imports, body
+    | _ -> failwith ("unexpected proof fragment " ^ name) in
+  let imports, bodies = List.split (List.map parts fragments) in
+  String.concat "\n" (imports @ [ arithmetic ] @ bodies)
+
+let complete text = if String.contains text '@' then failwith "incomplete captured protocol" else text
 
 let rec fragments = function
   | Fresh -> [ "Claims"; "Schedule"; "Slots"; "Init" ]
@@ -158,13 +129,8 @@ let source ~file ~report sites =
   List.iter (fun site -> settings site; if not (fst site) then check (get "uid" api) "Aurox.Parallel.init" site) sites;
   let use = use sites in
   if use = Pooled then expect (get "pool" code <> `Null) "missing implementation of the selected pool";
-  let chunks, interval =
-    match J.to_list (get "definitions" code) with
-    | [ a; b ] when text "name" a = "chunks" && text "name" b = "range" ->
-      let arity part = List.length (J.to_list (get "params" part)) in
-      expect (arity a = 2 && arity b = 3) "unexpected arities";
-      term ~depth:2 "int" (get "body" a), term ~depth:3 "int#int" (get "body" b)
-    | _ -> failwith "unexpected bindings" in
+  let chunks, interval = Arithmetic.functions code in
+  let chunks = Arithmetic.antt chunks and interval = Arithmetic.antt interval in
   if List.exists (fun (_, s) -> Program.supplied s <> []) sites then
     (* The scheduler checks a job count itself, before it asks for chunks. *)
     expect
@@ -184,21 +150,10 @@ let source ~file ~report sites =
     List.iter (check (get "uid" map) "Aurox.Scheduler.map") divided
   end;
   let sections part names fragment datatype =
-    List.map (fun name -> "@" ^ String.uppercase_ascii name ^ "@", protocol fragment datatype (get name part)) names in
+    List.map (fun name -> "@" ^ String.uppercase_ascii name ^ "@", protocol ~proof:(Library.file fragment) datatype (get name part)) names in
   let protocols =
     (if get "pool" code = `Null then [] else sections (get "pool" code) [ "dispatcher"; "adapter" ] "Pool" "PoolOp")
     @ (if adapter = `Null then []
        else sections (get "scheduler" adapter) [ "ranges"; "fresh"; "pooled" ] "Adapters" "ScheduleOp") in
-  let once slot value whole =
-    expect (occurrences slot whole = 1) ("missing or ambiguous slot " ^ slot);
-    replace slot value whole in
-  let arithmetic = once "@COUNT@" chunks (Library.file "check.antt") |> once "@RANGE@" interval in
-  let parts name =
-    match Str.bounded_split_delim (Str.regexp_string "\n\n") (Library.file name) 2 with
-    | [ imports; body ] -> imports, body
-    | _ -> failwith ("unexpected proof fragment " ^ name) in
-  let imports, bodies = List.split (List.map parts (fragments use)) in
-  let whole = String.concat "\n" (imports @ [ arithmetic ] @ bodies) in
-  let whole = List.fold_left (fun whole (slot, steps) -> replace slot steps whole) whole protocols in
-  expect (not (String.contains whole '@')) "incomplete captured protocol";
-  whole
+  let whole = assemble ~file:Library.file (fragments use) (chunks, interval) in
+  complete (List.fold_left (fun whole (slot, steps) -> replace slot steps whole) whole protocols)

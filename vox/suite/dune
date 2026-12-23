@@ -1,0 +1,4 @@
+; Check the reviewed proofs from the sources up. Run it with make vox-check.
+(executable
+ (name suite)
+ (libraries compiler-libs.common vox_build vox_kernels vox_reader vox_system vox_translate str unix yojson zarith))

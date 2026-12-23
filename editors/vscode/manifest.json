@@ -106,7 +106,9 @@
     "typesecView.js",
     "example/volume.ml",
     "example/privacy.ml",
-    "example/typesec.zip",
+    "example/typesec.tar.gz",
+    "example/policy.ml",
+    "example/aurox",
     "LICENSE.txt",
     "tool"
   ]

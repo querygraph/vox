@@ -34,7 +34,7 @@ let rec claims_in = function
      | _ -> claims_in (next :: rest))
   | _ -> []
 
-let read ~claims output =
+let read ?(wrong = []) ?(core = []) ~claims output =
   let before, checked =
     match Str.bounded_split_delim (Str.regexp_string replay) output 2 with
     | [ before; checked ] -> before, checked
@@ -46,8 +46,9 @@ let read ~claims output =
   let refused control =
     if List.length (List.filter (( = ) ("rejected " ^ control)) all) <> 1 then
       failf "missing AnTT rejection for %s" control in
-  List.iter refused [ "hole"; "axiom" ];
-  if List.exists (fun line -> starts "refused " line && line <> "refused ") all then
+  List.iter refused ([ "hole"; "axiom" ] @ wrong);
+  let by_kernels = List.concat_map (fun claim -> [ "refused new " ^ claim; "refused proved " ^ claim ]) core in
+  if List.filter (fun line -> starts "refused " line && line <> "refused ") all <> by_kernels then
     fail "missing or unexpected independent kernel rejection";
   if List.filter (starts "kernel: ") lines <> [ "kernel: new"; "kernel: proved" ] then fail "missing AnTT kernel";
   if count ("native extensions enabled: none; " ^ no_native) checked <> 1

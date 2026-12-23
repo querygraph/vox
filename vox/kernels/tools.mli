@@ -14,5 +14,8 @@ val find : unit -> t
 val wrap : string list -> string list
 (** Run the command on another host, if the user chose one. *)
 
+val revision : string Lazy.t
+(** The commit of AnTT that Vox was reviewed with. *)
+
 val identity : unit -> string list * string
 (** The digests of the programs and of the library, without starting the release. *)

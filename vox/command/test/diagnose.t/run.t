@@ -90,3 +90,32 @@ What is left to prove about a function.
   --   f lo₀ hi₀ p₀ (Machine.Fits lo₀ hi₀)
   proof_f : Code.Goal_f
   proof_f lo₀ hi₀ h₂ h₃ p₀ h₅ h₆ = ?
+
+A signature can promise a law that nobody has written yet. The model is there all the same.
+
+  $ cat > promise.ml <<'X'
+  > let twice f x = f (f x)
+  > X
+  $ cat > promise.mli <<'X'
+  > val twice : ('a -> 'a) -> 'a -> 'a [@@vox.law]
+  > X
+  $ vox model promise.ml
+  abbrev pub twice : {A₀ : Type 0} → (A₀ → A₀) → A₀ → A₀
+  twice {A₀ = A₀} x₀ x₁ = (x₀ (x₀ x₁))
+
+The reviewed contracts of the scheduler, in words and as each prover states them.
+
+  $ vox explain | head -2
+  Parallel.chunks — Return the mathematical ceiling of n / grain. Every executed intermediate fits a machine integer.
+  Parallel.range — Return [k * grain, min(n, (k + 1) * grain)). Each live index has exactly one owner.
+  $ vox explain Parallel.chunks
+  Parallel.chunks in lib/parallel.ml
+  Return the mathematical ceiling of n / grain. Every executed intermediate fits a machine integer.
+  Requires 0 <= n <= Sys.max_array_length, 1 <= grain <= max_int
+  Effects pure
+  Reviewed claims count_ok
+  $ vox explain count_ok | tail -1
+  lean count_ok ∀ (M A n g : Nat), A ≤ M → n ≤ A → 0 < g → g ≤ M → Vox.count M A [g, n] Vox.countTree (Leanox.chunks n g)
+  $ vox explain nothing
+  V301 Vox explain failed. unknown contract or claim nothing
+  [1]

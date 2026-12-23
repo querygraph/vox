@@ -236,30 +236,27 @@ async function run() {
   if (process.env.VOX_TEST_TYPESEC) {
     await exercisePolicy(ext)
     const dir = vscode.workspace.workspaceFolders[0].uri.fsPath
-    const sentinel = path.join(dir, 'recall.ml')
-    const source = '(* This is not executable. The demo must use its own selector. *)\n'
+    const sentinel = path.join(dir, 'policy.ml')
+    const source = '(* This is not executable. The demo must use its own policy. *)\n'
     await fs.writeFile(sentinel, source, {flag: 'wx'})
     const story = await execute('vox.runTypeSecDemo')
     assert.equal(story?.programs.length, 11, JSON.stringify(story))
-    assert.deepEqual(story.rejected, ['V104', 'V103'])
-    assert.equal(story.claims, 82)
+    assert.deepEqual(story.rejected, ['leak', 'hint'])
+    assert.equal(story.rules, 4)
     assert.deepEqual(story.kernels, ['new', 'proved'])
-    const uri = await execute('vox.typeSecSource', 'Lib.antt', 'source_hidden')
+    const uri = await execute('vox.typeSecSource', 'policy.ml', 'finds_what_is_allowed')
     assert.match(uri, /^vox-typesec:/)
-    const proof = vscode.window.activeTextEditor
-    assert.ok(proof.document.lineAt(proof.selection.start.line).text.includes('source_hidden :'))
-    const original = await execute('vox.typeSecSource', 'recall.ml')
-    assert.match(original, /^vox-typesec:/)
-    assert.match(vscode.window.activeTextEditor.document.getText(), /disclosure within false/)
-    assert.equal(await execute('vox.typeSecSource', 'recall.ml', 'diff'), 'V104')
-    assert.equal(await execute('vox.typeSecSource', 'verified.ml', 'diff'), 'V103')
-    assert.equal(await execute('vox.typeSecSource', '../recall.ml'), undefined)
+    const rule = vscode.window.activeTextEditor
+    assert.ok(rule.document.lineAt(rule.selection.start.line).text.startsWith('let finds_what_is_allowed'))
+    assert.equal(await execute('vox.typeSecSource', 'leak', 'diff'), 'V302')
+    assert.equal(await execute('vox.typeSecSource', 'hint', 'diff'), 'V302')
+    assert.equal(await execute('vox.typeSecSource', '../policy.ml'), undefined)
     assert.equal(await fs.readFile(sentinel, 'utf8'), source)
     const vault = await execute('vox.runTypeSecExample', 'vox_memory')
-    assert.deepEqual(vault, {programs: ['vox_memory'], rejected: [], claims: 0, kernels: []})
-    assert.equal(await execute('vox.typeSecSource', 'Lib.antt'), undefined)
+    assert.deepEqual(vault, {programs: ['vox_memory'], rejected: [], rules: 0, kernels: []})
+    assert.equal(await execute('vox.typeSecSource', 'policy.ml'), undefined)
     assert.match(await execute('vox.typeSecSource', 'vox_memory'), /^vox-typesec:/)
-    console.log('TypeSec passed 11 examples and 82 claims, opened the proof and both diffs, reran just the vault')
+    console.log('TypeSec passed 11 examples and 4 rules, opened a rule and both diffs, reran just the vault')
   }
   await fs.writeFile(path.join(vscode.workspace.workspaceFolders[0].uri.fsPath, 'success'), 'OK')
 }

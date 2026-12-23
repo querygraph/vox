@@ -119,7 +119,7 @@ let check ~root tools ~jobs ~cases ?runtime ?(progress = ignore) compiler (proje
       progress "reuse";
       output, library
     | _ ->
-      let found = Vox_kernels.Check.run ~jobs ~files ~claims in
+      let found = Vox_kernels.Check.run ~jobs ~files ~claims () in
       made := (fun () -> save_replay path ~origin:key found);
       found in
   let checked = Checked.run ?runtime ~progress ~cases ~kernels compiler project in
