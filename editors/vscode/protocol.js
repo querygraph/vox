@@ -1,47 +1,8 @@
 'use strict'
 
-// Pure transformations shared by the editor and its tests.
-const crypto = require('node:crypto')
+// Which reports count as a proof. The editor and its tests share this reader.
 const path = require('node:path')
-
-const hash = data => crypto.createHash('sha256').update(data).digest('hex')
-
-function functions(text, data) {
-  const bytes = Buffer.from(text)
-  if (data.format !== 'vox-functions-1' || data.proof !== false || data.source !== hash(bytes)) {
-    throw Error('The parser returned a different source. Check the Vox executable.')
-  }
-  // OxCaml offsets are UTF-8 bytes. VS Code uses UTF-16 code units.
-  let start = 0, offset = 0
-  function advance(to) {
-    if (!Number.isSafeInteger(to) || to < start || to > bytes.length || (bytes[to] & 192) === 128) {
-      throw Error('Invalid source position from the Vox parser.')
-    }
-    offset += bytes.toString('utf8', start, to).length
-    start = to
-    return offset
-  }
-  return data.functions.map(f => {
-    const from = advance(f.bytes[0]), nameStart = advance(f.nameBytes[0])
-    const nameEnd = advance(f.nameBytes[1]), end = advance(f.bytes[1])
-    if (text.slice(nameStart, nameEnd) !== f.name) throw Error('Function name and source disagree.')
-    return {name: f.name, from, end, nameStart, nameEnd}
-  })
-}
-
-function atSelection(items, start, end) {
-  const containing = items.filter(f => f.from <= start && end <= f.end)
-  if (containing.length === 1) return containing[0]
-  const touched = items.filter(f => start < f.end && end > f.from)
-  return touched.length === 1 ? touched[0] : undefined
-}
-
-function location(line, column, text) {
-  const lines = text.split('\n')
-  const index = Math.max(0, Math.min(lines.length - 1, line - 1))
-  const bytes = Buffer.from(lines[index])
-  return [index, bytes.toString('utf8', 0, Math.max(0, Math.min(bytes.length, column))).length]
-}
+const {hash} = require('./core/text')
 
 function description(fn, rules) {
   if (fn.outside) return 'Outside the proof'
@@ -61,6 +22,16 @@ function description(fn, rules) {
 
 // OxCaml names a compilation unit after its file.
 const unit = file => file[0].toUpperCase() + file.slice(1, -3)
+
+// The rule behind a proof, only if Vox described the function in question.
+function reviewed(report, name) {
+  if (report.reviews === undefined) return
+  const [review] = report.reviews
+  if (report.reviews.length !== 1 || review.contract?.function !== name || !/^[0-9a-f]{64}$/.test(review.digest)) {
+    throw Error('Vox described another rule. Check the Vox executable.')
+  }
+  return review
+}
 
 function verified(report, snapshot, name) {
   const proof = report.evidence
@@ -88,10 +59,9 @@ function verified(report, snapshot, name) {
     throw Error('Inconsistent proof reuse information. Please retry.')
   }
   const work = report.reused ? 'Reused proof' : from ? 'Recompiled · identical AnTT proof' : 'Fresh check'
-  // Vox can only review a promise that a caller can see.
-  const reviewable = confirmed && fn.public === true && !!fn.promise
-  return {name, target, scope, proof, report, confirmed, statement, work, reviewable,
+  return {name, target, scope, proof, report, confirmed, statement, work,
+    review: reviewed(report, unit(snapshot.file) + '.' + name),
     code: path.join(proof.directory, 'Code.antt')}
 }
 
-module.exports = {hash, functions, atSelection, location, description, unit, verified}
+module.exports = {description, unit, verified}

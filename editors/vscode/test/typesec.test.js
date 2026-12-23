@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const {test} = require('node:test')
 const {catalog, completed, run} = require('../typesec')
 const {render} = require('../typesecView')
-const {hash} = require('../protocol')
+const {hash} = require('../core/text')
 
 function examples() {
   const program = {event: 'example', output: 'ID <script>alert(1)</script> & B', source: 'let () = ()'}

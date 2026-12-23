@@ -1,6 +1,6 @@
 # Vox development handoff
 
-## Resume · 2026-12-22 · 0.7.2 released, V67 done
+## Resume · 2026-12-22 · 0.7.2 released, V67 and the shared editor done
 
 Vox 0.7.2 is public at tag v0.7.2 on 9d4f134f. 0.7.1 is at e5b7822e.
 Pages has 0.7.2 and the narrated video. First Pair has the 0.7.2 Guide,
@@ -18,24 +18,27 @@ expects V306 with a passing proof.
 V67 is done and merged to the local main, not pushed. Its record is
 in the checkpoint below.
 
-Next, in order
-1. Merge the branch shared-editor, which moves the VS Code extension
-   to the core it shares with Rox.
-2. Make the search for arithmetic proofs faster. See LAYERS.md. The
-   solver in vox/machine_linear.py is pure Python, so modules that are
-   proved side by side also share one interpreter for it.
-3. Start V68.
+The user decided on 2026-12-22 to replace all Python, in Vox with
+OxCaml and in Rox with Rust, in a DRY way that stays aligned. That comes
+before V68. The branch native-vox in the worktree dev-v8/native has the
+first part, vox/solver. It gives the same answers as machine_linear.py
+on 1,011 recorded and 6,000 random systems, about 19 times faster on
+the recorded ones. Nothing calls it yet.
+
+A first look at the slow rule changes in LAYERS.md blamed the solver
+with times taken under a profiler. That was wrong. Without the profiler
+it is about one second of them, and the rest is not explained.
 
 Shared editor core
 - Rox is the Rust counterpart, in ~/src/rox, built by another session.
   Its editors/core has everything in the extension that is not about
   a language, and COMMON.md has the ideas both tools share.
-- The user asked both sessions to collaborate. Proposed to Rox on
-  2026-12-22: the core lives there, Vox keeps a copy with its hash and
-  owns its adapter. Don't edit ~/src/rox from here.
+- The core lives in Rox. tools/editor_core.py copies it from a clean
+  checkout and core.json has the revision and hashes. A test fails if
+  the copy was edited. Don't edit ~/src/rox from here.
 - Vox is public and Rox is not. Ask the user before pushing the copy.
-- To settle: the core keeps approvals out of the project, while V69
-  wants a review file that CI can check.
+- The core exports approvals in the format approved-rules-1. The editor
+  never reads them back. `vox check --approved FILE` is still to do, in V69.
 
 Limits
 - A library of pure data keeps its old in-run protocol, with one
@@ -62,6 +65,18 @@ Open points
 Use the existing AnTT executables in vox-ox9-0nxaq3pg.
 Keep rattle-build and LeanOx untouched. Do not run builds
 on SUSE. Logs are relative to _build/verified_oxcaml/dev-v8.
+
+## Checkpoint · 2026-12-22 · The editor core shared with Rox
+
+The VS Code extension uses the core at Rox 86e47c6. Vox keeps only its
+adapter, its sources and its own commands. These passed on this Intel Mac
+- 23 editor unit tests and 6 tests of the editor request.
+- The packaged extension in a real VS Code, with a counterexample, a
+  repair, a cancelled check, the review of a rule and its export.
+- The TypeSec panel in a real VS Code, before the export test was added.
+- test/portable.js on the self-contained package.
+Not run on Linux or Apple Silicon. The full gate was not repeated, since
+only the editor and its request to the driver changed after V67.
 
 ## Checkpoint · 2026-12-22 · V67 · Follow a promise through the project
 

@@ -58,11 +58,20 @@ In the last two rounds the changed rule took 6 to 26 seconds longer
 than the private edit, on both hosts. In the first two they were
 within 5 seconds of each other. We kept every round.
 
-The numbers in the rule matter. Before the kernels run, Vox looks
-for each arithmetic proof with a linear solver written in Python.
-We profiled `cart.ml` on the Mac. With prices of 49 and 48 the solver
-took 2,413 pivots and 2.7 seconds. With 47 and 46 it took 4,449 pivots
-and 7.2 seconds. The kernels took about the same time for both.
+We can explain only part of it. We proved `cart.ml` on its own on the
+Mac three times for each edit, against prices already lowered.
+
+| Prices | Whole proof, s | Arithmetic search, s | Kernels, s |
+| --- | ---: | ---: | ---: |
+| 49 and 48 | 7.4 to 8.2 | 0.6 | 3.3 to 3.9 |
+| 48 and 47 | 8.1 to 9.1 | 0.3 | 4.2 to 4.8 |
+| 47 and 46 | 9.2 to 12.1 | 1.6 to 1.9 | 3.9 to 6.0 |
+| 46 and 45 | 8.8 to 10.4 | 1.2 to 1.4 | 4.0 to 4.7 |
+
+So the numbers in a rule change the work by a second or two for one
+module. That is too little for the longest builds, and we haven't found
+the rest. Another 3 to 4 seconds of every run went to compiling, most
+of it to build Vox's own reader of typed code.
 
 Four rounds are enough to see that a private edit saves little here.
 They are too few to say what a typical rule change costs.

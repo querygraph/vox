@@ -13,13 +13,26 @@ import project_reader
 import reviews
 
 
+def describe(result, name, source):
+    """Add the rule of a public function, so that a person can approve it.
+
+    The editor compares its digest with the approved one. A rule that
+    Vox cannot describe leaves the proof alone and says why.
+    """
+    client = result["files"][-1]
+    fn = next(f for f in client["functions"] if f["name"] == name)
+    if fn.get("public") and fn.get("promise"):
+        try:
+            result["reviews"] = reviews.compare({f"{client['unit']}.{name}": None},
+                                                [*result.get("libraries", ()), result], source)
+        except diagnostics.Issue as issue:
+            result["unreviewed"] = issue.message
+    return result
+
+
 def request(data, origin, readers, progress=None):
-    if not isinstance(data, dict) or set(data) - {"review"} != {"file", "only", "jobs"}:
+    if not isinstance(data, dict) or set(data) != {"file", "only", "jobs"}:
         raise ValueError("expected a file, one function and a job count")
-    rule = data.get("review")
-    if rule is not None and not isinstance(rule, str):
-        raise ValueError("expected one contract to review")
-    requested = reviews.parse([rule] if rule is not None else [])
 
     def local(value):
         if not isinstance(value, str):
@@ -37,10 +50,7 @@ def request(data, origin, readers, progress=None):
     # The editor copies the project file with the sources of its libraries.
     project = project_manifest.select(file, only=name)
     result = file_check.check(project, origin / "_build/vox", 4096, jobs, readers=readers, progress=progress)
-    # The proof stands on its own. A changed rule keeps it for the next review.
-    if requested:
-        result["reviews"] = reviews.compare(requested, [*result.get("libraries", ()), result], file.name)
-    return result
+    return describe(result, name, file.name)
 
 
 def serve(origin, source, target, *, progress=False):

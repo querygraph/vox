@@ -1,7 +1,7 @@
 'use strict'
 
 const vscode = require('vscode')
-const {documents} = require('./documents')
+const {documents} = require('./core/documents')
 const {catalog, files, run} = require('./typesec')
 const view = require('./typesecView')
 const {window, workspace, commands, ViewColumn} = vscode

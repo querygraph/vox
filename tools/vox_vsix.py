@@ -58,10 +58,16 @@ def include_bundle(files):
     files["package.json"] = (json.dumps(config, indent=2, ensure_ascii=False) + "\n").encode()
 
 
+def listed():
+    """The files named in the manifest. The shared core is the only folder."""
+    for name in manifest()["files"]:
+        yield from sorted(p.relative_to(HERE).as_posix() for p in (HERE / name).glob("*.js")) if name == "core" else [name]
+
+
 def contents(driver):
     """Ship only the files named in the manifest, never the whole checkout."""
     files = {"package.json": (HERE / "package.json").read_bytes()}
-    for name in manifest()["files"]:
+    for name in listed():
         if Path(name).is_absolute() or ".." in Path(name).parts or name in files:
             raise ValueError(f"unexpected VSIX input {name}")
         path = {"LICENSE.txt": ROOT / "LICENSE", "bin/vox": driver}.get(name, HERE / name)

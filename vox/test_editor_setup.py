@@ -66,7 +66,7 @@ class EditorMessages(unittest.TestCase):
                 progress("inputs")
             if only == "bad":
                 raise ValueError("rejected")
-            return {"proof": True, "only": only}
+            return {"proof": True, "only": only, "files": [{"unit": "Level", "functions": [{"name": only}]}]}
 
         with tempfile.TemporaryDirectory() as temp, patch("file_check.check", check), patch.dict(os.environ):
             root = Path(temp)
@@ -78,29 +78,45 @@ class EditorMessages(unittest.TestCase):
             editor_session.serve(root, lines, live, progress=True)
             bad, good = map(json.loads, old.getvalue().splitlines())
             self.assertFalse(bad["proof"])
-            self.assertEqual(good, {"proof": True, "only": "good"})
+            self.assertTrue(good["proof"])
+            self.assertEqual(good["only"], "good")
             self.assertEqual(list(map(json.loads, live.getvalue().splitlines())),
                              [{"phase": "inputs"}, bad, {"phase": "inputs"}, good])
 
-    def test_a_review_follows_the_proof(self):
-        proof = {"proof": True, "evidence": {}}
-        issue = diagnostics.Issue("a.ml", diagnostics.START, "V306", "contract", "changed")
+    def test_a_public_rule_comes_with_its_proof(self):
+        def report(**fn):
+            return dict(proof=True, files=[dict(unit="A", functions=[dict(name="f", **fn)])])
+
+        public = report(public=True, promise="ensures ok")
+        issue = diagnostics.Issue("a.ml", diagnostics.START, "V306", "contract", "unsupported")
         with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ), \
-                patch("file_check.check", side_effect=lambda *_args, **_kw: dict(proof)) as check, \
-                patch("reviews.compare", side_effect=[["rule"], issue]) as compare:
+                patch("file_check.check") as check, patch("reviews.compare") as compare:
             root = Path(temp).resolve()
             (root / "a.ml").touch()
             args = dict(file="a.ml", only="f", jobs=2)
-            for wrong in (dict(review="limit"), dict(review="A.f=123"), dict(review=7), dict(provider="b.ml")):
+            for wrong in (dict(review="A.f"), dict(provider="b.ml")):
                 with self.assertRaises(ValueError):
                     editor_session.request({**args, **wrong}, root, None)
             check.assert_not_called()
-            self.assertEqual(editor_session.request(args, root, None), proof)
+            # A caller cannot see these rules, so nobody has to approve them.
+            for hidden in (report(public=False, promise="ensures ok"), report(public=True, promise=None)):
+                check.return_value = hidden
+                self.assertNotIn("reviews", editor_session.request(args, root, None))
             compare.assert_not_called()
-            self.assertEqual(editor_session.request(dict(args, review="A.f"), root, None)["reviews"], ["rule"])
-            with self.assertRaisesRegex(diagnostics.Issue, "changed"):
-                editor_session.request(dict(args, review="A.f=" + "0" * 64), root, None)
-            self.assertEqual(compare.call_args.args[0], {"A.f": "0" * 64})
+            library = report(public=True, promise="ensures small")
+            check.return_value = dict(public, libraries=[library])
+            compare.return_value = ["rule"]
+            result = editor_session.request(args, root, None)
+            self.assertEqual(result["reviews"], ["rule"])
+            self.assertEqual(compare.call_args.args[0], {"A.f": None})
+            self.assertIs(compare.call_args.args[1][0], library)
+            # The proof stands even when Vox cannot describe the rule.
+            check.return_value = dict(public)
+            compare.side_effect = issue
+            result = editor_session.request(args, root, None)
+            self.assertTrue(result["proof"])
+            self.assertNotIn("reviews", result)
+            self.assertEqual(result["unreviewed"], "unsupported")
 
 
 if __name__ == "__main__":

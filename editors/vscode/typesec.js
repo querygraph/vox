@@ -3,7 +3,8 @@
 // Only names in this catalog can reach the packaged demonstration.
 const path = require('node:path')
 const readline = require('node:readline')
-const {hash} = require('./protocol')
+const {cancel} = require('./core/process')
+const {hash} = require('./core/text')
 const runner = require('./runner')
 
 const catalog = new Map([
@@ -60,7 +61,7 @@ async function run(options, example, signal, progress) {
   const command = {...tool, args: ['-I', '-B', '-S', program]}
   signal.throwIfAborted()
   const child = runner.launch(command, options, args)
-  const stop = () => runner.cancel(child)
+  const stop = () => cancel(child)
   signal.addEventListener('abort', stop, {once: true})
   try {
     child.stdin.end()

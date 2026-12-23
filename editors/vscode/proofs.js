@@ -1,6 +1,9 @@
 'use strict'
 
+const path = require('node:path')
 const readline = require('node:readline')
+const {cancel} = require('./core/process')
+const {unit} = require('./protocol')
 const runner = require('./runner')
 
 const steps = {
@@ -22,7 +25,7 @@ class Proofs {
     old.pending = undefined
     if (pending) {
       pending.finish(pending.signal.reason || Error('Vox check interrupted'))
-      runner.cancel(old.child)
+      cancel(old.child)
     } else {
       old.child.stdin.end()
     }
@@ -35,7 +38,7 @@ class Proofs {
     const fail = error => {
       if (this.worker !== worker) return
       this.worker = undefined
-      runner.cancel(child)
+      cancel(child)
       worker.pending?.finish(error)
     }
     child.stderr.on('data', data => { worker.errors = (worker.errors + data.toString()).slice(-1600) })
@@ -67,12 +70,23 @@ class Proofs {
     })
   }
 
-  async check(tool, settings, args, name, signal, progress, review) {
+  // Another executable can be older than this worker, so use its commands.
+  async direct(tool, settings, file, name, signal) {
+    const run = (...review) => runner.run(tool, settings,
+      ['check', file, '--only', name, '-j', String(settings.jobs), ...review], undefined, signal)
+    const report = await run()
+    const fn = report.files?.at(-1).functions.find(f => f.name === name)
+    // A review of a private function is an error. The second call reuses the proof.
+    if (!fn?.public || !fn.promise) return report
+    const {reviews} = await run('--review', unit(path.basename(file)) + '.' + name)
+    return {...report, reviews}
+  }
+
+  async check(tool, settings, file, name, signal, progress) {
     signal.throwIfAborted()
     if (settings.executable) {
       this.dispose()
-      return runner.run(tool, settings, ['check', ...args, '--only', name, '-j', String(settings.jobs),
-        ...(review ? ['--review', review] : [])], undefined, signal)
+      return this.direct(tool, settings, file, name, signal)
     }
     // Never reuse a process across a tool or transport change.
     const key = JSON.stringify([tool.command, tool.args, tool.env, settings.cwd])
@@ -81,8 +95,7 @@ class Proofs {
       this.start(tool, settings, key)
     }
     const worker = this.worker
-    const data = {file: args[0], only: name, jobs: settings.jobs}
-    if (review) data.review = review
+    const data = {file, only: name, jobs: settings.jobs}
     return new Promise((resolve, reject) => {
       const stop = () => { if (this.worker === worker) this.dispose() }
       const finish = (error, result) => {

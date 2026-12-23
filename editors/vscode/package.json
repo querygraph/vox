@@ -1,5 +1,4 @@
 {
-  "name": "vox",
   "publisher": "querygraph",
   "displayName": "Vox for OxCaml",
   "version": "0.7.2",
@@ -10,6 +9,10 @@
     "url": "https://github.com/querygraph/vox.git",
     "directory": "editors/vscode"
   },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "name": "vox",
   "engines": {
     "vscode": "^1.93.0"
   },
@@ -27,7 +30,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false,
-      "description": "Vox uses local compilers and proof tools."
+      "description": "Vox runs local compilers and proof tools."
     },
     "virtualWorkspaces": {
       "supported": false
@@ -46,6 +49,44 @@
         "title": "Select Function to Verify…",
         "category": "Vox",
         "icon": "$(list-selection)"
+      },
+      {
+        "command": "vox.showResults",
+        "title": "Show Verification Results",
+        "category": "Vox"
+      },
+      {
+        "command": "vox.showOutput",
+        "title": "Show Details",
+        "category": "Vox"
+      },
+      {
+        "command": "vox.approveRule",
+        "title": "Approve the Rule",
+        "category": "Vox",
+        "icon": "$(thumbsup)",
+        "enablement": "vox.canApprove"
+      },
+      {
+        "command": "vox.forgetRule",
+        "title": "Forget the Approved Rule",
+        "category": "Vox",
+        "icon": "$(trash)",
+        "enablement": "vox.hasRule"
+      },
+      {
+        "command": "vox.exportApprovals",
+        "title": "Export Approved Rules…",
+        "category": "Vox",
+        "icon": "$(export)",
+        "enablement": "vox.hasRule"
+      },
+      {
+        "command": "vox.cancel",
+        "title": "Cancel Verification",
+        "category": "Vox",
+        "icon": "$(debug-stop)",
+        "enablement": "vox.running"
       },
       {
         "command": "vox.checkSetup",
@@ -77,47 +118,14 @@
         "title": "Open Generated AnTT",
         "category": "Vox",
         "icon": "$(go-to-file)",
-        "enablement": "vox.hasProof"
-      },
-      {
-        "command": "vox.reviewRule",
-        "title": "Review the Rule",
-        "category": "Vox",
-        "icon": "$(checklist)",
-        "enablement": "vox.canReview"
-      },
-      {
-        "command": "vox.approveRule",
-        "title": "Approve the Rule",
-        "category": "Vox",
-        "icon": "$(thumbsup)",
-        "enablement": "vox.canApprove"
+        "enablement": "vox.hasResult"
       },
       {
         "command": "vox.copyReview",
         "title": "Copy the Review Option",
         "category": "Vox",
         "icon": "$(copy)",
-        "enablement": "vox.canApprove"
-      },
-      {
-        "command": "vox.forgetRule",
-        "title": "Forget the Approved Rule",
-        "category": "Vox",
-        "icon": "$(trash)",
-        "enablement": "vox.hasRule"
-      },
-      {
-        "command": "vox.showResults",
-        "title": "Show Verification Results",
-        "category": "Vox"
-      },
-      {
-        "command": "vox.cancel",
-        "title": "Cancel Verification",
-        "category": "Vox",
-        "icon": "$(debug-stop)",
-        "enablement": "vox.running"
+        "enablement": "vox.hasResult"
       }
     ],
     "menus": {
@@ -147,13 +155,13 @@
           "group": "navigation"
         },
         {
-          "command": "vox.reviewRule",
-          "when": "view == vox.results && vox.canReview",
+          "command": "vox.approveRule",
+          "when": "view == vox.results && vox.canApprove",
           "group": "navigation@1"
         },
         {
           "command": "vox.openProof",
-          "when": "view == vox.results && vox.hasProof",
+          "when": "view == vox.results && vox.hasResult",
           "group": "navigation"
         }
       ]
@@ -175,13 +183,21 @@
           "type": "string",
           "scope": "machine",
           "default": "",
-          "description": "Absolute path to a compatible vox executable. Leave empty to use the bundled command."
+          "description": "Absolute path to a vox executable. Leave empty to use the one in this extension."
+        },
+        "vox.codeLens": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show Verify links above functions. No proof starts until you ask for one."
         },
         "vox.checker": {
           "type": "string",
           "scope": "machine",
           "default": "automatic",
-          "enum": ["automatic", "bundled"],
+          "enum": [
+            "automatic",
+            "bundled"
+          ],
           "enumDescriptions": [
             "Use explicit machine settings when available and the bundled checker otherwise.",
             "Use the local Docker image in the VSIX even if a separate AnTT installation is configured."
@@ -193,11 +209,6 @@
           "scope": "machine",
           "default": "",
           "description": "Optional Python override. The release VSIX uses its own private interpreter."
-        },
-        "vox.codeLens": {
-          "type": "boolean",
-          "default": true,
-          "description": "Show Verify links above top-level functions in OxCaml files. Only parsing runs automatically."
         },
         "vox.jobs": {
           "type": "integer",
@@ -215,26 +226,23 @@
       }
     }
   },
-  "scripts": {
-    "test": "node --test test/*.test.js"
-  },
   "files": [
     "extension.js",
-    "documents.js",
-    "rules.js",
-    "outline.js",
+    "adapter.js",
+    "core",
+    "commands.js",
     "portable.js",
     "proofs.js",
     "protocol.js",
+    "rows.js",
     "runner.js",
-    "snapshots.js",
-    "view.js",
-    "bin/vox",
-    "example/volume.ml",
-    "example/privacy.ml",
+    "sources.js",
     "typesec.js",
     "typesecPanel.js",
     "typesecView.js",
+    "bin/vox",
+    "example/volume.ml",
+    "example/privacy.ml",
     "example/typesec.py",
     "example/typesec.zip",
     "LICENSE.txt",
