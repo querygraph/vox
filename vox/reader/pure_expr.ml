@@ -58,3 +58,38 @@ let integer reserve loc name args =
       bind "left" a (fun x -> bind "right" b (fun y ->
         choose "<" x y (literal (-1)) (choose "=" x y (literal 0) (literal 1))))
   | _ -> fail loc "unknown integer helper %s" name
+
+(* {1 Division and bits with a constant}
+
+   Integers have two's complement, so these are divisions by a power of two that round down. *)
+let bits = ["land"; "lsl"; "asr"]
+
+let power n = if n >= 0 && n < Sys.int_size - 2 then Some (1 lsl n) else None
+let mask n = n > 0 && n land (n + 1) = 0 && n < max_int
+
+let special name left right =
+  match name,left,right with
+  | ("/" | "mod"),_,Some n -> n < 0 && n > min_int
+  | "land",Some n,_ | "land",_,Some n -> mask n
+  | ("lsl" | "asr"),_,Some n -> power n <> None
+  | _ -> false
+
+let with_constant reserve loc name a b left right =
+  let literal n = int loc "integer" ["value",`Int n] in
+  let arithmetic op a b = int loc "primitive" ["name",`String op; "args",`List [a;b]] in
+  (* The remainder, and what to do if it is negative. *)
+  let down x n answer negative =
+    bind reserve loc "part" (arithmetic "mod" x (literal n)) (fun r ->
+      let test = node loc bool_type "primitive" ["name",`String "<"; "family",`String "int"; "args",`List [r;literal 0]] in
+      int loc "if" ["args",`List [test;negative r;answer r]]) in
+  match name,left,right with
+  | "mod",_,Some n -> arithmetic "mod" a (literal (-n))
+  | "/",_,Some n -> int loc "primitive" ["name",`String "~-"; "args",`List [arithmetic "/" a (literal (-n))]]
+  | "land",Some n,_ -> down b (n + 1) Fun.id (fun r -> arithmetic "+" r (literal (n + 1)))
+  | "land",_,Some n -> down a (n + 1) Fun.id (fun r -> arithmetic "+" r (literal (n + 1)))
+  | "lsl",_,Some n -> arithmetic "*" a (literal (1 lsl n))
+  | "asr",_,Some n ->
+      bind reserve loc "value" a (fun x ->
+        let quotient = arithmetic "/" x (literal (1 lsl n)) in
+        down x (1 lsl n) (fun _ -> quotient) (fun _ -> arithmetic "-" quotient (literal 1)))
+  | _ -> invalid_arg "Pure_expr.with_constant"

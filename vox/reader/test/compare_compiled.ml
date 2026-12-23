@@ -21,7 +21,13 @@ let compiled : (string * (int -> int list -> Native.value)) list =
     "consume", !(fun (l, b) -> Native.Together [ numbers l; truth b ]) Shelf.consume;
     "grid", !(fun (p, n) -> Native.Together [ pair p; number n ]) Shelf.grid; "halves", !number Shelf.halves;
     "bound", !number Shelf.bound; "each", !(fun (l, n) -> Native.Together [ numbers l; number n ]) Shelf.each;
-    "late", !(fun (l, n) -> Native.Together [ numbers l; number n ]) Shelf.late; "shadow", !number Shelf.shadow ]
+    "late", !(fun (l, n) -> Native.Together [ numbers l; number n ]) Shelf.late; "shadow", !number Shelf.shadow;
+    "fold_right", !number Shelf.fold_right; "mapi", !numbers Shelf.mapi;
+    "partition", !(fun (a, b) -> Native.Together [ numbers a; numbers b ]) Shelf.partition;
+    "assoc_opt", !(fun o -> Native.Optional (Option.map number o)) Shelf.assoc_opt; "mem_assoc", !truth Shelf.mem_assoc;
+    "nth_opt", !(fun o -> Native.Optional (Option.map number o)) Shelf.nth_opt; "order", !numbers Shelf.order;
+    "bits", !(list (fun (a, b, c) -> Native.Together [ pair a; pair b; pair c ])) Shelf.bits;
+    "shifted", !number Shelf.shifted ]
 
 let rec lists n = if n = 0 then [ [] ] else [] :: List.concat_map (fun l -> List.map (fun x -> x :: l) [ -1; 0; 1; 2 ]) (lists (n - 1))
 

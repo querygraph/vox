@@ -19,7 +19,7 @@ let read (source, report) =
   { report; functions = functions (Translate.declarations ~file:source (Decode.report report));
     types = List.map (fun d -> name_of d, d) types }
 
-let given = [ "int"; "bool"; "iarray"; "option"; "list" ]
+let given = [ "int"; "bool"; "char"; "string"; "unit"; "iarray"; "option"; "list"; "result" ]
 
 (* What the type of a function consists of. *)
 let shape = [ "arity"; "inputs"; "output"; "scheduleLabels" ]

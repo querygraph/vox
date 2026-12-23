@@ -163,6 +163,32 @@ Functions that call themselves inside another one
        6  h  no direct claim
        7  k  safety by Vox
 
+More of List, and bits
+
+  $ cat > more.ml <<'EOF'
+  > let nth l n = if n < 0 then None else List.nth_opt (l : int list) n
+  > let sum l = List.fold_right (fun x a -> if a < 100 && x > 0 && x < 9 then a + x else a) l 0
+  > let part l = List.partition (fun x -> x > 0) l
+  > let mi l = List.mapi (fun i x -> if x > i then x else i) l
+  > let find (l : (int * string) list) k = List.assoc_opt k l
+  > let same a b = compare a (b : int) = 0
+  > let low n = let r = n land 7 in 0 <= r && r < 8 [@@vox.check]
+  > let halved n = if n > 0 then n asr 1 < n else true [@@vox.check]
+  > let back n = n / (-2)
+  > EOF
+  $ check more.ml
+  Both AnTT kernels checked 12 claims without axioms.
+  more.ml
+       1  nth  safety by Vox
+       2  sum  safety by Vox
+       3  part  no direct claim
+       4  mi  safety by Vox
+       5  find  safety by Vox
+       6  same  safety by Vox
+       7  low  property by Vox
+       8  halved  property by Vox
+       9  back  safety by Vox
+
 What Vox refuses
 
   $ refuse() { echo "$1" > refused.ml; check refused.ml; }
@@ -193,4 +219,14 @@ What Vox refuses
   $ refuse 'let both n = let rec even n = n = 0 || odd (n - 1) and odd n = n > 0 && even (n - 1) in even n'
   refused.ml:1:14: V201 define one recursive function at a time
   Vox cannot check this construct yet. No proof was issued.
+  [1]
+  $ refuse 'let third l = List.nth_opt (l : int list) (List.length l - 3)'
+  refused.ml:1:15: V110 third with l = [] fails because it raises Invalid_argument.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose refused.ml --run
+  [1]
+  $ refuse 'let half n = n / (-1)'
+  refused.ml:1:14: V110 half with n = min_int fails because -(min_int) wraps to min_int.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose refused.ml --run
   [1]

@@ -76,6 +76,7 @@ type checked = {
   project : Builds.project option;
   expected : Result.expected list;
   reviews : Result.review list;
+  approved : Approved.t list;
 }
 
 let check =
@@ -87,10 +88,13 @@ let check =
   let review =
     Arg.(value & opt_all string [] & info [ "review" ] ~docv:"UNIT.NAME[=SHA256]"
            ~doc:"Describe a public rule, or require the digest that somebody approved.") in
+  let approved =
+    Arg.(value & opt (some file) None & info [ "approved" ] ~docv:"FILE"
+           ~doc:"Require every rule in a file that the editor exported to be the one that was approved.") in
   Cmd.v (Cmd.info "check" ~doc)
   @@
   let+ path = target ~doc:"An implementation, or a folder with vox.project.json." and+ as_json and+ jobs and+ cases and+ using and+ only
-  and+ summary and+ expect and+ review in
+  and+ summary and+ expect and+ review and+ approved in
   let run () =
     if cases < 0 then failwith "expected a nonnegative case budget";
     let expect = Result.parse_expected expect and review = Result.parse_reviews review in
@@ -101,11 +105,18 @@ let check =
       else None, Builds.prove { root = local; cases; jobs } [ select ?only ~using path ] in
     let results = List.map Result.make entries in
     let source = if project = None then Filename.basename path else Manifest.file in
-    { results; project; expected = Result.confirm ~source results expect; reviews = Result.review ~source results review } in
+    { results; project; expected = Result.confirm ~source results expect; reviews = Result.review ~source results review;
+      approved =
+        (match approved with
+         | None -> []
+         | Some approvals ->
+           let folder = if project = None then Filename.dirname path else path in
+           Result.approved ~folder ~approvals (In_channel.with_open_bin approvals In_channel.input_all) results) } in
   let to_json c : Json.t =
     let extra =
       Json.nonempty "expectations" (fun l -> `List (List.map Result.expected_json l)) c.expected
-      @ Json.nonempty "reviews" (fun l -> `List (List.map Result.review_json l)) c.reviews in
+      @ Json.nonempty "reviews" (fun l -> `List (List.map Result.review_json l)) c.reviews
+      @ Json.nonempty "approvals" (fun l -> `List (List.map Approved.json l)) c.approved in
     let main : Json.t =
       match c.project with
       | _ when summary -> Result.summary_json c.results
@@ -122,7 +133,7 @@ let check =
      | false, Some p ->
        List.iter (fun (r : Result.t) -> print (("Target " ^ Entry.name r.entry) :: Text.full r)) c.results;
        print [ "Link directory " ^ p.folder ]);
-    print (List.map Text.expected c.expected @ List.concat_map Text.review c.reviews) in
+    print (List.map Text.expected c.expected @ List.concat_map Text.review c.reviews @ Text.approved c.approved) in
   finish ~command:"check" ~as_json ~hint:(next_step path ~using) ~to_json ~to_text (Outcome.run ~jobs run)
 
 let build =

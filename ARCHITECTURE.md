@@ -2356,7 +2356,7 @@ it. What it uses from outside comes first among its
 parameters. The functions of `List` are [written
 out](vox/reader/lists.ml) in the same way, so neither prover has a
 rule about them. [A test](vox/reader/test/compare_compiled.ml)
-compares 114,660 calls with the compiled program. `List.length`
+compares 151,515 calls with the compiled program. `List.length`
 stops at `max_int`. No list is that long, because each element
 takes memory.
 
@@ -2379,6 +2379,11 @@ what the reader sees by itself about an index or a counter.
 The rule of the whole function about its result is also the
 rule of a loop in its last step. The upper bound of a `for` may
 be `max_int`, so the function stops there before it adds 1.
+
+A division by a negative constant and `land`, `lsl` and `asr` with
+a constant [are written](vox/reader/pure_expr.ml) with the
+arithmetic that both provers know. They are exact at the limits,
+because integers have two's complement.
 
 An exception outside a parallel callback is like `assert false`.
 The proof has to show that nothing gets there, so its

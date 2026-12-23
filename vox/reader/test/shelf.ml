@@ -91,3 +91,17 @@ let shadow x l =
   let old = !r in
   for old = old to 2 do if old = 1 then r := 9 done;
   !r - old
+
+(* More of [List], and integers. *)
+let fold_right (x : int) l = List.fold_right (fun y a -> if y = x then a else if a > 100 then 0 else y - a) l x
+let mapi (x : int) l = List.mapi (fun i y -> if y = i then x else i) l
+let partition (x : int) l = List.partition (fun y -> y < x) l
+let table (l : int list) = List.mapi (fun i y -> (y, i)) l
+let assoc_opt (x : int) l = List.assoc_opt x (table l)
+let mem_assoc (x : int) l = List.mem_assoc x (table l)
+let nth_opt x l = if x < 0 then None else List.nth_opt l (x * 2)
+let order (x : int) l = List.map (fun y -> compare x y) l
+let numbers x (l : int list) =
+  List.map (fun y -> if y = 0 then min_int + 1 else if y = 1 then max_int - 5 else if y = 2 then -9 + x else 14 + x) l
+let bits x l = List.map (fun n -> ((n land 7, 1 land n), (n asr 3, n asr 0), (n / -2, n mod -4))) (numbers x l)
+let shifted x (_ : int list) = (if -9 < x && x < 9 then x lsl 5 else 0) + (min_int asr 60)

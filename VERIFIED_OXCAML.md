@@ -3989,18 +3989,20 @@ of the standard library, tried one at a time.
 | Arrays, strings and characters inside a declared type | separate arguments | Accepted |
 | A string constant as a value | a match where it is used | Accepted, up to 256 bytes |
 | `Option.map`, `Result.bind` and the like | a match | Accepted |
-| `List.fold_left`, `map`, `filter` and nine more | a function that calls itself | Accepted |
+| `List.fold_left`, `map`, `filter` and fifteen more | a function that calls itself | Accepted |
 | A function inside a function, also a recursive one | a top-level one | Accepted |
 | `raise`, `failwith`, `invalid_arg` as a value | an option | Accepted, where nothing gets there |
 | Optional parameters | an option | Accepted |
 | `unit`, as in `Error ()` | a type of your own | Accepted |
 | A type of your own next to calls into an arithmetic library | integers | Accepted |
-| `land`, `lsl`, `lor`, `Char.chr` | a table or arithmetic | Open |
+| `land`, `lsl` and `asr` | arithmetic | Accepted, with a constant such as `n land 7` |
+| `lor`, `lxor`, `lsr`, `Char.chr` | a table or arithmetic | Open |
+| `compare` on integers and characters | `Int.compare` | Accepted |
 | Functions or types that need each other | one type or function | Open |
 | Submodules | a file for each | Open |
 | `while`, `for` and references in general code | the loops of the Guide | Accepted, for references that stay inside |
 | Floating point | integers | Open |
-| A negative divisor | divide the opposite | Open |
+| A negative divisor | divide the opposite | Accepted, for a constant |
 
 ## V69 · Review in the editor
 
@@ -4012,9 +4014,9 @@ Bring the V66 review into VS Code.
 - [ ] **Show what changed.** Compare the current
   definitions with the reviewed version and open each
   difference at its source.
-- [ ] **Accept it deliberately.** Record a new review only
+- [x] **Accept it deliberately.** Record a new review only
   on request, in a file the project can commit and CI can
-  check with the same command.
+  check with the same command, `vox check --approved FILE`.
 - [ ] **Name the callers.** List the modules from V67 that
   depend on the rule before the reviewer accepts it.
 - [ ] **Try it as a new user.** Repeat the exercise from an

@@ -153,6 +153,8 @@ let primitives =
   List.map (fun (unit_name,name,tag) -> Frontend.path [unit_name;name], "constructor", tag, 1)
     ["Option","some","Some"; "Result","ok","Ok"; "Result","error","Error"] @
   [Frontend.path ["Int";"compare"], "integer_call", "compare", 2;
+   Frontend.path ["Char";"compare"], "integer_call", "compare", 2;
+   Frontend.path ["compare"], "integer_call", "compare", 2;
    Frontend.path ["Char";"code"], "primitive", "Char.code", 1;
    Frontend.path ["Iarray";"fold_left"], "traversal", "fold_left", 3]
 

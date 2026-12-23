@@ -222,3 +222,8 @@ let review (r : Result.review) =
   @ some "  Includes " (names "definitions") @ some "  Types " (names "types")
   @ some "  Callers that rely on it " r.callers.direct @ some "  Callers above those " r.callers.indirect
   @ [ line "  %s --review %s=%s" (if r.matched then "Matched" else "To require this contract, add") r.subject r.rule.digest ]
+
+let approved (found : Approved.t list) =
+  let count standing = List.length (List.filter (fun (t : Approved.t) -> t.standing = standing) found) in
+  let some n text = if n = 0 then [] else [ line text n ] in
+  some (count Approved) "Approved rules that still hold %d" @ some (count Not_checked) "Approved rules of files outside this check %d"

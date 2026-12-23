@@ -11311,9 +11311,10 @@ wraps to min_int.
 
 ### What else can I use?
 
-`List.map`, `filter`, `filter_map`, `find_opt`, `exists`,
-`for_all`, `mem`, `fold_left`, `rev`, `append`, `length` and `@`,
-also after `|>`. Give them a function by name or write it there.
+`List.map`, `mapi`, `filter`, `filter_map`, `partition`,
+`find_opt`, `assoc_opt`, `nth_opt`, `exists`, `for_all`, `mem`,
+`mem_assoc`, `fold_left`, `fold_right`, `rev`, `append`, `length`
+and `@`, also after `|>`. Give them a function by name or write it there.
 After `List.find_opt`, Vox knows that the element passed the test.
 After `List.length`, it knows that the number isn't
 negative.
@@ -14708,6 +14709,17 @@ callers that rely on this rule. A review also works on a single file or a select
 vox check fare.ml --only ticket \
   --review "Fare.ticket=$(cat fare.sha256)"
 ```
+
+The extension can keep all of them for you. Approve each rule in
+VS Code and run **Vox: Export Approved Rules…**. Put the file in
+source control, next to the code or above it, and check it in every build.
+
+```sh
+vox check . --approved vox-approvals.json
+```
+
+Vox stops at a rule that changed or is gone. It
+never writes this file, so a new rule needs a person.
 
 ### Make the wrong price provable
 

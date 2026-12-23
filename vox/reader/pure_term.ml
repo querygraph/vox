@@ -7,6 +7,8 @@ open Lifted
 
 let assigns = "assign to a reference in a statement of its own, and not on the way to a value"
 
+let constant_of e = match e.exp_desc with Texp_constant (Const_int n) -> Some n | _ -> None
+
 (* An expression that changes no reference of the function around it. *)
 let rec pure ctx e =
   if Statements.assigned ctx e <> [] then fail e.exp_loc "%s" assigns;
@@ -123,6 +125,11 @@ and expression ctx e =
   | Texp_apply ({exp_desc=Texp_ident {path=Pident id;_};exp_extra;_} as f,args,_,_,_,_) when List.exists (fun (other,_) -> Ident.same id other) ctx.locals ->
       annotations exp_extra;
       apply ctx f ty (List.map read (given loc args))
+  | Texp_apply ({exp_desc=Texp_ident {path=p;_};exp_extra;_},[Nolabel,Arg (a,_);Nolabel,Arg (b,_)],_,_,_,_)
+    when List.exists (fun name -> Path.same p (path [name])) ("/" :: "mod" :: Pure_expr.bits) && Pure_expr.special (Path.last p) (constant_of a) (constant_of b) ->
+      annotations exp_extra;
+      if e.exp_attributes <> [] then fail loc "this operation can't wrap around";
+      Pure_expr.with_constant (fun () -> reserve ctx) loc (Path.last p) (read a) (read b) (constant_of a) (constant_of b)
   | Texp_apply ({exp_desc=Texp_ident {path;desc;_};exp_extra;exp_loc;exp_type;_},args,_,_,_,_) ->
       annotations exp_extra;
       let op,name,origin = match variable ctx exp_type path with
@@ -173,7 +180,10 @@ and expression ctx e =
             desc.val_uid name loc args
       | "constructor" -> Choices.construct loc ty name (List.map arg args)
       | "integer_call" ->
-          if not (Data.integer e.exp_type) then fail loc "write the type of one of the operands, as in (n : int), because %s also accepts other types" name;
+          let known = match name,args with
+            | "compare",(_,Arg (a,_)) :: _ -> Data.ordered a.exp_type
+            | _ -> Data.integer e.exp_type in
+          if not known then fail loc "write the type of one of the operands, as in (n : int), because %s also accepts other types" name;
           Pure_expr.integer fresh loc name (List.map arg args)
       | _ -> item op (["name",`String name; "args",`List (List.map arg args)] @ extra)
       end
@@ -321,8 +331,9 @@ and list_function ctx loc ty f args =
   let define ctx i =
     let read ty = Data.parameter ctx.types loc ty in
     let list = read kinds.list in
-    (* The reversed list is empty at first. *)
-    let kept = if name = "rev" then Some list else Option.map read kinds.kept in
+    let kept = match Lists.starts loc name ~list with
+      | Some (ty,_) -> Some ty
+      | None -> Option.map read kinds.kept in
     let output = Data.signature ctx.types loc result in
     let code pattern x subject_pattern subject =
       let again kept rest = call_inner ctx loc output i (Option.to_list kept @ [rest]) in
@@ -359,8 +370,19 @@ and list_function ctx loc ty f args =
     | `Assoc code :: rest -> ctx.lifted.codes <- `Assoc (code @ ["ensures",`Assoc ["name",`String p.fn.name; "span",span loc]]) :: rest
     | _ -> assert false) promise;
   let read = function Source e -> pure ctx e | Given x -> x in
-  let kept = if name = "rev" then Some (Lists.empty loc ty) else Option.map read parts.kept in
-  call_inner ctx loc ty i (Option.to_list kept @ [read parts.list])
+  let list = read parts.list in
+  let kept = match Lists.starts loc name ~list:(Statements.type_of list) with
+    | Some (_,first) -> Some first
+    | None -> Option.map read parts.kept in
+  let call kept = call_inner ctx loc ty i (Option.to_list kept @ [list]) in
+  match name,kept with
+  | "nth_opt",Some n ->
+      (* The library raises this for a negative position. *)
+      Pure_expr.local (fun () -> reserve ctx) loc "position" (fun pattern x ->
+        let negative = Statements.(compare_ loc "<" x (number loc 0)) in
+        let raised = node loc ty "raise" ["name",`String "Invalid_argument"] in
+        Statements.bind_in loc pattern n (node loc ty "if" ["args",`List [negative;raised;call (Some x)]]))
+  | _ -> call kept
 
 and list_body : 'a. context -> _ = fun ctx loc name (parts : argument Lists.parts) (kinds : Types.type_expr Lists.parts) ~again ~list ~output ~kept subject ->
   let item = match list with `List [_;_;item] -> item | _ -> fail loc "expected a list" in

@@ -101,6 +101,35 @@ An approved rule says exactly what was approved. The new rule accepts one more n
   $ vox check good.ml --review Good.limit=$rule 2>&1 | sed "s/[0-9a-f]\{64\}/DIGEST/g"
   good.ml:3:1: V306 changed contract for Good.limit. Inspect the predicates with --review Good.limit
 
+The editor exports the approved rules of a project to a file. Vox holds the code to it.
+
+  $ mkdir -p team/src; cp good.txt team/src/good.ml
+  $ approve() { echo "{\"format\":\"approved-rules-1\",\"tool\":\"vox\",\"rules\":[$1]}" > team/rules.json; }
+  $ rule() { echo "{\"file\":\"$1\",\"function\":\"$2\",\"digest\":\"$rule\"}"; }
+  $ approve "$(rule src/good.ml limit)"
+  $ vox check team/src/good.ml --approved team/rules.json | grep Approved
+  Approved rules that still hold 1
+  $ cp good.txt team/other.ml; approve "$(rule src/good.ml limit),$(rule other.ml limit)"
+  $ vox check team/src/good.ml --approved team/rules.json | grep Approved
+  Approved rules that still hold 1
+  Approved rules of files outside this check 1
+  $ vox check team/src/good.ml --approved team/rules.json --json | grep -o '"approvals.*' | cut -d']' -f1
+  "approvals":[{"file":"src/good.ml","function":"limit","standing":"approved"},{"file":"other.ml","function":"limit","standing":"not checked"}
+  $ cp -f good.ml team/src/good.ml
+  $ vox check team/src/good.ml --approved team/rules.json
+  src/good.ml:3:1: V306 limit has another rule than the one approved in rules.json. Use --review Good.limit to read it
+  [1]
+  $ approve "$(rule src/good.ml limit),$(rule src/good.ml small),$(rule src/lost.ml limit)"
+  $ vox check team/src/good.ml --approved team/rules.json
+  src/good.ml:3:1: V306 limit has another rule than the one approved in rules.json. Use --review Good.limit to read it. Also look at small in src/good.ml, limit in src/lost.ml
+  [1]
+  $ approve "$(rule ../good.ml limit)"; vox check team/src/good.ml --approved team/rules.json
+  V301 Vox check failed. rules.json names ../good.ml in a way that isn't portable
+  [1]
+  $ echo '{}' > team/rules.json; vox check team/src/good.ml --approved team/rules.json
+  V301 Vox check failed. rules.json doesn't have rules approved for Vox
+  [1]
+
 A changed file no longer agrees with a proof that somebody kept.
 
   $ vox prove good.ml --out kept > /dev/null; vox verify kept --module good.ml

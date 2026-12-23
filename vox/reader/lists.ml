@@ -3,7 +3,8 @@ open Pure_expr
 
 (* With the number of arguments. *)
 let functions =
-  ["fold_left",3; "map",2; "filter",2; "filter_map",2; "find_opt",2; "exists",2; "for_all",2; "mem",2; "rev",1; "append",2; "length",1]
+  ["fold_left",3; "map",2; "filter",2; "filter_map",2; "find_opt",2; "exists",2; "for_all",2; "mem",2; "rev",1; "append",2; "length",1;
+   "fold_right",3; "mapi",2; "partition",2; "assoc_opt",2; "mem_assoc",2; "nth_opt",2]
 
 let find path =
   if Path.same path (Frontend.path ["@"]) then Some ("append",2)
@@ -20,11 +21,22 @@ type 'a parts = { callback : 'a option; kept : 'a option; list : 'a }
 
 let parts name args = match name,args with
   | "fold_left",[f;first;list] -> {callback=Some f; kept=Some first; list}
-  | "mem",[x;list] -> {callback=None; kept=Some x; list}
+  | "fold_right",[f;list;last] -> {callback=Some f; kept=Some last; list}
+  | "nth_opt",[list;n] -> {callback=None; kept=Some n; list}
+  | ("mem" | "assoc_opt" | "mem_assoc"),[x;list] -> {callback=None; kept=Some x; list}
   | "append",[list;last] -> {callback=None; kept=Some last; list}
   | ("rev" | "length"),[list] -> {callback=None; kept=None; list}
   | _,[f;list] -> {callback=Some f; kept=None; list}
   | _ -> invalid_arg "Lists.parts"
+
+(* Some keep a value that the caller doesn't give: a list or an index. This is its type and how it starts. *)
+let starts loc name ~list = match name with
+  | "rev" -> Some (list,empty loc list)
+  | "mapi" -> Some (integer_type,node loc integer_type "integer" ["value",`Int 0])
+  | _ -> None
+
+(* Does the function only pass its arguments on, without a start or a test of its own? *)
+let direct name = not (List.mem name ["rev"; "mapi"; "nth_opt"])
 
 (* Follow a list [subject]. [item] is the type of its elements and [ty] that of the answer. [again]
    calls the function itself, with what it keeps now and the rest of the list. [apply] calls the
@@ -38,21 +50,41 @@ let body ~reserve ~apply ~again ~same loc name ~item ~list ~ty ~kept subject =
   let case pattern body = `Assoc ["pattern",pattern; "body",body] in
   let kept () = Option.get kept in
   let nothing = match name with
-    | "fold_left" | "append" | "rev" -> kept ()
-    | "exists" | "mem" -> truth false
+    | "fold_left" | "fold_right" | "append" | "rev" -> kept ()
+    | "exists" | "mem" | "mem_assoc" -> truth false
     | "for_all" -> truth true
-    | "find_opt" -> construct loc ty "option" "None" []
+    | "find_opt" | "assoc_opt" | "nth_opt" -> construct loc ty "option" "None" []
+    | "partition" -> node loc ty "tuple" ["args",`List [empty loc list;empty loc list]]
     | "length" -> number loc ["value",`Int 0] "integer"
     | _ -> empty loc ty in
+  let constant n = number loc ["value",`Int n] "integer" in
+  let arithmetic op n = number loc ["name",`String op; "args",`List [n;constant 1]] "primitive" in
+  (* No list has [max_int] elements, because each one takes memory. *)
+  let next n = node loc integer_type "if" ["args",`List [compare_ loc "<" n (number loc [] "max_int"); arithmetic "+" n; n]] in
   local ~ty:item reserve loc "item" (fun first x -> local ~ty:list reserve loc "rest" (fun others rest ->
     let step = match name with
       | "fold_left" -> again (Some (apply ty [kept ();x])) rest
       | "rev" -> again (Some (cons loc ty x (kept ()))) rest
-      | "length" ->
-          (* No list has [max_int] elements, because each one takes memory. *)
-          bind reserve loc "count" (again None rest) (fun n ->
-            choose (compare_ loc "<" n (number loc [] "max_int"))
-              (number loc ["name",`String "+"; "args",`List [n; number loc ["value",`Int 1] "integer"]] "primitive") n)
+      | "length" -> bind reserve loc "count" (again None rest) next
+      | "fold_right" -> apply ty [x;again (Some (kept ())) rest]
+      | "mapi" ->
+          let mapped = match ty with `List [_;_;t] -> t | _ -> invalid_arg "Lists.body" in
+          cons loc ty (apply mapped [kept ();x]) (again (Some (next (kept ()))) rest)
+      | "nth_opt" ->
+          choose (compare_ loc "<=" (kept ()) (constant 0)) (construct loc ty "option" "Some" [x])
+            (again (Some (arithmetic "-" (kept ()))) rest)
+      | "assoc_opt" | "mem_assoc" ->
+          let key,value = match item with `List [_;key;value] -> key,value | _ -> invalid_arg "Lists.body" in
+          local ~ty:key reserve loc "key" (fun first k -> local ~ty:value reserve loc "value" (fun second v ->
+            let found = if name = "mem_assoc" then truth true else construct loc ty "option" "Some" [v] in
+            node loc ty "match" ["subject",x; "cases",`List
+              [case (node loc item "tuple" ["args",`List [first;second]]) (choose (same k (kept ())) found (again (Some (kept ())) rest))]]))
+      | "partition" ->
+          local ~ty:list reserve loc "yes" (fun first yes -> local ~ty:list reserve loc "no" (fun second no ->
+            let both a b = node loc ty "tuple" ["args",`List [a;b]] in
+            node loc ty "match" ["subject",again None rest; "cases",`List
+              [case (node loc ty "tuple" ["args",`List [first;second]])
+                 (choose (apply bool_type [x]) (both (cons loc list x yes) no) (both yes (cons loc list x no)))]]))
       | "append" -> cons loc ty x (again (Some (kept ())) rest)
       | "mem" -> choose (same (kept ()) x) (truth true) (again (Some (kept ())) rest)
       | "map" ->

@@ -155,6 +155,36 @@ let review ~source results requests =
     { subject; rule; matched = approved <> None; places = List.length found; callers = callers subject results } in
   List.map one requests
 
+(* The rules in the text of [approvals], a file of approved rules. [folder] has the sources. *)
+let approved ~folder ~approvals text results =
+  let units = List.concat_map (fun r -> r.units) results in
+  let inside file =
+    let path name = Filename.concat (Filename.dirname approvals) name in
+    let same (u : Functions.unit_) = Sys.file_exists (path file) && Unix.realpath (path file) = Unix.realpath (Filename.concat folder u.file) in
+    List.find_opt same units in
+  let now file subject =
+    let u = Option.get (inside file) in
+    let public (row : Functions.row) = row.func = subject && observed (Some row) = Option.value row.promise ~default:"" in
+    if not (List.exists public u.rows) then None
+    else match review ~source:file results [ u.unit_name ^ "." ^ subject, None ] with
+      | [ { rule; _ } ] -> Some rule.digest
+      | _ -> None in
+  let name = Filename.basename approvals in
+  let found =
+    Approved.compare_ (Approved.read ~name text) ~now ~checked:(fun file -> inside file <> None)
+      ~exists:(fun file -> Sys.file_exists (Filename.concat (Filename.dirname approvals) file)) in
+  (match List.filter (fun rule -> not (Approved.held rule)) found with
+   | [] -> ()
+   | first :: others ->
+     let row = Option.bind (inside first.file) (fun u -> List.find_opt (fun (row : Functions.row) -> row.func = first.subject) u.rows) in
+     fail ?span:(Option.map (fun (r : Functions.row) -> r.span) row) ~file:first.file ~code:"V306" "%s %s in %s%s%s" first.subject
+       (if first.standing = Gone then "has no rule any more, but it was approved" else "has another rule than the one approved") name
+       (match inside first.file with
+        | Some u when first.standing = Changed -> Printf.sprintf ". Use --review %s.%s to read it" u.unit_name first.subject
+        | _ -> "")
+       (if others = [] then "" else ". Also look at " ^ String.concat ", " (List.map (fun (t : Approved.t) -> t.subject ^ " in " ^ t.file) others)));
+  found
+
 let review_json r : Json.t =
   `Assoc
     [ "digest", Json.text r.rule.digest; "contract", r.rule.contract; "occurrences", `Int r.places; "matched", `Bool r.matched;

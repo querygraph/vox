@@ -129,7 +129,8 @@ Shared editor core
   the copy was edited. Don't edit ~/src/rox from here.
 - Vox is public and Rox is not. Ask the user before pushing the copy.
 - The core exports approvals in the format approved-rules-1. The editor
-  never reads them back. `vox check --approved FILE` is still to do, in V69.
+  never reads them back. `vox check --approved FILE` holds a build to them (report/approved.ml),
+  and both tools run the shared cases in editors/core/test/cases.
 
 Limits
 - A library of pure data keeps its old in-run protocol, with one

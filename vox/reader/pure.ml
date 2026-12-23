@@ -26,7 +26,7 @@ let through params e =
     let name,_ = Option.get (listed f) in
     let parts = Lists.parts name args in
     match id parts.list,Option.map id parts.kept with
-    | Some list,kept when name <> "rev" && own list && kept <> Some None ->
+    | Some list,kept when Lists.direct name && own list && kept <> Some None ->
         let changing = list :: Option.to_list (Option.join kept) in
         let free = ref true in
         let look used = if List.exists (Ident.same used) changing then free := false in

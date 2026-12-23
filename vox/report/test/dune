@@ -1,3 +1,7 @@
 (executables
- (names reviews)
+ (names reviews approvals)
  (libraries vox_report vox_system vox_translate str yojson))
+
+(rule
+ (alias runtest)
+ (action (run ./approvals.exe %{dep:../../../editors/core/test/cases/approved-rules-1.json})))
