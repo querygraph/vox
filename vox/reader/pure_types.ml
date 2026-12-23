@@ -168,11 +168,10 @@ let shape f =
   ["family",`String f.name; "name",`String (record_name f.name);
    "width",`Int (List.length f.labels)]
 
-let declaration ?providers families d =
+(* What the others of its group need to know about a type, before anyone reads its fields. *)
+let head families d =
   let name = d.typ_name.txt in
   (* From here on a type of the module and a built-in one differ only by name. *)
-  (* A module can have a [result] of its own instead. *)
-  let families = List.filter (fun f -> name <> "result" || f.name <> name) families in
   if name <> "result" && List.exists (fun f -> f.name = name) builtins then
     fail d.typ_loc "choose another name for this type, because %s is built in" name;
   let fields c = match c.cd_args,c.cd_vars,c.cd_res with
@@ -187,7 +186,13 @@ let declaration ?providers families d =
   let f = {path=Pident d.typ_id; name; arity=List.length d.typ_params;
            constructors=List.map (fun c -> c.cd_name.txt, List.length (fields c)) constructors;
            labels=List.map (fun l -> l.ld_name.txt, l.ld_uid) labels} in
-  let s = scope ?providers (f :: families) in
+  (* A module can have a [result] of its own instead. *)
+  let families = List.filter (fun f -> name <> "result" || f.name <> name) families in
+  f :: families,(f,d,constructors,labels,fields)
+
+let body ?providers families group (f,d,constructors,labels,fields) =
+  let name = f.name in
+  let s = scope ?providers families in
   List.iter (fun (p,_) ->
     match Types.get_desc p.ctyp_type with
     | Tvar _ -> ignore (signature s p.ctyp_loc p.ctyp_type)
@@ -195,12 +200,12 @@ let declaration ?providers families d =
   if arity s <> f.arity then fail d.typ_loc "expected distinct type parameters";
   (* The type can be in a list, an option or a tuple of its own definition, but not in an array. *)
   let rec inside ty = match Types.get_desc ty with
-    | Tconstr (path,_,_) when Path.same path f.path -> true
+    | Tconstr (path,_,_) when List.exists (Path.same path) group -> true
     | _ -> List.exists inside (parts ty)
   and parts ty = let found = ref [] in Btype.iter_type_expr (fun ty -> found := ty :: !found) ignore ty; !found in
   let read s loc ty =
     let rec check ty = match Types.get_desc ty with
-      | Tconstr (path,args,_) when Path.same path f.path && List.exists inside args ->
+      | Tconstr (path,args,_) when List.exists (Path.same path) group && List.exists inside args ->
           fail loc "%s is inside itself here. Vox can only check it with the same arguments everywhere" name
       | Tconstr (path,args,_) when Path.same path Predef.path_iarray && List.exists inside args ->
           fail loc "%s is inside an array here. Vox can only check a type with a list, an option or a tuple of itself" name
@@ -222,12 +227,14 @@ let declaration ?providers families d =
     | [] -> List.map variant constructors,[]
     | _ -> [member (record_name name) (List.map record labels) d.typ_loc],
            ["labels",`List (List.map describe labels)] in
-  f,`Assoc (["kind",`String "data"; "name",`String name; "arity",`Int f.arity;
+  `Assoc (["kind",`String "data"; "name",`String name; "arity",`Int f.arity;
              "span",span d.typ_loc; "constructors",`List choices] @ metadata)
 
 (* The declarations of one group. A second name for a type has none of its own. *)
 let declarations ?providers families ds =
-  let add (families,codes) d =
-    if Aliases.alias d <> None then families,codes
-    else let f,code = declaration ?providers families d in f :: families,codes @ [code] in
+  let add (families,codes) ds =
+    let ds = List.filter (fun d -> Aliases.alias d = None) ds in
+    let families,heads = List.fold_left_map head families ds in
+    let group = List.map (fun (f,_,_,_,_) -> f.path) heads in
+    families,codes @ List.map (body ?providers families group) heads in
   List.fold_left add (families,[]) (Type_groups.sort ds)

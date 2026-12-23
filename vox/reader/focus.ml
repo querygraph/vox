@@ -49,12 +49,12 @@ let select ~request ~interface items =
   let names = Hashtbl.create 16 in
   List.iter (fun item ->
     match item.str_desc with
-    | Tstr_value (_,[binding]) ->
-        Option.iter (fun id ->
+    | Tstr_value (_,bindings) ->
+        List.iter (fun binding -> Option.iter (fun id ->
           let key = Ident.name id in
           if Hashtbl.mem names key then
             fail item.str_loc "ambiguous top-level name %s in a selected module" key;
-          Hashtbl.add names key (id,binding.vb_loc)) (name binding)
+          Hashtbl.add names key (id,binding.vb_loc)) (name binding)) bindings
     | _ -> ()) items;
   let needed = ref Ident.Set.empty in
   let add id = needed := Ident.Set.add id !needed in
@@ -82,10 +82,18 @@ let select ~request ~interface items =
       | _ -> () in
     List.iter follow binding.vb_attributes;
     Option.iter (List.iter follow) (Hashtbl.find_opt requests (Ident.name id)) in
-  let read item (kept,inside,skipped) =
+  let rec read item (kept,inside,skipped) =
     match item.str_desc with
     | Tstr_attribute _ when Option.is_some (only item) -> kept,inside,skipped
     | Tstr_eval _ -> kept,inside,outside item None "initializer" :: skipped
+    (* One of the functions that need each other brings the others. *)
+    | Tstr_value (_,(_ :: _ :: _ as bindings)) when List.exists (fun b -> Option.fold ~none:false ~some:(fun id -> Ident.Set.mem id !needed) (name b)) bindings ->
+        let ids = List.filter_map name bindings in
+        List.iter add ids;
+        List.iter2 include_binding ids bindings;
+        item :: kept,List.map Ident.name ids @ inside,skipped
+    | Tstr_value (_,(_ :: _ :: _ as bindings)) ->
+        List.fold_right (fun b found -> read {item with str_desc=Tstr_value (Recursive,[b]); str_loc=b.vb_loc} found) bindings (kept,inside,skipped)
     | Tstr_value (_,[binding]) ->
         begin match name binding with
         | Some id when Ident.Set.mem id !needed ->

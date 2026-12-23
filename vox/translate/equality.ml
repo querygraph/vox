@@ -78,6 +78,7 @@ let rec same t span (a : expr) (b : expr) =
       let constructor (tag, _) = { family = name; tag } in
       let types (_, fields) = List.map (Instance.apply args) fields in
       match d.labels, d.choices with
+      | Some _, _ when recursive t.families name -> call ()
       | Some labels, [ v ] ->
         let record = constructor v and width = List.length labels in
         let field base index (l : label) ty =

@@ -4000,7 +4000,7 @@ of the standard library, tried one at a time.
 | `compare` on integers and characters | `Int.compare` | Accepted |
 | Functions that need each other | one function | Accepted, if at most one calls itself or their types agree |
 | A list of itself in a type, as in `Node of bool * tree list` | a list type of its own | Accepted, without integer arithmetic on it |
-| Types joined with `and` | one type | Open, see below |
+| Types joined with `and` that need each other | one type | Accepted, without integer arithmetic on them |
 | Submodules | a file for each | Accepted, also in a signature |
 | An abstract type in a signature | a public type | Accepted, without a rule for all of its values |
 | `while`, `for` and references in general code | the loops of the Guide | Accepted, for references that stay inside |
@@ -4011,7 +4011,7 @@ AnTT refuses a type that contains a list of itself, but it accepts
 types in one `mutual` block. So `tree list` becomes a type of its own
 there, with the two constructors of a list. A function that calls itself
 inside `List.for_all` becomes two functions in a `mutual` block, and so
-does its proof. The same block can serve types joined with `and`.
+does its proof. Types joined with `and` share a block in the same way.
 Next come sums and sizes of such trees, and properties that need
 another property first.
 

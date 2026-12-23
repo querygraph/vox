@@ -11809,8 +11809,8 @@ the result violates fair(10000, [Half; Price 2], 10001).
 If at most one of the functions calls itself, they can have any
 types. If more of them do, their arguments and answers need the same
 types, and one of them has to name an argument, as in
-`let rec f x = match x with`. Two types joined with `and` are not
-supported yet. [The example](examples/till/) has more
+`let rec f x = match x with`. Functions on types that need each
+other are an exception, and can differ. [The example](examples/till/) has more
 functions of each kind.
 
 ## Can a type have a list of itself?
@@ -11911,7 +11911,9 @@ smaller one that fails too.
 ### What are the limits?
 
 The type can be in a list, an option, a tuple or another type of your
-module, but not in an array. Functions on such a type can't do integer
+module, but not in an array. Two types can also need each other, as
+statements and expressions do. Join them with `and`, and their
+functions too. Functions on such a type can't do integer
 arithmetic yet, so Vox can't check one that counts the values in a
 document. A property that needs another one first can also fail, even
 if it is true. [The example](examples/redact/) has more types like

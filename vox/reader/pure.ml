@@ -55,20 +55,27 @@ let filled ctx (name,pat,e) =
     let pat = pattern ctx pat in
     parameter,fun result body -> node loc result "let" ["pattern",pat; "value",value; "body",body])
 
-let definition lifted wraps providers families functions flag binding =
+(* What others can call. *)
+let head binding =
   let loc = binding.vb_loc in
   let id,uid = match binding.vb_pat.pat_desc with
     | Tpat_var {id;uid;_} when binding.vb_pat.pat_extra = [] -> id,uid
     | _ -> fail loc "expected a named top-level function" in
   let name = Ident.name id in
-  let recursive = flag = Asttypes.Recursive in
   let impl = binding.vb_expr in
   annotations impl.exp_extra;
   let params,body = match impl.exp_desc with
     | Texp_function {params;body;_} -> params,body
     | _ -> fail loc "expected a function definition for %s, or a constant such as 100" name in
   let uid = Format.asprintf "%a" Shape.Uid.print uid in
-  let fn = {name; id; uid; arity=Typedtree.function_arity params body} in
+  {name; id; uid; arity=Typedtree.function_arity params body},params,body
+
+(* [functions] are those before this one, and [group] has it with all that are defined together. *)
+let definition lifted wraps providers families functions flag group binding =
+  let loc = binding.vb_loc in
+  let fn,params,body = head binding in
+  let {name;uid;_} = fn in
+  let recursive = flag = Asttypes.Recursive in
   let types = Data.scope ~providers families in
   let rules =
     let rule key = Markers.rule key binding.vb_attributes in
@@ -84,7 +91,7 @@ let definition lifted wraps providers families functions flag binding =
     | _ -> [] in
   let ctx = {types; providers; cell=None; wraps; slots=[]; next_slot=0; tests=None; locals=[]; copies=0; owner=name; enclosing=None; captured=[]; lifted; rules; cells=[]; constants=[]; facts;
              final=(match body with Tfunction_body e -> Statements.final e | Tfunction_cases _ -> []);
-             functions=(if recursive then fn :: functions else functions)} in
+             functions=(if recursive then group @ functions else functions)} in
   let labels,optional = Parallel_call.labels (List.map (fun p -> p.fp_arg_label) params) in
   let given = List.map (fun p -> match default p with Some d -> Either.Right d | None -> Left (argument ~top:true p)) params in
   let rest,result = match body with
@@ -157,7 +164,7 @@ let definition lifted wraps providers families functions flag binding =
   let requests = Markers.request ~interface:false binding.vb_attributes in
   let kept = Option.fold ~none:false ~some:(fun v -> v.used <> None) rules in
   let requests = List.filter (fun (key,_) -> not (kept && key = "invariant")) requests in
-  fn, `Assoc (["kind",`String "function"; "name",`String name;
+  `Assoc (["kind",`String "function"; "name",`String name;
                "uid",`String uid;
                "span",span loc; "recursive",`Bool recursive;
                "arity",`Int (Data.arity types); "inputs",`List inputs; "output",output;
@@ -166,7 +173,7 @@ let definition lifted wraps providers families functions flag binding =
 let inspect ~providers ~request ~interface source structure =
   let items,(selected,omitted),coverage,keep = Focus.select ~request ~interface structure.str_items in
   let attributes = List.concat_map (fun item -> match item.str_desc with
-    | Tstr_value (_,[binding]) -> binding.vb_attributes
+    | Tstr_value (_,bindings) -> List.concat_map (fun b -> b.vb_attributes) bindings
     | _ -> []) items in
   let wraps = ref [] in
   let name item = match item.str_desc with
@@ -182,12 +189,16 @@ let inspect ~providers ~request ~interface source structure =
             codes @ read families functions rest
         | Tstr_exception _ -> read families functions rest
         | Tstr_open {open_expr;_} when Data.opens providers open_expr -> read families functions rest
-        | Tstr_value (flag,[binding]) ->
-            let fn,code = definition lifted wraps providers families functions flag binding in
-            let inside = List.rev lifted.codes in
-            lifted.codes <- [];
-            inside @ code :: read families (fn :: functions) rest
-        | _ -> fail item.str_loc "expected a type or one function per declaration" in
+        | Tstr_value (flag,bindings) ->
+            let group = List.map (fun b -> let fn,_,_ = head b in fn) bindings in
+            let define binding =
+              let code = definition lifted wraps providers families functions flag group binding in
+              let inside = List.rev lifted.codes in
+              lifted.codes <- [];
+              inside @ [code] in
+            let codes = List.concat_map define bindings in
+            codes @ read families (group @ functions) rest
+        | _ -> fail item.str_loc "expected a type or a function" in
   let declarations = read Data.builtins [] items in
   if declarations = [] then failwith "expected at least one type or function";
   Markers.check ~omitted ~interface:false source (selected @ attributes @ !wraps);

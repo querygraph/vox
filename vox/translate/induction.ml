@@ -12,7 +12,8 @@ open Program
 
 let laws = "bool₀laws"
 
-(* The order of arguments doesn't matter, and [cond] is another way to write both operators. *)
+(* The order of arguments doesn't matter, [cond] is another way to write both operators, and [not]
+   goes to the parts. *)
 let laws_code =
   let binary op short =
     let row law x y = Printf.sprintf "%s₀%s %s %s" op law x y in
@@ -26,7 +27,19 @@ let laws_code =
       all "swap" (Printf.sprintf "(a b : Bool) → (a %s b) ≡ (b %s a)" short short)
         (List.concat_map (fun a -> List.map (row "swap" a) [ "false"; "true" ]) [ "false"; "true" ]) ] in
   let names = List.concat_map (fun op -> List.map (( ^ ) (op ^ "₀")) [ "cond"; "assoc"; "first"; "swap" ]) [ "and"; "or" ] in
-  String.concat "\n\n" (binary "and" "&&" @ binary "or" "||" @ [ Printf.sprintf "ruleset %s = %s" laws (Text.product names) ])
+  let not_ = {|not₀twice : (a : Bool) → not (not a) ≡ a
+not₀twice false = refl
+not₀twice true = refl
+
+not₀and : (a b : Bool) → not (a && b) ≡ (not a || not b)
+not₀and false b = refl
+not₀and true b = refl
+
+not₀or : (a b : Bool) → not (a || b) ≡ (not a && not b)
+not₀or false b = refl
+not₀or true b = refl|} in
+  let names = names @ [ "not₀twice"; "not₀and"; "not₀or" ] in
+  String.concat "\n\n" (binary "and" "&&" @ binary "or" "||" @ [ not_; Printf.sprintf "ruleset %s = %s" laws (Text.product names) ])
 
 (* A comparison is a type's own test, or a function of [Equality]. It is true of a value and itself. *)
 let same family = "same₀" ^ family

@@ -14,12 +14,15 @@ exception Different
 
 let replace positions x = List.mapi (fun i y -> if List.mem i positions then x else y)
 
+let other_type other = function Data (_, args) -> Data (fst other, args) | ty -> ty
+
 (* The function that does the work of [g] for the type [other] at these [positions], in the block of [g]. *)
 let partner block (g : func) positions other =
+  let whole = match List.nth g.inputs (List.hd positions) with Data (name, _) -> name | _ -> raise Different in
+  let own ty = match ty with Data (name, _) when name = whole -> other_type other ty | ty -> ty in
   let same (h : func) =
-    let own = Data (fst other, List.init h.arity (fun i -> Param i)) in
-    let output = if g.output = List.nth g.inputs (List.hd positions) then own else g.output in
-    h.arity = g.arity && Splits.structural h = Splits.structural g && h.inputs = replace positions own g.inputs && h.output = output in
+    h.arity = g.arity && Splits.structural h = Splits.structural g && h.output = own g.output
+    && h.inputs = List.mapi (fun i ty -> if List.mem i positions then own ty else ty) g.inputs in
   match List.find_opt same (block g.name) with Some h -> h | None -> raise Different
 
 (* [f] for the type [other] instead of [whole], its argument at the position [index]. *)
@@ -33,11 +36,11 @@ let change ~block ~functions (f : func) index whole other =
       let now = List.map (expression slots) args in
       (match List.filter (fun i -> changed (List.nth now i) (List.nth args i)) (List.init (List.length args) Fun.id) with
        | [] -> { old with term = Call (name, now) }
-       | first :: _ as positions ->
+       | positions ->
          let g : func = List.find (fun (g : func) -> g.name = name) functions in
          if not (List.mem (Option.value (Splits.structural g) ~default:(-1)) positions) then raise Different;
          let h = partner block g positions other in
-         { old with term = Call (h.name, now); ty = (if old.ty = whole && g.output = List.nth g.inputs first then ty else old.ty) })
+         { old with term = Call (h.name, now); ty = (if h.output = g.output then old.ty else other_type other old.ty) })
     | Let (({ shape = Bind { slot; _ }; _ } as p), value, body) ->
       let now = expression slots value in
       if changed now value then

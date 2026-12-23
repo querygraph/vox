@@ -8,7 +8,10 @@
      let odd n = ... even ...
 
    With more functions, the same step takes away one after another. If all that are left call
-   themselves, they become one loop. *)
+   themselves, they become one loop.
+
+   Functions on types that need each other, or on a tree and its list of trees, stay as they are.
+   Then the proof can follow the types. *)
 open Typedtree
 open Frontend
 open Copies
@@ -45,9 +48,29 @@ let rec separate interface bindings =
       | Some b -> separate interface (List.map (put interface b) (List.filter (fun o -> o != b) bindings)) @ [Asttypes.Nonrecursive,b]
       | None -> List.map (fun b -> Asttypes.Nonrecursive,b) (Merged.separate interface bindings)
 
+(* Does each of these take a value of a [linked] type? A rule about the arguments needs the calls
+   in one place, so such functions don't stay. *)
+let stay linked interface bindings =
+  let mentions (p : pattern) =
+    let found = ref false in
+    let rec visit ty =
+      (match Types.get_desc ty with
+      | Tconstr (Pident id,_,_) when List.exists (Ident.same id) linked -> found := true
+      | _ -> ());
+      Btype.iter_type_expr visit ignore ty in
+    visit p.pat_type;
+    !found in
+  let takes b = match b.vb_expr.exp_desc with
+    | Texp_function {params;body;_} ->
+        List.exists (fun p -> match p.fp_kind with Tparam_pat p | Tparam_optional_default (p,_,_) -> mentions p) params
+        || (match body with Tfunction_cases {fc_cases=c :: _;_} -> mentions c.c_lhs | _ -> false)
+    | _ -> false in
+  List.for_all (fun b -> takes b && rules interface b = []) bindings
+
 let several = function Asttypes.Recursive,_ :: _ :: _ -> true | _ -> false
 
 let rewrite interface items =
+  let linked = Type_groups.linked items in
   let base = Tast_mapper.default in
   let expr self e =
     let e = base.expr self e in
@@ -57,7 +80,7 @@ let rewrite interface items =
     | _ -> e in
   let mapper = {base with expr} in
   let item i = match (mapper.structure_item mapper i).str_desc with
-    | Tstr_value (Recursive,(_ :: _ :: _ as bindings)) ->
+    | Tstr_value (Recursive,(_ :: _ :: _ as bindings)) when not (stay linked interface bindings) ->
         List.map (fun (flag,b) -> {i with str_desc=Tstr_value (flag,[b]); str_loc=b.vb_loc}) (separate interface bindings)
     (* Without [rec] none of them can see another one. *)
     | Tstr_value (Nonrecursive,(_ :: _ :: _ as bindings)) ->

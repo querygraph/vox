@@ -173,6 +173,9 @@ let rec mentioned = function
   | Arrow parts | Tuple parts -> List.concat_map mentioned parts
   | Param _ | Capability _ -> []
 
+let rec leading p =
+  match p.shape with Or (p, _) | Alias (p, _) -> leading p | _ -> p
+
 let functions = List.filter_map (function Function_def f -> Some f | Data_type _ -> None)
 let data_types = List.filter_map (function Data_type d -> Some d | Function_def _ -> None)
 

@@ -2233,7 +2233,15 @@ so nothing after it has a case for them.
   interface has only their types.
 - [Type groups](vox/reader/type_groups.ml) sorts types that are declared
   together, so that each comes after the ones it uses. Types
-  that need each other are refused.
+  that need each other stay in one group.
+- [Nested](vox/translate/nested.ml) gives a list, option or tuple
+  that is inside a type's own definition a type of its own.
+  [Blocks](vox/translate/blocks.ml) puts everything that needs
+  each other into one `mutual` block of AnTT.
+- [Induction](vox/translate/induction.ml) writes the proofs. A
+  property of a type in such a block needs one for each of the
+  others, and [Companions](vox/translate/companions.ml) guesses it.
+  A wrong guess can only make the proof fail.
 
 ### Functions that are given to functions
 

@@ -206,6 +206,29 @@ let tested_fields declarations =
     (f.name, List.sort_uniq Stdlib.compare (own @ theirs)) :: seen in
   List.fold_left step [] (functions declarations)
 
+(* The patterns that look into a smaller part as well, as [Not (Not e)] does. The proof needs those
+   cases too. This gives the fields, and how many levels there are. *)
+type deep = { fields : (string * int) list; levels : int }
+
+let deep_patterns declarations kin =
+  let part p = match (leading p).shape with Case { constructor; _ } when List.mem_assoc constructor.family kin -> true | _ -> false in
+  let rec levels p = match p.shape with
+    | Case { parts; _ } -> List.fold_left (fun n q -> max n (levels q + if part p && part q then 1 else 0)) 0 parts
+    | Product parts -> List.fold_left (fun n q -> max n (levels q)) 0 parts
+    | Alias (q, _) -> levels q
+    | Or (q, r) -> max (levels q) (levels r)
+    | _ -> 0 in
+  let step seen (f : func) =
+    let patterns = f.params @ List.map (fun (c : case) -> c.pattern) (all_cases f) in
+    let fields p = match p.shape with
+      | Case { constructor; parts; _ } when part p -> List.filter_map Fun.id (List.mapi (fun i q -> if part q then Some (constructor.tag, i) else None) parts)
+      | _ -> [] in
+    let own = { fields = List.concat_map fields (List.concat_map inside patterns); levels = List.fold_left (fun n p -> max n (levels p)) 0 patterns } in
+    let used = List.filter_map (fun e -> match e.term with Call (name, _) | Function name -> List.assoc_opt name seen | _ -> None) (expressions f) in
+    let add a b = { fields = List.sort_uniq Stdlib.compare (a.fields @ b.fields); levels = max a.levels b.levels } in
+    (f.name, List.fold_left add own used) :: seen in
+  List.fold_left step [] (functions declarations)
+
 type splitter = {
   domains : (string * string list) list;
   families : (string * (string * ty list) list) list;
@@ -213,13 +236,14 @@ type splitter = {
   kin : (string * string list) list;
   induct : (string * int) list;
   tested : (string * (string * int) list) list;
+  deep : (string * deep) list;
 }
 
 let splitter declarations =
   let domains = enumerations declarations and families = families declarations and kin = kin declarations in
   let record d = if d.record = None then None else Some (d.data_name, d) in
   { domains; families; kin; records = List.filter_map record (data_types declarations);
-    induct = inductions declarations kin; tested = tested_fields declarations }
+    induct = inductions declarations kin; tested = tested_fields declarations; deep = deep_patterns declarations kin }
 
 (* All the ways to fill the fields of a constructor. *)
 let combine make parts =
@@ -265,7 +289,7 @@ and inner ~above s ty name tested =
 
 (* The same, but the proof can use itself for the fields of these types, the [claimed] ones. So split
    what is between them and this type, and keep them. *)
-let rec step ?(above = []) s ~claimed ty prefix tested =
+let rec step ?(above = []) s ~claimed ~deep ty prefix tested =
   let above = ty :: above in
   let name, args = match ty with Data (name, args) -> name, args | _ -> invalid_arg "Splits.step" in
   let choices ty = match ty with
@@ -278,8 +302,12 @@ let rec step ?(above = []) s ~claimed ty prefix tested =
   let arm (tag, fields) =
     let part i field =
       let name = field_name prefix i and ty = Instance.apply args field in
-      if List.mem ty claimed then { count = Z.one; items = lazy [ { text = name; children = [ ty, name ] } ] }
-      else if near ty then if ends above ty then step ~above s ~claimed ty name tested else one name
+      if List.mem ty claimed then
+        if deep.levels > 0 && List.mem (tag, i) deep.fields then
+          let within = step s ~claimed ~deep:{ deep with levels = deep.levels - 1 } ty name tested in
+          { within with items = lazy (List.map (fun c -> { c with children = (ty, c.text) :: c.children }) (Lazy.force within.items)) }
+        else { count = Z.one; items = lazy [ { text = name; children = [ ty, name ] } ] }
+      else if near ty then if ends above ty then step ~above s ~claimed ~deep ty name tested else one name
       else outer s ty name tested in
     fill tag (List.mapi part fields) in
   together (List.map arm (List.assoc name s.families))
@@ -297,7 +325,8 @@ let split s ~claimed f index ty =
   let prefix = Text.indexed "v" index in
   let tested = List.assoc f.name s.tested in
   match ty with
-  | Data _ when List.assoc_opt f.name s.induct = Some index -> step s ~claimed:(ty :: claimed) ty prefix tested
+  | Data _ when List.assoc_opt f.name s.induct = Some index ->
+    step s ~claimed:(ty :: claimed) ~deep:(List.assoc f.name s.deep) ty prefix tested
   | Data (name, args) when List.mem_assoc name s.records ->
     whole_record s (List.assoc name s.records) args prefix tested
   | Param _ -> outer s ty (field_name prefix 0) tested

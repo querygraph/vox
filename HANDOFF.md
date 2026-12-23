@@ -42,6 +42,10 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   translate/nested.ml writes the types without that, blocks.ml sorts what needs each other into `mutual` blocks,
   companions.ml guesses the same property for the other types of the block, and induction.ml proves properties by
   induction with equations. examples/redact. Refused: arrays of itself, and arithmetic on such types.
+- Types that need each other work too. reader/type_groups.ml keeps them together, and together.ml leaves functions
+  on them as they are. record_match.ml turns fields into a pattern, so that AnTT sees that they are smaller.
+- Proofs split a smaller part again where a pattern does, as `Not (Not e)` and `a :: b :: rest` do (`deep` in
+  splits.ml), and know that `not` goes to the parts of `&&` and `||`.
 - `=` works on types that contain themselves (equality.ml). Constructors can have names that AnTT uses.
 - `vox diagnose --run` also tries larger values at random, the same in every run, and makes a failing one
   smaller (trial.ml, `reduce` in diagnose.ml).
@@ -54,7 +58,8 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   docs/start/test-setup.sh passed there with the new Linux VSIX. The container is stopped, not removed.
 - Rox 0.2.0 is out. Its session moves the editor core to querygraph/grotto by pull request. Hold larger changes
   to editors/core until then.
-- Next: sums on nested types, types joined with `and`, and proved properties as lemmas for others.
+- Next: sums on nested types, and proved properties as lemmas for others.
+- 0b1f3b8 (nested types) passed everything on the Mac and on Linux.
 - Still open: `(x :> int)`, timings and Apple Silicon.
 
 ## Resume · 2026-12-22 · 0.7.2 released, V67 and the shared editor done

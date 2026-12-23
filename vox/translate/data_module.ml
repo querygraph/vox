@@ -1,7 +1,9 @@
 open Program
 
 (* The same program in terms that AnTT can take. *)
-let spelled ~file declarations = Nested.declarations ~file (Names.distinct declarations)
+let spelled ~file declarations =
+  let fields = function Function_def f -> Function_def (Record_match.func f) | d -> d in
+  Nested.declarations ~file (Names.distinct (List.map fields declarations))
 
 (* The statement of a claim. The author's proof takes the types as arguments. *)
 let predicate ~functions f ~explicit =

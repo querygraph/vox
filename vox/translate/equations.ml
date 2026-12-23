@@ -86,9 +86,6 @@ let bind name ty value body = Printf.sprintf "(let %s : %s = %s in %s)" name (Sp
 
 let selects p = match p.shape with Or _ | Case _ -> true | _ -> false
 
-let rec leading p =
-  match p.shape with Or (p, _) | Alias (p, _) -> leading p | _ -> p
-
 let rec expression c scope (e : expr) =
   let fail message = error c.context e.span message in
   match e.term with
@@ -365,17 +362,8 @@ let rec open_fields names e =
   match List.find_map call (within e.answer) with
   | None -> e
   | Some (slot, ty, record, width) ->
-    let used = List.concat_map inside e.patterns @ List.concat_map (fun e -> List.concat_map inside (bound e)) (within e.answer) in
-    let first = 1 + List.fold_left (fun n p -> match p.shape with Bind b -> max n b.slot | _ -> n) (-1) used in
-    let mine (e : expr) = match e.term with Field { base = { term = Var s; _ }; index; _ } when s = slot -> Some index | _ -> None in
-    let part i =
-      let read = List.find_opt (fun e -> mine e = Some i) (within e.answer) in
-      match read with
-      | Some e -> { shape = Bind { slot = first + i; name = "field" }; pattern_type = e.ty; pattern_span = e.span }
-      | None -> { shape = Omitted; pattern_type = Tuple []; pattern_span = e.answer.span } in
-    let pattern = { shape = Case { constructor = record; parts = List.init width part; width = Some width }; pattern_type = ty; pattern_span = e.answer.span } in
-    let rec read (e : expr) = match mine e with Some i -> { e with term = Var (first + i) } | None -> map_children read e in
-    open_fields names { e with patterns = refine slot pattern e.patterns; answer = read e.answer }
+    let pattern, answer = Record_match.show e.patterns slot ty record width e.answer in
+    open_fields names { e with patterns = refine slot pattern e.patterns; answer }
 
 (* A recursive call can be inside another match on a part, as in [Node (b, kids) -> match kids with ...].
    Then the cases of that match become clauses too. *)
