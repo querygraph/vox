@@ -36,21 +36,22 @@ type run = {
   records : data list;
   target : Target.t;
   functions : (string * Resolved.definition) list;
+  libraries : Resolved.library list;
   strict : bool;  (* Every callback has to return. *)
   position : Z.t option;  (* The result of a traversal to compute. *)
-  mutable faults : report list;  (* The latest first. *)
+  faults : report list ref;  (* The latest first. *)
 }
 
 let integer = function Integer n -> n | _ -> invalid_arg "expected an integer"
 let boolean = function Boolean b -> b | _ -> invalid_arg "expected a Boolean"
-let note run at fault = run.faults <- { at; fault; searched = None; visited = None } :: run.faults
+let note run at fault = run.faults := { at; fault; searched = None; visited = None } :: !(run.faults)
 
 (* Add the round of a loop to everything that goes wrong in it. *)
 let during run mark work =
-  let before = List.length run.faults in
+  let before = List.length !(run.faults) in
   let add () =
-    let latest = List.length run.faults - before in
-    run.faults <- List.mapi (fun i report -> if i < latest then mark report else report) run.faults in
+    let latest = List.length !(run.faults) - before in
+    run.faults := List.mapi (fun i report -> if i < latest then mark report else report) !(run.faults) in
   Fun.protect ~finally:add work
 
 let cell index = function
@@ -97,14 +98,14 @@ and scan run f arguments env search ~length ~index ~body n =
   let returned = answer found in
   let kind = Search.criterion search in
   (match rule kind f with
-   | Some r when run.faults = [] ->
+   | Some r when !(run.faults) = [] ->
      let wanted = first (fun i -> holds run r.predicate (arguments @ [ Integer i ])) in
      let expected = answer wanted in
      (* Two equal elements can be at different positions, and nobody can tell. *)
-     if returned <> expected && run.faults = [] then begin
+     if returned <> expected && !(run.faults) = [] then begin
        let searched = Some (List.fold_left min max_int (List.filter_map Fun.id [ found; wanted ])) in
        let fault = Wrong_search { rule = kind; predicate = r.predicate; returned; expected } in
-       run.faults <- { at = root; fault; searched; visited = None } :: run.faults
+       run.faults := { at = root; fault; searched; visited = None } :: !(run.faults)
      end
    | _ -> ());
   returned
@@ -171,20 +172,27 @@ and eval run env (e : expr) =
   | Unreachable _ -> stop False_assertion
   | Empty_option -> stop Missing_option
   | Raise _ -> if run.strict then stop Raised else raise Stopped
-  | Call (name, args) ->
+  | Call (name, args) -> apply run e ~owner:run ~called:name name (List.map sub args)
+  | Import { unit_name; name; args; _ } ->
     let arguments = List.map sub args in
-    let f = (List.assoc name run.functions).func in
-    let check r =
-      if not (holds run r.predicate arguments) then
-        note run e (Broken_requirement { callee = name; predicate = r.predicate; arguments }) in
-    Option.iter check (rule Requires f);
-    call run f arguments
+    let library = List.find (fun (l : Resolved.library) -> l.library = unit_name) run.libraries in
+    let owner = { run with functions = library.definitions; libraries = library.below } in
+    apply run e ~owner ~called:(unit_name ^ "." ^ name) name arguments
   | Primitive { name = "&&"; args = [ a; b ]; _ } -> if boolean (sub a) then sub b else Boolean false
   | Primitive { name = "||"; args = [ a; b ]; _ } -> if boolean (sub a) then Boolean true else sub b
   | Primitive { name; args; wraps; _ } ->
     let args = List.map sub args in
     primitive run e name ~wraps args
   | _ -> invalid_arg "Native.eval"
+
+(* Call a function of [owner], which is this module or one of its libraries. *)
+and apply run e ~owner ~called name arguments =
+  let f = (List.assoc name owner.functions).func in
+  let check r =
+    if not (holds owner r.predicate arguments) then
+      note run e (Broken_requirement { callee = called; predicate = r.predicate; arguments }) in
+  Option.iter check (rule Requires f);
+  call owner f arguments
 
 and primitive run e name ~wraps args =
   let stop fault = note run e fault; raise Stopped in
@@ -215,9 +223,9 @@ and primitive run e name ~wraps args =
 
 (* Everything that goes wrong for these arguments, in order. [None] if the function doesn't
    accept them. *)
-let faults ~records ?position target functions (f : func) arguments =
+let faults ~libraries ~records ?position target functions (f : func) arguments =
   let strict = f.check <> None || rule Ensures_each f <> None || rule Same_as f <> None in
-  let run = { records; strict; target; functions; position; faults = [] } in
+  let run = { records; strict; target; functions; position; faults = ref []; libraries } in
   let body = match f.body with Expression e -> e | Function_cases _ -> invalid_arg "Native.faults" in
   let accepted () =
     match rule Requires f with None -> true | Some r -> holds run r.predicate arguments in
@@ -234,5 +242,5 @@ let faults ~records ?position target functions (f : func) arguments =
     Option.iter (promise (List.map (fun i -> Integer i) (Option.to_list position))) (rule Ensures_each f);
     if f.check <> None && result = Boolean false then note run body False_property in
   match if accepted () then (check (); true) else false with
-  | true | exception Stopped -> Some (List.rev run.faults)
+  | true | exception Stopped -> Some (List.rev !(run.faults))
   | false -> None

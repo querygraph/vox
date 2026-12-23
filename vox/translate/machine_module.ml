@@ -62,19 +62,21 @@ let references functions =
   String.concat "" imports ^ String.concat "\n" parts
 
 (* The parts of the library that a module uses, with the lines that import them. *)
-let support ~stored ~checked ~scheduler (t : Resolve.t) definitions =
+let support ~stored ~checked ~scheduler ~interfaces ~relies (t : Resolve.t) definitions =
   let bodies = List.concat_map (fun (d : Resolved.definition) -> Resolved.parts d.body) definitions in
   let functions = List.map (fun (d : Resolved.definition) -> d.func) definitions in
   let uses test = List.exists (Resolved.exists (fun e -> test e.Resolved.node)) bodies in
   let ruled = List.filter (fun f -> f.rules <> []) functions in
-  let contract = ruled <> [] || t.unwraps || uses (function Assert _ | Unreachable _ -> true | _ -> false) in
-  let quotient = uses (function Divide _ -> true | _ -> false) in
+  let shown test = List.exists test interfaces in
+  let contract = relies || ruled <> [] || t.unwraps || uses (function Assert _ | Unreachable _ -> true | _ -> false) in
+  let quotient = shown Surface.quotients || uses (function Divide _ -> true | _ -> false) in
   let optional t = Fragment.option (Fragment.element t) in
   let choice =
     List.exists (fun f -> List.exists optional f.inputs) functions
-    || uses (function Optional _ | Match _ -> true | _ -> false) in
-  let linear = List.exists (fun (d : Resolved.definition) -> d.linear) definitions in
-  let product = linear && uses (function Scale _ -> true | _ -> false) in
+    || shown Surface.options || uses (function Optional _ | Match _ -> true | _ -> false) in
+  let linear = shown Surface.numbers || List.exists (fun (d : Resolved.definition) -> d.linear) definitions in
+  let literals = t.literals @ List.concat_map Surface.literals interfaces in
+  let product = linear && (shown Surface.products || uses (function Scale _ -> true | _ -> false)) in
   let has test = List.exists (fun (d : Resolved.definition) -> test d.body) definitions in
   let loop test = List.exists (fun f -> match traversal f with Some t -> test t.operation | None -> false) functions in
   let ruled_by kinds = List.exists (fun f -> List.exists (fun kind -> rule kind f <> None) kinds) functions in
@@ -92,7 +94,7 @@ let support ~stored ~checked ~scheduler (t : Resolve.t) definitions =
       part quotient "Quotient" [];
       part choice "Choice" [ "from std.Option use Option, none as none₀, some as some₀" ];
       part linear "Linear" [];
-      (if linear then Some ([ "pub mod Digits" ], ("Code/Digits.antt", digits t.target t.literals)) else None);
+      (if linear then Some ([ "pub mod Digits" ], ("Code/Digits.antt", digits t.target literals)) else None);
       part product "Product" [];
       part (has (function Fold _ -> true | _ -> false)) "Fold" [];
       part (iteration || fills || slices) "Interval" [];
@@ -104,6 +106,7 @@ let support ~stored ~checked ~scheduler (t : Resolve.t) definitions =
       part (searches (( = ) "Decision")) "Decision" [];
       part guard "Guard" [];
       part (has (function Entry _ -> true | _ -> false)) "Entry" [];
+      part relies "Promise" [];
       (if ruled_by [ Same_as; First; Test ] then
          Some ([ "pub mod Reference" ], ("Code/Reference.antt", references functions)) else None);
       Option.map (fun source -> [ Parallel.imports ], ("Code/Parallel.antt", source)) scheduler;
@@ -117,24 +120,50 @@ let support ~stored ~checked ~scheduler (t : Resolve.t) definitions =
          |> List.map (fun (lines, file) -> if fst file = "" && lines = None then None else Some (Option.value lines ~default:[], file)) in
   let parts = List.filter_map Fun.id parts in
   let files = List.filter (fun (name, _) -> name <> "") (List.map snd parts) in
-  String.concat "\n" ((if stored then header ^ equal_fields else header) :: List.concat_map fst parts), ("Code/Machine.antt", Library.file "machine") :: files
+  let uses = List.map (fun (l : Resolved.library) -> "use vox.Interface." ^ Promise.interface l.library) t.libraries in
+  String.concat "\n" (((if stored then header ^ equal_fields else header) :: uses) @ List.concat_map fst parts), ("Code/Machine.antt", Library.file "machine") :: files
 
 (* The names that the generated machine code defines or imports next to plain data. *)
-let library = [ "Machine"; "Parallel"; "Contract"; "Checked"; "Direct"; "Linear"; "Digits"; "Product"; "Choice"; "ℤ" ]
+let provided = [ "Machine"; "Parallel"; "Contract"; "Checked"; "Direct"; "Linear"; "Digits"; "Product"; "Choice"; "ℤ" ]
 
-let translate ~file ~cases ~laws ~required (report : Decode.report) declarations =
-  let declarations = Interface.bind ~file ~machine:true declarations in
-  let { Groups.machine = functions; data; maps } = Groups.split ~file declarations in
-  let records = Records.layouts data in
-  let t = Resolve.make ~file ~records ~maps (Target.of_report report) in
+(* Resolve the functions of a module. Their names must not meet those of the generated code. *)
+let resolve ?libraries ?offers ?(records = []) ?(maps = []) ~file target declarations =
+  let t = Resolve.make ?libraries ?offers ~file ~records ~maps target in
+  let functions = functions declarations in
   let reserved = List.filter (fun name -> name <> "some" && name <> "none") Names.reserved in
-  let looks_inside = List.filter (fun f -> not (List.mem_assoc f.name maps)) functions in
   let looping = List.filter (fun f -> traversal f <> None) functions in
   let finishing = List.map (fun f -> "finish_" ^ f.name) looping in
   let declare = Names.checker ~file ~taken:(reserved @ List.map Model.claim functions @ finishing) in
-  List.iter (fun f -> declare (Function_def f); Resolve.add t f) functions;
+  let add d =
+    declare d;
+    match d with
+    | Function_def f -> Resolve.add t f
+    | Data_type d -> Issue.unsupported ~file d.data_span "expected a nonrecursive machine function with a direct body" in
+  List.iter add declarations;
+  t
+
+(* A module of this project, as those that use it see it. *)
+let library ~libraries ~file (report : Decode.report) declarations : Resolved.library =
+  let hides = Fragment.uses_machine declarations in
+  let t = resolve ~libraries ~offers:hides ~file (Target.of_report report) declarations in
+  { library = Links.unit_of file; file; target = t.target; definitions = List.rev t.functions; below = libraries; hides }
+
+let translate ?(libraries = []) ?(offered = false) ~file ~cases ~laws ~required (report : Decode.report) declarations =
+  let { Groups.machine = functions; data; maps } =
+    (* A module that uses others has no plain data of its own. *)
+    if libraries <> [] then { Groups.machine = functions declarations; data = []; maps = [] }
+    else Groups.split ~file declarations in
+  let offered = offered && data = [] in
+  let hides = offered && Fragment.uses_machine declarations in
+  let records = Records.layouts data in
+  let target = Target.of_report report in
+  let declared = if data = [] then declarations else List.map (fun f -> Function_def f) functions in
+  let t = resolve ~libraries ~offers:hides ~records ~maps ~file target declared in
+  let looks_inside = List.filter (fun f -> not (List.mem_assoc f.name maps)) functions in
   let definitions = List.rev_map snd t.functions in
-  let checked = List.exists (fun (d : Resolved.definition) -> Resolved.loops d.body) definitions in
+  let checked =
+    offered || libraries <> [] || List.exists (fun (d : Resolved.definition) -> Resolved.loops d.body) definitions in
+  let interfaces = Surface.closure libraries in
   let stored ty = Fragment.array ty && Records.find records (Fragment.element ty) <> None in
   let stored = List.exists (fun f -> List.exists stored f.inputs) looks_inside in
   let admits (d : Resolved.definition) =
@@ -149,8 +178,8 @@ let translate ~file ~cases ~laws ~required (report : Decode.report) declarations
         failwith "the imported scheduler has no checked call";
       None
     end in
-  let head, files = support ~stored ~checked ~scheduler t definitions in
-  let own = List.concat_map (fun f -> [ f.name; Model.claim f; "Goal_" ^ f.name ]) functions @ library in
+  let head, files = support ~stored ~checked ~scheduler ~interfaces ~relies:(offered || libraries <> []) t definitions in
+  let own = List.concat_map (fun f -> [ f.name; Model.claim f; "Goal_" ^ f.name ]) functions @ provided in
   let distinct f =
     let check name =
       if List.mem name own then
@@ -188,18 +217,16 @@ let translate ~file ~cases ~laws ~required (report : Decode.report) declarations
       let lines = List.filter (( <> ) "") [ imports; head ] in
       String.concat "\n\n" (String.concat "\n" lines :: equations :: Records.definitions records looks_inside)
     end in
-  let prover = Theorem.make ~file ~cases:!budget ~records t.target t.functions in
+  let prover = Theorem.make ~libraries ~file ~cases:!budget ~records t.target t.functions in
   let automatic (d : Resolved.definition) = List.mem_assoc ("Code." ^ Model.claim d.func) targets in
   let proofs = List.map (Theorem.prove prover) (List.filter automatic definitions) in
   let goal (claim, name) =
     match List.assoc_opt name t.functions with
     | Some d when String.starts_with ~prefix:"proof_" claim ->
       let goal = Goal.make ~records t.target t.functions d in
-      let fixed (limit, _) = List.mem_assoc limit goal.anchors in
-      if d.linear then List.iter (fun (limit, _) -> ignore (Goal.limit goal limit)) (List.filter fixed Digits.limits);
-      Some (Goal.manual goal)
+      Some (Goal.manual (if d.linear then Goal.with_limits goal else goal))
     | _ -> None in
-  let code = String.concat "\n\n" (head :: List.map (Model.func ~checked) definitions) ^ "\n" in
+  let code = String.concat "\n\n" (head :: List.map (Model.func ~place:(if offered then Library_code else Code) ~checked) definitions) ^ "\n" in
   let lift (claim, name) =
     if String.starts_with ~prefix:"lifted_" claim then
       Some (Theorem.lift prover (List.assoc name t.functions) (List.assoc name maps))
@@ -208,4 +235,14 @@ let translate ~file ~cases ~laws ~required (report : Decode.report) declarations
   let proofs = String.concat "\n\n" (proofs @ List.filter_map goal targets @ helpers) in
   let main = String.concat "" (Laws.main_module laws :: List.map (Printf.sprintf "\n\n%s\n") wrappers) in
   let shared = if scheduler = None then [] else List.map (fun name -> "Code.Parallel." ^ name, name) (Scheduler.claims (Scheduler.use (Parallel.sites functions))) in
-  ("Code.antt", code ^ "\n" ^ proofs ^ "\n") :: ("Lib.antt", main) :: files, targets @ shared
+  (* Prove the rules that other modules rely on. *)
+  let own : Resolved.library =
+    { library = Links.unit_of file; file; target; definitions = List.rev t.functions; below = libraries; hides } in
+  let surface = Surface.make own in
+  let kept (d : Resolved.definition) =
+    let theorem = if List.mem d.func.name manual then None else Some (List.assoc d.func.name prover.proved) in
+    "\n\n" ^ Surface.kept surface d theorem ^ "\n" in
+  let interfaces = if surface.promises = [] then interfaces else Surface.closure (libraries @ [ own ]) in
+  let main = (if interfaces = [] then "" else "mod Interface\n") ^ main ^ String.concat "" (List.map kept surface.promises) in
+  let keeps = List.map (fun (d : Resolved.definition) -> "keeps_" ^ d.func.name, d.func.name) surface.promises in
+  ("Code.antt", code ^ "\n" ^ proofs ^ "\n") :: ("Lib.antt", main) :: files @ Surface.files interfaces, targets @ shared @ keeps

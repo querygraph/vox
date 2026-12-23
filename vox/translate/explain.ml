@@ -69,7 +69,7 @@ let fold_help f phase =
   else invariant ^ " No example was found starting from the initial value on a short input."
 
 (* [at] is the expression whose safety, or whose result, could not be proved. *)
-let failure ~file ~records ~limit ~phase target functions (goal : Goal.t) arguments path missing ~at reason =
+let failure ~file ~libraries ~records ~limit ~phase target functions (goal : Goal.t) arguments path missing ~at reason =
   let f = goal.func in
   let operation = Option.map (fun loop -> loop.operation) (traversal f) in
   let span = match at.term with Assert { check; _ } | Unreachable { check; _ } -> check | _ -> at.span in
@@ -89,7 +89,7 @@ let failure ~file ~records ~limit ~phase target functions (goal : Goal.t) argume
     let position = match operation with Some (Search _ | Fold _) -> None | _ -> position in
     if not (runs inputs) then None
     else
-      let faults = Option.value (Native.faults ~records ?position target functions f inputs) ~default:[] in
+      let faults = Option.value (Native.faults ~libraries ~records ?position target functions f inputs) ~default:[] in
       Option.map (fun report -> inputs, position, report) (List.find_opt (fun (r : Native.report) -> r.at == at) faults) in
   let example =
     if phase <> None then None else Option.bind (Example.inputs target goal arguments path missing) confirmed in

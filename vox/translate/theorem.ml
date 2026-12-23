@@ -4,8 +4,8 @@ open Prove
 
 type nonrec t = { search : t; mutable proved : (string * Goal.t) list }
 
-let make ~file ~cases ~records target functions =
-  { search = Prove.make ~file ~cases ~records target functions; proved = [] }
+let make ?libraries ~file ~cases ~records target functions =
+  { search = Prove.make ?libraries ~file ~cases ~records target functions; proved = [] }
 
 let goal t (d : Resolved.definition) =
   Goal.make ?sums:(if d.linear then Some t.copies else None) ~records:t.records t.target t.functions d

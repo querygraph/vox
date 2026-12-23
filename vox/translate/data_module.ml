@@ -67,7 +67,7 @@ let code ~file ~cases ~manual declarations =
 let generated declarations = List.map (fun f -> "Code." ^ Splits.claim f, f.name) (Splits.marked declarations)
 
 let translate ~file ~laws ~cases ~required declarations =
-  let declarations = Interface.bind ~file ~machine:false declarations |> Conditions.prepare ~file in
+  let declarations = Conditions.prepare ~file declarations in
   let manual = Laws.manual (Option.value laws ~default:"") in
   let code = code ~file ~cases ~manual declarations in
   let law_file = Filename.remove_extension file ^ ".antt" in

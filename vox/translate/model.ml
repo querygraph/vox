@@ -92,21 +92,29 @@ let rec expression ?(position = "") ~checked (e : Resolved.expr) =
     let bytes = List.map (fun c -> Parallel.number (Z.of_int (Char.code c))) (List.of_seq (String.to_seq message)) in
     Printf.sprintf "(Parallel.failure %s (%s))" position (String.concat " ∷ " (bytes @ [ "[]" ]))
   | Unreachable _ -> Printf.sprintf "(%s.stop {A = %s})" gate (Spelling.ty e.source.ty)
-  | Call { callee; types; guard; args } ->
+  | Call { callee; types; guard; args; library } ->
     let names = List.mapi (fun i _ -> Text.indexed "a" i) args in
-    let invoke name types =
-      let name = if checked then run name else name in
-      Text.app (Spelling.instance name (List.map Spelling.ty types)) (low :: high :: names) in
-    let call = invoke callee.func.name types in
+    let invoke (d : Resolved.definition) types =
+      let types = List.map Spelling.ty types in
+      let name = if checked then run d.func.name else d.func.name in
+      let visible name = Text.app (Spelling.instance name types) (Promise.values d.given @ (low :: high :: names)) in
+      match library with
+      | Some l when Promise.promised l d ->
+        (* The caller received this function as an argument. *)
+        let call = Text.app (Promise.value (Promise.of_library l d)) (types @ (low :: high :: names)) in
+        if checked then call else call ^ ".0"
+      | Some l -> visible (Promise.interface l.library ^ "." ^ name)
+      | None -> visible name in
+    let call = invoke callee types in
     let call =
       match guard with
       | None -> call
-      | Some { func; _ } ->
+      | Some ({ func; _ } as guard) ->
         (* The condition can have its own type parameters. *)
         let admissible t = Fragment.value (Fragment.element t) in
         let inputs = List.map Resolved.ty args in
         match Instance.arguments ~admissible func inputs bool with
-        | Some types -> Text.app (gate ^ ".require") [ invoke func.name types; call ]
+        | Some types -> Text.app (gate ^ ".require") [ invoke guard types; call ]
         | None -> failwith ("inconsistent precondition for " ^ callee.func.name) in
     List.fold_right2 bind args names call
 
@@ -140,16 +148,21 @@ let plan ~parameters (f : func) (body : Resolved.body) =
      | First_item -> "Found.Plan " ^ Spelling.ty element, scan
      | First_index -> "Direct.Plan Bool", scan)
   | Entry { validator; worker; _ } ->
-    let call (d : Resolved.definition) = Text.app d.func.name (low :: high :: parameters) in
+    let call (d : Resolved.definition) = Text.app d.func.name (Promise.values d.given @ (low :: high :: parameters)) in
     (Entry.names worker.func).plan ^ " " ^ Spelling.ty (Fragment.element element), Text.product [ call validator; call worker ]
 
-let func ~checked ({ func = f; body; _ } : Resolved.definition) =
-  let access = if f.public then "pub " else "" in
+(* Where the definition goes. The code of a library also shows its callers the checked programs,
+   and a rule in its interface can use a private function. *)
+type place = Code | Library_code | Interface_file
+
+let func ?(place = Code) ~checked ({ func = f; body; given; _ } : Resolved.definition) =
+  let access = if f.public || place = Interface_file then "pub " else "" in
   let arguments = Spelling.parameters f.arity in
-  let types = List.map (Printf.sprintf "{%s : Type 0}") arguments @ [ "ℤ"; "ℤ" ] @ List.map Spelling.ty f.inputs in
+  let types = List.map (Printf.sprintf "{%s : Type 0}") arguments
+    @ List.map (fun (x, ty) -> Printf.sprintf "(%s : %s)" x ty) (Promise.functions given) @ [ "ℤ"; "ℤ" ] @ List.map Spelling.ty f.inputs in
   let parameters =
     List.mapi (fun i p -> match Resolved.slot p with None -> Text.indexed "z" i | slot -> local slot) f.params in
-  let bound = String.concat " " (low :: high :: parameters) in
+  let bound = String.concat " " (Promise.values given @ (low :: high :: parameters)) in
   let define access name result value =
     Printf.sprintf "abbrev %s%s : %s → %s\n%s %s =\n  %s" access name (String.concat " → " types) result
       (Spelling.instance name arguments) bound value in
@@ -157,7 +170,7 @@ let func ~checked ({ func = f; body; _ } : Resolved.definition) =
   match body with
   | Compute e when checked ->
     let helper = run f.name in
-    define "" helper ("Checked.Program " ^ result) (expression ~checked e) ^ "\n\n"
+    define (if place = Code then "" else access) helper ("Checked.Program " ^ result) (expression ~checked e) ^ "\n\n"
     ^ define access f.name ("Machine.Calc " ^ result) (Printf.sprintf "(%s %s).0" (Spelling.instance helper arguments) bound)
   | Compute e -> define access f.name ("Machine.Calc " ^ result) (expression ~checked e)
   | _ -> let ty, value = plan ~parameters f body in define access f.name ty value

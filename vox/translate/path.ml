@@ -22,10 +22,14 @@ type observation = Certain | Missing of string | Present of { equation : string;
 
 type read = { buffer : buffer; index : Term.t; valid : string; seen : observation }
 
+(* A call of a promised function. Two calls with the same arguments have one result. *)
+type call = { promise : Promise.t; types : Program.ty list; arguments : string list }
+
 type t = {
   order : Order.t;
   bits : (string * (bool * string)) list;  (* The latest first, with proofs. *)
   reads : read list;
+  answers : (call * (string * value)) list;  (* The latest first. *)
 }
 
 let length buffer = Term.atom (buffer.name ^ ".0")
@@ -123,9 +127,12 @@ let reconcile t =
   | [] | [ _ ] -> t
   | reads -> { t with order = settle t.order (List.concat_map integers (pairs reads)) }
 
-let start order = { order; bits = []; reads = [] }
+let start order = { order; bits = []; reads = []; answers = [] }
 let extend t facts = reconcile { t with order = Order.extend t.order facts }
 let record t name bit proof = { t with bits = (name, (bit, proof)) :: List.remove_assoc name t.bits }
+
+let remember t call answer = { t with answers = (call, answer) :: t.answers }
+let answer t call = List.assoc_opt call t.answers
 
 let read t entry =
   let order = match bounds entry with [] -> t.order | facts -> Order.extend t.order facts in

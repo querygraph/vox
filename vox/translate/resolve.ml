@@ -7,6 +7,8 @@ type t = {
   file : string;
   target : Target.t;
   records : data list;
+  libraries : Resolved.library list;  (* Those that this module uses itself. *)
+  offers : bool;  (* Other modules rely on the rules of this one. *)
   maps : (string * Data_map.t) list;  (* The workers that only apply a data function. *)
   mutable functions : (string * Resolved.definition) list;  (* The latest first. *)
   mutable literals : Z.t list;
@@ -15,7 +17,8 @@ type t = {
 
 type scope = (int * (ty * int)) list  (* The slot in the source, its type and the slot in the model. *)
 
-let make ~file ~records ~maps target = { file; target; records; maps; functions = []; literals = []; unwraps = false }
+let make ?(libraries = []) ?(offers = false) ~file ~records ~maps target =
+  { libraries; offers; file; target; records; maps; functions = []; literals = []; unwraps = false }
 let fail t span format = Issue.unsupported ~file:t.file span format
 let is_true value (e : expr) = e.term = Make ({ family = "bool"; tag = string_of_bool value }, [])
 
@@ -102,7 +105,13 @@ let rec read t scope (e : expr) : Resolved.expr =
        node (Field { record = known; index; base = sub base })
      | _ -> fail "expected a typed field of a scalar record parameter")
   | Schedule_call _ -> fail "use labelled arguments only in a validated parallel call"
-  | Import _ -> raise Later
+  | Import { unit_name; name; args; _ } ->
+    let args = List.map sub args in
+    (match List.find_opt (fun (l : Resolved.library) -> l.library = unit_name) t.libraries with
+     | Some library when List.mem_assoc name library.definitions ->
+       if not (List.assoc name library.definitions).func.public then fail "the imported operation is private";
+       call ~library t e name args
+     | _ -> fail "expected the checked provider for this call")
   | Make _ | Not | Function _ | Lambda _ | Cases _ | Pair _ | Apply _ ->
     fail "expected a scalar expression, a local call or an immutable array read"
 
@@ -144,8 +153,9 @@ and primitive t e ~name ~family ~wraps (args : Resolved.expr list) : Resolved.no
      | _ -> None)
   | _ -> None
 
-and call t e name args =
-  match List.assoc_opt name t.functions with
+and call ?library t e name args =
+  let functions = match library with Some l -> l.Resolved.definitions | None -> t.functions in
+  match List.assoc_opt name functions with
   | None -> fail t e.span "expected an earlier function"
   | Some { body = Entry _ | Search _; _ } -> fail t e.span "use a search or validated call as an entry point"
   | Some { body = Fold _; _ } -> fail t e.span "use a fold as an entry point, not a scalar helper"
@@ -154,8 +164,8 @@ and call t e name args =
     let types = Instance.arguments ~admissible:Fragment.scalar callee.func inputs e.ty in
     match types with
     | Some types when not (Fragment.array callee.func.output) ->
-      let guard = Option.map (fun r -> List.assoc r.predicate t.functions) (rule Requires callee.func) in
-      { node = Call { callee; types; guard; args }; source = e }
+      let guard = Option.map (fun r -> List.assoc r.predicate functions) (rule Requires callee.func) in
+      { node = Call { callee; types; guard; args; library }; source = e }
     | _ -> fail t e.span "expected a full call with consistent scalar types"
 
 (* Match an option of a scalar. Each constructor may have guarded cases before its last one,
@@ -330,6 +340,13 @@ let add t f =
     | _ -> false in
   let from_rule (_, r) = (List.assoc r.predicate t.functions).Resolved.linear in
   let from_worker = match body with Entry { worker; _ } -> worker.linear | _ -> false in
+  let clauses = List.map (fun (_, r) -> (List.assoc r.predicate t.functions).Resolved.given) func.rules in
+  let given, context =
+    match body with
+    | Entry { validator; worker; _ } ->
+      let given = Promise.merge [ validator.given; worker.given ] in
+      given, Promise.merge ((given :: clauses) @ [ worker.context ])
+    | _ -> let given = Promise.needed body in given, Promise.merge (given :: clauses) in
   let linear =
-    from_worker || List.exists (Resolved.exists sums) (Resolved.parts body) || List.exists from_rule func.rules in
-  t.functions <- (f.name, { Resolved.func; source; body; linear }) :: t.functions
+    (t.offers && Promise.hidden func body) || from_worker || List.exists (Resolved.exists sums) (Resolved.parts body) || List.exists from_rule func.rules in
+  t.functions <- (f.name, { Resolved.func; source; body; linear; given; context }) :: t.functions

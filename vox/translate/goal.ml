@@ -16,6 +16,7 @@ type t = {
   func : func;
   name : string;
   parameters : string list;
+  assumed : int;  (* How many premises come first that are promises of libraries. *)
   arguments : string list;
   inputs : Path.value list;
   options : (string * (int * string option)) list;  (* The place of each input that is an option. *)
@@ -23,6 +24,8 @@ type t = {
   plan : string;  (* What the theorem of a loop or an entry is about. *)
   cell : string;  (* What holds for each result of a loop. *)
   loop : loop option;
+  safe : string;  (* That a result fits, and what a check promises. *)
+  ensured : string option;  (* The result predicate. *)
   result : string;
   range_only : bool;  (* The only claim about the result is that it fits. *)
   sums : int option;  (* How often a sum may repeat an inequality, if the proof needs sums. *)
@@ -93,13 +96,13 @@ let rec make ?sums ~records (target : Target.t) (functions : (string * Resolved.
   let records = match d.body with Map _ -> [] | _ -> records in
   let parameters = Spelling.parameters f.arity in
   let arguments = List.mapi (fun i _ -> Text.indexed "p" i) f.inputs in
-  let bounded = Target.low :: Target.high :: arguments in
+  let bounds = Target.low :: Target.high :: arguments in
   let predicate ?(checked = false) ?(extra = []) kind =
     let apply r =
-      let callee = (List.assoc r.predicate functions).func in
+      let { Resolved.func = callee; given; _ } = List.assoc r.predicate functions in
       let types = match r.types with Some types -> List.map Spelling.ty types | None -> Spelling.parameters callee.arity in
       let name = if checked then Model.run r.predicate else r.predicate in
-      Text.app (Spelling.instance name types) (bounded @ extra) in
+      Text.app (Spelling.instance name types) (Promise.values given @ bounds @ extra) in
     Option.map apply (rule kind f) in
   let safe =
     if f.check <> None then "(λ b. b ≡ true)"
@@ -113,7 +116,7 @@ let rec make ?sums ~records (target : Target.t) (functions : (string * Resolved.
     | Some test -> Printf.sprintf "(Contract.returns %s %s)" safe test in
   let cell =
     Printf.sprintf (if each = None then "(Direct.each %s)" else "(λ i₀. %s)") promise in
-  let call = String.concat " " (Spelling.instance f.name parameters :: bounded) in
+  let call = String.concat " " (Spelling.instance f.name parameters :: Promise.values d.given @ bounds) in
   let range = Printf.sprintf " %s %s" Target.low Target.high in
   let filled = match traversal f with Some { operation = Fill _; _ } -> true | _ -> false in
   let admitted = predicate ~checked:true Requires in
@@ -191,13 +194,14 @@ let rec make ?sums ~records (target : Target.t) (functions : (string * Resolved.
         let plan = Printf.sprintf "(%s)" call in
         loop plan ~callback:(library ^ ".Safe") ~conclude:(library ^ ".correct " ^ plan) (library ^ ".Correct " ^ plan) in
   let t =
-    { func = f; name = Model.claim f; parameters; arguments; inputs = []; options = [];
-      condition = predicate Requires; plan; cell; loop = None; result; sums;
+    { func = f; name = Model.claim f; parameters; arguments; inputs = []; options = []; assumed = 2 * List.length d.context; safe;
+      ensured = predicate Ensures; condition = predicate Requires; plan; cell; loop = None; result; sums;
       range_only = Fragment.element f.output = int && f.check = None
                    && List.for_all (fun kind -> rule kind f = None) [ Ensures; Ensures_each; Same_as ];
       binders = []; types = List.map (Printf.sprintf "{%s : Type 0}") parameters; facts = [];
       anchors = [ Target.low, target.minimum; Target.high, target.maximum; Term.origin, Z.zero ];
       limits = []; required = [] } in
+  List.iter (fun (name, ty) -> parameter t name ty) (Promise.assumptions d.context);
   parameter t Target.low "ℤ";
   parameter t Target.high "ℤ";
   less t Path.low (Term.shift (-1) Term.zero);
@@ -298,10 +302,23 @@ let at_integers t ~caller values order =
   | Some proofs ->
     let limits = List.map (fun (name, proof) -> proof, limit caller name) t.limits in
     let same = [ Target.low, Target.low; Target.high, Target.high ] in
-    let terms = proofs @ limits @ same @ List.combine t.arguments (List.map Term.show values) in
+    let promises = List.map (fun name -> name, name) (List.filteri (fun i _ -> i < t.assumed) t.binders) in
+    let terms = promises @ proofs @ limits @ same @ List.combine t.arguments (List.map Term.show values) in
     Some (Text.app t.name (List.map (fun b -> List.assoc b terms) t.binders))
 
 let statement types t = String.concat " →\n  " (types @ [ given t t.result ])
+
+(* With the exact value of every limit as a premise, whether or not its proof needs them. *)
+let with_limits t =
+  List.iter (fun (name, _) -> if List.mem_assoc name t.anchors then ignore (limit t name)) Digits.limits;
+  t
+
+(* What a library promises about one of its functions. *)
+let contract (library : Resolved.library) name =
+  with_limits (make ~records:[] library.target library.definitions (List.assoc name library.definitions))
+
+(* The premises about the inputs, without type parameters and promises. *)
+let premises t = List.filteri (fun i _ -> i >= List.length t.parameters + t.assumed) t.types
 
 (* The start of a proof about a whole loop. A proof about its body has to follow. *)
 let certify t loop =

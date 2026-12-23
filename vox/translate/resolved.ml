@@ -36,7 +36,7 @@ and node =
   | Unreachable of { missing_option : bool }
   | Succeed of expr  (* The outcome of a parallel callback, which can also fail. *)
   | Fail of string
-  | Call of { callee : definition; types : ty list; guard : definition option; args : expr list }
+  | Call of { callee : definition; types : ty list; guard : definition option; args : expr list; library : library option }
 
 (* A checked function. The rules of [func] name definitions that come before it. *)
 and definition = {
@@ -44,6 +44,21 @@ and definition = {
   source : Program.expr;
   body : body;
   linear : bool;  (* Its proof needs sums, beyond steps of one. *)
+  given : promise list;  (* The functions of libraries that it takes as arguments. *)
+  context : promise list;  (* Those that its theorem mentions as well. *)
+}
+
+(* A library's function that its callers know only by its rule. The rule can mention functions
+   of libraries further down. *)
+and promise = { unit_name : string; promised : string; needs : promise list }
+
+and library = {
+  library : string;  (* The name of its compilation unit. *)
+  file : string;
+  target : Target.t;
+  definitions : (string * definition) list;  (* In the order of the source. *)
+  below : library list;  (* The libraries that it uses itself. *)
+  hides : bool;  (* It has machine arithmetic, so functions with a rule keep their bodies private. *)
 }
 
 and body =

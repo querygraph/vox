@@ -21,9 +21,12 @@ let compare_module input output =
   let cases = Option.value (J.to_int_option (J.member "cases" input)) ~default:4096 in
   let said name = if output = `Null then `Null else J.member name output in
   let expected = said "error" in
-  (* A module that others use also gets a file with its interface. *)
-  let offered = said "files" <> `Null && List.mem_assoc "Interface.antt" (J.to_assoc (said "files")) in
-  match Translate.translate ~offered ~file ~laws ~cases (Decode.report (J.member "report" input)) with
+  let uses = match J.member "uses" input with `Null -> [] | uses -> J.to_assoc uses in
+  let uses = List.map (fun (file, below) -> file, List.map J.to_string (J.to_list below)) uses in
+  let offered = J.member "offered" input = `Bool true in
+  match
+    Translate.translate ~cases { file; report = Decode.report (J.member "report" input); uses; offered; laws }
+  with
   | None ->
     let words = String.split_on_char ' ' (Option.value (J.to_string_option (said "text")) ~default:"") in
     let code word = String.length word = 4 && word.[0] = 'V' in
