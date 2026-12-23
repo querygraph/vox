@@ -149,7 +149,7 @@ let scheduler claims (statements : statements) =
 
 type machine = {
   target : Target.t;
-  records : data list;
+  layouts : data list;
   functions : (string * Resolved.definition) list;  (* In the order of the source. *)
   claims : string list;  (* About the scheduler. *)
   linked : bool;  (* The module uses libraries. *)
@@ -181,9 +181,9 @@ let machine t targets (statements : statements) =
     (* The goal of a handwritten proof is compared as a whole. *)
     if t.linked && not written then promises claim d.context statement;
     if List.mem_assoc claim automatic then begin
-      if body <> Statement.expected ~records:t.records t.functions d then
+      if body <> Statement.expected ~layouts:t.layouts t.functions d then
         fail "incorrect checked predicate for %s" name;
-      assumes ~known:(Statement.known t.target) claim (Statement.premises ~records:t.records d) statement
+      assumes ~known:(Statement.known t.target) claim (Statement.premises ~layouts:t.layouts d) statement
     end
     else if written then goal ~namespace:"Code" claim name statement
     else

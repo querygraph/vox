@@ -58,15 +58,16 @@ let by_solver anchors facts variables lengths =
     Some (List.fold_left (fun values (i, x) -> Names.add x point.(i) values) known (List.mapi (fun i x -> i, x) names))
 
 (* The arguments of a function, and the position in question. [missing] is the inequality without a proof. *)
-let inputs ~records target (goal : Goal.t) (arguments : Path.value list) (path : Path.t) missing =
+let inputs ~layouts target (goal : Goal.t) (arguments : Path.value list) (path : Path.t) missing =
   let buffers = List.filter_map (function Path.Buffer b -> Some b | _ -> None) arguments in
   let rec integers : Path.value -> _ = function
     | Int x -> [ x.Term.base ]
-    | Optional (Some v) -> integers v
-    | Row (_, values) -> List.concat_map integers values
+    | Made (_, values) -> List.concat_map integers values
+    | Unknown { text; _ } ->
+      (match List.assoc_opt text path.tags with Some (_, parts, _) -> List.concat_map integers parts | None -> [])
     | _ -> [] in
   let lengths = List.map (fun b -> (Path.length b).base) buffers in
-  let read_values = List.filter_map Path.content path.reads in
+  let read_values = List.filter_map (fun (read : Path.read) -> read.content) path.reads in
   (* A traversal also allocates its result, so its length counts twice. *)
   let loop, results =
     match goal.loop, traversal goal.func with
@@ -82,23 +83,36 @@ let inputs ~records target (goal : Goal.t) (arguments : Path.value list) (path :
   let solve facts =
     let facts = facts @ wrong in
     if goal.sums = None then by_distance target facts variables else by_solver goal.anchors facts variables lengths in
-  let rec scalar ?(characters = false) values : Path.value -> Native.value = function
-    | Int x when characters -> Character (Char.chr (Z.to_int (evaluate values x)))
-    | Bit b -> Boolean b
-    | Member (family, text) ->
-      let tags = Option.get (Records.tags records (Data (family, []))) in
-      let first = if List.mem text tags then text else List.hd tags in
-      Constructor (Option.fold ~none:first ~some:fst (List.assoc_opt text path.tags))
-    | Opaque name -> Boolean (match Path.bit path name with Some (bit, _) -> bit | None -> false)
+  let rec blank ty : Native.value =
+    match Layouts.constructors layouts ty with
+    | Some ((tag, types) :: _) -> build ty tag (List.map blank types)
+    | _ -> if ty = Program.char then Character '.' else if ty = Program.int then Integer Z.zero else Boolean false
+  and build ty tag parts : Native.value =
+    match ty, parts with
+    | Data ("option", _), [] -> Optional None
+    | Data ("option", _), part :: _ -> Optional (Some part)
+    | Tuple _, _ -> Together parts
+    | _ -> if Layouts.fields layouts ty = None then Constructor (tag, parts) else Record (List.combine (Layouts.labels layouts ty) parts) in
+  let rec concrete values ty (value : Path.value) : Native.value =
+    let built tag parts =
+      let types = List.assoc tag (Option.get (Layouts.constructors layouts ty)) in
+      build ty tag (List.map2 (concrete values) types parts) in
+    match value with
+    | Int x when ty = Program.char -> Character (Char.chr (Z.to_int (evaluate values x)))
     | Int x -> Integer (evaluate values x)
-    | Row (record, fields) -> Record (List.combine (Records.labels record) (List.map (scalar values) fields))
-    | Optional _ | Buffer _ -> invalid_arg "Example.scalar" in
+    | Bit b -> Boolean b
+    | Opaque name -> Boolean (match Path.bit path name with Some (bit, _) -> bit | None -> false)
+    | Made (tag, parts) -> built tag parts
+    | Unknown { text; _ } -> (match List.assoc_opt text path.tags with Some (tag, parts, _) -> built tag parts | None -> blank ty)
+    | Buffer _ -> invalid_arg "Example.concrete" in
   (* Equal positions can end up with different contents. Then keep those two positions apart
      and try again. This may miss an example, but it ends: no pair can collide twice. *)
   let rec attempt facts values =
     let place (read : Path.read) =
-      let index = evaluate values read.index and content = Option.map (scalar ~characters:(read.buffer.element = Program.char) values) (Path.content read) in
-      index, if Fragment.option read.buffer.element then Native.Optional content else Option.get content in
+      let content = match read.buffer.element, read.content with
+        | Data ("option", [ item ]), content -> Native.Optional (Option.map (concrete values item) content)
+        | item, content -> concrete values item (Option.get content) in
+      evaluate values read.index, content in
     let rec fill contents = function
       | [] -> Ok contents
       | (read : Path.read) :: rest ->
@@ -120,20 +134,12 @@ let inputs ~records target (goal : Goal.t) (arguments : Path.value list) (path :
        | None -> Option.bind (apart (j, i)) (fun (facts, values) -> attempt facts values))
     | Ok contents ->
       let argument ty : Path.value -> Native.value = function
-        | Int _ as v -> scalar ~characters:(ty = Program.char) values v
-        | Optional v -> Optional (Option.map (scalar values) v)
         | Buffer b ->
-          let rec blank ty : Native.value =
-            match ty, Records.find records ty with
-            | _, Some d when d.record <> None -> Record (List.combine (Records.labels d) (List.map blank (Records.fields d)))
-            | _, Some d -> Constructor (Records.tag d)
-            | Program.Data ("option", _), _ -> Optional None
-            | _ -> if ty = Program.char then Character '.' else if ty = Program.int then Integer Z.zero else Boolean false in
           let default = blank b.element in
           let cell (name, index, value, _) = if name = b.name && value <> default then Some (index, value) else None in
           let cells = List.sort compare (List.filter_map cell contents) in
           Array { length = evaluate values (Path.length b); default; cells }
-        | v -> scalar values v in
+        | v -> concrete values ty v in
       Some (List.map2 argument goal.func.inputs arguments, if loop then Names.find_opt Target.position values else None) in
   let facts = Order.facts path.order in
   Option.bind (solve facts) (attempt facts)

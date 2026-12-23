@@ -37,7 +37,7 @@ from std.Int use ℤ, pos as pos₀, suc_ℤ, pred_ℤ
 from std.Nat use zero as zero₀
 from std.Path use ◌≡◌, refl|}
 
-(* Equal reads of an array of records have equal fields. *)
+(* Equal values have equal parts. *)
 let equal_fields = ", ap as ap₀"
 
 (* How to compare with a simpler function. A loop with its own storage needs more, and so does
@@ -70,10 +70,10 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
   let shown test = List.exists test interfaces in
   let contract = relies || ruled <> [] || t.unwraps || has_node (function Assert _ | Unreachable _ -> true | _ -> false) in
   let quotient = shown Surface.quotients || has_node (function Divide _ -> true | _ -> false) in
-  let optional t = Fragment.option (Fragment.element t) in
+  let optional t = Fragment.exists_type Fragment.option (Fragment.element t) in
   let choice =
     List.exists (fun f -> List.exists optional f.inputs) functions
-    || shown Surface.options || has_node (function Optional _ | Match _ -> true | _ -> false) in
+    || shown Surface.options || List.exists Resolved.options bodies in
   let linear = shown Surface.numbers || List.exists (fun (d : Resolved.definition) -> d.linear) definitions in
   let literals = t.literals @ List.concat_map Surface.literals interfaces in
   let characters = List.exists Surface.characters definitions
@@ -95,6 +95,7 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
     [ part contract "Contract" (List.map describe ruled);
       part quotient "Quotient" [];
       part choice "Choice" [ "from std.Option use Option, none as none₀, some as some₀" ];
+      part (shown Surface.tuples || List.exists (Fragment.mentions Surface.tuple) functions) "Tuple" [];
       part linear "Linear" [];
       (if linear then Some ([ "pub mod Digits" ], ("Code/Digits.antt", digits t.target literals)) else None);
       part product "Product" [];
@@ -126,11 +127,11 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
   String.concat "\n" (((if stored then header ^ equal_fields else header) :: above) @ List.concat_map fst parts), ("Code/Machine.antt", Library.file "machine") :: files
 
 (* The names that the generated machine code defines or imports next to plain data. *)
-let provided = [ "Machine"; "Parallel"; "Contract"; "Checked"; "Direct"; "Linear"; "Digits"; "Product"; "Characters"; "Choice"; "ℤ" ]
+let provided = [ "Machine"; "Parallel"; "Contract"; "Checked"; "Direct"; "Linear"; "Digits"; "Product"; "Characters"; "Choice"; "Tuple"; "ℤ" ]
 
 (* Resolve the functions of a module. Their names must not meet those of the generated code. *)
-let resolve ?libraries ?offers ?(records = []) ?(maps = []) ~file target declarations =
-  let t = Resolve.make ?libraries ?offers ~file ~records ~maps target in
+let resolve ?libraries ?offers ?(layouts = []) ?(maps = []) ~file target declarations =
+  let t = Resolve.make ?libraries ?offers ~file ~layouts ~maps target in
   let functions = functions declarations in
   let reserved = List.filter (fun name -> name <> "some" && name <> "none") Names.reserved in
   let looping = List.filter (fun f -> traversal f <> None) functions in
@@ -168,20 +169,20 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
   let allow_empty = offered in
   let offered = offered && data = [] in
   let hides = offered && Groups.uses_machine declarations in
-  let records = Records.layouts data in
+  let layouts = Layouts.make data in
   let target = Target.of_report report in
   let declared = if data = [] then declarations else List.map (fun f -> Function_def f) functions in
-  let t = resolve ~libraries ~offers:hides ~records ~maps ~file target declared in
+  let t = resolve ~libraries ~offers:hides ~layouts ~maps ~file target declared in
   let literals = List.sort_uniq Z.compare t.literals in
-  Meaning.check ~file ~libraries ~records ~literals target (List.rev t.functions);
+  Meaning.check ~file ~libraries ~layouts ~literals target (List.rev t.functions);
   let looks_inside = List.filter (fun f -> not (List.mem_assoc f.name maps)) functions in
   let definitions = List.rev_map snd t.functions in
   let checked =
     offered || libraries <> [] || List.exists (fun (d : Resolved.definition) -> Resolved.loops d.body) definitions in
   let interfaces = Surface.closure libraries in
-  let stored ty = Fragment.array ty && Records.record records (Fragment.element ty) <> None in
-  let enumerations f = List.exists Records.enumeration (Records.used records f) in
-  let stored = List.exists (fun f -> List.exists stored f.inputs || enumerations f) looks_inside in
+  (* Equal values with parts have equal parts. *)
+  let several ty = Layouts.unknown layouts ty || (Fragment.array ty && Layouts.fields layouts (Fragment.element ty) <> None) in
+  let stored = List.exists (fun f -> List.exists several (Fragment.types f)) looks_inside in
   let admits (d : Resolved.definition) =
     match d.body with Entry { worker; _ } -> schedule worker.func <> None | _ -> false in
   let scheduler =
@@ -242,15 +243,15 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
       let imports =
         if mapped = [] then imports else Spelling.imports ~except:imported (String.concat " " (equations :: types)) in
       let lines = List.filter (( <> ) "") [ imports; head ] in
-      String.concat "\n\n" (String.concat "\n" lines :: equations :: Records.definitions records looks_inside)
+      String.concat "\n\n" (String.concat "\n" lines :: equations :: Eliminators.definitions ~checked layouts looks_inside)
     end in
-  let prover = Theorem.make ~libraries ~file ~cases:!budget ~records t.target t.functions in
+  let prover = Theorem.make ~libraries ~file ~cases:!budget ~layouts t.target t.functions in
   let automatic (d : Resolved.definition) = List.mem_assoc ("Code." ^ Model.claim d.func) targets in
   let proofs = List.map (Theorem.prove prover) (List.filter automatic definitions) in
   let goal (claim, name) =
     match List.assoc_opt name t.functions with
     | Some d when String.starts_with ~prefix:"proof_" claim ->
-      let goal = Goal.make ~records t.target t.functions d in
+      let goal = Goal.make ~layouts t.target t.functions d in
       Some (claim, Goal.manual (if d.linear then Goal.with_limits goal else goal))
     | _ -> None in
   let code = String.concat "\n\n" (head :: List.map (Model.func ~place:(if offered then Library_code else Code) ~checked) definitions) ^ "\n" in
@@ -278,7 +279,7 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
     List.exists (fun f -> f.name = name) (Program.functions data) && not (List.mem claim about_scheduler) in
   let on_data, on_machine = List.partition about_data targets in
   let checked =
-    { Audit.target; records; functions = List.rev t.functions; claims = about_scheduler;
+    { Audit.target; layouts; functions = List.rev t.functions; claims = about_scheduler;
       linked = libraries <> [] } in
   let audit statements =
     List.iter (fun (claim, name) -> Audit.kept own (name, claim) statements) keeps;

@@ -8,7 +8,7 @@ open Program
 type t = {
   file : string;
   target : Target.t;
-  records : data list;
+  layouts : Layouts.t;
   functions : (string * Resolved.definition) list;
   libraries : Resolved.library list;
   copies : int;
@@ -28,7 +28,7 @@ type subject = {
 
 type environment = {
   locals : (int * Path.value) list;
-  otherwise : (Resolved.expr * environment) option;
+  shared : (int * (Resolved.expr * environment)) list;
 }
 
 type continuation =
@@ -36,10 +36,10 @@ type continuation =
   | Named of (Path.value -> Path.t -> string)  (* It gets a name, so later steps can share it. *)
   | Then of (Path.value -> Path.t -> string)
 
-let make ?(libraries = []) ~file ~cases ~records target functions =
-  { file; target; records; functions; libraries; copies = cases; cases; names = 0; ranges = []; phase = None }
+let make ?(libraries = []) ~file ~cases ~layouts target functions =
+  { file; target; layouts; functions; libraries; copies = cases; cases; names = 0; ranges = []; phase = None }
 
-let nothing = { locals = []; otherwise = None }
+let nothing = { locals = []; shared = [] }
 let fresh t = t.names <- t.names + 1; Text.indexed "q" t.names
 let pair a b = Text.product [ a; b ]
 let lambda name body = Printf.sprintf "(λ %s. %s)" name body
@@ -58,7 +58,7 @@ let leaf t s proof =
   "\n    " ^ proof
 
 let fail t s ?missing ~at path reason =
-  Explain.failure ~file:t.file ~libraries:t.libraries ~records:t.records ~limit:t.copies ~phase:t.phase t.target t.functions s.goal s.arguments path missing ~at reason
+  Explain.failure ~file:t.file ~libraries:t.libraries ~layouts:t.layouts ~limit:t.copies ~phase:t.phase t.target t.functions s.goal s.arguments path missing ~at reason
 
 let at_most t s ~at (path : Path.t) reason a b =
   match Goal.prove s.goal path.order a b with
@@ -96,7 +96,7 @@ let choose t s (value : Path.value) path yes no =
   match value with
   | Bit true -> yes path
   | Bit false -> no path
-  | Int _ | Member _ | Optional _ | Row _ | Buffer _ -> invalid_arg "expected a Boolean"
+  | Int _ | Made _ | Unknown _ | Buffer _ -> invalid_arg "expected a Boolean"
   | Opaque name ->
     let branch bit follow =
       let p = fresh t in
@@ -110,19 +110,30 @@ let choose t s (value : Path.value) path yes no =
     let no = branch false no in
     Printf.sprintf "(Machine.split %s %s %s)" name yes no
 
-(* Follow an enumeration once for each constructor, unless it is known here. *)
-let distinguish t s family text path follow =
-  let tags = Option.get (Records.tags t.records (Data (family, []))) in
-  if List.mem text tags || List.mem_assoc text path.Path.tags then follow path
-  else
-    let case tag =
+(* Follow an unknown value once for each constructor, unless it is known here. [follow] gets the
+   constructor, its parts and an equation. *)
+let distinguish t s ~ty ~text ~fits (path : Path.t) follow =
+  match List.assoc_opt text path.tags with
+  | Some (tag, parts, equation) -> follow (tag, parts, equation) path
+  | None ->
+    let constructors = Option.get (Layouts.choices t.layouts ty) in
+    let tags = List.map fst constructors in
+    let case (tag, types) =
+      let names = List.map (fun _ -> fresh t) types in
       let equation = fresh t in
-      let path = Path.mark path text tag equation ~tags in
-      lambda equation (match Path.contradiction path with Some proof -> leaf t s proof | None -> follow path) in
-    Text.app (Records.cases family) (text :: List.map case tags)
-
-(* The constructor of an enumeration, with a proof. *)
-let constructor path text = Option.value (List.assoc_opt text path.Path.tags) ~default:(text, "refl")
+      let proofs =
+        match fits, Layouts.validity t.layouts ty with
+        | Some proof, Some condition ->
+          let condition = Text.app condition [ Target.low; Target.high ] in
+          Layouts.parts_fit t.layouts ty types (Text.app "Machine.carry" [ condition; equation; proof ])
+        | _ -> List.map (fun _ -> None) types in
+      let part (ty, name) fits = Path.known t.layouts ?fits ty name in
+      let parts, facts = List.split (List.map2 part (List.combine types names) proofs) in
+      let path = Path.mark path ~ty text tag parts equation ~tags in
+      let path = match List.concat facts with [] -> path | facts -> Path.extend path facts in
+      let proof = match Path.contradiction path with Some proof -> leaf t s proof | None -> follow (tag, parts, equation) path in
+      lambda (String.concat " " (names @ [ equation ])) proof in
+    Text.app (Eliminators.cases ty) (text :: List.map case constructors)
 
 (* Give a computed value a name, with the bounds that later steps will want. *)
 let name_value t s z (path : Path.t) checked =
@@ -216,42 +227,43 @@ and eval t s (e : Resolved.expr) env path k =
     eval t s test env path (Then confirm)
   | Bind (slot, value, body) ->
     eval t s value env path (Named (fun x path -> eval t s body (bind slot x env) path k))
-  | Optional None -> give (Optional None)
-  | Optional (Some a) -> eval t s a env path (Then (fun v path -> continue s k (Optional (Some v)) path))
-  | Otherwise ->
-    let default, outer = Option.get env.otherwise in
+  | Make (tag, parts) -> all t s parts env path (fun values path -> continue s k (Made (tag, values)) path)
+  | Otherwise label ->
+    let default, outer = List.assoc label env.shared in
     eval t s default outer path k
-  | Match { subject; none; payload; some; shared } ->
-    (* The default runs with the variables of the match, but keeps what the tests found out. *)
-    let inner = match shared with None -> env | Some default -> { env with otherwise = Some (default, env) } in
+  (* The default runs with the variables of the match, but keeps what the tests found out. *)
+  | Share { label; default; body } -> eval t s body { env with shared = (label, (default, env)) :: env.shared } path k
+  | Switch { subject; arms } ->
+    let arm tag values path =
+      let _, slots, body = List.find (fun (other, _, _) -> other = tag) arms in
+      eval t s body (List.fold_left2 (fun env slot v -> bind slot v env) env slots values) path k in
     let branch (value : Path.value) path =
       match value with
-      | Optional None -> eval t s none inner path k
-      | Optional (Some v) -> eval t s some (bind payload v inner) path k
-      | _ -> invalid_arg "expected an option" in
+      | Made (tag, values) -> arm tag values path
+      | Unknown { ty; text; fits } ->
+        distinguish t s ~ty ~text ~fits path (fun (tag, values, equation) path ->
+          Text.app (Eliminators.enter ty tag) [ equation; arm tag values path ])
+      | _ -> invalid_arg "expected a value with a constructor" in
     eval t s subject env path (Then branch)
   | Choose (test, yes, no) ->
     let follow branch path = eval t s branch env path k in
     eval t s test env path (Then (fun bit path -> choose t s bit path (follow yes) (follow no)))
-  | Tag tag -> give (Path.scalar e.source.ty tag)
   | Is { tag; operand } ->
     let test (value : Path.value) path =
       match value with
-      | Member (family, text) ->
-        distinguish t s family text path (fun path ->
-          let bit : Path.value =
-            if List.mem_assoc text path.tags then Opaque (Text.app (Records.test tag) [ text ]) else Bit (text = tag) in
-          continue s k bit path)
+      | Made (other, _) -> continue s k (Bit (other = tag)) path
+      | Unknown { ty; text; fits } ->
+        distinguish t s ~ty ~text ~fits path (fun _ -> continue s k (Opaque (Text.app (Eliminators.test ty tag) [ text ])))
       | _ -> invalid_arg "expected an enumeration" in
     eval t s operand env path (Then test)
   | Field { index; base; _ } ->
     let field (row : Path.value) path =
-      match row with Row (_, values) -> continue s k (List.nth values index) path | _ -> invalid_arg "expected a record" in
+      match row with Made (_, values) -> continue s k (List.nth values index) path | _ -> invalid_arg "expected a record" in
     eval t s base env path (Then field)
-  | Record { record; base; fields } ->
+  | Record { tag; base; fields } ->
     let build values path =
       let kept, values = match base, values with
-        | Some _, Path.Row (_, kept) :: values -> kept, values
+        | Some _, Path.Made (_, kept) :: values -> kept, values
         | None, values -> [], values
         | _ -> invalid_arg "expected a record" in
       let rec fill i values fields =
@@ -260,7 +272,7 @@ and eval t s (e : Resolved.expr) env path k =
         | None :: rest, _ -> List.nth kept i :: fill (i + 1) values rest
         | Some _ :: rest, v :: values -> v :: fill (i + 1) values rest
         | Some _ :: _, [] -> assert false in
-      continue s k (Row (record, fill 0 values fields)) path in
+      continue s k (Made (tag, fill 0 values fields)) path in
     all t s (Option.to_list base @ List.filter_map Fun.id fields) env path build
   | Scale { factor; swapped; operand } ->
     eval t s operand env path (Named (fun x path -> multiply t s ~at:e.source ~factor ~swapped (integer x) path k))
@@ -312,9 +324,9 @@ and receive t s ~at library ~types callee guard args path k =
   let text : Path.value -> string = function
     | Int x -> Term.show x
     | Bit b -> string_of_bool b
-    | Opaque name | Member (_, name) -> name
+    | Opaque name | Unknown { text = name; _ } | Made (name, []) -> name
     | Buffer b -> b.name
-    | Optional _ | Row _ -> invalid_arg "Prove.receive" in
+    | Made _ -> invalid_arg "Prove.receive" in
   let key = { Path.promise; types; arguments = List.map text args } in
   match Path.answer path key with
   | Some (answer, value) -> Printf.sprintf "(%s.1.1.1 _ %s)" answer (continue s k value path)
@@ -329,15 +341,12 @@ and receive t s ~at library ~types callee guard args path k =
     let kept = String.concat " " ((Promise.proof promise :: List.map Spelling.ty types) @ premises @ [ accepted ]) in
     let answer = fresh t in
     let x = fresh t in
-    let value = Term.atom x in
-    let value, path =
+    let value, facts =
       match f.output with
-      | t when t = int || t = char ->
-        let low, high = Path.range t in
-        Path.Int value, Path.extend path (Path.within low value high (answer ^ ".1.0"))
       (* The rule holds for every type, so it can't say that an integer is in range. *)
-      | Param i when List.mem (List.nth types i) [ int; char ] -> Path.Int value, path
-      | ty -> Path.scalar ty x, path in
+      | Param i -> Path.known t.layouts (List.nth types i) x
+      | ty -> Path.known t.layouts ~fits:(answer ^ ".1.0") ty x in
+    let path = if facts = [] then path else Path.extend path facts in
     let path = Path.remember path key (answer, value) in
     let follow ok path = choose t s ok path (continue s k value) (fun _ -> leaf t s "tt") in
     let rule = List.assoc (Option.get (rule Ensures f)).predicate library.definitions in
@@ -461,25 +470,29 @@ and read t s ~at buffer index path k =
   let above = prove Term.zero index in
   let inside = prove (Term.shift 1 index) (Path.length buffer) in
   let valid = fresh t in
-  let observe seen = { Path.buffer; index; valid; seen } in
-  let content entry path =
-    let value = Path.content entry in
-    if Fragment.option buffer.element then Path.Optional value, path else Option.get value, path in
+  let proof = Option.map (fun cells -> Text.app cells [ Term.show index; valid ]) buffer.cells in
+  let give path ?fits ty text seen follow =
+    let value, facts = Path.known t.layouts ?fits ty text in
+    let parts = Path.scalars t.layouts ty value in
+    follow value (Path.read path { buffer; index; valid; seen; content = Some value; parts } facts) in
   let rest =
-    if not (Fragment.option buffer.element) then begin
-      let entry = observe Certain in
-      let value, path = content entry (Path.read path entry) in
-      continue s k value path
-    end
-    else begin
-      let case entry equation =
-        let value, path = content entry (Path.read path entry) in
-        lambda equation
-          (match Path.contradiction path with Some proof -> leaf t s proof | None -> continue s k value path) in
+    match buffer.element with
+    | Data ("option", [ item ]) ->
+      let settle path follow = match Path.contradiction path with Some proof -> leaf t s proof | None -> follow path in
       let payload = fresh t in
       let equation = fresh t in
-      let missing = case (observe (Missing equation)) equation in
+      let missing =
+        let path = Path.read path { buffer; index; valid; seen = Missing equation; content = None; parts = [] } [] in
+        lambda equation (settle path (continue s k (Made ("None", [])))) in
       let equation = fresh t in
-      pair missing (lambda payload (case (observe (Present { equation; payload })) equation))
-    end in
+      let fits proof =
+        if item = int then Text.app "Choice.bounded" [ proof; equation ]
+        else
+          let condition = Text.app (Option.get (Layouts.validity t.layouts buffer.element)) [ Target.low; Target.high ] in
+          Text.app "Machine.carry" [ condition; equation; proof ] in
+      let present =
+        give path ?fits:(Option.map fits proof) item payload (Present { equation; payload }) (fun value path ->
+          settle path (continue s k (Made ("Some", [ value ])))) in
+      pair missing (lambda payload (lambda equation present))
+    | ty -> give path ?fits:proof ty (Printf.sprintf "(%s.1 %s %s)" buffer.name (Term.show index) valid) Certain (continue s k) in
   pair (pair above inside) (lambda valid rest)

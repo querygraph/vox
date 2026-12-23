@@ -47,7 +47,7 @@ let define context ?(taken = []) declarations =
   let file = context.Equations.file in
   let claims = List.concat_map (fun f -> [ Splits.claim f; "Goal_" ^ f.name ]) (Splits.marked declarations) in
   let declare = Names.checker ~file ~taken:(Names.reserved @ claims @ taken) in
-  Records.check ~file declarations;
+  Fields.check ~file declarations;
   let domains = Splits.enumerations declarations in
   let definition d =
     declare d;

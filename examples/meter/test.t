@@ -5,31 +5,31 @@ Check the same guard in a scalar function and a scheduled worker.
   >   | Some n when n < max_int -> n + 1' '
   >   | Some n when n <= max_int -> n + 1'
   $ vox diagnose dial.ml --run
-  dial.ml:7:33: V110 tick with arg = Some (max_int) fails because max_int + 1 wraps to min_int. Native call produced -4611686018427387904.
+  dial.ml:7:33: V110 tick with arg = Some max_int fails because max_int + 1 wraps to min_int. Native call produced -4611686018427387904.
   [1]
   $ restore dial.ml
   $ edit dial.ml '
   >   | Some n when n < max_int -> n + 1' '
   >   | Some n when n + 1 > n -> n + 1'
   $ vox diagnose dial.ml --run
-  dial.ml:7:17: V110 tick with arg = Some (max_int) fails because max_int + 1 wraps to min_int. Native call produced 4611686018427387903.
+  dial.ml:7:17: V110 tick with arg = Some max_int fails because max_int + 1 wraps to min_int. Native call produced 4611686018427387903.
   [1]
   $ restore dial.ml
   $ edit dial.ml '
   >   | Some n when n < max_int -> n + 1' '
   >   | Some n when n < max_int -> n'
   $ vox diagnose dial.ml --run
-  dial.ml:6:1: V110 tick with arg = Some (0) fails because the result violates exact(Some (0), 0). Native test exact returned false. Native call produced 0.
+  dial.ml:6:1: V110 tick with arg = Some 0 fails because the result violates exact(Some 0, 0). Native test exact returned false. Native call produced 0.
   [1]
   $ restore dial.ml
   $ edit dial.ml 'inside table i' '0 <= i && i <= Iarray.length table'
   $ vox diagnose dial.ml --run
-  dial.ml:15:55: V110 read with table = [: :], fallback = 0, arg = Some (0) fails because the call to cell requires inside([: :], 0). Native test inside returned false. Native call produced Invalid_argument "index out of bounds".
+  dial.ml:15:55: V110 read with table = [: :], fallback = 0, arg = Some 0 fails because the call to cell requires inside([: :], 0). Native test inside returned false. Native call produced Invalid_argument "index out of bounds".
   [1]
   $ restore dial.ml
   $ edit dial.ml 'inside table j' 'j >= 0'
   $ vox diagnose dial.ml --run
-  dial.ml:34:31: V110 sample with ~jobs:2 ~grain:1, table = [: :], fallback = 0, keys = [: Some (0) :], callback position 0 fails because the call to cell requires inside([: :], 0). Native test inside returned false. Sequential publication stops at position 0. Native call produced Invalid_argument "index out of bounds".
+  dial.ml:34:31: V110 sample with ~jobs:2 ~grain:1, table = [: :], fallback = 0, keys = [: Some 0 :], callback position 0 fails because the call to cell requires inside([: :], 0). Native test inside returned false. Sequential publication stops at position 0. Native call produced Invalid_argument "index out of bounds".
   [1]
   $ restore dial.ml
   $ check dial.ml

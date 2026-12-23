@@ -19,7 +19,8 @@ type t = {
   assumed : int;  (* How many premises come first that are promises of libraries. *)
   arguments : string list;
   inputs : Path.value list;
-  options : (string * (int * Path.value * string option)) list;  (* The place of each input that is an option. *)
+  options : (string * (int * Path.value * Order.fact list)) list;
+      (* The place of each input that is an option, and what it holds. *)
   condition : string option;
   plan : string;  (* What the theorem of a loop or an entry is about. *)
   cell : string;  (* What holds for each result of a loop. *)
@@ -53,16 +54,8 @@ let less t left right : unit =
   let proof = premise t (at_most left right) in
   t.facts <- t.facts @ [ { left; right; proof } ]
 
-(* The condition that every integer in a value fits. *)
-let validity records ty =
-  if ty = int then Some "Machine.Fits"
-  else if ty = char then Some "Characters.Fits"
-  else
-    match ty with
-    | Data ("option", [ t ]) when t = int -> Some "Choice.valid"
-    | _ -> Option.bind (Records.record records ty) Records.validity
-
-let rec input t records ty x : Path.value =
+(* An input, with a premise for each integer in it. *)
+let rec input t layouts ty x : Path.value =
   match ty with
   | ty when ty = int ->
     let value = Term.atom x in
@@ -74,7 +67,6 @@ let rec input t records ty x : Path.value =
     less t Term.zero value;
     less t value Path.byte;
     Int value
-  | Data ("option", _) -> Optional None
   | ty when Fragment.array ty ->
     let element = Fragment.element ty in
     let length = Term.atom (x ^ ".0") in
@@ -83,12 +75,17 @@ let rec input t records ty x : Path.value =
     let cells condition =
       premise t (Printf.sprintf "((j : ℤ) (w : Machine.Index %s j) → %s %s %s (%s.1 j w))" (Term.show length)
         condition Target.low Target.high x) in
-    Buffer { name = x; cells = Option.map cells (validity records element); element;
-             record = Records.record records element }
+    Buffer { name = x; cells = Option.map cells (Layouts.validity layouts element); element }
   | _ ->
-    match Records.record records ty with
-    | Some record -> Path.row record (input t records) x
-    | None -> Path.scalar ty x
+    match Layouts.fields layouts ty with
+    | Some types ->
+      let part i ty' = input t layouts ty' (Text.app (Layouts.projection ty i) [ x ]) in
+      Made (Layouts.tag layouts ty, List.mapi part types)
+    | None -> fst (Path.known layouts ?fits:(valid t layouts ty x) ty x)
+
+(* The premise that the integers in [x] fit. *)
+and valid t layouts ty x =
+  Option.map (fun c -> premise t (Printf.sprintf "%s %s %s %s" c Target.low Target.high x)) (Layouts.validity layouts ty)
 
 let library t = if Option.bind t.loop (fun l -> l.point) = None then "Contract" else "Guard"
 
@@ -97,10 +94,10 @@ let given t proposition =
   | None -> proposition
   | Some condition -> Printf.sprintf "%s.given %s (%s)" (library t) condition proposition
 
-let rec make ?sums ~records (target : Target.t) (functions : (string * Resolved.definition) list) (d : Resolved.definition) =
+let rec make ?sums ~layouts (target : Target.t) (functions : (string * Resolved.definition) list) (d : Resolved.definition) =
   let f = d.func in
   (* A map never looks inside the elements. *)
-  let records = match d.body with Map _ -> [] | _ -> records in
+  let layouts = match d.body with Map _ -> [] | _ -> layouts in
   let parameters = Spelling.parameters f.arity in
   let arguments = List.mapi (fun i _ -> Text.indexed "p" i) f.inputs in
   let bounds = Target.low :: Target.high :: arguments in
@@ -112,7 +109,7 @@ let rec make ?sums ~records (target : Target.t) (functions : (string * Resolved.
       Text.app (Spelling.instance name types) (Promise.values given @ bounds @ extra) in
     Option.map apply (rule kind f) in
   let fits =
-    match validity records (Fragment.element f.output) with
+    match Layouts.validity layouts (Fragment.element f.output) with
     | Some condition -> Printf.sprintf "(%s %s %s)" condition Target.low Target.high
     | None -> "(λ _. Unit {0})" in
   let safe = if f.check <> None then "(λ b. b ≡ true)" else fits in
@@ -137,7 +134,7 @@ let rec make ?sums ~records (target : Target.t) (functions : (string * Resolved.
     | Compute _ -> "", Printf.sprintf "%s %s" call promise, None
     | Entry { worker; _ } ->
       (* Keep all that the worker promises about each result. *)
-      let plan = Printf.sprintf "(%s) %s" call (make ~records target functions worker).cell in
+      let plan = Printf.sprintf "(%s) %s" call (make ~layouts target functions worker).cell in
       plan, (Entry.names worker.func).theorem ^ " " ^ plan, None
     | Each _ | Map _ ->
       let place = if filled then range else "" in
@@ -225,12 +222,13 @@ let rec make ?sums ~records (target : Target.t) (functions : (string * Resolved.
   let options = ref [] in
   let read i ty x =
     parameter t x (Spelling.ty ty);
-    if Fragment.option ty then begin
-      let valid = Option.map (fun c -> premise t (Printf.sprintf "%s %s %s %s" c Target.low Target.high x)) (validity records ty) in
-      let payload = match ty with Data (_, [ payload ]) -> Path.scalar payload x | _ -> assert false in
-      options := (x, (i, payload, valid)) :: !options
-    end;
-    input t records ty x in
+    match ty with
+    (* The proof has a case of its own for each way that such an input can be. *)
+    | Data ("option", [ item ]) ->
+      let payload, facts = Path.known layouts ?fits:(valid t layouts ty x) item x in
+      options := (x, (i, payload, facts)) :: !options;
+      Path.Made ("None", [])
+    | _ -> input t layouts ty x in
   let inputs = List.mapi (fun i (ty, x) -> read i ty x) (List.combine f.inputs arguments) in
   let array =
     match d.body with
@@ -260,12 +258,11 @@ let order t =
 (* One case for each way that the optional inputs can be present or absent. *)
 let cases t =
   let order = order t in
-  let choose rest (name, (place, payload, valid)) =
+  let choose rest (name, (place, payload, known)) =
     let absent (patterns, inputs, facts) = (name, "none₀") :: patterns, inputs, facts in
     let present (patterns, inputs, facts) =
-      let inputs = List.mapi (fun i v -> if i = place then Path.Optional (Some payload) else v) inputs in
-      let bounds = Option.fold ~none:[] ~some:(Path.within Path.low (Term.atom name) Path.high) valid in
-      (name, Printf.sprintf "(some₀ %s)" name) :: patterns, inputs, facts @ bounds in
+      let inputs = List.mapi (fun i v -> if i = place then Path.Made ("Some", [ payload ]) else v) inputs in
+      (name, Printf.sprintf "(some₀ %s)" name) :: patterns, inputs, facts @ known in
     List.concat_map (fun case -> [ absent case; present case ]) rest in
   List.fold_left choose [ [], t.inputs, [] ] t.options
   |> List.map (fun (patterns, inputs, facts) ->
@@ -324,7 +321,7 @@ let with_limits t =
 
 (* What a library promises about one of its functions. *)
 let contract (library : Resolved.library) name =
-  with_limits (make ~records:[] library.target library.definitions (List.assoc name library.definitions))
+  with_limits (make ~layouts:[] library.target library.definitions (List.assoc name library.definitions))
 
 (* The premises about the inputs, without type parameters and promises. *)
 let premises t = List.filteri (fun i _ -> i >= List.length t.parameters + t.assumed) t.types

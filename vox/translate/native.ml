@@ -8,8 +8,8 @@ type value =
   | Integer of Z.t
   | Boolean of bool
   | Character of char
-  | Constructor of string
-  | Together of value list  (* Only the subject of a match can be a tuple. *)
+  | Constructor of string * value list
+  | Together of value list  (* A tuple. *)
   | Optional of value option
   | Record of (string * value) list
   | Array of { length : Z.t; default : value; cells : (Z.t * value) list }
@@ -38,7 +38,7 @@ type exception_ = Assert_failure | Division | Invalid_argument of string
 exception Stopped of exception_  (* The program raises this exception. *)
 
 type run = {
-  records : data list;
+  layouts : Layouts.t;
   target : Target.t;
   functions : (string * Resolved.definition) list;
   libraries : Resolved.library list;
@@ -80,7 +80,7 @@ let rec matches p value env =
   | Case { constructor = { family = "bool"; tag }; _ }, Boolean b -> if tag = string_of_bool b then Some env else None
   | Case { parts = []; _ }, Optional None -> Some env
   | Case { parts = [ p ]; _ }, Optional (Some v) -> matches p v env
-  | Case { constructor; parts = []; _ }, Constructor tag -> if constructor.tag = tag then Some env else None
+  | Case { constructor; parts; _ }, Constructor (tag, values) -> if constructor.tag = tag then all parts values else None
   | Case { parts; _ }, Record fields -> all parts (List.map snd fields)
   | Product parts, Together values -> all parts values
   | _ -> None
@@ -172,7 +172,7 @@ and eval run env (e : expr) =
   | Largest -> Integer run.target.maximum
   | Make ({ family = "bool"; tag }, _) -> Boolean (tag = "true")
   | Make ({ family = "option"; _ }, args) -> Optional (match args with [] -> None | a :: _ -> Some (sub a))
-  | Make ({ tag; _ }, []) -> Constructor tag
+  | Make ({ tag; _ }, args) -> Constructor (tag, List.map sub args)
   | Let (p, value, body) -> eval run (assign p (sub value) env) body
   | If (test, yes, no) -> sub (if boolean (sub test) then yes else no)
   | Match (subject, cases) ->
@@ -188,7 +188,7 @@ and eval run env (e : expr) =
   | Pair parts -> Together (List.map sub parts)
   | Record { base; fields; _ } ->
     let kept = match Option.map sub base with Some (Record kept) -> kept | _ -> [] in
-    let labels = match Records.record run.records e.ty with Some d -> Records.labels d | None -> invalid_arg "Native.eval" in
+    let labels = Layouts.labels run.layouts e.ty in
     let field label value = label, match value with Some v -> sub v | None -> List.assoc label kept in
     Record (List.map2 field labels fields)
   | Field { base; label; _ } ->
@@ -245,19 +245,19 @@ and primitive run e name ~wraps args =
       stop (Bounds { index; length; text }) (Invalid_argument "index out of bounds")
     else cell index array
   | "=", [ Boolean a; Boolean b ] -> Boolean (a = b)
-  | "=", [ Constructor a; Constructor b ] -> Boolean (a = b)
+  | "=", [ Constructor (a, []); Constructor (b, []) ] -> Boolean (a = b)
   | _, [ Integer a; Integer b ] -> ordered name (Z.compare a b)
   | _, [ Character a; Character b ] -> ordered name (Char.compare a b)
   | _ -> invalid_arg "Native.primitive"
 
-let start ~libraries ~records ?position target functions f =
+let start ~libraries ~layouts ?position target functions f =
   let strict = f.check <> None || rule Ensures_each f <> None || rule Same_as f <> None in
-  { records; strict; target; functions; position; faults = ref []; libraries }
+  { layouts; strict; target; functions; position; faults = ref []; libraries }
 
 (* Everything that goes wrong for these arguments, in order. [None] if the function doesn't
    accept them. *)
-let faults ~libraries ~records ?position target functions (f : func) arguments =
-  let run = start ~libraries ~records ?position target functions f in
+let faults ~libraries ~layouts ?position target functions (f : func) arguments =
+  let run = start ~libraries ~layouts ?position target functions f in
   let body = match f.body with Expression e -> e | Function_cases _ -> invalid_arg "Native.faults" in
   let accepted () =
     match rule Requires f with None -> true | Some r -> holds run r.predicate arguments in
@@ -278,14 +278,14 @@ let faults ~libraries ~records ?position target functions (f : func) arguments =
   | false -> None
 
 (* What the caller sees. *)
-let outcome ~libraries ~records ?position target functions f arguments =
-  match call (start ~libraries ~records ?position target functions f) f arguments with
+let outcome ~libraries ~layouts ?position target functions f arguments =
+  match call (start ~libraries ~layouts ?position target functions f) f arguments with
   | value -> Ok value
   | exception Stopped raised -> Error raised
 
 (* The same, with whether an operation had no answer on the way, even if the program went on. *)
-let watched ~libraries ~records ?position target functions f arguments =
-  let run = start ~libraries ~records ?position target functions f in
+let watched ~libraries ~layouts ?position target functions f arguments =
+  let run = start ~libraries ~layouts ?position target functions f in
   let outcome = match call run f arguments with value -> Ok value | exception Stopped raised -> Error raised in
   let operation report =
     match report.fault with

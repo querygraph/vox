@@ -17,7 +17,7 @@ Follow the first lookup from a blank directory using the installed command.
   $ restore lookup.mli
   $ edit lookup.ml '(Iarray.get a i' '(Iarray.get a 0'
   $ vox diagnose lookup.ml --run
-  lookup.ml:7:3: V110 read with a = [: 0; 1 :], i = 1 fails because the result violates right([: 0; 1 :], 1, Some (0)). Native test right returned false. Native call produced Some (0).
+  lookup.ml:7:3: V110 read with a = [: 0; 1 :], i = 1 fails because the result violates right([: 0; 1 :], 1, Some 0). Native test right returned false. Native call produced Some 0.
   [1]
   $ restore lookup.ml
   $ check lookup.ml

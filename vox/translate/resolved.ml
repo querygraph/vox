@@ -22,17 +22,18 @@ and node =
   | Divide of expr * expr
   | Compare of comparison * expr * expr
   | Choose of expr * expr * expr
-  | Optional of expr option
-  | Match of { subject : expr; none : expr; payload : int option; some : expr; shared : expr option }
-      (* [shared] is evaluated where a branch says [Otherwise], with the variables of the match. *)
-  | Otherwise
+  | Make of string * expr list  (* A constructor with its parts. That of a tuple has no name. *)
+  | Switch of { subject : expr; arms : (string * int option list * expr) list }
+      (* One arm for each constructor, which can name its parts. *)
+  | Share of { label : int; default : expr; body : expr }
+      (* [default] is evaluated where [body] says [Otherwise], with the variables from here. *)
+  | Otherwise of int
   | Bind of int option * expr * expr
   | Length of expr
   | Read of expr * expr
-  | Record of { record : data; base : expr option; fields : expr option list }
+  | Record of { tag : string; base : expr option; fields : expr option list }
       (* A field without a value comes from [base], which is evaluated first. *)
-  | Field of { record : data; index : int; base : expr }
-  | Tag of string  (* A constructor of an enumeration. *)
+  | Field of { index : int; base : expr }  (* A part of a record or a tuple. *)
   | Is of { tag : string; operand : expr }  (* Does the value have this constructor? *)
   | Assert of expr * expr
   | Unreachable of { missing_option : bool }
@@ -88,19 +89,39 @@ let loops = function Compute _ -> false | Each _ | Map _ | Fold _ | Search _ | E
 
 let children e =
   match e.node with
-  | Var _ | Integer _ | Boolean _ | Tag _ | Limit _ | Otherwise | Unreachable _ | Optional None -> []
-  | Step { operand; _ } | Scale { operand; _ } | Optional (Some operand) | Length operand
+  | Var _ | Integer _ | Boolean _ | Limit _ | Otherwise _ | Unreachable _ -> []
+  | Step { operand; _ } | Scale { operand; _ } | Length operand
   | Is { operand; _ } -> [ operand ]
   | Arithmetic { left; right; _ } -> [ left; right ]
   | Divide (a, b) | Compare (_, a, b) | Bind (_, a, b) | Read (a, b) | Assert (a, b) -> [ a; b ]
   | Choose (a, b, c) -> [ a; b; c ]
-  | Match { subject; none; some; shared; _ } -> [ subject; none; some ] @ Option.to_list shared
+  | Make (_, parts) -> parts
+  | Switch { subject; arms } -> subject :: List.map (fun (_, _, body) -> body) arms
+  | Share { default; body; _ } -> [ default; body ]
   | Record { base; fields; _ } -> Option.to_list base @ List.filter_map Fun.id fields
   | Field { base; _ } | Succeed base -> [ base ]
   | Fail _ -> []
   | Call { args; _ } -> args
 
 let rec exists test e = test e || List.exists (exists test) (children e)
+
+(* Name a value, unless the name is the subject of the first choice and has no other use. *)
+let name slot value body =
+  let rec uses e = (match e.node with Var other when other = slot -> 1 | _ -> 0) + List.fold_left (fun n e -> n + uses e) 0 (children e) in
+  let is e = e.node = Var slot in
+  let rec first e =
+    match e.node with
+    | Switch s when is s.subject -> Some { e with node = Switch { s with subject = value } }
+    | Choose (test, yes, no) when is test -> Some { e with node = Choose (value, yes, no) }
+    | Share s -> Option.map (fun body -> { e with node = Share { s with body } }) (first s.body)
+    | _ -> None in
+  match if uses body = 1 then first body else None with
+  | Some body -> body
+  | None -> { body with node = Bind (Some slot, value, body) }
+
+(* Does it need the library's part about options? *)
+let options e =
+  exists (fun e -> match e.node with Share _ -> true | _ -> Fragment.exists_type Fragment.option (ty e)) e
 
 let slot p = match p.shape with Bind { slot; _ } -> Some slot | _ -> None
 

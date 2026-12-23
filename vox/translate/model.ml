@@ -59,26 +59,30 @@ let rec expression ?(position = "") ~checked (e : Resolved.expr) =
       else "(Choice.observe u₀)" in
     Printf.sprintf "(%s.bind %s (λ u₀. %s))" impl (apply "read" [ a; i ]) view
   | Read (a, i) -> apply "read" [ a; i ]
-  | Optional None ->
+  | Make ("None", []) ->
     let payload = match e.source.ty with Data (_, [ t ]) -> t | t -> t in
     value (Text.app "Choice.absent" [ Spelling.ty payload ])
-  | Optional (Some a) -> bind a "u₀" (impl ^ ".value (some₀ u₀)")
-  | Otherwise -> "otherwise₀"
-  | Match { subject; none; payload; some; shared } ->
-    let branch = Printf.sprintf "Choice.branch u₀ %s (λ %s. %s)" (expression none) (local payload) (expression some) in
-    let choice = bind subject "u₀" branch in
-    (match shared with
-     | None -> choice
-     | Some default -> Printf.sprintf "(Choice.share %s (λ otherwise₀. %s))" (expression default) choice)
+  | Make (tag, []) -> value tag
+  | Make ("Some", [ a ]) when Fragment.option e.source.ty -> bind a "u₀" (impl ^ ".value (some₀ u₀)")
+  | Make (tag, parts) ->
+    let names = List.mapi (fun i _ -> Text.indexed "part" i) parts in
+    let built = if tag = "" then Text.product names else Text.app tag names in
+    List.fold_right2 bind parts names (value built)
+  | Otherwise label -> Text.indexed "otherwise" label
+  | Switch { subject; arms } ->
+    let arm (_, slots, body) =
+      if slots = [] then expression body
+      else Printf.sprintf "(λ %s. %s)" (String.concat " " (List.map local slots)) (expression body) in
+    bind subject "u₀" (String.concat " " (Eliminators.branch ~checked (Resolved.ty subject) :: "u₀" :: List.map arm arms))
+  | Share { label; default; body } ->
+    Printf.sprintf "(Choice.share %s (λ %s. %s))" (expression default) (Text.indexed "otherwise" label) (expression body)
   | Bind (slot, a, body) -> bind a (local slot) (expression body)
-  | Tag tag -> value tag
-  | Is { tag; operand } -> bind operand "v₀" (Printf.sprintf "%s.value (%s v₀)" impl (Records.test tag))
-  | Field { record; index; base } ->
-    bind base "v₀" (Printf.sprintf "%s.value (%s v₀)" impl (Records.projection record index))
-  | Record { record; base; fields } ->
+  | Is { tag; operand } -> bind operand "v₀" (Printf.sprintf "%s.value (%s v₀)" impl (Eliminators.test (Resolved.ty operand) tag))
+  | Field { index; base } -> bind base "v₀" (Printf.sprintf "%s.value (%s v₀)" impl (Layouts.projection (Resolved.ty base) index))
+  | Record { tag; base; fields } ->
     let values = Option.to_list base @ List.filter_map Fun.id fields in
     let names = List.mapi (fun i _ -> Text.indexed "part" i) values in
-    let kept i = Text.app (Records.projection record i) [ List.hd names ] in
+    let kept i = Text.app (Layouts.projection e.source.ty i) [ List.hd names ] in
     let rec parts i names fields =
       match fields, names with
       | [], _ -> []
@@ -86,7 +90,7 @@ let rec expression ?(position = "") ~checked (e : Resolved.expr) =
       | Some _ :: rest, name :: names -> name :: parts (i + 1) names rest
       | Some _ :: _, [] -> assert false in
     let supplied = if base = None then names else List.tl names in
-    let row = value (Printf.sprintf "(%s)" (String.concat " " (Records.tag record :: parts 0 supplied fields))) in
+    let row = value (Text.app tag (parts 0 supplied fields)) in
     List.fold_right2 bind values names row
   | Assert (test, body) -> Text.app (gate ^ ".require") [ expression test; expression body ]
   | Succeed e -> Text.app "Parallel.success" [ expression e ]

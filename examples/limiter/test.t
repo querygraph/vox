@@ -44,7 +44,7 @@ Compare both native answers and distinguish an in-range error from a correct one
   [1]
   $ change limiter.ml ' then None' ' then Some x' > tag.ml
   $ vox diagnose tag.ml --run
-  tag.ml:23:3: V110 audit with lo = 0, hi = 0, xs = [: 0 :], callback position 0 fails because it returned Some (0) where clipped returned None. Native replay confirmed the first difference at position 0.
+  tag.ml:23:3: V110 audit with lo = 0, hi = 0, xs = [: 0 :], callback position 0 fails because it returned Some 0 where clipped returned None. Native replay confirmed the first difference at position 0.
   [1]
   $ change limiter.ml '[@@vox.requires ordered]
   > [@@vox.same_as direct' '[@@vox.same_as direct' > guard.ml

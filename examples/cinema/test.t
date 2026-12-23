@@ -74,7 +74,7 @@ Join a selected provider to an ordinary verified client.
   $ restore player.ml
   $ edit player.ml 'Timeline.valid frame last' 'frame >= 0'
   $ vox diagnose player.ml --using timeline.ml --run
-  player.ml:2:27: V110 next with frame = 0, last = -1 fails because the call to Timeline.advance requires Timeline.valid(0, -1). Native test Timeline.valid returned false. Native call produced Some (1).
+  player.ml:2:27: V110 next with frame = 0, last = -1 fails because the call to Timeline.advance requires Timeline.valid(0, -1). Native test Timeline.valid returned false. Native call produced Some 1.
   [1]
   $ restore player.ml
   $ edit timeline.mli 'trace : int -> int' 'trace : int -> int [@@vox.law]'

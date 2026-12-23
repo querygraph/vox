@@ -186,13 +186,14 @@ A few names belong to the proof
   Vox cannot check this construct yet. No proof was issued.
   [1]
 
-Vox still wants an option in a match of its own
+An option can go into the same match
 
   $ cat > nested.ml <<'EOF'
   > type color = Red | Green
   > let f (o : color option) (n : int) m = match o, n < m with Some Red, true -> n + 1 | _ -> m
   > EOF
   $ check nested.ml
-  nested.ml:2:60: V201 match on this option separately
-  Vox cannot check this construct yet. No proof was issued.
-  [1]
+  Both AnTT kernels checked 1 claim without axioms.
+  nested.ml
+       2  f  safety by Vox
+  Safety only. To check which answer you get, add a Boolean property with [@@vox.check] or a result predicate such as [@@vox.ensures right].

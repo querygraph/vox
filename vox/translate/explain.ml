@@ -9,12 +9,14 @@ let longest_fold = 2
 let rec show (target : Target.t) : Native.value -> string = function
   | Boolean b -> string_of_bool b
   | Character c -> Printf.sprintf "%C" c
-  | Constructor tag -> tag
+  | Constructor (tag, []) -> tag
+  | Constructor (tag, [ v ]) -> tag ^ " " ^ Text.argument (show target v)
+  | Constructor (tag, parts) -> tag ^ " " ^ show target (Together parts)
   | Together values -> "(" ^ String.concat ", " (List.map (show target) values) ^ ")"
   | Record fields ->
     Printf.sprintf "{ %s }" (String.concat "; " (List.map (fun (label, v) -> label ^ " = " ^ show target v) fields))
   | Optional None -> "None"
-  | Optional (Some v) -> Printf.sprintf "Some (%s)" (show target v)
+  | Optional (Some v) -> "Some " ^ Text.argument (show target v)
   | Integer n when Z.equal n target.maximum -> "max_int"
   | Integer n when Z.equal n target.minimum -> "min_int"
   | Integer n when Z.equal n (Z.neg target.maximum) -> "(-max_int)"
@@ -76,7 +78,7 @@ let fold_help f phase =
   else invariant ^ " No example was found starting from the initial value on a short input."
 
 (* [at] is the expression whose safety, or whose result, could not be proved. *)
-let failure ~file ~libraries ~records ~limit ~phase target functions (goal : Goal.t) arguments path missing ~at reason =
+let failure ~file ~libraries ~layouts ~limit ~phase target functions (goal : Goal.t) arguments path missing ~at reason =
   let f = goal.func in
   let operation = Option.map (fun loop -> loop.operation) (traversal f) in
   let span = match at.term with Assert { check; _ } | Unreachable { check; _ } -> check | _ -> at.span in
@@ -96,10 +98,10 @@ let failure ~file ~libraries ~records ~limit ~phase target functions (goal : Goa
     let position = match operation with Some (Search _ | Fold _) -> None | _ -> position in
     if not (runs inputs) then None
     else
-      let faults = Option.value (Native.faults ~libraries ~records ?position target functions f inputs) ~default:[] in
+      let faults = Option.value (Native.faults ~libraries ~layouts ?position target functions f inputs) ~default:[] in
       Option.map (fun report -> inputs, position, report) (List.find_opt (fun (r : Native.report) -> r.at == at) faults) in
   let example =
-    if phase <> None then None else Option.bind (Example.inputs ~records target goal arguments path missing) confirmed in
+    if phase <> None then None else Option.bind (Example.inputs ~layouts target goal arguments path missing) confirmed in
   match example with
   | Some (inputs, position, { fault; searched; visited; _ }) ->
     let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in
@@ -127,7 +129,7 @@ let failure ~file ~libraries ~records ~limit ~phase target functions (goal : Goa
     let replay =
       let unit_name = String.capitalize_ascii (Filename.remove_extension (Filename.basename file)) in
       if f.public then
-        Some (Replay.make { target; records; functions; libraries; unit_name } f inputs settings (Option.map Z.to_int position) fault)
+        Some (Replay.make { target; layouts; functions; libraries; unit_name } f inputs settings (Option.map Z.to_int position) fault)
       else None in
     Issue.raise_ ?replay ~file ~code:"V110" ~category:"counterexample" span "%s with %s fails because %s." f.name
       (String.concat ", " (bindings @ List.filter_map Fun.id places)) (problem target fault)

@@ -1,16 +1,28 @@
+from std.Bool use Bool, true, false
 from std.Int use ℤ
 from std.Option use Option, none, some, none-ne-some, some-injective
 from std.Path use ◌≡◌, refl, subst, sym, ◌∙◌
-from vox.Code.Machine use Calc, Fits
+from vox.Code.Machine use Calc, Fits, pick, along
 
 abbrev pub absent : (A : Type 0) → Option A
 absent _ = none
 
--- Eliminate a value into either Calc or Checked.Program, preserving
--- the same constructor and payload in the worker and its safety proof.
-abbrev pub branch : {A : Type 0} {B : Type 1} → Option A → B → (A → B) → B
-branch none z _ = z
-branch (some x) _ f = f x
+-- The rest of the program goes into both branches, so a proof can
+-- find out later which constructor the value has.
+abbrev pub branch : {A B : Type 0} → Option A → Calc B → (A → Calc B) → Calc B
+branch x z f k = pick x (z k) (λ y. f y k)
+
+pub cases : {A B : Type 0} → (x : Option A) → (x ≡ none → B) → ((y : A) → x ≡ some y → B) → B
+cases none p _ = p refl
+cases (some y) _ f = f y refl
+
+pub missing : {A : Type 0} {x : Option A} {z : Type 0} {f : A → Type 0} →
+  x ≡ none → z → pick x z f
+missing {z = z} {f = f} eq h = along (λ x. pick x z f) eq h
+
+pub present : {A : Type 0} {x : Option A} {y : A} {z : Type 0} {f : A → Type 0} →
+  x ≡ some y → f y → pick x z f
+present {z = z} {f = f} eq h = along (λ x. pick x z f) eq h
 
 -- Give both branches the same unevaluated fallback program.
 abbrev pub share : {B : Type 1} → B → (B → B) → B
@@ -25,6 +37,18 @@ either _ f (some y) = f y
 abbrev pub valid : ℤ → ℤ → Option ℤ → Type 0
 valid _ _ none = Unit {0}
 valid lo hi (some x) = Fits lo hi x
+
+abbrev pub isNone : {A : Type 0} → Option A → Bool
+isNone none = true
+isNone (some _) = false
+
+abbrev pub isSome : {A : Type 0} → Option A → Bool
+isSome none = false
+isSome (some _) = true
+
+abbrev pub holds : {A : Type 0} → (ℤ → ℤ → A → Type 0) → ℤ → ℤ → Option A → Type 0
+holds _ _ _ none = Unit {0}
+holds P lo hi (some x) = P lo hi x
 
 mod _ {A : Type 0} where
   -- A reader must discharge the remainder with the constructor it

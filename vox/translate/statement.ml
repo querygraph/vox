@@ -58,27 +58,36 @@ let next = {|"std.Int.suc_ℤ"|}
 let previous = {|"std.Int.pred_ℤ"|}
 let at_most a b = words [ code "Machine.Le"; a; b ]
 
+(* The words of a condition, before the limits and the value. *)
+let rec condition : Layouts.condition -> string list = function
+  | Named name -> [ code name ]
+  | Applied { name; types; conditions } ->
+    let part t = function
+      | None -> parens [ code "Machine.free"; ty t ]
+      | Some (Layouts.Named name) -> code name
+      | Some applied -> parens (condition applied) in
+    (code name :: List.map ty types) @ List.map2 part types conditions
+
 (* Machine integers and arrays: every integer is in its range, wherever it is. *)
-let premises ~records (d : Resolved.definition) =
+let premises ~layouts (d : Resolved.definition) =
   let f = d.func in
-  let records = match d.body with Map _ -> [] | _ -> records in
+  let layouts = match d.body with Map _ -> [] | _ -> layouts in
   let integer = ty int in
-  let holds condition x = words [ code condition; Target.low; Target.high; x ] in
+  let holds t x = List.map (fun c -> words (condition c @ [ Target.low; Target.high; x ])) (Option.to_list (Layouts.condition layouts t)) in
   let rec ranges t x =
-    match t, Records.record records t with
-    | t, _ when t = int -> [ at_most Target.low x; at_most x Target.high ]
-    | t, _ when t = char -> [ at_most zero x; at_most x (code "Digits.n255") ]
-    | Data ("option", _), _ -> List.map (fun c -> holds c x) (Option.to_list (Goal.validity records t))
-    | t, _ when Fragment.array t ->
-      let element = Fragment.element t in
+    match Layouts.fields layouts t with
+    | _ when t = int -> [ at_most Target.low x; at_most x Target.high ]
+    | _ when t = char -> [ at_most zero x; at_most x (code "Digits.n255") ]
+    | _ when Fragment.array t ->
       let cells condition =
-        Printf.sprintf {|((j : %s) → (w : %s %s.0 j) → %s)|} integer (code "Machine.Index") x
-          (holds condition (Printf.sprintf "(%s.1 j w)" x)) in
+        Printf.sprintf {|((j : %s) → (w : %s %s.0 j) → %s)|} integer (code "Machine.Index") x condition in
       at_most zero (x ^ ".0") :: at_most (x ^ ".0") (if Fragment.limited t then Target.cap else Target.high)
-      :: List.map cells (Option.to_list (Goal.validity records element))
-    | _, Some record ->
-      List.concat (List.mapi (fun i t -> ranges t (parens [ code (Records.projection record i); x ])) (Records.fields record))
-    | _, None -> [] in
+      :: List.map cells (holds (Fragment.element t) (Printf.sprintf "(%s.1 j w)" x))
+    | Some types ->
+      let arguments = match t with Tuple types -> List.map ty types | _ -> [] in
+      let part i t' = ranges t' (parens ((code (Layouts.projection t i) :: arguments) @ [ x ])) in
+      List.concat (List.mapi part types)
+    | None -> holds t x in
   let input i t = let x = Text.indexed "p" i in binder x (ty t) :: ranges t x in
   let capacity =
     if List.exists Fragment.limited f.inputs then
@@ -142,15 +151,15 @@ let same_name = function
   | { direct = true; filled; _ } -> if filled then "Reference.Filled" else "Reference.Equivalent"
   | { dynamic; _ } -> if dynamic then "Reference.AllSettings" else "Reference.Verified"
 
-let expected ~records functions (d : Resolved.definition) =
+let expected ~layouts functions (d : Resolved.definition) =
   let f = d.func in
   let rule = rule functions in
   let element = Fragment.element f.output in
   let own = Option.map (rule f) in
   let program = parens ((code f.name :: Spelling.parameters f.arity) @ Promise.values d.given @ arguments f) in
   let fits f =
-    match Goal.validity records (Fragment.element f.output) with
-    | Some condition -> parens [ code condition; Target.low; Target.high ]
+    match Layouts.condition layouts (Fragment.element f.output) with
+    | Some c -> parens (condition c @ [ Target.low; Target.high ])
     | None -> {|(λ x. "Prim.Unit" {0})|} in
   let safe f =
     if f.check <> None then {|(λ b. "std.Path.◌≡◌" {0} "std.Bool.Bool" b "std.Bool.true")|} else fits f in

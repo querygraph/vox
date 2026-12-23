@@ -3,7 +3,8 @@ from std.Bool use Bool, true, false, cond, false≢true
 from std.Int use ℤ, pos, negsuc, neg_ℤ, suc_ℤ, pred_ℤ, ◌+ℤ◌, ◌-ℤ◌, +ℤ_assoc, +ℤ_comm,
   ℤ_set, -ℤ-+ℤ_cancel, pos-+ℤ-pos, suc_ℤ-+ℤ, pred_ℤ-+ℤ, +ℤ-neg_ℤ_cancel, suc-pred, pred-suc, +ℤ_idl
 from std.Nat use ℕ, zero, suc, ◌+◌, suc-ne-zero
-from std.Path use ◌≡◌, refl, ap, sym, ◌∙◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌, refl, ap, subst, sym, ◌∙◌
 
 -- A proof of x ≤ y exhibits the natural distance from x to y.
 abbrev pub Le : ℤ → ℤ → Type 0
@@ -63,6 +64,21 @@ Calc A = (A → Type 0) → Type 0
 
 abbrev pub Fits : ℤ → ℤ → ℤ → Type 0
 Fits lo hi i = Le lo i × Le i hi
+
+-- A value without integers always fits.
+abbrev pub free : {A : Type 0} → ℤ → ℤ → A → Type 0
+free _ _ _ = Unit {0}
+
+-- What holds for a value also holds for its constructor, and back.
+pub carry : {A : Type 0} (P : A → Type 0) {x y : A} → x ≡ y → P x → P y
+carry P eq h = subst P eq h
+
+pub along : {A : Type 0} (P : A → Type 0) {x y : A} → x ≡ y → P y → P x
+along P eq h = subst P (sym eq) h
+
+abbrev pub pick : {A : Type 0} {B : Type 1} → Option A → B → (A → B) → B
+pick none z _ = z
+pick (some x) _ f = f x
 
 abbrev pub Index : ℤ → ℤ → Type 0
 Index n i = Le (pos zero) i × Le (suc_ℤ i) n

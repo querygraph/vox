@@ -1,0 +1,41 @@
+from std.Int use ℤ
+
+-- The parts of a tuple, and the condition that all of them fit.
+abbrev pub part₂₀ : {A₀ A₁ : Type 0} → A₀ × A₁ → A₀
+part₂₀ (v, _) = v
+
+abbrev pub part₂₁ : {A₀ A₁ : Type 0} → A₀ × A₁ → A₁
+part₂₁ (_, v) = v
+
+abbrev pub fits₂ : {A₀ A₁ : Type 0} → (ℤ → ℤ → A₀ → Type 0) → (ℤ → ℤ → A₁ → Type 0) → ℤ → ℤ → A₀ × A₁ → Type 0
+fits₂ P₀ P₁ lo hi x =
+  P₀ lo hi (part₂₀ x) × P₁ lo hi (part₂₁ x)
+
+abbrev pub part₃₀ : {A₀ A₁ A₂ : Type 0} → A₀ × A₁ × A₂ → A₀
+part₃₀ (v, _, _) = v
+
+abbrev pub part₃₁ : {A₀ A₁ A₂ : Type 0} → A₀ × A₁ × A₂ → A₁
+part₃₁ (_, v, _) = v
+
+abbrev pub part₃₂ : {A₀ A₁ A₂ : Type 0} → A₀ × A₁ × A₂ → A₂
+part₃₂ (_, _, v) = v
+
+abbrev pub fits₃ : {A₀ A₁ A₂ : Type 0} → (ℤ → ℤ → A₀ → Type 0) → (ℤ → ℤ → A₁ → Type 0) → (ℤ → ℤ → A₂ → Type 0) → ℤ → ℤ → A₀ × A₁ × A₂ → Type 0
+fits₃ P₀ P₁ P₂ lo hi x =
+  P₀ lo hi (part₃₀ x) × P₁ lo hi (part₃₁ x) × P₂ lo hi (part₃₂ x)
+
+abbrev pub part₄₀ : {A₀ A₁ A₂ A₃ : Type 0} → A₀ × A₁ × A₂ × A₃ → A₀
+part₄₀ (v, _, _, _) = v
+
+abbrev pub part₄₁ : {A₀ A₁ A₂ A₃ : Type 0} → A₀ × A₁ × A₂ × A₃ → A₁
+part₄₁ (_, v, _, _) = v
+
+abbrev pub part₄₂ : {A₀ A₁ A₂ A₃ : Type 0} → A₀ × A₁ × A₂ × A₃ → A₂
+part₄₂ (_, _, v, _) = v
+
+abbrev pub part₄₃ : {A₀ A₁ A₂ A₃ : Type 0} → A₀ × A₁ × A₂ × A₃ → A₃
+part₄₃ (_, _, _, v) = v
+
+abbrev pub fits₄ : {A₀ A₁ A₂ A₃ : Type 0} → (ℤ → ℤ → A₀ → Type 0) → (ℤ → ℤ → A₁ → Type 0) → (ℤ → ℤ → A₂ → Type 0) → (ℤ → ℤ → A₃ → Type 0) → ℤ → ℤ → A₀ × A₁ × A₂ × A₃ → Type 0
+fits₄ P₀ P₁ P₂ P₃ lo hi x =
+  P₀ lo hi (part₄₀ x) × P₁ lo hi (part₄₁ x) × P₂ lo hi (part₄₂ x) × P₃ lo hi (part₄₃ x)

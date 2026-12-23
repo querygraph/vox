@@ -46,7 +46,7 @@ Run two public callers, including every checked schedule and native branch.
   [1]
   $ change telemetry.ml 'Option.get (Iarray.get xs i)' '0' > bad.ml
   $ vox diagnose bad.ml --run
-  bad.ml:19:3: V110 gather with xs = [: Some (1) :], callback position 0 fails because the result violates same([: Some (1) :], 0, 0). Native complete accepted the entire input. Native test same returned false. Native call produced 0.
+  bad.ml:19:3: V110 gather with xs = [: Some 1 :], callback position 0 fails because the result violates same([: Some 1 :], 0, 0). Native complete accepted the entire input. Native test same returned false. Native call produced 0.
   [1]
   $ change telemetry.ml 'Option.is_some' 'Option.is_none' > bad.ml
   $ vox diagnose bad.ml --run
@@ -54,5 +54,5 @@ Run two public callers, including every checked schedule and native branch.
   [1]
   $ change telemetry.ml 'Option.get (Iarray.get xs i)' 'if i = 0 then invalid_arg "missing" else i' > bad.ml
   $ vox diagnose bad.ml --run
-  bad.ml:20:29: V110 gather with xs = [: Some (0) :], callback position 0 fails because the checked callback raises Invalid_argument. Native complete accepted the entire input. Sequential publication stops at position 0. Native call produced Invalid_argument "missing".
+  bad.ml:20:29: V110 gather with xs = [: Some 0 :], callback position 0 fails because the checked callback raises Invalid_argument. Native complete accepted the entire input. Sequential publication stops at position 0. Native call produced Invalid_argument "missing".
   [1]

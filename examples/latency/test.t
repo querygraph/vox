@@ -64,11 +64,11 @@ Check the earliest result, the absence case and the order of native evaluation.
   [1]
   $ change timings.ml 'ms -> ms >' 'ms -> ms >=' > wrong.ml
   $ vox diagnose wrong.ml --run
-  wrong.ml:5:3: V110 slow with budget = 0, times = [: 0 :], search position 0 fails because it returned Some (0) but the first match of too_slow gives None. Native search returned Some (0). Scanning with too_slow gave None.
+  wrong.ml:5:3: V110 slow with budget = 0, times = [: 0 :], search position 0 fails because it returned Some 0 but the first match of too_slow gives None. Native search returned Some 0. Scanning with too_slow gave None.
   [1]
   $ change timings.ml ' times i >' ' times i >=' > wrong.ml
   $ vox diagnose wrong.ml --run
-  wrong.ml:5:3: V110 slow with budget = 0, times = [: 0 :], search position 0 fails because it returned None but the first match of too_slow gives Some (0). Native search returned None. Scanning with too_slow gave Some (0).
+  wrong.ml:5:3: V110 slow with budget = 0, times = [: 0 :], search position 0 fails because it returned None but the first match of too_slow gives Some 0. Native search returned None. Scanning with too_slow gave Some 0.
   [1]
   $ cat > wrong.ml <<'EOF'
   > let two (xs : int iarray) = Iarray.length xs >= 2
@@ -79,7 +79,7 @@ Check the earliest result, the absence case and the order of native evaluation.
   > [@@vox.requires two]
   > EOF
   $ vox diagnose wrong.ml --max-elements 1 --run
-  wrong.ml:4:31: V110 first with xs = [: 0; 0 :], search position 0 fails because it returned Some (0) but the first match of positive gives None. Native replay needs 2 elements. Raise --max-elements to run it.
+  wrong.ml:4:31: V110 first with xs = [: 0; 0 :], search position 0 fails because it returned Some 0 but the first match of positive gives None. Native replay needs 2 elements. Raise --max-elements to run it.
   [1]
   $ cat > wrong.ml <<'EOF'
   > let before (xs : int iarray) i = i = 0

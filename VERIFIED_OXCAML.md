@@ -3957,8 +3957,9 @@ The move made three more limits plain.
 - [x] **Mix fields.** Prove facts about integers in a record
   that also has a choice, and take both apart with patterns.
   [A traffic light counts down](GUIDE.md#can-a-record-mix-a-choice-with-a-number).
-- [ ] **Nest them.** Put options and records into records, and
+- [x] **Nest them.** Put options and records into records, and
   return tuples, next to machine arithmetic.
+  [A receipt adds up](GUIDE.md#can-records-options-and-choices-nest).
 - [x] **Match on constants inside patterns.** Accept `0, _`
   and `{ size = 0 | 1; _ }`.
 - [x] **Keep my names.** Accept a prime in a name. Refuse only

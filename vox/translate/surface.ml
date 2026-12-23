@@ -61,7 +61,10 @@ let uses test t = List.exists (fun d -> List.exists (fun (e : Resolved.expr) -> 
 
 let options t =
   let optional (d : Resolved.definition) = List.exists (fun t -> Fragment.option (Fragment.element t)) d.func.inputs in
-  List.exists optional (t.promises @ t.shown) || uses (function Optional _ | Match _ -> true | _ -> false) t
+  List.exists optional (t.promises @ t.shown) || List.exists (fun d -> List.exists Resolved.options (nodes d)) t.shown
+
+let tuple = function Tuple _ -> true | _ -> false
+let tuples t = List.exists (fun (d : Resolved.definition) -> Fragment.mentions tuple d.func) (t.promises @ t.shown)
 
 let products = uses (function Scale _ -> true | _ -> false)
 let quotients = uses (function Divide _ -> true | _ -> false)
@@ -108,7 +111,7 @@ let header t text =
   let prefix word = Option.map (String.sub word 0) (String.index_opt word '.') in
   let prefixes = List.sort_uniq compare (List.filter_map prefix words) in
   let used name = List.mem name words || List.mem name prefixes in
-  let support = [ "Machine"; "Checked"; "Promise"; "Quotient"; "Choice"; "Digits"; "Product"; "Characters" ] in
+  let support = [ "Machine"; "Checked"; "Promise"; "Quotient"; "Choice"; "Tuple"; "Digits"; "Product"; "Characters" ] in
   let code = List.filter_map (fun name -> if List.mem name prefixes then Some ("use vox.Code." ^ name) else None) support in
   let interface (l : Resolved.library) =
     let name = Promise.interface l.library in

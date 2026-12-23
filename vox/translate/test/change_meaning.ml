@@ -22,7 +22,11 @@ let others (e : Resolved.expr) : Resolved.node list =
   | Choose (a, b, c) -> [ Choose (a, c, b) ]
   | Is { tag = _; operand } -> [ Is { tag = "Other"; operand } ]
   | Bind (_, _, body) when (match body.node with Var _ -> true | _ -> false) -> []
-  | Field f when f.index > 0 && Records.fields f.record |> fun fields -> List.nth fields 0 = e.source.ty -> [ Field { f with index = 0 } ]
+  | Field f when f.index > 0 && (match Resolved.ty f.base with Tuple types -> List.hd types = e.source.ty | _ -> false) -> [ Field { f with index = 0 } ]
+  | Switch { subject; arms = (a, [], yes) :: (b, [], no) :: rest } -> [ Switch { subject; arms = (a, [], no) :: (b, [], yes) :: rest } ]
+  | Switch { subject; arms = [ (a, x, yes); (b, y, no) ] } when Fragment.option (Resolved.ty subject) ->
+    let default : Resolved.expr = if x = [] then yes else no in
+    [ Switch { subject; arms = [ a, x, default; b, y, default ] } ]
   | Assert (_, body) -> [ body.node ]
   | Call ({ guard = Some _; _ } as c) -> [ Call { c with guard = None } ]
   | _ -> []
@@ -44,10 +48,14 @@ let rec changes (e : Resolved.expr) : Resolved.expr list =
     | Read (a, b) -> inside b (fun b -> Read (a, b))
     | Assert (a, b) -> inside a (fun a -> Assert (a, b)) @ inside b (fun b -> Assert (a, b))
     | Succeed a -> inside a (fun a -> Succeed a)
-    | Optional (Some a) -> inside a (fun a -> Optional (Some a))
+    | Make (tag, parts) -> List.concat (List.mapi (fun i part -> inside part (fun part -> Resolved.Make (tag, List.mapi (fun j other -> if i = j then part else other) parts))) parts)
     | Is i -> inside i.operand (fun operand -> Is { i with operand })
     | Field f -> inside f.base (fun base -> Field { f with base })
-    | Match m -> inside m.none (fun none -> Match { m with none }) @ inside m.some (fun some -> Match { m with some })
+    | Switch s ->
+      let arm i (tag, slots, body) =
+        inside body (fun body -> Switch { s with arms = List.mapi (fun j arm -> if i = j then tag, slots, body else arm) s.arms }) in
+      List.concat (List.mapi arm s.arms)
+    | Share s -> inside s.body (fun body -> Share { s with body }) @ inside s.default (fun default -> Share { s with default })
     | _ -> [] in
   here @ below
 
@@ -75,8 +83,8 @@ let modules line =
   | exception _ -> ()
   | { contents = { client; machine; _ }; _ } ->
     let functions = List.map (fun (d : Resolved.definition) -> d.func.name, d) machine in
-    let records = Records.layouts client and literals = literals machine in
-    let compare_ = Meaning.compare_ ~file ~libraries:[] ~records ~literals (Target.of_report report) functions in
+    let layouts = Layouts.make client and literals = literals machine in
+    let compare_ = Meaning.compare_ ~file ~libraries:[] ~layouts ~literals (Target.of_report report) functions in
     let change (d : Resolved.definition) =
       let attempt body =
         match compare_ { d with body } with

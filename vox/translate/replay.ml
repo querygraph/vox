@@ -4,7 +4,7 @@ open Program
 
 type context = {
   target : Target.t;
-  records : data list;
+  layouts : Layouts.t;
   functions : (string * Resolved.definition) list;
   libraries : Resolved.library list;
   unit_name : string;
@@ -14,58 +14,82 @@ let native t record name = Program.native ~unit_name:t.unit_name record.owner na
 
 (* The declaration of a value. A general rule doesn't say it, so then go by the names inside. *)
 let declared t ty (value : Native.value) =
-  match Records.find t.records ty, value with
-  | Some d, _ -> d
-  | None, Record fields -> List.find (fun d -> d.record <> None && Records.labels d = List.map fst fields) (List.rev t.records)
-  | None, Constructor tag -> List.find (fun d -> List.exists (fun v -> v.variant = tag) d.variants) t.records
-  | None, _ -> invalid_arg "Replay.declared"
+  match ty, value with
+  | Data (name, _), _ when List.exists (fun d -> d.data_name = name) t.layouts -> List.find (fun d -> d.data_name = name) t.layouts
+  | _, Record fields ->
+    List.find (fun d -> match d.record with Some labels -> List.map (fun l -> l.label) labels = List.map fst fields | None -> false) (List.rev t.layouts)
+  | _, Constructor (tag, _) -> List.find (fun d -> List.exists (fun v -> v.variant = tag) d.variants) t.layouts
+  | _ -> invalid_arg "Replay.declared"
+
+let tuple = String.concat ", "
+let types d tag = (List.find (fun v -> v.variant = tag) d.variants).fields
 
 let rec literal t ty : Native.value -> string = function
   | Integer n -> Printf.sprintf "(%s)" (Z.to_string n)
   | Boolean b -> string_of_bool b
   | Character c -> Printf.sprintf "%C" c
-  | Constructor tag as value ->
-    let family = declared t ty value in
-    Printf.sprintf "(%s : %s)" (native t family tag) (native t family family.type_name)
+  | Constructor (tag, parts) as value ->
+    let d = declared t ty value in
+    let given = if parts = [] then "" else Printf.sprintf " (%s)" (tuple (List.map2 (literal t) (types d tag) parts)) in
+    Printf.sprintf "(%s%s : %s)" (native t d tag) given (native t d d.type_name)
   | Optional None -> "None"
   | Optional (Some v) -> Printf.sprintf "(Some %s)" (literal t (match ty with Data (_, [ payload ]) -> payload | _ -> ty) v)
-  | Together _ -> invalid_arg "Replay.literal"
+  | Together parts ->
+    let types = match ty with Tuple types -> types | _ -> List.map (fun _ -> ty) parts in
+    Printf.sprintf "(%s)" (tuple (List.map2 (literal t) types parts))
   | Record fields as value ->
-    let record = declared t ty value in
-    let field ty (label, v) = Printf.sprintf "%s = %s" (native t record label) (literal t ty v) in
-    Printf.sprintf "({ %s } : %s)" (String.concat "; " (List.map2 field (Records.fields record) fields)) (native t record record.type_name)
+    let d = declared t ty value in
+    let field ty (label, v) = Printf.sprintf "%s = %s" (native t d label) (literal t ty v) in
+    Printf.sprintf "({ %s } : %s)" (String.concat "; " (List.map2 field (List.hd d.variants).fields fields)) (native t d d.type_name)
   | Array { length; default; cells } ->
     let literal = literal t (Fragment.element ty) in
     let cell (i, v) rest = Printf.sprintf "if i = %s then %s else %s" (Z.to_string i) (literal v) rest in
     Printf.sprintf "(%s.init %s (fun i -> %s))" (if ty = string then "String" else "Iarray") (Z.to_string length) (List.fold_right cell cells (literal default))
 
+(* [Text.argument] for the program that runs the native code. *)
+let argument =
+  {|(fun s -> if s.[0] = '-' || (String.contains s ' ' && not (String.contains "({[\"'" s.[0])) then "(" ^ s ^ ")" else s)|}
+
 (* A function that prints a value, and the same for a value of the model. A free type is [bool]. *)
-let rec printer t = function
+let rec printer t ty =
+  let names = List.mapi (fun i _ -> "x" ^ string_of_int i) in
+  let several types =
+    let part x ty = Printf.sprintf "%s %s" (printer t ty) x in
+    Printf.sprintf "\"(\" ^ %s ^ \")\"" (String.concat " ^ \", \" ^ " (List.map2 part (names types) types)) in
+  match ty with
   | Data ("int", []) -> "string_of_int"
   | Data ("char", []) -> "(Printf.sprintf \"%C\")"
   | Data ("option", [ payload ]) ->
-    Printf.sprintf "(function None -> \"None\" | Some v -> \"Some (\" ^ %s v ^ \")\")" (printer t payload)
+    Printf.sprintf "(function None -> \"None\" | Some v -> \"Some \" ^ %s (%s v))" argument (printer t payload)
+  | Tuple types -> Printf.sprintf "(fun (%s) -> %s)" (tuple (names types)) (several types)
   | ty ->
-    match Records.find t.records ty with
+    match Layouts.find t.layouts ty with
     | None -> "string_of_bool"
-    | Some ({ record = None; _ } as family) ->
-      let case v = Printf.sprintf "| %s -> %S" (native t family v.variant) v.variant in
-      Printf.sprintf "(fun (x : %s) -> match x with %s)" (native t family family.type_name)
-        (String.concat " " (List.map case family.variants))
-    | Some record ->
-      let field ty label = Printf.sprintf "\"%s = \" ^ %s r.%s" label (printer t ty) (native t record label) in
-      Printf.sprintf "(fun (r : %s) -> \"{ \" ^ %s ^ \" }\")" (native t record record.type_name)
-        (String.concat " ^ \"; \" ^ " (List.map2 field (Records.fields record) (Records.labels record)))
+    | Some (d, _) when d.record = None ->
+      let case v =
+        match v.fields with
+        | [] -> Printf.sprintf "| %s -> %S" (native t d v.variant) v.variant
+        | [ field ] -> Printf.sprintf "| %s x -> %S ^ %s (%s x)" (native t d v.variant) (v.variant ^ " ") argument (printer t field)
+        | fields ->
+          Printf.sprintf "| %s (%s) -> %S ^ %s" (native t d v.variant) (tuple (names fields)) (v.variant ^ " ") (several fields) in
+      Printf.sprintf "(fun (x : %s) -> match x with %s)" (native t d d.type_name) (String.concat " " (List.map case d.variants))
+    | Some (d, _) ->
+      let field ty label = Printf.sprintf "\"%s = \" ^ %s r.%s" label (printer t ty) (native t d label) in
+      Printf.sprintf "(fun (r : %s) -> \"{ \" ^ %s ^ \" }\")" (native t d d.type_name)
+        (String.concat " ^ \"; \" ^ " (List.map2 field (List.hd d.variants).fields (Layouts.labels t.layouts ty)))
 
 let rec printed : Native.value -> string = function
   | Integer n -> Z.to_string n
   | Boolean b -> string_of_bool b
   | Character c -> Printf.sprintf "%C" c
-  | Constructor tag -> tag
+  | Constructor (tag, []) -> tag
+  | Constructor (tag, [ v ]) -> tag ^ " " ^ Text.argument (printed v)
+  | Constructor (tag, parts) -> tag ^ " " ^ printed (Together parts)
+  | Together parts -> Printf.sprintf "(%s)" (tuple (List.map printed parts))
   | Optional None -> "None"
-  | Optional (Some v) -> Printf.sprintf "Some (%s)" (printed v)
+  | Optional (Some v) -> "Some " ^ Text.argument (printed v)
   | Record fields -> Printf.sprintf "{ %s }" (String.concat "; " (List.map (fun (label, v) -> label ^ " = " ^ printed v) fields))
-  | Array _ | Together _ -> invalid_arg "Replay.printed"
+  | Array _ -> invalid_arg "Replay.printed"
 
 let answer : _ -> string = function
   | Ok value -> printed value
@@ -112,7 +136,7 @@ let make t (f : func) inputs (settings : string list) position (fault : Native.f
         Printf.sprintf "(Aurox.Parallel.with_pool (fun pool -> %s))" (apply name (("pool" :: settings) @ names))
       | _ -> Printf.sprintf "(%s)" (apply name (settings @ names)) in
     let outcome ?(func = f) position =
-      Native.outcome ~libraries:t.libraries ~records:t.records ?position:(Option.map Z.of_int position) t.target t.functions func inputs in
+      Native.outcome ~libraries:t.libraries ~layouts:t.layouts ?position:(Option.map Z.of_int position) t.target t.functions func inputs in
     let limits =
       let bits = Z.numbits t.target.maximum + 1 in
       quiet "Printf.sprintf \"%d %d\" Sys.int_size Sys.max_array_length" (Printf.sprintf "%d %s" bits (Z.to_string t.target.array_limit)) in

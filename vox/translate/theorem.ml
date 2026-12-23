@@ -4,11 +4,11 @@ open Prove
 
 type nonrec t = { search : t; mutable proved : (string * Goal.t) list }
 
-let make ?libraries ~file ~cases ~records target functions =
-  { search = Prove.make ?libraries ~file ~cases ~records target functions; proved = [] }
+let make ?libraries ~file ~cases ~layouts target functions =
+  { search = Prove.make ?libraries ~file ~cases ~layouts target functions; proved = [] }
 
 let goal t (d : Resolved.definition) =
-  Goal.make ?sums:(if d.linear then Some t.copies else None) ~records:t.records t.target t.functions d
+  Goal.make ?sums:(if d.linear then Some t.copies else None) ~layouts:t.layouts t.target t.functions d
 
 let accept t s (body : Resolved.body) =
   match body with
@@ -109,7 +109,7 @@ let prove prover (d : Resolved.definition) =
    applies it. The result is a definition for the code and one that joins it to the proof. *)
 let lift prover (d : Resolved.definition) (m : Data_map.t) =
   let t = prover.search and name = d.func.name in
-  let goal = Goal.make ~records:t.records t.target t.functions d in
+  let goal = Goal.make ~layouts:t.layouts t.target t.functions d in
   let arguments = String.concat " " (goal.parameters @ goal.binders) in
   let holds = "(" ^ String.concat " " ("ok₀" :: List.map Spelling.ty m.types) ^ ")" in
   let proof = leaf t (subject t goal goal.inputs d) (Data_map.proof m (List.hd goal.arguments) ~holds:(Some holds)) in

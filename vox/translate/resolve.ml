@@ -4,30 +4,33 @@ open Program
 type t = {
   file : string;
   target : Target.t;
-  records : data list;
+  layouts : Layouts.t;
   libraries : Resolved.library list;  (* Those that this module uses itself. *)
   offers : bool;  (* Other modules rely on the rules of this one. *)
   maps : (string * Data_map.t) list;  (* The workers that only apply a data function. *)
   mutable functions : (string * Resolved.definition) list;  (* The latest first. *)
   mutable literals : Z.t list;
   mutable next : int;  (* A slot that the function doesn't use yet. *)
+  mutable labels : int;  (* How many shared cases surround this expression. *)
   mutable unwraps : bool;  (* Some function uses [Option.get]. *)
 }
 
 type scope = (int * (ty * int)) list  (* The slot in the source, its type and the slot in the model. *)
 
-let make ?(libraries = []) ?(offers = false) ~file ~records ~maps target =
-  { libraries; offers; file; target; records; maps; functions = []; literals = []; next = 0; unwraps = false }
+let make ?(libraries = []) ?(offers = false) ~file ~layouts ~maps target =
+  { libraries; offers; file; target; layouts; maps; functions = []; literals = []; next = 0; labels = 0; unwraps = false }
 let fail t span format = Issue.unsupported ~file:t.file span format
 let unused t = let slot = t.next in t.next <- slot + 1; slot
 let is_true value (e : expr) = e.term = Make ({ family = "bool"; tag = string_of_bool value }, [])
 
+(* A pattern that takes any value under one name. *)
+let simple p = match p.shape with Bind _ | Any -> true | _ -> false
 let plainly pattern body = { pattern; guard = None; admitted = None; body }
 
 let bind t ?(any_element = false) (scope : scope) p : scope =
   let element = Fragment.element p.pattern_type in
   match p.shape with
-  | Bind _ | Any when not (Records.supported t.records element || (any_element && Fragment.array p.pattern_type)) ->
+  | Bind _ | Any when not (Layouts.supported t.layouts element || (any_element && Fragment.array p.pattern_type)) ->
     fail t p.pattern_span "expected a checked value or an immutable array of checked values"
   | Any -> scope
   | Bind { slot; _ } ->
@@ -58,13 +61,12 @@ let rec read t scope (e : expr) : Resolved.expr =
     if not (is_true false test) then
       Issue.unsupported ~file:t.file test.span "use assert condition followed by a semicolon and the result";
     node (Unreachable { missing_option = false })
-  | Let (p, value, body) when not (Patterns.simple p) -> sub { e with term = Match (value, [ plainly p body ]) }
+  | Let (p, value, body) when not (simple p) -> sub { e with term = Match (value, [ plainly p body ]) }
   | Let (p, value, body) ->
     let value = sub value in
     let body = read t (bind t scope p) body in
     node (Bind (Resolved.slot p, value, body))
   | Match (subject, cases) -> choice t scope ~follow:(read t) e subject cases
-  | Make ({ tag; _ }, []) when Records.tags t.records e.ty <> None -> node (Tag tag)
   | Integer n ->
     if Z.lt n t.target.minimum || Z.gt n t.target.maximum then fail "integer literal outside the captured target";
     if Z.gt (Z.abs n) Z.one then t.literals <- n :: t.literals;
@@ -72,9 +74,8 @@ let rec read t scope (e : expr) : Resolved.expr =
   | Smallest -> node (Limit Down)
   | Largest -> node (Limit Up)
   | Make ({ family = "bool"; tag }, _) -> node (Boolean (tag = "true"))
-  | Make ({ family = "option"; _ }, args) ->
-    if not (Fragment.option e.ty && Records.value t.records e.ty) then fail "an option must contain a scalar";
-    node (Optional (match args with [] -> None | arg :: _ -> Some (sub arg)))
+  | Make ({ tag; _ }, args) when Layouts.supported t.layouts e.ty -> node (Make (tag, List.map sub args))
+  | Pair parts when Layouts.supported t.layouts e.ty -> node (Make ("", List.map sub parts))
   | If (test, yes, no) ->
     let test = sub test in
     let yes, no = pair yes no in
@@ -91,9 +92,9 @@ let rec read t scope (e : expr) : Resolved.expr =
   | Traverse { operation = Parallel _; _ } -> fail "return Parallel.init directly, without nesting or cancellation"
   | Raise _ -> fail "invalid_arg is supported only as a callback outcome"
   | Record { base; fields; record; _ } ->
-    let known = match Records.record t.records e.ty with
-      | Some d when d.data_name = record.family -> d
-      | _ -> fail "expected a record with a known scalar layout" in
+    let types = match e.ty, Layouts.fields t.layouts e.ty with
+      | Data (name, _), Some types when name = record.family -> types
+      | _ -> fail "expected a record of values that Vox can check" in
     let update (b : expr) =
       if b.ty <> e.ty then fail "a checked update cannot change the record type";
       sub b in
@@ -101,13 +102,12 @@ let rec read t scope (e : expr) : Resolved.expr =
     let field ty (value : expr) =
       if value.ty <> ty then Issue.unsupported ~file:t.file value.span "field expression has the wrong type";
       sub value in
-    let fields = List.map2 (fun ty value -> Option.map (field ty) value) (Records.fields known) fields in
-    node (Record { record = known; base; fields })
+    node (Record { tag = record.tag; base; fields = List.map2 (fun ty value -> Option.map (field ty) value) types fields })
   | Field { base; index; record; _ } ->
-    (match Records.record t.records base.ty with
-     | Some known when known.data_name = record.family && List.nth_opt (Records.fields known) index = Some e.ty ->
-       node (Field { record = known; index; base = sub base })
-     | _ -> fail "expected a typed field of a scalar record parameter")
+    (match base.ty, Layouts.fields t.layouts base.ty with
+     | Data (name, _), Some types when name = record.family && List.nth_opt types index = Some e.ty ->
+       node (Field { index; base = sub base })
+     | _ -> fail "expected a field of a record of values that Vox can check")
   | Schedule_call _ -> fail "use labelled arguments only in a validated parallel call"
   | Import { unit_name; name; args; _ } ->
     let args = List.map sub args in
@@ -116,7 +116,8 @@ let rec read t scope (e : expr) : Resolved.expr =
        if not (List.assoc name library.definitions).func.public then fail "the imported operation is private";
        call ~library t e name args
      | _ -> fail "expected the checked provider for this call")
-  | Make _ | Not | Function _ | Lambda _ | Cases _ | Pair _ | Apply _ ->
+  | Make _ | Pair _ -> fail "expected a value of a type that Vox can check next to machine integers"
+  | Not | Function _ | Lambda _ | Cases _ | Apply _ ->
     fail "expected a scalar expression, a local call or an immutable array read"
 
 and primitive t e ~name ~family ~wraps (args : Resolved.expr list) : Resolved.node option =
@@ -134,12 +135,14 @@ and primitive t e ~name ~family ~wraps (args : Resolved.expr list) : Resolved.no
   (* Each side is a name, a field of one, or a constructor. *)
   let rec same (a : Resolved.expr) (b : Resolved.expr) tags =
     match a.node, b.node, tags with
-    | _, Tag tag, _ -> is tag a
+    | _, Make (tag, []), _ -> is tag a
     (* The last test is about [b], because [a] had none of the constructors before. *)
-    | Tag tag, _, _ | _, _, [ tag ] -> is tag b
+    | Make (tag, []), _, _ | _, _, [ tag ] -> is tag b
     | _, _, tag :: rest -> like (Choose (is tag a, is tag b, same a b rest))
     | _, _, [] -> yes in
-  let tags = match args with x :: _ -> Records.tags t.records (Resolved.ty x) | [] -> None in
+  let tags = match args with
+    | x :: _ when Layouts.is_enumeration t.layouts (Resolved.ty x) -> Option.map (List.map fst) (Layouts.choices t.layouts (Resolved.ty x))
+    | _ -> None in
   match name, args with
   | "=", [ a; b ] when tags <> None -> Some (same a b (Option.get tags)).node
   | _ when tags <> None -> None
@@ -178,19 +181,17 @@ and call ?library t e name args =
   | Some { body = Fold _; _ } -> fail t e.span "use a fold as an entry point, not a scalar helper"
   | Some callee ->
     let inputs = List.map Resolved.ty args in
-    let types = Instance.arguments ~admissible:(Records.scalar t.records) callee.func inputs e.ty in
+    (* A rule of another module only knows scalars. *)
+    let admissible = if library = None then Layouts.supported t.layouts else Fragment.scalar in
+    let types = Instance.arguments ~admissible callee.func inputs e.ty in
     match types with
     | Some types when not (Fragment.array callee.func.output) ->
       let guard = Option.map (fun r -> List.assoc r.predicate functions) (rule Requires callee.func) in
       { node = Call { callee; types; guard; args; library }; source = e }
     | _ -> fail t e.span "expected a full call with consistent scalar types"
 
-and choice t scope ~follow (e : expr) subject cases : Resolved.expr =
-  if Fragment.option subject.ty then { node = optional t scope ~follow e subject cases; source = e }
-  else tested t scope ~follow e subject cases
-
 (* The rest of a case, with the parts that its pattern names. *)
-and naming (scope : scope) (names : (int * Resolved.expr) list) read =
+and naming (scope : scope) names read =
   let add (scope, parts) (slot, (part : Resolved.expr)) =
     let ty = Resolved.ty part in
     match part.node with
@@ -200,98 +201,62 @@ and naming (scope : scope) (names : (int * Resolved.expr) list) read =
   let bind (body : Resolved.expr) (slot, part) = { body with Resolved.node = Bind (Some slot, part, body) } in
   List.fold_left bind (read scope) parts
 
-(* Everything that has to hold for a case: its pattern first, and then its guard. *)
-and asks t scope place p names guard tests =
-  let guard = Option.map (fun guard -> naming scope names (fun scope -> read t scope guard)) guard in
-  Patterns.every place p (tests @ Option.to_list guard)
-
-(* Try one case after another. The last one needs no test. *)
-and tested t scope ~follow (e : expr) subject cases =
+and choice t scope ~follow (e : expr) (subject : expr) cases : Resolved.expr =
+  if not (List.for_all (Layouts.supported t.layouts) (match subject.ty with Tuple parts -> parts | ty -> [ ty ])) then
+    fail t subject.span "expected a value of a type that Vox can check in this match";
+  (* Each part of a tuple that is only built for the match has a place of its own. *)
+  let whole c = match c.pattern.shape with Product _ | Any -> false | _ -> true in
+  let parts, tuple = match subject.term with
+    | Pair parts when not (List.exists whole cases) -> parts, true
+    | _ -> [ subject ], false in
   let part (e : expr) =
     let value = read t scope e in
-    match value.node with
-    | Var _ -> value, None
-    | _ -> let slot = unused t in { value with node = Var slot }, Some (slot, value) in
-  let parts, tuple = match subject.term with Pair parts -> parts, true | _ -> [ subject ], false in
+    let rec settled (value : Resolved.expr) = match value.node with Var _ -> true | Field { base; _ } -> settled base | _ -> false in
+    if settled value then value, None else let slot = unused t in { value with node = Var slot }, Some (slot, value) in
   let places, named = List.split (List.map part parts) in
-  let pattern p =
-    let read = Patterns.read ~file:t.file t.records in
-    match p.shape with
-    | _ when not tuple -> read (List.hd places) p
-    | Product ps when List.compare_lengths ps places = 0 ->
-      List.fold_left Patterns.join Patterns.anything (List.map2 read places ps)
-    | Any -> Patterns.anything
-    | _ -> fail t p.pattern_span "expected a pattern for each part" in
-  let rec chain = function
-    | [] -> fail t e.span "expected an exhaustive match"
-    | (c : case) :: rest ->
-      let { Patterns.tests; names } = pattern c.pattern in
-      let test = asks t scope (List.hd places) c.pattern names c.guard tests in
-      let body = naming scope names (fun scope -> follow scope c.body) in
-      match test with
-      | Some test when rest <> [] -> { body with node = Choose (test, body, chain rest) }
-      | _ -> body in
-  let name (body : Resolved.expr) = function
-    | None -> body
-    | Some (slot, value) -> { body with Resolved.node = Bind (Some slot, value, body) } in
-  List.fold_left name { (chain cases) with source = e } (List.rev named)
-
-(* Match an option of a scalar. Each constructor may have guarded cases before its last one,
-   and a wildcard may end the whole match. *)
-and optional t scope ~follow (e : expr) subject cases =
-  let ty = subject.ty in
-  if not (Fragment.option ty && Records.value t.records ty) then
-    fail t subject.span "expected an option of a scalar in this match";
-  let argument = read t scope subject in
-  let payload_type = match ty with Data (_, [ t ]) -> t | _ -> assert false in
-  let parts c = match c.pattern.shape with Case { parts; _ } -> parts | _ -> [] in
-  let covered group = match group with c :: _ -> c.guard = None && List.for_all Patterns.simple (parts c) | [] -> false in
-  (* The groups hold the latest case first. *)
-  let sort (none, some, default) c =
-    let fail message = fail t c.pattern.pattern_span "%s" message in
-    if c.pattern.pattern_type <> ty then fail "option pattern has a different type from its subject";
-    Option.iter (fun (g : expr) ->
-      if g.ty <> bool then Issue.unsupported ~file:t.file g.span "expected a Boolean guard") c.guard;
-    if default <> None then fail "put the default at the end of an option match";
-    let add fields group parts =
-      if List.map (fun p -> p.pattern_type) parts <> fields then fail "wrong payload for this option constructor";
-      if covered group then fail "a preceding arm already covers this constructor";
-      c :: group in
-    match c.pattern.shape with
-    | Any when c.guard = None -> none, some, Some c.body
-    | Case { constructor = { family = "option"; tag = "None" }; parts; _ } -> add [] none parts, some, default
-    | Case { constructor = { family = "option"; tag = "Some" }; parts; _ } ->
-      none, add [ payload_type ] some parts, default
-    | _ -> fail "use None, Some or a final unguarded wildcard" in
-  let none, some, default = List.fold_left sort ([], [], None) cases in
-  let missing = List.length (List.filter (fun g -> not (covered g)) [ none; some ]) in
-  if default = None && (none = [] || some = []) then fail t e.span "expected an exhaustive option match";
-  if default <> None && missing = 0 then fail t e.span "both constructors already have a default";
-  (* Every name for the payload means the one value that the match provides. *)
-  let payload =
-    let patterns = List.concat_map parts (List.rev some) in
-    match List.find_map Resolved.slot patterns with
-    | None when not (List.for_all Patterns.simple patterns) -> Some (unused t)
-    | name -> name in
-  let default = Option.map (follow scope) default in
-  let share = missing = 2 in
-  let otherwise : Resolved.expr option =
-    if share then Option.map (fun (d : Resolved.expr) -> { d with node = Resolved.Otherwise }) default else default in
-  let arm next c =
-    let part slot : Resolved.expr = { node = Var slot; source = { subject with ty = payload_type } } in
-    let place = Option.fold ~none:argument ~some:part payload in
-    let read = Patterns.read ~file:t.file t.records place in
-    let { Patterns.tests; names } = List.fold_left Patterns.join Patterns.anything
-      (List.map read (if payload = None then [] else parts c)) in
-    let body = naming scope names (fun scope -> follow scope c.body) in
-    match asks t scope place c.pattern names c.guard tests, next with
-    | Some test, Some (next : Resolved.expr) -> Some { body with node = Choose (test, body, next) }
-    (* The compiler checked that the cases cover every value. *)
-    | None, _ | _, None -> Some body in
-  let group cases = Option.get (List.fold_left arm otherwise cases) in
-  let none = group none in
-  let some = group some in
-  Resolved.Match { subject = argument; none; payload; some; shared = (if share then default else None) }
+  let outer = List.map Decide.root places in
+  let decide =
+    { Decide.file = t.file; layouts = t.layouts; fresh = (fun () -> unused t); guarded = (fun i -> (List.nth cases i).guard <> None) } in
+  let rows i c =
+    let answers =
+      if not tuple then Decide.read decide (List.hd places) c.pattern
+      else
+        match c.pattern.shape with
+        | Product ps -> Decide.all decide (List.combine places ps)
+        | _ -> Decide.nothing in
+    if c.guard <> None then Decide.distinct decide c.pattern answers;
+    List.map (Decide.row i) answers in
+  let tree = Decide.tree decide ~span:e.span ~taken:outer (List.concat (List.mapi rows cases)) in
+  let labels =
+    List.filter (Decide.shared ~outer tree) (List.init (List.length cases) Fun.id) |> List.mapi (fun i case -> case, t.labels + i) in
+  t.labels <- t.labels + List.length labels;
+  let body case names = naming scope names (fun scope -> follow scope (List.nth cases case).body) in
+  let rec write : Decide.tree -> Resolved.expr = function
+    | Reached { case; names; next } ->
+      let c = List.nth cases case in
+      let body = match List.assoc_opt case labels with
+        | Some label -> { Resolved.node = Otherwise label; source = c.body }
+        | None -> body case names in
+      (match c.guard, next with
+       | Some guard, Some next ->
+         if guard.ty <> bool then Issue.unsupported ~file:t.file guard.span "expected a Boolean guard";
+         let test = naming scope names (fun scope -> read t scope guard) in
+         { node = Choose (test, body, write next); source = e }
+       | _ -> body)
+    | Choice { place; arms } ->
+      let arms = List.map (fun (tag, slots, tree) -> tag, slots, write tree) arms in
+      match arms with
+      | [ ("true", _, yes); (_, _, no) ] when Resolved.ty place = bool -> { node = Choose (place, yes, no); source = e }
+      | _ -> { node = Switch { subject = place; arms }; source = e } in
+  let result = write tree in
+  let share (result : Resolved.expr) (case, label) : Resolved.expr =
+    { result with node = Share { label; default = body case (List.assoc case (Decide.reached tree)); body = result } } in
+  let result = List.fold_left share result (List.rev labels) in
+  t.labels <- t.labels - List.length labels;
+  let name result = function
+    | None -> result
+    | Some (slot, value) -> Resolved.name slot value result in
+  { (List.fold_left name result (List.rev named)) with source = e }
 
 (* What a parallel callback gives. An exception is an outcome of the whole call here, and never a
    value that the rest of the callback could use. *)
@@ -307,7 +272,7 @@ let rec reply t scope (e : expr) : Resolved.expr =
     if test.ty <> bool then Issue.unsupported ~file:t.file test.span "expected a Boolean assertion";
     let test = read t scope test in
     node (Assert (test, reply t scope body))
-  | Let (p, value, body) when not (Patterns.simple p) -> reply t scope { e with term = Match (value, [ plainly p body ]) }
+  | Let (p, value, body) when not (simple p) -> reply t scope { e with term = Match (value, [ plainly p body ]) }
   | Let (p, value, body) ->
     let value = read t scope value in
     node (Bind (Resolved.slot p, value, reply t (bind t scope p) body))
@@ -328,7 +293,7 @@ let direct f =
       let pattern, value = argument (List.nth f.inputs (List.length f.inputs - 1)) in
       { f with params = f.params @ [ pattern ] }, { term = Match (value, cases); ty = f.output; span = f.span } in
   let unpack p (params, body) =
-    if Patterns.simple p then p :: params, body
+    if simple p then p :: params, body
     else
       let pattern, value = argument p.pattern_type in
       pattern :: params, { body with term = Match (value, [ plainly p body ]) } in
@@ -401,11 +366,11 @@ let add t f =
        fail t func.span "expected an immutable parallel result"
      | Some { operation = Search First_item; _ } ->
        (match func.output with
-        | Data ("option", [ item ]) when Records.value t.records item -> ()
-        | _ -> fail t func.span "search for integers, Booleans or optional values of either")
-     | Some { operation = Tabulate | Fill _ | Parallel _; _ } when map <> None || Records.supported t.records item -> ()
-     | _ when Records.supported t.records func.output -> ()
-     | _ -> fail t func.span "return a scalar or an option containing a scalar");
+        | Data ("option", [ item ]) when Layouts.supported t.layouts item -> ()
+        | _ -> fail t func.span "search for values of a type that Vox can check")
+     | Some { operation = Tabulate | Fill _ | Parallel _; _ } when map <> None || Layouts.supported t.layouts item -> ()
+     | _ when Layouts.supported t.layouts func.output -> ()
+     | _ -> fail t func.span "return a value of a type that Vox can check next to machine integers");
     match func.check, loop with
     | Some (path, span), Some { operation = Search _; _ } ->
       Issue.unsupported ~file:(Option.value path ~default:t.file) span

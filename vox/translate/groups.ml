@@ -29,29 +29,23 @@ let links f =
    read all that belongs with it. A comparison with zero or one stays, because splitting the
    integer into cases settles it. *)
 let compares declarations =
-  let layouts = Records.layouts declarations and functions = functions declarations in
-  let supported = Records.supported layouts in
+  let layouts = Layouts.make declarations and functions = functions declarations in
+  let supported = Layouts.supported layouts in
   let small e = match e.term with Integer n -> Z.leq (Z.abs n) Z.one | _ -> false in
   let compares e = match e.term with Primitive { family = Some "int"; args; _ } -> not (List.exists small args) | _ -> false in
   let readable f =
-    let all = expressions f in
-    let matched e = List.exists (fun m -> match m.term with Match (subject, _) -> subject == e | _ -> false) all in
-    let expression e =
-      match e.term with
-      | Pair _ -> matched e
-      | Lambda _ | Cases _ | Function _ | Not | Apply _ | Import _ -> false
-      | _ -> true in
+    let expression e = match e.term with Lambda _ | Cases _ | Function _ | Not | Apply _ | Import _ -> false | _ -> true in
     let ty = function Tuple parts -> List.for_all supported parts | t -> supported t in
     (not f.recursive) && List.for_all supported (f.output :: f.inputs)
-    && List.for_all ty (Fragment.types f) && List.for_all expression all in
+    && List.for_all ty (Fragment.types f) && List.for_all expression (expressions f) in
   let eligible f =
-    Records.used layouts f <> [] && List.exists compares (expressions f)
+    List.exists compares (expressions f)
     && begin
       let group = connected ~links functions [ f.name ] in
       let group = List.filter (fun f -> List.mem f.name group) functions in
       List.exists Splits.observed group && List.for_all readable group
     end in
-  if layouts = [] then [] else List.filter eligible functions
+  List.filter eligible functions
 
 (* Another module can only use a library's records as plain data, so records count only in a
    module that stands [alone]. *)
@@ -92,19 +86,19 @@ let split ?(alone = false) ~file declarations =
     let native = connected ~links functions (List.map (fun f -> f.name) (List.filter needs functions)) in
     let crossing = List.filter_map (fun f -> Option.map (fun name -> f.name, name) (maps_to f)) functions in
     let crossing = List.filter (fun (_, name) -> not (List.mem name native)) crossing in
-    let layouts = Records.layouts declarations in
+    let layouts = Layouts.make declarations in
     let supported f =
       Fragment.scalar_function f
-      || ((not f.recursive) && Records.used layouts f <> []
-          && List.for_all (fun t -> Records.supported layouts (Fragment.element t)) (f.output :: f.inputs)) in
+      || ((not f.recursive)
+          && List.for_all (fun t -> Layouts.supported layouts (Fragment.element t)) (f.output :: f.inputs)) in
     let machine f =
       List.mem f.name native
       && (List.mem_assoc f.name crossing || supported f
           || Issue.unsupported ~file f.span "keep recursive and algebraic functions independent of machine operations") in
     let machine = List.filter machine functions in
-    let with_records = List.filter (fun f -> (not (List.mem_assoc f.name crossing)) && Records.used layouts f <> []) machine in
+    let with_records = List.filter (fun f -> (not (List.mem_assoc f.name crossing)) && Layouts.used layouts f <> []) machine in
     if with_records <> [] then
-      Records.check ~file (List.map (fun d -> Data_type d) layouts @ List.map (fun f -> Function_def f) with_records);
+      Fields.check ~file (List.map (fun d -> Data_type d) layouts @ List.map (fun f -> Function_def f) with_records);
     let data = function Function_def f -> not (List.mem f.name native) | Data_type _ -> true in
     let data = Conditions.prepare ~file (List.filter data declarations) in
     let map f =

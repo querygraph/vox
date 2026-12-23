@@ -38,7 +38,7 @@ Cross-check first items and positions on the installed compiler.
   > [@@vox.first above]
   > EOF
   $ vox diagnose wrong.ml --run
-  wrong.ml:6:3: V110 first with xs = [: 2; 3 :], search position 0 fails because it returned Some (2) but the first match of above gives Some (3). Native search returned Some (2). Scanning with above gave Some (3).
+  wrong.ml:6:3: V110 first with xs = [: 2; 3 :], search position 0 fails because it returned Some 2 but the first match of above gives Some 3. Native search returned Some 2. Scanning with above gave Some 3.
   [1]
   $ cat > wrong.ml <<'EOF'
   > let pair (xs : int iarray) =
@@ -64,7 +64,7 @@ Cross-check first items and positions on the installed compiler.
   > [@@vox.first missing]
   > EOF
   $ vox diagnose wrong.ml --run
-  wrong.ml:6:3: V110 first_missing with xs = [: None :], search position 0 fails because it returned None but the first match of missing gives Some (None). Native search returned None. Scanning with missing gave Some (None).
+  wrong.ml:6:3: V110 first_missing with xs = [: None :], search position 0 fails because it returned None but the first match of missing gives Some None. Native search returned None. Scanning with missing gave Some None.
   [1]
   $ cat > wrong.ml <<'EOF'
   > let available (xs : bool option iarray) =
@@ -76,7 +76,7 @@ Cross-check first items and positions on the installed compiler.
   > [@@vox.first never]
   > EOF
   $ vox diagnose wrong.ml --run
-  wrong.ml:5:3: V110 first with xs = [: Some (true); None :], search position 0 fails because it returned Some (Some (true)) but the first match of never gives None. Native search returned Some (Some (true)). Scanning with never gave None.
+  wrong.ml:5:3: V110 first with xs = [: Some true; None :], search position 0 fails because it returned Some (Some true) but the first match of never gives None. Native search returned Some (Some true). Scanning with never gave None.
   [1]
   $ cat > flags.ml <<'EOF'
   > let live (_ : int iarray) (_ : int) = true

@@ -59,15 +59,20 @@ the same worktree. Nothing is pushed.
   uses (translate/imported.ml). examples/accounts shows it. A library
   without claims of its own is accepted if another module uses it.
 - Enumerations and record patterns work next to machine arithmetic
-  (translate/patterns.ml, Records.layouts, Prove.distinguish).
+  (translate/decide.ml, layouts.ml, Prove.distinguish).
   examples/crossing shows them. translate/meaning.ml compares the resolved
   program with the typed one before each proof. It found nothing in the
   recorded modules, and it catches a mistake that this work had made.
 - Constants can be inside patterns, and names can have primes. A general
   rule can serve a function on particular types, also in plain data.
   An unexpected exception in Vox is V501 with exit code 2, not a crash.
-- Next: nested options and
-  records, then refusals from real files, and native comparisons at the boundaries on both hosts.
+- Records, options, tuples and constructors with arguments nest in each
+  other next to machine arithmetic. examples/receipt shows it. translate/eliminators.ml
+  writes the AnTT for each type, and templates/tuple.in has the pairs.
+  Counterexamples now say Some 0 and not Some (0). The model text of a match on
+  an option changed, so mention hand proofs that name Choice in the release notes.
+- Next: refusals from real files. Named constants, type aliases, labels,
+  Int.equal and mod came up first. Then native comparisons at the boundaries on both hosts.
 
 Shared editor core
 - Rox is the Rust counterpart, in ~/src/rox, built by another session.

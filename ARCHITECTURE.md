@@ -828,7 +828,7 @@ the model and an optional native call check the witness.
 
 ### Returning a checked record
 
-A [record expression](vox/translate/records.ml) supplies a
+A [record expression](vox/translate/resolve.ml) supplies a
 base for an update and a sequence of new initializers in
 declaration order. Capture has already put the labels in
 their declared positions. Bind the base once. Each field
@@ -852,15 +852,14 @@ operation concerns only one of them.
 
 ### Arithmetic on fields of a shared record
 
-[Select flat immutable records](vox/translate/records.ml)
-whose fields are machine integers or Booleans. Keep their
-names in the types of functions. Allow such a parameter
-alongside scalar and buffer inputs. The operation may return
-a scalar, an optional scalar, a record or a batch of them. Every
-projection has to agree with the constructor, type, index
-and label identity from the native capture. Reuse the
-[record layout check](vox/translate/splits.ml) from the data
-fragment.
+[Find the types](vox/translate/layouts.ml) that can stand next to
+machine integers. They are immutable, have no parameters and
+don't contain themselves. Their parts are integers, Booleans,
+options, tuples and other such types. Keep their names in the
+types of functions. The operation may take and return any
+of them, or a batch. Every projection has to agree with the
+constructor, type, index and label identity from the
+[native capture](vox/translate/fields.ml).
 
 [Generate](vox/translate/groups.ml) a distinct projection for
 each position in each selected family. Apply the projection
@@ -2171,21 +2170,33 @@ where the caller first needs the library.
 A module that others use may have nothing to prove. The
 kernels still check its definitions.
 
-### Enumerations and patterns
+### Patterns and nested values
 
-A type with constructors only keeps its AnTT type next to
-machine arithmetic. A match on it asks one question after
-another, such as `is₀Red x`. The last case needs no test,
-because the compiler has shown that the cases cover every
-value. [Patterns](vox/translate/patterns.ml) turns a record, a
-tuple or an alternative into the same kind of tests, and
-gives each named part its place.
+A type keeps its AnTT type next to machine arithmetic. A
+record or a tuple is always known by its parts, because it
+has only one constructor. Any other value is unknown until
+something looks at it.
+
+A match can test several values at once, at any depth, and
+its cases can overlap. [Decide](vox/translate/decide.ml) turns it into
+a tree of simple questions, each about the constructor of
+one value. A case that several branches reach is written
+once and shared. The compiler has shown that the cases cover
+every value, so the tree never ends without an answer.
+
+[Eliminators](vox/translate/eliminators.ml) writes what AnTT needs
+for each type: a test for each constructor, a split into
+cases, a branch that stays lazy, and what it means that all
+the integers inside fit in a machine word. Options and
+tuples have fixed versions of the same in the library.
 
 The prover looks at a value once. [It splits the
-proof](vox/translate/prove.ml) at the first test, with one branch for
+proof](vox/translate/prove.ml) at the first question, with one branch for
 each constructor, and then knows the answer to every other
-test of that value. Two reads of one array cell have the same
-constructor, so a branch where they differ is impossible.
+question about that value. In a branch the parts have names,
+and each integer among them has its bounds. Two reads of one
+array cell have the same constructor, so a branch where they
+differ is impossible.
 
 ### Reading the program twice
 

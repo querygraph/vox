@@ -10385,15 +10385,121 @@ streets matters, `symmetric` finds a pair that shows it.
 
 ### Which patterns can I use?
 
-Variables, `_`, `as`, `|`, constructors without arguments,
-constants such as `0` and `'a' .. 'z'`, and records and
-tuples of these. They work in `match`,
-`let`, `fun` and parameters. An option can have such a
-pattern inside, as in `Some (Green | Blue as c)`, but it
-needs a match of its own.
+Variables, `_`, `as`, `|`, constants such as `0` and
+`'a' .. 'z'`, and constructors, records and tuples of all
+these. They work in `match`, `let`, `fun` and parameters.
+You can match on several things at once, as in
+`match color, n < m with`.
 
-The fields of a record next to machine arithmetic are
-integers, Booleans and constructors without arguments.
+A type next to machine arithmetic can have integers,
+Booleans, options and other such types inside. It can't have
+parameters of its own or contain itself yet.
+
+## Can records, options and choices nest?
+
+A line on a receipt has a price and perhaps a discount. The
+discount takes off half, or an amount. Does the customer
+always pay the right price, and never less than nothing?
+
+Make a directory and write `receipt.ml`.
+
+```ocaml
+type discount = Half | Off of int
+type line = { price : int; discount : discount option; gift : bool }
+
+let sane line =
+  line.price >= 0
+  && match line.discount with
+     | Some (Off n) -> n >= 0
+     | Some Half | None -> true
+
+let adds_up line (paid, saved) =
+  0 <= paid && paid <= line.price && saved = line.price - paid
+
+(* What the customer pays, and what they save. *)
+let bill line =
+  match line with
+  | { gift = true; price; _ } -> (0, price)
+  | { price; discount = Some (Off n); _ } ->
+    if n < price then (price - n, n) else (0, price)
+  | { price; discount = Some Half; _ } -> (price - price / 2, price / 2)
+  | { price; discount = None; _ } -> (price, 0)
+[@@vox.requires sane] [@@vox.ensures adds_up]
+
+(* A second discount never replaces the first one. *)
+let offer line discount =
+  match line with
+  | { discount = None; gift = false; _ } ->
+    { line with discount = Some discount }
+  | _ -> line
+
+let keeps line _ after =
+  after.price = line.price
+  && (line.discount = None || after.discount = line.discount)
+
+let offer_once line discount = offer line discount
+[@@vox.ensures keeps]
+
+let offer_all lines discount =
+  Iarray.map (fun line -> offer_once line discount) lines
+```
+
+`bill` matches on a record with an option, and that option
+has a constructor with a number inside. It returns two
+numbers, and `adds_up` says how they belong together.
+
+```sh
+vox check receipt.ml
+```
+
+Vox proves all of it. `bill` can't overflow or give a price
+below zero, whatever the discount is. `offer_once` never
+replaces a discount, and `offer_all` makes the offer on
+every line.
+
+Write `main.ml`.
+
+```ocaml
+open Receipt
+
+let show { price; discount; gift } =
+  let paid, saved = bill { price; discount; gift } in
+  Printf.printf "%d becomes %d and saves %d\n" price paid saved
+
+let () =
+  let coffee = { price = 450; discount = None; gift = false } in
+  let book = { coffee with price = 1999; discount = Some Half } in
+  let card = { coffee with price = 300; gift = true } in
+  Iarray.iter show (offer_all [: coffee; book; card :] (Off 500))
+```
+
+```sh
+dir=$(vox build receipt.ml) &&
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o receipt &&
+./receipt
+```
+
+```text
+450 becomes 0 and saves 450
+1999 becomes 1000 and saves 999
+300 becomes 0 and saves 300
+```
+
+### Try to break it
+
+Write `(price - n, n)` for the amount, without the test. Run
+`vox diagnose receipt.ml --run`. A price of 0 and a discount
+of 1 show what is wrong, because the customer pays -1.
+
+Then return `(price / 2, price / 2)` for half. If the price is 1,
+one cent is lost.
+
+Remove `discount = None` from the pattern in `offer`. Now a
+second offer replaces the first one, and `keeps` finds a
+line that shows it.
+
+[The example](examples/receipt/) compares the compiled
+program with a table of 3,854 lines.
 
 ## Can two files share a type?
 

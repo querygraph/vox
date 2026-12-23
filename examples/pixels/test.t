@@ -3,7 +3,7 @@ Measure constant factors and preserve the original failing operation.
   $ . ../test.sh
   $ edit rgb.ml '* pixel + 2' '* pixel + 1'
   $ vox diagnose rgb.ml --run
-  rgb.ml:9:3: V110 blue with pixel = 0 fails because the result violates blue_at(0, Some (1)). Native test blue_at returned false. Native call produced Some (1).
+  rgb.ml:9:3: V110 blue with pixel = 0 fails because the result violates blue_at(0, Some 1). Native test blue_at returned false. Native call produced Some 1.
   [1]
   $ cat > bad.ml <<'EOF'
   > let bad pool ~jobs ~grain pixels =

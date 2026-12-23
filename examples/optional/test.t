@@ -136,7 +136,7 @@ Inspect exact option contracts and run the actual linked objects.
   > let f x = match x with Some i -> i + 1 | _ -> 0
   > EOF
   $ vox diagnose wild.ml --run
-  wild.ml:1:34: V110 f with x = Some (max_int) fails because max_int + 1 wraps to min_int. Native call produced -4611686018427387904.
+  wild.ml:1:34: V110 f with x = Some max_int fails because max_int + 1 wraps to min_int. Native call produced -4611686018427387904.
   [1]
   $ cat > wild.ml <<'EOF'
   > let f x = match x with Some i when i < max_int -> i + 1 | _ -> 0
@@ -146,20 +146,23 @@ Inspect exact option contracts and run the actual linked objects.
   wild.ml
        1  f  safety by Vox
   Safety only. To check which answer you get, add a Boolean property with [@@vox.check] or a result predicate such as [@@vox.ensures right].
-  $ cat > unsupported.ml <<'EOF'
+  $ cat > more.ml <<'EOF'
   > let f (xs : int option option iarray) i = if 0 <= i && i < Iarray.length xs then Iarray.get xs i else None
   > EOF
-  $ check unsupported.ml
-  unsupported.ml:1:1: V201 keep recursive and algebraic functions independent of machine operations
-  Vox cannot check this construct yet. No proof was issued.
-  [1]
-  $ cat > unsupported.ml <<'EOF'
+  $ check more.ml
+  Both AnTT kernels checked 1 claim without axioms.
+  more.ml
+       1  f  safety by Vox
+  Safety only. To check which answer you get, add a Boolean property with [@@vox.check] or a result predicate such as [@@vox.ensures right].
+  $ cat > more.ml <<'EOF'
   > let f x = match x with Some i when i < max_int -> i + 1 | _ -> 0 | Some i -> i
   > EOF
-  $ check unsupported.ml
-  unsupported.ml:1:68: V201 put the default at the end of an option match
-  Vox cannot check this construct yet. No proof was issued.
-  [1]
+  $ check more.ml
+  Both AnTT kernels checked 1 claim without axioms.
+  The generated proof is unchanged, so this build shares an earlier kernel run.
+  more.ml
+       1  f  safety by Vox
+  Safety only. To check which answer you get, add a Boolean property with [@@vox.check] or a result predicate such as [@@vox.ensures right].
   $ cat > unsupported.ml <<'EOF'
   > let f = function Some x -> x + 1
   > EOF
@@ -178,7 +181,7 @@ Inspect exact option contracts and run the actual linked objects.
   > let f = function None -> None | Some x -> Some (x + 1)
   > EOF
   $ vox diagnose payload.ml --run
-  payload.ml:1:48: V110 f with arg = Some (max_int) fails because max_int + 1 wraps to min_int. Native call produced Some (-4611686018427387904).
+  payload.ml:1:48: V110 f with arg = Some max_int fails because max_int + 1 wraps to min_int. Native call produced Some (-4611686018427387904).
   [1]
   $ cat > discard.ml <<'EOF'
   > let f x = let _ = Some (x + 1) in None
@@ -190,7 +193,7 @@ Inspect exact option contracts and run the actual linked objects.
   > let f x y = let _ = x + 1 in Some y
   > EOF
   $ vox diagnose keep.ml --run
-  keep.ml:1:21: V110 f with x = max_int, y = false fails because max_int + 1 wraps to min_int. Native call produced Some (false).
+  keep.ml:1:21: V110 f with x = max_int, y = false fails because max_int + 1 wraps to min_int. Native call produced Some false.
   [1]
   $ cat > missing.ml <<'EOF'
   > let f = function None -> false | Some x -> x <= max_int [@@vox.check]
@@ -208,7 +211,7 @@ Inspect exact option contracts and run the actual linked objects.
   > let f a = if Iarray.length a = 0 then None else match Iarray.get a 0 with None -> None | Some i -> Some (i + 1)
   > EOF
   $ vox diagnose array.ml --run
-  array.ml:1:105: V110 f with a = [: Some (max_int) :] fails because max_int + 1 wraps to min_int. Native call produced Some (-4611686018427387904).
+  array.ml:1:105: V110 f with a = [: Some max_int :] fails because max_int + 1 wraps to min_int. Native call produced Some (-4611686018427387904).
   [1]
   $ cat > absent.ml <<'EOF'
   > let f a = Iarray.length a = 0 || (match Iarray.get a 0 with None -> false | Some x -> x <= max_int) [@@vox.check]
@@ -221,7 +224,7 @@ Inspect exact option contracts and run the actual linked objects.
   > 
   > ' | change - '| Some x -> if x < max_int then Some' '| Some x -> if x <= max_int then Some' > helper.ml
   $ vox diagnose helper.ml --run
-  helper.ml:3:41: V110 bump with arg = Some (max_int) fails because max_int + 1 wraps to min_int. Native call produced Some (-4611686018427387904).
+  helper.ml:3:41: V110 bump with arg = Some max_int fails because max_int + 1 wraps to min_int. Native call produced Some (-4611686018427387904).
   [1]
   $ cat > worker.ml <<'EOF'
   > let batch a =
@@ -229,7 +232,7 @@ Inspect exact option contracts and run the actual linked objects.
   >     (fun i -> match Iarray.get a i with None -> None | Some x -> Some (x + 1))
   > EOF
   $ vox diagnose worker.ml --run
-  worker.ml:3:71: V110 batch with a = [: Some (max_int) :], callback position 0 fails because max_int + 1 wraps to min_int. Native call produced Some (-4611686018427387904).
+  worker.ml:3:71: V110 batch with a = [: Some max_int :], callback position 0 fails because max_int + 1 wraps to min_int. Native call produced Some (-4611686018427387904).
   [1]
   $ restore lookup.ml
   $ check .

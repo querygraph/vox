@@ -39,7 +39,7 @@ Check strict defaults, checked extraction and the value at each position.
   >   if Option.is_some x then Option.get y else 0
   > EOF
   $ vox diagnose mistake.ml --run
-  mistake.ml:2:28: V110 load with x = Some (0), y = None fails because Option.get receives None. Native call produced Invalid_argument "option is None".
+  mistake.ml:2:28: V110 load with x = Some 0, y = None fails because Option.get receives None. Native call produced Invalid_argument "option is None".
   [1]
   $ edit config.ml 'Option.is_none' 'Option.is_some'
   $ vox diagnose config.ml --run

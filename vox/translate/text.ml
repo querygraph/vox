@@ -57,3 +57,8 @@ let tokens body =
   String.iteri (fun i c -> if separator c then (word i; start := i + 1)) body;
   word (String.length body);
   words
+
+(* The argument of a constructor, as in [Some 3], [Some (-3)] and [Some (Off 3)]. *)
+let argument text =
+  let closed = String.contains "({[\"'" text.[0] in
+  if text.[0] = '-' || (String.contains text ' ' && not closed) then "(" ^ text ^ ")" else text
