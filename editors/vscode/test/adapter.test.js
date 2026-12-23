@@ -8,7 +8,7 @@ const path = require('node:path')
 const {Approvals, standing} = require('../core/approvals')
 const snapshots = require('../core/snapshots')
 const {hash} = require('../core/text')
-const {checked} = require('../core/verdicts')
+const {checked, headline} = require('../core/verdicts')
 const sources = require('../sources')
 const vox = require('../adapter').create()
 
@@ -98,7 +98,8 @@ test('a proof becomes a verdict, a rule to read and what lies outside', () => {
   bare.evidence.claims = []
   const partial = vox.read(bare, snapshot, 'f')
   assert.equal(partial.functions.f.verdict, 'partial')
-  assert.equal(vox.rule(partial, 'f'), undefined)
+  assert.equal(vox.rule(partial, 'f'), null)
+  assert.equal(vox.rule(vox.read(report({reviews: undefined}), snapshot, 'f'), 'f'), undefined)
   assert.match(partial.rows[0].label, /cannot show this rule/)
   assert.throws(() => vox.read(report({files: []}), snapshot, 'f'), /both AnTT/)
 })
@@ -112,7 +113,11 @@ test('only a counterexample says that code is wrong', () => {
   // A generated file isn't open here. Show the message without a place.
   const elsewhere = read('V302', {path: 'Code.antt'})
   assert.deepEqual([elsewhere.problems, elsewhere.rows[0].label], [[], 'm'])
-  assert.equal(vox.rule(elsewhere, 'f'), undefined)
+  // A failed proof says nothing about an approval, and an approval must not hide the counterexample.
+  const show = (result, saved) => headline(result.functions.f, standing(vox.rule(result, 'f'), saved)).sentence
+  assert.equal(show(read('V110'), {digest}), 'Counterexample')
+  assert.equal(show(vox.read(report({reviews: undefined, unreviewed: 'unsupported'}), snapshot, 'f'), {digest}), 'approved rule not compared')
+  assert.equal(show(vox.read(report(), snapshot, 'f'), {digest: 'b'.repeat(64)}), 'approved rule changed')
 })
 
 test('an approval made with Vox 0.7.2 still holds', () => {

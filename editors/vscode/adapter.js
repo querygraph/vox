@@ -71,9 +71,14 @@ function create(proofs = new Proofs()) {
       problems: [], rows: rows(result), proof: result.proof, code: result.code}
     },
 
+    // Null says that there is no telling. The proof failed, or Vox can't describe the rule.
     rule(result, id) {
       const {review, report} = result.functions[id]
-      return review && {digest: review.digest, title: review.contract.promise, rows: ruleRows(review, report)}
+      if (!report || report.unreviewed) return null
+      if (!review) return
+      const {promise, definitions} = review.contract
+      return {digest: review.digest, title: promise, rows: ruleRows(review, report),
+        contract: {promise, definitions: Object.keys(definitions).sort()}}
     },
 
     commands: tools => require('./commands').install({...tools, options: () => settings(tools.options())}),

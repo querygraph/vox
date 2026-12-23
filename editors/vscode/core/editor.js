@@ -8,11 +8,11 @@ const fs = require('node:fs/promises')
 const {performance} = require('node:perf_hooks')
 const text = require('./text')
 const snapshots = require('./snapshots')
-const {Approvals, standing, changes} = require('./approvals')
+const {Approvals, standing, changes, exported} = require('./approvals')
 const {Outline} = require('./outline')
 const {Results} = require('./view')
 const {documents} = require('./documents')
-const {verdicts, checked, headline} = require('./verdicts')
+const {checked, headline} = require('./verdicts')
 
 const {window, workspace, commands} = vscode
 
@@ -45,12 +45,14 @@ async function install(context, adapter) {
   const log = window.createOutputChannel(name)
   const status = window.createStatusBarItem(id + '.verify', vscode.StatusBarAlignment.Left, 10)
   status.name = name + ' function verification'
-  const outline = new Outline(adapter, options, () => state, () => standing(rule(), approved()))
+  const outline = new Outline(adapter, options, () => state, id => where(id))
   const subscribe = (...items) => context.subscriptions.push(...items)
   const register = (key, f) => subscribe(commands.registerCommand(id + '.' + key, f))
 
   const rule = () => state?.result && adapter.rule?.(state.result, state.id)
   const approved = () => state && approvals.get(state.file, state.id)
+  // One check can give many functions a verdict, and each has its own approval.
+  const where = id => standing(state?.result && adapter.rule?.(state.result, id), state && approvals.get(state.file, id))
 
   function update() {
     const doc = window.activeTextEditor?.document, active = isSource(doc)
@@ -107,6 +109,7 @@ async function install(context, adapter) {
     const compare = saved ? changes(saved, now.snapshot).map(({file}) =>
       ({label: 'Compare ' + file, icon: 'diff', detail: 'Approved · current', run: 'compareRule', arguments: [file]})) : []
     const forget = {label: 'Forget the approval', icon: 'trash', run: 'forgetRule'}
+    if (where === 'unknown') return [{label: 'The rule you approved wasn\'t compared', icon: 'question', detail: '', children: [...compare, forget]}]
     if (where === 'removed') return [{label: 'The rule you approved is gone', icon: 'warning', children: [...compare, forget], open: true, detail: ''}]
     if (where === 'approved') return [{label: 'Matches the rule you approved', icon: 'pass', detail: current.title, children: [...current.rows, forget]}]
     const changed = where === 'changed'
@@ -117,17 +120,16 @@ async function install(context, adapter) {
 
   // An approval that no longer holds is a problem at the function, even when its proof passes.
   function problems(now) {
-    const found = now.result.functions[now.id], where = standing(rule(), approved())
-    if (!found.place || !['changed', 'removed'].includes(where)) return now.result.problems
-    return [...now.result.problems, {place: found.place, severe: true, code: 'approval',
-      message: where === 'changed' ? 'The rule for ' + now.shown + ' is not the one you approved.' : 'The rule you approved for ' + now.shown + ' is gone.'}]
+    const broken = Object.entries(now.result.functions).filter(([id, found]) => found.place && ['changed', 'removed'].includes(where(id)))
+    return [...now.result.problems, ...broken.map(([id, found]) => ({place: found.place, severe: true, code: 'approval',
+      message: where(id) === 'changed' ? 'The rule for ' + id + ' is not the one you approved.' : 'The rule you approved for ' + id + ' is gone.'}))]
   }
 
   function show(now, reveal = true) {
-    const found = now.result.functions[now.id], top = headline(found, standing(rule(), approved()))
+    const found = now.result.functions[now.id], top = headline(found, where(now.id))
     now.title = '$(' + top.icon + ') ' + name + ': ' + now.shown + ' · ' + top.sentence
     report(problems(now), now.snapshot)
-    results.set([{label: now.shown, icon: verdicts[found.verdict].icon, detail: found.sentence, place: found.place},
+    results.set([{label: now.shown, icon: top.icon, detail: found.sentence, place: found.place},
       ...ruleRows(now), ...(found.rows || []),
       {label: now.snapshot.dirty ? 'Unsaved snapshot' : 'Saved source', icon: 'file-code', detail: now.seconds.toFixed(1) + ' s'},
       ...now.result.rows], reveal)
@@ -203,7 +205,7 @@ async function install(context, adapter) {
       log.appendLine('  ' + found.sentence + ' · ' + attempt.seconds.toFixed(1) + ' s')
       show(attempt)
       return {id: item.id, verdict: found.verdict, sentence: found.sentence, rule: standing(rule(), approved()),
-        digest: rule()?.digest, problems: problems(attempt), facts: found.facts, seconds: attempt.seconds}
+        title: attempt.title, digest: rule()?.digest, problems: problems(attempt), facts: found.facts, seconds: attempt.seconds}
     } catch (error) {
       if (!current()) return
       log.appendLine(error.stack || String(error))
@@ -217,7 +219,7 @@ async function install(context, adapter) {
         update()
       }
       window.showWarningMessage(name + ' · ' + message, 'Show details').then(choice => { if (choice) log.show(true) })
-      return {id: attempt.id, verdict: 'unknown', message}
+      return {id: attempt.id, verdict: 'unknown', message, problems: error.problems || []}
     } finally {
       if (state === attempt && attempt.running) reset('Source changed · verify again')
     }
@@ -249,6 +251,22 @@ async function install(context, adapter) {
     if (!now) return
     await approvals.forget(now.file, now.id)
     if (now === state && now.result) show(now)
+  })
+  // Writes the approvals of the functions in this file for a build to check. Nothing here ever reads them back.
+  register('exportApprovals', async target => {
+    const now = state
+    if (!now?.result) return
+    const source = vscode.Uri.file(now.file)
+    const root = workspace.getWorkspaceFolder(source)?.uri || vscode.Uri.file(path.dirname(now.file))
+    target ||= await window.showSaveDialog({title: name + ' · Export approved rules', filters: {JSON: ['json']},
+      defaultUri: vscode.Uri.joinPath(root, id + '-approvals.json')})
+    if (!target || now !== state) return
+    const before = await fs.readFile(target.fsPath, 'utf8').catch(error => { if (error.code !== 'ENOENT') throw error })
+    const file = path.relative(path.dirname(target.fsPath), now.file).split(path.sep).join('/')
+    const all = Object.fromEntries(Object.keys(now.result.functions).map(key => [key, approvals.get(now.file, key)]))
+    await fs.writeFile(target.fsPath, exported(id, before, file, all))
+    window.setStatusBarMessage(name + ' · Exported the approved rules', 3000)
+    return target
   })
   register('compareRule', async file => {
     const saved = state?.snapshot && approved()

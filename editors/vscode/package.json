@@ -75,6 +75,13 @@
         "enablement": "vox.hasRule"
       },
       {
+        "command": "vox.exportApprovals",
+        "title": "Export Approved Rules…",
+        "category": "Vox",
+        "icon": "$(export)",
+        "enablement": "vox.hasRule"
+      },
+      {
         "command": "vox.cancel",
         "title": "Cancel Verification",
         "category": "Vox",

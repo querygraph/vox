@@ -68,7 +68,7 @@ class Outline {
     if (state.running) return state.file === file && state.id === item.id ? '$(sync~spin) ' + this.adapter.name + ': Checking ' + item.shown : undefined
     const found = state.file === file && state.result?.functions[item.id]
     if (!found) return
-    const {icon, sentence} = headline(found, item.id === state.id ? this.standing() : 'none')
+    const {icon, sentence} = headline(found, this.standing(item.id))
     return '$(' + icon + ') ' + this.adapter.name + ': ' + sentence
   }
 }

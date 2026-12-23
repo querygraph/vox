@@ -1,0 +1,15 @@
+{
+  "revision": "7d4a80ed46696f6da593889dce99d9bf91a507e8",
+  "files": {
+    "approvals.js": "5a95d32a03f1f9c676ed656f2464fd6f5f19da7be9544fd1b3cca72a3457acfe",
+    "documents.js": "6fc10b38eb0670f5a40d6f376fdaa8d19b02f756fb5882021d72dafab44c4574",
+    "editor.js": "12b4067b8bb728e8914c9e1a25e37806b29346ccf5ed56eacac93d02bbb9e5c7",
+    "manifest.js": "53f094b4a049ca23eb3227e50fe6ef4cb4a8202963c03a84aa4328f5123d5496",
+    "outline.js": "981c67c82e8c0bf9cc19aaab0c4a94a0981a4be431e9d19718d8e4cb39e2bea0",
+    "process.js": "a58ad7995e393c0cbbae7159f2253b792bb541a4930e551bec0595bcbd9e0bdb",
+    "snapshots.js": "e81669da7219668f9fb2bdbbe52ba96687d6ffcfc7529c35dd956dd3031656b9",
+    "text.js": "62198cb72a5287bce855236d3a1d0dc07e2316dd5406266bb0a7ed938ac285c1",
+    "verdicts.js": "7526495450866ab9833656e1e567c6b78e1e1a12481850b6d0ba0d0a72f40c54",
+    "view.js": "bbf611b0d36078b651e0b95cc7b5bd701193f0825607c7a425b945f0294e0a50"
+  }
+}
