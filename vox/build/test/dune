@@ -1,0 +1,7 @@
+(executables
+ (names hashes recompile)
+ (libraries vox_build unix yojson))
+
+(rule
+ (alias runtest)
+ (action (run ./hashes.exe %{dep:sha256.txt})))

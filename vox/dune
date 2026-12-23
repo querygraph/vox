@@ -5,7 +5,7 @@
  (modules frontend markers protocol ranked reader_json signatures slots
           snapshot stream worker pure_types pure_expr pool parallel_call
           loop focus finite counter client aurox first pure_signature
-          recall_client selection traversal queries fill pure inspect)
+          recall_client selection traversal queries fill pure reading inspect)
  (enabled_if (= %{env:LEANOX_VOX=0} 1))
  (libraries compiler-libs.frontend))
 

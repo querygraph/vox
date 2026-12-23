@@ -1,0 +1,7 @@
+; The reader of typed OxCaml as a library. The same sources also build the command in ..
+(copy_files#
+ (files ../{frontend,markers,protocol,ranked,reader_json,signatures,slots,snapshot,stream,worker,pure_types,pure_expr,pool,parallel_call,loop,focus,finite,counter,client,aurox,first,pure_signature,recall_client,selection,traversal,queries,fill,pure,reading}.ml))
+
+(library
+ (name vox_reader)
+ (libraries compiler-libs.frontend))

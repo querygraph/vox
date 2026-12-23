@@ -1,0 +1,13 @@
+(library
+ (name vox_build)
+ (libraries vox_reader vox_translate spawn str unix yojson))
+
+; Aurox is compiled together with a program that uses it.
+(rule
+ (deps
+  (:sources ../../aurox/parallel.ml ../../aurox/parallel.mli ../../aurox/scheduler.ml ../../aurox/scheduler.mli ../../aurox/dune)
+  ../translate/library/embed.exe)
+ (action
+  (with-stdout-to
+   aurox_source.ml
+   (run ../translate/library/embed.exe --names %{sources}))))
