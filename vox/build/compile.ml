@@ -4,7 +4,7 @@ open Compiler
 type t = {
   compiler : Compiler.t;
   folder : string;
-  aurox : (Yojson.Safe.t * (string * string) list) Lazy.t;
+  aurox : unit -> Yojson.Safe.t * (string * string) list;
   mutable uses_aurox : bool;
   mutable resolved : (string * string) list;  (* The interface file of each unit before. *)
   mutable files : (string * string) list;
@@ -13,7 +13,7 @@ type t = {
 let start ?runtime compiler root =
   let folder = Filename.concat root "client" in
   Sys.mkdir folder 0o755;
-  let aurox = match runtime with Some get -> Lazy.from_fun get | None -> lazy (Runtime.build compiler ~root) in
+  let aurox = match runtime with Some get -> get | None -> Tasks.once (fun () -> Runtime.build compiler ~root) in
   { compiler; folder; aurox; uses_aurox = false; resolved = []; files = [] }
 
 let add t (name, bytes) = t.files <- (name, bytes) :: List.remove_assoc name t.files
@@ -27,7 +27,7 @@ let supply t name =
   if List.exists (fun unit -> List.mem (String.lowercase_ascii unit) taken) (Filename.remove_extension name :: List.map fst t.resolved) then
     failwith "choose unit names distinct from Aurox and its scheduler";
   t.uses_aurox <- true;
-  List.iter (fun (name, bytes) -> write_file (path t name) bytes; add t (name, bytes)) (snd (Lazy.force t.aurox))
+  List.iter (fun (name, bytes) -> write_file (path t name) bytes; add t (name, bytes)) (snd (t.aurox ()))
 
 let compile t name text =
   write_file (path t name) text;
@@ -71,7 +71,7 @@ let module_ t ?only ~name ~source ~signature () =
     | _ -> read in
   let read =
     if t.uses_aurox then begin
-      let report, unused = Runtime.selected (fst (Lazy.force t.aurox)) read in
+      let report, unused = Runtime.selected (fst (t.aurox ())) read in
       t.files <- List.filter (fun (name, _) -> not (List.mem name unused)) t.files;
       set [ "parallel", report ] read
     end

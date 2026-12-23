@@ -1,0 +1,3 @@
+(executables
+ (names reviews)
+ (libraries vox_report vox_system vox_translate str yojson))

@@ -13,7 +13,7 @@ let run ~jobs ~files ~claims =
   if status <> Exited 0 then raise (Refused out);
   (match tools.binaries with
    | Some expected when List.filteri (fun i _ -> i < 2) (String.split_on_char '\n' out) <> expected ->
-     failwith "AnTT replay differs from the bundled tools"
+     Process.unavailable "AnTT replay differs from the bundled tools"
    | _ -> ());
   out, tools.library_digest
 

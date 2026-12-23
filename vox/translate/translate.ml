@@ -4,6 +4,7 @@ type proof = Proof.t = {
   files : (string * string) list;
   targets : (string * string) list;
   audit : Audit.statements -> unit;
+  contents : Proof.contents;
 }
 
 type project = {
@@ -65,7 +66,8 @@ let connect ~named (client : Data_link.t) (libraries : Data_link.t list) =
     List.map find (named caller.file) in
   let add found (m : Data_link.t) =
     (m.file, Machine_module.library ~libraries:(below m found) ~file:m.file m.report m.declarations) :: found in
-  below client (List.fold_left add [] libraries)
+  let made = List.fold_left add [] libraries in
+  below client made, List.rev_map snd made
 
 let translate ~cases ({ file; report; offered; uses; _ } as project) =
   let budget = ref cases in
@@ -80,7 +82,10 @@ let translate ~cases ({ file; report; offered; uses; _ } as project) =
     List.iter (fun (m : Data_link.t) -> Links.undeclared ~file:m.file m.report (named m.file)) (libraries @ [ client ]);
     match protocol client libraries, libraries with
     | Machine, _ ->
-      Machine_module.read ~libraries:(connect ~named client libraries) ~offered ~file report declarations ~laws ~required ~budget
+      let own, all = connect ~named client libraries in
+      let with_laws (m : Data_link.t) = if m.laws = None then None else Some m.file in
+      let proved_by_author = List.filter_map with_laws libraries in
+      Machine_module.read ~libraries:own ~all ~proved_by_author ~offered ~file report declarations ~laws ~required ~budget
     | Abstract, [ library ] -> Data_link.abstract ~budget client library
     | Mapped, [ library ] -> Data_link.mapped ~budget client library
     | (Abstract | Mapped), _ ->

@@ -22,7 +22,6 @@ type sources = (string * string) list
 let simple = Str.regexp "^[a-zA-Z][a-zA-Z0-9_]*\\.ml$"
 
 let with_extension file extension = Filename.remove_extension file ^ extension
-let is_link path = match Unix.lstat path with { st_kind = S_LNK; _ } -> true | _ -> false | exception Unix.Unix_error _ -> false
 
 let read ~overrides ~partial file =
   if not (Str.string_match simple (Filename.basename file) 0) then
@@ -33,7 +32,7 @@ let read ~overrides ~partial file =
     match List.assoc_opt name overrides with
     | Some text -> Some (name, text)
     | None ->
-      if (extension = ".ml" && not partial) || is_link path || Sys.file_exists path then Some (name, Compiler.read_file path)
+      if (extension = ".ml" && not partial) || Files.is_link path || Sys.file_exists path then Some (name, Compiler.read_file path)
       else None in
   List.filter_map one [ ".ml"; ".mli"; ".antt" ]
 

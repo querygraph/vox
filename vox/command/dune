@@ -1,0 +1,12 @@
+; The vox command
+(executable
+ (name vox)
+ (libraries cmdliner compiler-libs.common vox_build vox_kernels vox_report vox_system vox_translate str unix yojson))
+
+; The version that everything released together has
+(rule
+ (deps ../../aurox/dune-project)
+ (action
+  (with-stdout-to
+   release.ml
+   (run sed -n "s/^(version \\([0-9.]*\\))$/let version = \"\\1\"/p" %{deps}))))

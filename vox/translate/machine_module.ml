@@ -151,9 +151,10 @@ let library ~libraries ~file (report : Decode.report) declarations : Resolved.li
   List.iter (fun (l : Resolved.library) -> agree t.target l.target) libraries;
   { library = Links.unit_of file; file; target = t.target; definitions = List.rev t.functions; below = libraries; hides }
 
-(* Read a module. The result proves it. [maps] are its workers if they all apply functions of
+(* Read a module. The result proves it. [libraries] are those that it uses itself, and [all] has
+   those further down too. Some have laws that their author proved. [maps] are its workers if they all apply functions of
    a library of plain data. *)
-let read ?(libraries = []) ?(offered = false) ?maps ~file (report : Decode.report) declarations =
+let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = false) ?maps ~file (report : Decode.report) declarations =
   let imported = maps <> None in
   let { Groups.machine = functions; data; maps } =
     match maps with
@@ -242,7 +243,7 @@ let read ?(libraries = []) ?(offered = false) ?maps ~file (report : Decode.repor
     match List.assoc_opt name t.functions with
     | Some d when String.starts_with ~prefix:"proof_" claim ->
       let goal = Goal.make ~records t.target t.functions d in
-      Some (Goal.manual (if d.linear then Goal.with_limits goal else goal))
+      Some (claim, Goal.manual (if d.linear then Goal.with_limits goal else goal))
     | _ -> None in
   let code = String.concat "\n\n" (head :: List.map (Model.func ~place:(if offered then Library_code else Code) ~checked) definitions) ^ "\n" in
   let lift (claim, name) =
@@ -250,7 +251,8 @@ let read ?(libraries = []) ?(offered = false) ?maps ~file (report : Decode.repor
       Some (Theorem.lift prover (List.assoc name t.functions) (List.assoc name maps))
     else None in
   let helpers, wrappers = List.split (List.filter_map lift targets) in
-  let proofs = String.concat "\n\n" (proofs @ List.filter_map goal targets @ helpers) in
+  let goals = List.filter_map goal targets in
+  let proofs = String.concat "\n\n" (proofs @ List.map snd goals @ helpers) in
   let main = String.concat "" (Laws.main_module laws :: List.map (Printf.sprintf "\n\n%s\n") wrappers) in
   let shared = if scheduler = None then [] else List.map (fun name -> "Code.Parallel." ^ name, name) (Scheduler.claims (Scheduler.use (Parallel.sites functions))) in
   (* Prove the rules that other modules rely on. *)
@@ -274,5 +276,17 @@ let read ?(libraries = []) ?(offered = false) ?maps ~file (report : Decode.repor
     List.iter (fun (claim, name) -> Audit.kept own (name, claim) statements) keeps;
     Audit.machine checked on_machine statements;
     Audit.data data on_data statements in
+  let relied_rules (s : Surface.t) =
+    let name = s.library.library in
+    if s.promises = [] || name = own.library then None else Some (name, Promise.path name) in
+  let needs_proof (l : Resolved.library) =
+    let checked (_, (d : Resolved.definition)) = d.func.check <> None in
+    if l.hides || List.mem l.file proved_by_author || List.exists checked l.definitions then Some l.library else None in
   { Proof.files = ("Code.antt", code ^ "\n" ^ proofs ^ "\n") :: ("Lib.antt", main) :: files @ Surface.files interfaces;
-    targets = targets @ shared @ keeps; audit }
+    targets = targets @ shared @ keeps; audit;
+    contents =
+      { client = declarations; provider = None; machine = definitions; scheduler = about_scheduler; hypotheses = [];
+        written = goals @ Data_module.written ~manual data;
+        offers = if surface.promises = [] then None else Some (Promise.path own.library);
+        relies = List.filter_map relied_rules interfaces;
+        proved = List.filter_map needs_proof all } }

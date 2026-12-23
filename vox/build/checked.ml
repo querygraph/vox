@@ -1,13 +1,17 @@
 open Vox_system
 open Vox_translate
 
+type refused = {
+  project : Project.t; sources : Project.sources; report : Yojson.Safe.t; proof : Translate.proof; output : string;
+}
+
+exception Failed of refused
+
 type t = {
   project : Project.t; sources : Project.sources; report : Yojson.Safe.t; objects : (string * string) list;
   proof : Translate.proof; statements : (string * string) list; dependencies : (string * int) list;
   binaries : string list; library : string; log : string;
 }
-
-exception Failed of { proof : Translate.proof; output : string }
 
 type kernels = files:(string * string) list -> claims:string list -> string * string
 
@@ -44,6 +48,6 @@ let run ?runtime ?(progress = ignore) ~cases ~(kernels : kernels) compiler proje
   progress "kernels";
   let output =
     try kernels ~files:proof.files ~claims:(List.map fst proof.targets)
-    with Vox_kernels.Check.Refused output -> raise (Failed { proof; output }) in
+    with Vox_kernels.Check.Refused output -> raise (Failed { project; sources; report; proof; output }) in
   if Project.sources project <> sources then failwith "input source changed during verification";
   audit project ~sources ~report ~objects proof output

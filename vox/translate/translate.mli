@@ -6,6 +6,7 @@ type proof = Proof.t = {
   audit : (string * string) list -> unit;
     (** Compare the claims with what the kernels print for each, and fail if one says something
         else than Vox claims. *)
+  contents : Proof.contents;
 }
 
 type project = {
@@ -18,3 +19,6 @@ type project = {
 
 (** [cases] limits how many paths the proofs may follow. *)
 val translate : cases:int -> project -> proof
+
+val declarations : file:string -> Decode.report -> Program.declaration list
+(** The functions and types of one module, with each contract resolved. *)

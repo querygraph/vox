@@ -4,7 +4,7 @@ module J = Yojson.Safe.Util
 
 let version = "5.4.0+ox"
 
-type t = { path : string; digest : string; standard_library : string; int_size : int; config : string }
+type t = { path : string; digest : string; standard_library : string; int_size : int; assembler : string; config : string }
 
 let read_file path = In_channel.with_open_bin path In_channel.input_all
 let write_file path text = Out_channel.with_open_bin path (fun out -> output_string out text)
@@ -15,15 +15,15 @@ let environment () = List.remove_assoc "OCAMLPARAM" (Process.environment ())
 let output command =
   match Process.run ~environment:(environment ()) command with
   | { status = Exited 0; out; _ } -> out
-  | { err; _ } -> failwith (if err = "" then "cannot run " ^ List.hd command else err)
+  | { err; _ } -> Process.unavailable "%s" (if err = "" then "cannot run " ^ List.hd command else err)
 
 (* The compiler is large, and its digest never leaves this machine, so use the faster hash. *)
 let digest_of path = Digest.BLAKE256.(to_hex (file path))
-let unchanged t = if digest_of t.path <> t.digest then failwith "changed compiler"
+let unchanged t = if digest_of t.path <> t.digest then Process.unavailable "changed compiler"
 
 let find () =
   match Process.find "ocamlopt.opt" with
-  | None -> failwith ("expected ocamlopt.opt from the " ^ version ^ " switch")
+  | None -> Process.unavailable "expected ocamlopt.opt from the %s switch" version
   | Some path ->
     let path = Unix.realpath path in
     let config = output [ path; "-config" ] in
@@ -31,10 +31,19 @@ let find () =
       let prefix = name ^ ": " in
       match List.find_opt (String.starts_with ~prefix) (String.split_on_char '\n' config) with
       | Some line -> Str.string_after line (String.length prefix)
-      | None -> failwith ("the compiler doesn't say its " ^ name) in
+      | None -> Process.unavailable "the compiler doesn't say its %s" name in
     let found = field "version" in
-    if found <> version then failwith (Printf.sprintf "expected OxCaml %s, got %s" version found);
-    { path; digest = digest_of path; standard_library = field "standard_library"; int_size = int_of_string (field "int_size"); config }
+    if found <> version then Process.unavailable "expected OxCaml %s, got %s" version found;
+    { path; digest = digest_of path; standard_library = field "standard_library"; int_size = int_of_string (field "int_size");
+      assembler = field "asm"; config }
+
+(* Everything outside the project that a compiled module can depend on. *)
+let identity t =
+  let assembler = Process.find (List.hd (String.split_on_char ' ' t.assembler)) in
+  let interface name = Filename.check_suffix name ".cmi" || Filename.check_suffix name ".cmx" in
+  let library = List.filter interface (List.sort compare (Array.to_list (Sys.readdir t.standard_library))) in
+  let files = Option.to_list assembler @ List.map (Filename.concat t.standard_library) library in
+  Digest.BLAKE256.(to_hex (string (String.concat "\n" (t.config :: t.digest :: List.map digest_of files))))
 
 (* The name of the unit in a file. *)
 let unit_name file = String.capitalize_ascii (Filename.remove_extension (Filename.basename file))

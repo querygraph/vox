@@ -94,3 +94,10 @@ let selected report caller =
     let same = List.map (fun name -> name, get name report) [ "code"; "interface"; "environment" ] in
     `Assoc (same @ [ "objects", `Assoc kept ]), for_ranges
   | _ -> report, []
+
+(* The units that a program with this module has to link. *)
+let linked report =
+  let wrapper = [ "aurox.cmx"; scheduler.compiled ^ ".cmx" ] in
+  match get "parallel" report with
+  | `Null -> []
+  | runtime -> if get "scheduler" runtime = `Null then wrapper else wrapper @ [ ranges.compiled ^ ".cmx" ]

@@ -1,5 +1,16 @@
 (** Compile a module, translate it, and have both kernels check what it promises. *)
 
+type refused = {
+  project : Project.t;
+  sources : Project.sources;
+  report : Yojson.Safe.t;
+  proof : Vox_translate.Translate.proof;
+  output : string;
+}
+
+exception Failed of refused
+(** AnTT didn't accept the modules. *)
+
 type t = {
   project : Project.t;
   sources : Project.sources;
@@ -13,8 +24,8 @@ type t = {
   log : string;
 }
 
-exception Failed of { proof : Vox_translate.Translate.proof; output : string }
-(** AnTT refused the modules. *)
+val temporary : (string -> 'a) -> 'a
+(** Run this with a private folder, and remove the folder afterwards. *)
 
 type kernels = files:(string * string) list -> claims:string list -> string * string
 (** The output and the digest of the library. *)

@@ -1,4 +1,4 @@
 ; Programs to run, and digests
 (library
  (name vox_system)
- (libraries spawn unix))
+ (libraries spawn threads.posix unix yojson))

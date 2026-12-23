@@ -97,7 +97,8 @@ let abstract ~budget client library =
       "Link/Provider/Code.antt", provider;
       "Lib.antt", String.concat "\n" root ^ "\n" ]
     @ List.map (fun laws -> "Proof.antt", laws) (Option.to_list client.laws) in
-  { Proof.files; targets; audit }
+  let contents = { (Proof.plain client.declarations) with provider = Some library.declarations; hypotheses = laws } in
+  { Proof.files; targets; audit; contents }
 
 (* The library's part of the run. [selected] are the properties that a worker proves for every
    element, whether Vox or the author proved them here. *)
@@ -120,7 +121,8 @@ let provider ~budget ~selected { file; declarations; laws; required; _ } =
   let code = Data_module.(text (sections ~file ~budget ~manual declarations)) in
   [ "Provider.antt", String.concat "" (main laws :: List.map witness properties);
     "Provider/Code.antt", String.concat "" (code :: List.map goal properties) ],
-  targets
+  targets,
+  List.map (fun (claim, goal) -> "Provider." ^ claim, goal) (Data_module.written ~manual declarations)
 
 (* Every function of the module applies one of the library to each element, in parallel. *)
 let mapped ~budget client library =
@@ -157,11 +159,12 @@ let mapped ~budget client library =
   let checks (name, (m : Data_map.t)) =
     let worker = List.find (fun f -> f.name = name) (functions client.declarations) in
     if worker.check = None then None else Some m.func.name in
-  let files, targets = provider ~budget ~selected:(List.filter_map checks maps) library in
+  let files, targets, written = provider ~budget ~selected:(List.filter_map checks maps) library in
   let own = prove ~laws:client.laws ~required:client.required ~budget in
   let root = function "Lib.antt", text -> "Lib.antt", "mod Provider\n" ^ text | file -> file in
   let audit statements =
     Proof.part "Provider." (Audit.data ~namespace:"Provider.Code" library.declarations targets) statements;
     own.audit (List.filter (fun (claim, _) -> not (Audit.starts "Provider." claim)) statements) in
   { Proof.files = files @ List.map root own.files; audit;
+    contents = { own.contents with provider = Some library.declarations; written = own.contents.written @ written };
     targets = List.map (fun (claim, name) -> "Provider." ^ claim, name) targets @ own.targets }

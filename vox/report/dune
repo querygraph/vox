@@ -1,0 +1,4 @@
+; What Vox says about a finished check
+(library
+ (name vox_report)
+ (libraries vox_build vox_system vox_translate str yojson))

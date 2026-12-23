@@ -7,7 +7,7 @@ type t = {
 }
 
 let setting name = match Sys.getenv_opt name with Some "" | None -> None | found -> found
-let fail format = Printf.ksprintf failwith format
+let fail = Process.unavailable
 
 (* {1 The release} *)
 
@@ -23,21 +23,21 @@ let tag = lazy ("vox-antt:" ^ String.sub (Lazy.force layer) 0 20)
 let image path =
   if Filename.is_relative path then fail "VOX_ANTT_IMAGE must name an absolute path to %s" archive;
   if pinned_text [ "rattle" ] <> Lazy.force revision || (Unix.stat path).st_size <> J.to_int (pinned [ "files"; archive; "size" ]) then
-    failwith "wrong AnTT bundle version or size";
+    fail "wrong AnTT bundle version or size";
   let bytes = In_channel.with_open_bin path In_channel.input_all in
-  if Sha256.string bytes <> pinned_text [ "files"; archive; "sha256" ] then failwith "wrong SHA-256 for the AnTT image";
+  if Sha256.string bytes <> pinned_text [ "files"; archive; "sha256" ] then fail "wrong SHA-256 for the AnTT image";
   bytes
 
 let library_of image =
   let unpacked =
     match Process.run ~input:image [ "gzip"; "-dc" ] with
     | { status = Exited 0; out; _ } -> out
-    | { err; _ } -> failwith err in
+    | { err; _ } -> fail "%s" err in
   let layer = Tar.find (( = ) (Lazy.force layer ^ "/layer.tar")) unpacked in
   match Option.bind layer (Tar.find (( = ) "antt/library.tar")) with
   | None -> fail "missing AnTT standard library in %s" archive
   | Some library ->
-    if Sha256.string library <> pinned_text [ "library" ] then failwith "wrong AnTT library digest";
+    if Sha256.string library <> pinned_text [ "library" ] then fail "wrong AnTT library digest";
     library
 
 (* {2 Docker} *)
@@ -52,7 +52,7 @@ let ask ?input ~seconds command =
 (* Find the local socket once, even if the current context changes later. *)
 let docker () =
   match Process.find "docker" with
-  | None -> failwith "Install Docker Desktop or Docker Engine and start it to verify with Vox."
+  | None -> fail "Install Docker Desktop or Docker Engine and start it to verify with Vox."
   | Some docker ->
     let host =
       match setting "DOCKER_HOST", setting "DOCKER_CONTEXT" with
@@ -60,9 +60,9 @@ let docker () =
       | _ ->
         match ask ~seconds:20. [ docker; "context"; "inspect"; "--format"; "{{.Endpoints.docker.Host}}" ] with
         | { status = Exited 0; out; _ } -> String.trim out
-        | { err; _ } -> failwith ("Choose a local Docker context. " ^ String.trim err) in
+        | { err; _ } -> fail "Choose a local Docker context. %s" (String.trim err) in
     if not (String.starts_with ~prefix:"unix:///" host) then
-      failwith "Vox needs a local Docker socket. Choose a local context or configure a proof host explicitly.";
+      fail "Vox needs a local Docker socket. Choose a local context or configure a proof host explicitly.";
     [ docker; "--host"; host ]
 
 let contains part whole =
@@ -86,7 +86,7 @@ let loaded docker =
     Some id
   | { err; _ } ->
     if contains "No such image" err || contains "No such object" err then None
-    else failwith ("Start Docker and check the current local context. " ^ String.trim err)
+    else fail "Start Docker and check the current local context. %s" (String.trim err)
 
 let release path =
   let bytes = image path in
@@ -97,7 +97,7 @@ let release path =
     | None ->
       (match ask ~input:bytes ~seconds:120. (docker @ [ "image"; "load"; "--quiet" ]) with
        | { status = Exited 0; _ } -> ()
-       | { err; _ } -> failwith ("Could not load the Vox checker. " ^ err));
+       | { err; _ } -> fail "Could not load the Vox checker. %s" (err));
       match loaded docker with Some id -> id | None -> fail "Docker did not load %s" (Lazy.force tag) in
   let isolated =
     [ "run"; "--rm"; "-i"; "--platform"; "linux/amd64"; "--pull=never"; "--user"; "10001:10001"; "--init";
@@ -114,14 +114,14 @@ let released_binaries () =
 let library_at checkout =
   match Process.run [ "git"; "-C"; checkout; "archive"; Lazy.force revision; "antt/lib"; "antt/third_party" ] with
   | { status = Exited 0; out; _ } -> out
-  | { err; _ } -> failwith err
+  | { err; _ } -> fail "%s" err
 
 (* The shell on the other side sees one line, so quote each word of the command. *)
 let quote word = "'" ^ String.concat "'\"'\"'" (String.split_on_char '\'' word) ^ "'"
 
 let over_ssh host =
   if not (Str.string_match (Str.regexp "^[A-Za-z0-9_][A-Za-z0-9_.@-]*$") host 0) then
-    failwith "ANTT_SSH must name a host or SSH alias";
+    fail "ANTT_SSH must name a host or SSH alias";
   [ "ssh"; "-T"; "-o"; "BatchMode=yes"; "-o"; "StrictHostKeyChecking=yes"; "-o"; "ConnectTimeout=10";
     "-o"; "ServerAliveInterval=20"; host ]
 
@@ -161,5 +161,5 @@ let identity () =
       (match String.split_on_char '\n' (String.trim out) with
        | [ _; _ ] as lines when List.for_all (fun l -> Str.string_match (Str.regexp "^[0-9a-f]+  .+") l 0 && Str.match_end () > 66) lines ->
          lines, t.library_digest
-       | _ -> failwith "could not identify both AnTT tools")
-    | { err; _ } -> failwith err
+       | _ -> fail "could not identify both AnTT tools")
+    | { err; _ } -> fail "%s" err

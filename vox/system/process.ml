@@ -2,6 +2,9 @@ type status = Exited of int | Killed of int
 type result = { status : status; out : string; err : string }
 
 exception Timeout
+exception Unavailable of string
+
+let unavailable format = Printf.ksprintf (fun message -> raise (Unavailable message)) format
 
 let find name =
   let runs path = match Unix.access path [ X_OK ] with () -> not (Sys.is_directory path) | exception Unix.Unix_error _ -> false in
@@ -51,7 +54,7 @@ let exchange ~deadline ~input feed outputs =
 
 let run ?directory ?environment ?input ?(together = false) ?seconds command =
   let name = List.hd command in
-  let program = match find name with Some path -> path | None -> failwith ("missing program " ^ name) in
+  let program = match find name with Some path -> path | None -> unavailable "missing program %s" name in
   let cwd = match directory with Some path -> Spawn.Working_dir.Path path | None -> Inherit in
   let env = Option.map (fun all -> Spawn.Env.of_list (List.map (fun (k, v) -> k ^ "=" ^ v) all)) environment in
   let deadline = Option.map (fun s -> Unix.gettimeofday () +. s) seconds in
@@ -67,7 +70,7 @@ let run ?directory ?environment ?input ?(together = false) ?seconds command =
   let finish () = snd (retry (fun () -> Unix.waitpid [] pid)) in
   let texts = Buffer.create 4096, Buffer.create 256 in
   Unix.set_nonblock feed;
-  (try exchange ~deadline ~input:(Option.value input ~default:"") (Some feed) [ out, fst texts; err, snd texts ]
+  (try Tasks.waiting (fun () -> exchange ~deadline ~input:(Option.value input ~default:"") (Some feed) [ out, fst texts; err, snd texts ])
    with error ->
      (try Unix.kill pid Sys.sigkill with Unix.Unix_error _ -> ());
      ignore (finish ());

@@ -6,6 +6,12 @@ type result = { status : status; out : string; err : string }
 
 exception Timeout
 
+exception Unavailable of string
+(** A program that Vox needs is missing, or it didn't do its own work. This says nothing about the
+    user's code. *)
+
+val unavailable : ('a, unit, string, 'b) format4 -> 'a
+
 val find : string -> string option
 (** The program with this name on the PATH, or the path itself if it has a slash. *)
 

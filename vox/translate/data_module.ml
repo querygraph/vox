@@ -83,6 +83,13 @@ let client ~file ~(operations : func list) declarations =
   let header = Printf.sprintf "mod _ %s where\n" (String.concat " " (List.mapi argument operations)) in
   text (complete (parts types @ [ header ^ block ]))
 
+(* The goals of the author's proofs. *)
+let written ~manual declarations =
+  let functions = Hashtbl.create 16 in
+  List.iter (fun f -> Hashtbl.replace functions f.name f) (Program.functions declarations);
+  let goal f = if List.mem f.name manual then Some ("proof_" ^ f.name, goal ~functions f) else None in
+  List.filter_map goal (Splits.marked declarations)
+
 let generated declarations = List.map (fun f -> "Code." ^ Splits.claim f, f.name) (Splits.marked declarations)
 
 let translate ~file ~laws ~budget ~required declarations =
@@ -90,4 +97,5 @@ let translate ~file ~laws ~budget ~required declarations =
   let code = text (sections ~file ~budget ~manual declarations) in
   let targets = Laws.targets ~file:(Laws.file file) ~generated:(generated declarations) ~required laws declarations in
   { Proof.files = [ "Code.antt", code; "Lib.antt", Laws.main_module laws ]; targets;
-    audit = Audit.data declarations targets }
+    audit = Audit.data declarations targets;
+    contents = { (Proof.plain declarations) with written = written ~manual declarations } }
