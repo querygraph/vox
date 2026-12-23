@@ -9,7 +9,8 @@ const path = require('node:path')
 const dir = path.resolve(process.argv[2])
 const runner = require(path.join(dir, 'runner'))
 const protocol = require(path.join(dir, 'protocol'))
-const snapshots = require(path.join(dir, 'snapshots'))
+const sources = require(path.join(dir, 'sources'))
+const text = require(path.join(dir, 'core/text'))
 const {Proofs} = require(path.join(dir, 'proofs'))
 
 async function checkExamples(tool, settings, signal) {
@@ -23,8 +24,8 @@ async function checkExamples(tool, settings, signal) {
   for (const [sample, names, expected, scheduler, selection = []] of cases) {
     const snapshot = {file: names[0], files: {}}
     for (const name of names) snapshot.files[name] = await fs.readFile(path.join(root, sample, name))
-    const report = await snapshots.withSources(settings.cwd, snapshot, args =>
-      runner.run(tool, settings, ['check', ...args, ...selection, '-j', '2'], undefined, signal))
+    const report = await sources.stage(settings.cwd, snapshot, input =>
+      runner.run(tool, settings, ['check', input, ...selection, '-j', '2'], undefined, signal))
     assert.equal(report.proof, true)
     const proof = report.evidence
     if (sample === 'words') {
@@ -39,7 +40,7 @@ async function checkExamples(tool, settings, signal) {
     for (const claim of expected) assert(proof.claims.includes(claim), claim)
     assert.equal(proof.claims.filter(c => c.startsWith('Code.Parallel.')).length, scheduler)
     assert.equal(Object.keys(proof.sources).length, names.length)
-    for (const name of names) assert.equal(proof.sources['source/' + name], protocol.hash(snapshot.files[name]))
+    for (const name of names) assert.equal(proof.sources['source/' + name], text.hash(snapshot.files[name]))
   }
 }
 
@@ -77,16 +78,16 @@ async function exercise(cwd) {
   const example = await fs.readFile(path.join(dir, 'example', file), 'utf8')
   const listing = await measure('parse', () =>
     runner.run(tool, settings, ['functions', file, '--stdin'], Buffer.from(example), signal))
-  const functions = protocol.functions(example, listing)
+  const functions = text.functions(example, listing)
   assert(functions.some(f => f.name === 'limit'))
 
-  async function prove(key, text, reuse) {
-    const snapshot = {file, files: {[file]: Buffer.from(text)}}
+  async function prove(key, body, reuse) {
+    const snapshot = {file, files: {[file]: Buffer.from(body)}}
     const stages = []
     const result = await measure(key, async () => {
       const current = await runner.tools(settings)
-      return snapshots.withSources(cwd, snapshot, args =>
-        service.check(current, settings, args, 'limit', signal, (_, stage) => stages.push(stage)))
+      return sources.stage(cwd, snapshot, input =>
+        service.check(current, settings, input, 'limit', signal, (_, stage) => stages.push(stage)))
     })
     const proof = protocol.verified(result, snapshot, 'limit')
     assert.deepEqual(proof.scope.included, ['nonnegative', 'correct', 'limit'])
@@ -99,12 +100,13 @@ async function exercise(cwd) {
       assert.match(proof.work, /Recompiled/)
     } else assert.equal(result.replaySource, undefined)
     assert.equal(proof.statement, 'Ensures correct')
+    assert.deepEqual(Object.keys(proof.review.contract.definitions), ['Volume.correct', 'Volume.nonnegative'])
     assert(proof.proof.claims.includes('Code.contract_limit'))
     assert.deepEqual(proof.proof.binaries.map(line => line.split('  ')[1]),
       ['/antt/bin/antt', '/antt/bin/antt-core'])
     const code = await fs.readFile(proof.code)
-    assert.equal(proof.proof.sources['source/volume.ml'], protocol.hash(snapshot.files[file]))
-    return {statements: proof.proof.statements, modules: proof.proof.modules, code: protocol.hash(code),
+    assert.equal(proof.proof.sources['source/volume.ml'], text.hash(snapshot.files[file]))
+    return {statements: proof.proof.statements, modules: proof.proof.modules, code: text.hash(code),
       object: proof.proof.native['volume.o'], key: result.key, origin: result.replaySource}
   }
 
