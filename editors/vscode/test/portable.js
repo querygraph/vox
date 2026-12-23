@@ -92,7 +92,8 @@ async function exercise(cwd) {
     const proof = protocol.verified(result, snapshot, 'limit')
     assert.deepEqual(proof.scope.included, ['nonnegative', 'correct', 'limit'])
     assert.equal(result.reused, reuse)
-    const identical = key === 'edited'
+    // Vox keeps kernel runs on disk, so a new session finds them too.
+    const identical = ['edited', 'restart'].includes(key)
     const stage = identical ? 'reuse' : 'kernels'
     assert.deepEqual(stages, reuse ? ['inputs', 'audit'] : ['inputs', 'compile', stage, 'audit'])
     if (identical) {
@@ -133,7 +134,9 @@ async function exercise(cwd) {
     assert.notDeepEqual(changed.modules, expected.modules)
     assert.notEqual(changed.code, expected.code)
     service.dispose()
-    await prove('restart', example + '(* A new session. *)\n', false)
+    const restarted = await prove('restart', example + '(* A new session. *)\n', false)
+    assert.equal(restarted.origin, expected.key)
+    assert.deepEqual(restarted.modules, expected.modules)
     assert(!('bad' in timings))
     await measure('parallelAndLaw', () => checkExamples(tool, settings, signal))
     console.log(JSON.stringify(timings))
