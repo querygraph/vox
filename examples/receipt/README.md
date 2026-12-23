@@ -9,7 +9,7 @@ export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/receipt
 vox check receipt.ml
 dir=$(vox build receipt.ml) &&
-ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o receipt &&
+ocamlopt.opt -O3 -I "$dir" "$dir/receipt.cmx" main.ml -o receipt &&
 ./receipt
 ```
 

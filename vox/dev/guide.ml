@@ -163,8 +163,16 @@ let commands () =
       refuse "%s should put the command on PATH and invoke vox directly" file in
   List.iter one [ "README.md"; "GUIDE.md"; "VERIFIED_OXCAML.md"; "vox/README.md"; "aurox/README.md"; "examples/typesec/README.md" ]
 
+(* Only a project has the arguments for the compiler in a file. *)
+let links file =
+  let wrong = "vox build [^ \n]*\\.ml) &&\n[^`]*link\\.args0" in
+  if List.exists (fun block -> matches wrong block <> []) (Str.split (Str.regexp "```") (read file)) then
+    refuse "%s should link one checked file by its name, because it has no link.args0" file
+
 let prepare () =
   commands ();
+  let readme name = Printf.sprintf "examples/%s/README.md" name in
+  List.iter links ("GUIDE.md" :: List.filter Sys.file_exists (List.map readme (Array.to_list (Sys.readdir "examples"))));
   let shown = listings (read "GUIDE.md") in
   let revision = commit () in
   Vox_build.Files.write "." (out, String.concat "\n\n" (List.map (chapter revision) sources) ^ "\n");

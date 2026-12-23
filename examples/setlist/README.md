@@ -9,7 +9,7 @@ export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/setlist
 vox check setlist.ml
 dir=$(vox build setlist.ml) &&
-ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o setlist &&
+ocamlopt.opt -O3 -I "$dir" "$dir/setlist.cmx" main.ml -o setlist &&
 ./setlist
 ```
 

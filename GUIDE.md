@@ -10358,7 +10358,7 @@ let () =
 
 ```sh
 dir=$(vox build signal.ml) &&
-ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o crossing &&
+ocamlopt.opt -O3 -I "$dir" "$dir/signal.cmx" main.ml -o crossing &&
 ./crossing
 ```
 
@@ -10474,7 +10474,7 @@ let () =
 
 ```sh
 dir=$(vox build receipt.ml) &&
-ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o receipt &&
+ocamlopt.opt -O3 -I "$dir" "$dir/receipt.cmx" main.ml -o receipt &&
 ./receipt
 ```
 
@@ -10582,7 +10582,7 @@ let () =
 
 ```sh
 dir=$(vox build clock.ml) &&
-ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o clock &&
+ocamlopt.opt -O3 -I "$dir" "$dir/clock.cmx" main.ml -o clock &&
 ./clock
 ```
 
@@ -10690,7 +10690,7 @@ let () =
 
 ```sh
 dir=$(vox build board.ml) &&
-ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o board &&
+ocamlopt.opt -O3 -I "$dir" "$dir/board.cmx" main.ml -o board &&
 ./board
 ```
 
@@ -10811,7 +10811,7 @@ let () =
 
 ```sh
 dir=$(vox build pizza.ml) &&
-ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o pizza &&
+ocamlopt.opt -O3 -I "$dir" "$dir/pizza.cmx" main.ml -o pizza &&
 ./pizza
 ```
 
@@ -10912,7 +10912,7 @@ let () =
 
 ```sh
 dir=$(vox build badges.ml) &&
-ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o badges &&
+ocamlopt.opt -O3 -I "$dir" "$dir/badges.cmx" main.ml -o badges &&
 ./badges
 ```
 
@@ -11036,7 +11036,7 @@ let () = List.iter (fun number -> print_endline (caller book number)) [ 3001; 20
 
 ```sh
 dir=$(vox build directory.ml) &&
-ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o directory &&
+ocamlopt.opt -O3 -I "$dir" "$dir/directory.cmx" main.ml -o directory &&
 ./directory
 ```
 
@@ -11150,7 +11150,7 @@ let () = List.iter (fun song -> print_endline song.title) (show songs)
 
 ```sh
 dir=$(vox build setlist.ml) &&
-ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o setlist &&
+ocamlopt.opt -O3 -I "$dir" "$dir/setlist.cmx" main.ml -o setlist &&
 ./setlist
 ```
 
@@ -11290,7 +11290,7 @@ let () =
 
 ```sh
 dir=$(vox build basket.ml) &&
-ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o basket &&
+ocamlopt.opt -O3 -I "$dir" "$dir/basket.cmx" main.ml -o basket &&
 ./basket
 ```
 
@@ -11440,7 +11440,7 @@ let () =
 
 ```sh
 dir=$(vox build shelves.ml) &&
-ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o shelves &&
+ocamlopt.opt -O3 -I "$dir" "$dir/shelves.cmx" main.ml -o shelves &&
 ./shelves
 ```
 
@@ -11474,6 +11474,103 @@ function right there.
 
 [Can I check the loop I already have?](#can-i-check-the-loop-i-already-have)
 has rules for the elements of an array.
+
+## Can I put modules in one file?
+
+Yes. Keep a type and its functions together, and use short names
+inside. Make a directory and write `oven.ml`.
+
+```ocaml
+(* An oven has a door and a heater, each with its own small module. *)
+
+module Heat = struct
+  type t = { degrees : int }
+
+  let hottest = 250
+  let safe (_ : int) heat = 0 <= heat.degrees && heat.degrees <= hottest
+
+  let set degrees = { degrees = max 0 (min hottest degrees) }
+  [@@vox.ensures safe]
+end
+
+module Door = struct
+  type t = Open | Closed
+
+  let push = function Open -> Closed | Closed -> Open
+end
+
+let ready door (heat : Heat.t) =
+  match door with Door.Open -> false | Door.Closed -> heat.degrees >= 180
+
+let fair (_ : int) minutes = 5 <= minutes && minutes <= 30
+
+(* A hotter oven needs less time. *)
+let bake degrees =
+  let heat = Heat.set degrees in
+  30 - heat.degrees / 10
+[@@vox.ensures fair]
+```
+
+```sh
+vox check oven.ml
+```
+
+```text
+     7  Heat.safe  safety by Vox
+     9  Heat.set  contract by Vox
+    16  Door.push  no direct claim
+    19  ready  no direct claim
+    22  fair  safety by Vox
+    25  bake  contract by Vox
+```
+
+A rule can have a short name too. `[@@vox.ensures safe]` means the
+`safe` next to it. Outside the module, call it `Heat.safe`.
+
+`bake` never says why the answer is fair. Vox knows that `Heat.set`
+returns something safe, so the oven has at most 250
+degrees.
+
+Write `main.ml`.
+
+```ocaml
+open Oven
+
+let () =
+  let door = Door.push Door.Open in
+  if ready door (Heat.set 220) then print_endline "Put it in";
+  Printf.printf "%d minutes\n" (bake 220)
+```
+
+```sh
+dir=$(vox build oven.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/oven.cmx" main.ml -o oven &&
+./oven
+```
+
+```text
+Put it in
+8 minutes
+```
+
+### Take away the limit
+
+Change `max 0 (min hottest degrees)` to `max 0 degrees` and run
+`vox diagnose oven.ml --run`.
+
+```text
+Heat.set with degrees = 251 fails because the result
+violates Heat.safe(251, { degrees = 251 }).
+```
+
+### What are the limits?
+
+A module can be inside another one, have a signature, be opened or get
+another name, as in `module H = Heat`. A functor
+has to become a module that is written out. A `.mli` file can't show
+a module yet, so other files can't use one. If you write a law in
+AnTT, the name there has another dot, as in `law_Heat·set`.
+[The example](examples/oven/) tries all of these.
 
 ## What about a case that can't happen?
 
@@ -11535,7 +11632,7 @@ let () =
 
 ```sh
 dir=$(vox build rota.ml) &&
-ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o rota &&
+ocamlopt.opt -O3 -I "$dir" "$dir/rota.cmx" main.ml -o rota &&
 ./rota
 ```
 

@@ -3999,7 +3999,7 @@ of the standard library, tried one at a time.
 | `lor`, `lxor`, `lsr`, `Char.chr` | a table or arithmetic | Open |
 | `compare` on integers and characters | `Int.compare` | Accepted |
 | Functions or types that need each other | one type or function | Open |
-| Submodules | a file for each | Open |
+| Submodules | a file for each | Accepted, except in a signature |
 | `while`, `for` and references in general code | the loops of the Guide | Accepted, for references that stay inside |
 | Floating point | integers | Open |
 | A negative divisor | divide the opposite | Accepted, for a constant |

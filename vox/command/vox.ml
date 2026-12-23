@@ -4,12 +4,14 @@ open Cmdliner.Term.Syntax
 open Vox_build
 open Vox_report
 
-let print = List.iter print_endline
-let complain = List.iter prerr_endline
+(* A name inside a submodule has another dot in the program. An author of a proof needs that one. *)
+let shown line = if Vox_translate.Text.contains ".antt:" line then line else Vox_translate.Text.dotted line
+let print = List.iter (fun line -> print_endline (shown line))
+let complain = List.iter (fun line -> prerr_endline (shown line))
 
 (* Print a result as lines or as one JSON value, and give the exit code. *)
 let finish ~command ~as_json ?(hint = fun _ -> []) ~to_json ~to_text outcome =
-  if as_json then print_endline (Yojson.Safe.to_string (Outcome.json ~command to_json outcome))
+  if as_json then print [ Yojson.Safe.to_string (Outcome.json ~command to_json outcome) ]
   else begin
     match outcome with
     | Outcome.Done result -> to_text result
@@ -276,7 +278,7 @@ let model =
   let run () =
     let project = select ~using path in
     let input = Checked.input (Compiler.find ()) project in
-    match goal with
+    match Option.map Vox_translate.Text.undotted goal with
     | None ->
       if split then failwith "--split requires --goal FUNCTION";
       [ "code", Model.code ~cases input ]

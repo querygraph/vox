@@ -9,7 +9,7 @@ export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/directory
 vox check directory.ml
 dir=$(vox build directory.ml) &&
-ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o directory &&
+ocamlopt.opt -O3 -I "$dir" "$dir/directory.cmx" main.ml -o directory &&
 ./directory
 ```
 

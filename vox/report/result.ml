@@ -31,9 +31,10 @@ let json t : Json.t =
 let fail ?(span = Messages.start) ~file ~code format =
   Issue.raise_ ~file ~code ~category:"contract" span format
 
-let public_name = Str.regexp "^\\([A-Z][a-zA-Z0-9_]*\\)\\.\\([a-zA-Z][a-zA-Z0-9_]*\\)$"
+(* A unit, and a function that may be in a submodule. *)
+let public_name = Str.regexp "^\\([A-Z][a-zA-Z0-9_]*\\)\\.\\(\\([A-Z][a-zA-Z0-9_]*\\.\\)*[a-zA-Z][a-zA-Z0-9_]*\\)$"
 let split name =
-  if Str.string_match public_name name 0 then Some (Str.matched_group 1 name, Str.matched_group 2 name) else None
+  if Str.string_match public_name name 0 then let own = Str.matched_group 2 name in Some (Str.matched_group 1 name, Vox_translate.Text.undotted own) else None
 
 (* What a check confirmed about the result of a function, in the words of the source. *)
 let observed (row : Functions.row option) =
@@ -55,7 +56,7 @@ type callers = { direct : string list; indirect : string list }
 
 (* Follow a rule to every function whose proof assumes it, and to those that rely on these. *)
 let callers target results =
-  let own r = List.map (fun (name, rules) -> (client r).unit_name ^ "." ^ name, rules) (Facts.assumes r.entry.checked.proof.contents) in
+  let own r = List.map (fun (name, rules) -> (client r).unit_name ^ "." ^ Vox_translate.Text.dotted name, rules) (Facts.assumes r.entry.checked.proof.contents) in
   let assumes = List.concat_map own results in
   let using rule = List.filter_map (fun (name, rules) -> if List.mem rule rules then Some name else None) assumes in
   let direct = List.sort_uniq compare (using target) in
@@ -84,7 +85,7 @@ let parse_expected requests =
     let words = List.filter (( <> ) "") (String.split_on_char ' ' request) in
     match words with
     | name :: clauses when split name <> None ->
-      let simple = Str.regexp "^[a-zA-Z][a-zA-Z0-9_]*$" in
+      let simple = Str.regexp "^\\([A-Z][a-zA-Z0-9_]*\\.\\)*[a-zA-Z][a-zA-Z0-9_]*$" in
       let predicate word = Str.string_match simple word 0 in
       let rule = match clauses with "requires" :: p :: rest when predicate p -> rest | all -> all in
       let known = List.map Functions.label Functions.results in
@@ -103,7 +104,7 @@ let confirm ~source results requests =
     if found = [] then fail ~file:source ~code:"V305" "expected %s %s, unit was not checked" subject promise;
     let check (_, (u : Functions.unit_), row) =
       let actual = observed row in
-      if actual <> promise then
+      if Vox_translate.Text.dotted actual <> promise then
         fail ?span:(Option.map (fun (r : Functions.row) -> r.span) row) ~file:u.file ~code:"V305" "expected %s %s, found %s" subject promise actual in
     List.iter check found;
     { subject; promise; places = List.length found; callers = callers subject results } in
@@ -143,7 +144,7 @@ let review ~source results requests =
       | Some (row : Functions.row) when row.promise = Some actual ->
         let own = r.entry.checked.report in
         let report = if u.role = Client then own else List.hd (J.to_list (J.member "libraries" own)) in
-        u.file, row.span, Review.describe ~file:u.file ~report subject
+        u.file, row.span, Review.describe ~file:u.file ~report (unit_name ^ "." ^ name)
       | _ -> fail ?span:(Option.map (fun (r : Functions.row) -> r.span) row) ~file:u.file "cannot review %s. Found %s" subject actual in
     let rules = List.map describe found in
     let _, _, (rule : Review.t) = List.hd rules in
@@ -164,7 +165,7 @@ let approved ~folder ~approvals text results =
     List.find_opt same units in
   let now file subject =
     let u = Option.get (inside file) in
-    let public (row : Functions.row) = row.func = subject && observed (Some row) = Option.value row.promise ~default:"" in
+    let public (row : Functions.row) = row.func = Vox_translate.Text.undotted subject && observed (Some row) = Option.value row.promise ~default:"" in
     if not (List.exists public u.rows) then None
     else match review ~source:file results [ u.unit_name ^ "." ^ subject, None ] with
       | [ { rule; _ } ] -> Some rule.digest
@@ -176,7 +177,7 @@ let approved ~folder ~approvals text results =
   (match List.filter (fun rule -> not (Approved.held rule)) found with
    | [] -> ()
    | first :: others ->
-     let row = Option.bind (inside first.file) (fun u -> List.find_opt (fun (row : Functions.row) -> row.func = first.subject) u.rows) in
+     let row = Option.bind (inside first.file) (fun u -> List.find_opt (fun (row : Functions.row) -> row.func = Vox_translate.Text.undotted first.subject) u.rows) in
      fail ?span:(Option.map (fun (r : Functions.row) -> r.span) row) ~file:first.file ~code:"V306" "%s %s in %s%s%s" first.subject
        (if first.standing = Gone then "has no rule any more, but it was approved" else "has another rule than the one approved") name
        (match inside first.file with

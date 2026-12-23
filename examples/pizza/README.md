@@ -9,7 +9,7 @@ export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/pizza
 vox check pizza.ml
 dir=$(vox build pizza.ml) &&
-ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o pizza &&
+ocamlopt.opt -O3 -I "$dir" "$dir/pizza.cmx" main.ml -o pizza &&
 ./pizza
 ```
 

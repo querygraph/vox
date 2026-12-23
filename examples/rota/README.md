@@ -9,7 +9,7 @@ export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/rota
 vox check rota.ml
 dir=$(vox build rota.ml) &&
-ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o rota &&
+ocamlopt.opt -O3 -I "$dir" "$dir/rota.cmx" main.ml -o rota &&
 ./rota
 ```
 

@@ -128,6 +128,10 @@ expected `Some (0)`. The script now reports the real status, and this checkpoint
   Next for it: rules about `mod`, and more relations.
 - A refusal first tries samples of the whole outer function and reports whatever goes wrong there, not only
   at the place where the proof stops (`try_samples` in explain.ml).
+- Submodules are lifted by reader/submodules.ml, called first in reading.ml. `Text.dotted` and `Text.undotted`
+  change the names for people and back. examples/oven. A module in a `.mli` is the next part.
+- The Guide linked single files with `link.args0`, which only projects have. `dev.exe guide` now refuses that. The
+  examples' test.sh finds the objects by itself, so it did not notice.
 - Next: the open rows of that table, and timings on both hosts.
 
 Shared editor core

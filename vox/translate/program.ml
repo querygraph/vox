@@ -177,7 +177,7 @@ let original owner name =
 
 (* The full name in OxCaml of something that is called [name] in AnTT. *)
 let native ~unit_name owner name =
-  Option.value owner ~default:unit_name ^ "." ^ original owner name
+  Option.value owner ~default:unit_name ^ "." ^ Text.dotted (original owner name)
 
 (* A type annotation that leaves its arguments open. *)
 let annotation ~name d =

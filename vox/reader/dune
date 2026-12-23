@@ -1,4 +1,4 @@
 ; The reader of typed OxCaml
 (library
  (name vox_reader)
- (libraries compiler-libs.frontend))
+ (libraries compiler-libs.frontend str))

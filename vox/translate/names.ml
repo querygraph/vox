@@ -18,7 +18,7 @@ let checker ~file ~taken =
   List.iter take taken;
   let declare (name, span) =
     let fail message = Issue.unsupported ~file span message name in
-    if not (simple name) then fail "start the name %s with a letter, and use only the letters a to z, digits, _ and '";
+    if not (List.for_all simple (Text.path name)) then fail "start the name %s with a letter, and use only the letters a to z, digits, _ and '";
     if Hashtbl.mem seen name then fail "choose another name for %s, because the proof already uses this one";
     take name in
   function

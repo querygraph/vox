@@ -9,7 +9,7 @@ export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/badges
 vox check badges.ml
 dir=$(vox build badges.ml) &&
-ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o badges &&
+ocamlopt.opt -O3 -I "$dir" "$dir/badges.cmx" main.ml -o badges &&
 ./badges
 ```
 

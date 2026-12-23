@@ -34,7 +34,7 @@ let check ~origin ~progress request =
 
 let serve ~progress =
   let origin = Unix.realpath (Sys.getcwd ()) in
-  let send json = print_endline (Yojson.Safe.to_string json) in
+  let send json = print_endline (Vox_translate.Text.dotted (Yojson.Safe.to_string json)) in
   let phase name = if progress then send (`Assoc [ "phase", `String name ]) in
   let answer line =
     let result =

@@ -15,6 +15,9 @@ let native t record name =
   if record.type_name = "unit" && record.owner = Some Standard.owner then Standard.written name
   else Program.native ~unit_name:t.unit_name record.owner name
 
+(* A field is in the same module as its type. *)
+let field_name t d label = native t d (Text.beside d.data_name label)
+
 (* The declaration of a value. A general rule doesn't say it, so then go by the names inside. *)
 let declared t ty (value : Native.value) =
   match ty, value with
@@ -49,7 +52,7 @@ let rec literal t ty : Native.value -> string = function
     Printf.sprintf "(%s)" (tuple (List.map2 (literal t) types parts))
   | Record fields as value ->
     let d = declared t ty value in
-    let field ty (label, v) = Printf.sprintf "%s = %s" (native t d label) (literal t ty v) in
+    let field ty (label, v) = Printf.sprintf "%s = %s" (field_name t d label) (literal t ty v) in
     Printf.sprintf "({ %s } : %s)" (String.concat "; " (List.map2 field (types ty d (List.hd d.variants).variant) fields)) (annotation ~name:(native t d) d)
   | Array { length; default; cells } ->
     let literal = literal t (Fragment.element ty) in
@@ -89,20 +92,20 @@ let rec printer t ty =
     match Layouts.find t.layouts ty with
     | None -> "string_of_bool"
     | Some (d, _) when d.record = None ->
-      let name = "print_" ^ d.data_name in
+      let name = "print_" ^ String.concat "_" (Text.path d.data_name) in
       let loops = Layouts.contains_itself d in
       let printer t field = if loops && field = ty then name else printer t field in
       let case v =
         match types ty d v.variant with
-        | [] -> Printf.sprintf "| %s -> %S" (native t d v.variant) (Standard.written v.variant)
-        | [ field ] -> Printf.sprintf "| %s x -> %S ^ %s (%s x)" (native t d v.variant) (v.variant ^ " ") argument (printer t field)
+        | [] -> Printf.sprintf "| %s -> %S" (native t d v.variant) (Text.dotted (Standard.written v.variant))
+        | [ field ] -> Printf.sprintf "| %s x -> %S ^ %s (%s x)" (native t d v.variant) (Text.dotted v.variant ^ " ") argument (printer t field)
         | fields ->
-          Printf.sprintf "| %s (%s) -> %S ^ %s" (native t d v.variant) (tuple (names fields)) (v.variant ^ " ") (several ~printer fields) in
+          Printf.sprintf "| %s (%s) -> %S ^ %s" (native t d v.variant) (tuple (names fields)) (Text.dotted v.variant ^ " ") (several ~printer fields) in
       let annotation = annotation ~name:(native t d) d and cases = String.concat " " (List.map case d.variants) in
       if loops then Printf.sprintf "(let rec %s (x : %s) = match x with %s in %s)" name annotation cases name
       else Printf.sprintf "(fun (x : %s) -> match x with %s)" annotation cases
     | Some (d, _) ->
-      let field ty label = Printf.sprintf "\"%s = \" ^ %s r.%s" label (printer t ty) (native t d label) in
+      let field ty label = Printf.sprintf "\"%s = \" ^ %s r.%s" label (printer t ty) (field_name t d label) in
       Printf.sprintf "(fun (r : %s) -> \"{ \" ^ %s ^ \" }\")" (annotation ~name:(native t d) d)
         (String.concat " ^ \"; \" ^ " (List.map2 field (types ty d (List.hd d.variants).variant) (Layouts.labels t.layouts ty)))
 

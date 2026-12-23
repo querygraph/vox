@@ -71,7 +71,7 @@ let explained imported prove =
     | Function_def f -> add f.owner f.name
     | Data_type d -> add d.owner d.data_name; List.iter (fun v -> add d.owner v.variant) d.variants in
   List.iter declare imported;
-  let word = Str.regexp "[A-Za-z][A-Za-z0-9_']*" in
+  let word = Str.regexp "[A-Za-z]\\([A-Za-z0-9_']\\|·\\)*" in
   let readable text =
     let known text = let name = Str.matched_string text in Option.value (Hashtbl.find_opt names name) ~default:name in
     if imported = [] then text else Str.global_substitute word known text in

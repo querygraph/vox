@@ -176,7 +176,8 @@ let inspect ?(libraries=[]) ?signature ?request kind source file : Reader_json.t
           | Some (src,cmti) ->
               let items,finish = read_signature ~libraries ~temporary:(Option.is_some request) src cmti in
               items,(fun keep -> ["signature",finish keep]) in
-        let structure = {structure with str_items=snd (Constants.write_out (List.concat_map constants libraries) structure.str_items)} in
+        let items_here = Submodules.flatten structure.str_items in
+        let structure = {structure with str_items=snd (Constants.write_out (List.concat_map constants libraries) items_here)} in
         Aliases.in_structure (List.concat_map Aliases.library libraries) structure.str_items;
         let definitions,keep = Pure.inspect ~providers:(List.map fst libraries) ~request ~interface:items source structure in
         definitions @ interface keep

@@ -18,18 +18,27 @@ let rec callable expression =
 
 let bytes (loc : Location.t) = loc.loc_start.pos_cnum, loc.loc_end.pos_cnum
 
-let binding item =
+(* The names of the modules around an item come first, as in Color.next. *)
+let rec bindings around item =
   match item.pstr_desc with
   | Pstr_value (_, [ b ]) when callable b.pvb_expr ->
-    let found (id : string Location.loc) = { name = id.txt; bytes = bytes item.pstr_loc; name_bytes = bytes id.loc } in
-    Option.map found (identifier b.pvb_pat)
-  | _ -> None
+    let found (id : string Location.loc) =
+      { name = String.concat "." (around @ [ id.txt ]); bytes = bytes item.pstr_loc; name_bytes = bytes id.loc } in
+    Option.to_list (Option.map found (identifier b.pvb_pat))
+  | Pstr_module { pmb_name = { txt = Some name; _ }; pmb_expr; _ } -> inside (around @ [ name ]) pmb_expr
+  | _ -> []
+
+and inside around m =
+  match m.pmod_desc with
+  | Pmod_structure items -> List.concat_map (bindings around) items
+  | Pmod_constraint (m, _, _) -> inside around m
+  | _ -> []
 
 let read ~file text =
   let buffer = Lexing.from_string text in
   Location.init buffer file;
   match Parse.implementation buffer with
-  | items -> List.filter_map binding items
+  | items -> List.concat_map (bindings []) items
   | exception error ->
     let message = Buffer.create 200 in
     let out = Format.formatter_of_buffer message in

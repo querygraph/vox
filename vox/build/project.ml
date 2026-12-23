@@ -10,7 +10,7 @@ let closure t =
   List.fold_left add [] t.uses
 
 let make ?only ?(offered = false) file uses =
-  let t = { file; uses; offered; only } in
+  let t = { file; uses; offered; only = Option.map Vox_translate.Text.undotted only } in
   if only = Some "" then failwith "provide a top-level function name after --only";
   let units = List.map (fun m -> String.lowercase_ascii (unit_name m)) (closure t @ [ t ]) in
   if List.length (List.sort_uniq compare units) <> List.length units then

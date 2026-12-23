@@ -9,7 +9,7 @@ export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/clock
 vox check clock.ml
 dir=$(vox build clock.ml) &&
-ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o clock &&
+ocamlopt.opt -O3 -I "$dir" "$dir/clock.cmx" main.ml -o clock &&
 ./clock
 ```
 

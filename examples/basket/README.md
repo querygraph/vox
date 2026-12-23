@@ -9,7 +9,7 @@ export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/basket
 vox check basket.ml
 dir=$(vox build basket.ml) &&
-ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o basket &&
+ocamlopt.opt -O3 -I "$dir" "$dir/basket.cmx" main.ml -o basket &&
 ./basket
 ```
 

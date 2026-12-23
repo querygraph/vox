@@ -2370,6 +2370,15 @@ one that the fold requires and one that it ensures. When something
 inside goes wrong, [the search for an
 example](vox/translate/explain.ml) calls the function around it.
 
+A submodule disappears [before anything else is
+read](vox/reader/submodules.ml). Its functions, types and
+constructors move to the top level, with a name such as `Heat·set`.
+No OCaml name can have this dot, so there can't be two of them. The
+compiler has resolved every path, and the reader replaces those that
+lead to a submodule. Everything that Vox prints about the program has the
+usual dot again. Only AnTT files keep the other one. A program inside
+a module gives the same AnTT as outside of it, apart from the names.
+
 References and loops [become values](vox/reader/statements.ml)
 too. Each assignment gives the reference a new variable. A loop
 is a function of the references that it assigns, after the index

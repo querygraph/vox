@@ -19,7 +19,7 @@ let execute (compiler : Compiler.t) project report objects code =
   let taken = List.map (fun (name, _) -> String.lowercase_ascii (Filename.remove_extension name)) objects in
   let rec free name = if List.mem name taken then free (name ^ "_other") else name in
   let name = free "vox_probe" in
-  write (name ^ ".ml", code);
+  write (name ^ ".ml", Text.dotted code);
   let units = List.map (fun m -> Filename.remove_extension (Project.name m) ^ ".cmx") (Project.closure project @ [ project ]) in
   let run command =
     match Process.run ~directory:root ~environment:(Compiler.environment ()) ~seconds:60. command with
@@ -41,7 +41,7 @@ let confirm ~most run (i : Issue.t) =
     say (Printf.sprintf " Native replay needs %s elements. Raise --max-elements to run it." (Z.to_string elements))
   | Some replay ->
     let observations = replay.observations () in
-    let expected = List.map (fun (o : Issue.observation) -> o.expected) observations in
+    let expected = List.map (fun (o : Issue.observation) -> Text.dotted o.expected) observations in
     let found = run (program replay observations) in
     if found <> expected then
       Process.unavailable "the native replay disagrees with the model. Expected %s, got %s" (String.concat ", " expected) (String.concat ", " found);

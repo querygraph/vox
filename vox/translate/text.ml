@@ -62,3 +62,15 @@ let tokens body =
 let argument text =
   let closed = String.contains "({[\"'" text.[0] in
   if text.[0] = '-' || (String.contains text ' ' && not closed) then "(" ^ text ^ ")" else text
+
+(* [Color.next] is called [Color·next] here if Color is a submodule. No OCaml name has this dot. *)
+let inner_dot = "·"
+let path name = Str.split_delim (Str.regexp_string inner_dot) name
+let dotted text = String.concat "." (path text)
+let undotted name = String.concat inner_dot (String.split_on_char '.' name)
+
+(* A name in the same module as [other]. *)
+let beside other name =
+  match List.rev (path other) with
+  | _ :: (_ :: _ as outer) -> String.concat inner_dot (List.rev (name :: outer))
+  | _ -> name

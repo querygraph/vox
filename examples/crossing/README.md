@@ -9,7 +9,7 @@ export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/crossing
 vox check signal.ml
 dir=$(vox build signal.ml) &&
-ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o crossing &&
+ocamlopt.opt -O3 -I "$dir" "$dir/signal.cmx" main.ml -o crossing &&
 ./crossing
 ```
 

@@ -19,7 +19,9 @@ let request number line =
     if starts i "pub" && skip (i + 3) > i + 3 then skip (i + 3) else i in
   let letter c = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') in
   let rec word i =
-    if i < length && (letter line.[i] || (line.[i] >= '0' && line.[i] <= '9') || line.[i] = '_') then word (i + 1) else i in
+    if i < length && (letter line.[i] || (line.[i] >= '0' && line.[i] <= '9') || line.[i] = '_') then word (i + 1)
+    else if starts i Text.inner_dot then word (i + String.length Text.inner_dot)
+    else i in
   let found kind prefix =
     let name = start + String.length prefix in
     if not (starts start prefix && name < length && letter line.[name]) then None

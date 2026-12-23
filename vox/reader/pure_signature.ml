@@ -55,5 +55,6 @@ let inspect ~providers ~temporary ~keep items =
         | Tsig_exception _ -> read families rest
         | Tsig_value v when constant v -> read families rest
         | Tsig_value v -> value providers families v :: read families rest
+        | Tsig_module _ -> fail item.sig_loc "a signature can't show a submodule yet. Leave it out here, or move the module to a file of its own"
         | _ -> fail item.sig_loc "expected a type or one function per declaration" in
   `List (read Data.builtins items)
