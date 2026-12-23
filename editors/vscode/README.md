@@ -194,7 +194,7 @@ compiles what goes into the VSIX.
 `editors/core` has what every tool needs from VS Code. It holds the links above
 functions, the results view, snapshots, approvals and cancelling, and
 names no language. Vox shares it with Rox, a verifier for Rust. Change it
-in Rox, then run `node editors/vscode/dev/core.ts` with the path of
+in grotto, then run `node editors/vscode/dev/core.ts` with the path of
 that checkout. `editors/core.json` has the hash of each file.
 
 [`adapter.ts`](adapter.ts) says what is particular to Vox, and

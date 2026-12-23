@@ -1,6 +1,6 @@
 // Copy the editor core that Vox shares with Rox, and record what was copied. The core lives in
-// the Rox repository, so change it there. The tests compare the copy with core.json.
-//   node editors/vscode/dev/core.ts ROX_CHECKOUT
+// the grotto repository, so change it there by pull request. The tests compare the copy with core.json.
+//   node editors/vscode/dev/core.ts GROTTO_CHECKOUT
 import {execFileSync} from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -14,10 +14,10 @@ export const digests = (folder: string): Record<string, string> => Object.fromEn
     .filter(entry => entry.isFile()).map(entry => path.join(entry.parentPath, entry.name)).sort()
     .map(place => [path.relative(folder, place), hash(fs.readFileSync(place))]))
 
-function copy(rox: string) {
-  const source = path.join(rox, 'editors/core'), target = path.join(editors, 'core')
+function copy(grotto: string) {
+  const source = path.join(grotto, 'editors/core'), target = path.join(editors, 'core')
   const git = (...args: string[]) => execFileSync('git', ['-C', source, ...args], {encoding: 'utf8'}).trim()
-  if (git('status', '--porcelain', '--', '.')) throw Error('Commit the core in Rox first.')
+  if (git('status', '--porcelain', '--', '.')) throw Error('Commit the core in grotto first.')
   const names = git('ls-files', '.').split('\n')
   fs.rmSync(target, {recursive: true, force: true})
   for (const name of names) {
@@ -30,6 +30,6 @@ function copy(rox: string) {
 }
 
 if (import.meta.main) {
-  if (!process.argv[2]) throw Error('Name a checkout of Rox.')
+  if (!process.argv[2]) throw Error('Name a checkout of grotto.')
   console.log(copy(process.argv[2]))
 }

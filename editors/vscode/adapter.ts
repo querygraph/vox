@@ -81,6 +81,14 @@ export function create(proofs = new Proofs()) {
       }
     },
 
+    async setup({options, signal, progress}) {
+      const tool = await runner.tools(options)
+      progress('Testing OxCaml and AnTT · ' + runner.destination(tool))
+      const checks = await runner.checkSetup(tool, options, signal)
+      return Object.entries(checks).map(([label, {detail}]) => ({label, icon: 'pass', detail}))
+    },
+    example: 'example/volume.ml',
+
     dispose: () => proofs.dispose()
   } satisfies Adapter<Outline, FileCheck | Refused, Judged>
 }

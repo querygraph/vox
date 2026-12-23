@@ -133,9 +133,9 @@ export async function run() {
     await vscode.workspace.getConfiguration('vox').update('toolsFile', process.env.VOX_TEST_TOOLS, vscode.ConfigurationTarget.Global)
   }
   const setup = await execute('vox.checkSetup')
-  assert.equal(setup?.OxCaml.ok, true)
-  assert.equal(setup?.AnTT.ok, true)
-  assert.match(setup.AnTT.detail, /both kernels/)
+  assert.equal(setup?.ready, true, setup?.message)
+  assert.deepEqual(setup.rows.map((row: {label: string}) => row.label), ['OxCaml', 'AnTT'])
+  assert.match(setup.rows[1].detail, /both kernels/)
   console.log('Checked the native compiler and both kernels before opening a file')
   await execute('vox.openExample')
   const editor = vscode.window.activeTextEditor!

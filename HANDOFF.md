@@ -56,8 +56,7 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   and Alpine. The offline installer test passed on Linux.
 - Empty machine: container vox-empty, a plain Debian 12 with the compiler built by the commands of the Guide.
   docs/start/test-setup.sh passed there with the new Linux VSIX. The container is stopped, not removed.
-- Rox 0.2.0 is out. Its session moves the editor core to querygraph/grotto by pull request. Hold larger changes
-  to editors/core until then.
+- Rox 0.2.0 is out.
 - Next: sums on nested types, such as the size of a tree (session-notes/v68-probes/types/s1.ml), and proved
   properties as lemmas for others. For the sums the arithmetic prover needs the types of nested.ml, `depth₀` and
   `fits₀` for a whole block of types in eliminators.ml and layouts.ml, and functions that need each other with
@@ -65,13 +64,14 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   `run₀_` functions in one `abbrev mutual` block, then the plain names, then the contracts in one `mutual` block.
   It has two functions on one tree. machine_module.ml writes one definition and one proof at a time now, so
   `definitions` has to become blocks (Blocks.sort), and resolve.ml has to know a whole block before its bodies.
-- b492e74 passed everything on the Mac. Linux is still to do.
+- d5dcc48 passed everything on Linux, and b492e74, with the same code, on the Mac.
 - 460 changed programs with nested types (mutate.py) got no wrong verdict: 106 proved without a counterexample,
   107 with one. Cases that nothing reaches gave V501, and are left out now (`reachable` in equations.ml).
 - `flip (flip t) = t` isn't proved if the function for the list doesn't call the one for the tree.
 - 0b1f3b8 (nested types) and 2f15cbd (types joined with `and`) passed everything on the Mac and on Linux.
-- The editor core moves to querygraph/grotto, pull request 1. At 6543422 it suits Vox (37 tests). After the merge, let
-  dev/core.ts copy from there.
+- The editor core comes from querygraph/grotto now (core.json names 6543422, which is in its main). Change it there by
+  pull request. Its `setup` and `example` replaced Vox's own commands. Unit tests can't see two commands with one
+  name, so run test/try.ts in a real VS Code after each new copy. It passed on this Mac, with TypeSec.
 - Still open: `(x :> int)`, timings and Apple Silicon.
 
 ## Resume · 2026-12-22 · 0.7.2 released, V67 and the shared editor done
