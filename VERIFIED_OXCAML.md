@@ -3894,6 +3894,41 @@ dependencies of its own. The step from the separate theorems to
 one theorem about the whole program is an argument about the
 construction. The kernels do not check it as one term.
 
+## Vox in its own language
+
+**Why does a verifier for OxCaml need Python?**
+It doesn't. Replace all of it with OxCaml before V68 adds more.
+Rox replaces its own with Rust at the same time. The two
+share formats and test cases rather than source, and use the
+same names for the same jobs. Rox's COMMON.md lists them.
+
+Each part moves the same way. Write it in OxCaml, run both
+versions on the same inputs, require the same bytes, then
+delete the Python in the change that switches over. A real
+difference is a bug in one of them, so find out which.
+
+- [ ] **Solve the arithmetic.** The [solver](vox/solver/linear.mli)
+  gives Python's answers on 1,011 systems from the checkout
+  and 6,000 random ones. It moves into use with the
+  translation, since nothing in OxCaml calls it yet.
+- [ ] **Translate to AnTT.** Go from the typed program to the
+  generated files in one OxCaml library without global state,
+  so that modules can be translated on several domains. Compare
+  every generated file of every example. This is the code that
+  a reader has to trust, so keep it small and review it as such.
+- [ ] **Run the build.** Move the store, the kernel runs, the
+  audits, the command line and the editor connection. One
+  native command replaces the reader that is now compiled again
+  on most runs. Compare reports, exit codes and stored records.
+- [ ] **Move the tests and tools.** Port the unit tests with the
+  part they test, then the example checks, benchmarks, release
+  and documentation scripts. Tests must still be able to fail,
+  so repeat the damaged inputs and wrong programs.
+- [ ] **Ship it.** Drop the Python interpreter from the VS Code
+  package and install from an empty machine on macOS and Linux.
+- [ ] **Measure it.** Repeat the checkout timings on both hosts,
+  with one job and with many.
+
 ## V68 · More everyday OxCaml
 
 **Can I keep the accumulator and the equality I wrote?**
