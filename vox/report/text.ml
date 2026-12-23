@@ -185,7 +185,7 @@ let statements (r : Result.t) =
   let count = List.length proof.targets in
   let own (name, _) =
     if List.mem name contents.scheduler then []
-    else Option.to_list (List.assoc_opt name contents.written) @ [ name ^ " " ^ List.assoc name statements ] in
+    else List.map (fun (g : Vox_translate.Draft.t) -> g.statement) (Option.to_list (List.assoc_opt name contents.written)) @ [ name ^ " " ^ List.assoc name statements ] in
   let scheduler =
     if contents.scheduler = [] then []
     else [ "Scheduler statements match the reviewed contract. See result.json for all types.";

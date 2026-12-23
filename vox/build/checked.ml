@@ -30,10 +30,16 @@ let compile ?runtime compiler (project : Project.t) sources =
   let report = if libraries = [] then caller else Compiler.set [ "libraries", `List libraries ] caller in
   report, Compile.finish build
 
-let translate ~cases (project : Project.t) sources report =
+let input_of (project : Project.t) sources report : Translate.project =
   let uses = List.map (fun (m : Project.t) -> Project.name m, List.map Project.name m.uses) (Project.closure project @ [ project ]) in
   let laws = List.filter (fun (name, _) -> Filename.check_suffix name ".antt") sources in
-  Translate.translate ~cases { file = Project.name project; report = Decode.report report; uses; laws; offered = project.offered }
+  { file = Project.name project; report = Decode.report report; uses; laws; offered = project.offered }
+
+let input compiler project =
+  let sources = Project.sources project in
+  input_of project sources (fst (compile compiler project sources))
+
+let translate ~cases project sources report = Translate.translate ~cases (input_of project sources report)
 
 let audit project ~sources ~report ~objects (proof : Translate.proof) (log, library) =
   let { Vox_kernels.Log.binaries; statements; dependencies } = Vox_kernels.Log.read ~claims:(List.map fst proof.targets) log in

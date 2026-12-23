@@ -45,12 +45,13 @@ let compare_module input output =
        | None when targets <> List.map fst proof.targets -> Different "targets"
        | None -> Same)
   | exception _ when expected = `String "crash" -> Same
-  | exception (Issue.Found _ | Failure _ as error) ->
+  | exception (Issue.Found _ | Failure _ | Laws.Nothing_to_prove _ as error) ->
     let text =
       match error with
       | Issue.Found i ->
         Printf.sprintf "%s:%d:%d: %s %s" i.file i.span.first.line (i.span.first.column + 1) i.code i.message
       | Failure message -> message
+      | Laws.Nothing_to_prove file -> "mark a Boolean property with [@@vox.check] or write a law in " ^ file
       | _ -> assert false in
     (match said "text" with
      | `String expected when expected = text -> Same

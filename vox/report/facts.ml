@@ -260,7 +260,7 @@ let json report (proof : Proof.t) =
   @ Json.nonempty "relies" (Json.object_ (fun (unit, path) -> unit, digest path)) contents.relies
   @ Json.nonempty "proved" Json.texts contents.proved
   @ Json.nonempty "hypotheses" Json.texts contents.hypotheses
-  @ Json.nonempty "written" (Json.object_ (fun (claim, goal) -> claim, Json.text goal)) contents.written
+  @ Json.nonempty "written" (Json.object_ (fun (claim, (g : Vox_translate.Draft.t)) -> claim, Json.text g.statement)) contents.written
   @ Json.nonempty "selections" (fun l -> `Assoc l) selections
   @ if selections = [] || Yojson.Safe.Util.(member "selection" report = `Null) then []
   else Json.nonempty "linkRuntime" Json.texts (Vox_build.Runtime.linked report)

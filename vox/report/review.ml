@@ -32,7 +32,7 @@ let describe ~file ~report subject : t =
   let own_unit, own_name = split subject in
   let own = List.assoc own_unit units in
   let f = List.find (fun (f : func) -> f.name = own_name) own.functions in
-  let fail message = raise (Issue.Found { file; span = f.span; code = "V306"; category = "contract"; message = Printf.sprintf "cannot review %s. %s" subject message }) in
+  let fail = Issue.raise_ ~file ~code:"V306" ~category:"contract" f.span "cannot review %s. %s" subject in
   let definitions = Hashtbl.create 16 and types = Hashtbl.create 16 and pending = Queue.create () in
   (* A recursive definition names the same entry, so each is described once. *)
   let need table key describe =

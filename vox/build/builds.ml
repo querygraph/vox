@@ -173,16 +173,33 @@ let project ?root ~cases ~jobs folder =
   Files.publish (last ~root folder) (Printf.sprintf "%S\n" key);
   { report; folder = dest; entries }
 
+let last_saved folder =
+  let file = last ~root:(local folder) folder in
+  if Files.is_link file || Files.is_link (Filename.dirname file) then failwith "unexpected link in the local project store";
+  if Sys.file_exists file then
+    Some (Filename.concat (Filename.dirname file) (J.to_string (Yojson.Safe.from_file file)))
+  else None
+
+let changed (plan : Manifest.t) project sources =
+  match last_saved plan.folder with
+  | None -> []
+  | Some folder ->
+    let record = Yojson.Safe.from_file (Filename.concat folder record_file) in
+    if J.member "format" record <> text format then []
+    else if J.member "manifest" record <> text plan.digest then [ Manifest.file ]
+    else
+      let saved = J.to_assoc (J.member "sources" (J.member (Project.name project) (J.member "modules" record))) in
+      let now = J.to_assoc (digests sources) in
+      let names = List.sort_uniq compare (List.map fst (saved @ now)) in
+      List.filter (fun name -> List.assoc_opt name saved <> List.assoc_opt name now) names
+
 let verify ?saved folder =
   let plan = Manifest.read folder in
   let dest =
     match saved with
     | Some dest -> dest
     | None ->
-      let file = last ~root:(local folder) folder in
-      if Files.is_link file || Files.is_link (Filename.dirname file) then failwith "unexpected link in the local project store";
-      if not (Sys.file_exists file) then failwith "no local project result, run vox build first";
-      Filename.concat (Filename.dirname file) (J.to_string (Yojson.Safe.from_file file)) in
+      match last_saved folder with Some dest -> dest | None -> failwith "no local project result, run vox build first" in
   if Files.is_link dest || not (Sys.file_exists (Filename.concat dest record_file)) then failwith "missing or linked project directory";
   let record = Yojson.Safe.from_file (Filename.concat dest record_file) in
   let modules = J.to_assoc (J.member "modules" record) in

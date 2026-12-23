@@ -1,0 +1,195 @@
+(* Repeat a counterexample in native code. The compiled program has to print exactly what
+   [Native] computes, so a mistake in the model cannot go unnoticed. *)
+open Program
+
+type context = {
+  target : Target.t;
+  records : data list;
+  functions : (string * Resolved.definition) list;
+  libraries : Resolved.library list;
+  unit_name : string;
+}
+
+let rec literal t ty : Native.value -> string = function
+  | Integer n -> Printf.sprintf "(%s)" (Z.to_string n)
+  | Boolean b -> string_of_bool b
+  | Optional None -> "None"
+  | Optional (Some v) -> Printf.sprintf "(Some %s)" (literal t (match ty with Data (_, [ payload ]) -> payload | _ -> ty) v)
+  | Record fields ->
+    let record = Option.get (Records.find t.records ty) in
+    let field ty (label, v) = Printf.sprintf "%s.%s = %s" t.unit_name label (literal t ty v) in
+    Printf.sprintf "({ %s } : %s.%s)" (String.concat "; " (List.map2 field (Records.fields record) fields)) t.unit_name record.data_name
+  | Array { length; default; cells } ->
+    let literal = literal t (Fragment.element ty) in
+    let cell (i, v) rest = Printf.sprintf "if i = %s then %s else %s" (Z.to_string i) (literal v) rest in
+    Printf.sprintf "(Iarray.init %s (fun i -> %s))" (Z.to_string length) (List.fold_right cell cells (literal default))
+
+(* A function that prints a value, and the same for a value of the model. A free type is [bool]. *)
+let rec printer t = function
+  | Data ("int", []) -> "string_of_int"
+  | Data ("option", [ payload ]) ->
+    Printf.sprintf "(function None -> \"None\" | Some v -> \"Some (\" ^ %s v ^ \")\")" (printer t payload)
+  | ty ->
+    match Records.find t.records ty with
+    | None -> "string_of_bool"
+    | Some record ->
+      let field ty label = Printf.sprintf "\"%s = \" ^ %s r.%s.%s" label (printer t ty) t.unit_name label in
+      Printf.sprintf "(fun (r : %s.%s) -> \"{ \" ^ %s ^ \" }\")" t.unit_name record.data_name
+        (String.concat " ^ \"; \" ^ " (List.map2 field (Records.fields record) (Records.labels record)))
+
+let rec printed : Native.value -> string = function
+  | Integer n -> Z.to_string n
+  | Boolean b -> string_of_bool b
+  | Optional None -> "None"
+  | Optional (Some v) -> Printf.sprintf "Some (%s)" (printed v)
+  | Record fields -> Printf.sprintf "{ %s }" (String.concat "; " (List.map (fun (label, v) -> label ^ " = " ^ printed v) fields))
+  | Array _ -> invalid_arg "Replay.printed"
+
+let answer : _ -> string = function
+  | Ok value -> printed value
+  | Error Native.Assert_failure -> "Assert_failure"
+  | Error Division -> "Division_by_zero"
+  | Error (Invalid_argument message) -> Printf.sprintf "Invalid_argument %S" message
+
+let guarded print =
+  Printf.sprintf
+    "(try %s with Assert_failure _ -> \"Assert_failure\" | Division_by_zero -> \"Division_by_zero\" \
+     | Invalid_argument m -> Printf.sprintf \"Invalid_argument %%S\" m)" print
+
+
+let make t (f : func) inputs (settings : string list) position (fault : Native.fault) : Issue.replay =
+  let names = List.mapi (fun i _ -> Printf.sprintf "x%d" i) inputs in
+  let length_of slot =
+    let own p v = match p.shape, v with Bind b, Native.Array { length; _ } when b.slot = slot -> Some length | _ -> None in
+    Option.get (List.find_map Fun.id (List.map2 own f.params inputs)) in
+  let loop =
+    match traversal f with
+    | Some { operation = Tabulate | Fill _ | Parallel _ as operation; length = { term = Primitive { args = { term = Var slot; _ } :: _; _ }; _ }; _ } ->
+      Some (operation, length_of slot)
+    | _ -> None in
+  let elements =
+    let size : Native.value -> _ = function Array { length; _ } -> length | _ -> Z.zero in
+    let results = match loop with None -> Z.zero | Some (_, n) -> Z.mul (Z.of_int 3) n in
+    List.fold_left Z.add results (List.map size inputs) in
+  let observations () =
+    let observe prints expected note : Issue.observation = { prints; expected; note } in
+    let quiet prints expected = observe prints expected "" in
+    let public name =
+      match String.split_on_char '.' name with
+      | [ name ] -> let d = List.assoc name t.functions in if d.func.public then Some (t.unit_name ^ "." ^ name, d.func) else None
+      | [ unit_name; own ] ->
+        let library = List.find (fun (l : Resolved.library) -> l.library = unit_name) t.libraries in
+        let d = List.assoc own library.definitions in
+        if d.func.public then Some (name, d.func) else None
+      | _ -> None in
+    let apply name arguments = String.concat " " (name :: arguments) in
+    let worker =
+      let name = t.unit_name ^ "." ^ f.name in
+      match schedule f with
+      | Some { pool = Some _; _ } ->
+        Printf.sprintf "(Aurox.Parallel.with_pool (fun pool -> %s))" (apply name (("pool" :: settings) @ names))
+      | _ -> Printf.sprintf "(%s)" (apply name (settings @ names)) in
+    let outcome ?(func = f) position =
+      Native.outcome ~libraries:t.libraries ~records:t.records ?position:(Option.map Z.of_int position) t.target t.functions func inputs in
+    let limits =
+      let bits = Z.numbits t.target.maximum + 1 in
+      quiet "Printf.sprintf \"%d %d\" Sys.int_size Sys.max_array_length" (Printf.sprintf "%d %s" bits (Z.to_string t.target.array_limit)) in
+    let accepted =
+      match rule Requires f with
+      | Some { universal = true; predicate; _ } ->
+        (match public predicate with
+         | Some (name, _) -> [ observe (Printf.sprintf "string_of_bool (%s)" (apply name names)) "true" (Printf.sprintf " Native %s accepted the entire input." predicate) ]
+         | None -> [])
+      | _ -> [] in
+    let test predicate arguments =
+      match public predicate with
+      | None -> []
+      | Some (name, tested) ->
+        let argument ty v =
+          let same = List.find_map Fun.id (List.map2 (fun name input -> if input == v then Some name else None) names inputs) in
+          match same, v with Some name, Native.Array _ -> name | _ -> literal t ty v in
+        let call = apply name (List.map2 argument tested.inputs arguments) in
+        [ observe (Printf.sprintf "string_of_bool (%s)" call) "false" (Printf.sprintf " Native test %s returned false." predicate) ] in
+    let evidence =
+      match fault with
+      | Broken_requirement { predicate; arguments; _ } | Broken_promise { predicate; arguments } | Broken_invariant { predicate; arguments; _ }
+      | Broken_step { predicate; arguments; _ } -> test predicate arguments
+      | Overflow { operator; operands; wrapped } ->
+        (* The optimizer can drop an operation whose result nobody uses, so repeat it alone. *)
+        let hide n = Printf.sprintf "(Sys.opaque_identity (%s))" (Z.to_string n) in
+        let term = match operands with
+          | [ a ] -> "- " ^ hide a
+          | a :: b :: _ -> Printf.sprintf "%s %s %s" (hide a) operator (hide b)
+          | [] -> invalid_arg "Replay.make" in
+        [ quiet (Printf.sprintf "string_of_int (%s)" term) (Z.to_string wrapped) ]
+      | _ -> [] in
+    let result () =
+      match loop with
+      | None ->
+        let answer = answer (outcome None) in
+        [ observe (guarded (Printf.sprintf "%s %s" (printer t f.output) worker)) answer (Printf.sprintf " Native call produced %s." answer) ]
+      | Some (operation, length) ->
+        (* One failing position suppresses all the results. *)
+        let failing = List.find_opt (fun i -> Result.is_error (outcome (Some i))) (List.init (Z.to_int length) Fun.id) in
+        let at = Option.value failing ~default:(Option.value position ~default:0) in
+        let answer = answer (outcome (Some at)) in
+        let publication = match failing, operation with
+          | None, _ -> ""
+          | Some i, Fill { ranges = Some _; _ } -> Printf.sprintf " The first failing range contains slot %d. No copy is returned." i
+          | Some i, Fill _ -> Printf.sprintf " The loop stops at slot %d before copying the array." i
+          | Some i, _ -> Printf.sprintf " Sequential publication stops at position %d." i in
+        let item = Printf.sprintf "%s (Iarray.get %s %d)" (printer t (Fragment.element f.output)) worker at in
+        [ observe (guarded item) answer (Printf.sprintf "%s Native call produced %s." publication answer) ] in
+    let search criterion expected =
+      let kind, array = match traversal f with
+        | Some { operation = Search kind; length = { term = Primitive { args = { term = Var slot; _ } :: _; _ }; _ }; _ } ->
+          let own p name = match p.shape with Bind b when b.slot = slot -> Some name | _ -> None in
+          kind, Option.get (List.find_map Fun.id (List.map2 own f.params names))
+        | _ -> invalid_arg "Replay.search" in
+      let stop = Search.stops_at kind in
+      let hit, miss = match kind with
+        | Any | All -> string_of_bool stop, string_of_bool (not stop)
+        | First_index -> "Some i", "None"
+        | First_item -> Printf.sprintf "Some (Iarray.get %s i)" array, "None" in
+      let show = printer t f.output and wanted = printed expected in
+      let scan =
+        Printf.sprintf "(let rec first i = if i = Iarray.length %s then %s else if %s = %b then %s else first (i + 1) in %s (first 0))" array miss
+          (apply (t.unit_name ^ "." ^ criterion) (names @ [ "i" ])) stop hit show in
+      let answer = answer (outcome None) in
+      [ quiet scan wanted;
+        observe (Printf.sprintf "%s %s" show worker) answer
+          (Printf.sprintf " Native search returned %s. Scanning with %s gave %s." answer criterion wanted) ] in
+    let difference reference =
+      let direct = (List.assoc reference t.functions).func in
+      let length = match loop with Some (_, n) -> Z.to_int n | None -> invalid_arg "Replay.difference" in
+      let both i = outcome ~func:direct (Some i), outcome (Some i) in
+      if List.exists (fun i -> Result.is_error (snd (both i))) (List.init length Fun.id) then result ()
+      else begin
+        let first = List.find (fun i -> let a, b = both i in a <> b) (List.init length Fun.id) in
+        let a, b = both first in
+        let show = printer t (Fragment.element f.output) in
+        let expected = Printf.sprintf "%d %d %d %s %s" length length first (answer a) (answer b) in
+        let scan =
+          Printf.sprintf
+            "(let direct = %s and actual = %s in let show = %s in let rec scan i = let x, y = Iarray.get direct i, Iarray.get actual i in \
+             if x <> y then Printf.sprintf \"%%d %%d %%d %%s %%s\" (Iarray.length direct) (Iarray.length actual) i (show x) (show y) \
+             else scan (i + 1) in scan 0)" (apply (t.unit_name ^ "." ^ reference) names) worker show in
+        let range =
+          match schedule f with
+          | Some s when (match loop with Some (Fill _, _) -> true | _ -> false) ->
+            let grain = match s.grain with Fixed n -> Z.to_int n | Given _ -> 1 in
+            let start = first / grain * grain in
+            Printf.sprintf " in range [%d, %d)" start (min length (start + grain))
+          | _ -> "" in
+        let note =
+          if position = Some first then Printf.sprintf " Native replay confirmed the first difference at position %d." first
+          else
+            Printf.sprintf " Native outputs first differ at position %d%s. %s returned %s and %s returned %s." first range reference (answer a) f.name (answer b) in
+        [ observe scan expected note ]
+      end in
+    (limits :: accepted)
+    @ match fault with
+      | Wrong_search { predicate; expected; _ } -> search predicate expected
+      | Difference { reference; _ } -> difference reference
+      | _ -> evidence @ result () in
+  { inputs = List.map2 (literal t) f.inputs inputs; elements; observations }

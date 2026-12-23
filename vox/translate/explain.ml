@@ -117,7 +117,12 @@ let failure ~file ~libraries ~records ~limit ~phase target functions (goal : Goa
     let places =
       [ place slot (Option.map (fun i -> Z.to_string i ^ range i) position); place "search position" (Option.map string_of_int searched);
         place round (Option.map string_of_int visited) ] in
-    Issue.raise_ ~file ~code:"V110" ~category:"counterexample" span "%s with %s fails because %s." f.name
+    let replay =
+      let unit_name = String.capitalize_ascii (Filename.remove_extension (Filename.basename file)) in
+      if f.public then
+        Some (Replay.make { target; records; functions; libraries; unit_name } f inputs settings (Option.map Z.to_int position) fault)
+      else None in
+    Issue.raise_ ?replay ~file ~code:"V110" ~category:"counterexample" span "%s with %s fails because %s." f.name
       (String.concat ", " (bindings @ List.filter_map Fun.id places)) (problem target fault)
   | None ->
     let kind = match operation with Some (Fold { counter = true; _ }) -> "loop" | _ -> "fold" in

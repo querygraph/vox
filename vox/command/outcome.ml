@@ -14,6 +14,8 @@ let run ~jobs f =
   | exception Checked.Failed refused -> Problems (Locate.issues ~jobs refused)
   | exception Vox_system.Process.Timeout -> failed "V401" "timeout" "a program took too long"
   | exception Vox_system.Process.Unavailable message -> failed "V501" "tool" message
+  | exception Laws.Nothing_to_prove file ->
+    failed "V301" "contract" (Printf.sprintf "mark a Boolean property with [@@vox.check] or write a law in %s" file)
   | exception (Failure message | Sys_error message | Yojson.Json_error message) -> failed "V301" "contract" message
   | exception Unix.Unix_error (error, _, path) -> failed "V501" "tool" (Printf.sprintf "%s %s" (Unix.error_message error) path)
 

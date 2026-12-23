@@ -29,7 +29,7 @@ let json t : Json.t =
 (* {1 Asking about public functions} *)
 
 let fail ?(span = Messages.start) ~file ~code format =
-  Printf.ksprintf (fun message -> raise (Issue.Found { file; span; code; category = "contract"; message })) format
+  Issue.raise_ ~file ~code ~category:"contract" span format
 
 let public_name = Str.regexp "^\\([A-Z][a-zA-Z0-9_]*\\)\\.\\([a-zA-Z][a-zA-Z0-9_]*\\)$"
 let split name =

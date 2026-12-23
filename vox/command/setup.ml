@@ -6,7 +6,7 @@ let compiler () =
   let compiler = Compiler.find () in
   Checked.temporary @@ fun root ->
   let build = Compile.start compiler root in
-  ignore (Compile.module_ build ~name:"setup.ml" ~source:"let accepted = true\n" ~signature:None ());
+  ignore (Compile.module_ build ~name:"setup.ml" ~source:"let accepted () = true\n" ~signature:None ());
   ignore (Compile.finish build);
   Printf.sprintf "%s · %s" Compiler.version compiler.path
 

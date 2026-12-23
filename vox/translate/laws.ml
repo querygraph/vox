@@ -2,6 +2,8 @@
    themselves come only from the checked result. *)
 open Program
 
+exception Nothing_to_prove of string  (* A law in this file would change that. *)
+
 type kind = Law | Proof
 type request = { claim : string; kind : kind; subject : string; span : span }
 
@@ -66,5 +68,5 @@ let targets ?(replace = true) ?(allow_empty = false) ~file ~generated ~required 
     failwith (Printf.sprintf "write at least one law_function%s : ... in %s naming an exported function"
       (if replace then " or proof_function" else "") file);
   if targets = [] && not allow_empty then
-    failwith (Printf.sprintf "mark a Boolean property with [@@vox.check] or write a law in %s" file);
+    raise (Nothing_to_prove file);
   targets

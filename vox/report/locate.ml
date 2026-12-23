@@ -64,8 +64,6 @@ let row (r : Checked.refused) path line =
   | Some text -> Option.value (List.nth_opt (String.split_on_char '\n' text) (line - 1)) ~default:""
   | None -> ""
 
-let issue ~file ~code ~category span format =
-  Printf.ksprintf (fun message -> { Issue.file; span; code; category; message }) format
 
 (* A line of generated code that proves one case of a property. *)
 let case (r : Checked.refused) ~file ~standalone declarations m =
@@ -82,7 +80,7 @@ let case (r : Checked.refused) ~file ~standalone declarations m =
       let calls = if calls = [] then "" else Printf.sprintf " Check calls where %s." (String.concat ", " calls) in
       let model = if standalone then Printf.sprintf " Run vox model %s --goal %s for the full goal." file f.name else "" in
       let file, span = Splits.marker ~file f in
-      Some (issue ~file ~code:"V302" ~category:"proof" span "AnTT could not prove %s ≡ true. %s%s%s" goal m.reason calls model) in
+      Some (Issue.make ~file ~code:"V302" ~category:"proof" span "AnTT could not prove %s ≡ true. %s%s%s" goal m.reason calls model) in
   List.find_map one (Splits.marked declarations)
 
 let about (r : Checked.refused) m =
@@ -97,7 +95,7 @@ let about (r : Checked.refused) m =
       match Str.search_forward says message 0 with
       | _ -> "AnTT could not discharge this obligation.\n" ^ message
       | exception Not_found -> message in
-    Some (issue ~file ~code:"V302" ~category:"proof" (span text ~line:(m.line - added) ~column:m.column ~length:1) "%s" message)
+    Some (Issue.make ~file ~code:"V302" ~category:"proof" (span text ~line:(m.line - added) ~column:m.column ~length:1) "%s" message)
   | _ ->
     let provider = Option.value contents.provider ~default:[] in
     let library = match Project.closure r.project with l :: _ -> Project.name l | [] -> client in
@@ -112,13 +110,13 @@ let about (r : Checked.refused) m =
         Option.map
           (fun f ->
              let file, span = at f in
-             issue ~file ~code:"V302" ~category:"proof" span "could not apply the client proof to the provider. %s" m.reason)
+             Issue.make ~file ~code:"V302" ~category:"proof" span "could not apply the client proof to the provider. %s" m.reason)
           (List.find_opt same (functions contents.client))
       | _ -> None in
     match found with
     | Some _ -> found
     | None ->
-      Some (issue ~file:client ~code:"V501" ~category:"tool" Messages.start "AnTT rejected generated code at %s:%d:%d. %s" m.path m.line (m.column + 1) m.reason)
+      Some (Issue.make ~file:client ~code:"V501" ~category:"tool" Messages.start "AnTT rejected generated code at %s:%d:%d. %s" m.path m.line (m.column + 1) m.reason)
 
 (* The author can leave [?] in a proof. Ask AnTT in a new run what is missing there. *)
 let holes (r : Checked.refused) ~jobs text =
@@ -130,7 +128,7 @@ let holes (r : Checked.refused) ~jobs text =
       match authored r m.path with
       | Some { file; added } when m.line > added && String.starts_with ~prefix:"goal " m.reason ->
         let at = span (row r m.path m.line) ~line:(m.line - added) ~column:m.column ~length:1 in
-        Some (issue ~file ~code:"V302" ~category:"proof" at "Unfinished AnTT %s%s" m.reason m.more)
+        Some (Issue.make ~file ~code:"V302" ~category:"proof" at "Unfinished AnTT %s%s" m.reason m.more)
       | _ -> None in
     List.filter_map goal (messages (Option.value (Vox_kernels.Check.goals ~jobs r.proof.files) ~default:""))
 
@@ -155,7 +153,7 @@ let axiom (r : Checked.refused) text =
         end
         else None in
       let span = Option.value (List.find_map Fun.id (List.mapi at lines)) ~default:Messages.start in
-      [ issue ~file ~code:"V301" ~category:"contract" span "Vox requires a proof of %s and rejects axioms" name ]
+      [ Issue.make ~file ~code:"V301" ~category:"contract" span "Vox requires a proof of %s and rejects axioms" name ]
 
 (* The problems, the most useful one first. *)
 let issues ~jobs (r : Checked.refused) =
@@ -169,4 +167,4 @@ let issues ~jobs (r : Checked.refused) =
   | _, [], [], [], [] ->
     let length = String.length r.output and long = 1000 in
     let last = if length > long then String.sub r.output (length - long) long else r.output in
-    [ issue ~file:(Project.name r.project) ~code:"V501" ~category:"tool" Messages.start "AnTT did not finish the check. %s" last ]
+    [ Issue.make ~file:(Project.name r.project) ~code:"V501" ~category:"tool" Messages.start "AnTT did not finish the check. %s" last ]

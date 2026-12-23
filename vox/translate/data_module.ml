@@ -12,11 +12,14 @@ let predicate ~functions f ~explicit =
 
 let goal ~functions f =
   let label = "Goal_" ^ f.name in
-  Printf.sprintf "abbrev pub %s : Type %d\n%s = %s" label (min f.arity 1) label (predicate ~functions f ~explicit:true)
+  let statement = Printf.sprintf "abbrev pub %s : Type %d\n%s = %s" label (min f.arity 1) label (predicate ~functions f ~explicit:true) in
+  Draft.make ~name:f.name ~arguments:(Spelling.parameters f.arity @ List.mapi (fun i _ -> Text.indexed "p" i) f.inputs) statement
 
-let proof ~functions f rows =
-  let name = Splits.claim f in
-  let generic = Spelling.instance name (Spelling.parameters f.arity) in
+(* One equation for each row of cases, and what should prove it. The author's proof takes the
+   types as arguments. *)
+let clauses f rows name ~explicit =
+  let types = Spelling.parameters f.arity in
+  let generic = if explicit then String.concat " " (name :: types) else Spelling.instance name types in
   let line row =
     let texts = List.map Splits.text row in
     let recursive = List.find_index (function Splits.Induction _ -> true | Value _ -> false) row in
@@ -24,12 +27,19 @@ let proof ~functions f rows =
       | Some i -> (match List.nth row i with Splits.Induction { children; _ } -> children | Value _ -> [])
       | None -> [] in
     let left head = String.concat " " (head :: texts) in
+    let plain = if explicit then generic else name in
     let call child = Text.app generic (List.mapi (fun i t -> if Some i = recursive then child else t) texts) in
     match List.map call children with
-    | [] -> left name ^ " = refl"
-    | [ one ] -> Printf.sprintf "%s = Prim.simp %s" (left generic) one
-    | calls -> Printf.sprintf "%s = Prim.simp %s" (left generic) (Text.product calls) in
-  String.concat "\n" (Printf.sprintf "pub %s : %s" name (predicate ~functions f ~explicit:false) :: List.map line rows)
+    | [] -> left plain, "refl"
+    | [ one ] -> left generic, "Prim.simp " ^ one
+    | calls -> left generic, "Prim.simp " ^ Text.product calls in
+  List.map line rows
+
+let proof ~functions f rows =
+  let name = Splits.claim f in
+  let line (left, right) = left ^ " = " ^ right in
+  String.concat "\n"
+    (Printf.sprintf "pub %s : %s" name (predicate ~functions f ~explicit:false) :: List.map line (clauses f rows name ~explicit:false))
 
 (* Each declaration with its equations. Those that compare values come before their first use. *)
 let define context ?(taken = []) declarations =
@@ -66,7 +76,7 @@ let sections ?symbolic ?taken ?imported ~file ~budget ~manual declarations =
   let definitions = List.concat_map snd (define context ?taken declarations) in
   let functions = context.functions in
   let prove = Splits.prover ?symbolic ~file ~budget ~manual declarations in
-  let prove f = match prove f with None -> goal ~functions f | Some rows -> proof ~functions f rows in
+  let prove f = match prove f with None -> (goal ~functions f).statement | Some rows -> proof ~functions f rows in
   complete ?imported (definitions @ List.map prove (Splits.marked declarations))
 
 let text (imports, body) = String.concat "\n\n" (List.filter (( <> ) "") [ imports; body ]) ^ "\n"
@@ -99,3 +109,15 @@ let translate ~file ~laws ~budget ~required declarations =
   { Proof.files = [ "Code.antt", code; "Lib.antt", Laws.main_module laws ]; targets;
     audit = Audit.data declarations targets;
     contents = { (Proof.plain declarations) with written = written ~manual declarations } }
+
+(* The same cases as in a generated proof, for the author to fill in. *)
+let split ~file ~budget declarations f =
+  let rows = Option.get (Splits.prover ~file ~budget ~manual:[] declarations f) in
+  let label = "proof_" ^ f.name in
+  let line (left, right) = Printf.sprintf "%s = ?  -- Try %s" left right in
+  let body = String.concat "\n" (Printf.sprintf "%s : Code.Goal_%s" label f.name :: List.map line (clauses f rows label ~explicit:true)) in
+  let tokens = Text.tokens body in
+  let tags = List.concat_map (fun d -> List.map (fun v -> v.variant) d.variants) (data_types declarations) in
+  let used = List.filter (Hashtbl.mem tokens) tags in
+  let own = if used = [] then [] else [ "from Code use " ^ String.concat ", " used ] in
+  String.concat "\n" (Spelling.imports body :: own @ [ ""; "-- Unchecked suggestions. Replace each ? with a proof."; body; "" ])

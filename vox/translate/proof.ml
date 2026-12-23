@@ -4,7 +4,7 @@ type contents = {
   provider : Program.declaration list option;  (* The library of plain data checked in the same run. *)
   machine : Resolved.definition list;  (* The functions of [client] on machine integers. *)
   scheduler : string list;  (* The claims about the scheduler. *)
-  written : (string * string) list;  (* The goals that the author's proofs have to prove. *)
+  written : (string * Draft.t) list;  (* The goals that the author's proofs have to prove. *)
   hypotheses : string list;  (* The laws of [provider] that the client's proof may use. *)
   offers : string option;  (* The interface file with the rules that callers of this module assume. *)
   relies : (string * string) list;  (* The libraries whose rules this proof assumes, with their interface files. *)

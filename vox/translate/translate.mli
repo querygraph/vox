@@ -20,5 +20,14 @@ type project = {
 (** [cases] limits how many paths the proofs may follow. *)
 val translate : cases:int -> project -> proof
 
+val drafts : cases:int -> project -> (string * Draft.t) list
+(** What the author can prove by hand about each exported function of the module. *)
+
+val outline : cases:int -> project -> string
+(** The generated code with every proof left to the author. *)
+
+val split : cases:int -> project -> string -> string
+(** The start of a proof by cases about a function on plain data. *)
+
 val declarations : file:string -> Decode.report -> Program.declaration list
 (** The functions and types of one module, with each contract resolved. *)

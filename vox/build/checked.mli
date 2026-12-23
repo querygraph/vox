@@ -31,6 +31,9 @@ type kernels = files:(string * string) list -> claims:string list -> string * st
 (** The output and the digest of the library. *)
 
 val compile : ?runtime:(unit -> Yojson.Safe.t * (string * string) list) -> Compiler.t -> Project.t -> Project.sources -> Yojson.Safe.t * (string * string) list
+val input : Compiler.t -> Project.t -> Vox_translate.Translate.project
+(** Compile a module, and give what there is to translate. *)
+
 val translate : cases:int -> Project.t -> Project.sources -> Yojson.Safe.t -> Vox_translate.Translate.proof
 
 val audit :

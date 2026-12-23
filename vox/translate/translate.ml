@@ -96,3 +96,30 @@ let translate ~cases ({ file; report; offered; uses; _ } as project) =
     Machine_module.read ~offered ~file report declarations ~laws ~required ~budget
   end
   else Data_module.translate ~file ~laws ~budget ~required declarations
+
+(* Translate as if the author proved everything. This works for a program that Vox cannot prove. *)
+let open_ ~cases ({ file; report; laws; _ } as project) =
+  let declarations = declarations ~file report in
+  let machine =
+    if report.libraries <> [] then functions declarations
+    else if Fragment.uses_machine declarations then (Groups.split ~file declarations).machine
+    else [] in
+  let wanted f = f.public && (List.exists (fun (m : func) -> m.name = f.name) machine || List.memq f (Splits.marked declarations)) in
+  let proofs = List.map (fun f -> "proof_" ^ f.name) (List.filter wanted (functions declarations)) in
+  let promised = List.map fst (required ~file report) in
+  let text = String.concat "" (List.map (Printf.sprintf "%s : ?\n") (proofs @ promised)) in
+  let laws = if text = "" then laws else (Laws.file file, text) :: List.remove_assoc (Laws.file file) laws in
+  proofs, translate ~cases { project with laws }
+
+let drafts ~cases project =
+  let proofs, { contents; _ } = open_ ~cases project in
+  let own (claim, goal) = if List.mem claim proofs then Some (Audit.without "proof_" claim, goal) else None in
+  List.filter_map own contents.written
+
+let outline ~cases project = List.assoc "Code.antt" (snd (open_ ~cases project)).files
+
+let split ~cases { file; report; _ } name =
+  let declarations = declarations ~file report in
+  match List.find_opt (fun f -> f.name = name) (Splits.marked declarations) with
+  | Some f when not (Fragment.uses_machine declarations) -> Data_module.split ~file ~budget:(ref cases) declarations f
+  | _ -> failwith "use --split with a property of plain data in one module"

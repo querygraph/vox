@@ -30,7 +30,9 @@ type fault =
 (* Where it goes wrong, and in which round of a loop. *)
 type report = { at : expr; fault : fault; searched : int option; visited : int option }
 
-exception Stopped  (* The program raises an exception here. *)
+type exception_ = Assert_failure | Division | Invalid_argument of string
+
+exception Stopped of exception_  (* The program raises this exception. *)
 
 type run = {
   records : data list;
@@ -76,7 +78,7 @@ and traverse run f arguments env { operation; length; index; body; _ } =
     (* Compute only the result in question. The array can be too large to fill. *)
     match run.position with
     | Some i when Z.sign i >= 0 && Z.lt i n -> eval run (assign index (Integer i) env) body
-    | _ -> raise Stopped
+    | _ -> raise (Stopped (Invalid_argument "index out of bounds"))
 
 and scan run f arguments env search ~length ~index ~body n =
   let root = match f.body with Expression e -> e | _ -> body in
@@ -136,7 +138,7 @@ and holds run predicate arguments = boolean (call run (List.assoc predicate run.
 
 and eval run env (e : expr) =
   let sub = eval run env in
-  let stop fault = note run e fault; raise Stopped in
+  let stop fault raised = note run e fault; raise (Stopped raised) in
   match e.term with
   | Var slot -> List.assoc slot env
   | Integer n -> Integer n
@@ -168,10 +170,12 @@ and eval run env (e : expr) =
     Record (List.map2 field labels fields)
   | Field { base; label; _ } ->
     (match sub base with Record fields -> List.assoc label fields | _ -> invalid_arg "expected a record")
-  | Assert { test; body; _ } -> if boolean (sub test) then sub body else stop False_assertion
-  | Unreachable _ -> stop False_assertion
-  | Empty_option -> stop Missing_option
-  | Raise _ -> if run.strict then stop Raised else raise Stopped
+  | Assert { test; body; _ } -> if boolean (sub test) then sub body else stop False_assertion Assert_failure
+  | Unreachable _ -> stop False_assertion Assert_failure
+  | Empty_option -> stop Missing_option (Invalid_argument "option is None")
+  | Raise message ->
+    if run.strict then note run e Raised;
+    raise (Stopped (Invalid_argument message))
   | Call (name, args) -> apply run e ~owner:run name (List.map sub args)
   | Import { unit_name; name; args; _ } ->
     let arguments = List.map sub args in
@@ -195,7 +199,7 @@ and apply run e ~owner ?(prefix = "") name arguments =
   call owner f arguments
 
 and primitive run e name ~wraps args =
-  let stop fault = note run e fault; raise Stopped in
+  let stop fault raised = note run e fault; raise (Stopped raised) in
   let arithmetic exact =
     let { Target.minimum; maximum; _ } = run.target in
     let size = Z.succ (Z.sub maximum minimum) in
@@ -209,10 +213,10 @@ and primitive run e name ~wraps args =
   | "+", [ Integer a; Integer b ] -> arithmetic (Z.add a b)
   | "-", [ Integer a; Integer b ] -> arithmetic (Z.sub a b)
   | "*", [ Integer a; Integer b ] -> arithmetic (Z.mul a b)
-  | "/", [ Integer a; Integer b ] -> if Z.sign b = 0 then stop (Division_by_zero a) else arithmetic (Z.div a b)
+  | "/", [ Integer a; Integer b ] -> if Z.sign b = 0 then stop (Division_by_zero a) Division else arithmetic (Z.div a b)
   | "Iarray.length", [ Array { length; _ } ] -> Integer length
   | "Iarray.get", [ (Array { length; _ } as array); Integer index ] ->
-    if Z.sign index < 0 || Z.geq index length then stop (Bounds { index; length }) else cell index array
+    if Z.sign index < 0 || Z.geq index length then stop (Bounds { index; length }) (Invalid_argument "index out of bounds") else cell index array
   | "=", [ Boolean a; Boolean b ] -> Boolean (a = b)
   | _, [ Integer a; Integer b ] ->
     let order = Z.compare a b in
@@ -221,11 +225,14 @@ and primitive run e name ~wraps args =
       | "<=" -> order <= 0 | ">=" -> order >= 0 | _ -> invalid_arg "Native.primitive")
   | _ -> invalid_arg "Native.primitive"
 
+let start ~libraries ~records ?position target functions f =
+  let strict = f.check <> None || rule Ensures_each f <> None || rule Same_as f <> None in
+  { records; strict; target; functions; position; faults = ref []; libraries }
+
 (* Everything that goes wrong for these arguments, in order. [None] if the function doesn't
    accept them. *)
 let faults ~libraries ~records ?position target functions (f : func) arguments =
-  let strict = f.check <> None || rule Ensures_each f <> None || rule Same_as f <> None in
-  let run = { records; strict; target; functions; position; faults = ref []; libraries } in
+  let run = start ~libraries ~records ?position target functions f in
   let body = match f.body with Expression e -> e | Function_cases _ -> invalid_arg "Native.faults" in
   let accepted () =
     match rule Requires f with None -> true | Some r -> holds run r.predicate arguments in
@@ -242,5 +249,11 @@ let faults ~libraries ~records ?position target functions (f : func) arguments =
     Option.iter (promise (List.map (fun i -> Integer i) (Option.to_list position))) (rule Ensures_each f);
     if f.check <> None && result = Boolean false then note run body False_property in
   match if accepted () then (check (); true) else false with
-  | true | exception Stopped -> Some (List.rev !(run.faults))
+  | true | exception Stopped _ -> Some (List.rev !(run.faults))
   | false -> None
+
+(* What the caller sees. *)
+let outcome ~libraries ~records ?position target functions f arguments =
+  match call (start ~libraries ~records ?position target functions f) f arguments with
+  | value -> Ok value
+  | exception Stopped raised -> Error raised

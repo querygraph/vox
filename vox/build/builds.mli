@@ -34,3 +34,7 @@ val project : ?root:string -> cases:int -> jobs:int -> string -> project
 
 val verify : ?saved:string -> string -> project
 (** Audit the last build of a project, or the one in [saved]. *)
+
+val changed : Manifest.t -> Project.t -> Project.sources -> string list
+(** The files of this module that differ from the last build of the project. This only serves as a
+    hint for an editor. It reads the record of that build without an audit. *)

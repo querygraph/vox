@@ -252,7 +252,7 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
     else None in
   let helpers, wrappers = List.split (List.filter_map lift targets) in
   let goals = List.filter_map goal targets in
-  let proofs = String.concat "\n\n" (proofs @ List.map snd goals @ helpers) in
+  let proofs = String.concat "\n\n" (proofs @ List.map (fun (_, (g : Draft.t)) -> g.statement) goals @ helpers) in
   let main = String.concat "" (Laws.main_module laws :: List.map (Printf.sprintf "\n\n%s\n") wrappers) in
   let shared = if scheduler = None then [] else List.map (fun name -> "Code.Parallel." ^ name, name) (Scheduler.claims (Scheduler.use (Parallel.sites functions))) in
   (* Prove the rules that other modules rely on. *)

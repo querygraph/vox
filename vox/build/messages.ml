@@ -2,7 +2,7 @@
 open Vox_translate
 
 let start : Issue.span = { first = { line = 1; column = 0 }; last = { line = 1; column = 0 } }
-let raise_ file span code category message = raise (Issue.Found { file; span; code; category; message })
+let raise_ file span code category message = Issue.raise_ ~file ~code ~category span "%s" message
 
 (* An error of the compiler. *)
 let typing file text =

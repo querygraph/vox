@@ -114,5 +114,5 @@ let lift prover (d : Resolved.definition) (m : Data_map.t) =
   let holds = "(" ^ String.concat " " ("ok₀" :: List.map Spelling.ty m.types) ^ ")" in
   let proof = leaf t (subject t goal goal.inputs d) (Data_map.proof m (List.hd goal.arguments) ~holds:(Some holds)) in
   Printf.sprintf "%s\n\npub lift₀%s : Goal_%s → Goal_%s\nlift₀%s ok₀ %s =\n  finish_%s %s %s"
-    (Goal.manual goal) name m.func.name name name arguments name arguments proof,
+    (Goal.manual goal).statement name m.func.name name name arguments name arguments proof,
   Printf.sprintf "lifted_%s : Code.Goal_%s\nlifted_%s = Code.lift₀%s proof_%s" name name name name m.func.name

@@ -213,6 +213,66 @@ let doctor =
   else print (List.map (fun (name, ok, detail) -> Printf.sprintf "%s %s %s" (if ok then "ok " else "ERR") name detail) checks);
   if List.for_all (fun (_, ok, _) -> ok) checks then 0 else 2
 
+let diagnose =
+  let doc = "Look for problems in one file without AnTT. This cannot prove anything." in
+  let path = Arg.(value & pos 0 (some string) None & info [] ~docv:"FILE.ml" ~doc:"An implementation.") in
+  let module_ = Arg.(value & opt (some string) None & info [ "module" ] ~docv:"FILE.ml" ~doc:"The same as $(i,FILE.ml).") in
+  let stdin = Arg.(value & flag & info [ "stdin" ] ~doc:"Read the text of an editor instead of the file.") in
+  let run = Arg.(value & flag & info [ "run" ] ~doc:"Compile and run the functions on a counterexample. Only do this with code that you trust.") in
+  let most =
+    Arg.(value & opt int 1_048_576 & info [ "max-elements" ] ~docv:"N" ~doc:"How many array elements a run may need.") in
+  Cmd.v (Cmd.info "diagnose" ~doc)
+  @@
+  let+ path and+ module_ and+ as_json and+ using and+ cases and+ stdin and+ run and+ most in
+  let look () =
+    if most < 0 then failwith "expected a nonnegative --max-elements budget";
+    let path = match path, module_ with
+      | Some path, None | None, Some path -> path
+      | _ -> failwith "name one .ml file" in
+    let project = select ~using path in
+    let file = Project.name project in
+    let text = if stdin then In_channel.input_all In_channel.stdin else Compiler.read_file path in
+    let mode = if run then Diagnose.Run { most } else Read in
+    let issue = Diagnose.diagnose ~overrides:[ file, text ] ~cases ~mode (Compiler.find ()) project in
+    path, text, Option.map (Diagnose.in_file file) issue in
+  let outcome = Outcome.run ~jobs:1 look in
+  let to_json (path, text, found) : Json.t =
+    `Assoc [ "file", Json.text path; "proof", `Bool false; "diagnostics", `List (List.map (Diagnose.json text) (Option.to_list found)) ] in
+  let to_text (path, _, found) =
+    match found with
+    | Some { Diagnose.issue; _ } -> complain [ Outcome.issue_line issue ]
+    | None -> print [ Printf.sprintf "No problem found in %s. Run vox check for a proof." path ] in
+  let code = finish ~command:"diagnose" ~as_json ~to_json ~to_text outcome in
+  match outcome with Done (_, _, Some { issue; _ }) when issue.category <> "manual" -> 1 | _ -> code
+
+let model =
+  let doc = "Print the AnTT for a file, or what is left to prove about one function." in
+  let path = Arg.(required & pos 0 (some file) None & info [] ~docv:"FILE.ml" ~doc:"An implementation.") in
+  let goal = Arg.(value & opt (some string) None & info [ "goal" ] ~docv:"FUNCTION" ~doc:"Print the goal and the start of a proof for this function.") in
+  let by_cases = Arg.(value & flag & info [ "split" ] ~doc:"Start a proof by cases, for a function on plain data.") in
+  Cmd.v (Cmd.info "model" ~doc)
+  @@
+  let+ path and+ as_json and+ using and+ cases and+ goal and+ split = by_cases in
+  let run () =
+    let project = select ~using path in
+    let input = Checked.input (Compiler.find ()) project in
+    match goal with
+    | None ->
+      if split then failwith "--split requires --goal FUNCTION";
+      [ "code", Model.code ~cases input ]
+    | Some name ->
+      match List.assoc_opt name (Vox_translate.Translate.drafts ~cases input) with
+      | None -> failwith (Printf.sprintf "expected a generated obligation on an exported function, got %s" name)
+      | Some { statement; template } ->
+        [ "goal", statement; "template", if split then Vox_translate.Translate.split ~cases input name else template ] in
+  let to_json parts : Json.t = `Assoc (("proof", `Bool false) :: List.map (fun (name, text) -> name, Json.text text) parts) in
+  let to_text = function
+    | [ "goal", statement; _, template ] ->
+      print (List.map (( ^ ) "-- ") (String.split_on_char '\n' statement));
+      print_string template
+    | parts -> List.iter (fun (_, text) -> print_string text) parts in
+  finish ~command:"model" ~as_json ~to_json ~to_text (Outcome.run ~jobs:1 run)
+
 let editor =
   let doc = "Check selected functions for an editor, with one request on each line." in
   let progress = Arg.(value & flag & info [ "progress" ] ~doc:"Say what each check is doing.") in
@@ -221,9 +281,13 @@ let editor =
   Editor.serve ~progress;
   0
 
+let lsp =
+  let doc = "Show problems in an editor while somebody types, over the language server protocol." in
+  Cmd.v (Cmd.info "lsp" ~doc) Term.(const Language_server.serve $ const ())
+
 exception Interrupted of int
 
-let commands = Cmd.group (Cmd.info "vox" ~version:("vox " ^ Release.version) ~doc:"Verify parallel OxCaml programs.") [ check; build; prove; verify; functions; doctor; editor ]
+let commands = Cmd.group (Cmd.info "vox" ~version:("vox " ^ Release.version) ~doc:"Verify parallel OxCaml programs.") [ check; build; prove; verify; diagnose; model; functions; doctor; editor; lsp ]
 
 let () =
   (* Unwind, so that private folders go away and no compiler or prover stays behind. *)

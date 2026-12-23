@@ -354,11 +354,12 @@ let manual t =
   let name = t.func.name in
   let goal =
     Printf.sprintf "abbrev pub Goal_%s : Type %d\nGoal_%s =\n  %s" name (min arity 1) name (statement types t) in
+  let arguments = t.parameters @ t.binders in
   match t.loop with
-  | None -> goal
+  | None -> Draft.make ~name ~arguments goal
   | Some loop ->
     (* Apply the theorem about the loop here, and leave only its body to the author. *)
-    let head = String.concat " " (("finish_" ^ name) :: t.parameters @ t.binders) in
+    let head = String.concat " " (("finish_" ^ name) :: arguments) in
     let proof = certify t loop in
     let obligation, proof =
       match loop.point, t.condition, loop.admitted with
@@ -366,4 +367,10 @@ let manual t =
       | None, Some _, Some test ->
         given t loop.callback, Printf.sprintf "Checked.under %s (%s) (%s) (%s)" test loop.callback t.result proof
       | _ -> loop.callback, proof in
-    Printf.sprintf "%s\n\npub finish_%s : %s\n%s =\n  %s" goal name (statement (types @ [ obligation ]) t) head proof
+    let hole =
+      match t.condition, loop.point, traversal t.func with
+      | Some _, None, _ -> "?"
+      | _, _, Some { operation = Fold _; _ } -> "(?, (λ i live x bounds. ?), (λ x bounds. ?))"
+      | _ -> "(λ i live. ?)" in
+    Draft.make ~name ~arguments ~proof:(Printf.sprintf "\n  Code.%s %s" head hole)
+      (Printf.sprintf "%s\n\npub finish_%s : %s\n%s =\n  %s" goal name (statement (types @ [ obligation ]) t) head proof)

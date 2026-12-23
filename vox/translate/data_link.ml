@@ -109,7 +109,7 @@ let provider ~budget ~selected { file; declarations; laws; required; _ } =
   let functions = Hashtbl.create 16 in
   List.iter (fun f -> Hashtbl.replace functions f.name f) (Program.functions declarations);
   let properties = List.filter (fun f -> List.mem f.name selected && f.check <> None) (Program.functions declarations) in
-  let goal f = if List.mem f.name manual then "" else "\n" ^ Data_module.goal ~functions f ^ "\n" in
+  let goal f = if List.mem f.name manual then "" else "\n" ^ (Data_module.goal ~functions f).statement ^ "\n" in
   let witness f =
     let name = "witness₀" ^ f.name in
     let types = Spelling.parameters f.arity in
