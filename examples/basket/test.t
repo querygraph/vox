@@ -279,6 +279,10 @@ What Vox refuses
   The model found a counterexample. To test trusted code locally, run
     vox diagnose refused.ml --run
   [1]
+  $ refuse 'type tree = Node of bool * tree list let top (Node (b, _)) = b'
+  refused.ml:1:28: V201 tree is inside another type here. Vox can only check a type that contains itself directly, as in Node of tree * tree
+  Vox cannot check this construct yet. No proof was issued.
+  [1]
 
 The parts of a pair
 

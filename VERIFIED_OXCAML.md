@@ -3999,12 +3999,20 @@ of the standard library, tried one at a time.
 | `lor`, `lxor`, `lsr`, `Char.chr` | a table or arithmetic | Open |
 | `compare` on integers and characters | `Int.compare` | Accepted |
 | Functions that need each other | one function | Accepted, if at most one calls itself or their types agree |
-| Types that need each other | one type | Open |
+| Types that need each other, or a list of itself in a type, as in `Node of int * tree list` | a list type of its own | Open, see below |
 | Submodules | a file for each | Accepted, also in a signature |
 | An abstract type in a signature | a public type | Accepted, without a rule for all of its values |
 | `while`, `for` and references in general code | the loops of the Guide | Accepted, for references that stay inside |
 | Floating point | integers | Open |
 | A negative divisor | divide the opposite | Accepted, for a constant |
+
+AnTT refuses a type that contains a list of itself, but it accepts
+types in one `mutual` block. So `tree list` can become a type of its own
+there, `Trees`, with the two constructors of a list. The same block
+serves types joined with `and`. `List.map` and the others then need a
+version for that list. A function that calls itself inside `List.for_all`
+becomes two functions in a `mutual` block, and so does its proof.
+Do the lists first, because JSON values and syntax trees need them.
 
 ## V69 · Review in the editor
 

@@ -36,8 +36,15 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
 - `vox diagnose --run` gave V501 for a function that a module inside the file hides or gives an abstract type.
   Fixed by the same marks. A library whose functions take or return lists gave V501 in its clients. Fixed in
   `connection`, but nobody has checked if 0.7.2 has that mistake.
-- Next: Linux for these commits. Then types that need each other, `(x :> int)`, an install on an
-  empty machine, timings and Apple Silicon.
+- Linux at 29a8f3c: units, examples and suite passed, except diagnose.t and projects.t, which ended with
+  "Broken pipe" when `head` had read enough. vox.ml now exits with 141 then.
+- A type inside a list, option, tuple, array or other type in its own definition ended in V501. The reader
+  refuses it now, with the place. Next is to support it. VERIFIED_OXCAML.md, before V69, has the plan. The trial
+  in session-notes/v68-probes/nest/B.antt has the types and functions accepted. The proof still needs its one
+  `unfolding` line first in the `mutual` block, with all names.
+- Rox 0.2.0 is out. Its session moves the editor core to querygraph/grotto by pull request. Hold larger changes
+  to editors/core until then.
+- Still open: `(x :> int)`, an install on an empty machine, timings and Apple Silicon.
 
 ## Resume · 2026-12-22 · 0.7.2 released, V67 and the shared editor done
 

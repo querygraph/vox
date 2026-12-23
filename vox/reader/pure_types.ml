@@ -193,6 +193,16 @@ let declaration ?providers families d =
     | Tvar _ -> ignore (signature s p.ctyp_loc p.ctyp_type)
     | _ -> fail p.ctyp_loc "expected an ordinary type parameter") d.typ_params;
   if arity s <> f.arity then fail d.typ_loc "expected distinct type parameters";
+  (* AnTT takes a type inside itself only as a whole field. *)
+  let rec inside ty = match Types.get_desc ty with
+    | Tconstr (path,_,_) when Path.same path f.path -> true
+    | _ -> let found = ref false in Btype.iter_type_expr (fun ty -> if inside ty then found := true) ignore ty; !found in
+  let read s loc ty =
+    (match Types.get_desc ty with
+    | Tconstr (path,args,_) when Path.same path f.path && not (List.exists inside args) -> ()
+    | _ -> if inside ty then
+        fail loc "%s is inside another type here. Vox can only check a type that contains itself directly, as in Node of %s * %s" name name name);
+    read s loc ty in
   let member name fields loc =
     `Assoc ["name",`String name; "fields",`List fields; "span",span loc] in
   let variant c =
