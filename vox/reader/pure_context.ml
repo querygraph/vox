@@ -182,6 +182,7 @@ let primitives =
   List.map (fun name -> Frontend.path [name;"equal"], "primitive", "=", 2) ["Int"; "Char"; "Bool"] @
   List.map (fun (unit_name,name,tag) -> Frontend.path [unit_name;name], "constructor", tag, 1)
     ["Option","some","Some"; "Result","ok","Ok"; "Result","error","Error"] @
+  List.concat_map (fun name -> [Frontend.path [name], "part", name, 1; Frontend.path ["Pair";name], "part", name, 1]) ["fst"; "snd"] @
   [Frontend.path ["Int";"compare"], "integer_call", "compare", 2;
    Frontend.path ["Char";"compare"], "integer_call", "compare", 2;
    Frontend.path ["compare"], "integer_call", "compare", 2;

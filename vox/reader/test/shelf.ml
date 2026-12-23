@@ -114,7 +114,7 @@ and count n x l = if n > x then minus x l else plus (x * 2) l
 (* All of these call themselves. *)
 let rec rise (x, step) l n = match l with [] -> x | y :: rest when y < n -> rise (x + y, step) rest n | _ :: rest -> fall (x, step + 1) rest n
 and fall (x, step) l n = match l with [] -> - x | y :: rest when y < n -> fall (x * step, 2) rest n | _ -> swing (x, n) l step
-and swing p l = function 0 -> (let a, _ = p in a) | n when n > 3 -> swing p l (n / 2) | n when n > 0 -> (let _, b = p in rise (b, n) (List.filter (fun y -> y > n) l) (n - 1)) | _ -> 7
+and swing p l = function 0 -> fst p | n when n > 3 -> swing p l (n / 2) | n when n > 0 -> rise (snd p, n) (List.filter (fun y -> y > n) l) (n - 1) | _ -> 7
 let climb x l = rise (x, 1) l 2
 
 (* A loop inside others, which knows their ranges and some definitions. *)

@@ -193,6 +193,8 @@ The proof checks the signed bounds and equality to the
 mathematical product. Read the
 [boundary](../ARCHITECTURE.md#integers-carried-by-data).
 
+Use `fst` and `snd` for the parts of a pair, also as in `List.map fst`.
+
 For `int option`, use fully applied `Option.is_some`,
 `Option.is_none`, `Option.value` and `Option.get`. Either order
 of the `~default` argument works. [Check both arguments](../examples/defaults/)

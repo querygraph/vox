@@ -20,6 +20,16 @@ let local ?(ty=integer_type) reserve loc name k =
   let pat = node loc ty "bind" ["slot",slot; "name",`String name] in
   k pat (node loc ty "var" ["slot",slot])
 
+(* [fst] or [snd] of a pair. *)
+let part reserve loc name (pair : Reader_json.t) =
+  let whole = match pair with `Assoc fields -> List.assoc "type" fields | _ -> fail loc "expected a pair" in
+  let first,second = match whole with `List [`String "tuple";a;b] -> a,b | _ -> fail loc "expected a pair" in
+  let ty,other = if name = "fst" then first,second else second,first in
+  local ~ty reserve loc name (fun wanted x ->
+    let rest = node loc other "any" [] in
+    let parts = if name = "fst" then [wanted;rest] else [rest;wanted] in
+    node loc ty "let" ["pattern",node loc whole "tuple" ["args",`List parts]; "value",pair; "body",x])
+
 let bind reserve loc name value k =
   local reserve loc name (fun pat x ->
     int loc "let" ["pattern",pat; "value",value; "body",k x])

@@ -279,3 +279,36 @@ What Vox refuses
   The model found a counterexample. To test trusted code locally, run
     vox diagnose refused.ml --run
   [1]
+
+The parts of a pair
+
+  $ cat > pairs.ml <<'EOF'
+  > let first (p : int * bool) = if snd p then fst p else 0
+  > let firsts l = List.map fst l
+  > let right l = List.for_all (fun (a, _) -> a >= 0) l
+  > let swap p = (snd p, Pair.fst p)
+  > let ok (_ : int) (p : int * int) = fst p <= snd p
+  > let order n = if n < 5 then (n, 5) else (5, n)
+  > [@@vox.ensures ok]
+  > let gap n = let p = order n in if fst p < 0 then 0 else snd p - fst p
+  > let most l = List.fold_left (fun a p -> max a (fst p)) 0 l
+  > let last (t : int * (int * int)) = snd (snd t) / 2
+  > EOF
+  $ check pairs.ml
+  Both AnTT kernels checked 4 claims without axioms.
+  pairs.ml
+       1  first  no direct claim
+       2  firsts  no direct claim
+       3  right  no direct claim
+       4  swap  no direct claim
+       5  ok  safety by Vox
+       6  order  contract by Vox
+       8  gap  safety by Vox
+       9  most  no direct claim
+      10  last  safety by Vox
+  order ensures ok
+  $ refuse 'let bad (p : int * int) = 10 / snd p'
+  refused.ml:1:27: V110 bad with p = (0, 0) fails because dividing 10 by zero raises Division_by_zero.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose refused.ml --run
+  [1]

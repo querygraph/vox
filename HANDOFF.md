@@ -20,7 +20,8 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
 - `dune build @examples/check` already failed before in examples/typesec/vault and test/aot (needs `lean`).
 - The checker runs in the container vox-ox9-0nxaq3pg. After a restart of Colima, run `docker start` on it.
 - dev-v8/session-notes (ignored by Git) has the scripts and probes of the session.
-- Next: `fst` and `snd`, which Vox refuses, modules in a `.mli`, types that need each other, the extension tests
+- `fst` and `snd` are read as a match on the pair (`part` in pure_expr.ml).
+- Next: modules in a `.mli`, types that need each other, the extension tests
   on these commits, and a full Linux run. Docker has 170 GB free now.
 
 ## Resume · 2026-12-22 · 0.7.2 released, V67 and the shared editor done
