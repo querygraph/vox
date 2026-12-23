@@ -316,10 +316,19 @@ let () =
   let stop = Sys.Signal_handle (fun signal -> raise (Interrupted signal)) in
   Sys.Safe.set_signal Sys.sigint stop;
   Sys.Safe.set_signal Sys.sigterm stop;
-  match Cmd.eval' ~catch:false commands with
+  let run () =
+    let code = Cmd.eval' ~catch:false commands in
+    flush stdout;
+    code in
+  match run () with
   (* Cmdliner has codes of its own for a wrong use of the command. *)
   | code when code = Cmd.Exit.cli_error || code = Cmd.Exit.internal_error -> exit 2
   | code -> exit code
+  (* Nobody reads the rest, as in [vox explain | head]. This is no answer, and must not look like one. *)
+  | exception Sys_error reason when reason = Unix.error_message EPIPE ->
+    let nowhere = Unix.openfile "/dev/null" [ O_WRONLY ] 0 in
+    Unix.dup2 nowhere Unix.stdout;
+    exit 141
   | exception Interrupted signal ->
     prerr_endline "Vox interrupted. Check inconclusive.";
     exit (if signal = Sys.sigint then 130 else 143)

@@ -108,6 +108,12 @@ The reviewed contracts of the scheduler, in words and as each prover states them
   $ vox explain | head -2
   Parallel.chunks — Return the mathematical ceiling of n / grain. Every executed intermediate fits a machine integer.
   Parallel.range — Return [k * grain, min(n, (k + 1) * grain)). Each live index has exactly one owner.
+
+Nobody has to read all of it.
+
+  $ { sleep 1; vox explain; echo "exit $?" >&2; } | true
+  exit 141
+
   $ vox explain Parallel.chunks
   Parallel.chunks in lib/parallel.ml
   Return the mathematical ceiling of n / grain. Every executed intermediate fits a machine integer.
