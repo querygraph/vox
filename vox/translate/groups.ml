@@ -84,11 +84,10 @@ let split ?(alone = false) ~file declarations =
     let layouts = Layouts.make declarations in
     let supported f =
       Fragment.scalar_function f
-      || ((not f.recursive)
-          && List.for_all (fun t -> Layouts.supported layouts (Fragment.element t)) (f.output :: f.inputs)) in
+      || List.for_all (fun t -> Layouts.supported layouts (Fragment.element t)) (f.output :: f.inputs) in
     let reason f =
       let within t = match t with Data (_, args) | Tuple args -> List.exists (Fragment.exists_type Fragment.native) args | _ -> false in
-      if f.recursive then "keep recursive functions apart from integer arithmetic, or use a fold over an array"
+      if f.recursive then "a recursive function next to integer arithmetic can't take or return a list or another recursive type yet"
       else if List.exists (fun t -> within (Fragment.element t)) (f.output :: f.inputs) then
         "keep arrays, strings and characters out of options, tuples and other data"
       else "keep functions on this type apart from integer arithmetic" in

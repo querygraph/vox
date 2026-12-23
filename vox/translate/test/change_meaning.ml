@@ -33,6 +33,10 @@ let others (e : Resolved.expr) : Resolved.node list =
     [ Switch { subject; arms = [ a, x, default; b, y, default ] } ]
   | Assert (_, body) -> [ body.node ]
   | Call ({ guard = Some _; _ } as c) -> [ Call { c with guard = None } ]
+  | Again { guard; args } ->
+    let last = List.nth args (List.length args - 1) in
+    (if guard = None then [] else [ Resolved.Again { guard = None; args } ])
+    @ if Resolved.ty (List.hd args) = e.source.ty then [ (List.hd args).node ] else if Resolved.ty last = e.source.ty then [ last.node ] else []
   | _ -> []
 
 (* Every program with one change in it. *)
@@ -52,6 +56,7 @@ let rec changes (e : Resolved.expr) : Resolved.expr list =
     | Bind (x, a, b) -> inside a (fun a -> Bind (x, a, b)) @ inside b (fun b -> Bind (x, a, b))
     | Read (a, b) -> inside b (fun b -> Read (a, b))
     | Assert (a, b) -> inside a (fun a -> Assert (a, b)) @ inside b (fun b -> Assert (a, b))
+    | Again c -> List.concat (List.mapi (fun i part -> inside part (fun part -> Resolved.Again { c with args = List.mapi (fun j other -> if i = j then part else other) c.args })) c.args)
     | Succeed a -> inside a (fun a -> Succeed a)
     | Make (tag, parts) -> List.concat (List.mapi (fun i part -> inside part (fun part -> Resolved.Make (tag, List.mapi (fun j other -> if i = j then part else other) parts))) parts)
     | Is i -> inside i.operand (fun operand -> Is { i with operand })

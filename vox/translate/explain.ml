@@ -150,7 +150,11 @@ let failure ~file ~libraries ~layouts ~limit ~phase target functions (goal : Goa
     (* Each promised function that this path has called, in order. *)
     let promises = Promise.merge [ List.rev_map (fun ((call : Path.call), _) -> call.promise) path.answers ] in
     let known (p : Promise.t) =
-      Printf.sprintf " Vox knows only the rule of %s.%s here, not its definition." p.unit_name p.promised in
+      let ruled = p.unit_name <> "" || rule Ensures (List.assoc p.promised functions).Resolved.func <> None in
+      if not ruled then
+        Printf.sprintf " Say what %s returns with [@@vox.ensures], because Vox doesn't look inside a function that calls itself." p.promised
+      else
+      Printf.sprintf " Vox knows only the rule of %s%s here, not its definition." (if p.unit_name = "" then "" else p.unit_name ^ ".") p.promised in
     let promises = String.concat "" (List.map known promises) in
     let search = match operation with
       | Some (Search _) ->

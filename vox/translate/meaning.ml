@@ -10,8 +10,15 @@ type value = Native.value
 exception Unsafe
 exception Raised of string
 
-type environment = { layouts : Layouts.t; locals : (int * value) list; shared : (int * (unit -> value)) list }
+type environment = {
+  layouts : Layouts.t;
+  locals : (int * value) list;
+  shared : (int * (unit -> value)) list;
+  current : Resolved.definition option;  (* The function that can call itself. *)
+  calls : int ref;  (* How many more calls of recursive functions to follow. *)
+}
 
+let start ?current ?(calls = ref Native.patience) layouts = { layouts; locals = []; shared = []; current; calls }
 let bind slot value env = match slot with None -> env | Some slot -> { env with locals = (slot, value) :: env.locals }
 
 (* A character is its code here. *)
@@ -95,20 +102,21 @@ let rec eval (target : Target.t) env (e : Resolved.expr) : value =
   | Unreachable _ -> raise Unsafe
   | Succeed e -> sub e
   | Fail message -> raise (Raised message)
-  | Call { callee; guard; args; _ } ->
-    let args = List.map sub args in
-    let compute = compute ~layouts:env.layouts target in
-    let accepted guard = boolean (compute guard args) in
-    if not (Option.fold ~none:true ~some:accepted guard) then raise Unsafe;
-    compute callee args
+  | Call { callee; guard; args; _ } -> call target env callee guard (List.map sub args)
+  | Again { guard; args } -> call target env (Option.get env.current) guard (List.map sub args)
 
-and compute ~layouts target (d : Resolved.definition) args =
-  match d.body with
-  | Compute body -> eval target (parameters ~layouts d args) body
-  | _ -> invalid_arg "Meaning.compute"
+and call target env callee guard args =
+  let compute (d : Resolved.definition) =
+    if d.func.recursive then Native.follow env.calls;
+    match d.body with
+    | Compute body -> eval target (parameters ~layouts:env.layouts ~calls:env.calls d args) body
+    | _ -> invalid_arg "Meaning.call" in
+  let accepted guard = boolean (compute guard) in
+  if not (Option.fold ~none:true ~some:accepted guard) then raise Unsafe;
+  compute callee
 
-and parameters ~layouts (d : Resolved.definition) args =
-  List.fold_left2 (fun env p v -> bind (Resolved.slot p) v env) { layouts; locals = []; shared = [] } d.func.params args
+and parameters ~layouts ?calls (d : Resolved.definition) args =
+  List.fold_left2 (fun env p v -> bind (Resolved.slot p) v env) (start ~current:d ?calls layouts) d.func.params args
 
 (* One result of a loop, or the only one of anything else. *)
 let run ~layouts target (d : Resolved.definition) args position =
@@ -145,8 +153,11 @@ let disagrees ~file (f : func) =
 let compare_ ~file ~libraries ~layouts ~literals target functions (d : Resolved.definition) =
   let f = { d.func with rules = [] } in
   let agrees args position =
-    let outcome, unsafe = Native.watched ~libraries ~layouts ~position target functions f args in
+    match Native.watched ~libraries ~layouts ~position target functions f args with
+    | exception Native.Endless -> true
+    | outcome, unsafe ->
     match run ~layouts target d (List.map plain args) position with
+    | exception Native.Endless -> true
     | value -> (not unsafe) && Result.map plain outcome = Ok value
     | exception Unsafe -> unsafe
     | exception Raised message -> (not unsafe) && outcome = Error (Native.Invalid_argument message) in

@@ -51,37 +51,11 @@ let reference t s path name value =
     eval t s item env path (Then agree)
   | _ -> invalid_arg "Claims.reference"
 
-(* A proof that every integer in a value fits. The declaration of a type decides which parts of a
-   value need one. [field] is the declared type of the part, with the parameters of the type
-   around it. A part that is one of these parameters needs a proof only if it has integers. *)
-let fitting t s ~at value path =
-  let rec fit field ty (value : Path.value) =
-    let bounded = Layouts.condition t.layouts ty <> None in
-    match field, value with
-    | Param _, _ when not bounded -> "tt"
-    | _, Int x when ty = char -> interval t s ~at path Term.zero x Path.byte "a character's code"
-    | _, Int x when ty = int -> fits t s ~at path x
-    | _, Unknown { fits = Some proof; _ } when bounded -> proof
-    | _, Buffer b ->
-      let size = interval t s ~at path Term.zero (Path.length b) Path.high "the length of an array" in
-      pair size (Option.value b.cells ~default:"(λ _ _. tt)")
-    | _, Made (tag, values) ->
-      let types = List.assoc tag (Option.get (Layouts.constructors t.layouts ty)) in
-      let fields = Layouts.declared t.layouts (match field with Param _ -> None | _ -> Some field) ty tag in
-      let covered = List.filter (fun (field, _, _) -> Layouts.covered t.layouts field) (List.map2 (fun f (t, v) -> f, t, v) fields (List.combine types values)) in
-      (match List.map (fun (field, ty, value) -> fit field ty value) covered with
-       | [] -> "tt"
-       | [ proof ] -> proof
-       | proofs -> Text.product proofs)
-    | _, Unknown { text; _ } -> Text.app (Layouts.always field) [ Target.low; Target.high; text ]
-    | _ -> "tt" in
-  fit (Param 0) (Fragment.result s.goal.func) value
-
 let returned t s value path =
   let f = s.goal.func and at = s.body in
   if f.check <> None then truth t s ~at "a true result on this path" value path (leaf t s)
   else begin
-    let safe = fitting t s ~at value path in
+    let safe = fitting t s ~at (Fragment.result f) value path in
     let promise r extra =
       let holds ok path = truth t s ~at ("postcondition " ^ r.predicate) ok path (leaf t s) in
       pair safe (enter t s (List.assoc r.predicate t.functions) (s.arguments @ extra @ [ value ]) path (Then holds)) in

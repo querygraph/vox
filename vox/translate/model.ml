@@ -33,10 +33,14 @@ let built ty tag parts =
    the reason why it is the only one. Then the helper functions are written that way too. *)
 let run name = "run₀_" ^ name
 
-let rec expression ?(position = "") ~checked (e : Resolved.expr) =
+(* A recursive function takes the number of steps that it has left, so AnTT can see that it ends. *)
+let steps name = "steps₀_" ^ name
+let left = "n₀"
+
+let rec expression ?(position = "") ?(again = "") ~checked (e : Resolved.expr) =
   let impl = if checked then "Checked" else "Machine" in
   let gate = if checked then "Checked" else "Contract" in
-  let expression = expression ~position ~checked in
+  let expression = expression ~position ~again ~checked in
   let value text = Printf.sprintf "(%s.value %s)" impl text in
   let bind a name body = Printf.sprintf "(%s.bind %s (λ %s. %s))" impl (expression a) name body in
   let apply name args = Text.app (impl ^ "." ^ name) (List.map expression args) in
@@ -108,6 +112,13 @@ let rec expression ?(position = "") ~checked (e : Resolved.expr) =
     let bytes = List.map (fun c -> Parallel.number (Z.of_int (Char.code c))) (List.of_seq (String.to_seq message)) in
     Printf.sprintf "(Parallel.failure %s (%s))" position (String.concat " ∷ " (bytes @ [ "[]" ]))
   | Unreachable _ -> Printf.sprintf "(%s.stop {A = %s})" gate (Spelling.ty e.source.ty)
+  | Again { guard; args } ->
+    let names = List.mapi (fun i _ -> Text.indexed "a" i) args in
+    let call = Text.app again (low :: high :: names) in
+    let require ({ func; given; _ } : Resolved.definition) =
+      let test = Spelling.instance (run func.name) (List.map Spelling.ty (Instance.test func (List.map Resolved.ty args))) in
+      Text.app "Checked.require" [ Text.app test (Promise.values given @ (low :: high :: names)); call ] in
+    List.fold_right2 bind args names (Option.fold ~none:call ~some:require guard)
   | Call { callee; types; guard; args; library } ->
     let names = List.mapi (fun i _ -> Text.indexed "a" i) args in
     let invoke (d : Resolved.definition) types =
@@ -128,9 +139,7 @@ let rec expression ?(position = "") ~checked (e : Resolved.expr) =
       | Some ({ func; _ } as guard) ->
         (* The condition can have its own type parameters. *)
         let inputs = List.map Resolved.ty args in
-        match Instance.arguments func inputs bool with
-        | Some types -> Text.app (gate ^ ".require") [ invoke guard types; call ]
-        | None -> failwith ("inconsistent precondition for " ^ callee.func.name) in
+        Text.app (gate ^ ".require") [ invoke guard (Instance.test func inputs); call ] in
     List.fold_right2 bind args names call
 
 (* What a function that isn't a plain computation stands for: its type and its definition. *)
@@ -185,7 +194,23 @@ let func ?(place = Code) ~checked ({ func = f; body; given; _ } : Resolved.defin
   match body with
   | Compute e when checked ->
     let helper = run f.name in
-    define (if place = Code then "" else access) helper ("Checked.Program " ^ result) (expression ~checked e) ^ "\n\n"
+    let program = "Checked.Program " ^ result in
+    let access' = if place = Code then "" else access in
+    let recursive () =
+      let name = steps f.name in
+      let head = Spelling.instance name arguments and given = Promise.values given in
+      let count = List.length arguments + List.length given in
+      let before = List.filteri (fun i _ -> i < count) types and after = List.filteri (fun i _ -> i >= count) types in
+      let again = Text.app head (given @ [ left ]) in
+      let clause steps parameters body = String.concat " " ((head :: given) @ [ steps ] @ parameters) ^ " = " ^ body in
+      String.concat "\n"
+        [ Printf.sprintf "pub %s : %s → %s" name (String.concat " → " (before @ [ "ℕ" ] @ after)) program;
+          clause "zero₀" (List.map (fun _ -> "_") (low :: high :: parameters)) "Checked.stop";
+          clause (Text.app "suc₀" [ left ]) (low :: high :: parameters) ("\n  " ^ expression ~again ~checked e) ]
+      ^ "\n\n",
+      Text.app head (given @ [ Printf.sprintf "(Recursion.plenty %s %s)" low high; low; high ] @ parameters) in
+    let before, body = if f.recursive then recursive () else "", expression ~checked e in
+    before ^ define access' helper program body ^ "\n\n"
     ^ define access f.name ("Machine.Calc " ^ result) (Printf.sprintf "(%s %s).0" (Spelling.instance helper arguments) bound)
   | Compute e -> define access f.name ("Machine.Calc " ^ result) (expression ~checked e)
   | _ -> let ty, value = plan ~parameters f body in define access f.name ty value

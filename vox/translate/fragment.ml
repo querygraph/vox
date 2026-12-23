@@ -49,7 +49,7 @@ let scalar_function f =
   (* A search returns an element, which can be an option itself. *)
   let item = match traversal f with Some { operation = Search First_item; _ } -> true | _ -> false in
   let result = match f.output with Data ("option", [ t ]) when array t || (item && option f.output) -> t | t -> t in
-  (not f.recursive) && List.for_all (fun t -> value (element t)) (f.inputs @ [ result ])
+  List.for_all (fun t -> value (element t)) (f.inputs @ [ result ])
 
 let needs_machine f = effects f || (scalar_function f && mentions (fun t -> t = int || array t) f)
 let guarded f = List.exists (fun c -> c.guard <> None) (all_cases f)

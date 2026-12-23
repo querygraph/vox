@@ -205,8 +205,10 @@ let make t (f : func) inputs (settings : string list) position (fault : Native.f
     let result () =
       match loop with
       | None ->
-        let answer = answer (outcome None) in
-        [ observe (guarded (Printf.sprintf "%s %s" (printer t f.output) worker)) answer (Printf.sprintf " Native call produced %s." answer) ]
+        (match answer (outcome None) with
+         | answer -> [ observe (guarded (Printf.sprintf "%s %s" (printer t f.output) worker)) answer (Printf.sprintf " Native call produced %s." answer) ]
+         (* Don't run what may never return. *)
+         | exception Native.Endless -> [])
       | Some (operation, length) ->
         (* One failing position suppresses all the results. *)
         let failing = List.find_opt (fun i -> Result.is_error (outcome (Some i))) (List.init (Z.to_int length) Fun.id) in

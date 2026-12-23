@@ -108,6 +108,7 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
   let direct = slices || fills || loop (function Tabulate | Search _ -> true | _ -> false) in
   let iteration = loop (function Fold { counter; _ } -> counter | _ -> false) || ruled_by [ Step ] in
   let guard = List.exists (fun f -> match rule Requires f with Some r -> r.universal | None -> false) functions in
+  let recursive = shown Surface.recursive || List.exists (fun f -> f.recursive) functions in
   let part condition name lines =
     if not condition then None
     else Some (("pub mod " ^ name) :: lines, ("Code/" ^ name ^ ".antt", Library.file (String.lowercase_ascii name))) in
@@ -132,6 +133,7 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
       part guard "Guard" [];
       part (has (function Entry _ -> true | _ -> false)) "Entry" [];
       part relies "Promise" [];
+      part recursive "Recursion" (if scheduler = None then [ "from std.Nat use ℕ" ] else []);
       (if ruled_by [ Same_as; First; Test ] then
          Some ([ "pub mod Reference" ], ("Code/Reference.antt", references functions)) else None);
       Option.map (fun source -> [ Parallel.imports ], ("Code/Parallel.antt", source)) scheduler;
@@ -148,7 +150,7 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
   String.concat "\n" (((if stored then header ^ equal_fields else header) :: above) @ List.concat_map fst parts), ("Code/Machine.antt", Library.file "machine") :: files, linear
 
 (* The names that the generated machine code defines or imports next to plain data. *)
-let provided = [ "Machine"; "Parallel"; "Contract"; "Checked"; "Direct"; "Linear"; "Digits"; "Product"; "Times"; "Characters"; "Choice"; "Tuple"; "ℤ" ]
+let provided = [ "Machine"; "Parallel"; "Contract"; "Checked"; "Direct"; "Linear"; "Digits"; "Product"; "Times"; "Characters"; "Recursion"; "Promise"; "Choice"; "Tuple"; "ℤ" ]
 
 (* Resolve the functions of a module. Their names must not meet those of the generated code. *)
 let resolve ?libraries ?offers ?(layouts = []) ?(maps = []) ~file target declarations =
@@ -198,8 +200,9 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
   Meaning.check ~file ~libraries ~layouts ~literals target (List.rev t.functions);
   let looks_inside = List.filter (fun f -> not (List.mem_assoc f.name maps)) functions in
   let definitions = List.rev_map snd t.functions in
+  let recursive = List.exists (fun (d : Resolved.definition) -> d.func.recursive) definitions in
   let checked =
-    offered || libraries <> [] || List.exists (fun (d : Resolved.definition) -> Resolved.loops d.body) definitions in
+    offered || recursive || libraries <> [] || List.exists (fun (d : Resolved.definition) -> Resolved.loops d.body) definitions in
   let interfaces = Surface.closure libraries in
   (* Equal values with parts have equal parts. *)
   let several ty = Layouts.unknown layouts ty || (Fragment.array ty && Layouts.fields layouts (Fragment.element ty) <> None) in
@@ -225,7 +228,7 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
   let uses =
     (if imported then [ "use vox.Provider" ] else [])
     @ List.map (fun (l : Resolved.library) -> "use vox.Interface." ^ Promise.interface l.library) relied in
-  let head, files, linear = support ~stored ~checked ~scheduler ~interfaces ~relies:(offered || libraries <> []) ~uses t definitions in
+  let head, files, linear = support ~stored ~checked ~scheduler ~interfaces ~relies:(offered || recursive || libraries <> []) ~uses t definitions in
   let own = List.concat_map (fun f -> [ f.name; Model.claim f; "Goal_" ^ f.name ]) functions @ provided in
   let distinct f =
     let check name =
@@ -257,7 +260,7 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
     else begin
       let imported =
         [ "Bool"; "true"; "false"; "refl"; "◌≡◌"; "ℤ"; "pos₀"; "zero₀" ]
-        @ (if linear then [ "suc₀" ] else [])
+        @ (if linear then [ "suc₀" ] else []) @ (if recursive then [ "ℕ" ] else [])
         @ (if scheduler = None then [] else [ "[]"; "◌∷◌"; "suc₀"; "ℕ"; "◌+◌" ]) @ options in
       let imports, equations = Data_module.sections ~taken:own ~imported ~file ~budget ~manual data in
       let imports =
@@ -266,7 +269,7 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
       String.concat "\n\n" (String.concat "\n" lines :: equations :: Eliminators.definitions ~checked layouts looks_inside)
     end in
   let prover = Theorem.make ~libraries ~file ~cases:!budget ~layouts t.target t.functions in
-  let automatic (d : Resolved.definition) = List.mem_assoc ("Code." ^ Model.claim d.func) targets in
+  let automatic (d : Resolved.definition) = List.mem_assoc ("Code." ^ Model.claim d.func) targets || (d.func.recursive && d.func.owner <> None) in
   let proofs = List.map (Theorem.prove prover) (List.filter automatic definitions) in
   let goal (claim, name) =
     match List.assoc_opt name t.functions with

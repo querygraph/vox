@@ -1,0 +1,39 @@
+from vox.Code.Machine use Le, raise, via, plus, minus
+from std.Int use ℤ, pos, negsuc, suc_ℤ, neg_ℤ, ◌+ℤ◌, ◌-ℤ◌, +ℤ_assoc, +ℤ_comm, +ℤ_idl,
+  +ℤ_invl, pos-+ℤ-pos, +ℤ-neg_ℤ_cancel, neg_ℤ-+ℤ, neg_ℤ-neg_ℤ
+from std.Nat use ℕ, suc, ◌+◌
+from std.Path use ◌≡◌, ap, sym, ◌∙◌
+
+-- A recursive function takes a number of steps, and has no result
+-- when they run out. The difference of two integers in range takes
+-- fewer values than this, so it can't get smaller in every call.
+size : ℤ → ℕ
+size (pos n) = n
+size (negsuc n) = suc n
+
+distance : ℤ → ℤ → ℕ
+distance lo hi = size (hi -ℤ lo)
+
+pub plenty : ℤ → ℤ → ℕ
+plenty lo hi = suc (distance lo hi + distance lo hi)
+
+apart : {lo hi : ℤ} (i : ℕ) → lo +ℤ pos i ≡ hi → hi -ℤ lo ≡ pos i
+apart {lo} i p = ap (λ k. k -ℤ lo) (sym p ∙ +ℤ_comm lo (pos i)) ∙ +ℤ-neg_ℤ_cancel (pos i) lo
+
+opposite : (a b : ℤ) → a -ℤ b ≡ neg_ℤ (b -ℤ a)
+opposite a b = sym (neg_ℤ-+ℤ b (neg_ℤ a) ∙ ap (λ k. neg_ℤ b +ℤ k) (neg_ℤ-neg_ℤ a) ∙ +ℤ_comm (neg_ℤ b) a)
+
+double : (x : ℤ) → neg_ℤ x +ℤ (x +ℤ x) ≡ x
+double x = sym (+ℤ_assoc (neg_ℤ x) x x) ∙ ap (λ k. k +ℤ x) (+ℤ_invl x) ∙ +ℤ_idl x
+
+pub enough : {lo hi : ℤ} → Le lo hi →
+  Le (suc_ℤ (minus hi lo)) (plus (minus lo hi) (pos (plenty lo hi)))
+unfolding size distance plenty
+enough {lo} {hi} (i, p) =
+  let d = apart i p in
+  let n = distance lo hi in
+  let eq = ap size d in
+  raise (via (d ∙ sym (double (pos i)) ∙
+    ap (λ k. neg_ℤ (pos i) +ℤ k) (pos-+ℤ-pos i i) ∙
+    ap (λ k. neg_ℤ (pos i) +ℤ pos (k + k)) (sym eq) ∙
+    ap (λ k. k +ℤ pos (n + n)) (sym (opposite lo hi ∙ ap neg_ℤ d))))

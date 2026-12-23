@@ -12,6 +12,13 @@ type loop = {
   point : string option;  (* What holds at one position, when the condition tests each of them. *)
 }
 
+(* What gets smaller in every call that a function makes to itself: the difference or the sum of
+   two integers. [floor] is the least value that it can have. *)
+type measure = { value : Term.t; floor : Term.t }
+
+let difference a b = { value = Term.combine Minus a b; floor = Term.combine Minus Path.low Path.high }
+let sum a b = { value = Term.combine Plus a b; floor = Term.combine Plus Path.low Path.low }
+
 type t = {
   func : func;
   name : string;
@@ -19,8 +26,11 @@ type t = {
   assumed : int;  (* How many premises come first that are promises of libraries. *)
   arguments : string list;
   inputs : Path.value list;
-  options : (string * (int * Path.value * Order.fact list)) list;
-      (* The place of each input that is an option, and what it holds. *)
+  options : (string * (int * Path.value * Order.fact list * string option)) list;
+      (* The place of each input that is an option, what it holds, and the premise about that. *)
+  steps : (measure * string) option;
+      (* The theorem is about a recursive function with some number of steps left. The premise says
+         that they are enough for this measure. *)
   condition : string option;
   plan : string;  (* What the theorem of a loop or an entry is about. *)
   cell : string;  (* What holds for each result of a loop. *)
@@ -101,7 +111,13 @@ let given t proposition =
   | None -> proposition
   | Some condition -> Printf.sprintf "%s.given %s (%s)" (library t) condition proposition
 
-let rec make ?sums ~layouts (target : Target.t) (functions : (string * Resolved.definition) list) (d : Resolved.definition) =
+(* Enough steps for a measure, given their number. *)
+let enough { value; floor } left proof : Order.fact =
+  { left = Term.shift 1 value; right = Term.combine Plus floor left; proof }
+
+let left = Term.atom (Text.app "pos₀" [ Model.left ])
+
+let rec make ?sums ?measure ~layouts (target : Target.t) (functions : (string * Resolved.definition) list) (d : Resolved.definition) =
   let f = d.func in
   (* A map never looks inside the elements. *)
   let layouts = match d.body with Map _ -> [] | _ -> layouts in
@@ -127,7 +143,9 @@ let rec make ?sums ~layouts (target : Target.t) (functions : (string * Resolved.
     | Some test -> Printf.sprintf "(Contract.returns %s %s)" safe test in
   let cell =
     Printf.sprintf (if each = None then "(Direct.each %s)" else "(λ i₀. %s)") promise in
-  let call = String.concat " " (Spelling.instance f.name parameters :: Promise.values d.given @ bounds) in
+  let call =
+    let applied name extra = String.concat " " (Spelling.instance name parameters :: Promise.values d.given @ extra @ bounds) in
+    if measure = None then applied f.name [] else "(" ^ applied (Model.steps f.name) [ Model.left ] ^ ").0" in
   let range = Printf.sprintf " %s %s" Target.low Target.high in
   let filled = match traversal f with Some { operation = Fill _; _ } -> true | _ -> false in
   let admitted = predicate ~checked:true Requires in
@@ -206,7 +224,7 @@ let rec make ?sums ~layouts (target : Target.t) (functions : (string * Resolved.
         let plan = Printf.sprintf "(%s)" call in
         loop plan ~callback:(library ^ ".Safe") ~conclude:(library ^ ".correct " ^ plan) (library ^ ".Correct " ^ plan) in
   let t =
-    { func = f; name = Model.claim f; parameters; arguments; inputs = []; options = []; assumed = 2 * List.length d.context; safe;
+    { func = f; name = (if measure = None then Model.claim f else "by₀_" ^ f.name); parameters; arguments; inputs = []; options = []; steps = None; assumed = 2 * List.length d.context; safe;
       ensured = predicate Ensures; condition = predicate Requires; plan; cell; loop = None; result; sums;
       range_only = Fragment.result f = int && f.check = None
                    && List.for_all (fun kind -> rule kind f = None) [ Ensures; Ensures_each; Same_as ];
@@ -214,6 +232,7 @@ let rec make ?sums ~layouts (target : Target.t) (functions : (string * Resolved.
       anchors = [ Target.low, target.minimum; Target.high, target.maximum; Term.origin, Z.zero ];
       limits = []; required = [] } in
   List.iter (fun (name, ty) -> parameter t name ty) (Promise.assumptions d.context);
+  if measure <> None then parameter t Model.left "ℕ";
   parameter t Target.low "ℤ";
   parameter t Target.high "ℤ";
   less t Path.low (Term.shift (-1) Term.zero);
@@ -232,8 +251,9 @@ let rec make ?sums ~layouts (target : Target.t) (functions : (string * Resolved.
     match ty with
     (* The proof has a case of its own for each way that such an input can be. *)
     | Data ("option", [ item ]) ->
-      let payload, facts = Path.known layouts ?fits:(valid t layouts ty x) item x in
-      options := (x, (i, payload, facts)) :: !options;
+      let fits = valid t layouts ty x in
+      let payload, facts = Path.known layouts ?fits item x in
+      options := (x, (i, payload, facts, fits)) :: !options;
       Path.Made ("None", [])
     | _ -> input t layouts ty x in
   let inputs = List.mapi (fun i (ty, x) -> read i ty x) (List.combine f.inputs arguments) in
@@ -244,7 +264,12 @@ let rec make ?sums ~layouts (target : Target.t) (functions : (string * Resolved.
       (match List.nth inputs (Option.get place) with Path.Buffer b -> Some b | _ -> None)
     | Compute _ | Entry _ -> None in
   let loop = match loop, array with Some make, Some array -> Some (make array) | _ -> None in
-  { t with inputs; options = List.rev !options; loop }
+  let steps =
+    let premise measure =
+      let { Order.left = a; right = b; _ } = enough measure left "" in
+      measure, premise t (at_most a b) in
+    Option.map premise measure in
+  { t with inputs; options = List.rev !options; steps; loop }
 
 (* The premise that a limit is the number captured for this machine. *)
 let limit t name =
@@ -264,7 +289,7 @@ let order t =
 (* One case for each way that the optional inputs can be present or absent. *)
 let cases t =
   let order = order t in
-  let choose rest (name, (place, payload, known)) =
+  let choose rest (name, (place, payload, known, _)) =
     let absent (patterns, inputs, facts) = (name, "none₀") :: patterns, inputs, facts in
     let present (patterns, inputs, facts) =
       let inputs = List.mapi (fun i v -> if i = place then Path.Made ("Some", [ payload ]) else v) inputs in
@@ -347,12 +372,12 @@ let certify t loop =
   | Some point, Some condition -> Printf.sprintf "Guard.prove %s.1 %s (%s) (%s) %s" condition point t.result proof count
   | _ -> proof
 
-let theorem t clauses =
+let theorem ?(unfolding = "") t clauses =
   let head = Spelling.instance t.name t.parameters in
   let clause (patterns, proof) =
     let binder x = Option.value (List.assoc_opt x patterns) ~default:x in
     String.concat " " (head :: List.map binder t.binders) ^ " =\n  " ^ String.trim proof in
-  let lines = Printf.sprintf "pub %s : %s" t.name (statement t.types t) :: List.map clause clauses in
+  let lines = Printf.sprintf "pub %s : %s%s" t.name (statement t.types t) unfolding :: List.map clause clauses in
   let rstrip line =
     let rec stop i = if i > 0 && line.[i - 1] = ' ' then stop (i - 1) else i in
     String.sub line 0 (stop (String.length line)) in

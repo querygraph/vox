@@ -1388,9 +1388,8 @@ use an ordinary native match in the opt-in probe.
 The same compiler can also produce programs over lists and
 user-defined variants for [constructor proofs](examples/data/).
 The arithmetic fragment accepts scalars, one layer of option
-and immutable arrays of either. It does not yet support
-arbitrary aggregates, recursive machine functions or partial
-matches.
+and immutable arrays of either. [Later versions](#functions-that-call-themselves)
+also accept aggregates and recursion on integers.
 
 ### Named preconditions and postconditions
 
@@ -2305,6 +2304,39 @@ Both interpreters use exact integers. [A third
 test](vox/translate/test/native_meaning.ml) compares each operation with the
 instruction that the compiler makes for it, at zero, at the
 limits and around their halves and square roots.
+
+### Functions that call themselves
+
+AnTT only accepts a definition that ends, and most recursive
+functions on integers don't show that by their shape. So [the
+model](vox/translate/model.ml) of `f` is a function `steps₀_f`
+with one more argument, the number of steps that are left. Each call to itself
+has one step less. Without any left the model is `Checked.stop`,
+which has no proof. `f` itself starts with
+[`Recursion.plenty`](vox/translate/templates/recursion.in) steps, twice
+the number of machine integers. The theorem about `f` has the
+same statement as for any other function. It could not be
+proved if `f` ran out of steps, so it says that `f` ends.
+
+The proof needs a measure: an integer argument, its distance from
+`max_int`, or the difference or the sum of two arguments.
+[The search](vox/translate/theorem.ml) leaves out each one that
+some call passes on unchanged and tries the others in order.
+With a measure `m` and a least value `floor`, a
+theorem by induction on `n` says that `n` steps are enough when
+`m < floor + n`. For a call inside, the prover shows that `m`
+got smaller. A choice of measure can only lose a proof. The
+kernels check the result.
+
+A caller never looks inside such a function. It gets the result
+as a name, with its range and its rule, in the way that it uses
+[a promise of a library](vox/translate/prove.ml). The same step
+serves the calls inside, where the theorem for one step less
+takes the place of the library's proof.
+
+[The comparison](vox/translate/meaning.ml) of the model with the typed
+program follows up to 300 calls, and skips an input that
+needs more.
 
 ### Characters and strings
 

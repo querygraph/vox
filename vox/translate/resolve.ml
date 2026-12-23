@@ -12,13 +12,14 @@ type t = {
   mutable literals : Z.t list;
   mutable next : int;  (* A slot that the function doesn't use yet. *)
   mutable labels : int;  (* How many shared cases surround this expression. *)
+  mutable current : func option;  (* The function that is being read, if it can call itself. *)
   mutable unwraps : bool;  (* Some function uses [Option.get]. *)
 }
 
 type scope = (int * (ty * int)) list  (* The slot in the source, its type and the slot in the model. *)
 
 let make ?(libraries = []) ?(offers = false) ~file ~layouts ~maps target =
-  { libraries; offers; file; target; layouts; maps; functions = []; literals = []; next = 0; labels = 0; unwraps = false }
+  { libraries; offers; file; target; layouts; maps; functions = []; literals = []; next = 0; labels = 0; current = None; unwraps = false }
 let fail t span format = Issue.unsupported ~file:t.file span format
 let unused t = let slot = t.next in t.next <- slot + 1; slot
 let is_true value (e : expr) = e.term = Make ({ family = "bool"; tag = string_of_bool value }, [])
@@ -179,7 +180,12 @@ and primitive t e ~name ~family ~wraps (args : Resolved.expr list) : Resolved.no
 
 and call ?library t e name args =
   let functions = match library with Some l -> l.Resolved.definitions | None -> t.functions in
-  match List.assoc_opt name functions with
+  match if library = None && Option.fold ~none:false ~some:(fun f -> f.name = name) t.current then None else List.assoc_opt name functions with
+  | None when library = None && Option.fold ~none:false ~some:(fun f -> f.name = name) t.current ->
+    let f = Option.get t.current in
+    if List.map Resolved.ty args <> f.inputs || e.ty <> f.output then
+      fail t e.span "expected a full call of this function at its own types";
+    { node = Again { guard = Option.map (fun r -> List.assoc r.predicate functions) (rule Requires f); args }; source = e }
   | None -> fail t e.span "expected an earlier function"
   | Some { body = Entry _ | Search _; _ } -> fail t e.span "use a search or validated call as an entry point"
   | Some { body = Fold _; _ } -> fail t e.span "use a fold as an entry point, not a scalar helper"
@@ -355,8 +361,8 @@ let traverse t scope ?map (e : expr) { operation; length; index; body; _ } : Res
   | Parallel _, place -> Each { array; index = place; item = reply t inner body }
 
 let add t f =
-  if f.recursive then fail t f.span "expected a nonrecursive machine function with a direct body";
   let func, source = direct f in
+  t.current <- (if f.recursive then Some func else None);
   t.next <- unused_slot func;
   let map = List.assoc_opt func.name t.maps in
   let scope = List.fold_left (fun scope p -> bind t scope p ~any_element:(map <> None)) [] func.params in
@@ -389,6 +395,9 @@ let add t f =
       | Some loop -> traverse t scope ?map source loop
       | None -> Compute (read t scope source)
     end in
+  let again (e : Resolved.expr) = match e.node with Again _ -> true | _ -> false in
+  let func = { func with recursive = List.exists (Resolved.exists again) (Resolved.parts body) } in
+  if func.recursive && Resolved.loops body then fail t f.span "a function that calls itself can't be a loop over an array too";
   let sums (e : Resolved.expr) =
     match e.node with
     | Arithmetic _ | Scale _ | Multiply _ -> true
@@ -407,5 +416,5 @@ let add t f =
   let characters = Layouts.characters t.layouts func in
   if characters then t.literals <- Z.of_int 255 :: t.literals;
   let linear =
-    characters || (t.offers && Promise.hidden func body) || from_worker || List.exists (Resolved.exists sums) (Resolved.parts body) || List.exists from_rule func.rules in
+    func.recursive || characters || (t.offers && Promise.hidden func body) || from_worker || List.exists (Resolved.exists sums) (Resolved.parts body) || List.exists from_rule func.rules in
   t.functions <- (f.name, { Resolved.func; source; body; linear; given; context }) :: t.functions

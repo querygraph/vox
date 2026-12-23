@@ -36,3 +36,11 @@ keep {safe = safe} pre post body proof ok =
   let run = body.1 promised done in
   let result = (run.1 promised).0 done in
   (run.0, (result.0, ((λ G rule. apply (post run.0) G result.1 rule), λ k. (run.1 k).1)))
+
+-- The same for a function whose result only has to be safe.
+pub settle : {A : Type 0} {safe : A → Type 0} (pre : Program Bool) (body : Program A) →
+  Contract.given pre.0 (body.0 safe) → Kept pre.0 safe (λ _. always.0) body.0
+settle {safe = safe} pre body proof ok =
+  let done = apply pre (body.0 safe) ok proof in
+  let run = body.1 safe done in
+  (run.0, ((run.1 safe).0 done, ((λ G rule. rule), λ k. (run.1 k).1)))

@@ -48,7 +48,7 @@ let fold t s (loop : Goal.loop) ~seed ~index ~accumulator ~step env path =
   let shown reason ok path = truth t s ~at reason ok path (leaf t s) in
   let label = match rule Invariant f with None -> "a valid prefix" | Some r -> "the loop invariant " ^ r.predicate in
   let holds count (e : Resolved.expr) ?before value path =
-    let safe = Claims.fitting t s ~at:e.source value path in
+    let safe = fitting t s ~at:e.source (Fragment.result s.goal.func) value path in
     let kept = pair safe (test count value path (shown label)) in
     match rule Step f, before with
     | Some r, Some before -> pair kept (call r [ Path.Int i; before; value ] path (shown ("step predicate " ^ r.predicate)))

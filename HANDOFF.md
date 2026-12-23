@@ -98,6 +98,10 @@ expected `Some (0)`. The script now reports the real status, and this checkpoint
 - Optional parameters and unit are accepted (reader/pure.ml `filled`, translate/standard.ml).
   A module with types of its own can call an arithmetic library. It gets copies of what it uses, as
   with shared types. Settings.entry decides what a validated call is, from the worker's loop.
+- A function on integers can call itself. AnTT gets it with a number of steps (model.ml, `steps₀_f`),
+  and one without steps left has no proof. theorem.ml `measures` lists what may get smaller, and
+  `by_steps` proves the theorem for any number of steps by induction. templates/recursion.in shows that
+  `plenty` steps are always enough. Every caller sees only the rule (prove.ml `finished`, `again`).
 - Next: the open rows of that table, and timings on both hosts.
 
 Shared editor core

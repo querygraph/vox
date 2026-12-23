@@ -19,7 +19,7 @@ let samples =
 type answer = Number of Z.t | Truth of bool | None_
 
 let meaning node ty =
-  match Meaning.eval target { layouts = []; locals = []; shared = [] } (make ty node) with
+  match Meaning.eval target (Meaning.start []) (make ty node) with
   | Integer n -> Number n
   | Boolean b -> Truth b
   | _ -> invalid_arg "expected a scalar"

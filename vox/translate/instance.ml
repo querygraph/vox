@@ -29,3 +29,9 @@ let arguments ?(admissible = fun _ -> true) f inputs output =
   | Some found when List.length found = f.arity && List.for_all (fun (i, _) -> i < f.arity) found ->
     Some (List.init f.arity (fun i -> List.assoc i found))
   | _ -> None
+
+(* A predicate can have type parameters of its own. *)
+let test (f : func) inputs =
+  match arguments f inputs bool with
+  | Some types -> types
+  | None -> failwith ("inconsistent predicate " ^ f.name)

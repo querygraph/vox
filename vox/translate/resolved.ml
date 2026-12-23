@@ -43,6 +43,7 @@ and node =
   | Succeed of expr  (* The outcome of a parallel callback, which can also fail. *)
   | Fail of string
   | Call of { callee : definition; types : ty list; guard : definition option; args : expr list; library : library option }
+  | Again of { guard : definition option; args : expr list }  (* The function calls itself. *)
 
 (* A checked function. The rules of [func] name definitions that come before it. *)
 and definition = {
@@ -104,7 +105,7 @@ let children e =
   | Record { base; fields; _ } -> Option.to_list base @ List.filter_map Fun.id fields
   | Field { base; _ } | Succeed base -> [ base ]
   | Fail _ -> []
-  | Call { args; _ } -> args
+  | Call { args; _ } | Again { args; _ } -> args
 
 let rec exists test e = test e || List.exists (exists test) (children e)
 

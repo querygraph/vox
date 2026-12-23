@@ -10967,6 +10967,128 @@ argument, a result or inside another type, as in `Error ()`.
 [The example](examples/badges/) compares the compiled program with
 a direct answer for 210 guests.
 
+## Can a function call itself?
+
+The phone rings. We have a long list of numbers in order, and
+want to know the name. Open the list in the middle, and the
+answer is in one half. Then do the same with that half.
+
+Make a directory and write `directory.ml`.
+
+```ocaml
+(* Who is calling? Find a number in a list that is sorted by number. *)
+
+type entry = { number : int; name : string }
+
+(* The part of the list that is left. *)
+let part_of book (_ : int) low high =
+  0 <= low && low <= high && high <= Iarray.length book
+
+let answers book number (_ : int) (_ : int) found =
+  match found with
+  | Some i -> 0 <= i && i < Iarray.length book && (Iarray.get book i).number = number
+  | None -> true
+
+let rec search book number low high =
+  if low = high then None
+  else
+    let middle = low + (high - low) / 2 in
+    let entry = Iarray.get book middle in
+    if entry.number = number then Some middle
+    else if entry.number < number then search book number (middle + 1) high
+    else search book number low middle
+[@@vox.requires part_of] [@@vox.ensures answers]
+
+let caller book number =
+  match search book number 0 (Iarray.length book) with
+  | Some i -> (Iarray.get book i).name
+  | None -> "Unknown"
+```
+
+`part_of` says which calls make sense, and `answers` says what
+a position in the answer means. Vox checks both at every call,
+including those that `search` makes to itself.
+
+```sh
+vox check directory.ml
+```
+
+```text
+    14  search  contract by Vox
+```
+
+That line also says that the search ends. Each half is shorter
+than the whole, so `high - low` gets smaller. Vox found that
+by itself.
+
+Write `main.ml`.
+
+```ocaml
+open Directory
+
+let book =
+  Iarray.of_list
+    [ { number = 2010; name = "Ada" }; { number = 2042; name = "Grace" };
+      { number = 3001; name = "Edsger" }; { number = 4004; name = "Barbara" } ]
+
+let () = List.iter (fun number -> print_endline (caller book number)) [ 3001; 2010; 2500 ]
+```
+
+```sh
+dir=$(vox build directory.ml) &&
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o directory &&
+./directory
+```
+
+```text
+Edsger
+Ada
+Unknown
+```
+
+### Search forever
+
+Replace `(middle + 1)` with `middle`, a famous mistake. With one
+line left, the search looks at it again and again.
+
+```text
+directory.ml:14:1: V302 search needs a proof that it ends. In every
+call to itself, make one integer argument, or the difference or sum
+of two, smaller, or make one larger.
+```
+
+Put it back, and replace `if low = high` with `if low > high`. Now
+`vox diagnose directory.ml --run` calls `search` with an empty
+list, and the compiled program reads past its end.
+
+### What does Vox know about such a call?
+
+It knows the rule. When Vox checks the body of `search`, it
+assumes that the calls inside keep the rule, because they are
+closer to the end. Every other function also sees only
+the rule. So a function that calls itself needs a rule as soon
+as somebody relies on its answer.
+
+```ocaml
+let positive a b = a > 0 && b > 0
+let shorter (a : int) (b : int) r = 1 <= r && r <= a && r <= b
+
+let rec common a b =
+  if a = b then a else if a > b then common (a - b) b else common a (b - a)
+[@@vox.requires positive] [@@vox.ensures shorter]
+
+let tile a = if a > 0 then common a 12 <= 12 else true [@@vox.check]
+```
+
+Here the sum of the two gets smaller. The arguments can be
+integers, Booleans, strings, arrays, options, tuples or types
+of your own. A function that calls itself on a list has to
+stay apart from integer arithmetic for now, and two functions
+can't call each other yet.
+
+[The example](examples/directory/) compares the compiled program
+with a scan for 1,034 numbers.
+
 ## Can two files share a type?
 
 An account lives in one file and the till that charges it in

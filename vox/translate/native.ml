@@ -45,7 +45,14 @@ type run = {
   strict : bool;  (* Every callback has to return. *)
   position : Z.t option;  (* The result of a traversal to compute. *)
   faults : report list ref;  (* The latest first. *)
+  calls : int ref;  (* How many more calls of recursive functions to follow. *)
 }
+
+(* A recursive function takes too long to run here, or never returns. *)
+exception Endless
+let patience = 300
+
+let follow calls = if !calls = 0 then raise Endless else decr calls
 
 let integer = function Integer n -> n | _ -> invalid_arg "expected an integer"
 let boolean = function Boolean b -> b | _ -> invalid_arg "expected a Boolean"
@@ -102,6 +109,7 @@ let rec matches p value env =
 let assign p value env = Option.get (matches p value env)
 
 let rec call run (f : func) arguments =
+  if f.recursive then follow run.calls;
   let env = List.fold_left2 (fun env p v -> assign p v env) [] f.params arguments in
   match f.body with
   | Expression { term = Traverse loop; _ } -> traverse run f arguments env loop
@@ -268,7 +276,7 @@ and primitive run e name ~wraps args =
 
 let start ~libraries ~layouts ?position target functions f =
   let strict = f.check <> None || rule Ensures_each f <> None || rule Same_as f <> None in
-  { layouts; strict; target; functions; position; faults = ref []; libraries }
+  { layouts; strict; target; functions; position; faults = ref []; calls = ref patience; libraries }
 
 (* Everything that goes wrong for these arguments, in order. [None] if the function doesn't
    accept them. *)
@@ -292,8 +300,9 @@ let faults ~libraries ~layouts ?position target functions (f : func) arguments =
   match if accepted () then (check (); true) else false with
   | true | exception Stopped _ -> Some (List.rev !(run.faults))
   | false -> None
+  | exception Endless -> Some (List.rev !(run.faults))
 
-(* What the caller sees. *)
+(* What the caller sees. This raises [Endless] if the call takes too long. *)
 let outcome ~libraries ~layouts ?position target functions f arguments =
   match call (start ~libraries ~layouts ?position target functions f) f arguments with
   | value -> Ok value

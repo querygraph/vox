@@ -66,6 +66,8 @@ let options t =
 let tuple = function Tuple _ -> true | _ -> false
 let tuples t = List.exists (fun (d : Resolved.definition) -> Fragment.mentions tuple d.func) (t.promises @ t.shown)
 
+let recursive t = List.exists (fun (d : Resolved.definition) -> d.func.recursive) t.shown
+
 let products = uses (function Scale _ | Multiply _ | Divide _ -> true | _ -> false)
 let times = uses (function Multiply _ -> true | _ -> false)
 let quotients = uses (function Divide _ -> true | _ -> false)
@@ -101,14 +103,14 @@ let header t text =
   let prefix word = Option.map (String.sub word 0) (String.index_opt word '.') in
   let prefixes = List.sort_uniq compare (List.filter_map prefix words) in
   let used name = List.mem name words || List.mem name prefixes in
-  let support = [ "Machine"; "Checked"; "Promise"; "Quotient"; "Choice"; "Tuple"; "Digits"; "Product"; "Times"; "Characters" ] in
+  let support = [ "Machine"; "Checked"; "Promise"; "Quotient"; "Choice"; "Tuple"; "Digits"; "Product"; "Times"; "Characters"; "Recursion" ] in
   let code = List.filter_map (fun name -> if List.mem name prefixes then Some ("use vox.Code." ^ name) else None) support in
   let interface (l : Resolved.library) =
     let name = Promise.interface l.library in
     if List.mem name prefixes then Some ("use vox.Interface." ^ name) else None in
   let names =
     [ "Bool", [ "Bool"; "false"; "true" ]; "Int", [ "ℤ"; "pos as pos₀"; "suc_ℤ"; "pred_ℤ" ];
-      "Nat", [ "zero as zero₀"; "suc as suc₀" ]; "Path", [ "◌≡◌"; "refl" ];
+      "Nat", [ "ℕ"; "zero as zero₀"; "suc as suc₀" ]; "Path", [ "◌≡◌"; "refl" ];
       "Option", [ "Option"; "none as none₀"; "some as some₀" ] ] in
   let spelled name =
     let last = List.hd (List.rev (String.split_on_char ' ' name)) in

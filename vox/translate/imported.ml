@@ -117,7 +117,8 @@ let merge ~libraries client =
         let public = List.exists (fun s -> Interface.key s = (`Data, d.data_name)) library.interface in
         Data_type { d with owner = Some library.unit_name; data_public = public }
       | Function_def f ->
-        let rules = List.filter (fun (kind, _) -> kind = Requires) f.rules in
+        (* Its callers look inside a copy, but a recursive function has only its rule. *)
+        let rules = List.filter (fun (kind, _) -> kind = Requires || (f.recursive && kind = Ensures)) f.rules in
         Function_def { f with owner = Some library.unit_name; check = None; law = None; rules } in
     List.map (fun d -> Rename.declaration r (owned d)) library.declarations in
   let copies = List.concat_map copy libraries in
