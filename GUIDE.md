@@ -11572,6 +11572,97 @@ a module yet, so other files can't use one. If you write a law in
 AnTT, the name there has another dot, as in `law_Heat·set`.
 [The example](examples/oven/) tries all of these.
 
+## Can two functions call each other?
+
+Yes. A price can come after a coupon, and then it's half
+off. One function reads a price in full, and the other one reads it
+after a coupon. Make a directory and write `till.ml`.
+
+```ocaml
+(* What does the basket cost? [Half] takes half off the next price. *)
+
+type item = Price of int | Half
+
+let most = 10_000
+let started total (_ : item list) = 0 <= total && total <= most
+let fair (_ : int) (_ : item list) total = 0 <= total && total <= most
+
+let rec full total items =
+  match items with
+  | [] -> total
+  | Price p :: rest -> full (min most (total + max 0 (min most p))) rest
+  | Half :: rest -> half total rest
+[@@vox.requires started]
+[@@vox.ensures fair]
+
+and half total items =
+  match items with
+  | [] -> total
+  | Price p :: rest -> full (min most (total + max 0 (min most p) / 2)) rest
+  | Half :: rest -> half total rest
+[@@vox.requires started]
+[@@vox.ensures fair]
+
+let cost items = full 0 items
+```
+
+```sh
+vox check till.ml
+```
+
+```text
+     6  started  safety by Vox
+     7  fair  safety by Vox
+     9  full  contract by Vox
+    17  half  contract by Vox
+    25  cost  safety by Vox
+```
+
+Vox proves that both always end, because every call
+passes on a shorter list. It also proves that every call respects
+`started`, whichever function makes it.
+
+Write `main.ml`.
+
+```ocaml
+open Till
+
+let () =
+  Printf.printf "%d\n" (cost [ Price 300; Half; Price 500; Price 20 ]);
+  Printf.printf "%d\n" (cost [ Half; Half; Price 500 ])
+```
+
+```sh
+dir=$(vox build till.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/till.cmx" main.ml -o till &&
+./till
+```
+
+```text
+570
+250
+```
+
+### Forget the limit after a coupon
+
+In `half`, change `full (min most (total + max 0 (min most p) / 2)) rest`
+to `full (total + max 0 (min most p) / 2) rest` and run
+`vox diagnose till.ml --run`.
+
+```text
+full with total = 10000, items = [Half; Price 2] fails because
+the result violates fair(10000, [Half; Price 2], 10001).
+```
+
+### What are the limits?
+
+If at most one of the functions calls itself, they can have any
+types. If more of them do, their arguments and answers need the same
+types, and one of them has to name an argument, as in
+`let rec f x = match x with`. Two types that need each other are not
+supported yet. [The example](examples/till/) has more
+functions of each kind.
+
 ## What about a case that can't happen?
 
 OxCaml wants an answer for every case, also for one that you know

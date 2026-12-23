@@ -1,14 +1,14 @@
 (* Functions that need each other, and that all call themselves.
 
-   One loop can do the work of all of them, with a number that says which one runs. With [full]
+   One loop, called [full_or_half] below, can do the work of all of them, with a number that says which one runs. With [full]
    and [half], this becomes the definition of [full], and [half] starts the same loop with 1:
 
      let full total items =
-       let rec loop which total items =
-         let full total items = loop 0 total items in
-         let half total items = loop 1 total items in
+       let rec full_or_half which total items =
+         let full total items = full_or_half 0 total items in
+         let half total items = full_or_half 1 total items in
          match which with 0 -> ... | _ -> ...  (* What each did before. *)
-       in loop 0 total items
+       in full_or_half 0 total items
 
    They have to take arguments of the same types and give the same type of answer. *)
 open Typedtree
@@ -110,7 +110,7 @@ let separate interface bindings =
     body f (List.map (fun (p,id) -> {param with fp_kind=Tparam_pat (bind id p)}) given)
       (call example f.binding.vb_loc f.answer run (number which :: values)) in
   let loop () =
-    let run = Frontend.variable "loop" and which = Frontend.variable "which" in
+    let run = Frontend.variable (String.concat "_or_" (List.map (fun f -> Ident.name f.id) funcs)) and which = Frontend.variable "which" in
     let given = fresh_arguments first in
     let inner = List.map (fun f -> f.id,Frontend.variable (Ident.name f.id)) funcs in
     (* What [f] did before, with the arguments of the loop. *)

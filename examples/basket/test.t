@@ -260,8 +260,9 @@ What Vox refuses
         Adding 1 more argument will make the value non-local
   [1]
   $ refuse 'let both n = let rec even n = n = 0 || odd (n - 1) and odd n = n > 0 && even (n - 1) in even n'
-  refused.ml:1:14: V201 define one recursive function at a time
-  Vox cannot check this construct yet. No proof was issued.
+  refused.ml:1:44: V110 both with n = min_int fails because min_int - 1 wraps to max_int.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose refused.ml --run
   [1]
   $ refuse 'let third l = List.nth_opt (l : int list) (List.length l - 3)'
   refused.ml:1:15: V110 third with l = [] fails because it raises Invalid_argument.

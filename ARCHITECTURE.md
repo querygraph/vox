@@ -2379,6 +2379,14 @@ lead to a submodule. Everything that Vox prints about the program has the
 usual dot again. Only AnTT files keep the other one. A program inside
 a module gives the same AnTT as outside of it, apart from the names.
 
+Functions that need each other [come next](vox/reader/together.ml).
+One that never calls itself becomes an inner function of the
+others, and stays as an ordinary function after them. If all of them
+call themselves, [one loop](vox/reader/merged.ml) does the work of all,
+with a number that says which one runs. [A copy](vox/reader/copies.ml)
+has variables of its own and keeps the rule about its arguments, so
+Vox checks this rule at every call in the group.
+
 References and loops [become values](vox/reader/statements.ml)
 too. Each assignment gives the reference a new variable. A loop
 is a function of the references that it assigns, after the index
