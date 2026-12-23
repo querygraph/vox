@@ -1,7 +1,7 @@
 (* How OxCaml types, constructors and constants are spelled in AnTT. *)
 open Program
 
-let types = [ "int", "ℤ"; "bool", "Bool"; "list", "List"; "option", "Option" ]
+let types = [ "int", "ℤ"; "char", "ℤ"; "bool", "Bool"; "list", "List"; "option", "Option" ]
 
 let constructors =
   [ "[]", "[]"; "::", "◌∷◌"; "Some", "some"; "None", "none"; "false", "false"; "true", "true" ]
@@ -16,6 +16,7 @@ let rec ty = function
   | Param i -> Text.indexed "A" i
   | Arrow parts -> Text.parens " → " (List.map ty parts)
   | Tuple parts -> Text.parens " × " (List.map ty parts)
+  | t when t = string -> "(Machine.Buffer ℤ)"
   | Data ("iarray", args) -> Text.app "Machine.Buffer" (List.map ty args)
   | Data (name, args) -> Text.app (family name) (List.map ty args)
   | Capability _ -> invalid_arg "Spelling.ty"

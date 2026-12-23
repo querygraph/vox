@@ -69,13 +69,16 @@ let quotients = uses (function Divide _ -> true | _ -> false)
 (* Every rule states the exact limits of the machine, even if its proof doesn't need them. *)
 let numbers t = t.promises <> [] || List.exists (fun (d : Resolved.definition) -> d.linear) t.shown
 
+let characters (d : Resolved.definition) = Fragment.mentions (fun t -> t = char || t = string) d.func
+
 let literals t =
   let literal (e : Resolved.expr) =
     match e.node with
     | Integer n when Z.gt (Z.abs n) Z.one -> Some n
     | Scale { factor; _ } -> Some factor
     | _ -> None in
-  List.concat_map (fun d -> List.filter_map literal (nodes d)) t.shown
+  let characters d = if characters d then [ Z.of_int 255 ] else [] in
+  List.concat_map (fun d -> List.filter_map literal (nodes d)) t.shown @ List.concat_map characters (t.shown @ t.promises)
 
 (* The text *)
 
@@ -105,7 +108,7 @@ let header t text =
   let prefix word = Option.map (String.sub word 0) (String.index_opt word '.') in
   let prefixes = List.sort_uniq compare (List.filter_map prefix words) in
   let used name = List.mem name words || List.mem name prefixes in
-  let support = [ "Machine"; "Checked"; "Promise"; "Quotient"; "Choice"; "Digits"; "Product" ] in
+  let support = [ "Machine"; "Checked"; "Promise"; "Quotient"; "Choice"; "Digits"; "Product"; "Characters" ] in
   let code = List.filter_map (fun name -> if List.mem name prefixes then Some ("use vox.Code." ^ name) else None) support in
   let interface (l : Resolved.library) =
     let name = Promise.interface l.library in

@@ -42,7 +42,10 @@ let reference t s path name value =
 
 let fitting t s ~at value path =
   let f = s.goal.func in
-  let integer : Path.value -> _ = function Int x -> Some (fits t s ~at path x) | _ -> None in
+  let fits x =
+    if f.output = char then interval t s ~at path Term.zero x Path.byte "a character's code"
+    else fits t s ~at path x in
+  let integer : Path.value -> _ = function Int x -> Some (fits x) | _ -> None in
   match Goal.validity t.records (Fragment.element f.output), value with
   | Some _, (Path.Optional (Some x) | (Path.Int _ as x)) -> Option.value (integer x) ~default:"tt"
   | Some _, Row (_, values) ->

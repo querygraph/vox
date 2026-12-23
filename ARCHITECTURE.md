@@ -2140,6 +2140,29 @@ options of scalars and scalar records. The module has to
 stand alone. A library's records are plain data for its
 callers, so its proofs stay with the simpler prover.
 
+### Characters and strings
+
+In a proof, a character is its code, and a string is an
+immutable array of codes. Bounds, loops and searches need
+nothing new. `s.[i]` and `String.length` arrive as the reads
+of an array, and `Char.code` disappears.
+
+Two limits differ. A character lies between 0 and 255,
+[on every machine](vox/translate/templates/characters.in).
+Each input, each byte read and each result carries that
+range. So a counterexample always has characters that exist.
+A string can be longer than the longest array, so its length
+is only bounded by `max_int`. An array as long as a string is
+refused for the same reason.
+
+A match on constants becomes [a chain of
+tests](vox/reader/constant_match.ml). The compiler has shown
+that the cases cover every value, so the last one needs no
+test. An interval arrives as all of its members and is put
+back together. A comparison with a constant string tests the
+length first, then each byte. That is why the constant has
+at most 64 bytes.
+
 ### Induction over an immutable input
 
 [Traversal](vox/reader/traversal.ml) retains the identity of

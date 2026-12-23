@@ -13,6 +13,7 @@ type context = {
 let rec literal t ty : Native.value -> string = function
   | Integer n -> Printf.sprintf "(%s)" (Z.to_string n)
   | Boolean b -> string_of_bool b
+  | Character c -> Printf.sprintf "%C" c
   | Optional None -> "None"
   | Optional (Some v) -> Printf.sprintf "(Some %s)" (literal t (match ty with Data (_, [ payload ]) -> payload | _ -> ty) v)
   | Record fields ->
@@ -22,11 +23,12 @@ let rec literal t ty : Native.value -> string = function
   | Array { length; default; cells } ->
     let literal = literal t (Fragment.element ty) in
     let cell (i, v) rest = Printf.sprintf "if i = %s then %s else %s" (Z.to_string i) (literal v) rest in
-    Printf.sprintf "(Iarray.init %s (fun i -> %s))" (Z.to_string length) (List.fold_right cell cells (literal default))
+    Printf.sprintf "(%s.init %s (fun i -> %s))" (if ty = string then "String" else "Iarray") (Z.to_string length) (List.fold_right cell cells (literal default))
 
 (* A function that prints a value, and the same for a value of the model. A free type is [bool]. *)
 let rec printer t = function
   | Data ("int", []) -> "string_of_int"
+  | Data ("char", []) -> "(Printf.sprintf \"%C\")"
   | Data ("option", [ payload ]) ->
     Printf.sprintf "(function None -> \"None\" | Some v -> \"Some (\" ^ %s v ^ \")\")" (printer t payload)
   | ty ->
@@ -40,6 +42,7 @@ let rec printer t = function
 let rec printed : Native.value -> string = function
   | Integer n -> Z.to_string n
   | Boolean b -> string_of_bool b
+  | Character c -> Printf.sprintf "%C" c
   | Optional None -> "None"
   | Optional (Some v) -> Printf.sprintf "Some (%s)" (printed v)
   | Record fields -> Printf.sprintf "{ %s }" (String.concat "; " (List.map (fun (label, v) -> label ^ " = " ^ printed v) fields))
@@ -147,13 +150,16 @@ let make t (f : func) inputs (settings : string list) position (fault : Native.f
           kind, Option.get (List.find_map Fun.id (List.map2 own f.params names))
         | _ -> invalid_arg "Replay.search" in
       let stop = Search.stops_at kind in
+      let size =
+        let text = List.assoc array (List.combine names f.inputs) = string in
+        Printf.sprintf "%s.length %s" (if text then "String" else "Iarray") array in
       let hit, miss = match kind with
         | Any | All -> string_of_bool stop, string_of_bool (not stop)
         | First_index -> "Some i", "None"
         | First_item -> Printf.sprintf "Some (Iarray.get %s i)" array, "None" in
       let show = printer t f.output and wanted = printed expected in
       let scan =
-        Printf.sprintf "(let rec first i = if i = Iarray.length %s then %s else if %s = %b then %s else first (i + 1) in %s (first 0))" array miss
+        Printf.sprintf "(let rec first i = if i = %s then %s else if %s = %b then %s else first (i + 1) in %s (first 0))" size miss
           (apply (t.unit_name ^ "." ^ criterion) (names @ [ "i" ])) stop hit show in
       let answer = answer (outcome None) in
       [ quiet scan wanted;

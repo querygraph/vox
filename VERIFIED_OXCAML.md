@@ -3932,9 +3932,12 @@ Remove the rewrites that programmers meet most often.
 - [x] **Compare more values.** Support structural equality
   on immutable data with supported fields. Keep refusing
   functions and mutable values, and say why.
-- [ ] **Read text.** Give string length, indexing and
+- [x] **Read text.** Give string length, indexing and
   equality a model that matches the native bytes. Prove a
   small validator before adding any library functions.
+  [Is this a name?](GUIDE.md#is-this-a-name) does. Match on
+  characters, strings and integers. Comparing two strings
+  that both vary is still refused.
 - [ ] **Start from existing programs.** Choose the cases
   from real files that Vox refuses, and record each
   refusal and rewrite before adding the feature.

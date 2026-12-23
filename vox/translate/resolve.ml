@@ -135,6 +135,7 @@ and primitive t e ~name ~family ~wraps (args : Resolved.expr list) : Resolved.no
   | "+", [ a; b ] -> Some (sum Plus a b)
   | "-", [ a; b ] -> Some (sum Minus a b)
   | "Iarray.length", [ a ] -> Some (Length a)
+  | "Char.code", [ a ] -> Some a.node
   | "Iarray.get", [ a; i ] -> Some (Read (a, i))
   | "not", [ a ] -> Some (Choose (a, no, yes))
   | "&&", [ a; b ] -> Some (Choose (a, b, no))
@@ -266,6 +267,10 @@ let traverse t scope ?map (e : expr) { operation; length; index; body; _ } : Res
   let inner = bind t scope index in
   if index.pattern_type <> int then fail index.pattern_span "expected an integer callback position";
   let name p = Resolved.slot p in
+  let text = match length.term with Primitive { args = a :: _; _ } -> a.ty = string | _ -> false in
+  (match operation with
+   | (Tabulate | Fill _ | Parallel _) when text -> fail length.span "a string can be longer than any array, so its length can't be the length of one"
+   | _ -> ());
   match operation, name index with
   | Parallel _, _ when map <> None ->
     Map { array; mapped = Option.get map }
@@ -345,6 +350,8 @@ let add t f =
       let given = Promise.merge [ validator.given; worker.given ] in
       given, Promise.merge ((given :: clauses) @ [ worker.context ])
     | _ -> let given = Promise.needed body in given, Promise.merge (given :: clauses) in
+  let characters = Fragment.mentions (fun t -> t = char || t = string) func in
+  if characters then t.literals <- Z.of_int 255 :: t.literals;
   let linear =
-    (t.offers && Promise.hidden func body) || from_worker || List.exists (Resolved.exists sums) (Resolved.parts body) || List.exists from_rule func.rules in
+    characters || (t.offers && Promise.hidden func body) || from_worker || List.exists (Resolved.exists sums) (Resolved.parts body) || List.exists from_rule func.rules in
   t.functions <- (f.name, { Resolved.func; source; body; linear; given; context }) :: t.functions

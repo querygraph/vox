@@ -15,7 +15,8 @@ let rec ty ?(namespace = "Code") t =
   match t with
   | Param i -> Text.indexed "A" i
   | Data ("bool", []) -> {|"std.Bool.Bool"|}
-  | Data ("int", []) -> {|"std.Int.ℤ"|}
+  | Data (("int" | "char"), []) -> {|"std.Int.ℤ"|}
+  | t when t = string -> parens [ code "Machine.Buffer"; ty int ]
   | Data ("iarray", args) -> parens (code "Machine.Buffer" :: List.map ty args)
   | Data ("option", args) -> parens ({|"std.Option.Option"|} :: "{0}" :: List.map ty args)
   | Data ("list", args) -> parens ({|"std.List.Defs.List"|} :: "{0}" :: List.map ty args)
@@ -66,19 +67,21 @@ let premises ~records (d : Resolved.definition) =
   let rec ranges t x =
     match t, Records.find records t with
     | t, _ when t = int -> [ at_most Target.low x; at_most x Target.high ]
+    | t, _ when t = char -> [ at_most zero x; at_most x (code "Digits.n255") ]
     | Data ("option", _), _ -> List.map (fun c -> holds c x) (Option.to_list (Goal.validity records t))
-    | Data ("iarray", [ element ]), _ ->
+    | t, _ when Fragment.array t ->
+      let element = Fragment.element t in
       let cells condition =
         Printf.sprintf {|((j : %s) → (w : %s %s.0 j) → %s)|} integer (code "Machine.Index") x
           (holds condition (Printf.sprintf "(%s.1 j w)" x)) in
-      at_most zero (x ^ ".0") :: at_most (x ^ ".0") Target.cap
+      at_most zero (x ^ ".0") :: at_most (x ^ ".0") (if Fragment.limited t then Target.cap else Target.high)
       :: List.map cells (Option.to_list (Goal.validity records element))
     | _, Some record ->
       List.concat (List.mapi (fun i t -> ranges t (parens [ code (Records.projection record i); x ])) (Records.fields record))
     | _, None -> [] in
   let input i t = let x = Text.indexed "p" i in binder x (ty t) :: ranges t x in
   let capacity =
-    if List.exists Fragment.array f.inputs then
+    if List.exists Fragment.limited f.inputs then
       [ binder Target.cap integer; at_most zero Target.cap; at_most Target.cap Target.high ]
     else [] in
   type_parameters f @ promises d.context

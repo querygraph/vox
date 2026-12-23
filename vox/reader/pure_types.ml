@@ -15,16 +15,27 @@ type family = {
 let builtins = [
   {path=Predef.path_bool; name="bool"; arity=0; labels=[]; constructors=["false",0; "true",0]};
   {path=Predef.path_int; name="int"; arity=0; labels=[]; constructors=[]};
+  {path=Predef.path_char; name="char"; arity=0; labels=[]; constructors=[]};
+  {path=Predef.path_string; name="string"; arity=0; labels=[]; constructors=[]};
   {path=Predef.path_iarray; name="iarray"; arity=1; labels=[]; constructors=[]};
   {path=Predef.path_list; name="list"; arity=1; labels=[]; constructors=["[]",0; "::",2]};
   {path=Predef.path_option; name="option"; arity=1; labels=[]; constructors=["None",0; "Some",1]};
 ]
 
-let integer_path p =
-  Path.same p Predef.path_int || Path.same p (Frontend.path ["Int";"t"])
+(* The standard library has a second name for some of them. *)
+let canonical p =
+  let same (name,_) = Path.same p (Frontend.path [name;"t"]) in
+  match List.find_opt same ["Int",Predef.path_int; "Char",Predef.path_char; "String",Predef.path_string] with
+  | Some (_,path) -> path
+  | None -> p
+
+let constant path ty =
+  match Types.get_desc ty with
+  | Types.Tconstr (p,[],_) -> Path.same (canonical p) path
+  | _ -> false
 
 let family families loc path =
-  let path = if integer_path path then Predef.path_int else path in
+  let path = canonical path in
   match List.find_opt (fun f -> Path.same f.path path) families with
   | Some f -> f
   | None -> fail loc "unsupported type %s in a pure module" (Path.name path)
@@ -74,6 +85,8 @@ let rec read ?(introduce=false) ?(callback=false) s loc ty : Reader_json.t =
   | Tconstr (path,args,_) ->
       let f = family s.families loc path in
       if List.length args <> f.arity then fail loc "unexpected parameters to %s" f.name;
+      if f.name = "iarray" && List.exists (constant Predef.path_char) args then
+        fail loc "use a string instead of an array of characters";
       `List (`String "data" :: `String f.name :: List.map field args)
   | Tarrow ((Nolabel,_,_),a,b,_) when callback ->
       (* Only a single positional argument. No function-valued fields
@@ -89,10 +102,10 @@ let rec read ?(introduce=false) ?(callback=false) s loc ty : Reader_json.t =
 let signature s loc ty = read ~introduce:true s loc ty
 let parameter s loc ty = read ~introduce:true ~callback:true s loc ty
 
-let integer ty =
-  match Types.get_desc ty with
-  | Tconstr (path,[],_) -> integer_path path
-  | _ -> false
+let integer = constant Predef.path_int
+
+(* The types whose values are compared as integers. *)
+let ordered ty = integer ty || constant Predef.path_char ty
 
 (* The name of a type whose constructors have no fields, bool included. *)
 let enumeration s ty =
@@ -129,6 +142,9 @@ let shape f =
 
 let declaration families d =
   let name = d.typ_name.txt in
+  (* From here on a type of the module and a built-in one differ only by name. *)
+  if List.exists (fun f -> f.name = name) builtins then
+    fail d.typ_loc "choose another name for this type, because %s is built in" name;
   let fields c = match c.cd_args,c.cd_vars,c.cd_res with
     | Cstr_tuple fields,[],None -> fields
     | _ -> fail c.cd_loc "expected positional constructor fields without constraints" in

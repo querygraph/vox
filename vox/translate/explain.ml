@@ -8,6 +8,7 @@ let longest_fold = 2
 
 let rec show (target : Target.t) : Native.value -> string = function
   | Boolean b -> string_of_bool b
+  | Character c -> Printf.sprintf "%C" c
   | Record fields ->
     Printf.sprintf "{ %s }" (String.concat "; " (List.map (fun (label, v) -> label ^ " = " ^ show target v) fields))
   | Optional None -> "None"
@@ -16,6 +17,9 @@ let rec show (target : Target.t) : Native.value -> string = function
   | Integer n when Z.equal n target.minimum -> "min_int"
   | Integer n when Z.equal n (Z.neg target.maximum) -> "(-max_int)"
   | Integer n -> Z.to_string n
+  | Array { length; default = Character c; cells } when Z.leq length (Z.of_int 64) ->
+    Printf.sprintf "%S" (String.init (Z.to_int length) (fun i ->
+      match List.assoc_opt (Z.of_int i) cells with Some (Character c) -> c | _ -> c))
   | Array { length; _ } when Z.sign length = 0 -> "[: :]"
   | Array { length; default; cells } when Z.leq length (Z.of_int 8) ->
     let cell i = show target (Option.value (List.assoc_opt (Z.of_int i) cells) ~default) in
@@ -23,7 +27,8 @@ let rec show (target : Target.t) : Native.value -> string = function
   | Array { length; default; cells } ->
     let cell (i, v) = Printf.sprintf "%s = %s" (Z.to_string i) (show target v) in
     let parts = [ "length " ^ Z.to_string length; "default " ^ show target default ] @ List.map cell cells in
-    Printf.sprintf "iarray(%s)" (String.concat ", " parts)
+    let kind = match default with Character _ -> "string" | _ -> "iarray" in
+    Printf.sprintf "%s(%s)" kind (String.concat ", " parts)
 
 let problem target (fault : Native.fault) =
   let number n = show target (Integer n) in
@@ -35,8 +40,8 @@ let problem target (fault : Native.fault) =
     let right = if String.starts_with ~prefix:"-" right then "(" ^ right ^ ")" else right in
     Printf.sprintf "%s %s %s wraps to %s" left operator right (number wrapped)
   | Division_by_zero left -> Printf.sprintf "dividing %s by zero raises Division_by_zero" (Z.to_string left)
-  | Bounds { index; length } ->
-    Printf.sprintf "index %s is outside an array of length %s" (Z.to_string index) (Z.to_string length)
+  | Bounds { index; length; text } ->
+    Printf.sprintf "index %s is outside %s of length %s" (Z.to_string index) (if text then "a string" else "an array") (Z.to_string length)
   | Missing_option -> "Option.get receives None"
   | False_assertion -> "the assertion is false"
   | Broken_requirement { callee; predicate; arguments } ->

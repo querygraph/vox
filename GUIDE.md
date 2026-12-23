@@ -10170,6 +10170,117 @@ instead of writing `a < b` on two records.
 [The example](examples/summary/) compares every function
 with a version on lists, including `min_int` and `max_int`.
 
+## Is this a name?
+
+A parser reads one byte at a time, and the mistakes are
+always the same ones. It looks at the first byte of an
+empty string, goes one byte too far, or forgets a letter.
+Write a small validator and prove that it does none of these.
+
+Make a directory for `name.ml`.
+
+```ocaml
+let letter = function 'a'..'z' | '_' -> true | _ -> false
+let digit = function '0'..'9' -> true | _ -> false
+
+let keyword = function "let" | "in" | "if" -> true | _ -> false
+
+let allowed s i =
+  0 <= i && i < String.length s && (letter s.[i] || digit s.[i])
+
+let clean s = String.for_all (fun c -> letter c || digit c) s
+[@@vox.test allowed]
+
+(* A name starts with a letter. *)
+let starts s = String.length s > 0 && letter s.[0]
+let initial s = s.[0] [@@vox.requires starts]
+
+let valid s = starts s && not (keyword s)
+
+let in_range _digit value = 0 <= value && value <= 9
+let value = function
+  | '0'..'9' as c -> Char.code c - Char.code '0'
+  | _ -> 0
+[@@vox.ensures in_range]
+
+let so_far s seen total = 0 <= total && total <= seen && seen <= String.length s
+let fits s total = 0 <= total && total <= String.length s
+let digits s =
+  String.fold_left (fun total c -> if digit c then total + 1 else total) 0 s
+[@@vox.invariant so_far] [@@vox.ensures fits]
+```
+
+`letter` and `digit` match on ranges of characters, and
+`keyword` on whole strings. `s.[i]` raises an exception
+outside the string, so Vox asks for a proof at every read.
+In `allowed` the two comparisons come first and `&&`
+stops there. `initial` reads without looking, so its
+callers have to know that the string `starts` well.
+
+`clean` scans the whole string. `allowed` says what the
+scan should find at one position, and Vox proves that the
+two agree on every string.
+
+```sh
+vox check name.ml
+```
+
+All of the proofs are automatic. Write `main.ml` and run it.
+
+```ocaml
+open Name
+
+let report s =
+  if clean s && valid s then
+    Printf.printf "%s starts with %c and has %d digits\n" s (initial s) (digits s)
+  else Printf.printf "%S is not a name\n" s
+
+let () = List.iter report [ "x86_64"; "let"; "64bit"; "two words"; "" ]
+```
+
+```sh
+dir=$(vox build name.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/name.cmx" main.ml -o names &&
+./names
+```
+
+```text
+x86_64 starts with x and has 4 digits
+"let" is not a name
+"64bit" is not a name
+"two words" is not a name
+"" is not a name
+```
+
+### Try to break it
+
+Take `String.length s > 0 &&` out of `starts` and run
+`vox diagnose name.ml --run`. Vox answers with the empty
+string, and the compiled program raises the exception.
+
+Undo that. Change `'0'..'9'` to `'0'..':'` in `value`. The
+colon comes right after the nine, so its value is 10.
+
+### What is a character?
+
+A character is a byte, with a code from 0 to 255. Vox
+knows that, so `Char.code c + 1` can't overflow. A name in
+UTF-8 can take several bytes for one letter, and this
+validator refuses it.
+
+You can compare characters and match on them, read a
+string at a position, and scan it with `String.for_all`,
+`String.exists` or `String.fold_left`. Integers have
+constant patterns too, such as `4 | 6 | 9 | 11 -> 30`.
+
+A string can be compared with a constant. Vox still refuses
+to compare two strings, to build one, or to keep one in a
+record or variant. It also won't make an array as long
+as a string, because a string can be longer than any array.
+
+[The example](examples/names/) compares every function with
+a simple version on all 256 bytes and on short strings.
+
 ## Can I fill a private array safely?
 
 A camera calibrates each reading against a black level

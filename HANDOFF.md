@@ -51,9 +51,11 @@ the same worktree. Nothing is pushed.
   what the translator says now. Review the difference before keeping it.
 - All unit tests, examples and the suite passed on this Intel Mac on
   2026-12-23. Neither Linux nor Apple Silicon has run this branch.
-- Next: strings. Make char a scalar of its own with values 0 to 255, so
-  that a counterexample is always a string that exists. Then types from
-  another module's interface, and native comparisons at the boundaries.
+- Strings and characters can be read, matched, scanned and compared with
+  constants. A char is a scalar with values 0 to 255. A string's length is
+  bounded by max_int and not by the array limit. examples/names shows it.
+- Next: types from another module's interface, then refusals from real
+  files, and native comparisons at the boundaries on both hosts.
 
 Shared editor core
 - Rox is the Rust counterpart, in ~/src/rox, built by another session.

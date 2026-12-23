@@ -8,7 +8,13 @@ let rec exists_type test t =
   | Param _ | Capability _ -> false
   | Data (_, args) | Arrow args | Tuple args -> List.exists (exists_type test) args
 
-let array = function Data ("iarray", _) -> true | _ -> false
+let array = function Data ("iarray", _) -> true | t -> t = string
+
+(* An array can only be as long as the machine allows. A string can be longer. *)
+let limited t = array t && t <> string
+
+(* Plain data has none of these. *)
+let native t = array t || t = char
 
 let types f =
   let pattern p = List.map (fun p -> p.pattern_type) (inside p) in
@@ -25,13 +31,13 @@ let effects f =
     | Traverse _ | Raise _ | Smallest | Largest | Assert _ | Unreachable _ | Empty_option -> true
     | Primitive { name = "+" | "-" | "*" | "/" | "~-" | "Iarray.get" | "Iarray.length"; _ } -> true
     | _ -> false in
-  mentions array f || List.exists unsafe (expressions f)
+  mentions native f || List.exists unsafe (expressions f)
 
 let option = function Data ("option", [ _ ]) -> true | _ -> false
-let element = function Data ("iarray", [ t ]) -> t | t -> t
+let element = function Data ("iarray", [ t ]) -> t | t -> if t = string then char else t
 
-let scalar t = t = int || t = bool || match t with Param _ -> true | _ -> false
-let value = function Data ("option", [ t ]) -> scalar t | t -> scalar t
+let scalar t = t = int || t = bool || t = char || match t with Param _ -> true | _ -> false
+let value = function Data ("option", [ t ]) -> t <> char && scalar t | t -> scalar t
 
 let scalar_function f =
   (* A search returns an element, which can be an option itself. *)

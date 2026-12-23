@@ -13,8 +13,14 @@ type call = {
   mapping : string option;  (* The plain data function that a worker applies. *)
 }
 
-let search_name = function
-  | First_index -> "Iarray.find_index" | First_item -> "Iarray.find_opt" | Any -> "Iarray.exists" | All -> "Iarray.for_all"
+let search_name library search =
+  library ^ match search with First_index -> ".find_index" | First_item -> ".find_opt" | Any -> ".exists" | All -> ".for_all"
+
+(* The library that the loop belongs to. *)
+let library work =
+  match work.length.term with
+  | Primitive { args = a :: _; _ } when a.ty = string -> "String"
+  | _ -> "Iarray"
 
 (* The reader reports which function of the library builds an array. *)
 let builder report name =
@@ -32,8 +38,8 @@ let calls report (contents : Proof.contents) =
         | Fill { ranges = None; _ } -> "Array.set"
         | Fill { ranges = Some _; _ } -> "Aurox.Scheduler.map"
         | Fold { counter = true; _ } -> "for"
-        | Fold { counter = false; _ } -> "Iarray.fold_left"
-        | Search s -> search_name s
+        | Fold { counter = false; _ } -> library work ^ ".fold_left"
+        | Search s -> search_name (library work) s
         | Parallel _ -> "Aurox.Parallel.init" in
       let schedule = schedule d.func in
       let first = match schedule with
@@ -61,6 +67,9 @@ let stable =
 (* What the claims take for granted about the standard library and the machine. *)
 let assumptions kind calls =
   let some test = List.exists (fun c -> test c.work.operation) calls in
+  let libraries test =
+    let uses name = List.exists (fun c -> test c.work.operation && library c.work = name) calls in
+    List.filter uses [ "Iarray"; "String" ] in
   let when_ condition lines = if condition then lines else [] in
   match kind with
   | Traversals ->
@@ -75,15 +84,15 @@ let assumptions kind calls =
     let counted = function Fold { counter; _ } -> counter | _ -> false in
     stable
     @ when_ (some counted) [ "a fresh int ref is private and the for loop visits its inclusive range in order" ]
-    @ when_ (some (fun o -> not (counted o)))
-        [ "Iarray.fold_left returns the seed on empty input and threads each result in increasing index order" ]
+    @ List.map (fun name -> name ^ ".fold_left returns the seed on empty input and threads each result in increasing index order")
+        (libraries (fun o -> not (counted o)))
   | Searches ->
-    let rule s =
-      let visits = search_name s ^ " tests increasing positions up to the first " in
+    let rule (s, library) =
+      let visits = search_name library s ^ " tests increasing positions up to the first " in
       if Search.decides s then Printf.sprintf "%s%b result or the end of the input" visits (Search.stops_at s)
       else visits ^ Printf.sprintf "hit and returns its %s or None" (if s = First_item then "value" else "index") in
-    let used s = some (function Search t -> s = t | _ -> false) in
-    stable @ List.map rule (List.filter used [ First_index; First_item; Any; All ])
+    let used s = List.map (fun name -> s, name) (libraries (function Search t -> s = t | _ -> false)) in
+    stable @ List.map rule (List.concat_map used [ First_index; First_item; Any; All ])
   | Workers ->
     let ranges = some (function Fill _ -> true | _ -> false) in
     let pooled = List.exists (fun c -> match schedule c.func with Some { pool = Some _; _ } -> true | _ -> false) calls in

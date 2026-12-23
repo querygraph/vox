@@ -76,6 +76,8 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
     || shown Surface.options || has_node (function Optional _ | Match _ -> true | _ -> false) in
   let linear = shown Surface.numbers || List.exists (fun (d : Resolved.definition) -> d.linear) definitions in
   let literals = t.literals @ List.concat_map Surface.literals interfaces in
+  let characters = List.exists Surface.characters definitions
+                   || shown (fun (i : Surface.t) -> List.exists Surface.characters (i.shown @ i.promises)) in
   let product = linear && (shown Surface.products || has_node (function Scale _ -> true | _ -> false)) in
   let has test = List.exists (fun (d : Resolved.definition) -> test d.body) definitions in
   let loop test = List.exists (fun f -> match traversal f with Some t -> test t.operation | None -> false) functions in
@@ -96,6 +98,7 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
       part linear "Linear" [];
       (if linear then Some ([ "pub mod Digits" ], ("Code/Digits.antt", digits t.target literals)) else None);
       part product "Product" [];
+      part characters "Characters" [];
       part (has (function Fold _ -> true | _ -> false)) "Fold" [];
       part (iteration || fills || slices) "Interval" [];
       part iteration "Iteration" [];
@@ -123,7 +126,7 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
   String.concat "\n" (((if stored then header ^ equal_fields else header) :: above) @ List.concat_map fst parts), ("Code/Machine.antt", Library.file "machine") :: files
 
 (* The names that the generated machine code defines or imports next to plain data. *)
-let provided = [ "Machine"; "Parallel"; "Contract"; "Checked"; "Direct"; "Linear"; "Digits"; "Product"; "Choice"; "ℤ" ]
+let provided = [ "Machine"; "Parallel"; "Contract"; "Checked"; "Direct"; "Linear"; "Digits"; "Product"; "Characters"; "Choice"; "ℤ" ]
 
 (* Resolve the functions of a module. Their names must not meet those of the generated code. *)
 let resolve ?libraries ?offers ?(records = []) ?(maps = []) ~file target declarations =

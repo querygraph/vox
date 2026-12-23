@@ -41,6 +41,8 @@ let rec same t span ~above (a : expr) (b : expr) =
   let fresh types = List.split (List.map (variable t span) types) in
   match ty with
   | Data (("int" | "bool") as family, []) -> primitive family [ a; b ]
+  | Data ("char", []) -> primitive "int" [ a; b ]
+  | Data ("string", []) -> fail "compare two strings in a loop of your own, or one with a constant"
   | Tuple types ->
     let xs, left = fresh types and ys, right = fresh types in
     bool (Match (a, [ case (Product left) (bool (Match (b, [ case (Product right) (every (parts xs ys)) ]))) ]))

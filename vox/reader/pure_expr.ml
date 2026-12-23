@@ -9,6 +9,8 @@ let node loc ty op fields : Reader_json.t =
 let scalar ty : Reader_json.t = `List [`String "data"; `String ty]
 let integer_type = scalar "int"
 let bool_type = scalar "bool"
+let char_type = scalar "char"
+let string_type = scalar "string"
 let option_type : Reader_json.t = `List [`String "data"; `String "option"; integer_type]
 let int loc = node loc integer_type
 
@@ -22,6 +24,19 @@ let local ?(ty=integer_type) reserve loc name k =
 let bind reserve loc name value k =
   local reserve loc name (fun pat x ->
     int loc "let" ["pattern",pat; "value",value; "body",k x])
+
+(* A string equals a constant if it has the same length and the same bytes. *)
+let same_text reserve loc subject constant =
+  let test op args ty = node loc ty "primitive" ["name",`String op; "args",`List args] in
+  let equal a b = node loc bool_type "primitive" ["name",`String "="; "family",`String "int"; "args",`List [a;b]] in
+  let number n = int loc "integer" ["value",`Int n] in
+  let byte text i = equal (test "Iarray.get" [text;number i] char_type)
+      (node loc char_type "integer" ["value",`Int (Char.code constant.[i])]) in
+  local ~ty:string_type reserve loc "text" (fun pat text ->
+    let same = List.fold_left (fun known i -> test "&&" [known;byte text i] bool_type)
+        (equal (test "Iarray.length" [text] integer_type) (number (String.length constant)))
+        (List.init (String.length constant) Fun.id) in
+    node loc bool_type "let" ["pattern",pat; "value",subject; "body",same])
 
 let integer reserve loc name args =
   let literal n = int loc "integer" ["value",`Int n] in

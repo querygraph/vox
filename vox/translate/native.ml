@@ -7,6 +7,7 @@ open Program
 type value =
   | Integer of Z.t
   | Boolean of bool
+  | Character of char
   | Optional of value option
   | Record of (string * value) list
   | Array of { length : Z.t; default : value; cells : (Z.t * value) list }
@@ -15,7 +16,7 @@ type value =
 type fault =
   | Overflow of { operator : string; operands : Z.t list; wrapped : Z.t }
   | Division_by_zero of Z.t
-  | Bounds of { index : Z.t; length : Z.t }
+  | Bounds of { index : Z.t; length : Z.t; text : bool }
   | Missing_option
   | False_assertion
   | Broken_requirement of { callee : string; predicate : string; arguments : value list }
@@ -55,6 +56,11 @@ let during run mark work =
     let latest = List.length !(run.faults) - before in
     run.faults := List.mapi (fun i report -> if i < latest then mark report else report) !(run.faults) in
   Fun.protect ~finally:add work
+
+let ordered name order =
+  Boolean (match name with
+    | "=" -> order = 0 | "<>" -> order <> 0 | "<" -> order < 0 | ">" -> order > 0
+    | "<=" -> order <= 0 | ">=" -> order >= 0 | _ -> invalid_arg "Native.ordered")
 
 let cell index = function
   | Array { default; cells; _ } -> Option.value (List.assoc_opt index cells) ~default
@@ -141,6 +147,7 @@ and eval run env (e : expr) =
   let stop fault raised = note run e fault; raise (Stopped raised) in
   match e.term with
   | Var slot -> List.assoc slot env
+  | Integer n when e.ty = char -> Character (Char.chr (Z.to_int n))
   | Integer n -> Integer n
   | Smallest -> Integer run.target.minimum
   | Largest -> Integer run.target.maximum
@@ -214,15 +221,16 @@ and primitive run e name ~wraps args =
   | "-", [ Integer a; Integer b ] -> arithmetic (Z.sub a b)
   | "*", [ Integer a; Integer b ] -> arithmetic (Z.mul a b)
   | "/", [ Integer a; Integer b ] -> if Z.sign b = 0 then stop (Division_by_zero a) Division else arithmetic (Z.div a b)
+  | "Char.code", [ Character c ] -> Integer (Z.of_int (Char.code c))
   | "Iarray.length", [ Array { length; _ } ] -> Integer length
   | "Iarray.get", [ (Array { length; _ } as array); Integer index ] ->
-    if Z.sign index < 0 || Z.geq index length then stop (Bounds { index; length }) (Invalid_argument "index out of bounds") else cell index array
+    let text = match e.term with Primitive { args = a :: _; _ } -> a.ty = string | _ -> false in
+    if Z.sign index < 0 || Z.geq index length then
+      stop (Bounds { index; length; text }) (Invalid_argument "index out of bounds")
+    else cell index array
   | "=", [ Boolean a; Boolean b ] -> Boolean (a = b)
-  | _, [ Integer a; Integer b ] ->
-    let order = Z.compare a b in
-    Boolean (match name with
-      | "=" -> order = 0 | "<>" -> order <> 0 | "<" -> order < 0 | ">" -> order > 0
-      | "<=" -> order <= 0 | ">=" -> order >= 0 | _ -> invalid_arg "Native.primitive")
+  | _, [ Integer a; Integer b ] -> ordered name (Z.compare a b)
+  | _, [ Character a; Character b ] -> ordered name (Char.compare a b)
   | _ -> invalid_arg "Native.primitive"
 
 let start ~libraries ~records ?position target functions f =

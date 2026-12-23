@@ -82,7 +82,8 @@ let inputs target (goal : Goal.t) (arguments : Path.value list) (path : Path.t) 
   let solve facts =
     let facts = facts @ wrong in
     if goal.sums = None then by_distance target facts variables else by_solver goal.anchors facts variables lengths in
-  let rec scalar values : Path.value -> Native.value = function
+  let rec scalar ?(characters = false) values : Path.value -> Native.value = function
+    | Int x when characters -> Character (Char.chr (Z.to_int (evaluate values x)))
     | Bit b -> Boolean b
     | Opaque name -> Boolean (match Path.bit path name with Some (bit, _) -> bit | None -> false)
     | Int x -> Integer (evaluate values x)
@@ -92,7 +93,7 @@ let inputs target (goal : Goal.t) (arguments : Path.value list) (path : Path.t) 
      and try again. This may miss an example, but it ends: no pair can collide twice. *)
   let rec attempt facts values =
     let place (read : Path.read) =
-      let index = evaluate values read.index and content = Option.map (scalar values) (Path.content read) in
+      let index = evaluate values read.index and content = Option.map (scalar ~characters:read.buffer.characters values) (Path.content read) in
       index, if read.buffer.optional then Native.Optional content else Option.get content in
     let rec fill contents = function
       | [] -> Ok contents
@@ -114,11 +115,13 @@ let inputs target (goal : Goal.t) (arguments : Path.value list) (path : Path.t) 
        | Some (facts, values) -> attempt facts values
        | None -> Option.bind (apart (j, i)) (fun (facts, values) -> attempt facts values))
     | Ok contents ->
-      let argument : Path.value -> Native.value = function
+      let argument ty : Path.value -> Native.value = function
+        | Int _ as v -> scalar ~characters:(ty = Program.char) values v
         | Optional v -> Optional (Option.map (scalar values) v)
         | Buffer b ->
           let default : Native.value =
             if b.optional then Optional None
+            else if b.characters then Character '.'
             else if b.record <> None then
               let record = Option.get b.record in
               let blank ty : Native.value = if ty = Program.int then Integer Z.zero else Boolean false in
@@ -128,6 +131,6 @@ let inputs target (goal : Goal.t) (arguments : Path.value list) (path : Path.t) 
           let cells = List.sort compare (List.filter_map cell contents) in
           Array { length = evaluate values (Path.length b); default; cells }
         | v -> scalar values v in
-      Some (List.map argument arguments, if loop then Names.find_opt Target.position values else None) in
+      Some (List.map2 argument goal.func.inputs arguments, if loop then Names.find_opt Target.position values else None) in
   let facts = Order.facts path.order in
   Option.bind (solve facts) (attempt facts)

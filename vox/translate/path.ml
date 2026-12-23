@@ -16,6 +16,7 @@ and buffer = {
   cells : string option;  (* A proof that every integer in the array fits. *)
   optional : bool;
   record : Program.data option;
+  characters : bool;
 }
 
 type observation = Certain | Missing of string | Present of { equation : string; payload : string }
@@ -36,6 +37,10 @@ let length buffer = Term.atom (buffer.name ^ ".0")
 let position = Term.atom Target.position
 let low = Term.atom Target.low
 let high = Term.atom Target.high
+let byte = Digits.literal (Z.of_int 255)
+
+(* The least and the greatest value of a type. *)
+let range ty = if ty = Program.char then Term.zero, byte else low, high
 
 let within lo x hi proof : Order.fact list =
   [ { left = lo; right = x; proof = proof ^ ".0" }; { left = x; right = hi; proof = proof ^ ".1" } ]
@@ -84,7 +89,8 @@ let bounds read =
   | Some value, Some cells ->
     let proof = Text.app cells [ Term.show read.index; read.valid ] in
     let proof = match equation read with None -> proof | Some tag -> Text.app "Choice.bounded" [ proof; tag ] in
-    bounded value proof
+    if read.buffer.characters then match value with Int c -> within Term.zero c byte proof | _ -> []
+    else bounded value proof
 
 (* A proof that two reads are of the same cell. *)
 let same_cell order a b =

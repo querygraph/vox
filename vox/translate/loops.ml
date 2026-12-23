@@ -27,6 +27,7 @@ let state t ty ~name ~within path follow =
   let any value facts = Printf.sprintf "(λ %s %s. %s)" name within (follow value (Path.extend path facts)) in
   let integer = Path.Int (Term.atom name), Path.within Path.low (Term.atom name) Path.high within in
   match ty, Records.find t.records ty with
+  | ty, _ when ty = char -> any (Path.Int (Term.atom name)) (Path.within Term.zero (Term.atom name) Path.byte within)
   | ty, _ when ty = int -> let value, facts = integer in any value facts
   | Data ("option", [ item ]), _ ->
     let value, facts = if item = int then integer else Path.Opaque name, [] in

@@ -307,9 +307,11 @@ and receive t s ~at library ~types callee guard args path k =
     let value = Term.atom x in
     let value, path =
       match f.output with
-      | t when t = int -> Path.Int value, Path.extend path (Path.within Path.low value Path.high (answer ^ ".1.0"))
+      | t when t = int || t = char ->
+        let low, high = Path.range t in
+        Path.Int value, Path.extend path (Path.within low value high (answer ^ ".1.0"))
       (* The rule holds for every type, so it can't say that an integer is in range. *)
-      | Param i when List.nth types i = int -> Path.Int value, path
+      | Param i when List.mem (List.nth types i) [ int; char ] -> Path.Int value, path
       | _ -> Path.Opaque x, path in
     let path = Path.remember path key (answer, value) in
     let follow ok path = choose t s ok path (continue s k value) (fun _ -> leaf t s "tt") in
@@ -319,7 +321,7 @@ and receive t s ~at library ~types callee guard args path k =
 
 (* Give a rule the actual inputs, and a proof of each premise about them. *)
 and discharge s (contract : Goal.t) ~text args (path : Path.t) =
-  let same = List.map (fun x -> x, Term.atom x) [ Target.low; Target.high; Target.cap; Term.origin ] in
+  let same = List.map (fun x -> x, Term.atom x) [ Target.low; Target.high; Target.cap; Path.byte.base; Term.origin ] in
   let formal = List.combine (List.combine contract.arguments contract.inputs) args in
   let lengths ((_, input), arg) : (string * Term.t) list =
     match (input : Path.value), (arg : Path.value) with
@@ -430,7 +432,7 @@ and multiply t s ~at ~factor ~swapped x path k =
   List.fold_left (fun proof scope -> scope proof) proof !scopes
 
 and read t s ~at buffer index path k =
-  let prove = at_most t s ~at path "0 <= index < Iarray.length" in
+  let prove = at_most t s ~at path (if buffer.characters then "0 <= index < String.length" else "0 <= index < Iarray.length") in
   let above = prove Term.zero index in
   let inside = prove (Term.shift 1 index) (Path.length buffer) in
   let valid = fresh t in

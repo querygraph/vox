@@ -58,7 +58,7 @@ let compares_records declarations =
 let uses_machine ?(alone = false) declarations =
   let fs = functions declarations in
   let scalar_only f = (not f.recursive) && List.for_all Fragment.value (f.output :: f.inputs) && not (Fragment.guarded f) in
-  let data_effect d = List.exists (fun v -> List.exists (Fragment.exists_type Fragment.array) v.fields) d.variants in
+  let data_effect d = List.exists (fun v -> List.exists (Fragment.exists_type Fragment.native) v.fields) d.variants in
   List.exists Fragment.needs_machine fs
   || (alone && compares_records declarations <> [])
   || List.exists data_effect (data_types declarations)
@@ -71,9 +71,9 @@ let split ?(alone = false) ~file declarations =
   if List.for_all scalar declarations then { machine = functions; data = []; maps = [] }
   else begin
     let no_arrays d =
-      let mentions v = List.exists (Fragment.exists_type Fragment.array) v.fields in
+      let mentions v = List.exists (Fragment.exists_type Fragment.native) v.fields in
       if List.exists mentions d.variants then
-        Issue.unsupported ~file d.data_span "keep arrays out of data type declarations" in
+        Issue.unsupported ~file d.data_span "keep arrays, strings and characters out of data type declarations" in
     List.iter no_arrays (data_types declarations);
     (* Such a worker has its own rule for the call, so the two can stay apart. *)
     let maps_to f =

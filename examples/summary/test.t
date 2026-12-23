@@ -109,6 +109,6 @@ Some values have no equality, and each refusal says why
   Vox cannot check this construct yet. No proof was issued.
   [1]
   $ refuse 'type t = { f : bool }  let less (a : t) (b : t) = a < b'
-  refused.ml:1:51: V201 this comparison requires integer operands
+  refused.ml:1:51: V201 this comparison requires integers or characters
   Vox cannot check this construct yet. No proof was issued.
   [1]

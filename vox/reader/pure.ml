@@ -35,6 +35,18 @@ let annotations extras =
     | (Texp_constraint _ | Texp_inspected_type _),_,_ -> ()
     | _,loc,_ -> fail loc "unsupported annotation on pure expression") extras
 
+(* All alternatives of an or-pattern bind the same compiler
+   identifiers. Keep a slot per identifier, independent of its
+   position in the pattern. Spelling cannot establish this. *)
+let bind_variable ctx loc ty id =
+  let index = match lookup_slot ctx id with
+    | Some i -> i
+    | None ->
+        let i = reserve ctx in
+        ctx.slots <- (id,i) :: ctx.slots;
+        i in
+  node loc ty "bind" ["slot",`Int index; "name",`String (Ident.name id)]
+
 let rec pattern ctx (p : pattern) =
   List.iter (function
     | (Tpat_constraint _ | Tpat_inspected_type _),_,_ -> ()
@@ -42,17 +54,7 @@ let rec pattern ctx (p : pattern) =
   let loc = p.pat_loc in
   let item = node loc (Data.read ~callback:true ctx.types loc p.pat_type) in
   let read = pattern ctx in
-  (* All alternatives of an or-pattern bind the same compiler
-     identifiers. Keep a slot per identifier, independent of its
-     position in the pattern. Spelling cannot establish this. *)
-  let bind id =
-    let index = match lookup_slot ctx id with
-      | Some i -> i
-      | None ->
-          let i = reserve ctx in
-          ctx.slots <- (id,i) :: ctx.slots;
-          i in
-    item "bind" ["slot",`Int index; "name",`String (Ident.name id)] in
+  let bind id = bind_variable ctx loc (Data.read ~callback:true ctx.types loc p.pat_type) id in
   match p.pat_desc with
   | Tpat_any -> item "any" []
   | Tpat_var {id;_} -> bind id
@@ -78,6 +80,7 @@ let rec pattern ctx (p : pattern) =
   | Tpat_construct (_,desc,_,args,None) ->
       let fields = List.map (fun (_,p) -> read p) args in
       item "construct" (Data.constructor ctx.types.families loc desc fields)
+  | Tpat_constant _ -> fail loc "bind this part to a variable and test it in a guard"
   | _ -> fail loc "expected a variable, wildcard, product or constructor pattern"
 
 let primitives =
@@ -94,7 +97,11 @@ let primitives =
     ["is_some",1; "is_none",1; "get",1; "value",2] @
   List.map (fun name -> Frontend.path ["Iarray";name], "traversal", name, 2)
     (["init"; "map"; "mapi"] @ Traversal.searches) @
-  [Frontend.path ["Iarray";"fold_left"], "traversal", "fold_left", 3]
+  List.map (fun (name,op,shared,n) -> Frontend.path ["String";name], op, shared, n)
+    ["length","primitive","Iarray.length",1; "get","primitive","Iarray.get",2; "equal","primitive","=",2;
+     "for_all","traversal","for_all",2; "exists","traversal","exists",2; "fold_left","traversal","fold_left",3] @
+  [Frontend.path ["Char";"code"], "primitive", "Char.code", 1;
+   Frontend.path ["Iarray";"fold_left"], "traversal", "fold_left", 3]
 
 let callee ctx loc path uid count =
   let arity name expected =
@@ -141,6 +148,8 @@ let rec expression ctx e =
   let read = expression ctx in
   match e.exp_desc with
   | Texp_constant (Const_int n) -> item "integer" ["value",`Int n]
+  | Texp_constant (Const_char c) -> item "integer" ["value",`Int (Char.code c)]
+  | Texp_constant (Const_string _) -> fail loc "compare a string directly with this constant"
   | Texp_ident {path=p;_} when integer_constant p "min_int" -> item "min_int" []
   | Texp_ident {path=p;_} when integer_constant p "max_int" -> item "max_int" []
   | Texp_ident {path=p;_} when Path.same p (path ["not"]) -> item "negation" []
@@ -209,8 +218,8 @@ let rec expression ctx e =
         | _ -> fail loc "expected a full positional application" in
       let extra = match op,name,args with
         | "primitive",("=" | "<>" | "<" | "<=" | ">" | ">="),(_,Arg (a,_))::_ ->
-            if Data.integer a.exp_type then ["family",`String "int"]
-            else if name <> "=" && name <> "<>" then fail loc "this comparison requires integer operands"
+            if Data.ordered a.exp_type then ["family",`String "int"]
+            else if name <> "=" && name <> "<>" then fail loc "this comparison requires integers or characters"
             else (match name,Data.enumeration ctx.types a.exp_type with
                 | "=",Some family -> ["family",`String family]
                 (* The translation takes other values apart. *)
@@ -218,7 +227,19 @@ let rec expression ctx e =
         | ("primitive" | "integer_call"),_,_ -> Markers.wrap ctx.wraps name e.exp_attributes
         | _ -> origin in
       let fresh () = reserve ctx in
+      let text = match op,name,args with
+        | "primitive",("=" | "<>"),[_,Arg (a,_);_,Arg (b,_)] ->
+            let constant e = match e.exp_desc with
+              | Texp_constant (Const_string (s,_,_)) -> Some s | _ -> None in
+            begin match constant a,constant b with
+            | Some s,None -> Some (b,s) | None,Some s -> Some (a,s) | _ -> None end
+        | _ -> None in
       begin match op with
+      | _ when text <> None ->
+          let subject,constant = Option.get text in
+          if String.length constant > 64 then fail loc "compare with a constant of at most 64 bytes";
+          let same = Pure_expr.same_text fresh loc (read subject) constant in
+          if name = "=" then same else item "primitive" ["name",`String "not"; "args",`List [same]]
       | "call" when List.exists (fun (label,_) -> label <> Types.Nolabel) args ->
           (* Preserve the typechecker's parameter order and every label.
              Only a guarded call may pass through scheduler arguments. *)
@@ -261,14 +282,27 @@ let rec expression ctx e =
         fail p.pat_loc "use an exhaustive match to unpack a local value";
       item "let" ["pattern",pat; "value",value; "body",read body]
   | Texp_match (arg,_,cases,[],Total) ->
-      let branch c =
-        match split_pattern c.c_lhs,c.c_cont with
-        | (Some p,None),None -> clause ctx p c.c_guard c.c_rhs
+      let plain c = match split_pattern c.c_lhs,c.c_cont with
+        | (Some p,None),None -> p,c.c_guard,c.c_rhs
         | _ -> fail c.c_lhs.pat_loc "effects are outside the pure fragment" in
+      let cases = List.map plain cases in
       let subject = read arg in
-      item "match" ["subject",subject; "cases",`List (List.map branch cases)]
+      if List.exists (fun (p,_,_) -> Constant_match.tested p) cases then
+        let of_type = Data.read ctx.types arg.exp_loc arg.exp_type in
+        Pure_expr.local ~ty:of_type (fun () -> reserve ctx) loc "subject" (fun pat x ->
+          item "let" ["pattern",pat; "value",subject; "body",chain ctx loc of_type ty x cases])
+      else item "match" ["subject",subject;
+                         "cases",`List (List.map (fun (p,guard,rhs) -> clause ctx p guard rhs) cases)]
   | Texp_match _ -> fail loc "expected an exhaustive match without effects"
   | _ -> fail loc "unsupported expression in a pure module"
+
+and chain ctx loc of_type result subject cases =
+  (* An alias stands for the whole value, so it binds the subject too. *)
+  let name (p : pattern) = match p.pat_desc with
+    | Tpat_alias {id;_} -> bind_variable ctx loc of_type id
+    | _ -> pattern ctx p in
+  Constant_match.chain ~reserve:(fun () -> reserve ctx) ~name ~read:(expression ctx)
+    loc of_type result subject cases
 
 and clause ctx p guard rhs =
   let pat = pattern ctx p in
@@ -309,7 +343,16 @@ let definition wraps providers families functions flag binding =
   let inputs = List.map (fun p -> Data.parameter types p.pat_loc p.pat_type) (pats @ rest) in
   let output = Data.signature types loc result in
   let patterns = List.map (pattern ctx) pats in
-  let code = match body with
+  let patterns,code = match body with
+    | Tfunction_cases {fc_cases;_} when List.exists (fun c -> Constant_match.tested c.c_lhs) fc_cases ->
+        let plain c =
+          if c.c_cont <> None then fail c.c_lhs.pat_loc "expected a plain case";
+          c.c_lhs,c.c_guard,c.c_rhs in
+        let subject = List.hd rest in
+        let ty = Data.read types loc subject.pat_type in
+        Pure_expr.local ~ty (fun () -> reserve ctx) loc "arg" (fun pat x ->
+          patterns @ [pat], ["body",chain ctx loc ty output x (List.map plain fc_cases)])
+    | _ -> patterns, match body with
     | Tfunction_body e ->
         let scope i index cell =
           let inner = {ctx with slots=(i,index) :: ctx.slots; cell} in

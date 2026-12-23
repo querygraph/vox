@@ -9,6 +9,7 @@ let searches = ["find_index"; "find_opt"; "exists"; "for_all"]
 
 let element loc = function
   | `List [`String "data";`String "iarray";ty] -> ty
+  | ty when ty = string_type -> char_type
   | _ -> fail loc "expected an immutable array"
 
 let visit op read src i =
@@ -17,7 +18,7 @@ let visit op read src i =
   let input = match array with
     | `Assoc fields when List.assoc "op" fields = `String "var" ->
         element at (List.assoc "type" fields)
-    | _ -> fail at "pass an immutable array parameter directly to Iarray.%s" op in
+    | _ -> fail at "pass an immutable array or string parameter directly to %s" op in
   let length = int at "primitive" ["name",`String "Iarray.length"; "args",`List [array]] in
   let cell = node at input "primitive" ["name",`String "Iarray.get"; "args",`List [array;i]] in
   length,cell
@@ -36,7 +37,7 @@ let capture ~reserve ~annotations ~parameter ~callee ~read ~ty uid op loc args =
           if op = "init" then index,read a,b,[i],[] else
           let length,cell = visit op read b i in
           index,length,a,(if op = "map" || search then [cell] else [i;cell]),[]
-      | _ -> fail loc "supply every argument to Iarray.%s" op) in
+      | _ -> fail loc "supply every argument to %s" op) in
   annotations callback.exp_extra;
   let at = callback.exp_loc in
   let body = match callback.exp_desc with

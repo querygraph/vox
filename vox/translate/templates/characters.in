@@ -1,0 +1,9 @@
+from std.Int use ℤ, pos
+from std.Nat use zero
+from vox.Code.Machine use Le
+use vox.Code.Digits
+
+-- A character is its code. The limits of integers don't matter, but
+-- every condition on a value takes them.
+abbrev pub Fits : ℤ → ℤ → ℤ → Type 0
+Fits _ _ c = Le (pos zero) c × Le c Digits.n255

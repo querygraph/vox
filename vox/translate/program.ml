@@ -11,6 +11,8 @@ type ty =
 
 let int = Data ("int", [])
 let bool = Data ("bool", [])
+let char = Data ("char", [])
+let string = Data ("string", [])  (* An immutable array of characters, as far as proofs go. *)
 
 type constructor = { family : string; tag : string }
 type binder = { slot : int; name : string }

@@ -1,0 +1,66 @@
+(* A match on integers, characters or strings, as a chain of tests. The compiler has shown that
+   the cases cover every value, so the last one needs no test. *)
+open Typedtree
+open Frontend
+open Pure_expr
+
+type constant = Code of int | Text of string
+
+let rec constants (p : pattern) =
+  match p.pat_desc with
+  | Tpat_constant (Const_int n) -> [Code n]
+  | Tpat_constant (Const_char c) -> [Code (Char.code c)]
+  | Tpat_constant (Const_string (s,_,_)) -> [Text s]
+  | Tpat_or (a,b,None) -> constants a @ constants b
+  | _ -> fail p.pat_loc "expected constants, a variable or a wildcard"
+
+let rec tested (p : pattern) =
+  match p.pat_desc with
+  | Tpat_constant _ -> true
+  | Tpat_or (a,b,_) -> tested a || tested b
+  | Tpat_alias {pattern;_} -> tested pattern
+  | _ -> false
+
+(* An interval of characters arrives as all of its members. *)
+let ranges codes =
+  let add found n = match found with
+    | (first,last) :: rest when n = last + 1 -> (first,n) :: rest
+    | _ -> (n,n) :: found in
+  List.rev (List.fold_left add [] (List.sort_uniq compare codes))
+
+let test reserve loc ty subject constants =
+  let both name args = node loc bool_type "primitive" ["name",`String name; "args",`List args] in
+  let compare op n =
+    let n = node loc ty "integer" ["value",`Int n] in
+    node loc bool_type "primitive" ["name",`String op; "family",`String "int"; "args",`List [subject;n]] in
+  let within (first,last) =
+    if first = last then compare "=" first else both "&&" [compare ">=" first;compare "<=" last] in
+  let codes = List.filter_map (function Code n -> Some n | Text _ -> None) constants in
+  let texts = List.filter_map (function Text s -> Some s | Code _ -> None) constants in
+  let tests = List.map within (ranges codes) @ List.map (same_text reserve loc subject) texts in
+  List.fold_left (fun a b -> both "||" [a;b]) (List.hd tests) (List.tl tests)
+
+(* [name] binds a variable of the source, and [read] an expression. *)
+let chain ~reserve ~name ~read loc ty result subject cases =
+  let rec go = function
+    | [] -> fail loc "expected an exhaustive match"
+    | (p,guard,rhs) :: rest ->
+        let choose tests =
+          if rest = [] && guard = None then read rhs
+          else match tests @ Option.to_list (Option.map read guard) with
+            | [] -> read rhs
+            | first :: others ->
+                let test = List.fold_left (fun a b ->
+                  node loc bool_type "primitive" ["name",`String "&&"; "args",`List [a;b]]) first others in
+                let yes = read rhs in
+                node loc result "if" ["args",`List [test;yes;go rest]] in
+        let rec take (p : pattern) = match p.pat_desc with
+          | Tpat_any -> choose []
+          | Tpat_var _ -> bound p (fun () -> choose [])
+          | Tpat_alias {pattern;_} -> bound p (fun () -> take pattern)
+          | _ -> choose [test reserve p.pat_loc ty subject (constants p)]
+        and bound p body =
+          let pattern = name p in
+          node loc result "let" ["pattern",pattern; "value",subject; "body",body ()] in
+        take p in
+  go cases

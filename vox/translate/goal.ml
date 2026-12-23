@@ -56,6 +56,7 @@ let less t left right : unit =
 (* The condition that every integer in a value fits. *)
 let validity records ty =
   if ty = int then Some "Machine.Fits"
+  else if ty = char then Some "Characters.Fits"
   else
     match ty with
     | Data ("option", [ t ]) when t = int -> Some "Choice.valid"
@@ -68,16 +69,22 @@ let rec input t records ty x : Path.value =
     less t Path.low value;
     less t value Path.high;
     Int value
+  | ty when ty = char ->
+    let value = Term.atom x in
+    less t Term.zero value;
+    less t value Path.byte;
+    Int value
   | Data ("option", _) -> Optional None
-  | Data ("iarray", [ element ]) ->
+  | ty when Fragment.array ty ->
+    let element = Fragment.element ty in
     let length = Term.atom (x ^ ".0") in
     less t Term.zero length;
-    less t length (Term.atom Target.cap);
+    less t length (if Fragment.limited ty then Term.atom Target.cap else Path.high);
     let cells condition =
       premise t (Printf.sprintf "((j : ℤ) (w : Machine.Index %s j) → %s %s %s (%s.1 j w))" (Term.show length)
         condition Target.low Target.high x) in
     Buffer { name = x; cells = Option.map cells (validity records element); optional = Fragment.option element;
-             record = Records.find records element }
+             record = Records.find records element; characters = element = char }
   | _ ->
     match Records.find records ty with
     | Some record -> Path.row record (input t records) x
@@ -207,7 +214,8 @@ let rec make ?sums ~records (target : Target.t) (functions : (string * Resolved.
   parameter t Target.high "ℤ";
   less t Path.low (Term.shift (-1) Term.zero);
   less t (Term.shift 1 Term.zero) Path.high;
-  if List.exists Fragment.array f.inputs then begin
+  if Fragment.mentions Fragment.native f then anchor t Path.byte.base (Z.of_int 255);
+  if List.exists Fragment.limited f.inputs then begin
     let cap = Term.atom Target.cap in
     anchor t Target.cap target.array_limit;
     parameter t Target.cap "ℤ";
