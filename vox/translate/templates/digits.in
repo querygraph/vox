@@ -56,6 +56,11 @@ mod _ {a b c : ℕ} where
   pub three : Sum a (suc b) c → Sum (suc (twice a)) (suc (suc (twice b))) (suc (twice c))
   three h = increment (both h)
 
+-- A character's code lies between zero and the largest one.
+pub code : {c rest last : ℕ} → Sum c rest last → Le (pos zero) (pos c) × Le (pos c) (pos last)
+code {c} {rest} (done p) =
+  ((c, pos-+ℤ-pos zero c ∙ ap pos (zero-add c)), (rest, pos-+ℤ-pos c rest ∙ ap pos p))
+
 -- Split the remaining signed constants into two unsigned totals.
 -- Parts x a b means x = a - b. Even when a literal has 63 bits,
 -- none of its proofs has to count to its value.

@@ -12,6 +12,7 @@ let value providers families v =
     match t.ctyp_desc with
     | Ttyp_arrow (label,a,_,b,_) ->
         let arg = Data.parameter scope a.ctyp_loc a.ctyp_type in
+        let arg = match label with Types.Optional _ -> Data.option arg | _ -> arg in
         let inputs,output,labels = arrows b in
         arg :: inputs,output,label :: labels
     | _ -> [],read t,[] in
@@ -21,7 +22,7 @@ let value providers families v =
   `Assoc (["kind",`String "function"; "name",`String v.val_name.txt;
            "uid",`String (Format.asprintf "%a" Shape.Uid.print v.val_val.val_uid);
            "span",span v.val_loc; "arity",`Int (Data.arity scope);
-           "inputs",`List inputs; "output",output] @ Parallel_call.labels v.val_loc labels @ requests)
+           "inputs",`List inputs; "output",output] @ fst (Parallel_call.labels labels) @ requests)
 
 (* Its implementation writes it out. No claim is about it alone. *)
 let constant v =

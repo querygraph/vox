@@ -90,6 +90,14 @@ expected `Some (0)`. The script now reports the real status, and this checkpoint
   operation with the compiler's. Digits.antt has every number that a proof mentions.
 - A hand proof in a module that relies on a library's rule could not be accepted before: its
   goal said Type 0 and is Type 1. Fixed, and worth a line in the release notes.
+- Arrays, strings and characters can be inside declared types, options and tuples, and a string
+  constant is a value. A function that returns a string or a chosen array can have
+  `ensures`, about the whole result. examples/badges shows them. Machine.Cells is the
+  condition, translate/characters.ml spells constants, Fragment.result says what a rule is about.
+  A native replay prints strings and arrays up to 64 long, and only the length of others.
+- Optional parameters and unit are accepted (reader/pure.ml `filled`, translate/standard.ml).
+  A module with types of its own can call an arithmetic library. It gets copies of what it uses, as
+  with shared types. Settings.entry decides what a validated call is, from the worker's loop.
 - Next: the open rows of that table, and timings on both hosts.
 
 Shared editor core

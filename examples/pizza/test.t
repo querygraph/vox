@@ -107,4 +107,4 @@ What is still refused says what to write
   $ refuse <<'EOF'
   > let length name = Option.fold ~none:0 ~some:String.length name
   > EOF
-  no.ml:1:1: V201 keep arrays, strings and characters out of options, tuples and other data
+  Both AnTT kernels checked 1 claim without axioms.

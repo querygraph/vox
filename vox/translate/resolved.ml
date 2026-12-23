@@ -15,6 +15,7 @@ type expr = { node : node; source : Program.expr }
 and node =
   | Var of int
   | Integer of Z.t
+  | Text of string
   | Boolean of bool
   | Limit of step  (* The largest integer is [Up], and the smallest is [Down]. *)
   | Step of { step : step; wraps : bool; operand : expr }  (* Add or subtract one. *)
@@ -91,7 +92,7 @@ let loops = function Compute _ -> false | Each _ | Map _ | Fold _ | Search _ | E
 
 let children e =
   match e.node with
-  | Var _ | Integer _ | Boolean _ | Limit _ | Otherwise _ | Unreachable _ -> []
+  | Var _ | Integer _ | Text _ | Boolean _ | Limit _ | Otherwise _ | Unreachable _ -> []
   | Step { operand; _ } | Scale { operand; _ } | Length operand
   | Is { operand; _ } -> [ operand ]
   | Arithmetic { left; right; _ } -> [ left; right ]

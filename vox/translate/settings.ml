@@ -32,7 +32,7 @@ let with_schedule f change =
 
 let place f = match f.body with Expression e -> e.span | Function_cases _ -> f.span
 let rec drop n = function _ :: rest when n > 0 -> drop (n - 1) rest | items -> items
-let without n f = { f with params = drop n f.params; inputs = drop n f.inputs }
+let without n f = { f with params = drop n f.params; inputs = drop n f.inputs; optional = drop n f.optional }
 
 let mentions_pool f = Fragment.mentions (( = ) pool) f
 
@@ -110,4 +110,16 @@ let prepare_function ~file original =
     without count clean
   end
 
-let prepare ~file = List.map (function Function_def f -> Function_def (prepare_function ~file f) | d -> d)
+(* Only an entry may call a function with a loop, to return the array that it makes. *)
+let entry loops f =
+  let calls e = match e.term with Call (name, _) | Schedule_call { callee = name; _ } -> List.mem name loops | _ -> false in
+  match f.output with
+  | Data ("option", [ t ]) -> Fragment.limited t && traversal f = None && List.exists calls (expressions f)
+  | _ -> false
+
+let prepare ~file declarations =
+  let loops = List.filter_map (fun f -> if traversal f = None then None else Some f.name) (functions declarations) in
+  let prepare = function
+    | Function_def f -> Function_def { (prepare_function ~file f) with entry = entry loops f }
+    | d -> d in
+  List.map prepare declarations

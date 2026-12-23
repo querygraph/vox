@@ -48,14 +48,21 @@ let premise t ty =
   name
 
 let anchor t name value = if not (List.mem_assoc name t.anchors) then t.anchors <- t.anchors @ [ name, value ]
+
+let literal t n =
+  let value = Digits.literal n in
+  if Z.gt (Z.abs n) Z.one then anchor t value.base n;
+  value
+
 let at_most a b = Printf.sprintf "Machine.Le %s %s" (Term.show a) (Term.show b)
 
 let less t left right : unit =
   let proof = premise t (at_most left right) in
   t.facts <- t.facts @ [ { left; right; proof } ]
 
-(* An input, with a premise for each integer in it. *)
-let rec input t layouts ty x : Path.value =
+(* An input, with a premise for each integer in it. An array inside another value is only
+   known to be no longer than an integer can say. *)
+let rec input ?(inside = false) t layouts ty x : Path.value =
   match ty with
   | ty when ty = int ->
     let value = Term.atom x in
@@ -71,15 +78,15 @@ let rec input t layouts ty x : Path.value =
     let element = Fragment.element ty in
     let length = Term.atom (x ^ ".0") in
     less t Term.zero length;
-    less t length (if Fragment.limited ty then Term.atom Target.cap else Path.high);
+    less t length (if Fragment.limited ty && not inside then Term.atom Target.cap else Path.high);
     let cells condition =
       premise t (Printf.sprintf "((j : ℤ) (w : Machine.Index %s j) → %s %s %s (%s.1 j w))" (Term.show length)
         condition Target.low Target.high x) in
-    Buffer { name = x; cells = Option.map cells (Layouts.validity layouts element); element }
+    Buffer { name = x; cells = Option.map cells (Layouts.validity layouts element); element; size = None }
   | _ ->
     match Layouts.fields layouts ty with
     | Some types ->
-      let part i ty' = input t layouts ty' (Text.app (Layouts.projection ty i) [ x ]) in
+      let part i ty' = input ~inside:true t layouts ty' (Text.app (Layouts.projection ty i) [ x ]) in
       Made (Layouts.tag layouts ty, List.mapi part types)
     | None -> fst (Path.known layouts ?fits:(valid t layouts ty x) ty x)
 
@@ -109,7 +116,7 @@ let rec make ?sums ~layouts (target : Target.t) (functions : (string * Resolved.
       Text.app (Spelling.instance name types) (Promise.values given @ bounds @ extra) in
     Option.map apply (rule kind f) in
   let fits =
-    match Layouts.validity layouts (Fragment.element f.output) with
+    match Layouts.validity layouts (Fragment.result f) with
     | Some condition -> Printf.sprintf "(%s %s %s)" condition Target.low Target.high
     | None -> "(λ _. Unit {0})" in
   let safe = if f.check <> None then "(λ b. b ≡ true)" else fits in
@@ -201,7 +208,7 @@ let rec make ?sums ~layouts (target : Target.t) (functions : (string * Resolved.
   let t =
     { func = f; name = Model.claim f; parameters; arguments; inputs = []; options = []; assumed = 2 * List.length d.context; safe;
       ensured = predicate Ensures; condition = predicate Requires; plan; cell; loop = None; result; sums;
-      range_only = Fragment.element f.output = int && f.check = None
+      range_only = Fragment.result f = int && f.check = None
                    && List.for_all (fun kind -> rule kind f = None) [ Ensures; Ensures_each; Same_as ];
       binders = []; types = List.map (Printf.sprintf "{%s : Type 0}") parameters; facts = [];
       anchors = [ Target.low, target.minimum; Target.high, target.maximum; Term.origin, Z.zero ];

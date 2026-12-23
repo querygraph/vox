@@ -10272,9 +10272,9 @@ string at a position, and scan it with `String.for_all`,
 `String.exists` or `String.fold_left`. Integers have
 constant patterns too, such as `4 | 6 | 9 | 11 -> 30`.
 
-A string can be compared with a constant. Vox still refuses
-to compare two strings, to build one, or to keep one in a
-record or variant. It also won't make an array as long
+A string can be compared with a constant, and [kept in a
+record](#what-goes-on-the-badge). Vox still refuses to compare two strings
+that both vary, or to join them. It also won't make an array as long
 as a string, because a string can be longer than any array.
 
 [The example](examples/names/) compares every function with
@@ -10846,6 +10846,126 @@ These work on `Option`: `is_some`, `is_none`, `get`, `value`, `map`,
 
 [The example](examples/pizza/) compares the compiled program with
 a direct answer for 220 orders.
+
+## What goes on the badge?
+
+Guests come with a name, a company, both or neither. Every
+badge needs a title and a large initial, so an empty title
+would stop the printer.
+
+Make a directory and write `badges.ml`.
+
+```ocaml
+(* Print a name badge for every guest. *)
+
+type guest = { name : string; company : string option; visits : int }
+type badge = { title : string; initial : char; stars : int }
+
+let title guest =
+  if guest.name <> "" then guest.name
+  else match guest.company with Some c when c <> "" -> c | _ -> "Guest"
+
+(* What the printer needs. *)
+let printable _ badge =
+  String.length badge.title > 0
+  && badge.initial = badge.title.[0]
+  && 0 <= badge.stars && badge.stars <= 3
+
+let badge guest =
+  let title = title guest in
+  { title; initial = title.[0]; stars = max 0 (min 3 guest.visits) }
+[@@vox.ensures printable]
+
+let badges guests = Iarray.map badge guests
+
+let greeting guest = if guest.visits > 0 then "Welcome back" else "Welcome"
+let one_line guest = String.length (greeting guest) <= 12 [@@vox.check]
+```
+
+`title` tries the name, then the company, then a word of our
+own. `printable` says what the printer needs, and `badge`
+promises it for every guest.
+
+```sh
+vox check badges.ml
+```
+
+`title.[0]` is safe because no branch of `title` returns an
+empty string. Vox knows that `"Guest"` has five
+characters, and that the other two were tested.
+
+Write `main.ml`.
+
+```ocaml
+open Badges
+
+let show guest =
+  let b = badge guest in
+  Printf.printf "%s, %s %s\n" (greeting guest) b.title (String.make b.stars '*')
+
+let () =
+  List.iter show
+    [ { name = "Ada"; company = None; visits = 0 };
+      { name = ""; company = Some "Acme"; visits = 2 };
+      { name = ""; company = None; visits = 40 } ]
+```
+
+```sh
+dir=$(vox build badges.ml) &&
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o badges &&
+./badges
+```
+
+```text
+Welcome, Ada 
+Welcome back, Acme **
+Welcome back, Guest ***
+```
+
+### Forget the empty company
+
+Remove `when c <> ""` and run `vox diagnose badges.ml --run`.
+Vox invites a guest with no name from `Some ""`, and the
+compiled program fails at `title.[0]`.
+
+### Can a record hold an array?
+
+Yes, and so can an option, a tuple or a type of your own.
+A photo can keep its size next to its pixels.
+
+```ocaml
+type photo = { width : int; height : int; pixels : int iarray }
+
+let most = 10_000
+
+let valid p =
+  0 <= p.width && p.width <= most && 0 <= p.height && p.height <= most
+  && Iarray.length p.pixels = p.width * p.height
+
+let inside p ~x ~y = valid p && 0 <= x && x < p.width && 0 <= y && y < p.height
+let pixel p ~x ~y = Iarray.get p.pixels (y * p.width + x) [@@vox.requires inside]
+```
+
+A function can also return a string that you wrote, up to 256
+bytes long. Its rule goes in `[@@vox.ensures]`, and is about
+the whole string. Vox still can't join two
+strings, or compare two that both vary.
+
+### Can I leave an argument out?
+
+Write optional parameters as usual, with or without a default.
+
+```ocaml
+let line ?(width = 40) text = min width (String.length text)
+let short text = line ~width:10 text <= 10 [@@vox.check]
+```
+
+Inside, `width` is an integer. In a rule for `line` it is an option,
+because that is what a caller passes. `()` works too, as an
+argument, a result or inside another type, as in `Error ()`.
+
+[The example](examples/badges/) compares the compiled program with
+a direct answer for 210 guests.
 
 ## Can two files share a type?
 

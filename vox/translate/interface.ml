@@ -128,7 +128,7 @@ let resolve ~file ~machine f earlier =
      | (First | Test), _ -> fail (use label "on a standard immutable array search.")
      | Ensures_each, _ when not (array && Fragment.array f.output) ->
        fail "Use [@@vox.ensures_each] on a Parallel.init worker or an Iarray traversal."
-     | Ensures, _ when Fragment.array f.output ->
+     | Ensures, _ when array ->
        fail "Use [@@vox.ensures_each p] to check each result of an array traversal."
      | _ -> ());
     if not (List.mem kind [ Requires; Invariant; Step ]) && f.check <> None then fail "Use one result predicate or [@@vox.check].";

@@ -14,6 +14,10 @@ val literal : Z.t -> Term.t
 (** [literal], as a single name in a sum. *)
 val name : Z.t -> string
 
+(** A proof that a character's code is in range, by its name there. The second is its text. *)
+val byte : int -> string
+val byte_proof : int -> Text.tree
+
 (** Prove that a sum of signed names is more than zero. [assume] gives a premise that a
     limit has the value captured for this machine. *)
 val positive : anchors:(string * Z.t) list -> assume:(string -> string) -> (string * int) list -> Text.tree

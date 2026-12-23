@@ -62,6 +62,9 @@ let fitting t s ~at value path =
     | _, Int x when ty = char -> interval t s ~at path Term.zero x Path.byte "a character's code"
     | _, Int x when ty = int -> fits t s ~at path x
     | _, Unknown { fits = Some proof; _ } when bounded -> proof
+    | _, Buffer b ->
+      let size = interval t s ~at path Term.zero (Path.length b) Path.high "the length of an array" in
+      pair size (Option.value b.cells ~default:"(λ _ _. tt)")
     | _, Made (tag, values) ->
       let types = List.assoc tag (Option.get (Layouts.constructors t.layouts ty)) in
       let fields = Layouts.declared t.layouts (match field with Param _ -> None | _ -> Some field) ty tag in
@@ -72,7 +75,7 @@ let fitting t s ~at value path =
        | proofs -> Text.product proofs)
     | _, Unknown { text; _ } -> Text.app (Layouts.always field) [ Target.low; Target.high; text ]
     | _ -> "tt" in
-  fit (Param 0) (Fragment.element s.goal.func.output) value
+  fit (Param 0) (Fragment.result s.goal.func) value
 
 let returned t s value path =
   let f = s.goal.func and at = s.body in

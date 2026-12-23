@@ -7,6 +7,7 @@ module J = Yojson.Safe.Util
 let others (e : Resolved.expr) : Resolved.node list =
   match e.node with
   | Integer n -> [ Integer (Z.succ n) ]
+  | Text s -> [ Text (s ^ "x") ]
   | Boolean b -> [ Boolean (not b) ]
   | Limit Up -> [ Limit Down ]
   | Limit Down -> [ Limit Up ]

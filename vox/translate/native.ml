@@ -72,9 +72,15 @@ let ordered name order =
     | "=" -> order = 0 | "<>" -> order <> 0 | "<" -> order < 0 | ">" -> order > 0
     | "<=" -> order <= 0 | ">=" -> order >= 0 | _ -> invalid_arg "Native.ordered")
 
+let text s =
+  let cells = List.mapi (fun i c -> Z.of_int i, Character c) (List.of_seq (String.to_seq s)) in
+  Array { length = Z.of_int (String.length s); default = Character '\000'; cells = List.filter (fun (_, c) -> c <> Character '\000') cells }
+
 let cell index = function
   | Array { default; cells; _ } -> Option.value (List.assoc_opt index cells) ~default
   | _ -> invalid_arg "expected an array"
+
+let byte text i = match cell (Z.of_int i) text with Character c -> c | _ -> invalid_arg "expected a character"
 
 (* The variables that a pattern binds, or nothing if the value is of another kind. *)
 let rec matches p value env =
@@ -176,6 +182,7 @@ and eval run env (e : expr) =
   | Var slot -> List.assoc slot env
   | Integer n when e.ty = char -> Character (Char.chr (Z.to_int n))
   | Integer n -> Integer n
+  | Text s -> text s
   | Smallest -> Integer run.target.minimum
   | Largest -> Integer run.target.maximum
   | Make ({ family = "bool"; tag }, _) -> Boolean (tag = "true")

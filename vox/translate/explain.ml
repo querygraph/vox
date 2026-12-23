@@ -9,7 +9,7 @@ let longest_fold = 2
 let rec show (target : Target.t) : Native.value -> string = function
   | Boolean b -> string_of_bool b
   | Character c -> Printf.sprintf "%C" c
-  | Constructor (tag, []) -> tag
+  | Constructor (tag, []) -> Standard.written tag
   | Constructor (tag, [ v ]) -> tag ^ " " ^ Text.argument (show target v)
   | Constructor (tag, parts) -> tag ^ " " ^ show target (Together parts)
   | Together values -> "(" ^ String.concat ", " (List.map (show target) values) ^ ")"
@@ -21,9 +21,8 @@ let rec show (target : Target.t) : Native.value -> string = function
   | Integer n when Z.equal n target.minimum -> "min_int"
   | Integer n when Z.equal n (Z.neg target.maximum) -> "(-max_int)"
   | Integer n -> Z.to_string n
-  | Array { length; default = Character c; cells } when Z.leq length (Z.of_int 64) ->
-    Printf.sprintf "%S" (String.init (Z.to_int length) (fun i ->
-      match List.assoc_opt (Z.of_int i) cells with Some (Character c) -> c | _ -> c))
+  | Array { length; default = Character _; _ } as text when Z.leq length (Z.of_int 64) ->
+    Printf.sprintf "%S" (String.init (Z.to_int length) (Native.byte text))
   | Array { length; _ } when Z.sign length = 0 -> "[: :]"
   | Array { length; default; cells } when Z.leq length (Z.of_int 8) ->
     let cell i = show target (Option.value (List.assoc_opt (Z.of_int i) cells) ~default) in
@@ -104,7 +103,7 @@ let failure ~file ~libraries ~layouts ~limit ~phase target functions (goal : Goa
   let literals = List.filter_map (fun (name, n) -> if List.mem_assoc name Digits.limits then None else Some n) goal.anchors in
   let sampled () =
     if operation <> None || goal.loop <> None then None
-    else List.find_map (fun inputs -> confirmed (inputs, None)) (Samples.inputs target ~literals layouts f.inputs) in
+    else List.find_map (fun inputs -> confirmed (inputs, None)) (Samples.inputs target ~literals layouts f) in
   let example =
     if phase <> None then None
     else

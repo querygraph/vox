@@ -1,9 +1,45 @@
-from std.Int use ℤ, pos
-from std.Nat use zero
-from vox.Code.Machine use Le
+from std.Int use ℤ, pos, negsuc
+from std.List use List, [], ◌∷◌
+from std.Nat use ℕ, zero, suc
+from vox.Code.Machine use Le, Buffer, Index
 use vox.Code.Digits
 
 -- A character is its code. The limits of integers don't matter, but
 -- every condition on a value takes them.
 abbrev pub Fits : ℤ → ℤ → ℤ → Type 0
 Fits _ _ c = Le (pos zero) c × Le c Digits.n255
+
+-- A constant is written as its length and its characters.
+abbrev letter : List ℤ → ℕ → ℤ
+letter [] _ = pos zero
+letter (c ∷ _) zero = c
+letter (_ ∷ rest) (suc n) = letter rest n
+
+abbrev pub nothing : List ℤ
+nothing = []
+
+abbrev pub more : ℤ → List ℤ → List ℤ
+more c rest = c ∷ rest
+
+abbrev place : ℤ → ℕ
+place (pos n) = n
+place (negsuc _) = zero
+
+abbrev pub text : ℤ → List ℤ → Buffer ℤ
+text n xs = (n, λ i _. letter xs (place i))
+
+abbrev Byte : ℤ → Type 0
+Byte = Fits (pos zero) (pos zero)
+
+abbrev pub Bytes : List ℤ → Type 0
+Bytes [] = Byte (pos zero)
+Bytes (c ∷ rest) = Byte c × Bytes rest
+
+found : (xs : List ℤ) → Bytes xs → (n : ℕ) → Byte (letter xs n)
+found [] p _ = p
+found (_ ∷ _) (p, _) zero = p
+found (_ ∷ rest) (_, p) (suc n) = found rest p n
+
+pub bytes : (n : ℤ) (xs : List ℤ) → Bytes xs →
+  (i : ℤ) (p : Index n i) → Byte ((text n xs).1 i p)
+bytes _ xs p i _ = found xs p (place i)

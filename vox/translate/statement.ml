@@ -74,21 +74,21 @@ let premises ~layouts (d : Resolved.definition) =
   let layouts = match d.body with Map _ -> [] | _ -> layouts in
   let integer = ty int in
   let holds t x = List.map (fun c -> words (condition c @ [ Target.low; Target.high; x ])) (Option.to_list (Layouts.condition layouts t)) in
-  let rec ranges t x =
+  let rec ranges ~inside t x =
     match Layouts.fields layouts t with
     | _ when t = int -> [ at_most Target.low x; at_most x Target.high ]
     | _ when t = char -> [ at_most zero x; at_most x (code "Digits.n255") ]
     | _ when Fragment.array t ->
       let cells condition =
         Printf.sprintf {|((j : %s) → (w : %s %s.0 j) → %s)|} integer (code "Machine.Index") x condition in
-      at_most zero (x ^ ".0") :: at_most (x ^ ".0") (if Fragment.limited t then Target.cap else Target.high)
+      at_most zero (x ^ ".0") :: at_most (x ^ ".0") (if Fragment.limited t && not inside then Target.cap else Target.high)
       :: List.map cells (holds (Fragment.element t) (Printf.sprintf "(%s.1 j w)" x))
     | Some types ->
       let arguments = match t with Tuple types | Data (_, types) -> List.map ty types | _ -> [] in
-      let part i t' = ranges t' (parens ((code (Layouts.projection t i) :: arguments) @ [ x ])) in
+      let part i t' = ranges ~inside:true t' (parens ((code (Layouts.projection t i) :: arguments) @ [ x ])) in
       List.concat (List.mapi part types)
     | None -> holds t x in
-  let input i t = let x = Text.indexed "p" i in binder x (ty t) :: ranges t x in
+  let input i t = let x = Text.indexed "p" i in binder x (ty t) :: ranges ~inside:false t x in
   let capacity =
     if List.exists Fragment.limited f.inputs then
       [ binder Target.cap integer; at_most zero Target.cap; at_most Target.cap Target.high ]
@@ -154,16 +154,16 @@ let same_name = function
 let expected ~layouts functions (d : Resolved.definition) =
   let f = d.func in
   let rule = rule functions in
-  let element = Fragment.element f.output in
+  let element = Fragment.result f in
   let own = Option.map (rule f) in
   let program = parens ((code f.name :: Spelling.parameters f.arity) @ Promise.values d.given @ arguments f) in
   let fits f =
-    match Layouts.condition layouts (Fragment.element f.output) with
+    match Layouts.condition layouts (Fragment.result f) with
     | Some c -> parens (condition c @ [ Target.low; Target.high ])
     | None -> {|(λ x. "Prim.Unit" {0})|} in
   let safe f =
     if f.check <> None then {|(λ b. "std.Path.◌≡◌" {0} "std.Bool.Bool" b "std.Bool.true")|} else fits f in
-  let returns f clause = words [ code "Contract.returns"; ty (Fragment.element f.output); safe f; clause ] in
+  let returns f clause = words [ code "Contract.returns"; ty (Fragment.result f); safe f; clause ] in
   let each f = Option.map (rule ~extra:[ Target.position ] f) (Program.rule Ensures_each f) in
   (* What holds for a result, or for the one at each position. *)
   let promise =
@@ -173,12 +173,12 @@ let expected ~layouts functions (d : Resolved.definition) =
   let cell f =
     match each f with
     | Some clause -> Printf.sprintf "(λ %s. %s)" Target.position (returns f clause)
-    | None -> parens [ code "Direct.each"; ty (Fragment.element f.output); safe f ] in
+    | None -> parens [ code "Direct.each"; ty (Fragment.result f); safe f ] in
   let law =
     match d.body with
     | Compute _ -> [ String.sub program 1 (String.length program - 2); promise ]
     | Entry { worker; _ } ->
-      [ code (Entry.names worker.func).theorem; ty (Fragment.element worker.func.output); program; cell worker.func ]
+      [ code (Entry.names worker.func).theorem; ty (Fragment.result worker.func); program; cell worker.func ]
     | Each _ | Map _ ->
       let law = law_of f in
       let bounds = if law.filled then [ Target.low; Target.high ] else [] in

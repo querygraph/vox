@@ -2329,7 +2329,27 @@ back together. A constant further inside a pattern gets a
 name, and [the guard](vox/reader/pure.ml) tests it. If it is in one
 of several alternatives, each of them becomes a case. A comparison with a constant string tests the
 length first, then each byte. That is why the constant has
-at most 64 bytes.
+at most 64 bytes. The [samples](vox/translate/samples.ml)
+include every string that a function compares with, because
+no other input would reach the code behind such a test.
+
+A constant that is a value itself is [its length and a list of
+codes](vox/translate/characters.ml). The length is written out
+and not counted, so a proof about it needs no steps for the
+characters. `Digits` proves once for each code that it is a
+byte, and the strings mention that proof by name.
+
+An array or a string can be inside a record, an option, a
+tuple or a declared type. `Machine.Cells` is its condition
+there: the length is at most `max_int`, and each element
+fits. The array limit of the machine is left out, because a
+caller only has the condition of the whole value. A length that is
+read from a record can still be bounded by a test.
+
+What a function promises is about its whole result, except for
+the loops that fill an array. Theirs is about each element.
+[`Fragment.result`](vox/translate/fragment.ml) is the one place
+that decides this, for the proof, the statement and its audit.
 
 ### Induction over an immutable input
 

@@ -2,6 +2,25 @@
    the constants of the program, and short arrays. *)
 open Program
 
+(* The strings that a function compares with. The reader has turned each comparison into tests of
+   the length and of every character. *)
+let texts f =
+  let rec tests e =
+    match e.term with
+    | Primitive { name = "&&"; args = [ a; b ]; _ } -> tests a @ tests b
+    | Primitive { name = "="; args = [ { term = Primitive { name = "Iarray.length"; args = [ { term = Var x; _ } ]; _ }; _ }; { term = Integer n; _ } ]; _ } ->
+      [ x, `Length n ]
+    | Primitive { name = "="; args = [ { term = Primitive { name = "Iarray.get"; args = [ { term = Var x; _ }; { term = Integer i; _ } ]; _ }; _ }; { term = Integer c; ty; _ } ]; _ }
+      when ty = char -> [ x, `Character (i, c) ]
+    | _ -> [] in
+  let text tests = function
+    | x, `Length n when Z.sign n >= 0 && Z.lt n (Z.of_int 256) ->
+      let at i = List.find_map (function y, `Character (j, c) when y = x && Z.equal j (Z.of_int i) -> Some (Char.chr (Z.to_int c)) | _ -> None) tests in
+      let found = List.init (Z.to_int n) at in
+      if List.mem None found then None else Some (String.of_seq (List.to_seq (List.filter_map Fun.id found)))
+    | _ -> None in
+  List.concat_map (fun e -> let tests = tests e in List.filter_map (text tests) tests) (expressions f)
+
 (* Different steps through the columns, so that equal parts and different ones both occur. *)
 let rows columns =
   let height = List.fold_left (fun n column -> max n (List.length column)) 0 columns in
@@ -11,8 +30,8 @@ let rows columns =
   if columns = [] then [ [] ] else List.concat_map (fun step -> List.init height (row step)) (if List.length columns = 1 then [ 0 ] else [ 0; 1; 2 ])
 
 (* Values that are likely to tell two programs apart. Types that a function leaves open are Booleans. *)
-let rec values (target : Target.t) ~literals layouts ty : Native.value list =
-  let sub = values target ~literals layouts in
+let rec values (target : Target.t) ~literals ~texts layouts ty : Native.value list =
+  let sub = values target ~literals ~texts layouts in
   match ty with
   | Data ("int", []) ->
     let near n = [ Z.pred n; n; Z.succ n ] in
@@ -31,7 +50,8 @@ let rec values (target : Target.t) ~literals layouts ty : Native.value list =
     let array n first : Native.value =
       let cell i = Z.of_int i, List.nth items ((first + (i * 5)) mod count) in
       Array { length = Z.of_int n; default = List.hd items; cells = List.init n cell } in
-    array 0 0 :: List.concat_map (fun n -> List.init (min count 6) (array n)) [ 1; 2; 3 ]
+    let known = if ty = string then List.map Native.text texts else [] in
+    (array 0 0 :: known) @ List.concat_map (fun n -> List.init (min count 6) (array n)) [ 1; 2; 3 ]
   | ty ->
     match Layouts.fields layouts ty, Layouts.choices layouts ty with
     | Some types, _ ->
@@ -55,4 +75,6 @@ let combinations columns =
   if List.fold_left (fun n column -> min (limit + 1) (n * List.length column)) 1 columns <= limit then choose columns limit
   else choose (List.map (List.filteri (fun i _ -> i < 5)) columns) (limit / 2) @ choose columns (limit / 2)
 
-let inputs target ~literals layouts types = combinations (List.map (values target ~literals layouts) types)
+let inputs target ~literals layouts f =
+  let texts = List.sort_uniq compare (List.filter (( <> ) "") (texts f)) in
+  combinations (List.map (values target ~literals ~texts layouts) f.inputs)

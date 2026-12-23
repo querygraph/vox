@@ -68,6 +68,7 @@ let rec expr j =
     | "var" -> Var (number "slot" j)
     | "integer" ->
       Integer (whole (get "value" j))
+    | "text" -> Text (String.of_seq (List.to_seq (list "codes" (fun c -> Char.chr (J.to_int c)) j)))
     | "negation" -> Not
     | "reference" -> Function (text "name" j)
     | "lambda" -> Lambda (pattern (get "pattern" j), sub "body")
@@ -149,6 +150,8 @@ let func j =
     arity = number "arity" j; inputs = list "inputs" ty j; output = ty (get "output" j);
     params = list "params" pattern j; body;
     labels = maybe "scheduleLabels" labels j;
+    entry = false;
+    optional = Option.value (maybe "optional" labels j) ~default:[];
     check = maybe "check" (fun s -> None, span s) j; law = maybe "law" span j;
     rules; public = true; gate = None; sites = [] }
 

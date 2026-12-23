@@ -17,6 +17,7 @@ and buffer = {
   name : string;
   cells : string option;  (* A proof that every integer in the array fits. *)
   element : Program.ty;
+  size : Term.t option;  (* The length of a constant. *)
 }
 
 type observation = Certain | Missing of string | Present of { equation : string; payload : string }
@@ -45,7 +46,7 @@ type t = {
   products : ((string * string) * Term.t) list;  (* A quotient times a positive constant. *)
 }
 
-let length buffer = Term.atom (buffer.name ^ ".0")
+let length buffer = Option.value buffer.size ~default:(Term.atom (buffer.name ^ ".0"))
 let position = Term.atom Target.position
 let low = Term.atom Target.low
 let high = Term.atom Target.high
@@ -66,6 +67,10 @@ let rec known layouts ?fits ty text : value * Order.fact list =
     Int x, Option.fold ~none:[] ~some:(within lo x hi) fits in
   if ty = Program.int then integer low high
   else if ty = Program.char then integer Term.zero byte
+  else if Fragment.array ty then
+    let cells = Option.map (fun proof -> proof ^ ".1") fits in
+    let size = Option.fold ~none:[] ~some:(fun proof -> within Term.zero (Term.atom (text ^ ".0")) high (proof ^ ".0")) fits in
+    Buffer { name = text; cells; element = Fragment.element ty; size = None }, size
   else
     match Layouts.fields layouts ty with
     | Some types ->
@@ -81,6 +86,7 @@ let scalars layouts ty value =
     match value, Layouts.fields layouts ty with
     | Made (_, values), Some types ->
       List.concat (List.mapi (fun i (ty', v) -> go ty' v (Layouts.projection ty i :: read)) (List.combine types values))
+    | Buffer b, _ -> go Program.int (Int (length b)) ("Machine.extent" :: read)
     | _ ->
       let path = match read with
         | [] -> None

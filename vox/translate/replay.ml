@@ -10,7 +10,10 @@ type context = {
   unit_name : string;
 }
 
-let native t record name = Program.native ~unit_name:t.unit_name record.owner name
+let native t record name =
+  (* The compiler has no module path for this type or its value. *)
+  if record.type_name = "unit" && record.owner = Some Standard.owner then Standard.written name
+  else Program.native ~unit_name:t.unit_name record.owner name
 
 (* The declaration of a value. A general rule doesn't say it, so then go by the names inside. *)
 let declared t ty (value : Native.value) =
@@ -54,6 +57,17 @@ let rec literal t ty : Native.value -> string = function
 let argument =
   {|(fun s -> if s.[0] = '-' || (String.contains s ' ' && not (String.contains "({[\"'" s.[0])) then "(" ^ s ^ ")" else s)|}
 
+(* Only the length of a long string or array is compared. *)
+let longest = 64
+
+let array_printer ~text item =
+  let module_ = if text then "String" else "Iarray" in
+  let all =
+    if text then "Printf.sprintf \"%S\" a"
+    else Printf.sprintf "\"[: \" ^ String.concat \"; \" (List.map %s (Iarray.to_list a)) ^ \" :]\"" item in
+  Printf.sprintf "(fun a -> let n = %s.length a in if n > %d then \"length \" ^ string_of_int n else if n = 0 then %S else %s)"
+    module_ longest (if text then {|""|} else "[: :]") all
+
 (* A function that prints a value, and the same for a value of the model. A free type is [bool]. *)
 let rec printer t ty =
   let names = List.mapi (fun i _ -> "x" ^ string_of_int i) in
@@ -66,13 +80,14 @@ let rec printer t ty =
   | Data ("option", [ payload ]) ->
     Printf.sprintf "(function None -> \"None\" | Some v -> \"Some \" ^ %s (%s v))" argument (printer t payload)
   | Tuple types -> Printf.sprintf "(fun (%s) -> %s)" (tuple (names types)) (several types)
+  | ty when Fragment.array ty -> array_printer ~text:(ty = string) (printer t (Fragment.element ty))
   | ty ->
     match Layouts.find t.layouts ty with
     | None -> "string_of_bool"
     | Some (d, _) when d.record = None ->
       let case v =
         match types ty d v.variant with
-        | [] -> Printf.sprintf "| %s -> %S" (native t d v.variant) v.variant
+        | [] -> Printf.sprintf "| %s -> %S" (native t d v.variant) (Standard.written v.variant)
         | [ field ] -> Printf.sprintf "| %s x -> %S ^ %s (%s x)" (native t d v.variant) (v.variant ^ " ") argument (printer t field)
         | fields ->
           Printf.sprintf "| %s (%s) -> %S ^ %s" (native t d v.variant) (tuple (names fields)) (v.variant ^ " ") (several fields) in
@@ -86,14 +101,18 @@ let rec printed : Native.value -> string = function
   | Integer n -> Z.to_string n
   | Boolean b -> string_of_bool b
   | Character c -> Printf.sprintf "%C" c
-  | Constructor (tag, []) -> tag
+  | Constructor (tag, []) -> Standard.written tag
   | Constructor (tag, [ v ]) -> tag ^ " " ^ Text.argument (printed v)
   | Constructor (tag, parts) -> tag ^ " " ^ printed (Together parts)
   | Together parts -> Printf.sprintf "(%s)" (tuple (List.map printed parts))
   | Optional None -> "None"
   | Optional (Some v) -> "Some " ^ Text.argument (printed v)
   | Record fields -> Printf.sprintf "{ %s }" (String.concat "; " (List.map (fun (label, v) -> label ^ " = " ^ printed v) fields))
-  | Array _ -> invalid_arg "Replay.printed"
+  | Array { length; _ } when Z.gt length (Z.of_int longest) -> "length " ^ Z.to_string length
+  | Array { length; default = Character _; _ } as text -> Printf.sprintf "%S" (String.init (Z.to_int length) (Native.byte text))
+  | Array { length; _ } when Z.sign length = 0 -> "[: :]"
+  | Array { length; _ } as array ->
+    Printf.sprintf "[: %s :]" (String.concat "; " (List.init (Z.to_int length) (fun i -> printed (Native.cell (Z.of_int i) array))))
 
 let answer : _ -> string = function
   | Ok value -> printed value
@@ -118,7 +137,13 @@ let make t (f : func) inputs (settings : string list) position (fault : Native.f
       Some (operation, length_of slot)
     | _ -> None in
   let elements =
-    let size : Native.value -> _ = function Array { length; _ } -> length | _ -> Z.zero in
+    let sum = List.fold_left Z.add Z.zero in
+    let rec size : Native.value -> _ = function
+      | Array { length; default; cells } -> Z.add (Z.mul length (Z.succ (size default))) (sum (List.map (fun (_, v) -> size v) cells))
+      | Constructor (_, parts) | Together parts -> sum (List.map size parts)
+      | Record fields -> sum (List.map (fun (_, v) -> size v) fields)
+      | Optional v -> sum (List.map size (Option.to_list v))
+      | Integer _ | Boolean _ | Character _ -> Z.zero in
     let results = match loop with None -> Z.zero | Some (_, n) -> Z.mul (Z.of_int 3) n in
     List.fold_left Z.add results (List.map size inputs) in
   let observations () =
@@ -132,13 +157,15 @@ let make t (f : func) inputs (settings : string list) position (fault : Native.f
         let d = List.assoc own library.definitions in
         if d.func.public then Some (name, d.func) else None
       | _ -> None in
-    let apply name arguments = String.concat " " (name :: arguments) in
+    let apply ?(extra = []) name (func : func) arguments =
+      let argument i x = match List.nth_opt func.optional i with Some (Some label) -> Printf.sprintf "?%s:%s" label x | _ -> x in
+      String.concat " " ((name :: extra) @ List.mapi argument arguments) in
     let worker =
       let name = t.unit_name ^ "." ^ f.name in
       match schedule f with
       | Some { pool = Some _; _ } ->
-        Printf.sprintf "(Aurox.Parallel.with_pool (fun pool -> %s))" (apply name (("pool" :: settings) @ names))
-      | _ -> Printf.sprintf "(%s)" (apply name (settings @ names)) in
+        Printf.sprintf "(Aurox.Parallel.with_pool (fun pool -> %s))" (apply name f ~extra:("pool" :: settings) names)
+      | _ -> Printf.sprintf "(%s)" (apply name f ~extra:settings names) in
     let outcome ?(func = f) position =
       Native.outcome ~libraries:t.libraries ~layouts:t.layouts ?position:(Option.map Z.of_int position) t.target t.functions func inputs in
     let limits =
@@ -148,7 +175,7 @@ let make t (f : func) inputs (settings : string list) position (fault : Native.f
       match rule Requires f with
       | Some { universal = true; predicate; _ } ->
         (match public predicate with
-         | Some (name, _) -> [ observe (Printf.sprintf "string_of_bool (%s)" (apply name names)) "true" (Printf.sprintf " Native %s accepted the entire input." predicate) ]
+         | Some (name, tested) -> [ observe (Printf.sprintf "string_of_bool (%s)" (apply name tested names)) "true" (Printf.sprintf " Native %s accepted the entire input." predicate) ]
          | None -> [])
       | _ -> [] in
     let test predicate arguments =
@@ -160,7 +187,7 @@ let make t (f : func) inputs (settings : string list) position (fault : Native.f
           match same, v with Some name, Native.Array _ -> name | _ -> literal t ty v in
         let types = List.find_map (fun (_, r) -> if r.predicate = predicate then r.types else None) f.rules in
         let expected = match types with Some types -> List.map (Instance.apply types) tested.inputs | None -> tested.inputs in
-        let call = apply name (List.map2 argument expected arguments) in
+        let call = apply name tested (List.map2 argument expected arguments) in
         [ observe (Printf.sprintf "string_of_bool (%s)" call) "false" (Printf.sprintf " Native test %s returned false." predicate) ] in
     let evidence =
       match fault with
@@ -209,7 +236,7 @@ let make t (f : func) inputs (settings : string list) position (fault : Native.f
       let show = printer t f.output and wanted = printed expected in
       let scan =
         Printf.sprintf "(let rec first i = if i = %s then %s else if %s = %b then %s else first (i + 1) in %s (first 0))" size miss
-          (apply (t.unit_name ^ "." ^ criterion) (names @ [ "i" ])) stop hit show in
+          (apply (t.unit_name ^ "." ^ criterion) (List.assoc criterion t.functions).func (names @ [ "i" ])) stop hit show in
       let answer = answer (outcome None) in
       [ quiet scan wanted;
         observe (Printf.sprintf "%s %s" show worker) answer
@@ -228,7 +255,7 @@ let make t (f : func) inputs (settings : string list) position (fault : Native.f
           Printf.sprintf
             "(let direct = %s and actual = %s in let show = %s in let rec scan i = let x, y = Iarray.get direct i, Iarray.get actual i in \
              if x <> y then Printf.sprintf \"%%d %%d %%d %%s %%s\" (Iarray.length direct) (Iarray.length actual) i (show x) (show y) \
-             else scan (i + 1) in scan 0)" (apply (t.unit_name ^ "." ^ reference) names) worker show in
+             else scan (i + 1) in scan 0)" (apply (t.unit_name ^ "." ^ reference) direct names) worker show in
         let range =
           match schedule f with
           | Some s when (match loop with Some (Fill _, _) -> true | _ -> false) ->

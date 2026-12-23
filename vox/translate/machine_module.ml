@@ -1,19 +1,21 @@
 (* The whole translation of a module on machine integers. *)
 open Program
 
-(* The numbers that a module mentions, by their names in [Digits]. *)
+(* The numbers and the characters that a module mentions, by their names in [Digits]. *)
 let mentioned text =
-  let name = Str.regexp {|\bDigits\.\(n\|neg\|magnitude\)\([0-9]+\)\b|} in
+  let name = Str.regexp {|\bDigits\.\(n\|neg\|magnitude\|byte\)\([0-9]+\)\b|} in
   let rec find found from =
     match Str.search_forward name text from with
     | exception Not_found -> found
     | _ ->
-      let n = Z.of_string (Str.matched_group 2 text) in
-      find ((if Str.matched_group 1 text = "neg" then Z.neg n else n) :: found) (Str.match_end ()) in
-  List.sort_uniq Z.compare (find [] 0)
+      let kind = Str.matched_group 1 text and n = Z.of_string (Str.matched_group 2 text) in
+      find ((kind = "byte", if kind = "neg" then Z.neg n else n) :: found) (Str.match_end ()) in
+  let bytes, numbers = List.partition fst (find [] 0) in
+  let all found = List.sort_uniq Z.compare (List.map snd found) in
+  all numbers, List.map Z.to_int (all bytes)
 
 (* Define these numbers and those of the machine, for proofs that add constants. *)
-let digits (target : Target.t) literals =
+let digits (target : Target.t) (literals, bytes) =
   let limits = List.map (fun (name, field) -> field, Target.value target name) Digits.limits in
   let values = List.sort_uniq Z.compare (literals @ List.map snd limits) in
   let magnitude n =
@@ -29,11 +31,16 @@ let digits (target : Target.t) literals =
     if Z.leq (Z.abs n) Z.one then None
     else Some (define (short n) (if Z.sign n > 0 then atom else Printf.sprintf "neg_ℤ (%s)" atom)) in
   let limit (field, n) = define field (if Z.equal n Z.one then "pos (suc zero)" else short n) in
+  let byte code =
+    let short = Str.global_replace (Str.regexp {|Digits\.\|₀|}) "" in
+    let value = Term.show (Digits.literal (Z.of_int code)) in
+    let value = match code with 0 -> "(pos zero)" | 1 -> "(pos (suc zero))" | _ -> short value in
+    Printf.sprintf "pub byte%d : Le (pos zero) %s × Le %s n255\nbyte%d = %s" code value value code (short (Text.write (Digits.byte_proof code))) in
   let radix = String.trim (Library.file "radix") in
   let base = String.concat radix (Str.split_delim (Str.regexp_string "@radix@") (Library.file "digits")) in
   let definitions =
     List.map magnitude (List.sort_uniq Z.compare (List.map Z.abs values))
-    @ List.filter_map number values @ List.map limit limits in
+    @ List.filter_map number values @ List.map limit limits @ List.map byte bytes in
   base ^ "\n" ^ String.concat "\n\n" definitions ^ "\n"
 
 let describe f =
@@ -85,11 +92,12 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
   let times = shown Surface.times || has_node (function Multiply _ -> true | _ -> false) in
   let optional t = Fragment.exists_type Fragment.option (Fragment.element t) in
   let choice =
-    List.exists (fun f -> List.exists optional f.inputs) functions
+    List.exists (fun f -> List.exists optional f.inputs || Layouts.inside t.layouts Fragment.option f) functions
     || shown Surface.options || List.exists Resolved.options bodies in
   let linear = shown Surface.numbers || List.exists (fun (d : Resolved.definition) -> d.linear) definitions in
-  let characters = List.exists Surface.characters definitions
-                   || shown (fun (i : Surface.t) -> List.exists Surface.characters (i.shown @ i.promises)) in
+  let characters (d : Resolved.definition) = Layouts.characters t.layouts d.func in
+  let characters =
+    List.exists characters definitions || shown (fun (i : Surface.t) -> List.exists characters (i.shown @ i.promises)) in
   let product = linear && (shown Surface.products || has_node (function Scale _ | Multiply _ | Divide _ -> true | _ -> false)) in
   let has test = List.exists (fun (d : Resolved.definition) -> test d.body) definitions in
   let loop test = List.exists (fun f -> match traversal f with Some t -> test t.operation | None -> false) functions in
@@ -108,7 +116,7 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
       part quotient "Quotient" [];
       part times "Times" [];
       part choice "Choice" [ "from std.Option use Option, none as none₀, some as some₀" ];
-      part (shown Surface.tuples || List.exists (Fragment.mentions Surface.tuple) functions) "Tuple" [];
+      part (shown Surface.tuples || List.exists (Layouts.mentions t.layouts Surface.tuple) functions) "Tuple" [];
       part linear "Linear" [];
       (if linear then Some ([ "pub mod Digits" ], ("", "")) else None);
       part product "Product" [];

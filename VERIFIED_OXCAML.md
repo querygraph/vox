@@ -3945,6 +3945,7 @@ Remove the rewrites that programmers meet most often.
   division?](GUIDE.md#what-is-left-after-a-division) uses the first five,
   [Where is that square?](GUIDE.md#where-is-that-square) multiplies, and
   [the kitchen](GUIDE.md#what-was-wrong-with-that-order) returns results.
+  [The badges](GUIDE.md#what-goes-on-the-badge) keep strings in records.
 - [ ] **Check the native meaning.** Compare every new
   operation with the compiled program at its boundaries,
   and measure the proofs on both hosts. The comparison
@@ -3984,12 +3985,15 @@ of the standard library, tried one at a time.
 | `a * b`, when both vary | a table, or repeated addition | Accepted |
 | `result`, and types with parameters next to integers | a type of your own | Accepted |
 | Recursion on a list next to integers | a fold over an array | Open |
-| Arrays, strings and characters inside a declared type | separate arguments | Open |
+| Arrays, strings and characters inside a declared type | separate arguments | Accepted |
+| A string constant as a value | a match where it is used | Accepted, up to 256 bytes |
 | `Option.map`, `Result.bind` and the like | a match | Accepted |
 | `List.fold_left` | a fold over an array | Open |
 | A function inside a function | a top-level one | Accepted, unless it is recursive |
 | `raise`, `invalid_arg` as a value | an option | Open |
-| Optional parameters | an option | Open |
+| Optional parameters | an option | Accepted |
+| `unit`, as in `Error ()` | a type of your own | Accepted |
+| A type of your own next to calls into an arithmetic library | integers | Accepted |
 | `land`, `lsl`, `lor`, `Char.chr` | a table or arithmetic | Open |
 | Functions or types that need each other | one type or function | Open |
 | Submodules | a file for each | Open |

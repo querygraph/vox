@@ -26,7 +26,7 @@ let prepare_function ~file restricted f =
   and rule e =
     let of_type_bool term = { e with term; ty = bool } in
     match e.term with
-    | Var _ | Not | Integer _ -> None
+    | Var _ | Not | Integer _ | Text _ -> None
     | Function name ->
       if List.mem_assoc name restricted then
         fail e "wrap this restricted function in a checked, total helper before passing it";

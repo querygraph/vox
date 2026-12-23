@@ -33,6 +33,9 @@ let rec add ?(carry = 0) a b : Text.tree =
     let carry = (odd a + odd b + carry) / 2 in
     App ("Digits." ^ rule, [ add ~carry (half a) (half b) ])
 
+let byte code = "Digits.byte" ^ string_of_int code
+let byte_proof code = Text.App ("Digits.code", [ add (Z.of_int code) (Z.of_int (255 - code)) ])
+
 (* A signed name as a difference of naturals, with its proof. *)
 let difference ~anchors ~assume (x, sign) =
   let n = List.assoc x anchors in

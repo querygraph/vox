@@ -64,11 +64,6 @@ let split ?(alone = false) ~file declarations =
   let scalar = function Function_def f -> Fragment.scalar_function f | Data_type _ -> false in
   if List.for_all scalar declarations then { machine = functions; data = []; maps = [] }
   else begin
-    let no_arrays d =
-      let mentions v = List.exists (Fragment.exists_type Fragment.native) v.fields in
-      if List.exists mentions d.variants then
-        Issue.unsupported ~file d.data_span "keep arrays, strings and characters out of data type declarations" in
-    List.iter no_arrays (data_types declarations);
     (* Such a worker has its own rule for the call, so the two can stay apart. *)
     let maps_to f =
       let rec before = function g :: rest when g != f -> g :: before rest | _ -> [] in

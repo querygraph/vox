@@ -21,6 +21,7 @@ let builtins = [
   {path=Predef.path_list; name="list"; arity=1; labels=[]; constructors=["[]",0; "::",2]};
   {path=Predef.path_option; name="option"; arity=1; labels=[]; constructors=["None",0; "Some",1]};
   {path=Frontend.path ["result"]; name="result"; arity=2; labels=[]; constructors=["Ok",1; "Error",1]};
+  {path=Predef.path_unit; name="unit"; arity=0; labels=[]; constructors=["()",0]};
 ]
 
 (* The standard library has a second name for some of them. *)
@@ -71,7 +72,7 @@ let constructor s loc (desc : Data_types.constructor_description) args =
     | None -> let f = family s.families loc path in f.name,List.assoc_opt name f.constructors in
   if arity <> Some (List.length args) then
     fail loc "unexpected constructor %s of %s" name family;
-  ["family",`String family; "name",`String name; "args",`List args]
+  ["family",`String family; "name",`String (if name = "()" then "unit_value" else name); "args",`List args]
 
 let pool_type path =
   Path.same path (Protocol.module_path "Aurox" "Parallel.pool") ||
@@ -107,9 +108,13 @@ let rec read ?(introduce=false) ?(callback=false) s loc ty : Reader_json.t =
         | Tpoly (ty,[]) -> field ty
         | _ -> fail loc "expected a monomorphic callback argument" in
       `List [`String "arrow"; domain; field b]
+  (* The compiler gives an omitted argument such a type. *)
+  | Tpoly (ty,[]) -> read ~introduce ~callback s loc ty
   | Ttuple xs ->
       `List (`String "tuple" :: List.map field (Protocol.unlabelled loc xs))
   | _ -> fail loc "expected a type parameter, product or algebraic data type"
+
+let option ty : Reader_json.t = `List [`String "data"; `String "option"; ty]
 
 let signature s loc ty = read ~introduce:true s loc ty
 let parameter s loc ty = read ~introduce:true ~callback:true s loc ty

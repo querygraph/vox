@@ -49,6 +49,7 @@ let rec eval (target : Target.t) env (e : Resolved.expr) : value =
   match e.node with
   | Var slot -> List.assoc slot env.locals
   | Integer n -> Integer n
+  | Text s -> plain (Native.text s)
   | Boolean b -> Boolean b
   | Limit step -> Integer (if step = Down then target.minimum else target.maximum)
   | Step { step; wraps; operand } -> number ~wraps ((if step = Up then Z.succ else Z.pred) (int operand))
@@ -155,7 +156,7 @@ let compare_ ~file ~libraries ~layouts ~literals target functions (d : Resolved.
     | Entry _ | Map _ -> []
     | Compute _ | Fold _ | Search _ -> [ Z.zero ]
     | Each { array; _ } -> List.init (Z.to_int (length (List.assoc array (parameters ~layouts d args).locals))) Z.of_int in
-  let inputs = Samples.inputs target ~literals layouts f.inputs in
+  let inputs = Samples.inputs target ~literals layouts f in
   List.iter (fun args -> List.iter (at args) (positions args)) inputs
 
 let check ~file ~libraries ~layouts ~literals target functions =

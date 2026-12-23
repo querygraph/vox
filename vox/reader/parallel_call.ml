@@ -18,14 +18,17 @@ let signature check name s =
   | None -> fail Location.none "missing scheduler declaration for %s" name
 
 (* The typechecker has put every argument in the order of the parameters. Only the two labels of
-   the scheduler mean anything afterwards. *)
-let labels loc names =
+   the scheduler mean anything afterwards, and those of optional arguments, which a compiled call
+   has to repeat. *)
+let labels names =
   let label = function
     | Types.Labelled (("jobs" | "grain") as key) -> `String key
-    | Types.Nolabel | Types.Labelled _ -> `Null
-    | _ -> fail loc "give this function every argument, because Vox cannot check an optional one yet" in
-  let keys = List.map label names in
-  if List.for_all ((=) `Null) keys then [] else ["scheduleLabels", `List keys]
+    | _ -> `Null in
+  let optional = function Types.Optional key -> `String key | _ -> `Null in
+  let field name read =
+    let keys = List.map read names in
+    if List.for_all ((=) `Null) keys then [] else [name, `List keys] in
+  field "scheduleLabels" label, field "optional" optional
 
 let settings read name e =
   match e.exp_desc with

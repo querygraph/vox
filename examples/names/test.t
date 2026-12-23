@@ -156,16 +156,12 @@ What Vox refuses
   refused.ml:1:1: V201 use a string instead of an array of characters
   Vox cannot check this construct yet. No proof was issued.
   [1]
-  $ refuse 'type label = Label of string let ok (Label _) = true [@@vox.check]'
-  refused.ml:1:1: V201 keep arrays, strings and characters out of data type declarations
-  Vox cannot check this construct yet. No proof was issued.
-  [1]
   $ refuse 'type char = A | B let same (a : char) = a = a [@@vox.check]'
   refused.ml:1:1: V201 choose another name for this type, because char is built in
   Vox cannot check this construct yet. No proof was issued.
   [1]
-  $ refuse 'let greeting b = if b then "hello" else ""'
-  refused.ml:1:28: V201 compare a string directly with this constant
+  $ refuse 'let full first last = first ^ last'
+  refused.ml:1:29: V201 unsupported callee Stdlib.^ in a pure module
   Vox cannot check this construct yet. No proof was issued.
   [1]
   $ refuse 'let low c = Char.lowercase_ascii c'

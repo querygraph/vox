@@ -65,14 +65,14 @@ let rows d head result =
 let split d =
   let premise v =
     let binders = List.map2 (fun x ty -> Printf.sprintf "(%s : %s) → " x (Spelling.ty ty)) (names "y" v.fields) v.fields in
-    Printf.sprintf "(%sx₀ ≡ %s → A)" (String.concat "" binders) (Text.app v.variant (names "y" v.fields)) in
+    Printf.sprintf "(%sx₀ ≡ %s → R₀)" (String.concat "" binders) (Text.app v.variant (names "y" v.fields)) in
   let name = "cases₀" ^ d.data_name in
-  let head = Printf.sprintf "pub %s : %s{A : Type 0} → (x₀ : %s) → %s → A" name (given d) (spelled d) (arrows (List.map premise d.variants)) in
+  let head = Printf.sprintf "pub %s : %s{R₀ : Type 0} → (x₀ : %s) → %s → R₀" name (given d) (spelled d) (arrows (List.map premise d.variants)) in
   lines (head :: rows d name (fun i v -> applied (Text.indexed "p" i) v.fields ^ " refl"))
 
 let eliminate d =
   let name = "match₀" ^ d.data_name in
-  let head = Printf.sprintf "abbrev pub %s : %s{A : Type 1} → %s → A" name (given d) (arrows (spelled d :: arms d "A")) in
+  let head = Printf.sprintf "abbrev pub %s : %s{R₀ : Type 1} → %s → R₀" name (given d) (arrows (spelled d :: arms d "R₀")) in
   lines (head :: rows d name (fun i v -> applied (Text.indexed "p" i) v.fields))
 
 (* Match on [x₀] after the rest of the program is known. *)
@@ -85,16 +85,16 @@ let postponed d ~run =
 let program ~checked d =
   let name = "branch₀" ^ d.data_name in
   let head = String.concat " " (name :: "x₀" :: names "p" d.variants) in
-  let ty result = Printf.sprintf "%s{A : Type 0} → %s → %s" (given d) (arrows (spelled d :: arms d result)) result in
+  let ty result = Printf.sprintf "%s{R₀ : Type 0} → %s → %s" (given d) (arrows (spelled d :: arms d result)) result in
   if not checked then
-    [ Printf.sprintf "abbrev pub %s : %s\n%s k₀ = %s" name (ty "Machine.Calc A") head (postponed d ~run:(fun call -> Printf.sprintf "(%s k₀)" call)) ]
+    [ Printf.sprintf "abbrev pub %s : %s\n%s k₀ = %s" name (ty "Machine.Calc R₀") head (postponed d ~run:(fun call -> Printf.sprintf "(%s k₀)" call)) ]
   else begin
     let body = Printf.sprintf "(λ k₀. %s)" (postponed d ~run:(fun call -> Printf.sprintf "(%s.0 k₀)" call)) in
     let real = "real₀" ^ d.data_name in
-    let premises = List.map2 (Printf.sprintf "(%s : %s)") (names "p" d.variants) (arms d "Checked.Program A") in
-    let law = Printf.sprintf "pub %s : %s{A : Type 0} → (x₀ : %s) → %s → Checked.Real %s" real (given d) (spelled d) (arrows premises) body in
+    let premises = List.map2 (Printf.sprintf "(%s : %s)") (names "p" d.variants) (arms d "Checked.Program R₀") in
+    let law = Printf.sprintf "pub %s : %s{R₀ : Type 0} → (x₀ : %s) → %s → Checked.Real %s" real (given d) (spelled d) (arrows premises) body in
     [ lines (law :: rows d real (fun i v -> Text.app (Text.indexed "p" i) (names "x" v.fields) ^ ".1"));
-      Printf.sprintf "abbrev pub %s : %s\n%s = (%s, %s)" name (ty "Checked.Program A") head body
+      Printf.sprintf "abbrev pub %s : %s\n%s = (%s, %s)" name (ty "Checked.Program R₀") head body
         (String.concat " " (real :: "x₀" :: names "p" d.variants)) ]
   end
 

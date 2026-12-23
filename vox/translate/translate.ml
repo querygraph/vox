@@ -89,7 +89,7 @@ type connection =
   | Linked of { protocol : protocol; client : Data_link.t; libraries : Data_link.t list }
 
 (* A caller normally sees what a library offers, and no more. That doesn't work when they share a
-   type, when a library of machine code has types of its own, or for several libraries of plain
+   type, when either has types of its own next to machine code, or for several libraries of plain
    data. Then the caller's proof has copies of the types and functions that it uses. *)
 let connection ({ file; report; _ } as project) =
   if report.libraries = [] || shares ~file (visible ~file report) then Alone
@@ -97,7 +97,7 @@ let connection ({ file; report; _ } as project) =
     let client = read project file report in
     let libraries = List.map (fun library -> read project (source library) library) report.libraries in
     let protocol = protocol client libraries in
-    let typed = List.exists (fun (m : Data_link.t) -> data_types m.declarations <> []) libraries in
+    let typed = List.exists (fun (m : Data_link.t) -> data_types m.declarations <> []) (client :: libraries) in
     match protocol, libraries with
     | Machine, _ when typed -> Alone
     | Abstract, _ :: _ :: _ -> Alone

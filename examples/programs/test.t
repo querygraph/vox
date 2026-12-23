@@ -99,7 +99,7 @@ Run the published command surface in a blank, isolated client.
   > let f x = print_endline x
   > EOF
   $ check broken.ml
-  broken.ml:1:1: V201 unsupported type unit in a pure module
+  broken.ml:1:11: V201 unsupported callee Stdlib.print_endline in a pure module
   Vox cannot check this construct yet. No proof was issued.
   [1]
   $ cat > broken.ml <<'EOF'

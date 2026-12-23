@@ -7,8 +7,7 @@ let high = Target.high
 
 let local = function Some slot -> Text.indexed "x" slot | None -> "_"
 let claim f =
-  let entry = match f.output with Data ("option", [ t ]) -> Fragment.array t | _ -> false in
-  (if entry then "entry_" else if f.rules <> [] then "contract_" else if f.check <> None then "check_" else "safe_") ^ f.name
+  (if f.entry then "entry_" else if f.rules <> [] then "contract_" else if f.check <> None then "check_" else "safe_") ^ f.name
 
 (* Name the operand and each sum once, and say that the last one is the product. *)
 let multiply ~impl ~factor ~swapped operand =
@@ -44,6 +43,7 @@ let rec expression ?(position = "") ~checked (e : Resolved.expr) =
   let bounded name args = Text.app (impl ^ "." ^ name) (low :: high :: List.map expression args) in
   match e.node with
   | Integer n -> value (Term.show (Digits.literal n))
+  | Text s -> value (Characters.spelled s)
   | Boolean b -> value (string_of_bool b)
   | Var slot -> value (local (Some slot))
   | Limit step -> value (if step = Down then low else high)

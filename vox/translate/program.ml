@@ -15,7 +15,7 @@ let char = Data ("char", [])
 let string = Data ("string", [])  (* An immutable array of characters, as far as proofs go. *)
 
 (* The types that no module declares. *)
-let builtin = [ "int"; "bool"; "char"; "string"; "iarray"; "list"; "option"; "result" ]
+let builtin = [ "int"; "bool"; "char"; "string"; "iarray"; "list"; "option"; "result"; "unit" ]
 
 type constructor = { family : string; tag : string }
 type binder = { slot : int; name : string }
@@ -56,6 +56,7 @@ and term =
   | Import of { unit_name : string; name : string; uid : string; args : expr list }
   | Primitive of { name : string; family : string option; args : expr list; wraps : bool }
       (* The author may allow an operation to wrap around at the machine limits. *)
+  | Text of string
   | Smallest  (* [min_int] *)
   | Largest
   | Assert of { test : expr; check : span; body : expr }
@@ -115,6 +116,8 @@ type func = {
   params : pattern list;
   body : body;
   labels : string option list option;  (* The argument labels of a scheduler call. *)
+  entry : bool;  (* Does it validate an array for a worker: [if valid xs then Some (work xs) else None]? *)
+  optional : string option list;  (* The names of the optional parameters. A compiled call repeats them. *)
   check : (string option * span) option;
   law : span option;
   rules : (rule_kind * rule) list;  (* In the order of [rule_kinds]. *)
@@ -192,7 +195,7 @@ let case_parts c = Option.to_list c.guard @ Option.to_list c.admitted @ [ c.body
 
 let children e =
   match e.term with
-  | Var _ | Integer _ | Not | Function _ | Raise _ | Smallest | Largest | Empty_option -> []
+  | Var _ | Integer _ | Text _ | Not | Function _ | Raise _ | Smallest | Largest | Empty_option -> []
   | Assert { test; body; _ } -> [ test; body ]
   | Unreachable { test; _ } -> [ test ]
   | Lambda (_, body) -> [ body ]
@@ -222,7 +225,7 @@ let map_children f e =
   let schedule s = { s with jobs = setting s.jobs; grain = setting s.grain; pool = Option.map f s.pool } in
   let term =
     match e.term with
-    | (Var _ | Integer _ | Not | Function _ | Raise _ | Smallest | Largest | Empty_option) as term -> term
+    | (Var _ | Integer _ | Text _ | Not | Function _ | Raise _ | Smallest | Largest | Empty_option) as term -> term
     | Assert a -> Assert { a with test = f a.test; body = f a.body }
     | Unreachable u -> Unreachable { u with test = f u.test }
     | Lambda (p, body) -> Lambda (p, f body)

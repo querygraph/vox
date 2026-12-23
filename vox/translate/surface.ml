@@ -20,7 +20,7 @@ let make (library : Resolved.library) =
     if List.memq d promises then List.filter_map (fun kind -> Option.map (fun r -> r.predicate) (rule kind d.func)) [ Requires; Ensures ]
     else
       match d.body with
-      | Compute _ when d.func.public && not (Fragment.array d.func.output) -> [ d.func.name ]
+      | Compute _ when d.func.public -> [ d.func.name ]
       | _ -> [] in
   let calls (e : Resolved.expr) =
     match e.node with
@@ -72,8 +72,6 @@ let quotients = uses (function Divide _ -> true | _ -> false)
 
 (* Every rule states the exact limits of the machine, even if its proof doesn't need them. *)
 let numbers t = t.promises <> [] || List.exists (fun (d : Resolved.definition) -> d.linear) t.shown
-
-let characters (d : Resolved.definition) = Fragment.mentions (fun t -> t = char || t = string) d.func
 
 (* The text *)
 

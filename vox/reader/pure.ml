@@ -147,7 +147,7 @@ let variable ctx path =
   | _ -> None
 
 let argument ?(top=false) p = match p.fp_arg_label,p.fp_kind,p.fp_partial with
-  | Types.Labelled _,Tparam_pat pat,Total when top -> pat
+  | (Types.Labelled _ | Optional _),Tparam_pat pat,Total when top -> pat
   | Types.Nolabel,Tparam_pat pat,Total -> pat
   | _ -> fail p.fp_loc "expected a total, positional function parameter"
 
@@ -193,7 +193,9 @@ let rec expression ctx e =
   match e.exp_desc with
   | Texp_constant (Const_int n) -> item "integer" ["value",`Int n]
   | Texp_constant (Const_char c) -> item "integer" ["value",`Int (Char.code c)]
-  | Texp_constant (Const_string _) -> fail loc "compare a string directly with this constant"
+  | Texp_constant (Const_string (s,_,_)) ->
+      if String.length s > 256 then fail loc "write a string of at most 256 bytes";
+      item "text" ["codes",`List (List.map (fun c -> `Int (Char.code c)) (List.of_seq (String.to_seq s)))]
   | Texp_ident {path=p;_} when integer_constant p "min_int" -> item "min_int" []
   | Texp_ident {path=p;_} when integer_constant p "max_int" -> item "max_int" []
   | Texp_ident {path=p;_} when Path.same p (path ["not"]) -> item "negation" []
@@ -304,10 +306,10 @@ let rec expression ctx e =
           if String.length constant > 64 then fail loc "compare with a constant of at most 64 bytes";
           let same = Pure_expr.same_text fresh loc (read subject) constant in
           if name = "=" then same else item "primitive" ["name",`String "not"; "args",`List [same]]
-      | "call" when List.exists (fun (label,_) -> label <> Types.Nolabel) args ->
+      | "call" | "import" when List.exists (fun (label,_) -> label <> Types.Nolabel) args ->
           (* Preserve the typechecker's parameter order and every label.
              Only a guarded call may pass through scheduler arguments. *)
-          let labels = Parallel_call.labels loc (List.map fst args) in
+          let labels,_ = Parallel_call.labels (List.map fst args) in
           let actual = function
             | _,Arg (a,_) -> read a
             | _ -> fail loc "supply every argument of the worker" in
@@ -428,6 +430,26 @@ and branch ctx c =
   if c.c_cont <> None then fail c.c_lhs.pat_loc "expected a plain case";
   clauses ctx c.c_lhs c.c_guard c.c_rhs
 
+(* An optional parameter with a default. The function gets an option, and the default is only
+   evaluated without a value. *)
+let default p = match p.fp_arg_label,p.fp_kind with
+  | Optional name,Tparam_optional_default (pat,e,_) -> Some (name,pat,e)
+  | _ -> None
+
+(* Such a parameter as a pattern, with the step that gives it its value before the rest runs. *)
+let filled ctx (name,pat,e) =
+  let loc = pat.pat_loc in
+  let ty = Data.read ctx.types loc pat.pat_type in
+  let family = Data.option ty in
+  Pure_expr.local ~ty:family (fun () -> reserve ctx) loc name (fun parameter given ->
+    let case tag args body =
+      let shape = node loc family "construct" ["family",`String "option"; "name",`String tag; "args",`List args] in
+      `Assoc ["pattern",shape; "body",body] in
+    let some = Pure_expr.local ~ty (fun () -> reserve ctx) loc "part" (fun part x -> case "Some" [part] x) in
+    let value = node loc ty "match" ["subject",given; "cases",`List [case "None" [] (expression ctx e); some]] in
+    let pat = pattern ctx pat in
+    parameter,fun result body -> node loc result "let" ["pattern",pat; "value",value; "body",body])
+
 let definition wraps providers families functions flag binding =
   let loc = binding.vb_loc in
   let id,uid = match binding.vb_pat.pat_desc with
@@ -445,19 +467,22 @@ let definition wraps providers families functions flag binding =
   let types = Data.scope ~providers families in
   let ctx = {types; providers; cell=None; wraps; slots=[]; next_slot=0; tests=None; locals=[]; copies=0;
              functions=(if recursive then fn :: functions else functions)} in
-  let labels = Parallel_call.labels loc (List.map (fun p -> p.fp_arg_label) params) in
-  let pats = List.map (argument ~top:true) params in
+  let labels,optional = Parallel_call.labels (List.map (fun p -> p.fp_arg_label) params) in
+  let given = List.map (fun p -> match default p with Some d -> Either.Right d | None -> Left (argument ~top:true p)) params in
   let rest,result = match body with
     | Tfunction_body e -> [],e.exp_type
     | Tfunction_cases {fc_partial=Total;fc_cases=c::_;fc_ret_type;fc_exp_extra;_} ->
         annotations (List.map (fun extra -> extra,loc,[]) fc_exp_extra);
         [c.c_lhs],fc_ret_type
     | Tfunction_cases _ -> fail loc "expected an exhaustive function" in
-  let inputs = List.map (fun p -> Data.parameter types p.pat_loc p.pat_type) (pats @ rest) in
+  let input (p : Typedtree.pattern) = Data.parameter types p.pat_loc p.pat_type in
+  let inputs = List.map (Either.fold ~left:input ~right:(fun (_,p,_) -> Data.option (input p))) given @ List.map input rest in
   let output = Data.signature types loc result in
-  let patterns = List.map (pattern ctx) pats in
+  let read_parameter = Either.fold ~left:(fun p -> pattern ctx p,None) ~right:(fun d -> let p,fill = filled ctx d in p,Some fill) in
+  let patterns,fills = List.split (List.map read_parameter given) in
+  let fills = List.filter_map Fun.id fills in
   let patterns,code = match body with
-    | Tfunction_cases {fc_cases;_} when List.exists (fun c -> Constant_match.tested c.c_lhs) fc_cases ->
+    | Tfunction_cases {fc_cases;_} when fills = [] && List.exists (fun c -> Constant_match.tested c.c_lhs) fc_cases ->
         let subject = List.hd rest in
         let ty = Data.read types loc subject.pat_type in
         Pure_expr.local ~ty (fun () -> reserve ctx) loc "arg" (fun pat x ->
@@ -475,7 +500,8 @@ let definition wraps providers families functions flag binding =
               match Fill.allocation e with
               | Some init -> Fill.capture ~reserve ~annotations ~read ~scope ~output e init
               | None -> read e in
-        ["body",body]
+        ["body",List.fold_right (fun fill body -> fill output body) fills body]
+    | Tfunction_cases _ when fills <> [] -> fail loc "use fun and match in a function with a default"
     | Tfunction_cases {fc_cases;_} ->
         ["cases",`List (List.concat_map (branch ctx) fc_cases)] in
   let requests = Markers.request ~interface:false binding.vb_attributes in
@@ -483,7 +509,7 @@ let definition wraps providers families functions flag binding =
                "uid",`String uid;
                "span",span loc; "recursive",`Bool recursive;
                "arity",`Int (Data.arity types); "inputs",`List inputs; "output",output;
-               "params",`List patterns] @ labels @ requests @ code)
+               "params",`List patterns] @ labels @ optional @ requests @ code)
 
 let inspect ~providers ~request ~interface source structure =
   let items,(selected,omitted),coverage,keep = Focus.select ~request ~interface structure.str_items in

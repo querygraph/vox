@@ -93,8 +93,16 @@ let inputs ~literals ~layouts target (goal : Goal.t) (arguments : Path.value lis
     | Unknown { text; _ } ->
       (match List.assoc_opt text path.tags with Some (_, parts, _) -> List.concat_map integers parts | None -> [])
     | _ -> [] in
-  let lengths = List.map (fun b -> (Path.length b).base) buffers in
   let read_values = List.filter_map (fun (read : Path.read) -> read.content) path.reads in
+  let rec nested : Path.value -> _ = function
+    | Made (_, values) -> List.concat_map (function Path.Buffer b -> [ b ] | v -> nested v) values
+    | Unknown { text; _ } ->
+      (match List.assoc_opt text path.tags with
+       | Some (tag, parts, _) -> nested (Made (tag, parts))
+       | None -> [])
+    | _ -> [] in
+  let buffers = buffers @ List.concat_map nested (arguments @ read_values) in
+  let lengths = List.map (fun b -> (Path.length b).base) buffers in
   (* A traversal also allocates its result, so its length counts twice. *)
   let loop, results =
     match goal.loop, traversal goal.func with
@@ -112,12 +120,14 @@ let inputs ~literals ~layouts target (goal : Goal.t) (arguments : Path.value lis
     if goal.sums = None then by_distance target facts variables else by_solver ~zeros goal.anchors facts variables lengths in
   let rec blank ty : Native.value =
     match Layouts.constructors layouts ty with
+    | _ when Fragment.array ty -> Array { length = Z.zero; default = blank (Fragment.element ty); cells = [] }
     | Some ((tag, types) :: _) -> Native.build layouts ty tag (List.map blank types)
     | _ -> if ty = Program.char then Character '.' else if ty = Program.int then Integer Z.zero else Boolean false in
-  let rec concrete values ty (value : Path.value) : Native.value =
+  (* [cells] finds what is known about the contents of an array. *)
+  let rec concrete ~cells values ty (value : Path.value) : Native.value =
     let built tag parts =
       let types = List.assoc tag (Option.get (Layouts.constructors layouts ty)) in
-      Native.build layouts ty tag (List.map2 (concrete values) types parts) in
+      Native.build layouts ty tag (List.map2 (concrete ~cells values) types parts) in
     match value with
     | Int x when ty = Program.char -> Character (Char.chr (Z.to_int (evaluate values x)))
     | Int x -> Integer (evaluate values x)
@@ -125,15 +135,18 @@ let inputs ~literals ~layouts target (goal : Goal.t) (arguments : Path.value lis
     | Opaque name -> Boolean (match Path.bit path name with Some (bit, _) -> bit | None -> false)
     | Made (tag, parts) -> built tag parts
     | Unknown { text; _ } -> (match List.assoc_opt text path.tags with Some (tag, parts, _) -> built tag parts | None -> blank ty)
-    | Buffer _ -> invalid_arg "Example.concrete" in
+    | Buffer b ->
+      let default = blank b.element in
+      let cells = List.filter (fun (_, value) -> value <> default) (cells b) in
+      Array { length = evaluate values (Path.length b); default; cells = List.sort compare cells } in
   (* Equal positions can end up with different contents. Then keep those two positions apart
      and try again. This may miss an example, but it ends: no pair can collide twice. *)
   let rec attempt ~zeros facts values =
-    let place (read : Path.read) =
-      let content = match read.buffer.element, read.content with
-        | Data ("option", [ item ]), content -> Native.Optional (Option.map (concrete values item) content)
-        | item, content -> concrete values item (Option.get content) in
-      evaluate values read.index, content in
+    let content ~cells (read : Path.read) =
+      match read.buffer.element, read.content with
+      | Data ("option", [ item ]), content -> Native.Optional (Option.map (concrete ~cells values item) content)
+      | item, content -> concrete ~cells values item (Option.get content) in
+    let place read = evaluate values read.Path.index, content ~cells:(fun _ -> []) read in
     let rec fill contents = function
       | [] -> Ok contents
       | (read : Path.read) :: rest ->
@@ -154,14 +167,12 @@ let inputs ~literals ~layouts target (goal : Goal.t) (arguments : Path.value lis
        | Some (facts, values) -> attempt ~zeros facts values
        | None -> Option.bind (apart (j, i)) (fun (facts, values) -> attempt ~zeros facts values))
     | Ok contents ->
-      let argument ty : Path.value -> Native.value = function
-        | Buffer b ->
-          let default = blank b.element in
-          let cell (name, index, value, _) = if name = b.name && value <> default then Some (index, value) else None in
-          let cells = List.sort compare (List.filter_map cell contents) in
-          Array { length = evaluate values (Path.length b); default; cells }
-        | v -> concrete values ty v in
-      Some (List.map2 argument goal.func.inputs arguments, if loop then Names.find_opt Target.position values else None) in
+      let rec cells (b : Path.buffer) =
+        let cell (name, index, _, place) =
+          let same (read : Path.read) = read.buffer.name = name && read.index == place in
+          if name = b.name then Some (index, content ~cells (List.find same path.reads)) else None in
+        List.filter_map cell contents in
+      Some (List.map2 (concrete ~cells values) goal.func.inputs arguments, if loop then Names.find_opt Target.position values else None) in
   let facts = Order.facts path.order in
   let example zeros = Option.bind (solve ~zeros facts) (attempt ~zeros facts) in
   Seq.filter_map example (Seq.cons [] (fixed ~literals path))

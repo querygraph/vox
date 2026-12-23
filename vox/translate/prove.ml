@@ -167,9 +167,10 @@ and eval t s (e : Resolved.expr) env path k =
   | Boolean b -> give (Bit b)
   | Limit step -> give (Int (if step = Down then Path.low else Path.high))
   | Integer n ->
-    let value = Digits.literal n in
-    if Z.gt (Z.abs n) Z.one then Goal.anchor s.goal value.base n;
-    give (Int value)
+    give (Int (Goal.literal s.goal n))
+  | Text text ->
+    let size = Goal.literal s.goal (Z.of_int (String.length text)) in
+    give (Buffer { name = Characters.spelled text; cells = Some (Characters.proof text); element = char; size = Some size })
   | Succeed e -> eval t s e env path k
   | Fail _ ->
     (* An exception is only wrong if the function promises something about every result. *)

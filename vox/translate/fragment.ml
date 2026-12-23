@@ -36,6 +36,12 @@ let effects f =
 let option = function Data ("option", [ _ ]) -> true | _ -> false
 let element = function Data ("iarray", [ t ]) -> t | t -> if t = string then char else t
 
+(* What the rules of a function are about: its result, or each element that a loop produces. *)
+let result f =
+  match traversal f with
+  | Some { operation = Tabulate | Fill _ | Parallel _; _ } -> element f.output
+  | _ -> f.output
+
 let scalar t = t = int || t = bool || t = char || match t with Param _ -> true | _ -> false
 let value = function Data ("option", [ t ]) -> t <> char && scalar t | t -> scalar t
 

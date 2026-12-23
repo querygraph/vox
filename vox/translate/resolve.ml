@@ -71,6 +71,9 @@ let rec read t scope (e : expr) : Resolved.expr =
     if Z.lt n t.target.minimum || Z.gt n t.target.maximum then fail "integer literal outside the captured target";
     if Z.gt (Z.abs n) Z.one then t.literals <- n :: t.literals;
     node (Integer n)
+  | Text s ->
+    t.literals <- List.map Z.of_int (String.length s :: Characters.codes s) @ t.literals;
+    node (Text s)
   | Smallest -> node (Limit Down)
   | Largest -> node (Limit Up)
   | Make ({ family = "bool"; tag }, _) -> node (Boolean (tag = "true"))
@@ -186,7 +189,7 @@ and call ?library t e name args =
     let admissible = if library = None then Layouts.supported t.layouts else Fragment.scalar in
     let types = Instance.arguments ~admissible callee.func inputs e.ty in
     match types with
-    | Some types when not (Fragment.array callee.func.output) ->
+    | Some types when (match callee.body with Compute _ -> true | _ -> not (Fragment.array callee.func.output)) ->
       let guard = Option.map (fun r -> List.assoc r.predicate functions) (rule Requires callee.func) in
       { node = Call { callee; types; guard; args; library }; source = e }
     | _ -> fail t e.span "expected a full call with consistent scalar types"
@@ -357,7 +360,6 @@ let add t f =
   t.next <- unused_slot func;
   let map = List.assoc_opt func.name t.maps in
   let scope = List.fold_left (fun scope p -> bind t scope p ~any_element:(map <> None)) [] func.params in
-  let entry = match func.output with Data ("option", [ t ]) -> Fragment.array t | _ -> false in
   let loop = match source.term with Traverse loop -> Some loop | _ -> None in
   if map <> None && func.rules <> [] then fail t func.span "a pure data map already has its own pointwise result law";
   let result () =
@@ -380,7 +382,7 @@ let add t f =
       Issue.unsupported ~file:(Option.value path ~default:t.file) span "[@@vox.check] requires a Boolean property"
     | _ -> () in
   let body : Resolved.body =
-    if entry then Entry.read ~file:t.file t.functions func source
+    if func.entry then Entry.read ~file:t.file t.functions func source
     else begin
       result ();
       match loop with
@@ -402,7 +404,7 @@ let add t f =
       let given = Promise.merge [ validator.given; worker.given ] in
       given, Promise.merge ((given :: clauses) @ [ worker.context ])
     | _ -> let given = Promise.needed body in given, Promise.merge (given :: clauses) in
-  let characters = Fragment.mentions (fun t -> t = char || t = string) func in
+  let characters = Layouts.characters t.layouts func in
   if characters then t.literals <- Z.of_int 255 :: t.literals;
   let linear =
     characters || (t.offers && Promise.hidden func body) || from_worker || List.exists (Resolved.exists sums) (Resolved.parts body) || List.exists from_rule func.rules in

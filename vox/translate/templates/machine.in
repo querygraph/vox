@@ -93,6 +93,15 @@ Index n i = Le (pos zero) i × Le (suc_ℤ i) n
 abbrev pub Buffer : Type 0 → Type 0
 Buffer A = (n : ℤ) × ((i : ℤ) → Index n i → A)
 
+abbrev pub extent : {A : Type 0} → Buffer A → ℤ
+extent a = a.0
+
+-- An array inside another value fits if its length and its cells do.
+abbrev pub Cells : {A : Type 0} → (ℤ → ℤ → A → Type 0) →
+  ℤ → ℤ → Buffer A → Type 0
+Cells fits lo hi a = Fits (pos zero) hi a.0 ×
+  ((i : ℤ) (p : Index a.0 i) → fits lo hi (a.1 i p))
+
 mod _ {A : Type 0} where
   abbrev pub value : A → Calc A
   value x k = k x

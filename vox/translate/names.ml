@@ -3,7 +3,7 @@ open Program
 
 let reserved =
   List.map snd (Spelling.types @ Spelling.constructors)
-  @ [ "iarray"; "cond"; "not"; "yes"; "no"; "refl"; "Prim"; "Type"; "pub"; "abbrev"; "data"; "mod"; "where";
+  @ [ "iarray"; "Unit"; "tt"; "cond"; "not"; "yes"; "no"; "refl"; "Prim"; "Type"; "pub"; "abbrev"; "data"; "mod"; "where";
       "elim"; "use"; "from"; "mutual"; "record"; "axiom"; "infix"; "prefix"; "postfix"; "open" ]
 
 let simple name =

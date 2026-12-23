@@ -145,7 +145,7 @@ let rec expression c scope (e : expr) =
        let args = List.map (expression c scope) args in
        Text.app (operation i) args
      | None -> fail "call has no verified dependency")
-  | Schedule_call _ | Traverse _ | Raise _ | Smallest | Largest | Assert _ | Unreachable _ | Empty_option -> fail "unsupported operation"
+  | Text _ | Schedule_call _ | Traverse _ | Raise _ | Smallest | Largest | Assert _ | Unreachable _ | Empty_option -> fail "unsupported operation"
 
 and primitive c scope e name family args =
   let fail message = error c.context e.span message in

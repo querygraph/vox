@@ -58,7 +58,7 @@ let rec supported layouts t =
   Fragment.scalar t
   || match t with
   | Tuple parts -> List.length parts <= widest && List.for_all (supported layouts) parts
-  | Data ("iarray", _) -> false
+  | t when Fragment.array t -> supported layouts (Fragment.element t)
   | Data (_, args) -> find layouts t <> None && List.for_all (supported layouts) args
   | _ -> false
 
@@ -76,6 +76,14 @@ let used layouts f =
       List.fold_left (fun found v -> List.fold_left add found v.fields) found d.variants @ [ d ]
     | _ -> found in
   List.fold_left add [] (List.map Fragment.element (Fragment.types f))
+
+(* Does a function use a declared type with such a type inside? *)
+let inside layouts test f =
+  List.exists (fun d -> List.exists (fun v -> List.exists (Fragment.exists_type test) v.fields) d.variants) (used layouts f)
+
+let mentions layouts test f = Fragment.mentions test f || inside layouts test f
+
+let characters layouts = mentions layouts (fun t -> t = char || t = string)
 
 (* How AnTT reads a part of a record or a tuple. *)
 let projection ty i =
@@ -100,6 +108,9 @@ let rec condition ?(generic = false) layouts ty =
   else
     match ty, constructors layouts ty, find layouts ty with
     | Param i, _, _ when generic -> Some (Named (parameter i))
+    | t, _, _ when Fragment.array t ->
+      let element = Fragment.element t in
+      Some (Applied { name = "Machine.Cells"; types = [ element ]; conditions = [ condition element ] })
     | _, Some constructors, Some (_, args) when List.exists (fun (_, parts) -> List.exists (fun t -> condition t <> None) parts) constructors ->
       let name = match ty with
         | Data ("option", _) -> "Choice.holds"
