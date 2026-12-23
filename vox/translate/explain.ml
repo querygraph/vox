@@ -104,33 +104,29 @@ let fold_help f phase =
   if phase = Start then ""
   else invariant ^ " No example was found starting from the initial value on a short input."
 
-(* A function that was written inside another one can only be called from there. Look for a call of
-   the outer one that goes wrong at the same place. *)
-let from_outside ~file ~libraries ~layouts target functions (f : func) ~literals ~at span =
-  let outer = Option.bind f.inside (fun name -> List.assoc_opt name functions) in
-  let report ({ func; _ } : Resolved.definition) =
-    let fails inputs =
-      let faults = Option.value (Native.faults ~libraries ~layouts target functions func inputs) ~default:[] in
-      List.find_opt (fun (r : Native.report) -> r.at == at) faults in
-    let show_ (inputs, (found : Native.report)) =
-      let inputs, found = Smaller.example target layouts func.inputs ~fails inputs found in
-      let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in
-      let bindings = List.map2 (fun name v -> Printf.sprintf "%s = %s" name (show target v)) (List.mapi name func.params) inputs in
-      let unit_name = String.capitalize_ascii (Filename.remove_extension (Filename.basename file)) in
-      let replay = if func.public then Some (Replay.make { target; layouts; functions; libraries; unit_name } func inputs [] None found.fault) else None in
-      Issue.raise_ ?replay ~file ~code:"V110" ~category:"counterexample" span "%s with %s fails because %s." func.name
-        (String.concat ", " bindings) (problem functions target found.fault) in
-    if schedule func = None then
-      Option.iter show_
-        (List.find_map (fun inputs -> Option.map (fun found -> inputs, found) (fails inputs)) (Samples.inputs target ~literals layouts func)) in
-  Option.iter report outer
-
 (* Where to show a problem with this expression. A guess in front of it is not to blame. *)
 let rec place (at : expr) =
   match at.term with
   | Assert { check; body; _ } when Program.guessed check -> place body
   | Assert { check; _ } | Unreachable { check; _ } -> check
   | _ -> at.span
+
+(* Run a function on likely inputs, and report the first thing that goes wrong and is [relevant]. *)
+let try_samples ~file ~libraries ~layouts target functions ~literals ~relevant (func : func) =
+  let fails inputs =
+    let faults = Option.value (Native.faults ~libraries ~layouts target functions func inputs) ~default:[] in
+    List.find_opt relevant faults in
+  let show_ (inputs, (found : Native.report)) =
+    let inputs, found = Smaller.example target layouts func.inputs ~fails inputs found in
+    let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in
+    let bindings = List.map2 (fun name v -> Printf.sprintf "%s = %s" name (show target v)) (List.mapi name func.params) inputs in
+    let unit_name = String.capitalize_ascii (Filename.remove_extension (Filename.basename file)) in
+    let replay = if func.public then Some (Replay.make { target; layouts; functions; libraries; unit_name } func inputs [] None found.fault) else None in
+    Issue.raise_ ?replay ~file ~code:"V110" ~category:"counterexample" (place found.at) "%s with %s fails because %s." func.name
+      (String.concat ", " bindings) (problem functions target found.fault) in
+  if schedule func = None then
+    Option.iter show_
+      (List.find_map (fun inputs -> Option.map (fun found -> inputs, found) (fails inputs)) (Samples.inputs target ~literals layouts func))
 
 (* [at] is the expression whose safety, or whose result, could not be proved. *)
 let failure ~file ~libraries ~layouts ~limit ~phase target functions (goal : Goal.t) arguments path missing ~at reason =
@@ -174,8 +170,17 @@ let failure ~file ~libraries ~layouts ~limit ~phase target functions (goal : Goa
     let fails inputs = Option.map (fun (_, _, report) -> report) (confirmed (inputs, position)) in
     let inputs, report = Smaller.example target layouts f.inputs ~fails inputs report in
     inputs, position, report in
-  from_outside ~file ~libraries ~layouts target functions f ~literals ~at span;
-  match Option.map simplest example with
+  let try_samples = try_samples ~file ~libraries ~layouts target functions ~literals in
+  (* A function that was written inside another one can only be called from there. Look for a call
+     of the outer one that goes wrong at the same place. *)
+  let outer = Option.map (fun name -> (List.assoc name functions).Resolved.func) f.inside in
+  Option.iter (try_samples ~relevant:(fun r -> r.at == at)) outer;
+  let example = Option.map simplest example in
+  (* The proof stops at the first gap, but the program may go wrong at another place. *)
+  let whole = Option.value outer ~default:f in
+  let within (r : Native.report) = whole.span.first <= (place r.at).first && (place r.at).last <= whole.span.last in
+  if (example = None || outer <> None) && phase = None && operation = None && goal.loop = None then try_samples ~relevant:within whole;
+  match example with
   | Some (inputs, _, { fault; _ }) when f.inside <> None ->
     let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in
     let bindings = List.map2 (fun name v -> Printf.sprintf "%s = %s" name (show target v)) (List.mapi name f.params) inputs in

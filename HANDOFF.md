@@ -126,6 +126,8 @@ expected `Some (0)`. The script now reports the real status, and this checkpoint
   of 4,947, with no wrong verdict. 730 are still open.
   A recursive function that called a library had no proof before, because `recurring` left out the promises.
   Next for it: rules about `mod`, and more relations.
+- A refusal first tries samples of the whole outer function and reports whatever goes wrong there, not only
+  at the place where the proof stops (`try_samples` in explain.ml).
 - Next: the open rows of that table, and timings on both hosts.
 
 Shared editor core

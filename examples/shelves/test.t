@@ -26,8 +26,8 @@ A search that skips a place, one that never ends, and an index that goes too far
 
   $ edit shelves.ml 'low := middle + 1' 'low := middle + 2'
   $ check shelves.ml
-  shelves.ml:7:3: V302 The loop in place needs a proof of the right result. It would go wrong with shelf = [: :], book = 0, low = max_int, high = 0 because it returns max_int. Vox found no such call, but can't rule it out. Say what stays true with [@@vox.invariant keeps] on place. The function keeps takes the same inputs, then the index of a for loop, and then each reference that the loop assigns.
-  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
+  shelves.ml:6:3: V110 place with shelf = [: -1 :], book = 0 fails because the result violates on_shelf([: -1 :], 0, 2).
+  The model found a counterexample. To test trusted code locally, run
     vox diagnose shelves.ml --run
   [1]
   $ restore shelves.ml
