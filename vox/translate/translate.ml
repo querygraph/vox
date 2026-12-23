@@ -165,6 +165,15 @@ let rec attempt kept (project : project) prove =
     let more = List.filter (fun name -> not (List.mem name kept)) (List.concat_map (fun (f : func) -> Groups.either declarations f.name) mine) in
     if more = [] then Printexc.raise_with_backtrace problem trap else attempt (more @ kept) project prove
 
+(* If a proof fails, see if Vox finds what is missing about the functions inside others. *)
+let guessing ~guess declarations prove =
+  try prove declarations with
+  | Issue.Found { code = "V302"; _ } as problem ->
+    let trap = Printexc.get_raw_backtrace () in
+    match Option.map prove (guess declarations) with
+    | Some proof -> proof
+    | None | exception Issue.Found { code = "V301" | "V402"; _ } -> Printexc.raise_with_backtrace problem trap
+
 let translate ~cases ({ file; report; offered; uses; _ } as project) =
   let budget = ref cases in
   List.iter (fun library -> provider ~file:(source library) library) report.libraries;
@@ -178,7 +187,8 @@ let translate ~cases ({ file; report; offered; uses; _ } as project) =
        let own, all = connect ~named client libraries in
        let with_laws (m : Data_link.t) = if m.laws = None then None else Some m.file in
        let proved_by_author = List.filter_map with_laws libraries in
-       Machine_module.read ~libraries:own ~all ~proved_by_author ~offered ~file report declarations ~laws ~required ~budget
+       guessing ~guess:(Machine_module.with_guesses ~libraries:own ~file report) declarations (fun declarations ->
+         Machine_module.read ~libraries:own ~all ~proved_by_author ~offered ~file report declarations ~laws ~required ~budget)
      | Abstract, [ library ] -> Data_link.abstract ~budget client library
      | Mapped, [ library ] -> Data_link.mapped ~budget client library
      | (Abstract | Mapped), _ ->
@@ -194,7 +204,8 @@ let translate ~cases ({ file; report; offered; uses; _ } as project) =
     let proof =
       if Groups.uses_machine ?alone declarations then begin
         if offered then provider ~file report;
-        Machine_module.read ~offered ?alone ~file report declarations ~laws ~required ~budget
+        guessing ~guess:(Machine_module.with_guesses ?alone ~file report) declarations (fun declarations ->
+          Machine_module.read ~offered ?alone ~file report declarations ~laws ~required ~budget)
       end
       else Data_module.translate ~allow_empty:offered ~file ~laws ~budget ~required declarations in
     if not copies then proof

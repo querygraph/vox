@@ -21,7 +21,7 @@ The functions of List, and functions that call themselves inside another one.
   $ run native basket.ml
   41371 baskets
 
-A wrong test, a bill without a limit, and an invariant that is too weak
+A wrong test, a bill without a limit, and a limit that a bill can reach
 
   $ edit basket.ml 'List.filter on_shelf' 'List.filter (fun item -> item.stock >= 0)'
   $ vox diagnose basket.ml --run
@@ -30,12 +30,12 @@ A wrong test, a bill without a limit, and an invariant that is too weak
   $ restore basket.ml
   $ edit basket.ml ' && item.cents <= limit - total' ''
   $ vox diagnose basket.ml --run
-  basket.ml:17:48: V110 bill with items = [{ name = ""; cents = max_int; stock = 0 }; { name = ""; cents = 1; stock = 0 }] fails because max_int + 1 wraps to min_int. Native call produced -4611686018427387904.
+  basket.ml:17:48: V110 bill with items = [{ name = ""; cents = 1; stock = 0 }; { name = ""; cents = max_int; stock = 0 }] fails because 1 + max_int wraps to min_int. Native call produced -4611686018427387904.
   [1]
   $ restore basket.ml
-  $ edit basket.ml '0 <= total && total <= limit' 'total <= limit'
+  $ edit basket.ml '0 <= total && total <= limit' '0 <= total && total < limit'
   $ vox diagnose basket.ml --run
-  basket.ml:17:60: V302 List.fold_left in bill needs a proof of a result within min_int and max_int. It would go wrong with items = [], kept = min_int, list = [{ name = ""; cents = 0; stock = 0 }] because 1000000 - min_int wraps to -4611686018426387904. Vox found no such call, but can't rule it out. Say what stays true with [@@vox.invariant keeps] on bill. The function keeps takes the same inputs and then the accumulator.
+  basket.ml:16:3: V110 bill with items = [{ name = ""; cents = 999999; stock = 0 }; { name = ""; cents = 1; stock = 0 }] fails because the result violates fair([{ name = ""; cents = 999999; stock = 0 }; { name = ""; cents = 1; stock = 0 }], 1000000). Native test fair returned false. Native call produced 1000000.
   [1]
   $ restore basket.ml
 
@@ -213,6 +213,19 @@ A callback can use the tests around it and the rule of its function.
        7  below  safety by Vox
   parts requires positive
 
+What a fold and an inner function need, Vox can find by itself
+
+  $ cat > alone.ml <<'EOF'
+  > let total l = List.fold_left (fun a x -> if x < 0 || x > 1000 - a then a else a + x) 0 l
+  > let down n = let rec go i = if i = 0 then 0 else go (i - 1) in if n < 0 then 0 else go n
+  > EOF
+  $ check alone.ml
+  Both AnTT kernels checked 8 claims without axioms.
+  alone.ml
+       1  total  safety by Vox
+       2  down  safety by Vox
+  Safety only. To check which answer you get, add a Boolean property with [@@vox.check] or a result predicate such as [@@vox.ensures right].
+
 What Vox refuses
 
   $ refuse() { echo "$1" > refused.ml; check refused.ml; }
@@ -221,13 +234,8 @@ What Vox refuses
   The model found a counterexample. To test trusted code locally, run
     vox diagnose refused.ml --run
   [1]
-  $ refuse 'let total l = List.fold_left (fun a x -> if x < 0 || x > 1000 - a then a else a + x) 0 l'
-  refused.ml:1:58: V302 List.fold_left in total needs a proof of a result within min_int and max_int. It would go wrong with kept = min_int, list = [0] because 1000 - min_int wraps to -4611686018427386904. Vox found no such call, but can't rule it out. Say what stays true with [@@vox.invariant keeps] on total. The function keeps takes the same inputs and then the accumulator.
-  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
-    vox diagnose refused.ml --run
-  [1]
-  $ refuse 'let down n = let rec go i = if i = 0 then 0 else go (i - 1) in if n < 0 then 0 else go n'
-  refused.ml:1:53: V302 go in down needs a proof of a result within min_int and max_int. It would go wrong with i = min_int because min_int - 1 wraps to max_int. Vox found no such call, but can't rule it out. Move the function to the top level, and say what it accepts with [@@vox.requires].
+  $ refuse 'let digits n = let rec go n count = if n < 10 then count else go (n / 10) (count + 1) in if n < 0 then 0 else go n 1'
+  refused.ml:1:75: V302 go in digits needs a proof of a result within min_int and max_int. It would go wrong with n = 19, count = max_int because max_int + 1 wraps to min_int. Vox found no such call, but can't rule it out. Move the function to the top level, and say what it accepts with [@@vox.requires].
   The proof is incomplete. A small input may help explain why. To test trusted code locally, run
     vox diagnose refused.ml --run
   [1]

@@ -11243,7 +11243,7 @@ let bill items =
   List.fold_left
     (fun total item -> if 0 <= item.cents && item.cents <= limit - total then total + item.cents else total)
     0 items
-[@@vox.invariant fair] [@@vox.ensures fair]
+[@@vox.ensures fair]
 
 let names items = items |> available |> List.map (fun item -> item.name)
 let average items = match List.length items with 0 -> 0 | n -> bill items / n
@@ -11266,10 +11266,13 @@ Vox reads `List.filter on_shelf items` as the function that it
 stands for, which goes through the list item by item. The
 proof follows the same steps.
 
-A fold carries a value along. `[@@vox.invariant fair]` says what
-is true of it before the first item and after each one. The
-function `fair` takes the inputs of `bill` and then that value.
-Without it Vox would have to expect any total halfway.
+A fold carries a value along. To know that the bill stays fair,
+Vox has to know something about the total halfway. It tries simple
+rules that hold in a few small baskets, such as `0 <= total`,
+and keeps the ones that it can prove. If it doesn't find one that
+you need, add `[@@vox.invariant fair]`. The function `fair` takes
+the inputs of `bill` and then the total. Vox then proves that it is
+true before the first item and after each one.
 
 Write `main.ml`.
 
@@ -11340,8 +11343,6 @@ Make a directory and write `shelves.ml`.
 ```ocaml
 (* Where does a book belong, and how many do we have? *)
 
-(* Before each round, the place is somewhere from [low] to [high]. *)
-let between shelf (_ : int) low high = 0 <= low && low <= high && high <= Iarray.length (shelf : int iarray)
 let on_shelf shelf (_ : int) place = 0 <= place && place <= Iarray.length (shelf : int iarray)
 
 let place (shelf : int iarray) (book : int) =
@@ -11351,22 +11352,29 @@ let place (shelf : int iarray) (book : int) =
     if Iarray.get shelf middle < book then low := middle + 1 else high := middle
   done;
   !low
-[@@vox.invariant between] [@@vox.ensures on_shelf]
-
-let counting (_ : int iarray) (_ : int) i count = 0 <= i && 0 <= count
+[@@vox.ensures on_shelf]
 
 let copies (shelf : int iarray) (book : int) =
   let count = ref 0 in
   for i = place shelf book to Iarray.length shelf - 1 do
-    if Iarray.get shelf i = book && !count < 1000 then incr count
+    if Iarray.get shelf i = book then incr count
   done;
   !count
-[@@vox.invariant counting]
 
 let newest books =
   let latest = ref 0 in
   List.iter (fun year -> if year > !latest then latest := year) books;
   !latest
+
+(* Two bookends hold each shelf that isn't empty. *)
+let paired (_ : int list) full ends = 0 <= full && full <= 1000 && ends = 2 * full
+
+let bookends shelves =
+  let full = ref 0 and ends = ref 0 in
+  List.iter (fun books -> if books > 0 && !full < 1000 then begin incr full; ends := !ends + 2 end) shelves;
+  assert (!ends = 2 * !full);
+  !ends
+[@@vox.invariant paired]
 ```
 
 ```sh
@@ -11374,9 +11382,10 @@ vox check shelves.ml
 ```
 
 ```text
-     7  place  contract by Vox
-    18  copies  safety by Vox
-    26  newest  no direct claim
+     5  place  contract by Vox
+    14  copies  safety by Vox
+    21  newest  no direct claim
+    29  bookends  safety by Vox
 ```
 
 Vox reads a loop as a function that calls itself. The references
@@ -11384,16 +11393,20 @@ that the loop assigns are its arguments, and each round is a
 call. So Vox also proves that the loop ends. Here `high - low`
 gets smaller in every round.
 
-What do you know halfway? `[@@vox.invariant between]` says it.
-The function `between` takes the inputs of `place` and then the
-references of the loop, in the order in which you made them. In a
-`for` loop the index comes before them. Vox proves that
-the invariant holds at the start and after every round. Then it uses
-the invariant to prove that no index leaves the shelf.
+Nothing here says why `low` and `high` stay on the shelf. Vox finds
+that out by itself. It runs `place` on a few small shelves, looks at
+the values in each round, and guesses simple rules, such as
+`0 <= low` and `high <= Iarray.length shelf`. Then it proves the ones
+that hold in every round and forgets the others. A wrong guess
+can't become part of a proof.
 
-You can leave out what is plain to see. An index never gets back
-past its start, and neither does a counter that starts at a constant
-and only goes one way. `newest` needs no rule at all.
+What if Vox doesn't guess it? Then you say it. In `bookends`
+there are always two ends for each full shelf, and
+`[@@vox.invariant paired]` says so. The function `paired` takes the
+inputs of `bookends` and then the references of the loop, in the
+order in which you made them. In a `for` loop the index comes before
+them. Vox proves that the invariant holds at the start and after every
+round. After the loop, the assertion follows from it.
 
 Vox also knows the range of an index in the loops inside, and every
 simple test or definition around a loop. This one is fine as it is.
@@ -11421,7 +11434,8 @@ let shelf = [: 1922; 1949; 1949; 1961; 1984 :]
 let () =
   Printf.printf "1949 goes to place %d\n" (place shelf 1949);
   Printf.printf "%d copies\n" (copies shelf 1949);
-  Printf.printf "The newest is from %d\n" (newest [ 1949; 1984; 1922 ])
+  Printf.printf "The newest is from %d\n" (newest [ 1949; 1984; 1922 ]);
+  Printf.printf "%d bookends\n" (bookends [ 5; 0; 12 ])
 ```
 
 ```sh
@@ -11434,6 +11448,7 @@ ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o shelves &&
 1949 goes to place 1
 2 copies
 The newest is from 1984
+4 bookends
 ```
 
 ### Forget one place

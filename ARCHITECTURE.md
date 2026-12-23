@@ -2390,6 +2390,20 @@ has to prove. A mistake there could make a proof fail, but it
 couldn't make a wrong one pass. A fact is only about variables
 that keep their values, and never about a reference.
 
+If the arithmetic prover still can't finish, Vox [guesses
+rules](vox/translate/guesses.ml) for the functions inside others.
+It runs the outer function on up to 300 sample inputs, watches the
+arguments and results of the inner ones, and collects what was true
+each time: limits near the constants in the code, and the order of
+two values or lengths. Then it tries to prove all of these at
+once, drops the ones that fail, and starts again until the rest
+hold together. They become ordinary preconditions and rules of
+the inner functions, and the whole module is proved again with them. A
+wrong guess can't get into a proof, because nothing takes its
+word for it. The search has a budget of paths for each outer function,
+and starts only when a proof would have been refused. If it doesn't
+help, the first error stays. The prover for data doesn't have it.
+
 What follows a `for` loop is read twice, after the last round and
 for no round at all. Both ways call the same functions, so a
 program with ten loops in a row has ten of them.

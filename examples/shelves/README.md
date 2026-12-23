@@ -17,9 +17,10 @@ ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o shelves &&
 1949 goes to place 1
 2 copies
 The newest is from 1984
+4 bookends
 ```
 
 [The program](shelves.ml) has a `while`, a `for` and a
-`List.iter`, with references. The [test](test.t) breaks each of
-them, tries more loops, and compares the compiled program with
+`List.iter`, with references. Only the last loop needs an
+invariant. The [test](test.t) breaks them, tries more loops, and compares the compiled program with
 the functions of `List`.

@@ -150,6 +150,10 @@ let rule_kinds =
 
 let rule kind f = List.assoc_opt kind f.rules
 
+(* A place for the guess with this number. No source has such a line. *)
+let guess i = let at = { Issue.line = -1 - i; column = 0 } in { Issue.first = at; last = at }
+let guessed (span : span) = span.first.line < 0
+
 (* The settings of a schedule that the caller supplies. *)
 let supplied { jobs; grain; _ } =
   List.filter_map (function name, Given e -> Some (name, e) | _, Fixed _ -> None) [ "jobs", jobs; "grain", grain ]

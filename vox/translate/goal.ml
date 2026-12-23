@@ -13,11 +13,15 @@ type loop = {
 }
 
 (* What gets smaller in every call that a function makes to itself: the difference or the sum of
-   two integers, or the depth of a value. [floor] is the least value that it can have. *)
+   two integers, what is left of a sum that grows, or the depth of a value. [floor] is the
+   least value that it can have. *)
 type measure = { value : Term.t; floor : Term.t }
 
 let difference a b = { value = Term.combine Minus a b; floor = Term.combine Minus Path.low Path.high }
 let sum a b = { value = Term.combine Plus a b; floor = Term.combine Plus Path.low Path.low }
+let left_of a b =
+  let from x y = Term.combine Minus (Term.combine Minus Path.high x) y in
+  { value = from a b; floor = from Path.high Path.high }
 
 type t = {
   func : func;

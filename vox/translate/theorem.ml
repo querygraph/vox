@@ -4,8 +4,8 @@ open Prove
 
 type nonrec t = { search : t; mutable proved : (string * Goal.t) list }
 
-let make ?libraries ~file ~cases ~layouts target functions =
-  { search = Prove.make ?libraries ~file ~cases ~layouts target functions; proved = [] }
+let make ?libraries ?quiet ~file ~cases ~layouts target functions =
+  { search = Prove.make ?libraries ?quiet ~file ~cases ~layouts target functions; proved = [] }
 
 let goal ?measure t (d : Resolved.definition) =
   let goal = Goal.make ?sums:(if d.linear then Some t.copies else None) ?measure ~layouts:t.layouts t.target t.functions d in
@@ -74,7 +74,7 @@ let entry t (goal : Goal.t) (worker : Resolved.definition) (call : Program.expr)
     Goal.theorem goal [ [], proof ]
 
 (* What may get smaller in every call: an integer argument, its distance from the largest integer,
-   the difference or the sum of two arguments, or the depth of a list. One that some call passes on unchanged can't. *)
+   the difference or the sum of two arguments, what is left of a sum, or the depth of a list. One that some call passes on unchanged can't. *)
 let measures layouts (d : Resolved.definition) =
   let f = d.func in
   let rec calls (e : Resolved.expr) =
@@ -90,7 +90,7 @@ let measures layouts (d : Resolved.definition) =
   let both i j =
     let a = argument i and b = argument j in
     if i = j || not (changes [ i; j ]) then []
-    else Goal.difference a b :: (if i < j then [ Goal.sum a b ] else []) in
+    else Goal.difference a b :: (if i < j then [ Goal.sum a b; Goal.left_of a b ] else []) in
   let depth i ty =
     if changes [ i ] then Option.map Goal.deeper (Model.depth layouts ty (Text.indexed "p" i)) else None in
   List.filter_map Fun.id (List.mapi depth f.inputs) @ List.concat_map alone integers @ List.concat_map (fun i -> List.concat_map (both i) integers) integers
@@ -209,3 +209,19 @@ let lift prover (d : Resolved.definition) (m : Data_map.t) =
   Printf.sprintf "%s\n\npub lift₀%s : Goal_%s → Goal_%s\nlift₀%s ok₀ %s =\n  finish_%s %s %s"
     (Goal.manual goal).statement name m.func.name name name arguments name arguments proof,
   Printf.sprintf "lifted_%s : Code.Goal_%s\nlifted_%s = Code.lift₀%s proof_%s" name name name name m.func.name
+
+(* The guesses that are wrong, and where the proofs of [mine] stop otherwise. Whatever calls the
+   other functions can rely on their rules. *)
+let gaps prover ~mine definitions =
+  let t = prover.search in
+  let gap (d : Resolved.definition) =
+    let stop span =
+      t.step <- None;
+      if d.func.recursive then t.recursive <- (d.func.name, goal t d) :: t.recursive;
+      Some span in
+    match if mine d.func then ignore (prove prover d) else raise (Unproved d.func.span) with
+    | () -> None
+    | exception Unproved span -> let gap = stop span in if mine d.func then gap else None
+    | exception Issue.Found { code = "V302" | "V402"; _ } -> stop d.func.span in
+  let stops = List.filter_map gap definitions in
+  stops @ t.wrong

@@ -350,6 +350,8 @@ and loop r ctx e shape next =
       if v.keeps <> None then claim loc v;
       let givens = if v.keeps = None && answers = None then [] else v.givens in
       let named rule more = Option.fold ~none:[] ~some:(fun rule -> [named loc rule (givens @ more)]) rule in
+      (* The author doesn't see the rest of a list. *)
+      let index = match shape with Count {index;_} -> [index,integer] | _ -> [] in
       let index_facts,first = match shape with
         | Count {index;first;up;_} ->
             [Facts.compared loc index ((if up then ">=" else "<="),(beginning first,0))],
@@ -361,7 +363,7 @@ and loop r ctx e shape next =
         | Some start,Some op -> [Facts.compared loc id (op,(Constant start,0))]
         | _ -> [] in
       let result = own ctx e "answer" in
-      let given = {params=List.map fst (leading @ cells); before=index_facts @ List.concat_map counter cells @ named v.keeps (leading @ cells);
+      let given = {params=List.map fst (leading @ cells); before=index_facts @ List.concat_map counter cells @ named v.keeps (index @ cells);
                    answer=Some result; after=named answers [result,integer]} in
       let i = lift ~first ~kind:"loop" ~given ctx loc ~source:e ~label:"loop" ~id:(own ctx e "a loop") ~arity define in
       i,!answer) in

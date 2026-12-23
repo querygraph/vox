@@ -1,0 +1,234 @@
+(* Rules that Vox finds for the functions inside others.
+
+   A loop, a fold or an inner function is proved for every value that its arguments could have. If
+   that is too much to ask, run the function around it on some inputs, and look at the values that
+   really come up. What is always true there is a guess, such as [0 <= count] or
+   [low <= Iarray.length shelf]. Then drop every guess that has no proof, assuming the others,
+   until all the rest have one. They become rules of the inner function like any other, so a
+   wrong one can't make a proof pass. *)
+open Program
+
+(* Something that a guess compares. The arguments and the result are those of the inner function. *)
+type side = Argument of int | Length of int | Result | Constant of Z.t
+type guess = { left : side; strict : bool; right : side }
+
+(* The guesses about the arguments of a function, and those about its result. *)
+type rules = { before : guess list; after : guess list }
+
+(* {1 What comes up} *)
+
+let most_inputs = 300
+let most_rows = 5000
+
+type row = { arguments : Native.value list; result : Native.value option }
+
+let watched f = f.recursive && f.inside <> None
+
+let observe ~libraries ~layouts target functions ~literals root =
+  let rows = Hashtbl.create 8 in
+  let watch (f : func) arguments result =
+    if watched f then begin
+      let known = Option.value (Hashtbl.find_opt rows f.name) ~default:[] in
+      if List.compare_length_with known most_rows < 0 then Hashtbl.replace rows f.name ({ arguments; result } :: known)
+    end in
+  let admits run arguments = match rule Requires root with None -> true | Some r -> Native.holds run r.predicate arguments in
+  let one arguments =
+    let run = Native.start ~libraries ~layouts target functions in
+    try if admits run arguments then ignore (Native.call { run with watch } root arguments)
+    with Native.Stopped _ | Native.Endless -> () in
+  let inputs = Samples.inputs target ~literals layouts root in
+  let step = 1 + List.length inputs / most_inputs in
+  List.iteri (fun i arguments -> if i mod step = 0 then one arguments) inputs;
+  rows
+
+let value row side =
+  match side with
+  | Constant n -> Some n
+  | Argument i | Length i ->
+    (match List.nth row.arguments i with
+     | Integer n -> Some n
+     | Array { length; _ } -> Some length
+     | _ -> None)
+  | Result -> (match row.result with Some (Integer n) -> Some n | _ -> None)
+
+(* What holds in every row. A few runs may stay below a limit, so guess the next constants too. *)
+let most_limits = 4
+
+let guesses rows ~sides ~constants =
+  let holds test a b =
+    List.for_all (fun row -> match value row a, value row b with Some x, Some y -> test x y | _ -> false) rows in
+  let compare_ a b =
+    if holds Z.lt a b then Some { left = a; strict = true; right = b }
+    else if holds Z.leq a b then Some { left = a; strict = false; right = b }
+    else None in
+  let about side =
+    let limit left right = if holds Z.leq left right then Some { left; strict = false; right } else None in
+    let first = List.filteri (fun i _ -> i < most_limits) in
+    first (List.filter_map (fun n -> limit (Constant n) side) (List.rev constants))
+    @ first (List.filter_map (fun n -> limit side (Constant n)) constants) in
+  let fixed = function Length _ -> true | _ -> false in
+  let pairs = List.concat_map (fun a -> List.filter_map (fun b -> if a = b || (fixed a && fixed b) then None else compare_ a b) sides) sides in
+  if rows = [] then [] else List.concat_map about (List.filter (fun s -> not (fixed s)) sides) @ pairs
+
+let sides f =
+  List.concat (List.mapi (fun i ty -> if ty = int then [ Argument i ] else if Fragment.array ty then [ Length i ] else []) f.inputs)
+
+(* Everything that seems to be true of a function. *)
+let first_guesses rows ~constants f =
+  let sides = sides f in
+  let returned = List.filter (fun row -> row.result <> None) rows in
+  let about_result g = g.left = Result || g.right = Result in
+  { before = guesses (List.filter (fun row -> row.result = None) rows) ~sides ~constants;
+    after = if f.output <> int then [] else List.filter about_result (guesses returned ~sides:(Result :: sides) ~constants) }
+
+(* Without the limits that follow from a closer one. *)
+let closest guesses =
+  let weaker a b =
+    match a, b with
+    | { left = Constant m; right; _ }, { left = Constant n; right = other; _ } -> right = other && Z.lt m n
+    | { left; right = Constant m; _ }, { left = other; right = Constant n; _ } -> left = other && Z.gt m n
+    | _ -> false in
+  List.filter (fun a -> not (List.exists (weaker a) guesses)) guesses
+
+(* {1 A program with these rules} *)
+
+let expression { left; strict; right } ~argument ~(result : expr) =
+  let make ty term = { term; ty; span = result.span } in
+  let side = function
+    | Constant n -> make int (Integer n)
+    | Argument i -> argument i
+    | Length i -> make int (Primitive { name = "Iarray.length"; family = None; args = [ argument i ]; wraps = false })
+    | Result -> result in
+  let name = if strict then "<" else "<=" in
+  make bool (Primitive { name; family = Some "int"; args = [ side left; side right ]; wraps = false })
+
+let both a b = { a with term = Primitive { name = "&&"; family = None; args = [ a; b ]; wraps = false } }
+
+let variable span ty slot = { term = Var slot; ty; span }
+
+(* The rule of [f] with these guesses added to what it says already. *)
+let extend known (f : func) kind guesses =
+  let types = if kind = Ensures then f.inputs @ [ f.output ] else f.inputs in
+  let name = f.name ^ if kind = Ensures then "_after" else "_before" in
+  if guesses = [] then f, []
+  else begin
+    let old = Option.map (fun r -> List.find (fun (g : func) -> g.name = r.predicate) known) (rule kind f) in
+    let bind i ty = { shape = Bind { slot = i; name = Printf.sprintf "x%d" i }; pattern_type = ty; pattern_span = f.span } in
+    let params = match old with Some g -> g.params | None -> List.mapi bind types in
+    let slot i = Option.get (Resolved.slot (List.nth params i)) in
+    let argument i = variable f.span (List.nth types i) (slot i) in
+    let result = argument (List.length types - 1) in
+    let tests = List.map (fun g -> expression g ~argument ~result) guesses in
+    let conjunction = List.fold_left both (List.hd tests) (List.tl tests) in
+    let made = match old with
+      | Some ({ body = Expression body; _ } as g) -> { g with body = Expression (both body conjunction) }
+      | Some _ -> invalid_arg "Guesses.extend"
+      | None ->
+        { f with name; uid = f.uid ^ (if kind = Ensures then ".after" else ".before"); recursive = false; inputs = types; output = bool;
+          params; body = Expression conjunction; rules = []; check = None; law = None } in
+    let own = { predicate = made.name; rule_file = None; rule_span = f.span; types = None; universal = false } in
+    let rules = (kind, own) :: List.remove_assoc kind f.rules in
+    let rules = List.filter_map (fun (kind, _) -> Option.map (fun r -> kind, r) (List.assoc_opt kind rules)) rule_kinds in
+    { f with rules }, [ made ]
+  end
+
+let add declarations rules =
+  let known = functions declarations in
+  let each = function
+    | Function_def f when List.mem_assoc f.name rules ->
+      let { before; after } = List.assoc f.name rules in
+      let f, first = extend known f Requires before in
+      let f, second = extend known f Ensures after in
+      List.map (fun g -> Function_def g) (first @ second @ [ f ])
+    | d -> [ d ] in
+  let all = List.concat_map each declarations in
+  (* An extended rule replaces the one before. *)
+  let made = List.filter_map (function Function_def f -> Some f | Data_type _ -> None) all in
+  let latest (f : func) = List.find (fun (g : func) -> g.name = f.name) (List.rev made) in
+  List.filter (function Function_def f -> latest f == f | Data_type _ -> true) all
+
+(* {1 Which guesses have a proof} *)
+
+(* The same program, with an assertion for each guess where it has to hold. *)
+let ask declarations numbered =
+  let assert_ body (i, g) ~argument ~result = { body with term = Assert { test = expression g ~argument ~result; check = guess i; body } } in
+  let all name kind = List.filter_map (fun (i, (f, k, guess)) -> if f = name && k = kind then Some (i, guess) else None) numbered in
+  let change (f : func) =
+    let next = ref (unused_slot f) in
+    let fresh ty span =
+      let slot = !next in
+      incr next;
+      { shape = Bind { slot; name = "x" }; pattern_type = ty; pattern_span = span }, variable span ty slot in
+    let rec calls e =
+      let e = map_children calls e in
+      match e.term with
+      | Call (name, args) when all name Requires <> [] ->
+        let name_ arg (binds, args) =
+          match arg.term with
+          | Var _ | Integer _ -> binds, arg :: args
+          | _ -> let p, x = fresh arg.ty arg.span in (p, arg) :: binds, x :: args in
+        let binds, args = List.fold_right name_ args ([], []) in
+        let call = { e with term = Call (name, args) } in
+        let checked = List.fold_right (fun guess body -> assert_ body guess ~argument:(List.nth args) ~result:call) (all name Requires) call in
+        List.fold_right (fun (p, arg) body -> { e with term = Let (p, arg, body) }) binds checked
+      | _ -> e in
+    let mine = all f.name Ensures in
+    let argument i = variable f.span (List.nth f.inputs i) (Option.get (Resolved.slot (List.nth f.params i))) in
+    let rec returns e =
+      match e.term with
+      | Let (p, value, body) -> { e with term = Let (p, value, returns body) }
+      | If (test, yes, no) -> { e with term = If (test, returns yes, returns no) }
+      | Match (subject, cases) -> { e with term = Match (subject, List.map (fun (c : case) -> { c with body = returns c.body }) cases) }
+      | Assert a -> { e with term = Assert { a with body = returns a.body } }
+      | Raise _ | Unreachable _ -> e
+      | _ ->
+        let p, x = fresh e.ty e.span in
+        { e with term = Let (p, e, List.fold_right (fun guess body -> assert_ body guess ~argument ~result:x) mine x) } in
+    let body = map_body calls f.body in
+    { f with body = if mine = [] then body else map_body returns body } in
+  List.map (function Function_def f -> Function_def (change f) | d -> d) declarations
+
+(* Drop guesses until the rest have a proof. [gaps] says where proofs stop. If something else is
+   missing too, keep the guesses that hold, so that the error is about that. *)
+let most_paths = 2000
+
+let rec settle ?(cases = most_paths) gaps declarations rules =
+  let list (name, { before; after }) =
+    List.map (fun g -> name, Requires, g) before @ List.map (fun g -> name, Ensures, g) after in
+  let numbered = List.mapi (fun i g -> i, g) (List.concat_map list rules) in
+  if numbered = [] then None
+  else
+    match gaps ~cases (ask (add declarations rules) numbered) with
+    | [], _ -> Some rules
+    | places, cases ->
+      if not (List.exists guessed places) then Some rules
+      else
+        let wrong name kind g = List.exists (fun (i, other) -> other = (name, kind, g) && List.mem (guess i) places) numbered in
+        let keep (name, { before; after }) =
+          name, { before = List.filter (fun g -> not (wrong name Requires g)) before; after = List.filter (fun g -> not (wrong name Ensures g)) after } in
+        settle ~cases gaps declarations (List.map keep rules)
+
+(* The program with rules for its inner functions, if there are any that help. *)
+let find ~libraries ~layouts ~resolve ~gaps target declarations =
+  let all = functions declarations in
+  if not (List.exists watched all) then None
+  else begin
+    let known = resolve declarations in
+    let about root =
+      let inner = List.filter (fun f -> watched f && f.inside = Some root.name) all in
+      if inner = [] then []
+      else
+        let literal e = match e.term with Integer n when e.ty = int -> Some n | _ -> None in
+        let literals = List.sort_uniq Z.compare (List.concat_map (fun f -> List.filter_map literal (expressions f)) (root :: inner)) in
+        let constants = List.sort_uniq Z.compare (Z.zero :: Z.one :: List.concat_map (fun n -> [ Z.pred n; n; Z.succ n ]) literals) in
+        let rows = observe ~libraries ~layouts target known ~literals root in
+        let rules = List.map (fun (f : func) -> f.name, first_guesses (Option.value (Hashtbl.find_opt rows f.name) ~default:[]) ~constants f) inner in
+        let mine (f : func) = f.name = root.name || f.inside = Some root.name in
+        let proved = Option.value (settle (gaps ~mine) declarations rules) ~default:[] in
+        List.map (fun (name, { before; after }) -> name, { before = closest before; after = closest after }) proved in
+    (* The other functions have the data prover, which needs no rules from here. *)
+    let roots = List.filter (fun f -> f.inside = None && List.mem_assoc f.name known) all in
+    match List.concat_map about roots with
+    | [] -> None
+    | rules -> Some (add declarations rules)
+  end

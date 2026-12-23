@@ -47,6 +47,7 @@ type run = {
   position : Z.t option;  (* The result of a traversal to compute. *)
   faults : report list ref;  (* The latest first. *)
   calls : int ref;  (* How many more calls of recursive functions to follow. *)
+  watch : func -> value list -> value option -> unit;  (* Sees every call, before it has a result and after. *)
 }
 
 (* A recursive function takes too long to run here, or never returns. *)
@@ -112,7 +113,12 @@ let rec matches p value env =
 let assign p value env = Option.get (matches p value env)
 
 let rec call run (f : func) arguments =
-  let run = { run with reply = false } in
+  run.watch f arguments None;
+  let result = compute { run with reply = false } f arguments in
+  run.watch f arguments (Some result);
+  result
+
+and compute run f arguments =
   if f.recursive then follow run.calls;
   let env = List.fold_left2 (fun env p v -> assign p v env) [] f.params arguments in
   match f.body with
@@ -288,7 +294,7 @@ and primitive run e name ~wraps args =
   | _ -> invalid_arg "Native.primitive"
 
 let start ~libraries ~layouts ?position target functions =
-  { layouts; reply = false; target; functions; position; faults = ref []; calls = ref patience; libraries }
+  { layouts; reply = false; target; functions; position; faults = ref []; calls = ref patience; watch = (fun _ _ _ -> ()); libraries }
 
 (* Everything that goes wrong for these arguments, in order. [None] if the function doesn't
    accept them. *)

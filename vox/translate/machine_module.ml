@@ -180,6 +180,28 @@ let library ~libraries ~file (report : Decode.report) declarations : Resolved.li
   List.iter (fun (l : Resolved.library) -> agree t.target l.target) libraries;
   { library = Links.unit_of file; file; target = t.target; definitions = List.rev t.functions; below = libraries; hides }
 
+(* The module with rules for its inner functions that Vox found itself, if some help. *)
+let with_guesses ?(libraries = []) ?alone ~file (report : Decode.report) declarations =
+  let data, maps =
+    if libraries <> [] then [], []
+    else let g = Groups.split ?alone ~file declarations in g.data, g.maps in
+  if maps <> [] then None
+  else begin
+    let layouts = Layouts.make data and target = Target.of_report report in
+    let resolve declarations =
+      let mine = function
+        | Function_def f -> not (List.exists (function Function_def g -> g.name = f.name | Data_type _ -> false) data)
+        | Data_type _ -> false in
+      resolve ~libraries ~layouts ~file target (List.filter mine declarations) in
+    let gaps ~mine ~cases declarations =
+      let t = resolve declarations in
+      let prover = Theorem.make ~libraries ~quiet:true ~file ~cases ~layouts t.target t.functions in
+      let found = Theorem.gaps ~mine prover (List.rev_map snd t.functions) in
+      found, prover.search.cases in
+    let observed declarations = (resolve declarations).functions in
+    Guesses.find ~libraries ~layouts ~resolve:observed ~gaps target declarations
+  end
+
 (* Read a module. The result proves it. [libraries] are those that it uses itself, and [all] has
    those further down too. Some have laws that their author proved. [maps] are its workers if they all apply functions of
    a library of plain data. *)

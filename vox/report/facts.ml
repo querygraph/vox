@@ -184,11 +184,17 @@ let conditions declarations =
 
 (* {1 Everything} *)
 
+(* The function in the source that has this one, which may be a loop inside it. *)
+let written (f : func) = Option.value f.inside ~default:f.name
+
+(* Where the author asserts something, by function. *)
 let checks (contents : Proof.contents) =
-  let tests (d : Resolved.definition) =
-    let test e = match e.term with Assert { check; _ } | Unreachable { check; _ } -> Some check | _ -> None in
-    match List.filter_map test (expressions d.func) with [] -> None | l -> Some (d.func.name, l) in
-  List.filter_map tests contents.machine
+  let test e = match e.term with Assert { check; _ } | Unreachable { check; _ } -> Some check | _ -> None in
+  let tests (d : Resolved.definition) = List.map (fun s -> written d.func, s) (List.filter_map test (expressions d.func)) in
+  let found = List.concat_map tests contents.machine in
+  let add names (name, _) = if List.mem name names then names else names @ [ name ] in
+  let spans name = List.sort_uniq compare (List.filter_map (fun (other, s) -> if other = name then Some s else None) found) in
+  List.map (fun name -> name, spans name) (List.fold_left add [] found)
 
 (* Where the author lets an operation wrap around. *)
 let wraps (contents : Proof.contents) =

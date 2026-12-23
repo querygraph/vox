@@ -12,6 +12,8 @@ type t = {
   functions : (string * Resolved.definition) list;
   libraries : Resolved.library list;
   copies : int;
+  quiet : bool;  (* Only say where a proof stops, without looking for an example. *)
+  mutable wrong : span list;  (* The guesses that turned out to have no proof. *)
   mutable cases : int;  (* How many more paths may be followed. *)
   mutable names : int;
   mutable ranges : (string * Goal.t) list;  (* Theorems that a final call can reuse. *)
@@ -51,8 +53,8 @@ type contract = {
   rule : Resolved.definition option;
 }
 
-let make ?(libraries = []) ~file ~cases ~layouts target functions =
-  { file; target; layouts; functions; libraries; copies = cases; cases; names = 0; ranges = []; step = None; recursive = []; phase = None }
+let make ?(libraries = []) ~file ?(quiet = false) ~cases ~layouts target functions =
+  { file; target; layouts; functions; libraries; quiet; wrong = []; copies = cases; cases; names = 0; ranges = []; step = None; recursive = []; phase = None }
 
 let nothing = { locals = []; shared = []; within = None }
 let fresh t = t.names <- t.names + 1; Text.indexed "q" t.names
@@ -73,7 +75,10 @@ let leaf t s proof =
   t.cases <- t.cases - 1;
   "\n    " ^ proof
 
+exception Unproved of span
+
 let fail t s ?missing ~at path reason =
+  if t.quiet then raise (Unproved (Explain.place at));
   Explain.failure ~file:t.file ~libraries:t.libraries ~layouts:t.layouts ~limit:t.copies ~phase:t.phase t.target t.functions s.goal s.arguments path missing ~at reason
 
 let at_most t s ~at (path : Path.t) reason a b =
@@ -133,12 +138,12 @@ let rec spell t ty : Path.value -> string = function
 (* The calls of a recursive function to itself may never end. *)
 exception Unbounded of expr
 
-(* Show that a test succeeds here, or that this path is impossible. *)
-let truth t s ~at reason (value : Path.value) (path : Path.t) accept =
+(* Show that a test succeeds here, or that this path is impossible. [missing] goes on without a proof. *)
+let truth t s ?missing ~at reason (value : Path.value) (path : Path.t) accept =
   let otherwise () =
     match Order.contradiction (Goal.refine s.goal path.order None) with
     | Some proof -> leaf t s proof
-    | None -> fail t s ~at path reason in
+    | None -> match missing with Some follow -> follow () | None -> fail t s ~at path reason in
   match value with
   | Bit true -> accept "refl"
   | Opaque name ->
@@ -250,7 +255,13 @@ and eval t s (e : Resolved.expr) env path k =
     leaf t s "tt"
   | Unreachable wanted -> fail t s ~at:e.source path wanted
   | Assert (test, body) ->
-    let confirm ok path = truth t s ~at:e.source "a true assertion" ok path (fun proof -> pair proof (eval t s body env path k)) in
+    let confirm ok path =
+      let follow proof = pair proof (eval t s body env path k) in
+      let missing = match e.source.term with
+        (* Note a wrong guess, and see what else is wrong. *)
+        | Program.Assert { check; _ } when t.quiet && Program.guessed check -> Some (fun () -> t.wrong <- check :: t.wrong; follow "")
+        | _ -> None in
+      truth t s ?missing ~at:e.source "a true assertion" ok path follow in
     eval t s test env path (Then confirm)
   | Bind (slot, value, body) ->
     eval t s value env path (Named (fun x path -> eval t s body (bind slot x env) path k))
@@ -475,9 +486,11 @@ and recurring t s ~at ~types ~run ~extra ~(contract : Goal.t) given guard args p
     applied (Model.run d.func.name) (tested d types f extra) (Promise.values d.given) in
   let program = applied run types (Promise.values given @ extra) in
   let rule = Option.map (fun r -> List.assoc r.predicate t.functions) (rule Ensures f) in
+  (* The proof here has the same promises of libraries, under the same names. *)
+  let promises = List.filteri (fun i _ -> i < contract.assumed) contract.binders in
   let kept premises accepted =
     let before = Option.fold ~none:"Promise.always" ~some:(test []) guard in
-    let evidence = Text.app (Spelling.instance contract.name spelled) premises in
+    let evidence = Text.app (Spelling.instance contract.name spelled) (promises @ premises) in
     let proof = match rule with
       | None -> [ "Promise.settle"; before; program; evidence ]
       | Some rule -> [ "Promise.keep"; before; test [ f.output ] rule; program; evidence ] in

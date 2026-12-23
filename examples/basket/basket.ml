@@ -16,7 +16,7 @@ let bill items =
   List.fold_left
     (fun total item -> if 0 <= item.cents && item.cents <= limit - total then total + item.cents else total)
     0 items
-[@@vox.invariant fair] [@@vox.ensures fair]
+[@@vox.ensures fair]
 
 let names items = items |> available |> List.map (fun item -> item.name)
 let average items = match List.length items with 0 -> 0 | n -> bill items / n

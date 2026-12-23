@@ -111,11 +111,18 @@ let from_outside ~file ~libraries ~layouts target functions (f : func) ~literals
         (List.find_map (fun inputs -> Option.map (fun found -> inputs, found) (fails inputs)) (Samples.inputs target ~literals layouts func)) in
   Option.iter report outer
 
+(* Where to show a problem with this expression. A guess in front of it is not to blame. *)
+let rec place (at : expr) =
+  match at.term with
+  | Assert { check; body; _ } when Program.guessed check -> place body
+  | Assert { check; _ } | Unreachable { check; _ } -> check
+  | _ -> at.span
+
 (* [at] is the expression whose safety, or whose result, could not be proved. *)
 let failure ~file ~libraries ~layouts ~limit ~phase target functions (goal : Goal.t) arguments path missing ~at reason =
   let f = goal.func in
   let operation = Option.map (fun loop -> loop.operation) (traversal f) in
-  let span = match at.term with Assert { check; _ } | Unreachable { check; _ } -> check | _ -> at.span in
+  let span = place at in
   (* An example has to be small enough to run. *)
   let runs inputs =
     let length =

@@ -2,46 +2,160 @@ Loops and references, read as functions that call themselves.
 
   $ . ../test.sh
   $ check shelves.ml
-  Both AnTT kernels checked 10 claims without axioms.
+  Both AnTT kernels checked 14 claims without axioms.
   shelves.ml
-       4  between  safety by Vox
-       5  on_shelf  safety by Vox
-       7  place  contract by Vox
-      16  counting  safety by Vox
-      18  copies  safety by Vox
-      26  newest  no direct claim
+       3  on_shelf  safety by Vox
+       5  place  contract by Vox
+      14  copies  safety by Vox
+      21  newest  no direct claim
+      27  paired  safety by Vox
+      29  bookends  safety by Vox
+  Claims cover assertions on each path they reach under the stated conditions.
+  bookends asserts a condition at 32:3.
   place ensures on_shelf
   $ run main shelves.ml
   1949 goes to place 1
   2 copies
   The newest is from 1984
+  4 bookends
   $ cp tests/native.ml native.ml
   $ run native shelves.ml
   21844 searches
 
 A search that skips a place, one that never ends, and an index that goes too far
 
-  $ edit shelves.ml 'else high := middle' 'else high := middle - 1'
+  $ edit shelves.ml 'low := middle + 1' 'low := middle + 2'
   $ check shelves.ml
-  shelves.ml:9:3: V110 place with shelf = [: 0 :], book = 0 fails because the invariant is false before a round with shelf = [: 0 :], book = 0, low = 0, high = -1.
-  The model found a counterexample. To test trusted code locally, run
+  shelves.ml:7:3: V302 The loop in place needs a proof of postcondition place_loop_after. It would go wrong with shelf = [: 0; 0; 0; 0 :], book = 0, low = 4, high = 0 because the result violates place_loop_after([: 0; 0; 0; 0 :], 0, 4, 0, 4). Vox found no such call, but can't rule it out. Say what stays true with [@@vox.invariant keeps] on place. The function keeps takes the same inputs, then the index of a for loop, and then each reference that the loop assigns.
+  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
     vox diagnose shelves.ml --run
   [1]
   $ restore shelves.ml
   $ edit shelves.ml 'low := middle + 1' 'low := middle'
   $ check shelves.ml
-  shelves.ml:9:3: V302 The loop in place needs a proof that it ends. In every round, make an integer, or the difference or sum of two, smaller or larger.
+  shelves.ml:7:3: V302 The loop in place needs a proof that it ends. In every round, make an integer, or the difference or sum of two, smaller or larger.
   The proof is incomplete. A small input may help explain why. To test trusted code locally, run
     vox diagnose shelves.ml --run
   [1]
   $ restore shelves.ml
   $ edit shelves.ml 'shelf - 1 do' 'shelf do'
   $ check shelves.ml
-  shelves.ml:21:8: V110 copies with shelf = [: :], book = 0 fails because index 0 is outside an array of length 0.
+  shelves.ml:17:8: V110 copies with shelf = [: :], book = 0 fails because index 0 is outside an array of length 0.
   The model found a counterexample. To test trusted code locally, run
     vox diagnose shelves.ml --run
   [1]
   $ restore shelves.ml
+
+Vox finds simple rules for loops and inner functions by itself.
+
+  $ cat > found.ml <<'EOF'
+  > let sum_small (l : int list) =
+  >   let r = ref 0 in
+  >   List.iter (fun x -> if 0 < x && x < 10 && !r < 1000 then r := !r + x) l;
+  >   !r
+  > let count (x : int) =
+  >   let r = ref 0 in
+  >   for i = 0 to 9 do if i > x then r := !r + 1 done;
+  >   !r
+  > let f l = List.fold_left (fun a (x : int) -> if a < 50 then a + 1 else 0) 0 l * 3
+  > let g (n : int) =
+  >   let rec go (i : int) (a : int) = if i <= 0 then a else go (i - 1) (if a > 5 then 0 else a + 1) in
+  >   100 / (go n 0 + 1)
+  > let search (shelf : int iarray) (book : int) =
+  >   let low = ref 0 and high = ref (Iarray.length shelf) in
+  >   while !low < !high do
+  >     let middle = !low + (!high - !low) / 2 in
+  >     if Iarray.get shelf middle < book then low := middle + 1 else high := middle
+  >   done;
+  >   !low
+  > let two (a : int iarray) (b : int iarray) =
+  >   let i = ref 0 and j = ref 0 and n = ref 0 in
+  >   while !i < Iarray.length a && !j < Iarray.length b do
+  >     if Iarray.get a !i < Iarray.get b !j then incr i
+  >     else if Iarray.get a !i > Iarray.get b !j then incr j
+  >     else begin incr i; incr j; incr n end
+  >   done;
+  >   !n
+  > let average l =
+  >   let sum = List.fold_left (fun a x -> if 0 <= x && x < 1000 && a < 1000000 then a + x else a) 0 l in
+  >   match List.length l with 0 -> 0 | n -> sum / n
+  > let index_of (a : int iarray) x =
+  >   let found = ref (-1) in
+  >   for i = 0 to Iarray.length a - 1 do if !found < 0 && Iarray.get a i = x then found := i done;
+  >   if !found >= 0 then Iarray.get a !found else 0
+  > let gcd a b =
+  >   let rec go a b = if b = 0 then a else go b (a mod b) in
+  >   if a >= 0 && b >= 0 then go a b else 0
+  > let fib n =
+  >   let rec go i a b = if i <= 0 then a else go (i - 1) b (if a < 1000000 && b < 1000000 then a + b else b) in
+  >   go n 0 1
+  > let fair (_ : int list) total = 0 <= total && total <= 1000
+  > let bill items = List.fold_left (fun total x -> if 0 <= x && x <= 1000 - total then total + x else total) 0 items
+  > [@@vox.ensures fair]
+  > EOF
+  $ check found.ml
+  Both AnTT kernels checked 46 claims without axioms.
+  found.ml
+       1  sum_small  safety by Vox
+       5  count  safety by Vox
+       9  f  safety by Vox
+      10  g  safety by Vox
+      13  search  safety by Vox
+      20  two  safety by Vox
+      28  average  safety by Vox
+      31  index_of  safety by Vox
+      35  gcd  safety by Vox
+      38  fib  safety by Vox
+      41  fair  safety by Vox
+      42  bill  contract by Vox
+  bill ensures fair
+
+The same works with a library.
+
+  $ cat > price.ml <<'EOF'
+  > let small (_ : int) r = 0 <= r && r <= 100
+  > let clip x = if x < 0 then 0 else if x > 100 then 100 else x
+  > [@@vox.ensures small]
+  > EOF
+  $ cat > price.mli <<'EOF'
+  > val small : int -> int -> bool
+  > val clip : int -> int [@@vox.ensures small]
+  > EOF
+  $ cat > till.ml <<'EOF'
+  > let total (a : int iarray) =
+  >   let sum = ref 0 in
+  >   for i = 0 to Iarray.length a - 1 do
+  >     if !sum < 1000 then sum := !sum + Price.clip (Iarray.get a i)
+  >   done;
+  >   !sum
+  > let common (a : int iarray) (b : int iarray) =
+  >   let i = ref 0 and j = ref 0 and n = ref 0 in
+  >   while !i < Iarray.length a && !j < Iarray.length b do
+  >     let x = Price.clip (Iarray.get a !i) and y = Price.clip (Iarray.get b !j) in
+  >     if x < y then incr i else if x > y then incr j
+  >     else begin incr i; incr j; if !n < 50 then incr n end
+  >   done;
+  >   !n
+  > EOF
+  $ cat >> till.ml <<'EOF'
+  > let small_n n = n <= 1000
+  > let rec climb n = if n <= 0 then 0 else if Price.clip n > 50 then climb (n - 1) else climb (n - 2)
+  > [@@vox.requires small_n]
+  > EOF
+  $ check till.ml --using price.ml
+  Both AnTT kernels checked 3 claims without axioms.
+  price.ml
+       1  small  safety by Vox
+       2  clip  contract by Vox, rule for callers by Vox
+  clip ensures small
+  Both AnTT kernels checked 6 claims without axioms.
+  till.ml
+       1  total  safety by Vox
+       7  common  safety by Vox
+      15  small_n  safety by Vox
+      16  climb  contract by Vox
+  Relies on the rules of Price.clip. Each library has its own proof.
+  climb requires small_n
 
 A loop knows the tests, ranges and definitions around it. Six loops in a row are six functions.
 

@@ -119,6 +119,13 @@ expected `Some (0)`. The script now reports the real status, and this checkpoint
 - A lifted function is told what is known around it (reader/facts.ml, and `relevant` in lifted.ml).
   `once` keeps one function for each loop, although what follows a `for` is read twice. When you change the reader, also
   try reader/test/random_programs.ml with other seeds. It found a leak, an exponential reading and a missing constant.
+- Vox guesses rules for loops and inner functions when a proof fails (translate/guesses.ml, called by
+  `guessing` in translate.ml). `Prove.t.quiet` stops at a gap without looking for an example, and spans with a
+  negative line mark the guesses. Of 16,650
+  random functions (seeds 10 to 120), 10,626 have a proof instead of 9,987 and 5,294 a counterexample instead
+  of 4,947, with no wrong verdict. 730 are still open.
+  A recursive function that called a library had no proof before, because `recurring` left out the promises.
+  Next for it: rules about `mod`, and more relations.
 - Next: the open rows of that table, and timings on both hosts.
 
 Shared editor core
