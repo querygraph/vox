@@ -156,7 +156,7 @@ let func j =
     entry = false;
     optional = Option.value (maybe "optional" labels j) ~default:[];
     check = maybe "check" (fun s -> None, span s) j; law = maybe "law" span j;
-    rules; public = get "inside" j = `Null; inside = maybe "inside" Yojson.Safe.Util.to_string j; gate = None; sites = [] }
+    rules; public = get "inside" j = `Null; inside = maybe "inside" Yojson.Safe.Util.to_string j; reach = Reachable; gate = None; sites = [] }
 
 let data j =
   let variant j = { variant = text "name" j; fields = list "fields" ty j; variant_span = at j } in
@@ -176,9 +176,24 @@ let target j =
   | `Int int_bits, limit when limit <> `Null -> Some { int_bits; array_limit = whole limit }
   | _ -> None
 
+(* The reader lists the functions that another file can't call with values of its own. *)
+let reached j declaration =
+  match declaration with
+  | Function_def f ->
+    let reach = match get "reach" j with
+      | `Null -> Reachable
+      | listed ->
+        match get f.name listed with
+        | `Null -> Reachable
+        | `String "abstract" -> Abstract
+        | `String "private" -> Private
+        | _ -> failwith ("unexpected reach of " ^ f.name) in
+    Function_def { f with reach }
+  | Data_type _ -> declaration
+
 let rec recorded j =
   let signature j = { declarations = list "declarations" declaration j; signature_target = target j } in
-  { declarations = list "declarations" declaration j;
+  { declarations = List.map (reached j) (list "declarations" declaration j);
     signature = maybe "signature" signature j;
     selected = get "selection" j <> `Null;
     target = target j;

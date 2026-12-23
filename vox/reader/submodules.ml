@@ -115,24 +115,31 @@ let compiled = function
   | Sig_module (id,_,{md_type=Mty_alias p;_},_,_) -> Other_name (id,p)
   | _ -> Nothing
 
-(* The names of a library as its clients see them. *)
-let exported (unit_name,interface) =
-  let items,_ = (Cmi_format.read_cmi interface).cmi_sign in
+let interface file = (Cmi_format.read_cmi file).cmi_sign
+
+(* The names of a compiled signature as other files see them. *)
+let outside unit_name items =
   let names = {values=[]; types=[]; modules=[]; units=[unit_name]} in
   let unit = library unit_name in
   collect ~unit names compiled (fun prefix name -> Some (Path.Pdot (unit,join prefix name))) items;
-  names,items
+  names
+let exported (unit_name,file) = outside unit_name (fst (interface file))
 
 (* The names in a file that uses these libraries. *)
 let start libraries =
   let others library =
-    let names,_ = exported library in
+    let names = exported library in
     let full = function Path.Pdot _ as p,other -> Some (p,direct names other) | _ -> None in
     List.filter_map full names.modules in
   {values=[]; types=[]; modules=List.concat_map others libraries; units=List.map fst libraries}
 
+(* The same for a signature that uses other libraries. *)
+let seen ~libraries unit_name items =
+  let own = outside unit_name items and others = start libraries in
+  {own with modules=own.modules @ others.modules; units=own.units @ others.units}
+
 (* Types are graphs that the compiler can link, so one change reaches every use. *)
-let retype names =
+let replace own =
   let seen = Hashtbl.create 64 in
   let rec visit t =
     let id = Types.get_id t in
@@ -140,12 +147,15 @@ let retype names =
       Hashtbl.add seen id ();
       (match Types.get_desc t with
       | Tconstr (path,args,_) ->
-          let own = ty names path in
+          let own = own path in
           if not (Path.same own path) then Types.set_type_desc t (Tconstr (own,args,ref Types.Mnil))
       | _ -> ());
       Btype.iter_type_expr visit ignore t
     end in
   visit
+
+let retype names = replace (ty names)
+let rename types = replace (fun path -> Option.value (lookup path types) ~default:path)
 
 (* A contract names a function by a path that the compiler hasn't seen. *)
 let rule names prefix (a : Parsetree.attribute) =
@@ -246,10 +256,39 @@ let flatten ~libraries items =
     names,List.concat_map (lift []) items
   end
 
-(* The same for a signature. Its rules name functions of the implementation, which has [inside]. *)
-let flatten_signature ~libraries ~inside items =
+let functions items =
+  let names item = match item.str_desc with Tstr_value (_,bs) -> List.concat_map (fun b -> pat_bound_idents b.vb_pat) bs | _ -> [] in
+  List.map Ident.name (List.concat_map names items)
+let types items = List.concat_map (fun item -> match item.str_desc with Tstr_type (_,ds) -> ds | _ -> []) items
+
+(* A type that the signature hides, with its definition from the implementation. That can use
+   types that the signature doesn't mention, so then all of them come first. *)
+let reveal implementation items =
+  let declared = List.concat_map (fun item -> match item.sig_desc with Tsig_type (_,ds) -> ds | _ -> []) items in
+  let hides d = d.typ_kind = Ttype_abstract && (d.typ_manifest = None || d.typ_private = Private) in
+  if not (List.exists hides declared) then items
+  else begin
+    let shown item = match item.str_desc with
+      | Tstr_type (flag,ds) ->
+          let public d = match List.find_opt (fun other -> Ident.same other.typ_id d.typ_id) declared with
+            | Some other when not (hides other) -> other
+            | _ -> d in
+          Some {sig_desc=Tsig_type (flag,List.map public ds); sig_env=item.str_env; sig_loc=item.str_loc}
+      | _ -> None in
+    List.filter_map shown implementation @ List.filter (fun item -> match item.sig_desc with Tsig_type _ -> false | _ -> true) items
+  end
+
+(* The same for a signature. Its rules name functions of the [implementation], where the names are
+   [inside]. A type is the same one in both. *)
+let flatten_signature ~libraries ~inside ~implementation items =
   let names = start libraries in
+  let own = List.map (fun d -> Ident.name d.typ_id,Path.Pident d.typ_id) (types implementation) in
   collect names signature inner items;
+  let shared (path,ty) = path,Option.value (List.assoc_opt (Path.last ty) own) ~default:ty in
+  let top item = match signature item with
+    | Types ids -> List.filter_map (fun id -> Option.map (fun ty -> Path.Pident id,ty) (List.assoc_opt (Ident.name id) own)) ids
+    | _ -> [] in
+  names.types <- List.map shared names.types @ List.concat_map top items;
   let mapper = mapper names in
   let rec lift prefix item =
     match item.sig_desc with
@@ -269,4 +308,4 @@ let flatten_signature ~libraries ~inside items =
                                                        val_attributes=List.map (rule inside prefix) v.val_attributes}}
             | Tsig_type (flag,ds) -> {item with sig_desc=Tsig_type (flag,List.map (declaration names) ds)}
             | _ -> item] in
-  List.concat_map (lift []) items
+  reveal implementation (List.concat_map (lift []) items)

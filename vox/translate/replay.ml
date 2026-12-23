@@ -141,6 +141,8 @@ let guarded print =
      | e -> List.hd (List.rev (String.split_on_char '.' (Printexc.exn_slot_name e))))" print
 
 
+let callable (f : func) = f.public && f.reach = Reachable
+
 let make t (f : func) inputs (settings : string list) position (fault : Native.fault) : Issue.replay =
   let names = List.mapi (fun i _ -> Printf.sprintf "x%d" i) inputs in
   let length_of slot =
@@ -166,11 +168,11 @@ let make t (f : func) inputs (settings : string list) position (fault : Native.f
     let quiet prints expected = observe prints expected "" in
     let public name =
       match String.split_on_char '.' name with
-      | [ name ] -> let d = List.assoc name t.functions in if d.func.public then Some (Program.native ~unit_name:t.unit_name d.func.owner name, d.func) else None
+      | [ name ] -> let d = List.assoc name t.functions in if callable d.func then Some (Program.native ~unit_name:t.unit_name d.func.owner name, d.func) else None
       | [ unit_name; own ] ->
         let library = List.find (fun (l : Resolved.library) -> l.library = unit_name) t.libraries in
         let d = List.assoc own library.definitions in
-        if d.func.public then Some (name, d.func) else None
+        if callable d.func then Some (name, d.func) else None
       | _ -> None in
     let apply ?(extra = []) name (func : func) arguments =
       let argument i x = match List.nth_opt func.optional i with Some (Some label) -> Printf.sprintf "?%s:%s" label x | _ -> x in

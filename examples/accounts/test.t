@@ -123,12 +123,12 @@ A wrong answer on plain data names the constructors as the author writes them
   wrong.ml:1:1: V110 Wrong.still Color.Red returned false. The property requires true.
   [1]
 
-A type has to be visible
+A type that the signature hides
 
   $ echo 'type t val zero : t -> bool' > hidden.mli
   $ echo 'type t = A let zero A = true' > hidden.ml
   $ echo 'let f x = Hidden.zero x [@@vox.check]' > user.ml
   $ check user.ml --using hidden.ml
-  hidden.mli:1:1: V201 expected a public variant or immutable record
-  Vox cannot check this construct yet. No proof was issued.
-  [1]
+  Both AnTT kernels checked 1 claim without axioms.
+  user.ml
+       1  f  property by Vox

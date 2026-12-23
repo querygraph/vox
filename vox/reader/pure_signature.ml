@@ -29,8 +29,8 @@ let constant v =
   v.val_attributes = [] && v.val_prim = []
   && match Types.get_desc v.val_val.val_type with Tarrow _ | Tpoly _ -> false | _ -> true
 
-let checked ~libraries ~inside source signature =
-  let items = Submodules.flatten_signature ~libraries ~inside signature.sig_items in
+let checked ~libraries ~inside ~implementation source signature =
+  let items = Submodules.flatten_signature ~libraries ~inside ~implementation signature.sig_items in
   let attributes = List.concat_map (fun item -> match item.sig_desc with
     | Tsig_value v -> v.val_attributes
     | _ -> []) items in

@@ -2381,6 +2381,13 @@ a module gives the same AnTT as outside of it, apart from the names.
 A signature gets the same treatment, and so do the paths that lead into
 a library. `Oven.Heat.set` is the function `Heat·set` of `Oven`.
 
+If a signature only says `type t`, the proof takes the definition from
+the implementation, in the library and in its clients. That is sound,
+because the compiled program does the same. But the model can pick a
+value that no other file can write. [The reader marks](vox/reader/hidden.ml)
+the functions that such a type reaches. Their counterexamples say so,
+and Vox doesn't try to run them.
+
 Functions that need each other [come next](vox/reader/together.ml).
 One that never calls itself becomes an inner function of the
 others, and stays as an ordinary function after them. If all of them

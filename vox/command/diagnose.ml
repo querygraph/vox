@@ -36,7 +36,7 @@ let program (replay : Issue.replay) (observations : Issue.observation list) =
 let confirm ~most run (i : Issue.t) =
   let say note = { i with message = i.message ^ note } in
   match i.replay with
-  | None -> say " Vox can only run a function that the signature exports."
+  | None -> say " Vox can only run a function that another file can call with this value."
   | Some { elements; _ } when Z.gt elements (Z.of_int most) ->
     say (Printf.sprintf " Native replay needs %s elements. Raise --max-elements to run it." (Z.to_string elements))
   | Some replay ->

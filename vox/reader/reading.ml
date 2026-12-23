@@ -105,27 +105,37 @@ let report unit_name (info : Cmt_format.cmt_infos) fields =
            "imports",`Assoc (List.map import (Array.to_list info.cmt_imports));
            "intBits",`Int Sys.int_size;"arrayLimit",`Int Sys.max_array_length] @ fields)
 
-(* The constants that a library exports, from its implementation next to its interface. *)
-let constants (unit_name,interface) =
+(* The implementation of a library, next to its interface. *)
+let implementation libraries (unit_name,interface) =
   let info = Cmt_format.read_cmt (Filename.remove_extension interface ^ ".cmt") in
-  let exported = List.map (fun (_,path) -> Path.last path) (fst (Submodules.exported (unit_name,interface))).values in
   match info.cmt_annots with
-  | Implementation s -> Constants.library unit_name ~exported (snd (Submodules.flatten ~libraries:[] s.str_items))
+  | Implementation s -> unit_name,snd (Submodules.flatten ~libraries s.str_items)
   | _ -> failwith "expected complete implementation"
 
-let read_signature ~libraries ~temporary ~inside source file =
+let aliases libraries =
+  let types library = let unit_name,items = implementation libraries library in unit_name,Submodules.types items in
+  List.concat_map (fun library -> Aliases.library (types library)) libraries
+
+(* The constants that a library exports. *)
+let constants libraries library =
+  let exported = List.map (fun (_,path) -> Path.last path) (Submodules.exported library).values in
+  let unit_name,items = implementation libraries library in
+  Constants.library unit_name ~exported items
+
+let read_signature ~libraries ~temporary ~inside ~implementation source file =
   let providers = List.map fst libraries in
   let path = Filename.basename source in
   let unit_name = String.capitalize_ascii (Filename.chop_suffix path ".mli") in
   let info = annotation unit_name path source file in
   match info.cmt_annots,info.cmt_interface_digest with
   | Interface s,Some crc ->
-      let items = Pure_signature.checked ~libraries ~inside source s in
-      Aliases.in_signature (List.concat_map Aliases.library libraries) items;
+      let seen = Hidden.seen ~libraries unit_name s.sig_type in
+      let items = Pure_signature.checked ~libraries ~inside ~implementation source s in
+      Aliases.in_signature (aliases libraries) items;
       let finish keep =
         report unit_name info ["digest",`String (Digest.to_hex crc);
                                "declarations",Pure_signature.inspect ~providers ~temporary ~keep items] in
-      items,finish
+      items,seen,finish
   | _ -> failwith ("expected complete interface for " ^ unit_name)
 
 (* [libraries] are the units before this one, each with its compiled interface. *)
@@ -170,17 +180,19 @@ let inspect ?(libraries=[]) ?signature ?request kind source file : Reader_json.t
     | "module" ->
         (* Read a pair together. Include the functions requested in
            the signature before lowering either side to declarations. *)
+        let all = Hidden.seen ~libraries unit_name structure.str_type in
         let inside,flat = Submodules.flatten ~libraries structure.str_items in
-        let items,interface = match signature with
-          | None -> [],(fun _ -> [])
+        let items,seen,interface = match signature with
+          | None -> [],None,(fun _ -> [])
           | Some (src,cmti) ->
-              let items,finish = read_signature ~libraries ~temporary:(Option.is_some request) ~inside src cmti in
-              items,(fun keep -> ["signature",finish keep]) in
+              let items,seen,finish = read_signature ~libraries ~temporary:(Option.is_some request) ~inside ~implementation:flat src cmti in
+              items,Some seen,(fun keep -> ["signature",finish keep]) in
+        let reach = Hidden.report ~inside:all ~signature:seen (Submodules.functions flat) in
         let items_here = Together.rewrite items flat in
-        let structure = {structure with str_items=snd (Constants.write_out (List.concat_map constants libraries) items_here)} in
-        Aliases.in_structure (List.concat_map Aliases.library libraries) structure.str_items;
+        let structure = {structure with str_items=snd (Constants.write_out (List.concat_map (constants libraries) libraries) items_here)} in
+        Aliases.in_structure (aliases libraries) structure.str_items;
         let definitions,keep = Pure.inspect ~providers:(List.map fst libraries) ~request ~interface:items source structure in
-        definitions @ interface keep
+        definitions @ reach @ interface keep
     | "decision" -> ["decision",Finite.decision structure]
     | "ranked" -> ["ranked",Ranked.inspect structure]
     | "queries" -> ["queries",Queries.inspect structure]

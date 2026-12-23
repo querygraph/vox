@@ -111,6 +111,13 @@ let rec place (at : expr) =
   | Assert { check; _ } | Unreachable { check; _ } -> check
   | _ -> at.span
 
+(* [f] fails with these values. *)
+let counterexample ~file span (f : func) bindings problem replay =
+  let replay = if Replay.callable f then Some (replay ()) else None in
+  let note = if f.reach <> Abstract then "" else
+    " A type here is abstract, so maybe no program makes this value. If so, say which values are right with [@@vox.requires]." in
+  Issue.raise_ ?replay ~file ~code:"V110" ~category:"counterexample" span "%s with %s fails because %s.%s" f.name (String.concat ", " bindings) problem note
+
 (* Run a function on likely inputs, and report the first thing that goes wrong and is [relevant]. *)
 let try_samples ~file ~libraries ~layouts target functions ~literals ~relevant (func : func) =
   let fails inputs =
@@ -121,9 +128,8 @@ let try_samples ~file ~libraries ~layouts target functions ~literals ~relevant (
     let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in
     let bindings = List.map2 (fun name v -> Printf.sprintf "%s = %s" name (show target v)) (List.mapi name func.params) inputs in
     let unit_name = String.capitalize_ascii (Filename.remove_extension (Filename.basename file)) in
-    let replay = if func.public then Some (Replay.make { target; layouts; functions; libraries; unit_name } func inputs [] None found.fault) else None in
-    Issue.raise_ ?replay ~file ~code:"V110" ~category:"counterexample" (place found.at) "%s with %s fails because %s." func.name
-      (String.concat ", " bindings) (problem functions target found.fault) in
+    counterexample ~file (place found.at) func bindings (problem functions target found.fault)
+      (fun () -> Replay.make { target; layouts; functions; libraries; unit_name } func inputs [] None found.fault) in
   if schedule func = None then
     Option.iter show_
       (List.find_map (fun inputs -> Option.map (fun found -> inputs, found) (fails inputs)) (Samples.inputs target ~literals layouts func))
@@ -218,13 +224,9 @@ let failure ~file ~libraries ~layouts ~limit ~phase target functions (goal : Goa
     let places =
       [ place slot (Option.map (fun i -> Z.to_string i ^ range i) position); place "search position" (Option.map string_of_int searched);
         place round (Option.map string_of_int visited) ] in
-    let replay =
-      let unit_name = String.capitalize_ascii (Filename.remove_extension (Filename.basename file)) in
-      if f.public then
-        Some (Replay.make { target; layouts; functions; libraries; unit_name } f inputs settings (Option.map Z.to_int position) fault)
-      else None in
-    Issue.raise_ ?replay ~file ~code:"V110" ~category:"counterexample" span "%s with %s fails because %s." f.name
-      (String.concat ", " (bindings @ List.filter_map Fun.id places)) (problem functions target fault)
+    let unit_name = String.capitalize_ascii (Filename.remove_extension (Filename.basename file)) in
+    counterexample ~file span f (bindings @ List.filter_map Fun.id places) (problem functions target fault)
+      (fun () -> Replay.make { target; layouts; functions; libraries; unit_name } f inputs settings (Option.map Z.to_int position) fault)
   | None ->
     let kind = match operation with Some (Fold { counter = true; _ }) -> "loop" | _ -> "fold" in
     let part = match phase with

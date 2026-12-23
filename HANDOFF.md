@@ -29,9 +29,15 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   colours of a terminal. examples/test.sh sets TERM=dumb now. The switch there needed `cmdliner` and `spawn`.
   RATTLE has to be a Git checkout, and DUNE_BUILD_DIR must not reach the suite.
 - The extension at 63e63db: 24 tests passed, and it works in a real VS Code with the TypeSec lesson.
-- Next: abstract types in a `.mli`. The translator takes types from the implementation already. The reader
-  has to replace `type t` by what it stands for, and a counterexample with a value that no other file can make
-  must say so. Then types that need each other, an install on an empty machine, timings and Apple Silicon.
+- Abstract types in a `.mli`: `reveal` in submodules.ml takes the definition from the implementation, and
+  Aliases does the same for clients. reader/hidden.ml marks the functions that such a type reaches
+  (`reach` in the report). Their counterexamples say that maybe no program makes the value, and aren't run.
+  examples/alarm. There is no rule for all values of a type yet, and `(x :> int)` is refused.
+- `vox diagnose --run` gave V501 for a function that a module inside the file hides or gives an abstract type.
+  Fixed by the same marks. A library whose functions take or return lists gave V501 in its clients. Fixed in
+  `connection`, but nobody has checked if 0.7.2 has that mistake.
+- Next: Linux for these commits. Then types that need each other, `(x :> int)`, an install on an
+  empty machine, timings and Apple Silicon.
 
 ## Resume · 2026-12-22 · 0.7.2 released, V67 and the shared editor done
 

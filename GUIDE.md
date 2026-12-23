@@ -11606,10 +11606,121 @@ violates Heat.safe(251, { degrees = 251 }).
 A module can be inside another one, have a signature, be opened or get
 another name, as in `module H = Heat`. A functor
 has to become a module that is written out. In a `.mli` file, write
-the signature of a module out too, with `sig` and `end`. The types
-there have to be public. If you write a law in
+the signature of a module out too, with `sig` and `end`. If you write a law in
 AnTT, the name there has another dot, as in `law_Heat·set`.
 [The example](examples/oven/) tries all of these.
+
+## Can I hide what a type is?
+
+Yes. Write only `type t` in the `.mli` file. Other files can keep such
+a value and pass it on, but they can't see what is inside. Make a
+directory and write `alarm.ml`.
+
+```ocaml
+(* A time of day, in minutes since midnight. *)
+type t = int
+
+let real time = 0 <= time && time < 24 * 60
+
+let kept (_ : int) time = real time
+let still (_ : t) time = real time
+let on_dial (_ : t) hour = 0 <= hour && hour < 24
+
+let at minutes = if real minutes then minutes else 0
+let snooze time = (time + 9) mod (24 * 60)
+let hour time = time / 60
+```
+
+Then write `alarm.mli`.
+
+```ocaml
+type t
+
+val real : t -> bool
+val kept : int -> t -> bool
+val still : t -> t -> bool
+val on_dial : t -> int -> bool
+
+val at : int -> t [@@vox.ensures kept]
+val snooze : t -> t [@@vox.requires real] [@@vox.ensures still]
+val hour : t -> int [@@vox.requires real] [@@vox.ensures on_dial]
+```
+
+Another file only gets a time from `Alarm.at` and `Alarm.snooze`.
+Write `morning.ml`.
+
+```ocaml
+let ring minutes = Alarm.hour (Alarm.snooze (Alarm.snooze (Alarm.at minutes)))
+
+(* How much of the day is left? *)
+let share minutes = 100 / (24 - ring minutes)
+```
+
+```sh
+vox check morning.ml --using alarm.ml
+```
+
+```text
+     1  ring  safety by Vox
+     4  share  safety by Vox
+```
+
+`Alarm.hour` needs a real time, and `share` divides by what is left of
+the day. The rules in the signature are enough for both.
+
+Write `main.ml`.
+
+```ocaml
+let () = Printf.printf "It rings after %d\n" (Morning.ring 415)
+```
+
+```sh
+dir=$(vox build morning.ml --using alarm.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/alarm.cmx" "$dir/morning.cmx" main.ml -o morning &&
+./morning
+```
+
+```text
+It rings after 7
+```
+
+### Take a time from somewhere else
+
+Write `lazy.ml`, which gets its time from the caller.
+
+```ocaml
+let ring time = Alarm.hour time
+```
+
+```sh
+vox check lazy.ml --using alarm.ml
+```
+
+```text
+ring with time = 1440 fails because the call to Alarm.hour requires
+Alarm.real(1440). A type here is abstract, so maybe no program makes
+this value. If so, say which values are right with [@@vox.requires].
+```
+
+Vox looks behind the type and finds the number 1440. No file outside
+`alarm.ml` can write that as a time, and here none can get it from
+`Alarm` either. Vox doesn't know that, because nothing in the signature
+says that every `t` is real. Write
+`if Alarm.real time then Alarm.hour time else 0`, or leave the check to
+the caller.
+
+```ocaml
+let real time = Alarm.real time
+let ring time = Alarm.hour time
+[@@vox.requires real]
+```
+
+### What are the limits?
+
+`vox diagnose --run` can't run an example with a hidden value.
+`type t = private int` works in a signature too, but `(time :> int)`
+doesn't. [The example](examples/alarm/) also hides a record, a list and
+the type of a module.
 
 ## Can two functions call each other?
 

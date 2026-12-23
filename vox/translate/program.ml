@@ -105,6 +105,10 @@ type rule = {
 
 type rule_kind = Requires | Ensures | Ensures_each | Same_as | Invariant | Step | First | Test
 
+(* Can another file call a function with values of its own? A signature may leave the function out,
+   or not say what one of its types is. *)
+type reach = Reachable | Private | Abstract
+
 type call_site = { callee : string; site : span; needs : string }
 
 type func = {
@@ -126,6 +130,7 @@ type func = {
   rules : (rule_kind * rule) list;  (* In the order of [rule_kinds]. *)
   public : bool;
   inside : string option;  (* The function that this one was written in, if the reader took it out. *)
+  reach : reach;
   gate : func option;  (* When the restricted calls in the body are allowed. *)
   sites : call_site list;
 }

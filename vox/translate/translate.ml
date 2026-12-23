@@ -99,7 +99,7 @@ let idle project =
   List.exists without_call (modules project)
 
 (* A caller normally sees what a library offers, and no more. That doesn't work when they share a
-   type, when either has types of its own next to machine code, without a call, or for several
+   type, when either has lists or types of its own next to machine code, without a call, or for several
    libraries of plain data. Then the caller's proof has copies of the types and functions that it uses. *)
 let connection ({ file; report; _ } as project) =
   if report.libraries = [] || idle project || shares ~file (visible ~file report) then Alone
@@ -107,7 +107,9 @@ let connection ({ file; report; _ } as project) =
     let client = read project file report in
     let libraries = List.map (fun library -> read project (source library) library) report.libraries in
     let protocol = protocol client libraries in
-    let typed = List.exists (fun (m : Data_link.t) -> data_types m.declarations <> []) (client :: libraries) in
+    let list = function Data ("list", _) -> true | _ -> false in
+    let typed (m : Data_link.t) = data_types m.declarations <> [] || List.exists (Fragment.mentions list) (functions m.declarations) in
+    let typed = List.exists typed (client :: libraries) in
     match protocol, libraries with
     | Machine, _ when typed -> Alone
     | Abstract, _ :: _ :: _ -> Alone

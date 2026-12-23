@@ -4001,7 +4001,7 @@ of the standard library, tried one at a time.
 | Functions that need each other | one function | Accepted, if at most one calls itself or their types agree |
 | Types that need each other | one type | Open |
 | Submodules | a file for each | Accepted, also in a signature |
-| An abstract type in a signature | a public type | Open |
+| An abstract type in a signature | a public type | Accepted, without a rule for all of its values |
 | `while`, `for` and references in general code | the loops of the Guide | Accepted, for references that stay inside |
 | Floating point | integers | Open |
 | A negative divisor | divide the opposite | Accepted, for a constant |

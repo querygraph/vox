@@ -13,17 +13,15 @@ let own ds : t =
   let entry d = Option.map (fun ty -> Path.Pident d.typ_id,List.map (fun (p,_) -> p.ctyp_type) d.typ_params,ty) (alias d) in
   List.filter_map entry ds
 
-(* Those of a library, from its compiled interface. Inside it, the names of its types lack the unit. *)
-let library file : t =
-  let names,items = Submodules.exported file in
-  let complete = Submodules.retype names in
-  let rec entries item = match item,Submodules.compiled item with
-    | Types.Sig_type (id,({type_kind=Type_abstract _;type_manifest=Some ty;type_private=Public;_} as d),_,_),_ ->
-        complete ty;
-        [Submodules.ty names (Path.Pident id),d.type_params,ty]
-    | _,Module (_,items) -> List.concat_map entries items
-    | _ -> [] in
-  List.concat_map entries items
+(* Those of a library, from the declarations in its implementation. A client can't see all of them,
+   but its proof can. Inside the library, the names of its types lack the unit. *)
+let library (unit_name,ds) : t =
+  let outside d = Path.Pdot (Path.Pident (Ident.create_persistent unit_name),Ident.name d.typ_id) in
+  let complete = Submodules.rename (List.map (fun d -> Path.Pident d.typ_id,outside d) ds) in
+  let entry d =
+    let path = outside d in
+    List.map (fun (_,params,ty) -> complete ty; path,params,ty) (own [d]) in
+  List.concat_map entry ds
 
 (* Types are graphs that the compiler can link, so one change reaches every use. *)
 let iterator (aliases : t) =
