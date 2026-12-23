@@ -91,10 +91,16 @@ let split ?(alone = false) ~file declarations =
       Fragment.scalar_function f
       || ((not f.recursive)
           && List.for_all (fun t -> Layouts.supported layouts (Fragment.element t)) (f.output :: f.inputs)) in
+    let reason f =
+      let within t = match t with Data (_, args) | Tuple args -> List.exists (Fragment.exists_type Fragment.native) args | _ -> false in
+      if f.recursive then "keep recursive functions apart from integer arithmetic, or use a fold over an array"
+      else if List.exists (fun t -> within (Fragment.element t)) (f.output :: f.inputs) then
+        "keep arrays, strings and characters out of options, tuples and other data"
+      else "keep functions on this type apart from integer arithmetic" in
     let machine f =
       List.mem f.name native
       && (List.mem_assoc f.name crossing || supported f
-          || Issue.unsupported ~file f.span "keep recursive and algebraic functions independent of machine operations") in
+          || Issue.unsupported ~file f.span "%s" (reason f)) in
     let machine = List.filter machine functions in
     let with_records = List.filter (fun f -> (not (List.mem_assoc f.name crossing)) && Layouts.used layouts f <> []) machine in
     if with_records <> [] then

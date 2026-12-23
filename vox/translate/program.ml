@@ -15,7 +15,7 @@ let char = Data ("char", [])
 let string = Data ("string", [])  (* An immutable array of characters, as far as proofs go. *)
 
 (* The types that no module declares. *)
-let builtin = [ "int"; "bool"; "char"; "string"; "iarray"; "list"; "option" ]
+let builtin = [ "int"; "bool"; "char"; "string"; "iarray"; "list"; "option"; "result" ]
 
 type constructor = { family : string; tag : string }
 type binder = { slot : int; name : string }
@@ -169,6 +169,13 @@ let original owner name =
 (* The full name in OxCaml of something that is called [name] in AnTT. *)
 let native ~unit_name owner name =
   Option.value owner ~default:unit_name ^ "." ^ original owner name
+
+(* A type annotation that leaves its arguments open. *)
+let annotation ~name d =
+  match d.data_arity with
+  | 0 -> name d.type_name
+  | 1 -> "_ " ^ name d.type_name
+  | n -> Printf.sprintf "(%s) %s" (String.concat ", " (List.init n (fun _ -> "_"))) (name d.type_name)
 
 (* Every pattern inside a pattern, itself first. *)
 let rec inside p =

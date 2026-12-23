@@ -13,20 +13,13 @@ let numeral = spell ~zero:"zero₀" ~suc:"suc₀" ~twice:"Digits.twice"
 
 let small n = if Z.leq (Z.abs n) Z.one then Some (Term.shift (Z.to_int n) Term.zero) else None
 
-let constant n =
-  match small n with
-  | Some term -> term
-  | None ->
-    let size = Text.app "pos₀" [ numeral (Z.abs n) ] in
-    Term.atom (if Z.sign n > 0 then size else Text.app "Machine.negative" [ size ])
-
-(* As one name in a sum, where a term may not have steps. *)
-let name n = Term.show (constant n)
-
 let literal n =
   match small n with
   | Some term -> term
   | None -> Term.atom ("Digits." ^ (if Z.sign n < 0 then "neg" else "n") ^ Z.to_string (Z.abs n))
+
+(* As one name in a sum, where a term may not have steps. *)
+let name n = Term.show (literal n)
 
 (* Prove Sum a (b + carry) (a + b + carry). *)
 let rec add ?(carry = 0) a b : Text.tree =
@@ -63,7 +56,7 @@ let positive ~anchors ~assume atoms =
   let gap = Z.pred (Z.sub a b) in
   Text.App ("Digits.positive", [ proof; add ~carry:1 b gap ])
 
-let is_literal x = x = Term.one || String.starts_with ~prefix:"Digits." x || String.starts_with ~prefix:"(pos₀ (" x
+let is_literal x = x = Term.one || String.starts_with ~prefix:"Digits." x
 
 let sum ~anchors x y =
   let difference = difference ~anchors ~assume:(fun _ -> invalid_arg "Digits.sum") in

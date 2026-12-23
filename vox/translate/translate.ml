@@ -51,13 +51,13 @@ let maps ~file declarations =
 
 (* Does the module, or a library below it, use a type of another one? *)
 let shares ~file (own, libraries) =
-  let mentions (l : Imported.library) = Imported.mentions l.declarations in
+  let mentions (l : Imported.library) = Imported.mentions l.declarations || Standard.mentions l.declarations in
   (Imported.mentions own && not (maps ~file own)) || List.exists mentions libraries
 
 (* The declarations with their contracts, once settings and pools are out of the way. With [merge]
    they include copies of what the module uses from its libraries. *)
 let prepare ?alone ~merge ~file (own, libraries) =
-  let own = if merge then Imported.merge ~libraries own else own in
+  let own = Standard.declare (if merge then Imported.merge ~libraries own else own) in
   let prepared = Settings.prepare ~file (Equality.prepare ~file own) in
   let machine = Groups.uses_machine ?alone prepared in
   let bound = Interface.bind ~file ~machine prepared in

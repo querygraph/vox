@@ -10621,6 +10621,232 @@ remainder once with `let rest = s mod hour`, as `time_of` does.
 [The example](examples/clock/) compares the compiled program with
 a count through all 86,400 seconds of a day.
 
+## Where is that square?
+
+A board has rows and columns, and memory is one long line. To
+find a square, multiply its row by the width and add its
+column. If the multiplication is wrong, you read some other
+square, or none at all.
+
+Make a directory and write `board.ml`.
+
+```ocaml
+(* A board of any width and height, stored row after row in one string. *)
+type size = { width : int; height : int }
+
+let most = 10_000
+
+let fits size = 0 <= size.width && size.width <= most && 0 <= size.height && size.height <= most
+
+let on_board size ~x ~y = fits size && 0 <= x && x < size.width && 0 <= y && y < size.height
+
+let position size ~x ~y = (y * size.width) + x
+[@@vox.requires on_board]
+
+let stored size cells ~x ~y = on_board size ~x ~y && String.length cells = size.width * size.height
+
+let cell size cells ~x ~y = String.get cells (position size ~x ~y)
+[@@vox.requires stored]
+
+let cell_or size cells ~x ~y ~outside =
+  if stored size cells ~x ~y then cell size cells ~x ~y else outside
+
+(* No two squares share a position, because a position leads back to its square. *)
+let leads_back size ~x ~y =
+  if on_board size ~x ~y then
+    let p = position size ~x ~y in
+    p / size.width = y && p mod size.width = x
+  else true
+[@@vox.check]
+```
+
+Both `y` and `size.width` can be anything here, so this
+multiplies two numbers that both vary. Vox has to know that
+the product fits in an integer, and that the position is
+inside the string.
+
+```sh
+vox check board.ml
+```
+
+`cell` needs no test of its own, because its callers promise
+`stored`. `cell_or` finds that out first, for any size and any
+square. And `leads_back` says that two squares never share a
+position.
+
+Write `main.ml`.
+
+```ocaml
+open Board
+
+let size = { width = 3; height = 2 }
+let cells = "vox..!"
+
+let () =
+  List.iter
+    (fun (x, y) -> Printf.printf "(%d, %d) holds %c\n" x y (cell_or size cells ~x ~y ~outside:'?'))
+    [ 2, 0; 2, 1; 3, 0 ]
+```
+
+```sh
+dir=$(vox build board.ml) &&
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o board &&
+./board
+```
+
+```text
+(2, 0) holds x
+(2, 1) holds !
+(3, 0) holds ?
+```
+
+### Mix up the rows and the columns
+
+Write `y * size.height` and run `vox diagnose board.ml --run`.
+On a square board you would never notice. Vox finds a
+board that is one square wide and two high.
+
+Restore that, and remove `&& size.height <= most`. A board can
+now have 2,305,843,009,213,693,953 rows, and the
+multiplication overflows.
+
+### How does Vox multiply?
+
+It uses the bounds of each side. If `y` is at least 0 and `x` is at
+most 1,000, then `x * y` is at most `1000 * y`. It also
+compares products that share a side: if `y < height`, then
+`y * width + width <= height * width`. That is the
+reason why the last square fits.
+
+Without a bound on either side, test first, as you would in C.
+
+```ocaml
+let area w h =
+  if w < 0 || h <= 0 || w > max_int / h then None else Some (w * h)
+```
+
+Vox doesn't multiply out `(a + b) * (c + d)` by itself. It does
+know that `a * (b + 1) = a * b + a`.
+
+[The example](examples/board/) compares 10,816 squares
+with a list of rows.
+
+## What was wrong with that order?
+
+The kitchen takes up to 12 pizzas at a time. A bad order
+should come back with a reason, and it should be the true one.
+`result` is made for that, with `Ok` for a ticket and `Error`
+for a reason.
+
+Make a directory and write `pizza.ml`.
+
+```ocaml
+type order = { pizzas : int; table : int option }
+type problem = Nothing_ordered | Too_many of int | No_table
+type ticket = { bake : int; bring_to : int }
+
+let most = 12
+
+let check_pizzas n =
+  if n <= 0 then Error Nothing_ordered
+  else if n > most then Error (Too_many (n - most))
+  else Ok n
+
+(* Every rejected order gets a reason, and every ticket is a real order. *)
+let explains order answer =
+  match answer with
+  | Ok ticket ->
+    ticket.bake = order.pizzas && 0 < ticket.bake && ticket.bake <= most
+    && order.table = Some ticket.bring_to
+  | Error Nothing_ordered -> order.pizzas <= 0
+  | Error (Too_many extra) -> order.pizzas > most && extra = order.pizzas - most
+  | Error No_table -> order.table = None
+
+let accept order =
+  Result.bind (check_pizzas order.pizzas) (fun bake ->
+    Option.to_result ~none:No_table order.table
+    |> Result.map (fun bring_to -> { bake; bring_to }))
+[@@vox.ensures explains]
+
+(* An oven takes four at a time, and each round takes a quarter of an hour. *)
+let minutes order =
+  let rounds n = (n + 3) / 4 in
+  let time ticket = rounds ticket.bake * 15 in
+  accept order |> Result.fold ~ok:time ~error:(fun _ -> 0)
+
+let ready_in_time order = minutes order <= 45
+[@@vox.check]
+
+let accept_all orders = Iarray.map accept orders
+```
+
+`explains` is the promise of `accept`. An accepted order keeps
+its number of pizzas and its table. A rejected one gets a
+reason that is true, down to how many pizzas were too many.
+
+```sh
+vox check pizza.ml
+```
+
+`Result.bind`, `Result.map` and `Result.fold` take functions.
+Vox reads each call as the match that it stands for. `rounds` and `time` are functions inside a function.
+
+Write `main.ml`.
+
+```ocaml
+open Pizza
+
+let say = function
+  | Ok { bake; bring_to } -> Printf.printf "Bake %d for table %d\n" bake bring_to
+  | Error Nothing_ordered -> print_endline "Nothing ordered"
+  | Error (Too_many extra) -> Printf.printf "%d too many\n" extra
+  | Error No_table -> print_endline "Which table?"
+
+let () =
+  let orders =
+    [: { pizzas = 5; table = Some 3 }; { pizzas = 14; table = Some 1 }; { pizzas = 2; table = None } :] in
+  Iarray.iter say (accept_all orders);
+  Printf.printf "Ready in %d minutes\n" (minutes { pizzas = 5; table = Some 3 })
+```
+
+```sh
+dir=$(vox build pizza.ml) &&
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o pizza &&
+./pizza
+```
+
+```text
+Bake 5 for table 3
+2 too many
+Which table?
+Ready in 30 minutes
+```
+
+### Give a wrong reason
+
+Return `Too_many n` instead of `Too_many (n - most)`, and run
+`vox diagnose pizza.ml --run`. Vox orders 13 pizzas, and
+is told that 13 are too many.
+
+Then write `n + 7` in `rounds`. Twelve pizzas now take an hour,
+and `ready_in_time` fails.
+
+### Which functions can I give to a function?
+
+A `fun`, a function by its name, one with some of its arguments, and
+one that you define inside another. An inner function
+can't be recursive yet, and has to work on one type. If
+Vox can't tell which, it asks you to write it, as in
+`(x : int)`.
+
+These work on `Option`: `is_some`, `is_none`, `get`, `value`, `map`,
+`bind`, `fold`, `to_result` and `some`. These work on `Result`:
+`is_ok`, `is_error`, `value`, `map`, `bind`, `map_error`, `fold`,
+`to_option`, `ok` and `error`. `|>` and `@@` work as well.
+
+[The example](examples/pizza/) compares the compiled program with
+a direct answer for 220 orders.
+
 ## Can two files share a type?
 
 An account lives in one file and the till that charges it in

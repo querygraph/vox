@@ -73,6 +73,9 @@ Fits lo hi i = Le lo i × Le i hi
 abbrev pub free : {A : Type 0} → ℤ → ℤ → A → Type 0
 free _ _ _ = Unit {0}
 
+pub unlimited : {A : Type 0} → (lo hi : ℤ) (x : A) → free lo hi x
+unlimited _ _ _ = tt
+
 -- What holds for a value also holds for its constructor, and back.
 pub carry : {A : Type 0} (P : A → Type 0) {x y : A} → x ≡ y → P x → P y
 carry P eq h = subst P eq h

@@ -594,7 +594,7 @@ and the remainder, and that `r` lies strictly between `-y` and
 `y` on the side of `x`. The prover adds these facts the first time a
 path divides `x` by `y`, and a later division of the same two
 numbers finds them. If `y` is a constant, it also
-[names the multiples](vox/translate/prove.ml) of `q` on the way to
+[names the multiples](vox/translate/multiples.ml) of `q` on the way to
 `q * y`, by doubling. They go from zero towards `x`, so none
 of them can overflow.
 
@@ -602,7 +602,39 @@ A proof about sums can need a fact many times over, such as
 3,600 times for the seconds in an hour. [Certificates](vox/translate/certificate.ml)
 double instead of counting, and add up constants in binary
 after each doubling. The clock's proof is 0.6 MB. Without
-that, it was over 200 MB.
+that, it was over 200 MB. Every number has one definition
+in the generated `Digits`, and a proof only mentions its name.
+
+### Products of two unknowns
+
+The arithmetic search adds inequalities, and never multiplies
+them. So the prover names each product `x * y`, and
+[Multiples](vox/translate/multiples.ml) says what is known about that name.
+[One lemma](vox/translate/templates/times.in) gives most of it: if
+`p <= q` and `0 <= w`, then `p * w <= q * w`, and the other way
+round for a negative `w`.
+
+- `p` or `q` can be a constant bound of one side. Then the
+  other product is a sum of doubled names.
+- They can be sides of two products that share `w`. If
+  `p + 1 <= q`, then also `p * w + w <= q * w`.
+- `q` can be the quotient of some `n` by `w`. This is how the test
+  `p <= max_int / w` shows that `p * w` doesn't overflow.
+- If the product is a quotient times its divisor, then the remainder
+  is what is missing.
+
+If neither side has a known sign, the proof splits on one of them.
+Equal sides give equal products without any sign. The
+order of the program matters: a product learns from the tests and products
+before it, and not from later ones.
+
+A solver for sums can't look for a counterexample either. So
+[Example](vox/translate/example.ml) gives one side of each product a value, such
+as 1, 2 or a constant of the program, and solves for the rest.
+As always, the compiled program has the last word.
+
+[Scope](vox/translate/scope.ml) has the names of a proof. It leaves out
+each name and each fact that the finished proof doesn't use.
 
 The native diagnostic handles division by zero separately from
 an array failure. It computes a quotient with truncation toward
@@ -2204,6 +2236,24 @@ so nothing after it has a case for them.
   together, so that each comes after the ones it uses. Types
   that need each other are refused.
 
+### Functions that are given to functions
+
+A proof on machine integers knows only functions that are called by
+name. The [reader](vox/reader/pure.ml) writes out the others. It puts
+the body of a `fun`, of an inner function or of a partial
+call where the function would be called, with a `let` for
+each argument, so that every argument is still evaluated once.
+[Choices](vox/reader/choices.ml) has the functions of `Option` and
+`Result` as the matches that they are in the standard library.
+There is a limit on how much code this may write.
+
+The type `result` has no declaration in the program, so
+[Standard](vox/translate/standard.ml) adds the compiler's own, and only
+if the program uses it. A type with parameters needs to know what
+it means that a value fits, for each parameter. In
+AnTT it takes that condition as an argument, so one definition
+serves `(int, bool) result` and `(bool, int option) result`.
+
 ### Patterns and nested values
 
 A type keeps its AnTT type next to machine arithmetic. A
@@ -2250,6 +2300,11 @@ test](vox/translate/test/change_meaning.ml) shows what it is worth: it changes
 one operation at a time in 700 recorded modules, and at least
 three changes in four have to be noticed. Most of the
 others don't change any answer.
+
+Both interpreters use exact integers. [A third
+test](vox/translate/test/native_meaning.ml) compares each operation with the
+instruction that the compiler makes for it, at zero, at the
+limits and around their halves and square roots.
 
 ### Characters and strings
 

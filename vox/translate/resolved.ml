@@ -20,6 +20,7 @@ and node =
   | Step of { step : step; wraps : bool; operand : expr }  (* Add or subtract one. *)
   | Arithmetic of { op : arithmetic; wraps : bool; left : expr; right : expr }
   | Scale of { factor : Z.t; swapped : bool; operand : expr }  (* Swapped if the factor comes first. *)
+  | Multiply of expr * expr  (* Neither side is a constant. *)
   | Divide of { part : division; left : expr; right : expr }
   | Compare of comparison * expr * expr
   | Choose of expr * expr * expr
@@ -94,7 +95,7 @@ let children e =
   | Step { operand; _ } | Scale { operand; _ } | Length operand
   | Is { operand; _ } -> [ operand ]
   | Arithmetic { left; right; _ } -> [ left; right ]
-  | Divide { left = a; right = b; _ } | Compare (_, a, b) | Bind (_, a, b) | Read (a, b) | Assert (a, b) -> [ a; b ]
+  | Divide { left = a; right = b; _ } | Multiply (a, b) | Compare (_, a, b) | Bind (_, a, b) | Read (a, b) | Assert (a, b) -> [ a; b ]
   | Choose (a, b, c) -> [ a; b; c ]
   | Make (_, parts) -> parts
   | Switch { subject; arms } -> subject :: List.map (fun (_, _, body) -> body) arms

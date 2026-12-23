@@ -1,0 +1,73 @@
+use vox.Code.Machine
+use vox.Code.Checked
+from vox.Code.Machine use Calc, Le
+from std.Int use ℤ, pos, suc_ℤ, ◌+ℤ◌, ◌*ℤ◌, +ℤ_assoc, +ℤ_comm, +ℤ_idl, *ℤ_comm, suc_ℤ-*ℤ, pos-*ℤ-pos
+from std.Nat use ℕ, zero, suc, ◌*◌
+from std.Path use ◌≡◌, refl, ap, subst, sym, ◌∙◌
+
+-- The product of two integers that both vary.
+abbrev pub product : ℤ → ℤ → ℤ
+product x y = x *ℤ y
+
+abbrev pub multiply : ℤ → ℤ → Calc ℤ → Calc ℤ → Calc ℤ
+multiply lo hi a b = Machine.bind a (λ x. Machine.bind b (λ y. Machine.checked lo hi (product x y)))
+
+abbrev pub run : ℤ → ℤ → Checked.Program ℤ → Checked.Program ℤ → Checked.Program ℤ
+run lo hi a b = Checked.bind a (λ x. Checked.bind b (λ y. Checked.checked lo hi (product x y)))
+
+more : (y k : ℤ) → y *ℤ suc_ℤ k ≡ (y *ℤ k) +ℤ y
+more y k = *ℤ_comm y (suc_ℤ k) ∙ suc_ℤ-*ℤ k y ∙ ap (λ v. v +ℤ y) (*ℤ_comm k y)
+
+distribute : (y a : ℤ) (n : ℕ) → y *ℤ (a +ℤ pos n) ≡ (y *ℤ a) +ℤ (y *ℤ pos n)
+distribute y a zero = refl
+distribute y a (suc n) = more y (a +ℤ pos n) ∙ ap (λ v. v +ℤ y) (distribute y a n) ∙
+  +ℤ_assoc (y *ℤ a) (y *ℤ pos n) y
+
+split : (y a : ℤ) (n : ℕ) → (a +ℤ pos n) *ℤ y ≡ (a *ℤ y) +ℤ (pos n *ℤ y)
+split y a n = *ℤ_comm (a +ℤ pos n) y ∙ distribute y a n ∙
+  ap (λ v. v +ℤ (y *ℤ pos n)) (*ℤ_comm y a) ∙ ap (λ v. (a *ℤ y) +ℤ v) (*ℤ_comm y (pos n))
+
+shuffle : (a b n k : ℤ) → (a +ℤ (b +ℤ n)) +ℤ k ≡ (a +ℤ (n +ℤ k)) +ℤ b
+shuffle a b n k = +ℤ_assoc a (b +ℤ n) k ∙
+  ap (λ v. a +ℤ v) (+ℤ_assoc b n k ∙ +ℤ_comm b (n +ℤ k)) ∙ sym (+ℤ_assoc a (n +ℤ k) b)
+
+Corner : ℤ → ℤ → ℤ → ℤ → Type 0
+Corner a x b y = Le ((a *ℤ y) +ℤ (x *ℤ b)) ((x *ℤ y) +ℤ (a *ℤ b))
+
+base : (a b : ℤ) (n m : ℕ) → Corner a (a +ℤ pos n) b (b +ℤ pos m)
+unfolding Corner
+base a b n m =
+  let y = b +ℤ pos m in
+  (n * m,
+    ap (λ v. ((a *ℤ y) +ℤ v) +ℤ pos (n * m)) (split b a n) ∙
+    shuffle (a *ℤ y) (a *ℤ b) (pos n *ℤ b) (pos (n * m)) ∙
+    ap (λ v. ((a *ℤ y) +ℤ ((pos n *ℤ b) +ℤ v)) +ℤ (a *ℤ b)) (sym (pos-*ℤ-pos n m)) ∙
+    ap (λ v. ((a *ℤ y) +ℤ v) +ℤ (a *ℤ b)) (sym (distribute (pos n) b m)) ∙
+    ap (λ v. v +ℤ (a *ℤ b)) (sym (split y a n)))
+
+corner : {a x b y : ℤ} → Le a x → Le b y → Corner a x b y
+corner {a} {x} {b} {y} (n, p) (m, q) =
+  subst (λ x. Corner a x b y) p (subst (λ y. Corner a (a +ℤ pos n) b y) q (base a b n m))
+
+-- Multiply both sides of an inequality by the same integer. The
+-- products come with the names that the proof uses for them.
+pub grow : (y : ℤ) {p q a b : ℤ} → Le (pos zero) y → Le p q →
+  p *ℤ y ≡ a → q *ℤ y ≡ b → Le a b
+unfolding Corner
+grow y {a = a} s h c d =
+  subst (λ k. Le a k) d (subst (λ k. Le k _) c (corner h s))
+
+pub shrink : (y : ℤ) {p q a b : ℤ} → Le y (pos zero) → Le p q →
+  p *ℤ y ≡ a → q *ℤ y ≡ b → Le b a
+unfolding Corner
+shrink y {p} {q} {a} {b} s h c d =
+  subst (λ k. Le b k) (+ℤ_idl (p *ℤ y) ∙ c)
+    (subst (λ k. Le k _) (+ℤ_idl (q *ℤ y) ∙ d) (corner h s))
+
+-- Equal factors give equal products, whatever the sign of the other.
+pub alike : (y : ℤ) {p q a b : ℤ} → Le p q → Le q p →
+  p *ℤ y ≡ a → q *ℤ y ≡ b → a ≡ b
+alike y h i c d = sym c ∙ ap (λ k. k *ℤ y) (Machine.antisymmetric h i) ∙ d
+
+pub next : (x y : ℤ) {z : ℤ} → x *ℤ y ≡ z → suc_ℤ x *ℤ y ≡ z +ℤ y
+next x y p = suc_ℤ-*ℤ x y ∙ ap (λ k. k +ℤ y) p

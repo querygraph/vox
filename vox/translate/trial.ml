@@ -31,12 +31,8 @@ let construct ~name tag fields =
     | _ -> Printf.sprintf "(%s (%s))" name (String.concat ", " fields)
 
 let record ~name d labels fields =
-  let ty = name d.type_name in
-  let ty = match d.data_arity with
-    | 0 -> ty | 1 -> "_ " ^ ty
-    | n -> Printf.sprintf "(%s) %s" (String.concat ", " (List.init n (fun _ -> "_"))) ty in
   let field l x = Printf.sprintf "%s = %s" (name l.label) x in
-  Printf.sprintf "({ %s } : %s)" (String.concat "; " (List.map2 field labels fields)) ty
+  Printf.sprintf "({ %s } : %s)" (String.concat "; " (List.map2 field labels fields)) (annotation ~name d)
 
 (* Expressions of a type, up to this many constructors deep. *)
 let rec values ~unit_name declarations ty depth =

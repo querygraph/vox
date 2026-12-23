@@ -45,13 +45,16 @@ let field_uid library family index uid =
 (* [owner] is the module of the declaration, if that is a library. Everything in a copy is shown
    [at] the place that needs it. *)
 let rename ~libraries ~at owner : Rename.t =
-  let own name = match owner with Some o when not (List.mem name builtin) -> joined o name | _ -> name in
+  (* A library can declare its own [result]. *)
+  let declares name l = Some l.unit_name = owner && List.exists (fun d -> d.data_name = name) (data_types l.declarations) in
+  let builtin name = List.mem name builtin && not (List.exists (declares name) libraries) in
+  let own name = match owner with Some o when not (builtin name) -> joined o name | _ -> name in
   let change name = match split name with Some (unit_name, name) -> joined unit_name name | None -> own name in
   let constructor (c : constructor) =
     let tag =
       match split c.family with
       | Some (unit_name, _) -> joined unit_name c.tag
-      | None -> if List.mem c.family builtin then c.tag else own c.tag in
+      | None -> if builtin c.family then c.tag else own c.tag in
     { family = change c.family; tag } in
   let uid (record : constructor) index uid =
     match split record.family with
@@ -63,7 +66,7 @@ let rename ~libraries ~at owner : Rename.t =
 (* Show a problem with the names that the author knows, such as [Shape.color]. *)
 let explained imported prove =
   let names = Hashtbl.create 16 in
-  let add owner name = Hashtbl.replace names name (native ~unit_name:"" owner name) in
+  let add owner name = if owner <> Some Standard.owner then Hashtbl.replace names name (native ~unit_name:"" owner name) in
   let declare = function
     | Function_def f -> add f.owner f.name
     | Data_type d -> add d.owner d.data_name; List.iter (fun v -> add d.owner v.variant) d.variants in

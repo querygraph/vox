@@ -5,11 +5,9 @@ open Program
 
 type t = data list  (* The declared types that can be used, in the order of their declaration. *)
 
-let nowhere : span = { first = { line = 0; column = 0 }; last = { line = 0; column = 0 } }
-
 let builtin name arity variants record =
-  let variant (variant, fields) = { variant; fields; variant_span = nowhere } in
-  { data_name = name; type_name = name; owner = None; data_arity = arity; data_span = nowhere; data_public = true;
+  let variant (variant, fields) = { variant; fields; variant_span = Standard.nowhere } in
+  { data_name = name; type_name = name; owner = None; data_arity = arity; data_span = Standard.nowhere; data_public = true;
     variants = List.map variant variants; record }
 
 let option = builtin "option" 1 [ "None", []; "Some", [ Param 0 ] ] None
@@ -66,7 +64,7 @@ let rec supported layouts t =
 
 (* A type can mention only those before it, so none of these contains itself. *)
 let make declarations =
-  let add layouts d = if d.data_arity = 0 && List.for_all (fun v -> List.for_all (supported layouts) v.fields) d.variants then layouts @ [ d ] else layouts in
+  let add layouts d = if List.for_all (fun v -> List.for_all (supported layouts) v.fields) d.variants then layouts @ [ d ] else layouts in
   List.fold_left add [] (data_types declarations)
 
 (* The declared types that a function uses, each after those that it mentions. *)
@@ -87,23 +85,28 @@ let projection ty i =
   | _ -> invalid_arg "Layouts.projection"
 
 (* The condition that every integer in a value fits, as a function of the two limits and the
-   value. There is none if the value has no integers. That of an option or a tuple takes the
-   conditions of its parts. *)
+   value. There is none if the value has no integers. A type with parameters takes a condition
+   for each of them. *)
 type condition = Named of string | Applied of { name : string; types : ty list; conditions : condition option list }
 
-let rec condition layouts ty =
+let parameter = Text.indexed "P"
+
+(* In a declaration, [generic], a parameter has the condition that the type is given for it. *)
+let rec condition ?(generic = false) layouts ty =
+  let condition = condition ~generic layouts in
   if ty = int then Some (Named "Machine.Fits")
   else if ty = char then Some (Named "Characters.Fits")
   else if ty = Data ("option", [ int ]) then Some (Named "Choice.valid")
   else
     match ty, constructors layouts ty, find layouts ty with
-    | _, Some constructors, Some (_, args) when List.exists (fun (_, parts) -> List.exists (fun t -> condition layouts t <> None) parts) constructors ->
+    | Param i, _, _ when generic -> Some (Named (parameter i))
+    | _, Some constructors, Some (_, args) when List.exists (fun (_, parts) -> List.exists (fun t -> condition t <> None) parts) constructors ->
       let name = match ty with
         | Data ("option", _) -> "Choice.holds"
         | Tuple parts -> Text.indexed "Tuple.fits" (List.length parts)
         | Data (name, _) -> "fits₀" ^ name
         | _ -> assert false in
-      Some (if args = [] then Named name else Applied { name; types = args; conditions = List.map (condition layouts) args })
+      Some (if args = [] then Named name else Applied { name; types = args; conditions = List.map condition args })
     | _ -> None
 
 let rec spell = function
@@ -111,17 +114,22 @@ let rec spell = function
   | Some (Named name) -> name
   | Some (Applied { name; conditions; _ }) -> Text.app name (List.map spell conditions)
 
-let validity layouts ty = Option.map (fun c -> spell (Some c)) (condition layouts ty)
+let validity ?generic layouts ty = Option.map (fun c -> spell (Some c)) (condition ?generic layouts ty)
 
-(* Which parts a proof of the condition on a value covers. *)
-let covered layouts ty types =
-  match ty with
-  | Tuple _ | Data ("option", _) -> List.map (fun _ -> true) types
-  | _ -> List.map (fun t -> condition layouts t <> None) types
+(* The parts of a constructor as the declaration has them, for a type that is written as [field] there. *)
+let declared layouts field ty tag =
+  let d, _ = Option.get (find layouts ty) in
+  let fields = (List.find (fun v -> v.variant = tag) d.variants).fields in
+  match Option.map (find layouts) field with
+  | Some (Some (_, args)) -> List.map (Instance.apply args) fields
+  | _ -> fields
 
-(* That proof is a product, unless it covers one part only. Take it apart, or put it together. *)
-let parts_fit layouts ty types proof =
-  let covered = covered layouts ty types in
+(* Does the condition on a value say something about such a part? *)
+let covered layouts field = condition ~generic:true layouts field <> None
+
+(* That condition is a product, unless it covers one part only. Take a proof apart. *)
+let parts_fit layouts ty tag proof =
+  let covered = List.map (covered layouts) (declared layouts None ty tag) in
   let several = List.length (List.filter Fun.id covered) > 1 in
   let rec go i = function
     | [] -> []
@@ -129,8 +137,11 @@ let parts_fit layouts ty types proof =
     | true :: rest -> Some (if several then Printf.sprintf "%s.%d" proof i else proof) :: go (i + 1) rest in
   go 0 covered
 
-let all_fit layouts ty types proofs =
-  match List.concat (List.map2 (fun covered proof -> if covered then [ proof ] else []) (covered layouts ty types) proofs) with
-  | [] -> "tt"
-  | [ proof ] -> proof
-  | proofs -> Text.product proofs
+(* A proof for every value of a type without integers, from the same for its parameters. *)
+let always_from inside = function
+  | Data ("option", args) -> Text.app "Choice.always" (List.map inside args)
+  | Tuple parts -> Text.app (Text.indexed "Tuple.always" (List.length parts)) (List.map inside parts)
+  | Data (name, (_ :: _ as args)) -> Text.app ("always₀" ^ name) (List.map inside args)
+  | _ -> "Machine.unlimited"
+
+let rec always field = always_from always field

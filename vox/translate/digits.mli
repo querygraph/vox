@@ -8,12 +8,10 @@ val numeral : Z.t -> string
 (** A machine limit: its base name in a term, and its field in the captured target. *)
 val limits : (string * string) list
 
-(** A number by itself, and one that the generated Digits library defines. *)
-val constant : Z.t -> Term.t
-
+(** A number, by the name that the generated Digits library gives it. *)
 val literal : Z.t -> Term.t
 
-(** [constant], as a single name in a sum. *)
+(** [literal], as a single name in a sum. *)
 val name : Z.t -> string
 
 (** Prove that a sum of signed names is more than zero. [assume] gives a premise that a

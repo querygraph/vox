@@ -51,18 +51,28 @@ let reference t s path name value =
     eval t s item env path (Then agree)
   | _ -> invalid_arg "Claims.reference"
 
-(* A proof that every integer in a value fits. *)
+(* A proof that every integer in a value fits. The declaration of a type decides which parts of a
+   value need one. [field] is the declared type of the part, with the parameters of the type
+   around it. A part that is one of these parameters needs a proof only if it has integers. *)
 let fitting t s ~at value path =
-  let rec fit ty (value : Path.value) =
-    match value with
-    | Int x when ty = char -> interval t s ~at path Term.zero x Path.byte "a character's code"
-    | Int x when ty = int -> fits t s ~at path x
-    | Unknown { fits = Some proof; _ } -> proof
-    | Made (tag, values) when Layouts.condition t.layouts ty <> None ->
+  let rec fit field ty (value : Path.value) =
+    let bounded = Layouts.condition t.layouts ty <> None in
+    match field, value with
+    | Param _, _ when not bounded -> "tt"
+    | _, Int x when ty = char -> interval t s ~at path Term.zero x Path.byte "a character's code"
+    | _, Int x when ty = int -> fits t s ~at path x
+    | _, Unknown { fits = Some proof; _ } when bounded -> proof
+    | _, Made (tag, values) ->
       let types = List.assoc tag (Option.get (Layouts.constructors t.layouts ty)) in
-      Layouts.all_fit t.layouts ty types (List.map2 fit types values)
+      let fields = Layouts.declared t.layouts (match field with Param _ -> None | _ -> Some field) ty tag in
+      let covered = List.filter (fun (field, _, _) -> Layouts.covered t.layouts field) (List.map2 (fun f (t, v) -> f, t, v) fields (List.combine types values)) in
+      (match List.map (fun (field, ty, value) -> fit field ty value) covered with
+       | [] -> "tt"
+       | [ proof ] -> proof
+       | proofs -> Text.product proofs)
+    | _, Unknown { text; _ } -> Text.app (Layouts.always field) [ Target.low; Target.high; text ]
     | _ -> "tt" in
-  fit (Fragment.element s.goal.func.output) value
+  fit (Param 0) (Fragment.element s.goal.func.output) value
 
 let returned t s value path =
   let f = s.goal.func and at = s.body in

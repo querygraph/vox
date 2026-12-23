@@ -56,6 +56,9 @@ let rec eval (target : Target.t) env (e : Resolved.expr) : value =
     let left = int left in
     number ~wraps ((if op = Plus then Z.add else Z.sub) left (int right))
   | Scale { factor; operand; _ } -> number (Z.mul factor (int operand))
+  | Multiply (a, b) ->
+    let a = int a in
+    number (Z.mul a (int b))
   | Divide { part; left; right } ->
     let a = int left in
     let b = int right in

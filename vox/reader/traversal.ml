@@ -23,7 +23,7 @@ let visit op read src i =
   let cell = node at input "primitive" ["name",`String "Iarray.get"; "args",`List [array;i]] in
   length,cell
 
-let capture ~reserve ~annotations ~parameter ~callee ~read ~ty uid op loc args =
+let capture ~reserve ~apply ~read ~ty uid op loc args =
   let fold = op = "fold_left" and search = List.mem op searches in
   let result = if fold then ty else if search then bool_type else element loc ty in
   let index,length,callback,arguments,extra =
@@ -38,25 +38,7 @@ let capture ~reserve ~annotations ~parameter ~callee ~read ~ty uid op loc args =
           let length,cell = visit op read b i in
           index,length,a,(if op = "map" || search then [cell] else [i;cell]),[]
       | _ -> fail loc "supply every argument to %s" op) in
-  annotations callback.exp_extra;
-  let at = callback.exp_loc in
-  let body = match callback.exp_desc with
-    | Texp_function {params;body=Tfunction_body body;_}
-      when List.length params = List.length arguments ->
-        let patterns = List.map parameter params in
-        List.fold_right2 (fun pat value body ->
-          node at result "let" ["pattern",pat; "value",value; "body",body])
-          patterns arguments (read body)
-    | Texp_ident {path;desc;_} ->
-        let kind,name,extra = callee at path desc.val_uid (List.length arguments) in
-        (match kind with
-         | "call" | "import" -> node at result kind
-             (["name",`String name; "args",`List arguments] @ extra)
-         | "integer_call" -> integer reserve at name arguments
-         | "primitive" when fold && List.mem name ["+"; "-"; "&&"; "||"] ->
-             node at result "primitive" ["name",`String name; "args",`List arguments]
-         | _ -> fail at "put the operation inside the Iarray.%s callback" op)
-    | _ -> fail at "use a named function or a complete Iarray.%s callback" op in
+  let body = apply callback result arguments in
   node loc ty (if fold then "fold" else if search then "search" else "tabulate")
     (["operation",`String ("Iarray." ^ op);
       "uid",`String (Format.asprintf "%a" Shape.Uid.print uid);

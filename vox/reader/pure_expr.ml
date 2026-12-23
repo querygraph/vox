@@ -11,7 +11,6 @@ let integer_type = scalar "int"
 let bool_type = scalar "bool"
 let char_type = scalar "char"
 let string_type = scalar "string"
-let option_type : Reader_json.t = `List [`String "data"; `String "option"; integer_type]
 let int loc = node loc integer_type
 
 (* The caller reserves fresh slots outside the source identifier map.
@@ -59,28 +58,3 @@ let integer reserve loc name args =
       bind "left" a (fun x -> bind "right" b (fun y ->
         choose "<" x y (literal (-1)) (choose "=" x y (literal 0) (literal 1))))
   | _ -> fail loc "unknown integer helper %s" name
-
-let option reserve loc name subject default =
-  let arm tag args body =
-    let pat = node loc option_type "construct"
-        ["family",`String "option"; "name",`String tag; "args",`List args] in
-    `Assoc ["pattern",pat; "body",body] in
-  let cases ty pattern no yes =
-    node loc ty "match"
-      ["subject",subject; "cases",`List [arm "None" [] no; arm "Some" [pattern] yes]] in
-  let extract on_none =
-    local reserve loc "present" (fun pat x -> cases integer_type pat on_none x) in
-  match name,default with
-  | "value",Some arg ->
-      (* Both arguments are strict. In particular the default must
-         be safe even when a value is present. *)
-      bind reserve loc "default" arg extract
-  | "get",None ->
-      (* This branch must be impossible even in a worker that can
-         report other, deliberate Invalid_argument outcomes. *)
-      extract (int loc "empty_option" [])
-  | ("is_some" | "is_none"),None ->
-      let tag b = node loc bool_type "construct"
-          ["family",`String "bool"; "name",`String (string_of_bool b); "args",`List []] in
-      cases bool_type (int loc "any" []) (tag (name = "is_none")) (tag (name = "is_some"))
-  | _ -> fail loc "unexpected arguments to Option.%s" name

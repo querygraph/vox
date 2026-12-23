@@ -77,11 +77,20 @@ the same worktree. Nothing is pushed.
   have facts about q * y + r (Prove.divide). Certificates add up constants
   as they double. The search for a counterexample now also tries likely inputs (samples.ml).
   Quotient.antt changed, so mention hand proofs that name it in the release notes.
+
 Correction: the message of commit `12eea30` says that all unit tests passed. They did not. The
 local gate script printed the status of `tail`, which hid that `vox/command/test/diagnose.t` still
 expected `Some (0)`. The script now reports the real status, and this checkpoint passes with it.
 
-- Next: the open rows of that table, and native comparisons at the boundaries on both hosts.
+- Types with parameters, `result`, the functions of Option and Result, functions as arguments,
+  inner functions and `a * b` when both vary are accepted. examples/pizza and
+  examples/board show them. The reader unfolds functions (reader/pure.ml, choices.ml),
+  translate/multiples.ml has the facts about products and quotients, and
+  translate/scope.ml has the names in a proof. test/native_meaning.ml compares each
+  operation with the compiler's. Digits.antt has every number that a proof mentions.
+- A hand proof in a module that relies on a library's rule could not be accepted before: its
+  goal said Type 0 and is Type 1. Fixed, and worth a line in the release notes.
+- Next: the open rows of that table, and timings on both hosts.
 
 Shared editor core
 - Rox is the Rust counterpart, in ~/src/rox, built by another session.

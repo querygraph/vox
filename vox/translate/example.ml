@@ -48,8 +48,8 @@ let by_distance (target : Target.t) (facts : Order.fact list) variables =
   let* edges = List.fold_left choose (Some edges) variables in
   Option.map (Names.map Z.neg) (distances edges)
 
-let by_solver anchors facts variables lengths =
-  let { System.names; bounds } = System.make ~first:(List.rev variables) anchors facts in
+let by_solver ~zeros anchors facts variables lengths =
+  let { System.names; bounds } = System.make ~first:(List.rev variables) ~zeros anchors facts in
   let number x = Option.get (List.find_index (( = ) x) names) in
   match Linear.search ~unknowns:(List.length names) ~sizes:(List.map number lengths) bounds with
   | Contradiction _ | Unknown -> None
@@ -57,8 +57,35 @@ let by_solver anchors facts variables lengths =
     let known = Names.of_seq (List.to_seq anchors) in
     Some (List.fold_left (fun values (i, x) -> Names.add x point.(i) values) known (List.mapi (fun i x -> i, x) names))
 
-(* The arguments of a function, and the position in question. [missing] is the inequality without a proof. *)
-let inputs ~layouts target (goal : Goal.t) (arguments : Path.value list) (path : Path.t) missing =
+(* The solver takes [a * b] for any integer. Once one side of each product has a value, the
+   solver knows all of them. Try likely values: [literals] and small ones. *)
+let fixed ~literals (path : Path.t) =
+  let products =
+    List.map (fun ((a, b), v) -> a, b, [ Z.minus_one, v ]) path.areas
+    @ List.map (fun ((x, y), (q, r)) -> y, q, [ Z.one, r; Z.minus_one, x ]) path.quotients in
+  let rec cover last = function
+    | [] -> []
+    | (a, b, _) :: rest ->
+      let has x = List.exists (fun (a, b, _) -> Term.equal a x || Term.equal b x) in
+      let side = if has a rest && not (has b rest) then a else if has b rest && not (has a rest) || last then b else a in
+      side :: cover last (List.filter (fun (a, b, _) -> not (Term.equal a side || Term.equal b side)) rest) in
+  let given sides =
+    let equal x n = [ Z.one, x; Z.neg n, Term.shift 1 Term.zero ] in
+    let product (a, b, rest) =
+      match List.find_opt (fun (x, _) -> Term.equal x a) sides with
+      | Some (_, n) -> (n, b) :: rest
+      | None -> (List.assoc b sides, a) :: rest in
+    List.map (fun (x, n) -> equal x n) sides @ List.map product products in
+  let small = List.map Z.of_int [ 1; 2; 3; -1; 0; 10 ] in
+  let values = small @ List.filter (fun n -> not (List.mem n small)) (List.concat_map (fun n -> [ n; Z.neg n ]) literals) in
+  let rec choose = function
+    | [] -> Seq.return []
+    | x :: rest -> Seq.flat_map (fun tail -> Seq.map (fun n -> (x, n) :: tail) (List.to_seq values)) (choose rest) in
+  let choices last = Seq.map given (Seq.take 60 (choose (cover last products))) in
+  if products = [] then Seq.empty else Seq.append (choices false) (choices true)
+
+(* The arguments of a function, and the position in question, the likely ones first. [missing] is the inequality without a proof. *)
+let inputs ~literals ~layouts target (goal : Goal.t) (arguments : Path.value list) (path : Path.t) missing =
   let buffers = List.filter_map (function Path.Buffer b -> Some b | _ -> None) arguments in
   let rec integers : Path.value -> _ = function
     | Int x -> [ x.Term.base ]
@@ -80,9 +107,9 @@ let inputs ~layouts target (goal : Goal.t) (arguments : Path.value list) (path :
   let wrong = match missing with
     | None -> []
     | Some (a, b) -> [ { Order.left = Term.shift 1 b; right = a; proof = "" } ] in
-  let solve facts =
+  let solve ~zeros facts =
     let facts = facts @ wrong in
-    if goal.sums = None then by_distance target facts variables else by_solver goal.anchors facts variables lengths in
+    if goal.sums = None then by_distance target facts variables else by_solver ~zeros goal.anchors facts variables lengths in
   let rec blank ty : Native.value =
     match Layouts.constructors layouts ty with
     | Some ((tag, types) :: _) -> Native.build layouts ty tag (List.map blank types)
@@ -101,7 +128,7 @@ let inputs ~layouts target (goal : Goal.t) (arguments : Path.value list) (path :
     | Buffer _ -> invalid_arg "Example.concrete" in
   (* Equal positions can end up with different contents. Then keep those two positions apart
      and try again. This may miss an example, but it ends: no pair can collide twice. *)
-  let rec attempt facts values =
+  let rec attempt ~zeros facts values =
     let place (read : Path.read) =
       let content = match read.buffer.element, read.content with
         | Data ("option", [ item ]), content -> Native.Optional (Option.map (concrete values item) content)
@@ -122,10 +149,10 @@ let inputs ~layouts target (goal : Goal.t) (arguments : Path.value list) (path :
     | Error (Some (i, j)) ->
       let apart (i, j) =
         let facts = facts @ [ { Order.left = Term.shift 1 i; right = j; proof = "" } ] in
-        Option.map (fun values -> facts, values) (solve facts) in
+        Option.map (fun values -> facts, values) (solve ~zeros facts) in
       (match apart (i, j) with
-       | Some (facts, values) -> attempt facts values
-       | None -> Option.bind (apart (j, i)) (fun (facts, values) -> attempt facts values))
+       | Some (facts, values) -> attempt ~zeros facts values
+       | None -> Option.bind (apart (j, i)) (fun (facts, values) -> attempt ~zeros facts values))
     | Ok contents ->
       let argument ty : Path.value -> Native.value = function
         | Buffer b ->
@@ -136,4 +163,5 @@ let inputs ~layouts target (goal : Goal.t) (arguments : Path.value list) (path :
         | v -> concrete values ty v in
       Some (List.map2 argument goal.func.inputs arguments, if loop then Names.find_opt Target.position values else None) in
   let facts = Order.facts path.order in
-  Option.bind (solve facts) (attempt facts)
+  let example zeros = Option.bind (solve ~zeros facts) (attempt ~zeros facts) in
+  Seq.filter_map example (Seq.cons [] (fixed ~literals path))

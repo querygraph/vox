@@ -84,7 +84,7 @@ let premises ~layouts (d : Resolved.definition) =
       at_most zero (x ^ ".0") :: at_most (x ^ ".0") (if Fragment.limited t then Target.cap else Target.high)
       :: List.map cells (holds (Fragment.element t) (Printf.sprintf "(%s.1 j w)" x))
     | Some types ->
-      let arguments = match t with Tuple types -> List.map ty types | _ -> [] in
+      let arguments = match t with Tuple types | Data (_, types) -> List.map ty types | _ -> [] in
       let part i t' = ranges t' (parens ((code (Layouts.projection t i) :: arguments) @ [ x ])) in
       List.concat (List.mapi part types)
     | None -> holds t x in

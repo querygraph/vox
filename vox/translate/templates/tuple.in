@@ -39,3 +39,24 @@ part₄₃ (_, _, _, v) = v
 abbrev pub fits₄ : {A₀ A₁ A₂ A₃ : Type 0} → (ℤ → ℤ → A₀ → Type 0) → (ℤ → ℤ → A₁ → Type 0) → (ℤ → ℤ → A₂ → Type 0) → (ℤ → ℤ → A₃ → Type 0) → ℤ → ℤ → A₀ × A₁ × A₂ × A₃ → Type 0
 fits₄ P₀ P₁ P₂ P₃ lo hi x =
   P₀ lo hi (part₄₀ x) × P₁ lo hi (part₄₁ x) × P₂ lo hi (part₄₂ x) × P₃ lo hi (part₄₃ x)
+
+pub always₂ : {A₀ A₁ : Type 0} {P₀ : ℤ → ℤ → A₀ → Type 0} {P₁ : ℤ → ℤ → A₁ → Type 0} →
+  ((lo hi : ℤ) (x : A₀) → P₀ lo hi x) →
+  ((lo hi : ℤ) (x : A₁) → P₁ lo hi x) →
+  (lo hi : ℤ) (x : A₀ × A₁) → fits₂ P₀ P₁ lo hi x
+always₂ p₀ p₁ lo hi x = (p₀ lo hi (part₂₀ x), p₁ lo hi (part₂₁ x))
+
+pub always₃ : {A₀ A₁ A₂ : Type 0} {P₀ : ℤ → ℤ → A₀ → Type 0} {P₁ : ℤ → ℤ → A₁ → Type 0} {P₂ : ℤ → ℤ → A₂ → Type 0} →
+  ((lo hi : ℤ) (x : A₀) → P₀ lo hi x) →
+  ((lo hi : ℤ) (x : A₁) → P₁ lo hi x) →
+  ((lo hi : ℤ) (x : A₂) → P₂ lo hi x) →
+  (lo hi : ℤ) (x : A₀ × A₁ × A₂) → fits₃ P₀ P₁ P₂ lo hi x
+always₃ p₀ p₁ p₂ lo hi x = (p₀ lo hi (part₃₀ x), p₁ lo hi (part₃₁ x), p₂ lo hi (part₃₂ x))
+
+pub always₄ : {A₀ A₁ A₂ A₃ : Type 0} {P₀ : ℤ → ℤ → A₀ → Type 0} {P₁ : ℤ → ℤ → A₁ → Type 0} {P₂ : ℤ → ℤ → A₂ → Type 0} {P₃ : ℤ → ℤ → A₃ → Type 0} →
+  ((lo hi : ℤ) (x : A₀) → P₀ lo hi x) →
+  ((lo hi : ℤ) (x : A₁) → P₁ lo hi x) →
+  ((lo hi : ℤ) (x : A₂) → P₂ lo hi x) →
+  ((lo hi : ℤ) (x : A₃) → P₃ lo hi x) →
+  (lo hi : ℤ) (x : A₀ × A₁ × A₂ × A₃) → fits₄ P₀ P₁ P₂ P₃ lo hi x
+always₄ p₀ p₁ p₂ p₃ lo hi x = (p₀ lo hi (part₄₀ x), p₁ lo hi (part₄₁ x), p₂ lo hi (part₄₂ x), p₃ lo hi (part₄₃ x))

@@ -151,7 +151,7 @@ and primitive t e ~name ~family ~wraps (args : Resolved.expr list) : Resolved.no
   | "*", [ operand; { node = Integer factor; _ } ] when not (constant operand) ->
     Some (Scale { factor; swapped = false; operand })
   | "*", [ { node = Integer factor; _ }; operand ] -> Some (Scale { factor; swapped = true; operand })
-  | "*", _ -> fail t e.span "multiply by an integer literal on either side"
+  | "*", [ a; b ] -> Some (Multiply (a, b))
   | "~-", [ x ] -> Some (sum Minus (like (Integer Z.zero)) x)
   | "+", [ a; b ] when one a && not (constant b) -> Some (sum Plus b a)
   | "+", [ a; b ] -> Some (sum Plus a b)
@@ -389,7 +389,7 @@ let add t f =
     end in
   let sums (e : Resolved.expr) =
     match e.node with
-    | Arithmetic _ | Scale _ -> true
+    | Arithmetic _ | Scale _ | Multiply _ -> true
     | Integer n -> Z.gt (Z.abs n) Z.one
     | Call { callee; _ } -> callee.linear
     | _ -> false in

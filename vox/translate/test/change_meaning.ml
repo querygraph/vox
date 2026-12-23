@@ -15,6 +15,7 @@ let others (e : Resolved.expr) : Resolved.node list =
     [ Arithmetic { a with op = (if a.op = Plus then Minus else Plus) }; Arithmetic { a with wraps = not a.wraps };
       Arithmetic { a with left = a.right; right = a.left } ]
   | Scale s -> [ Scale { s with factor = Z.succ s.factor } ]
+  | Multiply (a, b) -> [ Multiply (a, a); Arithmetic { op = Plus; wraps = false; left = a; right = b } ]
   | Divide d ->
     [ Divide { d with left = d.right; right = d.left };
       Divide { d with part = (if d.part = Quotient then Remainder else Quotient) } ]
@@ -43,6 +44,7 @@ let rec changes (e : Resolved.expr) : Resolved.expr list =
     | Scale s -> inside s.operand (fun operand -> Scale { s with operand })
     | Arithmetic a -> inside a.left (fun left -> Arithmetic { a with left }) @ inside a.right (fun right -> Arithmetic { a with right })
     | Divide d -> inside d.left (fun left -> Divide { d with left }) @ inside d.right (fun right -> Divide { d with right })
+    | Multiply (a, b) -> inside a (fun a -> Multiply (a, b)) @ inside b (fun b -> Multiply (a, b))
     | Compare (op, a, b) -> inside a (fun a -> Compare (op, a, b)) @ inside b (fun b -> Compare (op, a, b))
     | Choose (a, b, c) ->
       inside a (fun a -> Choose (a, b, c)) @ inside b (fun b -> Choose (a, b, c)) @ inside c (fun c -> Choose (a, b, c))

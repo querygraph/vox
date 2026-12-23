@@ -1,7 +1,18 @@
 (* The whole translation of a module on machine integers. *)
 open Program
 
-(* The numbers of the program and of the machine, for proofs that add constants. *)
+(* The numbers that a module mentions, by their names in [Digits]. *)
+let mentioned text =
+  let name = Str.regexp {|\bDigits\.\(n\|neg\|magnitude\)\([0-9]+\)\b|} in
+  let rec find found from =
+    match Str.search_forward name text from with
+    | exception Not_found -> found
+    | _ ->
+      let n = Z.of_string (Str.matched_group 2 text) in
+      find ((if Str.matched_group 1 text = "neg" then Z.neg n else n) :: found) (Str.match_end ()) in
+  List.sort_uniq Z.compare (find [] 0)
+
+(* Define these numbers and those of the machine, for proofs that add constants. *)
 let digits (target : Target.t) literals =
   let limits = List.map (fun (name, field) -> field, Target.value target name) Digits.limits in
   let values = List.sort_uniq Z.compare (literals @ List.map snd limits) in
@@ -61,7 +72,8 @@ let references functions =
     @ when_ fills (fun () -> Library.file "reference_fill") @ when_ slices (fun () -> rules "reference_slices" slices) in
   String.concat "" imports ^ String.concat "\n" parts
 
-(* The parts of the library that a module uses, with the lines that import them. *)
+(* The parts of the library that a module uses, with the lines that import them, and whether it
+   does arithmetic with sums. *)
 let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Resolve.t) definitions =
   let bodies = List.concat_map (fun (d : Resolved.definition) -> Resolved.parts d.body) definitions in
   let functions = List.map (fun (d : Resolved.definition) -> d.func) definitions in
@@ -70,15 +82,15 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
   let shown test = List.exists test interfaces in
   let contract = relies || ruled <> [] || t.unwraps || has_node (function Assert _ | Unreachable _ -> true | _ -> false) in
   let quotient = shown Surface.quotients || has_node (function Divide _ -> true | _ -> false) in
+  let times = shown Surface.times || has_node (function Multiply _ -> true | _ -> false) in
   let optional t = Fragment.exists_type Fragment.option (Fragment.element t) in
   let choice =
     List.exists (fun f -> List.exists optional f.inputs) functions
     || shown Surface.options || List.exists Resolved.options bodies in
   let linear = shown Surface.numbers || List.exists (fun (d : Resolved.definition) -> d.linear) definitions in
-  let literals = t.literals @ List.concat_map Surface.literals interfaces in
   let characters = List.exists Surface.characters definitions
                    || shown (fun (i : Surface.t) -> List.exists Surface.characters (i.shown @ i.promises)) in
-  let product = linear && (shown Surface.products || has_node (function Scale _ | Divide _ -> true | _ -> false)) in
+  let product = linear && (shown Surface.products || has_node (function Scale _ | Multiply _ | Divide _ -> true | _ -> false)) in
   let has test = List.exists (fun (d : Resolved.definition) -> test d.body) definitions in
   let loop test = List.exists (fun f -> match traversal f with Some t -> test t.operation | None -> false) functions in
   let ruled_by kinds = List.exists (fun f -> List.exists (fun kind -> rule kind f <> None) kinds) functions in
@@ -94,10 +106,11 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
   let parts =
     [ part contract "Contract" (List.map describe ruled);
       part quotient "Quotient" [];
+      part times "Times" [];
       part choice "Choice" [ "from std.Option use Option, none as none₀, some as some₀" ];
       part (shown Surface.tuples || List.exists (Fragment.mentions Surface.tuple) functions) "Tuple" [];
       part linear "Linear" [];
-      (if linear then Some ([ "pub mod Digits" ], ("Code/Digits.antt", digits t.target literals)) else None);
+      (if linear then Some ([ "pub mod Digits" ], ("", "")) else None);
       part product "Product" [];
       part characters "Characters" [];
       part (has (function Fold _ -> true | _ -> false)) "Fold" [];
@@ -115,7 +128,7 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
          Some ([ "pub mod Reference" ], ("Code/Reference.antt", references functions)) else None);
       Option.map (fun source -> [ Parallel.imports ], ("Code/Parallel.antt", source)) scheduler;
       (if linear && scheduler = None then Some ([ "from std.Nat use suc as suc₀" ], ("", "")) else None);
-      part (quotient || checked) "Checked" [] ] in
+      part (quotient || times || checked) "Checked" [] ] in
   (* The imports for parallel calls name this one already. *)
   let parts =
     if scheduler = None then parts
@@ -124,10 +137,10 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
          |> List.map (fun (lines, file) -> if fst file = "" && lines = None then None else Some (Option.value lines ~default:[], file)) in
   let parts = List.filter_map Fun.id parts in
   let files = List.filter (fun (name, _) -> name <> "") (List.map snd parts) in
-  String.concat "\n" (((if stored then header ^ equal_fields else header) :: above) @ List.concat_map fst parts), ("Code/Machine.antt", Library.file "machine") :: files
+  String.concat "\n" (((if stored then header ^ equal_fields else header) :: above) @ List.concat_map fst parts), ("Code/Machine.antt", Library.file "machine") :: files, linear
 
 (* The names that the generated machine code defines or imports next to plain data. *)
-let provided = [ "Machine"; "Parallel"; "Contract"; "Checked"; "Direct"; "Linear"; "Digits"; "Product"; "Characters"; "Choice"; "Tuple"; "ℤ" ]
+let provided = [ "Machine"; "Parallel"; "Contract"; "Checked"; "Direct"; "Linear"; "Digits"; "Product"; "Times"; "Characters"; "Choice"; "Tuple"; "ℤ" ]
 
 (* Resolve the functions of a module. Their names must not meet those of the generated code. *)
 let resolve ?libraries ?offers ?(layouts = []) ?(maps = []) ~file target declarations =
@@ -204,7 +217,7 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
   let uses =
     (if imported then [ "use vox.Provider" ] else [])
     @ List.map (fun (l : Resolved.library) -> "use vox.Interface." ^ Promise.interface l.library) relied in
-  let head, files = support ~stored ~checked ~scheduler ~interfaces ~relies:(offered || libraries <> []) ~uses t definitions in
+  let head, files, linear = support ~stored ~checked ~scheduler ~interfaces ~relies:(offered || libraries <> []) ~uses t definitions in
   let own = List.concat_map (fun f -> [ f.name; Model.claim f; "Goal_" ^ f.name ]) functions @ provided in
   let distinct f =
     let check name =
@@ -225,7 +238,6 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
     | Some m when (not imported) && claim = "Code.check_" ^ name && List.mem m.Data_map.func.name manual -> "lifted_" ^ name, name
     | _ -> claim, name in
   let targets = List.map lifted targets in
-  let linear = List.exists (fun (d : Resolved.definition) -> d.linear) definitions in
   (* A worker can have a type, such as a list, that no data function here mentions. *)
   let mapped = List.filter (fun f -> List.mem_assoc f.name maps) functions in
   let types = List.concat_map (fun f -> List.map Spelling.ty (f.inputs @ [ f.output ])) mapped in
@@ -291,7 +303,9 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
   let needs_proof (l : Resolved.library) =
     let checked (_, (d : Resolved.definition)) = d.func.check <> None in
     if l.hides || List.mem l.file proved_by_author || List.exists checked l.definitions then Some l.library else None in
-  { Proof.files = ("Code.antt", code ^ "\n" ^ proofs ^ "\n") :: ("Lib.antt", main) :: files @ Surface.files interfaces;
+  let files = ("Code.antt", code ^ "\n" ^ proofs ^ "\n") :: ("Lib.antt", main) :: files @ Surface.files interfaces in
+  let numbers = if linear then [ "Code/Digits.antt", digits t.target (mentioned (String.concat "\n" (List.map snd files))) ] else [] in
+  { Proof.files = files @ numbers;
     targets = targets @ shared @ keeps; audit;
     contents =
       { client = declarations; imported = []; provider = None; machine = definitions; scheduler = about_scheduler; hypotheses = [];

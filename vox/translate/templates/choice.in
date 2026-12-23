@@ -34,10 +34,6 @@ pub either : {A : Type 0} {P : Option A → Type 0} →
 either p _ none = p
 either _ f (some y) = f y
 
-abbrev pub valid : ℤ → ℤ → Option ℤ → Type 0
-valid _ _ none = Unit {0}
-valid lo hi (some x) = Fits lo hi x
-
 abbrev pub isNone : {A : Type 0} → Option A → Bool
 isNone none = true
 isNone (some _) = false
@@ -49,6 +45,14 @@ isSome (some _) = true
 abbrev pub holds : {A : Type 0} → (ℤ → ℤ → A → Type 0) → ℤ → ℤ → Option A → Type 0
 holds _ _ _ none = Unit {0}
 holds P lo hi (some x) = P lo hi x
+
+abbrev pub valid : ℤ → ℤ → Option ℤ → Type 0
+valid = holds Fits
+
+pub always : {A : Type 0} {P : ℤ → ℤ → A → Type 0} →
+  ((lo hi : ℤ) (y : A) → P lo hi y) → (lo hi : ℤ) (x : Option A) → holds P lo hi x
+always _ _ _ none = tt
+always p lo hi (some y) = p lo hi y
 
 mod _ {A : Type 0} where
   -- A reader must discharge the remainder with the constructor it

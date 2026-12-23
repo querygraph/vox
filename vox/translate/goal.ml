@@ -357,8 +357,10 @@ let manual t =
   let types = List.filteri (fun i _ -> i >= arity) t.types in
   let types = List.map (Printf.sprintf "(%s : Type 0)") t.parameters @ types in
   let name = t.func.name in
+  (* It may be about every type, or about every function that keeps a library's rule. *)
+  let universe = if arity > 0 || t.assumed > 0 then 1 else 0 in
   let goal =
-    Printf.sprintf "abbrev pub Goal_%s : Type %d\nGoal_%s =\n  %s" name (min arity 1) name (statement types t) in
+    Printf.sprintf "abbrev pub Goal_%s : Type %d\nGoal_%s =\n  %s" name universe name (statement types t) in
   let arguments = t.parameters @ t.binders in
   match t.loop with
   | None -> Draft.make ~name ~arguments goal

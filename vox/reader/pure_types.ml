@@ -20,6 +20,7 @@ let builtins = [
   {path=Predef.path_iarray; name="iarray"; arity=1; labels=[]; constructors=[]};
   {path=Predef.path_list; name="list"; arity=1; labels=[]; constructors=["[]",0; "::",2]};
   {path=Predef.path_option; name="option"; arity=1; labels=[]; constructors=["None",0; "Some",1]};
+  {path=Frontend.path ["result"]; name="result"; arity=2; labels=[]; constructors=["Ok",1; "Error",1]};
 ]
 
 (* The standard library has a second name for some of them. *)
@@ -87,7 +88,7 @@ let rec read ?(introduce=false) ?(callback=false) s loc ty : Reader_json.t =
             let n = arity s in
             s.params <- s.params @ [id];
             n
-        | None -> fail loc "type variable is absent from the function signature" in
+        | None -> fail loc "write the type of each parameter of this inner function, as in (x : int), because it accepts any" in
       `List [`String "param"; `Int index]
   | Tconstr (path,[],_) when callback && pool_type path ->
       `List [`String "capability"; `String "Aurox.Parallel.pool"]
@@ -165,7 +166,9 @@ let shape f =
 let declaration ?providers families d =
   let name = d.typ_name.txt in
   (* From here on a type of the module and a built-in one differ only by name. *)
-  if List.exists (fun f -> f.name = name) builtins then
+  (* A module can have a [result] of its own instead. *)
+  let families = List.filter (fun f -> name <> "result" || f.name <> name) families in
+  if name <> "result" && List.exists (fun f -> f.name = name) builtins then
     fail d.typ_loc "choose another name for this type, because %s is built in" name;
   let fields c = match c.cd_args,c.cd_vars,c.cd_res with
     | Cstr_tuple fields,[],None -> fields

@@ -23,8 +23,9 @@ Measure constant factors and preserve the original failing operation.
   > let square x = x * x
   > EOF
   $ check variable.ml
-  variable.ml:1:16: V201 multiply by an integer literal on either side
-  Vox cannot check this construct yet. No proof was issued.
+  variable.ml:1:16: V110 square with x = 4611686018427387902 fails because 4611686018427387902 * 4611686018427387902 wraps to 4.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose variable.ml --run
   [1]
   $ cat > scales.ml <<'EOF'
   > let small x = -10 <= x && x <= 10

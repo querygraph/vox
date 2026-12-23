@@ -42,7 +42,8 @@ let make ?(libraries = []) ~file ~cases ~layouts target functions =
 let nothing = { locals = []; shared = [] }
 let fresh t = t.names <- t.names + 1; Text.indexed "q" t.names
 let pair a b = Text.product [ a; b ]
-let lambda name body = Printf.sprintf "(λ %s. %s)" name body
+let lambda = Scope.lambda
+let scope t (s : subject) path = Scope.start s.goal (fun () -> fresh t) path
 let bind slot value env = match slot with None -> env | Some slot -> { env with locals = (slot, value) :: env.locals }
 
 let parameters (f : func) = List.fold_left2 (fun env p v -> bind (Resolved.slot p) v env) nothing f.params
@@ -125,7 +126,7 @@ let distinguish t s ~ty ~text ~fits (path : Path.t) follow =
         match fits, Layouts.validity t.layouts ty with
         | Some proof, Some condition ->
           let condition = Text.app condition [ Target.low; Target.high ] in
-          Layouts.parts_fit t.layouts ty types (Text.app "Machine.carry" [ condition; equation; proof ])
+          Layouts.parts_fit t.layouts ty tag (Text.app "Machine.carry" [ condition; equation; proof ])
         | _ -> List.map (fun _ -> None) types in
       let part (ty, name) fits = Path.known t.layouts ?fits ty name in
       let parts, facts = List.split (List.map2 part (List.combine types names) proofs) in
@@ -134,65 +135,6 @@ let distinguish t s ~ty ~text ~fits (path : Path.t) follow =
       let proof = match Path.contradiction path with Some proof -> leaf t s proof | None -> follow (tag, parts, equation) path in
       lambda (String.concat " " (names @ [ equation ])) proof in
     Text.app (Eliminators.cases ty) (text :: List.map case constructors)
-
-(* Leave out a name that nothing uses. *)
-let define (x : Term.t) value body =
-  if Text.contains x.base body then Printf.sprintf "(let %s = %s in %s)" x.base (Term.show value) body else body
-
-(* Give the proof of a fact a name, so that later proofs don't copy it. *)
-let remember (fact : Order.fact) name body =
-  if not (Text.contains name body) then body
-  else Text.app "Machine.remember" [ Term.show fact.left; Term.show fact.right; fact.proof; lambda name body ]
-
-let learn t path (facts : Order.fact list) =
-  let named = List.map (fun fact -> fact, fresh t) facts in
-  Path.extend path (List.map (fun ((fact : Order.fact), proof) -> { fact with proof }) named),
-  fun body -> List.fold_right (fun (fact, name) body -> remember fact name body) named body
-
-(* Give a computed value a name, with the bounds that later steps will want. *)
-let name_value t s z (path : Path.t) checked =
-  let x = Term.atom (fresh t) in
-  let within = Option.map (fun proof -> fresh t, proof) checked in
-  let facts = Option.fold ~none:[] ~some:(fun (h, _) -> Path.within Path.low x Path.high h) within in
-  let bound upper =
-    match Limits.endpoint path.order s.goal.anchors z ~upper with
-    | None -> None
-    | Some n ->
-      let limit = Digits.constant n in
-      if Z.gt (Z.abs n) Z.one then Goal.anchor s.goal limit.base n;
-      (* Report a proof that is too large only if a later step uses this bound. The choice
-         of facts must not depend on the budget. *)
-      let proof =
-        match if upper then Order.prove path.order z limit else Order.prove path.order limit z with
-        | proof -> Option.map Result.ok proof
-        | exception Certificate.Large n -> Some (Error n) in
-      let hint proof : Order.fact * _ * _ =
-        let left, right = if upper then x, limit else limit, x in
-        { left; right; proof = fresh t ^ "h" }, proof, n in
-      Option.map hint proof in
-  let below = bound false in
-  let above = bound true in
-  let hints = List.filter_map Fun.id [ below; above ] in
-  let exact = match hints with [ (_, _, a); (_, _, b) ] -> Z.equal a b | _ -> false in
-  let same = Text.app "Machine.same" [ Term.show x ] in
-  let spelled : Order.fact list =
-    if exact then [] else [ { left = x; right = z; proof = same }; { left = z; right = x; proof = same } ] in
-  let remember ((f : Order.fact), proof, _) body =
-    if not (Text.contains f.proof body) then body
-    else
-      match proof with
-      | Error n -> raise (Certificate.Large n)
-      | Ok proof ->
-        Text.app "Machine.remember" [ Term.show f.left; Term.show f.right; proof; lambda f.proof body ] in
-  let scope body =
-    let body = List.fold_right remember hints body in
-    let body =
-      match within with
-      | None -> body
-      | Some (h, proof) ->
-        Text.app "Linear.within" [ Target.low; Target.high; Term.show x; proof; lambda h body ] in
-    Printf.sprintf "(let %s = %s in %s)" (Term.show x) (Term.show z) body in
-  x, Path.extend path (facts @ List.map (fun (f, _, _) -> f) hints @ spelled), scope
 
 let requires library (callee : Resolved.definition) (guard : Resolved.definition) =
   let prefix = match library with Some (l : Resolved.library) -> l.library ^ "." | None -> "" in
@@ -296,6 +238,7 @@ and eval t s (e : Resolved.expr) env path k =
     eval t s a env path (Then (fun a path -> continue s k (Int (Path.length (buffer a))) path))
   | Arithmetic { op; wraps; left; right } ->
     integers t s left right env path (fun x y path -> arithmetic t s ~at:e.source op ~wraps x y path k)
+  | Multiply (a, b) -> integers ~named:true t s a b env path (fun x y path -> times t s ~at:e.source x y path k)
   | Divide { part; left; right } -> integers ~named:true t s left right env path (fun x y path -> divide t s ~at:e.source part x y path k)
   | Compare (op, a, b) -> integers t s a b env path (fun x y path -> compare_ t s op x y path k)
   | Read (a, i) ->
@@ -396,8 +339,9 @@ and share t s z path k checked =
   match k, checked with
   | Result, Some proof when s.goal.range_only -> leaf t s (Text.app "Linear.final" [ proof ])
   | Named follow, _ ->
-    let x, path, scope = name_value t s z path checked in
-    scope (follow (Int x) path)
+    let here = scope t s path in
+    let x = Scope.name here ?checked z in
+    Scope.finish here (follow (Int x))
   | _ ->
     let rest = continue s k (Int z) path in
     match checked with
@@ -447,8 +391,7 @@ and compare_ t s op x y path k =
 (* The quotient [q] and the remainder [r] of [x] lie between zero and [x], and [r] is smaller
    than [y]. If [y] is a constant, also [q * y + r = x]. *)
 and divide t s ~at part x y path k =
-  let unit_ = Term.shift 1 Term.zero in
-  let positive = at_most t s ~at path "a positive divisor" unit_ y in
+  let positive = at_most t s ~at path "a positive divisor" Multiples.one y in
   let rule name arguments = Text.app ("Quotient." ^ name) (List.map Term.show arguments) in
   let between lo hi path name value =
     let within x = interval t s ~at path lo x hi "the range of a quotient" in
@@ -459,22 +402,30 @@ and divide t s ~at part x y path k =
   let answer = Term.atom (rule "answer" [ x; y ]) and rest = Term.atom (rule "rest" [ x; y ]) in
   (* On either side of zero the remainder has another bound. *)
   let side ~above path =
-    let q = Term.atom (fresh t) and r = Term.atom (fresh t) in
+    let here = scope t s path in
+    let q = Scope.atom here in
+    let r = Scope.atom here in
+    Scope.define here q answer;
+    Scope.define here r rest;
     let lo, hi = if above then Term.zero, x else x, Term.zero in
-    let sign = Option.get (Goal.prove s.goal path.Path.order lo hi) in
+    let sign = Option.get (Scope.prove here lo hi) in
     let small : Order.fact =
       let bound name = Text.app (rule name [ x; y ]) [ sign; positive ] in
       if above then { left = Term.shift 1 r; right = y; proof = bound "under" }
       else { left = Term.shift 1 (Term.combine Minus Term.zero y); right = r; proof = bound "over" } in
-    let path, scope = learn t path (small :: between lo hi path "fits" q @ between lo hi path "left" r) in
-    let path = { path with quotients = ((Term.show x, Term.show y), (q, r)) :: path.quotients } in
-    let finish path = continue s k (choose q r) path in
-    let factor = if Term.equal y unit_ then Some Z.one else if y.steps = "" then List.assoc_opt y.base s.goal.anchors else None in
-    let body =
-      match factor with
-      | None -> finish path
-      | Some factor -> whole t s ~above ~positive x y q r factor path finish in
-    define q answer (define r rest (scope body)) in
+    Scope.learn here (small :: between lo hi path "fits" q @ between lo hi path "left" r);
+    here.path <- { here.path with quotients = ((x, y), (q, r)) :: here.path.quotients };
+    let factor =
+      if Term.equal y Multiples.one then Some Z.one
+      else if y.steps = "" then List.assoc_opt y.base s.goal.anchors else None in
+    (match factor with
+     | Some factor ->
+       Multiples.whole here ~above ~positive x y q r factor;
+       Multiples.rounded here x q factor
+     | None ->
+       (* The program may have made the dividend from a multiple of the divisor. *)
+       if Multiples.others here y <> [] && Path.area path q y = None then ignore (Multiples.name here q y));
+    Scope.finish here (continue s k (choose q r)) in
   let known a b = Goal.prove s.goal path.order a b <> None in
   let proof =
     match Path.quotient path x y with
@@ -492,63 +443,42 @@ and divide t s ~at part x y path k =
       end in
   pair positive proof
 
-(* Name the multiples of [q] on the way to [q * factor]. They go from zero towards [x], and never
-   pass it. A later multiplication finds them there. *)
-and whole t s ~above ~positive x y q r factor path follow =
-  let sign (z : Term.t) proof : Order.fact =
-    let left, right = if above then Term.zero, z else z, Term.zero in
-    { left; right; proof } in
-  let known z = sign z (Option.get (Goal.prove s.goal path.Path.order (sign z "").left (sign z "").right)) in
-  let facts = ref [] and scopes = ref [] and products = ref [] in
-  let note (fact : Order.fact) =
-    let named = { fact with proof = fresh t } in
-    facts := named :: !facts;
-    scopes := remember fact named.proof :: !scopes;
-    named in
-  let side n (z, (away : Order.fact)) (a, (from : Order.fact)) =
-    let sum = Term.atom (fresh t) in
-    let plus = Term.combine Plus z a and same = Text.app "Machine.same" [ Term.show sum ] in
-    scopes := define sum plus :: !scopes;
-    (* The sum is further from zero than [z]. *)
-    let grows = note (
-      if above then { left = z; right = sum; proof = Text.app "Quotient.more" [ Term.show z; from.proof ] }
-      else { left = sum; right = z; proof = Text.app "Quotient.less" [ Term.show z; from.proof ] }) in
-    let steps = if above then [ away.proof; grows.proof ] else [ grows.proof; away.proof ] in
-    let beyond = note (sign sum (Option.get (Order.compose steps))) in
-    facts := { left = plus; right = sum; proof = same } :: { left = sum; right = plus; proof = same } :: !facts;
-    products := ((Term.show q, Z.to_string n), sum) :: !products;
-    sum, beyond in
-  let multiple = Resolved.multiple ~known:(fun _ -> None) ~plus:side factor (q, known q) in
-  let total, _ = side Z.zero multiple (r, known r) in
-  let equal =
-    let exact = Product.proof (Term.show q) factor ~swapped:false in
-    Text.app "Quotient.split" (List.map Term.show [ x; y; fst multiple ] @ [ positive; exact ]) in
-  ignore (note { left = total; right = x; proof = Text.app "Machine.via" [ equal ] });
-  ignore (note { left = x; right = total; proof = Text.app "Machine.reverse" [ equal ] });
-  let body = follow (Path.extend { path with products = !products @ path.products } (List.rev !facts)) in
-  List.fold_left (fun body scope -> scope body) body !scopes
-
 and multiply t s ~at ~factor ~swapped x path k =
-  let path = ref path and scopes = ref [] in
+  let here = scope t s path in
   let sum op a b =
     let z = Term.combine op a b in
-    let value, next, scope = name_value t s z !path (Some (fits t s ~at !path z)) in
-    path := next;
-    scopes := scope :: !scopes;
-    value in
+    Scope.name here ~checked:(fits t s ~at here.path z) z in
   let known n =
     let reuse z =
-      let proof = fits t s ~at !path z in
-      let scope body = Text.app "Linear.within" [ Target.low; Target.high; Term.show z; proof; lambda "_" body ] in
-      scopes := scope :: !scopes;
+      let proof = fits t s ~at here.path z in
+      Scope.step here (fun body ->
+        Text.app "Linear.within" [ Target.low; Target.high; Term.show z; proof; lambda "_" body ]);
       z in
-    Option.map reuse (Path.product !path x n) in
+    Option.map reuse (Path.product here.path x n) in
   let y =
     if Z.sign factor = 0 then Term.zero
     else if Z.sign factor > 0 then Resolved.multiple ~known ~plus:(fun _ -> sum Plus) factor x
     else Resolved.multiple ~known:(fun _ -> None) ~plus:(fun _ -> sum Plus) (Z.neg factor) (sum Minus Term.zero x) in
-  let proof = pair (Product.proof (Term.show x) factor ~swapped) (continue s k (Int y) !path) in
-  List.fold_left (fun proof scope -> scope proof) proof !scopes
+  Scope.finish here (fun path ->
+    pair (Product.proof (Term.show x) factor ~swapped) (continue s k (Int y) path))
+
+(* The product of two integers that both vary. *)
+and times t s ~at x y (path : Path.t) k =
+  let answer v path =
+    let proof = fits t s ~at path v in
+    if k = Result && s.goal.range_only then leaf t s (Text.app "Linear.final" [ proof ])
+    else
+      let h = fresh t in
+      let path = Path.extend path (Path.within Path.low v Path.high h) in
+      Text.app "Linear.within" [ Target.low; Target.high; Term.show v; proof; lambda h (continue s k (Int v) path) ] in
+  let here = scope t s path in
+  match Path.area path x y with
+  | Some v -> answer v path
+  | None when Multiples.sign here x = None && Multiples.sign here y = None ->
+    let yes = assume t s path [ Term.zero, y ] (fun path -> times t s ~at x y path k) in
+    let no = assume t s path [ Term.shift 1 y, Term.zero ] (fun path -> times t s ~at x y path k) in
+    Text.app "Machine.total" [ Term.origin; Term.show y; yes; no ]
+  | None -> let v = Multiples.name here x y in Scope.finish here (answer v)
 
 and read t s ~at buffer index path k =
   let prove = at_most t s ~at path (if buffer.element = char then "0 <= index < String.length" else "0 <= index < Iarray.length") in

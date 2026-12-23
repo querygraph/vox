@@ -3942,10 +3942,14 @@ Remove the rewrites that programmers meet most often.
   from real files that Vox refuses, and record each
   refusal and rewrite before adding the feature.
   The list below has them. [What is left after a
-  division?](GUIDE.md#what-is-left-after-a-division) uses the first five.
+  division?](GUIDE.md#what-is-left-after-a-division) uses the first five,
+  [Where is that square?](GUIDE.md#where-is-that-square) multiplies, and
+  [the kitchen](GUIDE.md#what-was-wrong-with-that-order) returns results.
 - [ ] **Check the native meaning.** Compare every new
   operation with the compiled program at its boundaries,
-  and measure the proofs on both hosts.
+  and measure the proofs on both hosts. The comparison
+  is [a unit test](vox/translate/test/native_meaning.ml) now, with
+  26,460 operations on this machine. The timings are missing.
 
 The move made three more limits plain.
 
@@ -3977,11 +3981,13 @@ of the standard library, tried one at a time.
 | `n mod 60` | `n - n / 60 * 60` | Accepted, for a positive divisor |
 | Labels other than `~jobs` and `~grain` | positions | Accepted |
 | `Int.equal`, `Int.compare`, `Char.equal`, `Bool.equal` | `=` and `compare` | Accepted |
-| `result`, and types with parameters next to integers | a type of your own | Open |
+| `a * b`, when both vary | a table, or repeated addition | Accepted |
+| `result`, and types with parameters next to integers | a type of your own | Accepted |
 | Recursion on a list next to integers | a fold over an array | Open |
 | Arrays, strings and characters inside a declared type | separate arguments | Open |
-| `Option.map`, `Option.bind`, `List.fold_left` | a match, a fold over an array | Open |
-| A function inside a function | a top-level one | Open |
+| `Option.map`, `Result.bind` and the like | a match | Accepted |
+| `List.fold_left` | a fold over an array | Open |
+| A function inside a function | a top-level one | Accepted, unless it is recursive |
 | `raise`, `invalid_arg` as a value | an option | Open |
 | Optional parameters | an option | Open |
 | `land`, `lsl`, `lor`, `Char.chr` | a table or arithmetic | Open |

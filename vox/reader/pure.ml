@@ -13,6 +13,8 @@ type context = {
   cell : (Ident.t * int) option;
   mutable slots : (Ident.t * int) list;
   mutable next_slot : int;
+  mutable locals : (Ident.t * expression) list;  (* The functions that are defined inside this one. *)
+  mutable copies : int;  (* How often one of these was written out. *)
   mutable tests : Reader_json.t list option;  (* What the constants in the pattern of a case ask, the latest first. *)
   wraps : Parsetree.attribute list ref;
 }
@@ -109,14 +111,14 @@ let primitives =
     ["not",1; "&&",2; "||",2; "=",2; "<>",2; "<",2; "<=",2; ">",2; ">=",2;
      "+",2; "-",2; "*",2; "/",2; "mod",2; "~-",1; "Iarray.length",1; "Iarray.get",2] @
   List.concat_map helper ["min",2; "max",2; "abs",1; "succ",1; "pred",1] @
-  List.map (fun (name,n) -> Frontend.path ["Option";name], "option_call", name, n)
-    ["is_some",1; "is_none",1; "get",1; "value",2] @
   List.map (fun name -> Frontend.path ["Iarray";name], "traversal", name, 2)
     (["init"; "map"; "mapi"] @ Traversal.searches) @
   List.map (fun (name,op,shared,n) -> Frontend.path ["String";name], op, shared, n)
     ["length","primitive","Iarray.length",1; "get","primitive","Iarray.get",2; "equal","primitive","=",2;
      "for_all","traversal","for_all",2; "exists","traversal","exists",2; "fold_left","traversal","fold_left",3] @
   List.map (fun name -> Frontend.path [name;"equal"], "primitive", "=", 2) ["Int"; "Char"; "Bool"] @
+  List.map (fun (unit_name,name,tag) -> Frontend.path [unit_name;name], "constructor", tag, 1)
+    ["Option","some","Some"; "Result","ok","Ok"; "Result","error","Error"] @
   [Frontend.path ["Int";"compare"], "integer_call", "compare", 2;
    Frontend.path ["Char";"code"], "primitive", "Char.code", 1;
    Frontend.path ["Iarray";"fold_left"], "traversal", "fold_left", 3]
@@ -157,8 +159,30 @@ let rec product_pattern (p : pattern) =
   | Tpat_alias {pattern;_} -> product_pattern pattern
   | _ -> false
 
+let choice p =
+  List.find_map (fun (unit_name,names) ->
+    Option.map (fun (name,_) -> unit_name,name)
+      (List.find_opt (fun (name,_) -> Path.same p (path [unit_name;name])) names)) Choices.functions
+
+let comparisons = ["="; "<>"; "<"; "<="; ">"; ">="]
+let longest_unfolding = 200
+
+(* The arguments of a full call, in the order of the parameters. *)
+let given loc args =
+  List.map (function _,Arg (a,_) -> a | _ -> fail loc "supply every argument here") args
+
+(* It makes no difference when such a value is evaluated. *)
+let simple e =
+  match e.exp_desc with
+  | Texp_constant _ | Texp_ident _ -> true
+  | _ -> false
+
 let integer_constant p key =
   Path.same p (path [key]) || Path.same p (path ["Int";key])
+
+let plain c =
+  if c.c_cont <> None then fail c.c_lhs.pat_loc "expected a plain case";
+  c.c_lhs,c.c_guard,c.c_rhs
 
 let rec expression ctx e =
   annotations e.exp_extra;
@@ -230,6 +254,20 @@ let rec expression ctx e =
     when Path.same p (path ["invalid_arg"]) ->
       annotations exp_extra;
       item "invalid_arg" (Parallel_call.failure annotations loc msg)
+  | Texp_apply ({exp_desc=Texp_ident {path=p;_};exp_extra;_},args,_,_,_,_) when choice p <> None ->
+      annotations exp_extra;
+      let unit_name,name = Option.get (choice p) in
+      let type_of (a : Typedtree.expression) = Data.read ~callback:true ctx.types a.exp_loc a.exp_type in
+      Choices.expand ~reserve:(fun () -> reserve ctx) ~type_of ~read ~apply:(apply ctx) loc ty unit_name name (given loc args)
+  | Texp_apply ({exp_desc=Texp_ident {path=p;_};exp_extra;_},[_,Arg (x,_);_,Arg (f,_)],_,_,_,_) when Path.same p (path ["|>"]) ->
+      annotations exp_extra;
+      apply ctx f ty [read x]
+  | Texp_apply ({exp_desc=Texp_ident {path=p;_};exp_extra;_},[_,Arg (f,_);_,Arg (x,_)],_,_,_,_) when Path.same p (path ["@@"]) ->
+      annotations exp_extra;
+      apply ctx f ty [read x]
+  | Texp_apply ({exp_desc=Texp_ident {path=Pident id;_};exp_extra;_} as f,args,_,_,_,_) when List.exists (fun (other,_) -> Ident.same id other) ctx.locals ->
+      annotations exp_extra;
+      apply ctx f ty (List.map read (given loc args))
   | Texp_apply ({exp_desc=Texp_ident {path;desc;_};exp_extra;exp_loc;_},args,_,_,_,_) ->
       annotations exp_extra;
       let op,name,origin = match variable ctx path with
@@ -275,23 +313,13 @@ let rec expression ctx e =
             | _ -> fail loc "supply every argument of the worker" in
           item op (["name",`String name; "args",`List (List.map actual args)] @ extra @ labels)
       | "traversal" ->
-          Traversal.capture ~reserve:fresh ~annotations
-            ~parameter:(fun p -> pattern ctx (argument p)) ~callee:(callee ctx) ~read ~ty
+          Traversal.capture ~reserve:fresh
+            ~apply:(apply ctx) ~read ~ty
             desc.val_uid name loc args
+      | "constructor" -> Choices.construct loc ty name (List.map arg args)
       | "integer_call" ->
-          if not (Data.integer e.exp_type) then fail loc "expected integer operands to %s" name;
+          if not (Data.integer e.exp_type) then fail loc "write the type of one of the operands, as in (n : int), because %s also accepts other types" name;
           Pure_expr.integer fresh loc name (List.map arg args)
-      | "option_call" ->
-          (* The typechecker orders arguments by parameter, even
-             for Option.value ~default:z x. Keep the label check. *)
-          let value,default = match name,args with
-            | "value",[Nolabel,Arg (x,_);Labelled "default",Arg (z,_)] -> x,Some z
-            | _,[Nolabel,Arg (x,_)] -> x,None
-            | _ -> fail loc "supply all arguments to Option.%s" name in
-          if Data.read ctx.types value.exp_loc value.exp_type <> Pure_expr.option_type then
-            fail loc "expected int option in Option.%s" name;
-          let subject = read value in
-          Pure_expr.option fresh loc name subject (Option.map read default)
       | _ -> item op (["name",`String name; "args",`List (List.map arg args)] @ extra)
       end
   | Texp_sequence (({exp_desc=Texp_assert (test,_);_} as check),_,body) ->
@@ -301,6 +329,10 @@ let rec expression ctx e =
       item "unreachable" ["check",span loc; "test",read test]
   | Texp_ifthenelse (test,yes,Some no) ->
       item "if" ["args",`List (List.map read [test;yes;no])]
+  | Texp_let (Nonrecursive,[{vb_pat={pat_desc=Tpat_var {id;_};_};vb_expr={exp_desc=Texp_function _;_} as value;_}],body) ->
+      ctx.locals <- (id,value) :: ctx.locals;
+      read body
+  | Texp_let (Recursive,_,_) -> fail loc "move this recursive function to the top level"
   | Texp_let (Nonrecursive,[{vb_pat=p;vb_expr=value;_}],body) ->
       let value = read value in
       let pat = pattern ctx p in
@@ -311,17 +343,59 @@ let rec expression ctx e =
       let plain c = match split_pattern c.c_lhs,c.c_cont with
         | (Some p,None),None -> p,c.c_guard,c.c_rhs
         | _ -> fail c.c_lhs.pat_loc "effects are outside the pure fragment" in
+      let of_type () = Data.read ctx.types arg.exp_loc arg.exp_type in
       let cases = List.map plain cases in
-      let subject = read arg in
-      if List.exists (fun (p,_,_) -> Constant_match.tested p) cases then
-        let of_type = Data.read ctx.types arg.exp_loc arg.exp_type in
-        Pure_expr.local ~ty:of_type (fun () -> reserve ctx) loc "subject" (fun pat x ->
-          item "let" ["pattern",pat; "value",subject; "body",chain ctx loc of_type ty x cases])
-      else item "match" ["subject",subject;
-                         "cases",`List (List.concat_map (fun (p,guard,rhs) -> clauses ctx p guard rhs) cases)]
+      matching ctx loc ty of_type (read arg) cases
   | Texp_match _ -> fail loc "expected an exhaustive match without effects"
   | Texp_open ({open_expr;_},body) when Data.opens ctx.providers open_expr -> read body
   | _ -> fail loc "unsupported expression in a pure module"
+
+(* Give a callback all of its arguments. A function that is defined on the spot is written out,
+   with new variables each time. *)
+and apply ctx f result args =
+  annotations f.exp_extra;
+  let loc = f.exp_loc in
+  let known = ctx.slots in
+  let body = match f.exp_desc with
+    | Texp_function {params;body=Tfunction_body body;_} when List.compare_lengths params args = 0 ->
+        let patterns = List.map (fun p -> pattern ctx (argument ~top:true p)) params in
+        List.fold_right2 (fun pat value body -> node loc result "let" ["pattern",pat; "value",value; "body",body])
+          patterns args (expression ctx body)
+    | Texp_function {params=[];body=Tfunction_cases {fc_cases=c :: _ as cases;fc_partial=Total;fc_exp_extra;_};_} ->
+        annotations (List.map (fun extra -> extra,loc,[]) fc_exp_extra);
+        let subject = match args with [x] -> x | _ -> fail loc "supply one argument" in
+        let of_type () = Data.read ctx.types c.c_lhs.pat_loc c.c_lhs.pat_type in
+        matching ctx loc result of_type subject (List.map plain cases)
+    | Texp_ident {path=Pident id;_} when List.exists (fun (other,_) -> Ident.same id other) ctx.locals ->
+        let _,f = List.find (fun (other,_) -> Ident.same id other) ctx.locals in
+        ctx.copies <- ctx.copies + 1;
+        if ctx.copies > longest_unfolding then fail loc "move %s to the top level, because it is used too often here" (Ident.name id);
+        apply ctx f result args
+    | Texp_ident {path;desc;_} ->
+        let named kind name extra = node loc result kind (["name",`String name; "args",`List args] @ extra) in
+        (match variable ctx path,args with
+         | Some slot,[_] -> named "apply" (Path.name path) ["slot",`Int slot]
+         | _ ->
+           match callee ctx loc path desc.val_uid (List.length args) with
+           | ("call" | "import") as kind,name,extra -> named kind name extra
+           | "integer_call",name,_ -> Pure_expr.integer (fun () -> reserve ctx) loc name args
+           | "primitive",name,_ when not (List.mem name comparisons) -> named "primitive" name []
+           | "constructor",name,_ -> Choices.construct loc result name args
+           | _,name,_ -> fail loc "write a function for %s, as in (fun x -> ...)" name)
+    | Texp_apply (f,first,_,_,_,_) ->
+        apply ctx f result (List.map (fun e ->
+          if simple e then expression ctx e else fail e.exp_loc "name this value before the function that uses it") (given loc first) @ args)
+    | _ -> fail loc "use a function by name, or write it here as in (fun x -> ...)" in
+  ctx.slots <- known;
+  body
+
+and matching ctx loc ty of_type subject cases =
+  if List.exists (fun (p,_,_) -> Constant_match.tested p) cases then
+    let of_type = of_type () in
+    Pure_expr.local ~ty:of_type (fun () -> reserve ctx) loc "subject" (fun pat x ->
+      node loc ty "let" ["pattern",pat; "value",subject; "body",chain ctx loc of_type ty x cases])
+  else node loc ty "match" ["subject",subject;
+         "cases",`List (List.concat_map (fun (p,guard,rhs) -> clauses ctx p guard rhs) cases)]
 
 and chain ctx loc of_type result subject cases =
   (* An alias stands for the whole value, so it binds the subject too. *)
@@ -369,7 +443,7 @@ let definition wraps providers families functions flag binding =
   let uid = Format.asprintf "%a" Shape.Uid.print uid in
   let fn = {name; id; uid; arity=Typedtree.function_arity params body} in
   let types = Data.scope ~providers families in
-  let ctx = {types; providers; cell=None; wraps; slots=[]; next_slot=0; tests=None;
+  let ctx = {types; providers; cell=None; wraps; slots=[]; next_slot=0; tests=None; locals=[]; copies=0;
              functions=(if recursive then fn :: functions else functions)} in
   let labels = Parallel_call.labels loc (List.map (fun p -> p.fp_arg_label) params) in
   let pats = List.map (argument ~top:true) params in
@@ -384,9 +458,6 @@ let definition wraps providers families functions flag binding =
   let patterns = List.map (pattern ctx) pats in
   let patterns,code = match body with
     | Tfunction_cases {fc_cases;_} when List.exists (fun c -> Constant_match.tested c.c_lhs) fc_cases ->
-        let plain c =
-          if c.c_cont <> None then fail c.c_lhs.pat_loc "expected a plain case";
-          c.c_lhs,c.c_guard,c.c_rhs in
         let subject = List.hd rest in
         let ty = Data.read types loc subject.pat_type in
         Pure_expr.local ~ty (fun () -> reserve ctx) loc "arg" (fun pat x ->

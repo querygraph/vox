@@ -24,6 +24,12 @@ let multiply ~impl ~factor ~swapped operand =
   let answer = Printf.sprintf "(%s.expect (Product.Exact %s %s %s) %s)" impl a b z z in
   List.fold_left (fun rest (name, value) -> Printf.sprintf "(%s.bind %s (λ %s. %s))" impl value name rest) answer !names
 
+let built ty tag parts =
+  match ty with
+  | Data (_, (_ :: _ as types)) -> Text.app (Eliminators.make tag) (List.map Spelling.ty types @ parts)
+  | Tuple _ -> Text.product parts
+  | _ -> Text.app tag parts
+
 (* A loop needs more than that its body is safe: it runs the body, so each result comes with
    the reason why it is the only one. Then the helper functions are written that way too. *)
 let run name = "run₀_" ^ name
@@ -49,6 +55,8 @@ let rec expression ?(position = "") ~checked (e : Resolved.expr) =
       | false, Plus -> "add" | false, Minus -> "sub" | true, Plus -> "wrapAdd" | true, Minus -> "wrapSub")
       [ left; right ]
   | Scale { factor; swapped; operand } -> multiply ~impl ~factor ~swapped (expression operand)
+  | Multiply (a, b) ->
+    Text.app (if checked then "Times.run" else "Times.multiply") [ low; high; expression a; expression b ]
   | Divide { part; left; right } ->
     let operation = match part, checked with
       | Quotient, true -> "run" | Quotient, false -> "divide" | Remainder, true -> "runRest" | Remainder, false -> "remainder" in
@@ -65,12 +73,11 @@ let rec expression ?(position = "") ~checked (e : Resolved.expr) =
   | Make ("None", []) ->
     let payload = match e.source.ty with Data (_, [ t ]) -> t | t -> t in
     value (Text.app "Choice.absent" [ Spelling.ty payload ])
-  | Make (tag, []) -> value tag
+  | Make (tag, []) when tag <> "" -> value (built e.source.ty tag [])
   | Make ("Some", [ a ]) when Fragment.option e.source.ty -> bind a "u₀" (impl ^ ".value (some₀ u₀)")
   | Make (tag, parts) ->
     let names = List.mapi (fun i _ -> Text.indexed "part" i) parts in
-    let built = if tag = "" then Text.product names else Text.app tag names in
-    List.fold_right2 bind parts names (value built)
+    List.fold_right2 bind parts names (value (built e.source.ty tag names))
   | Otherwise label -> Text.indexed "otherwise" label
   | Switch { subject; arms } ->
     let arm (_, slots, body) =
@@ -93,7 +100,7 @@ let rec expression ?(position = "") ~checked (e : Resolved.expr) =
       | Some _ :: rest, name :: names -> name :: parts (i + 1) names rest
       | Some _ :: _, [] -> assert false in
     let supplied = if base = None then names else List.tl names in
-    let row = value (Text.app tag (parts 0 supplied fields)) in
+    let row = value (built e.source.ty tag (parts 0 supplied fields)) in
     List.fold_right2 bind values names row
   | Assert (test, body) -> Text.app (gate ^ ".require") [ expression test; expression body ]
   | Succeed e -> Text.app "Parallel.success" [ expression e ]
