@@ -1,0 +1,7 @@
+(executable
+ (name replay_logs)
+ (libraries vox_kernels yojson str))
+
+(rule
+ (alias runtest)
+ (action (run ./replay_logs.exe %{dep:logs.jsonl})))
