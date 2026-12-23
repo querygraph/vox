@@ -31,7 +31,7 @@ let construct ~unit_name tag fields =
     | _ -> Printf.sprintf "(%s (%s))" name (String.concat ", " fields)
 
 let record ~unit_name d labels fields =
-  let ty = unit_name ^ "." ^ d.data_name in
+  let ty = unit_name ^ "." ^ d.type_name in
   let ty = match d.data_arity with
     | 0 -> ty | 1 -> "_ " ^ ty
     | n -> Printf.sprintf "(%s) %s" (String.concat ", " (List.init n (fun _ -> "_"))) ty in

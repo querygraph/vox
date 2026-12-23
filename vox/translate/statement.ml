@@ -7,6 +7,9 @@ let code name = Printf.sprintf "\"vox.Code.%s\"" name
 let words = String.concat " "
 let parens parts = "(" ^ words parts ^ ")"
 
+(* The parentheses that go around a type only if it is an argument. *)
+let bare ty = if ty.[0] = '(' then String.sub ty 1 (String.length ty - 2) else ty
+
 let rec ty ?(namespace = "Code") t =
   let ty = ty ~namespace in
   match t with
@@ -21,16 +24,20 @@ let rec ty ?(namespace = "Code") t =
       | Some dot -> Printf.sprintf "\"vox.Provider.Code%s\"" (String.sub name dot (String.length name - dot))
       | None -> Printf.sprintf "\"vox.%s.%s\"" namespace name in
     Text.app own (List.map ty args)
-  | Arrow parts -> Text.parens " → " (List.map ty parts)
-  | Tuple parts -> Text.parens " × " (List.map ty parts)
+  (* An application binds tighter than both, and a product tighter than an arrow. The printer
+     still puts parentheses around a product before an arrow. *)
+  | Arrow parts ->
+    let last = List.length parts - 1 in
+    let part i t = match t with Data _ -> bare (ty t) | Tuple _ when i = last -> bare (ty t) | _ -> ty t in
+    Text.parens " → " (List.mapi part parts)
+  | Tuple parts ->
+    let part t = match t with Data _ -> bare (ty t) | _ -> ty t in
+    Text.parens " × " (List.map part parts)
   | Capability _ -> failwith "unexpected checked worker type"
 
 (* What a theorem assumes. A function's theorem may only ask for what every call provides. *)
 
-(* The parentheses around a type are not printed next to a name. *)
-let binder name ty =
-  let bare = if ty.[0] = '(' then String.sub ty 1 (String.length ty - 2) else ty in
-  Printf.sprintf "(%s : %s)" name bare
+let binder name ty = Printf.sprintf "(%s : %s)" name (bare ty)
 
 let type_parameters f = List.map (fun name -> binder name "Type 0") (Spelling.parameters f.arity)
 

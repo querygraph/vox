@@ -18,7 +18,7 @@ let rec literal t ty : Native.value -> string = function
   | Record fields ->
     let record = Option.get (Records.find t.records ty) in
     let field ty (label, v) = Printf.sprintf "%s.%s = %s" t.unit_name label (literal t ty v) in
-    Printf.sprintf "({ %s } : %s.%s)" (String.concat "; " (List.map2 field (Records.fields record) fields)) t.unit_name record.data_name
+    Printf.sprintf "({ %s } : %s.%s)" (String.concat "; " (List.map2 field (Records.fields record) fields)) t.unit_name record.type_name
   | Array { length; default; cells } ->
     let literal = literal t (Fragment.element ty) in
     let cell (i, v) rest = Printf.sprintf "if i = %s then %s else %s" (Z.to_string i) (literal v) rest in
@@ -34,7 +34,7 @@ let rec printer t = function
     | None -> "string_of_bool"
     | Some record ->
       let field ty label = Printf.sprintf "\"%s = \" ^ %s r.%s.%s" label (printer t ty) t.unit_name label in
-      Printf.sprintf "(fun (r : %s.%s) -> \"{ \" ^ %s ^ \" }\")" t.unit_name record.data_name
+      Printf.sprintf "(fun (r : %s.%s) -> \"{ \" ^ %s ^ \" }\")" t.unit_name record.type_name
         (String.concat " ^ \"; \" ^ " (List.map2 field (Records.fields record) (Records.labels record)))
 
 let rec printed : Native.value -> string = function

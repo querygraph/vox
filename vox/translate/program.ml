@@ -121,7 +121,8 @@ type label = { label : string; label_uid : string }
 type variant = { variant : string; fields : ty list; variant_span : span }
 
 type data = {
-  data_name : string;
+  data_name : string;  (* Its name in AnTT. *)
+  type_name : string;  (* Its name in OxCaml. *)
   data_arity : int;
   data_span : span;
   data_public : bool;

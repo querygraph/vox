@@ -3942,10 +3942,14 @@ Remove the rewrites that programmers meet most often.
   operation with the compiled program at its boundaries,
   and measure the proofs on both hosts.
 
-Three limits that the move made plain also belong here. Vox cannot
-prove a `match` on several parts of a tuple parameter at once, use a
-data type from another module's interface, or accept a function
-and a type with the same name.
+The move made three more limits plain.
+
+- [x] **Match on a pair.** Follow the code into tuples, options
+  and lists when choosing the automatic cases.
+- [x] **Share a name.** Accept a type and a function with
+  the same name, also in a library.
+- [ ] **Import a type.** Use a data type from another
+  module's interface.
 
 ## V69 · Review in the editor
 

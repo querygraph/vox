@@ -2109,6 +2109,15 @@ the same controls as the rest of the build policy.
 helper and changes a price. Both kernels still accept the
 new result. A build with the reviewed digest rejects it.
 
+### Names in the proof
+
+OxCaml keeps types and functions apart. AnTT has one
+namespace. [Type names](vox/translate/type_names.ml) gives a type
+that shares its name with a function the suffix `_type` as
+soon as a report is read, in the library and its callers
+alike. A proof written by hand uses the new name. Replays
+and messages about OxCaml keep the original.
+
 ### Structural equality
 
 The reader marks `=` on integers, Booleans and variants

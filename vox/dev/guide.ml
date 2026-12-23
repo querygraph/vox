@@ -57,12 +57,20 @@ let listing guide path parts =
     | found -> refuse "%s must be in GUIDE.md once, and its parts in order. Found %d times." path (List.length found) in
   ignore (List.fold_left next 0 parts)
 
-(* The chapter on windows first checks a direct module, then adds a pooled function to it. *)
-let parts path text = match path with
-  | "examples/window/window.ml" ->
-    let at = Str.search_forward (Str.regexp_string "\nlet together ") text 0 in
-    [ String.sub text 0 at; String.sub text (at + 1) (String.length text - at - 1) ]
-  | _ -> [ text ]
+(* Most chapters show a file at once. These add to it, each time with a part that starts here. *)
+let additions = function
+  | "examples/window/window.ml" -> [ "let together " ]
+  | "examples/summary/summary.ml" -> [ "(* A sensor that is off "; "(* An alarm stays on"; "(* Did the range move " ]
+  | _ -> []
+
+let parts path text =
+  let cut start text =
+    let at = Str.search_forward (Str.regexp_string ("\n" ^ start)) text 0 in
+    String.sub text 0 at, String.sub text (at + 1) (String.length text - at - 1) in
+  let rec go text = function
+    | [] -> [ text ]
+    | start :: rest -> let part, text = cut start text in part :: go text rest in
+  go text (additions path)
 
 let files_in folder = Sys.readdir folder |> Array.to_list |> List.sort compare |> List.map (Filename.concat folder)
 

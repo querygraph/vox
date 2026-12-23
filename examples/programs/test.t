@@ -219,3 +219,64 @@ Run the published command surface in a blank, isolated client.
   signals.mli:7:1: V201 expected the full implementation type of identity without specialization
   Vox cannot check this construct yet. No proof was issued.
   [1]
+
+A type and a function can have the same name, here and in a library
+
+  $ cat > color.ml <<'EOF'
+  > type color = Red | Green
+  > let color b = if b then Red else Green
+  > let flip = function Red -> Green | Green -> Red
+  > let twice b = flip (flip (color b)) = color b [@@vox.check]
+  > EOF
+  $ cat > color.mli <<'EOF'
+  > type color = Red | Green
+  > val color : bool -> color
+  > val flip : color -> color
+  > val twice : bool -> bool [@@vox.check]
+  > EOF
+  $ cat > flips.ml <<'EOF'
+  > let batch xs = Aurox.Parallel.init ~jobs:4 ~grain:2 (Iarray.length xs) (fun i -> Color.flip (Iarray.get xs i))
+  > EOF
+  $ check flips.ml --using color.ml
+  Both AnTT kernels checked 2 claims and 12 scheduler claims without axioms.
+  color.ml
+       2  color  no direct claim
+       3  flip  no direct claim
+       4  twice  property by Vox
+  flips.ml
+       1  batch  safety by Vox
+  $ cat > range.ml <<'EOF'
+  > type range = { low : int; high : int }
+  > let correct (a : int) (b : int) r = r.low <= r.high && (r.low = a || r.low = b)
+  > let range a b = { low = a; high = b } [@@vox.ensures correct]
+  > EOF
+  $ vox diagnose range.ml --run
+  range.ml:3:17: V110 range with a = 0, b = -1 fails because the result violates correct(0, -1, { low = 0; high = -1 }). Native test correct returned false. Native call produced { low = 0; high = -1 }.
+  [1]
+
+A match can take a tuple apart, and the automatic cases follow it inside
+
+  $ cat > pairs.ml <<'EOF'
+  > type level = Low | High
+  > let least (p : level * level) = match p with High, High -> High | Low, _ | _, Low -> Low
+  > let either_way (p : level * level) = let (a, b) = p in least (a, b) = least (b, a) [@@vox.check]
+  > let agree (p : bool option * bool option) =
+  >   match p with Some a, Some b -> a = b | None, None -> true | _ -> false
+  > let symmetric (p : bool option * bool option) = let (a, b) = p in agree (a, b) = agree (b, a) [@@vox.check]
+  > let first (p : bool * bool list) = match p with true, x :: _ -> x | true, [] -> false | false, _ -> true
+  > let settled (p : bool * bool list) = first p || not (first p) [@@vox.check]
+  > let nested (p : bool * (bool * bool)) = let (a, (b, _)) = p in (a || b) = (b || a) [@@vox.check]
+  > let through (f : bool -> bool option) (x : bool) = x || not x || f x = None [@@vox.check]
+  > EOF
+  $ check pairs.ml
+  Both AnTT kernels checked 5 claims without axioms.
+  pairs.ml
+       2  least  no direct claim
+       3  either_way  property by Vox
+       4  agree  no direct claim
+       6  symmetric  property by Vox
+       7  first  no direct claim
+       8  settled  property by Vox
+       9  nested  property by Vox
+      10  through  property by Vox
+  through assumes argument 1 is pure, total, deterministic.

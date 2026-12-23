@@ -135,18 +135,32 @@ let inductions declarations families =
    others would only add cases. A tuple has no constructor. *)
 let product_tag = ""
 
-let tested_fields declarations domains =
+(* The variables that an expression can return as they are. *)
+let rec returned (e : expr) =
+  match e.term with
+  | Var slot -> [ slot ]
+  | Let (_, _, body) -> returned body
+  | If (_, a, b) -> returned a @ returned b
+  | Match (_, cases) | Cases cases -> List.concat_map (fun (c : case) -> returned c.body) cases
+  | _ -> []
+
+let tested_fields declarations =
   let step seen f =
     let examined e =
       match e.term with
       | Match ({ term = Var slot; _ }, _) -> [ slot ]
-      | Primitive { name = "="; args; _ } -> List.concat_map variables args
+      | Primitive { name = "=" | "&&" | "||" | "not"; args; _ } -> List.concat_map variables args
+      | If (test, _, _) -> variables test
       | _ -> [] in
     let guards = List.filter_map (fun c -> c.guard) (all_cases f) in
-    let examined = List.concat_map variables guards @ List.concat_map examined (expressions f) in
+    (* The caller tests a Boolean answer. *)
+    let answers = if f.output <> bool then [] else match f.body with
+      | Expression e -> returned e
+      | Function_cases cases -> List.concat_map (fun (c : case) -> returned c.body) cases in
+    let examined = answers @ List.concat_map variables guards @ List.concat_map examined (expressions f) in
     let looks p =
       match p.shape with
-      | Case { constructor; _ } -> List.mem_assoc constructor.family domains
+      | Case _ -> true
       | Bind { slot; _ } -> List.mem slot examined
       | _ -> false in
     let aliased p = match p.shape with Alias (inner, _) -> Some inner | _ -> None in
@@ -188,7 +202,7 @@ let splitter declarations =
   let domains = enumerations declarations and families = families declarations in
   let record d = if d.record = None then None else Some (d.data_name, d) in
   { domains; families; records = List.filter_map record (data_types declarations);
-    induct = inductions declarations families; tested = tested_fields declarations domains }
+    induct = inductions declarations families; tested = tested_fields declarations }
 
 let text = function Value text -> text | Induction { case; _ } -> case
 

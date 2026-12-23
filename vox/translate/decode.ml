@@ -155,7 +155,7 @@ let func j =
 let data j =
   let variant j = { variant = text "name" j; fields = list "fields" ty j; variant_span = at j } in
   let label j = { label = text "name" j; label_uid = text "uid" j } in
-  { data_name = text "name" j; data_arity = number "arity" j; data_span = at j;
+  { data_name = text "name" j; type_name = text "name" j; data_arity = number "arity" j; data_span = at j;
     data_public = true; variants = list "constructors" variant j;
     record = maybe "labels" (fun l -> List.map label (J.to_list l)) j }
 
@@ -170,10 +170,25 @@ let target j =
   | `Int int_bits, limit when limit <> `Null -> Some { int_bits; array_limit = whole limit }
   | _ -> None
 
-let rec report j =
+let rec recorded j =
   let signature j = { declarations = list "declarations" declaration j; signature_target = target j } in
   { declarations = list "declarations" declaration j;
     signature = maybe "signature" signature j;
     selected = get "selection" j <> `Null;
     target = target j;
-    libraries = list "libraries" report j; compiled = j }
+    libraries = list "libraries" recorded j; compiled = j }
+
+(* A caller writes a type of a library with the name of its unit in front. *)
+let report j =
+  let r = recorded j in
+  let foreign (library : report) =
+    let unit_name = text "unit" library.compiled in
+    List.map (fun (a, b) -> unit_name ^ "." ^ a, unit_name ^ "." ^ b) (Type_names.shared library.declarations) in
+  let foreign = List.concat_map foreign r.libraries in
+  let rename (r : report) =
+    let names = Type_names.shared r.declarations @ foreign in
+    let all = List.map (Type_names.declaration (fun name -> Option.value (List.assoc_opt name names) ~default:name)) in
+    if names = [] then r
+    else { r with declarations = all r.declarations;
+                  signature = Option.map (fun (s : signature) -> { s with declarations = all s.declarations }) r.signature } in
+  { (rename r) with libraries = List.map rename r.libraries }

@@ -80,7 +80,7 @@ let rec same t span ~above (a : expr) (b : expr) =
   | Param _ -> fail "= needs a known type here, since a type variable can stand for functions"
   | Arrow _ -> fail "= raises an exception for functions"
   | Data ("iarray", _) -> fail "compare arrays with a traversal, such as Iarray.for_all"
-  | Data (name, _) -> fail "= needs the definition of %s in this module" name
+  | Data _ -> fail "compare values of another module's type with a function from that module"
   | Capability _ -> fail "= needs plain data"
 
 (* Compute each side once, and first. *)

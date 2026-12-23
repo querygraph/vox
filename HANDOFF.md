@@ -37,6 +37,24 @@ the worktree dev-v8/native, not merged or pushed.
   Python. They are the same as in the LeanOx repository. Ask the user
   whether to remove this copy.
 
+V68 is under way on the branch everyday-oxcaml, on top of native-vox in
+the same worktree. Nothing is pushed.
+- Done: folds that keep a Boolean, option or record, = and <> on
+  options, tuples, records and variants, a type and a function with one
+  name, and cases that follow a match into tuples and lists.
+  examples/summary and the end of examples/programs/test.t show them.
+- A contract or property that compares two integers that both vary, in
+  records, now uses the prover for arithmetic if its module stands alone.
+  A hand proof about such a function has a new goal, so say so in the
+  release notes. Libraries keep the old translation.
+- replay_modules.exe --accept FILE prints the recorded cases again with
+  what the translator says now. Review the difference before keeping it.
+- All unit tests, examples and the suite passed on this Intel Mac on
+  2026-12-23. Neither Linux nor Apple Silicon has run this branch.
+- Next: strings. Make char a scalar of its own with values 0 to 255, so
+  that a counterexample is always a string that exists. Then types from
+  another module's interface, and native comparisons at the boundaries.
+
 Shared editor core
 - Rox is the Rust counterpart, in ~/src/rox, built by another session.
   Its editors/core has everything in the extension that is not about
