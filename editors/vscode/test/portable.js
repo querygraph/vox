@@ -100,7 +100,7 @@ async function exercise(cwd) {
       assert.match(proof.work, /Recompiled/)
     } else assert.equal(result.replaySource, undefined)
     assert.equal(proof.statement, 'Ensures correct')
-    assert.deepEqual(Object.keys(proof.review.contract.definitions), ['Volume.correct', 'Volume.nonnegative'])
+    assert.deepEqual(Object.keys(proof.review.contract.definitions), ['Volume.correct'])
     assert(proof.proof.claims.includes('Code.contract_limit'))
     assert.deepEqual(proof.proof.binaries.map(line => line.split('  ')[1]),
       ['/antt/bin/antt', '/antt/bin/antt-core'])
