@@ -1,6 +1,11 @@
 (* Say why a proof failed: with an example that breaks the program, or with what is missing. *)
 open Program
 
+type phase = Start | Induction | Return  (* The three parts of a proof about a fold. *)
+
+(* Look for a wrong fold on arrays with up to this many elements. *)
+let longest_fold = 2
+
 let rec show (target : Target.t) : Native.value -> string = function
   | Boolean b -> string_of_bool b
   | Record fields ->
@@ -37,22 +42,79 @@ let problem target (fault : Native.fault) =
   | Broken_requirement { callee; predicate; arguments } ->
     Printf.sprintf "the call to %s requires %s" callee (test predicate arguments)
   | Broken_promise { predicate; arguments } -> "the result violates " ^ test predicate arguments
+  | Broken_invariant { visited; predicate; arguments } ->
+    let stage = match visited with
+      | 0 -> "at the initial value" | 1 -> "after 1 element" | n -> Printf.sprintf "after %d elements" n in
+    Printf.sprintf "the invariant %s fails %s" (test predicate arguments) stage
+  | Broken_step { before; after; predicate; arguments } ->
+    let plain : Native.value -> _ = function Integer n -> Z.to_string n | v -> show target v in
+    Printf.sprintf "the change from %s to %s violates %s" (plain before) (plain after) (test predicate arguments)
+  | Wrong_search { rule; predicate; returned; expected } ->
+    let what = if rule = First then "the first match of" else "a scan using" in
+    Printf.sprintf "it returned %s but %s %s gives %s" (show target returned) what predicate (show target expected)
+  | Difference { reference; returned; expected } ->
+    Printf.sprintf "it returned %s where %s returned %s" (show target returned) reference (show target expected)
   | False_property -> "the checked property returns false"
 
+(* What is missing when a fold has no wrong run on a short array. *)
+let fold_help f phase =
+  let invariant =
+    match rule Invariant f with
+    | Some r -> Printf.sprintf " The invariant %s may be too weak." r.predicate
+    | None ->
+      " Try [@@vox.invariant keeps] with a Boolean function keeps taking the same inputs, then the number visited \
+       and the current accumulator." in
+  if phase = Start then ""
+  else invariant ^ " No example was found starting from the initial value on a short input."
+
 (* [at] is the expression whose safety, or whose result, could not be proved. *)
-let failure ~file ~records target functions (goal : Goal.t) arguments path missing ~at reason =
+let failure ~file ~records ~limit ~phase target functions (goal : Goal.t) arguments path missing ~at reason =
   let f = goal.func in
+  let operation = Option.map (fun loop -> loop.operation) (traversal f) in
   let span = match at.term with Assert { check; _ } | Unreachable { check; _ } -> check | _ -> at.span in
-  let confirmed inputs =
-    let faults = Option.value (Native.faults ~records target functions f inputs) ~default:[] in
-    Option.map (fun (_, fault) -> inputs, fault) (List.find_opt (fun (e, _) -> e == at) faults) in
-  match Option.bind (Example.inputs target goal arguments path missing) confirmed with
-  | Some (inputs, fault) ->
+  (* An example has to be small enough to run. *)
+  let runs inputs =
+    let length =
+      match goal.loop with
+      | None -> Z.zero
+      | Some { array; _ } ->
+        let place = List.find_index (( = ) (Path.Buffer array)) goal.inputs in
+        match List.nth inputs (Option.get place) with Native.Array { length; _ } -> length | _ -> Z.zero in
+    match operation, goal.loop with
+    | Some (Fold _), _ -> Z.leq length (Z.of_int longest_fold)
+    | Some (Search _), _ | _, Some { point = Some _; _ } -> Z.leq length (Z.of_int limit)
+    | _ -> true in
+  let confirmed (inputs, position) =
+    let position = match operation with Some (Search _ | Fold _) -> None | _ -> position in
+    if not (runs inputs) then None
+    else
+      let faults = Option.value (Native.faults ~records ?position target functions f inputs) ~default:[] in
+      Option.map (fun report -> inputs, position, report) (List.find_opt (fun (r : Native.report) -> r.at == at) faults) in
+  let example =
+    if phase <> None then None else Option.bind (Example.inputs target goal arguments path missing) confirmed in
+  match example with
+  | Some (inputs, position, { fault; searched; visited; _ }) ->
     let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in
     let binding (i, p) v = Printf.sprintf "%s = %s" (name i p) (show target v) in
     let bindings = List.map2 binding (List.mapi (fun i p -> i, p) f.params) inputs in
+    let slot = match operation with Some (Fill _) -> "output slot" | _ -> "callback position" in
+    let round = match operation with Some (Fold { counter = true; _ }) -> "loop index" | _ -> "fold index" in
+    let place label = Option.map (fun i -> Printf.sprintf "%s %s" label i) in
+    let places =
+      [ place slot (Option.map Z.to_string position); place "search position" (Option.map string_of_int searched);
+        place round (Option.map string_of_int visited) ] in
     Issue.raise_ ~file ~code:"V110" ~category:"counterexample" span "%s with %s fails because %s." f.name
-      (String.concat ", " bindings) (problem target fault)
+      (String.concat ", " (bindings @ List.filter_map Fun.id places)) (problem target fault)
   | None ->
+    let kind = match operation with Some (Fold { counter = true; _ }) -> "loop" | _ -> "fold" in
+    let part = match phase with
+      | None -> ""
+      | Some Start -> "initial value" | Some Induction -> "induction step" | Some Return -> "return value" in
+    let reason = if phase = None then reason else Printf.sprintf "%s for the %s's %s" reason kind part in
+    let search = match operation with
+      | Some (Search _) ->
+        " This check tries every live position. No failing search was reproduced from the start of the input."
+      | _ -> "" in
+    let fold = Option.fold ~none:"" ~some:(fold_help f) phase in
     let help = if f.public then Printf.sprintf " Use vox model %s --goal %s for a template." file f.name else "" in
-    Issue.raise_ ~file ~code:"V302" ~category:"proof" span "%s needs a proof of %s.%s" f.name reason help
+    Issue.raise_ ~file ~code:"V302" ~category:"proof" span "%s needs a proof of %s.%s%s%s" f.name reason search fold help

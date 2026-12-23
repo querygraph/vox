@@ -79,47 +79,98 @@ let rec display = function
 
 let signature inputs output = String.concat " -> " (List.map display (inputs @ [ output ]))
 
-(* The contracts of a function without a traversal: a condition on the arguments and one on
-   the result. A predicate for machine code may be more general than the function. It can
-   ignore an argument, or need only the length of an array. *)
+(* The place of the array whose length a traversal uses. *)
+let measured f =
+  match traversal f with
+  | Some { length = { term = Primitive { name = "Iarray.length"; args = { term = Var slot; _ } :: _; _ }; _ }; _ } ->
+    List.find_index (fun p -> match p.shape with Bind b -> b.slot = slot | _ -> false) f.params
+  | _ -> None
+
+let same_length ~fail f other =
+  match measured f, measured other with
+  | Some own, Some place -> if own <> place then fail "Use the same input array for both lengths."
+  | _ -> fail "Use the length of an immutable array parameter."
+
+let name_of kind f = Option.map (fun r -> r.predicate) (rule kind f)
+
+(* [f] promises the same results as a simpler traversal. *)
+let reference ~fail f other =
+  let simple = match traversal other with Some { operation = Tabulate | Fill { ranges = None; _ }; _ } -> true | _ -> false in
+  let array = match traversal f with Some { operation = Tabulate | Fill _ | Parallel _; _ } -> true | _ -> false in
+  if not (array && simple) then
+    fail "Use [@@vox.same_as f] on an Iarray traversal, Parallel.init or a private fill. \
+          Define f first with a direct traversal or a private fill.";
+  if rule Ensures_each f <> None || rule Ensures f <> None then fail "State the result predicate on the direct reference.";
+  if f.inputs <> other.inputs || f.output <> other.output then
+    fail "Both functions must accept the same data and return the same type.";
+  (match Fragment.element f.output with
+   | Data (("int" | "bool"), []) | Data ("option", [ Data (("int" | "bool"), []) ]) -> ()
+   | _ -> fail "Compare arrays of integers, Booleans or options of either.");
+  if name_of Requires f <> name_of Requires other then fail "Use the same precondition on both functions.";
+  same_length ~fail f other
+
+(* A predicate for machine code may be more general than the function. It can ignore an
+   argument, or need only the length of an array. *)
 let resolve ~file ~machine f earlier =
+  let operation = Option.map (fun t -> t.operation) (traversal f) in
+  let array = match operation with Some (Tabulate | Fill _ | Parallel _) -> true | _ -> false in
   let resolve (kind, rule) =
     let label = List.assoc kind rule_kinds in
     let where = Option.value rule.rule_file ~default:file in
-    let fail format =
-      Printf.ksprintf
-        (fun why -> Issue.contract ~file:where rule.rule_span "%s %s %s. %s" f.name label rule.predicate why) format in
-    (match kind with
-     | Invariant | Step -> fail "Use [@@vox.%s p] on a left fold or a private counter loop." label
-     | First | Test -> fail "Use [@@vox.%s p] on a standard immutable array search." label
-     | Ensures_each -> fail "Use [@@vox.ensures_each] on a Parallel.init worker or an Iarray traversal."
-     | Requires | Ensures | Same_as -> ());
-    if kind = Ensures && Fragment.array f.output then
-      fail "Use [@@vox.ensures_each p] to check each result of an array traversal.";
+    let fail why = Issue.contract ~file:where rule.rule_span "%s %s %s. %s" f.name label rule.predicate why in
+    let use = Printf.sprintf "Use [@@vox.%s p] %s" in
+    (match kind, operation with
+     | (Invariant | Step), Some (Fold _) -> ()
+     | (Invariant | Step), _ -> fail (use label "on a left fold or a private counter loop.")
+     | _, Some (Search s) when kind <> Requires && kind <> Search.criterion s ->
+       fail (use (List.assoc (Search.criterion s) rule_kinds) "for the search condition.")
+     | (First | Test), Some (Search _) -> ()
+     | (First | Test), _ -> fail (use label "on a standard immutable array search.")
+     | Ensures_each, _ when not (array && Fragment.array f.output) ->
+       fail "Use [@@vox.ensures_each] on a Parallel.init worker or an Iarray traversal."
+     | Ensures, _ when Fragment.array f.output ->
+       fail "Use [@@vox.ensures_each p] to check each result of an array traversal."
+     | _ -> ());
     if kind <> Requires && f.check <> None then fail "Use one result predicate or [@@vox.check].";
+    let called = if kind = Same_as then "reference" else "predicate" in
     let predicate =
       match List.find_opt (fun p -> p.name = rule.predicate) earlier with
       | Some predicate -> predicate
-      | None ->
-        fail "Define the %s earlier in the implementation." (if kind = Same_as then "reference" else "predicate") in
-    if f.public && not predicate.public then
-      fail "Export the %s in the signature." (if kind = Same_as then "reference" else "predicate");
-    let application inputs =
+      | None -> fail (Printf.sprintf "Define the %s earlier in the implementation." called) in
+    let private_ = kind = Invariant && where = file in
+    if f.public && not predicate.public && not private_ then
+      fail (Printf.sprintf "Export the %s in the signature." called);
+    let rule = { rule with rule_file = Some where } in
+    if kind = Same_as then begin reference ~fail f predicate; kind, rule end
+    else begin
+      if predicate.rules <> [] then fail "The predicate needs an unconditional definition.";
+      let universal =
+        match traversal predicate with
+        | Some { operation = Search s; _ } ->
+          if kind <> Requires || s <> All || not array then
+            fail "Use Iarray.for_all as the precondition of an array worker.";
+          if predicate.inputs <> f.inputs || predicate.output <> bool then
+            fail "A universal check takes the same arguments and returns a Boolean.";
+          same_length ~fail f predicate;
+          true
+        | _ -> false in
+      let extra, suffix =
+        match kind with
+        | Ensures -> [ f.output ], " followed by the result"
+        | First | Test -> [ int ], " followed by the position to test"
+        | Step -> [ int; int; int ], " followed by the position, old accumulator and new accumulator"
+        | Invariant -> [ int; int ], " followed by the visited count and accumulator"
+        | Ensures_each -> [ int; Fragment.element f.output ], " followed by the position and one result"
+        | Requires | Same_as -> [], "" in
+      let expected = f.inputs @ extra in
+      let general = predicate.inputs <> expected || predicate.output <> bool in
       let admissible t = Fragment.value (Fragment.element t) in
-      if machine then Instance.arguments ~admissible predicate inputs bool else None in
-    if kind = Same_as then
-      fail "Use [@@vox.same_as f] on an Iarray traversal, Parallel.init or a private fill. \
-            Define f first with a direct traversal or a private fill.";
-    if predicate.rules <> [] then fail "The predicate needs an unconditional definition.";
-    let expected, suffix =
-      if kind = Ensures then f.inputs @ [ f.output ], " followed by the result" else f.inputs, "" in
-    let general = predicate.inputs <> expected || predicate.output <> bool in
-    let types = if general then application expected else None in
-    if general && types = None then
-      fail "Expected the same arguments%s and a Boolean answer. %s has type %s. This use needs %s."
-        suffix rule.predicate (signature predicate.inputs predicate.output) (signature expected bool);
-    kind, { rule with rule_file = Some where; types }
-  in
+      let types = if general && machine then Instance.arguments ~admissible predicate expected bool else None in
+      if general && types = None then
+        fail (Printf.sprintf "Expected the same arguments%s and a Boolean answer. %s has type %s. This use needs %s."
+          suffix rule.predicate (signature predicate.inputs predicate.output) (signature expected bool));
+      kind, { rule with types; universal }
+    end in
   { f with rules = List.map resolve f.rules }
 
 let bind ~file ~machine declarations =

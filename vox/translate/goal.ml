@@ -1,6 +1,16 @@
 (* What has to be proved about one function, with a name for each premise. *)
 open Program
 
+(* A theorem about a whole loop follows from one about its body. *)
+type loop = {
+  array : Path.buffer;
+  callback : string;  (* What has to be proved about the body. *)
+  conclude : string;  (* Apply the theorem of the library. *)
+  bounded : bool;  (* It also asks that the positions fit. *)
+  admitted : string option;  (* The function's condition, as a program to run. *)
+  point : string option;  (* What holds at one position, when the condition tests each of them. *)
+}
+
 type t = {
   func : func;
   name : string;
@@ -9,6 +19,9 @@ type t = {
   inputs : Path.value list;
   options : (string * (int * string option)) list;  (* The place of each input that is an option. *)
   condition : string option;
+  plan : string;  (* What the theorem of a loop or an entry is about. *)
+  cell : string;  (* What holds for each result of a loop. *)
+  loop : loop option;
   result : string;
   range_only : bool;  (* The only claim about the result is that it fits. *)
   sums : int option;  (* How often a sum may repeat an inequality, if the proof needs sums. *)
@@ -66,33 +79,92 @@ let rec input t records ty x : Path.value =
     | Some record -> Path.row record (input t records) x
     | None -> Opaque x
 
-let given condition proposition =
-  match condition with
-  | None -> proposition
-  | Some condition -> Printf.sprintf "Contract.given %s (%s)" condition proposition
+let library t = if Option.bind t.loop (fun l -> l.point) = None then "Contract" else "Guard"
 
-let make ?sums ~records (target : Target.t) (functions : (string * Resolved.definition) list) f =
+let given t proposition =
+  match t.condition with
+  | None -> proposition
+  | Some condition -> Printf.sprintf "%s.given %s (%s)" (library t) condition proposition
+
+let rec make ?sums ~records (target : Target.t) (functions : (string * Resolved.definition) list) (d : Resolved.definition) =
+  let f = d.func in
   let parameters = Spelling.parameters f.arity in
   let arguments = List.mapi (fun i _ -> Text.indexed "p" i) f.inputs in
   let bounded = Target.low :: Target.high :: arguments in
-  let predicate kind =
+  let predicate ?(checked = false) ?(extra = []) kind =
     let apply r =
       let callee = (List.assoc r.predicate functions).func in
       let types = match r.types with Some types -> List.map Spelling.ty types | None -> Spelling.parameters callee.arity in
-      Text.app (Spelling.instance r.predicate types) bounded in
+      let name = if checked then Model.run r.predicate else r.predicate in
+      Text.app (Spelling.instance name types) (bounded @ extra) in
     Option.map apply (rule kind f) in
   let safe =
     if f.check <> None then "(λ b. b ≡ true)"
-    else match validity records f.output with
+    else match validity records (Fragment.element f.output) with
       | Some condition -> Printf.sprintf "(%s %s %s)" condition Target.low Target.high
       | None -> "(λ _. Unit {0})" in
+  let each = predicate ~extra:[ Target.position ] Ensures_each in
   let promise =
-    match predicate Ensures with None -> safe | Some test -> Printf.sprintf "(Contract.returns %s %s)" safe test in
+    match if each = None then predicate Ensures else each with
+    | None -> safe
+    | Some test -> Printf.sprintf "(Contract.returns %s %s)" safe test in
+  let cell =
+    Printf.sprintf (if each = None then "(Direct.each %s)" else "(λ i₀. %s)") promise in
   let call = String.concat " " (Spelling.instance f.name parameters :: bounded) in
+  let range = Printf.sprintf " %s %s" Target.low Target.high in
+  let filled = match traversal f with Some { operation = Fill _; _ } -> true | _ -> false in
+  let admitted = predicate ~checked:true Requires in
+  let universal = match rule Requires f with Some r -> r.universal | None -> false in
+  let loop ?(bounded = false) ?point plan ~callback ~conclude result =
+    let make array =
+      { array; callback = callback ^ " " ^ plan; conclude; bounded; admitted; point = (if universal then point else None) } in
+    plan, result, Some make in
+  let plan, result, loop =
+    match d.body with
+    | Compute _ -> "", Printf.sprintf "%s %s" call promise, None
+    | Entry { worker; _ } ->
+      (* Keep all that the worker promises about each result. *)
+      let plan = Printf.sprintf "(%s) %s" call (make ~records target functions worker).cell in
+      plan, "Entry.Verified " ^ plan, None
+    | Each _ ->
+      let place = if filled then range else "" in
+      let name, method_, subject, predicate =
+        match predicate Same_as with
+        | Some other ->
+          (if filled then "Reference.Filled" else "Reference.Equivalent"), (if filled then "Reference.fill" else "Reference.replace"),
+          Printf.sprintf "(%s) %s%s %s" call other place promise, Printf.sprintf "(Reference.agrees %s %s)" other promise
+        | None ->
+          (if filled then "Fill.Verified" else "Direct.Verified"), (if filled then "Fill.verify" else "Direct.verify"),
+          Printf.sprintf "(%s)%s %s" call place cell, cell in
+      let same = if rule Same_as f = None then "" else " refl" in
+      loop (Printf.sprintf "(%s) %s" call predicate) ~bounded:filled ~callback:"Direct.Safe"
+        ~point:(Printf.sprintf "(Guard.at (%s).1 %s)" call predicate)
+        ~conclude:(method_ ^ " " ^ subject ^ same) (name ^ " " ^ subject)
+    | Fold _ ->
+      let counter = match traversal f with Some { operation = Fold { counter; _ }; _ } -> counter | _ -> false in
+      let invariant = Option.value (predicate ~checked:true Invariant) ~default:"Fold.unrestricted" in
+      let plan = Printf.sprintf "%s %s (%s) %s %s" Target.low Target.high call invariant promise in
+      (match predicate Step with
+       | Some step ->
+         let plan = plan ^ " " ^ step in
+         loop plan ~bounded:true ~callback:"Iteration.Checks" ~conclude:("Iteration.check " ^ plan) ("Iteration.WithSteps " ^ plan)
+       | None ->
+         let library = if counter then "Iteration" else "Fold" in
+         loop plan ~bounded:counter ~callback:"Fold.Checks" ~conclude:(library ^ ".verify " ^ plan) (library ^ ".Verified " ^ plan))
+    | Search { search; _ } ->
+      let library = Search.library search in
+      match predicate ~checked:true (Search.criterion search) with
+      | Some criterion ->
+        let plan = Printf.sprintf "(%s) %s" call criterion in
+        loop plan ~callback:(library ^ ".Checks") ~conclude:(library ^ ".verify " ^ plan) (library ^ ".Verified " ^ plan)
+      | None ->
+        let plan = Printf.sprintf "(%s)" call in
+        loop plan ~callback:(library ^ ".Safe") ~conclude:(library ^ ".correct " ^ plan) (library ^ ".Correct " ^ plan) in
   let t =
     { func = f; name = Model.claim f; parameters; arguments; inputs = []; options = [];
-      condition = predicate Requires; result = Printf.sprintf "%s %s" call promise; sums;
-      range_only = f.output = int && f.check = None && rule Ensures f = None;
+      condition = predicate Requires; plan; cell; loop = None; result; sums;
+      range_only = Fragment.element f.output = int && f.check = None
+                   && List.for_all (fun kind -> rule kind f = None) [ Ensures; Ensures_each; Same_as ];
       binders = []; types = List.map (Printf.sprintf "{%s : Type 0}") parameters; facts = [];
       anchors = [ Target.low, target.minimum; Target.high, target.maximum; Term.origin, Z.zero ];
       limits = []; required = [] } in
@@ -116,7 +188,14 @@ let make ?sums ~records (target : Target.t) (functions : (string * Resolved.defi
     end;
     input t records ty x in
   let inputs = List.mapi (fun i (ty, x) -> read i ty x) (List.combine f.inputs arguments) in
-  { t with inputs; options = List.rev !options }
+  let array =
+    match d.body with
+    | Each { array; _ } | Fold { array; _ } | Search { array; _ } ->
+      let place = List.find_index (fun p -> Resolved.slot p = Some array) f.params in
+      (match List.nth inputs (Option.get place) with Path.Buffer b -> Some b | _ -> None)
+    | Compute _ | Entry _ -> None in
+  let loop = match loop, array with Some make, Some array -> Some (make array) | _ -> None in
+  { t with inputs; options = List.rev !options; loop }
 
 (* The premise that a limit is the number captured for this machine. *)
 let limit t name =
@@ -192,7 +271,22 @@ let at_integers t ~caller values order =
     let terms = proofs @ limits @ same @ List.combine t.arguments (List.map Term.show values) in
     Some (Text.app t.name (List.map (fun b -> List.assoc b terms) t.binders))
 
-let statement types t = String.concat " →\n  " (types @ [ given t.condition t.result ])
+let statement types t = String.concat " →\n  " (types @ [ given t t.result ])
+
+(* The start of a proof about a whole loop. A proof about its body has to follow. *)
+let certify t loop =
+  let known a b =
+    match Order.prove (order t) a b with Some proof -> proof | None -> failwith "missing bound for a loop" in
+  let count = known Term.zero (Path.length loop.array) in
+  let proof =
+    if not loop.bounded then Printf.sprintf "%s %s" loop.conclude count
+    else
+      let low = known Path.low (Term.shift (-1) Term.zero) in
+      let high = known (Path.length loop.array) Path.high in
+      String.concat " " [ loop.conclude; low; count; high ] in
+  match loop.point, t.condition with
+  | Some point, Some condition -> Printf.sprintf "Guard.prove %s.1 %s (%s) (%s) %s" condition point t.result proof count
+  | _ -> proof
 
 let theorem t clauses =
   let head = Spelling.instance t.name t.parameters in
@@ -210,4 +304,19 @@ let manual t =
   let arity = List.length t.parameters in
   let types = List.filteri (fun i _ -> i >= arity) t.types in
   let types = List.map (Printf.sprintf "(%s : Type 0)") t.parameters @ types in
-  Printf.sprintf "abbrev pub Goal_%s : Type %d\nGoal_%s =\n  %s" t.func.name (min arity 1) t.func.name (statement types t)
+  let name = t.func.name in
+  let goal =
+    Printf.sprintf "abbrev pub Goal_%s : Type %d\nGoal_%s =\n  %s" name (min arity 1) name (statement types t) in
+  match t.loop with
+  | None -> goal
+  | Some loop ->
+    (* Apply the theorem about the loop here, and leave only its body to the author. *)
+    let head = String.concat " " (("finish_" ^ name) :: t.parameters @ t.binders) in
+    let proof = certify t loop in
+    let obligation, proof =
+      match loop.point, t.condition, loop.admitted with
+      | Some point, Some condition, _ -> Printf.sprintf "Guard.Cases %s.1 %s" condition point, proof
+      | None, Some _, Some test ->
+        given t loop.callback, Printf.sprintf "Checked.under %s (%s) (%s) (%s)" test loop.callback t.result proof
+      | _ -> loop.callback, proof in
+    Printf.sprintf "%s\n\npub finish_%s : %s\n%s =\n  %s" goal name (statement (types @ [ obligation ]) t) head proof

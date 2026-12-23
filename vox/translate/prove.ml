@@ -1,4 +1,4 @@
-(* Find a proof about each function by following every path through it.
+(* Find a proof about an expression by following every path through it.
 
    The search reads the same resolved program as the model. A continuation receives the value
    of an expression and what is known on the path. The kernels check every proof, so a mistake
@@ -14,10 +14,16 @@ type t = {
   mutable cases : int;  (* How many more paths may be followed. *)
   mutable names : int;
   mutable ranges : (string * Goal.t) list;  (* Theorems that a final call can reuse. *)
+  mutable phase : Explain.phase option;  (* The part of a fold that is being proved. *)
 }
 
 (* The function that is being proved. *)
-type subject = { goal : Goal.t; arguments : Path.value list; body : expr }
+type subject = {
+  goal : Goal.t;
+  arguments : Path.value list;
+  body : expr;
+  accept : Path.value -> Path.t -> string;  (* Prove what is claimed about a result. *)
+}
 
 type environment = {
   locals : (int * Path.value) list;
@@ -30,12 +36,15 @@ type continuation =
   | Then of (Path.value -> Path.t -> string)
 
 let make ~file ~cases ~records target functions =
-  { file; target; records; functions; copies = cases; cases; names = 0; ranges = [] }
+  { file; target; records; functions; copies = cases; cases; names = 0; ranges = []; phase = None }
 
+let nothing = { locals = []; otherwise = None }
 let fresh t = t.names <- t.names + 1; Text.indexed "q" t.names
 let pair a b = Text.product [ a; b ]
 let lambda name body = Printf.sprintf "(λ %s. %s)" name body
 let bind slot value env = match slot with None -> env | Some slot -> { env with locals = (slot, value) :: env.locals }
+
+let parameters (f : func) = List.fold_left2 (fun env p v -> bind (Resolved.slot p) v env) nothing f.params
 
 let integer : Path.value -> Term.t = function Int x -> x | _ -> invalid_arg "expected an integer"
 let buffer : Path.value -> Path.buffer = function Buffer b -> b | _ -> invalid_arg "expected an array"
@@ -48,7 +57,7 @@ let leaf t s proof =
   "\n    " ^ proof
 
 let fail t s ?missing ~at path reason =
-  Explain.failure ~file:t.file ~records:t.records t.target t.functions s.goal s.arguments path missing ~at reason
+  Explain.failure ~file:t.file ~records:t.records ~limit:t.copies ~phase:t.phase t.target t.functions s.goal s.arguments path missing ~at reason
 
 let at_most t s ~at (path : Path.t) reason a b =
   match Goal.prove s.goal path.order a b with
@@ -145,33 +154,15 @@ let name_value t s z (path : Path.t) checked =
     Printf.sprintf "(let %s = %s in %s)" (Term.show x) (Term.show z) body in
   x, Path.extend path (facts @ List.map (fun (f, _, _) -> f) hints @ spelled), scope
 
-let rec continue t s k value path =
+let rec continue s k value path =
   match k with
-  | Result -> result t s value path
+  | Result -> s.accept value path
   | Named follow | Then follow -> follow value path
 
-(* The claims about a returned value. *)
-and result t s value path =
-  let f = s.goal.func and at = s.body in
-  if f.check <> None then truth t s ~at "a true result on this path" value path (leaf t s)
-  else begin
-    let safe =
-      match Goal.validity t.records f.output, value with
-      | Some _, (Optional (Some (Int x)) | Int x) -> fits t s ~at path x
-      | Some _, Row (_, values) ->
-        let integer : Path.value -> _ = function Int x -> Some (fits t s ~at path x) | _ -> None in
-        (match List.filter_map integer values with [ one ] -> one | proofs -> Text.product proofs)
-      | _ -> "tt" in
-    match rule Ensures f with
-    | None -> leaf t s safe
-    | Some r ->
-      let holds ok path = truth t s ~at ("postcondition " ^ r.predicate) ok path (leaf t s) in
-      pair safe (enter t s (List.assoc r.predicate t.functions) (s.arguments @ [ value ]) path (Then holds))
-  end
-
 and enter t s (callee : Resolved.definition) arguments path k =
-  let locals = List.fold_left2 (fun env p v -> bind (Resolved.slot p) v env) { locals = []; otherwise = None } in
-  eval t s callee.body (locals callee.func.params arguments) path k
+  match callee.body with
+  | Compute body -> eval t s body (parameters callee.func arguments) path k
+  | _ -> invalid_arg "Prove.enter"
 
 (* Evaluate from left to right, and pass on all the values. *)
 and all ?(named = false) t s args env path follow =
@@ -184,7 +175,7 @@ and all ?(named = false) t s args env path follow =
   go [] args path
 
 and eval t s (e : Resolved.expr) env path k =
-  let give value = continue t s k value path in
+  let give value = continue s k value path in
   match e.node with
   | Var slot -> give (List.assoc slot env.locals)
   | Boolean b -> give (Bit b)
@@ -201,7 +192,7 @@ and eval t s (e : Resolved.expr) env path k =
   | Bind (slot, value, body) ->
     eval t s value env path (Named (fun x path -> eval t s body (bind slot x env) path k))
   | Optional None -> give (Optional None)
-  | Optional (Some a) -> eval t s a env path (Then (fun v path -> continue t s k (Optional (Some v)) path))
+  | Optional (Some a) -> eval t s a env path (Then (fun v path -> continue s k (Optional (Some v)) path))
   | Otherwise ->
     let default, outer = Option.get env.otherwise in
     eval t s default outer path k
@@ -219,7 +210,7 @@ and eval t s (e : Resolved.expr) env path k =
     eval t s test env path (Then (fun bit path -> choose t s bit path (follow yes) (follow no)))
   | Field { index; base; _ } ->
     let field (row : Path.value) path =
-      match row with Row (_, values) -> continue t s k (List.nth values index) path | _ -> invalid_arg "expected a record" in
+      match row with Row (_, values) -> continue s k (List.nth values index) path | _ -> invalid_arg "expected a record" in
     eval t s base env path (Then field)
   | Record { record; base; fields } ->
     let build values path =
@@ -233,14 +224,14 @@ and eval t s (e : Resolved.expr) env path k =
         | None :: rest, _ -> List.nth kept i :: fill (i + 1) values rest
         | Some _ :: rest, v :: values -> v :: fill (i + 1) values rest
         | Some _ :: _, [] -> assert false in
-      continue t s k (Row (record, fill 0 values fields)) path in
+      continue s k (Row (record, fill 0 values fields)) path in
     all t s (Option.to_list base @ List.filter_map Fun.id fields) env path build
   | Scale { factor; swapped; operand } ->
     eval t s operand env path (Named (fun x path -> multiply t s ~at:e.source ~factor ~swapped (integer x) path k))
   | Step { step; wraps; operand } ->
     eval t s operand env path (Then (fun x path -> move t s ~at:e.source step ~wraps (integer x) path k))
   | Length a ->
-    eval t s a env path (Then (fun a path -> continue t s k (Int (Path.length (buffer a))) path))
+    eval t s a env path (Then (fun a path -> continue s k (Int (Path.length (buffer a))) path))
   | Arithmetic { op; wraps; left; right } ->
     integers t s left right env path (fun x y path -> arithmetic t s ~at:e.source op ~wraps x y path k)
   | Divide (a, b) -> integers t s a b env path (fun x y path -> divide t s ~at:e.source x y path k)
@@ -281,19 +272,19 @@ and share t s z path k checked =
     let x, path, scope = name_value t s z path checked in
     scope (follow (Int x) path)
   | _ ->
-    let rest = continue t s k (Int z) path in
+    let rest = continue s k (Int z) path in
     match checked with
     | Some proof when not (s.goal.range_only && k = Result) -> pair proof rest
     | _ -> rest
 
 and move t s ~at step ~wraps x path k =
   let value amount = Term.shift amount x in
-  let case facts value = assume t s path facts (continue t s k (Int value)) in
+  let case facts value = assume t s path facts (continue s k (Int value)) in
   match step, wraps with
   | _, false ->
     let next = value (if step = Up then 1 else -1) in
     let proof = fits t s ~at path next in
-    if next.parts <> None then share t s next path k (Some proof) else pair proof (continue t s k (Int next) path)
+    if next.parts <> None then share t s next path k (Some proof) else pair proof (continue s k (Int next) path)
   | Up, true ->
     let inside = case [ value 1, Path.high ] (value 1) in
     pair inside (case [ Path.high, x ] Path.low)
@@ -316,7 +307,7 @@ and arithmetic t s ~at op ~wraps x y path k =
   end
 
 and compare_ t s op x y path k =
-  let case bit facts = assume t s path facts (continue t s k (Bit bit)) in
+  let case bit facts = assume t s path facts (continue s k (Bit bit)) in
   let next = Term.shift 1 in
   match op with
   | Less -> let yes = case true [ next x, y ] in pair yes (case false [ y, x ])
@@ -335,7 +326,7 @@ and divide t s ~at x y path k =
     let zero = within Term.zero in
     let all = within x in
     let proof = Text.app "Quotient.fits" (List.map Term.show [ lo; hi; x; y ] @ [ zero; all ]) in
-    continue t s k (Int q) (Path.extend path (Path.within lo q hi proof)) in
+    continue s k (Int q) (Path.extend path (Path.within lo q hi proof)) in
   let known a b = Goal.prove s.goal path.order a b <> None in
   let rest =
     if known Term.zero x then between Term.zero x path
@@ -358,7 +349,7 @@ and multiply t s ~at ~factor ~swapped x path k =
     value in
   let y = Resolved.scale ~zero:Term.zero ~plus:(sum Plus) ~minus:(sum Minus) factor x in
   let exact = Product.proof (Term.show x) factor ~swapped in
-  let proof = pair exact (continue t s k (Int y) !path) in
+  let proof = pair exact (continue s k (Int y) !path) in
   List.fold_left (fun proof scope -> scope proof) proof !scopes
 
 and read t s ~at buffer index path k =
@@ -374,13 +365,13 @@ and read t s ~at buffer index path k =
     if not buffer.optional then begin
       let entry = observe Certain in
       let value, path = content entry (Path.read path entry) in
-      continue t s k value path
+      continue s k value path
     end
     else begin
       let case entry equation =
         let value, path = content entry (Path.read path entry) in
         lambda equation
-          (match Path.contradiction path with Some proof -> leaf t s proof | None -> continue t s k value path) in
+          (match Path.contradiction path with Some proof -> leaf t s proof | None -> continue s k value path) in
       let payload = fresh t in
       let equation = fresh t in
       let missing = case (observe (Missing equation)) equation in
@@ -388,26 +379,3 @@ and read t s ~at buffer index path k =
       pair missing (lambda payload (case (observe (Present { equation; payload })) equation))
     end in
   pair (pair above inside) (lambda valid rest)
-
-(* Prove the claims about one function. *)
-let theorem t (definition : Resolved.definition) =
-  let f = definition.func in
-  let goal = Goal.make ?sums:(if definition.linear then Some t.copies else None) ~records:t.records t.target t.functions f in
-  let case (patterns, arguments, order) =
-    let s = { goal; arguments; body = definition.body.source } in
-    let body path = enter t s definition arguments path Result in
-    let path = Path.start order in
-    let proof =
-      match rule Requires f with
-      | None -> body path
-      | Some r ->
-        let admitted ok path = choose t s ok path body (fun _ -> leaf t s "tt") in
-        enter t s (List.assoc r.predicate t.functions) arguments path (Then admitted) in
-    patterns, proof in
-  match List.map case (Goal.cases goal) with
-  | exception Certificate.Large n ->
-    Issue.resource ~file:t.file f.span "this arithmetic proof needs %s copies of a bound, raise --cases" (Z.to_string n)
-  | clauses ->
-    if goal.range_only && rule Requires f = None && List.for_all (( = ) int) f.inputs then
-      t.ranges <- (f.name, goal) :: t.ranges;
-    Goal.theorem goal clauses

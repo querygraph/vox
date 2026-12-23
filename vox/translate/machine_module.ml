@@ -40,9 +40,17 @@ from std.Path use ◌≡◌, refl|}
 (* Equal reads of an array of records have equal fields. *)
 let equal_fields = ", ap as ap₀"
 
+(* How to compare with a simpler function. A loop with its own storage needs more. *)
+let references functions =
+  let filled f =
+    match rule Same_as f, traversal f with Some _, Some { operation = Fill _; _ } -> true | _ -> false in
+  if List.exists filled functions then
+    "from std.Int use pred_ℤ\nuse vox.Code.Fill\n" ^ Library.file "reference" ^ "\n" ^ Library.file "reference_fill"
+  else Library.file "reference"
+
 (* The parts of the library that a module uses, with the lines that import them. *)
-let support ~stored (t : Resolve.t) definitions =
-  let bodies = List.map (fun (d : Resolved.definition) -> d.body) definitions in
+let support ~stored ~checked (t : Resolve.t) definitions =
+  let bodies = List.concat_map (fun (d : Resolved.definition) -> Resolved.parts d.body) definitions in
   let functions = List.map (fun (d : Resolved.definition) -> d.func) definitions in
   let uses test = List.exists (Resolved.exists (fun e -> test e.Resolved.node)) bodies in
   let ruled = List.filter (fun f -> f.rules <> []) functions in
@@ -54,6 +62,13 @@ let support ~stored (t : Resolve.t) definitions =
     || uses (function Optional _ | Match _ -> true | _ -> false) in
   let linear = List.exists (fun (d : Resolved.definition) -> d.linear) definitions in
   let product = linear && uses (function Scale _ -> true | _ -> false) in
+  let has test = List.exists (fun (d : Resolved.definition) -> test d.body) definitions in
+  let loop test = List.exists (fun f -> match traversal f with Some t -> test t.operation | None -> false) functions in
+  let ruled_by kinds = List.exists (fun f -> List.exists (fun kind -> rule kind f <> None) kinds) functions in
+  let searches kind = has (function Search { search; _ } -> kind (Search.library search) | _ -> false) in
+  let fills = loop (function Fill { ranges = None; _ } -> true | _ -> false) in
+  let iteration = loop (function Fold { counter; _ } -> counter | _ -> false) || ruled_by [ Step ] in
+  let guard = List.exists (fun f -> match rule Requires f with Some r -> r.universal | None -> false) functions in
   let part condition name lines =
     if not condition then None
     else Some (("pub mod " ^ name) :: lines, ("Code/" ^ name ^ ".antt", Library.file (String.lowercase_ascii name))) in
@@ -64,31 +79,45 @@ let support ~stored (t : Resolve.t) definitions =
       part linear "Linear" [];
       (if linear then Some ([ "pub mod Digits" ], ("Code/Digits.antt", digits t.target t.literals)) else None);
       part product "Product" [];
+      part (has (function Fold _ -> true | _ -> false)) "Fold" [];
+      part (iteration || fills) "Interval" [];
+      part iteration "Iteration" [];
+      part (has (function Each _ | Search _ -> true | _ -> false)) "Direct" [];
+      part fills "Fill" [];
+      part (searches (fun _ -> true)) "Search" [];
+      part (searches (( = ) "Found")) "Found" [];
+      part (searches (( = ) "Decision")) "Decision" [];
+      part guard "Guard" [];
+      part (has (function Entry _ -> true | _ -> false)) "Entry" [];
+      (if ruled_by [ Same_as; First; Test ] then
+         Some ([ "pub mod Reference" ], ("Code/Reference.antt", references functions)) else None);
       (if linear then Some ([ "from std.Nat use suc as suc₀" ], ("", "")) else None);
-      part quotient "Checked" [] ] in
+      part (quotient || checked) "Checked" [] ] in
   let parts = List.filter_map Fun.id parts in
   let files = List.filter (fun (name, _) -> name <> "") (List.map snd parts) in
   String.concat "\n" ((if stored then header ^ equal_fields else header) :: List.concat_map fst parts), ("Code/Machine.antt", Library.file "machine") :: files
-
-let traversal f = match f.body with Expression { term = Machine _; _ } -> true | _ -> false
 
 (* The names that the generated machine code defines or imports next to plain data. *)
 let library = [ "Machine"; "Parallel"; "Contract"; "Checked"; "Direct"; "Linear"; "Digits"; "Product"; "Choice"; "ℤ" ]
 
 let translate ~file ~cases ~laws ~required (report : Decode.report) declarations =
-  let array_option f = match f.output with Data ("option", [ t ]) -> Fragment.array t | _ -> false in
-  if List.exists (fun f -> traversal f || array_option f) (functions declarations) then raise Resolve.Later;
+  let scheduled f =
+    match traversal f with Some { operation = Parallel _ | Fill { ranges = Some _; _ }; _ } -> true | _ -> false in
+  if List.exists scheduled (functions declarations) then raise Resolve.Later;
   let declarations = Interface.bind ~file ~machine:true declarations in
   let { Groups.machine = functions; data } = Groups.split ~file declarations in
   let records = Records.layouts data in
   let t = Resolve.make ~file ~records (Target.of_report report) in
   let reserved = List.filter (fun name -> name <> "some" && name <> "none") Names.reserved in
-  let declare = Names.checker ~file ~taken:(reserved @ List.map Model.claim functions) in
+  let looping = List.filter (fun f -> traversal f <> None) functions in
+  let finishing = List.map (fun f -> "finish_" ^ f.name) looping in
+  let declare = Names.checker ~file ~taken:(reserved @ List.map Model.claim functions @ finishing) in
   List.iter (fun f -> declare (Function_def f); Resolve.add t f) functions;
   let definitions = List.rev_map snd t.functions in
+  let checked = List.exists (fun (d : Resolved.definition) -> Resolved.loops d.body) definitions in
   let stored ty = Fragment.array ty && Records.find records (Fragment.element ty) <> None in
   let stored = List.exists (fun f -> List.exists stored f.inputs) functions in
-  let head, files = support ~stored t definitions in
+  let head, files = support ~stored ~checked t definitions in
   let own = List.concat_map (fun f -> [ f.name; Model.claim f; "Goal_" ^ f.name ]) functions @ library in
   let distinct f =
     let check name =
@@ -114,17 +143,17 @@ let translate ~file ~cases ~laws ~required (report : Decode.report) declarations
       let lines = List.filter (( <> ) "") [ imports; head ] in
       String.concat "\n\n" (String.concat "\n" lines :: equations :: Records.definitions records functions)
     end in
-  let prover = Prove.make ~file ~cases:!budget ~records t.target t.functions in
+  let prover = Theorem.make ~file ~cases:!budget ~records t.target t.functions in
   let automatic (d : Resolved.definition) = List.mem_assoc ("Code." ^ Model.claim d.func) targets in
-  let proofs = List.map (Prove.theorem prover) (List.filter automatic definitions) in
+  let proofs = List.map (Theorem.prove prover) (List.filter automatic definitions) in
   let goal (claim, name) =
     match List.assoc_opt name t.functions with
     | Some d when String.starts_with ~prefix:"proof_" claim ->
-      let goal = Goal.make ~records t.target t.functions d.func in
+      let goal = Goal.make ~records t.target t.functions d in
       let fixed (limit, _) = List.mem_assoc limit goal.anchors in
       if d.linear then List.iter (fun (limit, _) -> ignore (Goal.limit goal limit)) (List.filter fixed Digits.limits);
       Some (Goal.manual goal)
     | _ -> None in
-  let code = String.concat "\n\n" (head :: List.map Model.func definitions) ^ "\n" in
+  let code = String.concat "\n\n" (head :: List.map (Model.func ~checked) definitions) ^ "\n" in
   let proofs = String.concat "\n\n" (proofs @ List.filter_map goal targets) in
   ("Code.antt", code ^ "\n" ^ proofs ^ "\n") :: ("Lib.antt", Laws.main_module laws) :: files, targets

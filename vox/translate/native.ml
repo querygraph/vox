@@ -20,7 +20,14 @@ type fault =
   | False_assertion
   | Broken_requirement of { callee : string; predicate : string; arguments : value list }
   | Broken_promise of { predicate : string; arguments : value list }
+  | Broken_invariant of { visited : int; predicate : string; arguments : value list }
+  | Broken_step of { before : value; after : value; predicate : string; arguments : value list }
+  | Wrong_search of { rule : rule_kind; predicate : string; returned : value; expected : value }
+  | Difference of { reference : string; returned : value; expected : value }
   | False_property
+
+(* Where it goes wrong, and in which round of a loop. *)
+type report = { at : expr; fault : fault; searched : int option; visited : int option }
 
 exception Stopped  (* The program raises an exception here. *)
 
@@ -28,19 +35,99 @@ type run = {
   records : data list;
   target : Target.t;
   functions : (string * Resolved.definition) list;
-  mutable faults : (expr * fault) list;  (* The latest first. *)
+  position : Z.t option;  (* The result of a traversal to compute. *)
+  mutable faults : report list;  (* The latest first. *)
 }
 
 let integer = function Integer n -> n | _ -> invalid_arg "expected an integer"
 let boolean = function Boolean b -> b | _ -> invalid_arg "expected a Boolean"
-let note run e fault = run.faults <- (e, fault) :: run.faults
+let note run at fault = run.faults <- { at; fault; searched = None; visited = None } :: run.faults
+
+(* Add the round of a loop to everything that goes wrong in it. *)
+let during run mark work =
+  let before = List.length run.faults in
+  let add () =
+    let latest = List.length run.faults - before in
+    run.faults <- List.mapi (fun i report -> if i < latest then mark report else report) run.faults in
+  Fun.protect ~finally:add work
+
+let cell index = function
+  | Array { default; cells; _ } -> Option.value (List.assoc_opt index cells) ~default
+  | _ -> invalid_arg "expected an array"
 
 let assign p value env = match p.shape with Bind { slot; _ } -> (slot, value) :: env | _ -> env
 
 let rec call run (f : func) arguments =
+  let env = List.fold_left2 (fun env p v -> assign p v env) [] f.params arguments in
   match f.body with
-  | Expression body -> eval run (List.fold_left2 (fun env p v -> assign p v env) [] f.params arguments) body
+  | Expression { term = Traverse loop; _ } -> traverse run f arguments env loop
+  | Expression body -> eval run env body
   | Function_cases _ -> invalid_arg "expected a resolved function"
+
+and traverse run f arguments env { operation; length; index; body; _ } =
+  let n = integer (eval run env length) in
+  match operation with
+  | Search search -> scan run f arguments env search ~length ~index ~body n
+  | Fold { accumulator; seed; _ } -> fold run f arguments env ~accumulator ~seed ~index ~body (Z.to_int n)
+  | Tabulate | Fill _ | Parallel _ ->
+    (* Compute only the result in question. The array can be too large to fill. *)
+    match run.position with
+    | Some i when Z.sign i >= 0 && Z.lt i n -> eval run (assign index (Integer i) env) body
+    | _ -> raise Stopped
+
+and scan run f arguments env search ~length ~index ~body n =
+  let root = match f.body with Expression e -> e | _ -> body in
+  let first test =
+    let rec from i =
+      if Z.geq (Z.of_int i) n then None
+      else if during run (fun report -> { report with searched = Some i }) (fun () -> test (Z.of_int i)) = Search.stops_at search
+      then Some i
+      else from (i + 1) in
+    from 0 in
+  let answer found =
+    match search, found with
+    | (Any | All), _ -> Boolean ((found <> None) = Search.stops_at search)
+    | First_index, _ -> Optional (Option.map (fun i -> Integer (Z.of_int i)) found)
+    | First_item, _ ->
+      let array = match length.term with Primitive { args = a :: _; _ } -> eval run env a | _ -> invalid_arg "Native.scan" in
+      Optional (Option.map (fun i -> cell (Z.of_int i) array) found) in
+  let found = first (fun i -> boolean (eval run (assign index (Integer i) env) body)) in
+  let returned = answer found in
+  let kind = Search.criterion search in
+  (match rule kind f with
+   | Some r when run.faults = [] ->
+     let wanted = first (fun i -> holds run r.predicate (arguments @ [ Integer i ])) in
+     let expected = answer wanted in
+     (* Two equal elements can be at different positions, and nobody can tell. *)
+     if returned <> expected && run.faults = [] then begin
+       let searched = Some (List.fold_left min max_int (List.filter_map Fun.id [ found; wanted ])) in
+       let fault = Wrong_search { rule = kind; predicate = r.predicate; returned; expected } in
+       run.faults <- { at = root; fault; searched; visited = None } :: run.faults
+     end
+   | _ -> ());
+  returned
+
+and fold run f arguments env ~accumulator ~seed ~index ~body length =
+  let root = match f.body with Expression e -> e | _ -> body in
+  let round i = Integer (Z.of_int i) in
+  let rec visit i value =
+    let keep r =
+      let arguments = arguments @ [ round i; value ] in
+      if not (holds run r.predicate arguments) then
+        note run root (Broken_invariant { visited = i; predicate = r.predicate; arguments }) in
+    Option.iter keep (rule Invariant f);
+    if i = length then value
+    else
+      let advance () =
+        let after = eval run (assign accumulator value (assign index (round i) env)) body in
+        let follow r =
+          let arguments = arguments @ [ round i; value; after ] in
+          if not (holds run r.predicate arguments) then
+            note run root (Broken_step { before = value; after; predicate = r.predicate; arguments }) in
+        Option.iter follow (rule Step f);
+        after in
+      visit (i + 1) (during run (fun report -> { report with visited = Some i }) advance) in
+  visit 0 (eval run env seed)
 
 and holds run predicate arguments = boolean (call run (List.assoc predicate run.functions).func arguments)
 
@@ -113,9 +200,8 @@ and primitive run e name ~wraps args =
   | "*", [ Integer a; Integer b ] -> arithmetic (Z.mul a b)
   | "/", [ Integer a; Integer b ] -> if Z.sign b = 0 then stop (Division_by_zero a) else arithmetic (Z.div a b)
   | "Iarray.length", [ Array { length; _ } ] -> Integer length
-  | "Iarray.get", [ Array { length; default; cells }; Integer index ] ->
-    if Z.sign index < 0 || Z.geq index length then stop (Bounds { index; length })
-    else Option.value (List.assoc_opt index cells) ~default
+  | "Iarray.get", [ (Array { length; _ } as array); Integer index ] ->
+    if Z.sign index < 0 || Z.geq index length then stop (Bounds { index; length }) else cell index array
   | "=", [ Boolean a; Boolean b ] -> Boolean (a = b)
   | _, [ Integer a; Integer b ] ->
     let order = Z.compare a b in
@@ -126,17 +212,22 @@ and primitive run e name ~wraps args =
 
 (* Everything that goes wrong for these arguments, in order. [None] if the function doesn't
    accept them. *)
-let faults ~records target functions (f : func) arguments =
-  let run = { records; target; functions; faults = [] } in
+let faults ~records ?position target functions (f : func) arguments =
+  let run = { records; target; functions; position; faults = [] } in
   let body = match f.body with Expression e -> e | Function_cases _ -> invalid_arg "Native.faults" in
   let accepted () =
     match rule Requires f with None -> true | Some r -> holds run r.predicate arguments in
   let check () =
     let result = call run f arguments in
-    let promise r =
-      let arguments = arguments @ [ result ] in
+    let compare r =
+      let expected = call run (List.assoc r.predicate functions).func arguments in
+      if expected <> result then note run body (Difference { reference = r.predicate; returned = result; expected }) in
+    Option.iter compare (rule Same_as f);
+    let promise extra r =
+      let arguments = arguments @ extra @ [ result ] in
       if not (holds run r.predicate arguments) then note run body (Broken_promise { predicate = r.predicate; arguments }) in
-    Option.iter promise (rule Ensures f);
+    Option.iter (promise []) (rule Ensures f);
+    Option.iter (promise (List.map (fun i -> Integer i) (Option.to_list position))) (rule Ensures_each f);
     if f.check <> None && result = Boolean false then note run body False_property in
   match if accepted () then (check (); true) else false with
   | true | exception Stopped -> Some (List.rev run.faults)

@@ -6,27 +6,36 @@ let low = Target.low
 let high = Target.high
 
 let local = function Some slot -> Text.indexed "x" slot | None -> "_"
-let claim f = (if f.rules <> [] then "contract_" else if f.check <> None then "check_" else "safe_") ^ f.name
+let claim f =
+  let entry = match f.output with Data ("option", [ t ]) -> Fragment.array t | _ -> false in
+  (if entry then "entry_" else if f.rules <> [] then "contract_" else if f.check <> None then "check_" else "safe_") ^ f.name
 
 (* Name the operand and each sum once, and say that the last one is the product. *)
-let multiply ~factor ~swapped operand =
+let multiply ~impl ~factor ~swapped operand =
   let names = ref [ Text.indexed "m" 0, operand ] in
   let sum op a b =
     let name = Text.indexed "m" (List.length !names) in
-    names := (name, Printf.sprintf "(Machine.checked %s %s (Machine.%s %s %s))" low high op a b) :: !names;
+    names := (name, Printf.sprintf "(%s.checked %s %s (Machine.%s %s %s))" impl low high op a b) :: !names;
     name in
   let x = Text.indexed "m" 0 in
   let z = Resolved.scale ~zero:Term.origin ~plus:(sum "plus") ~minus:(sum "minus") factor x in
   let y = Term.show (Digits.literal factor) in
   let a, b = if swapped then y, x else x, y in
-  let answer = Printf.sprintf "(Machine.expect (Product.Exact %s %s %s) %s)" a b z z in
-  List.fold_left (fun rest (name, value) -> Printf.sprintf "(Machine.bind %s (λ %s. %s))" value name rest) answer !names
+  let answer = Printf.sprintf "(%s.expect (Product.Exact %s %s %s) %s)" impl a b z z in
+  List.fold_left (fun rest (name, value) -> Printf.sprintf "(%s.bind %s (λ %s. %s))" impl value name rest) answer !names
 
-let rec expression (e : Resolved.expr) =
-  let value text = Printf.sprintf "(Machine.value %s)" text in
-  let bind a name body = Printf.sprintf "(Machine.bind %s (λ %s. %s))" (expression a) name body in
-  let apply name args = Text.app ("Machine." ^ name) (List.map expression args) in
-  let bounded name args = Text.app ("Machine." ^ name) (low :: high :: List.map expression args) in
+(* A loop needs more than that its body is safe: it runs the body, so each result comes with
+   the reason why it is the only one. Then the helper functions are written that way too. *)
+let run name = "run₀_" ^ name
+
+let rec expression ~checked (e : Resolved.expr) =
+  let impl = if checked then "Checked" else "Machine" in
+  let gate = if checked then "Checked" else "Contract" in
+  let expression = expression ~checked in
+  let value text = Printf.sprintf "(%s.value %s)" impl text in
+  let bind a name body = Printf.sprintf "(%s.bind %s (λ %s. %s))" impl (expression a) name body in
+  let apply name args = Text.app (impl ^ "." ^ name) (List.map expression args) in
+  let bounded name args = Text.app (impl ^ "." ^ name) (low :: high :: List.map expression args) in
   match e.node with
   | Integer n -> value (Term.show (Digits.literal n))
   | Boolean b -> value (string_of_bool b)
@@ -39,18 +48,21 @@ let rec expression (e : Resolved.expr) =
     bounded (match wraps, op with
       | false, Plus -> "add" | false, Minus -> "sub" | true, Plus -> "wrapAdd" | true, Minus -> "wrapSub")
       [ left; right ]
-  | Scale { factor; swapped; operand } -> multiply ~factor ~swapped (expression operand)
-  | Divide (a, b) -> Text.app "Quotient.divide" [ expression a; expression b ]
+  | Scale { factor; swapped; operand } -> multiply ~impl ~factor ~swapped (expression operand)
+  | Divide (a, b) -> Text.app (if checked then "Quotient.run" else "Quotient.divide") [ expression a; expression b ]
   | Compare (op, a, b) -> apply (match op with Less -> "less" | At_most -> "atMost" | Equal -> "equal") [ a; b ]
   | Choose (a, b, c) -> apply "choose" [ a; b; c ]
   | Length a -> apply "size" [ a ]
   | Read (a, i) when Fragment.option e.source.ty ->
-    Printf.sprintf "(Machine.bind %s (λ u₀. (Choice.observe u₀)))" (apply "read" [ a; i ])
+    let view =
+      if checked then "(Choice.observe u₀, λ _ _. (u₀, λ p. (Choice.get u₀ p, Choice.put u₀ p)))"
+      else "(Choice.observe u₀)" in
+    Printf.sprintf "(%s.bind %s (λ u₀. %s))" impl (apply "read" [ a; i ]) view
   | Read (a, i) -> apply "read" [ a; i ]
   | Optional None ->
     let payload = match e.source.ty with Data (_, [ t ]) -> t | t -> t in
     value (Text.app "Choice.absent" [ Spelling.ty payload ])
-  | Optional (Some a) -> bind a "u₀" "Machine.value (some₀ u₀)"
+  | Optional (Some a) -> bind a "u₀" (impl ^ ".value (some₀ u₀)")
   | Otherwise -> "otherwise₀"
   | Match { subject; none; payload; some; shared } ->
     let branch = Printf.sprintf "Choice.branch u₀ %s (λ %s. %s)" (expression none) (local payload) (expression some) in
@@ -60,7 +72,7 @@ let rec expression (e : Resolved.expr) =
      | Some default -> Printf.sprintf "(Choice.share %s (λ otherwise₀. %s))" (expression default) choice)
   | Bind (slot, a, body) -> bind a (local slot) (expression body)
   | Field { record; index; base } ->
-    bind base "v₀" (Printf.sprintf "Machine.value (%s v₀)" (Records.projection record index))
+    bind base "v₀" (Printf.sprintf "%s.value (%s v₀)" impl (Records.projection record index))
   | Record { record; base; fields } ->
     let values = Option.to_list base @ List.filter_map Fun.id fields in
     let names = List.mapi (fun i _ -> Text.indexed "part" i) values in
@@ -74,11 +86,12 @@ let rec expression (e : Resolved.expr) =
     let supplied = if base = None then names else List.tl names in
     let row = value (Printf.sprintf "(%s)" (String.concat " " (Records.tag record :: parts 0 supplied fields))) in
     List.fold_right2 bind values names row
-  | Assert (test, body) -> Text.app "Contract.require" [ expression test; expression body ]
-  | Unreachable _ -> Printf.sprintf "(Contract.stop {A = %s})" (Spelling.ty e.source.ty)
+  | Assert (test, body) -> Text.app (gate ^ ".require") [ expression test; expression body ]
+  | Unreachable _ -> Printf.sprintf "(%s.stop {A = %s})" gate (Spelling.ty e.source.ty)
   | Call { callee; types; guard; args } ->
     let names = List.mapi (fun i _ -> Text.indexed "a" i) args in
     let invoke name types =
+      let name = if checked then run name else name in
       Text.app (Spelling.instance name (List.map Spelling.ty types)) (low :: high :: names) in
     let call = invoke callee.func.name types in
     let call =
@@ -89,15 +102,50 @@ let rec expression (e : Resolved.expr) =
         let admissible t = Fragment.value (Fragment.element t) in
         let inputs = List.map Resolved.ty args in
         match Instance.arguments ~admissible func inputs bool with
-        | Some types -> Text.app "Contract.require" [ invoke func.name types; call ]
+        | Some types -> Text.app (gate ^ ".require") [ invoke func.name types; call ]
         | None -> failwith ("inconsistent precondition for " ^ callee.func.name) in
     List.fold_right2 bind args names call
 
-let func ({ func = f; body; _ } : Resolved.definition) =
+(* What a function that isn't a plain computation stands for: its type and its definition. *)
+let plan ~parameters (f : func) (body : Resolved.body) =
+  let expression = expression ~checked:true in
+  let length array = local (Some array) ^ ".0" in
+  let element = match f.output with Data (_, [ t ]) -> t | t -> t in
+  let position = function None -> Target.position | slot -> local slot in
+  match body with
+  | Compute _ -> invalid_arg "Model.plan"
+  | Each { array; index; item } ->
+    "Direct.Plan " ^ Spelling.ty element,
+    Text.product [ length array; Printf.sprintf "(λ %s. %s)" (position index) (expression item) ]
+  | Fold { array; seed; index; accumulator; step } ->
+    let step = Printf.sprintf "(λ %s %s. %s)" (local (Some index)) (local (Some accumulator)) (expression step) in
+    "Fold.Plan", Text.product [ length array; expression seed; step ]
+  | Search { search; array; index; test } ->
+    let subject = if search = First_item then local (Some array) else length array in
+    let scan = Text.product [ subject; Printf.sprintf "(λ %s. %s)" (local (Some index)) (expression test) ] in
+    (match search with
+     | Any | All -> "Decision.Plan", Text.product [ string_of_bool (Search.stops_at search); scan ]
+     | First_item -> "Found.Plan " ^ Spelling.ty element, scan
+     | First_index -> "Direct.Plan Bool", scan)
+  | Entry { validator; worker; _ } ->
+    let call (d : Resolved.definition) = Text.app d.func.name (low :: high :: parameters) in
+    "Entry.Plan " ^ Spelling.ty (Fragment.element element), Text.product [ call validator; call worker ]
+
+let func ~checked ({ func = f; body; _ } : Resolved.definition) =
   let access = if f.public then "pub " else "" in
-  let parameters = Spelling.parameters f.arity in
-  let types = List.map (Printf.sprintf "{%s : Type 0}") parameters @ [ "ℤ"; "ℤ" ] @ List.map Spelling.ty f.inputs in
-  let name i p = match Resolved.slot p with None -> Text.indexed "z" i | slot -> local slot in
-  Printf.sprintf "abbrev %s%s : %s → Machine.Calc %s\n%s %s =\n  %s" access f.name (String.concat " → " types)
-    (Spelling.ty f.output) (Spelling.instance f.name parameters)
-    (String.concat " " (low :: high :: List.mapi name f.params)) (expression body)
+  let arguments = Spelling.parameters f.arity in
+  let types = List.map (Printf.sprintf "{%s : Type 0}") arguments @ [ "ℤ"; "ℤ" ] @ List.map Spelling.ty f.inputs in
+  let parameters =
+    List.mapi (fun i p -> match Resolved.slot p with None -> Text.indexed "z" i | slot -> local slot) f.params in
+  let bound = String.concat " " (low :: high :: parameters) in
+  let define access name result value =
+    Printf.sprintf "abbrev %s%s : %s → %s\n%s %s =\n  %s" access name (String.concat " → " types) result
+      (Spelling.instance name arguments) bound value in
+  let result = Spelling.ty f.output in
+  match body with
+  | Compute e when checked ->
+    let helper = run f.name in
+    define "" helper ("Checked.Program " ^ result) (expression ~checked e) ^ "\n\n"
+    ^ define access f.name ("Machine.Calc " ^ result) (Printf.sprintf "(%s %s).0" (Spelling.instance helper arguments) bound)
+  | Compute e -> define access f.name ("Machine.Calc " ^ result) (expression ~checked e)
+  | _ -> let ty, value = plan ~parameters f body in define access f.name ty value

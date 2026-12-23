@@ -39,11 +39,28 @@ and node =
 (* A checked function. The rules of [func] name definitions that come before it. *)
 and definition = {
   func : func;
-  body : expr;
+  source : Program.expr;
+  body : body;
   linear : bool;  (* Its proof needs sums, beyond steps of one. *)
 }
 
+and body =
+  | Compute of expr
+  | Each of { array : int; index : int option; item : expr }  (* One result for every position of [array]. *)
+  | Fold of { array : int; seed : expr; index : int; accumulator : int; step : expr }
+  | Search of { search : search; array : int; index : int; test : expr }
+  | Entry of { validator : definition; worker : definition; call : Program.expr }
+      (* Run the worker on inputs that the validator accepts. *)
+
 let ty e = e.source.ty
+
+(* The expressions that a function evaluates itself. *)
+let parts = function
+  | Compute e | Each { item = e; _ } | Search { test = e; _ } -> [ e ]
+  | Fold { seed; step; _ } -> [ seed; step ]
+  | Entry _ -> []
+
+let loops = function Compute _ -> false | Each _ | Fold _ | Search _ | Entry _ -> true
 
 let children e =
   match e.node with

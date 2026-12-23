@@ -60,7 +60,7 @@ let prepare_function ~file restricted f =
          sites := { callee = name; site = e.span; needs } :: !sites;
          both e inputs (Some (of_type_bool (Call (needs, args)))))
     | Make (_, args) | Primitive { args; _ } | Pair args | Apply (_, args) | Import { args; _ } -> all e args
-    | Machine _ | Smallest | Largest | Assert _ | Unreachable _ | Empty_option ->
+    | Traverse _ | Raise _ | Smallest | Largest | Assert _ | Unreachable _ | Empty_option ->
       fail e "unknown operation in a preconditioned data module"
   (* The callee decides whether to run a closure, so don't assume that its calls are safe. *)
   and closure e bodies =

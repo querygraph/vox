@@ -20,6 +20,9 @@ let low = "lo₀"
 let high = "hi₀"
 let cap = "cap₀"
 
+(* The position in an array that a proof is about. *)
+let position = "i₀"
+
 let value t name =
   if name = low then t.minimum else if name = high then t.maximum
   else if name = cap then t.array_limit else invalid_arg "Target.value"

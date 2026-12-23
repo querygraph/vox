@@ -14,3 +14,7 @@
 (rule
  (alias runtest)
  (action (run ./replay_modules.exe %{dep:machine.jsonl})))
+
+(rule
+ (alias runtest)
+ (action (run ./replay_modules.exe %{dep:loops.jsonl})))

@@ -2,6 +2,7 @@
 
    This is only a suggestion. Whoever asks has to run the function on it. *)
 open Vox_solver
+open Program
 module Names = Map.Make (String)
 
 let evaluate values term =
@@ -56,7 +57,7 @@ let by_solver anchors facts variables lengths =
     let known = Names.of_seq (List.to_seq anchors) in
     Some (List.fold_left (fun values (i, x) -> Names.add x point.(i) values) known (List.mapi (fun i x -> i, x) names))
 
-(* The arguments of a function. [missing] is the inequality without a proof. *)
+(* The arguments of a function, and the position in question. [missing] is the inequality without a proof. *)
 let inputs target (goal : Goal.t) (arguments : Path.value list) (path : Path.t) missing =
   let buffers = List.filter_map (function Path.Buffer b -> Some b | _ -> None) arguments in
   let rec integers : Path.value -> _ = function
@@ -66,7 +67,15 @@ let inputs target (goal : Goal.t) (arguments : Path.value list) (path : Path.t) 
     | _ -> [] in
   let lengths = List.map (fun b -> (Path.length b).base) buffers in
   let read_values = List.filter_map Path.content path.reads in
-  let variables = lengths @ List.concat_map integers arguments @ List.concat_map integers read_values in
+  (* A traversal also allocates its result, so its length counts twice. *)
+  let loop, results =
+    match goal.loop, traversal goal.func with
+    | Some loop, Some { operation = Tabulate | Fill _ | Parallel _; _ } -> true, [ (Path.length loop.array).base ]
+    | Some _, Some { operation = Search _; _ } -> true, []
+    | _ -> false, [] in
+  let position = if loop then [ Target.position ] else [] in
+  let variables = lengths @ List.concat_map integers arguments @ position @ List.concat_map integers read_values in
+  let lengths = lengths @ results in
   let wrong = match missing with
     | None -> []
     | Some (a, b) -> [ { Order.left = Term.shift 1 b; right = a; proof = "" } ] in
@@ -119,6 +128,6 @@ let inputs target (goal : Goal.t) (arguments : Path.value list) (path : Path.t) 
           let cells = List.sort compare (List.filter_map cell contents) in
           Array { length = evaluate values (Path.length b); default; cells }
         | v -> scalar values v in
-      Some (List.map argument arguments) in
+      Some (List.map argument arguments, if loop then Names.find_opt Target.position values else None) in
   let facts = Order.facts path.order in
   Option.bind (solve facts) (attempt facts)

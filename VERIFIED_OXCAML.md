@@ -3922,8 +3922,10 @@ difference is a bug in one of them, so find out which.
   Functions on machine integers are done as well: arithmetic,
   options, records, array reads, conditions and results, plain data
   in the same module, and the example that shows why a proof fails.
-  They match Python on 15 examples and about 45,000 damaged
-  programs. Next are traversals, parallel calls and libraries.
+  Loops over arrays too: traversals, private fills, folds with an
+  invariant, searches, validated entries and comparisons with a
+  simpler function. They match Python on 22 examples and about
+  170,000 damaged programs. Next are parallel calls and libraries.
 - [ ] **Run the build.** Move the store, the kernel runs, the
   audits, the command line and the editor connection. One
   native command replaces the reader that is now compiled again

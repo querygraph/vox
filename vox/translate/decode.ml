@@ -97,15 +97,38 @@ let rec expr j =
        | [ test; body ] -> Assert { test; check = span (get "check" j); body }
        | _ -> failwith "assert")
     | "unreachable" -> Unreachable { test = sub "test"; check = span (get "check" j) }
-    | "init" | "tabulate" | "fold" | "search" | "invalid_arg" as op -> Machine op
+    | "invalid_arg" -> Raise (String.concat "" (list "bytes" (fun b -> String.make 1 (Char.chr (J.to_int b))) j))
+    | "init" | "tabulate" | "fold" | "search" as op ->
+      Traverse { operation = operation op j; declaration = text "uid" j; length = sub "length";
+                 index = pattern (get "index" j); body = sub "body" }
     | op -> failwith ("unknown operation " ^ op) in
   { term; ty = ty (get "type" j); span = at j }
+
+and operation op j =
+  let sub name = expr (get name j) in
+  let setting name =
+    match get name j with
+    | `Int _ | `Intlit _ as n -> Fixed (whole n)
+    | e -> Given (expr e) in
+  let schedule () = { jobs = setting "jobs"; grain = setting "grain"; pool = maybe "pool" expr j } in
+  match op, get "operation" j with
+  | "init", _ -> Parallel (schedule ())
+  | "fold", _ ->
+    Fold { accumulator = pattern (get "accumulator" j); seed = sub "seed"; counter = get "cell" j <> `Null }
+  | "search", `String "Iarray.find_index" -> Search First_index
+  | "search", `String "Iarray.find_opt" -> Search First_item
+  | "search", `String "Iarray.exists" -> Search Any
+  | "search", `String "Iarray.for_all" -> Search All
+  | "tabulate", `String "Array.set" ->
+    Fill { initial = sub "initial"; ranges = (if get "ranges" j = `Null then None else Some (schedule ())) }
+  | "tabulate", _ -> Tabulate
+  | _ -> failwith "unknown array operation"
 
 and case j =
   { pattern = pattern (get "pattern" j); guard = maybe "guard" expr j; admitted = maybe "admitted" expr j;
     body = expr (get "body" j) }
 
-let rule j = { predicate = text "name" j; rule_file = maybe "file" J.to_string j; rule_span = at j; types = None }
+let rule j = { predicate = text "name" j; rule_file = maybe "file" J.to_string j; rule_span = at j; types = None; universal = false }
 
 (* A signature has the types of a function without its body. *)
 let func j =

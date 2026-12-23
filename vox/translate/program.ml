@@ -54,7 +54,25 @@ and term =
   | Assert of { test : expr; check : span; body : expr }
   | Unreachable of { test : expr; check : span }  (* [assert false] *)
   | Empty_option  (* What [Option.get] does with [None]. *)
-  | Machine of string  (* A traversal or a parallel call. Its parts aren't read yet. *)
+  | Traverse of traversal
+  | Raise of string  (* [invalid_arg] with this message. *)
+
+(* A loop over the positions of an array. The [body] is evaluated for each [index]. *)
+and traversal = { operation : operation; declaration : string; length : expr; index : pattern; body : expr }
+
+and operation =
+  | Tabulate  (* [Iarray.init], [map] or [mapi]. *)
+  | Fill of { initial : expr; ranges : schedule option }
+      (* A loop that stores into a private array. The scheduler can divide it into ranges. *)
+  | Fold of { accumulator : pattern; seed : expr; counter : bool }  (* The [counter] is a private reference. *)
+  | Search of search
+  | Parallel of schedule
+
+(* The first position or element that passes a test, or whether any or every element does. *)
+and search = First_index | First_item | Any | All
+
+and schedule = { jobs : setting; grain : setting; pool : expr option }
+and setting = Fixed of Z.t | Given of expr
 
 and case = {
   pattern : pattern;
@@ -71,6 +89,7 @@ type rule = {
   rule_file : string option;
   rule_span : span;
   types : ty list option;  (* Its type arguments, unless they are the caller's own. *)
+  universal : bool;  (* It tests every element, and the function relies on each one. *)
 }
 
 type rule_kind = Requires | Ensures | Ensures_each | Same_as | Invariant | Step | First | Test
@@ -116,6 +135,8 @@ let rule_kinds =
 
 let rule kind f = List.assoc_opt kind f.rules
 
+let traversal f = match f.body with Expression { term = Traverse t; _ } -> Some t | _ -> None
+
 let functions = List.filter_map (function Function_def f -> Some f | Data_type _ -> None)
 let data_types = List.filter_map (function Data_type d -> Some d | Function_def _ -> None)
 
@@ -134,7 +155,7 @@ let case_parts c = Option.to_list c.guard @ Option.to_list c.admitted @ [ c.body
 
 let children e =
   match e.term with
-  | Var _ | Integer _ | Not | Function _ | Machine _ | Smallest | Largest | Empty_option -> []
+  | Var _ | Integer _ | Not | Function _ | Raise _ | Smallest | Largest | Empty_option -> []
   | Assert { test; body; _ } -> [ test; body ]
   | Unreachable { test; _ } -> [ test ]
   | Lambda (_, body) -> [ body ]
@@ -145,6 +166,15 @@ let children e =
   | Make (_, args) | Pair args | Call (_, args) | Apply (_, args) | Import { args; _ } | Primitive { args; _ } -> args
   | Record { base; fields; _ } -> Option.to_list base @ List.filter_map Fun.id fields
   | Field { base; _ } -> [ base ]
+  | Traverse { operation; length; body; _ } ->
+    let own = function Fixed _ -> [] | Given e -> [ e ] in
+    let schedule { jobs; grain; pool } = own jobs @ own grain @ Option.to_list pool in
+    let extra = match operation with
+      | Tabulate | Search _ -> []
+      | Fill { initial; ranges } -> initial :: Option.fold ~none:[] ~some:schedule ranges
+      | Fold { seed; _ } -> [ seed ]
+      | Parallel settings -> schedule settings in
+    length :: body :: extra
 
 (* Every expression inside an expression, itself first. *)
 let rec within e = e :: List.concat_map within (children e)
@@ -152,6 +182,8 @@ let rec within e = e :: List.concat_map within (children e)
 let bound e =
   match e.term with
   | Lambda (p, _) | Let (p, _, _) -> [ p ]
+  | Traverse { operation = Fold { accumulator; _ }; index; _ } -> [ index; accumulator ]
+  | Traverse { index; _ } -> [ index ]
   | term -> List.map (fun c -> c.pattern) (cases term)
 
 let roots = function

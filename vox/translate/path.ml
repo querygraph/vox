@@ -29,11 +29,17 @@ type t = {
 }
 
 let length buffer = Term.atom (buffer.name ^ ".0")
+let position = Term.atom Target.position
 let low = Term.atom Target.low
 let high = Term.atom Target.high
 
 let within lo x hi proof : Order.fact list =
   [ { left = lo; right = x; proof = proof ^ ".0" }; { left = x; right = hi; proof = proof ^ ".1" } ]
+
+(* The position is one of the array's. *)
+let inside index buffer proof : Order.fact list =
+  [ { left = Term.zero; right = index; proof = proof ^ ".0" };
+    { left = Term.shift 1 index; right = length buffer; proof = proof ^ ".1" } ]
 
 (* A record as its fields, each read from [text]. *)
 let row record field text =
@@ -146,6 +152,26 @@ let bit t name =
         else Option.map (fun equal -> bit, transport equal proof) (agree ?field t.order read target) in
       if value = Opaque name then List.find_map from (observations t) else None in
     List.find_map (fun read -> List.find_map (known read) (parts read)) t.reads
+
+(* A proof that two bits are equal. Two reads can agree before anything is known about them. *)
+let same_bit t (a : value) (b : value) =
+  let read x y =
+    let from r (field, value) =
+      let into s = if List.mem (field, y) (parts s) then agree ?field t.order r s else None in
+      if value = x then List.find_map into t.reads else None in
+    List.find_map (fun r -> List.find_map (from r) (parts r)) t.reads in
+  let known = function
+    | Bit bit -> Some (bit, "refl")
+    | Opaque name -> bit t name
+    | _ -> None in
+  if a = b then Some "refl"
+  else
+    match read a b with
+    | Some proof -> Some proof
+    | None ->
+      match known a, known b with
+      | Some (x, p), Some (y, q) when x = y -> Some (Text.app "Reference.same" [ p; q ])
+      | _ -> None
 
 let contradiction t =
   let tags (a, b) =

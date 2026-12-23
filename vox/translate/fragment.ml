@@ -22,7 +22,7 @@ let mentions test f = List.exists (exists_type test) (types f)
 let effects f =
   let unsafe e =
     match e.term with
-    | Machine _ | Smallest | Largest | Assert _ | Unreachable _ | Empty_option -> true
+    | Traverse _ | Raise _ | Smallest | Largest | Assert _ | Unreachable _ | Empty_option -> true
     | Primitive { name = "+" | "-" | "*" | "/" | "~-" | "Iarray.get" | "Iarray.length"; _ } -> true
     | _ -> false in
   mentions array f || List.exists unsafe (expressions f)
@@ -34,7 +34,9 @@ let scalar t = t = int || t = bool || match t with Param _ -> true | _ -> false
 let value = function Data ("option", [ t ]) -> scalar t | t -> scalar t
 
 let scalar_function f =
-  let result = match f.output with Data ("option", [ t ]) when array t -> t | t -> t in
+  (* A search returns an element, which can be an option itself. *)
+  let item = match traversal f with Some { operation = Search First_item; _ } -> true | _ -> false in
+  let result = match f.output with Data ("option", [ t ]) when array t || (item && option f.output) -> t | t -> t in
   (not f.recursive) && List.for_all (fun t -> value (element t)) (f.inputs @ [ result ])
 
 let needs_machine f = effects f || (scalar_function f && mentions (fun t -> t = int || array t) f)

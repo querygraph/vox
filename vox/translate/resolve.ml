@@ -77,11 +77,11 @@ let rec read t scope (e : expr) : Resolved.expr =
      | Some found -> node found
      | None -> fail "expected a signed comparison or Boolean connective")
   | Call (name, args) -> call t e name (List.map sub args)
-  | Machine "search" -> fail "return the Iarray search directly, without nesting"
-  | Machine "fold" -> fail "return Iarray.fold_left directly, without nesting"
-  | Machine "tabulate" -> fail "return the immutable array directly, without nesting"
-  | Machine "init" -> fail "return Parallel.init directly, without nesting or cancellation"
-  | Machine _ -> fail "invalid_arg is supported only as a callback outcome"
+  | Traverse { operation = Search _; _ } -> fail "return the Iarray search directly, without nesting"
+  | Traverse { operation = Fold _; _ } -> fail "return Iarray.fold_left directly, without nesting"
+  | Traverse { operation = Tabulate | Fill _; _ } -> fail "return the immutable array directly, without nesting"
+  | Traverse { operation = Parallel _; _ } -> fail "return Parallel.init directly, without nesting or cancellation"
+  | Raise _ -> fail "invalid_arg is supported only as a callback outcome"
   | Record { base; fields; record; _ } ->
     let known = match Records.find t.records e.ty with
       | Some d when d.data_name = record.family -> d
@@ -145,6 +145,8 @@ and primitive t e ~name ~family ~wraps (args : Resolved.expr list) : Resolved.no
 and call t e name args =
   match List.assoc_opt name t.functions with
   | None -> fail t e.span "expected an earlier function"
+  | Some { body = Entry _ | Search _; _ } -> fail t e.span "use a search or validated call as an entry point"
+  | Some { body = Fold _; _ } -> fail t e.span "use a fold as an entry point, not a scalar helper"
   | Some callee ->
     let inputs = List.map Resolved.ty args in
     let types = Instance.arguments ~admissible:Fragment.scalar callee.func inputs e.ty in
@@ -217,15 +219,75 @@ let direct f =
     let body = { term = Match ({ term = Var slot; ty; span = f.span }, cases); ty = f.output; span = f.span } in
     { f with params = f.params @ [ argument ]; body = Expression body }, body
 
+(* A loop over an array parameter. *)
+let traverse t scope (e : expr) { operation; length; index; body; _ } : Resolved.body =
+  let fail span message = fail t span "%s" message in
+  let array =
+    match (read t scope length).node with
+    | Length { node = Var slot; _ } -> slot
+    | _ -> fail length.span "expected the length of an immutable array parameter" in
+  let inner = bind t scope index in
+  if index.pattern_type <> int then fail index.pattern_span "expected an integer callback position";
+  let name p = Resolved.slot p in
+  match operation, name index with
+  | Search search, Some index ->
+    let item = match length.term with Primitive { args = a :: _; _ } -> Fragment.element a.ty | _ -> int in
+    if e.ty <> Search.output search item || body.ty <> bool then
+      fail e.span "expected a Boolean test and the corresponding search result";
+    Search { search; array; index; test = read t inner body }
+  | Search _, None -> fail e.span "expected a Boolean test and the corresponding search result"
+  | Fold { accumulator; seed; _ }, place ->
+    let inner = bind t inner accumulator in
+    (match place, name accumulator with
+     | Some index, Some slot ->
+       if List.exists (( <> ) int) [ e.ty; accumulator.pattern_type; seed.ty; body.ty ] then
+         fail e.span "expected an integer accumulator throughout the fold";
+       let seed = read t scope seed in
+       Fold { array; seed; index; accumulator = slot; step = read t inner body }
+     | _ -> fail e.span "expected a position and accumulator binding")
+  | Fill { initial; ranges = None }, place ->
+    if place = None then fail e.span "expected a complete series of stores to a private array";
+    (* The initial value must be safe to compute even if the loop never runs. *)
+    let simple =
+      match (read t scope initial).node with Var _ | Integer _ | Limit _ | Boolean _ -> true | _ -> false in
+    if not (simple && (initial.ty = int || initial.ty = bool) && initial.ty = body.ty) then
+      fail e.span "initialize the private array with a literal or an argument";
+    Each { array; index = place; item = read t inner body }
+  | Tabulate, place -> Each { array; index = place; item = read t inner body }
+  | (Fill _ | Parallel _), _ -> raise Later
+
 let add t f =
-  let func, body = direct f in
+  let func, source = direct f in
   let scope = List.fold_left (fun scope p -> bind t scope p) [] func.params in
-  if not (Records.supported t.records func.output) then fail t func.span "return a scalar or an option containing a scalar";
-  (match func.check with
-   | Some (path, span) when func.output <> bool ->
-     Issue.unsupported ~file:(Option.value path ~default:t.file) span "[@@vox.check] requires a Boolean property"
-   | _ -> ());
-  let body = read t scope body in
+  let entry = match func.output with Data ("option", [ t ]) -> Fragment.array t | _ -> false in
+  let loop = match source.term with Traverse loop -> Some loop | _ -> None in
+  let result () =
+    let item = Fragment.element func.output in
+    (match loop with
+     | Some { operation = Tabulate | Fill _ | Parallel _; _ } when not (Fragment.array func.output) ->
+       fail t func.span "expected an immutable parallel result"
+     | Some { operation = Search First_item; _ } ->
+       (match func.output with
+        | Data ("option", [ item ]) when Fragment.value item -> ()
+        | _ -> fail t func.span "search for integers, Booleans or optional values of either")
+     | Some { operation = Tabulate | Fill _ | Parallel _; _ } when Records.supported t.records item -> ()
+     | _ when Records.supported t.records func.output -> ()
+     | _ -> fail t func.span "return a scalar or an option containing a scalar");
+    match func.check, loop with
+    | Some (path, span), Some { operation = Search _; _ } ->
+      Issue.unsupported ~file:(Option.value path ~default:t.file) span
+        "a search may find no match. Name its criterion instead of requiring true"
+    | Some (path, span), _ when item <> bool ->
+      Issue.unsupported ~file:(Option.value path ~default:t.file) span "[@@vox.check] requires a Boolean property"
+    | _ -> () in
+  let body : Resolved.body =
+    if entry then Entry.read ~file:t.file t.functions func source
+    else begin
+      result ();
+      match loop with
+      | Some loop -> traverse t scope source loop
+      | None -> Compute (read t scope source)
+    end in
   let sums (e : Resolved.expr) =
     match e.node with
     | Arithmetic _ | Scale _ -> true
@@ -233,5 +295,7 @@ let add t f =
     | Call { callee; _ } -> callee.linear
     | _ -> false in
   let from_rule (_, r) = (List.assoc r.predicate t.functions).Resolved.linear in
-  let linear = Resolved.exists sums body || List.exists from_rule func.rules in
-  t.functions <- (f.name, { Resolved.func; body; linear }) :: t.functions
+  let from_worker = match body with Entry { worker; _ } -> worker.linear | _ -> false in
+  let linear =
+    from_worker || List.exists (Resolved.exists sums) (Resolved.parts body) || List.exists from_rule func.rules in
+  t.functions <- (f.name, { Resolved.func; source; body; linear }) :: t.functions
