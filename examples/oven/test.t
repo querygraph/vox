@@ -147,18 +147,16 @@ A signature with a module inside, and another file that uses it
   $ cat > oven.mli <<'EOF'
   > module Heat : sig
   >   type t = { degrees : int }
-  >
   >   val hottest : int
   >   val safe : int -> t -> bool
   >   val set : int -> t [@@vox.ensures safe]
   > end
-  >
   > val fair : int -> int -> bool
   > val bake : int -> int [@@vox.ensures fair]
   > EOF
   $ cat > supper.ml <<'EOF'
   > open Oven
-  >
+  > (* Supper needs a warm oven. *)
   > let share degrees = 100 / (Heat.set degrees).degrees
   > let warm degrees = Heat.hottest - (Heat.set degrees).degrees
   > EOF
