@@ -4,7 +4,7 @@
 or use a checkout with [AnTT configured](../../GUIDE.md#configure-antt-once).
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/dispatch
 vox model shelf.ml --goal take
 vox model catalog.ml --using shelf.ml
@@ -56,8 +56,7 @@ Only one copy of the library goes into `link.args0`. See
 [how the contract travels](../../ARCHITECTURE.md#machine-calls-across-files).
 
 From the repository root run `make vox-dispatch JOBS=4`.
-The [installed test](check.py) compares direct and checked
-native objects and runs both providers and both clients at
+The [test](test.t) runs both providers and both clients at
 four domain capacities.
 
 [Compare both calls](../../benchmarks/programs/IMPORTS.md)

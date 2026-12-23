@@ -9,6 +9,8 @@
 
 (executable
  (name vox)
+ (public_name vox)
+ (package vox)
  (link_deps static)
  (link_flags
   (-ccopt -Lvox/command/static))

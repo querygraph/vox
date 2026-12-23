@@ -20,62 +20,28 @@ in the checkpoint below.
 
 The user decided on 2026-12-22 to replace all Python, in Vox with
 OxCaml and in Rox with Rust, in a DRY way that stays aligned. That comes
-before V68. The branch native-vox in the worktree dev-v8/native has the
-first part, vox/solver. It gives the same answers as machine_linear.py
-on 1,011 recorded and 6,000 random systems, about 19 times faster on
-the recorded ones. Nothing calls it yet.
-vox/translate builds order and arithmetic proofs, equal on 6,730 recorded
-questions, and translates modules of plain data and functions on machine
-integers, with their libraries: all 72 example modules, byte for byte.
-Python still runs everything. Next is the build, with the store, the kernel
-runs and the audits.
+before V68. Rox has done its part. Vox's is on the branch native-vox, in
+the worktree dev-v8/native, not merged or pushed.
 
-The machine route is Resolve (the checked program), Model (its AnTT), Goal,
-Path and Prove (its proofs) and Machine_module (the files). When a proof fails,
-Example suggests inputs, Native runs the original program on them, and Explain
-writes the message. An issue has only its text so far. The report also needs
-the inputs and the fault as data, for the editor. Groups splits a module
-that has plain data as well. Loops, Claims and Theorem
-prove loops, on top of Prove. Settings takes pools, ~jobs and ~grain out of
-the parameters, Scheduler builds the proof about the captured scheduler, and
-Parallel adds the library for parallel calls to it. Data_map handles a
-worker that only applies a plain data function.
-
-Libraries take one of three routes, chosen in Translate.protocol. Machine
-connects modules through interfaces: Links matches calls with the compiler's
-identifiers, Promise has the names of the rules, and Surface writes what a
-library shows and proves. Abstract gives a client of plain data the library's
-functions as arguments, and Mapped applies them in parallel. Both are in
-Data_link and check the two modules in one run.
-
-Writing new library programs for this found three bugs in Vox itself, fixed in
-the Python and the OxCaml. 0.7.2 has them. None accepts a wrong program.
-- A module that reaches a rule through a library in between was refused by the
-  kernels, since Code.antt didn't import the deeper interface.
-- A last call of a function that relies on a library's rule crashed (KeyError).
-- A library function with a type parameter, used to return an int, crashed.
-Goal does not build the statement that the audit expects yet (Goal.expected
-in Python). Port that together with the audit. The report's list of wrapped
-operations is not kept yet either.
-
-To compare again, use replay_modules.exe and replay_orders.exe in
-vox/translate/test on the recordings in dev-v8: corpus2, tests-corpus,
-fuzz.jsonl, tests-machine, fuzz-machine.jsonl, fuzz-records.jsonl, fuzz-loops*.jsonl, tests-loops, fuzz-parallel*.jsonl, tests-parallel, tests-libs, written-libs, fuzz-libs*.jsonl, written and orders. The scripts
-that made them are in dev-v8/oracle. golden.py picks the committed machine
-cases, golden_libs.py those with libraries. damage.sh and damage_libs.sh check that
-they notice 71 kinds of damage. mklibs.py has library programs written for this, and
-kern.py runs both kernels on what the OxCaml translation makes of a recording. planted.py adds small wrong reports about the scheduler.
-Record again after any change to the Python translation.
-
-A first look at the slow rule changes in LAYERS.md blamed the solver
-with times taken under a profiler. That was wrong. Without the profiler
-it is about one second of them, and the rest is not explained.
+- The command, the reviewed proofs and the TypeSec lesson are committed
+  at ee8efb9. VERIFIED_OXCAML.md lists what was compared and what went away.
+- After that, every example got a test.t, and vox/dev builds and checks the
+  Guide, the download page and the checker image. All 60 example tests, the
+  unit tests and the suite pass on this Intel Mac. The packaged extension
+  passes in a real VS Code, with TypeSec.
+- dev-v8/python is the last Python version, for comparisons. Don't edit it.
+- An example's test.t needs AnTT: dune build --profile release @examples/examples.
+- Still to do: a Linux and an Apple Silicon executable, an install on an
+  empty machine, and the timings on both hosts.
+- The LeanOx files in this repository (test, tools, vermod) still use
+  Python. They are the same as in the LeanOx repository. Ask the user
+  whether to remove this copy.
 
 Shared editor core
 - Rox is the Rust counterpart, in ~/src/rox, built by another session.
   Its editors/core has everything in the extension that is not about
   a language, and COMMON.md has the ideas both tools share.
-- The core lives in Rox. tools/editor_core.py copies it from a clean
+- The core lives in Rox. editors/vscode/dev/core.js copies it whole from a clean
   checkout and core.json has the revision and hashes. A test fails if
   the copy was edited. Don't edit ~/src/rox from here.
 - Vox is public and Rox is not. Ask the user before pushing the copy.
@@ -96,9 +62,6 @@ Open points
   and syntax colors. The kit is Vox-TypeSec-0.7.1 beside the 0.7.0 one
   in iCloud. RECORDING.md has the steps and tools/recording the scripts.
   Nothing was posted.
-- test_reviews, test_options and test_library_focus need
-  native/vox/inspect.exe under VOX_OUT. The gate leaves one
-  in its evidence directory.
 - The recording kit for 0.7.1, with OCaml in color, is in
   ~/icloud/books/Vox-TypeSec-0.7.1. RECORDING.md has the steps
   and tools/recording the scripts. The narrated video is on YouTube. The blog

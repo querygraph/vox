@@ -11,7 +11,7 @@ name the original loop. It never runs inside either of the
 replacements.
 
 In the repository environment, run `make vox-negative JOBS=4`.
-[The installed check](check.py) verifies the two direct
+[The installed check](test.t) verifies the two direct
 functions on their own, links the pool separately, tests
 a handwritten comparison and changes one pixel. For
 `[: 0; -1 :]` the incorrect map returns 254 instead of 255

@@ -4,7 +4,7 @@ Follow [the decoder](../../GUIDE.md#can-the-caller-choose-a-schedule).
 After [configuring AnTT](../../GUIDE.md#configure-antt-once), run
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/settings
 vox model decoder.ml --goal decode_batch
 vox prove decoder.ml --out checked
@@ -22,7 +22,7 @@ fails first. A nonpositive grain fails next, even when the
 input is empty.
 
 Run `make vox-settings JOBS=4` from the repository root to
-[check the installed example](check.py) and exercise
+[check the installed example](test.t) and exercise
 [the settings matrix](tests/native.ml).
 
 [Measure two grain sizes](../../benchmarks/programs/SETTINGS.md).

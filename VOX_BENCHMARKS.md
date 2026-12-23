@@ -1,5 +1,11 @@
 # Measuring Vox
 
+These are measurements of released versions. The scripts that made
+them, and the Python driver that they needed, are at the tag of
+[Vox 0.7.2](https://github.com/querygraph/vox/tree/v0.7.2/benchmarks).
+Check out that tag to repeat one. The programs and all raw
+samples are also [here](benchmarks/).
+
 ## Replaying the 0.7.2 downloads
 
 0.7.2 changes the VS Code extension and its request to the
@@ -1174,7 +1180,7 @@ Both systems start with the native compiler’s representation of
 [the same two functions](lib/parallel.ml). We check the number of
 chunks and each chunk’s bounds. Lean also connects them to its
 partition proof. AnTT runs both its new and its proved kernel. Each
-trial must pass the same [public type and trust checks](vox/policy.py)
+trial must pass the same [public type and trust checks](vox/suite/lock.ml)
 as its release counterpart. The [raw report](benchmarks/0.1.0/provers.json)
 includes warmups, proof and executable digests, CPU times, peak memory
 and independent replay times. In that file A is Lean and B is AnTT.
@@ -1228,11 +1234,11 @@ AnTT uses its normal frontend cache for steps 3–5. Both kernels still
 check the entire cache on every run, 3,656 items in step 1 and 3,659
 in each subsequent step. The release gate always starts fresh.
 
-The arithmetic [AnTT template](vox/check.antt.in) has 128 lines. The
-[Lean template](vox/check.lean.in) has 120 lines plus the existing
+The arithmetic [AnTT template](vox/translate/templates/check.antt.in) has 128 lines. The
+[Lean template](vox/suite/check.lean.in) has 120 lines plus the existing
 81-line [scheduler proof](proofs/Scheduler.lean). These are physical
 lines including blanks, imports, model definitions and audits.
-Neither path requires editing generated terms. The [scripted edits](vox/bench/edits.py)
+Neither path requires editing generated terms. The [scripted edits](https://github.com/querygraph/vox/blob/v0.7.2/vox/bench/edits.py)
 change one proof body and then two sites for the interface on each
 side. No manual step was needed in a trial. We have no comparable
 measurement of the original proof authors’ time.
@@ -1245,10 +1251,10 @@ on the same x86-64 Linux system with `cc` and `taskset`. Add
 default path. Run from the Vox checkout.
 
 ```sh
-make vox-compare JOBS=8 ROUNDS=6
+make vox-check JOBS=8 ROUNDS=6
 ```
 
-The [runner](vox/bench/provers.sh) pins each process to the first
+The [runner](https://github.com/querygraph/vox/blob/v0.7.2/vox/bench/provers.sh) pins each process to the first
 one or eight available CPUs. For each CPU count it warms up once,
 then alternates which prover goes first. Time includes process
 startup, elaboration and independent kernel checking. File transfer,
@@ -1275,7 +1281,7 @@ and the runtime's recommended maximum, subject to CPU affinity and
 `LEANOX_MAX_DOMAINS`. Use `ROUNDS=1 VOX_RUNS=2` for a smoke test.
 Results are in `_build/verified_oxcaml/runtime.json`. Each metric
 has a minimum, median and median within-round ratio B/A. The
-[harness](vox/bench/runtime.py) retains both clean builds and the
+[harness](https://github.com/querygraph/vox/blob/v0.7.2/vox/bench/runtime.py) retains both clean builds and the
 input files under the experiment directory printed at startup.
 
 The native comparison sets A to an ordinary Dune release build and
@@ -1288,8 +1294,8 @@ cover the whole process. The [allocation profile](ARCHITECTURE.md#runtime-contro
 is a separate single pass with the same input, after all timings for
 that cell. Each pair of samples also has a matching pair of profiles.
 
-The application comparison sets A to [C++](vox/bench/histogram.cpp)
-or [Rattle](vox/bench/rattle/README.md) and B to Vox. This clock covers the
+The application comparison sets A to [C++](https://github.com/querygraph/vox/blob/v0.7.2/vox/bench/histogram.cpp)
+or [Rattle](https://github.com/querygraph/vox/blob/v0.7.2/vox/bench/rattle/README.md) and B to Vox. This clock covers the
 entire process including reading a 16 MiB input once, starting and
 joining workers for each repetition and writing every bin. The
 C++ implementation divides the input among threads and uses four
@@ -1299,7 +1305,7 @@ It has no proof. All comparisons use a fixed balanced permutation and
 a second file containing only the same byte. Their hashes travel
 with the report.
 
-The [Rattle program](vox/bench/rattle/src/main.rt) recursively divides
+The [Rattle program](https://github.com/querygraph/vox/blob/v0.7.2/vox/bench/rattle/src/main.rt) recursively divides
 the thread budget, counts into one table per leaf and combines tables
 after joining. We used the existing compiler at
 [3237c149](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56)
@@ -1324,7 +1330,7 @@ the Aurox scheduler, histogram and initializer, and the LeanOx
 initializer and string reader. These builds show no added instructions
 in the shipped code. A proof of compiler correctness is outside Vox.
 
-The [scheduler workload](vox/bench/native.ml) initializes 65,536
+The [scheduler workload](https://github.com/querygraph/vox/blob/v0.7.2/vox/bench/native.ml) initializes 65,536
 entries at grain 64. Uniform costs 256 iterations per entry. Skew
 puts 2,041 iterations in each entry of every eighth chunk and one
 in the rest. Both execute 16,777,216 iterations per pass. During the
@@ -1556,7 +1562,7 @@ These runs used a Debian 13 container on the same Intel Mac. The
 Linux VM had eight virtual CPUs, shared with the host’s other work.
 We gave this container access to all eight and a memory limit of
 24 GiB. The C++ and Rattle programs ran beside the OxCaml executable
-in that container. Use the [Rattle build instructions](vox/bench/rattle/README.md)
+in that container. Use the [Rattle build instructions](https://github.com/querygraph/vox/blob/v0.7.2/vox/bench/rattle/README.md)
 to set `VOX_RATTLE_HISTOGRAM`. The measured binary’s SHA-256 is
 `bea3aac3c682184f12027329268e78fabe89c931fb2d94e27b5fdbb4b5863b8a`.
 
@@ -1683,12 +1689,12 @@ and say little about the difficulty of a proof.
 The [Guide test](examples/vox/check.py) switches one functor argument
 in the histogram caller. It edits no other file and no proof. The
 reviewer still has to examine the translation and the assumptions.
-For example, the [selection inspector](vox/selection.ml) is separate
+For example, the [selection inspector](vox/reader/selection.ml) is separate
 from those 143 lines. It checks the typed branches and their bindings.
 
 ### Time to a useful diagnostic
 
-The [editor experiment](benchmarks/editor_trial.py) talks to a new
+The [editor experiment](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/editor_trial.py) talks to a new
 `vox lsp` server over pipes. Each session has an empty workspace
 and no previous evidence. It opens a buffer containing the unsafe
 ceiling division. It checks the version, location of `n + grain`,
@@ -1781,7 +1787,7 @@ From the repository root, use Python 3.10 or newer.
 PYTHONPATH=vox python3 -B benchmarks/verify.py
 ```
 
-The [checker](benchmarks/verify.py) verifies the pairing and warmup
+The [checker](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/verify.py) verifies the pairing and warmup
 order of prover and native runs. It checks editor session lengths
 and the two release receipts. It also recomputes every summary and
 checks how the original runs, repeats, controls and two revisions

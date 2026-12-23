@@ -1,0 +1,12 @@
+; The same search inside TypeSec's vault. It needs TypeSec 1.1.0 in the switch, so ask for it
+; with TYPESEC_VAULT=yes.
+(copy_files
+ ../{verified,recall,ranked,queries}.ml)
+
+(tests
+ (names test_vault test_batch test_store)
+ (enabled_if
+  (= %{env:TYPESEC_VAULT=no} yes))
+ (libraries aurox typesec.memory)
+ (ocamlopt_flags
+  (:standard -O3)))

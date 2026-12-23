@@ -6,7 +6,7 @@ its examples, artwork or publication. The public package is `aurox`,
 its module is `Aurox` and the command is `vox`.
 
 Use `vox` for shell commands in user documentation. From the
-repository root, introduce `export PATH="$PWD/aurox:$PATH"` once.
+repository root, introduce `export PATH="$PWD/_build/install/default/bin:$PATH"` once.
 An unpacked package has the command in its root directory.
 
 Keep the active goal, status and next milestone current in `GOAL.md`.

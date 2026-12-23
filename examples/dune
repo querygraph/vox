@@ -1,0 +1,15 @@
+; Check the examples and run them. This needs AnTT, so it is not a part of runtest.
+(env
+ (_
+  (binaries
+   (../vox/command/vox.exe as vox))))
+
+(cram
+ (applies_to :whole_subtree)
+ (deps
+  %{bin:vox}
+  (package aurox)
+  test.sh
+  (source_tree .))
+ (runtest_alias false)
+ (alias examples))

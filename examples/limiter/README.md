@@ -22,7 +22,7 @@ vox model examples/limiter/limiter.ml --goal limit
 make vox-limiter JOBS=4
 ```
 
-[The installed tests](check.py) check the result rules,
+[The tests](test.t) check the result rules,
 break two functions and replay them on a single sample.
 They try the wrong domain, a different element type and
 a stale proof. A Boolean comparison also uses a handwritten

@@ -128,7 +128,7 @@ commit, `4c3d1029`, on each host.
 
 ```sh
 set -eu
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 export PYTHONPATH="$PWD/vox"
 export LEANOX_MAX_DOMAINS=8
 out=$(mktemp -d "${TMPDIR:-/tmp}/vox-thermal.XXXXXXXX")

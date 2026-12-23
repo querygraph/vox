@@ -9,11 +9,10 @@ run these commands from the repository root.
 
 ```sh
 vox check examples/lookup/lookup.ml
-make vox-first JOBS=4
+make vox-lookup JOBS=4
 ```
 
-The installed test starts with a safe read that always selects
+The [test](test.t) starts with a safe read that always selects
 element zero. Adding the signature and the predicate exposes a
 two-element counterexample. The test replays it on native code,
-repairs the implementation, checks both claims and verifies the
-saved evidence. It runs in an empty directory with Lean blocked.
+repairs the implementation and checks both claims.

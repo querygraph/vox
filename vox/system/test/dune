@@ -1,0 +1,3 @@
+(test
+ (name tasks)
+ (libraries vox_system unix))

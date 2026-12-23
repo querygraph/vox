@@ -4,7 +4,7 @@
 With [AnTT configured](../../GUIDE.md#configure-antt-once), run
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/duals
 vox model duals.ml --goal partners
 vox prove duals.ml --out checked
@@ -23,7 +23,7 @@ true. These obligations concern descriptions of messages.
 
 The [client](main.ml) owns the pool during the call. From
 the root, `make vox-duals JOBS=4` checks [both ways of
-proving compatibility](check.py), compares native objects
+proving compatibility](test.t), compares native objects
 and runs [the finite tests](tests/native.ml) at one to
 eight domains.
 

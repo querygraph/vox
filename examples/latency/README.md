@@ -12,7 +12,7 @@ every request. See what happens if the test in `slow`
 changes from `>` to `>=` but the rule stays the same.
 
 In the repository environment run `make vox-latency JOBS=4`.
-The [installed client](check.py) checks both kernels,
+The [installed client](test.t) checks both kernels,
 the signature and a one-position proof. It also tests
 two wrong answers and an unreachable mismatch. The
 [native test](tests/native.ml) compares 27,447 answers

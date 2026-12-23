@@ -8,7 +8,7 @@ at the repository root.
 
 ```sh
 set -eu
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 work=$(mktemp -d "${TMPDIR:-/tmp}/vox-wire.XXXXXXXX")
 cp examples/circuit/*.ml examples/circuit/*.mli examples/circuit/*.antt "$work/"
 cp examples/circuit/automatic/*.ml examples/circuit/automatic/*.mli "$work/"
@@ -47,6 +47,5 @@ and prover. Treat the store as trusted local build output. Use
 `vox prove` for fresh evidence.
 
 Run `make vox-circuit JOBS=4` from the repository root. This
-installs the package in a new prefix and exercises the working
-and [faulty programs](check.py). See [the architecture](../../ARCHITECTURE.md#checked-calls-between-units)
+checks the working and [faulty programs](test.t). See [the architecture](../../ARCHITECTURE.md#checked-calls-between-units)
 for the precise boundary.

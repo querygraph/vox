@@ -8,7 +8,7 @@ precondition and the same criterion. The [caller](main.ml)
 also asks if a supplier has withdrawn a quote.
 
 In the repository environment, run `make vox-offers JOBS=4`.
-The [installed checks](check.py) cover both kernels,
+The [installed checks](test.t) cover both kernels,
 the typed signature, native replay and a handwritten
 proof. Try different prices at competing positions
 and the same price at two positions. The [native

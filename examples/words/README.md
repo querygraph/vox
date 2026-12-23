@@ -13,8 +13,7 @@ an immutable copy. `direct` uses an immutable map.
 callback's result. All three have the same [rule](words.mli).
 
 Run `make vox-words JOBS=4` in the repository environment.
-[The installed test](check.py) checks the exact scheduler
-objects, alters the range endpoints, replays an unsafe read
+[The test](test.t) runs the checked objects, alters the range endpoints, replays an unsafe read
 and shows how a plausible change invents an extra word.
 It also checks a fresh batch with an explicit AnTT proof.
 [The native comparison](tests/native.ml) uses a running

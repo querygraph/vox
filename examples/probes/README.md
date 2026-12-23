@@ -17,7 +17,7 @@ make vox-probes JOBS=4
 
 [Try the lesson](../../GUIDE.md#can-i-write-one-guard-for-different-arrays).
 Checking the first array twice lets a call reach the
-second with no valid index. [The tests](check.py)
+second with no valid index. [The tests](test.t)
 reproduce the failure with one level and no switch.
 They also check both instantiations of the guard against
 the same compiler declaration and [compare 39,858

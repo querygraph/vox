@@ -32,7 +32,7 @@ It checks the empty case, the upper limit, the exception
 itself and the contents of the copied array. The typed
 reader checks the bindings of the lock, table and reductions
 and insists on one callback at the current index.
-[The runtime assumptions](../../vox/contracts.py)
+[The runtime assumptions](../../vox/suite/contract.ml)
 include array operations, exception handling, disjoint
 writes, completion and visibility. The proof trusts the
 translation, compiler and memory model.
@@ -47,7 +47,7 @@ comparisons used the same baseline.
 
 ## What we compared
 
-[The harness](slot_cost.py) takes the two runtimes as
+[The harness](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/slot_cost.py) takes the two runtimes as
 separate inputs. It builds and verifies two clients against
 each one. It requires identical client contracts, calls,
 interfaces, tools and test inputs. The runtime object and
@@ -145,7 +145,7 @@ sensitivity to layout. It does not establish which CPU
 effect is responsible. The parallel speedup survived both
 experiments. The ordinary build uses the default link order.
 
-[Rebuild the six executables](slot_layout.py) or inspect
+[Rebuild the six executables](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/slot_layout.py) or inspect
 [all three pairs](data/slots-layout-mac.json). These
 orders are diagnostic controls specific to this host.
 
@@ -290,7 +290,7 @@ git archive 039e5a2ee4b2d653b682987ddc16990a45f38d89 | tar xf - -C "$out/before"
 git archive 01e2bf308fcf72cc184d3e14170029a7d6d9e9b2 | tar xf - -C "$out/after"
 (
   cd "$out/after"
-  export PATH="$PWD/aurox:$PATH"
+  export PATH="$PWD/_build/install/default/bin:$PATH"
   export PYTHONPATH="$PWD/vox"
   export LEANOX_MAX_DOMAINS=8
   python3 -B benchmarks/programs/slot_cost.py "$out/trial.json" \
@@ -341,7 +341,7 @@ PY
 ```
 
 For the link order experiment, copy
-[slot_layout.py](slot_layout.py) from this directory to
+[slot_layout.py](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/slot_layout.py) from this directory to
 `$out` before entering the archived checkout. From
 `$out/after`, using the same environment as the float
 control, the command on an Intel Mac is

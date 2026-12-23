@@ -12,7 +12,7 @@ start at the Vox repository root.
 
 ```sh
 set -eu
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 project=$(mktemp -d "${TMPDIR:-/tmp}/my-vox.XXXXXXXX")
 cp examples/programs/*.ml examples/programs/shapes.antt "$project/"
 (
@@ -90,4 +90,4 @@ another machine’s files. Use a fresh proof for that.
 
 See [the trusted boundary](../../ARCHITECTURE.md#authored-oxcaml-modules).
 Run `make vox-programs JOBS=4` to install the command in an isolated
-prefix and run the [positive and negative checks](check.py).
+prefix and run the [positive and negative checks](test.t).

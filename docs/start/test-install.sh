@@ -10,7 +10,10 @@ export HOME="$folder/First Vox"
 mkdir -p "$HOME/bin"
 cd "$HOME"
 export PATH="$HOME/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-set -- "$site"/vox-*.vsix
+case $(uname -s)-$(uname -m) in
+  Darwin-arm64) host=darwin-arm64 ;; Darwin-*) host=darwin-x64 ;; *) host=linux-x64 ;;
+esac
+set -- "$site"/vox-*-"$host".vsix
 test "$#" = 1 && test -s "$1"
 export VSIX="$1"
 script="$site/install-cli.sh"
@@ -32,11 +35,6 @@ cp "$VSIX" "$3"
 CURL
 chmod 755 bin/curl
 
-# Even inside a development tree the downloaded launcher uses its own
-# release. A plain development launcher still follows the enclosing tree.
-mkdir vox
-echo 'raise SystemExit("unexpected checkout driver")' > vox/cli.py
-
 # A failed first download leaves no command or example to confuse a reader.
 if TRUNCATE=yes sh "$script"; then exit 1; else test "$?" = 18; fi
 test ! -e "$vox"
@@ -46,8 +44,6 @@ test -z "$(find "$base" -name '.install.*')"
 
 sh "$script"
 "$vox" --version
-"$vox" --help | grep -F 'vox typesec'
-"$vox" typesec --help | grep -F -- '--example' >/dev/null
 cp "$vox" first
 test -s "$base/volume.ml"
 grep -Fq 'disclosure within false' "$base/privacy.ml"
@@ -71,4 +67,4 @@ grep -qx 'user launcher' "$vox"
 grep -qx 'let mine = true' "$base/volume.ml"
 grep -qx 'let mine = false' "$base/privacy.ml"
 test -z "$(find "$base" -name '.install.*')"
-echo 'Checked offline install, transfer failure, both help commands, reinstall and user edits.'
+echo 'Checked offline install, transfer failure, reinstall and user edits.'

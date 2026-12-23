@@ -216,7 +216,7 @@ your own AnTT.
 The example also works directly from the repository.
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 vox functions editors/vscode/example/volume.ml
 vox check editors/vscode/example/volume.ml --only limit
 ```

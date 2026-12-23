@@ -23,7 +23,7 @@ the separate toolchain check used a fresh 64 KiB buffer
 for each file. An edited file with the
 same timestamp must still invalidate the saved record.
 
-[Tests](../../vox/test_project_reader.py) compare both ways
+[Tests](https://github.com/querygraph/vox/blob/v0.7.2/vox/test_project_reader.py) compare both ways
 of computing the identity and exercise empty files, a short
 last read, a missing input and a same-size edit that preserves
 the timestamp. The experiment compares the compiled objects,

@@ -52,7 +52,7 @@ the entire remaining obligation is the integer bound of the
 result. Stronger promises and calls with preconditions need
 their own checks.
 
-The [paired experiment](safety_cost.py) used the new reader
+The [paired experiment](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/safety_cost.py) used the new reader
 and the same signal source throughout. Change just the two
 proof modules between [the earlier implementation](https://github.com/querygraph/vox/commit/3a85235910433001b5f22d1310976b482b8ab0b5)
 and [this version](https://github.com/querygraph/vox/commit/6c734a0bd817d43a1086d76227a24595899975ac).
@@ -85,7 +85,7 @@ AnTT and use a clone containing both commits.
 
 ```sh
 set -eu
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 export PYTHONPATH="$PWD/vox"
 base=$(mktemp -d)
 git archive 3a85235910433001b5f22d1310976b482b8ab0b5 \
@@ -175,7 +175,7 @@ commit, `6c734a0b`, on each host.
 
 ```sh
 set -eu
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 export PYTHONPATH="$PWD/vox"
 export LEANOX_MAX_DOMAINS=8
 out=$(mktemp -d "${TMPDIR:-/tmp}/vox-prior.XXXXXXXX")

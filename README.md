@@ -115,11 +115,12 @@ with `--review` or **Review the rule…** in VS Code. [Try it on the TypeSec sea
 ## Try it
 
 The command is **`vox`**. From the repository root, put the
-checkout’s command on your path for this shell. With Python 3.10
-or newer, you can inspect a contract before building anything.
+checkout’s command on your path for this shell. Activate the
+[OxCaml switch](GUIDE.md#set-up-the-switch) and build the command first.
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+dune build --root . --profile release vox/command/vox.exe
+export PATH="$PWD/_build/install/default/bin:$PATH"
 vox --version
 vox explain count
 ```
@@ -481,7 +482,7 @@ Ask for one visible note from a list of three. A is secret. B and C
 are visible. Even if C finishes first, the answer is B.
 `Aurox.Ordered.filter_map` counts visible results in input order.
 The [TypeSec example](examples/typesec/) follows a pinned decision
-table through the parallel search. Run `make vox-recall JOBS=8` to
+table through the parallel search. Run `make vox-check JOBS=8` to
 check why inserting a hidden match preserves every visible prefix.
 The [Vermod comparison](https://firstpair.org/read/vermod/#the-first-clerk-to-finish)
 explains what the two paths prove and where the caller still has work to do.
@@ -502,7 +503,7 @@ executable runs without a prover.
 
 Vox reads the typed program from the same native compilation that produced
 the object. With the [OxCaml switch](VERIFIED_OXCAML.md#build-order)
-installed, `make vox-model` compares the extracted scheduler arithmetic
+installed, `make vox-check` compares the extracted scheduler arithmetic
 against compiled calls, including cases near the integer limit.
 
 With the checkout on your path and [AnTT and Lean configured](vox/README.md#tools),
@@ -512,8 +513,7 @@ run these commands from the repository root.
 vox doctor
 vox explain Recall.search
 vox explain selection_result
-vox check -j 8
-vox verify
+make vox-check JOBS=8
 ```
 
 Try an unsafe rewrite with `vox diagnose --example overflow --run`.
@@ -525,9 +525,7 @@ To install the command and library in your opam switch, run
 The current scope includes the scheduler, the string-backed reader
 used by [LeanOx](LEANOX.md), the Aurox histogram, ordered selection,
 bounded prefix search and the TypeSec recall client. Run `make vox-release JOBS=8` to
-compare one and many domains and replay the standalone distribution.
-The [release walkthrough](GUIDE.md#reproduce-a-release) checks the
-five archives against the public downloads using the tagged code.
+run every check that a release needs.
 
 Vox is experimental. The proofs cover the extracted programs under
 [explicit assumptions](ARCHITECTURE.md#vox). We trust the compiler,

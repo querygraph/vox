@@ -21,7 +21,7 @@ linked files.
 
 [Mac observations](data/build-cursor-mac.json) · [Linux observations](data/build-cursor-linux.json)
 
-Run the [driver](build_cost.py) for ten rounds. Rotate and
+Run the [driver](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/build_cost.py) for ten rounds. Rotate and
 reverse the order of five fresh command invocations. Verify the
 same source, translated definitions, proofs, statements, tools
 and linkable native objects on every round.
@@ -67,7 +67,7 @@ the cursor still requires a fresh replay.
 [Mac per position](data/cursor-mac.json) · [Mac grouped](data/grouped-mac.json) ·
 [Linux per position](data/cursor-linux.json) · [Linux grouped](data/grouped-linux.json)
 
-The [execution driver](trees.py) requests a new proof, verifies
+The [execution driver](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/trees.py) requests a new proof, verifies
 the result offline and compiles the same module independently
 with `ocamlopt.opt -O3 -bin-annot`. Every checked `.cmi`, `.cmx`
 and `.o` matches its direct build byte for byte. The executable
@@ -147,7 +147,7 @@ experiment.
 
 ```sh
 set -eu
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 export PYTHONPATH="$PWD/vox"
 export LEANOX_MAX_DOMAINS=8
 out=$(mktemp -d "${TMPDIR:-/tmp}/vox-bounds.XXXXXXXX")

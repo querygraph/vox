@@ -5,7 +5,7 @@ or configure [AnTT](../../GUIDE.md#configure-antt-once) and
 run from the repository root.
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/quotas
 vox model quota.ml --goal reserve
 vox check quota.ml
@@ -30,7 +30,7 @@ and the [implementation](quota.ml) share a guard. Remove
 agrees with itself but [the law](quota.antt) should fail.
 
 From the root, run `make vox-quotas JOBS=4`. The [installed
-exercise](check.py) also reproduces an increment beyond
+exercise](test.t) also reproduces an increment beyond
 `max_int` and a missing reservation. The native test compares
 all three fields of a reservation at both machine limits.
 

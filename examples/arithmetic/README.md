@@ -5,14 +5,12 @@ From the Vox checkout, [configure AnTT](../../GUIDE.md#configure-antt-once)
 and put Vox on your path.
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 make vox-arithmetic JOBS=4
 ```
 
-The test installs the package in isolation. It checks 23
-statements with both kernels, including the scheduler, and
-changes 32 source, target and evidence inputs. It compares the
-native objects with an ordinary compilation. It also checks
+The [test](test.t) checks every statement with both kernels,
+tries wrong programs and links the checked objects. It compares
 65,536 signed pairs, 12,096 windows and 42 batches at domain
 capacities 1, 2, 4 and 8 against a wider reference.
 

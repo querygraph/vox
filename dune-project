@@ -5,3 +5,7 @@
  (name leanox)
  (synopsis "Parallel Lean 4 checker in OxCaml")
  (depends oxcaml dune zarith yojson))
+(package
+ (name vox)
+ (synopsis "Verify parallel OxCaml programs")
+ (depends oxcaml dune cmdliner spawn yojson zarith))

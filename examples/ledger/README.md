@@ -20,7 +20,7 @@ the answer at the end. It writes all eight proofs. The
 precondition for `total` belongs to the caller. [The
 client](main.ml) tests it before each call.
 
-[The installed tests](check.py) break the initial condition,
+[The tests](test.t) break the initial condition,
 an update and a postcondition. An overflowing sum can be
 reproduced with two numbers. Removing the upper bound in
 the counting invariant also prevents a proof, even though

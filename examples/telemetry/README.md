@@ -9,7 +9,7 @@ the parallel version must also justify publication
 for every allowed schedule.
 
 Run `make vox-telemetry JOBS=4` in the repository
-environment. The [installed check](check.py) compares
+environment. The [installed check](test.t) compares
 native objects, runs a [caller](main.ml), checks the
 reported proofs and rejects four broken implementations.
 The [native test](tests/native.ml) compares both calls

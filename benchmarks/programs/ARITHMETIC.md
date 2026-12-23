@@ -18,7 +18,7 @@ runs were separate.
 
 [Mac observations](data/build-adjust-mac.json) · [Linux observations](data/build-adjust-linux.json)
 
-Run the [build driver](build_cost.py) for ten rounds. Rotate and
+Run the [build driver](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/build_cost.py) for ten rounds. Rotate and
 reverse the order of five fresh command invocations. Require
 identical proofs, statements, worker and runtime contracts,
 tools and linkable native objects within each experiment.
@@ -63,7 +63,7 @@ Use the local store when you expect to build again.
 [Mac adjustments](data/adjust-mac.json) · [Mac monotonicity](data/monotone-mac.json) ·
 [Linux adjustments](data/adjust-linux.json) · [Linux monotonicity](data/monotone-linux.json)
 
-The [driver](trees.py) obtains a new proof, runs offline
+The [driver](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/trees.py) obtains a new proof, runs offline
 verification and independently compiles the caller with
 `ocamlopt.opt -O3 -bin-annot`. It supplies the interface and
 optimizer metadata for the runtime. It compares the `.cmi`,
@@ -128,7 +128,7 @@ four in the VM. Direct execution took 3.258 ms and 3.458 ms
 respectively. A single inline worker came within 7% of direct
 execution by median paired time on both workloads and hosts.
 
-The [allocation profile](../../vox/bench/native.ml) counted
+The [allocation profile](https://github.com/querygraph/vox/blob/v0.7.2/vox/bench/native.ml) counted
 2,097,160 bytes direct and 2,097,200 bytes inline in both
 experiments. Parallel execution allocated about 8 MiB per batch.
 The checked initializer has a scheduler and intermediate slots
@@ -150,7 +150,7 @@ program builds the scheduler it uses.
 
 ```sh
 set -eu
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 export PYTHONPATH="$PWD/vox"
 export LEANOX_MAX_DOMAINS=8
 out=$(mktemp -d "${TMPDIR:-/tmp}/vox-adjust.XXXXXXXX")

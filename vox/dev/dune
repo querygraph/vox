@@ -1,0 +1,4 @@
+; What the developers of Vox run. See dev.ml.
+(executable
+ (name dev)
+ (libraries str unix yojson vox_build vox_kernels vox_system))

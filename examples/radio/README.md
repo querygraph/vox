@@ -8,7 +8,7 @@ outside the proof.
 
 [Walk through the example](../../GUIDE.md#can-i-check-one-function-in-an-existing-file)
 or run `make vox-radio JOBS=4` in the repository
-environment. The [installed checks](check.py) compare
+environment. The [installed checks](test.t) compare
 the native objects with a normal build, test the source
 selection, run the original program and compare [10,003
 volumes](tests/native.ml) with an independent rule.

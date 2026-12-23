@@ -22,7 +22,7 @@ Xeon cores and runs AnTT in an eight-vCPU Colima guest. The Linux
 experiment ran entirely inside that guest. We ran the experiments
 separately on the same machine.
 
-The [driver](project_cost.py) starts with one complete build in
+The [driver](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/project_cost.py) starts with one complete build in
 a local store. Each of sixteen rounds launches eight processes,
 one at a time, from the same checkout. Rotate the order of each
 successive pair of rounds and reverse the order within each pair.
@@ -93,7 +93,7 @@ digests with the initial build on that host. There are fifteen
 claims on the sensor and two on each controller. Both
 controllers check the same provider law.
 
-The [installed test](../../examples/station/check.py) separately
+The [test](../../examples/station/test.t) separately
 changes behavior. It replaces the wire, checks native clients
 at four domain capacities, tests failures and compares incremental
 results with a fresh rebuild. The measurement loop checks object
@@ -107,7 +107,7 @@ each host with the same Rattle tree and compiler switch.
 
 ```sh
 set -eu
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 export PYTHONPATH="$PWD/vox"
 export LEANOX_MAX_DOMAINS=8
 out=$(mktemp -d "${TMPDIR:-/tmp}/vox-station.XXXXXXXX")

@@ -18,7 +18,7 @@ Each ran first in two of the four rounds. The reference rows
 below are fresh runs in this experiment. The [previous
 measurements](WORKBOOK.md) are independent.
 
-The [benchmark](workbook_cost.py) runs each trial in a fresh
+The [benchmark](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/workbook_cost.py) runs each trial in a fresh
 directory with eight jobs. Both hosts use OxCaml 5.4.0+ox
 and Rattle `3237c149`. They ran separately.
 
@@ -45,7 +45,7 @@ on either driver.
 
 ### What disappeared from a fresh check?
 
-[Count the calls](trace_workbook.py) on the Mac in separate
+[Count the calls](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/trace_workbook.py) on the Mac in separate
 runs outside the timings. Each kernel pair checks one target
 with both AnTT kernels. The count of preparation steps fell.
 Every target still got a proof run of its own.
@@ -129,7 +129,7 @@ drivers do the same checks in this step.
 
 ### Repeating the offline check
 
-[Use two fixed proof stores](workbook_repeat.py) and verify
+[Use two fixed proof stores](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/workbook_repeat.py) and verify
 them in twelve more alternating pairs on the Mac. Both
 stores have the same source and evidence identities as
 in the main experiment. [Raw samples](data/repeat-mac.json).
@@ -171,7 +171,7 @@ The second checkout supplies the reference driver.
 
 ```sh
 set -eu
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 export PYTHONPATH="$PWD/vox" LEANOX_MAX_DOMAINS=8
 out=$(mktemp -d "${TMPDIR:-/tmp}/vox-workbook.XXXXXXXX")
 mkdir "$out/ref"

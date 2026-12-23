@@ -27,7 +27,7 @@ of the first callback, try `(i + 1) / width` and run
 `vox diagnose rows.ml --run` on that trusted example.
 
 From the repository root, `make vox-rows JOBS=4` runs the
-[installed tests](check.py). The [reference loop](tests/native.ml)
+[tests](test.t). The [reference loop](tests/native.ml)
 counts columns without division.
 
 [Compare numbering and coloring](../../benchmarks/programs/ROWS.md).

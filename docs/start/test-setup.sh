@@ -1,10 +1,13 @@
 #!/bin/sh
-# Exercise the installed command and demo against a local Docker engine.
+# Exercise the installed command against a local Docker engine.
 # Use the compiler in OPAMROOT. Keep every new user file under a private HOME.
 set -eu
 test "$#" = 1 || { echo "Usage: sh docs/start/test-setup.sh DIRECTORY" >&2; exit 1; }
 site=$(cd "$1" && pwd)
-set -- "$site"/vox-*.vsix
+case $(uname -s)-$(uname -m) in
+  Darwin-arm64) host=darwin-arm64 ;; Darwin-*) host=darwin-x64 ;; *) host=linux-x64 ;;
+esac
+set -- "$site"/vox-*-"$host".vsix
 test "$#" = 1 && test -s "$1" || { echo "Expected one VSIX." >&2; exit 1; }
 root=${OPAMROOT:-$HOME/.opam}
 compiler="$root/5.4.0+ox/bin"
@@ -19,8 +22,7 @@ esac
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 home="$temp/Vox user"
-mkdir -p "$home/vox" "$home/work" "$home/bin"
-echo 'raise SystemExit("Used the enclosing checkout")' > "$home/vox/cli.py"
+mkdir -p "$home/work" "$home/bin"
 # Fail even if an accidental call to a developer tool is silently ignored.
 for name in python python3 git cargo lean lake leanchecker ssh antt antt-core; do
   printf '%s\n' '#!/bin/sh' 'echo "$0" >> "$HOME/unexpected"' 'exit 98' > "$home/bin/$name"
@@ -57,10 +59,5 @@ grep -F 'V110 Privacy.correct false (Privacy.search false) returned false' repla
 cp "$starter" .
 vox check privacy.ml --only search > repaired
 grep -F 'search ensures correct' repaired
-vox typesec > demo || { cat demo; exit 1; }
-grep '^V104 ' demo
-grep '^V103 ' demo
-grep -F 'Checked 82 claims in both AnTT kernels with no axioms.' demo
-grep -F '11 native TypeSec examples matched the expected output.' demo
 if test -f "$HOME/unexpected"; then cat "$HOME/unexpected"; exit 1; fi
 TEST

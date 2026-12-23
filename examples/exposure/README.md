@@ -19,7 +19,7 @@ make vox-exposure JOBS=4
 Subtracting the black level before comparing can turn
 `min_int` into a white pixel. Clipping one level too
 early keeps the answer in range and loses the brightest
-value. [The installed checks](check.py) reproduce both,
+value. [The installed checks](test.t) reproduce both,
 refuse an alias, a skipped store and a wrong destination,
 and exercise a short hand proof on Boolean flags.
 [The reference calculation](tests/native.ml) compares

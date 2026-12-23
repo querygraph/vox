@@ -14,7 +14,7 @@
   "buildDir": "docs/book/build",
   "primaryFormat": "typst",
   "mobi": false,
-  "hooks": { "prepare": "python3 docs/book/prepare.py" },
+  "hooks": { "prepare": "opam exec --switch=5.4.0+ox -- dune exec --root . --profile release vox/dev/dev.exe guide" },
   "pandoc": { "reader": "gfm+implicit_figures", "tocDepth": 2, "numberSections": false },
   "pdf": {
     "coverImage": "cover/vox-cover.png",
@@ -27,5 +27,5 @@
     "imprint": { "publisher": "First Pair Press", "publisherUrl": "https://firstpair.press" }
   },
   "html": { "splitLevel": 1 },
-  "validators": ["python3 -B docs/book/check_edition.py \"${distDir}/vox.epub\""]
+  "validators": ["opam exec --switch=5.4.0+ox -- dune exec --root . --profile release vox/dev/dev.exe readers \"${distDir}/vox.epub\""]
 }

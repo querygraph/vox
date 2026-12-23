@@ -16,7 +16,7 @@ digest when checking the next change. To compare the
 typed terms, read the `reviews` section of `--json`.
 
 [Try changing the rule](../../GUIDE.md#has-the-promise-itself-changed).
-The [test](check.py) tries a new algorithm, a new domain,
+The [test](test.t) tries a new algorithm, a new domain,
 an unconditional result and a zero price made possible
 by a change to a private helper. A build can reject a
 weaker rule even if its name is unchanged.

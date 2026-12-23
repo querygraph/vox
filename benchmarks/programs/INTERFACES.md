@@ -20,7 +20,7 @@ is a measure of Linux on dedicated hardware.
 
 [Mac trials](data/build-mac.json) · [Linux trials](data/build-linux.json)
 
-The [build driver](build_cost.py) rotates the order and reverses
+The [build driver](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/build_cost.py) rotates the order and reverses
 each successive pair over ten rounds. It uses the inverting
 adapter throughout. It compares all six native objects and
 interfaces, generated modules, statements, source and tool
@@ -73,7 +73,7 @@ machine cannot establish a cross-platform efficiency ranking.
 [Mac inverting](data/inverting-mac.json) · [Mac straight](data/straight-mac.json) ·
 [Linux inverting](data/inverting-linux.json) · [Linux straight](data/straight-linux.json)
 
-The [native driver](trees.py) builds a fresh proof and checks its
+The [native driver](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/trees.py) builds a fresh proof and checks its
 result offline. It compiles each library and client independently
 with `ocamlopt.opt -O3 -bin-annot` and requires identical `.cmi`,
 `.cmx` and `.o` files. Only the checked pair goes into the measured
@@ -135,7 +135,7 @@ machine with at least eight available domains.
 
 ```sh
 set -eu
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 export PYTHONPATH="$PWD/vox"
 export LEANOX_MAX_DOMAINS=8
 out=$(mktemp -d "${TMPDIR:-/tmp}/vox-cost.XXXXXXXX")

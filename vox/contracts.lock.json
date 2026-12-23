@@ -13,7 +13,7 @@
     "proofs/Scheduler.lean": "eac7d7c212f3ce2a050b8f521cdc2ffeab3b8f100c4f6c205fedb2b64e8a211e",
     "vox/contracts.json": "a0ee4289bec790cb604c03ac73128de920a26b986f3f4236822939164e453290",
     "vox/kernels/antt.sh": "5f80fd30cb4ea323d248e6b8cb8d8847529a0fea69a5cb08092a53845f6dcf78",
-    "vox/kernels/portable.json": "ad563ad632b63c2b863b640f38b7ac50860956fcd3da62b55ef4f313268942eb",
+    "vox/kernels/portable.json": "927d4c720092abf5f52ea6a7f43941b97cd8a5c5ee2679f7f99d663282334bf0",
     "vox/proofs/Adapters.antt": "3222c8c0dd04e131b8fc12842812da030d55414d49ae244391eb3ab0da747133",
     "vox/proofs/Banks.antt": "a811d804d58b344fd74ff0bd1caa2677238bd800615628485e61b05fc313db5f",
     "vox/proofs/Batch.antt": "568052b58faadc8b478f1a68b4a991ae0eebfc372ed2c1cea9f4d933b47b5671",

@@ -20,7 +20,7 @@ match with the same precomputed fallback. Both must satisfy
 fallback. A present zero stays zero.
 
 From the checkout root run `make vox-defaults JOBS=4`.
-The [installed test](check.py) reproduces six mistakes,
+The [test](test.t) reproduces six mistakes,
 checks the repair and runs a [native client](tests/native.ml)
 at four domain limits.
 

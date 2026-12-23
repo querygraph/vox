@@ -1,6 +1,7 @@
 (executable
  (name main)
  (public_name leanox)
+ (package leanox)
  (libraries leanox unix yojson))
 
 (rule

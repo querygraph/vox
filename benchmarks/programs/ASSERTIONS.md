@@ -42,7 +42,7 @@ The kernels check that evaluating each assertion is safe and
 that the condition is true when reached. Changing the worker
 to return the original level preserved its range assertion.
 Requiring the complement exposed the mistake in a native
-run. Try the [installed test](../../examples/levels/check.py).
+run. Try the [test](../../examples/levels/test.t).
 
 The fresh proof took a median 9.171 s on Mac and 9.199 s in
 the guest. With four workers an unchanged build took 1.011 s
@@ -130,7 +130,7 @@ commit, `3a852359`, on each host.
 
 ```sh
 set -eu
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 export PYTHONPATH="$PWD/vox"
 export LEANOX_MAX_DOMAINS=8
 out=$(mktemp -d "${TMPDIR:-/tmp}/vox-light.XXXXXXXX")

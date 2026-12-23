@@ -204,29 +204,19 @@ let frequencies strings =
 from the caller. Both create a fresh table for every range. Inspect
 the batch proof with `vox explain count_on_pool`.
 
-## Replay
+## What is proved
 
-The [Vox tools](https://github.com/querygraph/vox/blob/main/vox/README.md)
-check this project with AnTT. From the Aurox package directory, run
+Vox proves the scheduler, the pool, the histogram, ordered selection
+and the first matches in this library, for the compiled code. In the
+[Vox checkout](https://github.com/querygraph/vox), `vox explain count` describes
+a guarantee and `make vox-check` checks all of them with both AnTT
+kernels. It also covers a [TypeSec search](https://github.com/querygraph/vox/tree/main/examples/typesec)
+that supplies a concrete decision for `Ordered.filter_map`. Your own
+program that calls Aurox is checked with `vox check FILE.ml`.
 
-```sh
-vox doctor
-vox explain count
-vox check -j 8
-vox verify
-```
-
-You can also use `dune build --root . @aurox`. This checks the typed signature,
-both native implementations, the compiled functor, its applications,
-ordered selection, negative cases and the proofs. The source tree links `parallel.ml` to
-the single scheduler implementation. Use `make vox-package` at the Vox root to
-materialize it and bundle the verifier for a standalone installation. No LeanOx library is linked.
-
-This package checks 101 AnTT claims. The [Vox checkout](https://github.com/querygraph/vox)
-also checks a [TypeSec search](https://github.com/querygraph/vox/tree/main/examples/typesec)
-that supplies a concrete decision function for `Ordered.filter_map`.
-Run `vox explain packed_prefix` here for the collector's guarantee.
-Use `vox explain range_hidden` at the Vox root for the policy-specific result.
+The source tree links `parallel.ml` to the single scheduler
+implementation. To use the library elsewhere, install the `aurox`
+package or copy this folder with `cp -RL`. It doesn't need LeanOx or a prover.
 
 Read [the assumptions](https://github.com/querygraph/vox/blob/main/ARCHITECTURE.md#aurox-histogram) before
 using the result. Verification covers the extracted operations on the

@@ -120,7 +120,7 @@ make vox-bench-apps JOBS=8 ROUNDS=12 VOX_RUNS=16
 The first repeat selects native pairs more than 7.5% from parity.
 The second tests any remaining outliers with identical commands.
 The last command rebuilds the complete applications and retests
-both original inputs. See [how to use an existing Rattle compiler](../../vox/bench/rattle/).
+both original inputs. See [how to use an existing Rattle compiler](https://github.com/querygraph/vox/tree/v0.7.2/vox/bench/rattle).
 
 From this checkout, verify the [published samples](../0.2.0/)
 without building either compiler.

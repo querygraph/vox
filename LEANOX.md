@@ -5,7 +5,7 @@
 LeanOx is an experimental implementation of Lean 4.37.0 in OxCaml, derived from [slean](https://github.com/vjeux/slean) and [Lean](https://github.com/leanprover/lean4). Its standalone parallel checker replays Lean exports and compiled modules. The native frontend, module writer and compilers support a subset of Lean.
 
 [**Vox**](VERIFIED_OXCAML.md) combines AnTT and OxCaml to verify
-parallel software. Run `make vox-model` to compare the arithmetic
+parallel software. Run `make vox-check` to compare the arithmetic
 extracted from LeanOx’s scheduler with compiled calls locally.
 With [the prover setup](VERIFIED_OXCAML.md#v1--check-one-implementation-twice),
 `make vox-check` replays the arithmetic and the fresh-domain model

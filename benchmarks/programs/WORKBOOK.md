@@ -19,7 +19,7 @@ individual reports. A helper can be used in a proof without
 having a direct claim. In particular this fraction is not a
 measure of how much of a program is correct.
 
-The [benchmark](workbook_cost.py) runs each trial in a fresh
+The [benchmark](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/workbook_cost.py) runs each trial in a fresh
 directory with eight jobs. Both hosts use OxCaml 5.4.0+ox
 and Rattle `3237c149`. They ran separately.
 
@@ -104,7 +104,7 @@ host. [Configure AnTT](../../GUIDE.md#configure-antt-once).
 
 ```sh
 set -eu
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 export PYTHONPATH="$PWD/vox" LEANOX_MAX_DOMAINS=8
 out=$(mktemp -d "${TMPDIR:-/tmp}/vox-workbook.XXXXXXXX")
 python3 -B benchmarks/programs/workbook_cost.py \

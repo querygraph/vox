@@ -8,7 +8,7 @@ coordinator inside `with_pool`, with no overlapping batches.
 
 [Try the lesson](../../GUIDE.md#can-a-checked-caller-reuse-my-pool)
 or run `make vox-photos JOBS=4` in the repository environment.
-The [installed checks](check.py) compare native objects,
+The [installed checks](test.t) compare native objects,
 run a [client](main.ml), reject six broken edits and
 check 219 calls per capacity against [an independent
 bitwise implementation](tests/native.ml).

@@ -191,7 +191,7 @@ One file, `vox-0.7.2.vsix`, contains the complete VS Code extension,
 the command, a private interpreter for each supported host, and an
 image with both AnTT kernels and their standard library. You can
 use the command without installing VS Code. You won’t need to
-install Python, Node, Lean, Rust or Rattle, or build AnTT.
+install Node, Lean, Rust or Rattle, or build AnTT.
 
 The host compiler builds your code. Only the proof checker runs
 inside Docker. Use a native terminal on Apple Silicon. The compiler
@@ -565,8 +565,8 @@ hidden note. In this example a search hides even that match.
 
 Start with an empty folder. The download at
 [querygraph.github.io/vox/#typesec](https://querygraph.github.io/vox/#typesec)
-includes the examples, local data, Vermod’s specification and the
-two AnTT checkers for both VS Code and Terminal.
+describes the setup. The extension includes the examples, local data,
+the policy and the two AnTT checkers.
 
 **Prepare your Mac.** [Install the Mac tools](GUIDE.md#install-the-mac-tools).
 Use the same Terminal window to install OxCaml and the four extra
@@ -584,9 +584,9 @@ ocamlopt.opt -version
 ```
 
 Check for `5.4.0+ox`. [Start Docker](GUIDE.md#start-docker) and check
-that `docker version` shows a server. Choose either of these paths.
+that `docker version` shows a server.
 
-**In VS Code**, [install the extension](GUIDE.md#start-with-vs-code).
+[Install the extension](GUIDE.md#start-with-vs-code).
 Open a new empty folder you trust. Press Command, Shift and P.
 Run **Vox: Check Setup**, then **Vox: Run TypeSec Demo**.
 You can go straight to the demo without creating a source file.
@@ -594,24 +594,9 @@ To color the programs you open, [add OCaml Platform](GUIDE.md#color-the-ocaml-co
 
 ![Choose Run TypeSec Demo for the full check. Run TypeSec Example… lets you test one program.](docs/book/screens/run-typesec.png)
 
-**In Terminal**, [install the command](GUIDE.md#start-with-the-command-line)
-and [put it on your path](GUIDE.md#put-vox-on-the-path). You can
-skip VS Code. Run the demo from an empty directory.
-
-```sh
-vox typesec
-```
-
-The demo prints two expected failures, `V104` and `V103`, for changes
-it makes in temporary copies. Let it finish checking the original.
-In Terminal, look for both of these lines at the end.
-
-```text
-Checked 82 claims in both AnTT kernels with no axioms.
-11 native TypeSec examples matched the expected output.
-```
-
-In VS Code the **Who can see the note?** panel shows the same counts.
+Let it finish. The **Who can see the note?** panel shows eleven
+programs with the expected output, four rules that both AnTT
+kernels checked and two edits that Vox refused.
 Then [write and break the search rule](GUIDE.md#write-the-search-rule-yourself).
 You only need OxCaml and Docker for that smaller exercise.
 
@@ -660,41 +645,35 @@ it finds B. An internal reader gets A.
 
 ### Follow the proof
 
-1. Click **Inspect the selector**. In `recall.ml`, find
-   `Verified.disclosure within false`. The caller explicitly
-   declines a stub for hidden content.
-2. Click **V104 · Compare recall.ml**. The right side passes
-   `true`. **V103 · Compare verified.ml** changes the underlying
-   policy table. Vox actually tried each broken edit. Both cause
-   a search to ask for a redaction where suppression is required.
-   The selector discards both outcomes. An ID-only test could pass.
+The programs decide with the policy tables of TypeSec 1.1.0. The
+page opens the same tables in `policy.ml`, with four rules that are
+true for every input.
 
-   ![V103 compares the original policy on the left with the rejected copy on the right. The first case changes from Suppress to Redact.](docs/book/screens/policy-diff.png)
+| Rule | What it says |
+| --- | --- |
+| `labels_agree` | The table that compares a label with a clearance agrees with the order of the levels |
+| `verdict_agrees` | A verdict names the first thing that is wrong, and allows only what has nothing wrong |
+| `disclosure_agrees` | Hidden content is never revealed, and a stub appears only where the caller asks for it |
+| `finds_what_is_allowed` | A search returns a note exactly when its reader may see it |
 
-3. Click **Read source_hidden**. In the original program, inserting
-   denied rows into a stable ranking leaves the first permitted
-   IDs unchanged. The panel also opens Vermod’s specification,
-   the handwritten `Law.antt` and the complete generated `Lib.antt`.
-   [Read the proof in three steps](GUIDE.md#read-an-application-proof).
+1. Open **policy.ml** from the page and read the rules. They are
+   ordinary Boolean functions marked `[@@vox.check]`.
+2. Compare each refused edit with the policy. One lets hidden
+   content through. The other asks for a stub in a search. The
+   programs compile with either edit. The proof fails.
+3. Open the generated AnTT and find the claim for each rule.
 
-The two AnTT kernels check **82 claims without axioms**. They
-cover the policy, the selector, its ordering properties and an
-extra law from [Vermod](GUIDE.md#check-both-implementations-through-vermod).
-This is the Vox side of the Rattle and Vox pair. You don’t build
-Rattle or run Lean. A ranking, clearance and eligibility facts
-are inputs. TypeSec still supplies the authority behind those
-facts, the store, the clocks and the audit.
-
-![In Lib.antt, InsertDenied describes the edit to the ranking. The conclusion says that the two search results are equal.](docs/book/screens/hidden.png)
+The proof is about the tables and the decision on one note. That
+a whole search keeps the order and the limit is tested here. The
+[library proof](GUIDE.md#read-an-application-proof) covers it for
+Aurox. TypeSec still supplies the authority behind the facts, the
+store, the clocks and the audit.
 
 ### Run one example
 
 Expand the eleven programs under **Native execution** to see
 each source and its actual output. Those comparisons are tests.
-Only the policy and search path described above have the additional
-AnTT proof.
-
-![Both kernels checked 82 claims about the policy and search. The eleven native examples below are separate output tests.](docs/book/screens/claims.png)
+Only the policy described above has the additional AnTT proof.
 
 | Try | Programs |
 | --- | --- |
@@ -708,15 +687,7 @@ visible match** to run just the vault. That shorter run checks
 the reply without invoking the prover. Choose **Run full demo**
 to check the original proof again.
 
-The [CLI from the same download](GUIDE.md#start-with-the-command-line)
-has the same exercises. Run just the native vault with
-
-```sh
-vox typesec --example vox_memory
-```
-
-Use `vox typesec --native` for all eleven native programs without
-Docker. To build these examples from the upstream repositories,
+To build these examples from the upstream repositories,
 follow [the two agents](GUIDE.md#run-the-two-agents).
 
 ### Write the search rule yourself
@@ -825,7 +796,7 @@ the examples that use a checkout.
 ### Build the library and CLI
 
 You need a 64-bit OxCaml switch. For the library examples, start with
-Git, Make, Python 3.10 or newer, opam, a working native C toolchain
+Git, Make, opam, a working native C toolchain
 and the system development libraries requested by opam. The proof
 tools can wait until you want to check proofs yourself.
 
@@ -873,20 +844,17 @@ for a `dune-project` file.
 ```sh
 git clone --branch main https://github.com/querygraph/vox.git
 cd vox
-export PATH="$PWD/aurox:$PATH"
+dune build --root . --profile release vox/command/vox.exe
+export PATH="$PWD/_build/install/default/bin:$PATH"
 vox --version
 vox explain count
 ```
 
-The command is `vox`. The directory on your path is `aurox`, which
-also contains the OCaml library. The path above is absolute and
-lasts for this shell. From the checkout root, repeat the export in
-a new shell if you want to run the checkout’s version.
-The source command and a command installed with Dune use
-the enclosing checkout’s driver. The VS Code extension and
-the CLI from its download always use their own driver, even
-inside another checkout. Check `command -v vox` and
-`vox --version` before comparing two releases.
+Dune builds the command `vox` from the sources of the checkout.
+The path above is absolute and lasts for this shell. The VS Code
+extension and the CLI from its download each have their own copy.
+Check `command -v vox` and `vox --version` before comparing two
+releases.
 
 Next, run the native byte counter.
 
@@ -926,7 +894,7 @@ vox explain Aurox.Parallel.init
 ```
 
 The installer builds and tests the package, then installs the OCaml
-library and the Python command together. A new shell with this opam
+library and the command together. A new shell with this opam
 switch active can now run `vox` without the checkout path. Use
 `command -v vox` to see which copy your shell selects.
 The explanation comes from
@@ -950,8 +918,6 @@ the tools you need. [Go to the counter](GUIDE.md#ask-for-one-proof-and-get-two).
 
 Start with **one ordinary OxCaml file**. Use Vox 0.4.0 or
 later for this exercise. Run `vox --version` in your shell.
-With the older 0.3.0 package, try
-[the independent rule](GUIDE.md#a-decision-with-an-independent-rule).
 
 | File | What you write |
 | --- | --- |
@@ -967,10 +933,9 @@ then link the native object from that same compilation.
 **Does Lean run in the background?** No Lean process runs in this
 exercise. Checking a file with `vox check counter.ml`, inspecting
 its model, proving, building and verifying the saved result all
-work without Lean. So do `vox prove --recall` and the standalone
-Aurox package. Neither prover runs in your native application.
+work without Lean. Neither prover runs in your native application.
 
-In the full Vox repository, `vox check` **without a file** also
+In the full Vox repository, `make vox-check` also
 calls Lean and `leanchecker` on three scheduler facts. We’ll revisit
 that distinction in the replay chapter.
 
@@ -1027,7 +992,7 @@ test -d "$RATTLE" || git clone \
 git -C "$RATTLE" rev-parse --verify "$rev^{commit}"
 ```
 
-The launcher archives the standard library directly from that commit.
+Vox archives the standard library directly from that commit.
 It needs executables called `antt` and `antt-core` on x86-64 Linux.
 You can reuse existing builds. If the binaries are missing, use a
 clean checkout of the specified revision on Linux with the Rust
@@ -1397,115 +1362,95 @@ parallel library.
 
 | Who | What goes in the project |
 | --- | --- |
-| You, in OxCaml | The decision in `decision.ml` and the parallel caller in `main.ml` |
-| You, in AnTT | The independent rule in `Spec.antt` and the guarantee and proof in `Law.antt` |
-| Vox | A model read from the compiler, four proof cases, the assembled `Lib.antt` and a check report |
+| You, in OxCaml | The decision and an independent rule in `decision.ml`, and the parallel caller in `main.ml` |
+| You, in AnTT | An extra law and its proof in `decision.antt` |
+| Vox | A model read from the compiler, four proof cases and a report |
 | AnTT | An elaborated proof checked by two kernels |
 
 ### Start with the decision
 
-Create a fresh folder. Use its absolute name throughout this exercise
-so the commands work with either the installed or the checkout driver.
+Make a new folder and save this as `decision.ml`.
 
 ```sh
-demo=$(mktemp -d "${TMPDIR:-/tmp}/first-vox.XXXXXXXX")
-demo=$(cd "$demo" && pwd -P)
-printf '%s\n' "$demo"
+mkdir first-vox
+cd first-vox
 ```
 
-Open that folder in your editor. Save the following as `decision.ml`.
-
 ```ocaml
+let wanted granted expired = granted && not expired
+
 let keep granted expired =
   match granted, expired with
   | false, false -> false
   | false, true -> false
   | true, false -> true
   | true, true -> false
+
+let agrees granted expired =
+  keep granted expired = wanted granted expired
+[@@vox.check]
 ```
 
-Read the two arguments in order. An invitation is necessary. An
-expired invitation is useless. The four cases give a small enough
-program that we can inspect every answer.
-
-For this directory-based example, use one function called `keep` with
-two Boolean parameters, an exhaustive match on the pair in the order
-shown and a literal Boolean in each branch. You may change parameter
-names and answers. The [typed reader](vox/finite.ml) checks which
-parameter each use refers to. This reader expects that particular
-form. The file-based command in [the next chapter](GUIDE.md#a-module-of-your-own)
-accepts functions and types of your own choosing.
+`keep` lists the four cases, so that we can inspect every answer.
+An invitation is necessary. An expired invitation is useless.
 
 ### State the rule independently
 
-Write `Spec.antt`. Start with the import and keep the blank line.
+`wanted` says the same in one formula. It describes what you want
+without copying the table. Writing the same mistake in both would
+still leave you with a valid proof of the wrong rule. `agrees`
+compares the two, and `[@@vox.check]` asks for a proof that it
+is always true.
 
-```antt
-from std.Bool use not, ◌&&◌
-
-abbrev wanted : Bool → Bool → Bool
-wanted granted expired = granted && not expired
+```sh
+vox check decision.ml
 ```
 
-Read `→` from left to right. Give `wanted` two Booleans and it
-returns a Boolean. The formula uses conjunction and negation. It
-describes what you want without copying the table. Writing the same
-mistake in both files would still leave you with a valid proof of
-the wrong rule.
+Expect one claim, `agrees  property by Vox`. The two helpers have
+no claim of their own.
 
-Write `Law.antt`. The first line is a promise to the caller. The
-second line is your proof.
+### Add a law of your own
+
+A person without an invitation is turned away, whatever the
+expiration flag says. Write that in `decision.antt`. The name
+is `law_` and the function. The first line is a promise to the caller and
+the other two are your proof.
 
 ```antt
-law : (expired : Bool) → keep false expired ≡ false
-law expired = agrees false expired
+from std.Bool use Bool, false, true
+from std.Path use ◌≡◌, refl
+
+law_keep : (expired : Bool) → Code.keep false expired ≡ false
+law_keep false = refl
+law_keep true = refl
 ```
 
-For either value of `expired`, a person without an invitation must
-be rejected. The symbol `≡` asks for equality. Vox will provide
-`agrees`, the equality of the observed decision and `wanted` for
-any two arguments. Supply `false` for the invitation. The formula
-`false && not expired` reduces to `false` even while the value of
-`expired` is unknown. That is why the one-line proof works.
+Read `→` from left to right. The symbol `≡` asks for equality.
+`refl` proves it when both sides compute to the same value, so each
+line looks at one row of the decision. Now `vox check decision.ml`
+reports two claims, without axioms.
 
 ### Inspect what Vox wrote
 
 ```sh
-vox prove "$demo" --out "$demo/checked" -j 4
-cat "$demo/checked/Lib.antt"
+vox model decision.ml
 ```
 
-Vox compiles the file with native annotations and reads the typed
-match that produced the object file. You should see these generated
-definitions among your own lines.
+Vox reads the typed match that the compiler turned into the object
+file. Find `keep` in the output, then the proof of your property.
 
 ```antt
-abbrev keep : Bool → Bool → Bool
-keep false false = false
-keep false true = false
-keep true false = true
-keep true true = false
+pub check_agrees : (p₀ : Bool) → (p₁ : Bool) → agrees p₀ p₁ ≡ true
+check_agrees false false = refl
+check_agrees false true = refl
+check_agrees true false = refl
+check_agrees true true = refl
 ```
 
-```antt
-agrees : (a b : Bool) → keep a b ≡ wanted a b
-agrees false false = refl
-agrees false true = refl
-agrees true false = refl
-agrees true true = refl
-```
-
-`refl` proves equality when the two sides compute to the same
-value. Look at `agrees true true`. The left side reads the final
-branch of your program. The right side computes `true && not true`.
-Both reduce to `false`. If the branch returned `true`, writing
-`refl` there would fail.
-
-A good run reports two claims, `agrees` and `law`, with no axioms.
-Inspect `checked/native.json` for the typed rows and
-`checked/result.json` for the elaborated statements, compiler
-artifacts and source digests. This is your project’s report. It
-doesn’t add a new law to the reviewed library contracts.
+Look at the last line. `keep` gives the last branch of your
+program, and `wanted` computes `true && not true`. Both are
+`false`, so `agrees` is `true`. If the branch returned `true`,
+`refl` would fail there.
 
 ### Run the checked decision in parallel
 
@@ -1524,17 +1469,15 @@ let () =
 
 The array between `[:` and `:]` is immutable. The callback returns
 one name or none. Two workers can process two rows each. The library
-takes the first result in input order. Link the object produced by
-the successful check.
+takes the first result in input order. `vox build` prints the folder
+with the object that was checked. With [the library
+installed](GUIDE.md#install-the-library-and-the-command), link it.
 
 ```sh
-(
-  set -eu
-  cd "$demo"
-  ocamlfind ocamlopt -package aurox -linkpkg -I checked \
-    checked/decision.cmx main.ml -o first
-  ./first
-)
+dir=$(vox build decision.ml) &&
+ocamlfind ocamlopt -package aurox -linkpkg \
+  -I "$dir" "$dir/decision.cmx" main.ml -o first &&
+./first
 ```
 
 You should see `Cleo`. AnTT proved the decision. The library supplies
@@ -1545,24 +1488,21 @@ the theorem about `keep` remained true.
 
 ### Make a mistake on purpose
 
-Edit the last case of `decision.ml` to return `true`. Leave the
-specification alone and choose a fresh output directory.
+Edit the last case of `keep` to return `true`, and leave the rule
+alone.
 
 ```sh
-vox prove "$demo" --out "$demo/expired" -j 4
+vox diagnose decision.ml --run
 ```
 
-Find `agrees true true` in the reported model. That is the precise
-case that stopped reducing. Restore the decision and change the
-right side of the equality in `Law.antt` to `true`. Try again with
-`--out "$demo/claim"`. This time the four generated cases still
-work. Your proof of the extra law fails. A failed check leaves you
-the model and diagnostic when available. It publishes no result or
-linkable object and preserves your last successful directory.
+Vox answers with `V110` and the case that you broke,
+`Decision.agrees true true returned false`. Restore the decision
+and change `≡ false` in `decision.antt` to `≡ true`. `vox check`
+now accepts the four generated cases and refuses your proof of the
+law with `V302`. A failed check leaves no object to link.
 
-The [complete example](examples/first/) and `make vox-first JOBS=4`
-exercise these steps with the installed command, including the two
-independent mistakes and a swapped input.
+The [complete example](examples/first/) and [its test](examples/first/test.t)
+have both mistakes.
 
 ## A module of your own
 
@@ -3696,7 +3636,7 @@ ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o readings &&
 Expect `full true, values oak, oak`. The duplicate survived.
 Change a comment in `pack.antt` and run `vox build . --json`.
 Only `pack.ml` needs a new proof. Return to the repository
-and run the [installed test](examples/data/check.py) for the
+and run the [test](examples/data/test.t) for the
 whole exercise.
 
 ```sh
@@ -4001,7 +3941,7 @@ absent
 
 The first line reads, increments and displays three positions.
 The second line starts the batch result. Return to the repository
-and run the [installed test](examples/optional/check.py). It
+and run the [test](examples/optional/test.t). It
 temporarily removes the value law to check that the weaker
 contract admits the bad lookup, then restores the law and
 requires rejection.
@@ -4268,7 +4208,7 @@ ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o count &&
 ./count
 ```
 
-Expect `32`. The [installed checks](examples/contracts/check.py)
+Expect `32`. The [installed checks](examples/contracts/test.t)
 also call a restricted function and discard its result, run a
 worker with a missing guard and test signed limits.
 
@@ -5116,7 +5056,7 @@ complete false -> true
 The placeholder “unused” is deliberately different. If filling
 worked, the renderer never needs it.
 
-The [installed test](examples/album/check.py) uses two defaults
+The [test](examples/album/test.t) uses two defaults
 on every layout of up to six tiles holding a Boolean or a gap.
 It also checks a deeply nested album, byte equality with direct
 compilation and the two mistakes above. Run it from the checkout.
@@ -5315,7 +5255,7 @@ supplies `false`. The caller chose the one-pass implementation.
 Having a proof of the equality gives you permission to choose.
 Vox does not rewrite the native program for you.
 
-From the checkout, run the [installed checks](examples/pipeline/check.py)
+From the checkout, run the [installed checks](examples/pipeline/test.t)
 for both kinds of induction, a deliberately reordered result,
 the one-element counterexample and 29,524 short input lists.
 
@@ -5482,7 +5422,7 @@ vox verify --module columns.ml checked
 ```
 
 Look for `Code.contract_split` and `law_split`. The
-[installed test](examples/columns/check.py) changes the join
+[test](examples/columns/test.t) changes the join
 to exchange two keys. The generated length proof still passes.
 The law fails. It also removes a value during splitting. The
 postcondition catches that mistake on a table with just one row.
@@ -5723,7 +5663,7 @@ the module, Vox can show that input at the call site. The
 proof fails there too. More complicated branches may have
 no native example. A missing example establishes nothing.
 
-Return to the checkout for the [installed tests](examples/inbox/check.py),
+Return to the checkout for the [tests](examples/inbox/test.t),
 including a hand proof about the tail of a list.
 
 ```sh
@@ -5888,7 +5828,7 @@ vox verify --module timers.ml checked
 This one command for the entire module checks eight claims
 about the program and twelve about the scheduler. Breaking
 either group stops publication of the checked native object.
-[Try the negative cases](examples/timers/check.py) to see
+[Try the negative cases](examples/timers/test.t) to see
 a call of `tick 0` whose result gets discarded and a transition
 that changes a finished job.
 
@@ -6133,7 +6073,7 @@ sends the pool to a worker.
 
 What if a batch fails? `require` raises for a missing value
 or an upper limit. When both occur, the lowest index wins.
-The [installed test](examples/pools/check.py) changes the
+The [test](examples/pools/test.t) changes the
 order of those errors and follows each pair of failures
 with another successful batch on the same pool.
 
@@ -6371,7 +6311,7 @@ offer (receive url, send page)
 send ?
 ```
 
-The client uses strings. The [installed test](examples/duals/check.py)
+The client uses strings. The [test](examples/duals/test.t)
 also checks all 53,646 plans through four leaves with
 optional Boolean labels, repeated inputs and a depth of
 1,500. Run it from the repository root.
@@ -6527,7 +6467,7 @@ cd -
 make vox-teams JOBS=4
 ```
 
-The [installed check](examples/teams/check.py) alters the
+The [installed check](examples/teams/test.t) alters the
 library interface, breaks its proof, checks a stale
 object and runs both linked units at four capacities.
 
@@ -6855,7 +6795,7 @@ Expect the same station identifiers, in order.
 7 25
 ```
 
-The [installed test](examples/sensors/check.py) also
+The [test](examples/sensors/test.t) also
 compares the native results with `max 0 level` at `min_int`
 and `max_int`. Run it from the repository root.
 
@@ -6982,7 +6922,7 @@ from `allowed`. Check the file again. The law should fail.
 Restore the switch and try replacing `n < r.stop` by
 `n <= r.stop`. Run `vox diagnose band.ml --run`. Even the
 postcondition can overflow when both numbers equal `max_int`.
-The [installed test](examples/bands/check.py) makes this
+The [test](examples/bands/test.t) makes this
 error in a worker and reproduces it with a one-cell array.
 
 ### Share the range
@@ -7194,7 +7134,7 @@ cd ..
 make vox-quotas JOBS=4
 ```
 
-The [installed exercise](examples/quotas/check.py) also
+The [installed exercise](examples/quotas/test.t) also
 tries to admit an extra reservation at `max_int`. In the
 native result the used count wraps to `min_int`. The limit
 and pause flag are preserved.
@@ -7395,7 +7335,7 @@ cd ..
 make vox-inventory JOBS=4
 ```
 
-The [installed check](examples/inventory/check.py) tests
+The [installed check](examples/inventory/test.t) tests
 the signed endpoints, including the effect of changing
 `<` to `<=` in a worker. It also checks the field bounds
 on records of [several different shapes](examples/inventory/tests/widths.ml).
@@ -7573,7 +7513,7 @@ repeated request.
 `audit` proves the offset property at each requested position.
 `gather` has a safety proof for its reads. The returned
 values for the sample come from running the compiled code.
-The [installed exercise](examples/pixels/check.py) includes
+The [installed exercise](examples/pixels/test.t) includes
 a separate native comparison over rows of different lengths.
 
 ```sh
@@ -7608,7 +7548,7 @@ book. Choose a new directory. The script refuses to overwrite
 an existing one.
 
 ```sh
-python3 -B examples/workbook/assemble.py workbook
+sh examples/workbook/assemble.sh workbook
 cd workbook
 vox check . --summary -j 4
 ```
@@ -7713,7 +7653,7 @@ ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o run &&
 Vox checked the operations listed in the report. We chose
 the threshold, connected the results and formatted the
 output in ordinary native code. The manifest leaves
-`main.ml` outside the proof. The [installed test](examples/workbook/check.py)
+`main.ml` outside the proof. The [test](examples/workbook/test.t)
 runs that caller at four different capacities and compares
 the output. A proof of the whole controller would require
 a statement relating its original input to its final actions.
@@ -8218,7 +8158,7 @@ uses the bindings from the **first** match. A false guard
 moves on to the next arm. It never goes back to the other
 alternative in the same arm. This can surprise a reader
 when the same name is bound in two positions. OxCaml warns
-about that ambiguity. The [installed test](examples/shift/check.py)
+about that ambiguity. The [test](examples/shift/test.t)
 checks the behavior at all four Boolean pairs. Write
 separate arms if you intend to test both candidates.
 
@@ -8389,7 +8329,7 @@ ocamlopt.opt -O3 -I checked checked/aurox.cmx checked/aurox__Parallel.cmx checke
 The first line reads `0 42 true`. The lookups return `42`,
 `-1` and `-1`. The strict call reports `missing`. The missing
 reading comes before the full one, regardless of which worker
-finishes first. Try exchanging them. The [installed test](examples/meter/check.py)
+finishes first. Try exchanging them. The [test](examples/meter/test.t)
 runs it both ways and uses the same pool again.
 
 The postcondition describes the scalar counter. The other
@@ -8532,7 +8472,7 @@ batch. A callback raising `Invalid_argument` where an answer was
 required breaks the proof. Rejection of a nonpositive job count
 or grain is still part of the scheduler's contract. The caller
 also owns the pool for the duration of the batch. Try the
-[installed tests](examples/panel/check.py) to see separate
+[tests](examples/panel/test.t) to see separate
 checks for a wrong cell, a stationary button and an exception.
 
 ### What does it cost to keep the workers?
@@ -13036,7 +12976,7 @@ helpers as carefully as the fee. Then
 with `--review`.
 
 [Open the postage example](examples/postage/) or
-[inspect the regression tests](examples/postage/check.py).
+[inspect the regression tests](examples/postage/test.t).
 
 ### Does a CI expectation add work at checkout?
 
@@ -13140,22 +13080,13 @@ the input rule, the result rule and their definitions.
 
 The last line of the report gives you a complete
 `--review` argument. You can copy it into a build
-script after reading the rule. To see the underlying
-terms as well, save the review and extract the same
-digest with Python.
+script after reading the rule, or keep just the digest.
+Add `--json` to see the underlying terms too.
 
 ```sh
-vox check . --summary --review Fare.ticket --json > fare.json
-python3 - <<'PY'
-import json
-with open("fare.json") as source:
-    review, = json.load(source)["reviews"]
-terms = review["contract"]
-print(terms["promise"])
-print(terms["definitions"]["Fare.standard"]["body"])
-with open("fare.sha256", "w") as dest:
-    print(review["digest"], file=dest)
-PY
+vox check . --summary --review Fare.ticket |
+  sed -n 's/.*--review Fare.ticket=//p' > fare.sha256
+cat fare.sha256
 ```
 
 Keep the approved `fare.sha256` in source control.
@@ -13270,7 +13201,7 @@ The last command runs the native application. It needs
 neither Docker nor a proof checker.
 
 [Open the fare example](examples/fares/) or
-[try the other edits](examples/fares/check.py).
+[try the other edits](examples/fares/test.t).
 
 ### What if someone changes the privacy rule too?
 
@@ -13285,15 +13216,8 @@ first. When `within` is false, only `Suppress` is acceptable.
 
 ```sh
 vox check privacy.ml --only search --summary \
-  --review Privacy.search --json > privacy.json
-python3 - <<'PY'
-import json
-with open("privacy.json") as source:
-    review, = json.load(source)["reviews"]
-print(review["contract"]["promise"])
-with open("privacy.sha256", "w") as dest:
-    print(review["digest"], file=dest)
-PY
+  --review Privacy.search |
+  sed -n 's/.*--review Privacy.search=//p' > privacy.sha256
 ```
 
 Keep this decision. Now change the search to disclose a stub
@@ -13566,7 +13490,7 @@ A function without `[@@vox.ensures]` has no rule to rely on.
 Its callers see the definition, as they see `limit` here.
 They have to be proved again when you edit it.
 
-[Run every edit](examples/checkout/check.py) with
+[Run every edit](examples/checkout/test.t) with
 `make vox-checkout JOBS=4`, or read
 [how the proofs connect](ARCHITECTURE.md#machine-calls-across-files).
 
@@ -13821,11 +13745,11 @@ implementation must establish the range contract before we can carry
 over the guarantee. This edition checks the two implementations
 included with Aurox.
 
-Run all the examples and the scheduler substitution in fresh temporary
-directories with a single command.
+Run all these examples and the scheduler substitution with a single
+command in the checkout.
 
 ```sh
-python3 -B examples/vox/check.py
+dune build @examples/vox/examples --profile release
 ```
 
 The grain of two makes the arithmetic visible. The command-line
@@ -13932,11 +13856,11 @@ For machine operations Vox also generates proof obligations even
 without a marker. [An open goal](GUIDE.md#finish-an-open-goal)
 can be completed in a companion file with `proof_f` for function
 `f`. A separate `law_f` can state an additional property.
-The [table generator](vox/tables.py) enumerates 52 inputs and proposes
+Vox enumerates 52 inputs of the TypeSec policy and proposes
 reflexivity for each. Each step succeeds only if the computed answer
 and the separately written rule reduce to the same term. For more
 involved claims, an author writes an induction or another argument in
-[AnTT](vox/proofs/). The [Lean arithmetic check](vox/check.lean.in)
+[AnTT](vox/proofs/). The [Lean arithmetic check](vox/suite/check.lean.in)
 also uses existing [LeanOx lemmas](proofs/Scheduler.lean).
 
 An AI assistant can draft a proof, just as it can draft a function.
@@ -13971,23 +13895,17 @@ line programs link no proof assistant.
 
 ```sh
 vox doctor
-vox check -j 8
-vox verify
+make vox-check JOBS=8
 ```
 
-`doctor` checks that the tools are present and reports their versions
-or locations. `check` takes a source snapshot, builds it, runs native
-tests and deliberate failures, checks the proofs and publishes a local
-evidence directory. The independent kernel checks must all finish.
-An interruption or resource limit cannot promote a partial run.
-
-`verify` checks the saved bundle against the checkout without rerunning
-the provers. A bundle contains a manifest, the source snapshot, native
-artifacts, captured program, generated proof inputs and logs. A reader
-who wants a fresh proof should run `check` from the source revision
-they reviewed. Hashes detect a changed artifact relative to a trusted
-reference. They cannot tell you whether to trust the author of the
-reference.
+`doctor` checks that the compiler and AnTT are present and work.
+`make vox-check` copies the sources, builds the copy and reads the
+library from the compiler’s own typed output. It runs the native
+code against the model and checks that 189 deliberate edits are
+refused. Both AnTT kernels then check the proofs, and refuse 35
+changed programs. Lean and `leanchecker` check the scheduler facts.
+It prints a report only if every part has passed. The assembled
+model, the changed programs and the logs are in `_build/suite`.
 
 For a shorter tour, look at three contracts.
 
@@ -14007,15 +13925,9 @@ range. `checked_reduce` accounts for the sum of the finished bins.
 ### Follow one operation
 
 Start at [`Parallel.chunks`](lib/parallel.ml#L14). A call to
-`make vox-model` leaves two useful files under
-`_build/verified_oxcaml/`.
+`make vox-check` leaves the model in `_build/suite`.
 
-| File | Look for |
-| --- | --- |
-| `capture.json` | The compiler invocation, target, resolved bindings, source positions and hashes of artifacts from the native build |
-| `model.json` | A small expression tree, its limits and the results of comparing the model to compiled calls |
-
-In the tree, look for the zero test before the subtraction. That
+In `Lib.antt`, find `chunks` and look for the zero test before the subtraction. That
 test tells the proof which path may use `n - 1`. A renamed local
 variable needn’t change the result. A new definition of `min` with the
 same spelling could change it. The inspector uses the compiler’s
@@ -14024,49 +13936,20 @@ that distinction.
 
 ### Change the scope
 
-The full repository offers `make vox-check JOBS=8` and a sandboxed
-`dune build @vox`. A package author who only wants Aurox can run
-`make vox-package` and use the generated directory under
-`_build/verified_oxcaml/distribution/aurox`. It includes the sources,
-a bundled `vox` driver and the reviewed `vox.json` contract.
+A package author who only wants the library can use the `aurox`
+folder by itself. It is an ordinary Dune project that needs no
+prover to build. Its scheduler is shared with LeanOx through a
+link, so copy it with `cp -RL aurox /path/to/yours`.
 
-Copy that directory’s source files to a clean location. From the
-copy, select its bundled command and run the check in a subshell.
-
-```sh
-(
-  export PATH="$PWD:$PATH"
-  vox check -j 8
-  vox verify
-)
-```
-
-The standalone check uses AnTT for the
-scheduler, histogram, ordered selection and prefix search. Its
-101 claims are a subset of the 163 AnTT claims at the Vox root. The root also checks
-the streaming reader and TypeSec recall and runs the independent
-Lean comparison. Set the tool paths in the environment when using
-the Dune aliases. A private checkout configuration won’t travel into
-a sandbox.
+`vox check` with a file or a folder checks your own code. The
+163 AnTT claims of `make vox-check` are about Aurox, the streaming
+reader and TypeSec recall. Three of its claims are also checked
+in Lean.
 
 ### Reproduce a release
 
-Start in a fresh directory. Check out the original release, then
-fetch the two records made after publication. Here `git restore`
-copies just the records into your working tree. The code stays
-at the tagged revision.
-
-```sh
-git clone --branch v0.7.2 https://github.com/querygraph/vox.git
-cd vox
-git fetch origin main
-git restore --source=FETCH_HEAD -- benchmarks/0.7.2
-```
-
-First check the seven [release files](https://github.com/querygraph/vox/releases/tag/v0.7.2).
-The script compares both hosts’ records with the tagged sources,
-checks the worker counts and verifies each download. This step
-uses Python and the saved records. It runs no new proofs.
+Download the [release files](https://github.com/querygraph/vox/releases/tag/v0.7.2)
+and compare them with the published checksums.
 
 ```sh
 downloads=$(mktemp -d "${TMPDIR:-/tmp}/vox-0.7.2.XXXXXXXX")
@@ -14079,64 +13962,20 @@ downloads=$(mktemp -d "${TMPDIR:-/tmp}/vox-0.7.2.XXXXXXXX")
   do
     curl -fsSL --retry 3 "$url/$file" -o "$downloads/$file"
   done
-  (cd "$downloads" && shasum -a 256 -c SHA256SUMS)
-  PYTHONPATH=vox:tools:benchmarks python3 -B \
-    benchmarks/verify_release.py "$downloads"
+  cd "$downloads" && shasum -a 256 -c SHA256SUMS
 )
 ```
 
-For a fresh replay, stay in the same shell. You need the
-[full build environment](#build-and-run-vox), both proof
-environments, at least two available domains and Node.js.
-The editor build uses VSCE 4.1.1. The recovery command checks
-the pinned files inside the VSIX and the Debian source archive
-without running the extension or rebuilding Rattle.
-
-```sh
-(
-  set -eu
-  export VOX_BUNDLE_DIR="$downloads/payload"
-  python3 -B tools/portable/recover.py \
-    "$downloads/vox-0.7.2.vsix" \
-    "$downloads/vox-antt-debian-sources.tar" "$VOX_BUNDLE_DIR"
-  make vox-package vox-vsix JOBS=8
-  PYTHONPATH=vox opam exec --switch=5.4.0+ox -- \
-    python3 -B tools/vox_release.py -j 8 --against "$downloads"
-  make vox-verify
-  cat _build/verified_oxcaml/releases/latest.json
-)
-```
-
-To run the 57 installed example suites as well, use
-`make -j5 vox-release JOBS=8` with the same `VOX_BUNDLE_DIR`.
-Two of the suites failed on the 0.7.0 tag. Vox rejected a
-misplaced attribute in `signals.mli` but pointed to
-`signals.ml`. A test of the build cache also changed the
-wrong tool. Both are fixed in 0.7.1.
-The [release report](https://github.com/querygraph/vox/blob/main/VOX_BENCHMARKS.md#replaying-the-072-downloads)
+A checksum says that you have the published bytes. For evidence of
+your own, check out the tag and follow the same section of the Guide
+there. The [release report](https://github.com/querygraph/vox/blob/main/VOX_BENCHMARKS.md#replaying-the-072-downloads)
 records the runs on both hosts.
 
-Compare the two entries in `full`. Their `observations` values
-must match on the same host. Across hosts compare the five asset
-hashes. The `--against` option makes that comparison with the
-published files.
-
-Look at `pool.calls` to see whether workers actually ran.
-The one-job run has zero worker calls because the caller does the
-work. The larger run must have some. Read `snapshot` beside it.
-Each writer makes 1,024 updates. Eight writers should commit
-8,192 updates while each old view keeps its value. Vox checks
-the exact total for the available writers before comparing
-the results of the two runs.
-
-The third entry, `standalone`, records a separate check of the
-unpacked Aurox archive. The receipt
-also gives the SHA-256 digest of each release asset. Unpack the proof archive
-and look at `vox/applications/Lib.antt`. Find `countBody`, then
-compare it with `vox/applications/reject/histogram_code.antt`.
-The example moves the result allocation across the wait for the
-workers. That change falls outside the reviewed protocol. You would
-need a separate argument to say that it changes the answer.
+In this checkout `make vox-release JOBS=8` runs every check that a
+release needs: the tests of the command, the reviewed proofs, all
+examples, the policy, this Guide and the extension. The image with
+AnTT can be [assembled again](tools/portable/README.md) from pinned
+parts, byte for byte.
 
 ## The first visible result
 
@@ -14169,7 +14008,7 @@ Run the example from the Vox checkout. Its policy tables are included.
 ```sh
 opam exec --switch=5.4.0+ox -- dune exec --profile release \
   examples/typesec/test_recall.exe
-make vox-recall JOBS=8
+make vox-check JOBS=8
 vox explain Recall.decide
 vox explain recall_hidden
 ```
@@ -14337,15 +14176,9 @@ cannot see leaves the returned list unchanged.
 
 ### Measure the change
 
-Run both experiments from the Vox root. The first builds two
-libraries, using Git to read the 0.2.0 sources. The second keeps
-the current library fixed and compares the policy tables with an
-independent Boolean test.
-
-```sh
-make vox-bench-ranges JOBS=8 ROUNDS=12 VOX_RUNS=16
-make vox-bench-recall JOBS=8 ROUNDS=12 VOX_RUNS=16
-```
+The measurements used two libraries, built from this checkout and from
+the 0.2.0 sources. The [scripts](https://github.com/querygraph/vox/tree/v0.7.2/benchmarks/recall)
+are at the tag of Vox 0.7.2.
 
 Look for `mixed-512-8` in the first run. The grain is 512 and
 the limit is eight. A group of 512 rows contains exactly eight
@@ -14550,7 +14383,8 @@ Vermod makes a small Rattle program that would return the number
 of any mismatched row and requires a proof that its return value
 is always zero. This covers 16 pairs of labels, 32 combinations
 of eligibility facts and four disclosure cases. The OxCaml side
-uses `vox prove --recall` with the very same AnTT specification.
+uses `vox prove --recall` of Vox 0.7.2 with the very same AnTT specification.
+Later versions check a rule about these tables [in OxCaml](GUIDE.md#follow-the-proof).
 The extra law says that all three observed tables obey it.
 In this run the two AnTT kernels check 81 recall claims and that
 one law. No Lean process runs. To compare the two paths, install

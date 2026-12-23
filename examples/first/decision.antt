@@ -1,0 +1,6 @@
+from std.Bool use Bool, false, true
+from std.Path use ◌≡◌, refl
+
+law_keep : (expired : Bool) → Code.keep false expired ≡ false
+law_keep false = refl
+law_keep true = refl

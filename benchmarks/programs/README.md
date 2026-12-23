@@ -277,7 +277,7 @@ affect the tool used to read a program. Both use the same
 `ocamlopt.opt -O3 -bin-annot` to compile the application.
 
 Each version gets six fresh builds in alternating order. The
-[driver](check_cost.py) compares the complete typed capture and
+[driver](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/check_cost.py) compares the complete typed capture and
 model for [signals.ml](../../examples/programs/signals.ml).
 For `prove`, compare both generated modules, the capture identity,
 target bindings and actual statements from the checked objects.
@@ -362,7 +362,7 @@ Both scripts refuse existing destinations.
 
 ```sh
 set -eu
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 export PYTHONPATH="$PWD/vox" LEANOX_MAX_DOMAINS=8
 out=$(mktemp -d "${TMPDIR:-/tmp}/vox-cost.XXXXXXXX")
 python3 -B benchmarks/programs/check_cost.py "$out/check.json"

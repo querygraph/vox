@@ -6,7 +6,7 @@ and put Vox on your path. Start here to run the complete test
 with an installed package.
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 make vox-station JOBS=4
 ```
 
@@ -56,10 +56,8 @@ and verify the printed path explicitly. Use only a store you trust.
 An offline check assumes the integrity of that store and its
 original host.
 
-The [installed test](check.py) exercises both wiring conventions,
-new and reused proofs, a failed rebuild, removed inputs and damaged
-evidence. It also links with a path containing spaces. The native
-tests cover empty arrays, grain boundaries and signed limits at
+The [test](test.t) exercises both wiring conventions and wrong
+modules. The native tests cover empty arrays, grain boundaries and signed limits at
 capacities 1, 2, 4 and 8.
 
 [Compare an edit to the lamp with an edit to the wire](../../benchmarks/programs/PROJECTS.md).

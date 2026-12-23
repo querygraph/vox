@@ -5,8 +5,9 @@
     their compilers and provers overlap. *)
 
 val map : at_once:int -> ('a -> 'b) -> 'a list -> 'b list
-(** The results in order. After a failure no other piece starts, and the first failure is raised
-    once the running ones are done. *)
+(** The results in order. After a failure no other piece starts. Once the running ones are done,
+    the failure of the earliest piece in the list is raised. The pieces start in order, so this
+    is always the same one. *)
 
 val waiting : (unit -> 'a) -> 'a
 (** Let the others run during this. It must not touch anything that they use. *)

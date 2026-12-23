@@ -15,7 +15,7 @@ change in the guest configuration.
 
 ## Check the program
 
-The [build driver](build_cost.py) makes an initial build. Each
+The [build driver](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/build_cost.py) makes an initial build. Each
 of ten rounds starts five separate commands. Rotate the order
 every two rounds and reverse it in the second round of each pair.
 
@@ -43,7 +43,7 @@ ratios. Lower means less time, CPU, peak memory or instructions.
 
 ## Execute the object
 
-The [native driver](trees.py) obtains a fresh proof for each
+The [native driver](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/trees.py) obtains a fresh proof for each
 executable, verifies the evidence and independently compiles the
 same files with `ocamlopt.opt -O3 -bin-annot`. Compare the
 `.cmi`, `.cmx` and `.o` files before timing. Link the objects
@@ -75,7 +75,7 @@ CPU and instruction counts are ratios to direct execution in
 the same round. Lower is less work.
 
 Peak memory is the median peak resident set of the process
-in MiB. Allocated MiB are observed by [Gc.Memprof](../../vox/bench/native.ml)
+in MiB. Allocated MiB are observed by [Gc.Memprof](https://github.com/querygraph/vox/blob/v0.7.2/vox/bench/native.ml)
 in a separate untimed run with sampling rate one. Each worker
 inherits the profile. That run includes one batch and worker
 setup and teardown. These two memory figures measure different
@@ -93,7 +93,7 @@ counter. We keep every measured round. A different input,
 workload, allocation rate or machine can change the ordering.
 
 Each report links the observations and a command to rebuild
-its tables. [The report tool](report.py) checks the order,
+its tables. [The report tool](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/report.py) checks the order,
 recomputes paired summaries and requires a common Vox driver.
 On each host, workloads over the same recorded source must
 agree on the checked statements, generated proof code, native

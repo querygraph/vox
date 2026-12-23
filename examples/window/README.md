@@ -24,7 +24,7 @@ width from the length. The contract subtracts the position
 instead. [An independent test](tests/native.ml) walks the
 array backwards. It never needs either subtraction.
 
-[The installed checks](check.py) also try the direct part
+[The installed checks](test.t) also try the direct part
 without Aurox. They use a function from a second module,
 complete a proof by hand and replay four failures. They
 reject changes to the model, source, native code, signature

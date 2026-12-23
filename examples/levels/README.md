@@ -18,7 +18,7 @@ complements. A wrong implementation can stay in range and
 return two identical rows.
 
 Run `make vox-levels JOBS=4` from the checkout to try the
-[installed examples](check.py). The [native client](tests/native.ml)
+[installed examples](test.t). The [native client](tests/native.ml)
 checks the exact results on inputs including both machine
 extremes.
 

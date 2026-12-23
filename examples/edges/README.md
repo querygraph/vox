@@ -13,8 +13,8 @@ starting at 4 can read position 3 on the immutable input.
 It writes only its own range of output flags.
 
 Run `make vox-edges JOBS=4` in the repository environment.
-The [installed tests](check.py) build the program, check
-both kernels, change an interface and try a one-position
+The [test](test.t) checks the program, changes an interface
+and tries a one-position
 proof by hand. A deliberate bug loses the first rise of
 the second range. Another example distinguishes the first
 difference on a native run from a later proof failure.

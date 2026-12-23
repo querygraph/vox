@@ -12,14 +12,14 @@ Start at the Vox repository root. Use the [OxCaml and AnTT
 setup](../../GUIDE.md#build-and-run-vox) and make the **released**
 Aurox 0.3.0, TypeSec 1.1.0, typesec.memory 1.1.0 and typesec.vox
 1.1.0 visible through findlib. Keep the new code in the checkout.
-The [linker](compile_trial.py) checks versions and hashes archives.
+The [linker](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/first/compile_trial.py) checks versions and hashes archives.
 It builds two independent binaries. The candidate links the actual
 object files in the checkout's verified bundle. See the [TypeSec
 instructions](../../examples/typesec/) for the optional dependency.
 
 ```sh
 set -eu
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 export LEANOX_MAX_DOMAINS=8
 vox check -j 8
 vox verify
@@ -110,7 +110,7 @@ policies, mixed authorities, changing clocks and concurrent edits.
 
 ## What the columns mean
 
-[Rotate the first variant](workloads.py) between pairs of rounds.
+[Rotate the first variant](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/first/workloads.py) between pairs of rounds.
 Reverse the order for the second round of a pair. Each cell gets
 one new process per round. A timed read or write starts after
 one warmup and a major collection. A pool is open before timing.

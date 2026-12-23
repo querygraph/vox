@@ -5,7 +5,7 @@ or run the example from a Vox checkout with
 [AnTT configured](../../GUIDE.md#configure-antt-once).
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/optional
 vox model lookup.ml --goal step
 vox prove lookup.ml --out checked
@@ -38,17 +38,17 @@ In a copy of `lookup.ml` change `Iarray.get xs i` to
 fails in `law_lookup`. Change the same copy's signature to drop
 `[@@vox.law]` and remove just the `law_lookup` declaration and
 proof from `lookup.antt`. The remaining properties all hold.
-One of the purposes of the [installed test](check.py) is to
+One of the purposes of the [test](test.t) is to
 keep this distinction visible.
 
 From the repository root use `make vox-optional JOBS=4`.
 The tests exercise two native clients at domain capacities
-1, 2, 4 and 8, compare the linkable objects with a direct build,
-reject damaged proof inputs and run concrete failure cases.
+1, 2, 4 and 8, reject wrong programs and proofs and run
+concrete failure cases.
 See [the proof rules](../../ARCHITECTURE.md#optional-machine-values)
-and [the source of the option lemmas](../../vox/choice.in).
+and [the source of the option lemmas](../../vox/translate/templates/choice.in).
 
-The [boundary tests](check.py) ask for a law about the outer
+The [boundary tests](test.t) ask for a law about the outer
 tag of an `int option option`. A pure function can pass that
 value through. Reading a nested option from a machine array
 is outside the supported element types. For an `int option`,

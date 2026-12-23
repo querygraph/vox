@@ -511,7 +511,7 @@ The [phase measurements](benchmarks/histogram/README.md) are complete.
 The checked `count_with_pool` shares workers across repeated counts.
 The [paired measurements](benchmarks/histogram/RESULTS.md) cover
 3,002 samples on macOS and Linux. The TypeSec inspector and
-[`make vox-recall JOBS=8`](examples/typesec/) passed 45 claims with
+[`make vox-check JOBS=8`](examples/typesec/) passed 45 claims with
 both AnTT kernels and no axioms. That includes the three finite
 tables and inline, fresh and pooled searches. The complete eight-job
 gate replayed 81 AnTT claims, three Lean claims and ten negative
@@ -531,9 +531,9 @@ LeanOx is the first customer. Start with the actual implementation
 of `Parallel.chunks` and `Parallel.range`, then prove the parallel
 initializer and use its contract to verify the streaming reader.
 
-**V1 status.** `make vox-capture` passed on 2026-12-18 with
+**V1 status.** `make vox-check` passed on 2026-12-18 with
 OxCaml 5.4.0+ox. It reads the native annotations, tests the linked code
-and rejects a shadowed primitive and stale annotation. `make vox-model` passed
+and rejects a shadowed primitive and stale annotation. `make vox-check` passed
 12,552 compiled comparisons including the array and integer limits.
 AnTT's two kernels and stock Lean replayed the valid-input count and
 range contracts at one and eight workers. The mutation suite passed.
@@ -542,7 +542,7 @@ Use AnTT for the parallel library work and Lean for differential replay.
 In [six paired rounds](VOX_BENCHMARKS.md), AnTT reduced the time to replay
 edits, while cold checks on one CPU favoured Lean.
 
-**V2 status.** `make vox-slots` and `make vox-init` passed. Both
+**V2 status.** `make vox-check` and `make vox-check` passed. Both
 AnTT kernels checked the slot model, unique chunk ownership, cursor
 bound and publication after join for fresh domains. The structural
 translation is trusted. The first checked client returns its index.
@@ -568,7 +568,7 @@ passed 63 claims with both AnTT kernels, 711 histogram comparisons,
 selection mutations, three interface attacks and the stock Lean replay.
 Proof and object artifacts now publish as one
 [evidence bundle](ARCHITECTURE.md#release-evidence).
-Use `make vox-verify` to validate it against the current checkout.
+Use `make vox-check` to validate it against the current checkout.
 The [aurox package](vox/README.md) provides the `Aurox` library and
 the `vox` CLI. Dune aliases for the complete project and a standalone
 Aurox client passed. `vox diagnose` and `vox lsp` report source spans,
@@ -602,7 +602,7 @@ Both kernels checked the 46 standalone claims. The [TypeSec client](examples/typ
 tests the generated policy at a pinned revision. Policy correctness,
 the index and timing are separate obligations. Six pairs of native
 objects matched in [the release measurement](VOX_BENCHMARKS.md#the-complete-aurox-library-on-the-mac).
-The [offline checker](benchmarks/verify.py) reconstructs the paired
+The [offline checker](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/verify.py) reconstructs the paired
 summaries from individual samples. The [Linux runs](VOX_BENCHMARKS.md#full-applications-on-linux)
 produced byte-identical ordinary and annotated executables. In the
 twelve-pair repeat at eight jobs on balanced input, Vox took 2.74

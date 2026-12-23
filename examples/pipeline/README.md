@@ -5,7 +5,7 @@ or run the example in this checkout after
 [configuring AnTT](../../GUIDE.md#configure-antt-once).
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/pipeline
 vox model pipeline.ml --goal keeps_length
 vox prove pipeline.ml --cases 2 --out checked
@@ -31,7 +31,7 @@ sed 's/f x :: map/f x :: f x :: map/' pipeline.ml |
 ```
 
 The identity function and a one-element list suffice to
-demonstrate failure. [The installed test](check.py) also
+demonstrate failure. [The test](test.t) also
 exchanges the first two results. Only the equality catches
 that mistake. From the checkout root, use `make vox-pipeline JOBS=4`.
 

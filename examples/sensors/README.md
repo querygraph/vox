@@ -5,7 +5,7 @@ First [configure AnTT](../../GUIDE.md#configure-antt-once).
 Start at the repository root.
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/sensors
 vox model gauge.ml --goal clean
 vox prove gauge.ml --out gauge-proof

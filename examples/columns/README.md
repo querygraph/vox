@@ -6,7 +6,7 @@ configured. From the checkout root, use a new directory for the
 fresh proof.
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/columns
 vox model columns.ml --goal split
 vox prove columns.ml --cases 2 --out checked
@@ -23,7 +23,7 @@ by induction on the input to [the operation](columns.ml). The
 reconstructs the input exactly.
 
 From the repository root, `make vox-columns JOBS=4` runs the
-[installed checks](check.py). They drop a value, exchange two
+[installed checks](test.t). They drop a value, exchange two
 keys, test a handwritten replacement of the generated proof,
 then link two clients against the checked object.
 

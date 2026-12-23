@@ -8,7 +8,7 @@ call. The [implementation](counters.ml) uses an ordinary
 to read optional inputs safely.
 
 Run `make vox-counters JOBS=4` in the repository environment.
-The [installed checks](check.py) compare the native
+The [installed checks](test.t) compare the native
 objects, run 880 guarded batches per capacity, check
 a [caller](main.ml) and replay both a weak precondition
 and a different worker. Try the [native tests](tests/native.ml)

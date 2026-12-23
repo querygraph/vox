@@ -7,7 +7,7 @@ All three accept the same data.
 
 [Try the lesson](../../GUIDE.md#which-error-comes-first)
 or run `make vox-tickets JOBS=4`. The [installed
-checks](check.py) compare native objects, challenge the
+checks](test.t) compare native objects, challenge the
 argument order and run [a small caller](main.ml). The
 [native test](tests/native.ml) checks 1,247 calls per
 capacity. It includes invalid jobs and grain together,

@@ -37,7 +37,7 @@ libraries it calls. Vox reports a cycle with the files
 that form it.
 
 From the repository root, run `make vox-checkout JOBS=4`.
-[check.py](check.py) makes each of these changes. The
+[The test](test.t) makes each of these changes. The
 [native client](tests/native.ml) tries 20,402 orders. The
 [mixer](tests/mixer/) does the same for a parallel worker and
 generic array functions.

@@ -5,7 +5,7 @@ run this example from the repository root with the
 [proof tools](../../GUIDE.md#configure-antt-once) configured.
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/inbox
 vox model inbox.ml --goal peek
 vox prove inbox.ml --cases 8 --out checked
@@ -31,9 +31,9 @@ assertions. Clients calling `first` directly still owe
 the precondition.
 
 `make vox-inbox JOBS=4` in the checkout root runs the
-[installed tests](check.py). They check a nested recursive
-case by hand, discard a result, invert a lazy check, drop a
-message and test the proof record before linking two clients.
+[test](test.t). It checks a nested recursive case by hand,
+discards a result, inverts a lazy check, drops a message and
+links two clients.
 
 [Compare the two implementations](../../benchmarks/programs/DOMAINS.md).
 A law identifies the result of `suffixes` with `map wrap`.

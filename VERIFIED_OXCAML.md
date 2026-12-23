@@ -320,7 +320,7 @@ before comparing the proofs or timings.
 | Programmer's question | First exercise | Change that the proof must catch |
 | --- | --- | --- |
 | Did I get the right element? | [An indexed read](examples/contracts/counts.mli) inspired by [a vector accessor](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/tests/programs/vec/vec/src/lib.rt) | Read position zero for every valid index. |
-| Does each caller respect the contract? | [Restrict a stock operation](examples/dispatch/shelf.mli) and [check its callers](examples/dispatch/check.py). | Ignore the result of an invalid call. |
+| Does each caller respect the contract? | [Restrict a stock operation](examples/dispatch/shelf.mli) and [check its callers](examples/dispatch/test.t). | Ignore the result of an invalid call. |
 | Can I replace a loop with a parallel map? | [Number image rows](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/examples/chunks/src/lib.rt) for every positive width, including a short last row. | Use the next row number for its predecessor's last pixel. |
 | Can two workers fill one buffer? | [Mark the beginning of each word](examples/words/) in a fresh private array. Prove that the workers' slices are disjoint and every cell is written. | Let two workers write the boundary cell or leave a gap. |
 | Will the parallel import show the same error? | [Exchange the errors at two failing positions](examples/pools/tests/native.ml). Reuse the pool after failure. | Report the first worker to finish and lose an earlier failure. |
@@ -353,7 +353,7 @@ From the repository root, put the command on your path and check
 its version.
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 vox --version
 ```
 
@@ -382,10 +382,10 @@ export PATH="$HOME/.elan/bin:$PATH" LEANOX_CACHE=off
 vox explain init
 lean --version
 lean proofs/Scheduler.lean
-make vox-capture
+make vox-check
 ```
 
-[The linked probe](vox/probe.ml) checks that two elements
+[The linked probe](vox/probe/probe.ml) checks that two elements
 with grain `max_int` produce one interval [0, 2). The alternative
 `(n + grain - 1) / grain` gives −1 on this target. The inspector
 records the native compiler invocation and resolved expression trees
@@ -609,7 +609,7 @@ independent of AnTT.
 ### V0 · Capture the real program
 
 - [x] **First commit.** Add `vox/dune`, a small typed-tree
-  inspector and `make vox-capture`. Depend on the release build of
+  inspector and `make vox-check`. Depend on the release build of
   `leanox_core` and its actual `Parallel` annotations. Find the two named
   definitions by binding identity. Print the node forms, resolved names,
   source spans and result layouts. Record the compiler revision and
@@ -643,10 +643,10 @@ source through stdin and never runs the Rattle bootstrap.
 
 ```sh
 export PATH="$HOME/.elan/bin:$PATH"
-make vox-lean
+make vox-check
 # On AnTT's Linux host, point to the pinned Lean distribution.
 export VOX_LEAN_BIN=/path/to/lean-4.37.0-linux/bin
-make vox-compare ROUNDS=6 JOBS=8
+make vox-check ROUNDS=6 JOBS=8
 ```
 
 For a new Linux installation, build only missing binaries in the pinned
@@ -664,19 +664,19 @@ replay. It excludes transfer, negative controls and the warmup. See
 generated sources and log beside the report named
 `_build/verified_oxcaml/comparison.json`.
 
-- [x] `make vox-model` encodes just the V0 fragment. Decode it independently
+- [x] `make vox-check` encodes just the V0 fragment. Decode it independently
   in tests. Compare evaluation with compiled calls over small exhaustive
   domains, boundary values through `Sys.max_array_length`, very large
   grains and first, middle and last valid chunks. Never allocate an array
   proportional to a boundary value.
-- [x] `make vox-antt` proves the count and interval contracts over that
+- [x] `make vox-check` proves the count and interval contracts over that
   encoding on Linux. First check a tiny closed theorem and a deliberate
   type error to distinguish setup failures from rejected proofs. Archive
   both kernels' verdicts and the printed statement closure.
-- [x] `make vox-lean` proves the same obligations in Lean and connects
+- [x] `make vox-check` proves the same obligations in Lean and connects
   the results to `Leanox.chunks`, `Leanox.bounds`, `covered`, `owner` and
   `disjoint`. Record which assumptions each result requires.
-- [x] `make vox-compare` runs the mutation suite below and compares proof
+- [x] `make vox-check` runs the mutation suite below and compares proof
   size, manual interventions, clean replay and edit latency. Record the
   choice of prover. Keep AnTT if it materially simplifies client proofs or
   improves measured iteration time without weakening the accepted claim.
@@ -716,21 +716,21 @@ uses fresh caches even when only one definition has changed.
 
 ### V2 · Verify a parallel library boundary
 
-- [x] `make vox-slots` extends the model with arrays, restricted loops,
+- [x] `make vox-check` extends the model with arrays, restricted loops,
   private state, permissions and exceptions. Prove a sequential fill and
   gather, including freeze after the last write. Reject a duplicate write,
   an uninitialized slot and an escaping writable alias.
-- [x] `make vox-init` adds atomic claims, fork and join. Specify the
+- [x] `make vox-check` adds atomic claims, fork and join. Specify the
   permitted callback footprint and prove the fresh-domain implementation
   satisfies the public contract. Test arbitrary claim orders, repeated
   failures at different indices, zero work, more workers than chunks and
   a worker delayed across completion. Reject early publication and a
   callback that mutates shared state. Schedule exploration complements
   the proof over arbitrary interleavings.
-- [x] `make vox-mailbox` checks the completion counter and failure
+- [x] `make vox-check` checks the completion counter and failure
   propagation in an abstract model. Exercise the production dispatcher
   across repeated batches, including failure and shutdown.
-- [x] `make vox-pool` verifies the actual dispatch contract, including
+- [x] `make vox-check` verifies the actual dispatch contract, including
   synchronization, failure cleanup, worker reuse and shutdown. Require a
   proof from each custom dispatcher. A function with the right ML type
   could skip every worker. Check that a previous batch cannot write after
@@ -743,7 +743,7 @@ counterexamples, retypes the inspector rejection cases in isolation,
 checks evidence handling, replays arithmetic in Lean and runs both AnTT
 kernels on the combined arithmetic, initializer, mailbox and pool proofs. The dispatcher probe requires capacity for at
 least two domains. The combined gate publishes a single directory
-under `_build/verified_oxcaml/evidence/`. Use `make vox-verify` to
+under `_build/verified_oxcaml/evidence/`. Use `make vox-check` to
 check that the latest result still matches your sources and the
 [reviewed policy](ARCHITECTURE.md#release-evidence).
 
@@ -756,9 +756,9 @@ resource acquisition, atomicity, join visibility and termination are
 assumptions. The cursor bound also requires `2*A ≤ M`, checked on the
 captured target. The serial branch calls `Iarray.init` directly.
 
-[Worker](vox/worker.ml) recognizes the fixed control flow by resolved
+[Worker](vox/reader/worker.ml) recognizes the fixed control flow by resolved
 identity in the native annotation. The correspondence between the
-recognized operations and the AnTT model is trusted. [Client](vox/client.ml)
+recognized operations and the AnTT model is trusted. [Client](vox/reader/client.ml)
 checks the identity callback on both the fresh and reusable paths. The
 theorem allows any total deterministic callback returning a value or
 recorded exception. General callback effect inference remains open.
@@ -771,11 +771,11 @@ a leaked worker closure and a callback writing shared state.
 
 The [mailbox proof](vox/proofs/Mailbox.antt) establishes that every
 selected worker has reported by the time the count reaches zero, under
-the model's posting and locking assumptions. The [dispatcher probe](vox/pool_probe.ml)
+the model's posting and locking assumptions. The [dispatcher probe](vox/probe/pool_probe.ml)
 tests distinct worker identities, batch membership, exception priority,
 recovery and rejection of busy, foreign and closed calls.
 
-The [pool checker](vox/pool.ml) consumed the compiled dispatcher and
+The [pool checker](vox/reader/pool.ml) consumed the compiled dispatcher and
 adapter on 2026-12-18. The [pool proof](vox/proofs/Pool.antt) connects
 the zero count to the number of exits required by the unchanged client
 theorem. It also checks that an old task cannot remain pending or
@@ -787,7 +787,7 @@ An arbitrary custom dispatcher has no contract by default.
 
 ### V3 · Verify a useful application
 
-- [x] `make vox-reader` targets [Record_stream.iter](lib/record_stream.ml).
+- [x] `make vox-check` targets [Record_stream.iter](lib/record_stream.ml).
   Start with the string source, a specified record decoder and a sequential
   trace of emitted line numbers, values and errors. Give each block its
   own scratch and output permissions. Prove that the two alternating
@@ -839,9 +839,9 @@ integration tests exercise channels separately.
 - [x] Extend `make vox-check` to every new client and negative case.
 - [x] Apply the initializer contract to [ordered recall](examples/typesec/).
   Show that inserting hidden rows preserves the answer at every limit.
-- [x] Add [`make vox-bench JOBS=8`](vox/bench/runtime.py) for paired
+- [x] Add [`make vox-bench JOBS=8`](https://github.com/querygraph/vox/blob/v0.7.2/vox/bench/runtime.py) for paired
   measurements. Require matching object files and executable text.
-- [x] Run [`make vox-release JOBS=8`](tools/vox_release.py) to compare
+- [x] Run [`make vox-release JOBS=8`](https://github.com/querygraph/vox/blob/v0.7.2/tools/vox_release.py) to compare
   one and many domains and verify the standalone archive in isolation.
 - [x] Publish a [replayable release](https://github.com/querygraph/vox/releases/tag/v0.1.0), benchmark sources, raw samples,
   counterexamples, unsupported constructs and the remaining trusted base.
@@ -851,19 +851,12 @@ integration tests exercise channels separately.
 
 ### One package, two projects
 
-The Dune package `aurox` installs the `Aurox` library and `vox` command.
-[Install it](vox/README.md), inspect an exact statement with
-`vox explain histogram_ok` and replay the current project with
-`vox check -j 8`. The full project has a `dune build @vox` alias.
-The [standalone package](aurox/README.md) has `dune build @aurox`.
-Vox 0.7.0 checks 163 AnTT claims and three Lean scheduler facts.
-The standalone package checks 101 of the AnTT claims without Lean.
-Vox 0.3.0 checked 111 AnTT claims at the root and 68 in the package.
-V6 checked
-102 AnTT claims in the full project.
-Vox 0.2.0 checked 81 AnTT claims at the root and 49 in Aurox.
-The 0.1.0 release checked 63 at the root and 46 in Aurox.
-Use `vox verify` to check saved evidence for the current project.
+The Dune package `aurox` installs the `Aurox` library and `vox` the command.
+[Install them](vox/README.md), inspect an exact statement with
+`vox explain histogram_ok` and check your own file with `vox check FILE.ml`.
+`make vox-check` proves 163 AnTT claims about Aurox, the reader and
+TypeSec recall, and three Lean scheduler facts.
+Vox 0.3.0 checked 111 AnTT claims, 0.2.0 checked 81 and 0.1.0 checked 63.
 
 The [public interface](aurox/parallel.mli) exposes `init`, `chunks`,
 `range` and `with_pool`. Only the coordinator may use the abstract
@@ -874,7 +867,7 @@ and two changes to the reviewed interface.
 
 ### The first Aurox client
 
-Run `make vox-histogram JOBS=8` with the AnTT configuration above or
+Run `make vox-check JOBS=8` with the AnTT configuration above or
 [build Aurox alone](aurox/README.md). The two native implementations
 of [Scheduler.S](aurox/scheduler.mli) instantiate the same functor.
 The [client theorem](vox/proofs/Histogram.antt) quantifies over the
@@ -894,7 +887,7 @@ scheduler, among others.
 
 ### Decisions in parallel, results in order
 
-Run `make vox-ordered JOBS=8` for [ordered selection](aurox/ordered.ml).
+Run `make vox-check JOBS=8` for [ordered selection](aurox/ordered.ml).
 Each decision returns a value or suppresses a row. The
 [proof](vox/proofs/Selection.antt) uses the array contract to gather the
 first visible results in order. Inserting suppressed decisions leaves
@@ -906,7 +899,7 @@ The [insertion theorem](ARCHITECTURE.md#ordered-selection) assumes
 total decisions. V5 discharges that premise for the
 [TypeSec callback](examples/typesec/). V6 also checks the result of
 an arbitrary deterministic callback that can fail.
-Run `make vox-recall JOBS=8` to check the pinned tables and caller.
+Run `make vox-check JOBS=8` to check the pinned tables and caller.
 With a sibling TypeSec clone, `make vox-typesec TYPESEC=../typesec`
 also matches the tables against upstream and links the installed package.
 
@@ -953,7 +946,7 @@ With [ordered selection](VOX_BENCHMARKS.md#the-complete-aurox-library-on-the-mac
 in the suite, all six object pairs and the executable instructions
 matched. The 18 allocation ratios were 1.000. At 36 jobs even trials
 of one executable against itself varied widely. Recompute the
-[published statistics](benchmarks/verify.py) from the repository root
+[published statistics](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/verify.py) from the repository root
 with `PYTHONPATH=vox python3 -B benchmarks/verify.py`.
 
 The [Linux runs](VOX_BENCHMARKS.md#full-applications-on-linux)
@@ -1086,13 +1079,9 @@ checkout. The [standalone library](aurox/README.md) does not include
 the TypeSec client in its public interface.
 
 ```sh
-make vox-recall JOBS=8
 vox explain decision_iff
 vox explain recall_hidden
-vox check -j 8
-vox verify
-make vox-bench-recall JOBS=8 ROUNDS=12 VOX_RUNS=16
-make vox-release JOBS=8
+make vox-check JOBS=8
 ```
 
 Start with the [proof of the captured tables](vox/proofs/Policy.antt).
@@ -1170,8 +1159,8 @@ Use a checkout with the history of the [0.2.0 tag](https://github.com/querygraph
 Run the two benchmarks separately on an otherwise idle machine.
 
 ```sh
-make vox-ordered JOBS=8
-make vox-recall JOBS=8
+make vox-check JOBS=8
+make vox-check JOBS=8
 vox explain selection_result
 vox explain range_hidden
 make vox-bench-ranges JOBS=8 ROUNDS=12 VOX_RUNS=16
@@ -1435,7 +1424,7 @@ on a machine with eight available domains.
 ```sh
 vox explain Snapshot.publish
 vox explain snapshot_select
-make vox-snapshot JOBS=8
+make vox-check JOBS=8
 ```
 
 The [optional TypeSec store](examples/typesec/vault/ranked_store.ml)
@@ -1470,7 +1459,7 @@ decision contract. The grain counts queries.
 ```sh
 vox explain First.batch
 vox explain batch_pooled
-make vox-batch JOBS=8
+make vox-check JOBS=8
 ```
 
 The [vault example](examples/typesec/vault/batch_vault.ml) groups
@@ -1500,7 +1489,7 @@ slot contains its own permitted prefix.
 
 ```sh
 vox explain Queries.search
-make vox-queries JOBS=8
+make vox-check JOBS=8
 sed 's/Iarray.get rows i/Iarray.get rows 0/' examples/typesec/queries.ml |
   vox diagnose examples/typesec/queries.ml --stdin
 ```
@@ -1598,7 +1587,7 @@ a transition. Two properties cover nine cases automatically.
 An additional AnTT law handles arbitrary remaining commands.
 A second program defines its own polymorphic tree. Two handwritten
 proofs establish involution of mirroring and a relation between
-the two extreme leaves. Both projects use the [same command](vox/user_program.py).
+the two extreme leaves. Both projects use the [same command](vox/command/vox.ml).
 
 ```sh
 make vox-programs JOBS=4
@@ -3360,7 +3349,7 @@ visible even when the last piece is short.
 
 [Word boundaries](examples/words/) illustrate a shared read
 and disjoint writes. Each range owns a separate part of
-one result array. The [proof](vox/slices.in) follows any
+one result array. The [proof](vox/translate/templates/slices.in) follows any
 cell to publication. Run `make vox-words JOBS=4` or
 [compare the three versions](benchmarks/programs/WORDS.md).
 
@@ -3879,7 +3868,7 @@ the middle module is refused.
 **One answer, in range.** Vox already proves that a function
 establishes its own result rule. The checked form of a program
 also records that it has exactly one result.
-[Promise](vox/promise.in) combines the two once, for every checked
+[Promise](vox/translate/templates/promise.in) combines the two once, for every checked
 function. Two calls with the same arguments share their answer,
 even with the implementation hidden. Whole-array traversals stay
 visible to callers.
@@ -3897,52 +3886,39 @@ construction. The kernels do not check it as one term.
 ## Vox in its own language
 
 **Why does a verifier for OxCaml need Python?**
-It doesn't. Replace all of it with OxCaml before V68 adds more.
-Rox replaces its own with Rust at the same time. The two
-share formats and test cases rather than source, and use the
-same names for the same jobs. Rox's COMMON.md lists them.
+It doesn't. Vox is now one OxCaml program, and Rox one Rust program.
+They share the core of the editor extension, formats and test cases
+as data, and use the same names for the same jobs. Rox's COMMON.md
+lists them.
 
-Each part moves the same way. Write it in OxCaml, run both
-versions on the same inputs, require the same bytes, then
-delete the Python in the change that switches over. A real
-difference is a bug in one of them, so find out which.
+Each part of the proof code moved the same way. Write it in OxCaml,
+run both versions on the same inputs, require the same bytes, then
+delete the Python. A difference was a bug in one of them, and three
+were in the Python.
 
-- [ ] **Solve the arithmetic.** The [solver](vox/solver/linear.mli)
-  gives Python's answers on 1,011 systems from the checkout
-  and 6,000 random ones. It moves into use with the
-  translation, since nothing in OxCaml calls it yet.
-- [ ] **Translate to AnTT.** Go from the typed program to the
-  generated files in one OxCaml library without global state,
-  so that modules can be translated on several domains. Compare
-  every generated file of every example. This is the code that
-  a reader has to trust, so keep it small and review it as such.
-  Modules of plain data are done in [vox/translate](vox/translate/).
-  They match Python on 14 examples, 72 programs from the unit
-  tests and about 60,000 damaged programs, with the same errors.
-  Functions on machine integers are done as well: arithmetic,
-  options, records, array reads, conditions and results, plain data
-  in the same module, and the example that shows why a proof fails.
-  Loops over arrays too: traversals, private fills, folds with an
-  invariant, searches, validated entries and comparisons with a
-  simpler function. Parallel calls are done too, with and without
-  a pool, over ranges, with settings from the caller, and with a
-  plain data function on each element. A module can use libraries,
-  through the rules that they promise, and a library of plain data
-  can be checked in the same run. The translation is complete. It
-  matches Python on all 72 examples and about 310,000 damaged
-  programs. Nothing calls it yet, which is the next part.
-- [ ] **Run the build.** Move the store, the kernel runs, the
-  audits, the command line and the editor connection. One
-  native command replaces the reader that is now compiled again
-  on most runs. Compare reports, exit codes and stored records.
-- [ ] **Move the tests and tools.** Port the unit tests with the
-  part they test, then the example checks, benchmarks, release
-  and documentation scripts. Tests must still be able to fail,
-  so repeat the damaged inputs and wrong programs.
-- [ ] **Ship it.** Drop the Python interpreter from the VS Code
-  package and install from an empty machine on macOS and Linux.
+- [x] **Solve the arithmetic.** The [solver](vox/solver/linear.mli) agrees
+  on 1,011 systems from the checkout and 6,000 random ones.
+- [x] **Translate to AnTT.** The [translation](vox/translate/) has no global
+  state. It agrees on all 72 examples and about 310,000 damaged
+  programs, with the same errors.
+- [x] **Run the build.** The [store and builds](vox/build/), the
+  [kernels](vox/kernels/), the [reports](vox/report/) and the
+  [command](vox/command/) agree on 1,755 commands from the examples.
+- [x] **Move the reviewed proofs.** [The suite](vox/suite/) proves the same
+  163 claims and refuses the same changed programs.
+- [x] **Move the tests and tools.** Each example has a [test](examples/first/test.t)
+  that a reader can run by hand. [One program](vox/dev/) checks the Guide,
+  makes the download page and assembles the image with AnTT.
+- [ ] **Ship it.** There is one VSIX for each kind of computer, without
+  an interpreter. Install it on an empty machine on macOS and Linux.
 - [ ] **Measure it.** Repeat the checkout timings on both hosts,
   with one job and with many.
+
+Some things went away with the old driver, because nothing else used
+them: `vox prove` on a folder with a separate specification,
+`vox prove --recall`, the evidence bundles of the reviewed proofs, the
+driver inside the Aurox package and `vox typesec` in a terminal. Vox
+0.7.2 still has them.
 
 ## V68 · More everyday OxCaml
 
@@ -3964,6 +3940,11 @@ Remove the rewrites that programmers meet most often.
 - [ ] **Check the native meaning.** Compare every new
   operation with the compiled program at its boundaries,
   and measure the proofs on both hosts.
+
+Three limits that the move made plain also belong here. Vox cannot
+prove a `match` on several parts of a tuple parameter at once, use a
+data type from another module's interface, or accept a function
+and a type with the same name.
 
 ## V69 · Review in the editor
 

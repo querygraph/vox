@@ -20,7 +20,7 @@ the handwritten proofs used for these measurements.
 
 [Mac observations](data/build-samples-mac.json) · [Linux observations](data/build-samples-linux.json)
 
-Run the [build driver](build_cost.py) for ten rounds. Rotate and
+Run the [build driver](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/build_cost.py) for ten rounds. Rotate and
 reverse the order of five fresh command invocations. Require
 identical proofs, statements, worker and runtime contracts,
 tools and linkable native objects within each experiment.
@@ -63,7 +63,7 @@ use `vox prove`. For repeated builds use `vox build`.
 [Mac maxima](data/samples-mac.json) · [Mac exceptions](data/invalid-mac.json) ·
 [Linux maxima](data/samples-linux.json) · [Linux exceptions](data/invalid-linux.json)
 
-The [driver](trees.py) requests a fresh proof and verifies
+The [driver](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/trees.py) requests a fresh proof and verifies
 the result offline. Then it compiles the caller independently
 with `ocamlopt.opt -O3 -bin-annot` using the runtime interfaces
 and optimizer metadata. Each of `samples.cmi`, `samples.cmx`
@@ -129,7 +129,7 @@ direct. In the VM the best parallel median came at four
 domains. An early exception increased the gap.
 
 Allocation was almost identical across hosts, successes and
-failures. The [allocation profile](../../vox/bench/native.ml)
+failures. The [allocation profile](https://github.com/querygraph/vox/blob/v0.7.2/vox/bench/native.ml)
 counted about 2 MiB per batch direct or inline, and 8 MiB with
 two or more domains. Parallel execution includes the scheduler's
 result slots as well as starting, sharing work and joining.
@@ -150,7 +150,7 @@ program builds the scheduler it uses.
 
 ```sh
 set -eu
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 export PYTHONPATH="$PWD/vox"
 export LEANOX_MAX_DOMAINS=8
 out=$(mktemp -d "${TMPDIR:-/tmp}/vox-readings.XXXXXXXX")

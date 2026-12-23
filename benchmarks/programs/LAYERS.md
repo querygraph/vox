@@ -43,7 +43,7 @@ which run in a container. The VM has no instruction counter here.
   modules need new proofs.
 
 The last three use four jobs and one store. Every edit has new bytes,
-so no earlier build can answer it. The [driver](layer_cost.py) refuses
+so no earlier build can answer it. The driver refuses
 a round unless exactly the expected modules were proved or recompiled,
 both kernels passed with no axioms, and only the changed rule altered
 what a caller proved.
@@ -78,21 +78,5 @@ They are too few to say what a typical rule change costs.
 
 ## Reproduce
 
-[Set up OxCaml and AnTT](../../GUIDE.md#configure-antt-once).
-From a clean checkout, run this on each host.
-
-```sh
-set -eu
-export PATH="$PWD/aurox:$PATH"
-export PYTHONPATH="$PWD/vox"
-make vox-package JOBS=4
-out=$(mktemp -d "${TMPDIR:-/tmp}/vox-layers.XXXXXXXX")
-python3 -B benchmarks/programs/layer_cost.py "$out/layers.json" --rounds 4
-```
-
-Check the saved observations and print the table with
-
-```sh
-PYTHONPATH="$PWD/vox" python3 -B benchmarks/programs/test_layer_report.py
-PYTHONPATH="$PWD/vox" python3 -B benchmarks/programs/layer_report.py
-```
+The script that took these measurements used the Python driver of its time.
+It is in the history of this repository, at commit `7ddfe5c`.

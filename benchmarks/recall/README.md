@@ -20,7 +20,7 @@ allocates a slot and an outcome per candidate. [The current collector](../../aur
 keeps at most the first *k* hits in each range for a request of *k*.
 A full range can still report a later error.
 
-[The comparison](ranges.py) uses Git to read the release library
+[The comparison](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/recall/ranges.py) uses Git to read the release library
 at `3704fef7d892e11decccb1a165d019f9a7040caa`. It builds the same
 [driver](driver.ml) and the same TypeSec callback twice with OxCaml
 and Dune in release mode. The ranking, independent answer and a
@@ -203,7 +203,7 @@ comparison above tests what happens when we change that layout.
 Use a separate checkout of [the tag](https://github.com/querygraph/vox/tree/v0.2.0).
 Its [harness](https://github.com/querygraph/vox/blob/v0.2.0/benchmarks/recall/measure.py) builds a private Dune project. It uses
 the predicate and list oracle from the actual test and the timing
-and Memprof functions from [the native driver](../../vox/bench/native.ml).
+and Memprof functions from [the native driver](https://github.com/querygraph/vox/blob/v0.7.2/vox/bench/native.ml).
 The two commands in one run use the same executable. The report
 records its hash along with the sources, machine, job caps, answers,
 all raw observations and summaries. No live records are needed.

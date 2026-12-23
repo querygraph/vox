@@ -444,112 +444,52 @@ bench-loops: build
 preview:
 	opam exec --switch=$(SWITCH) -- python3 -B tools/preview.py $(JOBS)
 
-.PHONY: vox-capture
-vox-capture:
-	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py
+# Vox. See vox/README.md.
+VOX = $(DUNE) build --root . -j $(JOBS) --profile release
 
-.PHONY: vox-model
-vox-model:
-	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model
-
-.PHONY: vox-lean vox-antt
-vox-lean vox-antt: vox-model
-	python3 -B vox/replay.py $(@:vox-%=%) -j $(JOBS)
-
-.PHONY: vox-compare
-vox-compare:
-	PYTHONPATH=vox python3 -B -m unittest discover -s vox/bench
-	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --mutations
-	python3 -B vox/test_replay.py
-	python3 -B vox/replay.py antt -j $(JOBS)
-	python3 -B vox/compare.py -j $(JOBS) --rounds $(ROUNDS)
-
-.PHONY: vox-slots vox-init
-vox-slots vox-init:
-	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --slots
-	python3 -B vox/replay.py $(@:vox-%=%) -j $(JOBS)
-
-.PHONY: vox-mailbox
-vox-mailbox:
-	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --mailbox
-	python3 -B vox/replay.py mailbox -j $(JOBS)
-
-.PHONY: vox-pool
-vox-pool:
-	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --pool
-	python3 -B vox/replay.py pool -j $(JOBS)
-
-.PHONY: vox-reader
-vox-reader:
-	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --reader
-	python3 -B vox/replay.py reader -j $(JOBS)
-
-.PHONY: vox-histogram vox-ordered vox-snapshot vox-batch
-vox-histogram vox-ordered vox-snapshot vox-batch:
-	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --library
-	python3 -B vox/replay.py $(@:vox-%=%) -j $(JOBS)
-
-.PHONY: vox-recall vox-ranked vox-queries
-vox-recall vox-ranked vox-queries:
-	opam exec --switch=$(SWITCH) -- python3 -B vox/capture.py --model --mutations --recall
-	python3 -B vox/replay.py $(@:vox-%=%) -j $(JOBS)
-
-.PHONY: vox-vault
-vox-vault:
-	opam exec --switch=$(SWITCH) -- python3 -B examples/typesec/vault/check.py
-
-.PHONY: vox-check vox-verify
+# The reviewed proofs about Aurox and TypeSec, from the sources up
+.PHONY: vox-check
 vox-check:
-	opam exec --switch=$(SWITCH) -- python3 -B vox/cli.py check -j $(JOBS)
+	$(VOX) vox/suite/suite.exe
+	opam exec --switch=$(SWITCH) -- _build/default/vox/suite/suite.exe -j $(JOBS)
 
-vox-verify:
-	python3 -B vox/cli.py verify
+# Everything about the command that needs no prover, then the rest
+.PHONY: vox-test vox-examples
+vox-test:
+	$(VOX) @vox/system/runtest @vox/solver/runtest @vox/translate/runtest @vox/kernels/runtest @vox/build/runtest @aurox/runtest
+	$(VOX) @vox/command/test/diagnose @vox/command/test/check
 
-.PHONY: vox-package vox-install
-VOX_PACKAGE = _build/verified_oxcaml/distribution/aurox
+vox-examples:
+	$(VOX) @examples/examples
+
+# One example, such as make vox-radio
+vox-%: examples/%/test.t
+	$(VOX) @examples/$*/examples
+
 VOX_PREFIX ?= $(shell opam var --switch=$(SWITCH) prefix)
-vox-package:
-	python3 -B vox/pack.py
-	$(DUNE) build --root $(VOX_PACKAGE) -j $(JOBS) --profile release @install @runtest
+.PHONY: vox-install
+vox-install:
+	$(VOX) @aurox/install @vox/install vox.install
+	$(DUNE) install --root . --profile release --prefix "$(VOX_PREFIX)" aurox vox
 
-vox-install: vox-package
-	$(DUNE) install --root $(VOX_PACKAGE) --profile release --prefix "$(VOX_PREFIX)" aurox
-
-VOX_EXAMPLES = vox-first vox-programs vox-circuit vox-bounds vox-parallel vox-arithmetic vox-station vox-data vox-optional vox-contracts vox-dispatch vox-records vox-album vox-pipeline vox-columns vox-inbox vox-timers vox-pools vox-duals vox-teams vox-settings vox-sensors vox-bands vox-quotas vox-inventory vox-pixels vox-workbook vox-parcel vox-shift vox-meter vox-panel vox-rows vox-levels vox-signal vox-defaults vox-window vox-limiter vox-ledger vox-turnstile vox-exposure vox-probes vox-negative vox-words vox-heat vox-edges vox-latency vox-offers vox-frames vox-counters vox-intake vox-telemetry vox-photos vox-tickets vox-radio vox-cinema vox-postage vox-fares vox-checkout
-.PHONY: vox-example-build vox-guide vox-typesec $(VOX_EXAMPLES)
+# The policy in examples/typesec is the one that TypeSec published.
+.PHONY: vox-typesec
 TYPESEC ?= $(HOME)/src/typesec
-# One Dune writer, even when make runs the installed clients in parallel.
-vox-example-build: vox-package
-	$(DUNE) build --root $(VOX_PACKAGE) -j $(JOBS) --profile release frequencies.exe
+vox-typesec:
+	sh examples/typesec/compare.sh "$(TYPESEC)"
 
-vox-guide vox-typesec $(VOX_EXAMPLES): vox-example-build
-	opam exec --switch=$(SWITCH) -- python3 -B examples/vox/check.py --install $(VOX_PACKAGE) \
-	  $(if $(filter $(VOX_EXAMPLES),$@),--$(patsubst vox-%,%,$@) $(JOBS)) $(if $(filter vox-typesec,$@),--typesec "$(TYPESEC)")
-	$(if $(filter-out $(VOX_EXAMPLES),$@),python3 -B docs/book/prepare.py)
+.PHONY: vox-guide
+vox-guide:
+	$(VOX) vox/dev/dev.exe
+	opam exec --switch=$(SWITCH) -- _build/default/vox/dev/dev.exe guide
 
 .PHONY: vox-vsix vox-vscode-test
 vox-vsix:
 	node editors/vscode/build.js
 
 vox-vscode-test: vox-vsix
-	node editors/vscode/test/try.js
+	node editors/vscode/test/try.js vox
 
+# What a release must pass on each computer
 .PHONY: vox-release
-vox-release: vox-guide $(VOX_EXAMPLES) vox-vsix
-	PYTHONPATH=vox opam exec --switch=$(SWITCH) -- python3 -B tools/vox_release.py -j $(JOBS)
-
-.PHONY: vox-bench vox-bench-apps vox-bench-recall vox-bench-ranges vox-phases
-VOX_RUNS ?= 16
-vox-phases:
-	PYTHONPATH=vox opam exec --switch=$(SWITCH) -- python3 -B benchmarks/histogram/measure.py \
-	  -j $(JOBS) --rounds $(ROUNDS) --runs $(VOX_RUNS)
-
-vox-bench-recall vox-bench-ranges:
-	PYTHONPATH=vox:benchmarks opam exec --switch=$(SWITCH) -- python3 -B \
-	  benchmarks/recall/$(if $(filter vox-bench-ranges,$@),ranges,measure).py \
-	  -j $(JOBS) --rounds $(ROUNDS) --runs $(VOX_RUNS)
-
-vox-bench vox-bench-apps:
-	PYTHONPATH=vox python3 -B -m unittest discover -s vox/bench
-	PYTHONPATH=vox opam exec --switch=$(SWITCH) -- python3 -B -m bench.runtime \
-	  -j $(JOBS) --rounds $(ROUNDS) --runs $(VOX_RUNS) $(if $(filter vox-bench-apps,$@),--applications-only)
+vox-release: vox-test vox-check vox-examples vox-typesec vox-guide vox-vsix

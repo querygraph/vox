@@ -30,6 +30,30 @@ The design follows slean's separate term store, checker, build scheduling and re
 
 ## Vox
 
+Vox is one OxCaml program. Its parts are libraries that depend only on
+those above them in this table.
+
+| Folder | Job |
+| --- | --- |
+| [system](vox/system/) | Run other programs, take turns while they run, and hash files |
+| [solver](vox/solver/) | Find arithmetic certificates, for the kernels to check |
+| [reader](vox/reader/) | Read the compiler's typed tree into a small language |
+| [translate](vox/translate/) | Turn that language into AnTT, with its proofs, and find counterexamples |
+| [kernels](vox/kernels/) | Send files to both AnTT kernels and read what they say |
+| [build](vox/build/) | Compile privately, keep results, and check a project |
+| [report](vox/report/) | Say what was proved, by what and about which bytes |
+| [command](vox/command/) | The `vox` command, the editor's worker and the language server |
+
+Two more programs are for developers of Vox. The [suite](vox/suite/) checks
+the reviewed proofs about Aurox and TypeSec. [dev](vox/dev/) checks the Guide
+and its reading editions, makes the download page and assembles the image
+with AnTT.
+
+Several checks can overlap in one process. The compiler's library keeps
+state between calls, so [Tasks](vox/system/tasks.mli) lets one piece of
+work run OCaml at a time, and gives way only while it waits for a
+compiler or a prover.
+
 ### Verify a function in VS Code
 
 The [editor](editors/vscode/README.md) calls `vox functions`
@@ -40,7 +64,7 @@ does not evaluate the source or start any proof.
 
 A command takes a private snapshot of the module and adjacent
 inputs, including unsaved changes. It runs `vox check --only`
-in extension storage. [Selection](vox/focus.ml) starts from a
+in extension storage. [Selection](vox/reader/focus.ml) starts from a
 typed binding and follows compiler identities and named contract
 dependencies. A temporary selection has its own cache identity.
 The whole module still goes through the native compiler.
@@ -58,7 +82,7 @@ opening it. Normal checks use local tools. The optional SSH
 transport is a machine setting. It sends a proof archive to a
 trusted host and never reads commands from a project file.
 
-A selected proof runs in a [single editor session](vox/editor_session.py).
+A selected proof runs in a [single editor session](vox/command/editor.ml).
 One worker serializes requests. A hit on a complete build checks
 its inputs, toolchain and saved evidence. A different source gets
 a fresh typed snapshot. The reader key covers its own inputs, the
@@ -73,21 +97,18 @@ showing a result. `replaySource` reports the build that ran the
 kernels. The new build has its own key. A failed or cancelled
 request leaves nothing for a later one to reuse.
 
-The [AnTT driver](vox/antt.sh) overlaps independent controls with
+The [AnTT driver](vox/kernels/antt.sh) overlaps independent controls with
 positive elaboration within the requested job budget. Each group has
 a private cache, separate output and an exit status. It waits for
 all groups and reads diagnostics in the same order as the serial
 driver. Both kernel results and every expected rejection are required.
 
-The [VSIX packager](tools/vox_vsix.py) compares each extension file
-against a fixed list, including the exact command in the release
-archive. It fixes ZIP order, permissions and dates. A [release
-check](tools/vox_editor_check.py) replays the example through the
-packaged worker, including a counterexample, a repair and an edit.
+The [packager](editors/vscode/build.js) puts `vox` for one computer and the
+checker image into a VSIX with fixed order, permissions and dates.
 
 ### Use the switch already on the machine
 
-[Check Setup](vox/doctor.py) tests exactly the two sides of a
+[Check Setup](vox/command/setup.ml) tests exactly the two sides of a
 file check. `vox doctor --editor` compiles bytecode with the
 compiler libraries and a separate native object. It also runs
 a fixed AnTT judgement through the regular checker, controls
@@ -102,21 +123,9 @@ name when starting a step, keep the request pending and accept
 only a separate final report. Cancellation retires the worker,
 including any updates still in flight.
 
-The release VSIX selects a [private driver runtime](editors/vscode/portable.js)
-for the editor host and checks the executable and standard library before
-use. The [compiler build](vox/compiler_build.py) reads the same module
-list that Dune uses. It combines the typed reader into one compilation
-unit, preserving module names and source locations. This avoids
-reloading the frontend interfaces for each of its 29 modules.
-[Reader output](vox/reader_json.ml) has a closed vocabulary shared by
-the direct and Dune builds. An ordinary file needs only the compiler,
-its two frontend archives, the native assembler and the bytecode runtime.
-A project build still records the SHA-256 of the tools, compiler
-interfaces, libraries, and compiler configuration.
-
 Only a file that uses Aurox needs its parallel runtime. Build the
 wrapper and scheduler from the captured sources with the same logical
-source root and flags that Dune uses. The [comparison](vox/test_compiler_build.py)
+source root and flags that Dune uses. The [comparison](vox/build/test/)
 checks fourteen object, interface and annotation files byte for byte,
 then asks both readers to interpret Parallel and Scheduler, including
 both signatures.
@@ -129,7 +138,7 @@ Linux x86-64 frontend, kernel binary and Git library. The image contains
 no native application code. On Apple Silicon the editor process and
 OxCaml run natively, and Docker provides x86-64 emulation. An explicit
 machine configuration can still choose a separate installation or SSH.
-The [local image path](vox/portable.py) rejects a remote Docker endpoint.
+The [local image path](vox/kernels/check.ml) rejects a remote Docker endpoint.
 
 A warm check hashes the archive without contacting Docker. A fresh
 check reads the pinned Git archive inside the image, sends the usual
@@ -144,21 +153,12 @@ Debian source distribution across hosts.
 
 ### One download for two interfaces
 
-The [static site builder](docs/start/build.py) reads the version
-from the book and extension manifests and checks the release files.
-It publishes the original VSIX and an identical copy of the image
-inside it. The CLI installer checks the VSIX digest before extracting
-the matching private interpreter, command, image and examples. It
-installs a launcher last. A failed download keeps the earlier command.
-
-Both the extension and its CLI invoke the packaged command with
-Python’s `-I`. In this mode the [launcher](aurox/vox) loads the
-driver from that command even if a parent directory contains a
-checkout of another Vox version. The source and Dune launchers in
-their usual mode still select the enclosing development checkout.
-A local Aurox project can supply its library in either case.
-The editor and installer tests place a second `vox/cli.py` above
-the working directory and require the packaged command to ignore it.
+The [site builder](vox/dev/site.ml) reads the version from the book and
+extension manifests and checks the release files. It publishes the
+VSIX for each computer and an identical copy of the image inside them.
+The CLI installer checks the digest of the VSIX for its computer
+before it extracts the command, image and examples. It installs a
+launcher last. A failed download keeps the earlier command.
 
 The [Mac installer](docs/start/mac-oxcaml.sh) creates the same named
 OxCaml switch that the extension searches. On Intel it verifies the
@@ -168,7 +168,7 @@ does not use a setup timeout to decide a theorem.
 
 [The setup test](docs/start/test-setup.sh) runs the installed command
 with an isolated home, a compiler switch and the local Docker socket.
-It checks a wrong answer and a repair before running TypeSec. Follow
+It checks a wrong answer and a repair. Follow
 [the Mac test procedure](docs/start/README.md#try-the-first-check-with-a-clean-mac-switch)
 to build the switch from scratch and check that a second installation
 preserves both compiler binaries.
@@ -179,176 +179,73 @@ The [editable exercise](editors/vscode/example/privacy.ml)
 isolates the choice between a suppressed match and a redacted
 stub. The extension copies it on first open. The command-line
 installer preserves edits to both starter files on upgrade.
-The [Guide builder](docs/book/prepare.py) compares the printed
+The [Guide builder](vox/dev/guide.ml) compares the printed
 exercises with those two sources.
 
-The [pattern translator](vox/data_patterns.py) wraps a pair
+The [pattern translator](vox/translate/product.ml) wraps a pair
 before eliminating it. Give that wrapper the product type known
 to the compiler. Without this annotation AnTT cannot infer the
 parameter of the wrapper in a match on clearance and answer.
 The generated theorem still states the user’s original predicate.
-The small exercise has one contract and its own proof. Running
-the full lesson always reloads the original application.
+The small exercise has one contract and its own proof.
 
-The [source packer](tools/portable/typesec.py) selects the eleven
-released TypeSec examples, their native dependencies, the expected
-transcripts, a vault snapshot test and Vermod’s law and definitions.
-It reads fixed Git objects and includes both upstream licenses. Each
-[demo run](editors/vscode/example/typesec.py) verifies the archive,
-compares the policy and selector with the Vox command’s own sources
-and builds those examples against the packaged Aurox in a fresh
-directory. No settings, tasks or build files in the open workspace
-choose code for this demonstration.
+The full lesson has the eleven released TypeSec examples, their native
+dependencies and the expected transcripts in a [source archive](editors/vscode/dev/typesec.sh)
+with the upstream license. Each [run](editors/vscode/typesec.js) unpacks
+it into a fresh directory, builds the examples against the packaged
+Aurox and compares their output. No settings, tasks or build files in
+the open workspace choose code for this demonstration.
 
-The native run compares the ten upstream transcripts after the
-upstream normalizations and checks the separate Vox vault agent’s
-reply and assertions. A full run also tries a wrong disclosure
-flag and a wrong table cell on copies of the original files. The
-expected diagnostics are V104 and V103. It uses `vox prove --recall`
-on the original files with Vermod’s Spec and Law. Compare the
-82 statements, kernel pair, empty axiom list, Rattle revision,
-Vermod law type and source hashes. The standard recall proof
-checks the other 81 statements against the Vox review lock.
+[policy.ml](editors/vscode/example/policy.ml) has the released policy
+tables and four rules about them. The run compares the tables with those
+in the archive, checks the rules with the ordinary command, then tries
+two wrong edits and requires a refusal of each. The [view](editors/vscode/typesecPanel.js)
+keeps the two kinds of evidence apart. It shows the proof only after all
+of this has succeeded.
 
-The [extension](editors/vscode/typesec.js) only presents the
-proof after a successful exit with the full set of results. The
-[read-only view](editors/vscode/typesecPanel.js) links to exact
-source strings, diffs of the rejected edits and the generated AnTT.
-A new run clears the previous result. Choosing one program gives
-a native test alone. The installed CLI uses the same runner.
+### The reviewed proofs
 
-### Capture the repository
+[The suite](vox/suite/suite.ml) checks theorems that people wrote about
+Aurox, the streaming reader and the TypeSec recall client. They are about
+the sources of this repository, so everything starts there.
 
-[Capture](vox/capture.py) snapshots the library, project and
-verifier sources in a private directory. Dune usually creates a bytecode
-annotation before a separate native invocation. In this isolated release
-build `OCAMLPARAM=_,bin-annot=1` also produces a native annotation with
-the object. Disable Dune cache and sandboxing here because the native
-annotation is an undeclared side output. Require a newly produced file
-each time. The ordinary build is unaffected.
+1. [Tree](vox/suite/tree.ml) copies the sources to a private folder and
+   builds the copy with the release options and native annotations.
+   The Dune cache and sandbox are off, because an annotation is a side
+   output of the compiler that Dune doesn't know about.
+2. [Lock](vox/suite/lock.ml) compares the proofs, statements and tools with
+   the [reviewed list](vox/contracts.lock.json). The suite never changes
+   this list. Review an edit to it together with the definitions and
+   assumptions.
+3. The [reader](vox/reader/reading.ml) checks the unit, digest and
+   identifiers of each annotation and reads the program from it.
+   Paths must resolve to the supported global primitives.
+   [Controls](vox/suite/controls.ml) are 189 edits that it must refuse and
+   27 that it must follow.
+4. [Schedules](vox/suite/schedules.ml) compares the arithmetic that was read
+   with the compiled functions, on 12,552 calls that include the limits
+   of an integer. [Probes](vox/suite/probes.ml) use real domains.
+5. [Run](vox/suite/run.ml) assembles one AnTT library from the program and
+   the proofs. Both kernels check 163 claims without axioms or native
+   answers, and refuse 35 changed programs, each for the reason that
+   the change should give.
+6. [Lean](vox/suite/lean.ml) checks three facts about the scheduler from
+   the same arithmetic, and `leanchecker` replays them. They depend on
+   `Classical.choice`, `Quot.sound` and `propext`.
 
-[Inspect](vox/inspect.ml) checks the unit, source digest,
-exported identifier and UID against the defining pattern. Parameters
-are numbered in declaration order. A let prepends its value to the
-environment of its body. Locations are one-based lines and zero-based
-byte columns. Paths must resolve to the supported global primitives.
-A complete reset and a literal edit measure build plus inspection time.
-Capture records snapshot and native annotation byte counts and the
-largest child RSS, excluding the Python process. The measurements
-include linking and are diagnostics, not a performance comparison.
-The report identifies the build inputs and artifacts. It does not
-certify object code or authorize reuse after an edit.
+The [arithmetic](vox/translate/arithmetic.ml) is written once and printed
+for AnTT and for Lean. The same [scheduler](vox/translate/scheduler.ml)
+fragments go into the proof of any program that uses Aurox.
 
-[Units](vox/units.py) pairs each input with its native compiler arguments,
-interface, implementation annotation, object and source. Rejection tests
-that exercise only the inspector retype an isolated edit with the same
-compiler, imports and module opens. An explicit interface stays fixed.
-Without one, infer a new signature because an edit can change a value's
-portability. Require the intended inspector diagnostic. A failure in
-typing fails the test. The arithmetic counterexamples that actually run
-remain full native Dune builds.
-
-[The model](vox/model.py) independently checks arities,
-operand types and binder scope in the captured tree. The exceptional
-guard becomes a requirement that its condition be false. The evaluator
-checks the nonnegative fragment at each operation. It compares the
-result with the linked native probe and with the mathematical count and
-endpoints computed using unbounded integers. No boundary-sized arrays
-are allocated.
-
-[Replay](vox/replay.py) revalidates the capture and
-reconstructs the program from it. Only data constructors and natural
-numbers enter the templates. [Lean](vox/check.lean.in) and
-[AnTT](vox/check.antt.in) define successful evaluation by
-passing each result to a continuation. Addition and multiplication
-require an upper bound, subtraction requires ordered operands, and
-division requires a positive divisor. Subtraction, division and minimum
-preserve the operand bound. A guard must be false and only the chosen
-branch is evaluated. The theorems quantify over the array and integer
-limits, including the recorded target.
-
-Stock Lean replays the generated module with leanchecker. These stock
-proofs depend on `Classical.choice`, `Quot.sound` and `propext`. Their
-policy is separate from Vermod's. [The Linux runner](vox/antt.sh)
-uses a private source tree, a fresh cache and two kernels. Its statements
-use unary naturals, with no native arithmetic or axioms. Both paths trust
-the templates, compiler, build recorder and extraction. The JSON results
-describe one run and never serve as proof inputs for a later build.
-
-The [comparison driver](vox/compare.py) sends the same archive and
-arithmetic terms to one Linux machine. The frontend cache is scoped to
-one synthetic edit sequence. Each sample still checks the reviewed
-public types and runs the independent kernel audits. The
-[experiment](VOX_BENCHMARKS.md) cannot update a verdict or the latest
-evidence pointer. Only the fresh release gate publishes evidence.
-
-### Runtime controls
-
-[The native driver](vox/bench/native.ml) links both Aurox and the
-string reader. The [build comparison](vox/bench/systems.py) gives
-two independent clean builds the same absolute compilation directory
-in sequence. DWARF records that path. The annotated build includes
-the benchmark in the single release capture invocation. A second
-Dune invocation can delete undeclared native annotations. The same
-inspector used by the release gate reads the annotations before the
-directory moves. A mismatch in any of six complete object files,
-their native interfaces or the executables’ text sections aborts
-the experiment.
-
-[Each trial](vox/bench/trials.py) checks the result, including every
-histogram bin. The reader preflight checks every record in order
-against a sequential decode. Time and allocation measurements run in
-different processes. Domains inherit a Memprof profile which counts
-observed words at sampling rate one. A check rejects counts too small
-to include the private tables. The profiler may miss final callbacks
-when a domain exits. A post-join snapshot of the GC counters missed
-most of the worker allocations on ox9 and is unsuitable here.
-
-[Phase probes](benchmarks/histogram/) pass an instrumented scheduler
-to the same histogram functor in a separate release build. Workers
-return their start and stop times with each range. After the join the
-coordinator computes the interval from the earliest start to the last
-stop. Worker starts can overlap this interval, so it measures elapsed
-time including contention. The sum of callback durations is a separate
-statistic. Two controls omit the callback probes. Each process reads
-the input once and checks every output byte count against an independent
-reference in the harness. The diagnostic driver stays outside the
-proof inputs and the application benchmarks.
-
-[Repeats](tools/vox_repeat.py) retain any original pair that crossed
-the chosen timing threshold. A further control runs the same annotated
-executable on both sides for cells still outside the band. The reports
-carry the previous file's digest. The [sample checker](benchmarks/verify.py)
-reconstructs the pair order, statistics and relationships between runs
-without building the toolchains. The Linux application repeat must use
-the same four executable hashes, host description, flags and input
-bytes. The checker compares the portable parts of both release receipts
-and ties them to the current side of the editor trial.
-The [V5 checker](benchmarks/verify_runtime.py) uses those same pairing
-and repeat rules for the grouped loop. It binds the third driver to a
-single edit, moving pool lifetime around the unchanged count loop.
-The [recall benchmark](benchmarks/recall/) compares callbacks in a
-single native executable. Its two variants share the same scheduler,
-ranked data, pool lifetime and limit.
-The [range comparison](benchmarks/recall/ranges.py) instead fixes
-the TypeSec callback and compiles the same driver twice. The control
-uses the public 0.2.0 library. The second build uses this checkout.
-Every query compares the entire list with the independent predicate.
-The timer includes that comparison and the printed count. It excludes
-construction of the ranking and reference list.
-The [repeat driver](benchmarks/recall/retest.py) reuses the original
-executables. A [separate control](benchmarks/recall/two_rows.py)
-runs each of the two programs against itself on two-row ranges.
-The [recording checker](benchmarks/recall/verify_release.py) verifies
-the inputs, trial order, paired statistics, rendered tables and
-portable receipt fields offline in the matching release checkout.
-These checks establish consistency of the recordings. They cannot
-authenticate a machine or attest to how a sample was taken.
+An addition or multiplication needs an upper bound, a subtraction ordered
+operands and a division a positive divisor. The theorems hold for every
+array and integer limit, including those of this target. They trust the
+compiler, the reader and the templates.
 
 ### Failure in a generated support file
 
 If AnTT cannot elaborate a shared definition, a later
-handwritten proof can be skipped. [Module feedback](vox/module_feedback.py)
+handwritten proof can be skipped. [Module feedback](vox/kernels/log.ml)
 identifies the first cause inside a generated `Code/`
 module before looking for the user's failed obligation.
 It reports the module and the original line and column
@@ -357,99 +254,27 @@ and the modules actually supplied. Failed negative
 controls, later kernel diagnostics and unrelated paths
 cannot become source goals through this path.
 
-### Editor diagnostics
+### The language server
 
-[The editor](vox/editor.py) uses the same typed-tree inspector and
-bounded evaluator as capture. It checks an unsaved buffer with the
-original include paths, module opens and explicit interface where one
-exists. The [workspace](vox/workspace.py) can read matching native
-interfaces or keep a single replaceable set of typing dependencies.
-An interface change or a different compiler forces a rebuild. One
-[list of supported sources](vox/units.py) drives dispatch, the
-initial Dune targets and the annotations retained by the editor.
-A new session can build just the inspector and the objects that
-produce those annotations. No application executable needs to run.
-
-Every edit is retyped and inspected. The server remembers the last
-complete scheduler report for which the arithmetic samples passed.
-An equal report, including the resolved operations, target limits and
-positions, can skip that sample loop. Errors are recomputed. These
-optimizations apply only to interactive diagnostics. Release checks
-read the source bytes again and run the full tests and proofs.
-The [editor trial](benchmarks/editor_trial.py) times a fresh workspace
-and repeated unsaved edits separately. It checks the version, source
-range and witness before counting a response as a diagnostic.
-
-[The evaluator](vox/model.py) checks a concrete path on valid inputs
-before reporting a witness. The overflow example highlights the
-addition, even though the final error is a wrong quotient. Native
-replay is explicit. [LSP](vox/lsp.py) ignores superseded document
-versions and translates byte spans to UTF-16 ranges. A dependency
-failure keeps its own path and span. A proof failure points to the
-generated source under the failed attempt and preserves its remaining
-goal. Negative controls run outside that diagnostic window.
+[The server](vox/command/language_server.ml) looks for problems in the text
+on the screen, without AnTT. It ignores documents that a newer version
+has replaced and counts columns in UTF-16. A problem in another file keeps
+the path and place of that file. Nothing that it says is a proof.
 
 ### Release evidence
 
-[The release runner](vox/check.py) copies all checked inputs, including
-the verification tools and the reviewed [policy](vox/contracts.lock.json),
-into an isolated directory. Both positive and negative cases use that
-snapshot. Each native unit's import CRCs must agree with the interfaces
-found on its compiler search path. Capture records the SHA-256 of each
-of these files and archives the original artifacts before any mutation.
-The capture ID refers to that build. The evidence ID also includes the
-model comparisons, negative tests, proof results, logs and file inventory.
-
-[Policy](vox/policy.py) checks the full templates, contracts and proof
-fragments before any proof can be accepted. It matches the exact
-elaborated types against the reviewed text. The Lean kernel replay and
-transitive axiom prints share a pinned release. Each AnTT statement must
-carry its own closure report with no axioms or native answers. Real user
-axioms and holes in isolated controls must be rejected. The lock is part
-of the trusted source. Review changes to it together with all definitions
-and assumptions. The checker never regenerates it.
-
-[Evidence](vox/evidence.py) rechecks the archived inputs, native artifacts,
-counterexamples, generated sources, statements and logs. A successful run
-renames the complete directory to `evidence/<id>` before atomically
-replacing `latest.json`. A timeout or failed build has no verdict.
-`make vox-verify` checks the referenced bundle against the **current**
-checkout. It rejects edited inputs even when a previous result remains
-on disk. File hashes establish local consistency. To evaluate a report
-from another machine, run the clean check from the reviewed sources.
-No release trusts a prior elaboration cache.
-
-[The release check](tools/vox_release.py) repeats a fresh check and
-offline verification with one job and the requested larger budget.
-The scheduler capacity is capped by that budget and any lower local
-limit. The native probes record the capacity and number of worker
-callbacks. A parallel run with no worker calls cannot pass. The two
-runs must agree on the program, tests, counterexamples, diagnostics,
-proof tools, statements and assumptions. Elapsed times, logs and the
-different schedules stay in each run's own evidence.
-
-The script compares the bundled verifier with every input, packages
-the Aurox sources in stable order with fixed timestamps, then extracts
-the archive outside the checkout. It builds, tests and replays that
-package separately. Each standalone statement must appear verbatim in
-the full replay. The proof archive contains the extracted programs,
-the corresponding proof sources, reviewed claims and rejected programs.
-The one-job and parallel checks must produce byte-identical proof files.
-Both tarballs fix gzip level six as well as timestamps. With
-`VOX_COMPARE_RELEASE` set to a download directory, the gate takes
-archive names and expected digests from the fresh local build. It
-compares both files without executing the downloaded driver. It also
-checks the portable parts of the receipt. Only the local evidence
-authorizes a new result.
-The archive leaves compiler paths, native artifacts and process logs in
-the original local evidence. Only then does the check publish a release
-receipt beside both archives and replace `releases/latest.json`.
+`make vox-release` runs the tests of the command, the reviewed proofs,
+every example, the comparison with TypeSec's published policy, the checks
+of the Guide and those of the extension. An [example's test](examples/counters/test.t)
+lists commands and their exact output, including the claims by name and
+what Vox says about a mistake. The examples also run on 1, 2, 4 and 8
+domains, linked with the objects that were checked.
 
 ### Authored OxCaml modules
 
-The [standalone command](vox/cli.py) uses the caller's working
+The [standalone command](vox/command/vox.ml) uses the caller's working
 directory for the application and a fresh directory for the
-compiler. [The builder](vox/module_build.py) selects the native
+compiler. [The builder](vox/build/builds.ml) selects the native
 5.4.0+ox compiler. One invocation with `-O3 -bin-annot` creates
 the typed implementation and native object together.
 Vox checks the invocation, filename, compilation unit, source
@@ -462,16 +287,16 @@ Without a signature, the implementation also produces the interface.
 With an adjacent `.mli`, compile it first and compare the signature
 digest to the self imports of the `.cmti` and `.cmt`. Verify those
 imports against the same `.cmi` before and after compiling the
-implementation. [Read the signature](vox/pure_signature.ml) using
+implementation. [Read the signature](vox/reader/pure_signature.ml) using
 the same numbered type variables and resolved data paths as the
-implementation. [Match the full types](vox/module_api.py), rejecting
+implementation. [Match the full types](vox/translate/translate.ml), rejecting
 specialization. A hidden helper becomes a private AnTT abbreviation.
 The proof can use the exported function by computation but cannot
 import its helper. The current fragment admits explicit variants,
 immutable records and positional function signatures. It makes no representation
 independence claim.
 
-[Proof requests](vox/markers.ml) on a public `val` may name a
+[Proof requests](vox/reader/markers.ml) on a public `val` may name a
 Boolean property or require an authored law. A repeated property
 request on the implementation contributes just one obligation.
 The location in the public signature takes precedence. When
@@ -481,9 +306,9 @@ the right file even if the staged source has an absolute path.
 A missing authored theorem is an error even when every automatic
 check passes.
 
-[Pure_types](vox/pure_types.ml) resolves the paths of Booleans,
+[Pure_types](vox/reader/pure_types.ml) resolves the paths of Booleans,
 options, lists and local algebraic types. It numbers type
-parameters within each declaration. [Pure](vox/pure.ml) visits the
+parameters within each declaration. [Pure](vox/reader/pure.ml) visits the
 whole typed structure in order. It resolves names with compiler
 identities, numbers local binders and accepts only direct calls
 of the right arity to known functions and a few primitives.
@@ -492,7 +317,7 @@ attributes against the top-level typed bindings. This catches
 misplaced or silently dropped requests. Only the compiler's typed
 implementation supplies expressions and types.
 
-[The translator](vox/lower.py) assigns fresh names distinct from
+[The translator](vox/translate/equations.ml) assigns fresh names distinct from
 admitted source identifiers, emits a closed AnTT module and
 rechecks binder scope. A top-level match on a parameter becomes
 ordered clauses. If the original parameter is also used, rebuild it
@@ -503,7 +328,7 @@ Conditionals and short-circuit Boolean operators denote their
 values in a pure total fragment. The proof observes neither
 allocation nor branch cost.
 
-[Case generation](vox/derive.py) uses one outer constructor per
+[Case generation](vox/translate/prove.ml) uses one outer constructor per
 input for a marked Boolean function. A tuple supplies one shape,
 an option two and a variant one per constructor. A record
 can have several cases for its finite fields. A variant
@@ -516,7 +341,7 @@ any clauses. A finite equality on nullary tags uses identical-tag
 cases and a negative default. Equality on arbitrary payloads
 requires an authored relation.
 
-[The predicate](vox/lower.py) binds all type parameters and inputs,
+[The predicate](vox/translate/equations.ml) binds all type parameters and inputs,
 applies the actual function and requires equality with true. Try
 reflexivity or structural induction. Both kernels check coverage.
 Alternatively, use the same predicate with explicit type parameters
@@ -528,7 +353,7 @@ case generation, even when there is no budget. [Run both forms](examples/data/).
 For a linked data proof the client and provider still use finite
 automatic inputs and abstract authored laws.
 
-[Native sampling](vox/data_example.py) uses the same constructor
+[Native sampling](vox/translate/trial.ml) uses the same constructor
 shapes after a successful translation. Only an explicit `--run`
 can invoke it. Instantiate free variables at bool, enumerate
 bounded calls, link the captured object and ask the client to
@@ -547,7 +372,7 @@ a premise is insufficient. This guards the connection at a basic
 level. The user must review preconditions, possible vacuity and
 the actual conclusion.
 
-[Publication](vox/author.py) rechecks the sources, generated files,
+[Publication](vox/command/vox.ml) rechecks the sources, generated files,
 tool inputs and captured report after replay. A `vox-module-1`
 result identifies the sources, native artifacts, generated modules,
 two kernels, trusted library, statements and dependency counts. A
@@ -557,8 +382,8 @@ the equations from the saved capture and audits the saved replay.
 This checks consistency of local work. Re-prove on a trusted host
 to authenticate an externally supplied result. The project checks
 are independent of the fixed scheduler and TypeSec statement lock.
-The [acceptance tests](examples/programs/check.py) use a fresh
-installed command, remove Lean from the proof path and link the
+The [tests](examples/programs/test.t) check programs from
+every part of the language and link the
 exact tree object into a parallel client.
 
 This is a trusted translation from a compiler tree to mathematical
@@ -571,7 +396,7 @@ that the surrounding program supplied it the correct data.
 
 ### Checked calls between units
 
-[`--using`](vox/module_project.py) names a library with an
+[`--using`](vox/build/project.ml) names a library with an
 explicit signature. This section is about libraries of pure data,
 where a caller can use one. Libraries with arithmetic or
 contracts [have interfaces](#machine-calls-across-files). Copy the
@@ -580,8 +405,8 @@ first and keep its native outputs under their own, distinct names. The caller
 sees the same compiler, working directory and provider interface.
 After compiling it, check the retained bytes of every dependency.
 
-[The reader](vox/pure.ml) accepts a nonlocal operation only under
-the requested persistent path. [Resolve its UID](vox/module_api.py)
+[The reader](vox/reader/pure.ml) accepts a nonlocal operation only under
+the requested persistent path. [Resolve its UID](vox/translate/translate.ml)
 against the public value declaration from the typed signature.
 Compare the imported CRC and interface bytes to the verified CMI.
 Check arity, argument and result types. In the parametric data
@@ -589,9 +414,9 @@ protocol imported functions must be monomorphic, with types both units already
 understand. Select used operations in signature order. Local variant
 declarations stay independent of them.
 
-[Lower the caller](vox/lower.py) under a parameter for each selected
+[Lower the caller](vox/translate/equations.ml) under a parameter for each selected
 operation. The native program still uses ordinary direct calls.
-[Connect the proofs](vox/module_link.py) in separate AnTT modules.
+[Connect the proofs](vox/translate/links.ml) in separate AnTT modules.
 
 | Module | Contents and visibility |
 | --- | --- |
@@ -613,16 +438,16 @@ charges both sides of the boundary to one case budget.
 
 A `vox-link-1` result covers both native units, both interfaces,
 all original and generated files, the abstract and concrete
-theorems, and the replay log. The [installed tests](examples/circuit/check.py)
+theorems, and the replay log. The [tests](examples/circuit/test.t)
 replace the provider behind a fixed signature, compare the
-generated caller and its proof byte for byte, edit both units
+checked programs, edit both units
 and check the reported failure locations. They also exercise two
 operations out of a larger signature with no handwritten law.
 The native driver that enumerates routes is outside the proof.
 
 ### Induction over one input
 
-The [argument matcher](vox/type_instance.py) reads the types
+The [argument matcher](vox/translate/instance.ml) reads the types
 of every argument and the result. Require one consistent
 assignment to the type variables. Supply those arguments to
 the generated polymorphic functions. For example, an anonymous
@@ -630,7 +455,7 @@ pair at a generic call now has an expected product type before
 the elaborator inspects the pair. The machine fragment retains
 its restriction to scalar substitutions.
 
-The [case planner](vox/data_shapes.py) knows which argument
+The [case planner](vox/translate/resolve.ml) knows which argument
 a recursive definition matches. Propagate that information
 through calls to earlier functions and through local bindings.
 Try induction on the first such input with a directly recursive
@@ -661,12 +486,12 @@ interface rules.
 ### Optional integers and strict defaults
 
 Use the resolved paths of the four `Stdlib.Option` functions.
-The [typed reader](vox/pure.ml) checks the option type and
+The [typed reader](vox/reader/pure.ml) checks the option type and
 the `default` label. In a full application the typed tree
 puts the arguments in parameter order. A reordered label
 therefore denotes the same argument.
 
-[Pure_expr](vox/pure_expr.ml) expands the helpers once. A
+[Pure_expr](vox/reader/pure_expr.ml) expands the helpers once. A
 fresh binding keeps the default calculation outside the
 case split. Both arguments occur once. This model requires
 each expression to be safe. It makes no promise about which
@@ -745,18 +570,18 @@ never edits a test out of native code.
 ### A domain for a parallel call
 
 A worker's precondition encloses the scheduler proposition.
-[Contract.given](vox/contract.in) requires safe evaluation
+[Contract.given](vox/translate/templates/contract.in) requires safe evaluation
 of the test even when it rules out the batch. The inputs
 available to the test are exactly the data arguments. The
 worker has to establish its result at every live position
 under that condition. The proof of an authored worker still
-uses the generated scheduler theorem. [Checked.under](vox/checked.in)
+uses the generated scheduler theorem. [Checked.under](vox/translate/templates/checked.in)
 transports a conditional worker proof to a conditional
 scheduler result using the same evaluation of the test.
 A native application outside the model must satisfy the
 precondition itself. The attribute inserts no dynamic check.
 
-The [quotient library](vox/quotient.in) enters a proof when
+The [quotient library](vox/translate/templates/quotient.in) enters a proof when
 a module or its provider uses integer division. The operation
 itself requires a positive divisor, even when the quotient is
 discarded. It divides magnitudes and restores the sign of the
@@ -773,12 +598,12 @@ rule to negative divisors. See [the image exercise](GUIDE.md#which-row-contains-
 ### A promise at every position
 
 An `ensures_each` clause describes a worker's actual return.
-The [reader](vox/machine_contract.py) resolves the predicate
+The [reader](vox/translate/conditions.ml) resolves the predicate
 against the earlier typed declarations after separating data
 from the pool and the two scheduling labels. The predicate
 takes those data arguments, the position and one element.
 
-[Goal construction](vox/machine_goal.py) uses the indexed
+[Goal construction](vox/translate/goal.ml) uses the indexed
 predicate already consumed by the scheduler theorem. Its
 success branch retains the safety condition and applies the
 predicate to the returned value. Its exception branch is
@@ -795,7 +620,7 @@ See [the counter panel](GUIDE.md#what-did-each-worker-return).
 
 ### Guarded option workers
 
-[The machine reader](vox/machine_ir.py) separates the arms
+[The machine reader](vox/translate/program.ml) separates the arms
 by constructor and retains the order inside each group.
 Each source pattern has a fresh scope. Its binding resolves
 to the single payload passed by the option eliminator, even
@@ -804,15 +629,15 @@ in that scope. On failure, continue with the next arm.
 Reserve the last unguarded wildcard for either group that
 needs a default.
 
-When both groups need it, [the AnTT term](vox/machine.py)
+When both groups need it, [the AnTT term](vox/translate/machine_module.ml)
 passes the fallback program once to `Choice.share`. The
-[proof search](vox/machine_proof.py) enters that program
+[proof search](vox/translate/proof.ml) enters that program
 with its original bindings and the current path facts.
 This keeps the text small. Independent branches still
-consume proof budget. The [witness evaluator](vox/machine_example.py)
+consume proof budget. The [witness evaluator](vox/translate/example.ml)
 walks the original source order independently.
 
-For a failed precondition, [the replay](vox/module_diagnostic.py)
+For a failed precondition, [the replay](vox/translate/issue.ml)
 uses a positional name for each original input. Keep the
 worker's scheduling labels separate. The precondition may
 use the same immutable array without taking a pool or any
@@ -820,10 +645,10 @@ settings.
 
 ### Match guards
 
-[The reader](vox/pure.ml) resolves a guard in the pattern
+[The reader](vox/reader/pure.ml) resolves a guard in the pattern
 scope before resolving its result. The standard compiler checks
 that the plain arms cover every input. For the algebraic model,
-[pattern translation](vox/data_patterns.py) binds the subject
+[pattern translation](vox/translate/product.ml) binds the subject
 once and shares the exhaustive plain result. It constructs
 the earlier choices from last to first. A reached plain arm
 chooses the plain result. A matching guard chooses its body
@@ -838,7 +663,7 @@ the generated model. Leave the native representation alone.
 The induction pass splits finite fields inspected by a guard
 and charges them to the case budget.
 
-[Call conditions](vox/data_domain.py) follow the same decision.
+[Call conditions](vox/translate/data_module.ml) follow the same decision.
 A reached guard has to be admissible even if it returns false.
 If its own obligation fails, the generated call check yields
 false immediately. A skipped guard owes nothing. Evaluate a
@@ -852,7 +677,7 @@ pattern. Machine options use a separate lowering.
 The pure reader gives occurrences of the same compiler
 identifier in an or-pattern one slot. Equal source spellings
 in different scopes still use different slots.
-[Pattern translation](vox/data_patterns.py) visits the left
+[Pattern translation](vox/translate/product.ml) visits the left
 choice first. For a function equation it generates one clause
 per choice. A nested elimination passes the corresponding
 slots from each branch to a shared local definition. A case
@@ -867,7 +692,7 @@ physical sharing, which the theorem does not assert. Mark an
 alias as smaller only when the binding is below the outer
 pattern on the recursive parameter.
 
-[Case selection](vox/data_shapes.py) follows direct calls,
+[Case selection](vox/translate/resolve.ml) follows direct calls,
 named predicates and function references. It records which
 fields of which constructors contain finite pattern tests.
 The property and its induction steps can split these fields
@@ -877,7 +702,7 @@ case generation shared with the rest of the module.
 ### One reader per invocation
 
 A project with several misses calls
-[project_reader.prepare](vox/project_reader.py) before it
+[project_reader.prepare](vox/build/project.ml) before it
 starts worker threads. It checks the driver fingerprint and
 builds one private bytecode reader from those bytes. Each
 compilation checks that reader's content and the actual driver
@@ -900,7 +725,7 @@ checking a digest still assumes a trusted local machine.
 On a fresh proof the driver needs the entire source snapshot
 for compilation. An audit needs the names and content digests
 of those same files. Both operations use the same enumeration
-in [capture](vox/capture.py). The audit reuses one private
+in [capture](vox/suite/tree.ml). The audit reuses one private
 buffer, hashing one file at a time. Even an unchanged project
 rereads every driver input for each proof record. Neither
 modification times nor earlier audit results replace a read.
@@ -921,7 +746,7 @@ the final checks before publication in place.
 
 ### Reporting a project
 
-[The report](vox/file_check.py) reads the captured definitions
+[The report](vox/report/) reads the captured definitions
 and proved targets of the audited entry. It checks the native
 capture and any companion text against their digests before
 using a source span. A summary is a projection of that report.
@@ -945,8 +770,8 @@ boundary. Native comparisons exercise that composition.
 ### Multiplication by an integer literal
 
 Resolve the predefined path for integer multiplication in
-[the native reader](vox/pure.ml). Always send this operation
-through checked arithmetic. [Scale the operand](vox/machine_ir.py)
+[the native reader](vox/reader/pure.ml). Always send this operation
+through checked arithmetic. [Scale the operand](vox/translate/program.ml)
 by binding it once and using the shared addition, subtraction
 and binding rules. The proof model grows with the number of
 bits in the literal. The native compiler still sees the
@@ -960,16 +785,16 @@ one. After each digit the result is the signed prefix times
 the operand. From the signed unit onward, the intermediate
 values lie between zero and the full mathematical product.
 Check the range of each arithmetic step. [A separate
-equality](vox/product.in) relates the result to AnTT integer
+equality](vox/translate/templates/product.in) relates the result to AnTT integer
 multiplication in the original operand order. `Multiple` carries
 the prefix and value. `double` and `add` advance the pair.
-[Build the proof](vox/machine_digits.py) from the literal.
+[Build the proof](vox/translate/digits.ml) from the literal.
 The `expect` step asks for this equality before exposing the
 answer. The checked worker uses the same condition. Neither
 proof checks that the front end read the right literal or
 that native code implements the operation.
 
-[The evaluator](vox/machine_example.py) independently uses
+[The evaluator](vox/translate/example.ml) independently uses
 the original operands in source order. If a bound fails at
 an intermediate step, only report a product overflow after
 replaying the original multiplication. A separate error in
@@ -978,14 +803,14 @@ and explicitly wrapping multiplication remain unsupported.
 
 ### A buffer of records
 
-Attach the local record layout to the [buffer](vox/machine_goal.py).
+Attach the local record layout to the [buffer](vox/translate/goal.ml).
 The range hypothesis for a valid cell uses the very predicate
 used for a returned record. AnTT numbers the components of the
 product in declaration order among integer fields only. With
 one integer use the bound directly. A purely Boolean record
 needs no arithmetic premise.
 
-A [read](vox/machine_path.py) keeps its buffer, symbolic index,
+A [read](vox/translate/path.ml) keeps its buffer, symbolic index,
 proof of validity and individual field terms. The existing
 same-cell proof also works on a record. Use congruence to
 transport the equality along the projection with the same
@@ -994,7 +819,7 @@ buffers or two different fields. Revisit earlier observations
 as the order relation grows. This includes two paths that
 tested opposite Boolean values before comparing the indices.
 
-For a [counterexample](vox/machine_values.py), solve for all
+For a [counterexample](vox/translate/term.ml), solve for all
 the observed integer projections and reconstruct each complete
 record. Use one zero or false default per field for unobserved
 positions. A collision with a different record at the same
@@ -1003,7 +828,7 @@ the model and an optional native call check the witness.
 
 ### Returning a checked record
 
-A [record expression](vox/machine_records.py) supplies a
+A [record expression](vox/translate/records.ml) supplies a
 base for an update and a sequence of new initializers in
 declaration order. Capture has already put the labels in
 their declared positions. Bind the base once. Each field
@@ -1015,37 +840,37 @@ fragment. The order of their evaluation is unobservable.
 Reify the result as a constructor in the generated AnTT.
 Where there are integer fields, use a predicate over its
 projections that pairs the bounds of each integer in order.
-Return [the same tuple of proofs](vox/machine_proof.py)
+Return [the same tuple of proofs](vox/translate/proof.ml)
 on every successful scalar path and from each successful
 position of a batch. A postcondition takes the result as
 a record and can inspect any projection.
 
-[Native replay](vox/module_diagnostic.py) prints fields in
+[Native replay](vox/translate/issue.ml) prints fields in
 declaration order and uses the native printer of each scalar
 type. This also checks preserved fields when the failed
 operation concerns only one of them.
 
 ### Arithmetic on fields of a shared record
 
-[Select flat immutable records](vox/machine_records.py)
+[Select flat immutable records](vox/translate/records.ml)
 whose fields are machine integers or Booleans. Keep their
 names in the types of functions. Allow such a parameter
 alongside scalar and buffer inputs. The operation may return
 a scalar, an optional scalar, a record or a batch of them. Every
 projection has to agree with the constructor, type, index
 and label identity from the native capture. Reuse the
-[record layout check](vox/data_records.py) from the data
+[record layout check](vox/translate/splits.ml) from the data
 fragment.
 
-[Generate](vox/module_parts.py) a distinct projection for
+[Generate](vox/translate/groups.ml) a distinct projection for
 each position in each selected family. Apply the projection
 to the actual argument in the generated equation and in the
-[goal](vox/machine_goal.py). Assume a separate pair of native
+[goal](vox/translate/goal.ml). Assume a separate pair of native
 bounds for each integer field. The proof search records which
 argument each projection came from. The scheduler can close
 over the same immutable value when it proves a worker.
 
-To [replay a failure](vox/machine_example.py), read fields
+To [replay a failure](vox/translate/example.ml), read fields
 by label on a reconstructed input. The expression evaluator
 uses the original compiler capture. The native probe supplies
 a typed record literal and compares the value or exception
@@ -1054,16 +879,16 @@ term survives in the executable.
 
 ### Integers carried by data
 
-[Classify the operation](vox/machine_types.py) before attempting
+[Classify the operation](vox/translate/resolved.ml) before attempting
 a proof. A scalar integer function retains its machine model.
 A record, list or other data function may select a signed
 value, including a literal, or compare two values. A reached
 or discarded addition, subtraction, negation, array operation
 or explicit machine bound still selects the machine model.
-The [partition](vox/module_parts.py) rejects an unsupported
+The [partition](vox/translate/groups.ml) rejects an unsupported
 dependency between groups. No failure can change models.
 
-[Embed](vox/data_integer.py) an OxCaml integer in ℤ, weakening
+[Embed](vox/translate/instance.ml) an OxCaml integer in ℤ, weakening
 the input assumption to arbitrary integers. No arithmetic
 can create a value outside the range. Positive and negative
 magnitudes use the constructors `pos n` and `negsuc n`,
@@ -1074,17 +899,17 @@ belongs to the trusted translation. The kernels check the
 equations and each theorem over them. The tests exercise all
 six operators independently.
 
-[Split](vox/data_shapes.py) an integer into negative, zero
-and strictly positive cases, including in [record fields](vox/data_records.py).
+[Split](vox/translate/resolve.ml) an integer into negative, zero
+and strictly positive cases, including in [record fields](vox/translate/splits.ml).
 The residual magnitude is a variable. Take this cost from
 the same case budget as every other split. A proof by the
-author can omit irrelevant splits. Only [native probes](vox/data_example.py)
+author can omit irrelevant splits. Only [native probes](vox/translate/trial.ml)
 choose sample magnitudes.
 
 ### Settings supplied at the call
 
-[Read the labels](vox/parallel_call.ml) on the signature,
-implementation and application. [Follow the variables](vox/machine_pool.py)
+[Read the labels](vox/reader/parallel_call.ml) on the signature,
+implementation and application. [Follow the variables](vox/translate/settings.ml)
 in order after any pool. Each label accepts a positive
 constant or its own parameter. Only actual parameters
 contribute to the position of the first data argument.
@@ -1093,10 +918,10 @@ initial value of its private array. A checked request
 retains the length and the worker. The receipt records
 the literal values, binding positions and argument sites.
 
-[The initializer](vox/worker.ml) checks jobs before
-invoking `chunks`. [Check the grain guard](vox/parallel_runtime.py)
+[The initializer](vox/reader/worker.ml) checks jobs before
+invoking `chunks`. [Check the grain guard](vox/build/runtime.ml)
 in its typed definition. The length of the input already
-meets the array bounds. [AllSettings](vox/settings.in)
+meets the array bounds. [AllSettings](vox/translate/templates/settings.in)
 covers signed inputs including simultaneous failures.
 For each pair of positive values the result includes the
 schedule theorem at those settings. Capacity and the number
@@ -1105,7 +930,7 @@ of chunks still bound participation.
 [The range call](aurox/scheduler.ml) first counts ranges
 with the given grain. Only then does it call the initializer
 with the requested job count and a scheduling grain of one.
-[AllSlices](vox/slice_settings.in) checks that a bad grain
+[AllSlices](vox/translate/templates/slice_settings.in) checks that a bad grain
 is detected first. For every admitted pair it supplies the
 disjoint write theorem. Empty arrays follow the same order.
 The assumptions include successful allocation of the
@@ -1114,18 +939,18 @@ output array, which the caller creates before the call.
 [The decoder](examples/settings/) and [temperature mask](examples/heat/)
 exercise both paths. A worker can be replayed at small
 positive settings because it cannot observe the labels.
-[Replay](vox/machine_example.py) supplies only actual
+[Replay](vox/translate/example.ml) supplies only actual
 parameters and preserves literal settings, including the
 grain used to find the owning range and its reply budget.
 
 ### A parallel client of a data library
 
-The [typed reader](vox/pure_types.ml) recognizes a qualified
+The [typed reader](vox/reader/pure_types.ml) recognizes a qualified
 family through the persistent path of the selected provider.
-[Compare both signatures](vox/module_api.py), including the
+[Compare both signatures](vox/translate/translate.ml), including the
 arguments of each data family. Check the provider's public
 digest, native interface and the UID on each imported call.
-Only then [resolve a parallel map](vox/data_link.py).
+Only then [resolve a parallel map](vox/translate/data_link.ml).
 The source retains names such as `Badge.badge`. AnTT uses
 `Provider.Code.badge` in a private project with a single
 chosen provider.
@@ -1134,7 +959,7 @@ Check the actual implementation, including required laws,
 in that namespace. Publish an element theorem to the caller
 with the precise generated goal. The library can derive the
 proof by induction or supply the term in its own companion.
-The caller applies the same [map proof](vox/mapping.in) as
+The caller applies the same [map proof](vox/translate/templates/mapping.in) as
 for a local definition. The provider's companion and the
 client's companion remain separate. A receipt includes
 both compiler captures and records the public identity
@@ -1148,22 +973,22 @@ own supported signatures.
 
 ### Parallel functions on data
 
-The [partitioner](vox/module_parts.py) recognizes one typed
+The [partitioner](vox/translate/groups.ml) recognizes one typed
 dependency across groups. A worker may apply a total local
-operation to its own input cell. [Resolve the call](vox/data_map.py)
+operation to its own input cell. [Resolve the call](vox/translate/data_map.ml)
 against the earlier data definitions. Check the input's slot,
 length, position binder, types and public identity. Specialize
 all parameters from the same instance. A restricted operation
 needs a total wrapper whose own calls are checked. Other edges
 still keep their endpoints together.
 
-The [proof](vox/mapping.in) uses a checked read. The result at
+The [proof](vox/translate/templates/mapping.in) uses a checked read. The result at
 each live position must equal the specified function of the
 input at that position. `Machine.sameCell` identifies reads
 made with different bounds witnesses. Transport equality
 through the actual data function. For a marked Boolean map,
 require a pointwise proof of truth on the data function.
-The [auditor](vox/machine_goal.py) checks the final predicate
+The [auditor](vox/translate/goal.ml) checks the final predicate
 including its module, type arguments and buffer.
 
 A generated induction precedes the worker in `Code`. A hand
@@ -1176,21 +1001,21 @@ assumptions nor process or network behavior.
 
 ### Caller-owned worker pools
 
-[Capture the optional argument](vox/parallel_call.ml) after
+[Capture the optional argument](vox/reader/parallel_call.ml) after
 the compiler resolves `Aurox.Parallel.init`. Verify the actual
 scheduler signature UID and the matching implementation and
 native interfaces, even if the application's signature was the
-first place that needed Aurox. The [handle check](vox/machine_pool.py)
+first place that needed Aurox. The [handle check](vox/translate/settings.ml)
 accepts a single first parameter, bound directly to `~pool` at
 the top-level call. It excludes other occurrences, including
 a captured, returned or stored handle. The checked value
 equations omit this scheduling capability. Native metadata
 retains the original positions, compiler slot and source range.
 
-For a module with such a call, [the scheduler](vox/machine_parallel.py)
+For a module with such a call, [the scheduler](vox/translate/parallel.ml)
 includes the existing mailbox and pool proof fragments as
 well as the fresh schedule. Check the extracted dispatcher and
-adapter. The reused schedule in [the theorem](vox/parallel.in)
+adapter. The reused schedule in [the theorem](vox/translate/templates/parallel.in)
 includes receipts for every return and a trace for each live
 position. Its observation agrees with sequential execution
 by `pooled_init`. Review all 24 scheduler statements against
@@ -1201,14 +1026,14 @@ changes the frozen inputs or the native implementation.
 A coordinator still owes the dynamic lifetime of the handle
 and exclusive use of the pool on the owning domain. The
 scheduler relies on its mutex, condition variable and visibility
-assumptions. The [native replay](vox/module_diagnostic.py)
+assumptions. The [native replay](vox/translate/issue.ml)
 creates a live pool for a concrete failing call. The
 [example](examples/pools/) checks reused and fresh operations
 against the same inputs and reuses two proofs by name.
 
 ### Mixed verification in one unit
 
-[Resolve components](vox/module_parts.py) after the interface
+[Resolve components](vox/translate/groups.ml) after the interface
 and predicate names are known. Keep all definitions that refer
 to each other in the same model. The undirected edges are
 direct calls, function references and contract predicates.
@@ -1219,7 +1044,7 @@ a machine operation is outside this subset and fails closed.
 For eligible independent groups, emit one `Code.antt`. Put
 the imports of both models before any definitions. Reserve
 the generated names across both. Algebraic checks and machine
-proof search share the user's case limit. The [replay](vox/module_project.py)
+proof search share the user's case limit. The [replay](vox/build/project.ml)
 dispatches every claim to the appropriate statement audit,
 including obligations with an explicit proof, authored
 equalities and scheduler statements. A proof of only one group
@@ -1236,7 +1061,7 @@ outside the checked module.
 
 ### Preconditions and calls in data functions
 
-[The data pass](vox/data_domain.py) generates a second Boolean
+[The data pass](vox/translate/data_module.ml) generates a second Boolean
 definition for every function that calls an operation with a
 precondition. Its inputs are the caller's inputs. Read
 `admit₀peek xs` as “all calls reached in this body satisfy
@@ -1248,11 +1073,11 @@ answer leaves its obligation intact. On a recursive call the
 test is the callee's precondition. Its body has its own proof
 for all admitted arguments. AnTT checks termination separately.
 
-[The statement](vox/derive.py) puts both call and result
+[The statement](vox/translate/prove.ml) puts both call and result
 checks under the caller's own input predicate. The result
 check can be absent. For a caller with no precondition, the
 obligation is unconditional. Both kernels must check the
-chosen proof. Verify the [source locations](vox/module_api.py)
+chosen proof. Verify the [source locations](vox/translate/translate.ml)
 along with the claims, predicates, native outputs and inputs.
 For a nested match whose arm also uses the entire scrutinee,
 give the eliminator a constant result type explicitly.
@@ -1268,22 +1093,22 @@ proof can have no native witness. See [Inbox](examples/inbox/).
 
 ### Result predicates on data
 
-[Interface reconciliation](vox/module_api.py) precedes
-[contract binding](vox/machine_contract.py) for both the
+[Interface reconciliation](vox/translate/translate.ml) precedes
+[contract binding](vox/translate/conditions.ml) for both the
 arithmetic and the algebraic path. Each predicate refers to
 one earlier function by compiler identity. Validate the entire
 argument list, with the result as a final argument. Resolve
 requests on private definitions too. A public predicate check
 requires both the operation and the predicate in the signature.
 
-For a total algebraic function, the [same application](vox/derive.py)
+For a total algebraic function, the [same application](vox/translate/prove.ml)
 feeds the theorem and the optional native probe. The check of
 `f` under `ensures p` has the form `p x (f x) ≡ true` with the
 same type substitution in both calls. Data with no arithmetic
 requires no machine model. Integer and buffer operations
 still use the machine path.
 
-The [proof audit](vox/user_program.py) checks that a generated
+The [proof audit](vox/command/vox.ml) checks that a generated
 contract concludes an equality to true with the expected
 predicate and compiled operation. An authored replacement has
 to use the exact emitted type. A postcondition may be too weak
@@ -1294,27 +1119,27 @@ proof replay, but cannot be used as an external native probe.
 
 ### Pure callbacks
 
-The [typed reader](vox/pure_types.ml) admits a unary positional
+The [typed reader](vox/reader/pure_types.ml) admits a unary positional
 arrow at the outer level of an argument. Its domain and codomain
 are data. The compiler represents its argument with an empty
 quantifier list. Reject local quantification, nested arrows and
-function-valued fields and results. The [expression reader](vox/pure.ml)
+function-valued fields and results. The [expression reader](vox/reader/pure.ml)
 distinguishes a local slot, a named unary function and a direct
 call by resolved identity. A named function in callback position
 must come from an earlier definition. A recursive call still
 needs a direct, strictly smaller argument.
 
-[Translation](vox/lower.py) checks both sides of the arrow under
+[Translation](vox/translate/equations.ml) checks both sides of the arrow under
 one substitution. A lambda can refer to existing slots. Each
 case gets a fresh scope and a fresh internal name for its subject.
 Products use typed let bindings. A general callback remains an
 arbitrary AnTT function, including in a recursive use of an
-induction hypothesis. [Native probes](vox/data_example.py) can
+induction hypothesis. [Native probes](vox/translate/trial.ml) can
 try identity, Boolean negation and constant functions. They never
 restrict the proof to those choices.
 
 External arguments must satisfy the same mathematical interpretation.
-[Public metadata](vox/module_api.py) identifies one-based positions
+[Public metadata](vox/translate/translate.ml) identifies one-based positions
 and preserves the requirements through proof replay, cached builds
 and projects. A hidden helper receives only callbacks from within
 the translated module. The type checker does not certify arbitrary
@@ -1324,7 +1149,7 @@ worker language retains its own evaluation rules.
 
 ### Immutable records
 
-The [data reader](vox/pure_types.ml) records the nominal type,
+The [data reader](vox/reader/pure_types.ml) records the nominal type,
 parameter order and label UIDs for an immutable record. Resolve
 each label in the declaring family using the compiler's identity
 and position. Labels may share a spelling with labels of another
@@ -1332,8 +1157,8 @@ record. The interface can have fresh identities. Match its
 declaration against the implementation by ordered names and
 field types.
 
-In the [data model](vox/data_records.py), each record type has
-one constructor. The [translation](vox/lower.py) uses the
+In the [data model](vox/translate/splits.ml), each record type has
+one constructor. The [translation](vox/translate/equations.ml) uses the
 declaration order even when the literal in the source uses a
 different order. Omitted fields in a pattern become wildcards.
 A projection eliminates the constructor and returns one field.
@@ -1354,9 +1179,9 @@ this fragment.
 ### Claims by function
 
 `vox check FILE.ml` and `vox build FILE.ml` use the same
-[local proof store](vox/module_cache.py). Both return only
+[local proof store](vox/build/store.ml). Both return only
 after the proof and its inputs pass the same audit. The
-[file report](vox/file_check.py) groups the actual checked
+[file report](vox/report/) groups the actual checked
 targets by unit and function. It uses the captured definitions
 for source order and visibility and the saved companion for
 the lines of authored proofs. It checks their identities
@@ -1374,7 +1199,7 @@ An incomplete proof is distinct from a concrete counterexample.
 Only an explicit request runs the failing native function.
 
 `vox check DIR` consumes the entries of the same
-[project build](vox/project_build.py) that publishes the link
+[project build](vox/build/builds.ml) that publishes the link
 directory. Report each target in manifest order. Include a
 shared provider in each proof context. A matching native object
 can be linked once even when separate proofs depend on it. No
@@ -1390,24 +1215,24 @@ without a path selects the repository or package suite.
 
 ### Signed arithmetic and immutable reads
 
-The [typed traversal](vox/pure.ml) resolves the standard operator,
+The [typed traversal](vox/reader/pure.ml) resolves the standard operator,
 `min_int`, `max_int` and `Iarray` paths while compiler identities
 are available. A local called max_int still denotes its own slot.
-An explicit [wrap attribute](vox/markers.ml) has to occur exactly
+An explicit [wrap attribute](vox/reader/markers.ml) has to occur exactly
 once on a supported arithmetic operation. The native compiler and
 reader must agree on integer width. The typed report supplies
 the array limit. Unsupported targets and operations fail closed.
 
-[Normalize](vox/machine_ir.py) local bindings, short-circuit
+[Normalize](vox/translate/program.ml) local bindings, short-circuit
 operators, signed comparisons, arithmetic and reads into one
-small expression language. Use [the same terms](vox/machine.py)
+small expression language. Use [the same terms](vox/translate/machine_module.ml)
 for a model and a proof. Even a dead binding becomes a strict
 `bind`. Both operands of a comparison must be safe. Their order
 in the model is immaterial under total, effect-free evaluation.
 Neither order nor the first failure of an unsafe expression is
 specified by a successful theorem.
 
-[Machine](vox/machine.in) defines a computation returning A as
+[Machine](vox/translate/templates/machine.in) defines a computation returning A as
 a function from a desired result property to a precondition.
 Each checked operation adds a conjunct about its own result.
 Comparisons require the continuation on both branches, each
@@ -1426,7 +1251,7 @@ representation, compiler, typed traversal, translation and these
 semantics remain trusted. A checked model gives no independent
 proof of the compiler or of those definitions.
 
-The [goal](vox/machine_goal.py) quantifies over each mathematical
+The [goal](vox/translate/goal.ml) quantifies over each mathematical
 input and assumes its representation invariant. For an integer
 array require the invariant at **all valid cells**. The checked
 predicate demands a representable scalar result. A Boolean
@@ -1436,9 +1261,9 @@ postcondition. The auditor checks that its conclusion applies
 the named function, and checks the generated conclusions against
 the expected binders and result predicates.
 
-[Proof search](vox/machine_proof.py) symbolically follows those
+[Proof search](vox/translate/proof.ml) symbolically follows those
 terms. At a comparison it adds order hypotheses separately for
-each continuation. A negative cycle in the [difference constraints](vox/machine_order.py)
+each continuation. A negative cycle in the [difference constraints](vox/translate/order.ml)
 yields a term for the impossibility of that branch. Otherwise,
 a shortest path supplies a chain of inequalities. Each edge is
 transported to the required offset. Each cancellation, such as
@@ -1450,7 +1275,7 @@ from the captured inputs on offline verification. A
 actual capture, wrapping sites, statements and checksums as well
 as the handwritten input, if any.
 
-The [branch](vox/machine_path.py) remembers immutable reads.
+The [branch](vox/translate/path.ml) remembers immutable reads.
 Prove index equality by antisymmetry and transport the read across
 that equality. In AnTT the proof of validity is part of the argument
 to the buffer. `indexProp` proves any two such witnesses equal.
@@ -1460,7 +1285,7 @@ A discrepancy between two Boolean observations of the same slot
 closes a branch only with the two conflicting proofs.
 
 When a general statement would be too strong, [derive a sufficient
-relation](vox/machine_limits.py) among zero, the two signed limits
+relation](vox/translate/limits.ml) among zero, the two signed limits
 and the maximum array length. Independently evaluate it on the
 captured target, then make it an explicit premise of the theorem.
 For example, `Iarray.length a + 1` needs `suc_ℤ cap₀ ≤ hi₀`.
@@ -1479,13 +1304,13 @@ before publication.
 ### Optional machine values
 
 Give an argument of type `int option` a single premise,
-[Choice.valid](vox/choice.in). It reduces to a pair of signed
+[Choice.valid](vox/translate/templates/choice.in). It reduces to a pair of signed
 bounds for a present integer and to unit for absence. Require
 the same condition on results. For an array place this premise
 on each **valid** cell. A missing cell at a valid index is
 distinct from an out-of-range read.
 
-The [machine reader](vox/machine_ir.py) resolves one case for
+The [machine reader](vox/translate/program.ml) resolves one case for
 each constructor. A `function` clause becomes the same match on
 a fresh final argument. Validate each local call with one
 consistent scalar substitution across parameters and result,
@@ -1495,7 +1320,7 @@ implicit arguments in the generated AnTT. This prevents a bare
 is strict. The proof for `Some (x + 1)` has to justify the
 addition even if the continuation ignores the answer.
 
-[Proof search](vox/machine_proof.py) splits on optional inputs
+[Proof search](vox/translate/proof.ml) splits on optional inputs
 and observes a read with its **equation**. An absent branch
 assumes that this cell equals `none`. A present branch assumes
 it equals `some y` for an arbitrary `y`. The two directions
@@ -1504,14 +1329,14 @@ on both branches is equivalent to proving it on that cell.
 They provide the worker's actual deterministic value as well.
 No unwrapping operation invents a value for an absent input.
 
-[Branch facts](vox/machine_path.py) retain the array, index,
+[Branch facts](vox/translate/path.ml) retain the array, index,
 proof of bounds, tag equation and optional payload. When the
 indices are provably equal, `Machine.sameCell` identifies the
 observations. `Choice.different` rules out mixed tags.
 `Choice.agree` transports an equality to the two present values.
 This works even if the indices become equal after both reads.
 [Cell](examples/optional/cell.ml) exercises the latter order.
-Sparse [witnesses](vox/machine_values.py) preserve the tag and
+Sparse [witnesses](vox/translate/term.ml) preserve the tag and
 use an ordinary native match in the opt-in probe.
 
 The same compiler can also produce programs over lists and
@@ -1523,11 +1348,11 @@ matches.
 
 ### Named preconditions and postconditions
 
-[Two attributes](vox/markers.ml) name single local functions.
+[Two attributes](vox/reader/markers.ml) name single local functions.
 The compiler retains the syntax but does not typecheck their
 payloads as calls. Reject any other payload. Reconcile the
-implementation and the [typed signature](vox/module_api.py)
-before [binding the predicates](vox/machine_contract.py) to the
+implementation and the [typed signature](vox/translate/translate.ml)
+before [binding the predicates](vox/translate/conditions.ml) to the
 unique earlier definitions. Store their compiler UIDs, source
 paths and attribute spans. A predicate on an exported operation
 must also be exported. An implementation cannot hide a condition
@@ -1539,7 +1364,7 @@ the result as the final parameter for `ensures`. Check every
 definition, including private ones. No recursive dependence among
 the predicates and their users is possible in this fragment.
 
-[Contract](vox/contract.in) makes the distinction between the
+[Contract](vox/translate/templates/contract.in) makes the distinction between the
 definition and a reached call explicit in AnTT.
 
 - `given` requires safe computation of the predicate and, under
@@ -1551,14 +1376,14 @@ definition and a reached call explicit in AnTT.
   if it throws away the answer. A guarded body or an unreachable
   call needs the obligation only on paths that reach the call.
 
-The [worker version](vox/checked.in) carries the same test.
+The [worker version](vox/translate/templates/checked.in) carries the same test.
 A successful call supplies the proof of truth and the ordinary
 deterministic result. The predicate transformers and calls to
 the condition in AnTT have no representation in the native
 program. Explicit calls to a predicate in the OxCaml source
 execute normally.
 
-[The obligation](vox/machine_goal.py) and the independent
+[The obligation](vox/translate/goal.ml) and the independent
 statement audit include both predicates. A handwritten proof
 can replace the derivation of `Code.contract_f` only at the
 exact type `Code.Goal_f`. Automated calls unfold the checked
@@ -1568,17 +1393,17 @@ local calls and scalar helpers in a parallel computation.
 The scheduler still supplies the worker contract. Calls from
 an unverified client remain a responsibility of that client.
 
-[Counterexamples](vox/machine_example.py) suppress inputs
+[Counterexamples](vox/translate/example.ml) suppress inputs
 outside the current definition's domain. When a reached call
 fails, preserve the actual arguments even for an ignored result.
-Explicit [native replay](vox/module_diagnostic.py) can separately
+Explicit [native replay](vox/translate/issue.ml) can separately
 invoke an exported predicate. Keep the original buffers, so
 the call cannot require an additional array allocation. The
 probe compares the compiled answer with the model and requires
 the predicate to return false. For a hidden predicate only
 the public result can be replayed.
 
-[The witness search](vox/machine_values.py) first minimizes
+[The witness search](vox/translate/term.ml) first minimizes
 array lengths. A candidate can then assign different contents
 to the same cell. If that happens, try each strict ordering
 of the two indices. Keep the first feasible constraint and
@@ -1588,7 +1413,7 @@ search can discharge an obligation.
 
 ### Machine calls across files
 
-A module can use [several libraries](vox/machine_link.py), and
+A module can use [several libraries](vox/translate/links.ml), and
 each of those can use others. Compile them in dependency order
 and check their interfaces as for the data protocol. Require
 equal native integer widths and array limits throughout. Check a
@@ -1598,7 +1423,7 @@ in the caller.
 
 Each module has its own proof. A caller never imports the
 implementation of a library. It reads `Interface.Of_U`, which
-[Vox writes](vox/machine_promise.py) for each library `U`.
+[Vox writes](vox/translate/promise.ml) for each library `U`.
 
 | In the interface | For |
 | --- | --- |
@@ -1609,7 +1434,7 @@ implementation of a library. It reads `Interface.Of_U`, which
 A caller of `f` is a theorem about any function that keeps the
 rule. It takes the function and the rule as arguments, named
 `given₀U₀f` and `kept₀U₀f`. The library proves `keeps_f`, that its
-own compiled function keeps the same rule. [Promise](vox/promise.in)
+own compiled function keeps the same rule. [Promise](vox/translate/templates/promise.in)
 gets this from the contract proof once, for generated and
 handwritten proofs alike. Two calls with equal arguments share
 their answer.
@@ -1625,7 +1450,7 @@ The audit reads the statements printed by the kernels. A theorem
 of a caller must start with exactly the expected promises, in
 order, and mention no other rule later. `keeps_f` must state the
 rule applied to the compiled `f` and nothing else. The
-[tests](vox/test_promise.py) refuse a missing, different,
+[tests](vox/translate/test/) refuse a missing, different,
 reordered or extra premise.
 
 A `vox-machine-graph-1` result has these fields.
@@ -1654,12 +1479,12 @@ native replay.
 
 A library of pure data keeps the older protocols. Its caller
 proves [a parametric theorem](#checked-calls-between-units) or maps
-[its operations in parallel](vox/data_link.py) in the same run.
+[its operations in parallel](vox/translate/data_link.ml) in the same run.
 Those accept one library with no dependencies.
 
 ### Taking over an induction
 
-The [lowering](vox/lower.py) uses one clause generator for
+The [lowering](vox/translate/equations.ml) uses one clause generator for
 the automatic theorem and the optional companion draft.
 Automatic claims bind the type parameters implicitly.
 An authored `proof_f` has type `Code.Goal_f`, with explicit
@@ -1671,11 +1496,11 @@ the author puts a proof in the companion.
 
 ### Shared integer literals
 
-A binary [radix](vox/radix.in) keeps large literals small.
+A binary [radix](vox/translate/templates/radix.in) keeps large literals small.
 Its doubling block is opaque, so every definition in one proof
 must share it. The interfaces a module reads and its own code
 use one `Digits` module, with [the literals of all of
-them](vox/machine_digits.py). The [installed test](examples/dispatch/check.py)
+them](vox/translate/digits.ml). The [test](examples/dispatch/test.t)
 uses five both in the library's limit and the caller's
 postcondition.
 
@@ -1689,19 +1514,19 @@ Unary negation becomes subtraction from zero. A signed addition
 or subtraction of two representable operands needs at most one
 correction by `hi - lo + 1` when marked `[@vox.wrap]`. Branch on
 both endpoints and check the result in the selected branch.
-The [parallel interpretation](vox/checked.in) supplies uniqueness
+The [parallel interpretation](vox/translate/templates/checked.in) supplies uniqueness
 for the same operations inside a callback.
 
 For a goal `a ≤ b` add `b + 1 ≤ a` and look for a contradiction.
-The [dual simplex search](vox/machine_linear.py) uses exact
+The [dual simplex search](vox/solver/) uses exact
 rationals, Bland's pivot rule and one slack per inequality. An
 impossible row gives nonnegative integer multipliers after
 clearing denominators. Try symbolic bounds first, then the
 captured constants. In the latter case name each limit the
 certificate uses and expose its equality to the actual value.
 
-[Construct](vox/machine_certificate.py) a tree of additions of
-nonpositive differences. [Linear.Fold](vox/linear.in) justifies
+[Construct](vox/translate/certificate.ml) a tree of additions of
+nonpositive differences. [Linear.Fold](vox/translate/templates/linear.in) justifies
 distributing each negation and cancelling opposite occurrences
 in this tree. A large multiplier would otherwise repeat an
 entire difference for each copy. Start with the leading
@@ -1709,15 +1534,15 @@ two bits. Before reading another bit, normalize the partial
 sum and retain its checked bound with `Linear.reduce`. Double
 that bound and include the inequalities selected by the next
 bit. The final sum must be strictly positive.
-[Digits.Parts](vox/digits.in) represents a difference of natural
-numbers. [Generate](vox/machine_digits.py) an addition proof with
+[Digits.Parts](vox/translate/templates/digits.in) represents a difference of natural
+numbers. [Generate](vox/translate/digits.ml) an addition proof with
 one carry per binary column. `Linear.finish` closes the impossible
 case. A wrong multiplier, carry or cancellation has to survive
 both kernels. The search itself contributes no axiom.
 
 At a local binding or call, name an intermediate result once
 in the term. Reuse its bounds in the continuation. A proposed
-tighter [endpoint](vox/machine_limits.py) needs its own proof
+tighter [endpoint](vox/translate/limits.ml) needs its own proof
 before `Linear.remember` can make it available. This avoids
 copying a tree of sums each time its result is used. The
 `--cases` budget bounds execution paths and the multiplicity
@@ -1734,7 +1559,7 @@ assignment that fails on independent evaluation earns V110.
 ### Completing a generated obligation by hand
 
 The `--goal` template, generated AnTT definition and reported
-statement use one [goal builder](vox/machine_goal.py). For an
+statement use one [goal builder](vox/translate/goal.ml). For an
 exported machine function `f`, a companion declaration named
 `proof_f` asks for a definition of `Code.Goal_f` in the generated
 module. Its body includes every premise and the exact program and
@@ -1747,7 +1572,7 @@ are available even to a proof that does not use them. A function
 using only unit steps keeps the earlier general goal. Adding an
 unrelated arithmetic function leaves that statement unchanged.
 
-[The auditor](vox/machine.py) requires exactly one discharge per
+[The auditor](vox/translate/machine_module.ml) requires exactly one discharge per
 function and compares the **entire** kernel type of a supplied
 proof to the qualified constant. Comparing only a conclusion
 would let an author add arbitrary premises. A separate `law_f`
@@ -1757,7 +1582,7 @@ review. It never discharges a safety or truth obligation.
 A pending declaration is advisory in the editor. The editor
 continues checking for concrete failures even with a companion.
 After the normal proof check rejects an unfinished term, an
-[isolated diagnostic run](vox/module_feedback.py) prints the
+[isolated diagnostic run](vox/kernels/log.ml) prints the
 local context of each hole at the original file and byte column.
 Read the goal from standard output alone. A transport can interleave
 progress on standard error between the heading and local bindings.
@@ -1766,7 +1591,7 @@ The diagnostic output has no role in admission or verification.
 ### A counterexample is a separate result
 
 An unproved order goal gives a candidate branch and the negated
-inequality. [Anchor](vox/machine_values.py) the mathematical
+inequality. [Anchor](vox/translate/term.ml) the mathematical
 variables at zero, the two actual integer limits and the native
 array capacity. Use difference constraints in both directions to
 choose feasible small lengths and inputs near zero. For linear
@@ -1775,21 +1600,21 @@ A sparse list
 of exceptions to a default value represents each immutable array.
 If the same element would need two values, withhold the candidate.
 
-[Evaluate](vox/machine_example.py) the typed expressions again,
+[Evaluate](vox/translate/example.ml) the typed expressions again,
 including discarded values, signed wraparound and short-circuiting.
 This pass uses the original operators and operands. Only an actual
 failure at the selected expression earns V110. An unsolved goal
 without a confirmed input remains V302. Neither path can publish
 objects. A successful static diagnosis makes no claim of proof.
 
-[Native replay](vox/module_diagnostic.py) runs only on an explicit
+[Native replay](vox/translate/issue.ml) runs only on an explicit
 `vox diagnose --run`. It checks the object digests, compiles a
 separate caller of the public function, and compares the target
 width, array limit and result or exception to the interpreter.
 For overflowing steps it also computes the individual operation
 on the concrete operands. This does not identify which instructions
-the optimizer retained. The [installed tests](examples/bounds/check.py)
-use the CLI from an empty directory with traps for Lean commands.
+the optimizer retained. The [tests](examples/bounds/test.t) include
+reads that are one element too far.
 
 The [cursor experiment](benchmarks/programs/BOUNDS.md) tests
 the compilation boundary separately. It requires byte-identical
@@ -1800,7 +1625,7 @@ the cost of the application without changing the cursor's proof.
 
 ### Direct visits to an immutable array
 
-[Traversal](vox/traversal.ml) reads the fully applied standard
+[Traversal](vox/reader/traversal.ml) reads the fully applied standard
 `Iarray.init`, `map` and `mapi` at the return of a machine
 function. Preserve the operation's compiler identity in the
 receipt. Use the array parameter for the length and, for
@@ -1811,7 +1636,7 @@ call. A second array of the same type and length is still a
 distinct input.
 
 Direct visits and parallel calls share a position, length
-and checked callback. [Direct](vox/direct.in) supplies a
+and checked callback. [Direct](vox/translate/templates/direct.in) supplies a
 different observation. It packages the nonnegative length,
 safety at every live position and the immutable array of
 answers. Each answer satisfies the predicate at that position
@@ -1827,7 +1652,7 @@ and `parallel` separately and uses a single copy of
 `Code.Checked`. Replay checks the exact operation, function,
 result predicate, length input and support files.
 
-For a [linear counterexample](vox/machine_linear.py) keep
+For a [linear counterexample](vox/solver/) keep
 the first integer witness. Use a second objective on the
 feasible rational tableau to reduce the combined element
 count for replay. Check the rounded candidate against every
@@ -1838,13 +1663,13 @@ diagnostic. It contributes nothing to the proof.
 ### Agreement with a direct traversal
 
 `[@@vox.same_as f]` names a verified direct plan in the same
-module. [Resolve it](vox/machine_contract.py) as an earlier
+module. [Resolve it](vox/translate/conditions.ml) as an earlier
 binding and track its compiler identity in the contract.
 Require the same data arguments, precondition, result and
 length parameter. Keep both names visible when the worker is
 public. The pool, job count and grain belong to the worker.
 
-[Reference](vox/reference.in) compares a new direct plan
+[Reference](vox/translate/templates/reference.in) compares a new direct plan
 with the original. The result pairs equality of lengths
 with a verified traversal. At each live position ask the
 original computation for the very value returned by the
@@ -1852,12 +1677,12 @@ new one. `sameCell` transports that fact to the value in
 an independent proof of the original by determinism.
 `sameResult` relates the two verified traversals pointwise,
 including when the original witness comes from the store
-proof of a [private fill](vox/fill.in). Its execution,
+proof of a [private fill](vox/translate/templates/fill.in). Its execution,
 writes and publication are still obligations of the first
 function. Extra copies happen only in implementations that
 explicitly request them.
 
-[The parallel extension](vox/reference_parallel.in) adds
+[The parallel extension](vox/translate/templates/reference_parallel.in) adds
 the schedule to this same comparison. It requires success
 at every live position. It preserves the scheduler's
 treatment of empty arrays and invalid settings. Include it
@@ -1867,7 +1692,7 @@ scheduler proofs nor runtime objects.
 Check both callbacks in the same symbolic context. Prove
 integer equality by antisymmetry and Boolean equality by
 the tested branches, lifting through matching option tags.
-[A failed comparison](vox/machine_equality.py) can suggest
+[A failed comparison](vox/solver/) can suggest
 a branch assignment to the example evaluator. Require it
 to produce differing concrete values. In a native replay,
 run the complete direct function and worker on the same
@@ -1875,8 +1700,8 @@ immutable arrays. Check the lengths, the first disagreement
 and both modeled values. No calls to the reference enter the
 worker object through this attribute.
 
-A [serial comparison](vox/reference_fill.in) pairs length
-equality with the verified fill. The [range rule](vox/reference_slices.in)
+A [serial comparison](vox/translate/templates/reference_fill.in) pairs length
+equality with the verified fill. The [range rule](vox/translate/templates/reference_slices.in)
 pairs it with disjoint writes and the published result.
 Both give `sameResult` the actual witness of the new
 traversal. `sameFill` and `sameWrite` relate its cells
@@ -1886,28 +1711,28 @@ order of rejection before exposing the same guarantee
 for admitted settings. The original must be a direct
 traversal or a private sequential fill.
 
-[Generate the comparison rules](vox/machine.py) once
+[Generate the comparison rules](vox/translate/machine_module.ml) once
 per module. Select serial, range and initializer rules
 independently. Keep the program, reference, bounds and
-literal result predicate in the [audited conclusion](vox/machine_goal.py).
+literal result predicate in the [audited conclusion](vox/translate/goal.ml).
 A handwritten proof has to inhabit the same goal. The
 checker supplies the surrounding loop proof.
 
-[Native comparison](vox/module_diagnostic.py) counts
+[Native comparison](vox/translate/issue.ml) counts
 every input, requested copy, private array and range
 reply before it evaluates either program. The diagnostic
-distinguishes the [range](vox/machine_example.py) in the
+distinguishes the [range](vox/translate/example.ml) in the
 counterexample from the one containing the earliest
-difference on that input. [The signal test](examples/edges/check.py)
+difference on that input. [The signal test](examples/edges/test.t)
 checks the two ranges separately.
 
 ### A temporary function selection
 
-`vox functions` runs a small [parser](vox/outline.ml) on
+`vox functions` runs a small [parser](vox/command/outline.ml) on
 the current file or an editor buffer. It reports byte
 offsets and makes no claim. `vox check --only name` uses
 the typed implementation and signature from a fresh
-native compilation. [Follow compiler identities](vox/focus.ml)
+native compilation. [Follow compiler identities](vox/reader/focus.ml)
 back through earlier helpers and the predicates named in
 both files. Reject ambiguous top-level names. Excluded
 code stays in the native object. The report lists the
@@ -1922,7 +1747,7 @@ every top-level Vox annotation. The original source,
 typed annotations, objects and proof files remain bound
 to the verdict in either mode.
 
-[SSH execution](vox/ssh_runner.py) is opt-in. Only
+[SSH execution](vox/kernels/check.ml) is opt-in. Only
 `ANTT_SSH` in the user environment can select a remote
 host. Quote each remote argument separately and leave
 standard input for the proof archive. The remote process
@@ -1931,16 +1756,16 @@ negative controls. The prover host is trusted.
 
 ### The first matching position
 
-[Capture the standard search](vox/traversal.ml) by its
+[Capture the standard search](vox/reader/traversal.ml) by its
 compiler identity. The length and the element passed to
 the callback come from the same immutable array. Lower
 the body to a Boolean direct plan. Keep all data parameters
-and the input array position. [The argument checker](vox/machine_contract.py)
+and the input array position. [The argument checker](vox/translate/conditions.ml)
 expects an optional `[@@vox.first p]` to name a Boolean
 function of the data inputs and a final integer index.
 An exported search exposes the predicate and its name.
 
-[Search](vox/search.in) evaluates a prefix before the next
+[Search](vox/translate/templates/search.in) evaluates a prefix before the next
 position. Once the result is present `advance` carries it
 forward without running another test. With no earlier hit
 the next application can either supply an index or extend
@@ -1949,19 +1774,19 @@ every index. A hit supplies bounds, a true test and a false
 test at every smaller index. When a separate predicate is
 given, the same statements hold for that predicate.
 
-The [automatic proof](vox/machine_proof.py) establishes
+The [automatic proof](vox/translate/proof.ml) establishes
 a sufficient local obligation over every live index.
 With no named condition, use determinism to compare the
 test with itself. Otherwise prove the criterion's answer
-equal to that of the callback. The [generated goal](vox/machine_goal.py)
+equal to that of the callback. The [generated goal](vox/translate/goal.ml)
 retains this condition when a person fills in the local
 proof. Standard library iteration order and immutable
 access are assumptions.
 
-[Reproduce a failure](vox/machine_example.py) by evaluating
+[Reproduce a failure](vox/translate/example.ml) by evaluating
 from the beginning within the case budget. A mismatch
 after an earlier common hit is insufficient for a
-counterexample. [Native replay](vox/module_diagnostic.py)
+counterexample. [Native replay](vox/translate/issue.ml)
 compares the actual optional answer with an independent
 forward scan using the named condition. The replay
 budget includes the input arrays. There is no output
@@ -1969,7 +1794,7 @@ array.
 
 ### A first matching item
 
-[Found](vox/found.in) keeps the original buffer and
+[Found](vox/translate/templates/found.in) keeps the original buffer and
 a checked test. Project its length and test to the
 index search. Its proof gives a position or excludes
 all positions. The value proof binds that **same**
@@ -1988,9 +1813,9 @@ matching value or `None`. No additional read is
 inserted into the native program.
 
 The typed reader, local proof search and manual cases
-share the test with [index searches](vox/search.in).
+share the test with [index searches](vox/translate/templates/search.in).
 Only this retrieval operation introduces a second
-option around a scalar option. [Native replay](vox/module_diagnostic.py)
+option around a scalar option. [Native replay](vox/translate/issue.ml)
 prints both layers. It compares the returned value
 to the item found by a new scan under the criterion.
 Different hit positions with equal items alone cannot
@@ -1998,7 +1823,7 @@ justify a claim of different observable results.
 
 ### Evidence for a Boolean decision
 
-[Decision](vox/decision.in) reuses [Search](vox/search.in).
+[Decision](vox/translate/templates/decision.in) reuses [Search](vox/translate/templates/search.in).
 A stopping bit selects the first true test for
 `Iarray.exists` or the first false one for
 `Iarray.for_all`. Map each result to whether it causes
@@ -2013,21 +1838,21 @@ its prefix or a complete traversal with no stop. The
 test on the source and the criterion hold with the
 same Boolean at each of those positions.
 
-[Each operation](vox/machine_search.py) names its AnTT
+[Each operation](vox/translate/search.ml) names its AnTT
 library, marker, result type, stop condition and
 assumptions. `[@@vox.test p]` compares a Boolean
 criterion at one valid position. A companion proof
 can fill in that comparison. A Boolean result alone
 does not mean a proposition holds. Reject
 `[@@vox.check]` on these searches until the stronger
-goal has a proof rule. [Replay](vox/module_diagnostic.py)
+goal has a proof rule. [Replay](vox/translate/issue.ml)
 checks the observed bit using an independent scan.
 The search order, immutable input and availability
 of resources remain assumptions.
 
 ### A universal precondition for a worker
 
-[Resolve the precondition](vox/machine_contract.py) on a
+[Resolve the precondition](vox/translate/conditions.ml) on a
 direct traversal or parallel initializer. It must be an
 earlier unconditional `Iarray.for_all` with the same
 argument types and the same array parameter supplying
@@ -2035,27 +1860,27 @@ the length. Resolve by slot, so differently named
 variables are fine. The linked declaration identity
 and the universal marker travel in the contract.
 
-[Guard.given](vox/guard.in) fixes the stopping bit to
+[Guard.given](vox/translate/templates/guard.in) fixes the stopping bit to
 false and names the actual Boolean result. The check
 must succeed at evaluating the predicate even when
 the result is false. The original worker conclusion
 is required when the result is true. The theorem
-reuses [Decision](vox/decision.in). Its evidence for
+reuses [Decision](vox/translate/templates/decision.in). Its evidence for
 a successful universal search shows that every valid
 position passed. At each one, apply a conditional
 worker proof to the very same test result. Finally
 use the original proof for the traversal, comparison
 or scheduler.
 
-The [obligation generator](vox/machine_goal.py) keeps
+The [obligation generator](vox/translate/goal.ml) keeps
 the check in the audited type, including a hand proof.
-The [automatic proof](vox/machine_proof.py) uses the
+The [automatic proof](vox/translate/proof.ml) uses the
 validator's bindings first and the worker's bindings
 only on acceptance. The validator must handle all
 positions safely. This is stronger than testing a
 prefix on rejected inputs.
 
-[Counterexample replay](vox/machine_example.py) evaluates
+[Counterexample replay](vox/translate/example.ml) evaluates
 the whole precondition before reproducing a bad worker,
 within the search budget. With explicit native replay,
 the external caller invokes the real validator and
@@ -2064,7 +1889,7 @@ The native object never gains an implicit scan.
 
 ### A caller that discharges a guard
 
-[Resolve both calls](vox/machine_entry.py) in the typed tree.
+[Resolve both calls](vox/translate/entry.ml) in the typed tree.
 The test must be the earlier worker's own universal
 precondition, with the same declaration identity.
 The two calls must apply the original arguments
@@ -2073,17 +1898,17 @@ the built-in option constructors. On rejection only
 `None` is permitted. On success the value of the
 direct traversal is passed straight to `Some`.
 
-[Entry](vox/entry.in) pairs the decision plan with the
+[Entry](vox/translate/templates/entry.in) pairs the decision plan with the
 worker plan. Its conclusion runs the decision on the
 input, then selects a single branch. The false branch
 needs no worker proof. The true branch returns the
 worker's checked buffer, with its length and predicate
-on every cell. The [generator](vox/machine_proof.py)
+on every cell. The [generator](vox/translate/proof.ml)
 instantiates the already checked guarded theorem with
 the same data. This avoids a second proof of the
 validation or the calculation.
 
-The [report](vox/file_check.py) names both calls at
+The [report](vox/report/) names both calls at
 the public function and links to the claim for the
 private worker. The native interface can hide both
 helpers. The [example](examples/intake/) checks that
@@ -2091,13 +1916,13 @@ no input condition appears at the public call.
 
 ### Validating a parallel entry
 
-[Entry.Both](vox/entry.in) lifts a guarded theorem to a
+[Entry.Both](vox/translate/templates/entry.in) lifts a guarded theorem to a
 branching call. On a positive result the caller finishes
 the proof of the worker and projects the observed value
 into `Some`. On a negative result it returns `None`.
 The same argument applies to direct and parallel calls.
 
-[Parallel.Admitted](vox/admission.in) specializes the
+[Parallel.Admitted](vox/translate/templates/admission.in) specializes the
 argument to a parallel initializer with fixed settings.
 Each valid reply must satisfy the position's predicate.
 The error case implies false. Consequently the proof
@@ -2108,25 +1933,25 @@ observation theorem to identify the published list
 for every allowed schedule. The model still assumes
 the runtime implements those schedules.
 
-[Read the call](vox/machine_entry.py) without exposing
+[Read the call](vox/translate/entry.ml) without exposing
 the private worker to the client. Keep its settings in
 the worker record and its actual position predicate in
-the [caller goal](vox/machine_goal.py). An initializer
+the [caller goal](vox/translate/goal.ml). An initializer
 with a reachable failure cannot satisfy the claim.
 A dead exception branch is allowed with an explicit
 promise and a proof that no accepted input reaches it.
 
 ### A pool in the accepted branch
 
-[Read the pool argument](vox/machine_pool.py) after the
+[Read the pool argument](vox/translate/settings.ml) after the
 ordinary type and signature checks. Check the same slot
 at the first formal parameter and the actual call. The
 only accepted destination in this branch is the first
 argument of the worker. Reject additional references to
 the pool. Keep its source location, parameter number,
-name and slot for [the report](vox/file_check.py).
+name and slot for [the report](vox/report/).
 
-[Resolve the worker](vox/machine_entry.py) with the same
+[Resolve the worker](vox/translate/entry.ml) with the same
 data already checked by the guard. It must accept a pool
 exactly when the caller passes one. The guard receives no
 pool. The proof terms see only data. The proof still uses
@@ -2134,22 +1959,22 @@ the captured scheduler, with the additional constructor
 for a reused batch, its reports and per-slot traces.
 
 The caller owns the pool on one coordinator within
-`with_pool`. [Show that requirement](vox/cli.py) on
+`with_pool`. [Show that requirement](vox/command/vox.ml) on
 the public function as well as the helper. Pool lifetime
 and exclusive use remain runtime assumptions.
 
 ### Data before scheduling settings
 
-[Capture the typed application](vox/pure.ml) with its
+[Capture the typed application](vox/reader/pure.ml) with its
 argument labels in formal parameter order. Accept those
-labels only at the checked call. [Resolve each setting](vox/machine_pool.py)
+labels only at the checked call. [Resolve each setting](vox/translate/settings.ml)
 to its original parameter and reject use in validation,
 data or a callback. Require agreement with the worker.
 Record the names and source positions at both calls.
 
-[Entry.Dispatch](vox/entry.in) follows the original
+[Entry.Dispatch](vox/translate/templates/entry.in) follows the original
 Boolean decision. A rejection returns a successful
-`None`. [Parallel.Configured](vox/scheduled.in) handles
+`None`. [Parallel.Configured](vox/translate/templates/scheduled.in) handles
 the other branch. For every pair of settings it uses
 the initializer theorem to justify an invalid job count,
 an invalid grain or a complete publication. Each error
@@ -2166,7 +1991,7 @@ visible in the report.
 
 ### Checking part of a module
 
-[Focus](vox/focus.ml) uses the compiler's identities
+[Focus](vox/reader/focus.ml) uses the compiler's identities
 for top-level bindings. `[@@@vox.only limit]` starts
 a selection. Scan back from those names, adding every
 reference in the typed body of an included function.
@@ -2182,9 +2007,9 @@ expressions. Keep the regular type and expression checks
 for the remaining definitions. The default path keeps
 the complete module.
 
-[Module evidence](vox/module_api.py) records roots,
+[Module evidence](vox/translate/translate.ml) records roots,
 included bindings and the name, kind and location of
-each omission. [Coverage](vox/file_check.py) counts
+each omission. [Coverage](vox/report/) counts
 unselected functions in its denominator. Initializers
 are reported separately. Native compilation still sees
 the entire original file, and proof replay checks that
@@ -2194,14 +2019,14 @@ runs it as usual.
 
 ### A selection across two typed files
 
-[Compile the interface first](vox/module_build.py),
+[Compile the interface first](vox/build/builds.ml),
 then the implementation. Read their annotations together
-so [the selection](vox/focus.ml) can follow the contract
+so [the selection](vox/reader/focus.ml) can follow the contract
 names on a typed `val` as well as those on a binding.
 Verify the invocation, source, import digests and native
 interface identity on both sides.
 
-[Read the signature](vox/pure_signature.ml) using the
+[Read the signature](vox/reader/pure_signature.ml) using the
 same retained names. Skip an unselected value only
 after checking for a proof request on it. Compare all
 marker locations with the original interface. Record
@@ -2210,7 +2035,7 @@ value in the selection. Keep the full type equality
 and contract checks for included exports. Files with
 no selection still require the full interface.
 
-[Resolve checked imports](vox/module_api.py) by the
+[Resolve checked imports](vox/translate/translate.ml) by the
 actual interface, the name and the compiler UID.
 An unselected export has no proof declaration to
 import. The [player](examples/cinema/player.ml)
@@ -2220,9 +2045,9 @@ can use the same object's unchecked printer.
 
 ### Require a public contract at the build boundary
 
-[Expectations](vox/expectations.py) are requests to inspect
+[Expectations](vox/report/) are requests to inspect
 a verified report. They supply no fact to either kernel.
-The [file report](vox/file_check.py) recovers the effective
+The [file report](vox/report/) recovers the effective
 clauses after signature resolution from the same capture
 whose identity it checked. A public promise includes the
 precondition when one applies. Match the exact result kind
@@ -2246,16 +2071,16 @@ and keep checks and linking on a single source revision.
 
 ### Compare the definitions in a reviewed contract
 
-[Contract review](vox/reviews.py) starts from the same
-[checked files](vox/file_check.py) as a named expectation.
+[Contract review](vox/report/) starts from the same
+[checked files](vox/report/) as a named expectation.
 After verifying the result, open the matching native capture
 and compare its digest again. Use the public signature and
 the implementation together. A definition outside a selection
 or a law independent of the requested result has no review.
 
-[The reader](vox/pure.ml) resolves local applications and
+[The reader](vox/reader/pure.ml) resolves local applications and
 function values by compiler identity. It retains the defining
-UID on each use. The [term description](vox/contract_terms.py)
+UID on each use. The [term description](vox/translate/statement.ml)
 follows these references, resolves imported UIDs against the
 provider's checked signature and includes the bodies reached
 from the predicates. Include the domain, instantiated types,
@@ -2286,7 +2111,7 @@ new result. A build with the reviewed digest rejects it.
 
 ### Induction over an immutable input
 
-[Traversal](vox/traversal.ml) retains the identity of
+[Traversal](vox/reader/traversal.ml) retains the identity of
 `Iarray.fold_left`, its array parameter and its initial
 expression. Bind the accumulator and position separately.
 Read the element at the current position even if the
@@ -2294,7 +2119,7 @@ callback discards it. Apply the actual lambda or named
 function. Require an integer accumulator throughout and a
 direct return of the fold.
 
-[Fold](vox/fold.in) builds a checked program for each
+[Fold](vox/translate/templates/fold.in) builds a checked program for each
 prefix by recursion on a natural number. At length zero
 it executes the seed. At a successor it binds the value
 of the previous prefix to the operation on the next
@@ -2304,7 +2129,7 @@ buffer's length with a proof of the result predicate on
 that execution. The library implementation and stability
 of the immutable input are assumptions.
 
-[The solver](vox/machine_fold.py) generates a proof of
+[The solver](vox/translate/loops.ml) generates a proof of
 `Checks` in three parts. Establish the invariant, preserve
 it for an arbitrary bounded accumulator at a live index,
 then use it at the actual length to prove the postcondition.
@@ -2328,7 +2153,7 @@ compares the returned value or exception.
 
 A verified update loop begins by allocating a fresh
 integer reference and ends by reading its contents.
-[The reader](vox/counter.ml) recognizes the standard
+[The reader](vox/reader/counter.ml) recognizes the standard
 library operations by compiler identity. It allows uses
 of the private binding only as a dereference or the
 destination of the last instruction on a branch.
@@ -2340,14 +2165,14 @@ two distinct slots. In a branch that does nothing the
 new value is the old one. A write returns the value of
 the right side. Increment and decrement carry the usual
 signed arithmetic checks. The resulting expression is a
-step of the [same recurrence](vox/fold.in) used by a
+step of the [same recurrence](vox/translate/templates/fold.in) used by a
 left fold. The typed tree retains the allocation, loop,
 writes and final read.
 
-[Interval.Valid](vox/interval.in) shows that the inclusive
+[Interval.Valid](vox/translate/templates/interval.in) shows that the inclusive
 upper bound fits, even at zero length. It identifies the
 visits in both directions with the indices of the input
-and shows that the next index fits. [Iteration](vox/iteration.in)
+and shows that the next index fits. [Iteration](vox/translate/templates/iteration.in)
 combines that proof with the fold theorem. With a step
 predicate the update proves two things about one result,
 the next invariant and a relation between old and new.
@@ -2365,9 +2190,9 @@ no permission to update shared state.
 
 ### Filling a scratch array
 
-[Loop](vox/loop.ml) shares the complete range and
+[Loop](vox/reader/loop.ml) shares the complete range and
 terminal branches between local references and arrays.
-[Fill](vox/fill.ml) accepts an integer or Boolean array
+[Fill](vox/reader/fill.ml) accepts an integer or Boolean array
 from `Array.make`, indexed by the length of the very
 input visited. The initial value is a literal or scalar
 argument. The only binding uses are a terminal write
@@ -2377,7 +2202,7 @@ fail in the typed reader. Branches, local names and
 assertions lower to the checked expression for the
 stored value. No partially written array enters a term.
 
-[The theorem](vox/fill.in) uses the interval proof and
+[The theorem](vox/translate/templates/fill.in) uses the interval proof and
 the standard direct calculation to obtain actual checked
 values at every address. For any initial value, it
 constructs a sequence of stores. At each step just the
@@ -2399,7 +2224,7 @@ array under construction and about physical identity.
 
 ### Disjoint writes into one batch
 
-[Fill](vox/fill.ml) can also recognize a private array
+[Fill](vox/reader/fill.ml) can also recognize a private array
 filled by [Scheduler.map](aurox/scheduler.ml). The loop
 bounds have to be the actual callback arguments, ending
 one before the exclusive upper bound. The writer uses
@@ -2408,7 +2233,7 @@ call checked helpers, test branches and use assertions.
 Every successful branch writes one value. The result array
 cannot be read, captured by a helper or published early.
 
-[The native build](vox/parallel_runtime.py) checks both
+[The native build](vox/build/runtime.ml) checks both
 scheduler interfaces, the compiled dispatcher and the
 direct reference to the implementation in the caller.
 Modules using ranges also carry `aurox__Scheduler` and
@@ -2417,7 +2242,7 @@ keeps the smaller link set. The range adapter maps one
 call to each chunk, with a scheduling grain of one for
 those calls. The user-supplied grain counts elements.
 
-[The proof](vox/slices.in) shares the immutable plan and
+[The proof](vox/translate/templates/slices.in) shares the immutable plan and
 result predicate with a direct loop. A schedule describes
 completion of the range calls. A trace numbers writes in
 any interleaving. Each one belongs to an iteration of the
@@ -2438,7 +2263,7 @@ containing it.
 
 A single native object can contain a direct traversal,
 a parallel map and a range loop. [Use the full link
-order](vox/project_store.py) regardless of the selected
+order](vox/build/store.ml) regardless of the selected
 function. Preserve the native dependencies in `linkRuntime`
 when compiling a selection. Check the runtime object
 digests again on replay. The `parallel` proof field
@@ -2448,10 +2273,10 @@ without adding a theorem about its behavior.
 
 ### Sharing a polymorphic predicate
 
-[Resolve each promise](vox/machine_contract.py) after
+[Resolve each promise](vox/translate/conditions.ml) after
 checking the interface. For a machine function the
 predicate may be more general than the type required at
-this use. Apply the [ordinary type matcher](vox/type_instance.py)
+this use. Apply the [ordinary type matcher](vox/translate/instance.ml)
 from the predicate to the entire argument list and the
 Boolean result. Keep one meaning for every repeated type
 variable. A result, a position, or the old and new values
@@ -2460,7 +2285,7 @@ requires the full declared implementation type.
 
 The marker retains its compiler identity. Record the
 substitution when it differs from the ordinary type
-parameters. [Goal generation](vox/machine_goal.py) uses
+parameters. [Goal generation](vox/translate/goal.ml) uses
 it both in the human proof template and in the expected
 kernel statement. Each reached call also instantiates
 its precondition at the actual argument types, which
@@ -2483,12 +2308,12 @@ compiled callback. It must preserve failure as well as success.
 
 #### Identify the call
 
-When the standalone compiler needs Aurox, [build the library](vox/parallel_runtime.py)
+When the standalone compiler needs Aurox, [build the library](vox/build/runtime.ml)
 from the captured sources in that same private tree. Keep the
 wrapper and parallel units, including the exact native annotations
 and the typed interface. Use the same reader on all of them. The
 compiler diagnostic that asks for the module only triggers the
-build. Admission requires a resolved [path and value UID](vox/parallel_call.ml),
+build. Admission requires a resolved [path and value UID](vox/reader/parallel_call.ml),
 the imported interface CRCs, interface bytes, matching compiler and
 target limits, the checked worker protocol and the scheduler's
 arithmetic trees. The scheduler cursor needs room for the number
@@ -2498,7 +2323,7 @@ against the signed maximum.
 An isolated scheduler build keeps binary annotations and disables
 debug paths in its private native objects. The latter otherwise
 embed the temporary working directory on macOS. The released
-Aurox build flags are unchanged. [Publication](vox/author.py)
+Aurox build flags are unchanged. [Publication](vox/command/vox.ml)
 binds the nine files for the wrapper and Parallel to the client.
 A range call also binds all five Scheduler files. Compare them again
 during offline verification. Link `aurox.cmx`, `aurox__Parallel.cmx`,
@@ -2507,7 +2332,7 @@ pair when their runtime artifacts agree.
 
 #### Find the result of an arbitrary worker
 
-[Read the worker](vox/machine_ir.py) in the input environment
+[Read the worker](vox/translate/program.ml) in the input environment
 extended with one position. The length must come directly from
 a parameter. Variables have compiler identities, so a local
 binder cannot grant a read of a different array with the same
@@ -2520,7 +2345,7 @@ elements are caller obligations.
 The safety model uses a predicate transformer. Safety alone
 does not supply a value to put into a result slot. For example,
 a transformer that accepted every postcondition would also
-accept a false one. [Checked.Program](vox/checked.in) pairs the
+accept a false one. [Checked.Program](vox/translate/templates/checked.in) pairs the
 transformer with a proof about it. Once one postcondition holds,
 there exists a value such that for **every** postcondition the
 transformer holds exactly when that postcondition holds of the
@@ -2539,7 +2364,7 @@ can relate the result to that position and the original input.
 
 #### Publish in index order
 
-The [parallel theorem](vox/parallel.in) constructs a natural
+The [parallel theorem](vox/translate/templates/parallel.in) constructs a natural
 length equal to the signed array length and a function of natural
 positions. At every live position, the function meets the worker
 postcondition and agrees with the unique computed result.
@@ -2551,9 +2376,9 @@ the existing `init_ok` proof turns the joined snapshot into
 `some (sequential f zero n)`. Sequential evaluation stops at
 the first failure. The safety proof covers even later workers.
 
-[The generator](vox/machine_parallel.py) renders the reviewed
+[The generator](vox/translate/parallel.ml) renders the reviewed
 scheduler on the captured arithmetic expressions. It exports
-four data types referenced in the new contract. [The audit](vox/machine.py)
+four data types referenced in the new contract. [The audit](vox/translate/machine_module.ml)
 compares all twelve relocated statements to the existing lock.
 A manual term retains the exact generated goal. A separate
 `law_f` must conclude `Parallel.Verified` with the compiled
@@ -2571,7 +2396,7 @@ excludes timing and backtraces. For a [caller-owned pool](#caller-owned-worker-p
 also require the report and lifetime conditions. Asynchronous
 cancellation and nested scheduling remain outside the fragment.
 
-For `V110`, [replay one position](vox/machine_example.py) on
+For `V110`, [replay one position](vox/translate/example.ml) on
 sparse values in the editor. An explicit `--run` also computes
 the batch's first failure and compares the public native call
 against it, checking literal message bytes. An overflow can be
@@ -2581,7 +2406,7 @@ only. It cannot suppress a static witness or discharge a proof.
 
 ### Ordinary editor buffers
 
-[The language server](vox/lsp.py) distinguishes known repository
+[The language server](vox/command/language_server.ml) distinguishes known repository
 units from ordinary workspace files. Versioned full-text changes
 can supply both implementation and signature. Recheck the current
 implementation when an open interface changes or closes. Publish
@@ -2590,7 +2415,7 @@ dependency from the implementation. Ignore older changes and
 unrelated workspace paths. Map UTF-8 byte columns to UTF-16
 positions before publication.
 
-Build one [private inspector](vox/module_diagnostic.py) for the
+Build one [private inspector](vox/translate/issue.ml) for the
 session. Check its identity and the compiler file stamp on entry
 and exit. Rebuild when the tool, compiler or driver inputs change.
 Use the single compiler configuration query for version, integer
@@ -2601,10 +2426,10 @@ replay reads the tool bytes without this editor cache.
 
 ### Local module builds
 
-[`vox build`](vox/module_cache.py) selects an immutable result by
+[`vox build`](vox/build/store.ml) selects an immutable result by
 content. Its inputs include the caller and provider roles, all
 sources and companions, the total automatic case budget, the
-driver snapshot, the reviewed policy and the [tool identities](vox/module_tools.py).
+driver snapshot, the reviewed policy and the [tool identities](vox/kernels/tools.ml).
 Read the compiler configuration, executable and assembler paths,
 the reader packages and compiled interfaces, the AnTT frontend
 and core executable hashes and the pinned standard library. A
@@ -2629,7 +2454,7 @@ The key covers a file and every library under it. An edit to any
 of them compiles the callers again, since the native optimizer
 can copy library code into them.
 
-[A second store](vox/replay_store.py) holds kernel runs. Its key
+[A second store](vox/build/store.ml) holds kernel runs. Its key
 has the generated files, the claims, the driver, the policy and
 the tool identities, but no OxCaml source. When all of these are
 equal, both kernels would repeat the same work, so the new build
@@ -2649,7 +2474,7 @@ warmed loop separately.
 
 ### Several checked roots
 
-A [manifest](vox/project_manifest.py) contains one ordered
+A [manifest](vox/build/manifest.ml) contains one ordered
 `modules` list. An entry selects a file, or a file and the
 libraries it calls. Sort them by dependency and share one
 project node between all the callers of a library. Report a
@@ -2659,7 +2484,7 @@ targets. Look up the same
 optional interfaces and proofs as for a direct file command.
 The project owns no compiler or prover flags.
 
-[Take a snapshot](vox/project_build.py) of all selected sources,
+[Take a snapshot](vox/build/builds.ml) of all selected sources,
 including the libraries under each target. A library with claims
 is checked once, even if the manifest does not list it. Fingerprint
 the current tools once for the lookup. The key for one target is
@@ -2671,7 +2496,7 @@ their tools before publication. A hit still audits the inputs,
 generated terms, object bytes and claims. Keep the reporting order
 independent of completion order.
 
-[Assemble](vox/project_store.py) just the linkable objects, the
+[Assemble](vox/build/store.ml) just the linkable objects, the
 argument file and the project record. Determine the link order
 from the manifest, with a provider or scheduler before the first
 client that uses it. Require identical interface, optimizer
@@ -2695,47 +2520,29 @@ every target from the current source, driver and policy and the
 recorded tool identity. Require the same toolchain throughout,
 check the original module evidence and reassemble the expected
 record. Compare the complete set of files, arguments and object
-digests. The [editor](vox/lsp.py) uses the last local selection
+digests. The [editor](vox/command/language_server.ml) uses the last local selection
 only for stale source hints. An in-memory edit to a provider,
 signature or companion rechecks its open clients, including the
 client's own unsaved buffers. Keep unsupported operations, typing
 errors, concrete failures and open goals ahead of a stale warning.
 Neither a hint nor the absence of a hint proves anything.
 
-### An independent user law
+### The rule and the program in one file
 
-[The authoring command](vox/author.py) takes a fresh project and
-an unused output folder. The first reader accepts one exhaustive
-two-Boolean match. The inspector reads the native annotation from
-the same invocation that produced the object. It resolves both
-binders and reads four constructor answers. AnTT checks agreement
-with the author's formula at all four points, then checks the
-author's own theorem. The command checks the exact type of the
-agreement, reports the type chosen for the law, hashes the inputs
-and exports the linkable objects only after both kernels accept.
-The [test](examples/first/check.py) shadows Lean with failing
-executables and rejects three changes to the program or law.
-
-For `vox prove --recall`, the project supplies the real policy and
-caller. Vox runs the native probe, checks all the locked statements
-for recall and adds one user law. Vermod can read its full type and
-compare it to a separately reviewed statement. Each command emits a
-`vox-law-1` report. Custom statements never change the release lock
-or become the current result of `vox check`. The caller still reviews
-the specification, its connection to the outside world and the choice
-of application theorem. A digest can identify bytes. It says nothing
-about authorship.
+An author can keep a rule as an ordinary OxCaml function beside the
+code it is about. In [the first example](examples/first/decision.ml), `wanted`
+is the rule, `keep` the program and `agrees` a marked property that
+compares them for every input. A same-stem AnTT file can add laws
+about either. The [test](examples/first/test.t) changes the program and
+the law, and expects a refusal that names the right one.
 
 For [the TypeSec client](https://github.com/querygraph/typesec/tree/v1.1.0/oxcaml/vox),
 Vermod checks that the supplied Rust and OxCaml files match the
 rendered tables. It asks Rattle to prove a closed client that returns
-zero only on agreement with all 52 rows. It passes the same
-specification, the generated OCaml module and TypeSec’s actual
-`recall.ml` into a fresh Vox project. The memory request fixes the
-extra proposition and the policy on axioms. The two checked programs
-share a finite observation. The protocol establishes no equivalence
-between the two proof kernels or between arbitrary Rattle and OxCaml
-programs.
+zero only on agreement with all 52 rows, and gave the same
+specification to Vox 0.7.2. The two checked programs share a finite
+observation. This establishes no equivalence between the two proof
+kernels or between arbitrary Rattle and OxCaml programs.
 
 TypeSec constructs a vault with this selector at the trusted store
 boundary. It checks authority before querying the store and resolves
@@ -2756,43 +2563,27 @@ one visibility context.
 
 ### Aurox package and command
 
-The [Guide test](examples/vox/check.py) installs the package in a fresh
-prefix and exposes only that library and the compiler's standard library
-to each new client. Running `vox` from that temporary prefix exercises
-the bundled driver, checks its version against the installed library
-and reads both scheduler and recall contracts. The [book builder](docs/book/prepare.py) compares
-the complete source listings with the tested files. It binds links to
+`dune-project` declares two packages. `aurox` is the library alone and
+needs no prover. `vox` is the command. `make vox-install` installs both.
+The command contains the library's sources and the reviewed descriptions
+of its [contracts](vox/contracts.json), so `vox explain` works anywhere. A
+program that uses Aurox is checked against the sources in the command.
+
+The [Guide test](examples/vox/test.t) compiles each client with only the
+installed library. The [Guide checker](vox/dev/guide.ml) compares the
+complete source listings with the tested files. It binds links to
 the source revision recorded on the imprint and includes the design
 directly from `VERIFIED_OXCAML.md`.
 
-[The launcher](aurox/vox) selects the full Vox checkout or an Aurox
-project by its reviewed [contract sidecar](aurox/vox.json).
-[The standalone package](vox/pack.py) contains the same driver and
-source snapshot in a Python executable archive. Each invocation
-extracts a private copy. The installed command overlays the actual
-client implementation, interface and Dune files on the reviewed
-inputs. An altered scheduler is checked for identical source and
-program identity before it can reuse any library claim. The CLI
-is separate from the native library. Both are installed by one Dune
-package, `aurox`.
-
-[The CLI](vox/cli.py) uses the [Vox contracts](vox/contracts.json)
-and Aurox sidecar for human and machine-readable descriptions.
-Fresh release checks and offline verification share one validator.
-The evidence profile distinguishes the 46-claim standalone check from
-the complete project including the stock Lean comparison. Both Dune
-aliases check in a temporary workspace. An ordinary build does not
-invoke them.
-
 ### Fresh domains
 
-[Worker](vox/worker.ml) recognizes the control flow of `Parallel.init`
+[Worker](vox/reader/worker.ml) recognizes the control flow of `Parallel.init`
 by resolved identity. Every expression on the fresh-domain path must
 match, from the jobs guard through the serial branch, private cursor,
 tail-recursive claim loop, worker creation, coordinator run and join.
-[Slots](vox/slots.ml) checks the allocation, the single store of the
+[Slots](vox/reader/slots.ml) checks the allocation, the single store of the
 callback outcome and the ordered gather. The structure rules out other
-references to the array and the worker closure. [Client](vox/client.ml)
+references to the array and the worker closure. [Client](vox/reader/client.ml)
 recognizes a single pure caller in the native probe annotation. Its
 callback returns its index and it passes no pool. The `Some` branch
 is identified but its dispatcher has no proof here.
@@ -2826,7 +2617,7 @@ to projected traces are trusted. We assume successful allocation and
 fork, linearizable atomic increments, returning workers and join visibility.
 The result is a safety theorem conditional on completion. It excludes
 observable effects, backtraces and allocation identity. The
-[schedule explorer](vox/schedules.py) separately interleaves individual
+[schedule explorer](vox/suite/schedules.ml) separately interleaves individual
 claims and stores for small concrete inputs, merging worker permutations.
 
 ### Recording a value or an exception
@@ -2849,7 +2640,7 @@ the finished array with `Iarray.of_array`. At most one lock
 acquisition per worker for successes and one for failures are
 needed. The inline branch still calls `Iarray.init` directly.
 
-[Worker](vox/worker.ml) and [Slots](vox/slots.ml) check the
+[Worker](vox/reader/worker.ml) and [Slots](vox/reader/slots.ml) check the
 complete function with the same typed rules as the dispatcher.
 The [proof](vox/proofs/Slots.antt) assigns one logical write
 permission per index. It rejects duplicate, missing and
@@ -2860,7 +2651,7 @@ index and its exception. The result is independent of the
 shape of the tree, reporting order and any seed that could
 remain in a failed position.
 
-The [assumptions](vox/contracts.py) include array operations,
+The [assumptions](vox/suite/contract.ml) include array operations,
 disjoint writes, exception handling, mutex visibility and
 completion. The typed rules connect the code to the model.
 This does not prove the compiler, garbage collector or memory
@@ -2878,10 +2669,10 @@ This proves a positive count at decrement and a drained mailbox at zero.
 The failure model preserves an error through later reports, gives
 the coordinator's error priority and clears the saved error on delivery.
 
-[Protocol](vox/protocol.ml) consumes a closed pattern of typed nodes,
+[Protocol](vox/reader/protocol.ml) consumes a closed pattern of typed nodes,
 tracking a compiler identifier for each role. A change to a callee, the
 mutex, labels, branch structure, handler, argument or tail call is grounds
-for rejection. Local spellings are irrelevant. [Pool](vox/pool.ml)
+for rejection. Local spellings are irrelevant. [Pool](vox/reader/pool.ml)
 applies those rules to the entire dispatcher and adapter, emitting
 source locations and operation names in definition order. These sites
 describe the code. They are not a sequential execution of the threads.
@@ -2903,15 +2694,15 @@ the mailbox transitions. In particular we assume ordinary mutex and
 condition semantics, nonnegative feasible worker counts, successful
 runtime calls, one synchronous owner and no asynchronous cancellation.
 Progress needs fair scheduling and terminating tasks. The safety proof
-does not require any particular wakeup order. [The linked probe](vox/pool_probe.ml)
+does not require any particular wakeup order. [The linked probe](vox/probe/pool_probe.ml)
 uses an independent lock to observe worker identities and batch numbers.
-[Contracts](vox/contracts.py) lists the required claims. After successful
+[Contracts](vox/suite/contract.ml) lists the required claims. After successful
 cold replay, changing the wait and release order in the generated input
 must cause a type mismatch at the monitor theorem.
 
 ### Streaming reader
 
-[Stream](vox/stream.ml) consumes the native definitions of
+[Stream](vox/reader/stream.ml) consumes the native definitions of
 `Record_stream.block_size`, `append`, `string`, `decode` and `iter`.
 The checked entry uses a string and positive `jobs`. A [reader
 operation list](vox/proofs/Reader.antt) preserves the order of the
@@ -2961,13 +2752,13 @@ Only unit-specific UIDs can differ. Aurox has no dependency on the
 LeanOx library. [Parallel](aurox/parallel.mli) exports the reviewed
 initializer, range arithmetic and an abstract pool. It hides the
 dispatch closure and unrelated scheduling primitives.
-[Signature checks](vox/signatures.ml) require an abstract pool,
+[Signature checks](vox/reader/signatures.ml) require an abstract pool,
 the exact argument labels, result layouts and type identities in both
 public interfaces. The concrete handle cannot be forged by supplying
 a no-op closure in well-typed client code. Coordinator exclusivity
 and dynamic extent are caller obligations.
 
-[The module reader](vox/aurox.ml) checks the public and implementation
+[The module reader](vox/reader/aurox.ml) checks the public and implementation
 forms of `Scheduler.S`, import digests, direct ascriptions, the functor
 parameter and both applications. Its one implicit coercion is the
 compiler's alias of a scheduler argument to the same resolved path.
@@ -3049,7 +2840,7 @@ counts still reach the scheduler's checks.
 
 The collector treats a flat result as one immutable part. On the
 other path the buffers are mutable only during their private scan.
-The [typed inspector](vox/selection.ml) checks the two permitted
+The [typed inspector](vox/reader/selection.ml) checks the two permitted
 length and read primitives, their arguments and every transition
 including the failure handler. It also checks the resolved scheduler
 and pool, capacity, bounds, cursors, budget and final reversal.
@@ -3078,10 +2869,10 @@ occurrence. Only a hit spends one unit of a positive budget. A private
 accumulator holds hits in reverse order. Both exits reverse it once.
 This needs space proportional to the answer and no index arithmetic.
 
-The [compiler reader](vox/first.ml) checks local identities, both
+The [compiler reader](vox/reader/first.ml) checks local identities, both
 constructor matches, the call on the current row, tail arguments and
 the resolved standard operations. Five operand positions admit two
-choices each. The [decoder](vox/first.py) requires the complete event
+choices each. The [decoder](vox/suite/run.ml) requires the complete event
 sequence and maps each choice to a closed AnTT expression. Only these
 terms can enter the walk. The editor and the kernel see the same
 choices. Ten structurally different programs fail in the inspector.
@@ -3103,7 +2894,7 @@ stable input. It makes no bound on time spent inside the decision.
 [`Snapshot`](aurox/snapshot.mli) hides the representations of a store
 and a view. Each store holds one atomic pointer to a fresh cell. The
 cell is itself an atomic initialized exactly once. Its identity
-distinguishes equal values. The [typed reader](vox/snapshot.ml)
+distinguishes equal values. The [typed reader](vox/reader/snapshot.ml)
 checks the private aliases, constructor, two loads and one conditional
 publication. The signature check rules out an exported write to a
 view. The caller still owes immutability of the reachable data.
@@ -3124,7 +2915,7 @@ nor progress of any particular writer.
 
 ### Independent searches on one view
 
-The typed [First reader](vox/first.ml) binds the exported `select`
+The typed [First reader](vox/reader/first.ml) binds the exported `select`
 inside `batch`. It requires a single `Snapshot.read` outside
 `Parallel.init`, the full request length, exact pool and scheduling
 arguments, a lookup in the input array and selection on the shared
@@ -3147,16 +2938,16 @@ live coordinator and total decisions with no observable effects.
 The [recall client](examples/typesec/recall.ml) instantiates the
 decision function. The full Vox check builds its test executable
 with the [pinned TypeSec module](examples/typesec/policy.json) and
-the same `Aurox.Ordered` interface. The [capture](vox/recall.py)
+the same `Aurox.Ordered` interface. The [capture](vox/suite/policy.ml)
 checks both imported interface digests against the producing units.
 It records the native annotations, objects and executable. The
 standalone Aurox package stops at the generic collector.
 
-[Finite](vox/finite.ml) recognizes three closed variants and three
+[Finite](vox/reader/finite.ml) recognizes three closed variants and three
 exhaustive matches. For each input tuple it checks the typed pattern,
 in declaration order, and reads the actual constructors on the right.
 There are 16 label pairs, 32 combinations of five flags and four
-disclosure modes. [The decoder](vox/tables.py) accepts one answer per
+disclosure modes. [The decoder](vox/suite/policy.ml) accepts one answer per
 input and emits equations from a closed vocabulary. Only the arguments
 determine the corresponding reflexivity proof. [Policy](vox/proofs/Policy.antt)
 defines the meaning independently by level rank, priority of failures
@@ -3165,11 +2956,11 @@ The same three changes are retyped against the native interfaces
 and produce editor counterexamples. The editor has its own reference
 function and supplies no proof terms.
 
-[The client inspector](vox/recall_client.ml) resolves field UIDs and
+[The client inspector](vox/reader/recall_client.ml) resolves field UIDs and
 lexical bindings. It recognizes the calls, branch bodies, ID projection
 and arguments of `filter_map`. It retains five Boolean projections, the
 two label arguments, reporting literal and constructor groups with
-their source spans. [The decoder](vox/operands.py) accepts only a
+their source spans. [The decoder](vox/suite/policy.ml) accepts only a
 closed alphabet and an exhaustive partition of each datatype. The
 terms in [Operands](vox/proofs/Operands.antt) interpret the projections
 and preserve both the reason and disclosure. Swapping two tests can
@@ -3185,7 +2976,7 @@ ordered, prefix and hidden-insertion results for `Selected`, which covers
 all three collector paths. Repeated IDs preserve their occurrences.
 The consumer takes a prefix **after** suppression.
 
-The [editor](vox/decision.py) checks the argument lists and branch
+The [editor](vox/translate/product.ml) checks the argument lists and branch
 assignments independently. A witness names the first conflicting field
 or pattern and gives concrete call inputs. Seven well-typed mutations
 exercise these witnesses. Four also enter the proof checks. After a
@@ -3266,7 +3057,7 @@ and time projection are separately tested at this boundary.
 
 The worker takes the [Queries](examples/typesec/queries.ml)
 representation. `Shared` contains a single immutable Recall.row.
-`Timed` contains one per authorized request. The [reader](vox/queries.ml)
+`Timed` contains one per authorized request. The [reader](vox/reader/queries.ml)
 recognizes the two constructors, type arguments, typed match,
 `Iarray.mapi`, the reference to Recall.decide and the call to
 First.batch. It extracts the index used in the timed lookup and

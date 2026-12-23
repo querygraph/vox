@@ -4,7 +4,7 @@ With [AnTT configured](../../GUIDE.md#configure-antt-once),
 start in the checkout.
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/parcel
 vox model parcel.ml --goal ready --split
 vox check parcel.ml

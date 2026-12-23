@@ -27,17 +27,15 @@ export OPAMSWITCH=5.4.0+ox
 src="$HOME/src/oxcaml-5.4.0-ox9-intel"
 test ! -e "$src"
 opam source oxcaml-compiler.5.4.0-ox9 --dir="$src"
-python3 - "$src/runtime/amd64.S" <<'PY'
-from pathlib import Path
-import sys
-path = Path(sys.argv[1])
-text = path.read_text()
-start = text.index("/* Record effect machinery branch offsets")
-end = text.index(".popsection\n", start) + len(".popsection\n")
-if not text[start:end].count(".note.ocaml_eff") == 1 or text[:start].endswith("#ifndef SYS_macosx\n"):
-    raise ValueError("Check the ox9 source and patch status")
-path.write_text(text[:start] + "#ifndef SYS_macosx\n" + text[start:end] + "#endif\n" + text[end:])
-PY
+file="$src/runtime/amd64.S"
+echo "2515d4ceb25546efa5df8f686adb392ad8a7665b0572f47bb9721b6627c5e0d3  $file" | shasum -a 256 -c -
+LC_ALL=C awk '
+  /^\/\* Record effect machinery branch offsets/ { print "#ifndef SYS_macosx"; in_note=1 }
+  { print }
+  in_note && /^\.popsection$/ { print "#endif"; in_note=0 }
+' "$file" > "$file.new"
+echo "32bece96fb74502279c978273616be4f36ecb0529076ae497482121c77aa8b40  $file.new" | shasum -a 256 -c -
+mv "$file.new" "$file"
 opam pin add --no-action oxcaml-compiler.5.4.0-ox9 "$src"
 opam install ocaml-variants.5.4.0+ox oxcaml-compiler.5.4.0-ox9
 ```

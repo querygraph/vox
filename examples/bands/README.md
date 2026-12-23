@@ -5,7 +5,7 @@ or configure [AnTT](../../GUIDE.md#configure-antt-once)
 and start at the repository root.
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/bands
 vox model band.ml --goal next
 vox check band.ml

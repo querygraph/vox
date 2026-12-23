@@ -7,12 +7,11 @@ OxCaml source and builds the scheduler it needs. Use the
 the Guide. From the repository root, run
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 make vox-parallel JOBS=4
 ```
 
-The installed test runs in an empty project. It fails if Lean,
-Lake or leanchecker runs. The two clients use the same scheduler,
+The [test](test.t) checks and runs both clients. They use the same scheduler,
 including when linked together. The runtime never loads either
 prover.
 

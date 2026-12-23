@@ -36,7 +36,7 @@ bytes** than the default. The difference was identical when a
 fixed ranking took the place of the store query. Its largest
 component was the [conversion to an immutable array](https://github.com/querygraph/typesec/blob/v1.1.0/oxcaml/vox/typesec_vox.ml).
 
-We [varied the candidate count](vault_sizes.py) in a temporary copy
+We [varied the candidate count](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/recall/vault_sizes.py) in a temporary copy
 of the fixture, with the same installed libraries. Both label
 distributions on both hosts gave the following counts for conversion
 alone. At these seven sizes they fit **144 bytes per candidate plus
@@ -140,7 +140,7 @@ elapsed times would give a misleading estimate of a complete read.
 Each batch runs in a fresh process. The timer starts after setup,
 validation and a major collection. A Vox batch opens one pool,
 shares it for the batch and closes it. The plain vault uses its
-ordinary sequential selector. The [timer](../../vox/bench/native.ml)
+ordinary sequential selector. The [timer](https://github.com/querygraph/vox/blob/v0.7.2/vox/bench/native.ml)
 records elapsed time and process CPU time. Peak resident memory
 covers the entire process. A separate process profiles one request
 at a time with Memprof, including pool creation and shutdown.
@@ -202,7 +202,7 @@ PYTHONPATH=vox python3 -B benchmarks/recall/vault_results.py
 ```
 
 The last command combines the paired trials from both recordings
-on each host. The [release check](verify_release.py) verifies the
+on each host. The [release check](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/recall/verify_release.py) verifies the
 two resulting tables against this page, along with the earlier
 collector and proof experiments.
 
@@ -211,7 +211,7 @@ PYTHONPATH=vox:benchmarks python3 -B benchmarks/recall/verify_release.py
 ```
 
 The [driver](vault.ml) uses the installed archives through
-`ocamlfind`. The [runner](vault.py) records the source, compiler,
+`ocamlfind`. The [runner](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/recall/vault.py) records the source, compiler,
 executable and library hashes. It checks source identity, package
 versions, sample order, batch size and positive counters before
 summarizing a report. Hashes identify the inputs we recorded. To

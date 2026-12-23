@@ -20,7 +20,7 @@ new driver was faster in all sixteen pairs.
 | mistake | Start from the original and return 99 in place of 100. | Refuse the claim. Report V110 for input 101 with observed value 99. |
 | repair | Restore the program with `>=`. | Audit the existing proof for that exact program. |
 
-The [driver](editor_cost.py) compares
+The [driver](https://github.com/querygraph/vox/blob/v0.7.2/benchmarks/programs/editor_cost.py) compares
 [the previous editor](https://github.com/querygraph/vox/tree/f61ea4125a8169c7dfd8adcaefbf6560684da791)
 and [the new one](https://github.com/querygraph/vox/tree/683e5f7cf9447617d7f9be912bb92aac9d081654).
 Each gets its own empty directory and one new worker per round.
@@ -35,7 +35,7 @@ kernels when the proof files, claims, environment and selection
 match. It still audits the new compilation and publishes a
 fresh record. Neither version verifies the printing function.
 
-In the [installed VSIX test](../../editors/vscode/test/portable.js),
+In the [installed VSIX test](https://github.com/querygraph/vox/blob/v0.7.2/editors/vscode/test/portable.js),
 we also compare the actual `Code.antt` file and the types
 of the statements. Both the old and new comparisons satisfy
 the same contract. Their statement types agree but the

@@ -5,7 +5,7 @@ from an empty directory, or use a Vox checkout after
 [setting up AnTT](../../GUIDE.md#configure-antt-once).
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/contracts
 vox prove rate.ml
 vox model index.ml --goal read
@@ -46,8 +46,7 @@ do not insert runtime guards. The handwritten client in
 operation on an input it excludes can still raise or wrap.
 
 From the repository root run `make vox-contracts JOBS=4`. The
-[installed test](check.py) also checks proof changes, compares
-native objects with a direct build and runs [a second client](tests/native.ml)
+[test](test.t) also checks wrong programs and proofs, and runs [a second client](tests/native.ml)
 with domain capacities 1, 2, 4 and 8.
 
 [Compare both workers](../../benchmarks/programs/CONTRACTS.md)

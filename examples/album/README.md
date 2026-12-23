@@ -11,7 +11,7 @@ With [AnTT configured](../../GUIDE.md#configure-antt-once),
 compare the two versions from the repository root.
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 work=$(mktemp -d "${TMPDIR:-/tmp}/vox-album.XXXXXXXX")
 cp examples/album/album.ml "$work/"
 vox prove "$work/album.ml" --out "$work/automatic" --cases 3
@@ -35,10 +35,8 @@ still filled. Only the preservation law catches this change.
 See [how Vox chooses an induction variable](../../ARCHITECTURE.md#induction-over-one-input).
 
 Run `make vox-album JOBS=4` from the checkout root. The
-[installed test](check.py) checks both versions, verifies that
-a failed proof publishes no native object, tests the optional
-native counterexample and compares objects from both builds
-of the completed album. The [native reference](tests/native.ml)
+[test](test.t) checks both versions, tries wrong ones and runs
+the checked album. The [native reference](tests/native.ml)
 enumerates every shape through six tiles with three possible
 contents per tile and two fallback values.
 

@@ -1,2 +1,0 @@
-law : (expired : Bool) → keep false expired ≡ false
-law expired = agrees false expired

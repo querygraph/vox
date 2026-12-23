@@ -10,7 +10,7 @@ a list of jobs twice gives the same result as doing it once.
 from the repository root.
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/timers
 vox model timers.ml --goal closed
 vox model timers.ml --goal tick
@@ -24,7 +24,7 @@ ocamlopt.opt -O3 -I checked checked/aurox.cmx \
 The [client](main.ml) prints `running, finished, finished`.
 The [walkthrough](../../GUIDE.md#can-these-functions-share-a-file)
 explains which calls are proved. Run `make vox-timers JOBS=4`
-from the checkout root for the [installed checks](check.py).
+from the checkout root for the [installed checks](test.t).
 They test an unsatisfied precondition, an invalid transition,
 an unsupported call that connects both groups, a failed law
 and a valid proof written in place of an automatic one.

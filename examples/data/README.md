@@ -5,7 +5,7 @@ from a blank directory. To run the finished version, use a Vox
 checkout and the [AnTT setup](../../GUIDE.md#configure-antt-once).
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+export PATH="$PWD/_build/install/default/bin:$PATH"
 cd examples/data
 vox model channel.ml
 vox prove channel.ml
@@ -34,7 +34,7 @@ lists of every finite length. The [implementation](pack.ml) and
 signature compile unchanged with just OxCaml. The [client](main.ml)
 and [native tests](tests/native.ml) sit outside the proof.
 
-The [installed test](check.py) also tries automatic induction
+The [test](test.t) also tries automatic induction
 on `full` before requiring the extra law. It uses three cases.
 Compare it with the two recursive calls in a
 [binary tree proof](../album/).
@@ -53,10 +53,8 @@ constructors with fields. Type parameters use Boolean values.
 It may miss a bug. The kernels check the actual proof.
 
 Run `make vox-data JOBS=4` from the checkout root for the
-[installed test](check.py). It installs traps for Lean commands,
-rejects a weakened proof and a stale companion, compiles both
-units directly for comparison and tests the linked program.
-It also proves a deliberately faulty implementation against the
+[test](test.t). It rejects wrong programs and proofs and runs the
+linked program. It also proves a deliberately faulty implementation against the
 weaker contract and shows which extra theorem exposes the bug.
 
 [Measure both modules](../../benchmarks/programs/DATA.md) as

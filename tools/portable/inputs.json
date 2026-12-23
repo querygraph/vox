@@ -29,39 +29,5 @@
   "musl": {
     "https://deb.debian.org/debian/pool/main/m/musl/musl_1.2.5.orig.tar.gz": "a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4"
   },
-  "python": {
-    "darwin-arm64": {
-      "sha256": "d66c67f16148c7454b1509c32747175f7669c8b8e105b97b92a0000d66af6e6e",
-      "size": 25207202,
-      "url": "https://releases.astral.sh/github/python-build-standalone/releases/download/20260929/cpython-3.13.15%2B20260929-aarch64-apple-darwin-install_only_stripped.tar.gz"
-    },
-    "darwin-x64": {
-      "sha256": "73b503a2d3f47f0601265d7936744b77dc4ee75d2a3e88a470594a014dcf6822",
-      "size": 24949564,
-      "url": "https://releases.astral.sh/github/python-build-standalone/releases/download/20260929/cpython-3.13.15%2B20260929-x86_64-apple-darwin-install_only_stripped.tar.gz"
-    },
-    "linux-x64": {
-      "sha256": "c552deaf9ed0e678dee4ccc760d6dcd7cab33f1bd43e8037123b4a4db8508e14",
-      "size": 35004265,
-      "url": "https://releases.astral.sh/github/python-build-standalone/releases/download/20260929/cpython-3.13.15%2B20260929-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
-    }
-  },
-  "pythonFull": {
-    "darwin-arm64": {
-      "sha256": "f6d0b397d62a6041ef67ca5180fe989fc0acbd3058ffc31c8ab4b43cae1ba430",
-      "size": 59121760,
-      "url": "https://releases.astral.sh/github/python-build-standalone/releases/download/20260929/cpython-3.13.15%2B20260929-aarch64-apple-darwin-pgo%2Blto-full.tar.zst"
-    },
-    "darwin-x64": {
-      "sha256": "702e3de8127ec80c873581afc870b3e4ad63d2eb78bab667c9ab4d5bce5a2390",
-      "size": 58313904,
-      "url": "https://releases.astral.sh/github/python-build-standalone/releases/download/20260929/cpython-3.13.15%2B20260929-x86_64-apple-darwin-pgo%2Blto-full.tar.zst"
-    },
-    "linux-x64": {
-      "sha256": "c626912185e62dd7d37e13a646ddfc513fe17e845ee80178b193ad7e09d1f1fd",
-      "size": 109347947,
-      "url": "https://releases.astral.sh/github/python-build-standalone/releases/download/20260929/cpython-3.13.15%2B20260929-x86_64-unknown-linux-gnu-pgo%2Blto-full.tar.zst"
-    }
-  },
   "rattle": "3237c1496bb7566637d2bacf51c67d8c984d4e56"
 }

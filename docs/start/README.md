@@ -14,10 +14,12 @@ The following checks use a new temporary directory.
 
 ```sh
 out=$(mktemp -d)
-python3 docs/start/build.py _build/vscode "$out/vox" --preview
+dune build --root . --profile release vox/dev/dev.exe
+VOX_ANTT_IMAGE=/path/to/vox-antt-linux-amd64.tar.gz make vox-vsix
+_build/default/vox/dev/dev.exe site _build/vscode "$out/vox" --preview
 (cd "$out/vox" && shasum -a 256 -c SHA256SUMS)
 sh docs/start/test-install.sh "$out/vox"
-python3 -m http.server 8080 --bind 127.0.0.1 --directory "$out"
+npx --yes http-server "$out" -a 127.0.0.1 -p 8080
 ```
 
 The installer test uses the actual VSIX with a private home and
@@ -56,8 +58,8 @@ The last command uses the local Docker socket and the new
 compiler in another temporary home. It exercises the setup
 check, the volume limit and a small disclosure policy. It
 introduces and repairs a mistake in each, runs a native replay
-of the broken policy and checks all eleven TypeSec examples.
-It fails if a host proof tool, Python or SSH runs through the test
+of the broken policy.
+It fails if a proof tool of the host or SSH runs through the test
 path. The compiler remains in `$scratch` so
 you can run the test again without a build. For an existing
 Mac or Linux x86-64 switch with the TypeSec dependencies, run
@@ -72,7 +74,7 @@ in place of `$downloads`.
 
 ```sh
 out=$(mktemp -d)
-python3 docs/start/build.py "$downloads" "$out/vox"
+_build/default/vox/dev/dev.exe site "$downloads" "$out/vox"
 (cd "$out/vox" && shasum -a 256 -c SHA256SUMS)
 ```
 

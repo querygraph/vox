@@ -1,36 +1,31 @@
 # Using Vox
 
-Run **`vox`** from the repository root. With Python 3.10 or newer,
-you can read the contracts directly from a checkout. If you plan
-to build, activate the switch first with
-`eval "$(opam env --switch=5.4.0+ox --set-switch)"`.
+Build **`vox`** in the repository, with the switch active.
 
 ```sh
-export PATH="$PWD/aurox:$PATH"
+eval "$(opam env --switch=5.4.0+ox --set-switch)"
+dune build --root . --profile release vox/command/vox.exe
+export PATH="$PWD/_build/install/default/bin:$PATH"
 vox --version
 vox explain count
 ```
 
 The export applies to this shell. `command -v vox` shows which
-launcher is on your path. Run `vox --version` from your working
-directory to see the version it selects. The source and Dune
-launchers use the enclosing checkout's driver. The VSIX and
-[its CLI](../GUIDE.md#start-with-the-command-line) use their
-own driver even inside an older checkout. The OCaml
-library is the `aurox` package. You can [run the example](../aurox/README.md)
-without a prover.
+command is on your path. The VSIX and [its CLI](../GUIDE.md#start-with-the-command-line)
+have their own copy. The OCaml library is the `aurox` package. You
+can [run the example](../aurox/README.md) without a prover.
 
 ## Tools
 
 For [VS Code](../editors/vscode/README.md), install the release VSIX,
 the OxCaml 5.4.0+ox switch with its native assembler and a local
 Docker engine. The [CLI installer](../GUIDE.md#start-with-the-command-line)
-uses the same bundled Python and AnTT. For a source checkout, point
+uses the same command and AnTT. For a source checkout, point
 `VOX_ANTT_IMAGE` at the [downloaded checker image](../tools/portable/README.md).
 The first proof loads that image locally.
 
-For the complete repository, install Python 3.10 or newer, Git, opam, OxCaml
-5.4.0+ox, Dune, ocamlfind, yojson and zarith. For a separate AnTT
+For the complete repository, install Git, opam, OxCaml 5.4.0+ox, Dune,
+ocamlfind, cmdliner, spawn, yojson and zarith. For a separate AnTT
 installation, use the sources
 at [3237c149](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56)
 and the two Linux x86-64 executables built from that revision.
@@ -48,17 +43,13 @@ export ANTT_CORE=/path/on/linux/to/antt-core
 # Only for Docker, use the name of the running container.
 export ANTT_CONTAINER=my-linux-container
 vox doctor
-vox check -j 8
-vox verify
+make vox-check JOBS=8
 ```
 
 The [setup notes](../VERIFIED_OXCAML.md#v1--check-one-implementation-twice)
 cover missing binaries. Vox never starts a compiler bootstrap. It
 archives the standard library from the pinned Git revision, sends it
 and generated sources to the Linux host and uses a fresh proof cache.
-You can also keep the same environment keys and string values in
-`_build/verified_oxcaml/tools.json` for a checkout. Explicit environment
-variables take precedence. Use the environment for Dune's sandbox.
 
 ## Installation
 
@@ -77,38 +68,17 @@ on your path. Set `SWITCH` and
 `VOX_PREFIX` to choose a different switch and destination, for example
 `make vox-install VOX_PREFIX="$PWD/_build/local"`.
 
-### Standalone package
+### What to write
 
-`make vox-package` writes a standalone Dune source package under
-`_build/verified_oxcaml/distribution/aurox`. It materializes the shared
-scheduler and bundles the proof driver, reviewed sources and templates
-into the executable Python archive `vox`. Copy the package sources,
-including that executable and `vox.json`, to another directory. From
-the copy, use the bundled command in a subshell.
-
-```sh
-(
-  export PATH="$PWD:$PATH"
-  vox check -j 8
-  vox verify
-)
-```
-
-At the Vox repository root the same commands check the full project.
-The standalone driver checks the client's
-files against the included library contract. It currently recognizes
-this scheduling signature, both implementations, the histogram functor,
-eager selection, immutable publication and batches of first matches.
 With an ordinary program, pass the file to `vox check FILE.ml`.
-This runs only the module check with AnTT. It lists each
-function and any direct claims. A named companion proof points
-to the source line. `--json` includes its exact checked statement
-under `evidence.statements`. A successful check can reuse local
-evidence under `_build/vox`. The `vox build` command
-uses the same store. A file without any obligations needs
-a property or a law before it can pass. Use `vox prove FILE.ml` to request
-a fresh proof in a new directory.
-The name and implementation of the new function belong to its author.
+It lists each function and any direct claims. A named companion
+proof points to the source line. `--json` includes its exact checked
+statement under `evidence.statements`. A successful check can reuse
+local evidence under `_build/vox`. The `vox build` command uses the
+same store. A file without any obligations needs a property or a law
+before it can pass. Use `vox prove FILE.ml` to request a fresh proof
+in a new directory. The name and implementation of the new function
+belong to its author.
 
 ## Commands
 
@@ -120,7 +90,6 @@ The name and implementation of the new function belong to its author.
 | `vox explain count` | Show the histogram contract, allowed effects and proof names |
 | `vox explain histogram_ok` | Show the exact reviewed kernel type |
 | `vox explain select` | Read the preconditions for stopping a list traversal early |
-| `vox diagnose aurox/first.ml --example first-miss` | Spend a place on a miss and find a lost hit |
 | `vox explain First.batch` | Check the revision, worker modes and request order |
 | `vox explain search_hidden` | Inspect the effect of inserting suppressed rows |
 | `vox explain selection_result` | Compare the list, direct slots and bounded ranges with the sequential result |
@@ -140,44 +109,24 @@ The name and implementation of the new function belong to its author.
 | `vox build .` | Check the modules in vox.project.json and return one native directory |
 | `vox verify --project .` | Check the last selected project and all its link objects offline |
 | `vox verify --module shapes.ml checked` | Validate this saved module result against local sources offline |
-| `vox prove "$project" --out "$report"` | Prove an exhaustive decision against your own rule and law |
-| `vox prove "$project" --recall --out "$report"` | Check the TypeSec policy and search client with an additional law |
-| `vox check -j 8` | Build, test and replay from scratch, then publish evidence |
-| `vox verify` | Compare the latest evidence with the checkout, offline |
-| `vox verify ID` | Verify a particular evidence directory against current inputs |
-| `dune build @vox` | Check the full project in a Dune sandbox |
-| `dune build @aurox` | Check the standalone Aurox library in a Dune sandbox |
+| `make vox-check` | Check the reviewed proofs about Aurox and TypeSec from the sources up |
 
-Add `--json` to a command other than `lsp` for structured output. Progress goes to
-stderr. Use `--timeout SECONDS` on `check` to limit a run. Optional
-`VOX_JOBS` sets the budget of the Dune aliases. The ordinary build
-does not invoke proofs. Dune may reuse an unchanged alias. Run
-`vox check` for a clean, durable result.
+Add `--json` to a command other than `lsp` for structured output.
+`vox check --help` and the other help pages list every option. The
+exit code is 0 for a proof, 1 for a problem in the program or its
+proof, and 2 if there is no answer, for example because a tool is
+missing or ran out of time.
 
-[Prepare the versioned editor payloads](../GUIDE.md#reproduce-a-release)
-and set `VOX_BUNDLE_DIR`. From the checkout,
-`make vox-release JOBS=8` runs the Guide examples,
-compares fresh checks at one and eight jobs, and replays the standalone
-package extracted in an empty directory. It needs at least two available
-domains. Read `_build/verified_oxcaml/releases/latest.json` for the
-directory, archive digest, worker counts and three evidence identifiers.
-If you have downloaded all seven files from the
-matching release, add `VOX_COMPARE_RELEASE=/path/to/downloads` to
-the make command. The release check hashes those files against its
-fresh build before publishing a local receipt. It never runs the
-downloaded command.
+## For developers of Vox
 
-The release directory includes the VSIX, a separate copy of its
-Docker image, the corresponding Debian sources and two Vox archives.
-`aurox-VERSION.tar.gz`
-builds the library and command on their own. The companion
-`vox-VERSION-proofs.tar.gz` holds the exact logical inputs. In each
-project directory, `program.json` describes the extracted program.
-Open `vox/applications/Lib.antt`, `vox/lean/Vox.lean` and
-`aurox/library/Lib.antt` to see the statements and proofs. Each
-adjacent `claims.json` lists the checked statements and their axioms.
-The `reject` subdirectories contain programs that must fail.
-For a fresh verdict, run the checks on the corresponding source tree.
+`make vox-test` runs the tests of the command, `make vox-examples`
+checks and runs every example, and `make vox-check` the reviewed
+proofs. `make vox-NAME` checks one example, such as `make vox-radio`.
+`make vox-release` runs all of them and packages the extension.
+
+An example’s `test.t` lists commands and their exact output. After a
+change that you intended, `dune promote` accepts the new output. Read
+the difference first.
 
 ## Supported programs
 
@@ -627,17 +576,8 @@ printed directory explicitly. Verification rechecks all module
 records and link objects offline. Use `vox build` to compare the
 installed tools, or a new store to replay all proofs.
 
-For [the admission project](../GUIDE.md#a-decision-with-an-independent-rule),
-use absolute paths for the project and a **new** output folder.
-Provide `decision.ml`, `Spec.antt` and `Law.antt`. The recall profile
-uses `verified.ml` and `recall.ml` in place of `decision.ml`.
-Each profile checks the author’s `law` in AnTT and reports its
-elaborated type. Review that statement against what your application
-needs. Without `--module` or `--project`, `vox verify` applies to
-`vox check` evidence.
-
-For the separate `vox check` command these are the reviewed
-library and application contracts.
+These are the reviewed library and application contracts that
+`make vox-check` proves.
 
 | Checked | Outside this release |
 | --- | --- |

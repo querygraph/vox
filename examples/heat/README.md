@@ -13,7 +13,7 @@ shows the two different exceptions for zero jobs and a grain
 of zero, even when the array is empty.
 
 Run `make vox-heat JOBS=4` in the repository environment.
-The [installed tests](check.py) reject switched arguments,
+The [tests](test.t) reject switched arguments,
 replay out-of-bounds reads with just one label and exercise
 a handwritten proof. [The native test](tests/native.ml) tries
 896 schedules at each of four capacities, including both
