@@ -1,0 +1,24 @@
+(library
+ (name shelf)
+ (modules shelf))
+
+(executable
+ (name compare_lists)
+ (modules compare_lists)
+ (libraries shelf vox_reader vox_translate yojson))
+
+; The reader wants a typed tree whose source is in the same directory.
+
+(rule
+ (copy shelf.ml taken.ml))
+
+(rule
+ (targets taken.cmt taken.cmi taken.cmo)
+ (deps taken.ml)
+ (action
+  (run %{ocamlc} -bin-annot -c taken.ml)))
+
+(rule
+ (alias runtest)
+ (action
+  (run ./compare_lists.exe %{dep:taken.ml} %{dep:taken.cmt})))

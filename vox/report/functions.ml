@@ -14,7 +14,7 @@ type claim = {
   route : (string * string) option;  (* The validator and the worker of a validated entry. *)
 }
 
-type row = { func : string; span : Issue.span; public : bool; outside : bool; promise : string option; claims : claim list }
+type row = { func : string; span : Issue.span; public : bool; lifted : bool; outside : bool; promise : string option; claims : claim list }
 type role = Client | Provider
 type unit_ = { file : string; role : role; unit_name : string; rows : row list }
 
@@ -65,7 +65,7 @@ let outside report =
       else
         let func = to_string (member "name" item) in
         let public = member "signature" report = `Null || List.mem func exports in
-        Some { func; span = Decode.span (member "span" item); public; outside = true; promise = None; claims = [] } in
+        Some { func; span = Decode.span (member "span" item); public; lifted = false; outside = true; promise = None; claims = [] } in
     List.filter_map row (to_list (member "outside" selection))
 
 let units (checked : Vox_build.Checked.t) =
@@ -109,7 +109,7 @@ let units (checked : Vox_build.Checked.t) =
     List.iter (fun (name, c) -> if not (List.exists (fun (f : func) -> f.name = name) functions) then fail c.claim) claims;
     let row (f : func) =
       let own = List.filter_map (fun (name, c) -> if name = f.name then Some c else None) claims in
-      { func = f.name; span = f.span; public = f.public; outside = false; promise = promise f; claims = own } in
+      { func = f.name; span = f.span; public = f.public; lifted = f.inside <> None; outside = false; promise = promise f; claims = own } in
     let rows = List.map row functions @ outside report in
     let rows = if Yojson.Safe.Util.member "selection" report = `Null then rows else List.stable_sort (fun a b -> compare a.span b.span) rows in
     { file; role; unit_name = Yojson.Safe.Util.(to_string (member "unit" report)); rows } in

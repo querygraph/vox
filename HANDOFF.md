@@ -107,6 +107,9 @@ expected `Some (0)`. The script now reports the real status, and this checkpoint
   definition when the constructor of an argument is known. Translate.attempt tries the prover for arithmetic
   first and then the one for data (Groups.either). smaller.ml shortens a counterexample.
   examples/setlist shows all of it, with a sort and a search tree.
+- Recursive functions inside others, and twelve functions of List, are read as functions of their own
+  (reader/pure.ml `lift`, reader/lists.ml). func.inside names the function around them, and reports leave them
+  out. `keep` turns the invariant of a fold into a precondition and a rule. examples/basket.
 - Next: the open rows of that table, and timings on both hosts.
 
 Shared editor core

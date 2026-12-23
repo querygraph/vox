@@ -120,8 +120,12 @@ let rec expression c scope (e : expr) =
     let inner, name = pattern c scope p in
     bind name value.ty text (expression c inner body)
   | Match (subject, cases) ->
-    let subject = expression c scope subject in
-    eliminate c scope subject cases
+    (* AnTT has to know the type of a condition here before it reads the answers. *)
+    let rec conditional e = match e.term with If _ -> true | Let (_, _, body) -> conditional body | _ -> false in
+    let text = expression c scope subject in
+    let text =
+      if conditional subject then Printf.sprintf "(let chosen₀ : %s = %s in chosen₀)" (Spelling.ty subject.ty) text else text in
+    eliminate c scope text cases
   | Apply (slot, args) ->
     let texts = List.map (expression c scope) args in
     let ty = Arrow (List.map (fun (a : expr) -> a.ty) args @ [ e.ty ]) in

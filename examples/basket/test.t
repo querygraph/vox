@@ -1,0 +1,196 @@
+The functions of List, and functions that call themselves inside another one.
+
+  $ . ../test.sh
+  $ check basket.ml
+  Both AnTT kernels checked 14 claims without axioms.
+  basket.ml
+       5  on_shelf  safety by Vox
+       6  only_stock  safety by Vox
+       8  available  contract by Vox
+      13  fair  safety by Vox
+      15  bill  contract by Vox
+      21  names  safety by Vox
+      22  average  safety by Vox
+  available ensures only_stock
+  bill ensures fair
+  $ run main basket.ml
+  bread
+  olives
+  900 cents
+  $ cp tests/native.ml native.ml
+  $ run native basket.ml
+  41371 baskets
+
+A wrong test, a bill without a limit, and an invariant that is too weak
+
+  $ edit basket.ml 'List.filter on_shelf' 'List.filter (fun item -> item.stock >= 0)'
+  $ vox diagnose basket.ml --run
+  basket.ml:8:23: V110 available with items = [{ name = ""; cents = 0; stock = 0 }] fails because the result violates only_stock([{ name = ""; cents = 0; stock = 0 }], [{ name = ""; cents = 0; stock = 0 }]). Native test only_stock returned false. Native call produced [{ name = ""; cents = 0; stock = 0 }].
+  [1]
+  $ restore basket.ml
+  $ edit basket.ml ' && item.cents <= limit - total' ''
+  $ vox diagnose basket.ml --run
+  basket.ml:17:48: V110 bill with items = [{ name = ""; cents = max_int; stock = 0 }; { name = ""; cents = 1; stock = 0 }] fails because max_int + 1 wraps to min_int. Native call produced -4611686018427387904.
+  [1]
+  $ restore basket.ml
+  $ edit basket.ml '0 <= total && total <= limit' 'total <= limit'
+  $ vox diagnose basket.ml --run
+  basket.ml:17:60: V302 List.fold_left in bill needs a proof of a result within min_int and max_int. It would go wrong with items = [], kept = min_int, list = [{ name = ""; cents = 0; stock = 0 }] because 1000000 - min_int wraps to -4611686018426387904. Vox found no such call, but can't rule it out. Say what stays true with [@@vox.invariant keeps] on bill. The function keeps takes the same inputs and then the accumulator.
+  [1]
+  $ restore basket.ml
+
+Rules about a filter, a search and a map
+
+  $ cat > orders.ml <<'EOF'
+  > type order = { id : int; amount : int }
+  > let positive l = List.for_all (fun o -> o.amount > 0) l
+  > let result (_ : order list) r = positive r
+  > let valid l = List.filter (fun o -> o.amount > 0) l [@@vox.ensures result]
+  > let without (id : int) (_ : order list) r = not (List.exists (fun o -> o.id = id) r)
+  > let cancel id l = l |> List.filter (fun o -> o.id <> id) [@@vox.ensures without]
+  > let found id l r = match r with Some o -> o.id = id | None -> not (List.exists (fun o -> o.id = id) l)
+  > let find (id : int) l = List.find_opt (fun o -> o.id = id) l [@@vox.ensures found]
+  > let capped l = List.for_all (fun x -> x <= 1000) l
+  > let small (_ : int list) r = capped r
+  > let clamp l = List.map (fun x -> if x > 1000 then 1000 else x) l [@@vox.ensures small]
+  > let both a b = List.append (clamp a) (List.rev (clamp b))
+  > EOF
+  $ check orders.ml
+  Both AnTT kernels checked 17 claims without axioms.
+  orders.ml
+       2  positive  safety by Vox
+       3  result  safety by Vox
+       4  valid  contract by Vox
+       5  without  safety by Vox
+       6  cancel  contract by Vox
+       7  found  safety by Vox
+       8  find  contract by Vox
+       9  capped  safety by Vox
+      10  small  safety by Vox
+      11  clamp  contract by Vox
+      12  both  safety by Vox
+  valid ensures result
+  cancel ensures without
+  find ensures found
+  clamp ensures small
+
+What a caller knows about the length and about an element that was found
+
+  $ cat > length.ml <<'EOF'
+  > let long l = List.length l > 3
+  > let some l = List.length l >= 0 [@@vox.check]
+  > let k (l : int list) = match List.find_opt (fun x -> x > 5) l with Some x -> x - 5 | None -> 0
+  > let over (max : int) l = match List.find_opt (fun x -> x > max) l with Some x -> x > max | None -> true [@@vox.check]
+  > let length l = List.length l
+  > let count p l = List.length (List.filter (fun x -> x > (p : int)) l)
+  > let mean l = let n = List.length l in if n = 0 then 0 else List.fold_left (fun a x -> if x < 0 || a < 0 || a > 1000 || x > 1000 then a else a + x) 0 l / n
+  > EOF
+  $ check length.ml
+  Both AnTT kernels checked 23 claims without axioms.
+  length.ml
+       1  long  safety by Vox
+       2  some  property by Vox
+       3  k  safety by Vox
+       4  over  property by Vox
+       5  length  safety by Vox
+       6  count  safety by Vox
+       7  mean  safety by Vox
+
+Text, tuples, enumerations and pipelines
+
+  $ cat > shop.ml <<'EOF'
+  > type kind = Food | Toy
+  > type item = { kind : kind; price : int; name : string }
+  > let cheap max items = List.filter (fun i -> i.price <= max) items
+  > let names items = List.map (fun i -> i.name) items
+  > let toys items = List.exists (fun i -> match i.kind with Toy -> true | Food -> false) items
+  > let kinds items = List.mem Toy (List.map (fun i -> i.kind) items)
+  > let has (x : int) l = List.mem x l
+  > let firsts (l : (int * bool) list) = List.filter_map (fun (n, ok) -> if ok then Some n else None) l
+  > let glue a b c = a @ b @ c
+  > let flip l = List.rev l
+  > let pairs a l = List.map (fun x -> (a, x)) l
+  > EOF
+  $ check shop.ml
+  Both AnTT kernels checked 2 claims without axioms.
+  shop.ml
+       3  cheap  no direct claim
+       4  names  safety by Vox
+       5  toys  no direct claim
+       6  kinds  no direct claim
+       7  has  no direct claim
+       8  firsts  no direct claim
+       9  glue  no direct claim
+      10  flip  no direct claim
+      11  pairs  no direct claim
+  Safety only. To check which answer you get, add a Boolean property with [@@vox.check] or a result predicate such as [@@vox.ensures right].
+
+Functions that call themselves inside another one
+
+  $ cat > inside.ml <<'EOF'
+  > let count_up n =
+  >   let rec go i acc = if i >= n then List.rev acc else go (i + 1) (i :: acc) in
+  >   go 0 []
+  > let nested n m =
+  >   let rec outer i = if i >= n then 0 else
+  >     let rec inner j = if j >= m then i else inner (j + 1) in
+  >     let r = inner 0 in if r < 0 then r else outer (i + 1) in
+  >   outer 0
+  > let map2 (f : int -> int) l = let rec go l = match l with [] -> [] | x :: r -> f x :: go r in go l
+  > EOF
+  $ check inside.ml
+  Both AnTT kernels checked 6 claims without axioms.
+  inside.ml
+       1  count_up  safety by Vox
+       4  nested  safety by Vox
+       9  map2  no direct claim
+  Safety only. To check which answer you get, add a Boolean property with [@@vox.check] or a result predicate such as [@@vox.ensures right].
+  map2 assumes argument 1 is pure, total, deterministic.
+  $ cat > mixed.ml <<'EOF'
+  > let f l =
+  >   let double x = if x < 1000 && x > -1000 then x * 2 else x in
+  >   let rec go = function [] -> [] | x :: rest when x > 0 -> double x :: go rest | _ :: rest -> go rest in
+  >   List.map double (go l)
+  > let g l = List.fold_left (fun a (x, b) -> if b then max a x else a) 0 l
+  > let h xs = List.for_all (fun x -> List.exists (fun y -> x = (y : int)) xs) xs
+  > let k (l : int list) = match List.find_opt (fun x -> x > 5) l with Some x -> x - 5 | None -> 0
+  > EOF
+  $ check mixed.ml
+  Both AnTT kernels checked 6 claims without axioms.
+  mixed.ml
+       1  f  safety by Vox
+       5  g  no direct claim
+       6  h  no direct claim
+       7  k  safety by Vox
+
+What Vox refuses
+
+  $ refuse() { echo "$1" > refused.ml; check refused.ml; }
+  $ refuse 'let sum l = List.fold_left (+) 0 l'
+  refused.ml:1:28: V110 sum with l = [1; max_int] fails because 1 + max_int wraps to min_int.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose refused.ml --run
+  [1]
+  $ refuse 'let total l = List.fold_left (fun a x -> if x < 0 || x > 1000 - a then a else a + x) 0 l'
+  refused.ml:1:58: V302 List.fold_left in total needs a proof of a result within min_int and max_int. It would go wrong with kept = min_int, list = [0] because 1000 - min_int wraps to -4611686018427386904. Vox found no such call, but can't rule it out. Say what stays true with [@@vox.invariant keeps] on total. The function keeps takes the same inputs and then the accumulator.
+  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
+    vox diagnose refused.ml --run
+  [1]
+  $ refuse 'let down n = let rec go i = if i = 0 then 0 else go (i - 1) in if n < 0 then 0 else go n'
+  refused.ml:1:53: V302 go in down needs a proof of a result within min_int and max_int. It would go wrong with i = min_int because min_int - 1 wraps to max_int. Vox found no such call, but can't rule it out. Move the function to the top level, and say what it accepts with [@@vox.requires].
+  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
+    vox diagnose refused.ml --run
+  [1]
+  $ refuse 'let sorted (l : int list) = List.sort compare l'
+  refused.ml:1:29: V201 unsupported callee Stdlib.List.sort in a pure module
+  Vox cannot check this construct yet. No proof was issued.
+  [1]
+  $ refuse 'let f l = List.map (List.mem 3) l'
+  refused.ml:1:20: V202 Error: This value is local but is expected to be global.
+  Hint: This is a partial application
+        Adding 1 more argument will make the value non-local
+  [1]
+  $ refuse 'let both n = let rec even n = n = 0 || odd (n - 1) and odd n = n > 0 && even (n - 1) in even n'
+  refused.ml:1:14: V201 define one recursive function at a time
+  Vox cannot check this construct yet. No proof was issued.
+  [1]

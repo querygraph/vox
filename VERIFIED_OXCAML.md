@@ -3989,8 +3989,8 @@ of the standard library, tried one at a time.
 | Arrays, strings and characters inside a declared type | separate arguments | Accepted |
 | A string constant as a value | a match where it is used | Accepted, up to 256 bytes |
 | `Option.map`, `Result.bind` and the like | a match | Accepted |
-| `List.fold_left` | a fold over an array | Open |
-| A function inside a function | a top-level one | Accepted, unless it is recursive |
+| `List.fold_left`, `map`, `filter` and nine more | a function that calls itself | Accepted |
+| A function inside a function, also a recursive one | a top-level one | Accepted |
 | `raise`, `invalid_arg` as a value | an option | Open |
 | Optional parameters | an option | Accepted |
 | `unit`, as in `Error ()` | a type of your own | Accepted |

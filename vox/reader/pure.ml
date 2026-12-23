@@ -6,6 +6,24 @@ open Frontend
 module Data = Pure_types
 
 type fn = { id : Ident.t; uid : string; name : string; arity : int }
+
+(* A recursive function inside another one becomes a function of its own. What it uses from
+   [outside] comes in front of its parameters. *)
+type inner = { fn : fn; outside : (Ident.t * Types.type_expr) list }
+type lifted = {
+  mutable codes : Reader_json.t list;  (* The latest first. *)
+  mutable known : inner list;
+  mutable taken : string list;  (* Every name at the top level. *)
+}
+
+(* The invariant of a fold over a list, from the function around it. *)
+type invariant = {
+  keeps : string * Reader_json.t;  (* A predicate and the place that names it. *)
+  accepts : string option;  (* What the function around it requires. *)
+  givens : (Ident.t * Types.type_expr) list;  (* The parameters of that function. *)
+  mutable used : bool;
+}
+
 type context = {
   types : Data.scope;
   functions : fn list;
@@ -17,6 +35,11 @@ type context = {
   mutable copies : int;  (* How often one of these was written out. *)
   mutable tests : Reader_json.t list option;  (* What the constants in the pattern of a case ask, the latest first. *)
   wraps : Parsetree.attribute list ref;
+  owner : string;  (* The name of this function. *)
+  enclosing : context option;  (* Where a lifted function comes from. *)
+  mutable captured : (Ident.t * int * Types.type_expr) list;  (* What it uses from there, the latest first. *)
+  lifted : lifted;
+  invariant : invariant option;
 }
 
 (* Source identifiers come from a saved typed tree. Reserve slots for
@@ -28,8 +51,14 @@ let reserve ctx =
   n
 
 let lookup_slot ctx id =
+  let captured = List.map (fun (id,n,_) -> id,n) ctx.captured in
   List.find_map (fun (other,n) ->
-    if Ident.same id other then Some n else None) ctx.slots
+    if Ident.same id other then Some n else None) (ctx.slots @ captured)
+
+let capture ctx id ty =
+  let n = reserve ctx in
+  ctx.captured <- (id,n,ty) :: ctx.captured;
+  n
 
 let node = Pure_expr.node
 
@@ -141,9 +170,45 @@ let callee ctx loc path uid count =
                              "uid",`String (Format.asprintf "%a" Shape.Uid.print uid)]
           | _ -> fail loc "unsupported callee %s in a pure module" (Path.name path)
 
-let variable ctx path =
-  match path with
-  | Path.Pident id -> lookup_slot ctx id
+(* [ty] is the type of the variable, for one that belongs to an enclosing function. *)
+let variable ctx ty path =
+  let rec visible ctx id =
+    lookup_slot ctx id <> None || Option.fold ~none:false ~some:(fun outer -> visible outer id) ctx.enclosing in
+  match path,ctx.enclosing with
+  | Path.Pident id,outer ->
+      begin match lookup_slot ctx id,outer with
+      | None,Some outer when visible outer id -> Some (capture ctx id ty)
+      | found,_ -> found
+      end
+  | _ -> None
+
+(* The function at the top level that all of this is written in. *)
+let rec root ctx = match ctx.enclosing with Some outer -> root outer | None -> ctx.owner
+
+let inner ctx id = List.find_opt (fun i -> Ident.same id i.fn.id) ctx.lifted.known
+
+(* Call a lifted function, with what it needs from here. *)
+let call_inner ctx loc ty { fn; outside } args =
+  let held (id,ty) =
+    let slot = Option.get (variable ctx ty (Path.Pident id)) in
+    node loc (Data.read ~callback:true ctx.types loc ty) "var" ["slot",`Int slot] in
+  node loc ty "call" ["name",`String fn.name; "args",`List (List.map held outside @ args); "uid",`String fn.uid]
+
+(* The types of the parameters of a function, and of its answer. *)
+let rec arrows ty =
+  match Types.get_desc ty with
+  | Tarrow (_,a,b,_) ->
+      let a = match Types.get_desc a with Tpoly (a,[]) -> a | _ -> a in
+      let parameters,result = arrows b in
+      a :: parameters,result
+  | _ -> [],ty
+
+(* An argument is an expression of the source, or one that was already read. *)
+type argument = Source of expression | Given of Reader_json.t
+
+let listed f =
+  match f.exp_desc with
+  | Texp_ident {path;_} -> Lists.find path
   | _ -> None
 
 let argument ?(top=false) p = match p.fp_arg_label,p.fp_kind,p.fp_partial with
@@ -200,7 +265,7 @@ let rec expression ctx e =
   | Texp_ident {path=p;_} when integer_constant p "max_int" -> item "max_int" []
   | Texp_ident {path=p;_} when Path.same p (path ["not"]) -> item "negation" []
   | Texp_ident {path=(Pident id as p);_} ->
-      begin match variable ctx p with
+      begin match variable ctx e.exp_type p with
       | Some i -> item "var" ["slot",`Int i]
       | None ->
           match List.find_opt (fun fn -> Ident.same id fn.id) ctx.functions with
@@ -256,6 +321,14 @@ let rec expression ctx e =
     when Path.same p (path ["invalid_arg"]) ->
       annotations exp_extra;
       item "invalid_arg" (Parallel_call.failure annotations loc msg)
+  | Texp_apply (f,args,_,_,_,_) when (match listed f with Some (_,n) -> n = List.length args | None -> false) ->
+      annotations f.exp_extra;
+      list_function ctx loc ty f (List.map (fun e -> Source e) (given loc args))
+  | Texp_apply ({exp_desc=Texp_ident {path=Pident id;_};exp_extra;_},args,_,_,_,_) when inner ctx id <> None ->
+      annotations exp_extra;
+      let i = Option.get (inner ctx id) in
+      if List.length args <> i.fn.arity then fail loc "expected %d arguments to %s" i.fn.arity (Ident.name id);
+      call_inner ctx loc ty i (List.map read (given loc args))
   | Texp_apply ({exp_desc=Texp_ident {path=p;_};exp_extra;_},args,_,_,_,_) when choice p <> None ->
       annotations exp_extra;
       let unit_name,name = Option.get (choice p) in
@@ -270,9 +343,9 @@ let rec expression ctx e =
   | Texp_apply ({exp_desc=Texp_ident {path=Pident id;_};exp_extra;_} as f,args,_,_,_,_) when List.exists (fun (other,_) -> Ident.same id other) ctx.locals ->
       annotations exp_extra;
       apply ctx f ty (List.map read (given loc args))
-  | Texp_apply ({exp_desc=Texp_ident {path;desc;_};exp_extra;exp_loc;_},args,_,_,_,_) ->
+  | Texp_apply ({exp_desc=Texp_ident {path;desc;_};exp_extra;exp_loc;exp_type;_},args,_,_,_,_) ->
       annotations exp_extra;
-      let op,name,origin = match variable ctx path with
+      let op,name,origin = match variable ctx exp_type path with
         | Some slot when List.length args = 1 -> "apply",Path.name path,["slot",`Int slot]
         | Some _ -> fail exp_loc "a callback expects a single argument"
         | None -> callee ctx exp_loc path desc.val_uid (List.length args) in
@@ -334,7 +407,10 @@ let rec expression ctx e =
   | Texp_let (Nonrecursive,[{vb_pat={pat_desc=Tpat_var {id;_};_};vb_expr={exp_desc=Texp_function _;_} as value;_}],body) ->
       ctx.locals <- (id,value) :: ctx.locals;
       read body
-  | Texp_let (Recursive,_,_) -> fail loc "move this recursive function to the top level"
+  | Texp_let (Recursive,[binding],body) ->
+      let_rec ctx binding;
+      read body
+  | Texp_let (Recursive,_,_) -> fail loc "define one recursive function at a time"
   | Texp_let (Nonrecursive,[{vb_pat=p;vb_expr=value;_}],body) ->
       let value = read value in
       let pat = pattern ctx p in
@@ -373,9 +449,19 @@ and apply ctx f result args =
         ctx.copies <- ctx.copies + 1;
         if ctx.copies > longest_unfolding then fail loc "move %s to the top level, because it is used too often here" (Ident.name id);
         apply ctx f result args
+    | Texp_ident {path=Pident id;_} when inner ctx id <> None ->
+        let i = Option.get (inner ctx id) in
+        if List.length args <> i.fn.arity then fail loc "supply %d arguments to %s" i.fn.arity (Ident.name id);
+        call_inner ctx loc result i args
+    | Texp_ident _ when (match listed f with Some (_,n) -> n = List.length args | None -> false) ->
+        list_function ctx loc result f (List.map (fun x -> Given x) args)
+    | Texp_apply (g,first,_,_,_,_) when listed g <> None ->
+        let first = List.map (fun e -> Source e) (given loc first) in
+        if Option.map snd (listed g) <> Some (List.length first + List.length args) then fail loc "supply every argument here";
+        list_function ctx loc result g (first @ List.map (fun x -> Given x) args)
     | Texp_ident {path;desc;_} ->
         let named kind name extra = node loc result kind (["name",`String name; "args",`List args] @ extra) in
-        (match variable ctx path,args with
+        (match variable ctx f.exp_type path,args with
          | Some slot,[_] -> named "apply" (Path.name path) ["slot",`Int slot]
          | _ ->
            match callee ctx loc path desc.val_uid (List.length args) with
@@ -390,6 +476,164 @@ and apply ctx f result args =
     | _ -> fail loc "use a function by name, or write it here as in (fun x -> ...)" in
   ctx.slots <- known;
   body
+
+(* Make a function of its own. [define] reads its parameters and its body in a new context. The
+   first reading finds what it uses from outside, after what always comes [first], and the second
+   one can pass that on. *)
+and lift : 'a. ?first:_ -> context -> _ -> label:string -> id:Ident.t -> ?uid:string -> arity:int -> (context -> inner -> _) -> inner =
+  fun ?(first=[]) ctx loc ~label ~id ?uid ~arity define ->
+  let { codes; known; taken } = ctx.lifted and wraps = !(ctx.wraps) in
+  let rec unused name = if List.mem name taken then unused (name ^ "_") else name in
+  let name = unused (ctx.owner ^ "_" ^ label) in
+  let uid = Option.value uid ~default:("lifted." ^ name) in
+  let attempt outside =
+    ctx.lifted.codes <- codes;
+    ctx.lifted.taken <- name :: taken;
+    ctx.wraps := wraps;
+    let i = {fn={id; uid; name; arity}; outside} in
+    ctx.lifted.known <- i :: known;
+    let types = Data.scope ~providers:ctx.providers ctx.types.families in
+    let inside = {ctx with types; slots=[]; next_slot=0; tests=None; cell=None; copies=0; captured=[]; owner=name; enclosing=Some ctx; invariant=None} in
+    let hold (id,ty) =
+      let read = Data.parameter types loc ty in
+      node loc read "bind" ["slot",`Int (capture inside id ty); "name",`String (Ident.name id)],read in
+    let held,kinds = List.split (List.map hold outside) in
+    let patterns,inputs,output,code = define inside i in
+    let code = `Assoc (["kind",`String "function"; "name",`String name; "uid",`String uid; "span",span loc;
+                        "recursive",`Bool true; "inside",`String (root ctx); "arity",`Int (Data.arity types);
+                        "inputs",`List (kinds @ inputs); "output",output;
+                        "params",`List (held @ patterns); "check",`Null] @ code) in
+    ctx.lifted.codes <- code :: ctx.lifted.codes;
+    i,List.rev_map (fun (id,_,ty) -> id,ty) inside.captured in
+  fst (attempt (snd (attempt first)))
+
+and let_rec ctx binding =
+  let loc = binding.vb_loc in
+  let id,uid = match binding.vb_pat.pat_desc with
+    | Tpat_var {id;uid;_} -> id,uid
+    | _ -> fail loc "expected a named function" in
+  (* A function that is written out more than once can have it inside. *)
+  if inner ctx id = None then begin
+    let params,body = match binding.vb_expr.exp_desc with
+      | Texp_function {params;body;_} -> params,body
+      | _ -> fail loc "expected a function definition for %s" (Ident.name id) in
+    annotations binding.vb_expr.exp_extra;
+    let define ctx _ =
+      let given = List.map (fun p -> argument ~top:true p) params in
+      let rest,output,cases = match body with
+        | Tfunction_body e -> [],e.exp_type,[]
+        | Tfunction_cases {fc_partial=Total;fc_cases=c :: _ as cases;fc_ret_type;_} -> [c.c_lhs],fc_ret_type,cases
+        | Tfunction_cases _ -> fail loc "expected an exhaustive function" in
+      let inputs = List.map (fun (p : pattern) -> Data.parameter ctx.types p.pat_loc p.pat_type) (given @ rest) in
+      let output = Data.signature ctx.types loc output in
+      let patterns = List.map (pattern ctx) given in
+      match body,rest with
+      | Tfunction_body e,_ -> patterns,inputs,output,["body",expression ctx e]
+      | _,subject :: _ ->
+          let ty = Data.read ctx.types loc subject.pat_type in
+          Pure_expr.local ~ty (fun () -> reserve ctx) loc "arg" (fun pat x ->
+            patterns @ [pat],inputs,output,["body",matching ctx loc output (fun () -> ty) x (List.map plain cases)])
+      | _ -> assert false in
+    let arity = Typedtree.function_arity params body in
+    ignore (lift ctx loc ~label:(Ident.name id) ~id ~uid:(Format.asprintf "%a" Shape.Uid.print uid) ~arity define)
+  end
+
+(* [f] is a function of [List] with all of its arguments. *)
+and list_function ctx loc ty f args =
+  let name,arity = Option.get (listed f) in
+  let types,result = arrows f.exp_type in
+  let kinds = Lists.parts name types and parts = Lists.parts name args in
+  let define ctx i =
+    let read ty = Data.parameter ctx.types loc ty in
+    let list = read kinds.list in
+    (* The reversed list is empty at first. *)
+    let kept = if name = "rev" then Some list else Option.map read kinds.kept in
+    let output = Data.signature ctx.types loc result in
+    let code pattern x subject_pattern subject =
+      let again kept rest = call_inner ctx loc output i (Option.to_list kept @ [rest]) in
+      Option.to_list pattern @ [subject_pattern],Option.to_list kept @ [list],output,
+      ["body",list_body ctx loc name parts kinds ~again ~list ~output ~kept:x subject] in
+    let fresh () = reserve ctx in
+    Pure_expr.local ~ty:list fresh loc "list" (fun subject_pattern subject ->
+      match kept with
+      | None -> code None None subject_pattern subject
+      | Some ty -> Pure_expr.local ~ty fresh loc "kept" (fun pattern x -> code (Some pattern) (Some x) subject_pattern subject)) in
+  let id = Ident.create_local name in
+  let invariant = if name = "fold_left" then ctx.invariant else None in
+  let first = Option.map (fun v -> v.givens) invariant in
+  let apply ctx ty args = match parts.callback with
+    | Some (Source f) -> apply ctx f ty args
+    | _ -> fail loc "write the function here, as in (fun x -> ...), or use its name" in
+  let promise =
+    if not (List.mem name Lists.promises) then None
+    else
+      let define ctx _ =
+        let list = Data.parameter ctx.types loc kinds.list in
+        let ty = Data.signature ctx.types loc result in
+        let fresh () = reserve ctx in
+        Pure_expr.local ~ty:list fresh loc "list" (fun given _ -> Pure_expr.local ~ty fresh loc "result" (fun answer x ->
+          [given;answer],[list;ty],Pure_expr.bool_type,["body",Lists.promise ~reserve:fresh ~apply:(apply ctx) loc name ~ty x])) in
+      Some (lift ctx loc ~label:(name ^ "_after") ~id:(Ident.create_local name) ~arity:2 define) in
+  let first = match promise with Some p -> Some p.outside | None -> first in
+  let i = lift ?first ctx loc ~label:name ~id ~arity define in
+  Option.iter (keep ctx loc) invariant;
+  Option.iter (fun p -> match ctx.lifted.codes with
+    | `Assoc code :: rest -> ctx.lifted.codes <- `Assoc (code @ ["ensures",`Assoc ["name",`String p.fn.name; "span",span loc]]) :: rest
+    | _ -> assert false) promise;
+  let read = function Source e -> expression ctx e | Given x -> x in
+  let kept = if name = "rev" then Some (Lists.empty loc ty) else Option.map read parts.kept in
+  call_inner ctx loc ty i (Option.to_list kept @ [read parts.list])
+
+(* The invariant holds for the accumulator before and after the fold that was just lifted. Both
+   become predicates about its arguments. *)
+and keep ctx loc v =
+  if v.used then fail loc "a function with an invariant has one fold";
+  v.used <- true;
+  match ctx.lifted.codes with
+  | `Assoc fold :: rest ->
+      let get key = List.assoc key fold in
+      let items = function `List xs -> xs | _ -> [] and text = function `String s -> s | _ -> "" in
+      let name = text (get "name") and inputs = items (get "inputs") and output = get "output" in
+      let count = List.length v.givens in
+      let known name = match List.find_opt (fun fn -> fn.name = name) ctx.functions with
+        | Some fn -> fn
+        | None -> fail loc "define %s before the function with this rule" name in
+      let predicate suffix types tests =
+        let slot i ty op extra = node loc ty op (("slot",`Int i) :: extra) in
+        let holds (name,extra) =
+          let args = List.filteri (fun i _ -> i < count || Some i = extra) (List.mapi (fun i ty -> slot i ty "var" []) types) in
+          let fn = known name in
+          if List.length args <> fn.arity then fail loc "expected %d arguments to %s, the inputs and the accumulator" (List.length args) name;
+          node loc Pure_expr.bool_type "call" ["name",`String name; "args",`List args; "uid",`String fn.uid] in
+        let both a b = node loc Pure_expr.bool_type "primitive" ["name",`String "&&"; "args",`List [a;b]] in
+        let tests = List.map holds tests in
+        let body = List.fold_left both (List.hd tests) (List.tl tests) in
+        let own = name ^ "_" ^ suffix in
+        `Assoc ["kind",`String "function"; "name",`String own; "uid",`String (text (get "uid") ^ "." ^ suffix); "span",get "span";
+                "recursive",`Bool false; "inside",`String (root ctx); "arity",get "arity"; "inputs",`List types; "output",Pure_expr.bool_type;
+                "params",`List (List.mapi (fun i ty -> slot i ty "bind" ["name",`String (Printf.sprintf "x%d" i)]) types);
+                "check",`Null; "body",body] in
+      let keeps,at = v.keeps in
+      let accumulator = List.length inputs - 2 in
+      let accepts = List.map (fun name -> name,None) (Option.to_list v.accepts) in
+      let before = predicate "before" inputs (accepts @ [keeps,Some accumulator]) in
+      let after = predicate "after" (inputs @ [output]) [keeps,Some (List.length inputs)] in
+      let rule suffix = `Assoc ["name",`String (name ^ "_" ^ suffix); "span",at] in
+      ctx.lifted.codes <- `Assoc (fold @ ["requires",rule "before"; "ensures",rule "after"]) :: after :: before :: rest
+  | _ -> assert false
+
+and list_body : 'a. context -> _ = fun ctx loc name (parts : argument Lists.parts) (kinds : Types.type_expr Lists.parts) ~again ~list ~output ~kept subject ->
+  let item = match list with `List [_;_;item] -> item | _ -> fail loc "expected a list" in
+  let apply ty args = match parts.callback with
+    | Some (Source f) -> apply ctx f ty args
+    | _ -> fail loc "write the function here, as in (fun x -> ...), or use its name" in
+  let same a b =
+    let family = match kinds.kept with
+      | Some ty when Data.ordered ty -> ["family",`String "int"]
+      | Some ty -> (match Data.enumeration ctx.types ty with Some family -> ["family",`String family] | None -> [])
+      | None -> [] in
+    node loc Pure_expr.bool_type "primitive" (["name",`String "="; "args",`List [a;b]] @ family) in
+  Lists.body ~reserve:(fun () -> reserve ctx) ~apply ~again ~same loc name ~item ~list ~ty:output ~kept subject
 
 and matching ctx loc ty of_type subject cases =
   if List.exists (fun (p,_,_) -> Constant_match.tested p) cases then
@@ -430,6 +674,35 @@ and branch ctx c =
   if c.c_cont <> None then fail c.c_lhs.pat_loc "expected a plain case";
   clauses ctx c.c_lhs c.c_guard c.c_rhs
 
+(* A function that only passes its own list to one of [List] is itself the recursive function that
+   this stands for. Then its rules are about every part of the list as well. What it keeps next to the
+   list has to be a parameter, and the callback can't use either, because they change on the way. *)
+let through params e =
+  let id e = match e.exp_desc with Texp_ident {path=Pident id;_} when e.exp_extra = [] -> Some id | _ -> None in
+  let positional = List.for_all (function (Types.Nolabel,Arg _) -> true | _ -> false) in
+  let call f args = if List.compare_length_with args (snd (Option.get (listed f))) = 0 then Some (f,args) else None in
+  let direct = match e.exp_desc with
+    | Texp_apply (f,args,_,_,_,_) when listed f <> None && positional args -> call f (given e.exp_loc args)
+    | Texp_apply ({exp_desc=Texp_ident {path=p;_};_},[_,Arg (x,_);_,Arg (f,_)],_,_,_,_) when Path.same p (path ["|>"]) ->
+        begin match f.exp_desc with
+        | Texp_apply (f,args,_,_,_,_) when listed f <> None && positional args -> call f (given e.exp_loc args @ [x])
+        | _ -> None
+        end
+    | _ -> None in
+  let own id = List.exists (Ident.same id) params in
+  let usable (f,args) =
+    let name,_ = Option.get (listed f) in
+    let parts = Lists.parts name args in
+    match id parts.list,Option.map id parts.kept with
+    | Some list,kept when name <> "rev" && own list && kept <> Some None ->
+        let changing = list :: Option.to_list (Option.join kept) in
+        let free = ref true in
+        let look used = if List.exists (Ident.same used) changing then free := false in
+        Option.iter (Focus.references look) parts.callback;
+        if !free && (kept = None || not (Ident.same list (Option.get (Option.join kept)))) then Some (f,name,parts,changing) else None
+    | _ -> None in
+  Option.bind direct usable
+
 (* An optional parameter with a default. The function gets an option, and the default is only
    evaluated without a value. *)
 let default p = match p.fp_arg_label,p.fp_kind with
@@ -450,7 +723,7 @@ let filled ctx (name,pat,e) =
     let pat = pattern ctx pat in
     parameter,fun result body -> node loc result "let" ["pattern",pat; "value",value; "body",body])
 
-let definition wraps providers families functions flag binding =
+let definition lifted wraps providers families functions flag binding =
   let loc = binding.vb_loc in
   let id,uid = match binding.vb_pat.pat_desc with
     | Tpat_var {id;uid;_} when binding.vb_pat.pat_extra = [] -> id,uid
@@ -465,7 +738,18 @@ let definition wraps providers families functions flag binding =
   let uid = Format.asprintf "%a" Shape.Uid.print uid in
   let fn = {name; id; uid; arity=Typedtree.function_arity params body} in
   let types = Data.scope ~providers families in
-  let ctx = {types; providers; cell=None; wraps; slots=[]; next_slot=0; tests=None; locals=[]; copies=0;
+  let invariant =
+    let rule key = List.find_map (fun (a : Parsetree.attribute) -> match a.attr_payload with
+      | PStr [{pstr_desc=Pstr_eval ({pexp_desc=Pexp_ident {txt=Lident name;_};_},[]);_}] when a.attr_name.txt = key ->
+          Some (name,span a.attr_loc)
+      | _ -> None) binding.vb_attributes in
+    let named p = match argument ~top:true p with
+      | {pat_desc=Tpat_var {id;_};pat_type;_} -> Some (id,pat_type)
+      | _ -> None in
+    let givens = if List.exists (fun p -> default p <> None) params then [] else List.filter_map named params in
+    if List.compare_lengths givens params <> 0 then None
+    else Option.map (fun keeps -> {keeps; accepts=Option.map fst (rule "vox.requires"); givens; used=false}) (rule "vox.invariant") in
+  let ctx = {types; providers; cell=None; wraps; slots=[]; next_slot=0; tests=None; locals=[]; copies=0; owner=name; enclosing=None; captured=[]; lifted; invariant;
              functions=(if recursive then fn :: functions else functions)} in
   let labels,optional = Parallel_call.labels (List.map (fun p -> p.fp_arg_label) params) in
   let given = List.map (fun p -> match default p with Some d -> Either.Right d | None -> Left (argument ~top:true p)) params in
@@ -481,7 +765,35 @@ let definition wraps providers families functions flag binding =
   let read_parameter = Either.fold ~left:(fun p -> pattern ctx p,None) ~right:(fun d -> let p,fill = filled ctx d in p,Some fill) in
   let patterns,fills = List.split (List.map read_parameter given) in
   let fills = List.filter_map Fun.id fills in
+  let marked names = List.exists (fun (a : Parsetree.attribute) -> List.mem a.attr_name.txt names) binding.vb_attributes in
+  (* Without a rule there is nothing to prove by induction. A precondition may only hold for the
+     whole list. *)
+  let inductive = marked ["vox.ensures"; "vox.check"] && not (marked ["vox.requires"; "vox.invariant"]) in
+  let simple = List.filter_map (function
+    | Either.Left {pat_desc=Tpat_var {id;_};_} -> Some id
+    | _ -> None) given in
+  let through = match body with
+    | Tfunction_body e when inductive && not recursive && labels = [] && List.compare_lengths simple given = 0 ->
+        Option.map (fun found -> e,found) (through simple e)
+    | _ -> None in
+  let recursive = recursive || through <> None in
   let patterns,code = match body with
+    | Tfunction_body _ when through <> None ->
+        let e,(f,name,parts,changing) = Option.get through in
+        let types_of = Lists.parts name (fst (arrows f.exp_type)) in
+        let read = expression ctx in
+        let list = Data.read types loc types_of.list in
+        let again kept rest =
+          let next = List.combine changing (rest :: Option.to_list kept) in
+          let argument id = match List.find_opt (fun (other,_) -> Ident.same id other) next with
+            | Some (_,x) -> x
+            | None ->
+                let given = List.combine simple inputs in
+                node loc (snd (List.find (fun (other,_) -> Ident.same id other) given)) "var" ["slot",`Int (Option.get (lookup_slot ctx id))] in
+          node loc output "call" ["name",`String fn.name; "args",`List (List.map argument simple); "uid",`String fn.uid] in
+        let source = {Lists.callback=Option.map (fun f -> Source f) parts.callback; kept=None; list=Source parts.list} in
+        patterns,["body",list_body ctx e.exp_loc name source types_of ~again ~list ~output
+                    ~kept:(Option.map read parts.kept) (read parts.list)]
     | Tfunction_cases {fc_cases;_} when fills = [] && List.exists (fun c -> Constant_match.tested c.c_lhs) fc_cases ->
         let subject = List.hd rest in
         let ty = Data.read types loc subject.pat_type in
@@ -505,6 +817,8 @@ let definition wraps providers families functions flag binding =
     | Tfunction_cases {fc_cases;_} ->
         ["cases",`List (List.concat_map (branch ctx) fc_cases)] in
   let requests = Markers.request ~interface:false binding.vb_attributes in
+  let kept = Option.fold ~none:false ~some:(fun v -> v.used) invariant in
+  let requests = List.filter (fun (key,_) -> not (kept && key = "invariant")) requests in
   fn, `Assoc (["kind",`String "function"; "name",`String name;
                "uid",`String uid;
                "span",span loc; "recursive",`Bool recursive;
@@ -517,6 +831,10 @@ let inspect ~providers ~request ~interface source structure =
     | Tstr_value (_,[binding]) -> binding.vb_attributes
     | _ -> []) items in
   let wraps = ref [] in
+  let name item = match item.str_desc with
+    | Tstr_value (_,bindings) -> List.concat_map (fun b -> List.map Ident.name (pat_bound_idents b.vb_pat)) bindings
+    | _ -> [] in
+  let lifted = {codes=[]; known=[]; taken=List.concat_map name structure.str_items} in
   let rec read families functions = function
     | [] -> []
     | item :: rest ->
@@ -526,8 +844,10 @@ let inspect ~providers ~request ~interface source structure =
             codes @ read families functions rest
         | Tstr_open {open_expr;_} when Data.opens providers open_expr -> read families functions rest
         | Tstr_value (flag,[binding]) ->
-            let fn,code = definition wraps providers families functions flag binding in
-            code :: read families (fn :: functions) rest
+            let fn,code = definition lifted wraps providers families functions flag binding in
+            let inside = List.rev lifted.codes in
+            lifted.codes <- [];
+            inside @ code :: read families (fn :: functions) rest
         | _ -> fail item.str_loc "expected a type or one function per declaration" in
   let declarations = read Data.builtins [] items in
   if declarations = [] then failwith "expected at least one type or function";

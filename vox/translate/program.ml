@@ -122,6 +122,7 @@ type func = {
   law : span option;
   rules : (rule_kind * rule) list;  (* In the order of [rule_kinds]. *)
   public : bool;
+  inside : string option;  (* The function that this one was written in, if the reader took it out. *)
   gate : func option;  (* When the restricted calls in the body are allowed. *)
   sites : call_site list;
 }

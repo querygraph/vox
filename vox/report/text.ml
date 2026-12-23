@@ -57,7 +57,7 @@ let contract (f : func) =
   let clause (kind, r) =
     let types = match r.types with None -> "" | Some ts -> " [" ^ list (List.map Interface.display ts) ^ "]" in
     line "%s %s%s" (Functions.label kind) r.predicate types in
-  if f.rules = [] then None else Some (String.concat " " (f.name :: List.map clause f.rules))
+  if f.rules = [] || f.inside <> None then None else Some (String.concat " " (f.name :: List.map clause f.rules))
 
 let dependencies (r : Result.t) =
   let { Checked.report; proof; _ } = r.entry.checked in
@@ -160,7 +160,7 @@ let result (r : Result.t) =
   let shared = if r.entry.replay = None then [] else [ "The generated proof is unchanged, so this build shares an earlier kernel run." ] in
   let unit_ (u : Functions.unit_) =
     let row (f : Functions.row) =
-      if f.outside then None
+      if f.outside || f.lifted then None
       else
         let claims = if f.claims = [] then "no direct claim" else list (List.map claim f.claims) in
         Some (line "  %4d  %s%s  %s" f.span.first.line f.func (if f.public then "" else " (private)") claims) in

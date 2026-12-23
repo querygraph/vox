@@ -77,6 +77,37 @@ let fold_help f phase =
   if phase = Start then ""
   else invariant ^ " No example was found starting from the initial value on a short input."
 
+(* What the author calls a function. One that was inside another has a name like [bill_go], or
+   [bill_fold_left] for [List.fold_left]. *)
+let called (f : func) =
+  match f.inside with
+  | None -> f.name
+  | Some outer ->
+    let start = String.length outer + 1 in
+    let own = String.sub f.name start (String.length f.name - start) in
+    Printf.sprintf "%s%s in %s" (if String.starts_with ~prefix:"lifted." f.uid then "List." else "") own outer
+
+(* A function that was written inside another one can only be called from there. Look for a call of
+   the outer one that goes wrong at the same place. *)
+let from_outside ~file ~libraries ~layouts target functions (f : func) ~literals ~at span =
+  let outer = Option.bind f.inside (fun name -> List.assoc_opt name functions) in
+  let report ({ func; _ } : Resolved.definition) =
+    let fails inputs =
+      let faults = Option.value (Native.faults ~libraries ~layouts target functions func inputs) ~default:[] in
+      List.find_opt (fun (r : Native.report) -> r.at == at) faults in
+    let show_ (inputs, (found : Native.report)) =
+      let inputs, found = Smaller.example target layouts func.inputs ~fails inputs found in
+      let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in
+      let bindings = List.map2 (fun name v -> Printf.sprintf "%s = %s" name (show target v)) (List.mapi name func.params) inputs in
+      let unit_name = String.capitalize_ascii (Filename.remove_extension (Filename.basename file)) in
+      let replay = if func.public then Some (Replay.make { target; layouts; functions; libraries; unit_name } func inputs [] None found.fault) else None in
+      Issue.raise_ ?replay ~file ~code:"V110" ~category:"counterexample" span "%s with %s fails because %s." func.name
+        (String.concat ", " bindings) (problem target found.fault) in
+    if schedule func = None then
+      Option.iter show_
+        (List.find_map (fun inputs -> Option.map (fun found -> inputs, found) (fails inputs)) (Samples.inputs target ~literals layouts func)) in
+  Option.iter report outer
+
 (* [at] is the expression whose safety, or whose result, could not be proved. *)
 let failure ~file ~libraries ~layouts ~limit ~phase target functions (goal : Goal.t) arguments path missing ~at reason =
   let f = goal.func in
@@ -115,7 +146,19 @@ let failure ~file ~libraries ~layouts ~limit ~phase target functions (goal : Goa
     let fails inputs = Option.map (fun (_, _, report) -> report) (confirmed (inputs, position)) in
     let inputs, report = Smaller.example target layouts f.inputs ~fails inputs report in
     inputs, position, report in
+  from_outside ~file ~libraries ~layouts target functions f ~literals ~at span;
   match Option.map simplest example with
+  | Some (inputs, _, { fault; _ }) when f.inside <> None ->
+    let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in
+    let bindings = List.map2 (fun name v -> Printf.sprintf "%s = %s" name (show target v)) (List.mapi name f.params) inputs in
+    let fold = String.ends_with ~suffix:"_fold_left" f.name && String.starts_with ~prefix:"lifted." f.uid in
+    Issue.raise_ ~file ~code:"V302" ~category:"proof" span
+      "%s needs a proof of %s. It would go wrong with %s because %s. Vox found no such call, but can't rule it out. %s" (called f) reason
+      (String.concat ", " bindings) (problem target fault)
+      (if fold then
+         Printf.sprintf "Say what stays true with [@@vox.invariant keeps] on %s. The function keeps takes the same inputs and then the accumulator."
+           (Option.get f.inside)
+       else "Move the function to the top level, and say what it accepts with [@@vox.requires].")
   | Some (inputs, position, { fault; searched; visited; _ }) ->
     let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in
     let binding (i, p) v = Printf.sprintf "%s = %s" (name i p) (show target v) in
@@ -167,4 +210,4 @@ let failure ~file ~libraries ~layouts ~limit ~phase target functions (goal : Goa
       | _ -> "" in
     let fold = Option.fold ~none:"" ~some:(fold_help f) phase in
     let help = if f.public then Printf.sprintf " Use vox model %s --goal %s for a template." file f.name else "" in
-    Issue.raise_ ~file ~code:"V302" ~category:"proof" span "%s needs a proof of %s.%s%s%s%s" f.name reason promises search fold help
+    Issue.raise_ ~file ~code:"V302" ~category:"proof" span "%s needs a proof of %s.%s%s%s%s" (called f) reason promises search fold help

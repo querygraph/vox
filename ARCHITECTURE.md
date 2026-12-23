@@ -2350,6 +2350,24 @@ result is the one that the caller already has. While it follows
 one definition it doesn't open others for a smaller part, because
 that would not end.
 
+A recursive function inside another one [becomes a
+function](vox/reader/pure.ml) of its own, next to the one around
+it. What it uses from outside comes first among its
+parameters. The functions of `List` are [written
+out](vox/reader/lists.ml) in the same way, so neither prover has a
+rule about them. [A test](vox/reader/test/compare_lists.ml)
+compares 65,520 calls with the standard library. `List.length`
+stops at `max_int`. No list is that long, because each element
+takes memory.
+
+If a function with a rule about its result only passes its own list
+on, as in `List.filter test items`, then it is itself read as
+the recursive function. Its rule is proved by induction in that
+way. The invariant of a fold becomes two predicates,
+one that the fold requires and one that it ensures. When something
+inside goes wrong, [the search for an
+example](vox/translate/explain.ml) calls the function around it.
+
 A module of plain data that compares integers can go to either
 prover. The one for arithmetic knows more about their order, and it finds
 counterexamples. The one for data can find an induction

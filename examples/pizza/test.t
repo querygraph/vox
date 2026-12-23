@@ -93,10 +93,6 @@ What is still refused says what to write
 
   $ refuse() { cat > no.ml; vox check no.ml 2>&1 | head -1; }
   $ refuse <<'EOF'
-  > let f n = let rec down k = if k <= 0 then 0 else down (k - 1) in down n
-  > EOF
-  no.ml:1:11: V201 move this recursive function to the top level
-  $ refuse <<'EOF'
   > let f a = let same x = x in same a + 1
   > EOF
   no.ml:1:20: V201 write the type of each parameter of this inner function, as in (x : int), because it accepts any

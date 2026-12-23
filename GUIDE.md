@@ -11217,6 +11217,118 @@ Trees work in the same way. [The example](examples/setlist/)
 adds to a search tree, cleans up a list of orders and
 compares 46,655 set lists with a loop.
 
+## Can I use the functions of List?
+
+You don't have to write each loop yourself. A shop shows what is
+on the shelf and adds up the bill.
+
+Make a directory and write `basket.ml`.
+
+```ocaml
+(* What is in the basket, and what does it cost? *)
+
+type item = { name : string; cents : int; stock : int }
+
+let on_shelf item = item.stock > 0
+let only_stock (_ : item list) kept = List.for_all on_shelf kept
+
+let available items = List.filter on_shelf items
+[@@vox.ensures only_stock]
+
+(* Nobody pays more than this at the till. *)
+let limit = 1_000_000
+let fair (_ : item list) total = 0 <= total && total <= limit
+
+let bill items =
+  List.fold_left
+    (fun total item -> if 0 <= item.cents && item.cents <= limit - total then total + item.cents else total)
+    0 items
+[@@vox.invariant fair] [@@vox.ensures fair]
+
+let names items = items |> available |> List.map (fun item -> item.name)
+let average items = match List.length items with 0 -> 0 | n -> bill items / n
+```
+
+`only_stock` says that everything that is left is on the
+shelf. `fair` says that the bill is never below zero or above the
+limit.
+
+```sh
+vox check basket.ml
+```
+
+```text
+     8  available  contract by Vox
+    15  bill  contract by Vox
+```
+
+Vox reads `List.filter on_shelf items` as the function that it
+stands for, which goes through the list item by item. The
+proof follows the same steps.
+
+A fold carries a value along. `[@@vox.invariant fair]` says what
+is true of it before the first item and after each one. The
+function `fair` takes the inputs of `bill` and then that value.
+Without it Vox would have to expect any total halfway.
+
+Write `main.ml`.
+
+```ocaml
+open Basket
+
+let basket =
+  [ { name = "bread"; cents = 320; stock = 12 }; { name = "figs"; cents = 450; stock = 0 };
+    { name = "olives"; cents = 580; stock = 3 } ]
+
+let () =
+  List.iter print_endline (names basket);
+  Printf.printf "%d cents\n" (bill (available basket))
+```
+
+```sh
+dir=$(vox build basket.ml) &&
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o basket &&
+./basket
+```
+
+```text
+bread
+olives
+900 cents
+```
+
+### Forget the limit
+
+Leave out ` && item.cents <= limit - total` and run
+`vox diagnose basket.ml --run`. Vox finds a basket with two items
+that cost more than an integer can count.
+
+```text
+bill with items = [{ name = ""; cents = max_int; stock = 0 };
+{ name = ""; cents = 1; stock = 0 }] fails because max_int + 1
+wraps to min_int.
+```
+
+### What else can I use?
+
+`List.map`, `filter`, `filter_map`, `find_opt`, `exists`,
+`for_all`, `mem`, `fold_left`, `rev`, `append`, `length` and `@`,
+also after `|>`. Give them a function by name or write it there.
+After `List.find_opt`, Vox knows that the element passed the test.
+After `List.length`, it knows that the number isn't
+negative.
+
+A function that calls itself can also sit inside another one.
+
+```ocaml
+let count_up n =
+  let rec go i acc = if i >= n then List.rev acc else go (i + 1) (i :: acc) in
+  go 0 []
+```
+
+If such a function needs a rule, move it to the top level.
+[The example](examples/basket/) tries all of these.
+
 ## Can two files share a type?
 
 An account lives in one file and the till that charges it in

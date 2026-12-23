@@ -1,0 +1,40 @@
+(* Compare what Vox reads in shelf.ml with what the compiler's own library does, on every list of
+   up to five small integers. *)
+open Vox_translate
+
+let number n : Native.value = Integer (Z.of_int n)
+let truth b : Native.value = Boolean b
+let list item l = List.fold_right (fun x rest -> Native.Constructor ("::", [ item x; rest ])) l (Native.Constructor ("[]", []))
+let numbers = list number
+let pair (a, b) = Native.Together [ number a; number b ]
+
+let functions : (string * (int -> int list -> Native.value)) list =
+  let (!) item f x l = item (f x l) in
+  [ "fold_left", !number Shelf.fold_left; "fold_right_way", !number Shelf.fold_right_way; "map", !numbers Shelf.map;
+    "filter", !numbers Shelf.filter; "filter_map", !(list pair) Shelf.filter_map;
+    "find_opt", !(fun o -> Native.Optional (Option.map number o)) Shelf.find_opt; "exists", !truth Shelf.exists;
+    "for_all", !truth Shelf.for_all; "mem", !truth Shelf.mem; "rev", !numbers Shelf.rev; "append", !numbers Shelf.append;
+    "joined", !numbers Shelf.joined; "length", !number Shelf.length; "pipeline", !(list truth) Shelf.pipeline;
+    "positions", !numbers Shelf.positions; "twice", !numbers Shelf.twice ]
+
+let rec lists n = if n = 0 then [ [] ] else [] :: List.concat_map (fun l -> List.map (fun x -> x :: l) [ -1; 0; 1; 2 ]) (lists (n - 1))
+
+let () =
+  let file = "shelf.ml" in
+  let report = Vox_reader.Reading.inspect "module" Sys.argv.(1) Sys.argv.(2) in
+  let report = Decode.report (report :> Yojson.Safe.t) in
+  let declarations = Translate.declarations ~file report in
+  let layouts = Layouts.make declarations and target = Target.of_report report in
+  let { Resolve.functions = known; _ } = Machine_module.resolve ~layouts ~file target declarations in
+  let count = ref 0 in
+  let lists = List.sort_uniq compare (lists 5) in
+  let compare_ (name, native) =
+    let func = (List.assoc name known : Resolved.definition).func in
+    let one x l =
+      incr count;
+      match Native.outcome ~libraries:[] ~layouts target known func [ number x; numbers l ] with
+      | Ok value when value = native x l -> ()
+      | _ -> Printf.printf "List.%s differs at %d [%s]\n" name x (String.concat "; " (List.map string_of_int l)); exit 1 in
+    List.iter (fun x -> List.iter (one x) lists) [ -1; 0; 1 ] in
+  List.iter compare_ functions;
+  Printf.printf "%d calls agree with the standard library\n" !count
