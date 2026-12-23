@@ -484,11 +484,16 @@ vox-guide:
 	opam exec --switch=$(SWITCH) -- _build/default/vox/dev/dev.exe guide
 
 .PHONY: vox-vsix vox-vscode-test
-vox-vsix:
-	node editors/vscode/build.js
+vox-vsix: editors/node_modules
+	node editors/vscode/build.ts
 
 vox-vscode-test: vox-vsix
-	node editors/vscode/test/try.js vox
+	node editors/vscode/test/try.ts vox
+
+# TypeScript and the types of VS Code, at the versions in the lock file
+editors/node_modules: editors/package-lock.json
+	cd editors && npm ci
+	touch $@
 
 # What a release must pass on each computer
 .PHONY: vox-release

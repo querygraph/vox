@@ -1,0 +1,29 @@
+{
+  "revision": "48287a6852d313600f9f8708899255b5f5524b8e",
+  "files": {
+    "approvals.ts": "59b731a763136bbe252e9ba24529b3fe9882fbfc0e904701af4d71723d1d26c6",
+    "dev/build.ts": "61ce54044173d1a8b0343b0293e9b894e6fe6fe86eb40df627afc39eeb999103",
+    "dev/compile.ts": "32eebd33df6a3e20fa6c8e8b77b893210de561414c9a5784a74d8861776b3fba",
+    "dev/try.ts": "27ae5914b6bc318ea1d173f36ad74b5d49ac78196f71e295aab37760c23a9bb0",
+    "dev/zip.ts": "b74276c56aedb2f4e5dd4df7b941d3376faa35eef29f7c4f86d2d787ab6f296e",
+    "documents.ts": "1943a4e17be86b7ef80954369f4022bee791b0e12f29d373e849d9c6dc13591b",
+    "editor.ts": "d0f8ecfed525593ae6f49672b7f6fbcf34bed1cf0e3a4c2aab5caffb83923b90",
+    "manifest.ts": "f8b6e8c3d0d62c4e37f83cc61a62f9865e0fa04ce4fa480fd237fcea1afc108d",
+    "outline.ts": "ee20260e73b623e223c6c48698e35fa9d913f957a127fd4356a7f5b738b60be8",
+    "process.ts": "1e5db3672b980ba24f39c829b2581ce1cc0a03150ae24419c90a3b584756b91d",
+    "snapshots.ts": "9acf3a063f1b88f8341523abd4426b110b7908ceba6e4d5552c55a9e1e7943d1",
+    "test/cases/approved-rules-1.json": "4f48a7c42febbd10706f500efc0e7af61b1947e95b9c4bc8ea84916cafa6536c",
+    "test/core.test.ts": "21430f7161445c20ebcf88dac4bf0b170715f0669608b34e7aaba387721d481b",
+    "test/toy/adapter.ts": "f34e5cbefaa5f8a06c0018af198a0d9111fbe0fd7eb232c37122b676449828e4",
+    "test/toy/extension.ts": "f181c13ff2530716140b8b95675a5df7819b2d5ee667c29c3d661dc94de88d5b",
+    "test/toy/host.ts": "b3456916c154225b9c1d4e7da7d260bc1d703ebf35c61cff9f9ee4d0fbe2ec02",
+    "test/toy/manifest.json": "fb9da1bd04f8e90c0d1ca96ed008123a754347a9e6d9f75d5f3c6d4623d445e8",
+    "test/toy/tsconfig.json": "e8a2e0cfdc1a30e9661186f572f2d08f8040b2f93a201fd33a981c4fdf5c6204",
+    "text.ts": "b94b099fc88fb73bb1035c6bb72ba2add11cf5dd1ca34acc1d4cc02a54fa87c6",
+    "tsconfig.base.json": "b735adfae7cef2c3741c63a0e3c9c6417751cbe6bca5cb40bb872ef94e98e843",
+    "tsconfig.extension.json": "9684cab173a631edc42ec2106120dbfa0ab3daa853234f1b9563bedf9e671324",
+    "types.ts": "3243419a1522155c6ad542d4f42acbeab0415700fb7445105077590f1f38263c",
+    "verdicts.ts": "bd90f085bf7104f3e4e3df758af3dc8cd5795b96c0f484b32f32c4a526fcb0e7",
+    "view.ts": "8eab94fc8aea1629eee81dbc48ed0b525d7b11d1e8964e7f2bc9d17a75e15e0c"
+  }
+}

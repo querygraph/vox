@@ -188,23 +188,28 @@ bundled driver.
 
 ## The code
 
-`core/` has what every tool needs from VS Code. It holds the links above
+The extension is written in TypeScript. The build checks the types and
+compiles what goes into the VSIX.
+
+`editors/core` has what every tool needs from VS Code. It holds the links above
 functions, the results view, snapshots, approvals and cancelling, and
 names no language. Vox shares it with Rox, a verifier for Rust. Change it
-in Rox, then run `node editors/vscode/dev/core.js` with the path of
-that checkout. `core.json` has the hash of each file.
+in Rox, then run `node editors/vscode/dev/core.ts` with the path of
+that checkout. `editors/core.json` has the hash of each file.
 
-[`adapter.js`](adapter.js) says what is particular to Vox, and
-[`protocol.js`](protocol.js) decides what counts as a proof.
+[`adapter.ts`](adapter.ts) says what is particular to Vox, and
+[`protocol.ts`](protocol.ts) decides what counts as a proof.
+[`report.ts`](report.ts) has the types of what Vox prints.
 [`manifest.json`](manifest.json) has Vox's own commands and settings.
 The build makes `package.json` from it.
 
 ## Build locally
 
-With Node.js on PATH and the OxCaml switch, run
+With Node.js 22.18 or later on PATH and the OxCaml switch, run
 
 ```sh
-node editors/vscode/build.js
+(cd editors && npm ci)
+node editors/vscode/build.ts
 code --install-extension _build/vscode/vox-0.7.2-darwin-x64.vsix
 ```
 
@@ -228,7 +233,7 @@ A regular build has a separate proof identity. To replay a partial
 result, supply the same `--only limit` to `vox verify --module`.
 
 To run the complete check, mistake and repair in a new VS Code
-profile, run `node editors/vscode/test/try.js`. Set `CODE` for another
+profile, run `node editors/vscode/test/try.ts`. Set `CODE` for another
 VS Code. The test uses the VSIX that you just built and a private copy
 of the example. It fails if the extension runs Python, Dune, Findlib,
 Git, Cargo, Lean, SSH or an external AnTT. Set `VOX_TEST_EXTERNAL=1`

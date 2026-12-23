@@ -11,8 +11,8 @@ job is live.
 **Review the Rule** in VS Code shipped in 0.7.2,
 a short release without the example suites or Apple Silicon. The editor request takes an
 optional `review`, and `reviews.compare` does the comparison.
-`rules.js` keeps approvals in VS Code's global storage.
-`test/extension.js` approves the TypeSec rule, weakens it and
+The shared `approvals.ts` keeps approvals in VS Code's global storage.
+`test/host.ts` approves the TypeSec rule, weakens it and
 expects V306 with a passing proof.
 
 V67 is done and merged to the local main, not pushed. Its record is
@@ -41,8 +41,11 @@ Shared editor core
 - Rox is the Rust counterpart, in ~/src/rox, built by another session.
   Its editors/core has everything in the extension that is not about
   a language, and COMMON.md has the ideas both tools share.
-- The core lives in Rox. editors/vscode/dev/core.js copies it whole from a clean
-  checkout and core.json has the revision and hashes. A test fails if
+- Both extensions are TypeScript, and nothing under editors may be
+  JavaScript. Run `npm ci` in editors once. Node then runs the sources
+  directly, and the build compiles what goes into the VSIX.
+- The core lives in Rox. editors/vscode/dev/core.ts copies it whole from a clean
+  checkout to editors/core, and editors/core.json has the revision and hashes. A test fails if
   the copy was edited. Don't edit ~/src/rox from here.
 - Vox is public and Rox is not. Ask the user before pushing the copy.
 - The core exports approvals in the format approved-rules-1. The editor

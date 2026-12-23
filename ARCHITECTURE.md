@@ -69,12 +69,12 @@ typed binding and follows compiler identities and named contract
 dependencies. A temporary selection has its own cache identity.
 The whole module still goes through the native compiler.
 
-The [report reader](editors/vscode/protocol.js) checks the
+The [report reader](editors/vscode/protocol.ts) checks the
 selection, source digests, direct claims, both AnTT kernels and
 the empty axiom list. The editor distinguishes safety from a result
 contract and lists the bindings outside the proof. Everything that is
 not about OxCaml is in a [core](editors/vscode/README.md#the-code) shared
-with Rox, and an [adapter](editors/vscode/adapter.js) connects the two. The
+with Rox, and an [adapter](editors/vscode/adapter.ts) connects the two. The
 worker adds the digest of a public function's rule to its proof. The
 editor compares it with the approved one. The core discards
 stale results and checks the generated file's digest before
@@ -103,7 +103,7 @@ a private cache, separate output and an exit status. It waits for
 all groups and reads diagnostics in the same order as the serial
 driver. Both kernel results and every expected rejection are required.
 
-The [packager](editors/vscode/build.js) puts `vox` for one computer and the
+The [packager](editors/vscode/build.ts) puts `vox` for one computer and the
 checker image into a VSIX with fixed order, permissions and dates.
 
 ### Use the switch already on the machine
@@ -191,7 +191,7 @@ The small exercise has one contract and its own proof.
 
 The full lesson has the eleven released TypeSec examples, their native
 dependencies and the expected transcripts in a [source archive](editors/vscode/dev/typesec.sh)
-with the upstream license. Each [run](editors/vscode/typesec.js) unpacks
+with the upstream license. Each [run](editors/vscode/typesec.ts) unpacks
 it into a fresh directory, builds the examples against the packaged
 Aurox and compares their output. No settings, tasks or build files in
 the open workspace choose code for this demonstration.
@@ -199,7 +199,7 @@ the open workspace choose code for this demonstration.
 [policy.ml](editors/vscode/example/policy.ml) has the released policy
 tables and four rules about them. The run compares the tables with those
 in the archive, checks the rules with the ordinary command, then tries
-two wrong edits and requires a refusal of each. The [view](editors/vscode/typesecPanel.js)
+two wrong edits and requires a refusal of each. The [view](editors/vscode/typesecPanel.ts)
 keeps the two kinds of evidence apart. It shows the proof only after all
 of this has succeeded.
 
