@@ -37,7 +37,7 @@ Build a complete project in an empty directory with an installed command.
   [1]
   $ check . --timeout
   Usage: vox check [--help] [OPTION]… FILE.ml|DIR
-  vox: unknown option --timeout
+  vox: unknown option '--timeout'
   [2]
   $ run main .
   hot true, fan true, lamp true

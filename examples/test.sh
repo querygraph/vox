@@ -3,6 +3,9 @@
 # Dune gives a test links to its files, and Vox only reads regular ones.
 find . ! -name '*.t' -type l | while read -r f; do cp -L "$f" "$f.copy" && mv -f "$f.copy" "$f" && chmod +w "$f"; done
 
+# Messages about options look different in a terminal with colours.
+export TERM=dumb
+
 # Print a file, or - for the input, with one piece of text replaced. It must be there exactly once.
 change() {
   text=$(cat "$1"; echo .)

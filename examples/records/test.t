@@ -34,7 +34,7 @@ Try a same-typed swap, an incorrect copy and a missing list element.
   [1]
   $ check badge.ml --timeout
   Usage: vox check [--help] [OPTION]… FILE.ml|DIR
-  vox: unknown option --timeout
+  vox: unknown option '--timeout'
   [2]
   $ vox diagnose badge.ml --stdin --run
   badge.ml:1:1: V202 Cannot check this file while badge.mli fails. badge.mli:1:1: V202 Error: The implementation badge.ml does not match the interface badge.cmi: 
