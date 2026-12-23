@@ -2109,6 +2109,28 @@ the same controls as the rest of the build policy.
 helper and changes a price. Both kernels still accept the
 new result. A build with the reviewed digest rejects it.
 
+### Structural equality
+
+The reader marks `=` on integers, Booleans and variants
+without fields with the name of the type. Every other `=`,
+and every `<>` except on integers, arrives without one.
+[Equality](vox/translate/equality.ml) rewrites it as matches
+and fields before anything else looks at the function, so
+no later step knows about it. It binds each side once, in a
+local variable. A type variable, a function, an array and a
+type that contains itself are refused at the comparison.
+
+Generated cases follow what the code examines.
+[Splits](vox/translate/splits.ml) opens a field if a pattern, a
+guard, a match or an equality reads it, at any depth.
+Integers inside records compare symbolically only with the
+arithmetic prover. [Groups](vox/translate/groups.ml) sends a
+contract or property there if it compares two integers that
+can both vary and every connected function has only scalars,
+options of scalars and scalar records. The module has to
+stand alone. A library's records are plain data for its
+callers, so its proofs stay with the simpler prover.
+
 ### Induction over an immutable input
 
 [Traversal](vox/reader/traversal.ml) retains the identity of
@@ -2116,14 +2138,18 @@ new result. A build with the reviewed digest rejects it.
 expression. Bind the accumulator and position separately.
 Read the element at the current position even if the
 callback discards it. Apply the actual lambda or named
-function. Require an integer accumulator throughout and a
-direct return of the fold.
+function. Require one accumulator type throughout and a
+direct return of the fold. It can be a Boolean, an integer,
+an option of either, or a record of integers and Booleans.
 
 [Fold](vox/translate/templates/fold.in) builds a checked program for each
 prefix by recursion on a natural number. At length zero
 it executes the seed. At a successor it binds the value
 of the previous prefix to the operation on the next
-element. `Verified` asserts the invariant and machine
+element. The state can have any type, and `fits` says what
+being in range means for it: both limits for an integer,
+the same for each integer inside an option or record, and
+nothing for a Boolean. `Verified` asserts the invariant and machine
 bounds at every prefix, and supplies a length equal to the
 buffer's length with a proof of the result predicate on
 that execution. The library implementation and stability

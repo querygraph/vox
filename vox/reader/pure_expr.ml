@@ -14,10 +14,10 @@ let int loc = node loc integer_type
 
 (* The caller reserves fresh slots outside the source identifier map.
    The expression passed to the continuation is a variable. *)
-let local reserve loc name k =
+let local ?(ty=integer_type) reserve loc name k =
   let slot = `Int (reserve ()) in
-  let pat = int loc "bind" ["slot",slot; "name",`String name] in
-  k pat (int loc "var" ["slot",slot])
+  let pat = node loc ty "bind" ["slot",slot; "name",`String name] in
+  k pat (node loc ty "var" ["slot",slot])
 
 let bind reserve loc name value k =
   local reserve loc name (fun pat x ->

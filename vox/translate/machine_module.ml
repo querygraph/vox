@@ -146,7 +146,7 @@ let agree caller library =
 
 (* A module of this project, as those that use it see it. *)
 let library ~libraries ~file (report : Decode.report) declarations : Resolved.library =
-  let hides = Fragment.uses_machine declarations in
+  let hides = Groups.uses_machine declarations in
   let t = resolve ~libraries ~offers:hides ~file (Target.of_report report) declarations in
   List.iter (fun (l : Resolved.library) -> agree t.target l.target) libraries;
   { library = Links.unit_of file; file; target = t.target; definitions = List.rev t.functions; below = libraries; hides }
@@ -154,16 +154,16 @@ let library ~libraries ~file (report : Decode.report) declarations : Resolved.li
 (* Read a module. The result proves it. [libraries] are those that it uses itself, and [all] has
    those further down too. Some have laws that their author proved. [maps] are its workers if they all apply functions of
    a library of plain data. *)
-let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = false) ?maps ~file (report : Decode.report) declarations =
+let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = false) ?alone ?maps ~file (report : Decode.report) declarations =
   let imported = maps <> None in
   let { Groups.machine = functions; data; maps } =
     match maps with
     | Some maps -> { Groups.machine = functions declarations; data = []; maps }
     (* A module that uses others has no plain data of its own. *)
     | None when libraries <> [] -> { machine = functions declarations; data = []; maps = [] }
-    | None -> Groups.split ~file declarations in
+    | None -> Groups.split ?alone ~file declarations in
   let offered = offered && data = [] in
-  let hides = offered && Fragment.uses_machine declarations in
+  let hides = offered && Groups.uses_machine declarations in
   let records = Records.layouts data in
   let target = Target.of_report report in
   let declared = if data = [] then declarations else List.map (fun f -> Function_def f) functions in

@@ -41,11 +41,3 @@ let scalar_function f =
 
 let needs_machine f = effects f || (scalar_function f && mentions (fun t -> t = int || array t) f)
 let guarded f = List.exists (fun c -> c.guard <> None) (all_cases f)
-
-let uses_machine declarations =
-  let fs = functions declarations in
-  let scalar_only f = (not f.recursive) && List.for_all value (f.output :: f.inputs) && not (guarded f) in
-  let data_effect d = List.exists (fun v -> List.exists (exists_type array) v.fields) d.variants in
-  List.exists needs_machine fs
-  || List.exists data_effect (data_types declarations)
-  || (List.exists (fun f -> rule Requires f <> None) fs && data_types declarations = [] && List.for_all scalar_only fs)

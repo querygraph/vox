@@ -17,19 +17,19 @@ Prove a signed record law and check both native units in an installed client.
   > let good5 (_ : point) = not (order5 { x = (-5); y = (-2) }) && (order5 { x = (-2); y = (-5) }) && (order5 { x = (-2); y = (-2) }) && not (order5 { x = (-1); y = (0) }) && (order5 { x = (0); y = (-1) }) && (order5 { x = (1); y = (-1) }) && (order5 { x = (0); y = (0) }) && not (order5 { x = (0); y = (3) }) && (order5 { x = (3); y = (0) }) && not (order5 { x = (2); y = (5) }) && (order5 { x = (5); y = (2) }) && (order5 { x = (5); y = (5) }) [@@vox.check]
   > EOF
   $ check compare.ml
-  Both AnTT kernels checked 6 claims without axioms.
+  Both AnTT kernels checked 12 claims without axioms.
   compare.ml
-       2  order0  no direct claim
+       2  order0  safety by Vox
        3  good0  property by Vox
-       4  order1  no direct claim
+       4  order1  safety by Vox
        5  good1  property by Vox
-       6  order2  no direct claim
+       6  order2  safety by Vox
        7  good2  property by Vox
-       8  order3  no direct claim
+       8  order3  safety by Vox
        9  good3  property by Vox
-      10  order4  no direct claim
+      10  order4  safety by Vox
       11  good4  property by Vox
-      12  order5  no direct claim
+      12  order5  safety by Vox
       13  good5  property by Vox
   $ vox diagnose gauge.ml --stdin --run
   gauge.ml:1:1: V202 Cannot check this file while gauge.mli fails. gauge.mli:1:1: V202 Error: The implementation gauge.ml does not match the interface gauge.cmi: 

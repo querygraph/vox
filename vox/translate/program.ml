@@ -182,6 +182,45 @@ let children e =
       | Parallel settings -> schedule settings in
     length :: body :: extra
 
+(* The same expression, with each one directly inside it changed. *)
+let map_case f c = { c with guard = Option.map f c.guard; admitted = Option.map f c.admitted; body = f c.body }
+
+let map_children f e =
+  let all = List.map f in
+  let setting = function Fixed _ as s -> s | Given e -> Given (f e) in
+  let schedule s = { s with jobs = setting s.jobs; grain = setting s.grain; pool = Option.map f s.pool } in
+  let term =
+    match e.term with
+    | (Var _ | Integer _ | Not | Function _ | Raise _ | Smallest | Largest | Empty_option) as term -> term
+    | Assert a -> Assert { a with test = f a.test; body = f a.body }
+    | Unreachable u -> Unreachable { u with test = f u.test }
+    | Lambda (p, body) -> Lambda (p, f body)
+    | Cases cases -> Cases (List.map (map_case f) cases)
+    | Let (p, value, body) -> let value = f value in Let (p, value, f body)
+    | Match (subject, cases) -> let subject = f subject in Match (subject, List.map (map_case f) cases)
+    | If (a, b, c) -> let a = f a in let b = f b in If (a, b, f c)
+    | Make (c, args) -> Make (c, all args)
+    | Pair args -> Pair (all args)
+    | Call (name, args) -> Call (name, all args)
+    | Apply (slot, args) -> Apply (slot, all args)
+    | Schedule_call c -> Schedule_call { c with args = all c.args }
+    | Import i -> Import { i with args = all i.args }
+    | Primitive p -> Primitive { p with args = all p.args }
+    | Record r -> Record { r with base = Option.map f r.base; fields = List.map (Option.map f) r.fields }
+    | Field r -> Field { r with base = f r.base }
+    | Traverse t ->
+      let operation = match t.operation with
+        | (Tabulate | Search _) as o -> o
+        | Fill { initial; ranges } -> Fill { initial = f initial; ranges = Option.map schedule ranges }
+        | Fold o -> Fold { o with seed = f o.seed }
+        | Parallel s -> Parallel (schedule s) in
+      Traverse { t with operation; length = f t.length; body = f t.body } in
+  { e with term }
+
+let map_body f = function
+  | Expression e -> Expression (f e)
+  | Function_cases cases -> Function_cases (List.map (map_case f) cases)
+
 (* Every expression inside an expression, itself first. *)
 let rec within e = e :: List.concat_map within (children e)
 

@@ -138,11 +138,12 @@ let expected ~records functions (d : Resolved.definition) =
   let element = Fragment.element f.output in
   let own = Option.map (rule f) in
   let program = parens ((code f.name :: Spelling.parameters f.arity) @ Promise.values d.given @ arguments f) in
+  let fits f =
+    match Goal.validity records (Fragment.element f.output) with
+    | Some condition -> parens [ code condition; Target.low; Target.high ]
+    | None -> {|(λ x. "Prim.Unit" {0})|} in
   let safe f =
-    if f.check <> None then {|(λ b. "std.Path.◌≡◌" {0} "std.Bool.Bool" b "std.Bool.true")|}
-    else match Goal.validity records (Fragment.element f.output) with
-      | Some condition -> parens [ code condition; Target.low; Target.high ]
-      | None -> {|(λ x. "Prim.Unit" {0})|} in
+    if f.check <> None then {|(λ b. "std.Path.◌≡◌" {0} "std.Bool.Bool" b "std.Bool.true")|} else fits f in
   let returns f clause = words [ code "Contract.returns"; ty (Fragment.element f.output); safe f; clause ] in
   let each f = Option.map (rule ~extra:[ Target.position ] f) (Program.rule Ensures_each f) in
   (* What holds for a result, or for the one at each position. *)
@@ -182,11 +183,13 @@ let expected ~records functions (d : Resolved.definition) =
     | Fold _ ->
       let counter = match traversal f with Some { operation = Fold { counter; _ }; _ } -> counter | _ -> false in
       let invariant =
-        match Program.rule Invariant f with Some r -> rule ~checked:true f r | None -> code "Fold.unrestricted" in
+        match Program.rule Invariant f with Some r -> rule ~checked:true f r | None -> parens [ code "Fold.unrestricted"; ty f.output ] in
       let step = own (Program.rule Step f) in
-      let name =
-        if step <> None then "Iteration.WithSteps" else if counter then "Iteration.Verified" else "Fold.Verified" in
-      [ code name; Target.low; Target.high; program; invariant; promise ] @ Option.to_list step
+      let name, range =
+        if step <> None then "Iteration.WithSteps", [ Target.low; Target.high ]
+        else if counter then "Iteration.Verified", [ Target.low; Target.high ]
+        else "Fold.Verified", [] in
+      (code name :: ty f.output :: range) @ [ fits f; program; invariant; promise ] @ Option.to_list step
     | Search { search; _ } ->
       let library = Search.library search in
       let item = match f.output with Data ("option", [ t ]) when search = First_item -> [ ty t ] | _ -> [] in

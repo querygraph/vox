@@ -139,7 +139,7 @@ let plan ~parameters (f : func) (body : Resolved.body) =
   | Map { array; mapped } -> each array (Data_map.callback mapped (local (Some array)))
   | Fold { array; seed; index; accumulator; step } ->
     let step = Printf.sprintf "(λ %s %s. %s)" (local (Some index)) (local (Some accumulator)) (expression step) in
-    "Fold.Plan", Text.product [ length array; expression seed; step ]
+    "Fold.Plan " ^ Spelling.ty f.output, Text.product [ length array; expression seed; step ]
   | Search { search; array; index; test } ->
     let subject = if search = First_item then local (Some array) else length array in
     let scan = Text.product [ subject; Printf.sprintf "(λ %s. %s)" (local (Some index)) (expression test) ] in

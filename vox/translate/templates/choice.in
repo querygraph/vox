@@ -16,6 +16,12 @@ branch (some x) _ f = f x
 abbrev pub share : {B : Type 1} → B → (B → B) → B
 share fallback f = f fallback
 
+-- Prove something about every option from its two cases.
+pub either : {A : Type 0} {P : Option A → Type 0} →
+  P none → ((y : A) → P (some y)) → (x : Option A) → P x
+either p _ none = p
+either _ f (some y) = f y
+
 abbrev pub valid : ℤ → ℤ → Option ℤ → Type 0
 valid _ _ none = Unit {0}
 valid lo hi (some x) = Fits lo hi x

@@ -3925,10 +3925,11 @@ driver inside the Aurox package and `vox typesec` in a terminal. Vox
 **Can I keep the accumulator and the equality I wrote?**
 Remove the rewrites that programmers meet most often.
 
-- [ ] **Fold into more types.** Accept Boolean, option and
+- [x] **Fold into more types.** Accept Boolean, option and
   immutable record accumulators with the invariants that
-  integer folds have now.
-- [ ] **Compare more values.** Support structural equality
+  integer folds have now. [Summarize a day](GUIDE.md#can-i-summarize-a-day-in-one-pass)
+  with all three.
+- [x] **Compare more values.** Support structural equality
   on immutable data with supported fields. Keep refusing
   functions and mutable values, and say why.
 - [ ] **Read text.** Give string length, indexing and

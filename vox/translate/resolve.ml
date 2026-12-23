@@ -279,8 +279,8 @@ let traverse t scope ?map (e : expr) { operation; length; index; body; _ } : Res
     let inner = bind t inner accumulator in
     (match place, name accumulator with
      | Some index, Some slot ->
-       if List.exists (( <> ) int) [ e.ty; accumulator.pattern_type; seed.ty; body.ty ] then
-         fail e.span "expected an integer accumulator throughout the fold";
+       if List.exists (( <> ) e.ty) [ accumulator.pattern_type; seed.ty; body.ty ] then
+         fail e.span "expected one accumulator type throughout the fold";
        let seed = read t scope seed in
        Fold { array; seed; index; accumulator = slot; step = read t inner body }
      | _ -> fail e.span "expected a position and accumulator binding")

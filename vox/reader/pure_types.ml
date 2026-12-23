@@ -94,13 +94,14 @@ let integer ty =
   | Tconstr (path,[],_) -> integer_path path
   | _ -> false
 
-let enumeration s loc ty =
+(* The name of a type whose constructors have no fields, bool included. *)
+let enumeration s ty =
   match Types.get_desc ty with
   | Tconstr (path,[],_) ->
-      let f = family s.families loc path in
-      if f.constructors <> [] && List.for_all (fun (_,arity) -> arity = 0) f.constructors then f.name
-      else fail loc "equality requires a variant without fields"
-  | _ -> fail loc "equality requires bool or a closed enumeration"
+      let plain f = Path.same f.path path && f.constructors <> []
+        && List.for_all (fun (_,arity) -> arity = 0) f.constructors in
+      Option.map (fun f -> f.name) (List.find_opt plain s.families)
+  | _ -> None
 
 let record_name name = "Make_" ^ name
 

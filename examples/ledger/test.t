@@ -28,7 +28,7 @@ Exercise an immutable fold, including establishment, preservation and return.
   --   Machine.Le (pos₀ zero₀) p₀.0 →
   --   Machine.Le p₀.0 cap₀ →
   --   ((j : ℤ) (w : Machine.Index p₀.0 j) → Machine.Fits lo₀ hi₀ (p₀.1 j w)) →
-  --   Fold.Verified lo₀ hi₀ (count lo₀ hi₀ p₀) (run₀_counted lo₀ hi₀ p₀) (Contract.returns (Machine.Fits lo₀ hi₀) (within lo₀ hi₀ p₀))
+  --   Fold.Verified (Machine.Fits lo₀ hi₀) (count lo₀ hi₀ p₀) (run₀_counted lo₀ hi₀ p₀) (Contract.returns (Machine.Fits lo₀ hi₀) (within lo₀ hi₀ p₀))
   -- 
   -- pub finish_count : (lo₀ : ℤ) →
   --   (hi₀ : ℤ) →
@@ -41,10 +41,10 @@ Exercise an immutable fold, including establishment, preservation and return.
   --   Machine.Le (pos₀ zero₀) p₀.0 →
   --   Machine.Le p₀.0 cap₀ →
   --   ((j : ℤ) (w : Machine.Index p₀.0 j) → Machine.Fits lo₀ hi₀ (p₀.1 j w)) →
-  --   Fold.Checks lo₀ hi₀ (count lo₀ hi₀ p₀) (run₀_counted lo₀ hi₀ p₀) (Contract.returns (Machine.Fits lo₀ hi₀) (within lo₀ hi₀ p₀)) →
-  --   Fold.Verified lo₀ hi₀ (count lo₀ hi₀ p₀) (run₀_counted lo₀ hi₀ p₀) (Contract.returns (Machine.Fits lo₀ hi₀) (within lo₀ hi₀ p₀))
+  --   Fold.Checks (Machine.Fits lo₀ hi₀) (count lo₀ hi₀ p₀) (run₀_counted lo₀ hi₀ p₀) (Contract.returns (Machine.Fits lo₀ hi₀) (within lo₀ hi₀ p₀)) →
+  --   Fold.Verified (Machine.Fits lo₀ hi₀) (count lo₀ hi₀ p₀) (run₀_counted lo₀ hi₀ p₀) (Contract.returns (Machine.Fits lo₀ hi₀) (within lo₀ hi₀ p₀))
   -- finish_count lo₀ hi₀ h₂ h₃ cap₀ h₅ h₆ p₀ h₈ h₉ h₁₀ =
-  --   Fold.verify lo₀ hi₀ (count lo₀ hi₀ p₀) (run₀_counted lo₀ hi₀ p₀) (Contract.returns (Machine.Fits lo₀ hi₀) (within lo₀ hi₀ p₀)) h₈
+  --   Fold.verify (Machine.Fits lo₀ hi₀) (count lo₀ hi₀ p₀) (run₀_counted lo₀ hi₀ p₀) (Contract.returns (Machine.Fits lo₀ hi₀) (within lo₀ hi₀ p₀)) h₈
   proof_count : Code.Goal_count
   proof_count lo₀ hi₀ h₂ h₃ cap₀ h₅ h₆ p₀ h₈ h₉ h₁₀ = 
     Code.finish_count lo₀ hi₀ h₂ h₃ cap₀ h₅ h₆ p₀ h₈ h₉ h₁₀ (?, (λ i live x bounds. ?), (λ x bounds. ?))
@@ -68,7 +68,7 @@ Exercise an immutable fold, including establishment, preservation and return.
   --   lo₀ ≡ Digits.minimum →
   --   hi₀ ≡ Digits.maximum →
   --   cap₀ ≡ Digits.arrayLimit →
-  --   Contract.given (valid lo₀ hi₀ p₀ p₁) (Fold.Verified lo₀ hi₀ (total lo₀ hi₀ p₀ p₁) (run₀_retained lo₀ hi₀ p₀ p₁) (Contract.returns (Machine.Fits lo₀ hi₀) (covered lo₀ hi₀ p₀ p₁)))
+  --   Contract.given (valid lo₀ hi₀ p₀ p₁) (Fold.Verified (Machine.Fits lo₀ hi₀) (total lo₀ hi₀ p₀ p₁) (run₀_retained lo₀ hi₀ p₀ p₁) (Contract.returns (Machine.Fits lo₀ hi₀) (covered lo₀ hi₀ p₀ p₁)))
   -- 
   -- pub finish_total : (lo₀ : ℤ) →
   --   (hi₀ : ℤ) →
@@ -87,10 +87,10 @@ Exercise an immutable fold, including establishment, preservation and return.
   --   lo₀ ≡ Digits.minimum →
   --   hi₀ ≡ Digits.maximum →
   --   cap₀ ≡ Digits.arrayLimit →
-  --   Contract.given (valid lo₀ hi₀ p₀ p₁) (Fold.Checks lo₀ hi₀ (total lo₀ hi₀ p₀ p₁) (run₀_retained lo₀ hi₀ p₀ p₁) (Contract.returns (Machine.Fits lo₀ hi₀) (covered lo₀ hi₀ p₀ p₁))) →
-  --   Contract.given (valid lo₀ hi₀ p₀ p₁) (Fold.Verified lo₀ hi₀ (total lo₀ hi₀ p₀ p₁) (run₀_retained lo₀ hi₀ p₀ p₁) (Contract.returns (Machine.Fits lo₀ hi₀) (covered lo₀ hi₀ p₀ p₁)))
+  --   Contract.given (valid lo₀ hi₀ p₀ p₁) (Fold.Checks (Machine.Fits lo₀ hi₀) (total lo₀ hi₀ p₀ p₁) (run₀_retained lo₀ hi₀ p₀ p₁) (Contract.returns (Machine.Fits lo₀ hi₀) (covered lo₀ hi₀ p₀ p₁))) →
+  --   Contract.given (valid lo₀ hi₀ p₀ p₁) (Fold.Verified (Machine.Fits lo₀ hi₀) (total lo₀ hi₀ p₀ p₁) (run₀_retained lo₀ hi₀ p₀ p₁) (Contract.returns (Machine.Fits lo₀ hi₀) (covered lo₀ hi₀ p₀ p₁)))
   -- finish_total lo₀ hi₀ h₂ h₃ cap₀ h₅ h₆ p₀ h₈ h₉ p₁ h₁₁ h₁₂ h₁₃ h₁₄ h₁₅ h₁₆ =
-  --   Checked.under (run₀_valid lo₀ hi₀ p₀ p₁) (Fold.Checks lo₀ hi₀ (total lo₀ hi₀ p₀ p₁) (run₀_retained lo₀ hi₀ p₀ p₁) (Contract.returns (Machine.Fits lo₀ hi₀) (covered lo₀ hi₀ p₀ p₁))) (Fold.Verified lo₀ hi₀ (total lo₀ hi₀ p₀ p₁) (run₀_retained lo₀ hi₀ p₀ p₁) (Contract.returns (Machine.Fits lo₀ hi₀) (covered lo₀ hi₀ p₀ p₁))) (Fold.verify lo₀ hi₀ (total lo₀ hi₀ p₀ p₁) (run₀_retained lo₀ hi₀ p₀ p₁) (Contract.returns (Machine.Fits lo₀ hi₀) (covered lo₀ hi₀ p₀ p₁)) h₁₁)
+  --   Checked.under (run₀_valid lo₀ hi₀ p₀ p₁) (Fold.Checks (Machine.Fits lo₀ hi₀) (total lo₀ hi₀ p₀ p₁) (run₀_retained lo₀ hi₀ p₀ p₁) (Contract.returns (Machine.Fits lo₀ hi₀) (covered lo₀ hi₀ p₀ p₁))) (Fold.Verified (Machine.Fits lo₀ hi₀) (total lo₀ hi₀ p₀ p₁) (run₀_retained lo₀ hi₀ p₀ p₁) (Contract.returns (Machine.Fits lo₀ hi₀) (covered lo₀ hi₀ p₀ p₁))) (Fold.verify (Machine.Fits lo₀ hi₀) (total lo₀ hi₀ p₀ p₁) (run₀_retained lo₀ hi₀ p₀ p₁) (Contract.returns (Machine.Fits lo₀ hi₀) (covered lo₀ hi₀ p₀ p₁)) h₁₁)
   proof_total : Code.Goal_total
   proof_total lo₀ hi₀ h₂ h₃ cap₀ h₅ h₆ p₀ h₈ h₉ p₁ h₁₁ h₁₂ h₁₃ h₁₄ h₁₅ h₁₆ = 
     Code.finish_total lo₀ hi₀ h₂ h₃ cap₀ h₅ h₆ p₀ h₈ h₉ p₁ h₁₁ h₁₂ h₁₃ h₁₄ h₁₅ h₁₆ ?
@@ -185,7 +185,7 @@ Exercise an immutable fold, including establishment, preservation and return.
   --   Machine.Le (pos₀ zero₀) p₁.0 →
   --   Machine.Le p₁.0 cap₀ →
   --   ((j : ℤ) (w : Machine.Index p₁.0 j) → Machine.Fits lo₀ hi₀ (p₁.1 j w)) →
-  --   Fold.Verified lo₀ hi₀ (stay lo₀ hi₀ p₀ p₁) Fold.unrestricted (Machine.Fits lo₀ hi₀)
+  --   Fold.Verified (Machine.Fits lo₀ hi₀) (stay lo₀ hi₀ p₀ p₁) Fold.unrestricted (Machine.Fits lo₀ hi₀)
   -- 
   -- pub finish_stay : (lo₀ : ℤ) →
   --   (hi₀ : ℤ) →
@@ -201,10 +201,10 @@ Exercise an immutable fold, including establishment, preservation and return.
   --   Machine.Le (pos₀ zero₀) p₁.0 →
   --   Machine.Le p₁.0 cap₀ →
   --   ((j : ℤ) (w : Machine.Index p₁.0 j) → Machine.Fits lo₀ hi₀ (p₁.1 j w)) →
-  --   Fold.Checks lo₀ hi₀ (stay lo₀ hi₀ p₀ p₁) Fold.unrestricted (Machine.Fits lo₀ hi₀) →
-  --   Fold.Verified lo₀ hi₀ (stay lo₀ hi₀ p₀ p₁) Fold.unrestricted (Machine.Fits lo₀ hi₀)
+  --   Fold.Checks (Machine.Fits lo₀ hi₀) (stay lo₀ hi₀ p₀ p₁) Fold.unrestricted (Machine.Fits lo₀ hi₀) →
+  --   Fold.Verified (Machine.Fits lo₀ hi₀) (stay lo₀ hi₀ p₀ p₁) Fold.unrestricted (Machine.Fits lo₀ hi₀)
   -- finish_stay lo₀ hi₀ h₂ h₃ cap₀ h₅ h₆ p₀ h₈ h₉ p₁ h₁₁ h₁₂ h₁₃ =
-  --   Fold.verify lo₀ hi₀ (stay lo₀ hi₀ p₀ p₁) Fold.unrestricted (Machine.Fits lo₀ hi₀) h₁₁
+  --   Fold.verify (Machine.Fits lo₀ hi₀) (stay lo₀ hi₀ p₀ p₁) Fold.unrestricted (Machine.Fits lo₀ hi₀) h₁₁
   proof_stay : Code.Goal_stay
   proof_stay lo₀ hi₀ h₂ h₃ cap₀ h₅ h₆ p₀ h₈ h₉ p₁ h₁₁ h₁₂ h₁₃ = 
     Code.finish_stay lo₀ hi₀ h₂ h₃ cap₀ h₅ h₆ p₀ h₈ h₉ p₁ h₁₁ h₁₂ h₁₃ (?, (λ i live x bounds. ?), (λ x bounds. ?))
@@ -234,7 +234,7 @@ Exercise an immutable fold, including establishment, preservation and return.
           × ( (x : ℕ)
           × p₀ +ℤ pos x ≡ hi₀ ))
       × true ≡ true
-      (computed from: vox.Code.Fold.Start lo₀ hi₀ (vox.Code.stay lo₀ hi₀ p₀ p₁) vox.Code.Fold.unrestricted)
+      (computed from: vox.Code.Fold.Start (vox.Code.Machine.Fits lo₀ hi₀) (vox.Code.stay lo₀ hi₀ p₀ p₁) vox.Code.Fold.unrestricted)
   stay.antt:3:128: V302 Unfinished AnTT goal ? in `proof_stay`
       lo₀ : ℤ
       hi₀ : ℤ

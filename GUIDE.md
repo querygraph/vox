@@ -77,6 +77,7 @@ builds its own small project.
 | Did I preserve every answer when adding workers? | [An audio limiter](GUIDE.md#can-i-use-my-old-loop-as-the-specification) |
 | Is the sum safe at every step? | [A running total](GUIDE.md#how-do-i-prove-a-running-total) |
 | Can a bounded count still be wrong? | [A private counter](GUIDE.md#can-a-turnstile-count-one-person-twice) |
+| Can I fold into a record or an option? | [Summarize a day](GUIDE.md#can-i-summarize-a-day-in-one-pass) |
 | Did every slot get its value? | [A private array](GUIDE.md#can-i-fill-a-private-array-safely) |
 | Can I reuse this predicate? | [Different array types](GUIDE.md#can-i-write-one-guard-for-different-arrays) |
 | Can I remove a copy? | [A photo negative](GUIDE.md#can-i-replace-a-loop-without-changing-a-single-pixel) |
@@ -10035,6 +10036,139 @@ Those domains watch separate rooms. Counting events
 in one room out of order could change the answer.
 An exit from an empty room followed by an entry is
 the smallest useful example. Try reversing them.
+
+## Can I summarize a day in one pass?
+
+A summary is rarely a single number. We want the range of
+the readings, the latest valid one and whether an alarm
+went off. We also want to know whether today differs from
+yesterday. Write each fold the way you normally would.
+
+Make a directory for `summary.ml`. Start with the range.
+
+```ocaml
+type range = { low : int; high : int }
+
+(* The range of the readings so far. It always contains zero. *)
+let around_zero r = r.low <= 0 && 0 <= r.high
+let so_far _readings _seen r = around_zero r
+let correct _readings r = around_zero r
+
+let widen r n =
+  { low = (if n < r.low then n else r.low); high = (if n > r.high then n else r.high) }
+
+let extent (readings : int iarray) =
+  Iarray.fold_left widen { low = 0; high = 0 } readings
+[@@vox.invariant so_far] [@@vox.ensures correct]
+```
+
+The accumulator is a record. `widen` is an ordinary
+function, so you can test it alone. The invariant speaks
+about both fields at once: the range contains zero after
+any number of readings.
+
+### Is there a reading at all?
+
+```ocaml
+(* A sensor that is off sends a negative number. *)
+let valid = function None -> true | Some n -> n >= 0
+let valid_so_far _readings _seen last = valid last
+let last_valid _readings last = valid last
+
+let latest (readings : int iarray) =
+  Iarray.fold_left (fun last n -> if n < 0 then last else Some n) None readings
+[@@vox.invariant valid_so_far] [@@vox.ensures last_valid]
+```
+
+`None` stands for a day without a valid reading. The
+invariant says that a negative number never gets in, so
+a caller who finds `Some n` needn't check it again.
+
+### Can the alarm turn itself off?
+
+```ocaml
+(* An alarm stays on. *)
+let stays_on _limit _readings _i before after = not before || after
+
+let alarm limit (readings : int iarray) =
+  Iarray.fold_left (fun on n -> on || n > limit) false readings
+[@@vox.step stays_on]
+```
+
+Knowing the last value isn't enough here. A step rule
+compares the state before and after each reading.
+
+### Has anything changed?
+
+```ocaml
+(* Did the range move since yesterday? *)
+let differs a b moved = moved = (a.low <> b.low || a.high <> b.high)
+let moved (a : range) (b : range) = a <> b [@@vox.ensures differs]
+```
+
+`a <> b` compares every field. The rule spells out what
+that means, and Vox proves that the two agree.
+
+```sh
+vox check summary.ml
+```
+
+All of the proofs are automatic. Write `main.ml` and run it.
+
+```ocaml
+open Summary
+
+let () =
+  let monday = [: 12; -1; 31; 8; -1 :] and tuesday = [: 8; 31; 12 :] in
+  let r = extent monday in
+  Printf.printf "from %d to %d\n" r.low r.high;
+  print_endline (match latest monday with Some n -> "latest " ^ string_of_int n | None -> "no reading");
+  Printf.printf "above 30: %b, above 31: %b\n" (alarm 30 monday) (alarm 31 monday);
+  Printf.printf "moved: %b\n" (moved r (extent tuesday))
+```
+
+```sh
+dir=$(vox build summary.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/summary.cmx" main.ml -o summary &&
+./summary
+```
+
+```text
+from -1 to 31
+latest 8
+above 30: true, above 31: false
+moved: true
+```
+
+### Try to break it
+
+Change `n < 0` to `n < -1` in `latest`. A sensor that is
+off now counts as a reading of −1. `vox check summary.ml`
+says `V110` and names an array that shows it.
+
+Undo that. In `alarm`, replace `on || n > limit` by
+`n > limit`. The alarm goes off again after a lower
+reading, and the step rule fails.
+
+### Which values can I compare?
+
+`=` and `<>` work on integers, Booleans, options, tuples,
+records and variants, as deep as they go. Vox writes the
+comparison out field by field. It refuses four things.
+
+- **A type variable.** `'a` could stand for functions,
+  and comparing those raises an exception.
+- **A function**, for the same reason.
+- **A type that contains itself**, such as a list. Write
+  a recursive function that compares two of them. You can
+  still compare a list with `[]`.
+- **An array.** Say what to compare at each position.
+
+Order still needs integers. Compare the fields you mean
+instead of writing `a < b` on two records.
+
+[The example](examples/summary/) compares every function
+with a version on lists, including `min_int` and `max_int`.
 
 ## Can I fill a private array safely?
 

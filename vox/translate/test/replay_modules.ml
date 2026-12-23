@@ -1,4 +1,5 @@
-(* Translate recorded modules, and compare every generated file byte for byte. *)
+(* Translate recorded modules, and compare every generated file byte for byte. With --accept,
+   print the recorded lines again with what the translator says now. Review the difference. *)
 open Vox_translate
 module J = Yojson.Safe.Util
 
@@ -13,19 +14,27 @@ let first_difference a b =
     | x, y -> Printf.sprintf "line %d, %d and %d lines left" i (List.length x) (List.length y) in
   go 1 a b
 
-let compare_module input output =
+let translate input =
   let file = J.to_string (J.member "name" input) in
   let sources = J.to_assoc (J.member "sources" input) in
   let laws = List.map (fun (path, text) -> Filename.basename path, J.to_string text) sources in
   let cases = Option.value (J.to_int_option (J.member "cases" input)) ~default:4096 in
-  let said name = if output = `Null then `Null else J.member name output in
-  let expected = said "error" in
   let uses = match J.member "uses" input with `Null -> [] | uses -> J.to_assoc uses in
   let uses = List.map (fun (file, below) -> file, List.map J.to_string (J.to_list below)) uses in
   let offered = J.member "offered" input = `Bool true in
-  match
-    Translate.translate ~cases { file; report = Decode.report (J.member "report" input); uses; offered; laws }
-  with
+  Translate.translate ~cases { file; report = Decode.report (J.member "report" input); uses; offered; laws }
+
+let refusal = function
+  | Issue.Found i ->
+    Some (Printf.sprintf "%s:%d:%d: %s %s" i.file i.span.first.line (i.span.first.column + 1) i.code i.message)
+  | Failure message -> Some message
+  | Laws.Nothing_to_prove file -> Some ("mark a Boolean property with [@@vox.check] or write a law in " ^ file)
+  | _ -> None
+
+let compare_module input output =
+  let said name = if output = `Null then `Null else J.member name output in
+  let expected = said "error" in
+  match translate input with
   | _ when output = `Null -> Different "expected no translation"
   | _ when expected <> `Null -> Different ("expected " ^ J.to_string (said "text"))
   | proof ->
@@ -45,19 +54,26 @@ let compare_module input output =
        | None when targets <> List.map fst proof.targets -> Different "targets"
        | None -> Same)
   | exception _ when expected = `String "crash" -> Same
-  | exception (Issue.Found _ | Failure _ | Laws.Nothing_to_prove _ as error) ->
-    let text =
-      match error with
-      | Issue.Found i ->
-        Printf.sprintf "%s:%d:%d: %s %s" i.file i.span.first.line (i.span.first.column + 1) i.code i.message
-      | Failure message -> message
-      | Laws.Nothing_to_prove file -> "mark a Boolean property with [@@vox.check] or write a law in " ^ file
-      | _ -> assert false in
+  | exception error when refusal error <> None ->
+    let text = Option.get (refusal error) in
     (match said "text" with
      | `String expected when expected = text -> Same
      | `String expected -> Different (Printf.sprintf "expected %s\n  got      %s" expected text)
      | _ -> Different ("refused with " ^ text))
   | exception error -> Different ("raised " ^ Printexc.to_string error)
+
+(* What the translator says now, in the form of the recorded output. *)
+let accept input output =
+  let old = J.to_assoc output in
+  let replace name value = List.map (fun (key, v) -> key, if key = name then value else v) in
+  match translate input with
+  | proof ->
+    let text (name, recorded) =
+      let got = List.assoc name proof.Proof.files in
+      let digest = String.starts_with ~prefix:"md5 " (J.to_string recorded) in
+      name, if recorded = `String "" then recorded else `String (if digest then "md5 " ^ Digest.to_hex (Digest.string got) else got) in
+    `Assoc (replace "files" (`Assoc (List.map text (J.to_assoc (J.member "files" output)))) old)
+  | exception error when refusal error <> None -> `Assoc (replace "text" (`String (Option.get (refusal error))) old)
 
 let folder path =
   let file name = Yojson.Safe.from_file (Filename.concat path name) in
@@ -71,8 +87,16 @@ let lines path =
     let j = Yojson.Safe.from_string line in
     Printf.sprintf "%s:%d" (Filename.basename path) (i + 1), Scheduler_cases.expand shared (J.member "input" j), J.member "output" j)
 
-let () =
-  let paths = List.tl (Array.to_list Sys.argv) in
+let corrected path =
+  let line text (_, input, output) =
+    if compare_module input output = Same then text
+    else
+      let j = Yojson.Safe.from_string text in
+      Yojson.Safe.to_string (`Assoc [ "input", J.member "input" j; "output", accept input output ]) in
+  let texts = List.filter (( <> ) "") (String.split_on_char '\n' (In_channel.with_open_bin path In_channel.input_all)) in
+  List.iter print_endline (List.map2 line texts (lines path))
+
+let compare_all paths =
   let modules = List.concat_map (fun p -> if Sys.is_directory p then [ folder p ] else lines p) paths in
   let start = Unix.gettimeofday () in
   let results = List.map (fun (name, input, output) -> name, compare_module input output) modules in
@@ -82,3 +106,8 @@ let () =
   let same = List.length (List.filter (fun (_, r) -> r = Same) results) in
   Printf.printf "%d the same, %d different, %.3f s\n" same (List.length wrong) seconds;
   if wrong <> [] then exit 1
+
+let () =
+  match List.tl (Array.to_list Sys.argv) with
+  | [ "--accept"; path ] -> corrected path
+  | paths -> compare_all paths

@@ -1,5 +1,14 @@
-(* The type arguments that make a function's type equal to the one at a call. *)
+(* Put types in place of type parameters, and find the types that a call puts there. *)
 open Program
+
+let rec apply types = function
+  | Param i -> List.nth types i
+  | Data (name, parts) -> Data (name, List.map (apply types) parts)
+  | Tuple parts -> Tuple (List.map (apply types) parts)
+  | Arrow parts -> Arrow (List.map (apply types) parts)
+  | Capability _ as t -> t
+
+(* The type arguments that make a function's type equal to the one at a call. *)
 
 let arguments ?(admissible = fun _ -> true) f inputs output =
   let rec matches found template actual =

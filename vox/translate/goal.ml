@@ -104,11 +104,11 @@ let rec make ?sums ~records (target : Target.t) (functions : (string * Resolved.
       let name = if checked then Model.run r.predicate else r.predicate in
       Text.app (Spelling.instance name types) (Promise.values given @ bounds @ extra) in
     Option.map apply (rule kind f) in
-  let safe =
-    if f.check <> None then "(λ b. b ≡ true)"
-    else match validity records (Fragment.element f.output) with
-      | Some condition -> Printf.sprintf "(%s %s %s)" condition Target.low Target.high
-      | None -> "(λ _. Unit {0})" in
+  let fits =
+    match validity records (Fragment.element f.output) with
+    | Some condition -> Printf.sprintf "(%s %s %s)" condition Target.low Target.high
+    | None -> "(λ _. Unit {0})" in
+  let safe = if f.check <> None then "(λ b. b ≡ true)" else fits in
   let each = predicate ~extra:[ Target.position ] Ensures_each in
   let promise =
     match if each = None then predicate Ensures else each with
@@ -176,14 +176,15 @@ let rec make ?sums ~records (target : Target.t) (functions : (string * Resolved.
     | Fold _ ->
       let counter = match traversal f with Some { operation = Fold { counter; _ }; _ } -> counter | _ -> false in
       let invariant = Option.value (predicate ~checked:true Invariant) ~default:"Fold.unrestricted" in
-      let plan = Printf.sprintf "%s %s (%s) %s %s" Target.low Target.high call invariant promise in
+      let plan = Printf.sprintf "%s (%s) %s %s" fits call invariant promise in
       (match predicate Step with
        | Some step ->
-         let plan = plan ^ " " ^ step in
+         let plan = String.concat " " [ Target.low; Target.high; plan; step ] in
          loop plan ~bounded:true ~callback:"Iteration.Checks" ~conclude:("Iteration.check " ^ plan) ("Iteration.WithSteps " ^ plan)
        | None ->
-         let library = if counter then "Iteration" else "Fold" in
-         loop plan ~bounded:counter ~callback:"Fold.Checks" ~conclude:(library ^ ".verify " ^ plan) (library ^ ".Verified " ^ plan))
+         let library, range = if counter then "Iteration", Target.low ^ " " ^ Target.high ^ " " else "Fold", "" in
+         let whole = range ^ plan in
+         loop plan ~bounded:counter ~callback:"Fold.Checks" ~conclude:(library ^ ".verify " ^ whole) (library ^ ".Verified " ^ whole))
     | Search { search; _ } ->
       let library = Search.library search in
       match predicate ~checked:true (Search.criterion search) with

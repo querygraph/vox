@@ -7,14 +7,14 @@ from std.Path use ◌≡◌, sym, ◌∙◌, subst
 
 -- Bounds and order come from the captured buffer. The seed runs even
 -- at length zero. The successor case first executes the entire prefix.
-abbrev pub Plan : Type 1
-Plan = ℤ × Checked.Program ℤ × (ℤ → ℤ → Checked.Program ℤ)
+abbrev pub Plan : Type 0 → Type 1
+Plan S = ℤ × Checked.Program S × (ℤ → S → Checked.Program S)
 
-pub prefix : Plan → ℕ → Checked.Program ℤ
+pub prefix : {S : Type 0} → Plan S → ℕ → Checked.Program S
 prefix plan zero = plan.1
 prefix plan (suc k) = Checked.bind (prefix plan k) (plan.2 (pos k))
 
-abbrev pub unrestricted : ℤ → ℤ → Checked.Program Bool
+abbrev pub unrestricted : {S : Type 0} → ℤ → S → Checked.Program Bool
 unrestricted _ _ = Checked.value true
 
 abbrev pub When : Checked.Program Bool → Type 0 → Type 0
@@ -29,16 +29,17 @@ apply test P h rule =
   let branch = λ (b : Bool). cond b P (Unit {0}) in
   subst branch ((run.1 (λ b. b ≡ true)).0 h) ((run.1 branch).0 rule)
 
-mod _ (lo hi : ℤ) (plan : Plan) (test : ℤ → ℤ → Checked.Program Bool) where
-  abbrev pub Holds : ℤ → ℤ → Type 0
-  Holds i x = Machine.Fits lo hi x × (test i x).0 (λ b. b ≡ true)
+-- [fits] says that every integer inside the accumulator is in range.
+mod _ {S : Type 0} (fits : S → Type 0) (plan : Plan S) (test : ℤ → S → Checked.Program Bool) where
+  abbrev pub Holds : ℤ → S → Type 0
+  Holds i x = fits x × (test i x).0 (λ b. b ≡ true)
 
   abbrev pub Start : Type 0
   Start = plan.1.0 (Holds (pos zero))
 
   abbrev pub Step : Type 0
-  Step = (i : ℤ) → Machine.Index plan.0 i → (x : ℤ) →
-    Machine.Fits lo hi x → When (test i x) ((plan.2 i x).0 (Holds (suc_ℤ i)))
+  Step = (i : ℤ) → Machine.Index plan.0 i → (x : S) →
+    fits x → When (test i x) ((plan.2 i x).0 (Holds (suc_ℤ i)))
 
   abbrev Prefixes : Type 0
   Prefixes = (k : ℕ) → Machine.Le (pos k) plan.0 → (prefix plan k).0 (Holds (pos k))
@@ -52,12 +53,12 @@ mod _ (lo hi : ℤ) (plan : Plan) (test : ℤ → ℤ → Checked.Program Bool) 
     let prior = prefix plan k in
     let a = prior.1 (Holds (pos k)) ok in
     let h = (a.1 (Holds (pos k))).0 ok in
-    let next = λ (x : ℤ). (plan.2 (pos k) x).0 (Holds (pos (suc k))) in
+    let next = λ (x : S). (plan.2 (pos k) x).0 (Holds (pos (suc k))) in
     (a.1 next).1 (apply (test (pos k) a.0) (next a.0) h.1 (step (pos k) live a.0 h.0))
 
-  mod _ (P : ℤ → Type 0) where
+  mod _ (P : S → Type 0) where
     abbrev pub Finish : Type 0
-    Finish = (x : ℤ) → Machine.Fits lo hi x → When (test plan.0 x) (P x)
+    Finish = (x : S) → fits x → When (test plan.0 x) (P x)
 
     -- Witness the exact length and a successful evaluation of the
     -- whole fold, as well as the invariant at every earlier prefix.

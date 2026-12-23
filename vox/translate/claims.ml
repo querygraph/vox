@@ -40,8 +40,8 @@ let reference t s path name value =
     eval t s item env path (Then agree)
   | _ -> invalid_arg "Claims.reference"
 
-let fitting t s value path =
-  let f = s.goal.func and at = s.body in
+let fitting t s ~at value path =
+  let f = s.goal.func in
   let integer : Path.value -> _ = function Int x -> Some (fits t s ~at path x) | _ -> None in
   match Goal.validity t.records (Fragment.element f.output), value with
   | Some _, (Path.Optional (Some x) | (Path.Int _ as x)) -> Option.value (integer x) ~default:"tt"
@@ -53,7 +53,7 @@ let returned t s value path =
   let f = s.goal.func and at = s.body in
   if f.check <> None then truth t s ~at "a true result on this path" value path (leaf t s)
   else begin
-    let safe = fitting t s value path in
+    let safe = fitting t s ~at value path in
     let promise r extra =
       let holds ok path = truth t s ~at ("postcondition " ^ r.predicate) ok path (leaf t s) in
       pair safe (enter t s (List.assoc r.predicate t.functions) (s.arguments @ extra @ [ value ]) path (Then holds)) in

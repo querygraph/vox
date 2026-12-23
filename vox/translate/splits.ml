@@ -131,16 +131,23 @@ let inductions declarations families =
       (f.name, used) :: earlier, found in
   snd (List.fold_left step ([], []) (functions declarations))
 
-(* The finite fields, by constructor and position, that a property's code looks at. Splitting
-   the others would only add cases. *)
+(* The fields, by constructor and position, that a property's code looks at. Splitting the
+   others would only add cases. A tuple has no constructor. *)
+let product_tag = ""
+
 let tested_fields declarations domains =
   let step seen f =
+    let examined e =
+      match e.term with
+      | Match ({ term = Var slot; _ }, _) -> [ slot ]
+      | Primitive { name = "="; args; _ } -> List.concat_map variables args
+      | _ -> [] in
     let guards = List.filter_map (fun c -> c.guard) (all_cases f) in
-    let guarded = List.concat_map variables guards in
+    let examined = List.concat_map variables guards @ List.concat_map examined (expressions f) in
     let looks p =
       match p.shape with
       | Case { constructor; _ } -> List.mem_assoc constructor.family domains
-      | Bind { slot; _ } -> List.mem slot guarded
+      | Bind { slot; _ } -> List.mem slot examined
       | _ -> false in
     let aliased p = match p.shape with Alias (inner, _) -> Some inner | _ -> None in
     let patterns =
@@ -148,12 +155,20 @@ let tested_fields declarations domains =
       @ List.map (fun c -> c.pattern) (all_cases f)
       @ List.concat_map bound (expressions f) in
     let fields p =
+      let tested tag parts =
+        let test i part = if List.exists looks (inside part) then Some (tag, i) else None in
+        List.filter_map Fun.id (List.mapi test parts) in
       match p.shape with
-      | Case { constructor; parts; _ } ->
-        let test i part = if List.exists looks (inside part) then Some (constructor.tag, i) else None in
-        List.filter_map Fun.id (List.mapi test parts)
+      | Case { constructor; parts; _ } -> tested constructor.tag parts
+      | Product parts -> tested product_tag parts
       | _ -> [] in
-    let own = List.concat_map fields (List.concat_map inside patterns) in
+    let read e =
+      let field e = match e.term with Field { index; record; _ } -> Some (record.tag, index) | _ -> None in
+      match e.term with
+      | Match (subject, _) -> Option.to_list (field subject)
+      | Primitive { name = "="; args; _ } -> List.filter_map field args
+      | _ -> [] in
+    let own = List.concat_map fields (List.concat_map inside patterns) @ List.concat_map read (expressions f) in
     let calls e = match e.term with Call (name, _) | Function name -> Some name | _ -> None in
     let contract kind = Option.map (fun r -> r.predicate) (rule kind f) in
     let used = List.filter_map calls (expressions f) @ List.filter_map contract [ Requires; Ensures ] in
@@ -178,16 +193,17 @@ let splitter declarations =
 let text = function Value text -> text | Induction { case; _ } -> case
 
 (* All the ways to fill the fields of a constructor. *)
-let fill tag parts =
+let combine make parts =
   { count = count parts;
     items = lazy (product (List.map (fun p -> Lazy.force p.items) parts)
-                  |> List.map (fun row -> Value (Spelling.make tag (List.map text row)))) }
+                  |> List.map (fun row -> Value (make (List.map text row)))) }
+
+let fill tag = combine (Spelling.make tag)
 
 let together groups =
   { count = List.fold_left (fun n g -> Z.add n g.count) Z.zero groups;
     items = lazy (List.concat_map (fun g -> Lazy.force g.items) groups) }
 
-let field_type args = function Param i -> List.nth args i | t -> t
 let field_name prefix i = prefix ^ Text.indexed "x" i
 
 let enumeration s ty =
@@ -195,23 +211,28 @@ let enumeration s ty =
   | Data (name, []) -> Option.map several (List.assoc_opt name s.domains)
   | _ -> None
 
-(* Split by constructor, without looking inside the fields. *)
-let outer s ty prefix tested =
+(* Split by constructor, and split a field only if the code looks at it. [above] has the types
+   around this one, since a type that contains itself has no last level. *)
+let rec outer ?(above = []) s ty prefix tested =
+  let above = ty :: above in
+  let part tag i ty =
+    let name = field_name prefix i in
+    if List.mem (tag, i) tested && not (List.mem ty above) then inner ~above s ty name tested else one name in
   match ty with
   | Data ("int", []) -> integers prefix
   | Param _ | Arrow _ | Capability _ -> one prefix
-  | Tuple parts -> one (Text.product (List.mapi (fun i _ -> field_name prefix i) parts))
+  | Tuple types -> combine Text.product (List.mapi (part product_tag) types)
   | Data (name, args) ->
-    let arm (tag, fields) =
-      let part i field =
-        let name = field_name prefix i in
-        let finite =
-          match field_type args field with
-          | Data (family, _) when List.mem (tag, i) tested -> Option.map several (List.assoc_opt family s.domains)
-          | _ -> None in
-        Option.value finite ~default:(one name) in
-      fill tag (List.mapi part fields) in
+    let arm (tag, fields) = fill tag (List.mapi (part tag) (List.map (Instance.apply args) fields)) in
     together (List.map arm (List.assoc name s.families))
+
+(* The cases for a field. AnTT compares integers without splitting them. *)
+and inner ~above s ty name tested =
+  match enumeration s ty, ty with
+  | Some all, _ -> all
+  | None, Data (family, _) when List.mem_assoc family s.families -> outer ~above s ty name tested
+  | None, Tuple _ -> outer ~above s ty name tested
+  | None, _ -> one name
 
 (* The same, but keep the fields that induction applies to and split all the others. *)
 let step s name args prefix tested =
@@ -219,18 +240,20 @@ let step s name args prefix tested =
     let smaller = recursive_field name (List.length args) in
     let part i field =
       let name = field_name prefix i in
-      if smaller field then one name else outer s (field_type args field) name tested in
+      if smaller field then one name else outer s (Instance.apply args field) name tested in
     let children = List.filteri (fun i _ -> smaller (List.nth fields i)) (List.mapi (fun i _ -> field_name prefix i) fields) in
     let all = fill tag (List.mapi part fields) in
     let induction c = Induction { case = text c; children } in
     { all with items = lazy (List.map induction (Lazy.force all.items)) } in
   together (List.map arm (List.assoc name s.families))
 
-let whole_record s d args prefix =
+let whole_record s d args prefix tested =
   let v = List.hd d.variants in
   let part i field =
-    let name = field_name prefix i and ty = field_type args field in
-    if ty = int then integers name else Option.value (enumeration s ty) ~default:(one name) in
+    let name = field_name prefix i and ty = Instance.apply args field in
+    if ty = int then integers name
+    else if List.mem (v.variant, i) tested then inner ~above:[] s ty name tested
+    else Option.value (enumeration s ty) ~default:(one name) in
   fill v.variant (List.mapi part v.fields)
 
 let split s f index ty =
@@ -239,7 +262,7 @@ let split s f index ty =
   match ty with
   | Data (name, args) when List.assoc_opt f.name s.induct = Some index -> step s name args prefix tested
   | Data (name, args) when List.mem_assoc name s.records ->
-    whole_record s (List.assoc name s.records) args prefix
+    whole_record s (List.assoc name s.records) args prefix tested
   | Param _ -> outer s ty (field_name prefix 0) tested
   | _ -> outer s ty prefix tested
 

@@ -49,10 +49,12 @@ let inside index buffer proof : Order.fact list =
 let row record field text =
   Row (record, List.mapi (fun i ty -> field ty (Text.app (Records.projection record i) [ text ])) (Records.fields record))
 
+let stored record = row record (fun ty text -> if ty = Program.int then Int (Term.atom text) else Opaque text)
+
 let content { buffer; index; valid; seen } =
   let value text =
     match buffer.record with
-    | Some record -> row record (fun ty text -> if ty = Program.int then Int (Term.atom text) else Opaque text) text
+    | Some record -> stored record text
     | None -> if buffer.cells <> None then Int (Term.atom text) else Opaque text in
   match seen with
   | Missing _ -> None
@@ -69,15 +71,20 @@ let parts read =
 let equation read =
   match read.seen with Certain -> None | Missing equation | Present { equation; _ } -> Some equation
 
+(* What it means that an integer, or every integer of a record, fits. The condition on a record
+   is a product, with one part for each integer. *)
+let bounded value proof =
+  let integers = List.filter_map (function Int x -> Some x | _ -> None) (match value with Row (_, values) -> values | v -> [ v ]) in
+  let part i = if List.length integers = 1 then proof else Printf.sprintf "%s.%d" proof i in
+  List.concat (List.mapi (fun i x -> within low x high (part i)) integers)
+
 let bounds read =
-  match List.filter_map (function _, Int x -> Some x | _ -> None) (parts read), read.buffer.cells with
-  | [], _ | _, None -> []
-  | integers, Some cells ->
+  match content read, read.buffer.cells with
+  | None, _ | _, None -> []
+  | Some value, Some cells ->
     let proof = Text.app cells [ Term.show read.index; read.valid ] in
     let proof = match equation read with None -> proof | Some tag -> Text.app "Choice.bounded" [ proof; tag ] in
-    (* The condition on a record is a product, with one part for each integer. *)
-    let part i = if List.length integers = 1 then proof else Printf.sprintf "%s.%d" proof i in
-    List.concat (List.mapi (fun i x -> within low x high (part i)) integers)
+    bounded value proof
 
 (* A proof that two reads are of the same cell. *)
 let same_cell order a b =

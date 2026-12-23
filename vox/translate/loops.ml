@@ -22,43 +22,57 @@ let each t s (loop : Goal.loop) index item env path =
     | _ -> run path in
   Printf.sprintf "%s (λ %s %s. %s)" (Goal.certify s.goal loop) Target.position valid proof
 
+(* Any accumulator that fits. An option is followed once for each of its cases. *)
+let state t ty ~name ~within path follow =
+  let any value facts = Printf.sprintf "(λ %s %s. %s)" name within (follow value (Path.extend path facts)) in
+  let integer = Path.Int (Term.atom name), Path.within Path.low (Term.atom name) Path.high within in
+  match ty, Records.find t.records ty with
+  | ty, _ when ty = int -> let value, facts = integer in any value facts
+  | Data ("option", [ item ]), _ ->
+    let value, facts = if item = int then integer else Path.Opaque name, [] in
+    let none = Printf.sprintf "(λ %s. %s)" within (follow (Path.Optional None) path) in
+    Printf.sprintf "(Choice.either %s %s)" none (any (Path.Optional (Some value)) facts)
+  | _, Some record ->
+    let value = Path.stored record name in
+    any value (Path.bounded value within)
+  | _ -> any (Path.Opaque name) []
+
 (* A fold keeps its invariant: at the start, and from each position to the next. So it holds
    at the end, where the result has to follow from it alone. *)
 let fold t s (loop : Goal.loop) ~seed ~index ~accumulator ~step env path =
   let f = s.goal.func and at = s.body in
-  let x = Term.atom "acc₀" and i = Path.position in
+  let name = "acc₀" and within = "fit₀" and i = Path.position in
   let call r extra path follow =
-    let extra = List.map (fun x -> Path.Int x) extra in
     enter t s (List.assoc r.predicate t.functions) (s.arguments @ extra) path (Then follow) in
   let test count value path follow =
     match rule Invariant f with
     | None -> follow (Path.Bit true) path
-    | Some r -> call r [ count; value ] path follow in
+    | Some r -> call r [ Path.Int count; value ] path follow in
   let shown reason ok path = truth t s ~at reason ok path (leaf t s) in
   let label = match rule Invariant f with None -> "a valid prefix" | Some r -> "the loop invariant " ^ r.predicate in
-  let holds count (e : Resolved.expr) ~change value path =
-    let value = integer value in
-    let safe = fits t s ~at:e.source path value in
+  let holds count (e : Resolved.expr) ?before value path =
+    let safe = Claims.fitting t s ~at:e.source value path in
     let kept = pair safe (test count value path (shown label)) in
-    match rule Step f with
-    | Some r when change -> pair kept (call r [ i; x; value ] path (shown ("step predicate " ^ r.predicate)))
+    match rule Step f, before with
+    | Some r, Some before -> pair kept (call r [ Path.Int i; before; value ] path (shown ("step predicate " ^ r.predicate)))
     | _ -> kept in
-  let assuming count path follow =
+  let assuming count x path follow =
     test count x path (fun ok path -> choose t s ok path follow (fun _ -> leaf t s "tt")) in
   t.phase <- Some Start;
-  let start = eval t s seed env path (Then (holds Term.zero seed ~change:false)) in
+  let start = eval t s seed env path (Then (fun value path -> holds Term.zero seed value path)) in
   (* Here only the bounds and the invariant are known, and no value of a particular run. *)
-  let within = Path.extend path (Path.within Path.low x Path.high "fit₀") in
-  let live = Path.extend within (Path.inside i loop.array "live₀") in
-  let inner = bind (Some accumulator) (Path.Int x) (bind (Some index) (Path.Int i) env) in
+  let any path follow = state t f.output ~name ~within path follow in
+  let live = Path.extend path (Path.inside i loop.array "live₀") in
   t.phase <- Some Induction;
   let next = Term.shift 1 i in
-  let body = assuming i live (fun path -> eval t s step inner path (Then (holds next step ~change:true))) in
+  let body = any live (fun x path ->
+    let inner = bind (Some accumulator) x (bind (Some index) (Path.Int i) env) in
+    assuming i x path (fun path -> eval t s step inner path (Then (holds next step ~before:x)))) in
   t.phase <- Some Return;
-  let finish = assuming (Path.length loop.array) within (s.accept (Path.Int x)) in
+  let finish = any path (fun x path -> assuming (Path.length loop.array) x path (s.accept x)) in
   t.phase <- None;
-  Printf.sprintf "%s (%s, (λ %s live₀ %s fit₀. %s), (λ %s fit₀. %s))" (Goal.certify s.goal loop) start
-    Target.position (Term.show x) body (Term.show x) finish
+  Printf.sprintf "%s (%s, (λ %s live₀. %s), %s)" (Goal.certify s.goal loop) start
+    Target.position body finish
 
 (* Follow a fold from its first value over an array with [length] elements. This never proves
    anything: a failure of the general proof may start from a value that no run reaches, and

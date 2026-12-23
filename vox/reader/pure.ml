@@ -209,11 +209,12 @@ let rec expression ctx e =
         | _ -> fail loc "expected a full positional application" in
       let extra = match op,name,args with
         | "primitive",("=" | "<>" | "<" | "<=" | ">" | ">="),(_,Arg (a,_))::_ ->
-            let family =
-              if Data.integer a.exp_type then "int"
-              else if name = "=" then Data.enumeration ctx.types loc a.exp_type
-              else fail loc "this comparison requires integer operands" in
-            ["family",`String family]
+            if Data.integer a.exp_type then ["family",`String "int"]
+            else if name <> "=" && name <> "<>" then fail loc "this comparison requires integer operands"
+            else (match name,Data.enumeration ctx.types a.exp_type with
+                | "=",Some family -> ["family",`String family]
+                (* The translation takes other values apart. *)
+                | _ -> [])
         | ("primitive" | "integer_call"),_,_ -> Markers.wrap ctx.wraps name e.exp_attributes
         | _ -> origin in
       let fresh () = reserve ctx in

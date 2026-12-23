@@ -131,7 +131,7 @@ let resolve ~file ~machine f earlier =
      | Ensures, _ when Fragment.array f.output ->
        fail "Use [@@vox.ensures_each p] to check each result of an array traversal."
      | _ -> ());
-    if kind <> Requires && f.check <> None then fail "Use one result predicate or [@@vox.check].";
+    if not (List.mem kind [ Requires; Invariant; Step ]) && f.check <> None then fail "Use one result predicate or [@@vox.check].";
     let called = if kind = Same_as then "reference" else "predicate" in
     let predicate =
       match List.find_opt (fun p -> p.name = rule.predicate) earlier with
@@ -158,8 +158,8 @@ let resolve ~file ~machine f earlier =
         match kind with
         | Ensures -> [ f.output ], " followed by the result"
         | First | Test -> [ int ], " followed by the position to test"
-        | Step -> [ int; int; int ], " followed by the position, old accumulator and new accumulator"
-        | Invariant -> [ int; int ], " followed by the visited count and accumulator"
+        | Step -> [ int; f.output; f.output ], " followed by the position, old accumulator and new accumulator"
+        | Invariant -> [ int; f.output ], " followed by the visited count and accumulator"
         | Ensures_each -> [ int; Fragment.element f.output ], " followed by the position and one result"
         | Requires | Same_as -> [], "" in
       let expected = f.inputs @ extra in
