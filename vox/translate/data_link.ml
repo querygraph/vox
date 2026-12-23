@@ -56,7 +56,7 @@ let abstract ~budget client library =
   let by_cases f =
     let claim = "check_" ^ f.name in
     let tag choice =
-      match Splits.text choice with "true" | "false" as tag -> tag | tag -> "Client." ^ tag in
+      match choice.Splits.text with "true" | "false" as tag -> tag | tag -> "Client." ^ tag in
     let line row = Printf.sprintf "%s %s = refl" claim (words (List.map tag row)) in
     let rows = Option.get (prove f) in
     obligation f claim (List.map line rows), [ "Link." ^ claim, "Client." ^ f.name ] in

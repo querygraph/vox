@@ -81,7 +81,7 @@ let imports ?(except = []) body =
   let tokens = Text.tokens body in
   let used name =
     Hashtbl.mem tokens name
-    || List.exists (fun op -> name = "◌" ^ op ^ "◌" && Hashtbl.mem tokens op) [ "∷"; "≡"; "+" ] in
+    || List.exists (fun op -> name = "◌" ^ op ^ "◌" && Hashtbl.mem tokens op) [ "∷"; "≡"; "+"; "&&"; "||" ] in
   let import name =
     let mark = "₀" in
     if String.ends_with ~suffix:mark name then

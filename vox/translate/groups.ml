@@ -51,6 +51,14 @@ let compares declarations =
 let supported layouts f =
   Fragment.scalar_function f || List.for_all (fun t -> Layouts.supported layouts (Fragment.element t)) (f.output :: f.inputs)
 
+(* The functions that the prover for arithmetic has to take. It can only take one with all that
+   belongs to it, so a preference doesn't count if it can't read some of that. *)
+let needing layouts functions =
+  let readable f =
+    let group = connected ~links functions [ f.name ] in
+    List.for_all (fun g -> supported layouts g || not (List.mem g.name group)) functions in
+  List.filter (fun f -> Fragment.effects f || (Fragment.prefers_machine f && readable f)) functions
+
 (* Whether each call to itself in these cases passes on a part of what was matched, as argument [i]. *)
 let steps_into f i cases =
   let one (c : case) =
@@ -104,7 +112,7 @@ let uses_machine ?alone declarations =
   let fs = functions declarations in
   let scalar_only f = (not f.recursive) && List.for_all Fragment.value (f.output :: f.inputs) && not (Fragment.guarded f) in
   let data_effect d = List.exists (fun v -> List.exists (Fragment.exists_type Fragment.native) v.fields) d.variants in
-  List.exists Fragment.needs_machine fs
+  needing (Layouts.make declarations) fs <> []
   || compared alone declarations <> []
   || (alone <> None && counted declarations <> [])
   || List.exists data_effect (data_types declarations)
@@ -129,16 +137,25 @@ let split ?alone ~file declarations =
       match maps_to f with
       | Some name -> List.filter (( <> ) name) (links { f with rules = [] }) @ rules
       | None -> links f in
-    let needs f = Fragment.needs_machine f || List.memq f own in
+    let needing = needing layouts functions in
+    let needs f = List.memq f needing || List.memq f own in
     let native = connected ~links functions (List.map (fun f -> f.name) (List.filter needs functions)) in
     let crossing = List.filter_map (fun f -> Option.map (fun name -> f.name, name) (maps_to f)) functions in
     let crossing = List.filter (fun (_, name) -> not (List.mem name native)) crossing in
+    let rec nested = function
+      | Data (name, _) when Nested.needed (data_types declarations) name -> Some (Text.dotted name)
+      | Data (_, parts) | Tuple parts | Arrow parts -> List.find_map nested parts
+      | Param _ | Capability _ -> None in
     let reason f =
       let within t = match t with Data (_, args) | Tuple args -> List.exists (Fragment.exists_type Fragment.native) args | _ -> false in
       if List.exists (fun t -> within (Fragment.element t)) (f.output :: f.inputs) then
         "keep arrays, strings and characters out of options, tuples and other data"
-      else "keep functions on this type apart from integer arithmetic, exceptions and loops" in
+      else match List.find_map nested (f.output :: f.inputs) with
+        | Some name -> Printf.sprintf "Vox can't do integer arithmetic on %s yet, because %s has a list or another type with itself inside" name name
+        | None -> "keep functions on this type apart from integer arithmetic, exceptions and loops" in
     let machine f =
+      if List.mem f.name native && Equality.own f then
+        Issue.unsupported ~file f.span "Vox can't compare values of a type that contains itself next to integer arithmetic yet. Write a recursive function for it";
       List.mem f.name native
       && (List.mem_assoc f.name crossing || supported layouts f
           || Issue.unsupported ~file f.span "%s" (reason f)) in

@@ -1,5 +1,6 @@
 (* What [a = b] means for a value with parts: the same constructor, and equal parts. This writes
-   it out with matches and fields, which every later step knows already. *)
+   it out with matches and fields, which every later step knows already. A type that contains
+   itself gets a recursive function, such as [equal·list·int]. *)
 open Program
 
 type family = { choices : (string * ty list) list; labels : label list option }
@@ -8,7 +9,13 @@ type t = {
   file : string;
   families : (string * family) list;
   mutable next : int;  (* A slot that the function doesn't use yet. *)
+  made : (ty * func) list ref;  (* The recursive functions, and those that they call. *)
+  whole : func;  (* The function with the comparison. *)
+  apart : bool;  (* Compare every type with parts in a function of its own. *)
 }
+
+let prefix = "equal" ^ Text.inner_dot
+let own (f : func) = String.starts_with ~prefix f.name
 
 let families declarations =
   let own d =
@@ -20,13 +27,29 @@ let families declarations =
 
 let simple d = d.labels = None && List.for_all (fun (_, fields) -> fields = []) d.choices
 
+(* Does a type contain itself? *)
+let recursive families name =
+  let next name = match List.assoc_opt name families with
+    | Some d -> List.concat_map (fun (_, fields) -> List.concat_map mentioned fields) d.choices
+    | None -> [] in
+  let rec reach found = function
+    | [] -> found
+    | name :: rest when List.mem name found -> reach found rest
+    | name :: rest -> reach (name :: found) (next name @ rest) in
+  List.mem name (reach [] (next name))
+
+let rec spelled = function
+  | Data (name, args) -> String.concat Text.inner_dot (name :: List.map spelled args)
+  | Tuple parts -> String.concat Text.inner_dot ("tuple" :: List.map spelled parts)
+  | Param _ | Arrow _ | Capability _ -> "other"
+
 let variable t span ty =
   let slot = t.next in
   t.next <- slot + 1;
   { term = Var slot; ty; span }, { shape = Bind { slot; name = "part" }; pattern_type = ty; pattern_span = span }
 
-(* Compare two values of one type. [above] has the types that contain it. *)
-let rec same t span ~above (a : expr) (b : expr) =
+(* Compare two values of one type. *)
+let rec same t span (a : expr) (b : expr) =
   let fail format = Issue.unsupported ~file:t.file span format in
   let bool term = { term; ty = bool; span } in
   let truth value = bool (Make ({ family = "bool"; tag = string_of_bool value }, [])) in
@@ -34,21 +57,23 @@ let rec same t span ~above (a : expr) (b : expr) =
   let both a b = bool (Primitive { name = "&&"; family = None; args = [ a; b ]; wraps = false }) in
   let every = function [] -> truth true | first :: rest -> List.fold_left both first rest in
   let ty = a.ty in
-  let above = ty :: above in
-  let parts = List.map2 (same t span ~above) in
+  let parts = List.map2 (same t span) in
   let any = { shape = Any; pattern_type = ty; pattern_span = span } in
   let case shape body = { pattern = { any with shape }; guard = None; admitted = None; body } in
   let fresh types = List.split (List.map (variable t span) types) in
+  let call () = bool (Call ((func_for t span ty).name, [ a; b ])) in
   match ty with
   | Data (("int" | "bool") as family, []) -> primitive family [ a; b ]
   | Data ("char", []) -> primitive "int" [ a; b ]
   | Data ("string", []) -> fail "compare two strings in a loop of your own, or one with a constant"
+  | Tuple _ when t.apart -> call ()
   | Tuple types ->
     let xs, left = fresh types and ys, right = fresh types in
     bool (Match (a, [ case (Product left) (bool (Match (b, [ case (Product right) (every (parts xs ys)) ]))) ]))
   | Data (name, args) when List.mem_assoc name t.families ->
     let d = List.assoc name t.families in
     if simple d then primitive name [ a; b ]
+    else if t.apart then call ()
     else begin
       let constructor (tag, _) = { family = name; tag } in
       let types (_, fields) = List.map (Instance.apply args) fields in
@@ -71,8 +96,7 @@ let rec same t span ~above (a : expr) (b : expr) =
         | _, Make ({ tag; _ }, []) -> built a (find tag) (fun _ -> truth true)
         | Make ({ tag; _ }, []), _ -> built b (find tag) (fun _ -> truth true)
         | _ ->
-          if List.length above > 1 && List.mem ty (List.tl above) then
-            fail "%s contains itself. Compare it with a recursive function of your own" name;
+          if recursive t.families name then call () else
           let arm v =
             let xs, patterns = fresh (types v) in
             case (Case { constructor = constructor v; parts = patterns; width = None })
@@ -85,6 +109,44 @@ let rec same t span ~above (a : expr) (b : expr) =
   | Data _ -> fail "compare values of another module's type with a function from that module"
   | Capability _ -> fail "= needs plain data"
 
+(* The function that compares two values of this type, with a case for each constructor. *)
+and func_for t span ty =
+  match List.assoc_opt ty !(t.made) with
+  | Some f -> f
+  | None ->
+    let any = { shape = Any; pattern_type = ty; pattern_span = span } in
+    let slot i = { term = Var i; ty; span }, { any with shape = Bind { slot = i; name = (if i = 0 then "a" else "b") } } in
+    let (a, first), (b, second) = slot 0, slot 1 in
+    let name = prefix ^ spelled ty in
+    let f =
+      { t.whole with name; uid = name; span; recursive = true; arity = 0; inputs = [ ty; ty ]; output = bool; params = [ first; second ];
+                     body = Expression a; labels = None; entry = false; optional = []; check = None; law = None; rules = []; public = false;
+                     inside = Some (Option.value t.whole.inside ~default:t.whole.name); reach = Private; gate = None; sites = [] } in
+    t.made := (ty, f) :: !(t.made);
+    let t = { t with next = 2; apart = true } in
+    let expr term = { term; ty = bool; span } in
+    let truth value = expr (Make ({ family = "bool"; tag = string_of_bool value }, [])) in
+    let case shape body = { pattern = { any with shape }; guard = None; admitted = None; body } in
+    let fresh types = List.split (List.map (variable t span) types) in
+    let arm several (shape, types) =
+      let xs, left = fresh types and ys, right = fresh types in
+      let answer = match List.map2 (same t span) xs ys with
+        | [] -> truth true
+        | first :: rest ->
+          List.fold_left (fun a b -> expr (Primitive { name = "&&"; family = None; args = [ a; b ]; wraps = false })) first rest in
+      let miss = if several then [ case Any (truth false) ] else [] in
+      case (shape left) (expr (Match (b, case (shape right) answer :: miss))) in
+    let arms = match ty with
+      | Tuple types -> [ arm false ((fun parts -> Product parts), types) ]
+      | Data (name, args) ->
+        let d = List.assoc name t.families in
+        let choice (tag, fields) = (fun parts -> Case { constructor = { family = name; tag }; parts; width = None }), List.map (Instance.apply args) fields in
+        List.map (fun v -> arm (List.length d.choices > 1) (choice v)) d.choices
+      | _ -> invalid_arg "Equality.func_for" in
+    let f = { f with body = Expression (expr (Match (a, arms))) } in
+    t.made := List.map (fun (known, g) -> known, if known = ty then f else g) !(t.made);
+    f
+
 (* Compute each side once, and first. *)
 let compare t span a b =
   let rec named (e : expr) follow =
@@ -95,7 +157,7 @@ let compare t span a b =
     | _ ->
       let x, pattern = variable t span e.ty in
       { term = Let (pattern, e, follow x); ty = bool; span } in
-  named a (fun a -> named b (fun b -> same t span ~above:[] a b))
+  named a (fun a -> named b (fun b -> same t span a b))
 
 let rec expression t (e : expr) =
   let e = map_children (expression t) e in
@@ -106,9 +168,14 @@ let rec expression t (e : expr) =
     else { e with term = Primitive { name = "not"; family = None; args = [ equal ]; wraps = false } }
   | _ -> e
 
-let func ~file families f =
-  { f with body = map_body (expression { file; families; next = unused_slot f }) f.body }
+(* A function and those that it needs, unless [made] has them. *)
+let func ~file families made f =
+  let known = !made in
+  let t = { file; families; next = unused_slot f; made; whole = f; apart = false } in
+  let f = { f with body = map_body (expression t) f.body } in
+  List.rev_map snd (List.filter (fun (ty, _) -> not (List.mem_assoc ty known)) !made) @ [ f ]
 
 let prepare ~file declarations =
-  let families = families declarations in
-  List.map (function Function_def f -> Function_def (func ~file families f) | d -> d) declarations
+  let families = families declarations and made = ref [] in
+  let one = function Function_def f -> List.map (fun f -> Function_def f) (func ~file families made f) | d -> [ d ] in
+  List.concat_map one declarations

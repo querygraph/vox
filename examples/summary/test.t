@@ -100,10 +100,6 @@ Some values have no equality, and each refusal says why
   refused.ml:1:30: V201 = needs a known type here, since a type variable can stand for functions
   Vox cannot check this construct yet. No proof was issued.
   [1]
-  $ refuse 'let same (a : bool list) (b : bool list) = a = b'
-  refused.ml:1:44: V201 list contains itself. Compare it with a recursive function of your own
-  Vox cannot check this construct yet. No proof was issued.
-  [1]
   $ refuse 'let same (a : int iarray) (b : int iarray) = a = b'
   refused.ml:1:46: V201 compare arrays with a traversal, such as Iarray.for_all
   Vox cannot check this construct yet. No proof was issued.

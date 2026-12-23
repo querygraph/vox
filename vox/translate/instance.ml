@@ -8,9 +8,8 @@ let rec apply types = function
   | Arrow parts -> Arrow (List.map (apply types) parts)
   | Capability _ as t -> t
 
-(* The type arguments that make a function's type equal to the one at a call. *)
-
-let arguments ?(admissible = fun _ -> true) f inputs output =
+(* The arguments for [arity] type parameters that make each template equal to its type. *)
+let matching ?(admissible = fun _ -> true) ~arity templates types =
   let rec matches found template actual =
     match found, template, actual with
     | None, _, _ -> None
@@ -25,10 +24,14 @@ let arguments ?(admissible = fun _ -> true) f inputs output =
     | _ -> None
   and all found xs ys =
     if List.compare_lengths xs ys = 0 then List.fold_left2 matches found xs ys else None in
-  match all (Some []) (f.inputs @ [ f.output ]) (inputs @ [ output ]) with
-  | Some found when List.length found = f.arity && List.for_all (fun (i, _) -> i < f.arity) found ->
-    Some (List.init f.arity (fun i -> List.assoc i found))
+  match all (Some []) templates types with
+  | Some found when List.length found = arity && List.for_all (fun (i, _) -> i < arity) found ->
+    Some (List.init arity (fun i -> List.assoc i found))
   | _ -> None
+
+(* The type arguments that make a function's type equal to the one at a call. *)
+let arguments ?admissible f inputs output =
+  matching ?admissible ~arity:f.arity (f.inputs @ [ f.output ]) (inputs @ [ output ])
 
 (* A predicate can have type parameters of its own. *)
 let test (f : func) inputs =

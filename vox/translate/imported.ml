@@ -50,7 +50,7 @@ let rename ~libraries ~at owner : Rename.t =
   let builtin name = List.mem name builtin && not (List.exists (declares name) libraries) in
   let own name = match owner with Some o when not (builtin name) -> joined o name | _ -> name in
   let change name = match split name with Some (unit_name, name) -> joined unit_name name | None -> own name in
-  let constructor (c : constructor) =
+  let constructor _ (c : constructor) =
     let tag =
       match split c.family with
       | Some (unit_name, _) -> joined unit_name c.tag
@@ -60,7 +60,7 @@ let rename ~libraries ~at owner : Rename.t =
     match split record.family with
     | Some (unit_name, family) -> field_uid (List.find (fun l -> l.unit_name = unit_name) libraries) family index uid
     | None -> uid in
-  { family = change; constructor; func = own; import = Some joined; uid;
+  { Rename.nothing with family = change; ty = Rename.named change; constructor; func = own; import = Some joined; uid;
     place = (if owner = None then Fun.id else fun _ -> at) }
 
 (* Show a problem with the names that the author knows, such as [Shape.color]. *)
@@ -83,10 +83,7 @@ let explained imported prove =
 
 (* The names of functions and types that a declaration needs. *)
 let needs d =
-  let rec types = function
-    | Data (name, args) -> (`Data, name) :: List.concat_map types args
-    | Arrow parts | Tuple parts -> List.concat_map types parts
-    | Param _ | Capability _ -> [] in
+  let types ty = List.map (fun name -> `Data, name) (mentioned ty) in
   match d with
   | Data_type d -> List.concat_map (fun v -> List.concat_map types v.fields) d.variants
   | Function_def f ->

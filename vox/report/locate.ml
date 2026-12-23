@@ -65,22 +65,36 @@ let row (r : Checked.refused) path line =
   | None -> ""
 
 
+(* What rewriting could not finish, as in [... and `a ≡ b` is none]. *)
+let left_over m =
+  let rest = Str.regexp ", and `\\([^`]*\\)` is none" in
+  match Str.search_forward rest m.more 0 with
+  | exception Not_found -> m.reason
+  | _ ->
+    let rest = Str.matched_group 1 m.more in
+    let side name word = if Text.contains (name ^ "₀") rest then [ Printf.sprintf "%s₀ is the %s side" name word ] else [] in
+    let sides = side "left" "left" @ side "right" "right" in
+    Printf.sprintf "What is left to show is %s.%s" rest (if sides = [] then "" else " Here " ^ String.concat " and " sides ^ ".")
+
 (* A line of generated code that proves one case of a property. *)
 let case (r : Checked.refused) ~file ~standalone declarations m =
-  let text = row r m.path m.line in
-  let head = List.hd (Str.split_delim (Str.regexp_string " = Prim.simp ") text) in
+  let text = String.trim (row r m.path m.line) in
+  let head = List.hd (Str.split_delim (Str.regexp " = Prim\\.\\(simp\\|first_of\\) ") text) in
   let without_types = Str.global_replace (Str.regexp " {A[^ }]* = A[^ }]*}") "" in
   let one f =
-    let claim = Splits.claim f in
-    if not (String.starts_with ~prefix:(claim ^ " ") text && (String.ends_with ~suffix:" = refl" text || head <> text)) then None
+    let claim = List.hd (String.split_on_char ' ' text) in
+    if not (Induction.belongs f claim && (String.ends_with ~suffix:" = refl" text || head <> text)) then None
     else
       let arguments = Str.global_replace (Str.regexp " = refl$") "" (Str.string_after head (String.length claim)) in
-      let goal = Splits.application f ~head:(fun ?types:_ name -> name) [ String.trim (without_types arguments) ] in
+      let arguments = [ String.trim (without_types arguments) ] in
+      let goal = match Induction.inner f claim with
+        | Some name -> String.concat " " (name :: arguments)
+        | None -> Splits.application f ~head:(fun ?types:_ name -> name) arguments in
       let calls = List.sort_uniq compare (List.map (fun s -> Printf.sprintf "%s requires %s" s.callee s.needs) f.sites) in
       let calls = if calls = [] then "" else Printf.sprintf " Check calls where %s." (String.concat ", " calls) in
       let model = if standalone then Printf.sprintf " Run vox model %s --goal %s for the full goal." file f.name else "" in
       let file, span = Splits.marker ~file f in
-      Some (Issue.make ~file ~code:"V302" ~category:"proof" span "AnTT could not prove %s ≡ true. %s%s%s" goal m.reason calls model) in
+      Some (Issue.make ~file ~code:"V302" ~category:"proof" span "AnTT could not prove %s ≡ true. %s%s%s" goal (left_over m) calls model) in
   List.find_map one (Splits.marked declarations)
 
 let about (r : Checked.refused) m =

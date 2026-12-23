@@ -52,15 +52,20 @@ let search ~file run (contents : Proof.contents) =
   let machine = List.map (fun (d : Resolved.definition) -> d.func.name) contents.machine in
   let candidates = List.filter (fun (f : Program.func) -> not (List.mem f.name machine)) (Splits.marked contents.client) in
   let calls = Trial.calls ~unit_name:(Compiler.unit_name file) (contents.imported @ contents.client) candidates in
-  if calls = [] then None
-  else
+  let first (calls : Trial.call list) =
     let line i (c : Trial.call) = Printf.sprintf "let () = if not (%s) then (print_endline \"%d\"; exit 0)\n" c.test i in
     match run (String.concat "" (List.mapi line calls) ^ "let () = print_endline \"done\"\n") with
     | [ "done" ] -> None
-    | [ number ] ->
-      let c = List.nth calls (int_of_string number) in
-      Some (Issue.make ~file ~code:"V110" ~category:"counterexample" c.at "%s returned false. %s" c.test c.problem)
-    | _ -> Process.unavailable "unexpected output of a native run"
+    | [ number ] -> Some (List.nth calls (int_of_string number))
+    | _ -> Process.unavailable "unexpected output of a native run" in
+  let rec reduce rounds (c : Trial.call) =
+    match if rounds = 0 then [] else c.smaller () with
+    | [] -> c
+    | calls -> Option.fold ~none:c ~some:(reduce (rounds - 1)) (first calls) in
+  let found = if calls = [] then None else first calls in
+  let issue (c : Trial.call) =
+    Issue.make ~file ~code:"V110" ~category:"counterexample" c.at "%s returned false. %s" c.test c.problem in
+  Option.map (fun c -> issue (reduce 8 c)) found
 
 (* The author's proofs wait for the kernels. *)
 let pending ~file (contents : Proof.contents) =

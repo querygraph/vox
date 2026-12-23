@@ -16,8 +16,8 @@ type context = {
 (* While translating one clause. *)
 type clause = {
   context : context;
-  self : string;
-  position : int option;  (* The argument that gets smaller in a recursive call. *)
+  block : (string * int option) list;
+      (* The functions that are defined together with this one, and the argument of each that gets smaller. *)
   mutable smaller : Slots.key list;
   mutable used : Slots.key list;
   mutable blanks : int;
@@ -101,7 +101,7 @@ let rec expression c scope (e : expr) =
   | Integer n -> if e.ty = int then Spelling.integer n else fail "expected a signed integer literal"
   | Not -> "not"
   | Function name ->
-    if name = c.self then fail "a recursive function must be called directly on a strict part";
+    if List.mem_assoc name c.block then fail "a recursive function must be called directly on a strict part";
     (match e.ty with
      | Arrow [ input; output ] -> Text.parens "" [ instance c e name [ input ] output ]
      | _ -> fail "call does not match the full type of its function")
@@ -132,12 +132,14 @@ let rec expression c scope (e : expr) =
     Text.app (variable c scope e.span slot ty) texts
   | Call (name, args) ->
     let texts = List.map (expression c scope) args in
-    if name = c.self then begin
-      let decreasing = List.nth args (Option.get c.position) in
-      match decreasing.term with
-      | Var slot when List.mem slot c.smaller -> ()
-      | _ -> error c.context decreasing.span "recursive call must use a strict part of the matched argument"
-    end;
+    (match List.assoc_opt name c.block with
+     | None -> ()
+     | Some position ->
+       match Option.map (List.nth args) position with
+       | Some { term = Var slot; _ } when List.mem slot c.smaller -> ()
+       | decreasing ->
+         let place = Option.fold ~none:e.span ~some:(fun (arg : expr) -> arg.span) decreasing in
+         error c.context place "recursive call must use a strict part of the matched argument");
     Text.app (instance c e name (List.map (fun (a : expr) -> a.ty) args) e.ty) texts
   | Make (constructor, args) -> Spelling.make constructor.tag (List.map (expression c scope) args)
   | Pair args -> Text.product (List.map (expression c scope) args)
@@ -305,9 +307,11 @@ type equation = {
 }
 
 (* AnTT checks that recursion ends by looking at the patterns of each clause. So match on an
-   argument there, and not inside the body. *)
+   argument there, and not inside the body. An argument can also be a pattern from the start. *)
 let equations context f =
-  let whole f answer = [ { patterns = f.params; answer; split = None; whole = None } ] in
+  let whole f answer =
+    let taken_apart p = match (leading p).shape with Case _ -> true | _ -> false in
+    [ { patterns = f.params; answer; split = List.find_index taken_apart f.params; whole = None } ] in
   if has_guard (body_cases f.body) then begin
     if f.recursive then
       error context f.span "use an unguarded outer match to expose the smaller argument";
@@ -329,12 +333,78 @@ let equations context f =
         let whole = Some (List.nth f.params i) in
         List.map (fun (c : case) -> { patterns = replace i c.pattern; answer = c.body; split = Some i; whole }) cases
       | _ ->
-        if f.recursive then error context e.span "a recursive function must match directly on one argument";
-        whole f e
+        let equations = whole f e in
+        if f.recursive && (List.hd equations).split = None then
+          error context e.span "a recursive function must match directly on one argument";
+        equations
 
-let clause context f { patterns; answer; split; whole } row =
-  ignore patterns;
-  let c = { context; self = f.name; position = split; smaller = []; used = []; blanks = 0 } in
+(* The patterns with something else in place of the variable in [slot], which keeps its name. *)
+let refine slot pattern =
+  let rec go p =
+    match p.shape with
+    | Bind b when b.slot = slot -> { p with shape = Alias (pattern, p) }
+    | Product parts -> { p with shape = Product (List.map go parts) }
+    | Case c -> { p with shape = Case { c with parts = List.map go c.parts } }
+    | Alias (a, b) -> { p with shape = Alias (go a, b) }
+    | Any | Omitted | Bind _ | Or _ -> p in
+  List.map go
+
+(* The variables strictly inside the argument that gets smaller. *)
+let parts e =
+  match e.split with
+  | None -> []
+  | Some i -> List.filter_map (fun p -> match p.shape with Bind { slot; _ } -> Some slot | _ -> None) (List.tl (inside (List.nth e.patterns i)))
+
+(* A recursive call can be on a field of such a variable. Then its pattern has to show the fields. *)
+let rec open_fields names e =
+  let small = parts e in
+  let field (arg : expr) = match arg.term with
+    | Field { base = { term = Var slot; ty; _ }; record; width; _ } when List.mem slot small -> Some (slot, ty, record, width)
+    | _ -> None in
+  let call (e : expr) = match e.term with Call (name, args) when List.mem name names -> List.find_map field args | _ -> None in
+  match List.find_map call (within e.answer) with
+  | None -> e
+  | Some (slot, ty, record, width) ->
+    let used = List.concat_map inside e.patterns @ List.concat_map (fun e -> List.concat_map inside (bound e)) (within e.answer) in
+    let first = 1 + List.fold_left (fun n p -> match p.shape with Bind b -> max n b.slot | _ -> n) (-1) used in
+    let mine (e : expr) = match e.term with Field { base = { term = Var s; _ }; index; _ } when s = slot -> Some index | _ -> None in
+    let part i =
+      let read = List.find_opt (fun e -> mine e = Some i) (within e.answer) in
+      match read with
+      | Some e -> { shape = Bind { slot = first + i; name = "field" }; pattern_type = e.ty; pattern_span = e.span }
+      | None -> { shape = Omitted; pattern_type = Tuple []; pattern_span = e.answer.span } in
+    let pattern = { shape = Case { constructor = record; parts = List.init width part; width = Some width }; pattern_type = ty; pattern_span = e.answer.span } in
+    let rec read (e : expr) = match mine e with Some i -> { e with term = Var (first + i) } | None -> map_children read e in
+    open_fields names { e with patterns = refine slot pattern e.patterns; answer = read e.answer }
+
+(* A recursive call can be inside another match on a part, as in [Node (b, kids) -> match kids with ...].
+   Then the cases of that match become clauses too. *)
+let rec expose names (e : equation) =
+  let e = open_fields names e in
+  let parts = parts e in
+  let calls (case : case) = List.exists (fun e -> match e.term with Call (name, _) -> List.mem name names | _ -> false) (within case.body) in
+  (* Does a recursive call get a part of this pattern? *)
+  let passes pattern (e : expr) = match e.term with
+    | Call (name, args) when List.mem name names ->
+      let bound slot = List.exists (fun p -> match p.shape with Bind b -> b.slot = slot | _ -> false) (inside pattern) in
+      List.exists (fun (arg : expr) -> match arg.term with Var slot -> bound slot | _ -> false) args
+    | _ -> false in
+  let inner (e : expr) = match e.term with
+    | Let (pattern, { term = Var slot; _ }, body) when List.mem slot parts && List.exists (passes pattern) (within body) ->
+      Some (slot, [ { pattern; guard = None; admitted = None; body } ])
+    | Match ({ term = Var slot; _ }, cases) when List.mem slot parts && not (has_guard cases) && List.exists calls cases -> Some (slot, cases)
+    | _ -> None in
+  match List.find_opt (fun e -> inner e <> None) (within e.answer) with
+  | None -> [ e ]
+  | Some found ->
+    let slot, cases = Option.get (inner found) in
+    let clause (case : case) =
+      let rec choose e = if e == found then case.body else map_children choose e in
+      expose names { e with patterns = refine slot case.pattern e.patterns; answer = choose e.answer } in
+    List.concat_map clause cases
+
+let clause context block f { answer; split; whole; _ } row =
+  let c = { context; block; smaller = []; used = []; blanks = 0 } in
   let argument (i, scope) p =
     let scope, text = pattern c ~decreasing:(split = Some i) scope p in
     (i + 1, scope), text in
@@ -357,14 +427,23 @@ let arrow f =
 
 let access public = if public then "pub " else ""
 
-let func context f =
+let func context block (f, equations) =
   let lines equation =
     let types = List.map (fun p -> p.pattern_type) equation.patterns in
     if types <> f.inputs || equation.answer.ty <> f.output then
       error context equation.answer.span "clause disagrees with its signature";
-    List.map (clause context f equation) (rows context equation.patterns) in
-  let head = Printf.sprintf "abbrev %s%s : %s" (access f.public) f.name (arrow f) in
-  String.concat "\n" (head :: List.concat_map lines (equations context f))
+    List.map (clause context block f equation) (rows context equation.patterns) in
+  let head = Printf.sprintf "%s%s : %s" (access f.public) f.name (arrow f) in
+  String.concat "\n" (head :: List.concat_map lines equations)
+
+(* Functions that need each other, or one of them. *)
+let functions context fs =
+  List.iter (fun f -> Hashtbl.replace context.functions f.name f) fs;
+  let recursive = List.filter (fun f -> f.recursive || List.length fs > 1) fs in
+  let names = List.map (fun f -> f.name) recursive in
+  let made = List.map (fun f -> f, List.concat_map (expose names) (equations context f)) fs in
+  let block = List.map (fun (f, equations) -> f.name, (List.hd equations).split) made in
+  Blocks.write ~abbreviated:true (List.map (func context block) made)
 
 let data d =
   let params = Spelling.parameters d.data_arity in

@@ -25,7 +25,7 @@ Use only the installed command to prove and link a higher-order program.
   The proof is incomplete. A small input may help explain why.
   [1]
   $ vox diagnose pipeline.ml --run
-  pipeline.ml:11:1: V110 Pipeline.keeps_length (fun x -> x) (false :: []) returned false. The property requires true.
+  pipeline.ml:11:1: V110 Pipeline.keeps_length (fun x -> x) [false] returned false. The property requires true.
   [1]
   $ restore pipeline.ml
   $ edit pipeline.ml 'once f g xs = map (fun x -> g (f x)) xs' 'reorder = function

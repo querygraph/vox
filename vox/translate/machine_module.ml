@@ -217,6 +217,7 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
   let offered = offered && data = [] in
   let hides = offered && Groups.uses_machine declarations in
   let layouts = Layouts.make data in
+  let data = Data_module.spelled ~file data in
   let target = Target.of_report report in
   let declared = if data = [] then declarations else List.map (fun f -> Function_def f) functions in
   let t = resolve ~libraries ~offers:hides ~layouts ~maps ~file target declared in

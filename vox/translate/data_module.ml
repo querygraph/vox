@@ -1,5 +1,8 @@
 open Program
 
+(* The same program in terms that AnTT can take. *)
+let spelled ~file declarations = Nested.declarations ~file (Names.distinct declarations)
+
 (* The statement of a claim. The author's proof takes the types as arguments. *)
 let predicate ~functions f ~explicit =
   let variables = List.mapi (fun i _ -> Text.indexed "p" i) f.inputs in
@@ -16,51 +19,27 @@ let goal ~functions f =
   let statement = Printf.sprintf "abbrev pub %s : Type %d\n%s = %s" label (min f.arity 1) label (predicate ~functions f ~explicit:true) in
   Draft.make ~name:f.name ~arguments:(Spelling.parameters f.arity @ List.mapi (fun i _ -> Text.indexed "p" i) f.inputs) statement
 
-(* One equation for each row of cases, and what should prove it. The author's proof takes the
-   types as arguments. *)
-let clauses f rows name ~explicit =
-  let types = Spelling.parameters f.arity in
-  let generic = if explicit then String.concat " " (name :: types) else Spelling.instance name types in
-  let line row =
-    let texts = List.map Splits.text row in
-    let recursive = List.find_index (function Splits.Induction _ -> true | Value _ -> false) row in
-    let children = match recursive with
-      | Some i -> (match List.nth row i with Splits.Induction { children; _ } -> children | Value _ -> [])
-      | None -> [] in
-    let left head = String.concat " " (head :: texts) in
-    let plain = if explicit then generic else name in
-    let call child = Text.app generic (List.mapi (fun i t -> if Some i = recursive then child else t) texts) in
-    match List.map call children with
-    | [] -> left plain, "refl"
-    | [ one ] -> left generic, "Prim.simp " ^ one
-    | calls -> left generic, "Prim.simp " ^ Text.product calls in
-  List.map line rows
-
-let proof ~functions f rows =
-  let name = Splits.claim f in
-  let line (left, right) = left ^ " = " ^ right in
-  String.concat "\n"
-    (Printf.sprintf "pub %s : %s" name (predicate ~functions f ~explicit:false) :: List.map line (clauses f rows name ~explicit:false))
-
-(* Each declaration with its equations. Those that compare values come before their first use. *)
+(* Blocks of declarations, each with its text. The functions that compare values come before
+   their first use. *)
 let define context ?(taken = []) declarations =
   let file = context.Equations.file in
   let claims = List.concat_map (fun f -> [ Splits.claim f; "Goal_" ^ f.name ]) (Splits.marked declarations) in
   let declare = Names.checker ~file ~taken:(Names.reserved @ claims @ taken) in
   Fields.check ~file declarations;
   let domains = Splits.enumerations declarations in
-  let definition d =
-    declare d;
-    match d with
-    | Data_type d -> [ Equations.data d ]
-    | Function_def f ->
-      let before = context.compared in
-      let define f = Hashtbl.replace context.functions f.name f; Equations.func context f in
-      let own = define f in
-      let part = String.concat "\n\n" (own :: List.map define (Option.to_list f.gate)) in
-      let needed = Equations.Names.elements (Equations.Names.diff context.compared before) in
-      List.map (fun family -> Splits.compare family (List.assoc family domains)) needed @ [ part ] in
-  List.map (fun d -> d, definition d) declarations
+  List.iter declare declarations;
+  let definitions fs =
+    let before = context.compared in
+    let own = Equations.functions context fs in
+    let gates = List.filter_map (fun (f : func) -> f.gate) fs in
+    let part = String.concat "\n\n" (own :: List.map (fun gate -> Equations.functions context [ gate ]) gates) in
+    let needed = Equations.Names.elements (Equations.Names.diff context.compared before) in
+    List.map (fun family -> Splits.compare family (List.assoc family domains)) needed @ [ part ] in
+  let block ds =
+    match data_types ds with
+    | [] -> ds, definitions (functions ds)
+    | types -> ds, [ Blocks.write (List.map Equations.data types) ] in
+  List.map block (Blocks.sort ~name:Interface.key ~needs:Imported.needs declarations)
 
 (* The import lines, and the code with the general definitions that it needs. *)
 let complete ?(imported = []) parts =
@@ -70,15 +49,46 @@ let complete ?(imported = []) parts =
   let body = if List.mem "some₀" imported then Text.map_tokens (function "some" -> "some₀" | "none" -> "none₀" | t -> t) body else body in
   Spelling.imports ~except:imported body, body
 
+(* What proves the marked functions, unless the author does. [define] writes a function. *)
+let proofs ?symbolic ~file ~budget ~manual ~define context declarations =
+  let own = functions declarations and types = data_types declarations in
+  let block name = List.find (List.exists (fun (g : func) -> g.name = name)) (Splits.blocks own) in
+  let kin = Splits.kin declarations in
+  let types name = List.filter (fun d -> List.mem d.data_name (Option.value (List.assoc_opt name kin) ~default:[])) types in
+  let indices = Splits.inductions declarations kin in
+  let companions f = match List.assoc_opt f.name indices with
+    | Some index when not (List.mem f.name manual) -> Companions.find ~types ~block ~functions:own f index
+    | _ -> [] in
+  let marked = List.map (fun f -> f, companions f) (Splits.marked declarations) in
+  let added = List.concat_map (fun (_, others) -> List.map (fun (c : Companions.t) -> Function_def c.func) others) marked in
+  let rows = Splits.prover ?symbolic ~file ~budget ~manual (declarations @ added) in
+  let prove (f, others) =
+    let functions = context.Equations.functions in
+    let claimed = List.map (fun (c : Companions.t) -> c.ty) others in
+    match rows ~claimed f with
+    | None -> { Induction.text = [ (goal ~functions f).statement ]; compares = None }
+    | Some own ->
+      let whole = Option.map (List.nth f.inputs) (List.assoc_opt f.name indices) in
+      let others = List.map (fun (c : Companions.t) -> { Induction.func = c.func; whole = Some c.ty; rows = Option.get (rows ~claimed:(Option.to_list whole @ claimed) c.func) }) others in
+      Induction.prove ~name:(Splits.claim f) ~statement:(predicate ~functions f ~explicit:false) ~declare:define
+        ({ func = f; whole; rows = own } :: others) in
+  List.map prove marked
+
 (* [budget] is how many cases are left for proofs. A module that also computes with machine
    integers has names of its own in [taken], and imports [imported] already. *)
 let sections ?symbolic ?taken ?imported ~file ~budget ~manual declarations =
   let context = Equations.context ~file [] in
   let definitions = List.concat_map snd (define context ?taken declarations) in
-  let functions = context.functions in
-  let prove = Splits.prover ?symbolic ~file ~budget ~manual declarations in
-  let prove f = match prove f with None -> (goal ~functions f).statement | Some rows -> proof ~functions f rows in
-  complete ?imported (definitions @ List.map prove (Splits.marked declarations))
+  let domains = Splits.enumerations declarations in
+  let before = context.compared in
+  let proofs = proofs ?symbolic ~file ~budget ~manual ~define:(fun f -> Equations.functions context [ f ]) context declarations in
+  let text = List.concat_map (fun (p : Induction.proof) -> p.text) proofs in
+  let needed = Equations.Names.elements (Equations.Names.diff context.compared before) in
+  let compared = List.map (fun family -> Splits.compare family (List.assoc family domains)) needed in
+  let families = List.sort_uniq compare (List.filter_map (fun (p : Induction.proof) -> p.compares) proofs) in
+  let support = Induction.support ~functions:(functions declarations) ~domains families in
+  let laws = if List.exists (Text.contains Induction.laws) text then [ Induction.laws_code ] else [] in
+  complete ?imported (definitions @ compared @ support @ laws @ text)
 
 let text (imports, body) = String.concat "\n\n" (List.filter (( <> ) "") [ imports; body ]) ^ "\n"
 
@@ -86,7 +96,7 @@ let text (imports, body) = String.concat "\n\n" (List.filter (( <> ) "") [ impor
    on them. *)
 let client ~file ~(operations : func list) declarations =
   let context = Equations.context ~file (List.map (fun (f : func) -> f.name) operations) in
-  let types, functions = List.partition (function Data_type _, _ -> true | _ -> false) (define context declarations) in
+  let types, functions = List.partition (fun (ds, _) -> data_types ds <> []) (define context declarations) in
   let parts found = List.concat_map snd found in
   let indent line = if String.trim line = "" then line else "  " ^ line in
   let block = String.split_on_char '\n' (String.concat "\n\n" (parts functions)) |> List.map indent |> String.concat "\n" in
@@ -103,20 +113,26 @@ let written ~manual declarations =
 
 let generated declarations = List.map (fun f -> "Code." ^ Splits.claim f, f.name) (Splits.marked declarations)
 
-let translate ?allow_empty ~file ~laws ~budget ~required declarations =
+let translate ?allow_empty ~file ~laws ~budget ~required source =
+  let declarations = spelled ~file source in
   let manual = Laws.manual (Option.value laws ~default:"") in
   let code = text (sections ~file ~budget ~manual declarations) in
   let targets = Laws.targets ?allow_empty ~file:(Laws.file file) ~generated:(generated declarations) ~required laws declarations in
   { Proof.files = [ "Code.antt", code; "Lib.antt", Laws.main_module laws ]; targets;
     audit = Audit.data declarations targets;
-    contents = { (Proof.plain declarations) with written = written ~manual declarations } }
+    contents = { (Proof.plain source) with written = written ~manual declarations } }
 
 (* The same cases as in a generated proof, for the author to fill in. *)
 let split ~file ~budget declarations f =
+  let declarations = spelled ~file declarations in
+  let f = List.find (fun g -> g.name = f.name) (functions declarations) in
   let rows = Option.get (Splits.prover ~file ~budget ~manual:[] declarations f) in
   let label = "proof_" ^ f.name in
-  let line (left, right) = Printf.sprintf "%s = ?  -- Try %s" left right in
-  let body = String.concat "\n" (Printf.sprintf "%s : Code.Goal_%s" label f.name :: List.map line (clauses f rows label ~explicit:true)) in
+  let head = String.concat " " (label :: Spelling.parameters f.arity) in
+  let line row =
+    let proof = match Induction.direct ~head:(fun _ -> head) row with [] -> "refl" | calls -> "Prim.simp " ^ Induction.list calls in
+    Printf.sprintf "%s = ?  -- Try %s" (String.concat " " (head :: Induction.texts row)) proof in
+  let body = String.concat "\n" (Printf.sprintf "%s : Code.Goal_%s" label f.name :: List.map line rows) in
   let tokens = Text.tokens body in
   let tags = List.concat_map (fun d -> List.map (fun v -> v.variant) d.variants) (data_types declarations) in
   let used = List.filter (Hashtbl.mem tokens) tags in

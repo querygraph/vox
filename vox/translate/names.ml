@@ -26,3 +26,11 @@ let checker ~file ~taken =
   | Data_type d ->
     declare (d.data_name, d.data_span);
     List.iter (fun v -> declare (v.variant, v.variant_span)) d.variants
+
+(* A constructor such as [List] has the name of something that the proof imports. It becomes
+   [json·List], after its type. *)
+let distinct declarations =
+  let own = List.map (fun d -> d.data_name) (data_types declarations) in
+  let constructor _ (c : constructor) =
+    if List.mem c.family own && List.mem c.tag reserved then { c with tag = c.family ^ Text.inner_dot ^ c.tag } else c in
+  List.map (Rename.declaration { Rename.nothing with constructor }) declarations

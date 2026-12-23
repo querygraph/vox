@@ -38,10 +38,15 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   `connection`, but nobody has checked if 0.7.2 has that mistake.
 - Linux at 29a8f3c: units, examples and suite passed, except diagnose.t and projects.t, which ended with
   "Broken pipe" when `head` had read enough. vox.ml now exits with 141 then.
-- A type inside a list, option, tuple, array or other type in its own definition ended in V501. The reader
-  refuses it now, with the place. Next is to support it. VERIFIED_OXCAML.md, before V69, has the plan. The trial
-  in session-notes/v68-probes/nest/B.antt passes both kernels: one `mutual` block for the types, one for each pair
-  of functions, and one for the proofs, with a single `unfolding` line first that names all functions.
+- A type can be in a list, option, tuple or type of the module inside its own definition, as in JSON.
+  translate/nested.ml writes the types without that, blocks.ml sorts what needs each other into `mutual` blocks,
+  companions.ml guesses the same property for the other types of the block, and induction.ml proves properties by
+  induction with equations. examples/redact. Refused: arrays of itself, and arithmetic on such types.
+- `=` works on types that contain themselves (equality.ml). Constructors can have names that AnTT uses.
+- `vox diagnose --run` also tries larger values at random, the same in every run, and makes a failing one
+  smaller (trial.ml, `reduce` in diagnose.ml).
+- Not proved yet, although true: laws that need another one first, such as `rev (a @ b)`, and
+  `not (a = b) || b = a` on lists.
 - The extension at 69a3b3c passed its 24 tests and works in a real VS Code on the Intel Mac.
 - The native Linux `vox` needed glibc 2.38. vox/command/dune links it statically on Linux now. It starts on Debian 12
   and Alpine. The offline installer test passed on Linux.
@@ -49,6 +54,7 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   docs/start/test-setup.sh passed there with the new Linux VSIX. The container is stopped, not removed.
 - Rox 0.2.0 is out. Its session moves the editor core to querygraph/grotto by pull request. Hold larger changes
   to editors/core until then.
+- Next: sums on nested types, types joined with `and`, and proved properties as lemmas for others.
 - Still open: `(x :> int)`, timings and Apple Silicon.
 
 ## Resume · 2026-12-22 · 0.7.2 released, V67 and the shared editor done

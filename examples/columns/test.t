@@ -23,7 +23,7 @@ Break a postcondition and an independent law, then link the corrected file.
   The proof is incomplete. A small input may help explain why.
   [1]
   $ vox diagnose columns.ml --run
-  columns.ml:11:1: V110 Columns.aligned ((false, false) :: []) (Columns.split ((false, false) :: [])) returned false. The property requires true.
+  columns.ml:11:1: V110 Columns.aligned [(false, false)] (Columns.split [(false, false)]) returned false. The property requires true.
   [1]
   $ restore columns.ml
   $ edit columns.ml 'join keys values)' 'assemble keys values)

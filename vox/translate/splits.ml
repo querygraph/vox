@@ -1,9 +1,8 @@
 (* Proofs by cases. They only split the inputs, and AnTT computes the answers. *)
 open Program
 
-(* A case of one argument. The children of a [Step] are smaller, so the proof may use itself
-   on them. *)
-type choice = Value of string | Induction of { case : string; children : string list }
+(* A case of one argument. Its [children] are smaller, so the proof may use itself on them. *)
+type choice = { text : string; children : (ty * string) list }
 
 (* Count before listing, since a type with many finite fields has too many cases to list. *)
 type choices = { count : Z.t; items : choice list Lazy.t }
@@ -12,8 +11,8 @@ let product options =
   List.fold_right (fun items rest -> List.concat_map (fun x -> List.map (List.cons x) rest) items) options [ [] ]
 
 let count = List.fold_left (fun n c -> Z.mul n c.count) Z.one
-let one text = { count = Z.one; items = lazy [ Value text ] }
-let several texts = { count = Z.of_int (List.length texts); items = lazy (List.map (fun t -> Value t) texts) }
+let one text = { count = Z.one; items = lazy [ { text; children = [] } ] }
+let several texts = { count = Z.of_int (List.length texts); items = lazy (List.map (fun text -> { text; children = [] }) texts) }
 
 let integers name = several [ "(negsuc₀ " ^ name ^ ")"; "(pos₀ zero₀)"; "(pos₀ (suc₀ " ^ name ^ "))" ]
 
@@ -81,7 +80,13 @@ let application f ~head args =
 
 (* Which arguments to use induction on *)
 
-let recursive_field name arity field = field = Data (name, List.init arity (fun i -> Param i))
+(* The argument that a recursive function takes apart. *)
+let structural f =
+  let find test = List.find_index (fun p -> test p.shape) f.params in
+  match f.body with
+  | Function_cases _ -> Some (List.length f.params)
+  | Expression { term = Match ({ term = Var subject; _ }, _); _ } -> find (function Bind { slot; _ } -> slot = subject | _ -> false)
+  | Expression _ -> find (function Case _ -> true | _ -> false)
 
 let variables e = List.filter_map (fun e -> match e.term with Var slot -> Some slot | _ -> None) (within e)
 
@@ -90,12 +95,10 @@ let variables e = List.filter_map (fun e -> match e.term with Var slot -> Some s
 let induction_inputs f earlier =
   let slot p = match p.shape with Bind { slot; _ } -> Some slot | _ -> None in
   let positions test = List.filteri (fun i _ -> test (slot (List.nth f.params i))) (List.mapi (fun i _ -> i) f.params) in
-  match f.recursive, f.body with
-  | true, Function_cases _ -> [ List.length f.params ]
-  | true, Expression { term = Match ({ term = Var subject; _ }, _); _ } -> positions (( = ) (Some subject))
-  | true, _ -> []
-  | false, _ when earlier = [] -> []
-  | false, _ ->
+  match f.recursive with
+  | true -> Option.to_list (structural f)
+  | false when earlier = [] -> []
+  | false ->
     let all = expressions f in
     let alias e =
       match e.term with Let ({ shape = Bind { slot; _ }; _ }, value, _) -> Some (slot, value) | _ -> None in
@@ -115,18 +118,28 @@ let induction_inputs f earlier =
     let used = follow [] (List.concat_map passed all) in
     positions (function Some slot -> List.mem slot used | None -> false)
 
+(* Functions that call each other, in one block. *)
+let blocks (functions : func list) =
+  let calls f = List.filter_map (fun e -> match e.term with Call (name, _) | Function name -> Some name | _ -> None) (expressions f) in
+  Blocks.sort ~name:(fun (f : func) -> f.name) ~needs:calls functions
+
+(* The types that need each other and this one, by their names. A list of trees is one, if a tree has it inside. *)
+let kin declarations =
+  let types = Layouts.list :: data_types declarations in
+  let needs d = List.concat_map (fun v -> List.concat_map mentioned v.fields) d.variants in
+  let block ds =
+    let names = List.map (fun d -> d.data_name) ds in
+    if List.exists (fun d -> List.exists (fun name -> List.mem name names) (needs d)) ds then List.map (fun name -> name, names) names else [] in
+  List.concat_map block (Blocks.sort ~name:(fun d -> d.data_name) ~needs types)
+
 (* One structural argument for each property. *)
-let inductions declarations families =
+let inductions declarations kin =
   let step (earlier, found) f =
     match induction_inputs f earlier with
     | [] -> earlier, found
     | used ->
       let structural i =
-        match List.nth f.inputs i with
-        | Data (name, args) ->
-          let fields = Option.fold ~none:[] ~some:(List.concat_map snd) (List.assoc_opt name families) in
-          List.exists (recursive_field name (List.length args)) fields
-        | _ -> false in
+        match List.nth f.inputs i with Data (name, _) -> List.mem_assoc name kin | _ -> false in
       let found =
         match List.find_opt structural used with
         | Some i when requested f -> (f.name, i) :: found
@@ -197,23 +210,22 @@ type splitter = {
   domains : (string * string list) list;
   families : (string * (string * ty list) list) list;
   records : (string * data) list;
+  kin : (string * string list) list;
   induct : (string * int) list;
   tested : (string * (string * int) list) list;
 }
 
 let splitter declarations =
-  let domains = enumerations declarations and families = families declarations in
+  let domains = enumerations declarations and families = families declarations and kin = kin declarations in
   let record d = if d.record = None then None else Some (d.data_name, d) in
-  { domains; families; records = List.filter_map record (data_types declarations);
-    induct = inductions declarations families; tested = tested_fields declarations }
-
-let text = function Value text -> text | Induction { case; _ } -> case
+  { domains; families; kin; records = List.filter_map record (data_types declarations);
+    induct = inductions declarations kin; tested = tested_fields declarations }
 
 (* All the ways to fill the fields of a constructor. *)
 let combine make parts =
   { count = count parts;
     items = lazy (product (List.map (fun p -> Lazy.force p.items) parts)
-                  |> List.map (fun row -> Value (make (List.map text row)))) }
+                  |> List.map (fun row -> { text = make (List.map (fun c -> c.text) row); children = List.concat_map (fun c -> c.children) row })) }
 
 let fill tag = combine (Spelling.make tag)
 
@@ -251,17 +263,25 @@ and inner ~above s ty name tested =
   | None, Tuple _ -> outer ~above s ty name tested
   | None, _ -> one name
 
-(* The same, but keep the fields that induction applies to and split all the others. *)
-let step s name args prefix tested =
+(* The same, but the proof can use itself for the fields of these types, the [claimed] ones. So split
+   what is between them and this type, and keep them. *)
+let rec step ?(above = []) s ~claimed ty prefix tested =
+  let above = ty :: above in
+  let name, args = match ty with Data (name, args) -> name, args | _ -> invalid_arg "Splits.step" in
+  let choices ty = match ty with
+    | Data (name, args) -> List.concat_map (fun (_, fields) -> List.map (Instance.apply args) fields) (List.assoc name s.families)
+    | _ -> [] in
+  let near = function Data (other, _) -> List.mem other (Option.value (List.assoc_opt name s.kin) ~default:[]) | _ -> false in
+  (* Do all ways down from here end at a claim? *)
+  let rec ends above ty =
+    List.mem ty claimed || not (near ty) || (not (List.mem ty above) && List.for_all (ends (ty :: above)) (choices ty)) in
   let arm (tag, fields) =
-    let smaller = recursive_field name (List.length args) in
     let part i field =
-      let name = field_name prefix i in
-      if smaller field then one name else outer s (Instance.apply args field) name tested in
-    let children = List.filteri (fun i _ -> smaller (List.nth fields i)) (List.mapi (fun i _ -> field_name prefix i) fields) in
-    let all = fill tag (List.mapi part fields) in
-    let induction c = Induction { case = text c; children } in
-    { all with items = lazy (List.map induction (Lazy.force all.items)) } in
+      let name = field_name prefix i and ty = Instance.apply args field in
+      if List.mem ty claimed then { count = Z.one; items = lazy [ { text = name; children = [ ty, name ] } ] }
+      else if near ty then if ends above ty then step ~above s ~claimed ty name tested else one name
+      else outer s ty name tested in
+    fill tag (List.mapi part fields) in
   together (List.map arm (List.assoc name s.families))
 
 let whole_record s d args prefix tested =
@@ -273,21 +293,22 @@ let whole_record s d args prefix tested =
     else Option.value (enumeration s ty) ~default:(one name) in
   fill v.variant (List.mapi part v.fields)
 
-let split s f index ty =
+let split s ~claimed f index ty =
   let prefix = Text.indexed "v" index in
   let tested = List.assoc f.name s.tested in
   match ty with
-  | Data (name, args) when List.assoc_opt f.name s.induct = Some index -> step s name args prefix tested
+  | Data _ when List.assoc_opt f.name s.induct = Some index -> step s ~claimed:(ty :: claimed) ty prefix tested
   | Data (name, args) when List.mem_assoc name s.records ->
     whole_record s (List.assoc name s.records) args prefix tested
   | Param _ -> outer s ty (field_name prefix 0) tested
   | _ -> outer s ty prefix tested
 
 (* The rows of cases that prove a marked function, or [None] if the author proves it. They are
-   taken from [budget]. Without [symbolic] every input needs a type with a few known values. *)
+   taken from [budget]. Without [symbolic] every input needs a type with a few known values. The
+   proof can also use itself for the types in [claimed]. *)
 let prover ?(symbolic = true) ~file ~budget ~manual declarations =
   let s = splitter declarations in
-  let prove f =
+  let prove ?(claimed = []) f =
     let path, span = marker ~file f in
     if f.check <> None && f.output <> bool then
       Issue.unsupported ~file:path span "[@@vox.check] requires a Boolean property";
@@ -296,7 +317,7 @@ let prover ?(symbolic = true) ~file ~budget ~manual declarations =
       let input i ty =
         match enumeration s ty with
         | Some all -> all
-        | None when symbolic -> split s f i ty
+        | None when symbolic -> split s ~claimed f i ty
         | None ->
           Issue.unsupported ~file:path span
             "automatic cases need bool or enumerations without fields, use an AnTT law here" in

@@ -167,6 +167,12 @@ let supplied { jobs; grain; _ } =
 
 let traversal f = match f.body with Expression { term = Traverse t; _ } -> Some t | _ -> None
 
+(* The names of all types in a type. *)
+let rec mentioned = function
+  | Data (name, args) -> name :: List.concat_map mentioned args
+  | Arrow parts | Tuple parts -> List.concat_map mentioned parts
+  | Param _ | Capability _ -> []
+
 let functions = List.filter_map (function Function_def f -> Some f | Data_type _ -> None)
 let data_types = List.filter_map (function Data_type d -> Some d | Function_def _ -> None)
 

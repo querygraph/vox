@@ -85,7 +85,7 @@ Ask for structural induction, then demand preservation as a separate law.
   $ hide album.antt
   $ edit album.ml ', fill fallback ' ', '
   $ check album.ml
-  album.ml:14:1: V302 AnTT could not prove filled v₀x₀ (Spread v₁x₀ v₁x₁) ≡ true. NoProofFound: in `check_filled`: give a proof of that as the last argument, `simp L t` (`simp L ?` shows it as a hole's goal), or add what is missing to the list Run vox model album.ml --goal filled for the full goal.
+  album.ml:14:1: V302 AnTT could not prove filled v₀x₀ (Spread v₁x₀ v₁x₁) ≡ true. What is left to show is true && complete v₁x₁ ≡ true. Run vox model album.ml --goal filled for the full goal.
   The proof is incomplete. A small input may help explain why. To test trusted code locally, run
     vox diagnose album.ml --run
   [1]

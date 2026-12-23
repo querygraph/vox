@@ -193,15 +193,19 @@ let declaration ?providers families d =
     | Tvar _ -> ignore (signature s p.ctyp_loc p.ctyp_type)
     | _ -> fail p.ctyp_loc "expected an ordinary type parameter") d.typ_params;
   if arity s <> f.arity then fail d.typ_loc "expected distinct type parameters";
-  (* AnTT takes a type inside itself only as a whole field. *)
+  (* The type can be in a list, an option or a tuple of its own definition, but not in an array. *)
   let rec inside ty = match Types.get_desc ty with
     | Tconstr (path,_,_) when Path.same path f.path -> true
-    | _ -> let found = ref false in Btype.iter_type_expr (fun ty -> if inside ty then found := true) ignore ty; !found in
+    | _ -> List.exists inside (parts ty)
+  and parts ty = let found = ref [] in Btype.iter_type_expr (fun ty -> found := ty :: !found) ignore ty; !found in
   let read s loc ty =
-    (match Types.get_desc ty with
-    | Tconstr (path,args,_) when Path.same path f.path && not (List.exists inside args) -> ()
-    | _ -> if inside ty then
-        fail loc "%s is inside another type here. Vox can only check a type that contains itself directly, as in Node of %s * %s" name name name);
+    let rec check ty = match Types.get_desc ty with
+      | Tconstr (path,args,_) when Path.same path f.path && List.exists inside args ->
+          fail loc "%s is inside itself here. Vox can only check it with the same arguments everywhere" name
+      | Tconstr (path,args,_) when Path.same path Predef.path_iarray && List.exists inside args ->
+          fail loc "%s is inside an array here. Vox can only check a type with a list, an option or a tuple of itself" name
+      | _ -> List.iter check (parts ty) in
+    check ty;
     read s loc ty in
   let member name fields loc =
     `Assoc ["name",`String name; "fields",`List fields; "span",span loc] in

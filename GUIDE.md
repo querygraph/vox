@@ -11809,9 +11809,113 @@ the result violates fair(10000, [Half; Price 2], 10001).
 If at most one of the functions calls itself, they can have any
 types. If more of them do, their arguments and answers need the same
 types, and one of them has to name an argument, as in
-`let rec f x = match x with`. Two types that need each other are not
+`let rec f x = match x with`. Two types joined with `and` are not
 supported yet. [The example](examples/till/) has more
 functions of each kind.
+
+## Can a type have a list of itself?
+
+Yes. A JSON value can be a list of JSON values, or an object with
+more of them in its fields. Here is a function that removes every
+password before a document goes to a log. Make a directory and write
+`redact.ml`.
+
+```ocaml
+type key = Name | Email | Password
+
+type json =
+  | Null
+  | Bool of bool
+  | Number of int
+  | List of json list
+  | Object of (key * json) list
+
+(* Remove every password, however deep it is. *)
+let rec redact = function
+  | List items -> List (List.map redact items)
+  | Object fields -> Object (List.map (fun (key, value) -> if key = Password then key, Null else key, redact value) fields)
+  | other -> other
+
+let rec clean = function
+  | List items -> List.for_all clean items
+  | Object fields -> List.for_all (fun (key, value) -> if key = Password then value = Null else clean value) fields
+  | _ -> true
+
+let hidden json = clean (redact json)
+[@@vox.check]
+
+let once_is_enough json = redact (redact json) = redact json
+[@@vox.check]
+```
+
+```sh
+vox check redact.ml
+```
+
+```text
+    11  redact  no direct claim
+    16  clean  no direct claim
+    21  hidden  property by Vox
+    24  once_is_enough  property by Vox
+```
+
+`hidden` says that no password is left, however deep the document
+is. `once_is_enough` says that a second pass changes nothing. Vox
+proves both for every document, and you don't write a proof.
+
+Write `main.ml`.
+
+```ocaml
+open Redact
+
+let rec print = function
+  | Null -> "null"
+  | Bool b -> string_of_bool b
+  | Number n -> string_of_int n
+  | List items -> "[" ^ String.concat ", " (List.map print items) ^ "]"
+  | Object fields -> "{" ^ String.concat ", " (List.map field fields) ^ "}"
+
+and field (key, value) =
+  let name = match key with Name -> "name" | Email -> "email" | Password -> "password" in
+  Printf.sprintf "\"%s\": %s" name (print value)
+
+let () =
+  let user id = Object [ Name, Number id; Password, Number 1234 ] in
+  print_endline (print (redact (List [ user 1; Object [ Email, List [ user 2 ] ] ])))
+```
+
+```sh
+dir=$(vox build redact.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/redact.cmx" main.ml -o redact &&
+./redact
+```
+
+```text
+[{"name": 1, "password": null}, {"email": [{"name": 2, "password": null}]}]
+```
+
+### Forget the fields inside a field
+
+In `redact`, change `else key, redact value` to `else key, value` and
+run `vox diagnose redact.ml --run`.
+
+```text
+Redact.hidden (Redact.Object [(Redact.Name, (Redact.Object [(Redact.Password, (Redact.Object []))]))])
+returned false. The property requires true.
+```
+
+The password is in an object inside another object. Vox tries small
+documents first, then larger ones. When one fails, Vox looks for a
+smaller one that fails too.
+
+### What are the limits?
+
+The type can be in a list, an option, a tuple or another type of your
+module, but not in an array. Functions on such a type can't do integer
+arithmetic yet, so Vox can't check one that counts the values in a
+document. A property that needs another one first can also fail, even
+if it is true. [The example](examples/redact/) has more types like
+this one.
 
 ## What about a case that can't happen?
 

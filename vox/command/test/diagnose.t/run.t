@@ -34,7 +34,7 @@ the example. An exit code of 1 means that there is a problem.
     exit 1
   plus.ml:1:11: V110 f with x = max_int fails because max_int + 1 wraps to min_int. Native call produced -4611686018427387904.
     exit 1
-  poly.ml:3:1: V110 Poly.f [] (false :: []) returned false. The property requires true.
+  poly.ml:3:1: V110 Poly.f [] [false] returned false. The property requires true.
     exit 1
   priv.ml:1:11: V110 g with x = max_int fails because max_int + 1 wraps to min_int. Vox can only run a function that another file can call with this value.
     exit 1
