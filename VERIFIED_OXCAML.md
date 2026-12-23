@@ -3840,26 +3840,29 @@ Today a checked caller uses one library and that library
 stands alone. A real program has layers. Prove each module
 once and let its callers rely on what it promises.
 
-- [ ] **Accept a real graph.** Let a module use several
+- [x] **Accept a real graph.** Let a module use several
   checked modules, each with its own dependencies. Check
   them in dependency order, share one proof of a common
   library and report a cycle with the files that form it.
-- [ ] **Compose the proofs.** Check a caller against the
+- [x] **Compose the proofs.** Check a caller against the
   contract of each library, with the implementation left
   abstract. Show that a private change to the library
   leaves its callers' proofs alone and a changed contract
   does not.
-- [ ] **Keep promises across layers.** Accept `--expect`
+- [x] **Keep promises across layers.** Accept `--expect`
   and `--review` for a module at any depth. List every
   caller that depends on a changed rule.
-- [ ] **Catch a realistic mistake.** Weaken a pricing rule
+- [x] **Catch a realistic mistake.** Weaken a pricing rule
   in the bottom module and show the failure in a checkout
   two layers above it. Repair it and check the whole
   project again.
-- [ ] **Measure the project.** On both hosts, time a first
+- [x] **Measure the project.** On both hosts, time a first
   build, a private edit to the bottom module and a changed
   contract. Check independent modules in parallel and
   compare the result with a single job.
+
+[Measure the project](benchmarks/programs/LAYERS.md) shows that a
+private edit saves the callers' kernel runs but little waiting.
 
 **What a caller sees.** Each library gets a small generated
 interface. It has the library's predicates, the functions with

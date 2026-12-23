@@ -328,6 +328,13 @@ AnTT proof reduced the wait by 46% on the Intel Mac and
 definition with the same contract required fresh checks
 in both versions.
 
+## V67 · Edit the bottom of a project
+
+[Time a private edit and a changed rule under three layers](benchmarks/programs/LAYERS.md).
+The callers keep their proofs after a private edit, but the wait was
+still 0.91× a first build on the Mac and 0.99× in the Linux VM. Four
+jobs were 2.14× and 1.94× faster than one.
+
 ## V66 · Review a change to a predicate
 
 [Does it cost more to check the promise itself?](benchmarks/programs/FARES.md)
