@@ -1,6 +1,6 @@
 (data_only_dirs programs)
 (executables
- (names replay_orders replay_modules)
+ (names replay_orders replay_modules replay_audits)
  (libraries vox_translate yojson unix))
 
 (rule
@@ -28,3 +28,8 @@
  (alias runtest)
  (deps scheduler.json)
  (action (run ./replay_modules.exe %{dep:libraries.jsonl})))
+
+(rule
+ (alias runtest)
+ (deps scheduler.json)
+ (action (run ./replay_audits.exe %{dep:audits.jsonl})))

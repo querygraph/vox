@@ -263,4 +263,16 @@ let read ?(libraries = []) ?(offered = false) ?maps ~file (report : Decode.repor
   let interfaces = if surface.promises = [] then interfaces else Surface.closure (libraries @ [ own ]) in
   let main = (if interfaces = [] then "" else "mod Interface\n") ^ main ^ String.concat "" (List.map kept surface.promises) in
   let keeps = List.map (fun (d : Resolved.definition) -> "keeps_" ^ d.func.name, d.func.name) surface.promises in
-  ("Code.antt", code ^ "\n" ^ proofs ^ "\n") :: ("Lib.antt", main) :: files @ Surface.files interfaces, targets @ shared @ keeps
+  let about_scheduler = List.map fst shared in
+  let about_data (claim, name) =
+    List.exists (fun f -> f.name = name) (Program.functions data) && not (List.mem claim about_scheduler) in
+  let on_data, on_machine = List.partition about_data targets in
+  let checked =
+    { Audit.records; functions = List.rev t.functions; claims = about_scheduler;
+      linked = libraries <> [] } in
+  let audit statements =
+    List.iter (fun (claim, name) -> Audit.kept own (name, claim) statements) keeps;
+    Audit.machine checked on_machine statements;
+    Audit.data data on_data statements in
+  { Proof.files = ("Code.antt", code ^ "\n" ^ proofs ^ "\n") :: ("Lib.antt", main) :: files @ Surface.files interfaces;
+    targets = targets @ shared @ keeps; audit }

@@ -1,8 +1,11 @@
 (** Translate one module to AnTT and prove what it promises. *)
 
-type proof = {
+type proof = Proof.t = {
   files : (string * string) list;
   targets : (string * string) list;  (** Each claim and the function that it is about. *)
+  audit : (string * string) list -> unit;
+    (** Compare the claims with what the kernels print for each, and fail if one says something
+        else than Vox claims. *)
 }
 
 type project = {

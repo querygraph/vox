@@ -1,6 +1,10 @@
 open Program
 
-type proof = { files : (string * string) list; targets : (string * string) list }
+type proof = Proof.t = {
+  files : (string * string) list;
+  targets : (string * string) list;
+  audit : Audit.statements -> unit;
+}
 
 type project = {
   file : string;
@@ -72,20 +76,18 @@ let translate ~cases ({ file; report; offered; uses; _ } as project) =
   let libraries = List.map (fun library -> read project (source library) library) report.libraries in
   let named file = Option.value (List.assoc_opt file uses) ~default:[] in
   let { Data_link.declarations; laws; required; _ } = client in
-  let files, targets =
-    if libraries <> [] then begin
-      List.iter (fun (m : Data_link.t) -> Links.undeclared ~file:m.file m.report (named m.file)) (libraries @ [ client ]);
-      match protocol client libraries, libraries with
-      | Machine, _ ->
-        Machine_module.read ~libraries:(connect ~named client libraries) ~offered ~file report declarations ~laws ~required ~budget
-      | Abstract, [ library ] -> Data_link.abstract ~budget client library
-      | Mapped, [ library ] -> Data_link.mapped ~budget client library
-      | (Abstract | Mapped), _ ->
-        Issue.unsupported ~file (Interface.place (List.hd declarations)) "use one library of data types at a time"
-    end
-    else if Fragment.uses_machine declarations then begin
-      if offered then provider ~file report;
-      Machine_module.read ~offered ~file report declarations ~laws ~required ~budget
-    end
-    else Data_module.translate ~file ~laws ~budget ~required declarations in
-  { files; targets }
+  if libraries <> [] then begin
+    List.iter (fun (m : Data_link.t) -> Links.undeclared ~file:m.file m.report (named m.file)) (libraries @ [ client ]);
+    match protocol client libraries, libraries with
+    | Machine, _ ->
+      Machine_module.read ~libraries:(connect ~named client libraries) ~offered ~file report declarations ~laws ~required ~budget
+    | Abstract, [ library ] -> Data_link.abstract ~budget client library
+    | Mapped, [ library ] -> Data_link.mapped ~budget client library
+    | (Abstract | Mapped), _ ->
+      Issue.unsupported ~file (Interface.place (List.hd declarations)) "use one library of data types at a time"
+  end
+  else if Fragment.uses_machine declarations then begin
+    if offered then provider ~file report;
+    Machine_module.read ~offered ~file report declarations ~laws ~required ~budget
+  end
+  else Data_module.translate ~file ~laws ~budget ~required declarations

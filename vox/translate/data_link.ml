@@ -9,8 +9,6 @@ type t = {
   required : (string * (string * Issue.span)) list;  (* The laws that the signature promises. *)
 }
 
-let prefixed prefix files = List.map (fun (name, value) -> prefix ^ name, value) files
-
 (* The author's AnTT goes next to the code of the library. *)
 let main laws = "pub mod Code\n" ^ Option.value laws ~default:""
 
@@ -74,14 +72,30 @@ let abstract ~budget client library =
   let proof = if client.laws = None then [] else [ "Proof" ] in
   let header = "mod Provider" :: List.map (( ^ ) "use vox.") ("Client" :: proof) @ [ Spelling.imports text ] in
   let root = List.map (( ^ ) "mod ") (("Client" :: proof) @ [ "Link" ]) in
-  [ "Client.antt", code;
-    "Link.antt", String.concat "\n" header ^ "\n\n" ^ text ^ "\n";
-    "Link/Provider.antt", main library.laws;
-    "Link/Provider/Code.antt", provider;
-    "Lib.antt", String.concat "\n" root ^ "\n" ]
-  @ List.map (fun laws -> "Proof.antt", laws) (Option.to_list client.laws),
-  List.map (fun (claim, name) -> "Link.Provider." ^ claim, "Link.Provider.Code." ^ name) supplied
-  @ List.concat_map snd (checked @ proved)
+  let targets =
+    List.map (fun (claim, name) -> "Link.Provider." ^ claim, "Link.Provider.Code." ^ name) supplied
+    @ List.concat_map snd (checked @ proved) in
+  (* Each theorem has to be about the module applied to the real functions, in this order. *)
+  let applied statements (claim, name) =
+    let functions = List.map (Printf.sprintf "\"vox.Link.%s\"") actual in
+    let body = Audit.conclusion (List.assoc ("Link." ^ claim) statements) in
+    let subject = Printf.sprintf "(\"vox.Client.%s\" %s " name (words functions) in
+    if not (Text.contains subject body && Audit.(ends is_true) body) then
+      failwith (claim ^ " does not specialize the captured operation") in
+  let sites =
+    List.map (fun f -> "check_" ^ f.name, f.name) (Splits.marked client.declarations)
+    @ (if client.laws = None then [] else List.map (fun (_, name) -> "linked_" ^ name, name) authored) in
+  let audit statements =
+    Audit.data [] targets statements;
+    List.iter (applied statements) sites in
+  let files =
+    [ "Client.antt", code;
+      "Link.antt", String.concat "\n" header ^ "\n\n" ^ text ^ "\n";
+      "Link/Provider.antt", main library.laws;
+      "Link/Provider/Code.antt", provider;
+      "Lib.antt", String.concat "\n" root ^ "\n" ]
+    @ List.map (fun laws -> "Proof.antt", laws) (Option.to_list client.laws) in
+  { Proof.files; targets; audit }
 
 (* The library's part of the run. [selected] are the properties that a worker proves for every
    element, whether Vox or the author proved them here. *)
@@ -104,7 +118,7 @@ let provider ~budget ~selected { file; declarations; laws; required; _ } =
   let code = Data_module.(text (sections ~file ~budget ~manual declarations)) in
   [ "Provider.antt", String.concat "" (main laws :: List.map witness properties);
     "Provider/Code.antt", String.concat "" (code :: List.map goal properties) ],
-  prefixed "Provider." targets
+  targets
 
 (* Every function of the module applies one of the library to each element, in parallel. *)
 let mapped ~budget client library =
@@ -142,6 +156,10 @@ let mapped ~budget client library =
     let worker = List.find (fun f -> f.name = name) (functions client.declarations) in
     if worker.check = None then None else Some m.func.name in
   let files, targets = provider ~budget ~selected:(List.filter_map checks maps) library in
-  let own, claims = prove ~laws:client.laws ~required:client.required ~budget in
-  let own = List.map (function "Lib.antt", text -> "Lib.antt", "mod Provider\n" ^ text | file -> file) own in
-  files @ own, targets @ claims
+  let own = prove ~laws:client.laws ~required:client.required ~budget in
+  let root = function "Lib.antt", text -> "Lib.antt", "mod Provider\n" ^ text | file -> file in
+  let audit statements =
+    Proof.part "Provider." (Audit.data ~namespace:"Provider.Code" library.declarations targets) statements;
+    own.audit (List.filter (fun (claim, _) -> not (Audit.starts "Provider." claim)) statements) in
+  { Proof.files = files @ List.map root own.files; audit;
+    targets = List.map (fun (claim, name) -> "Provider." ^ claim, name) targets @ own.targets }

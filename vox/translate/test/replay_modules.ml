@@ -65,17 +65,10 @@ let folder path =
 (* Each line has one recorded module. They share what the reader found in the scheduler. *)
 let lines path =
   let shared = lazy (Yojson.Safe.from_file (Filename.concat (Filename.dirname path) "scheduler.json")) in
-  let rec expand : Yojson.Safe.t -> Yojson.Safe.t = function
-    | `Assoc fields ->
-      let field = function
-        | "parallel", `String name -> "parallel", J.member name (Lazy.force shared)
-        | key, value -> key, (match key with "report" -> expand value | _ -> value) in
-      `Assoc (List.map field fields)
-    | json -> json in
   In_channel.with_open_bin path In_channel.input_all |> String.split_on_char '\n' |> List.filter (( <> ) "")
   |> List.mapi (fun i line ->
     let j = Yojson.Safe.from_string line in
-    Printf.sprintf "%s:%d" (Filename.basename path) (i + 1), expand (J.member "input" j), J.member "output" j)
+    Printf.sprintf "%s:%d" (Filename.basename path) (i + 1), Scheduler_cases.expand shared (J.member "input" j), J.member "output" j)
 
 let () =
   let paths = List.tl (Array.to_list Sys.argv) in

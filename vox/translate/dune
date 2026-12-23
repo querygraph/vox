@@ -5,6 +5,8 @@
 (rule
  (deps
   (glob_files ../*.in)
+  ; The reviewed statements about the scheduler
+  ../contracts.lock.json
   ; The scheduler's proof
   ../proofs/Claims.antt
   ../proofs/Schedule.antt
