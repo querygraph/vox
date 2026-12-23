@@ -1,0 +1,7 @@
+(executable
+ (name replay_orders)
+ (libraries vox_translate yojson unix))
+
+(rule
+ (alias runtest)
+ (action (run ./replay_orders.exe %{dep:orders.jsonl})))

@@ -1,0 +1,3 @@
+(library
+ (name vox_translate)
+ (libraries vox_solver zarith))

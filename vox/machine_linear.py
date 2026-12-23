@@ -78,7 +78,8 @@ def contradiction(facts, old, row):
     for i, k in row.items():
         if i is not None:
             adjust(weights, facts[i], int(-k * scale))
-    return weights
+    # The proof lists its facts in this order. Use that of the source.
+    return {fact: weights[fact] for fact in facts if fact in weights}
 
 
 def shorten(rows, n, names, lengths):
