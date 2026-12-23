@@ -59,6 +59,21 @@ let rec expression (e : Resolved.expr) =
      | None -> choice
      | Some default -> Printf.sprintf "(Choice.share %s (λ otherwise₀. %s))" (expression default) choice)
   | Bind (slot, a, body) -> bind a (local slot) (expression body)
+  | Field { record; index; base } ->
+    bind base "v₀" (Printf.sprintf "Machine.value (%s v₀)" (Records.projection record index))
+  | Record { record; base; fields } ->
+    let values = Option.to_list base @ List.filter_map Fun.id fields in
+    let names = List.mapi (fun i _ -> Text.indexed "part" i) values in
+    let kept i = Text.app (Records.projection record i) [ List.hd names ] in
+    let rec parts i names fields =
+      match fields, names with
+      | [], _ -> []
+      | None :: rest, _ -> kept i :: parts (i + 1) names rest
+      | Some _ :: rest, name :: names -> name :: parts (i + 1) names rest
+      | Some _ :: _, [] -> assert false in
+    let supplied = if base = None then names else List.tl names in
+    let row = value (Printf.sprintf "(%s)" (String.concat " " (Records.tag record :: parts 0 supplied fields))) in
+    List.fold_right2 bind values names row
   | Assert (test, body) -> Text.app "Contract.require" [ expression test; expression body ]
   | Unreachable _ -> Printf.sprintf "(Contract.stop {A = %s})" (Spelling.ty e.source.ty)
   | Call { callee; types; guard; args } ->

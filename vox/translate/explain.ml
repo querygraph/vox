@@ -3,6 +3,8 @@ open Program
 
 let rec show (target : Target.t) : Native.value -> string = function
   | Boolean b -> string_of_bool b
+  | Record fields ->
+    Printf.sprintf "{ %s }" (String.concat "; " (List.map (fun (label, v) -> label ^ " = " ^ show target v) fields))
   | Optional None -> "None"
   | Optional (Some v) -> Printf.sprintf "Some (%s)" (show target v)
   | Integer n when Z.equal n target.maximum -> "max_int"
@@ -38,11 +40,11 @@ let problem target (fault : Native.fault) =
   | False_property -> "the checked property returns false"
 
 (* [at] is the expression whose safety, or whose result, could not be proved. *)
-let failure ~file target functions (goal : Goal.t) arguments path missing ~at reason =
+let failure ~file ~records target functions (goal : Goal.t) arguments path missing ~at reason =
   let f = goal.func in
   let span = match at.term with Assert { check; _ } | Unreachable { check; _ } -> check | _ -> at.span in
   let confirmed inputs =
-    let faults = Option.value (Native.faults target functions f inputs) ~default:[] in
+    let faults = Option.value (Native.faults ~records target functions f inputs) ~default:[] in
     Option.map (fun (_, fault) -> inputs, fault) (List.find_opt (fun (e, _) -> e == at) faults) in
   match Option.bind (Example.inputs target goal arguments path missing) confirmed with
   | Some (inputs, fault) ->

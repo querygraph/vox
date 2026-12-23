@@ -70,7 +70,7 @@ let library =
     "Path", [ "refl"; "◌≡◌" ] ]
 
 (* Import exactly the names that the code uses. *)
-let imports body =
+let imports ?(except = []) body =
   let tokens = Text.tokens body in
   let used name =
     Hashtbl.mem tokens name
@@ -81,7 +81,7 @@ let imports body =
       String.sub name 0 (String.length name - String.length mark) ^ " as " ^ name
     else name in
   let line (unit_name, names) =
-    match List.filter used names with
+    match List.filter (fun name -> used name && not (List.mem name except)) names with
     | [] -> None
     | names -> Some (Printf.sprintf "from std.%s use %s" unit_name (String.concat ", " (List.map import names))) in
   String.concat "\n" (List.filter_map line library)

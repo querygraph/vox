@@ -59,20 +59,25 @@ let by_solver anchors facts variables lengths =
 (* The arguments of a function. [missing] is the inequality without a proof. *)
 let inputs target (goal : Goal.t) (arguments : Path.value list) (path : Path.t) missing =
   let buffers = List.filter_map (function Path.Buffer b -> Some b | _ -> None) arguments in
-  let integer = function Path.Int x | Optional (Some (Int x)) -> Some x.Term.base | _ -> None in
+  let rec integers : Path.value -> _ = function
+    | Int x -> [ x.Term.base ]
+    | Optional (Some v) -> integers v
+    | Row (_, values) -> List.concat_map integers values
+    | _ -> [] in
   let lengths = List.map (fun b -> (Path.length b).base) buffers in
   let read_values = List.filter_map Path.content path.reads in
-  let variables = lengths @ List.filter_map integer arguments @ List.filter_map integer read_values in
+  let variables = lengths @ List.concat_map integers arguments @ List.concat_map integers read_values in
   let wrong = match missing with
     | None -> []
     | Some (a, b) -> [ { Order.left = Term.shift 1 b; right = a; proof = "" } ] in
   let solve facts =
     let facts = facts @ wrong in
     if goal.sums = None then by_distance target facts variables else by_solver goal.anchors facts variables lengths in
-  let scalar values : Path.value -> Native.value = function
+  let rec scalar values : Path.value -> Native.value = function
     | Bit b -> Boolean b
     | Opaque name -> Boolean (match Path.bit path name with Some (bit, _) -> bit | None -> false)
     | Int x -> Integer (evaluate values x)
+    | Row (record, fields) -> Record (List.combine (Records.labels record) (List.map (scalar values) fields))
     | Optional _ | Buffer _ -> invalid_arg "Example.scalar" in
   (* Equal positions can end up with different contents. Then keep those two positions apart
      and try again. This may miss an example, but it ends: no pair can collide twice. *)
@@ -104,7 +109,12 @@ let inputs target (goal : Goal.t) (arguments : Path.value list) (path : Path.t) 
         | Optional v -> Optional (Option.map (scalar values) v)
         | Buffer b ->
           let default : Native.value =
-            if b.optional then Optional None else if b.cells <> None then Integer Z.zero else Boolean false in
+            if b.optional then Optional None
+            else if b.record <> None then
+              let record = Option.get b.record in
+              let blank ty : Native.value = if ty = Program.int then Integer Z.zero else Boolean false in
+              Record (List.combine (Records.labels record) (List.map blank (Records.fields record)))
+            else if b.cells <> None then Integer Z.zero else Boolean false in
           let cell (name, index, value, _) = if name = b.name && value <> default then Some (index, value) else None in
           let cells = List.sort compare (List.filter_map cell contents) in
           Array { length = evaluate values (Path.length b); default; cells }

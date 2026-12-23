@@ -6,6 +6,7 @@ exception Later  (* This part of the language isn't translated in OxCaml yet. *)
 type t = {
   file : string;
   target : Target.t;
+  records : data list;
   mutable functions : (string * Resolved.definition) list;  (* The latest first. *)
   mutable literals : Z.t list;
   mutable unwraps : bool;  (* Some function uses [Option.get]. *)
@@ -13,14 +14,14 @@ type t = {
 
 type scope = (int * (ty * int)) list  (* The slot in the source, its type and the slot in the model. *)
 
-let make ~file target = { file; target; functions = []; literals = []; unwraps = false }
+let make ~file ~records target = { file; target; records; functions = []; literals = []; unwraps = false }
 let fail t span format = Issue.unsupported ~file:t.file span format
 let is_true value (e : expr) = e.term = Make ({ family = "bool"; tag = string_of_bool value }, [])
 
 let bind t ?payload (scope : scope) p : scope =
   let element = Fragment.element p.pattern_type in
   match p.shape with
-  | Bind _ | Any when not (Fragment.value element) ->
+  | Bind _ | Any when not (Records.supported t.records element) ->
     fail t p.pattern_span "expected a checked value or an immutable array of checked values"
   | Any -> scope
   | Bind { slot; _ } ->
@@ -81,7 +82,25 @@ let rec read t scope (e : expr) : Resolved.expr =
   | Machine "tabulate" -> fail "return the immutable array directly, without nesting"
   | Machine "init" -> fail "return Parallel.init directly, without nesting or cancellation"
   | Machine _ -> fail "invalid_arg is supported only as a callback outcome"
-  | Record _ | Field _ | Import _ -> raise Later
+  | Record { base; fields; record; _ } ->
+    let known = match Records.find t.records e.ty with
+      | Some d when d.data_name = record.family -> d
+      | _ -> fail "expected a record with a known scalar layout" in
+    let update (b : expr) =
+      if b.ty <> e.ty then fail "a checked update cannot change the record type";
+      sub b in
+    let base = Option.map update base in
+    let field ty (value : expr) =
+      if value.ty <> ty then Issue.unsupported ~file:t.file value.span "field expression has the wrong type";
+      sub value in
+    let fields = List.map2 (fun ty value -> Option.map (field ty) value) (Records.fields known) fields in
+    node (Record { record = known; base; fields })
+  | Field { base; index; record; _ } ->
+    (match Records.find t.records base.ty with
+     | Some known when known.data_name = record.family && List.nth_opt (Records.fields known) index = Some e.ty ->
+       node (Field { record = known; index; base = sub base })
+     | _ -> fail "expected a typed field of a scalar record parameter")
+  | Import _ -> raise Later
   | Make _ | Not | Function _ | Lambda _ | Cases _ | Pair _ | Apply _ ->
     fail "expected a scalar expression, a local call or an immutable array read"
 
@@ -201,7 +220,7 @@ let direct f =
 let add t f =
   let func, body = direct f in
   let scope = List.fold_left (fun scope p -> bind t scope p) [] func.params in
-  if not (Fragment.value func.output) then fail t func.span "return a scalar or an option containing a scalar";
+  if not (Records.supported t.records func.output) then fail t func.span "return a scalar or an option containing a scalar";
   (match func.check with
    | Some (path, span) when func.output <> bool ->
      Issue.unsupported ~file:(Option.value path ~default:t.file) span "[@@vox.check] requires a Boolean property"

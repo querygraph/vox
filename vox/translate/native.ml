@@ -8,6 +8,7 @@ type value =
   | Integer of Z.t
   | Boolean of bool
   | Optional of value option
+  | Record of (string * value) list
   | Array of { length : Z.t; default : value; cells : (Z.t * value) list }
       (* Only the cells that differ from [default] are listed. *)
 
@@ -24,6 +25,7 @@ type fault =
 exception Stopped  (* The program raises an exception here. *)
 
 type run = {
+  records : data list;
   target : Target.t;
   functions : (string * Resolved.definition) list;
   mutable faults : (expr * fault) list;  (* The latest first. *)
@@ -69,6 +71,13 @@ and eval run env (e : expr) =
         | Some env when admits env -> eval run env c.body
         | _ -> choose rest in
     choose cases
+  | Record { base; fields; _ } ->
+    let kept = match Option.map sub base with Some (Record kept) -> kept | _ -> [] in
+    let labels = match Records.find run.records e.ty with Some d -> Records.labels d | None -> invalid_arg "Native.eval" in
+    let field label value = label, match value with Some v -> sub v | None -> List.assoc label kept in
+    Record (List.map2 field labels fields)
+  | Field { base; label; _ } ->
+    (match sub base with Record fields -> List.assoc label fields | _ -> invalid_arg "expected a record")
   | Assert { test; body; _ } -> if boolean (sub test) then sub body else stop False_assertion
   | Unreachable _ -> stop False_assertion
   | Empty_option -> stop Missing_option
@@ -117,8 +126,8 @@ and primitive run e name ~wraps args =
 
 (* Everything that goes wrong for these arguments, in order. [None] if the function doesn't
    accept them. *)
-let faults target functions (f : func) arguments =
-  let run = { target; functions; faults = [] } in
+let faults ~records target functions (f : func) arguments =
+  let run = { records; target; functions; faults = [] } in
   let body = match f.body with Expression e -> e | Function_cases _ -> invalid_arg "Native.faults" in
   let accepted () =
     match rule Requires f with None -> true | Some r -> holds run r.predicate arguments in

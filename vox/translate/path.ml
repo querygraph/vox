@@ -8,12 +8,14 @@ type value =
   | Opaque of string  (* A Boolean or a value of an unknown type, as it is spelled. *)
   | Int of Term.t
   | Optional of value option
+  | Row of Program.data * value list
   | Buffer of buffer
 
 and buffer = {
   name : string;
   cells : string option;  (* A proof that every integer in the array fits. *)
   optional : bool;
+  record : Program.data option;
 }
 
 type observation = Certain | Missing of string | Present of { equation : string; payload : string }
@@ -33,23 +35,39 @@ let high = Term.atom Target.high
 let within lo x hi proof : Order.fact list =
   [ { left = lo; right = x; proof = proof ^ ".0" }; { left = x; right = hi; proof = proof ^ ".1" } ]
 
+(* A record as its fields, each read from [text]. *)
+let row record field text =
+  Row (record, List.mapi (fun i ty -> field ty (Text.app (Records.projection record i) [ text ])) (Records.fields record))
+
 let content { buffer; index; valid; seen } =
-  let value text = if buffer.cells <> None then Int (Term.atom text) else Opaque text in
+  let value text =
+    match buffer.record with
+    | Some record -> row record (fun ty text -> if ty = Program.int then Int (Term.atom text) else Opaque text) text
+    | None -> if buffer.cells <> None then Int (Term.atom text) else Opaque text in
   match seen with
   | Missing _ -> None
   | Present { payload; _ } -> Some (value payload)
   | Certain -> Some (value (Printf.sprintf "(%s.1 %s %s)" buffer.name (Term.show index) valid))
 
+(* The integers and bits that a read gives, with the field that each one is in. *)
+let parts read =
+  match content read with
+  | None -> []
+  | Some (Row (record, values)) -> List.mapi (fun i v -> Some (Records.projection record i), v) values
+  | Some value -> [ None, value ]
+
 let equation read =
   match read.seen with Certain -> None | Missing equation | Present { equation; _ } -> Some equation
 
 let bounds read =
-  match content read, read.buffer.cells with
-  | Some (Int x), Some cells ->
+  match List.filter_map (function _, Int x -> Some x | _ -> None) (parts read), read.buffer.cells with
+  | [], _ | _, None -> []
+  | integers, Some cells ->
     let proof = Text.app cells [ Term.show read.index; read.valid ] in
     let proof = match equation read with None -> proof | Some tag -> Text.app "Choice.bounded" [ proof; tag ] in
-    within low x high proof
-  | _ -> []
+    (* The condition on a record is a product, with one part for each integer. *)
+    let part i = if List.length integers = 1 then proof else Printf.sprintf "%s.%d" proof i in
+    List.concat (List.mapi (fun i x -> within low x high (part i)) integers)
 
 (* A proof that two reads are of the same cell. *)
 let same_cell order a b =
@@ -61,9 +79,10 @@ let same_cell order a b =
         [ a.buffer.name; Term.show a.index; Term.show b.index; a.valid; b.valid; left; right ])
     | _ -> None
 
-(* A proof that two reads gave the same content. *)
-let agree order a b =
+(* A proof that two reads gave the same content, or the same field of it. *)
+let agree ?field order a b =
   match same_cell order a b, a.seen, b.seen with
+  | Some proof, _, _ when field <> None -> Some (Text.app "ap₀" [ Option.get field; proof ])
   | None, _, _ -> None
   | proof, Certain, _ -> proof
   | Some proof, Present { equation = p; _ }, Present { equation = q; _ } -> Some (Text.app "Choice.agree" [ proof; p; q ])
@@ -74,16 +93,18 @@ let rec pairs = function [] -> [] | x :: rest -> List.map (fun y -> x, y) rest @
 (* Learn what equal reads say about their integers, until there is nothing new. *)
 let reconcile t =
   let integers (a, b) =
-    match content a, content b with
-    | Some (Int x), Some (Int y) when a.buffer = b.buffer -> Some (a, b, x, y)
-    | _ -> None in
+    match parts a, parts b with
+    | (_ :: _ as xs), (_ :: _ as ys) when a.buffer = b.buffer ->
+      let both (field, x) (_, y) = match x, y with Int x, Int y -> Some (a, b, field, x, y) | _ -> None in
+      List.filter_map Fun.id (List.map2 both xs ys)
+    | _ -> [] in
   let rec settle order pending =
     if pending = [] || Order.contradiction order <> None then order
     else begin
-      let step (learned, later) ((a, b, x, y) as pair) =
+      let step (learned, later) ((a, b, field, x, y) as pair) =
         if Order.prove order x y <> None && Order.prove order y x <> None then learned, later
         else
-          match agree order a b with
+          match agree ?field order a b with
           | None -> learned, pair :: later
           | Some proof ->
             let fact left right rule : Order.fact = { left; right; proof = Text.app rule [ proof ] } in
@@ -94,7 +115,7 @@ let reconcile t =
     end in
   match t.reads with
   | [] | [ _ ] -> t
-  | reads -> { t with order = settle t.order (List.filter_map integers (pairs reads)) }
+  | reads -> { t with order = settle t.order (List.concat_map integers (pairs reads)) }
 
 let start order = { order; bits = []; reads = [] }
 let extend t facts = reconcile { t with order = Order.extend t.order facts }
@@ -104,13 +125,13 @@ let read t entry =
   let order = match bounds entry with [] -> t.order | facts -> Order.extend t.order facts in
   reconcile { t with order; reads = t.reads @ [ entry ] }
 
-(* The reads whose bit was tested, with the answers. *)
+(* The reads, and fields of them, whose bit was tested. *)
 let observations t =
-  let tested read =
-    match content read with
-    | Some (Opaque name) -> Option.map (fun known -> read, known) (List.assoc_opt name t.bits)
+  let tested read (field, value) =
+    match value with
+    | Opaque name -> Option.map (fun known -> read, field, known) (List.assoc_opt name t.bits)
     | _ -> None in
-  List.filter_map tested t.reads
+  List.concat_map (fun read -> List.filter_map (tested read) (parts read)) t.reads
 
 let transport equal proof = Text.app "Machine.transportBit" [ equal; proof ]
 
@@ -119,11 +140,12 @@ let bit t name =
   match List.assoc_opt name t.bits with
   | Some known -> Some known
   | None ->
-    let from target (read, (bit, proof)) =
-      Option.map (fun equal -> bit, transport equal proof) (agree t.order read target) in
-    let known target =
-      if content target = Some (Opaque name) then List.find_map (from target) (observations t) else None in
-    List.find_map known t.reads
+    let known target (field, value) =
+      let from (read, other, (bit, proof)) =
+        if other <> field then None
+        else Option.map (fun equal -> bit, transport equal proof) (agree ?field t.order read target) in
+      if value = Opaque name then List.find_map from (observations t) else None in
+    List.find_map (fun read -> List.find_map (known read) (parts read)) t.reads
 
 let contradiction t =
   let tags (a, b) =
@@ -134,13 +156,13 @@ let contradiction t =
     | Missing _, Present _ -> differ a b
     | Present _, Missing _ -> differ b a
     | _ -> None in
-  let bits ((a, (x, p)), (b, (y, q))) =
-    if x = y then None
+  let bits ((a, field, (x, p)), (b, other, (y, q))) =
+    if x = y || field <> other then None
     else
       let conflict equal =
         let h = transport equal p in
         Text.app "Machine.conflict" (if x then [ q; h ] else [ h; q ]) in
-      Option.map conflict (agree t.order a b) in
+      Option.map conflict (agree ?field t.order a b) in
   match Order.contradiction t.order with
   | Some proof -> Some proof
   | None ->

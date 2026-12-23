@@ -3920,11 +3920,10 @@ difference is a bug in one of them, so find out which.
   They match Python on 14 examples, 72 programs from the unit
   tests and about 60,000 damaged programs, with the same errors.
   Functions on machine integers are done as well: arithmetic,
-  options, array reads, conditions and results, and the example
-  that shows why a proof fails. They match Python on 14 examples
-  and about 11,000 damaged programs, 2,500 of them with an example.
-  Next are records beside arithmetic, traversals, parallel calls
-  and libraries.
+  options, records, array reads, conditions and results, plain data
+  in the same module, and the example that shows why a proof fails.
+  They match Python on 15 examples and about 45,000 damaged
+  programs. Next are traversals, parallel calls and libraries.
 - [ ] **Run the build.** Move the store, the kernel runs, the
   audits, the command line and the editor connection. One
   native command replaces the reader that is now compiled again

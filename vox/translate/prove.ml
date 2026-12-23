@@ -8,6 +8,7 @@ open Program
 type t = {
   file : string;
   target : Target.t;
+  records : data list;
   functions : (string * Resolved.definition) list;
   copies : int;
   mutable cases : int;  (* How many more paths may be followed. *)
@@ -28,8 +29,8 @@ type continuation =
   | Named of (Path.value -> Path.t -> string)  (* It gets a name, so later steps can share it. *)
   | Then of (Path.value -> Path.t -> string)
 
-let make ~file ~cases target functions =
-  { file; target; functions; copies = cases; cases; names = 0; ranges = [] }
+let make ~file ~cases ~records target functions =
+  { file; target; records; functions; copies = cases; cases; names = 0; ranges = [] }
 
 let fresh t = t.names <- t.names + 1; Text.indexed "q" t.names
 let pair a b = Text.product [ a; b ]
@@ -47,7 +48,7 @@ let leaf t s proof =
   "\n    " ^ proof
 
 let fail t s ?missing ~at path reason =
-  Explain.failure ~file:t.file t.target t.functions s.goal s.arguments path missing ~at reason
+  Explain.failure ~file:t.file ~records:t.records t.target t.functions s.goal s.arguments path missing ~at reason
 
 let at_most t s ~at (path : Path.t) reason a b =
   match Goal.prove s.goal path.order a b with
@@ -85,7 +86,7 @@ let choose t s (value : Path.value) path yes no =
   match value with
   | Bit true -> yes path
   | Bit false -> no path
-  | Int _ | Optional _ | Buffer _ -> invalid_arg "expected a Boolean"
+  | Int _ | Optional _ | Row _ | Buffer _ -> invalid_arg "expected a Boolean"
   | Opaque name ->
     let branch bit follow =
       let p = fresh t in
@@ -155,8 +156,11 @@ and result t s value path =
   if f.check <> None then truth t s ~at "a true result on this path" value path (leaf t s)
   else begin
     let safe =
-      match Goal.validity f.output, value with
+      match Goal.validity t.records f.output, value with
       | Some _, (Optional (Some (Int x)) | Int x) -> fits t s ~at path x
+      | Some _, Row (_, values) ->
+        let integer : Path.value -> _ = function Int x -> Some (fits t s ~at path x) | _ -> None in
+        (match List.filter_map integer values with [ one ] -> one | proofs -> Text.product proofs)
       | _ -> "tt" in
     match rule Ensures f with
     | None -> leaf t s safe
@@ -213,6 +217,24 @@ and eval t s (e : Resolved.expr) env path k =
   | Choose (test, yes, no) ->
     let follow branch path = eval t s branch env path k in
     eval t s test env path (Then (fun bit path -> choose t s bit path (follow yes) (follow no)))
+  | Field { index; base; _ } ->
+    let field (row : Path.value) path =
+      match row with Row (_, values) -> continue t s k (List.nth values index) path | _ -> invalid_arg "expected a record" in
+    eval t s base env path (Then field)
+  | Record { record; base; fields } ->
+    let build values path =
+      let kept, values = match base, values with
+        | Some _, Path.Row (_, kept) :: values -> kept, values
+        | None, values -> [], values
+        | _ -> invalid_arg "expected a record" in
+      let rec fill i values fields =
+        match fields, values with
+        | [], _ -> []
+        | None :: rest, _ -> List.nth kept i :: fill (i + 1) values rest
+        | Some _ :: rest, v :: values -> v :: fill (i + 1) values rest
+        | Some _ :: _, [] -> assert false in
+      continue t s k (Row (record, fill 0 values fields)) path in
+    all t s (Option.to_list base @ List.filter_map Fun.id fields) env path build
   | Scale { factor; swapped; operand } ->
     eval t s operand env path (Named (fun x path -> multiply t s ~at:e.source ~factor ~swapped (integer x) path k))
   | Step { step; wraps; operand } ->
@@ -370,7 +392,7 @@ and read t s ~at buffer index path k =
 (* Prove the claims about one function. *)
 let theorem t (definition : Resolved.definition) =
   let f = definition.func in
-  let goal = Goal.make ?sums:(if definition.linear then Some t.copies else None) t.target t.functions f in
+  let goal = Goal.make ?sums:(if definition.linear then Some t.copies else None) ~records:t.records t.target t.functions f in
   let case (patterns, arguments, order) =
     let s = { goal; arguments; body = definition.body.source } in
     let body path = enter t s definition arguments path Result in

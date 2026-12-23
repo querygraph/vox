@@ -32,6 +32,16 @@ let contains part whole =
   let rec from i = i <= last && (same i 0 || from (i + 1)) in
   from 0
 
+(* Rename names in generated code. *)
+let map_tokens rename body =
+  let result = Buffer.create (String.length body) in
+  let separator = function '(' | ')' | ',' | ' ' | '\n' | '\t' -> true | _ -> false in
+  let start = ref 0 in
+  let word stop = Buffer.add_string result (rename (String.sub body !start (stop - !start))) in
+  String.iteri (fun i c -> if separator c then (word i; Buffer.add_char result c; start := i + 1)) body;
+  word (String.length body);
+  Buffer.contents result
+
 (* The names in generated code. Only spaces, parentheses and commas separate them. *)
 let tokens body =
   let words = Hashtbl.create 64 in

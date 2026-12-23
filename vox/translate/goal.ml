@@ -36,11 +36,15 @@ let less t left right : unit =
   let proof = premise t (at_most left right) in
   t.facts <- t.facts @ [ { left; right; proof } ]
 
-let validity ty =
+(* The condition that every integer in a value fits. *)
+let validity records ty =
   if ty = int then Some "Machine.Fits"
-  else match ty with Data ("option", [ t ]) when t = int -> Some "Choice.valid" | _ -> None
+  else
+    match ty with
+    | Data ("option", [ t ]) when t = int -> Some "Choice.valid"
+    | _ -> Option.bind (Records.find records ty) Records.validity
 
-let input t ty x : Path.value =
+let rec input t records ty x : Path.value =
   match ty with
   | ty when ty = int ->
     let value = Term.atom x in
@@ -55,15 +59,19 @@ let input t ty x : Path.value =
     let cells condition =
       premise t (Printf.sprintf "((j : ℤ) (w : Machine.Index %s j) → %s %s %s (%s.1 j w))" (Term.show length)
         condition Target.low Target.high x) in
-    Buffer { name = x; cells = Option.map cells (validity element); optional = Fragment.option element }
-  | _ -> Opaque x
+    Buffer { name = x; cells = Option.map cells (validity records element); optional = Fragment.option element;
+             record = Records.find records element }
+  | _ ->
+    match Records.find records ty with
+    | Some record -> Path.row record (input t records) x
+    | None -> Opaque x
 
 let given condition proposition =
   match condition with
   | None -> proposition
   | Some condition -> Printf.sprintf "Contract.given %s (%s)" condition proposition
 
-let make ?sums (target : Target.t) (functions : (string * Resolved.definition) list) f =
+let make ?sums ~records (target : Target.t) (functions : (string * Resolved.definition) list) f =
   let parameters = Spelling.parameters f.arity in
   let arguments = List.mapi (fun i _ -> Text.indexed "p" i) f.inputs in
   let bounded = Target.low :: Target.high :: arguments in
@@ -75,7 +83,7 @@ let make ?sums (target : Target.t) (functions : (string * Resolved.definition) l
     Option.map apply (rule kind f) in
   let safe =
     if f.check <> None then "(λ b. b ≡ true)"
-    else match validity f.output with
+    else match validity records f.output with
       | Some condition -> Printf.sprintf "(%s %s %s)" condition Target.low Target.high
       | None -> "(λ _. Unit {0})" in
   let promise =
@@ -103,10 +111,10 @@ let make ?sums (target : Target.t) (functions : (string * Resolved.definition) l
   let read i ty x =
     parameter t x (Spelling.ty ty);
     if Fragment.option ty then begin
-      let valid = Option.map (fun c -> premise t (Printf.sprintf "%s %s %s %s" c Target.low Target.high x)) (validity ty) in
+      let valid = Option.map (fun c -> premise t (Printf.sprintf "%s %s %s %s" c Target.low Target.high x)) (validity records ty) in
       options := (x, (i, valid)) :: !options
     end;
-    input t ty x in
+    input t records ty x in
   let inputs = List.mapi (fun i (ty, x) -> read i ty x) (List.combine f.inputs arguments) in
   { t with inputs; options = List.rev !options }
 

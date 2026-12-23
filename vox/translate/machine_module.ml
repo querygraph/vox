@@ -37,8 +37,11 @@ from std.Int use ℤ, pos as pos₀, suc_ℤ, pred_ℤ
 from std.Nat use zero as zero₀
 from std.Path use ◌≡◌, refl|}
 
+(* Equal reads of an array of records have equal fields. *)
+let equal_fields = ", ap as ap₀"
+
 (* The parts of the library that a module uses, with the lines that import them. *)
-let support (t : Resolve.t) definitions =
+let support ~stored (t : Resolve.t) definitions =
   let bodies = List.map (fun (d : Resolved.definition) -> d.body) definitions in
   let functions = List.map (fun (d : Resolved.definition) -> d.func) definitions in
   let uses test = List.exists (Resolved.exists (fun e -> test e.Resolved.node)) bodies in
@@ -65,38 +68,63 @@ let support (t : Resolve.t) definitions =
       part quotient "Checked" [] ] in
   let parts = List.filter_map Fun.id parts in
   let files = List.filter (fun (name, _) -> name <> "") (List.map snd parts) in
-  String.concat "\n" (header :: List.concat_map fst parts), ("Code/Machine.antt", Library.file "machine") :: files
+  String.concat "\n" ((if stored then header ^ equal_fields else header) :: List.concat_map fst parts), ("Code/Machine.antt", Library.file "machine") :: files
 
 let traversal f = match f.body with Expression { term = Machine _; _ } -> true | _ -> false
 
+(* The names that the generated machine code defines or imports next to plain data. *)
+let library = [ "Machine"; "Parallel"; "Contract"; "Checked"; "Direct"; "Linear"; "Digits"; "Product"; "Choice"; "ℤ" ]
+
 let translate ~file ~cases ~laws ~required (report : Decode.report) declarations =
-  let functions = functions declarations in
   let array_option f = match f.output with Data ("option", [ t ]) -> Fragment.array t | _ -> false in
-  let later f = traversal f || array_option f || not (Fragment.scalar_function f) in
-  if data_types declarations <> [] || List.exists later functions then raise Resolve.Later;
+  if List.exists (fun f -> traversal f || array_option f) (functions declarations) then raise Resolve.Later;
   let declarations = Interface.bind ~file ~machine:true declarations in
-  let functions = Program.functions declarations in
-  let t = Resolve.make ~file (Target.of_report report) in
+  let { Groups.machine = functions; data } = Groups.split ~file declarations in
+  let records = Records.layouts data in
+  let t = Resolve.make ~file ~records (Target.of_report report) in
   let reserved = List.filter (fun name -> name <> "some" && name <> "none") Names.reserved in
   let declare = Names.checker ~file ~taken:(reserved @ List.map Model.claim functions) in
   List.iter (fun f -> declare (Function_def f); Resolve.add t f) functions;
   let definitions = List.rev_map snd t.functions in
-  let head, files = support t definitions in
-  let generated = List.map (fun f -> "Code." ^ Model.claim f, f.name) functions in
+  let stored ty = Fragment.array ty && Records.find records (Fragment.element ty) <> None in
+  let stored = List.exists (fun f -> List.exists stored f.inputs) functions in
+  let head, files = support ~stored t definitions in
+  let own = List.concat_map (fun f -> [ f.name; Model.claim f; "Goal_" ^ f.name ]) functions @ library in
+  let distinct f =
+    let check name =
+      if List.mem name own then
+        Issue.unsupported ~file f.span "choose a different name for %s, generated proof name in use" name in
+    List.iter check [ Splits.claim f; "Goal_" ^ f.name ] in
+  List.iter distinct (Splits.marked data);
+  let generated = List.map (fun f -> "Code." ^ Model.claim f, f.name) functions @ Data_module.generated data in
   let law_file = Filename.remove_extension file ^ ".antt" in
   let targets = Laws.targets ~file:law_file ~generated ~required laws declarations in
-  let prover = Prove.make ~file ~cases t.target t.functions in
+  let linear = List.exists (fun (d : Resolved.definition) -> d.linear) definitions in
+  (* Both parts of the module draw on the same cases. *)
+  let budget = ref cases in
+  let head =
+    if data = [] then head
+    else begin
+      let options = List.mem_assoc "Code/Choice.antt" files in
+      let imported =
+        [ "Bool"; "true"; "false"; "refl"; "◌≡◌"; "ℤ"; "pos₀"; "zero₀" ]
+        @ (if linear then [ "suc₀" ] else []) @ (if options then List.assoc "Option" Spelling.library else []) in
+      let manual = Laws.manual (Option.value laws ~default:"") in
+      let imports, equations = Data_module.sections ~taken:own ~imported ~file ~budget ~manual data in
+      let lines = List.filter (( <> ) "") [ imports; head ] in
+      String.concat "\n\n" (String.concat "\n" lines :: equations :: Records.definitions records functions)
+    end in
+  let prover = Prove.make ~file ~cases:!budget ~records t.target t.functions in
   let automatic (d : Resolved.definition) = List.mem_assoc ("Code." ^ Model.claim d.func) targets in
   let proofs = List.map (Prove.theorem prover) (List.filter automatic definitions) in
   let goal (claim, name) =
-    if not (String.starts_with ~prefix:"proof_" claim) then None
-    else begin
-      let d = List.assoc name t.functions in
-      let goal = Goal.make t.target t.functions d.func in
+    match List.assoc_opt name t.functions with
+    | Some d when String.starts_with ~prefix:"proof_" claim ->
+      let goal = Goal.make ~records t.target t.functions d.func in
       let fixed (limit, _) = List.mem_assoc limit goal.anchors in
       if d.linear then List.iter (fun (limit, _) -> ignore (Goal.limit goal limit)) (List.filter fixed Digits.limits);
       Some (Goal.manual goal)
-    end in
+    | _ -> None in
   let code = String.concat "\n\n" (head :: List.map Model.func definitions) ^ "\n" in
   let proofs = String.concat "\n\n" (proofs @ List.filter_map goal targets) in
   ("Code.antt", code ^ "\n" ^ proofs ^ "\n") :: ("Lib.antt", Laws.main_module laws) :: files, targets

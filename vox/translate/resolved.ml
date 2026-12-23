@@ -29,6 +29,9 @@ and node =
   | Bind of int option * expr * expr
   | Length of expr
   | Read of expr * expr
+  | Record of { record : data; base : expr option; fields : expr option list }
+      (* A field without a value comes from [base], which is evaluated first. *)
+  | Field of { record : data; index : int; base : expr }
   | Assert of expr * expr
   | Unreachable of { missing_option : bool }
   | Call of { callee : definition; types : ty list; guard : definition option; args : expr list }
@@ -50,6 +53,8 @@ let children e =
   | Divide (a, b) | Compare (_, a, b) | Bind (_, a, b) | Read (a, b) | Assert (a, b) -> [ a; b ]
   | Choose (a, b, c) -> [ a; b; c ]
   | Match { subject; none; some; shared; _ } -> [ subject; none; some ] @ Option.to_list shared
+  | Record { base; fields; _ } -> Option.to_list base @ List.filter_map Fun.id fields
+  | Field { base; _ } -> [ base ]
   | Call { args; _ } -> args
 
 let rec exists test e = test e || List.exists (exists test) (children e)

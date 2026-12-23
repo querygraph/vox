@@ -1,53 +1,5 @@
 open Program
 
-(* The reader resolved each field. Check it again against the declaration. *)
-let check_records ~file declarations =
-  let records = List.filter (fun d -> d.record <> None) (data_types declarations) in
-  let distinct items = List.length (List.sort_uniq compare items) = List.length items in
-  let well_formed d =
-    let labels = Option.get d.record in
-    let one = match d.variants with [ v ] -> List.compare_lengths v.fields labels = 0 | _ -> false in
-    if labels = [] || not one || not (distinct (List.map (fun l -> l.label) labels))
-       || not (distinct (List.map (fun l -> l.label_uid) labels)) then
-      Issue.unsupported ~file d.data_span "record fields must be distinct" in
-  List.iter well_formed records;
-  let fail span message = Issue.unsupported ~file span "%s" message in
-  let family span (record : constructor) width =
-    match List.find_opt (fun d -> d.data_name = record.family) records with
-    | Some ({ variants = [ v ]; record = Some labels; _ }) when v.variant = record.tag ->
-      if List.length labels <> width then fail span "unexpected layout for record";
-      labels
-    | _ -> fail span "unexpected record constructor" in
-  let typed span (record : constructor) = function
-    | Data (name, _) when name = record.family -> ()
-    | _ -> fail span "unexpected record type" in
-  let pattern p =
-    match p.shape with
-    | Case { constructor; parts; width = Some width } ->
-      ignore (family p.pattern_span constructor width);
-      if List.length parts <> width then fail p.pattern_span "unexpected field count in record";
-      typed p.pattern_span constructor p.pattern_type
-    | _ -> () in
-  let expression (e : expr) =
-    match e.term with
-    | Field { base; index; label; uid; record; width } ->
-      (match List.nth_opt (family e.span record width) index with
-       | Some known when known.label = label && known.label_uid = uid -> ()
-       | _ -> fail e.span "projection disagrees with the declared field");
-      typed e.span record base.ty
-    | Record { base; fields; record; width } ->
-      ignore (family e.span record width);
-      if List.length fields <> width || (base = None && List.mem None fields) then
-        fail e.span "unexpected field count in record";
-      typed e.span record e.ty
-    | _ -> () in
-  let func f =
-    let all = expressions f in
-    let patterns = f.params @ List.map (fun c -> c.pattern) (all_cases f) @ List.concat_map bound all in
-    List.iter pattern (List.concat_map inside patterns);
-    List.iter expression all in
-  if records <> [] then List.iter func (functions declarations)
-
 (* The statement of a claim. The author's proof takes the types as arguments. *)
 let predicate ~functions f ~explicit =
   let variables = List.mapi (fun i _ -> Text.indexed "p" i) f.inputs in
@@ -79,11 +31,13 @@ let proof ~functions f rows =
     | calls -> Printf.sprintf "%s = Prim.simp %s" (left generic) (Text.product calls) in
   String.concat "\n" (Printf.sprintf "pub %s : %s" name (predicate ~functions f ~explicit:false) :: List.map line rows)
 
-let code ~file ~cases ~manual declarations =
+(* The import lines and the definitions. [budget] is how many cases are left for proofs. A module that also computes with machine integers
+   has names of its own in [taken], and imports [imported] already. *)
+let sections ?(taken = []) ?(imported = []) ~file ~budget ~manual declarations =
   let context = { Equations.file; functions = Hashtbl.create 16; compared = Equations.Names.empty } in
   let claims = List.concat_map (fun f -> [ Splits.claim f; "Goal_" ^ f.name ]) (Splits.marked declarations) in
-  let declare = Names.checker ~file ~taken:(Names.reserved @ claims) in
-  check_records ~file declarations;
+  let declare = Names.checker ~file ~taken:(Names.reserved @ claims @ taken) in
+  Records.check ~file declarations;
   let domains = Splits.enumerations declarations in
   let definition d =
     declare d;
@@ -99,17 +53,23 @@ let code ~file ~cases ~manual declarations =
   let definitions = List.concat_map definition declarations in
   let functions = context.functions in
   let prove (f, rows) = match rows with None -> goal ~functions f | Some rows -> proof ~functions f rows in
-  let proofs = List.map prove (Splits.proofs ~file ~budget:(ref cases) ~manual declarations) in
+  let proofs = List.map prove (Splits.proofs ~file ~budget ~manual declarations) in
   let body = String.concat "\n\n" (definitions @ proofs) in
   let body = String.concat "\n\n" (Spelling.support body @ [ body ]) in
-  let imports = Spelling.imports body in
+  (* The machine library imports these two under other names. *)
+  let body = if List.mem "some₀" imported then Text.map_tokens (function "some" -> "some₀" | "none" -> "none₀" | t -> t) body else body in
+  Spelling.imports ~except:imported body, body
+
+let code ~file ~cases ~manual declarations =
+  let imports, body = sections ~file ~budget:(ref cases) ~manual declarations in
   String.concat "\n\n" (List.filter (( <> ) "") [ imports; body ]) ^ "\n"
+
+let generated declarations = List.map (fun f -> "Code." ^ Splits.claim f, f.name) (Splits.marked declarations)
 
 let translate ~file ~laws ~cases ~required declarations =
   let declarations = Interface.bind ~file ~machine:false declarations |> Conditions.prepare ~file in
   let manual = Laws.manual (Option.value laws ~default:"") in
   let code = code ~file ~cases ~manual declarations in
-  let generated = List.map (fun f -> "Code." ^ Splits.claim f, f.name) (Splits.marked declarations) in
   let law_file = Filename.remove_extension file ^ ".antt" in
-  let targets = Laws.targets ~file:law_file ~generated ~required laws declarations in
+  let targets = Laws.targets ~file:law_file ~generated:(generated declarations) ~required laws declarations in
   [ "Code.antt", code; "Lib.antt", Laws.main_module laws ], targets
