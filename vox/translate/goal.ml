@@ -251,8 +251,7 @@ let limit t name =
 (* What holds at the start. Sums are searched for only if the function computes any. *)
 let order t =
   let search limit_ facts goal =
-    let positive = Digits.positive ~anchors:((Term.one, Z.one) :: t.anchors) ~assume:(limit t) in
-    Certificate.derive ~anchors:t.anchors ~positive ~limit:limit_ facts goal in
+    Certificate.derive ~anchors:t.anchors ~assume:(limit t) ~limit:limit_ facts goal in
   Order.make ?search:(Option.map search t.sums) t.facts
 
 (* One case for each way that the optional inputs can be present or absent. *)

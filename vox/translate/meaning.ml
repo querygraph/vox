@@ -31,13 +31,6 @@ let apart : value -> string * value list = function
   | Constructor (tag, parts) -> tag, parts
   | _ -> invalid_arg "Meaning.apart"
 
-let build ty tag parts : value =
-  match ty, parts with
-  | Data ("option", _), [] -> Optional None
-  | Data ("option", _), v :: _ -> Optional (Some v)
-  | Tuple _, _ -> Together parts
-  | _ -> Constructor (tag, parts)
-
 let integer = Native.integer
 let boolean = Native.boolean
 let length : value -> Z.t = function Array a -> a.length | _ -> invalid_arg "Meaning.length"
@@ -63,10 +56,10 @@ let rec eval (target : Target.t) env (e : Resolved.expr) : value =
     let left = int left in
     number ~wraps ((if op = Plus then Z.add else Z.sub) left (int right))
   | Scale { factor; operand; _ } -> number (Z.mul factor (int operand))
-  | Divide (a, b) ->
-    let a = int a in
-    let b = int b in
-    if Z.sign b = 0 then raise Unsafe else number (Z.div a b)
+  | Divide { part; left; right } ->
+    let a = int left in
+    let b = int right in
+    if Z.sign b = 0 then raise Unsafe else number ((if part = Quotient then Z.div else Z.rem) a b)
   | Compare (op, a, b) ->
     let a = int a in
     let order = Z.compare a (int b) in
@@ -74,7 +67,7 @@ let rec eval (target : Target.t) env (e : Resolved.expr) : value =
   | Is { tag; operand } ->
     Boolean (fst (apart (sub operand)) = tag)
   | Choose (test, yes, no) -> sub (if bool test then yes else no)
-  | Make (tag, parts) -> build (Resolved.ty e) tag (List.map sub parts)
+  | Make (tag, parts) -> Native.build env.layouts (Resolved.ty e) tag (List.map sub parts)
   | Otherwise label -> List.assoc label env.shared ()
   | Share { label; default; body } ->
     eval target { env with shared = (label, fun () -> eval target env default) :: env.shared } body
@@ -140,59 +133,6 @@ let run ~layouts target (d : Resolved.definition) args position =
       | First_item -> Optional (Option.map (fun i -> Native.cell i array) found))
   | Entry _ | Map _ -> invalid_arg "Meaning.run"
 
-(* Different steps through the columns, so that equal parts and different ones both occur. *)
-let rows columns =
-  let height = List.fold_left (fun n column -> max n (List.length column)) 0 columns in
-  let row step i =
-    let pick j column = List.nth column ((i * (1 + (j * step))) mod List.length column) in
-    List.mapi pick columns in
-  if columns = [] then [ [] ] else List.concat_map (fun step -> List.init height (row step)) (if List.length columns = 1 then [ 0 ] else [ 0; 1; 2 ])
-
-(* Values that are likely to tell two programs apart. Types that a function leaves open are Booleans. *)
-let rec samples (target : Target.t) ~literals layouts ty : value list =
-  let sub = samples target ~literals layouts in
-  match ty with
-  | Data ("int", []) ->
-    let near n = [ Z.pred n; n; Z.succ n ] in
-    let fits n = Z.geq n target.minimum && Z.leq n target.maximum in
-    let all = List.concat_map near ([ Z.zero; target.minimum; target.maximum ] @ literals @ List.map Z.neg literals) in
-    let nearest a b = compare (Z.abs a, Z.sign b) (Z.abs b, Z.sign a) in
-    List.map (fun n -> Native.Integer n) (List.sort_uniq nearest (List.filter fits all))
-  | Data ("char", []) ->
-    let code n = Z.sign n >= 0 && Z.lt n (Z.of_int 256) in
-    let codes = [ 0; 32; 97; 255 ] @ List.map Z.to_int (List.filter code literals) in
-    List.map (fun c -> Native.Character (Char.chr c)) (List.sort_uniq compare codes)
-  | ty when Fragment.array ty ->
-    let items = sub (Fragment.element ty) in
-    let count = List.length items in
-    let array n first : value =
-      let cell i = Z.of_int i, List.nth items ((first + (i * 5)) mod count) in
-      Array { length = Z.of_int n; default = List.hd items; cells = List.init n cell } in
-    array 0 0 :: List.concat_map (fun n -> List.init (min count 6) (array n)) [ 1; 2; 3 ]
-  | ty ->
-    match Layouts.fields layouts ty, Layouts.choices layouts ty with
-    | Some types, _ ->
-      let make parts = match ty with Tuple _ -> Native.Together parts | _ -> Record (List.combine (Layouts.labels layouts ty) parts) in
-      List.map make (rows (List.map sub types))
-    | None, Some constructors ->
-      List.concat_map (fun (tag, types) -> List.map (build ty tag) (rows (List.map sub types))) constructors
-    | None, None -> [ Boolean false; Boolean true ]
-
-let limit = 800
-
-(* All combinations if there are few of them. Otherwise half of the choice is among the first
-   samples of each type, where a small integer is often a position in a small array. *)
-let combinations columns =
-  let choose columns limit =
-    let total = List.fold_left (fun n column -> min 1_000_000 (n * List.length column)) 1 columns in
-    let arrays = List.map Array.of_list columns in
-    let nth k =
-      let pick (k, row) column = k / Array.length column, column.(k mod Array.length column) :: row in
-      List.rev (snd (List.fold_left pick (k, []) arrays)) in
-    List.init (min total limit) (fun i -> nth (if total <= limit then i else i * 7919 mod total)) in
-  if List.fold_left (fun n column -> min (limit + 1) (n * List.length column)) 1 columns <= limit then choose columns limit
-  else choose (List.map (List.filteri (fun i _ -> i < 5)) columns) (limit / 2) @ choose columns (limit / 2)
-
 let disagrees ~file (f : func) =
   Issue.raise_ ~file ~code:"V501" ~category:"tool" f.span
     "Vox read %s in a way that disagrees with the compiler's program. This is a mistake in Vox, and no proof was issued" f.name
@@ -212,7 +152,7 @@ let compare_ ~file ~libraries ~layouts ~literals target functions (d : Resolved.
     | Entry _ | Map _ -> []
     | Compute _ | Fold _ | Search _ -> [ Z.zero ]
     | Each { array; _ } -> List.init (Z.to_int (length (List.assoc array (parameters ~layouts d args).locals))) Z.of_int in
-  let inputs = combinations (List.map (samples target ~literals layouts) f.inputs) in
+  let inputs = Samples.inputs target ~literals layouts f.inputs in
   List.iter (fun args -> List.iter (at args) (positions args)) inputs
 
 let check ~file ~libraries ~layouts ~literals target functions =

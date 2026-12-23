@@ -71,16 +71,18 @@ let accept input output =
   let old = J.to_assoc output in
   let replace name value = List.map (fun (key, v) -> key, if key = name then value else v) in
   match translate input with
-  | proof when J.member "files" output = `Null ->
-    let file (name, text) = name, `String (if repeats name text then "" else text) in
-    let targets = List.map (fun (claim, _) -> `String claim) proof.Proof.targets in
-    `Assoc [ "files", `Assoc (List.map file proof.files); "targets", `List targets ]
   | proof ->
-    let text (name, recorded) =
-      let got = List.assoc name proof.Proof.files in
-      let digest = String.starts_with ~prefix:"md5 " (J.to_string recorded) in
-      name, if recorded = `String "" then recorded else `String (if digest then "md5 " ^ Digest.to_hex (Digest.string got) else got) in
-    `Assoc (replace "files" (`Assoc (List.map text (J.to_assoc (J.member "files" output)))) old)
+    let recorded = match J.member "files" output with `Null -> [] | files -> J.to_assoc files in
+    let text (name, got) =
+      match List.assoc_opt name recorded with
+      | Some (`String "") -> `String ""
+      | Some (`String text) when String.starts_with ~prefix:"md5 " text -> `String ("md5 " ^ Digest.to_hex (Digest.string got))
+      | _ -> `String (if repeats name got then "" else got) in
+    let kept = List.filter_map (fun (name, _) -> Option.map (fun got -> name, got) (List.assoc_opt name proof.Proof.files)) recorded in
+    let added = List.filter (fun (name, _) -> not (List.mem_assoc name recorded)) proof.files in
+    let files = List.map (fun file -> fst file, text file) (kept @ added) in
+    let targets = List.map (fun (claim, _) -> `String claim) proof.targets in
+    if recorded = [] then `Assoc [ "files", `Assoc files; "targets", `List targets ] else `Assoc (replace "files" (`Assoc files) old)
   | exception error when refusal error <> None -> `Assoc (replace "text" (`String (Option.get (refusal error))) old)
 
 let folder path =

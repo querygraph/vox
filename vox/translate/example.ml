@@ -85,18 +85,12 @@ let inputs ~layouts target (goal : Goal.t) (arguments : Path.value list) (path :
     if goal.sums = None then by_distance target facts variables else by_solver goal.anchors facts variables lengths in
   let rec blank ty : Native.value =
     match Layouts.constructors layouts ty with
-    | Some ((tag, types) :: _) -> build ty tag (List.map blank types)
-    | _ -> if ty = Program.char then Character '.' else if ty = Program.int then Integer Z.zero else Boolean false
-  and build ty tag parts : Native.value =
-    match ty, parts with
-    | Data ("option", _), [] -> Optional None
-    | Data ("option", _), part :: _ -> Optional (Some part)
-    | Tuple _, _ -> Together parts
-    | _ -> if Layouts.fields layouts ty = None then Constructor (tag, parts) else Record (List.combine (Layouts.labels layouts ty) parts) in
+    | Some ((tag, types) :: _) -> Native.build layouts ty tag (List.map blank types)
+    | _ -> if ty = Program.char then Character '.' else if ty = Program.int then Integer Z.zero else Boolean false in
   let rec concrete values ty (value : Path.value) : Native.value =
     let built tag parts =
       let types = List.assoc tag (Option.get (Layouts.constructors layouts ty)) in
-      build ty tag (List.map2 (concrete values) types parts) in
+      Native.build layouts ty tag (List.map2 (concrete values) types parts) in
     match value with
     | Int x when ty = Program.char -> Character (Char.chr (Z.to_int (evaluate values x)))
     | Int x -> Integer (evaluate values x)

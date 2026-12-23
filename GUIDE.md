@@ -8572,8 +8572,7 @@ supplying a second length condition.
 
 The `requires` attribute supplies a premise, with **no run-time
 test**. Code outside the proof must check a width it receives
-from a user. The division rule currently needs a positive
-divisor. Its dividend can be negative. For example, dividing
+from a user. Vox needs a positive divisor. Its dividend can be negative. For example, dividing
 −7 by three gives −2.
 
 ### Check a boundary instead of a picture
@@ -10500,6 +10499,127 @@ line that shows it.
 
 [The example](examples/receipt/) compares the compiled
 program with a table of 3,854 lines.
+
+## What is left after a division?
+
+It is 45,296 seconds after midnight. What does the clock
+show? Divide to get the hours, and keep what is left for the
+minutes and seconds. It is easy to lose a second on the way,
+or to show 24:00:00 at midnight.
+
+Make a directory and write `clock.ml`.
+
+```ocaml
+type seconds = int
+type time = { hours : int; minutes : int; seconds : int }
+
+let minute = 60
+let hour = 60 * minute
+let day = 24 * hour
+
+let on_clock s = 0 <= s && s < day
+
+let valid t =
+  0 <= t.hours && t.hours < 24
+  && 0 <= t.minutes && t.minutes < 60
+  && 0 <= t.seconds && t.seconds < 60
+
+(* The seconds since midnight. *)
+let since_midnight t : seconds = (t.hours * hour) + (t.minutes * minute) + t.seconds
+[@@vox.requires valid]
+
+(* The time to show, a while after midnight. *)
+let time_of (s : seconds) =
+  let rest = s mod hour in
+  { hours = s / hour; minutes = rest / minute; seconds = rest mod minute }
+[@@vox.requires on_clock]
+
+let shows_valid s = if on_clock s then valid (time_of s) else true
+[@@vox.check]
+
+let same_seconds s =
+  if on_clock s then valid (time_of s) && since_midnight (time_of s) = s else true
+[@@vox.check]
+
+let same_time t =
+  if valid t then on_clock (since_midnight t) && time_of (since_midnight t) = t else true
+[@@vox.check]
+
+(* Turn the hands forward, past midnight if necessary. *)
+let later_requires ~by now = 0 <= by && by <= max_int - day && on_clock now
+let later_ensures ~by:_ _ result = on_clock result
+let later ~by now = (now + by) mod day
+[@@vox.requires later_requires] [@@vox.ensures later_ensures]
+```
+
+`minute`, `hour` and `day` are ordinary constants. A proof
+uses their values. `seconds` is another name for `int`, and
+`~by` is a label, so that nobody turns the clock by the wrong
+number.
+
+```sh
+vox check clock.ml
+```
+
+`same_seconds` turns seconds into a time and back, and
+`same_time` goes the other way. Vox proves both for the whole
+day, so two moments never look the same on this clock. It
+also proves that `later` never overflows, even if `by` is
+billions of years.
+
+Write `main.ml`.
+
+```ocaml
+open Clock
+
+let print { hours; minutes; seconds } = Printf.printf "%02d:%02d:%02d\n" hours minutes seconds
+
+let () =
+  print (time_of 0);
+  print (time_of 45296);
+  print (time_of (later ~by:(12 * hour) 45296))
+```
+
+```sh
+dir=$(vox build clock.ml) &&
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o clock &&
+./clock
+```
+
+```text
+00:00:00
+12:34:56
+00:34:56
+```
+
+### Try to break it
+
+Write `s / minute` for the minutes, and run
+`vox diagnose clock.ml --run`. One hour after midnight, this
+clock shows 60 minutes.
+
+Then let `on_clock` accept `s <= day`. Now there is a moment
+that this clock can't show, at 86,400 seconds.
+
+Remove `0 <= by &&`. You can't turn this clock back. In OCaml
+the remainder has the sign of the number you divide, so one
+second before midnight is -1 and not 86,399.
+
+### What does Vox know about division?
+
+For a divisor above zero, `a / b * b + a mod b = a`. The
+remainder is closer to zero than `b`, and has the sign of `a`
+unless it is zero. If the divisor is a constant, that is
+enough for most questions about rounding.
+
+Vox needs a proof that a divisor is above zero. It doesn't
+accept a negative one yet. Some facts need more than sums of
+inequalities. For example, Vox can't see on its own that
+`s / 60 mod 60` and `s mod 3600 / 60` are equal. Write the
+remainder once with `let rest = s mod hour`, as `time_of` does.
+
+[The example](examples/clock/) compares the compiled program with
+a count through all 86,400 seconds of a day.
 
 ## Can two files share a type?
 

@@ -1,32 +1,49 @@
 use vox.Code.Machine
 use vox.Code.Checked
-from vox.Code.Machine use Calc, Le, Fits, before
-from std.Int use ℤ, pos, negsuc, neg_ℤ, nat_abs, ◌+ℤ◌, pos-+ℤ-pos,
-  +ℤ_idl, +ℤ_assoc, +ℤ_invl, neg_ℤ-+ℤ
-from std.Nat use ℕ, zero, suc, ◌/◌, le_dest, div-le_self
-from std.Path use ap, sym, ◌∙◌
+from vox.Code.Machine use Calc, Le, Fits, before, impossible
+from std.Int use ℤ, pos, negsuc, neg_ℤ, suc_ℤ, nat_abs, ◌+ℤ◌, ◌-ℤ◌, ◌*ℤ◌, pos-+ℤ-pos,
+  +ℤ_idl, +ℤ_assoc, +ℤ_invl, neg_ℤ-+ℤ, pos-*ℤ-pos
+from std.Nat use ℕ, zero, suc, ◌*◌, ◌/◌, ◌%◌, le_dest, div-le_self, mod-le, mod-lt, div-add-mod', zero-lt-suc, ◌≤◌,
+  suc-le-suc, zero-le, le_of_suc-le-suc
+from std.Path use ◌≡◌, refl, ap, sym, ◌∙◌
 
--- For a positive divisor, signed division rounds towards zero.
+-- For a positive divisor, signed division rounds towards zero, and
+-- the remainder has the sign of the dividend.
 -- The guard is part of the operation even if the result is ignored.
 abbrev pub answer : ℤ → ℤ → ℤ
 answer (pos n) y = pos (n / nat_abs y)
 answer (negsuc n) y = neg_ℤ (pos (suc n / nat_abs y))
 
+abbrev pub rest : ℤ → ℤ → ℤ
+rest (pos n) y = pos (n % nat_abs y)
+rest (negsuc n) y = neg_ℤ (pos (suc n % nat_abs y))
+
+abbrev pub guarded : (ℤ → ℤ → ℤ) → Calc ℤ → Calc ℤ → Calc ℤ
+guarded f a b = Machine.bind a (λ x. Machine.bind b (λ y.
+  Machine.expect (Le (pos (suc zero)) y) (f x y)))
+
 abbrev pub divide : Calc ℤ → Calc ℤ → Calc ℤ
-divide a b = Machine.bind a (λ x. Machine.bind b (λ y.
-  Machine.expect (Le (pos (suc zero)) y) (answer x y)))
+divide = guarded answer
+
+abbrev pub remainder : Calc ℤ → Calc ℤ → Calc ℤ
+remainder = guarded rest
+
+abbrev pub checked : (ℤ → ℤ → ℤ) →
+  Checked.Program ℤ → Checked.Program ℤ → Checked.Program ℤ
+checked f a b = Checked.bind a (λ x. Checked.bind b (λ y.
+  Checked.expect (Le (pos (suc zero)) y) (f x y)))
 
 abbrev pub run : Checked.Program ℤ → Checked.Program ℤ → Checked.Program ℤ
-run a b = Checked.bind a (λ x. Checked.bind b (λ y.
-  Checked.expect (Le (pos (suc zero)) y) (answer x y)))
+run = checked answer
+
+abbrev pub runRest : Checked.Program ℤ → Checked.Program ℤ → Checked.Program ℤ
+runRest = checked rest
 
 start : (n : ℕ) → Le (pos zero) (pos n)
 start n = (n, +ℤ_idl (pos n))
 
-shorter : (n m : ℕ) → Le (pos (n / m)) (pos n)
-shorter n m =
-  let d = le_dest (div-le_self n m) in
-  (d.0, pos-+ℤ-pos (n / m) d.0 ∙ ap pos d.1)
+natural : {n m : ℕ} → n ≤ m → Le (pos n) (pos m)
+natural {n} h = let d = le_dest h in (d.0, pos-+ℤ-pos n d.0 ∙ ap pos d.1)
 
 flip : {x y : ℤ} → Le x y → Le (neg_ℤ y) (neg_ℤ x)
 flip {x} (n, p) =
@@ -35,11 +52,84 @@ flip {x} (n, p) =
     +ℤ_assoc (neg_ℤ x) (neg_ℤ (pos n)) (pos n) ∙
     ap (λ a. neg_ℤ x +ℤ a) (+ℤ_invl (pos n)))
 
--- Every interval containing zero and the dividend contains the quotient.
+-- Every interval containing zero and the dividend contains both results.
 pub fits : (lo hi x y : ℤ) →
   Fits lo hi (pos zero) → Fits lo hi x → Fits lo hi (answer x y)
 fits lo hi (pos n) y z a =
-  (before z.0 (start (n / nat_abs y)), before (shorter n (nat_abs y)) a.1)
+  (before z.0 (start (n / nat_abs y)), before (natural (div-le_self n (nat_abs y))) a.1)
 fits lo hi (negsuc n) y z a =
-  (before a.0 (flip (shorter (suc n) (nat_abs y))),
+  (before a.0 (flip (natural (div-le_self (suc n) (nat_abs y)))),
    before (flip (start (suc n / nat_abs y))) z.1)
+
+pub left : (lo hi x y : ℤ) →
+  Fits lo hi (pos zero) → Fits lo hi x → Fits lo hi (rest x y)
+left lo hi (pos n) y z a =
+  (before z.0 (start (n % nat_abs y)), before (natural (mod-le n (nat_abs y))) a.1)
+left lo hi (negsuc n) y z a =
+  (before a.0 (flip (natural (mod-le (suc n) (nat_abs y)))),
+   before (flip (start (suc n % nat_abs y))) z.1)
+
+-- The quotient and the remainder make up the dividend.
+abbrev pub Whole : ℤ → ℤ → Type 0
+Whole x y = (answer x y *ℤ y) +ℤ rest x y ≡ x
+
+together : (n m : ℕ) → (pos (n / m) *ℤ pos m) +ℤ pos (n % m) ≡ pos n
+together n m =
+  ap (λ k. k +ℤ pos (n % m)) (pos-*ℤ-pos (n / m) m) ∙
+  pos-+ℤ-pos (n / m * m) (n % m) ∙ ap pos (div-add-mod' n m)
+
+opposite : (x : ℤ) (n : ℕ) → neg_ℤ x *ℤ pos n ≡ neg_ℤ (x *ℤ pos n)
+opposite x zero = refl
+opposite x (suc n) =
+  ap (λ v. v +ℤ neg_ℤ x) (opposite x n) ∙ sym (neg_ℤ-+ℤ (x *ℤ pos n) x)
+
+below : (n : ℕ) → Le (negsuc n) (pos zero)
+below n = (suc n, +ℤ_invl (pos (suc n)))
+
+pub whole : (x y : ℤ) → Le (pos (suc zero)) y → Whole x y
+whole (pos n) (pos m) h = together n m
+whole (negsuc n) (pos m) h =
+  ap (λ k. k +ℤ neg_ℤ (pos (suc n % m))) (opposite (pos (suc n / m)) m) ∙
+  sym (neg_ℤ-+ℤ (pos (suc n / m) *ℤ pos m) (pos (suc n % m))) ∙
+  ap neg_ℤ (together (suc n) m)
+whole x (negsuc m) h = impossible {x = pos zero} (before h (below m))
+
+-- Give the product the name that the proof uses for it.
+pub split : (x y z : ℤ) → Le (pos (suc zero)) y → answer x y *ℤ y ≡ z →
+  z +ℤ rest x y ≡ x
+split x y z h e = ap (λ k. k +ℤ rest x y) (sym e) ∙ whole x y h
+
+-- A partial product grows towards the whole one, on either side of zero.
+pub more : (a : ℤ) {b : ℤ} → Le (pos zero) b → Le a (a +ℤ b)
+more a (i, p) = (i, ap (λ k. a +ℤ k) (sym (+ℤ_idl (pos i)) ∙ p))
+
+pub less : (a : ℤ) {b : ℤ} → Le b (pos zero) → Le (a +ℤ b) a
+less a {b} (i, p) = (i, +ℤ_assoc a b (pos i) ∙ ap (λ k. a +ℤ k) p)
+
+almost : (n : ℕ) → Le (suc_ℤ (negsuc n)) (pos zero)
+almost zero = Machine.same (pos zero)
+almost (suc n) = below n
+
+next : (m : ℕ) → suc_ℤ (negsuc m) ≡ neg_ℤ (pos m)
+next zero = refl
+next (suc m) = refl
+
+turn : (m : ℕ) → Le (suc_ℤ (pos zero -ℤ pos (suc m))) (neg_ℤ (pos m))
+turn m = (zero, ap suc_ℤ (+ℤ_idl (negsuc m)) ∙ next m)
+
+-- The remainder has the sign of the dividend, and is smaller than the divisor.
+pub under : (x y : ℤ) → Le (pos zero) x → Le (pos (suc zero)) y → Le (suc_ℤ (rest x y)) y
+under (pos n) (pos zero) g h = impossible {x = pos zero} h
+under (pos n) (pos (suc m)) g h = natural (mod-lt n (zero-lt-suc m))
+under (pos n) (negsuc m) g h = impossible {x = pos zero} (before h (below m))
+under (negsuc n) y g h = impossible {x = negsuc n} (before (almost n) g)
+
+pub over : (x y : ℤ) → Le x (pos zero) → Le (pos (suc zero)) y →
+  Le (suc_ℤ (pos zero -ℤ y)) (rest x y)
+over (pos zero) (pos (suc m)) g h = before (turn m) (flip (start m))
+over (pos (suc n)) (pos (suc m)) g h =
+  impossible {x = pos zero} (before (natural (suc-le-suc zero-le)) g)
+over (negsuc n) (pos (suc m)) g h =
+  before (turn m) (flip (natural (le_of_suc-le-suc (mod-lt (suc n) (zero-lt-suc m)))))
+over x (pos zero) g h = impossible {x = pos zero} h
+over x (negsuc m) g h = impossible {x = pos zero} (before h (below m))

@@ -20,6 +20,9 @@ let constant n =
     let size = Text.app "pos₀" [ numeral (Z.abs n) ] in
     Term.atom (if Z.sign n > 0 then size else Text.app "Machine.negative" [ size ])
 
+(* As one name in a sum, where a term may not have steps. *)
+let name n = Term.show (constant n)
+
 let literal n =
   match small n with
   | Some term -> term
@@ -51,11 +54,19 @@ let difference ~anchors ~assume (x, sign) =
   |> when_ limit (fun (a, b, proof) -> a, b, Text.App ("Digits.replace", [ Word (assume x); proof ]))
   |> when_ (sign = -1) swap
 
+let join (c, d, part) (a, b, proof) = Z.add c a, Z.add d b, Text.App ("Digits.join", [ part; proof; add c a; add d b ])
+
 let positive ~anchors ~assume atoms =
-  let join atom (a, b, proof) =
-    let c, d, part = difference ~anchors ~assume atom in
-    Z.add c a, Z.add d b, Text.App ("Digits.join", [ part; proof; add c a; add d b ]) in
+  let join atom sum = join (difference ~anchors ~assume atom) sum in
   let a, b, proof = List.fold_right join atoms (Z.zero, Z.zero, Text.App ("Digits.natural", [ Word "zero₀" ])) in
   if Z.leq a b then invalid_arg "Digits.positive";
   let gap = Z.pred (Z.sub a b) in
   Text.App ("Digits.positive", [ proof; add ~carry:1 b gap ])
+
+let is_literal x = x = Term.one || String.starts_with ~prefix:"Digits." x || String.starts_with ~prefix:"(pos₀ (" x
+
+let sum ~anchors x y =
+  let difference = difference ~anchors ~assume:(fun _ -> invalid_arg "Digits.sum") in
+  let a, b, proof = join (difference x) (difference y) in
+  let size = Z.abs (Z.sub a b) in
+  Z.sub a b, if Z.geq a b then Text.App ("Digits.above", [ proof; add b size ]) else App ("Digits.under", [ proof; add a size ])

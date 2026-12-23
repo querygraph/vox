@@ -78,7 +78,7 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
   let literals = t.literals @ List.concat_map Surface.literals interfaces in
   let characters = List.exists Surface.characters definitions
                    || shown (fun (i : Surface.t) -> List.exists Surface.characters (i.shown @ i.promises)) in
-  let product = linear && (shown Surface.products || has_node (function Scale _ -> true | _ -> false)) in
+  let product = linear && (shown Surface.products || has_node (function Scale _ | Divide _ -> true | _ -> false)) in
   let has test = List.exists (fun (d : Resolved.definition) -> test d.body) definitions in
   let loop test = List.exists (fun f -> match traversal f with Some t -> test t.operation | None -> false) functions in
   let ruled_by kinds = List.exists (fun f -> List.exists (fun kind -> rule kind f <> None) kinds) functions in

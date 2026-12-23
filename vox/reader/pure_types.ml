@@ -169,6 +169,8 @@ let declaration ?providers families d =
     fail d.typ_loc "choose another name for this type, because %s is built in" name;
   let fields c = match c.cd_args,c.cd_vars,c.cd_res with
     | Cstr_tuple fields,[],None -> fields
+    | Cstr_record _,_,_ ->
+        fail c.cd_loc "give %s its parts without names, as in %s of int * bool, or a record type of its own" c.cd_name.txt c.cd_name.txt
     | _ -> fail c.cd_loc "expected positional constructor fields without constraints" in
   let constructors,labels = match d.typ_kind,d.typ_manifest,d.typ_private,d.typ_cstrs with
     | Ttype_variant (_::_ as cs),None,Public,[] -> cs,[]
@@ -200,3 +202,10 @@ let declaration ?providers families d =
            ["labels",`List (List.map describe labels)] in
   f,`Assoc (["kind",`String "data"; "name",`String name; "arity",`Int f.arity;
              "span",span d.typ_loc; "constructors",`List choices] @ metadata)
+
+(* The declarations of one group. A second name for a type has none of its own. *)
+let declarations ?providers families ds =
+  let add (families,codes) d =
+    if Aliases.alias d <> None then families,codes
+    else let f,code = declaration ?providers families d in f :: families,codes @ [code] in
+  List.fold_left add (families,[]) (Type_groups.sort ds)

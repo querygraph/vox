@@ -22,7 +22,7 @@ the example. An exit code of 1 means that there is a problem.
     exit 1
   lim1.ml:11:3: V110 limit with ~jobs:2 ~grain:1, lo = 0, hi = 1, xs = [: -1 :], callback position 0 fails because it returned 1 where direct returned 0. Native replay confirmed the first difference at position 0.
     exit 1
-  lim2.ml:23:3: V110 audit with lo = 0, hi = 0, xs = [: 0 :], callback position 0 fails because it returned Some (0) where clipped returned None. Native replay confirmed the first difference at position 0.
+  lim2.ml:23:3: V110 audit with lo = 0, hi = 0, xs = [: 0 :], callback position 0 fails because it returned Some 0 where clipped returned None. Native replay confirmed the first difference at position 0.
     exit 1
   lim3.ml:14:54: V110 limit with ~jobs:2 ~grain:1, lo = 0, hi = max_int, xs = [: max_int :], callback position 0 fails because max_int + 1 wraps to min_int. Native call produced -4611686018427387904.
     exit 1
@@ -40,7 +40,7 @@ the example. An exit code of 1 means that there is a problem.
     exit 1
   prop.ml:1:13: V110 f with a = 0, b = -1 fails because the checked property returns false. Native call produced false.
     exit 1
-  quo1.ml:8:3: V110 price with budget = 0, prices = [: 0 :], search position 0 fails because it returned None but the first match of affordable gives Some (0). Native search returned None. Scanning with affordable gave Some (0).
+  quo1.ml:8:3: V110 price with budget = 0, prices = [: 0 :], search position 0 fails because it returned None but the first match of affordable gives Some 0. Native search returned None. Scanning with affordable gave Some 0.
     exit 1
   rec.ml:2:24: V110 f with t = { a = max_int; b = false } fails because max_int + 1 wraps to min_int. Native call produced { a = -4611686018427387904; b = false }.
     exit 1

@@ -29,7 +29,7 @@ let effects f =
   let unsafe e =
     match e.term with
     | Traverse _ | Raise _ | Smallest | Largest | Assert _ | Unreachable _ | Empty_option -> true
-    | Primitive { name = "+" | "-" | "*" | "/" | "~-" | "Iarray.get" | "Iarray.length"; _ } -> true
+    | Primitive { name = "+" | "-" | "*" | "/" | "mod" | "~-" | "Iarray.get" | "Iarray.length"; _ } -> true
     | _ -> false in
   mentions native f || List.exists unsafe (expressions f)
 

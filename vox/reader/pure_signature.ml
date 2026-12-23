@@ -23,6 +23,11 @@ let value providers families v =
            "span",span v.val_loc; "arity",`Int (Data.arity scope);
            "inputs",`List inputs; "output",output] @ Parallel_call.labels v.val_loc labels @ requests)
 
+(* Its implementation writes it out. No claim is about it alone. *)
+let constant v =
+  v.val_attributes = [] && v.val_prim = []
+  && match Types.get_desc v.val_val.val_type with Tarrow _ | Tpoly _ -> false | _ -> true
+
 let checked source signature =
   let items = Signatures.public signature in
   let attributes = List.concat_map (fun item -> match item.sig_desc with
@@ -36,9 +41,9 @@ let inspect ~providers ~temporary ~keep items =
     | [] -> []
     | item :: rest ->
         match item.sig_desc with
-        | Tsig_type (_,[d]) ->
-            let f,code = Data.declaration ~providers families d in
-            code :: read (f :: families) rest
+        | Tsig_type (_,ds) ->
+            let families,codes = Data.declarations ~providers families ds in
+            codes @ read families rest
         | Tsig_value v when not (keep v.val_name.txt) ->
             List.iter (fun a ->
               if not temporary && Markers.vox a then
@@ -46,6 +51,7 @@ let inspect ~providers ~temporary ~keep items =
                   v.val_name.txt v.val_name.txt) v.val_attributes;
             read families rest
         | Tsig_open {open_expr=path,_;_} when Data.library providers path -> read families rest
+        | Tsig_value v when constant v -> read families rest
         | Tsig_value v -> value providers families v :: read families rest
-        | _ -> fail item.sig_loc "expected one data type or function per declaration" in
+        | _ -> fail item.sig_loc "expected a type or one function per declaration" in
   `List (read Data.builtins items)

@@ -3941,6 +3941,8 @@ Remove the rewrites that programmers meet most often.
 - [ ] **Start from existing programs.** Choose the cases
   from real files that Vox refuses, and record each
   refusal and rewrite before adding the feature.
+  The list below has them. [What is left after a
+  division?](GUIDE.md#what-is-left-after-a-division) uses the first five.
 - [ ] **Check the native meaning.** Compare every new
   operation with the compiled program at its boundaries,
   and measure the proofs on both hosts.
@@ -3964,6 +3966,30 @@ The move made three more limits plain.
   and `{ size = 0 | 1; _ }`.
 - [x] **Keep my names.** Accept a prime in a name. Refuse only
   the names that the proof itself uses, and say so.
+
+The refusals come from ordinary snippets and from the functions
+of the standard library, tried one at a time.
+
+| Refused | Until then, write | Now |
+| --- | --- | --- |
+| `let limit = 100`, also from a library | the number at each use | Accepted |
+| `type size = int`, and types joined with `and` | `int`, and one type after another | Accepted |
+| `n mod 60` | `n - n / 60 * 60` | Accepted, for a positive divisor |
+| Labels other than `~jobs` and `~grain` | positions | Accepted |
+| `Int.equal`, `Int.compare`, `Char.equal`, `Bool.equal` | `=` and `compare` | Accepted |
+| `result`, and types with parameters next to integers | a type of your own | Open |
+| Recursion on a list next to integers | a fold over an array | Open |
+| Arrays, strings and characters inside a declared type | separate arguments | Open |
+| `Option.map`, `Option.bind`, `List.fold_left` | a match, a fold over an array | Open |
+| A function inside a function | a top-level one | Open |
+| `raise`, `invalid_arg` as a value | an option | Open |
+| Optional parameters | an option | Open |
+| `land`, `lsl`, `lor`, `Char.chr` | a table or arithmetic | Open |
+| Functions or types that need each other | one type or function | Open |
+| Submodules | a file for each | Open |
+| `while`, `for` and references in general code | the loops of the Guide | Open |
+| Floating point | integers | Open |
+| A negative divisor | divide the opposite | Open |
 
 ## V69 · Review in the editor
 

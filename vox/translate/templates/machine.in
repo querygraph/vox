@@ -16,6 +16,10 @@ same x = (zero, refl)
 pub step : (x : ℤ) → Le x (suc_ℤ x)
 step x = (suc zero, refl)
 
+-- Name a proof, so that it isn't repeated.
+pub remember : {A : Type 0} (x y : ℤ) → Le x y → (Le x y → A) → A
+remember x y p k = k p
+
 pub before : {x y z : ℤ} → Le x y → Le y z → Le x z
 before {x} (i, p) (j, q) =
   (i + j, ap (λ k. x +ℤ k) (sym (pos-+ℤ-pos i j)) ∙

@@ -6,6 +6,7 @@ open Program
 type step = Up | Down
 type arithmetic = Plus | Minus
 type comparison = Less | At_most | Equal
+type division = Quotient | Remainder
 
 (* [source] is the expression as the author wrote it. An explanation of a failure runs that
    one, so that a mistake in resolving it cannot hide. *)
@@ -19,7 +20,7 @@ and node =
   | Step of { step : step; wraps : bool; operand : expr }  (* Add or subtract one. *)
   | Arithmetic of { op : arithmetic; wraps : bool; left : expr; right : expr }
   | Scale of { factor : Z.t; swapped : bool; operand : expr }  (* Swapped if the factor comes first. *)
-  | Divide of expr * expr
+  | Divide of { part : division; left : expr; right : expr }
   | Compare of comparison * expr * expr
   | Choose of expr * expr * expr
   | Make of string * expr list  (* A constructor with its parts. That of a tuple has no name. *)
@@ -93,7 +94,7 @@ let children e =
   | Step { operand; _ } | Scale { operand; _ } | Length operand
   | Is { operand; _ } -> [ operand ]
   | Arithmetic { left; right; _ } -> [ left; right ]
-  | Divide (a, b) | Compare (_, a, b) | Bind (_, a, b) | Read (a, b) | Assert (a, b) -> [ a; b ]
+  | Divide { left = a; right = b; _ } | Compare (_, a, b) | Bind (_, a, b) | Read (a, b) | Assert (a, b) -> [ a; b ]
   | Choose (a, b, c) -> [ a; b; c ]
   | Make (_, parts) -> parts
   | Switch { subject; arms } -> subject :: List.map (fun (_, _, body) -> body) arms
@@ -127,17 +128,18 @@ let slot p = match p.shape with Bind { slot; _ } -> Some slot | _ -> None
 
 (* Multiply by a constant with additions only, from its highest bit down. The partial
    results lie between zero and the answer, so they fit if the answer does. *)
+let multiple ~known ~plus factor x =
+  let sum n a b = match known n with Some value -> value | None -> plus n a b in
+  let rec go bit n value =
+    if bit < 0 then value
+    else
+      let twice = Z.add n n in
+      let value = sum twice value value in
+      if Z.testbit factor bit then go (bit - 1) (Z.succ twice) (sum (Z.succ twice) value x) else go (bit - 1) twice value in
+  go (Z.numbits factor - 2) Z.one x
+
 let scale ~zero ~plus ~minus factor x =
   if Z.sign factor = 0 then zero
-  else begin
-    let unit_ = if Z.sign factor < 0 then minus zero x else x in
-    let size = Z.abs factor in
-    let rec go bit value =
-      if bit < 0 then value
-      else
-        let twice = plus value value in
-        go (bit - 1) (if Z.testbit size bit then plus twice unit_ else twice) in
-    go (Z.numbits size - 2) unit_
-  end
+  else multiple ~known:(fun _ -> None) ~plus:(fun _ -> plus) (Z.abs factor) (if Z.sign factor < 0 then minus zero x else x)
 
 let fails body = List.exists (exists (fun e -> match e.node with Fail _ -> true | _ -> false)) (parts body)

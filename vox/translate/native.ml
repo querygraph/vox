@@ -59,6 +59,14 @@ let during run mark work =
     run.faults := List.mapi (fun i report -> if i < latest then mark report else report) !(run.faults) in
   Fun.protect ~finally:add work
 
+(* A value with the constructor [tag] of this type. *)
+let build layouts ty tag parts =
+  match ty, parts with
+  | Data ("option", _), [] -> Optional None
+  | Data ("option", _), part :: _ -> Optional (Some part)
+  | Tuple _, _ -> Together parts
+  | _ -> if Layouts.fields layouts ty = None then Constructor (tag, parts) else Record (List.combine (Layouts.labels layouts ty) parts)
+
 let ordered name order =
   Boolean (match name with
     | "=" -> order = 0 | "<>" -> order <> 0 | "<" -> order < 0 | ">" -> order > 0
@@ -236,7 +244,8 @@ and primitive run e name ~wraps args =
   | "+", [ Integer a; Integer b ] -> arithmetic (Z.add a b)
   | "-", [ Integer a; Integer b ] -> arithmetic (Z.sub a b)
   | "*", [ Integer a; Integer b ] -> arithmetic (Z.mul a b)
-  | "/", [ Integer a; Integer b ] -> if Z.sign b = 0 then stop (Division_by_zero a) Division else arithmetic (Z.div a b)
+  | ("/" | "mod"), [ Integer a; Integer b ] ->
+    if Z.sign b = 0 then stop (Division_by_zero a) Division else arithmetic ((if name = "/" then Z.div else Z.rem) a b)
   | "Char.code", [ Character c ] -> Integer (Z.of_int (Char.code c))
   | "Iarray.length", [ Array { length; _ } ] -> Integer length
   | "Iarray.get", [ (Array { length; _ } as array); Integer index ] ->

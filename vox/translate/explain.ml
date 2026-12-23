@@ -100,8 +100,17 @@ let failure ~file ~libraries ~layouts ~limit ~phase target functions (goal : Goa
     else
       let faults = Option.value (Native.faults ~libraries ~layouts ?position target functions f inputs) ~default:[] in
       Option.map (fun report -> inputs, position, report) (List.find_opt (fun (r : Native.report) -> r.at == at) faults) in
+  (* The solver looks for an input that takes this path. If it finds none, try likely ones. *)
+  let sampled () =
+    let literals = List.filter_map (fun (name, n) -> if List.mem_assoc name Digits.limits then None else Some n) goal.anchors in
+    if operation <> None || goal.loop <> None then None
+    else List.find_map (fun inputs -> confirmed (inputs, None)) (Samples.inputs target ~literals layouts f.inputs) in
   let example =
-    if phase <> None then None else Option.bind (Example.inputs ~layouts target goal arguments path missing) confirmed in
+    if phase <> None then None
+    else
+      match Option.bind (Example.inputs ~layouts target goal arguments path missing) confirmed with
+      | None -> sampled ()
+      | found -> found in
   match example with
   | Some (inputs, position, { fault; searched; visited; _ }) ->
     let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in

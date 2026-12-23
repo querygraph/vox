@@ -30,8 +30,7 @@ let ask line =
       let table name value = List.map (fun (x, v) -> x, value v) (J.to_assoc (J.member name linear)) in
       let anchors = table "anchors" (fun v -> Z.of_string (J.to_string v)) in
       let limits = table "limits" J.to_string in
-      let positive = Digits.positive ~anchors:((Term.one, Z.one) :: anchors) ~assume:(fun x -> List.assoc x limits) in
-      Some (Certificate.derive ~anchors ~positive ~limit:(J.to_int (J.member "limit" linear)))
+      Some (Certificate.derive ~anchors ~assume:(fun x -> List.assoc x limits) ~limit:(J.to_int (J.member "limit" linear)))
   in
   let order = Order.make ?search facts in
   let answer () =

@@ -49,7 +49,10 @@ let rec expression ?(position = "") ~checked (e : Resolved.expr) =
       | false, Plus -> "add" | false, Minus -> "sub" | true, Plus -> "wrapAdd" | true, Minus -> "wrapSub")
       [ left; right ]
   | Scale { factor; swapped; operand } -> multiply ~impl ~factor ~swapped (expression operand)
-  | Divide (a, b) -> Text.app (if checked then "Quotient.run" else "Quotient.divide") [ expression a; expression b ]
+  | Divide { part; left; right } ->
+    let operation = match part, checked with
+      | Quotient, true -> "run" | Quotient, false -> "divide" | Remainder, true -> "runRest" | Remainder, false -> "remainder" in
+    Text.app ("Quotient." ^ operation) [ expression left; expression right ]
   | Compare (op, a, b) -> apply (match op with Less -> "less" | At_most -> "atMost" | Equal -> "equal") [ a; b ]
   | Choose (a, b, c) -> apply "choose" [ a; b; c ]
   | Length a -> apply "size" [ a ]

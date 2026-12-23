@@ -48,7 +48,7 @@ Use the installed command to prove and replay both kinds of decision.
   > [@@vox.requires known]
   > EOF
   $ check wrong.ml
-  wrong.ml:2:51: V302 f needs a proof of a positive divisor (the current scope of /). This check tries every live position. No failing search was reproduced from the start of the input. Use vox model wrong.ml --goal f for a template.
+  wrong.ml:2:51: V302 f needs a proof of a positive divisor. This check tries every live position. No failing search was reproduced from the start of the input. Use vox model wrong.ml --goal f for a template.
   The proof is incomplete. A small input may help explain why. To test trusted code locally, run
     vox diagnose wrong.ml --run
   [1]

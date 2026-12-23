@@ -25,9 +25,6 @@ pub within : {A : Type 0} (lo hi x : ℤ) →
   Fits lo hi x → (Fits lo hi x → A) → Fits lo hi x × A
 within lo hi x bounds k = (bounds, k bounds)
 
-pub remember : {A : Type 0} (x y : ℤ) → Le x y → (Le x y → A) → A
-remember x y p k = k p
-
 pub difference : {x y : ℤ} → Le x y → Bound (x -ℤ y)
 difference {x} {y} h =
   before (via (+ℤ_comm x (neg_ℤ y)))
@@ -73,6 +70,13 @@ pub pass : (b : ℤ) {x y t : ℤ} → Fold x y t → Fold x (b +ℤ y) (b +ℤ 
 pass b {x} {y} p = done (sym (+ℤ_assoc x b y) ∙
   ap (λ k. k +ℤ y) (+ℤ_comm x b) ∙
   +ℤ_assoc b x y ∙ ap (λ k. b +ℤ k) (path p))
+
+-- Add up two constants in front of the rest of a sum.
+pub merge : (x y t : ℤ) {c : ℤ} → x +ℤ y ≡ c → Fold x (y +ℤ t) (c +ℤ t)
+merge x y t p = done (sym (+ℤ_assoc x y t) ∙ ap (λ k. k +ℤ t) p)
+
+pub vanish : (x y t : ℤ) → x +ℤ y ≡ z → Fold x (y +ℤ t) t
+vanish x y t p = done (sym (+ℤ_assoc x y t) ∙ ap (λ k. k +ℤ t) p ∙ +ℤ_idl t)
 
 -- Retain the normalized bound for the next binary column.
 pub reduce : {x t : ℤ} → Bound x → Fold x z t → Bound t

@@ -55,6 +55,9 @@ let integer reserve loc name args =
   | ("min" | "max"),[a;b] ->
       let op = if name = "min" then "<=" else ">=" in
       bind "left" a (fun x -> bind "right" b (fun y -> choose op x y x y))
+  | "compare",[a;b] ->
+      bind "left" a (fun x -> bind "right" b (fun y ->
+        choose "<" x y (literal (-1)) (choose "=" x y (literal 0) (literal 1))))
   | _ -> fail loc "unknown integer helper %s" name
 
 let option reserve loc name subject default =

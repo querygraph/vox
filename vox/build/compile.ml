@@ -60,7 +60,7 @@ let module_ t ?only ~name ~source ~signature () =
   let read : Yojson.Safe.t =
     let files = Option.map (fun _ -> path t interface, path t (of_module name ".cmti")) signature in
     try
-      (Vox_reader.Reading.inspect ~providers:(List.rev_map fst t.resolved) ?signature:files ?request:only "module"
+      (Vox_reader.Reading.inspect ~libraries:(List.rev t.resolved) ?signature:files ?request:only "module"
         (path t name) (path t (of_module name ".cmt")) :> Yojson.Safe.t)
     with Failure message ->
       let in_interface = signature <> None && String.starts_with ~prefix:(interface ^ ":") message in

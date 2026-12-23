@@ -1,5 +1,5 @@
 from vox.Code.Machine use Le
-from std.Int use ℤ, pos, suc_ℤ, neg_ℤ, ◌+ℤ◌, ◌-ℤ◌, +ℤ_assoc,
+from std.Int use ℤ, pos, suc_ℤ, neg_ℤ, neg_ℤ-neg_ℤ, ◌+ℤ◌, ◌-ℤ◌, +ℤ_assoc,
   +ℤ_comm, +ℤ_invl, +ℤ-neg_ℤ_cancel, pos-+ℤ-pos
 from std.Nat use ℕ, zero, suc, ◌+◌, zero-add, suc-add, add_assoc, add_left_comm
 from std.Path use ◌≡◌, refl, ap, sym, ◌∙◌
@@ -99,3 +99,12 @@ positive {x} {a} {b} {gap} (balance p) (done q) =
     ap (λ k. k +ℤ pos b) (+ℤ_comm (pos (suc zero)) (pos gap)) ∙
     +ℤ_comm (pos (suc gap)) (pos b) ∙
     pos-+ℤ-pos b (suc gap) ∙ ap pos q ∙ sym p))
+
+-- The value of a sum of constants, on either side of zero.
+pub above : {x : ℤ} {a b gap : ℕ} → Parts x a b → Sum b gap a → x ≡ pos gap
+above {x} {a} {b} {gap} (balance p) (done q) =
+  cancel x (pos gap) (pos b) (p ∙ sym (+ℤ_comm (pos gap) (pos b) ∙
+    pos-+ℤ-pos b gap ∙ ap pos q))
+
+pub under : {x : ℤ} {a b gap : ℕ} → Parts x a b → Sum a gap b → x ≡ neg_ℤ (pos gap)
+under {x} p q = sym (neg_ℤ-neg_ℤ x) ∙ ap neg_ℤ (above (swap p) q)

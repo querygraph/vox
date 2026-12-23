@@ -71,8 +71,17 @@ the same worktree. Nothing is pushed.
   writes the AnTT for each type, and templates/tuple.in has the pairs.
   Counterexamples now say Some 0 and not Some (0). The model text of a match on
   an option changed, so mention hand proofs that name Choice in the release notes.
-- Next: refusals from real files. Named constants, type aliases, labels,
-  Int.equal and mod came up first. Then native comparisons at the boundaries on both hosts.
+- Named constants, other names for types, types joined with `and`, any label, Int.equal
+  and mod came from ordinary programs that Vox refused. examples/clock shows them, and
+  VERIFIED_OXCAML.md has the refusals that remain. Quotient and remainder
+  have facts about q * y + r (Prove.divide). Certificates add up constants
+  as they double. The search for a counterexample now also tries likely inputs (samples.ml).
+  Quotient.antt changed, so mention hand proofs that name it in the release notes.
+Correction: the message of commit `12eea30` says that all unit tests passed. They did not. The
+local gate script printed the status of `tail`, which hid that `vox/command/test/diagnose.t` still
+expected `Some (0)`. The script now reports the real status, and this checkpoint passes with it.
+
+- Next: the open rows of that table, and native comparisons at the boundaries on both hosts.
 
 Shared editor core
 - Rox is the Rust counterpart, in ~/src/rox, built by another session.

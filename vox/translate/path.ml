@@ -40,6 +40,8 @@ type t = {
       (* The constructors of unknown values, with their parts and proofs. *)
   reads : read list;
   answers : (call * (string * value)) list;  (* The latest first. *)
+  quotients : ((string * string) * (Term.t * Term.t)) list;  (* The quotient and remainder of two integers. *)
+  products : ((string * string) * Term.t) list;  (* A quotient times a positive constant. *)
 }
 
 let length buffer = Term.atom (buffer.name ^ ".0")
@@ -137,7 +139,7 @@ let reconcile t =
   | [] | [ _ ] -> t
   | reads -> { t with order = settle t.order (List.concat_map integers (pairs reads)) }
 
-let start order = { order; bits = []; tags = []; reads = []; answers = [] }
+let start order = { order; bits = []; tags = []; reads = []; answers = []; quotients = []; products = [] }
 let extend t facts = reconcile { t with order = Order.extend t.order facts }
 let record t name bit proof = { t with bits = (name, (bit, proof)) :: List.remove_assoc name t.bits }
 
@@ -149,6 +151,9 @@ let mark t ~ty text tag parts proof ~tags =
 
 let remember t call answer = { t with answers = (call, answer) :: t.answers }
 let answer t call = List.assoc_opt call t.answers
+
+let quotient t x y = List.assoc_opt (Term.show x, Term.show y) t.quotients
+let product t x factor = List.assoc_opt (Term.show x, Z.to_string factor) t.products
 
 let read t entry facts =
   let order = if facts = [] then t.order else Order.extend t.order facts in

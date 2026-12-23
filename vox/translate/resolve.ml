@@ -146,7 +146,8 @@ and primitive t e ~name ~family ~wraps (args : Resolved.expr list) : Resolved.no
   match name, args with
   | "=", [ a; b ] when tags <> None -> Some (same a b (Option.get tags)).node
   | _ when tags <> None -> None
-  | "/", [ a; b ] -> Some (Divide (a, b))
+  | "/", [ left; right ] -> Some (Divide { part = Quotient; left; right })
+  | "mod", [ left; right ] -> Some (Divide { part = Remainder; left; right })
   | "*", [ operand; { node = Integer factor; _ } ] when not (constant operand) ->
     Some (Scale { factor; swapped = false; operand })
   | "*", [ { node = Integer factor; _ }; operand ] -> Some (Scale { factor; swapped = true; operand })

@@ -26,37 +26,48 @@ let signed (x, sign) = if sign = 1 then Atom x else Neg (Atom x)
 let spell atoms =
   List.fold_right (fun atom rest -> Text.App ("Machine.plus", [ show (signed atom); rest ])) atoms (Text.Word Term.origin)
 
-(* Add one signed atom to a normal sum. Cancel it with its opposite if there is one. *)
-let collect ((x, sign) as atom) tail =
+(* Add one signed atom to a normal sum. Cancel it with its opposite if there is one. [merge]
+   adds up two constants, so that a multiple of one doesn't repeat it. *)
+let collect ?merge ((x, sign) as atom) tail =
+  let pass other (rest, proof) = other :: rest, Text.App ("Linear.pass", [ show (signed other); proof ]) in
   let rec cancel = function
     | [] -> None
     | other :: rest when other = (x, -sign) ->
       let rule = if sign = 1 then "Linear.cancel" else "Linear.cancelNeg" in
       Some (rest, Text.App (rule, [ Word x; spell rest ]))
-    | other :: rest ->
-      let pass (rest, proof) = other :: rest, Text.App ("Linear.pass", [ show (signed other); proof ]) in
-      Option.map pass (cancel rest)
+    | other :: rest -> Option.map (pass other) (cancel rest)
   in
+  let rec constant merge = function
+    | [] -> None
+    | ((y, _) as other) :: rest when Digits.is_literal y ->
+      let total, proof = merge atom other in
+      let given = [ show (signed atom); show (signed other); spell rest; proof ] in
+      if Z.sign total = 0 then Some (rest, Text.App ("Linear.vanish", given))
+      else Some ((Digits.name (Z.abs total), Z.sign total) :: rest, Text.App ("Linear.merge", given))
+    | other :: rest -> Option.map (pass other) (constant merge rest) in
   if x = Term.origin then tail, Text.App ("Linear.skip", [ spell tail ])
   else
     match cancel tail with
     | Some found -> found
-    | None -> atom :: tail, Text.App ("Linear.keep", [ show (signed atom); spell tail ])
+    | None ->
+      match Option.bind merge (fun merge -> if Digits.is_literal x then constant merge tail else None) with
+      | Some found -> found
+      | None -> atom :: tail, Text.App ("Linear.keep", [ show (signed atom); spell tail ])
 
 (* Bring a sum to normal form in front of [tail], with a proof that it has the same value. *)
-let rec normal e tail =
+let rec normal ?merge e tail =
   match e with
-  | Atom x -> collect (x, 1) tail
-  | Neg (Atom x) -> collect (x, -1) tail
+  | Atom x -> collect ?merge (x, 1) tail
+  | Neg (Atom x) -> collect ?merge (x, -1) tail
   | Add (a, b) ->
-    let middle, right = normal b tail in
-    let result, left = normal a middle in
+    let middle, right = normal ?merge b tail in
+    let result, left = normal ?merge a middle in
     result, Text.App ("Linear.push", [ right; left ])
   | Neg (Neg e) ->
-    let result, proof = normal e tail in
+    let result, proof = normal ?merge e tail in
     result, Text.App ("Linear.twiceNeg", [ proof ])
   | Neg (Add (a, b)) ->
-    let result, proof = normal (Add (Neg a, Neg b)) tail in
+    let result, proof = normal ?merge (Add (Neg a, Neg b)) tail in
     result, Text.App ("Linear.distribute", [ show a; show b; proof ])
 
 (* Add up facts, halving the list so that the proof stays shallow. *)
@@ -70,15 +81,26 @@ let rec combine (facts : Order.fact array) =
     let b, q = combine (Array.sub facts middle (Array.length facts - middle)) in
     Add (a, b), Text.App ("Linear.sum", [ p; q ])
 
+(* A sum repeats a name that doesn't cancel. This is how often the most frequent one occurs. *)
+let copies atoms =
+  let rec longest most run = function
+    | x :: (y :: _ as rest) when x = y -> longest most (run + 1) rest
+    | _ :: rest -> longest (max most run) 1 rest
+    | [] -> most in
+  longest 0 1 (List.sort compare atoms)
+
 (* Use the two leading bits of each multiplier directly, then double and add one bit at a
    time. Opposite terms cancel before each doubling, and the proof so far gets a name. So a
    multiplier of 2^k needs k sums instead of 2^k copies. *)
-let weighted weights =
+let weighted ~merge ~limit weights =
   let bits n = if n = 0 then 0 else Z.numbits (Z.of_int n) in
   let high = max 0 (bits (List.fold_left (fun m (_, n) -> max m n) 0 weights) - 2) in
   let repeated = List.concat_map (fun (f, n) -> List.init (n lsr high) (fun _ -> f)) weights in
+  let merge = if high > 0 then Some merge else None in
   let rec doubled bit (total, bound) lets =
-    let atoms, proof = normal total [] in
+    let atoms, proof = normal ?merge total [] in
+    let most = copies atoms in
+    if most > limit then raise (Large (Z.of_int most));
     if bit < 0 then List.rev lets, bound, proof, atoms
     else begin
       let name = Text.indexed "carry" bit in
@@ -97,10 +119,12 @@ let weighted weights =
   in
   doubled (high - 1) (combine (Array.of_list repeated)) []
 
-let certificate ~positive ~limit weights =
+let certificate ~positive ~merge ~limit weights =
   let largest = List.fold_left (fun m (_, n) -> Z.max m n) Z.zero weights in
-  if Z.gt largest (Z.of_int limit) then raise (Large largest);
-  let lets, bound, proof, atoms = weighted (List.map (fun (f, n) -> f, Z.to_int n) weights) in
+  if Z.numbits largest > 62 then raise (Large largest);
+  (* A small multiplier can't repeat much, and a sum may cancel most of a large one. *)
+  let limit = if Z.leq largest (Z.of_int limit) then max_int else limit in
+  let lets, bound, proof, atoms = weighted ~merge ~limit (List.map (fun (f, n) -> f, Z.to_int n) weights) in
   let above_zero =
     if atoms <> [] && List.for_all (( = ) (Term.one, 1)) atoms then
       let step i = Text.app "Machine.step" [ Term.show (Term.shift (i + 1) Term.zero) ] in
@@ -116,7 +140,7 @@ let same (a : Order.fact) (b : Order.fact) =
   Term.equal a.left b.left && Term.equal a.right b.right && a.proof = b.proof
 
 (* The same fact may have been learned twice. *)
-let merge facts weights =
+let unite facts weights =
   let add merged (i, n) =
     let fact = facts.(i) in
     match List.partition (fun (f, _) -> same f fact) merged with
@@ -125,7 +149,14 @@ let merge facts weights =
   in
   List.rev (List.fold_left add [] weights)
 
-let derive ~anchors ~positive ~limit facts goal =
+let derive ~anchors ~assume ~limit facts goal =
+  (* A sum of constants is another one, which a later step can meet again. *)
+  let values = ref ((Term.one, Z.one) :: anchors) in
+  let positive atoms = Digits.positive ~anchors:!values ~assume atoms in
+  let merge x y =
+    let total, proof = Digits.sum ~anchors:!values x y in
+    values := (Digits.name (Z.abs total), Z.abs total) :: !values;
+    total, proof in
   let contra = "contra₀" in
   let facts =
     match goal with
@@ -136,7 +167,7 @@ let derive ~anchors ~positive ~limit facts goal =
     match Linear.search ~unknowns:(List.length names) bounds with
     | Point _ | Unknown -> None
     | Contradiction weights ->
-      Some (certificate ~positive ~limit (merge (Array.of_list facts) weights)) in
+      Some (certificate ~positive ~merge ~limit (unite (Array.of_list facts) weights)) in
   (* A proof for every machine is better than one for this machine. *)
   let found = match attempt [] with Some proof -> Some proof | None -> attempt anchors in
   match goal with

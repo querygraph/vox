@@ -589,6 +589,21 @@ dividend. Its range lemma preserves any interval containing
 zero and the dividend. A worker can use the tighter interval
 from zero to its position to justify another array access.
 
+The same library proves that `q * y + r = x` for the quotient
+and the remainder, and that `r` lies strictly between `-y` and
+`y` on the side of `x`. The prover adds these facts the first time a
+path divides `x` by `y`, and a later division of the same two
+numbers finds them. If `y` is a constant, it also
+[names the multiples](vox/translate/prove.ml) of `q` on the way to
+`q * y`, by doubling. They go from zero towards `x`, so none
+of them can overflow.
+
+A proof about sums can need a fact many times over, such as
+3,600 times for the seconds in an hour. [Certificates](vox/translate/certificate.ml)
+double instead of counting, and add up constants in binary
+after each doubling. The clock's proof is 0.6 MB. Without
+that, it was over 200 MB.
+
 The native diagnostic handles division by zero separately from
 an array failure. It computes a quotient with truncation toward
 zero even after an earlier operand overflow. This permits
@@ -2169,6 +2184,25 @@ where the caller first needs the library.
 
 A module that others use may have nothing to prove. The
 kernels still check its definitions.
+
+### Names for types and constants
+
+A proof about `minutes * hour` needs the value of `hour`, and
+one about `seconds` needs to know that it is an `int`. The
+reader writes both out before the translator sees the program,
+so nothing after it has a case for them.
+
+- [Aliases](vox/reader/aliases.ml) replaces a second name for a type
+  by the type, in the compiler's typed program. It follows
+  parameters, chains and names from libraries.
+- [Constants](vox/reader/constants.ml) writes a constant out where it
+  is used, and works out sums such as `60 * 60`. A sum that
+  overflows stays as it is, and is reported as V110. A
+  library's constants come from its typed program, because an
+  interface has only their types.
+- [Type groups](vox/reader/type_groups.ml) sorts types that are declared
+  together, so that each comes after the ones it uses. Types
+  that need each other are refused.
 
 ### Patterns and nested values
 

@@ -105,24 +105,32 @@ let report unit_name (info : Cmt_format.cmt_infos) fields =
            "imports",`Assoc (List.map import (Array.to_list info.cmt_imports));
            "intBits",`Int Sys.int_size;"arrayLimit",`Int Sys.max_array_length] @ fields)
 
-let read_signature ~providers ~temporary source file =
+(* The constants that a library exports, from its implementation next to its interface. *)
+let constants (unit_name,interface) =
+  let info = Cmt_format.read_cmt (Filename.remove_extension interface ^ ".cmt") in
+  let items,_ = (Cmi_format.read_cmi interface).cmi_sign in
+  let exported = List.filter_map (function Types.Sig_value (id,_,_) -> Some (Ident.name id) | _ -> None) items in
+  match info.cmt_annots with
+  | Implementation s -> Constants.library unit_name ~exported s.str_items
+  | _ -> failwith "expected complete implementation"
+
+let read_signature ~libraries ~temporary source file =
+  let providers = List.map fst libraries in
   let path = Filename.basename source in
   let unit_name = String.capitalize_ascii (Filename.chop_suffix path ".mli") in
   let info = annotation unit_name path source file in
   match info.cmt_annots,info.cmt_interface_digest with
   | Interface s,Some crc ->
       let items = Pure_signature.checked source s in
+      Aliases.in_signature (List.concat_map Aliases.library libraries) items;
       let finish keep =
         report unit_name info ["digest",`String (Digest.to_hex crc);
                                "declarations",Pure_signature.inspect ~providers ~temporary ~keep items] in
       items,finish
   | _ -> failwith ("expected complete interface for " ^ unit_name)
 
-let module_interface ~providers source file =
-  let _,finish = read_signature ~providers ~temporary:false source file in
-  finish (fun _ -> true)
-
-let inspect ?(providers=[]) ?signature ?request kind source file : Reader_json.t =
+(* [libraries] are the units before this one, each with its compiled interface. *)
+let inspect ?(libraries=[]) ?signature ?request kind source file : Reader_json.t =
   let unit_name,path = match kind with
     | "parallel" | "worker" | "pool" | "scheduler-body" -> "Leanox_core__Parallel","lib/parallel.ml"
     | "stream" -> "Leanox_core__Record_stream","lib/record_stream.ml"
@@ -166,9 +174,11 @@ let inspect ?(providers=[]) ?signature ?request kind source file : Reader_json.t
         let items,interface = match signature with
           | None -> [],(fun _ -> [])
           | Some (src,cmti) ->
-              let items,finish = read_signature ~providers ~temporary:(Option.is_some request) src cmti in
+              let items,finish = read_signature ~libraries ~temporary:(Option.is_some request) src cmti in
               items,(fun keep -> ["signature",finish keep]) in
-        let definitions,keep = Pure.inspect ~providers ~request ~interface:items source structure in
+        let structure = {structure with str_items=snd (Constants.write_out (List.concat_map constants libraries) structure.str_items)} in
+        Aliases.in_structure (List.concat_map Aliases.library libraries) structure.str_items;
+        let definitions,keep = Pure.inspect ~providers:(List.map fst libraries) ~request ~interface:items source structure in
         definitions @ interface keep
     | "decision" -> ["decision",Finite.decision structure]
     | "ranked" -> ["ranked",Ranked.inspect structure]

@@ -1,0 +1,58 @@
+(* Inputs that are likely to show a difference or a failure: the smallest and largest integers,
+   the constants of the program, and short arrays. *)
+open Program
+
+(* Different steps through the columns, so that equal parts and different ones both occur. *)
+let rows columns =
+  let height = List.fold_left (fun n column -> max n (List.length column)) 0 columns in
+  let row step i =
+    let pick j column = List.nth column ((i * (1 + (j * step))) mod List.length column) in
+    List.mapi pick columns in
+  if columns = [] then [ [] ] else List.concat_map (fun step -> List.init height (row step)) (if List.length columns = 1 then [ 0 ] else [ 0; 1; 2 ])
+
+(* Values that are likely to tell two programs apart. Types that a function leaves open are Booleans. *)
+let rec values (target : Target.t) ~literals layouts ty : Native.value list =
+  let sub = values target ~literals layouts in
+  match ty with
+  | Data ("int", []) ->
+    let near n = [ Z.pred n; n; Z.succ n ] in
+    let edges n = [ n; Z.neg n; Z.sub target.maximum n; Z.add target.minimum n ] in
+    let fits n = Z.geq n target.minimum && Z.leq n target.maximum in
+    let all = List.concat_map near ([ Z.zero; target.minimum; target.maximum ] @ List.concat_map edges literals) in
+    let nearest a b = compare (Z.abs a, Z.sign b) (Z.abs b, Z.sign a) in
+    List.map (fun n -> Native.Integer n) (List.sort_uniq nearest (List.filter fits all))
+  | Data ("char", []) ->
+    let code n = Z.sign n >= 0 && Z.lt n (Z.of_int 256) in
+    let codes = [ 0; 32; 97; 255 ] @ List.map Z.to_int (List.filter code literals) in
+    List.map (fun c -> Native.Character (Char.chr c)) (List.sort_uniq compare codes)
+  | ty when Fragment.array ty ->
+    let items = sub (Fragment.element ty) in
+    let count = List.length items in
+    let array n first : Native.value =
+      let cell i = Z.of_int i, List.nth items ((first + (i * 5)) mod count) in
+      Array { length = Z.of_int n; default = List.hd items; cells = List.init n cell } in
+    array 0 0 :: List.concat_map (fun n -> List.init (min count 6) (array n)) [ 1; 2; 3 ]
+  | ty ->
+    match Layouts.fields layouts ty, Layouts.choices layouts ty with
+    | Some types, _ ->
+      List.map (Native.build layouts ty (Layouts.tag layouts ty)) (rows (List.map sub types))
+    | None, Some constructors ->
+      List.concat_map (fun (tag, types) -> List.map (Native.build layouts ty tag) (rows (List.map sub types))) constructors
+    | None, None -> [ Boolean false; Boolean true ]
+
+let limit = 800
+
+(* All combinations if there are few of them. Otherwise half of the choice is among the first
+   samples of each type, where a small integer is often a position in a small array. *)
+let combinations columns =
+  let choose columns limit =
+    let total = List.fold_left (fun n column -> min 1_000_000 (n * List.length column)) 1 columns in
+    let arrays = List.map Array.of_list columns in
+    let nth k =
+      let pick (k, row) column = k / Array.length column, column.(k mod Array.length column) :: row in
+      List.rev (snd (List.fold_left pick (k, []) arrays)) in
+    List.init (min total limit) (fun i -> nth (if total <= limit then i else i * 7919 mod total)) in
+  if List.fold_left (fun n column -> min (limit + 1) (n * List.length column)) 1 columns <= limit then choose columns limit
+  else choose (List.map (List.filteri (fun i _ -> i < 5)) columns) (limit / 2) @ choose columns (limit / 2)
+
+let inputs target ~literals layouts types = combinations (List.map (values target ~literals layouts) types)

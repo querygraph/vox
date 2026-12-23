@@ -107,7 +107,7 @@ let primitives =
      Frontend.path ["Int";name], "integer_call", name, n] in
   List.map builtin
     ["not",1; "&&",2; "||",2; "=",2; "<>",2; "<",2; "<=",2; ">",2; ">=",2;
-     "+",2; "-",2; "*",2; "/",2; "~-",1; "Iarray.length",1; "Iarray.get",2] @
+     "+",2; "-",2; "*",2; "/",2; "mod",2; "~-",1; "Iarray.length",1; "Iarray.get",2] @
   List.concat_map helper ["min",2; "max",2; "abs",1; "succ",1; "pred",1] @
   List.map (fun (name,n) -> Frontend.path ["Option";name], "option_call", name, n)
     ["is_some",1; "is_none",1; "get",1; "value",2] @
@@ -116,7 +116,9 @@ let primitives =
   List.map (fun (name,op,shared,n) -> Frontend.path ["String";name], op, shared, n)
     ["length","primitive","Iarray.length",1; "get","primitive","Iarray.get",2; "equal","primitive","=",2;
      "for_all","traversal","for_all",2; "exists","traversal","exists",2; "fold_left","traversal","fold_left",3] @
-  [Frontend.path ["Char";"code"], "primitive", "Char.code", 1;
+  List.map (fun name -> Frontend.path [name;"equal"], "primitive", "=", 2) ["Int"; "Char"; "Bool"] @
+  [Frontend.path ["Int";"compare"], "integer_call", "compare", 2;
+   Frontend.path ["Char";"code"], "primitive", "Char.code", 1;
    Frontend.path ["Iarray";"fold_left"], "traversal", "fold_left", 3]
 
 let callee ctx loc path uid count =
@@ -179,6 +181,8 @@ let rec expression ctx e =
           | Some fn when fn.arity = 1 -> item "reference" ["name",`String fn.name; "uid",`String fn.uid]
           | _ -> fail loc "expected a local value or unary function %s" (Ident.name id)
       end
+  | Texp_ident {path=Pdot (base,_) as p;_} when Data.library ctx.providers base ->
+      fail loc "%s is not a number, a character, a Boolean or text. Export a function that returns it" (Path.name p)
   | Texp_function {params=[p];body=Tfunction_body e;_} ->
       let param = pattern ctx (argument p) in
       item "lambda" ["pattern",param; "body",read e]
@@ -238,7 +242,10 @@ let rec expression ctx e =
       let extra = match op,name,args with
         | "primitive",("=" | "<>" | "<" | "<=" | ">" | ">="),(_,Arg (a,_))::_ ->
             if Data.ordered a.exp_type then ["family",`String "int"]
-            else if name <> "=" && name <> "<>" then fail loc "this comparison requires integers or characters"
+            else if name <> "=" && name <> "<>" then
+              fail loc (match Types.get_desc a.exp_type with
+                | Tvar _ -> "write the type of one of these values, as in (n : int), because this comparison accepts any"
+                | _ -> "this comparison requires integers or characters")
             else (match name,Data.enumeration ctx.types a.exp_type with
                 | "=",Some family -> ["family",`String family]
                 (* The translation takes other values apart. *)
@@ -358,7 +365,7 @@ let definition wraps providers families functions flag binding =
   annotations impl.exp_extra;
   let params,body = match impl.exp_desc with
     | Texp_function {params;body;_} -> params,body
-    | _ -> fail loc "expected a function definition for %s" name in
+    | _ -> fail loc "expected a function definition for %s, or a constant such as 100" name in
   let uid = Format.asprintf "%a" Shape.Uid.print uid in
   let fn = {name; id; uid; arity=Typedtree.function_arity params body} in
   let types = Data.scope ~providers families in
@@ -417,14 +424,14 @@ let inspect ~providers ~request ~interface source structure =
     | [] -> []
     | item :: rest ->
         match item.str_desc with
-        | Tstr_type (_,[d]) ->
-            let f,code = Data.declaration ~providers families d in
-            code :: read (f :: families) functions rest
+        | Tstr_type (_,ds) ->
+            let families,codes = Data.declarations ~providers families ds in
+            codes @ read families functions rest
         | Tstr_open {open_expr;_} when Data.opens providers open_expr -> read families functions rest
         | Tstr_value (flag,[binding]) ->
             let fn,code = definition wraps providers families functions flag binding in
             code :: read families (fn :: functions) rest
-        | _ -> fail item.str_loc "expected one data type or function per declaration" in
+        | _ -> fail item.str_loc "expected a type or one function per declaration" in
   let declarations = read Data.builtins [] items in
   if declarations = [] then failwith "expected at least one type or function";
   Markers.check ~omitted ~interface:false source (selected @ attributes @ !wraps);
