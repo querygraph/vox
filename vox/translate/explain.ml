@@ -9,6 +9,8 @@ let longest_fold = 2
 let rec show (target : Target.t) : Native.value -> string = function
   | Boolean b -> string_of_bool b
   | Character c -> Printf.sprintf "%C" c
+  | Constructor tag -> tag
+  | Together values -> "(" ^ String.concat ", " (List.map (show target) values) ^ ")"
   | Record fields ->
     Printf.sprintf "{ %s }" (String.concat "; " (List.map (fun (label, v) -> label ^ " = " ^ show target v) fields))
   | Optional None -> "None"
@@ -97,7 +99,7 @@ let failure ~file ~libraries ~records ~limit ~phase target functions (goal : Goa
       let faults = Option.value (Native.faults ~libraries ~records ?position target functions f inputs) ~default:[] in
       Option.map (fun report -> inputs, position, report) (List.find_opt (fun (r : Native.report) -> r.at == at) faults) in
   let example =
-    if phase <> None then None else Option.bind (Example.inputs target goal arguments path missing) confirmed in
+    if phase <> None then None else Option.bind (Example.inputs ~records target goal arguments path missing) confirmed in
   match example with
   | Some (inputs, position, { fault; searched; visited; _ }) ->
     let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in

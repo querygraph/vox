@@ -96,7 +96,7 @@ let choose t s (value : Path.value) path yes no =
   match value with
   | Bit true -> yes path
   | Bit false -> no path
-  | Int _ | Optional _ | Row _ | Buffer _ -> invalid_arg "expected a Boolean"
+  | Int _ | Member _ | Optional _ | Row _ | Buffer _ -> invalid_arg "expected a Boolean"
   | Opaque name ->
     let branch bit follow =
       let p = fresh t in
@@ -109,6 +109,20 @@ let choose t s (value : Path.value) path yes no =
     let yes = branch true yes in
     let no = branch false no in
     Printf.sprintf "(Machine.split %s %s %s)" name yes no
+
+(* Follow an enumeration once for each constructor, unless it is known here. *)
+let distinguish t s family text path follow =
+  let tags = Option.get (Records.tags t.records (Data (family, []))) in
+  if List.mem text tags || List.mem_assoc text path.Path.tags then follow path
+  else
+    let case tag =
+      let equation = fresh t in
+      let path = Path.mark path text tag equation ~tags in
+      lambda equation (match Path.contradiction path with Some proof -> leaf t s proof | None -> follow path) in
+    Text.app (Records.cases family) (text :: List.map case tags)
+
+(* The constructor of an enumeration, with a proof. *)
+let constructor path text = Option.value (List.assoc_opt text path.Path.tags) ~default:(text, "refl")
 
 (* Give a computed value a name, with the bounds that later steps will want. *)
 let name_value t s z (path : Path.t) checked =
@@ -219,6 +233,17 @@ and eval t s (e : Resolved.expr) env path k =
   | Choose (test, yes, no) ->
     let follow branch path = eval t s branch env path k in
     eval t s test env path (Then (fun bit path -> choose t s bit path (follow yes) (follow no)))
+  | Tag tag -> give (Path.scalar e.source.ty tag)
+  | Is { tag; operand } ->
+    let test (value : Path.value) path =
+      match value with
+      | Member (family, text) ->
+        distinguish t s family text path (fun path ->
+          let bit : Path.value =
+            if List.mem_assoc text path.tags then Opaque (Text.app (Records.test tag) [ text ]) else Bit (text = tag) in
+          continue s k bit path)
+      | _ -> invalid_arg "expected an enumeration" in
+    eval t s operand env path (Then test)
   | Field { index; base; _ } ->
     let field (row : Path.value) path =
       match row with Row (_, values) -> continue s k (List.nth values index) path | _ -> invalid_arg "expected a record" in
@@ -287,7 +312,7 @@ and receive t s ~at library ~types callee guard args path k =
   let text : Path.value -> string = function
     | Int x -> Term.show x
     | Bit b -> string_of_bool b
-    | Opaque name -> name
+    | Opaque name | Member (_, name) -> name
     | Buffer b -> b.name
     | Optional _ | Row _ -> invalid_arg "Prove.receive" in
   let key = { Path.promise; types; arguments = List.map text args } in
@@ -312,7 +337,7 @@ and receive t s ~at library ~types callee guard args path k =
         Path.Int value, Path.extend path (Path.within low value high (answer ^ ".1.0"))
       (* The rule holds for every type, so it can't say that an integer is in range. *)
       | Param i when List.mem (List.nth types i) [ int; char ] -> Path.Int value, path
-      | _ -> Path.Opaque x, path in
+      | ty -> Path.scalar ty x, path in
     let path = Path.remember path key (answer, value) in
     let follow ok path = choose t s ok path (continue s k value) (fun _ -> leaf t s "tt") in
     let rule = List.assoc (Option.get (rule Ensures f)).predicate library.definitions in
@@ -432,16 +457,16 @@ and multiply t s ~at ~factor ~swapped x path k =
   List.fold_left (fun proof scope -> scope proof) proof !scopes
 
 and read t s ~at buffer index path k =
-  let prove = at_most t s ~at path (if buffer.characters then "0 <= index < String.length" else "0 <= index < Iarray.length") in
+  let prove = at_most t s ~at path (if buffer.element = char then "0 <= index < String.length" else "0 <= index < Iarray.length") in
   let above = prove Term.zero index in
   let inside = prove (Term.shift 1 index) (Path.length buffer) in
   let valid = fresh t in
   let observe seen = { Path.buffer; index; valid; seen } in
   let content entry path =
     let value = Path.content entry in
-    if buffer.optional then Path.Optional value, path else Option.get value, path in
+    if Fragment.option buffer.element then Path.Optional value, path else Option.get value, path in
   let rest =
-    if not buffer.optional then begin
+    if not (Fragment.option buffer.element) then begin
       let entry = observe Certain in
       let value, path = content entry (Path.read path entry) in
       continue s k value path

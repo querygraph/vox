@@ -3954,8 +3954,15 @@ The move made three more limits plain.
 - [x] **Import a type.** Use a data type from another
   module's interface, with the functions on it.
   [Two files share an account](GUIDE.md#can-two-files-share-a-type).
-- [ ] **Mix fields.** Prove facts about integers in a record
-  that also has a variant, an option or another record.
+- [x] **Mix fields.** Prove facts about integers in a record
+  that also has a choice, and take both apart with patterns.
+  [A traffic light counts down](GUIDE.md#can-a-record-mix-a-choice-with-a-number).
+- [ ] **Nest them.** Put options and records into records, and
+  return tuples, next to machine arithmetic.
+- [ ] **Match on constants inside patterns.** Accept `0, _`
+  and `Some 'a'`.
+- [ ] **Keep my names.** Accept a prime in a name, and names
+  that AnTT reserves.
 
 ## V69 · Review in the editor
 
@@ -3983,3 +3990,10 @@ what the OxCaml program means. Write down each step of
 that translation, shrink the code that performs it, and
 check a step independently wherever a second reading of
 the typed tree can be compared with the first.
+
+- [x] **Run the resolved program.** Compare it with the
+  compiler's program on boundary inputs before each proof
+  about machine integers.
+- [ ] **Run the AnTT program.** Compare what AnTT computes
+  for the same inputs.
+- [ ] **Do the same for plain data.**

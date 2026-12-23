@@ -65,7 +65,7 @@ let premises ~records (d : Resolved.definition) =
   let integer = ty int in
   let holds condition x = words [ code condition; Target.low; Target.high; x ] in
   let rec ranges t x =
-    match t, Records.find records t with
+    match t, Records.record records t with
     | t, _ when t = int -> [ at_most Target.low x; at_most x Target.high ]
     | t, _ when t = char -> [ at_most zero x; at_most x (code "Digits.n255") ]
     | Data ("option", _), _ -> List.map (fun c -> holds c x) (Option.to_list (Goal.validity records t))

@@ -107,10 +107,7 @@ let rec expression t (e : expr) =
   | _ -> e
 
 let func ~file families f =
-  let patterns = f.params @ List.map (fun c -> c.pattern) (all_cases f) @ List.concat_map bound (expressions f) in
-  let slot p = match p.shape with Bind { slot; _ } -> slot | _ -> -1 in
-  let next = 1 + List.fold_left (fun n p -> max n (slot p)) (-1) (List.concat_map inside patterns) in
-  { f with body = map_body (expression { file; families; next }) f.body }
+  { f with body = map_body (expression { file; families; next = unused_slot f }) f.body }
 
 let prepare ~file declarations =
   let families = families declarations in

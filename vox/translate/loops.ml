@@ -26,17 +26,17 @@ let each t s (loop : Goal.loop) index item env path =
 let state t ty ~name ~within path follow =
   let any value facts = Printf.sprintf "(λ %s %s. %s)" name within (follow value (Path.extend path facts)) in
   let integer = Path.Int (Term.atom name), Path.within Path.low (Term.atom name) Path.high within in
-  match ty, Records.find t.records ty with
+  match ty, Records.record t.records ty with
   | ty, _ when ty = char -> any (Path.Int (Term.atom name)) (Path.within Term.zero (Term.atom name) Path.byte within)
   | ty, _ when ty = int -> let value, facts = integer in any value facts
   | Data ("option", [ item ]), _ ->
-    let value, facts = if item = int then integer else Path.Opaque name, [] in
+    let value, facts = if item = int then integer else Path.scalar item name, [] in
     let none = Printf.sprintf "(λ %s. %s)" within (follow (Path.Optional None) path) in
     Printf.sprintf "(Choice.either %s %s)" none (any (Path.Optional (Some value)) facts)
   | _, Some record ->
     let value = Path.stored record name in
     any value (Path.bounded value within)
-  | _ -> any (Path.Opaque name) []
+  | _ -> any (Path.scalar ty name) []
 
 (* A fold keeps its invariant: at the start, and from each position to the next. So it holds
    at the end, where the result has to follow from it alone. *)

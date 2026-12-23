@@ -58,7 +58,7 @@ let by_solver anchors facts variables lengths =
     Some (List.fold_left (fun values (i, x) -> Names.add x point.(i) values) known (List.mapi (fun i x -> i, x) names))
 
 (* The arguments of a function, and the position in question. [missing] is the inequality without a proof. *)
-let inputs target (goal : Goal.t) (arguments : Path.value list) (path : Path.t) missing =
+let inputs ~records target (goal : Goal.t) (arguments : Path.value list) (path : Path.t) missing =
   let buffers = List.filter_map (function Path.Buffer b -> Some b | _ -> None) arguments in
   let rec integers : Path.value -> _ = function
     | Int x -> [ x.Term.base ]
@@ -85,6 +85,10 @@ let inputs target (goal : Goal.t) (arguments : Path.value list) (path : Path.t) 
   let rec scalar ?(characters = false) values : Path.value -> Native.value = function
     | Int x when characters -> Character (Char.chr (Z.to_int (evaluate values x)))
     | Bit b -> Boolean b
+    | Member (family, text) ->
+      let tags = Option.get (Records.tags records (Data (family, []))) in
+      let first = if List.mem text tags then text else List.hd tags in
+      Constructor (Option.fold ~none:first ~some:fst (List.assoc_opt text path.tags))
     | Opaque name -> Boolean (match Path.bit path name with Some (bit, _) -> bit | None -> false)
     | Int x -> Integer (evaluate values x)
     | Row (record, fields) -> Record (List.combine (Records.labels record) (List.map (scalar values) fields))
@@ -93,8 +97,8 @@ let inputs target (goal : Goal.t) (arguments : Path.value list) (path : Path.t) 
      and try again. This may miss an example, but it ends: no pair can collide twice. *)
   let rec attempt facts values =
     let place (read : Path.read) =
-      let index = evaluate values read.index and content = Option.map (scalar ~characters:read.buffer.characters values) (Path.content read) in
-      index, if read.buffer.optional then Native.Optional content else Option.get content in
+      let index = evaluate values read.index and content = Option.map (scalar ~characters:(read.buffer.element = Program.char) values) (Path.content read) in
+      index, if Fragment.option read.buffer.element then Native.Optional content else Option.get content in
     let rec fill contents = function
       | [] -> Ok contents
       | (read : Path.read) :: rest ->
@@ -119,14 +123,13 @@ let inputs target (goal : Goal.t) (arguments : Path.value list) (path : Path.t) 
         | Int _ as v -> scalar ~characters:(ty = Program.char) values v
         | Optional v -> Optional (Option.map (scalar values) v)
         | Buffer b ->
-          let default : Native.value =
-            if b.optional then Optional None
-            else if b.characters then Character '.'
-            else if b.record <> None then
-              let record = Option.get b.record in
-              let blank ty : Native.value = if ty = Program.int then Integer Z.zero else Boolean false in
-              Record (List.combine (Records.labels record) (List.map blank (Records.fields record)))
-            else if b.cells <> None then Integer Z.zero else Boolean false in
+          let rec blank ty : Native.value =
+            match ty, Records.find records ty with
+            | _, Some d when d.record <> None -> Record (List.combine (Records.labels d) (List.map blank (Records.fields d)))
+            | _, Some d -> Constructor (Records.tag d)
+            | Program.Data ("option", _), _ -> Optional None
+            | _ -> if ty = Program.char then Character '.' else if ty = Program.int then Integer Z.zero else Boolean false in
+          let default = blank b.element in
           let cell (name, index, value, _) = if name = b.name && value <> default then Some (index, value) else None in
           let cells = List.sort compare (List.filter_map cell contents) in
           Array { length = evaluate values (Path.length b); default; cells }

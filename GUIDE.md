@@ -10281,6 +10281,119 @@ as a string, because a string can be longer than any array.
 [The example](examples/names/) compares every function with
 a simple version on all 256 bytes and on short strings.
 
+## Can a record mix a choice with a number?
+
+A traffic light is red, green or amber, and stays that way
+for some seconds. Every second it counts down, and at the
+end the next light comes. Is it always the right one, with
+the right time?
+
+Make a directory and write `signal.ml`.
+
+```ocaml
+type light = Red | Green | Amber
+type signal = { light : light; left : int }
+
+let next light = match light with Red -> Green | Green -> Amber | Amber -> Red
+let seconds light = match light with Red -> 30 | Green -> 25 | Amber -> 3
+
+let working { light; left } = 0 < left && left <= seconds light
+
+(* A light counts down to one. Only then the next one comes, for all of its seconds. *)
+let follows before after =
+  if before.left > 1 then after = { before with left = before.left - 1 }
+  else after.light = next before.light && after.left = seconds after.light
+
+let tick signal =
+  match signal with
+  | { left; _ } when left > 1 -> { signal with left = left - 1 }
+  | { light; _ } -> { light = next light; left = seconds (next light) }
+[@@vox.requires working] [@@vox.ensures follows]
+
+let keeps_working signal = not (working signal) || working (tick signal) [@@vox.check]
+
+(* Two streets cross here. Cars may not come from both of them. *)
+let safe a b =
+  match a.light, b.light with
+  | Red, _ | _, Red -> true
+  | Green, (Green | Amber) | Amber, (Green | Amber) -> false
+
+let symmetric a b = safe a b = safe b a [@@vox.check]
+
+let stopped (signals : signal iarray) =
+  Iarray.for_all (fun { light; _ } -> light = Red) signals
+```
+
+`working` and `tick` take the record apart with a pattern.
+`safe` matches on two lights at once. Everything here is
+ordinary OxCaml.
+
+```sh
+vox check signal.ml
+```
+
+The proofs are automatic. Vox goes through the
+constructors one by one, and keeps track of the seconds for
+each.
+
+Write `main.ml`.
+
+```ocaml
+open Signal
+
+let name = function Red -> "red" | Green -> "green" | Amber -> "amber"
+
+let () =
+  let rec run n signal =
+    if n > 0 then begin
+      let after = tick signal in
+      if after.light <> signal.light then
+        Printf.printf "%s for %d seconds\n" (name after.light) after.left;
+      run (n - 1) after
+    end in
+  run 60 { light = Green; left = 2 };
+  Printf.printf "red and amber %b, green and amber %b\n"
+    (safe { light = Red; left = 9 } { light = Amber; left = 3 })
+    (safe { light = Green; left = 9 } { light = Amber; left = 3 })
+```
+
+```sh
+dir=$(vox build signal.ml) &&
+ocamlopt.opt -O3 -args0 "$dir/link.args0" main.ml -o crossing &&
+./crossing
+```
+
+```text
+amber for 3 seconds
+red for 30 seconds
+green for 25 seconds
+amber for 3 seconds
+red and amber true, green and amber false
+```
+
+### Try to break it
+
+Give the new light the time of the old one, with
+`left = seconds light` in the last line of `tick`. Run
+`vox diagnose signal.ml --run`. It shows a red light at its
+last second. The green one that follows gets 30 seconds
+instead of 25.
+
+Then forget half of `safe`: remove `| _, Red`, and complete
+the match any way you like. If the order of the two
+streets matters, `symmetric` finds a pair that shows it.
+
+### Which patterns can I use?
+
+Variables, `_`, `as`, `|`, constructors without arguments,
+and records and tuples of these. They work in `match`,
+`let`, `fun` and parameters. An option can have such a
+pattern inside, as in `Some (Green | Blue as c)`, but it
+needs a match of its own.
+
+The fields of a record next to machine arithmetic are
+integers, Booleans and constructors without arguments.
+
 ## Can two files share a type?
 
 An account lives in one file and the till that charges it in

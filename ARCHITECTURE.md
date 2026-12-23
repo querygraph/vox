@@ -2171,6 +2171,41 @@ where the caller first needs the library.
 A module that others use may have nothing to prove. The
 kernels still check its definitions.
 
+### Enumerations and patterns
+
+A type with constructors only keeps its AnTT type next to
+machine arithmetic. A match on it asks one question after
+another, such as `is₀Red x`. The last case needs no test,
+because the compiler has shown that the cases cover every
+value. [Patterns](vox/translate/patterns.ml) turns a record, a
+tuple or an alternative into the same kind of tests, and
+gives each named part its place.
+
+The prover looks at a value once. [It splits the
+proof](vox/translate/prove.ml) at the first test, with one branch for
+each constructor, and then knows the answer to every other
+test of that value. Two reads of one array cell have the same
+constructor, so a branch where they differ is impossible.
+
+### Reading the program twice
+
+The kernels check proofs about the resolved program. They
+can't tell whether Vox resolved it correctly. So
+[two interpreters](vox/translate/meaning.ml) run before every proof on
+machine integers. One reads what the prover reads. The
+other reads the compiler's typed program. They run each
+function on up to 800 inputs, with the smallest and largest
+integers, the constants of the module and arrays of up to
+three elements. They have to agree on each result,
+and on whether each operation is safe. If they don't, Vox
+stops with V501 and issues no proof.
+
+This is a test, and no proof. [Another
+test](vox/translate/test/change_meaning.ml) shows what it is worth: it changes
+one operation at a time in 700 recorded modules, and at least
+three changes in four have to be noticed. Most of the
+others don't change any answer.
+
 ### Characters and strings
 
 In a proof, a character is its code, and a string is an

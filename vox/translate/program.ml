@@ -279,3 +279,9 @@ let schedule f =
   | _ -> None
 
 let pool = Capability "Aurox.Parallel.pool"
+
+(* A slot that no variable of a function has. *)
+let unused_slot f =
+  let patterns = f.params @ List.map (fun c -> c.pattern) (all_cases f) @ List.concat_map bound (expressions f) in
+  let slot p = match p.shape with Bind { slot; _ } -> slot | _ -> -1 in
+  1 + List.fold_left (fun n p -> max n (slot p)) (-1) (List.concat_map inside patterns)

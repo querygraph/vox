@@ -137,6 +137,8 @@ let rec product_pattern (p : pattern) =
   match p.pat_desc with
   | Tpat_var _ | Tpat_any -> true
   | Tpat_tuple fields -> List.for_all (fun (_,p) -> product_pattern p) fields
+  | Tpat_record (fields,_,_) -> List.for_all (fun (_,_,p) -> product_pattern p) fields
+  | Tpat_alias {pattern;_} -> product_pattern pattern
   | _ -> false
 
 let integer_constant p key =

@@ -10,9 +10,11 @@ let rec payload = function
   | Data (_, args) -> List.for_all payload args
   | _ -> false
 
+let reads access = match access.term with Primitive { name = "Iarray.get"; _ } -> true | _ -> false
+
 let applied ~imported (body : expr) =
   match body.term with
-  | Call (name, [ access ]) when not imported -> Some (name, access)
+  | Call (name, [ access ]) when (not imported) && reads access -> Some (name, access)
   | Import { name; args = [ access ]; _ } when imported -> Some (name, access)
   | _ -> None
 

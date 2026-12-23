@@ -58,8 +58,13 @@ the same worktree. Nothing is pushed.
   files, reviews and replays. The caller's proof has copies of what it
   uses (translate/imported.ml). examples/accounts shows it. A library
   without claims of its own is accepted if another module uses it.
-- Next: records that mix integers with variants, then refusals from real
-  files, and native comparisons at the boundaries on both hosts.
+- Enumerations and record patterns work next to machine arithmetic
+  (translate/patterns.ml, Records.layouts, Prove.distinguish).
+  examples/crossing shows them. translate/meaning.ml compares the resolved
+  program with the typed one before each proof. It found nothing in the
+  recorded modules, and it catches a mistake that this work had made.
+- Next: constants inside patterns, names with primes, nested options and
+  records, then refusals from real files, and native comparisons at the boundaries on both hosts.
 
 Shared editor core
 - Rox is the Rust counterpart, in ~/src/rox, built by another session.

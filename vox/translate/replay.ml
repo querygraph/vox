@@ -16,10 +16,14 @@ let rec literal t ty : Native.value -> string = function
   | Integer n -> Printf.sprintf "(%s)" (Z.to_string n)
   | Boolean b -> string_of_bool b
   | Character c -> Printf.sprintf "%C" c
+  | Constructor tag ->
+    let family = Option.get (Records.find t.records ty) in
+    Printf.sprintf "(%s : %s)" (native t family tag) (native t family family.type_name)
   | Optional None -> "None"
   | Optional (Some v) -> Printf.sprintf "(Some %s)" (literal t (match ty with Data (_, [ payload ]) -> payload | _ -> ty) v)
+  | Together _ -> invalid_arg "Replay.literal"
   | Record fields ->
-    let record = Option.get (Records.find t.records ty) in
+    let record = Option.get (Records.record t.records ty) in
     let field ty (label, v) = Printf.sprintf "%s = %s" (native t record label) (literal t ty v) in
     Printf.sprintf "({ %s } : %s)" (String.concat "; " (List.map2 field (Records.fields record) fields)) (native t record record.type_name)
   | Array { length; default; cells } ->
@@ -36,6 +40,10 @@ let rec printer t = function
   | ty ->
     match Records.find t.records ty with
     | None -> "string_of_bool"
+    | Some ({ record = None; _ } as family) ->
+      let case v = Printf.sprintf "| %s -> %S" (native t family v.variant) v.variant in
+      Printf.sprintf "(fun (x : %s) -> match x with %s)" (native t family family.type_name)
+        (String.concat " " (List.map case family.variants))
     | Some record ->
       let field ty label = Printf.sprintf "\"%s = \" ^ %s r.%s" label (printer t ty) (native t record label) in
       Printf.sprintf "(fun (r : %s) -> \"{ \" ^ %s ^ \" }\")" (native t record record.type_name)
@@ -45,10 +53,11 @@ let rec printed : Native.value -> string = function
   | Integer n -> Z.to_string n
   | Boolean b -> string_of_bool b
   | Character c -> Printf.sprintf "%C" c
+  | Constructor tag -> tag
   | Optional None -> "None"
   | Optional (Some v) -> Printf.sprintf "Some (%s)" (printed v)
   | Record fields -> Printf.sprintf "{ %s }" (String.concat "; " (List.map (fun (label, v) -> label ^ " = " ^ printed v) fields))
-  | Array _ -> invalid_arg "Replay.printed"
+  | Array _ | Together _ -> invalid_arg "Replay.printed"
 
 let answer : _ -> string = function
   | Ok value -> printed value

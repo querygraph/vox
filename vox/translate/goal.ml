@@ -19,7 +19,7 @@ type t = {
   assumed : int;  (* How many premises come first that are promises of libraries. *)
   arguments : string list;
   inputs : Path.value list;
-  options : (string * (int * string option)) list;  (* The place of each input that is an option. *)
+  options : (string * (int * Path.value * string option)) list;  (* The place of each input that is an option. *)
   condition : string option;
   plan : string;  (* What the theorem of a loop or an entry is about. *)
   cell : string;  (* What holds for each result of a loop. *)
@@ -60,7 +60,7 @@ let validity records ty =
   else
     match ty with
     | Data ("option", [ t ]) when t = int -> Some "Choice.valid"
-    | _ -> Option.bind (Records.find records ty) Records.validity
+    | _ -> Option.bind (Records.record records ty) Records.validity
 
 let rec input t records ty x : Path.value =
   match ty with
@@ -83,12 +83,12 @@ let rec input t records ty x : Path.value =
     let cells condition =
       premise t (Printf.sprintf "((j : ℤ) (w : Machine.Index %s j) → %s %s %s (%s.1 j w))" (Term.show length)
         condition Target.low Target.high x) in
-    Buffer { name = x; cells = Option.map cells (validity records element); optional = Fragment.option element;
-             record = Records.find records element; characters = element = char }
+    Buffer { name = x; cells = Option.map cells (validity records element); element;
+             record = Records.record records element }
   | _ ->
-    match Records.find records ty with
+    match Records.record records ty with
     | Some record -> Path.row record (input t records) x
-    | None -> Opaque x
+    | None -> Path.scalar ty x
 
 let library t = if Option.bind t.loop (fun l -> l.point) = None then "Contract" else "Guard"
 
@@ -227,7 +227,8 @@ let rec make ?sums ~records (target : Target.t) (functions : (string * Resolved.
     parameter t x (Spelling.ty ty);
     if Fragment.option ty then begin
       let valid = Option.map (fun c -> premise t (Printf.sprintf "%s %s %s %s" c Target.low Target.high x)) (validity records ty) in
-      options := (x, (i, valid)) :: !options
+      let payload = match ty with Data (_, [ payload ]) -> Path.scalar payload x | _ -> assert false in
+      options := (x, (i, payload, valid)) :: !options
     end;
     input t records ty x in
   let inputs = List.mapi (fun i (ty, x) -> read i ty x) (List.combine f.inputs arguments) in
@@ -259,10 +260,9 @@ let order t =
 (* One case for each way that the optional inputs can be present or absent. *)
 let cases t =
   let order = order t in
-  let choose rest (name, (place, valid)) =
+  let choose rest (name, (place, payload, valid)) =
     let absent (patterns, inputs, facts) = (name, "none₀") :: patterns, inputs, facts in
     let present (patterns, inputs, facts) =
-      let payload : Path.value = if valid = None then Opaque name else Int (Term.atom name) in
       let inputs = List.mapi (fun i v -> if i = place then Path.Optional (Some payload) else v) inputs in
       let bounds = Option.fold ~none:[] ~some:(Path.within Path.low (Term.atom name) Path.high) valid in
       (name, Printf.sprintf "(some₀ %s)" name) :: patterns, inputs, facts @ bounds in

@@ -25,9 +25,14 @@ let rec equal t s ~at reason (left : Path.value) (right : Path.value) (path : Pa
     let first = at_most t s ~at path reason a b in
     Text.app "Machine.antisymmetric" [ first; at_most t s ~at path reason b a ]
   | _ ->
-    match Path.same_bit path left right with
-    | Some proof -> proof
-    | None -> fail t s ~at (opposite path left right) reason
+    match Path.same_bit path left right, left, right with
+    | Some proof, _, _ -> proof
+    | None, Member (family, a), Member (_, b) ->
+      distinguish t s family a path (fun path ->
+        distinguish t s family b path (fun path ->
+          let (x, p), (y, q) = constructor path a, constructor path b in
+          if x = y then Text.app "Reference.same" [ p; q ] else fail t s ~at path reason))
+    | None, _, _ -> fail t s ~at (opposite path left right) reason
 
 (* What the same position holds in the array of a simpler function. *)
 let reference t s path name value =

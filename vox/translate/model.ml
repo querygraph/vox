@@ -71,6 +71,8 @@ let rec expression ?(position = "") ~checked (e : Resolved.expr) =
      | None -> choice
      | Some default -> Printf.sprintf "(Choice.share %s (λ otherwise₀. %s))" (expression default) choice)
   | Bind (slot, a, body) -> bind a (local slot) (expression body)
+  | Tag tag -> value tag
+  | Is { tag; operand } -> bind operand "v₀" (Printf.sprintf "%s.value (%s v₀)" impl (Records.test tag))
   | Field { record; index; base } ->
     bind base "v₀" (Printf.sprintf "%s.value (%s v₀)" impl (Records.projection record index))
   | Record { record; base; fields } ->
@@ -111,9 +113,8 @@ let rec expression ?(position = "") ~checked (e : Resolved.expr) =
       | None -> call
       | Some ({ func; _ } as guard) ->
         (* The condition can have its own type parameters. *)
-        let admissible t = Fragment.value (Fragment.element t) in
         let inputs = List.map Resolved.ty args in
-        match Instance.arguments ~admissible func inputs bool with
+        match Instance.arguments func inputs bool with
         | Some types -> Text.app (gate ^ ".require") [ invoke guard types; call ]
         | None -> failwith ("inconsistent precondition for " ^ callee.func.name) in
     List.fold_right2 bind args names call

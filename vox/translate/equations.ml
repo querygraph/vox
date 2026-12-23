@@ -113,6 +113,8 @@ let rec expression c scope (e : expr) =
   | Field { base; index; record; width; _ } ->
     let slots = List.init width (Text.indexed "r") in
     open_record c scope e base record slots (List.nth slots index)
+  | Let (p, value, body) when List.exists selects (inside p) ->
+    expression c scope { e with term = Match (value, [ { pattern = p; guard = None; admitted = None; body } ]) }
   | Let (p, value, body) ->
     let text = expression c scope value in
     let inner, name = pattern c scope p in

@@ -24,26 +24,26 @@ let links f =
   let callee e = match e.term with Call (name, _) | Function name -> Some name | _ -> None in
   List.filter_map callee (expressions f) @ List.map (fun (_, r) -> r.predicate) f.rules
 
-(* Comparing the integers in records needs no safety proof, but the prover for arithmetic is
-   the one that knows about their order. It takes a contract or a property if it can read all that belongs
-   with it: records of scalars, options of scalars, and no other data. A comparison with a
-   constant stays, because splitting the integer into cases can settle it. *)
-let compares_records declarations =
+(* Comparing integers next to records and enumerations needs no safety proof, but the prover for
+   arithmetic is the one that knows about their order. It takes a contract or a property if it can
+   read all that belongs with it. A comparison with zero or one stays, because splitting the
+   integer into cases settles it. *)
+let compares declarations =
   let layouts = Records.layouts declarations and functions = functions declarations in
-  let constant e = match e.term with Integer _ -> true | _ -> false in
-  let compares e = match e.term with Primitive { family = Some "int"; args; _ } -> not (List.exists constant args) | _ -> false in
-  let simple p = match p.shape with Bind _ | Any -> true | _ -> false in
+  let supported = Records.supported layouts in
+  let small e = match e.term with Integer n -> Z.leq (Z.abs n) Z.one | _ -> false in
+  let compares e = match e.term with Primitive { family = Some "int"; args; _ } -> not (List.exists small args) | _ -> false in
   let readable f =
+    let all = expressions f in
+    let matched e = List.exists (fun m -> match m.term with Match (subject, _) -> subject == e | _ -> false) all in
     let expression e =
       match e.term with
-      | Match (subject, _) -> Fragment.option subject.ty
+      | Pair _ -> matched e
       | Lambda _ | Cases _ | Function _ | Not | Apply _ | Import _ -> false
-      | Let (p, _, _) -> simple p
       | _ -> true in
-    let body = match f.body with Expression _ -> true | Function_cases _ -> false in
-    body && (not f.recursive) && List.for_all simple f.params
-    && List.for_all (Records.supported layouts) (Fragment.types f)
-    && List.for_all expression (expressions f) in
+    let ty = function Tuple parts -> List.for_all supported parts | t -> supported t in
+    (not f.recursive) && List.for_all supported (f.output :: f.inputs)
+    && List.for_all ty (Fragment.types f) && List.for_all expression all in
   let eligible f =
     Records.used layouts f <> [] && List.exists compares (expressions f)
     && begin
@@ -60,12 +60,12 @@ let uses_machine ?(alone = false) declarations =
   let scalar_only f = (not f.recursive) && List.for_all Fragment.value (f.output :: f.inputs) && not (Fragment.guarded f) in
   let data_effect d = List.exists (fun v -> List.exists (Fragment.exists_type Fragment.native) v.fields) d.variants in
   List.exists Fragment.needs_machine fs
-  || (alone && compares_records declarations <> [])
+  || (alone && compares declarations <> [])
   || List.exists data_effect (data_types declarations)
   || (List.exists (fun f -> rule Requires f <> None) fs && data_types declarations = [] && List.for_all scalar_only fs)
 
 let split ?(alone = false) ~file declarations =
-  let own = if alone then compares_records declarations else [] in
+  let own = if alone then compares declarations else [] in
   let functions = functions declarations in
   let scalar = function Function_def f -> Fragment.scalar_function f | Data_type _ -> false in
   if List.for_all scalar declarations then { machine = functions; data = []; maps = [] }

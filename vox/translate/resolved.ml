@@ -32,6 +32,8 @@ and node =
   | Record of { record : data; base : expr option; fields : expr option list }
       (* A field without a value comes from [base], which is evaluated first. *)
   | Field of { record : data; index : int; base : expr }
+  | Tag of string  (* A constructor of an enumeration. *)
+  | Is of { tag : string; operand : expr }  (* Does the value have this constructor? *)
   | Assert of expr * expr
   | Unreachable of { missing_option : bool }
   | Succeed of expr  (* The outcome of a parallel callback, which can also fail. *)
@@ -86,8 +88,9 @@ let loops = function Compute _ -> false | Each _ | Map _ | Fold _ | Search _ | E
 
 let children e =
   match e.node with
-  | Var _ | Integer _ | Boolean _ | Limit _ | Otherwise | Unreachable _ | Optional None -> []
-  | Step { operand; _ } | Scale { operand; _ } | Optional (Some operand) | Length operand -> [ operand ]
+  | Var _ | Integer _ | Boolean _ | Tag _ | Limit _ | Otherwise | Unreachable _ | Optional None -> []
+  | Step { operand; _ } | Scale { operand; _ } | Optional (Some operand) | Length operand
+  | Is { operand; _ } -> [ operand ]
   | Arithmetic { left; right; _ } -> [ left; right ]
   | Divide (a, b) | Compare (_, a, b) | Bind (_, a, b) | Read (a, b) | Assert (a, b) -> [ a; b ]
   | Choose (a, b, c) -> [ a; b; c ]

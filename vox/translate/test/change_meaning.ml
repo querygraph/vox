@@ -1,0 +1,96 @@
+(* Change one operation of a resolved program at a time. [Meaning] has to notice, unless the
+   changed program gives the same answers. That happens a lot, for instance in a property that is
+   always true, so ask for three changes in four. SHOW=1 lists the others. *)
+open Vox_translate
+module J = Yojson.Safe.Util
+
+let others (e : Resolved.expr) : Resolved.node list =
+  match e.node with
+  | Integer n -> [ Integer (Z.succ n) ]
+  | Boolean b -> [ Boolean (not b) ]
+  | Limit Up -> [ Limit Down ]
+  | Limit Down -> [ Limit Up ]
+  | Step s -> [ Step { s with step = (if s.step = Up then Down else Up) }; Step { s with wraps = not s.wraps } ]
+  | Arithmetic a ->
+    [ Arithmetic { a with op = (if a.op = Plus then Minus else Plus) }; Arithmetic { a with wraps = not a.wraps };
+      Arithmetic { a with left = a.right; right = a.left } ]
+  | Scale s -> [ Scale { s with factor = Z.succ s.factor } ]
+  | Divide (a, b) -> [ Divide (b, a) ]
+  | Compare (op, a, b) ->
+    let other = match op with Less -> Resolved.At_most | At_most -> Less | Equal -> At_most in
+    [ Compare (other, a, b); Compare (op, b, a) ]
+  | Choose (a, b, c) -> [ Choose (a, c, b) ]
+  | Is { tag = _; operand } -> [ Is { tag = "Other"; operand } ]
+  | Bind (_, _, body) when (match body.node with Var _ -> true | _ -> false) -> []
+  | Field f when f.index > 0 && Records.fields f.record |> fun fields -> List.nth fields 0 = e.source.ty -> [ Field { f with index = 0 } ]
+  | Assert (_, body) -> [ body.node ]
+  | Call ({ guard = Some _; _ } as c) -> [ Call { c with guard = None } ]
+  | _ -> []
+
+(* Every program with one change in it. *)
+let rec changes (e : Resolved.expr) : Resolved.expr list =
+  let here = List.map (fun node -> { e with node }) (others e) in
+  let inside part build = List.map (fun part -> { e with Resolved.node = build part }) (changes part) in
+  let below : Resolved.expr list =
+    match e.node with
+    | Step s -> inside s.operand (fun operand -> Step { s with operand })
+    | Scale s -> inside s.operand (fun operand -> Scale { s with operand })
+    | Arithmetic a -> inside a.left (fun left -> Arithmetic { a with left }) @ inside a.right (fun right -> Arithmetic { a with right })
+    | Divide (a, b) -> inside a (fun a -> Divide (a, b)) @ inside b (fun b -> Divide (a, b))
+    | Compare (op, a, b) -> inside a (fun a -> Compare (op, a, b)) @ inside b (fun b -> Compare (op, a, b))
+    | Choose (a, b, c) ->
+      inside a (fun a -> Choose (a, b, c)) @ inside b (fun b -> Choose (a, b, c)) @ inside c (fun c -> Choose (a, b, c))
+    | Bind (x, a, b) -> inside a (fun a -> Bind (x, a, b)) @ inside b (fun b -> Bind (x, a, b))
+    | Read (a, b) -> inside b (fun b -> Read (a, b))
+    | Assert (a, b) -> inside a (fun a -> Assert (a, b)) @ inside b (fun b -> Assert (a, b))
+    | Succeed a -> inside a (fun a -> Succeed a)
+    | Optional (Some a) -> inside a (fun a -> Optional (Some a))
+    | Is i -> inside i.operand (fun operand -> Is { i with operand })
+    | Field f -> inside f.base (fun base -> Field { f with base })
+    | Match m -> inside m.none (fun none -> Match { m with none }) @ inside m.some (fun some -> Match { m with some })
+    | _ -> [] in
+  here @ below
+
+let bodies : Resolved.body -> Resolved.body list = function
+  | Compute e -> List.map (fun e -> Resolved.Compute e) (changes e)
+  | Each a -> List.map (fun item -> Resolved.Each { a with item }) (changes a.item)
+  | Fold f ->
+    List.map (fun step -> Resolved.Fold { f with step }) (changes f.step)
+    @ List.map (fun seed -> Resolved.Fold { f with seed }) (changes f.seed)
+  | Search s -> List.map (fun test -> Resolved.Search { s with test }) (changes s.test)
+  | Map _ | Entry _ -> []
+
+let noticed = ref 0 and missed = ref []
+
+let literals functions =
+  let rec of_expr (e : Resolved.expr) =
+    (match e.node with Integer n -> [ n ] | Scale { factor; _ } -> [ factor ] | _ -> []) @ List.concat_map of_expr (Resolved.children e) in
+  List.concat_map (fun (d : Resolved.definition) -> List.concat_map of_expr (Resolved.parts d.body)) functions
+
+let modules line =
+  let input = J.member "input" (Yojson.Safe.from_string line) in
+  let file = J.to_string (J.member "name" input) in
+  let report = Decode.report (J.member "report" input) in
+  match Translate.translate ~cases:4096 { file; report; uses = []; offered = false; laws = [] } with
+  | exception _ -> ()
+  | { contents = { client; machine; _ }; _ } ->
+    let functions = List.map (fun (d : Resolved.definition) -> d.func.name, d) machine in
+    let records = Records.layouts client and literals = literals machine in
+    let compare_ = Meaning.compare_ ~file ~libraries:[] ~records ~literals (Target.of_report report) functions in
+    let change (d : Resolved.definition) =
+      let attempt body =
+        match compare_ { d with body } with
+        | () -> missed := (file, d.func.name, body) :: !missed
+        | exception Issue.Found { code = "V501"; _ } -> incr noticed in
+      List.iter attempt (bodies d.body) in
+    List.iter change machine
+
+let () =
+  let read path = String.split_on_char '\n' (In_channel.with_open_bin path In_channel.input_all) in
+  let start = Unix.gettimeofday () in
+  List.iter (fun path -> List.iter modules (List.filter (( <> ) "") (read path))) (List.tl (Array.to_list Sys.argv));
+  Printf.printf "%d changes noticed, %d with the same answers, %.1f s\n" !noticed (List.length !missed) (Unix.gettimeofday () -. start);
+  if 4 * !noticed < 3 * (!noticed + List.length !missed) then exit 1;
+  if Sys.getenv_opt "SHOW" <> None then List.iter (fun (file, name, body) ->
+      let text = match body with Resolved.Compute e | Each { item = e; _ } | Fold { step = e; _ } | Search { test = e; _ } -> Model.expression ~checked:false e | _ -> "" in
+      print_endline (file ^ " " ^ name ^ "  " ^ text)) !missed

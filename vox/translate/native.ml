@@ -8,6 +8,8 @@ type value =
   | Integer of Z.t
   | Boolean of bool
   | Character of char
+  | Constructor of string
+  | Together of value list  (* Only the subject of a match can be a tuple. *)
   | Optional of value option
   | Record of (string * value) list
   | Array of { length : Z.t; default : value; cells : (Z.t * value) list }
@@ -66,7 +68,24 @@ let cell index = function
   | Array { default; cells; _ } -> Option.value (List.assoc_opt index cells) ~default
   | _ -> invalid_arg "expected an array"
 
-let assign p value env = match p.shape with Bind { slot; _ } -> (slot, value) :: env | _ -> env
+(* The variables that a pattern binds, or nothing if the value is of another kind. *)
+let rec matches p value env =
+  let all parts values =
+    List.fold_left2 (fun env p v -> Option.bind env (matches p v)) (Some env) parts values in
+  match p.shape, value with
+  | (Any | Omitted), _ -> Some env
+  | Bind { slot; _ }, _ -> Some ((slot, value) :: env)
+  | Alias (a, b), _ -> Option.bind (matches a value env) (matches b value)
+  | Or (a, b), _ -> (match matches a value env with None -> matches b value env | found -> found)
+  | Case { constructor = { family = "bool"; tag }; _ }, Boolean b -> if tag = string_of_bool b then Some env else None
+  | Case { parts = []; _ }, Optional None -> Some env
+  | Case { parts = [ p ]; _ }, Optional (Some v) -> matches p v env
+  | Case { constructor; parts = []; _ }, Constructor tag -> if constructor.tag = tag then Some env else None
+  | Case { parts; _ }, Record fields -> all parts (List.map snd fields)
+  | Product parts, Together values -> all parts values
+  | _ -> None
+
+let assign p value env = Option.get (matches p value env)
 
 let rec call run (f : func) arguments =
   let env = List.fold_left2 (fun env p v -> assign p v env) [] f.params arguments in
@@ -153,26 +172,23 @@ and eval run env (e : expr) =
   | Largest -> Integer run.target.maximum
   | Make ({ family = "bool"; tag }, _) -> Boolean (tag = "true")
   | Make ({ family = "option"; _ }, args) -> Optional (match args with [] -> None | a :: _ -> Some (sub a))
+  | Make ({ tag; _ }, []) -> Constructor tag
   | Let (p, value, body) -> eval run (assign p (sub value) env) body
   | If (test, yes, no) -> sub (if boolean (sub test) then yes else no)
   | Match (subject, cases) ->
-    let subject = match sub subject with Optional v -> v | _ -> invalid_arg "expected an option" in
+    let subject = sub subject in
     let rec choose = function
-      | [] -> invalid_arg "missing option branch"
+      | [] -> invalid_arg "missing branch"
       | c :: rest ->
-        let bound =
-          match c.pattern.shape, subject with
-          | Any, _ | Case { parts = []; _ }, None -> Some env
-          | Case { parts = [ p ]; _ }, Some v -> Some (assign p v env)
-          | _ -> None in
         let admits env = match c.guard with None -> true | Some g -> boolean (eval run env g) in
-        match bound with
+        match matches c.pattern subject env with
         | Some env when admits env -> eval run env c.body
         | _ -> choose rest in
     choose cases
+  | Pair parts -> Together (List.map sub parts)
   | Record { base; fields; _ } ->
     let kept = match Option.map sub base with Some (Record kept) -> kept | _ -> [] in
-    let labels = match Records.find run.records e.ty with Some d -> Records.labels d | None -> invalid_arg "Native.eval" in
+    let labels = match Records.record run.records e.ty with Some d -> Records.labels d | None -> invalid_arg "Native.eval" in
     let field label value = label, match value with Some v -> sub v | None -> List.assoc label kept in
     Record (List.map2 field labels fields)
   | Field { base; label; _ } ->
@@ -229,6 +245,7 @@ and primitive run e name ~wraps args =
       stop (Bounds { index; length; text }) (Invalid_argument "index out of bounds")
     else cell index array
   | "=", [ Boolean a; Boolean b ] -> Boolean (a = b)
+  | "=", [ Constructor a; Constructor b ] -> Boolean (a = b)
   | _, [ Integer a; Integer b ] -> ordered name (Z.compare a b)
   | _, [ Character a; Character b ] -> ordered name (Char.compare a b)
   | _ -> invalid_arg "Native.primitive"
@@ -265,3 +282,13 @@ let outcome ~libraries ~records ?position target functions f arguments =
   match call (start ~libraries ~records ?position target functions f) f arguments with
   | value -> Ok value
   | exception Stopped raised -> Error raised
+
+(* The same, with whether an operation had no answer on the way, even if the program went on. *)
+let watched ~libraries ~records ?position target functions f arguments =
+  let run = start ~libraries ~records ?position target functions f in
+  let outcome = match call run f arguments with value -> Ok value | exception Stopped raised -> Error raised in
+  let operation report =
+    match report.fault with
+    | Overflow _ | Division_by_zero _ | Bounds _ | Missing_option | False_assertion | Broken_requirement _ -> true
+    | _ -> false in
+  outcome, List.exists operation !(run.faults)

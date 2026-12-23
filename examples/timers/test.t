@@ -21,8 +21,9 @@ One installed command for a data proof and a parallel machine proof.
   > let bad state n = update (tick n = 0) state
   > '
   $ check timers.ml
-  timers.ml:5:1: V201 keep recursive and algebraic functions independent of machine operations
-  Vox cannot check this construct yet. No proof was issued.
+  timers.ml:41:27: V110 bad with state = Waiting, n = 0 fails because the call to tick requires running(0).
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose timers.ml --run
   [1]
   $ restore timers.ml
   $ edit timers.antt ') ≡ close ' ') ≡ '

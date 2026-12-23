@@ -172,13 +172,16 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
   let target = Target.of_report report in
   let declared = if data = [] then declarations else List.map (fun f -> Function_def f) functions in
   let t = resolve ~libraries ~offers:hides ~records ~maps ~file target declared in
+  let literals = List.sort_uniq Z.compare t.literals in
+  Meaning.check ~file ~libraries ~records ~literals target (List.rev t.functions);
   let looks_inside = List.filter (fun f -> not (List.mem_assoc f.name maps)) functions in
   let definitions = List.rev_map snd t.functions in
   let checked =
     offered || libraries <> [] || List.exists (fun (d : Resolved.definition) -> Resolved.loops d.body) definitions in
   let interfaces = Surface.closure libraries in
-  let stored ty = Fragment.array ty && Records.find records (Fragment.element ty) <> None in
-  let stored = List.exists (fun f -> List.exists stored f.inputs) looks_inside in
+  let stored ty = Fragment.array ty && Records.record records (Fragment.element ty) <> None in
+  let enumerations f = List.exists Records.enumeration (Records.used records f) in
+  let stored = List.exists (fun f -> List.exists stored f.inputs || enumerations f) looks_inside in
   let admits (d : Resolved.definition) =
     match d.body with Entry { worker; _ } -> schedule worker.func <> None | _ -> false in
   let scheduler =

@@ -7,6 +7,7 @@ type value =
   | Bit of bool
   | Opaque of string  (* A Boolean or a value of an unknown type, as it is spelled. *)
   | Int of Term.t
+  | Member of string * string  (* The name of an enumeration, and how the value is spelled. *)
   | Optional of value option
   | Row of Program.data * value list
   | Buffer of buffer
@@ -14,9 +15,8 @@ type value =
 and buffer = {
   name : string;
   cells : string option;  (* A proof that every integer in the array fits. *)
-  optional : bool;
+  element : Program.ty;
   record : Program.data option;
-  characters : bool;
 }
 
 type observation = Certain | Missing of string | Present of { equation : string; payload : string }
@@ -29,6 +29,7 @@ type call = { promise : Promise.t; types : Program.ty list; arguments : string l
 type t = {
   order : Order.t;
   bits : (string * (bool * string)) list;  (* The latest first, with proofs. *)
+  tags : (string * (string * string)) list;  (* The constructors of enumerations, with proofs. *)
   reads : read list;
   answers : (call * (string * value)) list;  (* The latest first. *)
 }
@@ -50,17 +51,24 @@ let inside index buffer proof : Order.fact list =
   [ { left = Term.zero; right = index; proof = proof ^ ".0" };
     { left = Term.shift 1 index; right = length buffer; proof = proof ^ ".1" } ]
 
+(* A value of a simple type. *)
+let scalar ty text =
+  match ty with
+  | _ when ty = Program.int || ty = Program.char -> Int (Term.atom text)
+  | Program.Data (name, []) when ty <> Program.bool -> Member (name, text)
+  | _ -> Opaque text
+
 (* A record as its fields, each read from [text]. *)
 let row record field text =
   Row (record, List.mapi (fun i ty -> field ty (Text.app (Records.projection record i) [ text ])) (Records.fields record))
 
-let stored record = row record (fun ty text -> if ty = Program.int then Int (Term.atom text) else Opaque text)
+let stored record = row record scalar
 
 let content { buffer; index; valid; seen } =
   let value text =
     match buffer.record with
     | Some record -> stored record text
-    | None -> if buffer.cells <> None then Int (Term.atom text) else Opaque text in
+    | None -> scalar (match buffer.element with Data ("option", [ payload ]) -> payload | ty -> ty) text in
   match seen with
   | Missing _ -> None
   | Present { payload; _ } -> Some (value payload)
@@ -89,7 +97,7 @@ let bounds read =
   | Some value, Some cells ->
     let proof = Text.app cells [ Term.show read.index; read.valid ] in
     let proof = match equation read with None -> proof | Some tag -> Text.app "Choice.bounded" [ proof; tag ] in
-    if read.buffer.characters then match value with Int c -> within Term.zero c byte proof | _ -> []
+    if read.buffer.element = Program.char then match value with Int c -> within Term.zero c byte proof | _ -> []
     else bounded value proof
 
 (* A proof that two reads are of the same cell. *)
@@ -140,9 +148,15 @@ let reconcile t =
   | [] | [ _ ] -> t
   | reads -> { t with order = settle t.order (List.concat_map integers (pairs reads)) }
 
-let start order = { order; bits = []; reads = []; answers = [] }
+let start order = { order; bits = []; tags = []; reads = []; answers = [] }
 let extend t facts = reconcile { t with order = Order.extend t.order facts }
 let record t name bit proof = { t with bits = (name, (bit, proof)) :: List.remove_assoc name t.bits }
+
+(* Which constructor a value has. This settles every test of it. *)
+let field_equal name proof = Text.app "ap₀" [ name; proof ]
+let mark t text tag proof ~tags =
+  let bit other = Text.app (Records.test other) [ text ], (other = tag, field_equal (Records.test other) proof) in
+  { t with bits = List.map bit tags @ t.bits; tags = (text, (tag, proof)) :: t.tags }
 
 let remember t call answer = { t with answers = (call, answer) :: t.answers }
 let answer t call = List.assoc_opt call t.answers
@@ -151,13 +165,13 @@ let read t entry =
   let order = match bounds entry with [] -> t.order | facts -> Order.extend t.order facts in
   reconcile { t with order; reads = t.reads @ [ entry ] }
 
-(* The reads, and fields of them, whose bit was tested. *)
-let observations t =
-  let tested read (field, value) =
-    match value with
-    | Opaque name -> Option.map (fun known -> read, field, known) (List.assoc_opt name t.bits)
-    | _ -> None in
-  List.concat_map (fun read -> List.filter_map (tested read) (parts read)) t.reads
+(* The reads, and fields of them, that [known] says something about. *)
+let observed t known =
+  let about read (field, value) = Option.map (fun known -> read, field, known) (known value) in
+  List.concat_map (fun read -> List.filter_map (about read) (parts read)) t.reads
+
+let observations t = observed t (function Opaque name -> List.assoc_opt name t.bits | _ -> None)
+let constructors t = observed t (function Member (_, text) -> List.assoc_opt text t.tags | _ -> None)
 
 let transport equal proof = Text.app "Machine.transportBit" [ equal; proof ]
 
@@ -209,9 +223,18 @@ let contradiction t =
         let h = transport equal p in
         Text.app "Machine.conflict" (if x then [ q; h ] else [ h; q ]) in
       Option.map conflict (agree ?field t.order a b) in
+  let members ((a, field, (x, p)), (b, other, (y, q))) =
+    if x = y || field <> other then None
+    else
+      let is = field_equal (Records.test x) in
+      let conflict equal = Text.app "Machine.conflict" [ is q; transport (is equal) (is p) ] in
+      Option.map conflict (agree ?field t.order a b) in
   match Order.contradiction t.order with
   | Some proof -> Some proof
   | None ->
     match List.find_map tags (pairs (List.filter (fun r -> r.seen <> Certain) t.reads)) with
     | Some proof -> Some proof
-    | None -> List.find_map bits (pairs (observations t))
+    | None ->
+      match List.find_map bits (pairs (observations t)) with
+      | Some proof -> Some proof
+      | None -> List.find_map members (pairs (constructors t))
