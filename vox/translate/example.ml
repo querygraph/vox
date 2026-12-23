@@ -1,0 +1,114 @@
+(* Suggest inputs that take a failed path and break what could not be proved there.
+
+   This is only a suggestion. Whoever asks has to run the function on it. *)
+open Vox_solver
+module Names = Map.Make (String)
+
+let evaluate values term =
+  let constant, atoms = Term.linear term in
+  List.fold_left (fun sum (x, weight) -> Z.add sum (Z.mul (Z.of_int weight) (Names.find x values))) (Z.of_int constant) atoms
+
+(* The least distance from zero to every name. Each edge [x, y, k] says x <= y + k. Nothing if the
+   edges disagree, or if they don't reach every name. *)
+let distances edges =
+  let names = List.sort_uniq compare (List.concat_map (fun (x, y, _) -> [ x; y ]) edges) in
+  let relax (best, changed) (x, y, k) =
+    match Names.find_opt x best with
+    | None -> best, changed
+    | Some d ->
+      let d = Z.add d k in
+      match Names.find_opt y best with
+      | Some known when Z.leq known d -> best, changed
+      | _ -> Names.add y d best, true in
+  let rec settle rounds best =
+    if rounds = 0 then None
+    else
+      match List.fold_left relax (best, false) edges with
+      | best, false -> if Names.cardinal best = List.length names then Some best else None
+      | best, true -> settle (rounds - 1) best in
+  settle (List.length names) (Names.singleton Term.origin Z.zero)
+
+(* Without sums, every fact compares two names. Fix the variables one after another, each as
+   close to zero as the others allow. Lengths come first, so that arrays stay short. *)
+let by_distance (target : Target.t) (facts : Order.fact list) variables =
+  let ( let* ) = Option.bind in
+  let edge (f : Order.fact) = f.left.base, f.right.base, Z.of_int (Term.offset f.right - Term.offset f.left) in
+  let fix x n edges = edges @ [ x, Term.origin, n; Term.origin, x, Z.neg n ] in
+  let choose edges x =
+    let* edges = edges in
+    let* lower = distances edges in
+    let* upper = distances (List.map (fun (a, y, k) -> y, a, k) edges) in
+    let* least = Names.find_opt x lower in
+    let* most = Names.find_opt x upper in
+    Some (fix x (Z.max (Z.neg least) (Z.min Z.zero most)) edges) in
+  let edges =
+    List.map edge facts |> fix Target.low target.minimum |> fix Target.high target.maximum
+    |> fix Target.cap target.array_limit in
+  let* edges = List.fold_left choose (Some edges) variables in
+  Option.map (Names.map Z.neg) (distances edges)
+
+let by_solver anchors facts variables lengths =
+  let { System.names; bounds } = System.make ~first:(List.rev variables) anchors facts in
+  let number x = Option.get (List.find_index (( = ) x) names) in
+  match Linear.search ~unknowns:(List.length names) ~sizes:(List.map number lengths) bounds with
+  | Contradiction _ | Unknown -> None
+  | Point point ->
+    let known = Names.of_seq (List.to_seq anchors) in
+    Some (List.fold_left (fun values (i, x) -> Names.add x point.(i) values) known (List.mapi (fun i x -> i, x) names))
+
+(* The arguments of a function. [missing] is the inequality without a proof. *)
+let inputs target (goal : Goal.t) (arguments : Path.value list) (path : Path.t) missing =
+  let buffers = List.filter_map (function Path.Buffer b -> Some b | _ -> None) arguments in
+  let integer = function Path.Int x | Optional (Some (Int x)) -> Some x.Term.base | _ -> None in
+  let lengths = List.map (fun b -> (Path.length b).base) buffers in
+  let read_values = List.filter_map Path.content path.reads in
+  let variables = lengths @ List.filter_map integer arguments @ List.filter_map integer read_values in
+  let wrong = match missing with
+    | None -> []
+    | Some (a, b) -> [ { Order.left = Term.shift 1 b; right = a; proof = "" } ] in
+  let solve facts =
+    let facts = facts @ wrong in
+    if goal.sums = None then by_distance target facts variables else by_solver goal.anchors facts variables lengths in
+  let scalar values : Path.value -> Native.value = function
+    | Bit b -> Boolean b
+    | Opaque name -> Boolean (match Path.bit path name with Some (bit, _) -> bit | None -> false)
+    | Int x -> Integer (evaluate values x)
+    | Optional _ | Buffer _ -> invalid_arg "Example.scalar" in
+  (* Equal positions can end up with different contents. Then keep those two positions apart
+     and try again. This may miss an example, but it ends: no pair can collide twice. *)
+  let rec attempt facts values =
+    let place (read : Path.read) =
+      let index = evaluate values read.index and content = Option.map (scalar values) (Path.content read) in
+      index, if read.buffer.optional then Native.Optional content else Option.get content in
+    let rec fill contents = function
+      | [] -> Ok contents
+      | (read : Path.read) :: rest ->
+        let index, value = place read in
+        if Z.sign index < 0 || Z.geq index (evaluate values (Path.length read.buffer)) then Error None
+        else
+          match List.find_opt (fun (name, i, _, _) -> name = read.buffer.name && Z.equal i index) contents with
+          | Some (_, _, other, first) when other <> value -> Error (Some (first, read.index))
+          | Some _ -> fill contents rest
+          | None -> fill ((read.buffer.name, index, value, read.index) :: contents) rest in
+    match fill [] path.reads with
+    | Error None -> None
+    | Error (Some (i, j)) ->
+      let apart (i, j) =
+        let facts = facts @ [ { Order.left = Term.shift 1 i; right = j; proof = "" } ] in
+        Option.map (fun values -> facts, values) (solve facts) in
+      (match apart (i, j) with
+       | Some (facts, values) -> attempt facts values
+       | None -> Option.bind (apart (j, i)) (fun (facts, values) -> attempt facts values))
+    | Ok contents ->
+      let argument : Path.value -> Native.value = function
+        | Optional v -> Optional (Option.map (scalar values) v)
+        | Buffer b ->
+          let default : Native.value =
+            if b.optional then Optional None else if b.cells <> None then Integer Z.zero else Boolean false in
+          let cell (name, index, value, _) = if name = b.name && value <> default then Some (index, value) else None in
+          let cells = List.sort compare (List.filter_map cell contents) in
+          Array { length = evaluate values (Path.length b); default; cells }
+        | v -> scalar values v in
+      Some (List.map argument arguments) in
+  let facts = Order.facts path.order in
+  Option.bind (solve facts) (attempt facts)

@@ -16,7 +16,7 @@ type t = {
 }
 
 (* The function that is being proved. *)
-type subject = { goal : Goal.t; arguments : Path.value list; body : Resolved.expr }
+type subject = { goal : Goal.t; arguments : Path.value list; body : expr }
 
 type environment = {
   locals : (int * Path.value) list;
@@ -46,23 +46,28 @@ let leaf t s proof =
   t.cases <- t.cases - 1;
   "\n    " ^ proof
 
-(* Explaining a failure means looking for an input that shows it, which isn't in OCaml yet. *)
-let fail _ = raise Resolve.Later
+let fail t s ?missing ~at path reason =
+  Explain.failure ~file:t.file t.target t.functions s.goal s.arguments path missing ~at reason
 
-let interval s (path : Path.t) lo x hi =
-  let prove a b = match Goal.prove s.goal path.order a b with Some proof -> proof | None -> fail () in
+let at_most t s ~at (path : Path.t) reason a b =
+  match Goal.prove s.goal path.order a b with
+  | Some proof -> proof
+  | None -> fail t s ~missing:(a, b) ~at path reason
+
+let interval t s ~at (path : Path.t) lo x hi reason =
+  let prove = at_most t s ~at path reason in
   let above = prove lo x in
   let below = prove x hi in
   pair above below
 
-let fits s path x = interval s path Path.low x Path.high
+let fits t s ~at path x = interval t s ~at path Path.low x Path.high "a result within min_int and max_int"
 
 (* Show that a test succeeds here, or that this path is impossible. *)
-let truth t s (value : Path.value) (path : Path.t) accept =
+let truth t s ~at reason (value : Path.value) (path : Path.t) accept =
   let otherwise () =
     match Order.contradiction (Goal.refine s.goal path.order None) with
     | Some proof -> leaf t s proof
-    | None -> fail () in
+    | None -> fail t s ~at path reason in
   match value with
   | Bit true -> accept "refl"
   | Opaque name ->
@@ -146,17 +151,17 @@ let rec continue t s k value path =
 
 (* The claims about a returned value. *)
 and result t s value path =
-  let f = s.goal.func in
-  if f.check <> None then truth t s value path (leaf t s)
+  let f = s.goal.func and at = s.body in
+  if f.check <> None then truth t s ~at "a true result on this path" value path (leaf t s)
   else begin
     let safe =
       match Goal.validity f.output, value with
-      | Some _, (Optional (Some (Int x)) | Int x) -> fits s path x
+      | Some _, (Optional (Some (Int x)) | Int x) -> fits t s ~at path x
       | _ -> "tt" in
     match rule Ensures f with
     | None -> leaf t s safe
     | Some r ->
-      let holds ok path = truth t s ok path (leaf t s) in
+      let holds ok path = truth t s ~at ("postcondition " ^ r.predicate) ok path (leaf t s) in
       pair safe (enter t s (List.assoc r.predicate t.functions) (s.arguments @ [ value ]) path (Then holds))
   end
 
@@ -184,9 +189,10 @@ and eval t s (e : Resolved.expr) env path k =
     let value = Digits.literal n in
     if Z.gt (Z.abs n) Z.one then Goal.anchor s.goal value.base n;
     give (Int value)
-  | Unreachable _ -> fail ()
+  | Unreachable { missing_option } ->
+    fail t s ~at:e.source path (if missing_option then "a present value in Option.get" else "an unreachable branch")
   | Assert (test, body) ->
-    let confirm ok path = truth t s ok path (fun proof -> pair proof (eval t s body env path k)) in
+    let confirm ok path = truth t s ~at:e.source "a true assertion" ok path (fun proof -> pair proof (eval t s body env path k)) in
     eval t s test env path (Then confirm)
   | Bind (slot, value, body) ->
     eval t s value env path (Named (fun x path -> eval t s body (bind slot x env) path k))
@@ -208,27 +214,27 @@ and eval t s (e : Resolved.expr) env path k =
     let follow branch path = eval t s branch env path k in
     eval t s test env path (Then (fun bit path -> choose t s bit path (follow yes) (follow no)))
   | Scale { factor; swapped; operand } ->
-    eval t s operand env path (Named (fun x path -> multiply t s ~factor ~swapped (integer x) path k))
+    eval t s operand env path (Named (fun x path -> multiply t s ~at:e.source ~factor ~swapped (integer x) path k))
   | Step { step; wraps; operand } ->
-    eval t s operand env path (Then (fun x path -> move t s step ~wraps (integer x) path k))
+    eval t s operand env path (Then (fun x path -> move t s ~at:e.source step ~wraps (integer x) path k))
   | Length a ->
     eval t s a env path (Then (fun a path -> continue t s k (Int (Path.length (buffer a))) path))
   | Arithmetic { op; wraps; left; right } ->
-    integers t s left right env path (fun x y path -> arithmetic t s op ~wraps x y path k)
-  | Divide (a, b) -> integers t s a b env path (fun x y path -> divide t s x y path k)
+    integers t s left right env path (fun x y path -> arithmetic t s ~at:e.source op ~wraps x y path k)
+  | Divide (a, b) -> integers t s a b env path (fun x y path -> divide t s ~at:e.source x y path k)
   | Compare (op, a, b) -> integers t s a b env path (fun x y path -> compare_ t s op x y path k)
   | Read (a, i) ->
     let read values path =
-      match values with [ a; i ] -> read t s (buffer a) (integer i) path k | _ -> assert false in
+      match values with [ a; i ] -> read t s ~at:e.source (buffer a) (integer i) path k | _ -> assert false in
     all t s [ a; i ] env path read
   | Call { callee; guard; args; _ } ->
-    all ~named:true t s args env path (fun args path -> call t s callee guard args path k)
+    all ~named:true t s args env path (fun args path -> call t s ~at:e.source callee guard args path k)
 
 and integers t s a b env path follow =
   let both values path = match values with [ x; y ] -> follow (integer x) (integer y) path | _ -> assert false in
   all t s [ a; b ] env path both
 
-and call t s callee guard args path k =
+and call t s ~at callee guard args path k =
   let name = callee.func.name in
   let reused =
     match k, List.assoc_opt name t.ranges with
@@ -241,7 +247,8 @@ and call t s callee guard args path k =
   | Some proof, _ -> leaf t s proof
   | None, None -> enter t s callee args path k
   | None, Some guard ->
-    let invoke ok path = truth t s ok path (fun proof -> pair proof (enter t s callee args path k)) in
+    let requirement = Printf.sprintf "%s requires %s" name guard.func.name in
+    let invoke ok path = truth t s ~at requirement ok path (fun proof -> pair proof (enter t s callee args path k)) in
     enter t s guard args path (Then invoke)
 
 (* Name a sum once, so that later operations don't copy its spelling. *)
@@ -257,13 +264,13 @@ and share t s z path k checked =
     | Some proof when not (s.goal.range_only && k = Result) -> pair proof rest
     | _ -> rest
 
-and move t s step ~wraps x path k =
+and move t s ~at step ~wraps x path k =
   let value amount = Term.shift amount x in
   let case facts value = assume t s path facts (continue t s k (Int value)) in
   match step, wraps with
   | _, false ->
     let next = value (if step = Up then 1 else -1) in
-    let proof = fits s path next in
+    let proof = fits t s ~at path next in
     if next.parts <> None then share t s next path k (Some proof) else pair proof (continue t s k (Int next) path)
   | Up, true ->
     let inside = case [ value 1, Path.high ] (value 1) in
@@ -272,9 +279,9 @@ and move t s step ~wraps x path k =
     let inside = case [ Term.shift 1 Path.low, x ] (value (-1)) in
     pair inside (case [ x, Path.low ] Path.high)
 
-and arithmetic t s op ~wraps x y path k =
+and arithmetic t s ~at op ~wraps x y path k =
   let z = Term.combine (match op with Plus -> Plus | Minus -> Minus) x y in
-  if not wraps then share t s z path k (Some (fits s path z))
+  if not wraps then share t s z path k (Some (fits t s ~at path z))
   else begin
     let below = Term.shift 1 (Term.combine Plus (Term.combine Minus z Path.low) Path.high) in
     let above = Term.shift (-1) (Term.combine Plus (Term.combine Minus z Path.high) Path.low) in
@@ -297,13 +304,14 @@ and compare_ t s op x y path k =
     let less = case false [ next x, y ] in
     Text.product [ same; less; case false [ next y, x ] ]
 
-and divide t s x y path k =
+and divide t s ~at x y path k =
   let positive =
-    match Goal.prove s.goal path.order (Term.shift 1 Term.zero) y with Some proof -> proof | None -> fail () in
+    at_most t s ~at path "a positive divisor (the current scope of /)" (Term.shift 1 Term.zero) y in
   let q = Term.atom (Text.app "Quotient.answer" [ Term.show x; Term.show y ]) in
   let between lo hi path =
-    let zero = interval s path lo Term.zero hi in
-    let all = interval s path lo x hi in
+    let within value = interval t s ~at path lo value hi "the range of a quotient" in
+    let zero = within Term.zero in
+    let all = within x in
     let proof = Text.app "Quotient.fits" (List.map Term.show [ lo; hi; x; y ] @ [ zero; all ]) in
     continue t s k (Int q) (Path.extend path (Path.within lo q hi proof)) in
   let known a b = Goal.prove s.goal path.order a b <> None in
@@ -318,11 +326,11 @@ and divide t s x y path k =
     end in
   pair positive rest
 
-and multiply t s ~factor ~swapped x path k =
+and multiply t s ~at ~factor ~swapped x path k =
   let path = ref path and scopes = ref [] in
   let sum op a b =
     let z = Term.combine op a b in
-    let value, next, scope = name_value t s z !path (Some (fits s !path z)) in
+    let value, next, scope = name_value t s z !path (Some (fits t s ~at !path z)) in
     path := next;
     scopes := scope :: !scopes;
     value in
@@ -331,11 +339,10 @@ and multiply t s ~factor ~swapped x path k =
   let proof = pair exact (continue t s k (Int y) !path) in
   List.fold_left (fun proof scope -> scope proof) proof !scopes
 
-and read t s buffer index path k =
-  let prove a b = match Goal.prove s.goal path.order a b with Some proof -> proof | None -> fail () in
-  let above = Goal.prove s.goal path.order Term.zero index in
+and read t s ~at buffer index path k =
+  let prove = at_most t s ~at path "0 <= index < Iarray.length" in
+  let above = prove Term.zero index in
   let inside = prove (Term.shift 1 index) (Path.length buffer) in
-  let above = match above with Some proof -> proof | None -> fail () in
   let valid = fresh t in
   let observe seen = { Path.buffer; index; valid; seen } in
   let content entry path =
@@ -365,7 +372,7 @@ let theorem t (definition : Resolved.definition) =
   let f = definition.func in
   let goal = Goal.make ?sums:(if definition.linear then Some t.copies else None) t.target t.functions f in
   let case (patterns, arguments, order) =
-    let s = { goal; arguments; body = definition.body } in
+    let s = { goal; arguments; body = definition.body.source } in
     let body path = enter t s definition arguments path Result in
     let path = Path.start order in
     let proof =

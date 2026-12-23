@@ -7,7 +7,9 @@ type step = Up | Down
 type arithmetic = Plus | Minus
 type comparison = Less | At_most | Equal
 
-type expr = { node : node; ty : ty; span : span }
+(* [source] is the expression as the author wrote it. An explanation of a failure runs that
+   one, so that a mistake in resolving it cannot hide. *)
+type expr = { node : node; source : Program.expr }
 
 and node =
   | Var of int
@@ -27,7 +29,7 @@ and node =
   | Bind of int option * expr * expr
   | Length of expr
   | Read of expr * expr
-  | Assert of expr * expr  (* The span is that of the assertion. *)
+  | Assert of expr * expr
   | Unreachable of { missing_option : bool }
   | Call of { callee : definition; types : ty list; guard : definition option; args : expr list }
 
@@ -37,6 +39,8 @@ and definition = {
   body : expr;
   linear : bool;  (* Its proof needs sums, beyond steps of one. *)
 }
+
+let ty e = e.source.ty
 
 let children e =
   match e.node with

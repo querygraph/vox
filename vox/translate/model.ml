@@ -44,11 +44,11 @@ let rec expression (e : Resolved.expr) =
   | Compare (op, a, b) -> apply (match op with Less -> "less" | At_most -> "atMost" | Equal -> "equal") [ a; b ]
   | Choose (a, b, c) -> apply "choose" [ a; b; c ]
   | Length a -> apply "size" [ a ]
-  | Read (a, i) when Fragment.option e.ty ->
+  | Read (a, i) when Fragment.option e.source.ty ->
     Printf.sprintf "(Machine.bind %s (λ u₀. (Choice.observe u₀)))" (apply "read" [ a; i ])
   | Read (a, i) -> apply "read" [ a; i ]
   | Optional None ->
-    let payload = match e.ty with Data (_, [ t ]) -> t | t -> t in
+    let payload = match e.source.ty with Data (_, [ t ]) -> t | t -> t in
     value (Text.app "Choice.absent" [ Spelling.ty payload ])
   | Optional (Some a) -> bind a "u₀" "Machine.value (some₀ u₀)"
   | Otherwise -> "otherwise₀"
@@ -60,7 +60,7 @@ let rec expression (e : Resolved.expr) =
      | Some default -> Printf.sprintf "(Choice.share %s (λ otherwise₀. %s))" (expression default) choice)
   | Bind (slot, a, body) -> bind a (local slot) (expression body)
   | Assert (test, body) -> Text.app "Contract.require" [ expression test; expression body ]
-  | Unreachable _ -> Printf.sprintf "(Contract.stop {A = %s})" (Spelling.ty e.ty)
+  | Unreachable _ -> Printf.sprintf "(Contract.stop {A = %s})" (Spelling.ty e.source.ty)
   | Call { callee; types; guard; args } ->
     let names = List.mapi (fun i _ -> Text.indexed "a" i) args in
     let invoke name types =
@@ -72,7 +72,7 @@ let rec expression (e : Resolved.expr) =
       | Some { func; _ } ->
         (* The condition can have its own type parameters. *)
         let admissible t = Fragment.value (Fragment.element t) in
-        let inputs = List.map (fun (a : Resolved.expr) -> a.ty) args in
+        let inputs = List.map Resolved.ty args in
         match Instance.arguments ~admissible func inputs bool with
         | Some types -> Text.app "Contract.require" [ invoke func.name types; call ]
         | None -> failwith ("inconsistent precondition for " ^ callee.func.name) in

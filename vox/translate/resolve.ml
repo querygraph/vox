@@ -31,7 +31,7 @@ let bind t ?payload (scope : scope) p : scope =
 (* Read in evaluation order, so that the first problem is the one to report. *)
 let rec read t scope (e : expr) : Resolved.expr =
   let fail message = fail t e.span "%s" message in
-  let node node : Resolved.expr = { node; ty = e.ty; span = e.span } in
+  let node node : Resolved.expr = { node; source = e } in
   let sub = read t scope in
   let pair a b = let a = sub a in let b = sub b in a, b in
   match e.term with
@@ -39,18 +39,18 @@ let rec read t scope (e : expr) : Resolved.expr =
     (match List.assoc_opt slot scope with
      | Some (ty, model) when ty = e.ty -> node (Var model)
      | _ -> fail "unbound or polymorphic local variable")
-  | Assert { test; check; body } ->
+  | Assert { test; body; _ } ->
     if test.ty <> bool then Issue.unsupported ~file:t.file test.span "expected a Boolean assertion";
     let test, body = pair test body in
-    { node = Assert (test, body); ty = e.ty; span = check }
+    node (Assert (test, body))
   | Empty_option ->
     if e.ty <> int then fail "expected int as the result of Option.get";
     t.unwraps <- true;
     node (Unreachable { missing_option = true })
-  | Unreachable { test; check } ->
+  | Unreachable { test; _ } ->
     if not (is_true false test) then
       Issue.unsupported ~file:t.file test.span "use assert condition followed by a semicolon and the result";
-    { node = Unreachable { missing_option = false }; ty = e.ty; span = check }
+    node (Unreachable { missing_option = false })
   | Let (p, value, body) ->
     let value = sub value in
     let body = read t (bind t scope p) body in
@@ -86,8 +86,8 @@ let rec read t scope (e : expr) : Resolved.expr =
     fail "expected a scalar expression, a local call or an immutable array read"
 
 and primitive t e ~name ~family ~wraps (args : Resolved.expr list) : Resolved.node option =
-  let like node ty : Resolved.expr = { node; ty; span = e.span } in
-  let yes = like (Resolved.Boolean true) bool and no = like (Resolved.Boolean false) bool in
+  let like node : Resolved.expr = { node; source = e } in
+  let yes = like (Resolved.Boolean true) and no = like (Resolved.Boolean false) in
   let one (x : Resolved.expr) = match x.node with Integer n -> Z.equal (Z.abs n) Z.one | _ -> false in
   let constant (x : Resolved.expr) = match x.node with Integer _ -> true | _ -> false in
   let sum op (left : Resolved.expr) (right : Resolved.expr) : Resolved.node =
@@ -102,7 +102,7 @@ and primitive t e ~name ~family ~wraps (args : Resolved.expr list) : Resolved.no
     Some (Scale { factor; swapped = false; operand })
   | "*", [ { node = Integer factor; _ }; operand ] -> Some (Scale { factor; swapped = true; operand })
   | "*", _ -> fail t e.span "multiply by an integer literal on either side"
-  | "~-", [ x ] -> Some (sum Minus (like (Integer Z.zero) int) x)
+  | "~-", [ x ] -> Some (sum Minus (like (Integer Z.zero)) x)
   | "+", [ a; b ] when one a && not (constant b) -> Some (sum Plus b a)
   | "+", [ a; b ] -> Some (sum Plus a b)
   | "-", [ a; b ] -> Some (sum Minus a b)
@@ -111,7 +111,7 @@ and primitive t e ~name ~family ~wraps (args : Resolved.expr list) : Resolved.no
   | "not", [ a ] -> Some (Choose (a, no, yes))
   | "&&", [ a; b ] -> Some (Choose (a, b, no))
   | "||", [ a; b ] -> Some (Choose (a, yes, b))
-  | "=", [ a; b ] when family = Some "bool" -> Some (Choose (a, b, like (Choose (b, no, yes)) bool))
+  | "=", [ a; b ] when family = Some "bool" -> Some (Choose (a, b, like (Choose (b, no, yes))))
   | _, [ a; b ] when family = Some "int" ->
     (match name with
      | "<" -> Some (Compare (Less, a, b))
@@ -119,7 +119,7 @@ and primitive t e ~name ~family ~wraps (args : Resolved.expr list) : Resolved.no
      | ">" -> Some (Compare (Less, b, a))
      | ">=" -> Some (Compare (At_most, b, a))
      | "=" -> Some (Compare (Equal, a, b))
-     | "<>" -> Some (Choose (like (Compare (Equal, a, b)) bool, no, yes))
+     | "<>" -> Some (Choose (like (Compare (Equal, a, b)), no, yes))
      | _ -> None)
   | _ -> None
 
@@ -127,12 +127,12 @@ and call t e name args =
   match List.assoc_opt name t.functions with
   | None -> fail t e.span "expected an earlier function"
   | Some callee ->
-    let inputs = List.map (fun (a : Resolved.expr) -> a.ty) args in
+    let inputs = List.map Resolved.ty args in
     let types = Instance.arguments ~admissible:Fragment.scalar callee.func inputs e.ty in
     match types with
     | Some types when not (Fragment.array callee.func.output) ->
       let guard = Option.map (fun r -> List.assoc r.predicate t.functions) (rule Requires callee.func) in
-      { node = Call { callee; types; guard; args }; ty = e.ty; span = e.span }
+      { node = Call { callee; types; guard; args }; source = e }
     | _ -> fail t e.span "expected a full call with consistent scalar types"
 
 (* Match an option of a scalar. Each constructor may have guarded cases before its last one,

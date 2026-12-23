@@ -112,33 +112,6 @@ let certificate ~positive ~limit weights =
   ^ Text.write (App ("Linear.finish", [ bound; proof; above_zero ]))
   ^ String.make (List.length lets) ')'
 
-(* Each fact says that right - left is at least zero. Unknowns are numbered as they appear. *)
-let bounds anchors (facts : Order.fact list) =
-  let numbers = Hashtbl.create 16 in
-  let number x =
-    match Hashtbl.find_opt numbers x with
-    | Some i -> i
-    | None -> let i = Hashtbl.length numbers in Hashtbl.add numbers x i; i
-  in
-  let bound ({ left; right; _ } : Order.fact) : Linear.bound =
-    let side sign term (constant, terms) =
-      let k, atoms = Term.linear term in
-      let add (constant, terms) (x, weight) =
-        let weight = sign * weight in
-        match List.assoc_opt x anchors with
-        | Some value -> Z.add constant (Z.mul (Z.of_int weight) value), terms
-        | None ->
-          let already = Option.value (List.assoc_opt (number x) terms) ~default:0 in
-          constant, (number x, already + weight) :: List.remove_assoc (number x) terms
-      in
-      List.fold_left add (Z.add constant (Z.of_int (sign * k)), terms) atoms
-    in
-    let constant, terms = side 1 right (Z.zero, []) |> side (-1) left in
-    { constant; terms = List.map (fun (x, k) -> x, Z.of_int k) terms }
-  in
-  let bounds = Array.of_list (List.map bound facts) in
-  Hashtbl.length numbers, bounds
-
 let same (a : Order.fact) (b : Order.fact) =
   Term.equal a.left b.left && Term.equal a.right b.right && a.proof = b.proof
 
@@ -159,8 +132,8 @@ let derive ~anchors ~positive ~limit facts goal =
     | None -> facts
     | Some (a, b) -> facts @ [ { Order.left = Term.shift 1 b; right = a; proof = contra } ] in
   let attempt anchors =
-    let unknowns, system = bounds anchors facts in
-    match Linear.search ~unknowns system with
+    let { System.names; bounds } = System.make anchors facts in
+    match Linear.search ~unknowns:(List.length names) bounds with
     | Point _ | Unknown -> None
     | Contradiction weights ->
       Some (certificate ~positive ~limit (merge (Array.of_list facts) weights)) in

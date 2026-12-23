@@ -30,9 +30,11 @@ integers: 28 of the 72 example modules, byte for byte. Python still runs
 everything.
 
 The machine route is Resolve (the checked program), Model (its AnTT), Goal,
-Path and Prove (its proofs) and Machine_module (the files). Later marks what
-isn't moved: vox/machine_example.py (why a proof fails, so every V110 and
-V302), records beside arithmetic, traversals, parallel calls and libraries.
+Path and Prove (its proofs) and Machine_module (the files). When a proof fails,
+Example suggests inputs, Native runs the original program on them, and Explain
+writes the message. An issue has only its text so far. The report also needs
+the inputs and the fault as data, for the editor. Later marks what isn't moved:
+records beside arithmetic, traversals, parallel calls and libraries.
 Goal does not build the statement that the audit expects yet (Goal.expected
 in Python). Port that together with the audit. The report's list of wrapped
 operations is not kept yet either.
@@ -41,7 +43,7 @@ To compare again, use replay_modules.exe and replay_orders.exe in
 vox/translate/test on the recordings in dev-v8: corpus, tests-corpus,
 fuzz.jsonl, tests-machine, fuzz-machine.jsonl, written and orders. The scripts
 that made them are in dev-v8/oracle. golden.py picks the committed machine
-cases, and damage.sh checks that they notice eight kinds of damage.
+cases, and damage.sh checks that they notice thirteen kinds of damage.
 Record again after any change to the Python translation.
 
 A first look at the slow rule changes in LAYERS.md blamed the solver
