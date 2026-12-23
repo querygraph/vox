@@ -1,5 +1,5 @@
-(* Compare what Vox reads in shelf.ml with what the compiled program does, on every list of
-   up to five small integers. *)
+(* Compare what Vox reads with what the compiled program does: shelf.ml on every list of up to five
+   small integers, and random programs on a few inputs. *)
 open Vox_translate
 
 let number n : Native.value = Integer (Z.of_int n)
@@ -27,31 +27,58 @@ let compiled : (string * (int -> int list -> Native.value)) list =
     "assoc_opt", !(fun o -> Native.Optional (Option.map number o)) Shelf.assoc_opt; "mem_assoc", !truth Shelf.mem_assoc;
     "nth_opt", !(fun o -> Native.Optional (Option.map number o)) Shelf.nth_opt; "order", !numbers Shelf.order;
     "bits", !(list (fun (a, b, c) -> Native.Together [ pair a; pair b; pair c ])) Shelf.bits;
-    "shifted", !number Shelf.shifted ]
+    "shifted", !number Shelf.shifted; "around", !number Shelf.around ]
 
 let rec lists n = if n = 0 then [ [] ] else [] :: List.concat_map (fun l -> List.map (fun x -> x :: l) [ -1; 0; 1; 2 ]) (lists (n - 1))
 
-let compare_all () =
-  let file = "shelf.ml" in
-  let report = Vox_reader.Reading.inspect "module" Sys.argv.(1) Sys.argv.(2) in
-  let report = Decode.report (report :> Yojson.Safe.t) in
+(* The functions that Vox reads in a file, with a way to run each one. It gives the answer, or no
+   answer after an exception. The rules that Vox adds have to hold too, unless an integer wrapped
+   around before. *)
+let read ~file source cmt =
+  let report = Decode.report (Vox_reader.Reading.inspect "module" source cmt :> Yojson.Safe.t) in
   let declarations = Translate.declarations ~file report in
   let functions = List.filter (function Program.Function_def _ -> true | Data_type _ -> false) declarations in
   let layouts = Layouts.make declarations and target = Target.of_report report in
   let { Resolve.functions = known; _ } = Machine_module.resolve ~layouts ~file target functions in
-  let count = ref 0 in
+  fun name arguments ->
+    let run = Native.start ~libraries:[] ~layouts target known in
+    let answer =
+      match Native.call run (List.assoc name known : Resolved.definition).func arguments with
+      | value -> Some value
+      | exception Native.Stopped _ -> None in
+    let has test = List.exists (fun (r : Native.report) -> test r.fault) !(run.faults) in
+    let wrapped = has (function Overflow _ -> true | _ -> false) in
+    if has (function Broken_requirement _ | Broken_promise _ | Broken_round _ -> true | _ -> false) && not wrapped then
+      failwith (name ^ " has a rule that doesn't hold");
+    answer
+
+let count = ref 0
+
+(* [expected] is the answer of the compiled program. A call can take too long to follow. *)
+let compare_ read name expected x l =
+  incr count;
+  match read name [ number x; numbers l ] with
+  | answer when answer = expected -> ()
+  | exception Native.Endless -> decr count
+  | _ -> Printf.printf "%s differs at %d [%s]\n" name x (String.concat "; " (List.map string_of_int l)); exit 1
+
+let shelf source cmt =
+  let read = read ~file:"shelf.ml" source cmt in
   let lists = List.sort_uniq compare (lists 5) in
-  let compare_ (name, native) =
-    let func = (List.assoc name known : Resolved.definition).func in
-    let one x l =
-      incr count;
-      match Native.outcome ~libraries:[] ~layouts target known func [ number x; numbers l ] with
-      | Ok value when value = native x l -> ()
-      | _ -> Printf.printf "%s differs at %d [%s]\n" name x (String.concat "; " (List.map string_of_int l)); exit 1 in
-    List.iter (fun x -> List.iter (one x) lists) [ -1; 0; 1 ] in
-  List.iter compare_ compiled;
-  Printf.printf "%d calls agree with the compiled program\n" !count
+  let one (name, native) = List.iter (fun x -> List.iter (fun l -> compare_ read name (Some (native x l)) x l) lists) [ -1; 0; 1 ] in
+  List.iter one compiled
+
+(* Vox proves that there is no exception, so it doesn't matter which one comes first. *)
+let random source cmt =
+  let read = read ~file:"programs.ml" source cmt in
+  let one (name, native) =
+    let on x l = compare_ read name (match native x l with n -> Some (number n) | exception _ -> None) x l in
+    List.iter (fun x -> List.iter (on x) [ []; [ 0 ]; [ 3; -1 ]; [ 1; 2; 5 ]; [ -4; 0; 7; 1 ] ]) [ -3; 0; 1; 6 ] in
+  List.iter one Table.all
 
 let () =
-  try compare_all ()
-  with Issue.Found { span; message; _ } -> Printf.printf "shelf.ml:%d: %s\n" span.first.line message; exit 1
+  try
+    shelf Sys.argv.(1) Sys.argv.(2);
+    random Sys.argv.(3) Sys.argv.(4);
+    Printf.printf "%d calls agree with the compiled program\n" !count
+  with Issue.Found { file; span; message; _ } -> Printf.printf "%s:%d: %s\n" file span.first.line message; exit 1

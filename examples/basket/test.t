@@ -139,7 +139,7 @@ Functions that call themselves inside another one
   > let map2 (f : int -> int) l = let rec go l = match l with [] -> [] | x :: r -> f x :: go r in go l
   > EOF
   $ check inside.ml
-  Both AnTT kernels checked 6 claims without axioms.
+  Both AnTT kernels checked 7 claims without axioms.
   inside.ml
        1  count_up  safety by Vox
        4  nested  safety by Vox
@@ -162,6 +162,7 @@ Functions that call themselves inside another one
        5  g  no direct claim
        6  h  no direct claim
        7  k  safety by Vox
+  Safety only. To check which answer you get, add a Boolean property with [@@vox.check] or a result predicate such as [@@vox.ensures right].
 
 More of List, and bits
 
@@ -188,6 +189,29 @@ More of List, and bits
        7  low  property by Vox
        8  halved  property by Vox
        9  back  safety by Vox
+
+What is known around a function of List
+
+A callback can use the tests around it and the rule of its function.
+
+  $ cat > around.ml <<'EOF'
+  > let scale n l = if n > 0 then List.map (fun x -> x / n) l else l
+  > let half n l =
+  >   if n > 0 then (match List.find_opt (fun x -> x / n = 2) l with Some x -> 100 / (x / n) | None -> 0) else 0
+  > let positive n (_ : int list) = n > 0
+  > let parts n l = List.map (fun x -> x / n) l
+  > [@@vox.requires positive]
+  > let below n l = if 0 < n && n < 50 then List.filter (fun x -> 0 <= x && x < 50 && x * n < 99) l else []
+  > EOF
+  $ check around.ml
+  Both AnTT kernels checked 14 claims without axioms.
+  around.ml
+       1  scale  safety by Vox
+       2  half  safety by Vox
+       4  positive  safety by Vox
+       5  parts  contract by Vox
+       7  below  safety by Vox
+  parts requires positive
 
 What Vox refuses
 
@@ -227,6 +251,11 @@ What Vox refuses
   [1]
   $ refuse 'let half n = n / (-1)'
   refused.ml:1:14: V110 half with n = min_int fails because -(min_int) wraps to min_int.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose refused.ml --run
+  [1]
+  $ refuse 'let scale n l = if n >= 0 then List.map (fun x -> x / n) l else l'
+  refused.ml:1:51: V110 scale with n = 0, l = [0] fails because dividing 0 by zero raises Division_by_zero.
   The model found a counterexample. To test trusted code locally, run
     vox diagnose refused.ml --run
   [1]

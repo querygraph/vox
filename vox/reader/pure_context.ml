@@ -13,6 +13,13 @@ type lifted = {
   mutable codes : Reader_json.t list;  (* The latest first. *)
   mutable known : inner list;
   mutable taken : string list;  (* Every name at the top level. *)
+  (* What follows a loop is read once for every way out of it, but its functions are made once. This
+     has the source of each one, what is known about it there and the type of its answer. *)
+  mutable made : (expression * string list * (inner * Reader_json.t)) list;
+  (* By the source and a name, what a function uses from outside and the variables that it adds.
+     Both stay the same when it is read again. *)
+  mutable outsides : (expression * string * (Ident.t * Types.type_expr) list) list;
+  mutable own : (expression * string * Ident.t) list;
 }
 
 (* The rules of the function at the top level, for a loop inside it. Each is a predicate and the
@@ -23,6 +30,16 @@ type rules = {
   answers : (string * Reader_json.t) option;  (* What it ensures. *)
   givens : (Ident.t * Types.type_expr) list;  (* Its parameters. *)
   mutable used : Location.t option;  (* The loop that has the invariant. *)
+}
+
+type ids = (Ident.t * Types.type_expr) list
+
+(* Something that is true here, [about] variables that keep their values. *)
+type 'context fact = {
+  key : string;  (* No two facts have the same. *)
+  about : ids;
+  at : Reader_json.t option;  (* The place that names it, for a rule. *)
+  holds : 'context -> (Ident.t -> Reader_json.t) -> Reader_json.t;  (* With a way to read a variable. *)
 }
 
 type context = {
@@ -43,8 +60,21 @@ type context = {
   mutable rules : rules option;
   mutable cells : (Ident.t * Types.type_expr) list;  (* The references that it makes. Their slots change. *)
   mutable constants : (int * int) list;  (* The slots of references with a value that is a constant. *)
+  mutable facts : context fact list;
   mutable final : expression list;  (* The loops that nothing but the answer follows. *)
 }
+
+(* Read something in a way that may not apply. A failed attempt leaves nothing behind. *)
+let attempt ctx read =
+  let {slots;next_slot;locals;copies;tests;captured;cells;constants;facts;rules;final;_} = ctx in
+  let used = Option.bind rules (fun v -> v.used) in
+  let {codes;known;taken;made;_} = ctx.lifted and wraps = !(ctx.wraps) in
+  try Some (read ()) with Failure _ ->
+    ctx.slots <- slots; ctx.next_slot <- next_slot; ctx.locals <- locals; ctx.copies <- copies; ctx.tests <- tests;
+    ctx.captured <- captured; ctx.cells <- cells; ctx.constants <- constants; ctx.facts <- facts; ctx.final <- final; ctx.rules <- rules;
+    Option.iter (fun v -> v.used <- used) rules;
+    ctx.lifted.codes <- codes; ctx.lifted.known <- known; ctx.lifted.taken <- taken; ctx.lifted.made <- made; ctx.wraps := wraps;
+    None
 
 (* Source identifiers come from a saved typed tree. Reserve slots for
    synthetic bindings without ever inventing an Ident.t that might
@@ -190,6 +220,9 @@ let variable ctx ty path =
 
 (* The function at the top level that all of this is written in. *)
 let rec root ctx = match ctx.enclosing with Some outer -> root outer | None -> ctx.owner
+
+let current ctx loc (id,ty) =
+  node loc (Data.read ctx.types loc ty) "var" ["slot",`Int (Option.get (variable ctx ty (Path.Pident id)))]
 
 let inner ctx id = List.find_opt (fun i -> Ident.same id i.fn.id) ctx.lifted.known
 

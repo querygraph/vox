@@ -81,7 +81,11 @@ let definition lifted wraps providers families functions flag binding =
     let givens = if List.exists (fun p -> default p <> None) params then [] else List.filter_map named params in
     if List.compare_lengths givens params <> 0 then None
     else Some {keeps=rule "vox.invariant"; accepts=rule "vox.requires"; answers=rule "vox.ensures"; givens; used=None} in
-  let ctx = {types; providers; cell=None; wraps; slots=[]; next_slot=0; tests=None; locals=[]; copies=0; owner=name; enclosing=None; captured=[]; lifted; rules; cells=[]; constants=[];
+  let facts = match rules with
+    | Some {accepts=Some (name,_ as accepts);givens;_} when List.exists (fun fn -> fn.name = name && List.compare_length_with givens fn.arity = 0) functions ->
+        [Lifted.named loc accepts givens]
+    | _ -> [] in
+  let ctx = {types; providers; cell=None; wraps; slots=[]; next_slot=0; tests=None; locals=[]; copies=0; owner=name; enclosing=None; captured=[]; lifted; rules; cells=[]; constants=[]; facts;
              final=(match body with Tfunction_body e -> Statements.final e | Tfunction_cases _ -> []);
              functions=(if recursive then fn :: functions else functions)} in
   let labels,optional = Parallel_call.labels (List.map (fun p -> p.fp_arg_label) params) in
@@ -142,7 +146,9 @@ let definition lifted wraps providers families functions flag binding =
         let body = match Counter.allocation e with
           | Some init ->
               (* A plain loop over an array has rules of its own. *)
-              (try Counter.capture ~reserve ~annotations ~read ~scope e init with Failure _ -> read e)
+              (match attempt ctx (fun () -> Counter.capture ~reserve ~annotations ~read ~scope e init) with
+               | Some body -> body
+               | None -> read e)
           | None ->
               match Fill.allocation e with
               | Some init -> Fill.capture ~reserve ~annotations ~read ~scope ~output e init
@@ -169,7 +175,7 @@ let inspect ~providers ~request ~interface source structure =
   let name item = match item.str_desc with
     | Tstr_value (_,bindings) -> List.concat_map (fun b -> List.map Ident.name (pat_bound_idents b.vb_pat)) bindings
     | _ -> [] in
-  let lifted = {codes=[]; known=[]; taken=List.concat_map name structure.str_items} in
+  let lifted = {codes=[]; known=[]; taken=List.concat_map name structure.str_items; made=[]; outsides=[]; own=[]} in
   let rec read families functions = function
     | [] -> []
     | item :: rest ->

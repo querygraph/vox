@@ -9,16 +9,98 @@ let call_inner ctx loc ty { fn; outside } args =
     node loc (Data.read ~callback:true ctx.types loc ty) "var" ["slot",`Int slot] in
   node loc ty "call" ["name",`String fn.name; "args",`List (List.map held outside @ args); "uid",`String fn.uid]
 
+let noted notes source name = List.find_map (fun (e,n,x) -> if e == source && n = name then Some x else None) notes
+
+(* The variable that a function made from [source] adds under this name. *)
+let own ctx source name =
+  match noted ctx.lifted.own source name with
+  | Some id -> id
+  | None ->
+      let id = Ident.create_local name in
+      ctx.lifted.own <- (source,name,id) :: ctx.lifted.own;
+      id
+
+(* [make] a function from [source] and give the type of its answer, unless there is one that knows
+   the same. [also] has what matters to it next to the facts here. *)
+let once ctx source ?(also=[]) make =
+  let known = also @ List.map (fun f -> f.key) ctx.facts in
+  match List.find_opt (fun (e,other,_) -> e == source && other = known) ctx.lifted.made with
+  | Some (_,_,made) -> made
+  | None ->
+      let made = make () in
+      ctx.lifted.made <- (source,known,made) :: ctx.lifted.made;
+      made
+
+(* {1 Rules of a lifted function} *)
+
+let holds id ids = List.exists (fun (other,_) -> Ident.same id other) ids
+let join ids more = ids @ List.filter (fun (id,_) -> not (holds id ids)) more
+
+(* The facts about variables from [outside], and all the variables that they need. *)
+let rec relevant facts outside =
+  let about = List.filter (fun f -> List.exists (fun (id,_) -> holds id outside) f.about) facts in
+  let all = List.fold_left (fun ids f -> join ids f.about) outside about in
+  if List.compare_lengths all outside = 0 then about,all else relevant facts all
+
+(* A rule that the source names, about these variables. *)
+let named loc (name,at) about =
+  let ids = List.map fst about in
+  let holds ctx var =
+    let fn = match List.find_opt (fun fn -> fn.name = name) ctx.functions with
+      | Some fn -> fn
+      | None -> fail loc "define %s before the function with this rule" name in
+    if List.length ids <> fn.arity then
+      fail loc "expected %d arguments to %s, the inputs and then what changes in the loop" (List.length ids) name;
+    node loc Pure_expr.bool_type "call" ["name",`String name; "args",`List (List.map var ids); "uid",`String fn.uid] in
+  {key=name; about; at=Some at; holds}
+
+(* What a function is told next to the facts around it. [params] are its variables after those from
+   outside, and [answer] stands for its result. *)
+type given = { params : Ident.t list; before : context fact list; answer : Ident.t option; after : context fact list }
+
+let nothing = { params=[]; before=[]; answer=None; after=[] }
+
+(* All of these facts, about variables with these types. *)
+let conjunction ctx loc ids inputs facts =
+  let slots = List.mapi (fun i id -> id,i) ids in
+  let var id =
+    let i = snd (List.find (fun (other,_) -> Ident.same id other) slots) in
+    node loc (List.nth inputs i) "var" ["slot",`Int i] in
+  let inside = {ctx with slots; next_slot=List.length inputs; enclosing=None} in
+  let both a b = node loc Pure_expr.bool_type "primitive" ["name",`String "&&"; "args",`List [a;b]] in
+  match List.map (fun f -> f.holds inside var) facts with
+  | first :: rest -> List.fold_left both first rest
+  | [] -> invalid_arg "Lifted.conjunction"
+
+(* The same as a function of its own. *)
+let predicate ctx loc ~code ~suffix ids inputs facts =
+  let body = conjunction ctx loc ids inputs facts in
+  let text key = match List.assoc key code with `String s -> s | _ -> invalid_arg "Lifted.predicate" in
+  let name = text "name" ^ "_" ^ suffix in
+  let at = Option.value (List.find_map (fun f -> f.at) facts) ~default:(span loc) in
+  let param i ty = node loc ty "bind" ["slot",`Int i; "name",`String (Printf.sprintf "x%d" i)] in
+  `Assoc ["name",`String name; "span",at],
+  `Assoc ["kind",`String "function"; "name",`String name; "uid",`String (text "uid" ^ "." ^ suffix);
+          "span",span loc; "recursive",`Bool false; "inside",`String (root ctx); "arity",List.assoc "arity" code; "inputs",`List inputs;
+          "output",Pure_expr.bool_type; "params",`List (List.mapi param inputs); "check",`Null; "body",body]
+
 (* Make a function of its own. [define] reads its parameters and its body in a new context. The
    first reading finds what it uses from outside, after what always comes [first], and the second
-   one can pass that on. *)
-let lift ?(first=[]) ?(kind="List") ctx loc ~label ~id ?uid ~arity define =
-  let { codes; known; taken } = ctx.lifted and wraps = !(ctx.wraps) in
+   one can pass that on. Every call has to prove what the function takes for granted: its rules, and
+   the facts around it about what it uses. A [total] function is a predicate that is true where these
+   facts don't hold, so that it can be used anywhere. *)
+let lift ?(first=[]) ?(kind="List") ?(total=false) ?(given=nothing) ctx loc ~source ~label ~id ?uid ~arity define =
+  let { codes; known; taken; made; _ } = ctx.lifted and wraps = !(ctx.wraps) in
   let rec unused name = if List.mem name taken then unused (name ^ "_") else name in
-  let name = unused (ctx.owner ^ "_" ^ label) in
-  let uid = Option.value uid ~default:(kind ^ "." ^ name) in
-  let attempt outside =
+  let plain = ctx.owner ^ "_" ^ label in
+  let name = unused plain in
+  let uid = match uid with
+    | Some uid when name = plain -> uid
+    | Some uid -> uid ^ "." ^ name
+    | None -> kind ^ "." ^ name in
+  let rec attempt outside =
     ctx.lifted.codes <- codes;
+    ctx.lifted.made <- made;
     ctx.lifted.taken <- name :: taken;
     ctx.wraps := wraps;
     let i = {fn={id; uid; name; arity}; outside} in
@@ -30,72 +112,38 @@ let lift ?(first=[]) ?(kind="List") ctx loc ~label ~id ?uid ~arity define =
       node loc read "bind" ["slot",`Int (capture inside id ty); "name",`String (Ident.name id)],read in
     let held,kinds = List.split (List.map hold outside) in
     let patterns,inputs,output,code = define inside i in
-    let code = `Assoc (["kind",`String "function"; "name",`String name; "uid",`String uid; "span",span loc;
-                        "recursive",`Bool true; "inside",`String (root ctx); "arity",`Int (Data.arity types);
-                        "inputs",`List (kinds @ inputs); "output",output;
-                        "params",`List (held @ patterns); "check",`Null] @ code) in
-    ctx.lifted.codes <- code :: ctx.lifted.codes;
-    i,List.rev_map (fun (id,_,ty) -> id,ty) inside.captured in
-  fst (attempt (snd (attempt first)))
-
-(* Give the function that was just lifted a part of the rules of the one around it. [before] and
-   [after] are predicates about its own arguments, each with the positions that follow the inputs. The
-   last position is the answer. Each of the [facts] compares
-   integers that are arguments or constants. *)
-type side = Argument of int | Constant of int
-
-let promise ?(facts=[]) ctx loc v ~before ~after =
-  match ctx.lifted.codes with
-  | `Assoc code :: rest ->
-      let get key = List.assoc key code in
-      let items = function `List xs -> xs | _ -> [] and text = function `String s -> s | _ -> "" in
-      let name = text (get "name") and inputs = items (get "inputs") and output = get "output" in
-      let count = List.length v.givens in
-      let known name = match List.find_opt (fun fn -> fn.name = name) ctx.functions with
-        | Some fn -> fn
-        | None -> fail loc "define %s before the function with this rule" name in
-      let predicate suffix types facts tests =
-        let slot i ty op extra = node loc ty op (("slot",`Int i) :: extra) in
-        let holds ((name,_),extra) =
-          let args = List.filteri (fun i _ -> i < count || List.mem i extra) (List.mapi (fun i ty -> slot i ty "var" []) types) in
-          let fn = known name in
-          if List.length args <> fn.arity then
-            fail loc "expected %d arguments to %s, the inputs and then what changes in the loop" (List.length args) name;
-          node loc Pure_expr.bool_type "call" ["name",`String name; "args",`List args; "uid",`String fn.uid] in
-        let both a b = node loc Pure_expr.bool_type "primitive" ["name",`String "&&"; "args",`List [a;b]] in
-        let compare_ (op,a,b) =
-          let side = function
-            | Argument i -> slot i Pure_expr.integer_type "var" []
-            | Constant n -> Pure_expr.int loc "integer" ["value",`Int n] in
-          node loc Pure_expr.bool_type "primitive" ["name",`String op; "family",`String "int"; "args",`List [side a;side b]] in
-        let tests = List.map compare_ facts @ List.map holds tests in
-        let body = List.fold_left both (List.hd tests) (List.tl tests) in
-        `Assoc ["kind",`String "function"; "name",`String (name ^ "_" ^ suffix); "uid",`String (text (get "uid") ^ "." ^ suffix);
-                "span",get "span"; "recursive",`Bool false; "inside",`String (root ctx); "arity",get "arity"; "inputs",`List types;
-                "output",Pure_expr.bool_type;
-                "params",`List (List.mapi (fun i ty -> slot i ty "bind" ["name",`String (Printf.sprintf "x%d" i)]) types);
-                "check",`Null; "body",body] in
-      let rule kind suffix types facts tests =
-        if facts = [] && tests = [] then [],[]
-        else
-          let at = match tests with ((_,at),_) :: _ -> at | [] -> get "span" in
-          [kind,`Assoc ["name",`String (name ^ "_" ^ suffix); "span",at]],[predicate suffix types facts tests] in
-      let requires,first = rule "requires" "before" inputs facts before in
-      let ensures,second = rule "ensures" "after" (inputs @ [output]) [] after in
-      ctx.lifted.codes <- `Assoc (code @ requires @ ensures) :: second @ first @ rest
-  | _ -> assert false
+    let facts,all = relevant ctx.facts (List.rev_map (fun (id,_,ty) -> id,ty) inside.captured) in
+    if List.compare_lengths all outside <> 0 then attempt all
+    else begin
+      let inputs = kinds @ inputs and held_ids = List.map fst outside in
+      let facts,code =
+        if facts = [] || not total then facts,code
+        else begin
+          let test = conjunction {ctx with types} loc held_ids inputs facts in
+          let truth = node loc output "construct" ["family",`String "bool"; "name",`String "true"; "args",`List []] in
+          [],["body",node loc output "if" ["args",`List [test;List.assoc "body" code;truth]]]
+        end in
+      let code = ["kind",`String "function"; "name",`String name; "uid",`String uid; "span",span loc;
+                  "recursive",`Bool true; "inside",`String (root ctx); "arity",`Int (Data.arity types);
+                  "inputs",`List inputs; "output",output; "params",`List (held @ patterns); "check",`Null] @ code in
+      let rule key suffix ids inputs facts =
+        if facts = [] then [],[]
+        else let name,made = predicate {ctx with types} loc ~code ~suffix ids inputs facts in [key,name],[made] in
+      let variables = held_ids @ given.params in
+      let requires,first = rule "requires" "before" variables inputs (facts @ given.before) in
+      let ensures,second = match given.answer with
+        | Some id -> rule "ensures" "after" (variables @ [id]) (inputs @ [output]) given.after
+        | None -> [],[] in
+      ctx.lifted.codes <- `Assoc (code @ requires @ ensures) :: second @ first @ ctx.lifted.codes;
+      i
+    end in
+  let outside = Option.value (noted ctx.lifted.outsides source label) ~default:first in
+  let i = attempt outside in
+  if i.outside != outside then ctx.lifted.outsides <- (source,label,i.outside) :: ctx.lifted.outsides;
+  i
 
 (* One loop has the invariant. It can be read more than once. *)
 let claim loc v =
   match v.used with
   | Some other when other <> loc -> fail loc "a function with an invariant has one loop"
   | _ -> v.used <- Some loc
-
-(* A fold keeps the accumulator, its last argument but one. *)
-let keep_fold ctx loc v keeps =
-  claim loc v;
-  let inputs = match ctx.lifted.codes with
-    | `Assoc code :: _ -> (match List.assoc "inputs" code with `List xs -> List.length xs | _ -> 0)
-    | _ -> 0 in
-  let accepts = List.map (fun rule -> rule,[]) (Option.to_list v.accepts) in
-  promise ctx loc v ~before:((keeps,[inputs - 2]) :: accepts) ~after:[keeps,[inputs]]

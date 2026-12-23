@@ -2356,7 +2356,9 @@ it. What it uses from outside comes first among its
 parameters. The functions of `List` are [written
 out](vox/reader/lists.ml) in the same way, so neither prover has a
 rule about them. [A test](vox/reader/test/compare_compiled.ml)
-compares 151,515 calls with the compiled program. `List.length`
+compares 158,610 calls with the compiled program. Some of them are
+of [random programs](vox/reader/test/random_programs.ml), with loops,
+exceptions and functions inside each other. `List.length`
 stops at `max_int`. No list is that long, because each element
 takes memory.
 
@@ -2379,6 +2381,18 @@ what the reader sees by itself about an index or a counter.
 The rule of the whole function about its result is also the
 rule of a loop in its last step. The upper bound of a `for` may
 be `max_int`, so the function stops there before it adds 1.
+
+A function that is taken out of another one is told [what is
+known](vox/reader/facts.ml) around it: the simple tests, the range
+of an index and definitions such as `let last = n - 1`. It gets the
+facts about what it uses, as a precondition that every call
+has to prove. A mistake there could make a proof fail, but it
+couldn't make a wrong one pass. A fact is only about variables
+that keep their values, and never about a reference.
+
+What follows a `for` loop is read twice, after the last round and
+for no round at all. Both ways call the same functions, so a
+program with ten loops in a row has ten of them.
 
 A division by a negative constant and `land`, `lsl` and `asr` with
 a constant [are written](vox/reader/pure_expr.ml) with the

@@ -43,6 +43,46 @@ A search that skips a place, one that never ends, and an index that goes too far
   [1]
   $ restore shelves.ml
 
+A loop knows the tests, ranges and definitions around it. Six loops in a row are six functions.
+
+  $ cat > nested.ml <<'EOF'
+  > let around (x : int) (a : int iarray) =
+  >   if x < 0 || x > 100 then 0 else begin
+  >     let n = x + 4 in
+  >     let low = n - 2 in
+  >     let r = ref 0 in
+  >     for i = low to n - 1 do
+  >       for j = i downto low do if 10 / (n - j) > 5 then r := j done
+  >     done;
+  >     let last = Iarray.length a - 1 in
+  >     for i = 0 to last do for j = i to last do if Iarray.get a i > Iarray.get a j then r := i done done;
+  >     !r
+  >   end
+  > let seats rows row_length =
+  >   let last = ref 0 in
+  >   if 0 < rows && rows < 100 && 0 < row_length && row_length < 100 then
+  >     for row = 0 to rows - 1 do
+  >       for seat = 0 to row_length - 1 do last := row * 100 + seat done
+  >     done;
+  >   !last
+  > let many (x : int) =
+  >   let r = ref 0 in
+  >   for i = 0 to 9 do if i > x then r := i done;
+  >   for i = 0 to 9 do if i > x then r := i done;
+  >   for i = 0 to 9 do if i > x then r := i done;
+  >   for i = 0 to 9 do if i > x then r := i done;
+  >   for i = 0 to 9 do if i > x then r := i done;
+  >   for i = 0 to 9 do if i > x then r := i done;
+  >   !r
+  > EOF
+  $ check nested.ml
+  Both AnTT kernels checked 27 claims without axioms.
+  nested.ml
+       1  around  safety by Vox
+      13  seats  safety by Vox
+      20  many  safety by Vox
+  Safety only. To check which answer you get, add a Boolean property with [@@vox.check] or a result predicate such as [@@vox.ensures right].
+
 More loops
 
   $ cat > more.ml <<'EOF'
@@ -79,6 +119,7 @@ More loops
        1  gcd  safety by Vox
       11  count  safety by Vox
       19  first_over  safety by Vox
+  Safety only. To check which answer you get, add a Boolean property with [@@vox.check] or a result predicate such as [@@vox.ensures right].
 
   $ cat > iterate.ml <<'EOF'
   > let total (l : int list) =
@@ -98,6 +139,7 @@ More loops
        6  place  safety by Vox
        7  letters  safety by Vox
        8  both  safety by Vox
+  Safety only. To check which answer you get, add a Boolean property with [@@vox.check] or a result predicate such as [@@vox.ensures right].
 
 What goes wrong inside a loop
 

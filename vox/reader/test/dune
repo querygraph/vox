@@ -3,14 +3,36 @@
  (modules shelf))
 
 (executable
+ (name random_programs)
+ (modules random_programs))
+
+(executable
  (name compare_compiled)
- (modules compare_compiled)
- (libraries shelf vox_reader vox_translate yojson))
+ (modules compare_compiled programs table)
+ (libraries shelf vox_reader vox_translate yojson)
+ ; Random programs have variables that they don't use.
+ (flags
+  (:standard -w -a)))
+
+; The same programs each time. Another seed gives others.
+
+(rule
+ (with-stdout-to
+  programs.ml
+  (run ./random_programs.exe 7)))
+
+(rule
+ (with-stdout-to
+  table.ml
+  (run ./random_programs.exe 7 table)))
 
 ; The reader wants a typed tree whose source is in the same directory.
 
 (rule
  (copy shelf.ml taken.ml))
+
+(rule
+ (copy programs.ml read.ml))
 
 (rule
  (targets taken.cmt taken.cmi taken.cmo)
@@ -19,6 +41,17 @@
   (run %{ocamlc} -bin-annot -c taken.ml)))
 
 (rule
+ (targets read.cmt read.cmi read.cmo)
+ (deps read.ml)
+ (action
+  (run %{ocamlc} -w -a -bin-annot -c read.ml)))
+
+(rule
  (alias runtest)
  (action
-  (run ./compare_compiled.exe %{dep:taken.ml} %{dep:taken.cmt})))
+  (run
+   ./compare_compiled.exe
+   %{dep:taken.ml}
+   %{dep:taken.cmt}
+   %{dep:read.ml}
+   %{dep:read.cmt})))

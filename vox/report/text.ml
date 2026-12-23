@@ -166,7 +166,9 @@ let result (r : Result.t) =
         Some (line "  %4d  %s%s  %s" f.span.first.line f.func (if f.public then "" else " (private)") claims) in
     u.file :: List.filter_map row u.rows in
   let assumed = List.sort_uniq compare (List.concat_map snd (Facts.assumes contents)) in
-  let kinds = List.concat_map (fun (u : Functions.unit_) -> List.concat_map (fun (f : Functions.row) -> List.map (fun (c : Functions.claim) -> c.kind) f.claims) u.rows) r.units in
+  (* The author only sees the rules of a loop or an inner function as part of its safety. *)
+  let kinds = List.concat_map (fun (u : Functions.unit_) -> List.concat_map (fun (f : Functions.row) ->
+    List.map (fun (c : Functions.claim) -> if f.lifted then "safe" else c.kind) f.claims) u.rows) r.units in
   let scope =
     if Facts.checks contents <> [] then [ "Claims cover assertions on each path they reach under the stated conditions." ]
     else if kinds <> [] && List.for_all (( = ) "safe") kinds then

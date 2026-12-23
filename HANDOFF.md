@@ -107,14 +107,18 @@ expected `Some (0)`. The script now reports the real status, and this checkpoint
   definition when the constructor of an argument is known. Translate.attempt tries the prover for arithmetic
   first and then the one for data (Groups.either). smaller.ml shortens a counterexample.
   examples/setlist shows all of it, with a sort and a search tree.
-- Recursive functions inside others, and twelve functions of List, are read as functions of their own
-  (reader/pure_term.ml `lift`, reader/lists.ml). func.inside names the function around them, and reports leave them
+- Recursive functions inside others, and those of List, are read as functions of their own
+  (`lift` in reader/lifted.ml, reader/lists.ml). func.inside names the function around them, and reports leave them
   out. `keep` turns the invariant of a fold into a precondition and a rule. examples/basket.
 - `raise`, `failwith` and `invalid_arg` as values become Resolved.Unreachable. Only the last step of a parallel
   callback keeps `invalid_arg` as an outcome (Resolve.reply, and `reply` in native.ml). examples/rota.
 - `while`, `for`, `List.iter` and references are read by reader/statements.ml: `run` takes what follows as a
   continuation, and `loop` lifts a function whose exit runs it. Counter and Fill still take the loops over
-  arrays that they know; Counter falls back to this. examples/shelves.
+  arrays that they know; Counter falls back to this through `attempt`, which leaves nothing behind.
+  examples/shelves.
+- A lifted function is told what is known around it (reader/facts.ml, and `relevant` in lifted.ml).
+  `once` keeps one function for each loop, although what follows a `for` is read twice. When you change the reader, also
+  try reader/test/random_programs.ml with other seeds. It found a leak, an exponential reading and a missing constant.
 - Next: the open rows of that table, and timings on both hosts.
 
 Shared editor core

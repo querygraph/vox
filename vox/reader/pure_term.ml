@@ -20,7 +20,8 @@ and expression ctx e =
   let ty = Data.read ~callback:true ctx.types loc e.exp_type in
   let item = node loc ty in
   let read = pure ctx in
-  let last e = Statements.fork ctx (fun ctx -> expression ctx e) in
+  let last ?(facts=[]) e = Statements.fork ctx (fun ctx -> Facts.add ctx facts; expression ctx e) in
+  let tested = Facts.tested ~read:pure ctx in
   match e.exp_desc with
   | Texp_constant (Const_int n) -> item "integer" ["value",`Int n]
   | Texp_constant (Const_char c) -> item "integer" ["value",`Int (Char.code c)]
@@ -189,12 +190,12 @@ and expression ctx e =
       end
   | Texp_sequence (({exp_desc=Texp_assert (test,_);_} as check),_,body) ->
       annotations check.exp_extra;
-      item "assert" ["check",span check.exp_loc; "args",`List [read test; last body]]
+      item "assert" ["check",span check.exp_loc; "args",`List [read test; last ~facts:(tested test true) body]]
   | Texp_sequence (first,_,next) -> Statements.run statements ctx first (fun ctx -> expression ctx next)
   | Texp_assert (test,_) ->
       item "unreachable" ["check",span loc; "test",read test]
   | Texp_ifthenelse (test,yes,Some no) ->
-      item "if" ["args",`List [read test; last yes; last no]]
+      item "if" ["args",`List [read test; last ~facts:(tested test true) yes; last ~facts:(tested test false) no]]
   | Texp_let _ | Texp_open _ -> definition ctx e expression
   | Texp_match _ -> cases ctx e ty expression
   | _ -> fail loc "unsupported expression in a pure module"
@@ -221,9 +222,11 @@ and definition ctx e next =
       (* The names are resolved, so no value can use one of the others by mistake. *)
       let rest = {e with exp_desc=Texp_let (Nonrecursive,others,body); exp_extra=[]} in
       definition ctx {e with exp_desc=Texp_let (Nonrecursive,[first],rest)} next
-  | Texp_let (Nonrecursive,[{vb_pat=p;vb_expr=value;_}],body) ->
-      let value = pure ctx value in
+  | Texp_let (Nonrecursive,[{vb_pat=p;vb_expr=given;_}],body) ->
+      let value = pure ctx given in
+      let known = match p.pat_desc with Tpat_var {id;_} -> Facts.defined ctx id given | _ -> [] in
       let pat = pattern ctx p in
+      Facts.add ctx known;
       if not (product_pattern p) then
         fail p.pat_loc "use an exhaustive match to unpack a local value";
       Statements.bind_in loc pat value (next ctx body)
@@ -297,8 +300,7 @@ and let_rec ctx binding =
   let id,uid = match binding.vb_pat.pat_desc with
     | Tpat_var {id;uid;_} -> id,uid
     | _ -> fail loc "expected a named function" in
-  (* A function that is written out more than once can have it inside. *)
-  if inner ctx id = None then begin
+  let make () =
     let params,body = match binding.vb_expr.exp_desc with
       | Texp_function {params;body;_} -> params,body
       | _ -> fail loc "expected a function definition for %s" (Ident.name id) in
@@ -320,8 +322,10 @@ and let_rec ctx binding =
             patterns @ [pat],inputs,output,["body",matching ctx loc output (fun () -> ty) x (List.map plain cases)])
       | _ -> assert false in
     let arity = Typedtree.function_arity params body in
-    ignore (lift ctx loc ~label:(Ident.name id) ~id ~uid:(Format.asprintf "%a" Shape.Uid.print uid) ~arity define)
-  end
+    lift ctx loc ~source:binding.vb_expr ~label:(Ident.name id) ~id ~uid:(Format.asprintf "%a" Shape.Uid.print uid) ~arity define,`Null in
+  (* A function that is written out more than once can have it inside. *)
+  let i,_ = once ctx binding.vb_expr make in
+  ctx.lifted.known <- i :: ctx.lifted.known
 
 (* [f] is a function of [List] with all of its arguments. *)
 and list_function ctx loc ty f args =
@@ -345,30 +349,37 @@ and list_function ctx loc ty f args =
       | None -> code None None subject_pattern subject
       | Some ty -> Pure_expr.local ~ty fresh loc "kept" (fun pattern x -> code (Some pattern) (Some x) subject_pattern subject)) in
   (* No variable of the source has a dot in its name. *)
-  let id = Ident.create_local ("List." ^ name) in
+  let id = own ctx f ("List." ^ name) in
   let invariant = match ctx.rules with
     | Some ({keeps=Some keeps;_} as v) when name = "fold_left" -> Some (v,keeps)
     | _ -> None in
-  let first = Option.map (fun (v,_) -> v.givens) invariant in
   let apply ctx ty args = match parts.callback with
     | Some (Source f) -> apply ctx f ty args
     | _ -> fail loc "write the function here, as in (fun x -> ...), or use its name" in
-  let promise =
-    if not (List.mem name Lists.promises) then None
-    else
-      let define ctx _ =
-        let list = Data.parameter ctx.types loc kinds.list in
-        let ty = Data.signature ctx.types loc result in
-        let fresh () = reserve ctx in
-        Pure_expr.local ~ty:list fresh loc "list" (fun given _ -> Pure_expr.local ~ty fresh loc "result" (fun answer x ->
-          [given;answer],[list;ty],Pure_expr.bool_type,["body",Lists.promise ~reserve:fresh ~apply:(apply ctx) loc name ~ty x])) in
-      Some (lift ctx loc ~label:(name ^ "_after") ~id:(Ident.create_local ("List." ^ name ^ "_after")) ~arity:2 define) in
-  let first = match promise with Some p -> Some p.outside | None -> first in
-  let i = lift ?first ctx loc ~label:name ~id ~arity define in
-  Option.iter (fun (v,keeps) -> keep_fold ctx loc v keeps) invariant;
-  Option.iter (fun p -> match ctx.lifted.codes with
-    | `Assoc code :: rest -> ctx.lifted.codes <- `Assoc (code @ ["ensures",`Assoc ["name",`String p.fn.name; "span",span loc]]) :: rest
-    | _ -> assert false) promise;
+  let make () =
+    let promise =
+      if not (List.mem name Lists.promises) then None
+      else
+        let define ctx _ =
+          let list = Data.parameter ctx.types loc kinds.list in
+          let ty = Data.signature ctx.types loc result in
+          let fresh () = reserve ctx in
+          Pure_expr.local ~ty:list fresh loc "list" (fun given _ -> Pure_expr.local ~ty fresh loc "result" (fun answer x ->
+            [given;answer],[list;ty],Pure_expr.bool_type,["body",Lists.promise ~reserve:fresh ~apply:(apply ctx) loc name ~ty x])) in
+        Some (lift ~total:true ctx loc ~source:f ~label:(name ^ "_after") ~id:(own ctx f ("List." ^ name ^ "_after")) ~arity:2 define) in
+    let first = match promise with Some p -> Some p.outside | None -> Option.map (fun (v,_) -> v.givens) invariant in
+    (* A fold keeps the accumulator. *)
+    let given = Option.map (fun (v,keeps) ->
+      claim loc v;
+      let id name = own ctx f name in
+      let holds x = [named loc keeps (v.givens @ [id x,result])] in
+      {params=[id "accumulator";id "list"]; before=holds "accumulator"; answer=Some (id "answer"); after=holds "answer"}) invariant in
+    let i = lift ?first ?given ctx loc ~source:f ~label:name ~id ~arity define in
+    Option.iter (fun p -> match ctx.lifted.codes with
+      | `Assoc code :: rest -> ctx.lifted.codes <- `Assoc (code @ ["ensures",`Assoc ["name",`String p.fn.name; "span",span loc]]) :: rest
+      | _ -> assert false) promise;
+    i,ty in
+  let i,_ = once ctx f ~also:(match invariant with Some (_,(name,_)) -> [name] | None -> []) make in
   let read = function Source e -> pure ctx e | Given x -> x in
   let list = read parts.list in
   let kept = match Lists.starts loc name ~list:(Statements.type_of list) with

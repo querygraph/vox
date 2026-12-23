@@ -11395,6 +11395,22 @@ You can leave out what is plain to see. An index never gets back
 past its start, and neither does a counter that starts at a constant
 and only goes one way. `newest` needs no rule at all.
 
+Vox also knows the range of an index in the loops inside, and every
+simple test or definition around a loop. This one is fine as it is.
+
+```ocaml
+let seats rows row_length =
+  let last = ref 0 in
+  if 0 < rows && rows < 100 && 0 < row_length && row_length < 100 then
+    for row = 0 to rows - 1 do
+      for seat = 0 to row_length - 1 do last := row * 100 + seat done
+    done;
+  !last
+```
+
+The same goes for a function inside another one or in a call of
+`List`, as in `if n > 0 then List.map (fun x -> x / n) l else l`.
+
 Write `main.ml`.
 
 ```ocaml

@@ -65,12 +65,12 @@ let integer reserve loc name args =
 let bits = ["land"; "lsl"; "asr"]
 
 let power n = if n >= 0 && n < Sys.int_size - 2 then Some (1 lsl n) else None
-let mask n = n > 0 && n land (n + 1) = 0 && n < max_int
+let mask = function Some n when n > 0 && n land (n + 1) = 0 && n < max_int -> Some n | _ -> None
 
 let special name left right =
   match name,left,right with
   | ("/" | "mod"),_,Some n -> n < 0 && n > min_int
-  | "land",Some n,_ | "land",_,Some n -> mask n
+  | "land",_,_ -> mask left <> None || mask right <> None
   | ("lsl" | "asr"),_,Some n -> power n <> None
   | _ -> false
 
@@ -85,8 +85,9 @@ let with_constant reserve loc name a b left right =
   match name,left,right with
   | "mod",_,Some n -> arithmetic "mod" a (literal (-n))
   | "/",_,Some n -> int loc "primitive" ["name",`String "~-"; "args",`List [arithmetic "/" a (literal (-n))]]
-  | "land",Some n,_ -> down b (n + 1) Fun.id (fun r -> arithmetic "+" r (literal (n + 1)))
-  | "land",_,Some n -> down a (n + 1) Fun.id (fun r -> arithmetic "+" r (literal (n + 1)))
+  | "land",_,_ ->
+      let x,n = match mask right with Some n -> a,n | None -> b,Option.get (mask left) in
+      down x (n + 1) Fun.id (fun r -> arithmetic "+" r (literal (n + 1)))
   | "lsl",_,Some n -> arithmetic "*" a (literal (1 lsl n))
   | "asr",_,Some n ->
       bind reserve loc "value" a (fun x ->

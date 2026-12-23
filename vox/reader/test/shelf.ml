@@ -105,3 +105,15 @@ let numbers x (l : int list) =
   List.map (fun y -> if y = 0 then min_int + 1 else if y = 1 then max_int - 5 else if y = 2 then -9 + x else 14 + x) l
 let bits x l = List.map (fun n -> ((n land 7, 1 land n), (n asr 3, n asr 0), (n / -2, n mod -4))) (numbers x l)
 let shifted x (_ : int list) = (if -9 < x && x < 9 then x lsl 5 else 0) + (min_int asr 60)
+
+(* A loop inside others, which knows their ranges and some definitions. *)
+let around (x : int) l =
+  let n = x + 4 in
+  let low = n - 2 in
+  let r = ref 0 in
+  for i = low to n - 1 do
+    for j = i downto low do List.iter (fun y -> if y < n then r := !r + (10 / (n - j)) + low) l done
+  done;
+  let last = List.length l - 1 in
+  for i = 0 to last do r := !r + i done;
+  !r

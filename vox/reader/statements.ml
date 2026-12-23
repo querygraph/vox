@@ -49,8 +49,8 @@ let direction e id =
     | _ -> () in
   search visit e;
   match !ups,!downs,!others with
-  | _,0,0 -> Some "<="
-  | 0,_,0 -> Some ">="
+  | _,0,0 -> Some ">="
+  | 0,_,0 -> Some "<="
   | _ -> None
 
 let iterators =
@@ -80,9 +80,10 @@ let rec final e =
 
 (* No branch sees what another one assigns or makes. *)
 let fork ctx read =
-  let slots = ctx.slots and cells = ctx.cells in
+  let slots = ctx.slots and cells = ctx.cells and facts = ctx.facts in
   let result = read ctx in
   ctx.slots <- slots;
+  ctx.facts <- facts;
   ctx.cells <- cells;
   result
 
@@ -98,9 +99,6 @@ let renew ctx loc (id,ty) =
   let slot = reserve ctx in
   ctx.slots <- (id,slot) :: ctx.slots;
   node loc (Data.read ctx.types loc ty) "bind" ["slot",`Int slot; "name",`String (Ident.name id)]
-
-let current ctx loc (id,ty) =
-  node loc (Data.read ctx.types loc ty) "var" ["slot",`Int (Option.get (variable ctx ty (Path.Pident id)))]
 
 (* The values of some references, as one. *)
 let state ctx loc cells =
@@ -166,7 +164,7 @@ type shape =
 and body = { source : expression; run : context -> next -> Reader_json.t }
 
 (* A [steady] bound is read again in each round. *)
-and bound = { value : context -> Reader_json.t; steady : bool; origin : [ `Constant of int | `Variable of Ident.t | `Other ] }
+and bound = { value : context -> Reader_json.t; steady : bool; simple : Facts.value option }
 
 let rec run r ctx e (next : next) =
   annotations e.exp_extra;
@@ -183,7 +181,7 @@ let rec run r ctx e (next : next) =
   let join branches =
     let cells = assigned ctx e in
     let ty = type_of (fork ctx (fun ctx -> state ctx loc cells)) in
-    let last ctx e = fork ctx (fun ctx -> run r ctx e (fun ctx -> state ctx loc cells)) in
+    let last ?(facts=[]) ctx e = fork ctx (fun ctx -> Facts.add ctx facts; run r ctx e (fun ctx -> state ctx loc cells)) in
     resume ctx loc cells (branches cells ty last) next in
   match e.exp_desc with
   | _ when is_loop e -> loop r ctx e (shape r ctx e) next
@@ -198,17 +196,20 @@ let rec run r ctx e (next : next) =
       set dest (fun old -> arithmetic loc op old (number loc 1))
   | Texp_assert ({exp_desc=Texp_construct (_,{cstr_name="false";_},_,[],_);_},_) -> stop (r.read ctx e) (next ctx)
   | Texp_assert (test,_) ->
+      let known = Facts.tested ~read:r.read ctx test true in
       let test = r.read ctx test in
+      Facts.add ctx known;
       let body = next ctx in
       node loc (type_of body) "assert" ["check",span loc; "args",`List [test;body]]
   | Texp_sequence (first,_,second) -> run r ctx first (fun ctx -> run r ctx second next)
   | Texp_ifthenelse (test,yes,no) ->
+      let known = Facts.tested ~read:r.read ctx test in
       let test = r.read ctx test in
       join (fun cells ty last ->
-        let yes = last ctx yes in
-        let no = match no with Some no -> last ctx no | None -> state ctx loc cells in
+        let yes = last ~facts:(known true) ctx yes in
+        let no = match no with Some no -> last ~facts:(known false) ctx no | None -> state ctx loc cells in
         node loc ty "if" ["args",`List [test;yes;no]])
-  | Texp_match _ -> join (fun _ ty last -> r.cases ctx e ty last)
+  | Texp_match _ -> join (fun _ ty last -> r.cases ctx e ty (fun ctx e -> last ctx e))
   | Texp_let _ | Texp_open _ -> r.bind ctx e (fun ctx e -> run r ctx e next)
   | Texp_apply _ ->
       begin match r.read ctx e with
@@ -229,12 +230,7 @@ and shape r ctx e =
   match e.exp_desc with
   | Texp_while {wh_cond;wh_body;_} -> While {test=wh_cond; body=body wh_body}
   | Texp_for {for_id;for_from;for_to;for_dir;for_body;_} ->
-      let bound e =
-        let origin = match e.exp_desc with
-          | Texp_constant (Const_int n) -> `Constant n
-          | Texp_ident {path=Pident id as p;_} when variable ctx Predef.type_int p <> None -> `Variable id
-          | _ -> `Other in
-        {value=(fun ctx -> r.read ctx e); steady=steady e; origin} in
+      let bound e = {value=(fun ctx -> r.read ctx e); steady=steady e; simple=Facts.value ctx e} in
       Count {index=for_id; first=bound for_from; last=bound for_to; up=for_dir=Upto; body=body for_body}
   | Texp_apply ({exp_desc=Texp_ident {path=p;_};exp_extra;_},[_,Arg (f,_);_,Arg (over,_)],_,_,_,_) ->
       annotations exp_extra;
@@ -254,17 +250,18 @@ and shape r ctx e =
           given [item,(fun _ -> x)] (fun ctx -> run r ctx source next) ctx)})}
       else begin
         let loc = e.exp_loc in
-        let id = match over.exp_desc with
-          | Texp_ident {path=Pident _;_} -> Ident.create_local "position"
-          | _ -> fail over.exp_loc "name this value before the loop" in
+        let id = own ctx e "position" in
+        let simple = match Facts.variable_of ctx over with
+          | Some list -> Some (Facts.Length (list,over.exp_type),-1)
+          | None -> fail over.exp_loc "name this value before the loop" in
         let length ctx = Pure_expr.int loc "primitive" ["name",`String "Iarray.length"; "args",`List [r.read ctx over]] in
         let at ctx = current ctx loc (id,Predef.type_int) in
         let element ctx =
           node loc (Data.read ctx.types loc item.pat_type) "primitive" ["name",`String "Iarray.get"; "args",`List [r.read ctx over;at ctx]] in
         let values = List.combine params (if List.length params = 2 then [at;element] else [element]) in
         Count {index=id; up=true;
-               first={value=(fun _ -> number loc 0); steady=true; origin=`Constant 0};
-               last={value=(fun ctx -> arithmetic loc "-" (length ctx) (number loc 1)); steady=true; origin=`Other};
+               first={value=(fun _ -> number loc 0); steady=true; simple=Some (Constant 0,0)};
+               last={value=(fun ctx -> arithmetic loc "-" (length ctx) (number loc 1)); steady=true; simple};
                body={source; run=(fun ctx next -> given values (fun ctx -> run r ctx source next) ctx)}}
       end
   | _ -> invalid_arg "Statements.shape"
@@ -275,29 +272,40 @@ and loop r ctx e shape next =
   let cells = assigned ctx e in
   let integer = Predef.type_int in
   (* No variable of the source has a space in its name. *)
-  let start = Ident.create_local "first index" and limit = Ident.create_local "last index" in
-  let remaining = Ident.create_local "rest of the list" in
+  let start = own ctx e "first index" and limit = own ctx e "last index" in
+  let remaining = own ctx e "rest of the list" in
   (* What the function gets in front of the references. *)
   let leading = match shape with
     | While _ -> []
     | Count {index;_} -> [index,integer]
     | Each {list;_} -> [remaining,list.exp_type] in
+  (* What the index begins with, as something that keeps its value. *)
+  let beginning first : Facts.side = match first.simple with
+    | Some ((Constant _ | Variable _ as side),0) -> side
+    | _ -> Variable start in
   let outer = ctx and answer = ref (`Null : Reader_json.t) in
   let define ctx i =
     ctx.rules <- outer.rules;
     ctx.final <- outer.final;
+    let around = ctx.facts in
     let inputs = List.map (fun (_,ty) -> Data.parameter ctx.types loc ty) (leading @ cells) in
     let patterns = List.map (renew ctx loc) (leading @ cells) in
     (* What follows the loop can assign the others too. *)
     ctx.cells <- outer.cells;
-    let rest ctx = fork ctx next in
+    let rest ctx =
+      let rules = ctx.rules in
+      ctx.rules <- outer.rules;
+      let result = fork ctx (fun ctx -> ctx.facts <- around; next ctx) in
+      ctx.rules <- rules;
+      result in
     let otherwise = rest ctx in
     answer := type_of otherwise;
     let again first ctx = call_inner ctx loc !answer i (first @ List.map (current ctx loc) cells) in
     (* A loop inside this one can't call it, so it gives its values back. *)
-    let round body (follow : next) =
+    let round ?(facts=[]) body (follow : next) =
       ctx.rules <- Option.map (fun v -> {v with keeps=None; answers=None}) outer.rules;
       let result = fork ctx (fun ctx ->
+        Facts.add ctx facts;
         if loops body.source then
           resume ctx loc cells (fork ctx (fun ctx -> body.run ctx (fun ctx -> state ctx loc cells))) follow
         else body.run ctx follow) in
@@ -306,16 +314,21 @@ and loop r ctx e shape next =
     let choose test yes no = node loc !answer "if" ["args",`List [test;yes;no]] in
     let body = match shape with
       | While {test;body} ->
+          let facts = Facts.tested ~read:r.read ctx test true in
           let test = r.read ctx test in
-          choose test (round body (again [])) otherwise
-      | Count {index;last;up;body;_} ->
+          choose test (round ~facts body (again [])) otherwise
+      | Count {index;first;last;up;body} ->
+          let least = if up then ">=" else "<=" and most = if up then "<=" else ">=" in
+          let ending = if last.steady then last.simple else Some (Facts.Variable limit,0) in
+          let facts = List.map (Facts.compared loc index)
+            ((least,(beginning first,0)) :: List.map (fun value -> most,value) (Option.to_list ending)) in
           let i ctx = current ctx loc (index,integer) in
           let last ctx = if last.steady then last.value ctx else current ctx loc (limit,integer) in
           (* There may be no integer after the last one. *)
           let follow ctx =
             let further = again [arithmetic loc (if up then "+" else "-") (i ctx) (number loc 1)] ctx in
             choose (compare_ loc "=" (i ctx) (last ctx)) (rest ctx) further in
-          choose (compare_ loc (if up then "<=" else ">=") (i ctx) (last ctx)) (round body follow) otherwise
+          choose (compare_ loc most (i ctx) (last ctx)) (round ~facts body follow) otherwise
       | Each {list;item;body} ->
           let list_type = Data.read ctx.types loc list.exp_type and item = Data.read ctx.types loc item in
           let shape name args = node loc list_type "construct" ["family",`String "list"; "name",`String name; "args",`List args] in
@@ -329,46 +342,41 @@ and loop r ctx e shape next =
   let arity = List.length leading + List.length cells in
   let enter ctx values =
     let v = Option.value ctx.rules ~default:{keeps=None; accepts=None; answers=None; givens=[]; used=None} in
-    let origin = match shape with
-      | Count {first={origin=`Other;_};_} -> Some (`Variable start)
-      | Count {first={origin=(`Constant _ | `Variable _) as origin;_};_} -> Some origin
-      | _ -> None in
-    let first = match origin with
-      | Some (`Variable id) when not (List.exists (fun (other,_) -> Ident.same id other) v.givens) -> v.givens @ [id,integer]
-      | _ -> v.givens in
-    let i = lift ~first ~kind:"loop" ctx loc ~label:"loop" ~id:(Ident.create_local "a loop") ~arity define in
-    let inputs = List.length i.outside + arity in
-    let changing = List.init arity (fun n -> inputs - arity + n) in
-    if v.keeps <> None then claim loc v;
-    let rule positions = Option.fold ~none:[] ~some:(fun rule -> [rule,positions]) in
-    (* The index never gets back past where it started. *)
-    let index_fact = match shape,origin with
-      | Count {up;_},Some origin ->
-          let from = match origin with
-            | `Constant n -> Constant n
-            | `Variable id -> Argument (Option.get (List.find_index (fun (other,_) -> Ident.same id other) i.outside)) in
-          [(if up then "<=" else ">="),from,Argument (inputs - arity)]
-      | _ -> [] in
-    (* A counter that starts at a constant and only goes one way doesn't either. *)
-    let counter n (id,_) =
-      let start = Option.bind (lookup_slot ctx id) (fun slot -> List.assoc_opt slot ctx.constants) in
-      match start,direction e id with
-      | Some start,Some op -> [op,Constant start,Argument (inputs - List.length cells + n)]
-      | _ -> [] in
-    let facts = index_fact @ List.concat (List.mapi counter cells) in
-    promise ~facts ctx loc v ~before:(rule changing v.keeps @ rule [] v.accepts)
-      ~after:(if List.memq e ctx.final then rule [inputs] v.answers else []);
-    call_inner ctx loc !answer i (values @ List.map (current ctx loc) cells) in
+    let start_of (id,_) = Option.bind (lookup_slot ctx id) (fun slot -> List.assoc_opt slot ctx.constants) in
+    let answers = if List.memq e ctx.final then v.answers else None in
+    let also = List.map (Option.fold ~none:"" ~some:string_of_int) (List.map start_of cells)
+      @ List.map (Option.fold ~none:"" ~some:fst) [v.keeps;answers] in
+    let i,answer = once ctx e ~also (fun () ->
+      if v.keeps <> None then claim loc v;
+      let givens = if v.keeps = None && answers = None then [] else v.givens in
+      let named rule more = Option.fold ~none:[] ~some:(fun rule -> [named loc rule (givens @ more)]) rule in
+      let index_facts,first = match shape with
+        | Count {index;first;up;_} ->
+            [Facts.compared loc index ((if up then ">=" else "<="),(beginning first,0))],
+            (match beginning first with Variable id -> join givens [id,integer] | _ -> givens)
+        | _ -> [],givens in
+      (* A counter that starts at a constant and only goes one way never gets back past it. *)
+      let counter (id,_ as cell) =
+        match start_of cell,direction e id with
+        | Some start,Some op -> [Facts.compared loc id (op,(Constant start,0))]
+        | _ -> [] in
+      let result = own ctx e "answer" in
+      let given = {params=List.map fst (leading @ cells); before=index_facts @ List.concat_map counter cells @ named v.keeps (leading @ cells);
+                   answer=Some result; after=named answers [result,integer]} in
+      let i = lift ~first ~kind:"loop" ~given ctx loc ~source:e ~label:"loop" ~id:(own ctx e "a loop") ~arity define in
+      i,!answer) in
+    call_inner ctx loc answer i (values @ List.map (current ctx loc) cells) in
   if Data.arity ctx.types > 0 then fail loc "write the types of the values around this loop";
   match shape with
   | While _ -> enter ctx []
   | Each {list;_} -> enter ctx [r.read ctx list]
   | Count {first;last;_} ->
-      let define id value next =
+      let define id bound next =
+        let value = bound.value ctx in
         let pattern = renew ctx loc (id,integer) in
+        Facts.add ctx (List.map (fun value -> Facts.compared loc id ("=",value)) (Option.to_list bound.simple));
         bind_in loc pattern value (next ()) in
-      let from = first.value ctx in
       let enter () =
-        if first.origin <> `Other then enter ctx [from]
-        else define start from (fun () -> enter ctx [current ctx loc (start,integer)]) in
-      if last.steady then enter () else define limit (last.value ctx) enter
+        if beginning first = Variable start then define start first (fun () -> enter ctx [current ctx loc (start,integer)])
+        else enter ctx [first.value ctx] in
+      if last.steady then enter () else define limit last enter
