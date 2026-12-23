@@ -1,6 +1,7 @@
 (* Compile recorded projects again, and compare each report with the recorded one. *)
 module J = Yojson.Safe.Util
 open Vox_build
+open Vox_system
 
 let member name json = J.member name json
 

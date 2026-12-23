@@ -1,6 +1,6 @@
 (library
  (name vox_build)
- (libraries vox_reader vox_translate spawn str unix yojson))
+ (libraries vox_kernels vox_reader vox_system vox_translate str unix yojson))
 
 ; Aurox is compiled together with a program that uses it.
 (rule

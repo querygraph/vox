@@ -1,0 +1,32 @@
+(** Compile a module, translate it, and have both kernels check what it promises. *)
+
+type t = {
+  project : Project.t;
+  sources : Project.sources;
+  report : Yojson.Safe.t;  (** The typed program, with those of the libraries. *)
+  objects : (string * string) list;
+  proof : Vox_translate.Translate.proof;
+  statements : (string * string) list;
+  dependencies : (string * int) list;
+  binaries : string list;
+  library : string;  (** The digest of AnTT's standard library. *)
+  log : string;
+}
+
+exception Failed of { proof : Vox_translate.Translate.proof; output : string }
+(** AnTT refused the modules. *)
+
+type kernels = files:(string * string) list -> claims:string list -> string * string
+(** The output and the digest of the library. *)
+
+val compile : ?runtime:(unit -> Yojson.Safe.t * (string * string) list) -> Compiler.t -> Project.t -> Project.sources -> Yojson.Safe.t * (string * string) list
+val translate : cases:int -> Project.t -> Project.sources -> Yojson.Safe.t -> Vox_translate.Translate.proof
+
+val audit :
+  Project.t -> sources:Project.sources -> report:Yojson.Safe.t -> objects:(string * string) list ->
+  Vox_translate.Translate.proof -> string * string -> t
+(** Judge an output of the kernels, new or saved. *)
+
+val run :
+  ?runtime:(unit -> Yojson.Safe.t * (string * string) list) -> ?progress:(string -> unit) ->
+  cases:int -> kernels:kernels -> Compiler.t -> Project.t -> t

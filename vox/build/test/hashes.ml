@@ -6,10 +6,10 @@ let () =
   let known l = match Scanf.sscanf_opt l "%d %s" (fun n h -> n, h) with Some k -> k | None -> failwith l in
   let cases = List.map known (In_channel.with_open_bin Sys.argv.(1) In_channel.input_lines) in
   let one (n, expected) =
-    check (string_of_int n) expected (Vox_build.Sha256.string (text n));
+    check (string_of_int n) expected (Vox_system.Sha256.string (text n));
     let path = Filename.temp_file "vox" "" in
     Out_channel.with_open_bin path (fun out -> output_string out (text n));
-    check ("a file of " ^ string_of_int n) expected (Vox_build.Sha256.file path);
+    check ("a file of " ^ string_of_int n) expected (Vox_system.Sha256.file path);
     Sys.remove path in
   List.iter one cases;
   Printf.printf "%d hashes, %d different\n" (2 * List.length cases) !wrong;

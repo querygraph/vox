@@ -1,5 +1,6 @@
 (* Aurox, compiled from the sources in this program for the module that calls it. No installed
    package can take its place. *)
+open Vox_system
 open Compiler
 
 (* The compilation units of the wrapper, the scheduler and its interface for ranges. *)

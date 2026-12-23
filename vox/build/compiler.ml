@@ -1,4 +1,5 @@
 (* The native compiler of the OxCaml switch, and the interfaces that a compiled unit imports. *)
+open Vox_system
 module J = Yojson.Safe.Util
 
 let version = "5.4.0+ox"

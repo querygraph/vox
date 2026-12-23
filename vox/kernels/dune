@@ -1,3 +1,12 @@
 (library
  (name vox_kernels)
- (libraries str))
+ (libraries vox_system str unix yojson))
+
+(rule
+ (deps
+  (:sources ../antt.sh ../portable.json ../contracts.lock.json)
+  ../translate/library/embed.exe)
+ (action
+  (with-stdout-to
+   pins.ml
+   (run ../translate/library/embed.exe --names %{sources}))))
