@@ -3916,6 +3916,10 @@ difference is a bug in one of them, so find out which.
   so that modules can be translated on several domains. Compare
   every generated file of every example. This is the code that
   a reader has to trust, so keep it small and review it as such.
+  Modules of plain data are done in [vox/translate](vox/translate/).
+  They match Python on 14 examples, 72 programs from the unit
+  tests and about 60,000 damaged programs, with the same errors.
+  Modules with machine integers, arrays or libraries are next.
 - [ ] **Run the build.** Move the store, the kernel runs, the
   audits, the command line and the editor connection. One
   native command replaces the reader that is now compiled again

@@ -1,0 +1,160 @@
+(* The typed program that the reader takes from the compiler. Names and types are resolved.
+   Variables have a slot, which is unique within one definition. *)
+type span = Issue.span
+
+type ty =
+  | Param of int
+  | Data of string * ty list  (* Includes int, bool, list, option and iarray. *)
+  | Arrow of ty list  (* The arguments, then the result. *)
+  | Tuple of ty list
+  | Capability of string
+
+let int = Data ("int", [])
+let bool = Data ("bool", [])
+
+type constructor = { family : string; tag : string }
+type binder = { slot : int; name : string }
+
+type pattern = { shape : shape; pattern_type : ty; pattern_span : span }
+
+and shape =
+  | Any
+  | Omitted  (* A record field that the pattern leaves out. Its type is given as [Tuple []]. *)
+  | Bind of binder
+  | Alias of pattern * pattern  (* The second pattern is a [Bind]. *)
+  | Or of pattern * pattern
+  | Product of pattern list
+  | Case of { constructor : constructor; parts : pattern list; width : int option }
+      (* A record has a [width], the number of its fields. *)
+
+type expr = { term : term; ty : ty; span : span }
+
+and term =
+  | Var of int
+  | Integer of Z.t
+  | Not
+  | Function of string  (* A named function used as a value. *)
+  | Lambda of pattern * expr
+  | Cases of case list  (* [function] with cases. *)
+  | Let of pattern * expr * expr
+  | Match of expr * case list
+  | If of expr * expr * expr
+  | Make of constructor * expr list
+  | Pair of expr list
+  | Record of { base : expr option; fields : expr option list; record : constructor; width : int }
+      (* A field without a value comes from [base]. *)
+  | Field of { base : expr; index : int; label : string; uid : string; record : constructor; width : int }
+  | Call of string * expr list
+  | Apply of int * expr list  (* Call the function in a local variable. *)
+  | Import of { unit_name : string; name : string; uid : string; args : expr list }
+  | Primitive of { name : string; family : string option; args : expr list }
+  | Machine of string  (* An operation on machine integers or arrays. Its parts aren't read yet. *)
+
+and case = {
+  pattern : pattern;
+  guard : expr option;
+  admitted : expr option;  (* When the guard itself may be evaluated. *)
+  body : expr;
+}
+
+type body = Expression of expr | Function_cases of case list
+
+(* A contract names an earlier function. *)
+type rule = { predicate : string; rule_file : string option; rule_span : span }
+
+type rule_kind = Requires | Ensures | Ensures_each | Same_as | Invariant | Step | First | Test
+
+type call_site = { callee : string; site : span; needs : string }
+
+type func = {
+  name : string;
+  uid : string;
+  span : span;
+  recursive : bool;
+  arity : int;  (* The number of type parameters. *)
+  inputs : ty list;
+  output : ty;
+  params : pattern list;
+  body : body;
+  labels : string option list option;  (* The argument labels of a scheduler call. *)
+  check : (string option * span) option;
+  law : span option;
+  rules : (rule_kind * rule) list;  (* In the order of [rule_kinds]. *)
+  public : bool;
+  gate : func option;  (* When the restricted calls in the body are allowed. *)
+  sites : call_site list;
+}
+
+type label = { label : string; label_uid : string }
+type variant = { variant : string; fields : ty list; variant_span : span }
+
+type data = {
+  data_name : string;
+  data_arity : int;
+  data_span : span;
+  data_public : bool;
+  variants : variant list;
+  record : label list option;
+}
+
+type declaration = Data_type of data | Function_def of func
+
+let rule_kinds =
+  [ Requires, "requires"; Ensures, "ensures"; Ensures_each, "ensures_each"; Same_as, "same_as";
+    Invariant, "invariant"; Step, "step"; First, "first"; Test, "test" ]
+
+let rule kind f = List.assoc_opt kind f.rules
+
+let functions = List.filter_map (function Function_def f -> Some f | Data_type _ -> None)
+let data_types = List.filter_map (function Data_type d -> Some d | Function_def _ -> None)
+
+(* Every pattern inside a pattern, itself first. *)
+let rec inside p =
+  p :: List.concat_map inside
+    (match p.shape with
+     | Any | Omitted | Bind _ -> []
+     | Alias (a, b) | Or (a, b) -> [ a; b ]
+     | Product parts | Case { parts; _ } -> parts)
+
+let cases = function Match (_, cases) | Cases cases -> cases | _ -> []
+
+(* The expressions and patterns directly inside a case or an expression. *)
+let case_parts c = Option.to_list c.guard @ Option.to_list c.admitted @ [ c.body ]
+
+let children e =
+  match e.term with
+  | Var _ | Integer _ | Not | Function _ | Machine _ -> []
+  | Lambda (_, body) -> [ body ]
+  | Cases cases -> List.concat_map case_parts cases
+  | Let (_, value, body) -> [ value; body ]
+  | Match (subject, cases) -> subject :: List.concat_map case_parts cases
+  | If (a, b, c) -> [ a; b; c ]
+  | Make (_, args) | Pair args | Call (_, args) | Apply (_, args) | Import { args; _ } | Primitive { args; _ } -> args
+  | Record { base; fields; _ } -> Option.to_list base @ List.filter_map Fun.id fields
+  | Field { base; _ } -> [ base ]
+
+(* Every expression inside an expression, itself first. *)
+let rec within e = e :: List.concat_map within (children e)
+
+let bound e =
+  match e.term with
+  | Lambda (p, _) | Let (p, _, _) -> [ p ]
+  | term -> List.map (fun c -> c.pattern) (cases term)
+
+let roots = function
+  | Expression e -> [ e ]
+  | Function_cases cases -> List.concat_map case_parts cases
+
+let body_cases = function
+  | Function_cases cases -> cases
+  | Expression e -> cases e.term
+
+(* Everything in a function, with the condition on its calls. *)
+let bodies f = f.body :: List.map (fun g -> g.body) (Option.to_list f.gate)
+let expressions f = List.concat_map within (List.concat_map roots (bodies f))
+
+let all_cases f =
+  let direct = function Function_cases cases -> cases | Expression _ -> [] in
+  List.concat_map direct (bodies f) @ List.concat_map (fun e -> cases e.term) (expressions f)
+
+let has_guard = List.exists (fun c -> c.guard <> None)

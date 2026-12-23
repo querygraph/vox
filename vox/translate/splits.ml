@@ -1,0 +1,265 @@
+(* Proofs by cases. They only split the inputs, and AnTT computes the answers. *)
+open Program
+
+(* A case of one argument. The children of a [Step] are smaller, so the proof may use itself
+   on them. *)
+type choice = Value of string | Induction of { case : string; children : string list }
+
+(* Count before listing, since a type with many finite fields has too many cases to list. *)
+type choices = { count : Z.t; items : choice list Lazy.t }
+
+let product options =
+  List.fold_right (fun items rest -> List.concat_map (fun x -> List.map (List.cons x) rest) items) options [ [] ]
+
+let count = List.fold_left (fun n c -> Z.mul n c.count) Z.one
+let one text = { count = Z.one; items = lazy [ Value text ] }
+let several texts = { count = Z.of_int (List.length texts); items = lazy (List.map (fun t -> Value t) texts) }
+
+let integers name = several [ "(negsuc₀ " ^ name ^ ")"; "(pos₀ zero₀)"; "(pos₀ (suc₀ " ^ name ^ "))" ]
+
+let families declarations =
+  let element = Param 0 in
+  let own d = d.data_name, List.map (fun v -> v.variant, v.fields) d.variants in
+  [ "bool", [ "false", []; "true", [] ];
+    "list", [ "[]", []; "::", [ element; Data ("list", [ element ]) ] ];
+    "option", [ "None", []; "Some", [ element ] ] ]
+  @ List.map own (data_types declarations)
+
+(* Types with constructors that have no fields. *)
+let enumerations declarations =
+  let generic d = d.data_arity > 0 in
+  let generic = List.map (fun d -> d.data_name) (List.filter generic (data_types declarations)) in
+  let plain (name, choices) =
+    if List.mem name generic || List.exists (fun (_, fields) -> fields <> []) choices then None
+    else Some (name, List.map fst choices) in
+  List.filter_map plain (families declarations)
+
+let equality family = "equal₀" ^ family
+
+let compare family tags =
+  let name = equality family and ty = if family = "bool" then "Bool" else family in
+  let same tag = Printf.sprintf "%s %s %s = true" name tag tag in
+  let other = if List.length tags > 1 then [ name ^ " _ _ = false" ] else [] in
+  String.concat "\n" ((Printf.sprintf "abbrev %s : %s → %s → Bool" name ty ty :: List.map same tags) @ other)
+
+(* What to prove *)
+
+let observed f = f.check <> None || rule Ensures f <> None
+let requested f = observed f || f.gate <> None
+let marked declarations = List.filter requested (functions declarations)
+
+let claim f =
+  if not (observed f) then "calls_" ^ f.name
+  else (if rule Ensures f <> None || rule Requires f <> None then "contract_" else "check_") ^ f.name
+
+(* Where to show a problem with the proof of this function. *)
+let marker ~file f =
+  match rule Ensures f, f.check with
+  | Some rule, _ -> Option.value rule.rule_file ~default:file, rule.rule_span
+  | None, Some (path, span) -> Option.value path ~default:file, span
+  | None, None -> file, (List.hd f.sites).site
+
+let application f ~head args =
+  let call name = String.concat " " (head name :: args) in
+  let value = if observed f then Some (call f.name) else None in
+  let value =
+    match rule Ensures f, value with
+    | Some rule, Some value -> Some (Printf.sprintf "%s (%s)" (call rule.predicate) value)
+    | _ -> value in
+  let value =
+    match f.gate, value with
+    | None, Some value -> value
+    | Some gate, None -> call gate.name
+    | Some gate, Some value -> Printf.sprintf "◌&&◌ (%s) (%s)" (call gate.name) value
+    | None, None -> invalid_arg "Splits.application" in
+  match rule Requires f with
+  | None -> value
+  | Some rule -> Printf.sprintf "cond (%s) (%s) true" (call rule.predicate) value
+
+(* Which arguments to use induction on *)
+
+let recursive_field name arity field = field = Data (name, List.init arity (fun i -> Param i))
+
+let variables e = List.filter_map (fun e -> match e.term with Var slot -> Some slot | _ -> None) (within e)
+
+(* A recursive function gets smaller on the argument that it matches. A caller may pass it
+   something else, so follow the variables back to the caller's own arguments. *)
+let induction_inputs f earlier =
+  let slot p = match p.shape with Bind { slot; _ } -> Some slot | _ -> None in
+  let positions test = List.filteri (fun i _ -> test (slot (List.nth f.params i))) (List.mapi (fun i _ -> i) f.params) in
+  match f.recursive, f.body with
+  | true, Function_cases _ -> [ List.length f.params ]
+  | true, Expression { term = Match ({ term = Var subject; _ }, _); _ } -> positions (( = ) (Some subject))
+  | true, _ -> []
+  | false, _ when earlier = [] -> []
+  | false, _ ->
+    let all = expressions f in
+    let alias e =
+      match e.term with Let ({ shape = Bind { slot; _ }; _ }, value, _) -> Some (slot, value) | _ -> None in
+    let aliases = List.filter_map alias all in
+    let passed e =
+      match e.term with
+      | Call (name, args) ->
+        let inputs = Option.value (List.assoc_opt name earlier) ~default:[] in
+        List.concat_map (fun i -> variables (List.nth args i)) inputs
+      | _ -> [] in
+    let rec follow used = function
+      | [] -> used
+      | slot :: rest when List.mem slot used -> follow used rest
+      | slot :: rest ->
+        let more = Option.fold ~none:[] ~some:variables (List.assoc_opt slot aliases) in
+        follow (slot :: used) (more @ rest) in
+    let used = follow [] (List.concat_map passed all) in
+    positions (function Some slot -> List.mem slot used | None -> false)
+
+(* One structural argument for each property. *)
+let inductions declarations families =
+  let step (earlier, found) f =
+    match induction_inputs f earlier with
+    | [] -> earlier, found
+    | used ->
+      let structural i =
+        match List.nth f.inputs i with
+        | Data (name, args) ->
+          let fields = Option.fold ~none:[] ~some:(List.concat_map snd) (List.assoc_opt name families) in
+          List.exists (recursive_field name (List.length args)) fields
+        | _ -> false in
+      let found =
+        match List.find_opt structural used with
+        | Some i when requested f -> (f.name, i) :: found
+        | _ -> found in
+      (f.name, used) :: earlier, found in
+  snd (List.fold_left step ([], []) (functions declarations))
+
+(* The finite fields, by constructor and position, that a property's code looks at. Splitting
+   the others would only add cases. *)
+let tested_fields declarations domains =
+  let step seen f =
+    let guards = List.filter_map (fun c -> c.guard) (all_cases f) in
+    let guarded = List.concat_map variables guards in
+    let looks p =
+      match p.shape with
+      | Case { constructor; _ } -> List.mem_assoc constructor.family domains
+      | Bind { slot; _ } -> List.mem slot guarded
+      | _ -> false in
+    let aliased p = match p.shape with Alias (inner, _) -> Some inner | _ -> None in
+    let patterns =
+      List.filter_map aliased (List.concat_map inside f.params)
+      @ List.map (fun c -> c.pattern) (all_cases f)
+      @ List.concat_map bound (expressions f) in
+    let fields p =
+      match p.shape with
+      | Case { constructor; parts; _ } ->
+        let test i part = if List.exists looks (inside part) then Some (constructor.tag, i) else None in
+        List.filter_map Fun.id (List.mapi test parts)
+      | _ -> [] in
+    let own = List.concat_map fields (List.concat_map inside patterns) in
+    let calls e = match e.term with Call (name, _) | Function name -> Some name | _ -> None in
+    let contract kind = Option.map (fun r -> r.predicate) (rule kind f) in
+    let used = List.filter_map calls (expressions f) @ List.filter_map contract [ Requires; Ensures ] in
+    let theirs = List.concat_map (fun name -> Option.value (List.assoc_opt name seen) ~default:[]) used in
+    (f.name, List.sort_uniq Stdlib.compare (own @ theirs)) :: seen in
+  List.fold_left step [] (functions declarations)
+
+type splitter = {
+  domains : (string * string list) list;
+  families : (string * (string * ty list) list) list;
+  records : (string * data) list;
+  induct : (string * int) list;
+  tested : (string * (string * int) list) list;
+}
+
+let splitter declarations =
+  let domains = enumerations declarations and families = families declarations in
+  let record d = if d.record = None then None else Some (d.data_name, d) in
+  { domains; families; records = List.filter_map record (data_types declarations);
+    induct = inductions declarations families; tested = tested_fields declarations domains }
+
+let text = function Value text -> text | Induction { case; _ } -> case
+
+(* All the ways to fill the fields of a constructor. *)
+let fill tag parts =
+  { count = count parts;
+    items = lazy (product (List.map (fun p -> Lazy.force p.items) parts)
+                  |> List.map (fun row -> Value (Spelling.make tag (List.map text row)))) }
+
+let together groups =
+  { count = List.fold_left (fun n g -> Z.add n g.count) Z.zero groups;
+    items = lazy (List.concat_map (fun g -> Lazy.force g.items) groups) }
+
+let field_type args = function Param i -> List.nth args i | t -> t
+let field_name prefix i = prefix ^ Text.indexed "x" i
+
+let enumeration s ty =
+  match ty with
+  | Data (name, []) -> Option.map several (List.assoc_opt name s.domains)
+  | _ -> None
+
+(* Split by constructor, without looking inside the fields. *)
+let outer s ty prefix tested =
+  match ty with
+  | Data ("int", []) -> integers prefix
+  | Param _ | Arrow _ | Capability _ -> one prefix
+  | Tuple parts -> one (Text.product (List.mapi (fun i _ -> field_name prefix i) parts))
+  | Data (name, args) ->
+    let arm (tag, fields) =
+      let part i field =
+        let name = field_name prefix i in
+        let finite =
+          match field_type args field with
+          | Data (family, _) when List.mem (tag, i) tested -> Option.map several (List.assoc_opt family s.domains)
+          | _ -> None in
+        Option.value finite ~default:(one name) in
+      fill tag (List.mapi part fields) in
+    together (List.map arm (List.assoc name s.families))
+
+(* The same, but keep the fields that induction applies to and split all the others. *)
+let step s name args prefix tested =
+  let arm (tag, fields) =
+    let smaller = recursive_field name (List.length args) in
+    let part i field =
+      let name = field_name prefix i in
+      if smaller field then one name else outer s (field_type args field) name tested in
+    let children = List.filteri (fun i _ -> smaller (List.nth fields i)) (List.mapi (fun i _ -> field_name prefix i) fields) in
+    let all = fill tag (List.mapi part fields) in
+    let induction c = Induction { case = text c; children } in
+    { all with items = lazy (List.map induction (Lazy.force all.items)) } in
+  together (List.map arm (List.assoc name s.families))
+
+let whole_record s d args prefix =
+  let v = List.hd d.variants in
+  let part i field =
+    let name = field_name prefix i and ty = field_type args field in
+    if ty = int then integers name else Option.value (enumeration s ty) ~default:(one name) in
+  fill v.variant (List.mapi part v.fields)
+
+let split s f index ty =
+  let prefix = Text.indexed "v" index in
+  let tested = List.assoc f.name s.tested in
+  match ty with
+  | Data (name, args) when List.assoc_opt f.name s.induct = Some index -> step s name args prefix tested
+  | Data (name, args) when List.mem_assoc name s.records ->
+    whole_record s (List.assoc name s.records) args prefix
+  | Param _ -> outer s ty (field_name prefix 0) tested
+  | _ -> outer s ty prefix tested
+
+(* The rows of cases that prove each marked function, or [None] if the author proves it. All
+   of them share [budget]. *)
+let proofs ~file ~budget ~manual declarations =
+  let s = splitter declarations in
+  let prove f =
+    let path, span = marker ~file f in
+    if f.check <> None && f.output <> bool then
+      Issue.unsupported ~file:path span "[@@vox.check] requires a Boolean property";
+    if List.mem f.name manual then f, None
+    else begin
+      let input i ty = match enumeration s ty with Some all -> all | None -> split s f i ty in
+      let inputs = List.mapi input f.inputs in
+      let count = count inputs in
+      if Z.gt count (Z.of_int !budget) then
+        Issue.resource ~file:path span "%s needs %s %s with %d remaining. Raise --cases or write a proof."
+          f.name (Z.to_string count) (if Z.equal count Z.one then "case" else "cases") !budget;
+      budget := !budget - Z.to_int count;
+      f, Some (product (List.map (fun c -> Lazy.force c.items) inputs))
+    end in
+  List.map prove (marked declarations)

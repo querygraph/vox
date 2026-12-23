@@ -1,6 +1,8 @@
 (** Proofs about constants, by binary addition with one checked carry in each column. *)
 
-(** A natural number spelled in [Nat] with [twice], and the same with AnTT's subscripted names. *)
+(** A natural number in binary, spelled with these names. *)
+val spell : zero:string -> suc:string -> twice:string -> Z.t -> string
+
 val numeral : Z.t -> string
 
 (** A machine limit: its base name in a term, and its field in the captured target. *)

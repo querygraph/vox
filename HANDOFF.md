@@ -24,6 +24,15 @@ before V68. The branch native-vox in the worktree dev-v8/native has the
 first part, vox/solver. It gives the same answers as machine_linear.py
 on 1,011 recorded and 6,000 random systems, about 19 times faster on
 the recorded ones. Nothing calls it yet.
+vox/translate builds order and arithmetic proofs, equal on 6,730 recorded
+questions, and translates modules of plain data. The other 58 of the 72
+example modules need the machine route, from vox/machine_ir.py to
+vox/machine_proof.py, and the library links. Python still runs everything.
+
+To compare again, use replay_modules.exe and replay_orders.exe in
+vox/translate/test on the recordings in dev-v8: corpus, tests-corpus,
+fuzz.jsonl and orders. The scripts that made them are in dev-v8/oracle.
+Record again after any change to the Python translation.
 
 A first look at the slow rule changes in LAYERS.md blamed the solver
 with times taken under a profiler. That was wrong. Without the profiler
