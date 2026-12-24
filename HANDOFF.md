@@ -113,6 +113,13 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   the first (`chooses`). `about_start` takes the starts that the program uses, and `about_starts` is for others, as
   in `x :: rest -> fold_left max x rest`. A count of what `List.map` returns can agree with one that is known. maxima.py
   (scratch): 141 of 141 true laws proved, all 39 false ones refuted.
+- Several totals from one function (`{ parcels; weight; heaviest }`): guesses.ml compares parts of an argument or a result
+  (`step list`, at most 3 levels and 6 integers), and counts.ml has a `result` with a count or not for each part, also
+  for a tuple or a record that is carried along. The search for guesses goes on after a wrong one as if it held, which
+  halves the rounds. Its budget is 10,000 paths now, and it takes constants from called functions too. A polymorphic
+  function that returned `int option` gave V501, because `answered` in prove.ml lost the bound. sums.py (scratch)
+  compares with brute force: 480 laws, no false one proved and no V501. What stays open there is false for lists of
+  over 1000 elements, or a sum of sums without a limit, or `count + 2`.
 - A test as an argument next to integers, as in `hits (fun x -> x > 3) l`: `Apply` in resolved.ml is a call of the
   argument, whose result is an opaque value named by its text. callbacks.ml makes a copy of `hits` for each `fun` that is
   passed to it (`hits·with1`, inside the caller), with the variables of the `fun` as arguments. `cheap limit` alone is

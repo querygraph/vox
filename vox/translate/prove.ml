@@ -267,10 +267,15 @@ and eval t s (e : Resolved.expr) env path k =
   | Unreachable wanted -> fail t s ~at:e.source path wanted
   | Assert (test, body) ->
     let confirm ok path =
-      let follow proof = pair proof (eval t s body env path k) in
+      let go path = eval t s body env path k in
+      let follow proof = pair proof (go path) in
       let missing = match e.source.term with
-        (* Note a wrong guess, and see what else is wrong. *)
-        | Program.Assert { check; _ } when t.quiet && Program.guessed check -> Some (fun () -> t.wrong <- check :: t.wrong; follow "")
+        (* Note a wrong guess, and see what else is wrong where it holds. Otherwise the next call
+           would miss it too, and end the search. *)
+        | Program.Assert { check; _ } when t.quiet && Program.guessed check ->
+          Some (fun () ->
+            t.wrong <- check :: t.wrong;
+            match ok with Path.Opaque name -> go (Path.record path name true "") | _ -> "")
         | _ -> None in
       let wanted = match e.source.term, test.node with
         | Program.Assert { callee = Some callee; _ }, Call { callee = rule; _ } -> Printf.sprintf "%s requires %s" callee rule.func.name
@@ -561,8 +566,10 @@ and answered t s ~at { promise; instance = types; contract; kept; requirement; g
       match f.output with
       (* The rule holds for every type, so it can't say that an integer is in range. *)
       | Param i -> Path.known t.layouts (List.nth types i) x
-      | ty when f.arity > 0 && not (Fragment.scalar ty) -> Path.known t.layouts (Instance.apply types ty) x
-      | ty -> Path.known t.layouts ~fits:(answer ^ ".1.0") ty x in
+      | general ->
+        let ty = Instance.apply types general in
+        if Layouts.validity t.layouts ty = Layouts.validity t.layouts general then Path.known t.layouts ~fits:(answer ^ ".1.0") ty x
+        else Path.known t.layouts ty x in
     let path = if facts = [] then path else Path.extend path facts in
     let path = if f.check = None then path else Path.record path x true (answer ^ ".1.0") in
     let path = Path.remember path key { given = answer; value; inputs = args } in

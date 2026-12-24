@@ -454,3 +454,72 @@ It can't return integers here, because nothing would say how large they are
   sizes.ml:1:1: V201 a function that is an argument can't return integers here, because nothing says how large they are
   Vox cannot check this construct yet. No proof was issued.
   [1]
+
+Several totals in one record, with a limit that Vox finds, and three mistakes
+
+  $ vox check van.ml | sed '/^Proof directory/d'
+  Both AnTT kernels checked 7 claims without axioms.
+  van.ml
+       6  load  safety by Vox
+      16  never_too_heavy  property by Vox
+      19  each_weighs_something  property by Vox
+      22  heaviest_fits  property by Vox
+  $ try() { edit van.ml "$1" "$2"; vox diagnose van.ml --run; restore van.ml; }
+  $ try 'w > limit - van.weight' 'w > limit'
+  van.ml:16:1: V110 Van.never_too_heavy [1; 1000] returned false. The property requires true.
+  $ try 'w <= 0' 'w < 0'
+  van.ml:19:37: V110 each_weighs_something with weights = [0] fails because the checked property returns false. Native call produced false.
+  $ try '| _ -> w in' '| _ -> limit in'
+  van.ml:23:3: V110 heaviest_fits with weights = [1] fails because the checked property returns false. Native call produced false.
+
+Each part is a count or not, and a fold can have a step with a name
+
+  $ cat > parts.ml <<'EOF'
+  > let limit = 1000
+  > let add (count, sum) x = if sum < 0 || count < 0 || count > limit then 0, 0 else if x < 0 || x > limit - sum then count, sum else count + 1, sum + x
+  > let totals l = List.fold_left add (0, 0) l
+  > let kept l = let _, sum = totals l in sum <= limit [@@vox.check]
+  > let rec sides (l : int list) = match l with [] -> 0, 0 | x :: rest -> let a, b = sides rest in if x > 0 then a + 1, b else a, b + 1
+  > let all l = let a, b = sides l in a + b = List.length l [@@vox.check]
+  > let rec last = function [] -> None | [ x ] -> Some x | _ :: rest -> last rest
+  > let next (l : int list) = match last l with Some n when n < limit -> n + 1 | _ -> 0
+  > EOF
+  $ vox check parts.ml | sed '/^Proof directory/d'
+  Both AnTT kernels checked 13 claims without axioms.
+  parts.ml
+       2  add  safety by Vox
+       3  totals  safety by Vox
+       4  kept  property by Vox
+       5  sides  safety by Vox
+       6  all  property by Vox
+       7  last  no direct claim
+       8  next  safety by Vox
+
+A part that doubles isn't a count, and neither is one that takes the place of an element
+
+  $ cat > double.ml <<'EOF'
+  > let rec twice (l : int list) = match l with [] -> 1, 0 | _ :: rest -> let a, b = twice rest in a + a, b + 1
+  > EOF
+  $ vox check double.ml
+  double.ml:1:96: V302 twice needs a proof of a result within min_int and max_int. Say what twice returns with [@@vox.ensures], because Vox doesn't look inside a function that calls itself. Use vox model double.ml --goal twice for a template.
+  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
+    vox diagnose double.ml --run
+  [1]
+  $ cat > swap.ml <<'EOF'
+  > let rec swap (l : int list) = match l with [] -> 0, 0 | x :: rest -> let a, _ = swap rest in x, a + 1
+  > EOF
+  $ vox check swap.ml
+  swap.ml:1:97: V110 swap with l = [0; max_int] fails because max_int + 1 wraps to min_int.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose swap.ml --run
+  [1]
+  $ cat > start.ml <<'EOF'
+  > let count (l : int list) =
+  >   let rec go (a, b) = function [] -> a | _ :: rest -> go (a + 1, b) rest in
+  >   if go (0, 0) l > 5 then go (max_int, 0) l else 0
+  > EOF
+  $ vox check start.ml
+  start.ml:2:59: V302 go in count needs a proof of a result within min_int and max_int. It would go wrong with arg = (max_int, false), arg = [false] because max_int + 1 wraps to min_int. Vox found no such call, but can't rule it out. Move the function to the top level, and say what it accepts with [@@vox.requires].
+  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
+    vox diagnose start.ml --run
+  [1]

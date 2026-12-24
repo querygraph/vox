@@ -12319,6 +12319,63 @@ If it doesn't know the test, it makes one up. For
 The function that you pass can return a truth value, a color or a
 record, but no integers. Nothing would say how large those are.
 
+### Can one function add up several things?
+
+Yes. This one loads parcels into a van that takes 1000 kg, and counts
+them on the way. Write `van.ml`.
+
+```ocaml
+type van = { parcels : int; weight : int; heaviest : int option }
+
+let limit = 1000
+
+(* Take each parcel that still fits. *)
+let load weights =
+  let rec go van = function
+    | [] -> van
+    | w :: rest ->
+      if w <= 0 || w > limit - van.weight then go van rest
+      else
+        let heaviest = match van.heaviest with Some h when h >= w -> h | _ -> w in
+        go { parcels = van.parcels + 1; weight = van.weight + w; heaviest = Some heaviest } rest in
+  go { parcels = 0; weight = 0; heaviest = None } weights
+
+let never_too_heavy weights = let van = load weights in 0 <= van.weight && van.weight <= limit
+[@@vox.check]
+
+let each_weighs_something weights = let van = load weights in van.parcels <= van.weight
+[@@vox.check]
+
+let heaviest_fits weights =
+  match load weights with
+  | { heaviest = Some h; weight; _ } -> 0 < h && h <= weight
+  | { heaviest = None; _ } -> true
+[@@vox.check]
+```
+
+```text
+     6  load  safety by Vox
+    16  never_too_heavy  property by Vox
+    19  each_weighs_something  property by Vox
+    22  heaviest_fits  property by Vox
+```
+
+You don't have to say what is true of `van` in the middle of the list.
+Vox runs `load` on some lists and looks for limits that always hold,
+such as `0 <= weight` and `weight <= 1000`. It keeps those that it can
+prove. `parcels` needs no limit, because it counts elements of a list.
+
+Now change `w <= 0` to `w < 0`. A parcel can then weigh nothing, and
+`vox check van.ml` shows you a list that breaks your rule.
+
+```text
+each_weighs_something with weights = [0] fails because the checked property returns false.
+```
+
+This also works for a tuple, an option, and `List.fold_left`. The
+weight needs the limit. With `van.weight + w` alone, the sum of a long
+list could overflow.
+
 ### What about a tree?
 
 A tree can use the same part twice. After

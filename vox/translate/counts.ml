@@ -18,10 +18,15 @@ let allowance = 1000
 (* So many counts can be added. *)
 let several = 4
 
-(* A function can also carry a count along, as in [go (count + 1) rest]. If it starts with a constant,
-   the count is at most the number of elements in front of the rest, plus [allowance]. *)
+(* A function can also carry a count along, as in [go (count + 1) rest] or [go { t with count = t.count + 1 } rest].
+   If it starts with a constant, the count is at most the number of elements in front of the rest, plus [allowance]. *)
 
-(* An integer that is never negative. *)
+(* What a function returns can also have counts inside, as in [count + 1, sum + x]. Each part of a
+   tuple or a record is a count or not. Assume all of them of the calls inside, and drop those that
+   the body doesn't keep, until the rest hold together. *)
+type result = Count of int  (* A sum of at most so many counts. *) | Unknown | Each of result list
+
+(* An integer that is never negative, or a value with such parts. *)
 type bound =
   | Constant of int  (* It is at most this. *)
   | Below of int  (* It is at most the length of the whole list plus [allowance], minus this. *)
@@ -31,27 +36,46 @@ type bound =
       (* It comes from a call of a function that carries a count along: at most what the count can be
          at the start of this call, or [allowance] if that is more, plus the length of the whole list
          and [allowance]. The call inside has less of the list left, by as much as its count is larger. *)
+  | Parts of bound option list  (* A tuple or a record. *)
 
 type t = {
   name : string;
   place : int;  (* Which argument is the list. *)
-  counters : (string * int) list;  (* The functions that count, and how many counts they add. *)
-  carried : int list;  (* Which arguments are counts that the function carries along. *)
+  counters : (string * result) list;  (* The functions that count, and what they return. *)
+  result : result;  (* What this function is assumed to return. *)
+  carried : (int * result) list;  (* The arguments with counts that the function carries along. *)
   mutable next : int;  (* A slot that no variable has yet. *)
   mutable changed : bool;
-  mutable larger : int list;  (* Those of them that can get larger than that in some call. *)
+  mutable passed : (int * result) list;  (* The same without those that can get larger than that in some call. *)
 }
 
 type known = {
   gone : int;  (* How many elements the list has at least. *)
   rests : (int * int) list;  (* The variables with a rest of the list, and how many elements are gone. *)
-  counts : (int * bound) list;  (* The variables with an integer that has a bound. *)
+  counts : (int * bound) list;  (* The variables with a bound. *)
 }
 
 let is_list = function Data ("list", _) -> true | _ -> false
 
+(* The value of a call that returns this. *)
+let rec returned count = function
+  | Count n -> Some (count n)
+  | Unknown -> None
+  | Each parts -> Some (Parts (List.map (fun part -> returned count part) parts))
+
+let rec counts = function Count _ -> true | Unknown -> false | Each parts -> List.exists counts parts
+
+(* The parts whose bounds pass a test, among those that were assumed. *)
+let rec kept test shape bound =
+  match shape, bound with
+  | Count n, Some b when test b -> Count n
+  | Each shapes, Some (Parts bounds) -> Each (List.map2 (fun shape bound -> kept test shape bound) shapes bounds)
+  (* No value at all, only an exception. *)
+  | Each _, Some (Constant _) -> shape
+  | (Count _ | Each _ | Unknown), _ -> Unknown
+
 (* If the list is empty, a constant still has to fit below the limit. *)
-let either a b =
+let rec either a b =
   match a, b with
   | Some (Constant a), Some (Constant b) -> Some (Constant (max a b))
   | Some (Below a), Some (Below b) -> Some (Below (min a b))
@@ -61,7 +85,11 @@ let either a b =
   | Some (Total a), Some (Total b) -> Some (Total (max a b))
   | Some (Constant _), Some (Total n) | Some (Total n), Some (Constant _) -> Some (Total n)
   | Some Passed, Some (Constant _ | Carried _ | Passed) | Some (Constant _ | Carried _), Some Passed -> Some Passed
-  | Some (Below _ | Carried _ | Total _ | Passed), Some (Below _ | Carried _ | Total _ | Passed) | None, _ | _, None -> None
+  | Some (Parts a), Some (Parts b) when List.compare_lengths a b = 0 -> Some (Parts (List.map2 either a b))
+  (* Only an exception has this bound where the other case has parts. *)
+  | Some (Constant 0), Some (Parts parts) | Some (Parts parts), Some (Constant 0) -> Some (Parts parts)
+  | Some (Constant _ | Below _ | Carried _ | Total _ | Passed | Parts _), Some (Constant _ | Below _ | Carried _ | Total _ | Passed | Parts _)
+  | None, _ | _, None -> None
 
 let sum known a b =
   match a, b with
@@ -90,11 +118,20 @@ let rec needs p =
 
 let meet known gone p = { known with gone = max known.gone (gone + needs p); rests = rests gone p @ known.rests }
 
+(* A part of a value that has no expression of its own. It can't be a rest of the list. *)
+let nothing span = { term = Pair []; ty = Tuple []; span }
+
 (* What the variables of a pattern are, if it meets the value of [e]. *)
 let rec learn known p (e : expr) bound =
+  let several n = match bound with Some (Parts bounds) when List.length bounds = n -> bounds | _ -> List.init n (fun _ -> None) in
+  let all known parts values =
+    let bounds = several (List.length parts) in
+    List.fold_left2 (fun known (p, e) bound -> learn known p e bound) known (List.combine parts values) bounds in
   match p.shape, e.term with
-  | Product parts, Pair values when List.compare_lengths parts values = 0 ->
-    List.fold_left2 (fun known p e -> learn known p e None) known parts values
+  | Product parts, Pair values when List.compare_lengths parts values = 0 -> all known parts values
+  | (Product parts | Case { parts; width = Some _; _ }), _ ->
+    all known parts (List.map (fun _ -> nothing e.span) parts)
+  | Alias (a, b), _ when bound <> None -> learn (learn known a e bound) b e bound
   | _, Var slot when List.mem_assoc slot known.rests -> meet known (List.assoc slot known.rests) p
   | Bind { slot; _ }, _ -> (match bound with Some b -> { known with counts = (slot, b) :: known.counts } | None -> known)
   | _ -> known
@@ -136,6 +173,19 @@ let rec read t known (e : expr) =
   | Integer n when e.ty = int && Z.sign n >= 0 && Z.leq n (Z.of_int allowance) -> e, Some (Constant (Z.to_int n))
   | Var slot -> e, List.assoc_opt slot known.counts
   | Raise _ | Unreachable _ -> e, Some (Constant 0)
+  | Pair values ->
+    let values, bounds = List.split (List.map (read t known) values) in
+    { e with term = Pair values }, Some (Parts bounds)
+  | Record ({ base; fields; _ } as record) ->
+    let base = Option.map (read t known) base in
+    let field i = function
+      | Some value -> let value, bound = read t known value in Some value, bound
+      | None -> None, (match base with Some (_, Some (Parts bounds)) -> List.nth bounds i | _ -> None) in
+    let fields, bounds = List.split (List.mapi field fields) in
+    { e with term = Record { record with base = Option.map fst base; fields } }, Some (Parts bounds)
+  | Field ({ base; index; _ } as field) ->
+    let base, bound = read t known base in
+    { e with term = Field { field with base } }, (match bound with Some (Parts bounds) -> List.nth bounds index | _ -> None)
   | Assert a ->
     let body, bound = read t known a.body in
     { e with term = Assert { a with test = inside a.test; body } }, bound
@@ -170,14 +220,14 @@ let rec read t known (e : expr) =
   | Call (name, args) when name = t.name ->
     let args = List.map (read t known) args in
     let gone = match List.nth_opt args t.place with Some ({ term = Var slot; _ }, _) -> List.assoc_opt slot known.rests | _ -> None in
-    let fits i =
-      match Option.bind (List.nth_opt args i) snd, gone with
-      | Some (Constant _), _ -> true
-      | Some (Carried more), Some gone -> more <= gone
+    let fits = function
+      | Constant _ -> true
+      | Carried more -> (match gone with Some gone -> more <= gone | None -> false)
       | _ -> false in
-    t.larger <- List.filter (fun i -> not (fits i)) t.carried @ t.larger;
-    { e with term = Call (name, List.map fst args) }, Option.map (fun gone -> if t.carried = [] then Below gone else Passed) gone
-  | Call (name, args) when List.mem_assoc name t.counters -> { e with term = Call (name, List.map inside args) }, Some (Total (List.assoc name t.counters))
+    t.passed <- List.map (fun (i, shape) -> i, kept fits shape (Option.bind (List.nth_opt args i) snd)) t.passed;
+    { e with term = Call (name, List.map fst args) },
+    Option.bind gone (fun gone -> returned (fun _ -> if t.carried = [] then Below gone else Passed) t.result)
+  | Call (name, args) when List.mem_assoc name t.counters -> { e with term = Call (name, List.map inside args) }, returned (fun n -> Total n) (List.assoc name t.counters)
   | _ -> map_children inside e, None
 
 and read_cases t known cases =
@@ -198,56 +248,94 @@ let read_body t known ~place (f : func) =
     let cases, bound = read_cases t last cases in
     Function_cases cases, bound
 
-(* [f] with sums that stop, if it counts the elements of the argument at [place], and whether all
-   that it returns is such a count. *)
-let rec count ?(carried = []) (f : func) place =
-  let t = { name = f.name; place; counters = []; carried; next = unused_slot f; changed = false; larger = [] } in
-  let start i bound = match Option.map (fun p -> p.shape) (List.nth_opt f.params i) with Some (Bind { slot; _ }) -> [ slot, bound ] | _ -> [] in
-  let known = { gone = 0; rests = []; counts = List.concat_map (fun i -> start i (Carried 0)) carried } in
+(* [f] with sums that stop, if it counts the elements of the argument at [place], and which parts of
+   what it returns are such counts. [shape] has those that could be. *)
+let rec count ?(carried = []) ~shape (f : func) place =
+  let t = { name = f.name; place; counters = []; result = shape; carried; next = unused_slot f; changed = false; passed = carried } in
+  let start known (i, shape) =
+    match List.nth_opt f.params i with
+    | Some p -> learn known p (nothing f.span) (returned (fun _ -> Carried 0) shape)
+    | None -> known in
+  let known = List.fold_left start { gone = 0; rests = []; counts = [] } carried in
   let known = Option.fold ~none:known ~some:(meet known 0) (List.nth_opt f.params place) in
   let body, bound = read_body t known ~place f in
-  if t.larger <> [] then
-    match List.filter (fun i -> not (List.mem i t.larger)) carried with
+  if t.passed <> carried then
+    match List.filter (fun (_, shape) -> counts shape) t.passed with
     | [] -> None
-    | carried -> count ~carried f place
-  else if bound <> None || (t.changed && carried <> []) then Some ({ f with body }, bound <> None)
-  else None
+    | carried -> count ~carried ~shape f place
+  else
+    let fits = function Constant _ | Below _ | Carried _ | Passed -> true | Total _ | Parts _ -> false in
+    let kept = kept fits shape bound in
+    if kept <> shape then count ~carried ~shape:kept f place
+    else if counts shape || (t.changed && carried <> []) then Some ({ f with body }, shape)
+    else None
 
-(* [f] with sums of these counts that stop, and how many counts it adds itself. *)
+(* [f] with sums of these counts that stop, and the counts that it returns itself. *)
 let totals counters (f : func) =
-  let t = { name = ""; place = -1; counters; carried = []; next = unused_slot f; changed = false; larger = [] } in
+  let t = { name = ""; place = -1; counters; result = Unknown; carried = []; next = unused_slot f; changed = false; passed = [] } in
   let body, bound = read_body t { gone = 0; rests = []; counts = [] } ~place:(-1) f in
-  (if t.changed then { f with body } else f), (match bound with Some (Total n) -> Some n | _ -> None)
+  let rec shape = function
+    | Some (Total n) -> Count n
+    | Some (Parts bounds) -> Each (List.map shape bounds)
+    | _ -> Unknown in
+  (if t.changed then { f with body } else f), shape bound
 
-(* Does every call of [f] from another function start with a constant here? A property is about
-   all numbers, and so is a rule that uses [f]. *)
-let starts_small ~exported all (f : func) i =
-  let small e = match e.term with Integer n -> Z.sign n >= 0 && Z.leq n (Z.of_int allowance) | _ -> false in
+(* Which integers of this argument start with a constant in every call of [f] from another function?
+   A property is about all numbers, and so is a rule that uses [f]. *)
+let starts_small ~exported all (f : func) (i, shape) =
+  let rec small shape (e : expr) =
+    match shape, e.term with
+    | Count _, Integer n when Z.sign n >= 0 && Z.leq n (Z.of_int allowance) -> shape
+    | Each shapes, Pair parts -> Each (List.map2 small shapes parts)
+    | Each shapes, Record { base = None; fields; _ } ->
+      Each (List.map2 (fun shape field -> Option.fold ~none:Unknown ~some:(small shape) field) shapes fields)
+    | _ -> Unknown in
   let named e = match e.term with Function name | Schedule_call { callee = name; _ } -> name = f.name | _ -> false in
-  let fine e = match e.term with
-    | Call (name, args) when name = f.name -> (match List.nth_opt args i with Some e -> small e | None -> false)
-    | _ -> not (named e) in
-  let elsewhere (g : func) =
-    List.for_all (fun (_, r) -> r.predicate <> f.name) g.rules
-    && List.for_all (if g.name = f.name then fun e -> not (named e) else fine) (expressions g) in
-  (not (exported f)) && f.check = None && f.law = None && List.for_all elsewhere all
+  let use inside shape e =
+    match e.term with
+    | Call (name, args) when name = f.name ->
+      if inside then shape else (match List.nth_opt args i with Some e -> small shape e | None -> Unknown)
+    | _ -> if named e then Unknown else shape in
+  let elsewhere shape (g : func) =
+    if List.exists (fun (_, r) -> r.predicate = f.name) g.rules then Unknown
+    else List.fold_left (use (g.name = f.name)) shape (expressions g) in
+  if exported f || f.check <> None || f.law <> None then Unknown else List.fold_left elsewhere shape all
+
+(* Every integer in a tuple or a record of this type, a few levels down. *)
+let rec integers ?(depth = 3) all ty =
+  let each parts = Each (List.map (fun part -> integers ~depth:(depth - 1) all part) parts) in
+  match ty with
+  | _ when ty = int -> Count 1
+  | _ when depth = 0 -> Unknown
+  | Tuple parts -> each parts
+  | Data (name, args) ->
+    (match List.find_opt (fun d -> d.data_name = name) all with
+     | Some { record = Some _; variants = [ v ]; _ } -> each (List.map (Instance.apply args) v.fields)
+     | _ -> Unknown)
+  | _ -> Unknown
 
 (* [exported] says which functions another file can call. *)
 let declarations ~exported all =
-  let functions = functions all in
+  let functions = functions all and types = data_types all in
   let one (f : func) =
-    let places test = List.filter (fun i -> test (List.nth f.inputs i)) (List.mapi (fun i _ -> i) f.inputs) in
-    let lists = places is_list in
-    let first count f = Option.value (List.find_map (count f) lists) ~default:(f, false) in
-    let f, counts = if f.output = int then first count f else f, false in
-    match if lists = [] then [] else List.filter (starts_small ~exported functions f) (places (( = ) int)) with
-    | [] -> f, counts
-    | carried -> let f, carries = first (count ~carried) f in f, counts || carries in
-  let all = List.map (function Function_def f when f.recursive -> let f, counts = one f in Function_def f, counts | d -> d, false) all in
+    let places = List.mapi (fun i ty -> i, ty) f.inputs in
+    let lists = List.filter_map (fun (i, ty) -> if is_list ty then Some i else None) places in
+    let first count f = Option.value (List.find_map (count f) lists) ~default:(f, Unknown) in
+    let shape = integers types f.output in
+    let f, made = if counts shape then first (count ~shape) f else f, Unknown in
+    let start (i, ty) =
+      let shape = starts_small ~exported functions f (i, integers types ty) in
+      if counts shape then Some (i, shape) else None in
+    match if lists = [] then [] else List.filter_map start places with
+    | [] -> f, made
+    | carried ->
+      let f, carries = first (count ~carried ~shape) f in
+      f, if counts made then made else carries in
+  let all = List.map (function Function_def f when f.recursive -> let f, made = one f in Function_def f, made | d -> d, Unknown) all in
   let add counters = function
-    | Function_def f, true -> (f.name, 1) :: counters, Function_def f
-    | Function_def f, false ->
-      let f, counts = totals counters f in
-      Option.fold ~none:counters ~some:(fun n -> (f.name, n) :: counters) counts, Function_def f
+    | Function_def f, made when counts made -> (f.name, made) :: counters, Function_def f
+    | Function_def f, _ ->
+      let f, made = totals counters f in
+      (if counts made then (f.name, made) :: counters else counters), Function_def f
     | d, _ -> counters, d in
   snd (List.fold_left_map add [] all)

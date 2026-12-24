@@ -2438,6 +2438,12 @@ small constant and no other file can call it. This belongs to the
 trusted translation. It isn't done for trees, because they can share
 their parts.
 
+A tuple or a record can have such counts next to other values, as a
+result or as something that a function carries along. Vox first assumes
+that every integer in it is a count. It reads the body with that
+assumption about the calls inside, drops the parts that turn out to be
+something else, and reads the body again until none is dropped.
+
 A sum of up to four counts can't overflow either. A cell of a list takes
 24 bytes, so a list has less than 2^60 of them, and `max_int` is
 2^62 - 1. Vox lets such a sum stop at `max_int` too.
@@ -2523,7 +2529,9 @@ rules](vox/translate/guesses.ml) for the functions inside others.
 It runs the outer function on up to 300 sample inputs, watches the
 arguments and results of the inner ones, and collects what was true
 each time: limits near the constants in the code, and the order of
-two values or lengths. Then it tries to prove all of these at
+two values or lengths. An integer inside a tuple, a record or an
+option counts too. For an option, the limit only says something about
+`Some`. Then it tries to prove all of these at
 once, drops the ones that fail, and starts again until the rest
 hold together. They become ordinary preconditions and rules of
 the inner functions, and the whole module is proved again with them. A
