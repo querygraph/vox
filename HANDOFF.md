@@ -100,11 +100,16 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   counts.py (scratch) makes random functions and checks that Vox accepts none that can exceed the length. Guesses
   looks at the results of the author's recursive functions too (`answers`), and `Program.stated` leaves those rules
   out of reports. Counts that a function carries along (`go (n + 1) rest`, `List.fold_left`) are included if nobody can start
-  them with a large number (`starts_small`); carried.py tests those. Next: `go 0 l = length l`.
+  them with a large number (`starts_small`); carried.py tests those. A call of one is a count for its caller too (`Passed`).
 - Counts.totals lets a sum of up to four counts (`size a + size b`, `size a + 1`) stop at max_int, also through a
   variable (bound `Total`). A sum over a list of lists isn't one: the lists can share their elements.
 - Following the body of a generic function puts the caller's types in place (`Resolved.instantiate`). A function with two
   type parameters, used in one with a single one, gave V501 (`A₁` is not in scope).
+- Moves also learns `go n l = n + go 0 l` for a count that is carried along (`about_start`, under the function's own
+  `Requires`), and then has `go 0` as the count. Two counts that agree get one law (`about_same`), and the rest is only
+  about the first. Guesses looks for facts about an inner function's copy for a type at the function that calls it
+  (`inner`). countlaws2.py (scratch) mixes direct counts, `go` and `fold_left`. Next: `go acc l = rev l @ acc` in the
+  prover for plain data, and carried sums or maxima.
 - Moves learns laws about each count f, one after another (`learn`, `Theorem.gaps ~known`): `f (a @ b) = f a + f b` for
   each join (`Counts.total`), or moved, empty, swapped and alike if there is no sum, as for a largest element; then same
   for a function that turns the list (`f (List.rev l) = f l`). Then the same for f of a map or filter, unless f doesn't see

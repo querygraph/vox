@@ -2424,11 +2424,16 @@ If a proof about a count fails, Vox
 [learns laws](vox/translate/moves.ml) about it: that the count of
 `a @ b` is the sum of both counts, and that `List.rev` doesn't change
 it. Other functions with an integer result, such as the largest element,
-can have a law that the order doesn't matter. Vox does the same for a
-count of what `List.filter` or a function like it returns. It looks for one after another, so that a later one can use
-those that have a proof. A property only gets a law if it calls all the
-functions in it, and uses it from left to right. These laws come
-to an end by themselves, so they come before the author's properties.
+can have a law that the order doesn't matter. If a function carries the
+count along, as in `go (n + 1) rest`, a law says that `go n l` is
+`n + go 0 l`, and the others are about `go 0`. If two functions always
+count the same, one of them is enough. Vox does the same for a count of
+what `List.filter` or a function like it returns.
+
+It looks for one law after another, so that a later one can use those
+that have a proof. A property only gets a law if it calls all the
+functions in it, and uses it from left to right. These laws come to an
+end by themselves, so they come before the author's properties.
 
 A proof that uses earlier properties
 [takes them in turn](vox/translate/lemmas.ml): what was possible before

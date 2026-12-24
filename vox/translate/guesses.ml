@@ -26,6 +26,15 @@ type row = { arguments : Native.value list; result : Native.value option }
    can be true of each result. *)
 let top f = f.inside = None || f.inside = f.generic
 let answers f = f.recursive && top f && f.output = int && rule Ensures f = None
+
+(* The functions inside [root]. A copy for a type belongs to the one that calls it. *)
+let inner all (root : func) =
+  let called = Samples.reach all [ root.name ] in
+  let within (f : func) =
+    (not (top f)) && f.inside = Some (Option.value root.generic ~default:root.name)
+    && ((f.generic = None && root.generic = None) || List.memq f called) in
+  List.filter within all
+
 let watched f = f.recursive && ((not (top f)) || answers f)
 
 let observe ~libraries ~layouts target functions ~literals root =
@@ -228,14 +237,15 @@ let find ~libraries ~layouts ~resolve ~gaps target declarations =
   else begin
     let known = resolve declarations in
     let about root =
-      let inner = List.filter (fun f -> watched f && (f.name = root.name || (f.inside = Some root.name && not (top f)))) all in
+      let own = List.filter (fun (f : func) -> f.name = root.name) all @ inner all root in
+      let inner = List.filter watched own in
       if inner = [] then []
       else
         let literals = Samples.literals (root :: inner) in
         let constants = List.sort_uniq Z.compare (Z.zero :: Z.one :: List.concat_map (fun n -> [ Z.pred n; n; Z.succ n ]) literals) in
         let rows = observe ~libraries ~layouts target known ~literals root in
         let rules = List.map (fun (f : func) -> f.name, first_guesses (Option.value (Hashtbl.find_opt rows f.name) ~default:[]) ~constants f) inner in
-        let mine (f : func) = f.name = root.name || f.inside = Some root.name in
+        let mine (f : func) = f.name = root.name || f.inside = Some (Option.value root.generic ~default:root.name) in
         let proved = Option.value (settle (gaps ~mine) declarations rules) ~default:[] in
         List.map (fun (name, { before; after }) -> name, { before = closest before; after = closest after }) proved in
     (* The other functions have the data prover, which needs no rules from here. *)

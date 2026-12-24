@@ -12188,6 +12188,20 @@ Vox sees that every call from outside starts with a small constant. If
 `go max_int box`, and Vox shows you that. Move it into `size`, or leave
 it out of the `.mli` file.
 
+Such a count is as good as the simple one. You can write the simple one
+as well, and show that they agree. What is true of one is then true of
+the other.
+
+```ocaml
+let rec plain box = match box with [] -> 0 | _ :: rest -> 1 + plain rest
+
+let agrees box = size box = plain box [@@vox.check]
+let together a b = size (a @ b) = size a + plain b [@@vox.check]
+```
+
+Nobody has to say what `go` does. Vox finds that `go count box` is
+`count + go 0 box`, and proves it first.
+
 ### What about a tree?
 
 A tree can use the same part twice. After

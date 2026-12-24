@@ -21,15 +21,33 @@ let joins (g : func) =
 (* Something that is computed from one list and [others]. *)
 type measure = { names : string list; arity : int; others : ty list; list : ty; result : ty; apply : expr list -> expr -> expr }
 
-let measures (f : func) =
-  let one place list =
-    let others = List.filteri (fun i _ -> i <> place) f.inputs in
-    let apply others (l : expr) =
-      let rec arguments i others = if i = place then l :: others else match others with e :: rest -> e :: arguments (i + 1) rest | [] -> [] in
-      { term = Call (f.name, arguments 0 others); ty = f.output; span = l.span } in
-    { names = [ (if place = 0 then f.name else Printf.sprintf "%s_%d" f.name place) ]; arity = f.arity; others; list; result = f.output; apply } in
-  if not f.recursive || rule Requires f <> None then []
-  else List.filter_map Fun.id (List.mapi (fun i ty -> if list_of ty = None then None else Some (one i ty)) f.inputs)
+(* A function that carries a count along, as in [go (n + 1) rest], can start with any number. As a
+   measure it starts with zero. [at start] is what it returns otherwise. *)
+type carrying = { zero : measure; at : expr -> measure }
+
+(* The places of a list among the arguments of [f]. *)
+let lists (f : func) =
+  if not f.recursive then []
+  else List.filter_map Fun.id (List.mapi (fun i ty -> if list_of ty = None then None else Some (i, ty)) f.inputs)
+
+(* What [f] returns for the list at [place], if [fixed] has some of its other arguments. *)
+let measure ?(fixed = []) (f : func) (place, list) =
+  let free = List.filter (fun i -> i <> place && not (List.mem_assoc i fixed)) (List.mapi (fun i _ -> i) f.inputs) in
+  let apply others (l : expr) =
+    let known = ((place, l) :: fixed) @ List.combine free others in
+    { term = Call (f.name, List.mapi (fun i _ -> List.assoc i known) f.inputs); ty = f.output; span = l.span } in
+  let name = String.concat "_" (f.name :: (if place = 0 then [] else [ string_of_int place ]) @ List.map (fun (i, _) -> "from" ^ string_of_int i) fixed) in
+  { names = [ name ]; arity = f.arity; others = List.map (List.nth f.inputs) free; list; result = f.output; apply }
+
+let measures f = if rule Requires f = None then List.map (measure f) (lists f) else []
+
+let carrying (f : func) list =
+  let carried i ty =
+    if ty <> int then None
+    else
+      let at start = measure ~fixed:[ i, start ] f list in
+      Some { zero = at { term = Integer Z.zero; ty = int; span = f.span }; at } in
+  List.filter_map Fun.id (List.mapi carried f.inputs)
 
 (* [m] for lists of this type, if it can take them. *)
 let at list m =
@@ -45,15 +63,19 @@ let after made count =
   { names = count.names @ made.names; arity = made.arity; others = count.others @ made.others; list = made.list; result = count.result;
     apply = (fun others l -> let first, second = split others in count.apply first (made.apply second l)) }
 
-(* A law next to [p]. [sides] has two results that are equal, given the measure and variables of the
-   types in [more]. *)
-let equal (p : func) m suffix more sides =
+(* A law next to [p]. [sides] has two results that are equal, given the other arguments of [m] and
+   variables of the types in [more]. *)
+let equal ?(given = fun _ _ -> None) (p : func) m suffix more sides =
   let span = p.span and first = List.length m.others in
   let inputs = m.others @ more in
   let variable i ty = { term = Var i; ty; span } in
-  let left, right = sides (m.apply (List.mapi variable m.others)) (List.mapi (fun i ty -> variable (first + i) ty) more) in
+  let others = List.mapi variable m.others and own = List.mapi (fun i ty -> variable (first + i) ty) more in
+  let left, right = sides others own in
   let param i ty = { shape = Bind { slot = i; name = Printf.sprintf "x%d" i }; pattern_type = ty; pattern_span = span } in
   let body = { term = Primitive { name = "="; family = Some "int"; args = [ left; right ]; wraps = false }; ty = bool; span } in
+  let body = match given others own with
+    | None -> body
+    | Some test -> { body with term = If (test, body, { body with term = Make ({ family = "bool"; tag = "true" }, []) }) } in
   let name = String.concat "_" (m.names @ suffix) in
   { p with name; uid = name; recursive = false; arity = m.arity; inputs; output = bool; params = List.mapi param inputs;
     body = Expression body; labels = None; optional = List.map (fun _ -> None) inputs; check = Some (None, span); law = None;
@@ -61,17 +83,37 @@ let equal (p : func) m suffix more sides =
 
 (* The same if [sides] has two lists that count the same. *)
 let law p m suffix more sides =
-  equal p m suffix more (fun measure variables -> let left, right = sides variables in measure left, measure right)
+  equal p m suffix more (fun others variables -> let left, right = sides variables in m.apply others left, m.apply others right)
 
 (* [g] puts [a] and [b] together. *)
 let join (g, subject) (a : expr) b = { a with term = Call (g.name, if subject = 0 then [ a; b ] else [ b; a ]) }
 
 (* The measure of two lists together is the sum. *)
 let about_sum p m ((g : func), _ as joined) =
-  equal p m [ g.name; "sum" ] [ m.list; m.list ] (fun measure -> function
+  equal p m [ g.name; "sum" ] [ m.list; m.list ] (fun others -> function
     | [ a; b ] ->
+      let measure = m.apply others in
       let whole = measure (join joined a b) in
       whole, Counts.total ~slot:(List.length m.others + 2) whole (measure a) (measure b)
+    | _ -> assert false)
+
+(* [go n l] is [n + go 0 l], if [go] can start with [n]. *)
+let about_start (f : func) p { zero; at } =
+  let given others = function
+    | [ n; l ] ->
+      let whole = (at n).apply others l in
+      Option.map (fun r -> { whole with term = (match whole.term with Call (_, args) -> Call (r.predicate, args) | term -> term); ty = bool }) (rule Requires f)
+    | _ -> None in
+  equal ~given p zero [ "start" ] [ int; zero.list ] (fun others -> function
+    | [ n; l ] ->
+      let whole = (at n).apply others l in
+      whole, Counts.total ~slot:(List.length others + 2) whole n (zero.apply others l)
+    | _ -> assert false)
+
+(* Two functions that count the same. *)
+let about_same p first second =
+  equal p second (first.names @ [ "too" ]) [ second.list ] (fun others -> function
+    | [ l ] -> second.apply others l, first.apply others l
     | _ -> assert false)
 
 (* The order of the elements doesn't matter to [m], also when [g] puts two lists together. *)
@@ -118,7 +160,17 @@ let add ~holds declarations =
       answer in
   let study (p : func) =
     let used = Samples.reach all [ p.name ] in
-    let counts = List.concat_map measures (List.filter (fun (f : func) -> f.output = int) used) in
+    let count (f : func) list =
+      match List.find_opt (fun c -> learn (about_start f p c)) (carrying f list) with
+      | Some { zero; _ } -> Some zero
+      | None when rule Requires f = None -> Some (measure f list)
+      | None -> None in
+    let counts = List.concat_map (fun (f : func) -> if f.output = int then List.filter_map (count f) (lists f) else []) used in
+    (* One of those that agree is enough. *)
+    let add counts m =
+      let agrees other = m.arity = other.arity && m.list = other.list && m.others = other.others && learn (about_same p other m) in
+      if List.exists agrees counts then counts else counts @ [ m ] in
+    let counts = List.fold_left add [] counts in
     let makes = List.concat_map measures (List.filter (fun (f : func) -> list_of f.output <> None && joins f = None) used) in
     let same_arity arity m = if arity = m.arity && arity <= 1 then Some m else None in
     let joined m (g : func) =

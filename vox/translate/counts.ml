@@ -27,11 +27,15 @@ type bound =
   | Below of int  (* It is at most the length of the whole list plus [allowance], minus this. *)
   | Carried of int  (* It is at most what the count can be at the start of this call, plus this. *)
   | Total of int  (* It is a sum of at most so many counts, and of constants. *)
+  | Passed
+      (* It comes from a call of a function that carries a count along: at most what the count can be
+         at the start of this call, or [allowance] if that is more, plus the length of the whole list
+         and [allowance]. The call inside has less of the list left, by as much as its count is larger. *)
 
 type t = {
   name : string;
   place : int;  (* Which argument is the list. *)
-  counters : string list;  (* The functions that count. *)
+  counters : (string * int) list;  (* The functions that count, and how many counts they add. *)
   carried : int list;  (* Which arguments are counts that the function carries along. *)
   mutable next : int;  (* A slot that no variable has yet. *)
   mutable changed : bool;
@@ -56,7 +60,8 @@ let either a b =
   | Some (Constant _), Some (Carried n) | Some (Carried n), Some (Constant _) -> Some (Carried n)
   | Some (Total a), Some (Total b) -> Some (Total (max a b))
   | Some (Constant _), Some (Total n) | Some (Total n), Some (Constant _) -> Some (Total n)
-  | Some (Below _ | Carried _ | Total _), Some (Below _ | Carried _ | Total _) | None, _ | _, None -> None
+  | Some Passed, Some (Constant _ | Carried _ | Passed) | Some (Constant _ | Carried _), Some Passed -> Some Passed
+  | Some (Below _ | Carried _ | Total _ | Passed), Some (Below _ | Carried _ | Total _ | Passed) | None, _ | _, None -> None
 
 let sum known a b =
   match a, b with
@@ -171,8 +176,8 @@ let rec read t known (e : expr) =
       | Some (Carried more), Some gone -> more <= gone
       | _ -> false in
     t.larger <- List.filter (fun i -> not (fits i)) t.carried @ t.larger;
-    { e with term = Call (name, List.map fst args) }, (if t.carried = [] then Option.map (fun gone -> Below gone) gone else None)
-  | Call (name, args) when List.mem name t.counters -> { e with term = Call (name, List.map inside args) }, Some (Total 1)
+    { e with term = Call (name, List.map fst args) }, Option.map (fun gone -> if t.carried = [] then Below gone else Passed) gone
+  | Call (name, args) when List.mem_assoc name t.counters -> { e with term = Call (name, List.map inside args) }, Some (Total (List.assoc name t.counters))
   | _ -> map_children inside e, None
 
 and read_cases t known cases =
@@ -205,14 +210,14 @@ let rec count ?(carried = []) (f : func) place =
     match List.filter (fun i -> not (List.mem i t.larger)) carried with
     | [] -> None
     | carried -> count ~carried f place
-  else if bound <> None || (t.changed && carried <> []) then Some ({ f with body }, bound <> None && carried = [])
+  else if bound <> None || (t.changed && carried <> []) then Some ({ f with body }, bound <> None)
   else None
 
-(* [f] with sums of these counts that stop. *)
+(* [f] with sums of these counts that stop, and how many counts it adds itself. *)
 let totals counters (f : func) =
   let t = { name = ""; place = -1; counters; carried = []; next = unused_slot f; changed = false; larger = [] } in
-  let body, _ = read_body t { gone = 0; rests = []; counts = [] } ~place:(-1) f in
-  if t.changed then { f with body } else f
+  let body, bound = read_body t { gone = 0; rests = []; counts = [] } ~place:(-1) f in
+  (if t.changed then { f with body } else f), (match bound with Some (Total n) -> Some n | _ -> None)
 
 (* Does every call of [f] from another function start with a constant here? A property is about
    all numbers, and so is a rule that uses [f]. *)
@@ -237,7 +242,12 @@ let declarations ~exported all =
     let f, counts = if f.output = int then first count f else f, false in
     match if lists = [] then [] else List.filter (starts_small ~exported functions f) (places (( = ) int)) with
     | [] -> f, counts
-    | carried -> fst (first (count ~carried) f), counts in
+    | carried -> let f, carries = first (count ~carried) f in f, counts || carries in
   let all = List.map (function Function_def f when f.recursive -> let f, counts = one f in Function_def f, counts | d -> d, false) all in
-  let counters = List.filter_map (function Function_def f, true -> Some f.name | _ -> None) all in
-  List.map (function Function_def f, false -> Function_def (totals counters f) | d, _ -> d) all
+  let add counters = function
+    | Function_def f, true -> (f.name, 1) :: counters, Function_def f
+    | Function_def f, false ->
+      let f, counts = totals counters f in
+      Option.fold ~none:counters ~some:(fun n -> (f.name, n) :: counters) counts, Function_def f
+    | d, _ -> counters, d in
+  snd (List.fold_left_map add [] all)

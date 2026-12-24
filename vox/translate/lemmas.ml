@@ -18,8 +18,13 @@ let calls (d : Resolved.definition) = List.concat_map within (Resolved.parts d.b
 (* A law that Vox wrote is an equation, and says what its left side is. It only helps where all the
    calls of that side occur. *)
 let left (d : Resolved.definition) =
+  let rec first (e : Resolved.expr) =
+    match e.node, Resolved.children e with
+    | Choose (_, yes, _), _ -> first yes
+    | _, left :: _ -> within left
+    | _, [] -> [] in
   match d.func.inside, d.body with
-  | Some _, Compute e -> (match Resolved.children e with left :: _ -> within left | [] -> [])
+  | Some _, Compute e -> first e
   | _ -> []
 
 (* Can a proof use this property? One without a recursive function says nothing new. *)

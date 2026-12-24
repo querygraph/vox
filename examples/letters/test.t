@@ -306,3 +306,42 @@ A function for two types can be used with one
        3  same  property by Vox
        4  swapped  property by Vox
        5  thrice  property by Vox
+
+A count that is carried along has the same laws, and agrees with the simple one
+
+  $ cat > along.ml <<'EOF'
+  > let rec plain l = match l with [] -> 0 | _ :: rest -> 1 + plain rest
+  > let size l = let rec go n l = match l with [] -> n | _ :: rest -> go (n + 1) rest in go 0 l
+  > let folded l = List.fold_left (fun n _ -> n + 1) 0 l
+  > let agrees box = size box = plain box [@@vox.check]
+  > let together a b = size (a @ b) = size a + plain b [@@vox.check]
+  > let turned l = folded (List.rev l) = size l [@@vox.check]
+  > let library (l : int list) = folded l = List.length l [@@vox.check]
+  > EOF
+  $ check along.ml
+  Both AnTT kernels checked 31 claims without axioms.
+  along.ml
+       1  plain  safety by Vox
+       2  size  safety by Vox
+       3  folded  safety by Vox
+       4  agrees  property by Vox
+       5  together  property by Vox
+       6  turned  property by Vox
+       7  library  property by Vox
+  $ cat > late_by_one.ml <<'EOF'
+  > let size l = let rec go n l = match l with [] -> n | _ :: rest -> go (n + 1) rest in go 1 l
+  > let library (l : int list) = size l = List.length l [@@vox.check]
+  > EOF
+  $ vox check late_by_one.ml 2>&1 | head -n 1
+  late_by_one.ml:2:30: V110 library with l = [] fails because the checked property returns false.
+
+A sum of carried counts has the same limit
+
+  $ cat > six.ml <<'EOF'
+  > let size l = let rec go n l = match l with [] -> n | _ :: rest -> go (n + 1) rest in go 0 l
+  > let two a b = size a + size b
+  > let four a b = two a b + two b a
+  > let six a b = two a b + four a b
+  > EOF
+  $ vox check six.ml 2>&1 | head -n 1 | cut -c1-79
+  six.ml:4:15: V302 six needs a proof of a result within min_int and max_int. Vox
