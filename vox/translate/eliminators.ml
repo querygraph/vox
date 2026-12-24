@@ -121,7 +121,7 @@ let condition d =
   let name = "fits₀" ^ d.data_name and conditions = List.init d.data_arity Layouts.parameter in
   let given_for i _ = Printf.sprintf "(ℤ → ℤ → %s → Type 0) → " (Spelling.ty (Param i)) in
   let premises = String.concat "" (List.mapi given_for conditions) in
-  Printf.sprintf "abbrev pub %s : %s%sℤ → ℤ → %s → Type 0" name (given d) premises (spelled d),
+  Printf.sprintf "pub %s : %s%sℤ → ℤ → %s → Type 0" name (given d) premises (spelled d),
   String.concat " " ((name :: conditions) @ [ "low₀"; "high₀" ])
 
 let part_fits layouts field x =
@@ -139,16 +139,19 @@ let fits layouts d =
 let depth d = "depth₀" ^ d.data_name
 let closer tag i = Text.indexed ("closer₀" ^ word tag) i
 
-let depths d =
-  let inner v x = List.concat (List.mapi (fun i t -> if Layouts.itself d t then [ i, Text.app (depth d) [ Text.indexed x i ] ] else []) v.fields) in
+let depths block =
+  let inner v x =
+    let part i t = Option.map (fun d -> i, Text.app (depth d) [ Text.indexed x i ]) (Layouts.member block t) in
+    List.filter_map Fun.id (List.mapi part v.fields) in
   let rec both = function [] -> "zero₀" | [ (_, n) ] -> n | (_, n) :: rest -> Printf.sprintf "(Recursion.both %s %s)" n (both rest) in
-  let row v =
+  let row d v =
     let depths = inner v "x" in
     Printf.sprintf "%s %s = %s" (depth d) (construct v.variant (names "x" v.fields))
       (if depths = [] then "zero₀" else Text.app "suc₀" [ both depths ]) in
-  let define = lines (Printf.sprintf "abbrev pub %s : %s%s → ℕ" (depth d) (given d) (spelled d) :: List.map row d.variants) in
-  let number text = Printf.sprintf "(pos₀ (%s %s))" (depth d) text in
-  let rule v (i, _) =
+  let define d = lines (Printf.sprintf "pub %s : %s%s → ℕ" (depth d) (given d) (spelled d) :: List.map (row d) d.variants) in
+  let rule d v (i, _) =
+    let number d text = Printf.sprintf "(pos₀ (%s %s))" (depth d) text in
+    let part = Option.get (Layouts.member block (List.nth v.fields i)) in
     let implicit x t = Printf.sprintf "{%s : %s} → " x (Spelling.ty t) in
     let rec path = function
       | [ _ ] | [] -> None
@@ -159,13 +162,14 @@ let depths d =
     let head =
       Printf.sprintf "pub %s : %s%s%sx₀ ≡ %s → Machine.Le (suc_ℤ %s) %s" (closer v.variant i) (given d) (implicit "x₀" (general d))
         (String.concat "" (List.map2 implicit (names "y" v.fields) v.fields)) (construct v.variant (names "y" v.fields))
-        (number (Text.indexed "y" i)) (number "x₀") in
-    let whole = Printf.sprintf "(Machine.reverse (ap₀ (λ v₀. %s) e₀))" (number "v₀") in
+        (number part (Text.indexed "y" i)) (number d "x₀") in
+    let whole = Printf.sprintf "(Machine.reverse (ap₀ (λ v₀. %s) e₀))" (number d "v₀") in
     let known = String.concat "" (List.map (fun (j, _) -> let y = Text.indexed "y" j in Printf.sprintf " {%s = %s}" y y) (inner v "y")) in
     match path (inner v "y") with
     | None -> Printf.sprintf "%s\n%s e₀ = %s" head (closer v.variant i) whole
     | Some path -> Printf.sprintf "%s\n%s%s e₀ = Machine.before (Machine.raise %s) %s" head (closer v.variant i) known path whole in
-  define :: List.concat_map (fun v -> List.map (rule v) (inner v "y")) d.variants
+  Blocks.write ~abbreviated:true (List.map define block)
+  :: List.concat_map (fun d -> List.concat_map (fun v -> List.map (rule d v) (inner v "y")) d.variants) block
 
 let getters d =
   let getter fields tag i field =
@@ -203,15 +207,17 @@ let always layouts d =
   lines (signature :: List.map row d.variants)
 
 let definitions ~checked ~recursive layouts functions =
-  let add found d = if List.memq d found then found else found @ [ d ] in
+  let add found block = if List.memq (List.hd block) (List.concat found) then found else found @ [ block ] in
   let used = List.fold_left add [] (List.concat_map (Layouts.used layouts) functions) in
-  let define d =
-    let covered = Layouts.covered layouts (general d) in
-    let free = Layouts.condition layouts (general d) = None in
-    let condition = if d.record = None then fits else record_fits in
-    makers d
-    @ (if d.record <> None then getters d else tests d @ [ split d; eliminate d ] @ program ~checked d @ entries d)
-    @ (if covered then [ condition layouts d ] else [])
-    @ (if recursive && Layouts.contains_itself d then depths d else [])
-    @ if covered && free then [ always layouts d ] else [] in
+  let define block =
+    let first = general (List.hd block) in
+    let covered = Layouts.covered layouts first in
+    let free = Layouts.condition layouts first = None in
+    let condition d = if d.record = None then fits layouts d else record_fits layouts d in
+    let each d =
+      makers d @ if d.record <> None then getters d else tests d @ [ split d; eliminate d ] @ program ~checked d @ entries d in
+    List.concat_map each block
+    @ (if covered then [ Blocks.write ~abbreviated:true (List.map condition block) ] else [])
+    @ (if recursive && Layouts.recursive layouts first then depths block else [])
+    @ if covered && free then [ Blocks.write (List.map (always layouts) block) ] else [] in
   List.concat_map define used

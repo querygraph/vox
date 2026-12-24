@@ -33,9 +33,9 @@ let others (e : Resolved.expr) : Resolved.node list =
     [ Switch { subject; arms = [ a, x, default; b, y, default ] } ]
   | Assert (_, body) -> [ body.node ]
   | Call ({ guard = Some _; _ } as c) -> [ Call { c with guard = None } ]
-  | Again { guard; args } ->
+  | Again { callee; guard; args } ->
     let last = List.nth args (List.length args - 1) in
-    (if guard = None then [] else [ Resolved.Again { guard = None; args } ])
+    (if guard = None then [] else [ Resolved.Again { callee; guard = None; args } ])
     @ if Resolved.ty (List.hd args) = e.source.ty then [ (List.hd args).node ] else if Resolved.ty last = e.source.ty then [ last.node ] else []
   | _ -> []
 
@@ -94,7 +94,7 @@ let modules line =
   | { contents = { client; machine; _ }; _ } ->
     let functions = List.map (fun (d : Resolved.definition) -> d.func.name, d) machine in
     let layouts = Layouts.make client and literals = literals machine in
-    let compare_ = Meaning.compare_ ~file ~libraries:[] ~layouts ~literals (Target.of_report report) functions in
+    let compare_ = Meaning.compare_ ~file ~libraries:[] ~layouts ~authored:(Vox_translate.Authored.same ~layouts functions) ~literals (Target.of_report report) functions in
     let change (d : Resolved.definition) =
       let attempt body =
         match compare_ { d with body } with

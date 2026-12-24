@@ -41,7 +41,7 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
 - A type can be in a list, option, tuple or type of the module inside its own definition, as in JSON.
   translate/nested.ml writes the types without that, blocks.ml sorts what needs each other into `mutual` blocks,
   companions.ml guesses the same property for the other types of the block, and induction.ml proves properties by
-  induction with equations. examples/redact. Refused: arrays of itself, and arithmetic on such types.
+  induction with equations. examples/redact. Refused: arrays of itself.
 - Types that need each other work too. reader/type_groups.ml keeps them together, and together.ml leaves functions
   on them as they are. record_match.ml turns fields into a pattern, so that AnTT sees that they are smaller.
 - Proofs split a smaller part again where a pattern does, as `Not (Not e)` and `a :: b :: rest` do (`deep` in
@@ -57,13 +57,17 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
 - Empty machine: container vox-empty, a plain Debian 12 with the compiler built by the commands of the Guide.
   docs/start/test-setup.sh passed there with the new Linux VSIX. The container is stopped, not removed.
 - Rox 0.2.0 is out.
-- Next: sums on nested types, such as the size of a tree (session-notes/v68-probes/types/s1.ml), and proved
-  properties as lemmas for others. For the sums the arithmetic prover needs the types of nested.ml, `depth₀` and
-  `fits₀` for a whole block of types in eliminators.ml and layouts.ml, and functions that need each other with
-  different types. A trial by hand passes both kernels without axioms (session-notes/v68-probes/mutual-sums): the
-  `run₀_` functions in one `abbrev mutual` block, then the plain names, then the contracts in one `mutual` block.
-  It has two functions on one tree. machine_module.ml writes one definition and one proof at a time now, so
-  `definitions` has to become blocks (Blocks.sort), and resolve.ml has to know a whole block before its bodies.
+- Integer arithmetic works on nested types, types joined with `and`, and records that contain themselves.
+  `Layouts.t` is a list of blocks of types. A definition in resolved.ml has its `group` and `structure`, and `Again`
+  names the function that it calls. Model.block and Theorem.prove write a group at a time. Groups.plain names the
+  nested types, and authored.ml leads back to the author's types for counterexamples and for the comparison in
+  meaning.ml. examples/thread.
+- `let x = y in` gives no second name to a variable any more. That changed the text of 29 recorded proofs. Both kernels
+  accept the new ones (recheck.exe).
+- 480 changed programs with arithmetic on trees (session-notes/scripts-1223/amutate.py): each one that was proved
+  passed 20,000 random trees in a program without Vox, and each of the 190 counterexamples of the longer run failed there.
+- Next: proved properties as lemmas for others. For arithmetic: `=` on such types, groups without a structure, and
+  a counterexample that needs one particular integer in a tree (`if n = 77`), which the samples miss.
 - d5dcc48 passed everything on Linux, and b492e74, with the same code, on the Mac.
 - 460 changed programs with nested types (mutate.py) got no wrong verdict: 106 proved without a counterexample,
   107 with one. Cases that nothing reaches gave V501, and are left out now (`reachable` in equations.ml).

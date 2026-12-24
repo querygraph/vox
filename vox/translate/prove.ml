@@ -9,6 +9,7 @@ type t = {
   file : string;
   target : Target.t;
   layouts : Layouts.t;
+  authored : Authored.t;  (* The program to show examples for. *)
   functions : (string * Resolved.definition) list;
   libraries : Resolved.library list;
   copies : int;
@@ -17,7 +18,7 @@ type t = {
   mutable cases : int;  (* How many more paths may be followed. *)
   mutable names : int;
   mutable ranges : (string * Goal.t) list;  (* Theorems that a final call can reuse. *)
-  mutable step : Goal.t option;  (* What a function that is being proved may assume about its own calls. *)
+  mutable step : (string * Goal.t) list;  (* What the functions that are being proved may assume about each other's calls. *)
   mutable recursive : (string * Goal.t) list;  (* The recursive functions with a proof. *)
   mutable phase : Explain.phase option;  (* The part of a fold that is being proved. *)
 }
@@ -53,8 +54,8 @@ type contract = {
   rule : Resolved.definition option;
 }
 
-let make ?(libraries = []) ~file ?(quiet = false) ~cases ~layouts target functions =
-  { file; target; layouts; functions; libraries; quiet; wrong = []; copies = cases; cases; names = 0; ranges = []; step = None; recursive = []; phase = None }
+let make ?(libraries = []) ~file ?(quiet = false) ?authored ~cases ~layouts target functions =
+  { file; target; layouts; functions; authored = Option.value authored ~default:(Authored.same ~layouts functions); libraries; quiet; wrong = []; copies = cases; cases; names = 0; ranges = []; step = []; recursive = []; phase = None }
 
 let nothing = { locals = []; shared = []; within = None }
 let fresh t = t.names <- t.names + 1; Text.indexed "q" t.names
@@ -79,7 +80,7 @@ exception Unproved of span
 
 let fail t s ?missing ~at path reason =
   if t.quiet then raise (Unproved (Explain.place at));
-  Explain.failure ~file:t.file ~libraries:t.libraries ~layouts:t.layouts ~limit:t.copies ~phase:t.phase t.target t.functions s.goal s.arguments path missing ~at reason
+  Explain.failure ~file:t.file ~libraries:t.libraries ~layouts:t.layouts ~authored:t.authored ~limit:t.copies ~phase:t.phase t.target t.functions s.goal s.arguments path missing ~at reason
 
 let at_most t s ~at (path : Path.t) reason a b =
   match Goal.prove s.goal path.order a b with
@@ -195,14 +196,14 @@ let distinguish t s ~ty ~text ~fits (path : Path.t) follow =
       let part (ty, name) fits = Path.known t.layouts ?fits ty name in
       let parts, facts = List.split (List.map2 part (List.combine types names) proofs) in
       let path = Path.mark path ~ty text tag parts equation ~tags in
-      let depth x = Option.map (fun d -> Term.atom (Text.app "pos₀" [ d ])) (Model.depth t.layouts ty x) in
-      (* In a recursive function, a part of the same type is a step closer to the end. *)
+      let depth ty x = Option.map (fun d -> Term.atom (Text.app "pos₀" [ d ])) (Model.depth t.layouts ty x) in
+      (* In a recursive function, a part that can contain such a value is a step closer to the end. *)
       let closer i (ty', x) : Order.fact option =
-        if Option.bind t.step (fun (goal : Goal.t) -> goal.steps) = None || ty' <> ty then None
+        if not (List.exists (fun (_, (goal : Goal.t)) -> goal.steps <> None) t.step && Layouts.returns t.layouts ~whole:ty ty') then None
         else
           let less part whole : Order.fact =
             { left = Term.shift 1 part; right = whole; proof = Text.app (Eliminators.closer tag i) [ equation ] } in
-          Option.bind (depth x) (fun part -> Option.map (less part) (depth text)) in
+          Option.bind (depth ty' x) (fun part -> Option.map (less part) (depth ty text)) in
       let closer = List.filter_map Fun.id (List.mapi closer (List.combine types names)) in
       let path = match List.concat facts @ closer with [] -> path | facts -> Path.extend path facts in
       let proof = match Path.contradiction path with Some proof -> leaf t s proof | None -> follow (tag, parts, equation) path in
@@ -336,11 +337,12 @@ and eval t s (e : Resolved.expr) env path k =
   | Call { callee; guard; args; library; types } ->
     all ~named:true t s args env path (fun args path -> call t s ~at:e.source ?library ~types callee guard args path k)
 
-  | Again { guard; args } ->
+  | Again { callee; guard; args } ->
     let call args path =
       match env.within with
-      | None -> again t s ~at:e.source guard args path k
-      | Some (callee, types) ->
+      | None -> again t s ~at:e.source callee guard args path k
+      | Some (_, types) ->
+        let callee = List.assoc callee t.functions in
         admitted t s ~at:e.source ~types callee.func guard args path (fun path -> rely ~inside:true t s ~at:e.source ~types callee guard args path k) in
     all ~named:true t s args env path call
 
@@ -390,11 +392,18 @@ and receive t s ~at library ~types callee guard args path k =
   let rule = List.assoc (Option.get (rule Ensures f)).predicate library.definitions in
   answered t s ~at { promise; instance = types; contract = Goal.contract library f.name; kept; requirement; guard; rule = Some rule } args path k
 
+(* Does AnTT see that this value has a case of its own? *)
+and fills (shape : Resolved.shape) (value : Path.value) =
+  match shape.made, value with
+  | None, _ -> true
+  | Some (tag, shapes), Made (other, values) -> tag = other && List.for_all2 fills shapes values
+  | _ -> false
+
 (* The definition of a recursive function can be followed for a value whose constructor is known.
    Any other call only gives what was proved about the function. *)
 and rely ?(inside = false) t s ~at ~types callee guard args path k =
-  match Resolved.structure callee with
-  | Some { place; _ } when (match List.nth args place with Path.Made _ -> true | _ -> false) ->
+  match callee.structure with
+  | Some { place; cases } when List.exists (fun (shape, _) -> fills shape (List.nth args place)) cases ->
     look t s ~types callee args path k
   | _ ->
     let before = path.answers in
@@ -414,14 +423,15 @@ and look t s ~types callee args path k =
    its own proof can only be used for the parts that the theorem names. *)
 and learn t s ~inside ((call : Path.call), (answer : Path.answer)) path follow =
   let own = if call.promise.unit_name = "" then List.assoc_opt call.promise.promised t.functions else None in
-  match Option.bind own (fun callee -> Option.map (fun structure -> callee, structure) (Resolved.structure callee)) with
+  match Option.bind own (fun callee -> Option.map (fun structure -> callee, structure) callee.Resolved.structure) with
   | None -> follow path
-  | Some (callee, { place; _ }) ->
+  | Some (callee, { place; cases }) ->
     match List.nth answer.inputs place with
     | Unknown { ty; text; _ } when List.mem_assoc text path.tags ->
       let tag, parts, equation = List.assoc text path.tags in
-      let own = callee.func.name = s.goal.func.name in
-      if (inside || own) && List.mem ty (List.assoc tag (Option.get (Layouts.choices t.layouts ty))) then follow path
+      let own = List.mem s.goal.func.name callee.group in
+      let deeper = (inside || own) && List.exists (Layouts.returns t.layouts ~whole:ty) (List.assoc tag (Option.get (Layouts.choices t.layouts ty))) in
+      if deeper || not (List.exists (fun (shape, _) -> fills shape (Path.Made (tag, parts))) cases) then follow path
       else begin
         let replace x xs = List.mapi (fun i other -> if i = place then x else other) xs in
         let run = Spelling.instance (Model.run callee.func.name) (List.map Spelling.ty call.types) in
@@ -473,9 +483,10 @@ and finished t s ~at ~types callee guard args path k =
     Issue.unsupported ~file:t.file at.span "a proof of your own about %s can't help other functions here. Move it to a module of its own"
       callee.func.name
 
-(* The call of a function to itself. What is being proved holds for a call with one step less. *)
-and again t s ~at guard args path k =
-  let f = s.goal.func and contract = Option.get t.step in
+(* A call within the group. What is being proved holds for a call with one step less. *)
+and again t s ~at callee guard args path k =
+  let contract = List.assoc callee t.step in
+  let f = contract.func in
   let types = List.init f.arity (fun i -> Param i) in
   let given = List.map fst (Promise.functions (List.assoc f.name t.functions).given) in
   let run, extra = if contract.steps = None then Model.run f.name, given else Model.steps f.name, given @ [ Model.left ] in

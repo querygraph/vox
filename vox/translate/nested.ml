@@ -77,6 +77,11 @@ let needed declared name =
   let more block = one_of block name && (List.length block > 1 || types ~file:"" declared block <> []) in
   List.exists more (blocks declared)
 
+(* The types that replace others in these declarations. *)
+let made ~file all =
+  let declared = data_types all in
+  List.concat_map (types ~file declared) (blocks declared)
+
 (* The declarations without such types, where [declared] can also have those of other modules. *)
 let declarations ~file all =
   let declared = data_types all in

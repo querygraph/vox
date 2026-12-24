@@ -12,14 +12,14 @@ type t = {
   mutable literals : Z.t list;
   mutable next : int;  (* A slot that the function doesn't use yet. *)
   mutable labels : int;  (* How many shared cases surround this expression. *)
-  mutable current : func option;  (* The function that is being read, if it can call itself. *)
+  mutable current : func list;  (* The functions that are being read, if they can call themselves. *)
   mutable unwraps : bool;  (* Some function uses [Option.get]. *)
 }
 
 type scope = (int * (ty * int)) list  (* The slot in the source, its type and the slot in the model. *)
 
 let make ?(libraries = []) ?(offers = false) ~file ~layouts ~maps target =
-  { libraries; offers; file; target; layouts; maps; functions = []; literals = []; next = 0; labels = 0; current = None; unwraps = false }
+  { libraries; offers; file; target; layouts; maps; functions = []; literals = []; next = 0; labels = 0; current = []; unwraps = false }
 let fail t span format = Issue.unsupported ~file:t.file span format
 let unused t = let slot = t.next in t.next <- slot + 1; slot
 let is_true value (e : expr) = e.term = Make ({ family = "bool"; tag = string_of_bool value }, [])
@@ -64,8 +64,12 @@ let rec read t scope (e : expr) : Resolved.expr =
   | Let (p, value, body) when not (simple p) -> sub { e with term = Match (value, [ plainly p body ]) }
   | Let (p, value, body) ->
     let value = sub value in
-    let body = read t (bind t scope p) body in
-    node (Bind (Resolved.slot p, value, body))
+    (match Resolved.slot p, value.node with
+     (* Another name for a variable changes nothing. *)
+     | Some slot, Var _ -> naming scope [ slot, value ] (fun scope -> read t scope body)
+     | _ ->
+       let body = read t (bind t scope p) body in
+       node (Bind (Resolved.slot p, value, body)))
   | Match (subject, cases) -> choice t scope ~follow:(read t) e subject cases
   | Integer n ->
     if Z.lt n t.target.minimum || Z.gt n t.target.maximum then fail "integer literal outside the captured target";
@@ -179,12 +183,13 @@ and primitive t e ~name ~family ~wraps (args : Resolved.expr list) : Resolved.no
 
 and call ?library t e name args =
   let functions = match library with Some l -> l.Resolved.definitions | None -> t.functions in
-  match if library = None && Option.fold ~none:false ~some:(fun f -> f.name = name) t.current then None else List.assoc_opt name functions with
-  | None when library = None && Option.fold ~none:false ~some:(fun f -> f.name = name) t.current ->
-    let f = Option.get t.current in
+  let mine = if library = None then List.find_opt (fun f -> f.name = name) t.current else None in
+  match if mine = None then List.assoc_opt name functions else None with
+  | None when mine <> None ->
+    let f = Option.get mine in
     if List.map Resolved.ty args <> f.inputs || e.ty <> f.output then
-      fail t e.span "expected a full call of this function at its own types";
-    { node = Again { guard = Option.map (fun r -> List.assoc r.predicate functions) (rule Requires f); args }; source = e }
+      fail t e.span "expected a full call of %s at its own types" (Text.dotted name);
+    { node = Again { callee = name; guard = Option.map (fun r -> List.assoc r.predicate functions) (rule Requires f); args }; source = e }
   | None -> fail t e.span "expected an earlier function"
   | Some { body = Entry _ | Search _; _ } -> fail t e.span "use a search or validated call as an entry point"
   | Some { body = Fold _; _ } -> fail t e.span "use a fold as an entry point, not a scalar helper"
@@ -359,9 +364,9 @@ let traverse t scope ?map (e : expr) { operation; length; index; body; _ } : Res
   | Tabulate, place -> Each { array; index = place; item = read t inner body }
   | Parallel _, place -> Each { array; index = place; item = reply t inner body }
 
-let add t f =
-  let func, source = direct f in
-  t.current <- (if f.recursive then Some func else None);
+(* One function of a group. *)
+let define t (func, source) =
+  let span = func.span in
   t.next <- unused_slot func;
   let map = List.assoc_opt func.name t.maps in
   let scope = List.fold_left (fun scope p -> bind t scope p ~any_element:(map <> None)) [] func.params in
@@ -396,7 +401,7 @@ let add t f =
     end in
   let again (e : Resolved.expr) = match e.node with Again _ -> true | _ -> false in
   let func = { func with recursive = List.exists (Resolved.exists again) (Resolved.parts body) } in
-  if func.recursive && Resolved.loops body then fail t f.span "a function that calls itself can't be a loop over an array too";
+  if func.recursive && Resolved.loops body then fail t span "a function that calls itself can't be a loop over an array too";
   let sums (e : Resolved.expr) =
     match e.node with
     | Arithmetic _ | Scale _ | Multiply _ -> true
@@ -416,4 +421,25 @@ let add t f =
   if characters then t.literals <- Z.of_int 255 :: t.literals;
   let linear =
     func.recursive || characters || (t.offers && Promise.hidden func body) || from_worker || List.exists (Resolved.exists sums) (Resolved.parts body) || List.exists from_rule func.rules in
-  t.functions <- (f.name, { Resolved.func; source; body; linear; given; context }) :: t.functions
+  { Resolved.func; source; body; group = [ func.name ]; structure = None; linear; given; context }
+
+(* Add functions that need each other. *)
+let add t fs =
+  let read = List.map direct fs in
+  t.current <- (match fs with [ { recursive = false; _ } ] -> [] | _ -> List.map fst read);
+  let definitions = List.map (define t) read in
+  let definitions =
+    match definitions with
+    | [ _ ] -> definitions
+    | _ ->
+      let merged f = Promise.merge (List.map f definitions) in
+      let given = merged (fun (d : Resolved.definition) -> d.given) and context = merged (fun (d : Resolved.definition) -> d.context) in
+      let group = List.map (fun f -> f.name) fs in
+      List.map (fun (d : Resolved.definition) -> { d with group; given; context; func = { d.func with recursive = true } }) definitions in
+  let definitions = Resolved.structured definitions in
+  (match definitions with
+   | first :: second :: _ when first.structure = None ->
+     fail t first.func.span "%s and %s need each other. Each has to match on an argument first, and pass on a part of it"
+       (Text.dotted first.func.name) (Text.dotted second.func.name)
+   | _ -> ());
+  t.functions <- List.rev_map (fun (d : Resolved.definition) -> d.func.name, d) definitions @ t.functions

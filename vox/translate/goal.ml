@@ -292,18 +292,28 @@ let order t =
     Certificate.derive ~anchors:t.anchors ~assume:(limit t) ~limit:limit_ facts goal in
   Order.make ?search:(Option.map search t.sums) t.facts
 
-(* One case for each constructor of the argument that a function is defined by cases on. *)
-let split layouts place (patterns, inputs, facts) =
+(* One case for each that the function has for the argument that it is defined by cases on. *)
+let split layouts { Resolved.place; cases } (patterns, inputs, facts) =
   match List.nth inputs place with
   | Path.Unknown { ty; text; fits } ->
-    let case (tag, types) =
-      let names = List.mapi (fun i _ -> Text.indexed "c" i) types in
-      let proofs = Option.fold ~none:(List.map (fun _ -> None) types) ~some:(Layouts.parts_fit layouts ty tag) fits in
-      let part (ty, name) fits = Path.known layouts ?fits ty name in
-      let parts, known = List.split (List.map2 part (List.combine types names) proofs) in
-      let inputs = List.mapi (fun i v -> if i = place then Path.Made (tag, parts) else v) inputs in
-      (text, Eliminators.construct tag names) :: patterns, inputs, facts @ List.concat known in
-    List.map case (Option.get (Layouts.choices layouts ty))
+    let case (shape, _) =
+      let next = ref 0 in
+      let rec known (shape : Resolved.shape) ty fits =
+        match shape.made with
+        | None ->
+          let name = Text.indexed "c" !next in
+          incr next;
+          let value, facts = Path.known layouts ?fits ty name in
+          name, value, facts
+        | Some (tag, parts) ->
+          let types = List.assoc tag (Option.get (Layouts.choices layouts ty)) in
+          let proofs = Option.fold ~none:(List.map (fun _ -> None) types) ~some:(Layouts.parts_fit layouts ty tag) fits in
+          let found = List.map2 (fun (shape, ty) fits -> known shape ty fits) (List.combine parts types) proofs in
+          Eliminators.construct tag (List.map (fun (name, _, _) -> name) found),
+          Path.Made (tag, List.map (fun (_, value, _) -> value) found), List.concat_map (fun (_, _, facts) -> facts) found in
+      let pattern, value, more = known shape ty fits in
+      (text, pattern) :: patterns, List.mapi (fun i v -> if i = place then value else v) inputs, facts @ more in
+    List.map case cases
   | _ -> [ patterns, inputs, facts ]
 
 (* One case for each way that the optional inputs can be present or absent. *)
@@ -316,7 +326,7 @@ let cases ?(layouts = []) ?structure t =
       (name, Printf.sprintf "(some₀ %s)" name) :: patterns, inputs, facts @ known in
     List.concat_map (fun case -> [ absent case; present case ]) rest in
   let all = List.fold_left choose [ [], t.inputs, [] ] t.options in
-  let all = match structure with Some { Resolved.place; _ } -> List.concat_map (split layouts place) all | None -> all in
+  let all = match structure with Some structure -> List.concat_map (split layouts structure) all | None -> all in
   List.map (fun (patterns, inputs, facts) -> patterns, inputs, if facts = [] then order else Order.extend order facts) all
 
 (* A relation between limits becomes a premise. It must hold on this machine. *)

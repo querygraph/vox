@@ -236,22 +236,8 @@ A case that nothing reaches. OCaml only warns about it.
 Not yet
 
   $ refuse() { echo "$1" > refused.ml; check refused.ml; }
-  $ refuse 'type tree = Node of int * tree list let rec size (Node (_, kids)) = List.fold_left (fun n t -> n + size t) 1 kids'
-  refused.ml:1:69: V201 Vox can't do integer arithmetic on tree yet, because tree has a list or another type with itself inside
-  Vox cannot check this construct yet. No proof was issued.
-  [1]
   $ refuse 'type tree = Node of bool * tree iarray let top (Node (b, _)) = b'
   refused.ml:1:28: V201 tree is inside an array here. Vox can only check a type with a list, an option or a tuple of itself
-  Vox cannot check this construct yet. No proof was issued.
-  [1]
-  $ cat > refused.ml <<'EOF'
-  > type tree = Leaf | Node of int * forest
-  > and forest = Empty | Grow of tree * forest
-  > let rec size = function Leaf -> 0 | Node (_, f) -> 1 + sizes f
-  > and sizes = function Empty -> 0 | Grow (t, f) -> size t + sizes f
-  > EOF
-  $ check refused.ml
-  refused.ml:3:1: V201 Vox can't do integer arithmetic on tree yet, because tree has a list or another type with itself inside
   Vox cannot check this construct yet. No proof was issued.
   [1]
   $ cat > refused.ml <<'EOF'

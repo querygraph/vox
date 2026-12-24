@@ -43,7 +43,7 @@ let repeated items make = List.concat_map (fun n -> List.map (make n) (List.filt
 
 (* Values that are likely to tell two programs apart. Types that a function leaves open are Booleans. *)
 let rec values ?(depth = deepest) (target : Target.t) ~literals ~texts layouts ty : Native.value list =
-  let sub t = values ~depth:(if t = ty then depth - 1 else deepest) target ~literals ~texts layouts t in
+  let sub t = values ~depth:(if Layouts.returns layouts ~whole:ty t then depth - 1 else deepest) target ~literals ~texts layouts t in
   match ty with
   | Data ("int", []) ->
     let near n = [ Z.pred n; n; Z.succ n ] in
@@ -70,7 +70,7 @@ let rec values ?(depth = deepest) (target : Target.t) ~literals ~texts layouts t
     | Some types, _ ->
       List.map (Native.build layouts ty (Layouts.tag layouts ty)) (rows (List.map sub types))
     | None, Some constructors ->
-      let constructors = if depth > 0 then constructors else List.filter (fun (_, types) -> not (List.mem ty types)) constructors in
+      let constructors = if depth > 0 then constructors else List.filter (fun (tag, _) -> List.mem tag (Layouts.smallest layouts ty)) constructors in
       let some = List.concat_map (fun (tag, types) -> List.map (Native.build layouts ty tag) (rows (List.map sub types))) constructors in
       (* A list has one constructor without anything and one with an element and a list. *)
       (match constructors with

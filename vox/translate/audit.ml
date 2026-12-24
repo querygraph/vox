@@ -149,7 +149,7 @@ let scheduler claims (statements : statements) =
 
 type machine = {
   target : Target.t;
-  layouts : data list;
+  layouts : Layouts.t;
   functions : (string * Resolved.definition) list;  (* In the order of the source. *)
   claims : string list;  (* About the scheduler. *)
   linked : bool;  (* The module uses libraries. *)

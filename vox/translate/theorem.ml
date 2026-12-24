@@ -4,8 +4,8 @@ open Prove
 
 type nonrec t = { search : t; mutable proved : (string * Goal.t) list }
 
-let make ?libraries ?quiet ~file ~cases ~layouts target functions =
-  { search = Prove.make ?libraries ?quiet ~file ~cases ~layouts target functions; proved = [] }
+let make ?libraries ?quiet ?authored ~file ~cases ~layouts target functions =
+  { search = Prove.make ?libraries ?quiet ?authored ~file ~cases ~layouts target functions; proved = [] }
 
 let goal ?measure t (d : Resolved.definition) =
   let goal = Goal.make ?sums:(if d.linear then Some t.copies else None) ?measure ~layouts:t.layouts t.target t.functions d in
@@ -109,7 +109,7 @@ let by_steps t (d : Resolved.definition) clauses =
     let stepped (left, pattern) prove =
       let order = Goal.enough measure left proof :: List.map natural depths in
       List.map (fun (patterns, proof) -> (Model.left, pattern) :: patterns, proof) (prove inner order) in
-    t.step <- Some inner;
+    t.step <- [ f.name, inner ];
     let none (goal : Goal.t) facts =
       match Order.contradiction (Order.extend (Goal.order goal) facts) with
       | Some proof -> [ [], proof ]
@@ -139,8 +139,6 @@ let by_steps t (d : Resolved.definition) clauses =
     let same = List.combine others (List.filter (fun name -> not (List.exists (fun (_, x) -> x = name) (limits @ facts))) outer.binders) in
     let terms = ((Model.left, total) :: (proof, enough) :: limits) @ facts @ same in
     let applied = Text.app (Spelling.instance inner.name inner.parameters) (List.map (fun name -> List.assoc name terms) inner.binders) in
-    t.step <- None;
-    t.recursive <- (f.name, outer) :: t.recursive;
     outer, induction ^ "\n\n" ^ Goal.theorem outer [ [], applied ] in
   let rec first = function
     | [] ->
@@ -151,52 +149,68 @@ let by_steps t (d : Resolved.definition) clauses =
     | measure :: rest -> try attempt measure with Unbounded _ -> first rest in
   first (measures t.layouts d)
 
-let prove prover (d : Resolved.definition) =
+(* The clauses of a theorem, one for each case of the inputs. *)
+let clauses t (d : Resolved.definition) ?structure goal facts =
+  let f = d.func in
+  let case (patterns, arguments, order) =
+    let s = subject t goal arguments d in
+    let path = Path.start order in
+    let proof =
+      match rule Requires f with
+      | Some r when not r.universal ->
+        let admitted ok path = choose t s ok path (body t s d) (fun _ -> leaf t s "tt") in
+        enter t s ?types:r.types (List.assoc r.predicate t.functions) arguments path (Then admitted)
+      | _ -> body t s d path in
+    patterns, proof in
+  let explained ((_, arguments, _) as inputs) =
+    try case inputs with
+    | Issue.Found { code = "V302"; _ } as unproved when t.phase <> None ->
+      raise (Option.value (example t d arguments) ~default:unproved) in
+  let started (patterns, arguments, order) = patterns, arguments, if facts = [] then order else Order.extend order facts in
+  List.map (fun inputs -> explained (started inputs)) (Goal.cases ~layouts:t.layouts ?structure goal)
+
+(* The theorem about one function of a group, and its text. The theorems call each other for the
+   parts of an argument, as the functions do. *)
+let theorem prover (group : Resolved.definition list) (d : Resolved.definition) =
   let t = prover.search and f = d.func in
-  let goal = goal t d in
-  match d.body with
-  | Entry { worker; call; _ } -> entry prover goal worker call
-  | Map { mapped; _ } ->
-    let holds = Option.map (fun _ -> Data_map.theorem mapped) f.check in
-    Goal.theorem goal [ [], map t (subject t goal goal.inputs d) mapped ~holds ]
-  | _ ->
-    t.phase <- None;
-    let case goal (patterns, arguments, order) =
-      let s = subject t goal arguments d in
-      let path = Path.start order in
-      let proof =
-        match rule Requires f with
-        | Some r when not r.universal ->
-          let admitted ok path = choose t s ok path (body t s d) (fun _ -> leaf t s "tt") in
-          enter t s ?types:r.types (List.assoc r.predicate t.functions) arguments path (Then admitted)
-        | _ -> body t s d path in
-      patterns, proof in
-    let explained case ((_, arguments, _) as inputs) =
-      try case inputs with
-      | Issue.Found { code = "V302"; _ } as unproved when t.phase <> None ->
-        raise (Option.value (example t d arguments) ~default:unproved) in
-    let clauses ?structure goal facts =
-      let started (patterns, arguments, order) = patterns, arguments, if facts = [] then order else Order.extend order facts in
-      List.map (fun inputs -> explained (case goal) (started inputs)) (Goal.cases ~layouts:t.layouts ?structure goal) in
-    let directly ?structure () = goal, Goal.theorem goal (clauses ?structure goal []) in
-    match
-      match Resolved.structure d with
-      | Some structure ->
-        (* The theorem calls itself for the parts, as the function does. *)
-        t.step <- Some goal;
-        let found = directly ~structure () in
-        t.step <- None;
-        t.recursive <- (f.name, goal) :: t.recursive;
-        found
-      | None -> if f.recursive then by_steps t d (clauses ?structure:None) else directly ()
-    with
-    | exception Certificate.Large n ->
-      Issue.resource ~file:t.file f.span "this arithmetic proof needs %s copies of a bound, raise --cases" (Z.to_string n)
-    | goal, theorem ->
-      prover.proved <- (f.name, goal) :: prover.proved;
-      if goal.range_only && goal.loop = None && rule Requires f = None && List.for_all (( = ) int) f.inputs then
-        t.ranges <- (f.name, goal) :: t.ranges;
-      theorem
+  t.phase <- None;
+  t.step <- [];
+  let found =
+    match d.body with
+    | Entry { worker; call; _ } -> let goal = goal t d in goal, entry prover goal worker call
+    | Map { mapped; _ } ->
+      let goal = goal t d in
+      let holds = Option.map (fun _ -> Data_map.theorem mapped) f.check in
+      goal, Goal.theorem goal [ [], map t (subject t goal goal.inputs d) mapped ~holds ]
+    | _ ->
+      try
+        match d.structure with
+        | Some structure ->
+          t.step <- List.map (fun (d : Resolved.definition) -> d.func.name, goal t d) group;
+          let goal = List.assoc f.name t.step in
+          goal, Goal.theorem goal (clauses t d ~structure goal [])
+        | None when f.recursive -> by_steps t d (clauses t d ?structure:None)
+        | None -> let goal = goal t d in goal, Goal.theorem goal (clauses t d goal [])
+      with Certificate.Large n ->
+        Issue.resource ~file:t.file f.span "this arithmetic proof needs %s copies of a bound, raise --cases" (Z.to_string n) in
+  t.step <- [];
+  found
+
+(* The functions that come later can use what was proved. *)
+let finish t proved =
+  let recursive = List.filter (fun (_, (goal : Goal.t)) -> goal.func.recursive) proved in
+  t.recursive <- recursive @ t.recursive
+
+let prove prover (group : Resolved.definition list) =
+  let t = prover.search in
+  let one (d : Resolved.definition) = let goal, text = theorem prover group d in (d.func.name, goal), text in
+  let proved, texts = List.split (List.map one group) in
+  finish t proved;
+  prover.proved <- proved @ prover.proved;
+  let range_only (_, (goal : Goal.t)) =
+    goal.range_only && goal.loop = None && rule Requires goal.func = None && List.for_all (( = ) int) goal.func.inputs in
+  t.ranges <- List.filter range_only proved @ t.ranges;
+  Blocks.write texts
 
 (* The author proved that a data function always returns true. Conclude it for the worker that
    applies it. The result is a definition for the code and one that joins it to the proof. *)
@@ -214,14 +228,15 @@ let lift prover (d : Resolved.definition) (m : Data_map.t) =
    other functions can rely on their rules. *)
 let gaps prover ~mine definitions =
   let t = prover.search in
-  let gap (d : Resolved.definition) =
-    let stop span =
-      t.step <- None;
-      if d.func.recursive then t.recursive <- (d.func.name, goal t d) :: t.recursive;
-      Some span in
-    match if mine d.func then ignore (prove prover d) else raise (Unproved d.func.span) with
-    | () -> None
-    | exception Unproved span -> let gap = stop span in if mine d.func then gap else None
-    | exception Issue.Found { code = "V302" | "V402"; _ } -> stop d.func.span in
-  let stops = List.filter_map gap definitions in
+  let group ds =
+    let gap (d : Resolved.definition) =
+      if not (mine d.func) then None
+      else match theorem prover ds d with
+        | _ -> None
+        | exception Unproved span -> Some span
+        | exception Issue.Found { code = "V302" | "V402"; _ } -> Some d.func.span in
+    let gaps = List.filter_map gap ds in
+    finish t (List.map (fun (d : Resolved.definition) -> d.func.name, goal t d) ds);
+    gaps in
+  let stops = List.concat_map group (Resolved.groups definitions) in
   stops @ t.wrong

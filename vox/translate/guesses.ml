@@ -25,6 +25,7 @@ type row = { arguments : Native.value list; result : Native.value option }
 let watched f = f.recursive && f.inside <> None
 
 let observe ~libraries ~layouts target functions ~literals root =
+  let root = (List.assoc root.name functions : Resolved.definition).func in
   let rows = Hashtbl.create 8 in
   let watch (f : func) arguments result =
     if watched f then begin

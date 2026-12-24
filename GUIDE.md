@@ -11913,11 +11913,94 @@ smaller one that fails too.
 The type can be in a list, an option, a tuple or another type of your
 module, but not in an array. Two types can also need each other, as
 statements and expressions do. Join them with `and`, and their
-functions too. Functions on such a type can't do integer
-arithmetic yet, so Vox can't check one that counts the values in a
-document. A property that needs another one first can also fail, even
-if it is true. [The example](examples/redact/) has more types like
+functions too. The next chapter counts what is inside. A property
+that needs another one first can fail, even if it is true. [The example](examples/redact/) has more types like
 this one.
+
+## Can I count what is in a tree?
+
+Yes. Think of the badge on a comment thread that shows how many
+comments there are, and stops at 99+. Make a directory and write
+`thread.ml`.
+
+```ocaml
+type comment = { likes : int; replies : comment list }
+
+let most = 100
+
+let fits (_ : comment) n = 1 <= n && n <= most
+
+(* The comment and all replies to it, however deep. It stops at [most]. *)
+let rec count comment =
+  List.fold_left (fun n reply -> min most (n + count reply)) 1 comment.replies
+[@@vox.ensures fits]
+
+(* Like one comment, unless its counter is full. *)
+let like comment =
+  if comment.likes < max_int then { comment with likes = comment.likes + 1 } else comment
+```
+
+```sh
+vox check thread.ml
+```
+
+```text
+     5  fits  safety by Vox
+     8  count  contract by Vox
+    13  like  safety by Vox
+```
+
+`count` adds up the replies, their replies and so on. Vox proves
+that the answer is between 1 and 100 for every thread, and that no
+sum on the way is too large. It also finds out by itself what stays
+true while `List.fold_left` goes through the replies.
+
+Write `main.ml`.
+
+```ocaml
+open Thread
+
+let badge comment =
+  let n = count comment in
+  if n = most then "99+" else string_of_int n
+
+let () =
+  let reply = { likes = 0; replies = [] } in
+  let thread n = { likes = 3; replies = List.init n (fun _ -> { likes = 1; replies = [ reply ] }) } in
+  Printf.printf "%s %s %d\n" (badge (thread 2)) (badge (thread 70)) (like reply).likes
+```
+
+```sh
+dir=$(vox build thread.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/thread.cmx" main.ml -o thread &&
+./thread
+```
+
+```text
+5 99+ 1
+```
+
+### Forget that a counter can be full
+
+Write `like` without its test, as
+`let like comment = { comment with likes = comment.likes + 1 }`, and
+run `vox diagnose thread.ml --run`.
+
+```text
+like with comment = { likes = max_int; replies = [] } fails because
+max_int + 1 wraps to min_int.
+```
+
+### What does Vox need to see?
+
+Each function has to match on an argument first, or read a field of it.
+A call to itself, or to another function of the group, gets a part of
+that argument. If the function is on the tree and on its
+list, write both with `and`, and give each a rule.
+
+Vox can't compare two such values with `=` in a function that also does
+arithmetic. [The example](examples/thread/) has an evaluator, a JSON
+value and two types joined with `and`.
 
 ## What about a case that can't happen?
 

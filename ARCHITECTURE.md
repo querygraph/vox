@@ -2242,6 +2242,13 @@ so nothing after it has a case for them.
   property of a type in such a block needs one for each of the
   others, and [Companions](vox/translate/companions.ml) guesses it.
   A wrong guess can only make the proof fail.
+- [Layouts](vox/translate/layouts.ml) keeps types in the same
+  blocks for functions with integer arithmetic. A record that
+  contains itself becomes a type with one constructor
+  ([Record_match](vox/translate/record_match.ml)).
+- [Authored](vox/translate/authored.ml) leads back to the types
+  that the author wrote. A counterexample runs on that program
+  before anybody sees it.
 
 ### Functions that are given to functions
 
@@ -2295,7 +2302,8 @@ The kernels check proofs about the resolved program. They
 can't tell whether Vox resolved it correctly. So
 [two interpreters](vox/translate/meaning.ml) run before every proof on
 machine integers. One reads what the prover reads. The
-other reads the compiler's typed program. They run each
+other reads the compiler's typed program, before nested types
+get names of their own. They run each
 function on up to 800 inputs, with the smallest and largest
 integers, the constants of the module and arrays of up to
 three elements. They have to agree on each result,
@@ -2350,7 +2358,11 @@ Many functions on a list need no steps. One that first matches on
 an argument and passes a part of it to every call [has a
 structure](vox/translate/resolved.ml). It is defined by cases on
 that argument, and AnTT sees that it ends. Its theorem has the same
-cases and calls itself for the parts. Such a
+cases and calls itself for the parts. The case can name a part of
+a part, as `(_, t) :: rest` does. Functions that need each other
+can have a structure together, if each passes on a part of its own
+argument. Then their programs are one `mutual` block, and so are
+their theorems. Such a
 definition also helps callers. When a path finds out which
 constructor an argument has, the prover follows the
 definition for it, and `Recursion.learn` says that the

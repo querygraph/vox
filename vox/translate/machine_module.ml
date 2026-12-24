@@ -162,12 +162,16 @@ let resolve ?libraries ?offers ?(layouts = []) ?(maps = []) ~file target declara
   let looping = List.filter (fun f -> traversal f <> None) functions in
   let finishing = List.map (fun f -> "finish_" ^ f.name) looping in
   let declare = Names.checker ~file ~taken:(reserved @ List.map Model.claim functions @ finishing) in
-  let add d =
-    declare d;
+  let func d =
     match d with
-    | Function_def f -> Resolve.add t f
+    | Function_def f -> f
     | Data_type d -> Issue.unsupported ~file d.data_span "expected a nonrecursive machine function with a direct body" in
-  List.iter add declarations;
+  List.iter declare declarations;
+  (* A group goes where its last function is, after all that the others use. *)
+  let functions = List.map func declarations in
+  let groups = Blocks.sort ~name:(fun f -> f.name) ~needs:Groups.links functions in
+  let last group = List.length functions - Option.get (List.find_index (fun f -> List.memq f group) (List.rev functions)) in
+  List.iter (Resolve.add t) (List.sort (fun a b -> compare (last a) (last b)) groups);
   t
 
 let agree caller library =
@@ -175,7 +179,7 @@ let agree caller library =
 
 (* A module of this project, as those that use it see it. *)
 let library ~libraries ~file (report : Decode.report) declarations : Resolved.library =
-  let hides = Groups.uses_machine declarations in
+  let hides = Groups.uses_machine ~file declarations in
   let t = resolve ~libraries ~offers:hides ~file (Target.of_report report) declarations in
   List.iter (fun (l : Resolved.library) -> agree t.target l.target) libraries;
   { library = Links.unit_of file; file; target = t.target; definitions = List.rev t.functions; below = libraries; hides }
@@ -189,6 +193,7 @@ let with_guesses ?(libraries = []) ?alone ~file (report : Decode.report) declara
   else begin
     let layouts = Layouts.make data and target = Target.of_report report in
     let resolve declarations =
+      let declarations = Groups.plain ~file declarations in
       let mine = function
         | Function_def f -> not (List.exists (function Function_def g -> g.name = f.name | Data_type _ -> false) data)
         | Data_type _ -> false in
@@ -215,14 +220,15 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
     | None -> Groups.split ?alone ~file declarations in
   let allow_empty = offered in
   let offered = offered && data = [] in
-  let hides = offered && Groups.uses_machine declarations in
+  let hides = offered && Groups.uses_machine ~file declarations in
   let layouts = Layouts.make data in
   let data = Data_module.spelled ~file data in
   let target = Target.of_report report in
   let declared = if data = [] then declarations else List.map (fun f -> Function_def f) functions in
   let t = resolve ~libraries ~offers:hides ~layouts ~maps ~file target declared in
   let literals = List.sort_uniq Z.compare t.literals in
-  Meaning.check ~file ~libraries ~layouts ~literals target (List.rev t.functions);
+  let authored = Authored.make ~file ~layouts declarations t.functions in
+  Meaning.check ~file ~libraries ~layouts ~authored ~literals target (List.rev t.functions);
   let looks_inside = List.filter (fun f -> not (List.mem_assoc f.name maps)) functions in
   let definitions = List.rev_map snd t.functions in
   let recursive = List.exists (fun (d : Resolved.definition) -> d.func.recursive) definitions in
@@ -295,16 +301,24 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
       let lines = List.filter (( <> ) "") [ imports; head ] in
       String.concat "\n\n" (List.filter (( <> ) "") (String.concat "\n" lines :: equations :: eliminators))
     end in
-  let prover = Theorem.make ~libraries ~file ~cases:!budget ~layouts t.target t.functions in
+  let prover = Theorem.make ~libraries ~authored ~file ~cases:!budget ~layouts t.target t.functions in
   let automatic (d : Resolved.definition) = List.mem_assoc ("Code." ^ Model.claim d.func) targets || (d.func.recursive && d.func.owner <> None) in
-  let proofs = List.map (Theorem.prove prover) (List.filter automatic definitions) in
+  let groups = Resolved.groups definitions in
+  let prove group =
+    match List.filter automatic group with
+    | [] -> None
+    | proved when List.compare_lengths proved group < 0 ->
+      let d = List.find (fun d -> not (automatic d)) group in
+      Issue.unsupported ~file d.func.span "%s needs other functions that need it, so its proof can't be your own yet" (Text.dotted d.func.name)
+    | group -> Some (Theorem.prove prover group) in
+  let proofs = List.filter_map prove groups in
   let goal (claim, name) =
     match List.assoc_opt name t.functions with
     | Some d when String.starts_with ~prefix:"proof_" claim ->
       let goal = Goal.make ~layouts t.target t.functions d in
       Some (claim, Goal.manual (if d.linear then Goal.with_limits goal else goal))
     | _ -> None in
-  let code = String.concat "\n\n" (head :: List.map (Model.func ~place:(if offered then Library_code else Code) ~layouts ~checked) definitions) ^ "\n" in
+  let code = String.concat "\n\n" (head :: List.map (Model.block ~place:(if offered then Library_code else Code) ~layouts ~checked) groups) ^ "\n" in
   let lift (claim, name) =
     if String.starts_with ~prefix:"lifted_" claim then
       Some (Theorem.lift prover (List.assoc name t.functions) (List.assoc name maps))

@@ -43,17 +43,28 @@ and node =
   | Succeed of expr  (* The outcome of a parallel callback, which can also fail. *)
   | Fail of string
   | Call of { callee : definition; types : ty list; guard : definition option; args : expr list; library : library option }
-  | Again of { guard : definition option; args : expr list }  (* The function calls itself. *)
+  | Again of { callee : string; guard : definition option; args : expr list }  (* A call within the [group]. *)
 
 (* A checked function. The rules of [func] name definitions that come before it. *)
 and definition = {
   func : func;
   source : Program.expr;
   body : body;
+  group : string list;  (* The functions that need each other, with this one. *)
+  structure : structure option;
   linear : bool;  (* Its proof needs sums, beyond steps of one. *)
   given : promise list;  (* The functions of libraries that it takes as arguments. *)
   context : promise list;  (* Those that its theorem mentions as well. *)
 }
+
+(* A function that first matches on one of its arguments, and passes a part of it to every call of
+   itself, can be defined by cases on that argument. So can functions that need each other, if each
+   passes on a part of its own argument. *)
+and structure = { place : int; cases : (shape * expr) list }
+
+(* What such a case says about its argument: a constructor with its parts, and the variables for
+   the whole and for the parts that have a name. *)
+and shape = { slot : int option; made : (string * shape list) option }
 
 (* A library's function that its callers know only by its rule. The rule can mention functions
    of libraries further down. *)
@@ -107,6 +118,34 @@ let children e =
   | Fail _ -> []
   | Call { args; _ } | Again { args; _ } -> args
 
+(* Change the expressions inside this one. *)
+let map f e =
+  let node = match e.node with
+    | (Var _ | Integer _ | Text _ | Boolean _ | Limit _ | Otherwise _ | Unreachable _ | Fail _) as node -> node
+    | Step s -> Step { s with operand = f s.operand }
+    | Scale s -> Scale { s with operand = f s.operand }
+    | Length a -> Length (f a)
+    | Is i -> Is { i with operand = f i.operand }
+    | Arithmetic a -> let left = f a.left in Arithmetic { a with left; right = f a.right }
+    | Divide d -> let left = f d.left in Divide { d with left; right = f d.right }
+    | Multiply (a, b) -> let a = f a in Multiply (a, f b)
+    | Compare (op, a, b) -> let a = f a in Compare (op, a, f b)
+    | Bind (slot, a, b) -> let a = f a in Bind (slot, a, f b)
+    | Read (a, b) -> let a = f a in Read (a, f b)
+    | Assert (a, b) -> let a = f a in Assert (a, f b)
+    | Choose (a, b, c) -> let a = f a in let b = f b in Choose (a, b, f c)
+    | Make (tag, parts) -> Make (tag, List.map f parts)
+    | Switch { subject; arms } ->
+      let subject = f subject in
+      Switch { subject; arms = List.map (fun (tag, slots, body) -> tag, slots, f body) arms }
+    | Share s -> let default = f s.default in Share { s with default; body = f s.body }
+    | Record r -> let base = Option.map f r.base in Record { r with base; fields = List.map (Option.map f) r.fields }
+    | Field { index; base } -> Field { index; base = f base }
+    | Succeed a -> Succeed (f a)
+    | Call c -> Call { c with args = List.map f c.args }
+    | Again a -> Again { a with args = List.map f a.args } in
+  { e with node }
+
 let rec exists test e = test e || List.exists (exists test) (children e)
 
 (* Name a value, unless the name is the subject of the first choice and has no other use. *)
@@ -147,10 +186,6 @@ let scale ~zero ~plus ~minus factor x =
 
 let fails body = List.exists (exists (fun e -> match e.node with Fail _ -> true | _ -> false)) (parts body)
 
-(* A function that first matches on one of its arguments, and passes a part of it to every call of
-   itself, can be defined by cases on that argument. *)
-type structure = { place : int; slot : int; cases : (string * int option list * expr) list }
-
 let rec opened e =
   match e.node with
   | Switch { subject = { node = Var slot; _ }; arms } -> Some (slot, arms)
@@ -159,17 +194,71 @@ let rec opened e =
     Option.map (fun (slot, arms) -> slot, List.map share arms) (opened s.body)
   | _ -> None
 
-let structure (d : definition) =
-  let rec closer place slots e =
+let part slot = { slot; made = None }
+
+(* The variables for something smaller than the argument. *)
+let rec smaller shape = List.concat_map (fun s -> Option.to_list s.slot @ smaller s) (Option.fold ~none:[] ~some:snd shape.made)
+
+let uses slot = exists (fun e -> e.node = Var slot)
+
+(* A case for each constructor that a part of this one can have, if the body tells them apart. *)
+let divide slot (shape, body) =
+  let rec matches e =
+    (match e.node with Switch { subject = { node = Var other; _ }; arms } when other = slot -> [ arms ] | _ -> [])
+    @ List.concat_map matches (children e) in
+  match matches body with
+  | [] -> None
+  | (first :: _) as all ->
+    let case (tag, _, _) =
+      let arm arms = List.find (fun (other, _, _) -> other = tag) arms in
+      let named = List.map (fun arms -> let _, slots, _ = arm arms in slots) all in
+      let slots = List.fold_left (List.map2 (fun a b -> if a = None then b else a)) (List.hd named) (List.tl named) in
+      (* Every match on this part gives the same names now. *)
+      let others = List.concat_map (fun other -> List.filter_map Fun.id (List.map2 (fun a b -> Option.bind a (fun a -> Option.map (fun b -> b, a) b)) slots other)) named in
+      let rec follow e =
+        match e.node with
+        | Switch { subject = { node = Var other; _ }; arms } when other = slot -> let _, _, body = arm arms in follow body
+        | Var other when List.mem_assoc other others -> { e with node = Var (List.assoc other others) }
+        | _ -> map follow e in
+      let rec fill s =
+        if s.slot = Some slot then { s with made = Some (tag, List.map part slots) }
+        else { s with made = Option.map (fun (tag, parts) -> tag, List.map fill parts) s.made } in
+      fill shape, follow body in
+    Some (List.map case first)
+
+(* The [structure] of each function of a group, if they all have one. *)
+let structured (group : definition list) =
+  let candidate (d : definition) =
+    match d.body with
+    | Compute e when d.func.recursive ->
+      let place other = List.find_index (fun p -> slot p = Some other) d.func.params in
+      Option.bind (opened e) (fun (slot, arms) ->
+        let case (tag, slots, body) = { slot = Some slot; made = Some (tag, List.map part slots) }, body in
+        Option.map (fun place -> { place; cases = List.map case arms }) (place slot))
+    | _ -> None in
+  let found = List.filter_map (fun d -> Option.map (fun s -> d.func.name, s) (candidate d)) group in
+  let rec closer slots e =
     (match e.node with
-     | Again { args; _ } -> (match (List.nth args place).node with Var x -> List.mem (Some x) slots | _ -> false)
+     | Again { callee; args; _ } ->
+       let argument s = match (List.nth args s.place).node with Var x -> List.mem x slots | _ -> false in
+       Option.fold ~none:false ~some:argument (List.assoc_opt callee found)
      | _ -> true)
-    && List.for_all (closer place slots) (children e) in
-  match d.body with
-  | Compute e when d.func.recursive ->
-    let of_ (slot, arms) =
-      match List.find_index (fun p -> Option.equal Int.equal (match p.shape with Bind { slot; _ } -> Some slot | _ -> None) (Some slot)) d.func.params with
-      | Some place when List.for_all (fun (_, slots, body) -> closer place slots body) arms -> Some { place; slot; cases = arms }
-      | _ -> None in
-    Option.bind (opened e) of_
-  | _ -> None
+    && List.for_all (closer slots) (children e) in
+  (* A call can also need a part of a part. *)
+  let rec settle (shape, body) =
+    let slots = smaller shape in
+    if closer slots body then Some [ shape, body ]
+    else Option.bind (List.find_map (fun slot -> divide slot (shape, body)) slots) all
+  and all cases =
+    let settled = List.map settle cases in
+    if List.mem None settled then None else Some (List.concat_map Option.get settled) in
+  let settled = List.filter_map (fun (name, s) -> Option.map (fun cases -> name, { s with cases }) (all s.cases)) found in
+  if List.compare_lengths settled group = 0 then List.map (fun d -> { d with structure = List.assoc_opt d.func.name settled }) group
+  else group
+
+(* Consecutive definitions that need each other. *)
+let rec groups = function
+  | [] -> []
+  | d :: _ as all ->
+    let mine, rest = List.partition (fun (other : definition) -> List.mem other.func.name d.group) all in
+    mine :: groups rest

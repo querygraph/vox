@@ -14,11 +14,11 @@ type environment = {
   layouts : Layouts.t;
   locals : (int * value) list;
   shared : (int * (unit -> value)) list;
-  current : Resolved.definition option;  (* The function that can call itself. *)
+  functions : (string * Resolved.definition) list;  (* Those of the module that is running. *)
   calls : int ref;  (* How many more calls of recursive functions to follow. *)
 }
 
-let start ?current ?(calls = ref Native.patience) layouts = { layouts; locals = []; shared = []; current; calls }
+let start ?(functions = []) ?(calls = ref Native.patience) layouts = { layouts; locals = []; shared = []; functions; calls }
 let bind slot value env = match slot with None -> env | Some slot -> { env with locals = (slot, value) :: env.locals }
 
 (* A character is its code here. *)
@@ -102,25 +102,28 @@ let rec eval (target : Target.t) env (e : Resolved.expr) : value =
   | Unreachable _ -> raise Unsafe
   | Succeed e -> sub e
   | Fail message -> raise (Raised message)
-  | Call { callee; guard; args; _ } -> call target env callee guard (List.map sub args)
-  | Again { guard; args } -> call target env (Option.get env.current) guard (List.map sub args)
+  | Call { callee; guard; args; library; _ } ->
+    let args = List.map sub args in
+    let functions = match library with Some l -> l.definitions | None -> env.functions in
+    call target { env with functions } callee guard args
+  | Again { callee; guard; args } -> call target env (List.assoc callee env.functions) guard (List.map sub args)
 
 and call target env callee guard args =
   let compute (d : Resolved.definition) =
     if d.func.recursive then Native.follow env.calls;
     match d.body with
-    | Compute body -> eval target (parameters ~layouts:env.layouts ~calls:env.calls d args) body
+    | Compute body -> eval target (parameters ~layouts:env.layouts ~calls:env.calls ~functions:env.functions d args) body
     | _ -> invalid_arg "Meaning.call" in
   let accepted guard = boolean (compute guard) in
   if not (Option.fold ~none:true ~some:accepted guard) then raise Unsafe;
   compute callee
 
-and parameters ~layouts ?calls (d : Resolved.definition) args =
-  List.fold_left2 (fun env p v -> bind (Resolved.slot p) v env) (start ~current:d ?calls layouts) d.func.params args
+and parameters ~layouts ?calls ~functions (d : Resolved.definition) args =
+  List.fold_left2 (fun env p v -> bind (Resolved.slot p) v env) (start ~functions ?calls layouts) d.func.params args
 
 (* One result of a loop, or the only one of anything else. *)
-let run ~layouts target (d : Resolved.definition) args position =
-  let env = parameters ~layouts d args in
+let run ~layouts target functions (d : Resolved.definition) args position =
+  let env = parameters ~layouts ~functions d args in
   let array slot = List.assoc slot env.locals in
   let place slot i = bind slot (Native.Integer i) env in
   match d.body with
@@ -150,15 +153,15 @@ let disagrees ~file (f : func) =
     "Vox read %s in a way that disagrees with the compiler's program. This is a mistake in Vox, and no proof was issued" f.name
 
 (* Compare one function of a module. Its contract is another program, and is left out. *)
-let compare_ ~file ~libraries ~layouts ~literals target functions (d : Resolved.definition) =
-  let f = { d.func with rules = []; check = None } in
+let compare_ ~file ~libraries ~layouts ~(authored : Authored.t) ~literals target functions (d : Resolved.definition) =
+  let f = { (Authored.func authored d.func) with rules = []; check = None } in
   let agrees args position =
-    match Native.watched ~libraries ~layouts ~position target functions f args with
+    match Native.watched ~libraries ~layouts:authored.layouts ~position target authored.functions f (List.map authored.value args) with
     | exception Native.Endless -> true
     | outcome, unsafe ->
-    match run ~layouts target d (List.map plain args) position with
+    match run ~layouts target functions d (List.map plain args) position with
     | exception Native.Endless -> true
-    | value -> (not unsafe) && Result.map plain outcome = Ok value
+    | value -> (not unsafe) && Result.map plain outcome = Ok (authored.value value)
     | exception Unsafe -> unsafe
     | exception Raised message -> (not unsafe) && outcome = Error (Native.Invalid_argument message) in
   let at args position = if not (agrees args position) then disagrees ~file f in
@@ -166,9 +169,9 @@ let compare_ ~file ~libraries ~layouts ~literals target functions (d : Resolved.
     match d.body with
     | Entry _ | Map _ -> []
     | Compute _ | Fold _ | Search _ -> [ Z.zero ]
-    | Each { array; _ } -> List.init (Z.to_int (length (List.assoc array (parameters ~layouts d args).locals))) Z.of_int in
-  let inputs = Samples.inputs target ~literals layouts f in
+    | Each { array; _ } -> List.init (Z.to_int (length (List.assoc array (parameters ~layouts ~functions d args).locals))) Z.of_int in
+  let inputs = Samples.inputs target ~literals layouts d.func in
   List.iter (fun args -> List.iter (at args) (positions args)) inputs
 
-let check ~file ~libraries ~layouts ~literals target functions =
-  List.iter (fun (_, d) -> compare_ ~file ~libraries ~layouts ~literals target functions d) functions
+let check ~file ~libraries ~layouts ~authored ~literals target functions =
+  List.iter (fun (_, d) -> compare_ ~file ~libraries ~layouts ~authored ~literals target functions d) functions

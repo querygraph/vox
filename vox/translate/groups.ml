@@ -48,6 +48,9 @@ let compares declarations =
     end in
   List.filter eligible functions
 
+(* The declarations with a name for each type inside a type that contains itself. *)
+let plain ~file declarations = Record_match.declarations ~file (Nested.declarations ~file declarations)
+
 let supported layouts f =
   Fragment.scalar_function f || List.for_all (fun t -> Layouts.supported layouts (Fragment.element t)) (f.output :: f.inputs)
 
@@ -88,7 +91,7 @@ let counted declarations =
   let layouts = Layouts.make declarations and functions = functions declarations in
   let readable f =
     let group = connected ~links functions [ f.name ] in
-    List.for_all (fun g -> supported layouts g || not (List.mem g.name group)) functions in
+    List.for_all (fun g -> (supported layouts g && not (Equality.own g)) || not (List.mem g.name group)) functions in
   List.filter (fun f -> unstructured f && readable f) functions
 
 (* The functions that belong with [name], if either prover can take them. The one for arithmetic
@@ -108,17 +111,18 @@ let compared alone declarations = match alone with
   | Some { kept } -> List.filter (fun f -> not (List.mem f.name kept)) (compares declarations)
   | None -> []
 
-let uses_machine ?alone declarations =
+let uses_machine ?alone ~file declarations =
   let fs = functions declarations in
   let scalar_only f = (not f.recursive) && List.for_all Fragment.value (f.output :: f.inputs) && not (Fragment.guarded f) in
   let data_effect d = List.exists (fun v -> List.exists (Fragment.exists_type Fragment.native) v.fields) d.variants in
-  needing (Layouts.make declarations) fs <> []
+  needing (Layouts.make (plain ~file declarations)) fs <> []
   || compared alone declarations <> []
   || (alone <> None && counted declarations <> [])
   || List.exists data_effect (data_types declarations)
   || (List.exists (fun f -> rule Requires f <> None) fs && data_types declarations = [] && List.for_all scalar_only fs)
 
 let split ?alone ~file declarations =
+  let declarations = plain ~file declarations in
   let own = compared alone declarations @ (if alone = None then [] else counted declarations) and layouts = Layouts.make declarations in
   let functions = functions declarations in
   let scalar = function Function_def f -> Fragment.scalar_function f | Data_type _ -> false in
@@ -142,17 +146,11 @@ let split ?alone ~file declarations =
     let native = connected ~links functions (List.map (fun f -> f.name) (List.filter needs functions)) in
     let crossing = List.filter_map (fun f -> Option.map (fun name -> f.name, name) (maps_to f)) functions in
     let crossing = List.filter (fun (_, name) -> not (List.mem name native)) crossing in
-    let rec nested = function
-      | Data (name, _) when Nested.needed (data_types declarations) name -> Some (Text.dotted name)
-      | Data (_, parts) | Tuple parts | Arrow parts -> List.find_map nested parts
-      | Param _ | Capability _ -> None in
     let reason f =
       let within t = match t with Data (_, args) | Tuple args -> List.exists (Fragment.exists_type Fragment.native) args | _ -> false in
       if List.exists (fun t -> within (Fragment.element t)) (f.output :: f.inputs) then
         "keep arrays, strings and characters out of options, tuples and other data"
-      else match List.find_map nested (f.output :: f.inputs) with
-        | Some name -> Printf.sprintf "Vox can't do integer arithmetic on %s yet, because %s has a list or another type with itself inside" name name
-        | None -> "keep functions on this type apart from integer arithmetic, exceptions and loops" in
+      else "keep functions on this type apart from integer arithmetic, exceptions and loops" in
     let machine f =
       if List.mem f.name native && Equality.own f then
         Issue.unsupported ~file f.span "Vox can't compare values of a type that contains itself next to integer arithmetic yet. Write a recursive function for it";
@@ -162,7 +160,7 @@ let split ?alone ~file declarations =
     let machine = List.filter machine functions in
     let with_records = List.filter (fun f -> (not (List.mem_assoc f.name crossing)) && Layouts.used layouts f <> []) machine in
     if with_records <> [] then
-      Fields.check ~file (List.map (fun d -> Data_type d) layouts @ List.map (fun f -> Function_def f) with_records);
+      Fields.check ~file (List.map (fun d -> Data_type d) (List.concat layouts) @ List.map (fun f -> Function_def f) with_records);
     let data = function Function_def f -> not (List.mem f.name native) | Data_type _ -> true in
     let data = Conditions.prepare ~file (List.filter data declarations) in
     let map f =

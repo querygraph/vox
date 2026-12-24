@@ -122,9 +122,9 @@ let header t text =
   String.concat "\n" (code @ List.filter_map interface (reachable (below t)) @ List.filter_map line names)
 
 let text t =
-  let show = Model.func ~place:Interface_file ~layouts:[] ~checked:true in
+  let show = Model.block ~place:Interface_file ~layouts:[] ~checked:true in
   let promise (d : Resolved.definition) = [ shape d.func; rule t d ] in
-  let body = String.concat "\n\n" (List.map show t.shown @ List.concat_map promise t.promises) ^ "\n" in
+  let body = String.concat "\n\n" (List.map show (Resolved.groups t.shown) @ List.concat_map promise t.promises) ^ "\n" in
   header t body ^ "\n\n" ^ body
 
 (* One file for each library, with the same text for the library and for every caller. *)

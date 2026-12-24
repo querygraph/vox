@@ -59,7 +59,7 @@ let shares ~file (own, libraries) =
 let prepare ?alone ~merge ~file (own, libraries) =
   let own = Standard.declare (if merge then Imported.merge ~libraries own else own) in
   let prepared = Settings.prepare ~file (Equality.prepare ~file own) in
-  let machine = Groups.uses_machine ?alone prepared in
+  let machine = Groups.uses_machine ?alone ~file prepared in
   let bound = Interface.bind ~file ~machine prepared in
   if machine then bound else Conditions.prepare ~file bound
 
@@ -80,8 +80,8 @@ let protocol (client : Data_link.t) (libraries : Data_link.t list) =
   let parallel = Yojson.Safe.Util.member "parallel" client.report.compiled <> `Null in
   let scalar = function Function_def f -> Fragment.scalar_function f | Data_type _ -> false in
   let data = parallel && not (List.for_all scalar every) in
-  if data && not (Groups.uses_machine below) then Mapped
-  else if Groups.uses_machine every || List.exists (fun f -> f.rules <> []) (functions every) then Machine
+  if data && not (Groups.uses_machine ~file:client.file below) then Mapped
+  else if Groups.uses_machine ~file:client.file every || List.exists (fun f -> f.rules <> []) (functions every) then Machine
   else if data then Mapped else Abstract
 
 type connection =
@@ -161,7 +161,7 @@ let with_claims project =
   let claims (l : Imported.library) =
     let file = String.uncapitalize_ascii l.unit_name ^ ".ml" in
     let own = l.declarations in
-    if List.mem_assoc (Laws.file file) project.laws || Splits.marked own <> [] || Groups.uses_machine own then Some l.unit_name
+    if List.mem_assoc (Laws.file file) project.laws || Splits.marked own <> [] || Groups.uses_machine ~file own then Some l.unit_name
     else None in
   List.filter_map claims (snd (visible ~file:project.file project.report))
 
@@ -214,7 +214,7 @@ let translate ~cases ({ file; report; offered; uses; _ } as project) =
     let budget = ref cases in
     let laws = List.assoc_opt (Laws.file file) project.laws and required = required ~file report in
     let proof =
-      if Groups.uses_machine ?alone declarations then begin
+      if Groups.uses_machine ?alone ~file declarations then begin
         if offered then provider ~file report;
         guessing ~guess:(Machine_module.with_guesses ?alone ~file report) declarations (fun declarations ->
           Machine_module.read ~offered ?alone ~file report declarations ~laws ~required ~budget)
@@ -233,7 +233,7 @@ let open_ ~cases ({ file; report; laws; _ } as project) =
     | Linked { client; _ } -> client.declarations, functions client.declarations
     | Alone ->
       let alone, declarations = standalone project in
-      declarations, if Groups.uses_machine ?alone declarations then (Groups.split ?alone ~file declarations).machine else [] in
+      declarations, if Groups.uses_machine ?alone ~file declarations then (Groups.split ?alone ~file declarations).machine else [] in
   let wanted (f : func) =
     f.owner = None && f.public
     && (List.exists (fun (m : func) -> m.name = f.name) machine || List.memq f (Splits.marked declarations)) in
@@ -257,7 +257,7 @@ let split ~cases ({ file; _ } as project) name =
     | Alone ->
       let alone, declarations = standalone project in
       let found = List.find_opt (fun f -> f.name = name) (Splits.marked declarations) in
-      if Groups.uses_machine ?alone declarations then None else Option.map (fun f -> declarations, f) found in
+      if Groups.uses_machine ?alone ~file declarations then None else Option.map (fun f -> declarations, f) found in
   match marked with
   | Some (declarations, f) -> Data_module.split ~file ~budget:(ref cases) declarations f
   | None -> failwith "use --split with a property of plain data in one module"

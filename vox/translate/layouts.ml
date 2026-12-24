@@ -3,7 +3,9 @@
    read at any time. Those of an option, an enumeration or a variant need a match first. *)
 open Program
 
-type t = data list  (* The declared types that can be used, in the order of their declaration. *)
+(* The declared types that can be used. Each block has types that need each other, and comes after
+   those that it mentions. *)
+type t = data list list
 
 let builtin name arity variants record =
   let variant (variant, fields) = { variant; fields; variant_span = Standard.nowhere } in
@@ -25,7 +27,7 @@ let find layouts = function
   | Data ("option", args) -> Some (option, args)
   | Data ("list", args) -> Some (list, args)
   | Tuple parts -> Some (tuple (List.length parts), parts)
-  | Data (name, args) -> Option.map (fun d -> d, args) (List.find_opt (fun d -> d.data_name = name) layouts)
+  | Data (name, args) -> Option.map (fun d -> d, args) (List.find_map (List.find_opt (fun d -> d.data_name = name)) layouts)
   | _ -> None
 
 let enumeration d =
@@ -67,33 +69,69 @@ let rec supported layouts t =
 
 (* The type itself, for any types in place of its parameters. *)
 let general d = Data (d.data_name, List.init d.data_arity (fun i -> Param i))
-let itself d field = field = general d
-let contains_itself d = List.exists (fun v -> List.exists (itself d) v.fields) d.variants
-let recursive layouts ty = match find layouts ty with Some (d, _) -> contains_itself d | None -> false
 
-(* A type can mention those before it. It can also have itself as a part, if some constructor
-   has no such part. *)
+let block layouts d = Option.value (List.find_opt (fun block -> List.memq d block) layouts) ~default:[ d ]
+
+(* The type in a [block] that a field has, if a value of the block can contain others this way. *)
+let member block field = List.find_opt (fun d -> field = general d) block
+let inside_out block = List.exists (fun d -> List.exists (fun v -> List.exists (fun t -> member block t <> None) v.fields) d.variants) block
+
+(* Can a value of this type contain another one? *)
+let recursive layouts ty = match find layouts ty with Some (d, _) -> inside_out (block layouts d) | None -> false
+
+(* Can [part] have the type [whole] inside, where a value of [whole] has such a part? *)
+let returns layouts ~whole part =
+  match find layouts whole, find layouts part with
+  | Some (d, args), Some (other, args') -> args = args' && List.memq other (block layouts d) && inside_out (block layouts d)
+  | _ -> false
+
+(* The types of a block, each after one whose value can start its own: some constructor only needs
+   those before it. A type that is missing has no values. *)
+let grounded block =
+  let rec grow known =
+    let has t = match member block t with Some d -> List.memq d known | None -> true in
+    let ready d = (not (List.memq d known)) && List.exists (fun v -> List.for_all has v.fields) d.variants in
+    match List.find_opt ready block with Some d -> grow (known @ [ d ]) | None -> known in
+  grow []
+
+let inhabited block = List.length (grounded block) = List.length block
+
+(* The constructors that lead to a smallest value. *)
+let smallest layouts ty =
+  match find layouts ty with
+  | None -> []
+  | Some (d, _) ->
+    let block = block layouts d in
+    let rec before = function other :: rest when other != d -> other :: before rest | _ -> [] in
+    let known = before (grounded block) in
+    let has t = match member block t with Some d -> List.memq d known | None -> true in
+    List.filter_map (fun v -> if List.for_all has v.fields then Some v.variant else None) d.variants
+
+(* A block can mention those before it, and itself if it has values. *)
 let make declarations =
-  let add layouts d =
-    let field t = itself d t || supported layouts t in
-    let ends = d.record = None && List.exists (fun v -> not (List.exists (itself d) v.fields)) d.variants in
-    if List.for_all (fun v -> List.for_all field v.fields) d.variants && (ends || not (contains_itself d)) then layouts @ [ d ] else layouts in
-  List.fold_left add [] (data_types declarations)
+  let needs d = List.concat_map (fun v -> List.concat_map mentioned v.fields) d.variants in
+  let add layouts block =
+    let field t = member block t <> None || supported layouts t in
+    let plain d = d.record = None && d.data_arity = (List.hd block).data_arity in
+    let fields = List.for_all (fun d -> List.for_all (fun v -> List.for_all field v.fields) d.variants) block in
+    if fields && ((not (inside_out block)) || (List.for_all plain block && inhabited block)) then layouts @ [ block ] else layouts in
+  List.fold_left add [] (Blocks.sort ~name:(fun d -> d.data_name) ~needs (data_types declarations))
 
-(* The declared types that a function uses, each after those that it mentions. *)
+(* The blocks of declared types that a function uses, each after those that it mentions. *)
 let used layouts f =
   let rec add found t =
     let found = match t with Data (_, args) | Tuple args -> List.fold_left add found args | _ -> found in
     match find layouts t with
-    | Some (d, _) when (List.memq d layouts || d == list) && not (List.memq d found) ->
-      let fields = List.filter (fun t -> not (itself d t)) (List.concat_map (fun v -> v.fields) d.variants) in
-      List.fold_left add found fields @ [ d ]
+    | Some (d, _) when (List.exists (fun block -> List.memq d block) layouts || d == list) && not (List.exists (fun block -> List.memq d block) found) ->
+      let block = block layouts d in
+      let fields = List.concat_map (fun d -> List.concat_map (fun v -> v.fields) d.variants) block in
+      List.fold_left add found (List.filter (fun t -> member block t = None) fields) @ [ block ]
     | _ -> found in
   List.fold_left add [] (List.map Fragment.element (Fragment.types f))
 
 (* Does a function use a declared type with such a type inside? *)
 let inside layouts test f =
-  List.exists (fun d -> List.exists (fun v -> List.exists (Fragment.exists_type test) v.fields) d.variants) (used layouts f)
+  List.exists (fun d -> List.exists (fun v -> List.exists (Fragment.exists_type test) v.fields) d.variants) (List.concat (used layouts f))
 
 let mentions layouts test f = Fragment.mentions test f || inside layouts test f
 
@@ -114,19 +152,23 @@ type condition = Named of string | Applied of { name : string; types : ty list; 
 let parameter = Text.indexed "P"
 
 (* In a declaration, [generic], a parameter has the condition that the type is given for it. *)
-(* What holds for a value holds for a part of the same type, so that part decides nothing. *)
+(* A value can contain others of its block, and those decide nothing new. *)
 let rec condition ?(generic = false) layouts ty =
   let condition = condition ~generic layouts in
+  let limited (d, args) =
+    let block = block layouts d in
+    let field t = member block t = None && condition (Instance.apply args t) <> None in
+    List.exists (fun d -> List.exists (fun v -> List.exists field v.fields) d.variants) block in
   if ty = int then Some (Named "Machine.Fits")
   else if ty = char then Some (Named "Characters.Fits")
   else if ty = Data ("option", [ int ]) then Some (Named "Choice.valid")
   else
-    match ty, constructors layouts ty, find layouts ty with
-    | Param i, _, _ when generic -> Some (Named (parameter i))
-    | t, _, _ when Fragment.array t ->
+    match ty, find layouts ty with
+    | Param i, _ when generic -> Some (Named (parameter i))
+    | t, _ when Fragment.array t ->
       let element = Fragment.element t in
       Some (Applied { name = "Machine.Cells"; types = [ element ]; conditions = [ condition element ] })
-    | _, Some constructors, Some (_, args) when List.exists (fun (_, parts) -> List.exists (fun t -> t <> ty && condition t <> None) parts) constructors ->
+    | _, Some (_, args as found) when limited found ->
       let name = match ty with
         | Data ("option", _) -> "Choice.holds"
         | Tuple parts -> Text.indexed "Tuple.fits" (List.length parts)

@@ -20,11 +20,12 @@ let field_name t d label = native t d (Text.beside d.data_name label)
 
 (* The declaration of a value. A general rule doesn't say it, so then go by the names inside. *)
 let declared t ty (value : Native.value) =
+  let known = List.concat t.layouts in
   match ty, value with
-  | Data (name, _), _ when List.exists (fun d -> d.data_name = name) t.layouts -> List.find (fun d -> d.data_name = name) t.layouts
+  | Data (name, _), _ when List.exists (fun d -> d.data_name = name) known -> List.find (fun d -> d.data_name = name) known
   | _, Record fields ->
-    List.find (fun d -> match d.record with Some labels -> List.map (fun l -> l.label) labels = List.map fst fields | None -> false) (List.rev t.layouts)
-  | _, Constructor (tag, _) -> List.find (fun d -> List.exists (fun v -> v.variant = tag) d.variants) t.layouts
+    List.find (fun d -> match d.record with Some labels -> List.map (fun l -> l.label) labels = List.map fst fields | None -> false) (List.rev known)
+  | _, Constructor (tag, _) -> List.find (fun d -> List.exists (fun v -> v.variant = tag) d.variants) known
   | _ -> invalid_arg "Replay.declared"
 
 let tuple = String.concat ", "
@@ -74,40 +75,48 @@ let array_printer ~text item =
   Printf.sprintf "(fun a -> let n = %s.length a in if n > %d then \"length \" ^ string_of_int n else if n = 0 then %S else %s)"
     module_ longest (if text then {|""|} else "[: :]") all
 
-(* A function that prints a value, and the same for a value of the model. A free type is [bool]. *)
-let rec printer t ty =
+(* A function that prints a value, and the same for a value of the model. A free type is [bool]. The
+   types in [around] have a printer with a name, which prints the values of the same type inside. *)
+let rec printer ?(around = []) t ty =
+  let inside = printer ~around t in
   let names = List.mapi (fun i _ -> "x" ^ string_of_int i) in
-  let several ?(printer = printer) types =
-    let part x ty = Printf.sprintf "%s %s" (printer t ty) x in
+  let several ?(printer = inside) types =
+    let part x ty = Printf.sprintf "%s %s" (printer ty) x in
     Printf.sprintf "\"(\" ^ %s ^ \")\"" (String.concat " ^ \", \" ^ " (List.map2 part (names types) types)) in
   match ty with
+  | ty when List.mem_assoc ty around -> List.assoc ty around
   | Data ("int", []) -> "string_of_int"
   | Data ("char", []) -> "(Printf.sprintf \"%C\")"
   | Data ("option", [ payload ]) ->
-    Printf.sprintf "(function None -> \"None\" | Some v -> \"Some \" ^ %s (%s v))" argument (printer t payload)
-  | Data ("list", [ item ]) -> Printf.sprintf "(fun items -> \"[\" ^ String.concat \"; \" (List.map %s items) ^ \"]\")" (printer t item)
+    Printf.sprintf "(function None -> \"None\" | Some v -> \"Some \" ^ %s (%s v))" argument (inside payload)
+  | Data ("list", [ item ]) -> Printf.sprintf "(fun items -> \"[\" ^ String.concat \"; \" (List.map %s items) ^ \"]\")" (inside item)
   | Tuple types -> Printf.sprintf "(fun (%s) -> %s)" (tuple (names types)) (several types)
-  | ty when Fragment.array ty -> array_printer ~text:(ty = string) (printer t (Fragment.element ty))
+  | ty when Fragment.array ty -> array_printer ~text:(ty = string) (inside (Fragment.element ty))
   | ty ->
     match Layouts.find t.layouts ty with
     | None -> "string_of_bool"
-    | Some (d, _) when d.record = None ->
-      let name = "print_" ^ String.concat "_" (Text.path d.data_name) in
-      let loops = Layouts.contains_itself d in
-      let printer t field = if loops && field = ty then name else printer t field in
-      let case v =
-        match types ty d v.variant with
-        | [] -> Printf.sprintf "| %s -> %S" (native t d v.variant) (Text.dotted (Standard.written v.variant))
-        | [ field ] -> Printf.sprintf "| %s x -> %S ^ %s (%s x)" (native t d v.variant) (Text.dotted v.variant ^ " ") argument (printer t field)
-        | fields ->
-          Printf.sprintf "| %s (%s) -> %S ^ %s" (native t d v.variant) (tuple (names fields)) (Text.dotted v.variant ^ " ") (several ~printer fields) in
-      let annotation = annotation ~name:(native t d) d and cases = String.concat " " (List.map case d.variants) in
-      if loops then Printf.sprintf "(let rec %s (x : %s) = match x with %s in %s)" name annotation cases name
-      else Printf.sprintf "(fun (x : %s) -> match x with %s)" annotation cases
     | Some (d, _) ->
-      let field ty label = Printf.sprintf "\"%s = \" ^ %s r.%s" label (printer t ty) (field_name t d label) in
-      Printf.sprintf "(fun (r : %s) -> \"{ \" ^ %s ^ \" }\")" (annotation ~name:(native t d) d)
-        (String.concat " ^ \"; \" ^ " (List.map2 field (types ty d (List.hd d.variants).variant) (Layouts.labels t.layouts ty)))
+      let own =
+        let name = "print_" ^ String.concat "_" (Text.path d.data_name) in
+        if List.exists (fun (_, other) -> other = name) around then name ^ string_of_int (List.length around) else name in
+      let printer = printer ~around:((ty, own) :: around) t in
+      let annotation = annotation ~name:(native t d) d in
+      match d.record with
+      | None ->
+        let case v =
+          match types ty d v.variant with
+          | [] -> Printf.sprintf "| %s -> %S" (native t d v.variant) (Text.dotted (Standard.written v.variant))
+          | [ field ] -> Printf.sprintf "| %s x -> %S ^ %s (%s x)" (native t d v.variant) (Text.dotted v.variant ^ " ") argument (printer field)
+          | fields ->
+            Printf.sprintf "| %s (%s) -> %S ^ %s" (native t d v.variant) (tuple (names fields)) (Text.dotted v.variant ^ " ") (several ~printer fields) in
+        let cases = String.concat " " (List.map case d.variants) in
+        if Text.contains (own ^ " ") cases then Printf.sprintf "(let rec %s (x : %s) = match x with %s in %s)" own annotation cases own
+        else Printf.sprintf "(fun (x : %s) -> match x with %s)" annotation cases
+      | Some _ ->
+        let field ty label = Printf.sprintf "\"%s = \" ^ %s r.%s" label (printer ty) (field_name t d label) in
+        let fields = String.concat " ^ \"; \" ^ " (List.map2 field (types ty d (List.hd d.variants).variant) (Layouts.labels t.layouts ty)) in
+        if Text.contains (own ^ " ") fields then Printf.sprintf "(let rec %s (r : %s) = \"{ \" ^ %s ^ \" }\" in %s)" own annotation fields own
+        else Printf.sprintf "(fun (r : %s) -> \"{ \" ^ %s ^ \" }\")" annotation fields
 
 let rec printed : Native.value -> string = function
   | Constructor (("[]" | "::"), _) as list -> Printf.sprintf "[%s]" (String.concat "; " (List.map printed (Native.elements list)))
