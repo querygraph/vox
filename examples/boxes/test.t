@@ -120,3 +120,78 @@ The same, but the box goes in at the wrong place
   The model found a counterexample. To test trusted code locally, run
     vox diagnose open.ml --run
   [1]
+
+Sort by an order that is an argument, lose a film, and use an order in which equal films can't be next to each other
+
+  $ check films.ml
+  Both AnTT kernels checked 20 claims without axioms.
+  films.ml
+       4  insert  safety by Vox
+       8  sort  safety by Vox
+      12  sorted  no direct claim
+      16  older  safety by Vox
+      17  better  safety by Vox
+      19  by_year  safety by Vox
+      20  by_stars  safety by Vox
+      23  one_more  property by Vox
+      26  same_length  property by Vox
+      30  stays_older  property by Vox
+      33  oldest_first  property by Vox
+      36  stays_better  property by Vox
+      39  best_first  property by Vox
+  insert assumes argument 1 is pure, total, deterministic.
+  sort assumes argument 1 is pure, total, deterministic.
+  sorted assumes argument 1 is pure, total, deterministic.
+  one_more assumes argument 1 is pure, total, deterministic.
+  same_length assumes argument 1 is pure, total, deterministic.
+  $ try() { edit films.ml "$1" "$2"; vox diagnose films.ml --run; restore films.ml; }
+  $ try 'then x :: y :: rest' 'then x :: rest'
+  films.ml:23:34: V110 one_more with before = (fun _ _ -> true), film = false, films = [false] fails because the checked property returns false. Native call produced false.
+  $ try 'a.stars = b.stars && older a b' 'a.stars = b.stars && a.year < b.year'
+  films.ml:36:31: V110 stays_better with film = { id = 0; year = 0; stars = 0 }, films = [{ id = 0; year = 0; stars = 0 }] fails because the checked property returns false. Native call produced false.
+
+An operator, a function that still needs two arguments, one with cases, and three arguments
+
+  $ cat > orders.ml <<'EOF'
+  > type color = Red | Green | Blue
+  > let rec count same x = function [] -> 0 | y :: rest -> (if same x y then 1 else 0) + count same x rest
+  > let near limit (a : int) b = a = b || (a < limit && b < limit)
+  > let some (l : int list) = count ( <= ) 3 l + count (near 5) 3 l
+  > let split same (x : color) a b = count same x (a @ b) = count same x a + count same x b [@@vox.check]
+  > let warm l = count (fun a -> function Blue -> false | b -> a = b) Red l
+  > let cold a = warm (Blue :: a) = warm a [@@vox.check]
+  > let both same (x : color) y = count (fun a b -> same b a) x [ y ] = count same y [ x ] [@@vox.check]
+  > let rec all3 test = function (a, b, c) :: rest -> test a b c && all3 test rest | [] -> true
+  > let fine l = all3 (fun a b c -> a = Red || not b || c <> Green || a <> Red) l [@@vox.check]
+  > EOF
+  $ check orders.ml
+  Both AnTT kernels checked 24 claims without axioms.
+  orders.ml
+       2  count  safety by Vox
+       3  near  safety by Vox
+       4  some  safety by Vox
+       5  split  property by Vox
+       6  warm  safety by Vox
+       7  cold  property by Vox
+       8  both  property by Vox
+       9  all3  no direct claim
+      10  fine  property by Vox
+  count assumes argument 1 is pure, total, deterministic.
+  split assumes argument 1 is pure, total, deterministic.
+  both assumes argument 1 is pure, total, deterministic.
+  all3 assumes argument 1 is pure, total, deterministic.
+
+A test that Vox makes up can look at its second argument
+
+  $ cat > swap.ml <<'EOF'
+  > let rec any test (x : bool) = function [] -> false | y :: rest -> test y x || any test x rest
+  > let swap test x y = any test x [ y ] = any test y [ x ] [@@vox.check]
+  > let same test x y l = any test x l = any test y l [@@vox.check]
+  > EOF
+  $ vox diagnose swap.ml --run
+  swap.ml:2:1: V110 Swap.swap (fun _ x -> x) false true returned false. The property requires true.
+  [1]
+  $ sed -i.old '/let swap/d' swap.ml
+  $ vox diagnose swap.ml --run
+  swap.ml:2:1: V110 Swap.same (fun _ x -> x) false true [false] returned false. The property requires true.
+  [1]

@@ -78,10 +78,14 @@ let rec values ?(depth = deepest) (target : Target.t) ~literals ~texts layouts t
     let same n item : Native.value = Array { length = Z.of_int n; default = item; cells = [] } in
     (array 0 0 :: known) @ List.concat_map (fun n -> List.init (min count 6) (array n)) [ 1; 2; 3 ] @ repeated items same
   | Arrow parts ->
-    let results = sub (List.nth parts (List.length parts - 1)) and first = List.filteri (fun i _ -> i < 4) (sub (List.hd parts)) in
-    let arity = List.length parts - 1 and a = List.hd results in
+    let arity = List.length parts - 1 in
+    let results = sub (List.nth parts arity) in
+    let a = List.hd results in
+    (* A few values of each argument. *)
+    let at place = List.map (fun special -> place, special) (List.filteri (fun i _ -> i < 4) (sub (List.nth parts place))) in
+    let special = List.concat (List.init arity at) in
     let always usual = Native.Function { usual; except = None; arity } in
-    let one (usual, other) = List.map (fun special -> Native.Function { usual; except = Some (special, other); arity }) first in
+    let one (usual, other) = List.map (fun (place, special) -> Native.Function { usual; except = Some { place; special; other }; arity }) special in
     (match List.filter (( <> ) a) results with
      | [] -> [ always a ]
      | b :: _ -> always a :: always b :: List.concat_map one [ a, b; b, a ])

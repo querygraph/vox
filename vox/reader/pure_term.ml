@@ -9,9 +9,13 @@ let assigns = "assign to a reference in a statement of its own, and not on the w
 
 let constant_of e = match e.exp_desc with Texp_constant (Const_int n) -> Some n | _ -> None
 
-(* A function that still waits for its last argument, as in [List.filter (cheap limit)]. *)
-let waiting ctx id count =
-  List.find_opt (fun fn -> Ident.same id fn.id && count > 0 && count = fn.arity - 1) ctx.functions
+(* [fun p q -> body], for a function of this type. *)
+let rec lambdas loc ty patterns (body : Reader_json.t) =
+  match patterns with
+  | [] -> body
+  | p :: rest -> node loc ty "lambda" ["pattern",p; "body",lambdas loc (Data.applied ty) rest body]
+
+let is_function ty = match Types.get_desc ty with Tarrow _ -> true | _ -> false
 
 (* An expression that changes no reference of the function around it. *)
 let rec pure ctx e =
@@ -41,16 +45,21 @@ and expression ctx e =
       | None ->
           match List.find_opt (fun fn -> Ident.same id fn.id) ctx.functions with
           | Some fn when fn.arity = 1 -> item "reference" ["name",`String fn.name; "uid",`String fn.uid]
-          | _ -> fail loc "expected a local value or unary function %s" (Ident.name id)
+          | _ when is_function e.exp_type -> waiting ctx e ty
+          | _ -> fail loc "expected a local value or a function %s" (Ident.name id)
       end
   | Texp_ident {path=Pdot (base,_) as p;_} when Data.library ctx.providers base ->
       fail loc "%s is not a number, a character, a Boolean or text. Export a function that returns it" (Path.name p)
-  | Texp_function {params=[p];body=Tfunction_body e;_} ->
-      let param = pattern ctx (argument p) in
-      item "lambda" ["pattern",param; "body",read e]
-  | Texp_function {params=[];body=Tfunction_cases {fc_cases;fc_partial=Total;fc_exp_extra;_};_} ->
+  (* An operator, or a function of [List] or [Option]. *)
+  | Texp_ident _ when is_function e.exp_type -> waiting ctx e ty
+  | Texp_function {params;body=Tfunction_body e;_} ->
+      let patterns = List.map (fun p -> pattern ctx (argument p)) params in
+      lambdas loc ty patterns (read e)
+  | Texp_function {params;body=Tfunction_cases {fc_cases;fc_partial=Total;fc_exp_extra;_};_} ->
       annotations (List.map (fun extra -> extra,loc,[]) fc_exp_extra);
-      item "lambda_cases" ["cases",`List (List.concat_map (branch ctx) fc_cases)]
+      let patterns = List.map (fun p -> pattern ctx (argument p)) params in
+      let last = List.fold_left (fun ty _ -> Data.applied ty) ty params in
+      lambdas loc ty patterns (node loc last "lambda_cases" ["cases",`List (List.concat_map (branch ctx) fc_cases)])
   | Texp_record {fields;extended_expression;_} ->
       let some_label = match fields.(0) with label,_,_ -> label in
       let f = Data.record_family ctx.types loc e.exp_type some_label in
@@ -80,6 +89,7 @@ and expression ctx e =
       item "construct" (Data.constructor ctx.types loc desc fields)
   | Texp_tuple (xs,_) ->
       item "tuple" ["args",`List (List.map read (Protocol.unlabelled loc xs))]
+  | Texp_apply _ when is_function e.exp_type -> waiting ctx e ty
   | Texp_apply ({exp_desc=Texp_ident {path=p;desc;_};exp_extra;_},args,_,_,_,None)
     when Path.same p Parallel_call.init ->
       annotations exp_extra;
@@ -135,20 +145,11 @@ and expression ctx e =
       annotations exp_extra;
       if e.exp_attributes <> [] then fail loc "this operation can't wrap around";
       Pure_expr.with_constant (fun () -> reserve ctx) loc (Path.last p) (read a) (read b) (constant_of a) (constant_of b)
-  | Texp_apply ({exp_desc=Texp_ident {path=Pident id;_};exp_extra;_},args,_,_,_,_) when waiting ctx id (List.length args) <> None ->
-      annotations exp_extra;
-      let fn = Option.get (waiting ctx id (List.length args)) in
-      let input,output = match Types.get_desc e.exp_type with
-        | Tarrow ((Nolabel,_,_),input,output,_) -> Data.read ctx.types loc input,Data.read ctx.types loc output
-        | _ -> fail loc "supply every argument here" in
-      let first = List.map (fun a -> if simple a then read a else fail a.exp_loc "name this value before the function that uses it") (given loc args) in
-      Pure_expr.local ~ty:input (fun () -> reserve ctx) loc "x" (fun pattern x ->
-        item "lambda" ["pattern",pattern; "body",node loc output "call" ["name",`String fn.name; "args",`List (first @ [x]); "uid",`String fn.uid]])
+  | Texp_apply ({exp_desc=Texp_function _ | Texp_apply _;_} as f,args,_,_,_,_) -> apply ctx f ty (List.map read (given loc args))
   | Texp_apply ({exp_desc=Texp_ident {path;desc;_};exp_extra;exp_loc;exp_type;_},args,_,_,_,_) ->
       annotations exp_extra;
       let op,name,origin = match variable ctx exp_type path with
-        | Some slot when List.length args = 1 -> "apply",Path.name path,["slot",`Int slot]
-        | Some _ -> fail exp_loc "a callback expects a single argument"
+        | Some slot -> "apply",Path.name path,["slot",`Int slot]
         | None -> callee ctx exp_loc path desc.val_uid (List.length args) in
       let arg = function
         | Types.Nolabel,Arg (a,_) -> read a
@@ -311,15 +312,16 @@ and apply ctx f result args =
         list_function ctx loc result g (first @ List.map (fun x -> Given x) args)
     | Texp_ident {path;desc;_} ->
         let named kind name extra = node loc result kind (["name",`String name; "args",`List args] @ extra) in
-        (match variable ctx f.exp_type path,args with
-         | Some slot,[_] -> named "apply" (Path.name path) ["slot",`Int slot]
-         | _ ->
+        (match variable ctx f.exp_type path with
+         | Some slot -> named "apply" (Path.name path) ["slot",`Int slot]
+         | None ->
            match callee ctx loc path desc.val_uid (List.length args) with
            | ("call" | "import") as kind,name,extra -> named kind name extra
            | "integer_call",name,_ -> Pure_expr.integer (fun () -> reserve ctx) loc name args
            | "primitive",name,_ when not (List.mem name comparisons) -> named "primitive" name []
            | "constructor",name,_ -> Choices.construct loc result name args
            | "part",name,_ -> Pure_expr.part (fun () -> reserve ctx) loc name (List.hd args)
+           | "primitive",name,_ when Data.ordered (List.hd (fst (arrows f.exp_type))) -> named "primitive" name ["family",`String "int"]
            | _,name,_ -> fail loc "write a function for %s, as in (fun x -> ...)" name)
     | Texp_apply (f,first,_,_,_,_) ->
         apply ctx f result (List.map (fun e ->
@@ -327,6 +329,18 @@ and apply ctx f result args =
     | _ -> fail loc "use a function by name, or write it here as in (fun x -> ...)" in
   ctx.slots <- known;
   body
+
+(* A function that still waits for arguments, as in [List.filter (cheap limit)] or [sort before].
+   It is the same as [fun x -> cheap limit x]. *)
+and waiting ctx f ty =
+  let loc = f.exp_loc in
+  let rec go given = function
+    | `List [`String "arrow"; _; result] as ty -> one ty given (fun given -> apply ctx f result (List.rev given))
+    | ty -> one ty given (fun given -> go given (Data.applied ty))
+  and one ty given body =
+    let input = match ty with `List (_ :: input :: _) -> input | _ -> fail loc "supply every argument here" in
+    Pure_expr.local ~ty:input (fun () -> reserve ctx) loc "x" (fun pattern x -> lambdas loc ty [pattern] (body (x :: given))) in
+  go [] ty
 
 and let_rec ctx binding =
   let loc = binding.vb_loc in

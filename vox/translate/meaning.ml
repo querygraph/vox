@@ -26,7 +26,7 @@ let rec plain : value -> value = function
   | Character c -> Integer (Z.of_int (Char.code c))
   | Optional v -> Optional (Option.map plain v)
   | Record fields -> Record (List.map (fun (label, v) -> label, plain v) fields)
-  | Function f -> Function { f with usual = plain f.usual; except = Option.map (fun (a, b) -> plain a, plain b) f.except }
+  | Function f -> Function { f with usual = plain f.usual; except = Option.map (fun (e : Native.except) -> { e with special = plain e.special; other = plain e.other }) f.except }
   | Array a -> Array { a with default = plain a.default; cells = List.map (fun (i, v) -> i, plain v) a.cells }
   | Constructor (tag, parts) -> Constructor (tag, List.map plain parts)
   | Together parts -> Together (List.map plain parts)

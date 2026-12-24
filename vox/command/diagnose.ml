@@ -72,6 +72,19 @@ let search_data ~file run (contents : Proof.contents) =
   let data = List.filter (fun (f : Program.func) -> not (List.mem f.name machine)) (Splits.marked contents.client) in
   search ~file run (contents.imported @ contents.client) data
 
+(* The prover for arithmetic can also read many properties of plain data. If one of them is wrong, it
+   often finds an example that the runs above miss, such as two equal records. [Checked.run] asks it
+   too, once AnTT has refused a proof. *)
+let example_of_data ~translate (contents : Proof.contents) =
+  let machine = List.map (fun (d : Resolved.definition) -> d.func.name) contents.machine in
+  let property (f : Program.func) = f.check <> None && not (List.mem f.name machine) in
+  let wrong (f : Program.func) =
+    match translate ~moved:[ f.name ] with
+    | (_ : Translate.proof) -> None
+    | exception Issue.Found ({ code = "V110"; _ } as example) -> Some example
+    | exception Issue.Found _ -> None in
+  List.find_map wrong (List.filter property (Splits.marked contents.client))
+
 (* Without a proof of one function, nothing is known about the others. A property that a run breaks
    says more than the missing proof. A run without an answer says nothing. *)
 let search_all ~file run report =
@@ -100,13 +113,19 @@ let diagnose ?(overrides = []) ?runtime ~cases ~mode compiler project =
   try
     let report, objects = Checked.compile ?runtime compiler project sources in
     let run = execute compiler project report objects in
+    let checked issue = match mode with Run { most } -> confirm ~most run issue | Read -> issue in
     match mode, Checked.translate ~cases project sources report with
-    | exception Issue.Found ({ code = "V110"; _ } as issue) ->
-      Some (match mode with Run { most } -> confirm ~most run issue | Read -> issue)
+    | exception Issue.Found ({ code = "V110"; _ } as issue) -> Some (checked issue)
     | exception (Issue.Found { code = "V302" | "V402"; _ } as missing) when mode <> Read ->
       (match search_all ~file run report with Some issue -> Some issue | None -> raise missing)
     | Run _, { contents; _ } ->
-      (match search_data ~file run contents with Some issue -> Some issue | None -> pending ~file contents)
+      let translate ~moved = Checked.translate ~moved ~cases project sources report in
+      (match search_data ~file run contents with
+       | Some issue -> Some issue
+       | None ->
+         match example_of_data ~translate contents with
+         | Some issue -> Some (checked issue)
+         | None -> pending ~file contents)
     | Read, { contents; _ } -> pending ~file contents
   with
   | Issue.Found issue -> Some issue

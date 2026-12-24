@@ -56,13 +56,12 @@ let rec literal t ty : Native.value -> string = function
     let field ty (label, v) = Printf.sprintf "%s = %s" (field_name t d label) (literal t ty v) in
     Printf.sprintf "({ %s } : %s)" (String.concat "; " (List.map2 field (types ty d (List.hd d.variants).variant) fields)) (annotation ~name:(native t d) d)
   | Function { usual; except; arity } ->
-    let first, result = match ty with Arrow (a :: rest) -> a, List.nth rest (List.length rest - 1) | _ -> ty, ty in
-    let except = Option.map (fun (a, b) -> (first, a), (result, b)) except in
-    let show (ty, v) = literal t ty v in
-    let rest = String.concat "" (List.init (arity - 1) (fun _ -> " _")) in
+    let part i = match ty with Arrow parts -> List.nth parts i | _ -> ty in
+    let fun_ = Native.binders arity except and result v = literal t (part arity) v in
     (match except with
-     | None -> Printf.sprintf "(fun _%s -> %s)" rest (literal t result usual)
-     | Some (a, b) -> Printf.sprintf "(fun x%s -> if x = %s then %s else %s)" rest (show a) (show b) (literal t result usual))
+     | None -> Printf.sprintf "(%s -> %s)" fun_ (result usual)
+     | Some { place; special; other } ->
+       Printf.sprintf "(%s -> if x = %s then %s else %s)" fun_ (literal t (part place) special) (result other) (result usual))
   | Array { length; default; cells } ->
     let literal = literal t (Fragment.element ty) in
     let cell (i, v) rest = Printf.sprintf "if i = %s then %s else %s" (Z.to_string i) (literal v) rest in

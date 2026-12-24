@@ -113,6 +113,12 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   the first (`chooses`). `about_start` takes the starts that the program uses, and `about_starts` is for others, as
   in `x :: rest -> fold_left max x rest`. A count of what `List.map` returns can agree with one that is known. maxima.py
   (scratch): 141 of 141 true laws proved, all 39 false ones refuted.
+- A function argument can have several arguments: `sort ( <= ) l`, `count (near 5) 3 l`. The reader writes a function
+  that still waits for arguments as `fun x y -> f x y` (`waiting` in pure_term.ml), which `apply` completes for named
+  functions, operators and those of List alike. A made-up test differs from its usual answer for one value of any
+  argument (`Native.except`). `vox diagnose --run` asks the arithmetic prover for examples of properties on plain data
+  after its own runs (`example_of_data`). pairs.py (scratch): 360 laws, all true ones proved, all false ones V110.
+  Still refused: walking two lists at once, as in `all2 test (x :: a) (y :: b)`.
 - Several totals from one function (`{ parcels; weight; heaviest }`): guesses.ml compares parts of an argument or a result
   (`step list`, at most 3 levels and 6 integers), and counts.ml has a `result` with a count or not for each part, also
   for a tuple or a record that is carried along. The search for guesses goes on after a wrong one as if it held, which
@@ -125,8 +131,7 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   passed to it (`hits·with1`, inside the caller), with the variables of the `fun` as arguments. `cheap limit` alone is
   read as a `fun` too, if its arguments are names or constants. Lemmas looks through functions that aren't recursive, so
   laws about such a caller work. A property that AnTT refuses gets the copies as well (`moved`), and a counterexample
-  from there wins. Refused: tests with two arguments, functions that return integers, the callback of a fold over an
-  array, `fun`s in a module with a hand proof or a library. Only properties get the second prover after AnTT refuses,
+  from there wins. Refused: functions that return integers, the callback of a fold over an array, `fun`s in a module with a hand proof or a library. Only properties get the second prover after AnTT refuses,
   so a wrong `ensures` on plain data still gives V302 (the Guide, a screenshot and test-setup.sh show that). tests.py (scratch) compares with brute force: of 180 laws,
   105 true ones proved, 54 false ones with a counterexample, 21 open that are false only for long lists.
 - Apple Silicon (2026-12-24): commit a194a3e builds natively and passes the unit tests and the suite. AnTT runs in an

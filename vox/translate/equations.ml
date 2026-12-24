@@ -100,7 +100,9 @@ let rec expression c scope (e : expr) =
   | Function name ->
     if List.mem_assoc name c.block then fail "a recursive function must be called directly on a strict part";
     (match e.ty with
-     | Arrow [ input; output ] -> Text.parens "" [ instance c e name [ input ] output ]
+     | Arrow parts ->
+       let last = List.length parts - 1 in
+       Text.parens "" [ instance c e name (List.filteri (fun i _ -> i < last) parts) (List.nth parts last) ]
      | _ -> fail "call does not match the full type of its function")
   | Record { base; fields; record; width } ->
     let slots = List.init width (Text.indexed "r") in

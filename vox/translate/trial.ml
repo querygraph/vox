@@ -65,7 +65,10 @@ let rec values ~unit_name declarations ty depth =
     | Arrow [ a; b ] ->
       let same = if a = b then [ "(fun x -> x)" ] else [] and negated = if a = bool && b = bool then [ "(fun x -> not x)" ] else [] in
       Seq.append (List.to_seq (same @ negated)) (Seq.map (Printf.sprintf "(fun _ -> %s)") (values b depth))
-    | Arrow (a :: rest) -> Seq.map (Printf.sprintf "(fun _ -> %s)") (values (if rest = [] then a else Arrow rest) depth)
+    (* [fun _ x -> x], if the function without its first argument is [fun x -> x]. *)
+    | Arrow (_ :: rest) ->
+      let start = String.length "(fun" in
+      Seq.map (fun f -> "(fun _" ^ String.sub f start (String.length f - start)) (values (Arrow rest) depth)
     | Tuple types when depth > 0 ->
       Seq.map (fun fields -> "(" ^ String.concat ", " fields ^ ")") (product (List.map (fun t -> values t (depth - 1)) types))
     | Data (name, arguments) ->

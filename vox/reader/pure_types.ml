@@ -102,17 +102,26 @@ let rec read ?(introduce=false) ?(callback=false) s loc ty : Reader_json.t =
         fail loc "use a string instead of an array of characters";
       `List (`String "data" :: `String f.name :: List.map field args)
   | Tarrow ((Nolabel,_,_),a,b,_) when callback ->
-      (* Only a single positional argument. No function-valued fields
-         or results. Number the domain variables before the codomain. *)
+      (* Only positional arguments, and no function among them. A function has a list of all its
+         arguments and then its result. Number the variables in this order. *)
       let domain = match Types.get_desc a with
         | Tpoly (ty,[]) -> field ty
         | _ -> fail loc "expected a monomorphic callback argument" in
-      `List [`String "arrow"; domain; field b]
+      let rest : Reader_json.t list = match Types.get_desc b with
+        | Tarrow _ -> (match read ~introduce ~callback s loc b with `List (`String "arrow" :: parts) -> parts | _ -> assert false)
+        | _ -> [field b] in
+      `List (`String "arrow" :: domain :: rest)
   (* The compiler gives an omitted argument such a type. *)
   | Tpoly (ty,[]) -> read ~introduce ~callback s loc ty
   | Ttuple xs ->
       `List (`String "tuple" :: List.map field (Protocol.unlabelled loc xs))
   | _ -> fail loc "expected a type parameter, product or algebraic data type"
+
+(* The type of a function that has one of its arguments already. *)
+let applied : Reader_json.t -> Reader_json.t = function
+  | `List [`String "arrow"; _; result] -> result
+  | `List (`String "arrow" :: _ :: rest) -> `List (`String "arrow" :: rest)
+  | _ -> invalid_arg "Pure_types.applied"
 
 let option ty : Reader_json.t = `List [`String "data"; `String "option"; ty]
 

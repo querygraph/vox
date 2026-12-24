@@ -89,6 +89,18 @@ Types with parameters hold integers, and one function can work for all of them
        8  keeps  property by Vox
        9  checked  property by Vox
 
+An operator or a function of String can be an argument
+
+  $ first() { cat > no.ml; vox check no.ml 2>&1 | head -1; }
+  $ first <<'EOF'
+  > let has xs = Iarray.exists (( = ) 3) xs
+  > EOF
+  Both AnTT kernels checked 1 claim without axioms.
+  $ first <<'EOF'
+  > let length name = Option.fold ~none:0 ~some:String.length name
+  > EOF
+  Both AnTT kernels checked 1 claim without axioms.
+
 What is still refused says what to write
 
   $ refuse() { cat > no.ml; vox check no.ml 2>&1 | head -1; }
@@ -96,11 +108,3 @@ What is still refused says what to write
   > let f a = let same x = x in same a + 1
   > EOF
   no.ml:1:20: V201 write the type of each parameter of this inner function, as in (x : int), because it accepts any
-  $ refuse <<'EOF'
-  > let has xs = Iarray.exists (( = ) 3) xs
-  > EOF
-  no.ml:1:29: V201 write a function for =, as in (fun x -> ...)
-  $ refuse <<'EOF'
-  > let length name = Option.fold ~none:0 ~some:String.length name
-  > EOF
-  Both AnTT kernels checked 1 claim without axioms.
