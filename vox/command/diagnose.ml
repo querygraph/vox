@@ -47,13 +47,12 @@ let confirm ~most run (i : Issue.t) =
       Process.unavailable "the native replay disagrees with the model. Expected %s, got %s" (String.concat ", " expected) (String.concat ", " found);
     say (String.concat "" (List.map (fun (o : Issue.observation) -> o.note) observations))
 
-(* Look for a small input that breaks a property of plain data. *)
-let search ~file run (contents : Proof.contents) =
-  let machine = List.map (fun (d : Resolved.definition) -> d.func.name) contents.machine in
-  let candidates = List.filter (fun (f : Program.func) -> not (List.mem f.name machine)) (Splits.marked contents.client) in
-  let calls = Trial.calls ~unit_name:(Compiler.unit_name file) (contents.imported @ contents.client) candidates in
+(* Look for a small input that breaks one of these properties. *)
+let search ~file run declarations candidates =
+  let calls = Trial.calls ~unit_name:(Compiler.unit_name file) declarations candidates in
   let first (calls : Trial.call list) =
-    let line i (c : Trial.call) = Printf.sprintf "let () = if not (%s) then (print_endline \"%d\"; exit 0)\n" c.test i in
+    (* A run that ends with an exception didn't return false. *)
+    let line i (c : Trial.call) = Printf.sprintf "let () = if not (try %s with _ -> true) then (print_endline \"%d\"; exit 0)\n" c.test i in
     match run (String.concat "" (List.mapi line calls) ^ "let () = print_endline \"done\"\n") with
     | [ "done" ] -> None
     | [ number ] -> Some (List.nth calls (int_of_string number))
@@ -66,6 +65,22 @@ let search ~file run (contents : Proof.contents) =
   let issue (c : Trial.call) =
     Issue.make ~file ~code:"V110" ~category:"counterexample" c.at "%s returned false. %s" c.test c.problem in
   Option.map (fun c -> issue (reduce 8 c)) found
+
+(* The model has looked for examples of the functions on machine integers already. *)
+let search_data ~file run (contents : Proof.contents) =
+  let machine = List.map (fun (d : Resolved.definition) -> d.func.name) contents.machine in
+  let data = List.filter (fun (f : Program.func) -> not (List.mem f.name machine)) (Splits.marked contents.client) in
+  search ~file run (contents.imported @ contents.client) data
+
+(* Without a proof of one function, nothing is known about the others. A property that a run breaks
+   says more than the missing proof. A run without an answer says nothing. *)
+let search_all ~file run report =
+  match
+    let declarations = Translate.declarations ~file (Decode.report report) in
+    search ~file run declarations (List.filter (fun (f : Program.func) -> f.check <> None) (Splits.marked declarations))
+  with
+  | found -> found
+  | exception (Issue.Found _ | Process.Unavailable _ | Process.Timeout) -> None
 
 (* The author's proofs wait for the kernels. *)
 let pending ~file (contents : Proof.contents) =
@@ -88,8 +103,10 @@ let diagnose ?(overrides = []) ?runtime ~cases ~mode compiler project =
     match mode, Checked.translate ~cases project sources report with
     | exception Issue.Found ({ code = "V110"; _ } as issue) ->
       Some (match mode with Run { most } -> confirm ~most run issue | Read -> issue)
+    | exception (Issue.Found { code = "V302" | "V402"; _ } as missing) when mode <> Read ->
+      (match search_all ~file run report with Some issue -> Some issue | None -> raise missing)
     | Run _, { contents; _ } ->
-      (match search ~file run contents with Some issue -> Some issue | None -> pending ~file contents)
+      (match search_data ~file run contents with Some issue -> Some issue | None -> pending ~file contents)
     | Read, { contents; _ } -> pending ~file contents
   with
   | Issue.Found issue -> Some issue

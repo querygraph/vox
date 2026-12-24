@@ -163,10 +163,12 @@ let failure ~file ~libraries ~layouts ~(authored : Authored.t) ~limit ~phase tar
       Option.map (fun report -> inputs, position, report) (List.find_opt (fun (r : Native.report) -> r.at == at) faults) in
   (* The solver looks for an input that takes this path. If it finds none, try likely ones. *)
   let literals = List.filter_map (fun (name, n) -> if List.mem_assoc name Digits.limits then None else Some n) goal.anchors in
-  (* A function inside this one, or next to it, may wait for a number that this proof never mentions. *)
+  (* A function inside this one, or next to it, or one that these call may wait for a number that this
+     proof never mentions. *)
   let root = Option.value f.inside ~default:f.name in
-  let related (name, (d : Resolved.definition)) = if name = root || d.func.inside = Some root then Some d.func else None in
-  let literals = List.sort_uniq Z.compare (literals @ Samples.literals (List.filter_map related functions)) in
+  let near = List.filter (fun (name, (d : Resolved.definition)) -> name = root || d.func.inside = Some root) functions in
+  let reached = Samples.reach (List.map (fun (_, (d : Resolved.definition)) -> d.func) functions) (List.map fst near) in
+  let literals = List.sort_uniq Z.compare (literals @ Samples.literals reached) in
   let sampled () =
     if operation <> None || goal.loop <> None then None
     else List.find_map (fun inputs -> confirmed (inputs, None)) (Samples.inputs target ~literals layouts f) in

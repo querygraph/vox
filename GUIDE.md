@@ -1191,6 +1191,10 @@ for execution on code you trust. An editor running `vox lsp`
 in this directory can show the witness without executing the
 application.
 
+If Vox can't prove one function, `--run` still tries your properties
+on small inputs. A property that fails tells you more than the missing
+proof, so you see that one first.
+
 ```sh
 cd -
 ```

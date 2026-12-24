@@ -95,8 +95,9 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   author's name. A small function on `int` only prefers the arithmetic prover now (`needing ~kept`), and `instead`
   in a proof is the problem to show if the kernels refuse it. Splits.preferred picks the argument for an induction,
   and Joins.twins says that two appends are the same. laws.py makes random equations between generic functions.
-- Next, for arithmetic: laws like that (`worst (a @ b)` needs `worst l >= 0` before it, `total (a @ b)`), `=` on such types, groups without a structure, and
-  a counterexample that needs one particular integer in a tree (`if n = 77`), which the samples miss.
+- Next, for arithmetic: laws like that (`worst (a @ b)` needs `worst l >= 0` before it, `total (a @ b)`), `=` on such types, groups without a structure.
+- Samples uses the constants of all functions that a property calls (`Samples.reach`), so `if n = 77` in a helper is
+  found. `diagnose --run` runs the properties also if a proof is missing (V302, V402), with `search_all`.
 - d5dcc48 passed everything on Linux, and b492e74, with the same code, on the Mac.
 - 460 changed programs with nested types (mutate.py) got no wrong verdict: 106 proved without a counterexample,
   107 with one. Cases that nothing reaches gave V501, and are left out now (`reachable` in equations.ml).

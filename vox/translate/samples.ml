@@ -26,6 +26,18 @@ let literals functions =
   let literal e = match e.term with Integer n when e.ty = int -> Some n | _ -> None in
   List.sort_uniq Z.compare (List.concat_map (fun f -> List.filter_map literal (expressions f)) functions)
 
+(* The functions with these names, and all that they call. *)
+let reach functions names =
+  let calls f = List.filter_map (fun e -> match e.term with Call (name, _) | Function name -> Some name | _ -> None) (expressions f) in
+  let find name = List.find_opt (fun (f : func) -> f.name = name) functions in
+  let rec grow found = function
+    | [] -> List.rev found
+    | name :: rest ->
+      match find name with
+      | Some f when not (List.memq f found) -> grow (f :: found) (calls f @ rest)
+      | _ -> grow found rest in
+  grow [] names
+
 (* Different steps through the columns, so that equal parts and different ones both occur. *)
 let rows columns =
   let height = List.fold_left (fun n column -> max n (List.length column)) 0 columns in
