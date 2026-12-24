@@ -129,6 +129,14 @@ let tests e = match e.term, e.ty with If _, Data ("list", _) -> true | _ -> fals
    as [List.filter] in the module, a test can end up there. *)
 let lift (f : func) i = Printf.sprintf "lift₀%s₀%d" f.name i
 
+(* Inside [if c then a else b], a second [if c] is settled. *)
+let settled (f : func) =
+  let u = "u₀", f.output and v = "v₀", f.output and w = "w₀", f.output in
+  let law side left right =
+    let name = side ^ f.name in
+    { Rewriting.entry = name; from = [ f.name ]; into = []; role = Lifts; stated = false; fill = None }, by_truth name [ u; v; w ] left right in
+  [ law "again₀" "(cond c₀ (cond c₀ u₀ v₀) w₀)" "(cond c₀ u₀ w₀)"; law "other₀" "(cond c₀ u₀ (cond c₀ v₀ w₀))" "(cond c₀ u₀ w₀)" ]
+
 let lifts ~functions (f : func) =
   let law i ty =
     let inputs = input_binders f in
@@ -137,7 +145,9 @@ let lifts ~functions (f : func) =
     { Rewriting.entry = lift f i; from = [ f.name ]; into = []; role = Lifts; stated = false; fill = None },
     by_truth (lift f i) binders (applied "(cond c₀ u₀ v₀)") (Printf.sprintf "cond c₀ %s %s" (applied "u₀") (applied "v₀")) in
   if f.recursive && f.arity = 0 && f.check = None && List.exists (fun g -> List.exists tests (expressions g)) functions then
-    List.concat (List.mapi (fun i ty -> match ty with Data ("list", _) -> [ law i ty ] | _ -> []) f.inputs)
+    match List.concat (List.mapi (fun i ty -> match ty with Data ("list", _) -> [ law i ty ] | _ -> []) f.inputs) with
+    | [] -> []
+    | laws -> laws @ settled f
   else []
 
 (* That a second way to put lists together, such as [@] next to one's own function, is the same as

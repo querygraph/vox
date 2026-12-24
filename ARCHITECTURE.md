@@ -2249,7 +2249,7 @@ so nothing after it has a case for them.
   It also has the two laws of `@`, with their proofs.
 - [Joins](vox/translate/joins.ml) writes what a function that goes
   through a list once does with `a @ b`, and how a test moves out of
-  an argument. If AnTT can't prove such a law, the whole check fails,
+  an argument, where a second question about it is settled. If AnTT can't prove such a law, the whole check fails,
   so it only writes one if the function has the right form.
 - [Collects](vox/translate/collects.ml) does the same for a function
   that collects a list along the way, as in `go (x :: acc) rest`. What

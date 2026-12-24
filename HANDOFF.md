@@ -113,6 +113,11 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   the first (`chooses`). `about_start` takes the starts that the program uses, and `about_starts` is for others, as
   in `x :: rest -> fold_left max x rest`. A count of what `List.map` returns can agree with one that is known. maxima.py
   (scratch): 141 of 141 true laws proved, all 39 false ones refuted.
+- Next: a function that takes a test and counts, as in `hits test l`, still gives V201. A copy for each constant test
+  isn't enough, since `hits` has its own claim for every test. The prover for arithmetic needs an application of an
+  unknown function as a value (`Apply`).
+- Apple Silicon (2026-12-24): commit a194a3e builds natively and passes the unit tests and the suite. AnTT runs in an
+  x86-64 container there, so each example takes 15 to 70 s. cmdliner and spawn came from their sources in `vendor/`.
 - Collects does this for lists in the prover for plain data: `more₀go` (`go (y :: a) l = go [] l @ (y :: a)`) and `split₀go`
   (`go [] (a @ b)`), or the other way around if `go` ends with `List.rev acc`. `Joins.ignores`: AnTT can't settle an
   argument that a function only passes on, so a rule gets it from the property's arguments (`Rewriting.fill`). An

@@ -248,3 +248,21 @@ So does one that carries a truth value along
   $ vox diagnose carry.ml --run
   carry.ml:5:1: V110 Carry.same [({ Carry.sent = false; Carry.urgent = true } : Carry.mail); ({ Carry.sent = false; Carry.urgent = false } : Carry.mail)] returned false. The property requires true.
   [1]
+
+A test that has been answered isn't asked again, so filtering twice is the same as once
+
+  $ cat > keep.ml <<'EOF'
+  > type color = Red | Blue
+  > let rec keep test l = match l with [] -> [] | x :: rest -> if test x then x :: keep test rest else keep test rest
+  > let same test (l : color list) = keep test l = List.filter test l [@@vox.check]
+  > let twice test (l : color list) = keep test (keep test l) = keep test l [@@vox.check]
+  > EOF
+  $ check keep.ml
+  Both AnTT kernels checked 2 claims without axioms.
+  keep.ml
+       2  keep  no direct claim
+       3  same  property by Vox
+       4  twice  property by Vox
+  keep assumes argument 1 is pure, total, deterministic.
+  same assumes argument 1 is pure, total, deterministic.
+  twice assumes argument 1 is pure, total, deterministic.
