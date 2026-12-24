@@ -93,6 +93,10 @@ let rec expression ?(position = "") ?(again = fun name -> name) ?(built_again = 
   | Make (tag, parts) ->
     let names = List.mapi (fun i _ -> Text.indexed "part" i) parts in
     List.fold_right2 bind parts names (value (built e.source.ty tag names))
+  | Apply (f, args) ->
+    let names = List.mapi (fun i _ -> Text.indexed "part" i) args in
+    let head = match f.node with Var slot -> named slot | _ -> invalid_arg "expected a variable for a function" in
+    List.fold_right2 bind args names (value (Text.app head names))
   | Otherwise label -> Text.indexed "otherwise" label
   | Switch { subject; arms } ->
     let arm (_, slots, body) =

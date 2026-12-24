@@ -43,6 +43,7 @@ and node =
   | Succeed of expr  (* The outcome of a parallel callback, which can also fail. *)
   | Fail of string
   | Call of { callee : definition; types : ty list; guard : definition option; args : expr list; library : library option }
+  | Apply of expr * expr list  (* Call a function that is an argument. The first expression is its variable. *)
   | Again of { callee : string; guard : definition option; args : expr list }  (* A call within the [group]. *)
 
 (* A checked function. The rules of [func] name definitions that come before it. *)
@@ -116,6 +117,7 @@ let children e =
   | Record { base; fields; _ } -> Option.to_list base @ List.filter_map Fun.id fields
   | Field { base; _ } | Succeed base -> [ base ]
   | Fail _ -> []
+  | Apply (f, args) -> f :: args
   | Call { args; _ } | Again { args; _ } -> args
 
 (* Change the expressions inside this one. *)
@@ -142,6 +144,7 @@ let map f e =
     | Record r -> let base = Option.map f r.base in Record { r with base; fields = List.map (Option.map f) r.fields }
     | Field { index; base } -> Field { index; base = f base }
     | Succeed a -> Succeed (f a)
+    | Apply (g, args) -> let g = f g in Apply (g, List.map f args)
     | Call c -> Call { c with args = List.map f c.args }
     | Again a -> Again { a with args = List.map f a.args } in
   { e with node }

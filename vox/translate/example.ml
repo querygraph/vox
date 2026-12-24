@@ -118,8 +118,11 @@ let inputs ~literals ~layouts target (goal : Goal.t) (arguments : Path.value lis
   let solve ~zeros facts =
     let facts = facts @ wrong in
     if goal.sums = None then by_distance target facts variables else by_solver ~zeros goal.anchors facts variables lengths in
+  let always arity usual = Native.Function { usual; except = None; arity } in
   let rec blank ty : Native.value =
-    match Layouts.constructors layouts ty with
+    match ty with
+    | Arrow parts -> always (List.length parts - 1) (blank (List.nth parts (List.length parts - 1)))
+    | _ -> match Layouts.constructors layouts ty with
     | _ when Fragment.array ty -> Array { length = Z.zero; default = blank (Fragment.element ty); cells = [] }
     | Some constructors ->
       let tag, types = List.find (fun (_, types) -> not (List.mem ty types)) constructors in
@@ -134,6 +137,12 @@ let inputs ~literals ~layouts target (goal : Goal.t) (arguments : Path.value lis
     | Int x when ty = Program.char -> Character (Char.chr (Z.to_int (evaluate values x)))
     | Int x -> Integer (evaluate values x)
     | Bit b -> Boolean b
+    (* A test that is an argument answers like it did last on this path. *)
+    | Opaque name when Layouts.is_function ty ->
+      let answers (call, (bit, _)) = if String.starts_with ~prefix:("(" ^ name ^ " ") call then Some bit else None in
+      (match blank ty, List.find_map answers path.bits with
+       | Function f, Some bit when f.usual = Boolean false -> Function { f with usual = Boolean bit }
+       | other, _ -> other)
     | Opaque name -> Boolean (match Path.bit path name with Some (bit, _) -> bit | None -> false)
     | Made (tag, parts) -> built tag parts
     | Unknown { text; _ } -> (match List.assoc_opt text path.tags with Some (tag, parts, _) -> built tag parts | None -> blank ty)

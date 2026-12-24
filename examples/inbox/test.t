@@ -35,8 +35,8 @@ Require every reached direct call to satisfy its contract.
   > "
   $ edit inbox.mli ' [@@vox.law]' ''
   $ check inbox.ml
-  inbox.ml:28:24: V302 AnTT could not prove admit₀touch [] ≡ true. TypeMismatch: in `calls_touch`: expected type `admit₀touch {A₀ = A₀} [] ≡ true`, but this has type `admit₀touch {A₀ = A₀} [] ≡ admit₀touch {A₀ = A₀} []` Check calls where first requires ready. Run vox model inbox.ml --goal touch for the full goal.
-  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
+  inbox.ml:28:24: V110 touch with xs = [] fails because the call to first requires ready([]).
+  The model found a counterexample. To test trusted code locally, run
     vox diagnose inbox.ml --run
   [1]
   $ vox diagnose inbox.ml --run
@@ -47,8 +47,9 @@ Require every reached direct call to satisfy its contract.
   $ edit inbox.ml 'not (ready xs) || supplied xs (first' 'supplied xs (first xs) || not (ready'
   $ edit inbox.mli ' [@@vox.law]' ''
   $ check inbox.ml
-  inbox.mli:6:28: V302 AnTT could not prove ◌&&◌ (admit₀safe []) (safe []) ≡ true. This case doesn't compute to true, and no property before it helps. Check calls where first requires ready. Run vox model inbox.ml --goal safe for the full goal.
-  The proof is incomplete. A small input may help explain why.
+  inbox.ml:15:15: V110 safe with xs = [] fails because the call to first requires ready([]).
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose inbox.ml --run
   [1]
   $ restore inbox.ml
   $ edit inbox.ml '= map peek' '= map first'

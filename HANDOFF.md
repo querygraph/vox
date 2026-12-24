@@ -113,9 +113,15 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   the first (`chooses`). `about_start` takes the starts that the program uses, and `about_starts` is for others, as
   in `x :: rest -> fold_left max x rest`. A count of what `List.map` returns can agree with one that is known. maxima.py
   (scratch): 141 of 141 true laws proved, all 39 false ones refuted.
-- Next: a function that takes a test and counts, as in `hits test l`, still gives V201. A copy for each constant test
-  isn't enough, since `hits` has its own claim for every test. The prover for arithmetic needs an application of an
-  unknown function as a value (`Apply`).
+- A test as an argument next to integers, as in `hits (fun x -> x > 3) l`: `Apply` in resolved.ml is a call of the
+  argument, whose result is an opaque value named by its text. callbacks.ml makes a copy of `hits` for each `fun` that is
+  passed to it (`hits·with1`, inside the caller), with the variables of the `fun` as arguments. `cheap limit` alone is
+  read as a `fun` too, if its arguments are names or constants. Lemmas looks through functions that aren't recursive, so
+  laws about such a caller work. A property that AnTT refuses gets the copies as well (`moved`), and a counterexample
+  from there wins. Refused: tests with two arguments, functions that return integers, the callback of a fold over an
+  array, `fun`s in a module with a hand proof or a library. Only properties get the second prover after AnTT refuses,
+  so a wrong `ensures` on plain data still gives V302 (the Guide, a screenshot and test-setup.sh show that). tests.py (scratch) compares with brute force: of 180 laws,
+  105 true ones proved, 54 false ones with a counterexample, 21 open that are false only for long lists.
 - Apple Silicon (2026-12-24): commit a194a3e builds natively and passes the unit tests and the suite. AnTT runs in an
   x86-64 container there, so each example takes 15 to 70 s. cmdliner and spawn came from their sources in `vendor/`.
 - Collects does this for lists in the prover for plain data: `more₀go` (`go (y :: a) l = go [] l @ (y :: a)`) and `split₀go`

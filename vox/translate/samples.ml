@@ -77,6 +77,14 @@ let rec values ?(depth = deepest) (target : Target.t) ~literals ~texts layouts t
     let known = if ty = string then List.map Native.text texts else [] in
     let same n item : Native.value = Array { length = Z.of_int n; default = item; cells = [] } in
     (array 0 0 :: known) @ List.concat_map (fun n -> List.init (min count 6) (array n)) [ 1; 2; 3 ] @ repeated items same
+  | Arrow parts ->
+    let results = sub (List.nth parts (List.length parts - 1)) and first = List.filteri (fun i _ -> i < 4) (sub (List.hd parts)) in
+    let arity = List.length parts - 1 and a = List.hd results in
+    let always usual = Native.Function { usual; except = None; arity } in
+    let one (usual, other) = List.map (fun special -> Native.Function { usual; except = Some (special, other); arity }) first in
+    (match List.filter (( <> ) a) results with
+     | [] -> [ always a ]
+     | b :: _ -> always a :: always b :: List.concat_map one [ a, b; b, a ])
   | ty ->
     match Layouts.fields layouts ty, Layouts.choices layouts ty with
     | Some types, _ ->
@@ -114,7 +122,7 @@ let rec occurs part (value : Native.value) =
   let within = List.exists (fun value -> occurs part value) in
   value = part
   || match value with
-     | Integer _ | Boolean _ | Character _ | Optional None -> false
+     | Integer _ | Boolean _ | Character _ | Function _ | Optional None -> false
      | Constructor (_, values) | Together values -> within values
      | Optional (Some value) -> occurs part value
      | Record fields -> within (List.map snd fields)

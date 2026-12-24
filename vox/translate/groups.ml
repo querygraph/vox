@@ -24,6 +24,14 @@ let links f =
   let callee e = match e.term with Call (name, _) | Function name -> Some name | _ -> None in
   List.filter_map callee (expressions f) @ List.map (fun (_, r) -> r.predicate) f.rules
 
+(* Does a function belong with one that needs the prover for arithmetic, whatever else is there, or
+   with one of [moved]? *)
+let computes ~moved declarations =
+  let functions = functions declarations in
+  let effects = List.filter_map (fun f -> if Fragment.effects f then Some f.name else None) functions in
+  let group = connected ~links functions (effects @ moved) in
+  fun (f : func) -> List.mem f.name group
+
 (* Comparing integers next to records and enumerations needs no safety proof, but the prover for
    arithmetic is the one that knows about their order. It takes a contract or a property if it can
    read all that belongs with it. A comparison with zero or one stays if the function isn't
@@ -52,7 +60,13 @@ let compares declarations =
 let plain ~file declarations = Record_match.declarations ~file (Nested.declarations ~file (Names.distinct declarations))
 
 let supported layouts f =
-  Fragment.scalar_function f || List.for_all (fun t -> Layouts.supported layouts (Fragment.element t)) (f.output :: f.inputs)
+  Fragment.scalar_function f
+  || Layouts.supported layouts (Fragment.element f.output) && List.for_all (fun t -> Layouts.parameter_type layouts (Fragment.element t)) f.inputs
+
+(* The prover for arithmetic may take such a function too, if there is a reason to. The other one
+   knows more about a function that is an argument, and about a type that contains itself. *)
+let plainly layouts f =
+  supported layouts f && not (Equality.own f) && not (List.exists Layouts.is_function f.inputs)
 
 (* The functions that the prover for arithmetic has to take. It can only take one with all that
    belongs to it, so a preference doesn't count if it can't read some of that. It doesn't count
@@ -60,7 +74,7 @@ let supported layouts f =
 let needing ?(kept = []) layouts functions =
   let readable f =
     let group = connected ~links functions [ f.name ] in
-    List.for_all (fun g -> (supported layouts g && not (Equality.own g)) || not (List.mem g.name group)) functions in
+    List.for_all (fun g -> plainly layouts g || not (List.mem g.name group)) functions in
   List.filter (fun f -> Fragment.effects f || (Fragment.prefers_machine f && (not (List.mem f.name kept)) && readable f)) functions
 
 (* Whether each call to itself in these cases passes on a part of what was matched, as argument [i]. *)
@@ -92,7 +106,7 @@ let counted declarations =
   let layouts = Layouts.make declarations and functions = functions declarations in
   let readable f =
     let group = connected ~links functions [ f.name ] in
-    List.for_all (fun g -> (supported layouts g && not (Equality.own g)) || not (List.mem g.name group)) functions in
+    List.for_all (fun g -> plainly layouts g || not (List.mem g.name group)) functions in
   List.filter (fun f -> unstructured f && readable f) functions
 
 (* The functions that belong with [name], if either prover can take them. The one for arithmetic
@@ -111,7 +125,7 @@ let movable ~file declarations name =
   let layouts = Layouts.make declarations and functions = functions declarations in
   let group = connected ~links functions [ name ] in
   let mine = List.filter (fun f -> List.mem f.name group) functions in
-  let expression e = match e.term with Lambda _ | Function _ | Apply _ | Import _ -> false | _ -> true in
+  let expression e = match e.term with Lambda _ | Cases _ | Function _ | Not | Import _ -> false | _ -> true in
   let readable f = supported layouts f && (not (Equality.own f)) && List.for_all expression (expressions f) in
   if List.exists (fun f -> f.recursive) mine && List.for_all readable mine then List.map (fun f -> f.name) mine else []
 
@@ -167,6 +181,8 @@ let split ?alone ~file declarations =
       let within t = match t with Data (_, args) | Tuple args -> List.exists (Fragment.exists_type Fragment.native) args | _ -> false in
       if List.exists (fun t -> within (Fragment.element t)) (f.output :: f.inputs) then
         "keep arrays, strings and characters out of options, tuples and other data"
+      else if List.exists (function Arrow parts -> List.for_all (Layouts.supported layouts) parts | _ -> false) f.inputs then
+        "a function that is an argument can't return integers here, because nothing says how large they are"
       else "keep functions on this type apart from integer arithmetic, exceptions and loops" in
     let machine f =
       if List.mem f.name native && Equality.own f then

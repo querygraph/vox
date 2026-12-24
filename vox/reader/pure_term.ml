@@ -9,6 +9,10 @@ let assigns = "assign to a reference in a statement of its own, and not on the w
 
 let constant_of e = match e.exp_desc with Texp_constant (Const_int n) -> Some n | _ -> None
 
+(* A function that still waits for its last argument, as in [List.filter (cheap limit)]. *)
+let waiting ctx id count =
+  List.find_opt (fun fn -> Ident.same id fn.id && count > 0 && count = fn.arity - 1) ctx.functions
+
 (* An expression that changes no reference of the function around it. *)
 let rec pure ctx e =
   if Statements.assigned ctx e <> [] then fail e.exp_loc "%s" assigns;
@@ -131,6 +135,15 @@ and expression ctx e =
       annotations exp_extra;
       if e.exp_attributes <> [] then fail loc "this operation can't wrap around";
       Pure_expr.with_constant (fun () -> reserve ctx) loc (Path.last p) (read a) (read b) (constant_of a) (constant_of b)
+  | Texp_apply ({exp_desc=Texp_ident {path=Pident id;_};exp_extra;_},args,_,_,_,_) when waiting ctx id (List.length args) <> None ->
+      annotations exp_extra;
+      let fn = Option.get (waiting ctx id (List.length args)) in
+      let input,output = match Types.get_desc e.exp_type with
+        | Tarrow ((Nolabel,_,_),input,output,_) -> Data.read ctx.types loc input,Data.read ctx.types loc output
+        | _ -> fail loc "supply every argument here" in
+      let first = List.map (fun a -> if simple a then read a else fail a.exp_loc "name this value before the function that uses it") (given loc args) in
+      Pure_expr.local ~ty:input (fun () -> reserve ctx) loc "x" (fun pattern x ->
+        item "lambda" ["pattern",pattern; "body",node loc output "call" ["name",`String fn.name; "args",`List (first @ [x]); "uid",`String fn.uid]])
   | Texp_apply ({exp_desc=Texp_ident {path;desc;_};exp_extra;exp_loc;exp_type;_},args,_,_,_,_) ->
       annotations exp_extra;
       let op,name,origin = match variable ctx exp_type path with

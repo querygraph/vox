@@ -28,10 +28,10 @@ let is_true value (e : expr) = e.term = Make ({ family = "bool"; tag = string_of
 let simple p = match p.shape with Bind _ | Any -> true | _ -> false
 let plainly pattern body = { pattern; guard = None; admitted = None; body }
 
-let bind t ?(any_element = false) (scope : scope) p : scope =
+let bind t ?(any_element = false) ?(parameter = false) (scope : scope) p : scope =
   let element = Fragment.element p.pattern_type in
   match p.shape with
-  | Bind _ | Any when not (Layouts.supported t.layouts element || (any_element && Fragment.array p.pattern_type)) ->
+  | Bind _ | Any when not (Layouts.supported t.layouts element || (parameter && Layouts.parameter_type t.layouts element) || (any_element && Fragment.array p.pattern_type)) ->
     fail t p.pattern_span "expected a checked value or an immutable array of checked values"
   | Any -> scope
   | Bind { slot; _ } ->
@@ -124,8 +124,11 @@ let rec read t scope (e : expr) : Resolved.expr =
        call ~library t e name args
      | _ -> fail "expected the checked provider for this call")
   | Make _ | Pair _ -> fail "expected a value of a type that Vox can check next to machine integers"
-  | Not | Function _ | Lambda _ | Cases _ | Apply _ ->
-    fail "expected a scalar expression, a local call or an immutable array read"
+  | Apply (slot, args) ->
+    let head = sub { e with term = Var slot; ty = Arrow (List.map (fun (a : expr) -> a.ty) args @ [ e.ty ]) } in
+    node (Apply (head, List.map sub args))
+  | Not | Function _ | Lambda _ | Cases _ ->
+    fail "next to integer arithmetic, pass a function only to an earlier one of this file without a contract, and prove nothing by hand"
 
 and primitive t e ~name ~family ~wraps (args : Resolved.expr list) : Resolved.node option =
   let like node : Resolved.expr = { node; source = e } in
@@ -369,7 +372,7 @@ let define t (func, source) =
   let span = func.span in
   t.next <- unused_slot func;
   let map = List.assoc_opt func.name t.maps in
-  let scope = List.fold_left (fun scope p -> bind t scope p ~any_element:(map <> None)) [] func.params in
+  let scope = List.fold_left (fun scope p -> bind t scope p ~parameter:true ~any_element:(map <> None)) [] func.params in
   let loop = match source.term with Traverse loop -> Some loop | _ -> None in
   if map <> None && func.rules <> [] then fail t func.span "a pure data map already has its own pointwise result law";
   let result () =

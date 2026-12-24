@@ -22,6 +22,7 @@ let rec show (target : Target.t) : Native.value -> string = function
   | Integer n when Z.equal n target.minimum -> "min_int"
   | Integer n when Z.equal n (Z.neg target.maximum) -> "(-max_int)"
   | Integer n -> Z.to_string n
+  | Function { usual; except; arity } -> Native.lambda ~show:(show target) ~usual ~except arity
   | Array { length; default = Character _; _ } as text when Z.leq length (Z.of_int 64) ->
     Printf.sprintf "%S" (String.init (Z.to_int length) (Native.byte text))
   | Array { length; _ } when Z.sign length = 0 -> "[: :]"

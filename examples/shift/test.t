@@ -37,15 +37,16 @@ Check eligibility, the duty to test presence and the first result.
   $ edit shift.ml ' | Vacant -> None
   >  ' ''
   $ check shift.ml
-  shift.ml:17:14: V302 AnTT could not prove admit₀select Vacant ≡ true. TypeMismatch: in `calls_select`: computed as far as they go, the two types are `Path Bool false true` (expected) and `Path Bool false false` (found) Check calls where released requires present. Run vox model shift.ml --goal select for the full goal.
-  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
+  shift.ml:17:14: V110 select with arg = Vacant fails because the call to released requires present(Vacant).
+  The model found a counterexample. To test trusted code locally, run
     vox diagnose shift.ml --run
   [1]
   $ restore shift.ml
   $ edit shift.ml ', _) when ' ', _) when not '
   $ check shift.ml
-  shift.mli:8:31: V302 AnTT could not prove eligible (Desk v₀x₀ false) ≡ true. This case doesn't compute to true, and no property before it helps. Run vox model shift.ml --goal eligible for the full goal.
-  The proof is incomplete. A small input may help explain why.
+  shift.ml:26:3: V110 eligible with job = Desk (false, true) fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose shift.ml --run
   [1]
   $ vox diagnose shift.ml --run
   shift.ml:25:1: V110 Shift.eligible (Shift.Desk (false, false)) returned false. The property requires true.

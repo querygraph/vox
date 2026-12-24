@@ -45,7 +45,7 @@ Use only the installed command to prove and link a higher-order program.
   $ restore pipeline.ml
   $ edit pipeline.ml '-> g (f x)' '-> if true then g (f x) else failwith "stop"'
   $ check pipeline.ml
-  pipeline.ml:1:1: V201 keep functions on this type apart from integer arithmetic, exceptions and loops
+  pipeline.ml:15:23: V201 next to integer arithmetic, pass a function only to an earlier one of this file without a contract, and prove nothing by hand
   Vox cannot check this construct yet. No proof was issued.
   [1]
   $ restore pipeline.ml

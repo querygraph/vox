@@ -73,8 +73,11 @@ let run ?runtime ?(progress = ignore) ~cases ~(kernels : kernels) compiler proje
       | Some problem, _ -> raise (Issue.Found problem)
       | None, [] -> raise failed
       | None, moved ->
-        (* The other prover may know what to do. If it doesn't, the first answer says more. *)
+        (* The other prover may know what to do, or find an example of what goes wrong. If it doesn't,
+           the first answer says more. *)
         try check moved (translate ~moved ~cases project sources report)
-        with Vox_kernels.Check.Refused _ | Issue.Found _ -> raise failed in
+        with
+        | Issue.Found { code = "V110"; _ } as example -> raise example
+        | Vox_kernels.Check.Refused _ | Issue.Found _ -> raise failed in
   if Project.sources project <> sources then failwith "input source changed during verification";
   audit ~moved project ~sources ~report ~objects proof output

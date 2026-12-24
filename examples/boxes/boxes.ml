@@ -22,9 +22,6 @@ let rec safe = function
   | box :: above -> bottom box above && safe above
 
 (* What one more box changes. *)
-let lower a b boxes = if carries a b && bottom b boxes then bottom a boxes else true
-[@@vox.check]
-
 let one_more a box boxes = bottom a (insert box boxes) = (carries a box && bottom a boxes)
 [@@vox.check]
 

@@ -32,6 +32,7 @@ let make ~file ~layouts declarations functions =
       | Record fields -> Record (List.map (fun (label, v) -> label, value v) fields)
       | Optional v -> Optional (Option.map value v)
       | Array a -> Array { a with default = value a.default; cells = List.map (fun (i, v) -> i, value v) a.cells }
+      | Function f -> Function { f with usual = value f.usual; except = Option.map (fun (a, b) -> value a, value b) f.except }
       | (Integer _ | Boolean _ | Character _) as v -> v in
     let definition (name, (d : Resolved.definition)) =
       let func = List.find (fun (f : func) -> f.name = name) own in

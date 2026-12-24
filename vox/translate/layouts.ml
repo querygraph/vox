@@ -67,6 +67,9 @@ let rec supported layouts t =
   | Data (_, args) -> find layouts t <> None && List.for_all (supported layouts) args
   | _ -> false
 
+(* A function can only be an argument, and the proof knows nothing about it. *)
+let is_function = function Arrow _ -> true | _ -> false
+
 (* The type itself, for any types in place of its parameters. *)
 let general d = Data (d.data_name, List.init d.data_arity (fun i -> Param i))
 
@@ -120,7 +123,7 @@ let make declarations =
 (* The blocks of declared types that a function uses, each after those that it mentions. *)
 let used layouts f =
   let rec add found t =
-    let found = match t with Data (_, args) | Tuple args -> List.fold_left add found args | _ -> found in
+    let found = match t with Data (_, args) | Tuple args | Arrow args -> List.fold_left add found args | _ -> found in
     match find layouts t with
     | Some (d, _) when (List.exists (fun block -> List.memq d block) layouts || d == list) && not (List.exists (fun block -> List.memq d block) found) ->
       let block = block layouts d in
@@ -183,6 +186,14 @@ let rec spell = function
   | Some (Applied { name; conditions; _ }) -> Text.app name (List.map spell conditions)
 
 let validity ?generic layouts ty = Option.map (fun c -> spell (Some c)) (condition ?generic layouts ty)
+
+(* What a parameter can be: such a value, or a function whose results have no integers. Those of a
+   function could be too large, and nothing would say so. *)
+let parameter_type layouts ty =
+  supported layouts ty
+  || match ty with
+     | Arrow parts -> List.for_all (supported layouts) parts && condition layouts (List.nth parts (List.length parts - 1)) = None
+     | _ -> false
 
 (* The parts of a constructor as the declaration has them, for a type that is written as [field] there. *)
 let declared layouts field ty tag =

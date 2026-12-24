@@ -4959,9 +4959,9 @@ vox prove album.ml --out skipped
 vox diagnose album.ml --run
 ```
 
-The first command reports V302 on the spread. The second
-gives a failing native call. A spread with two empty tiles
-suffices. The inspector can still see the empty one on the
+The first command reports `V110` and a spread that goes wrong.
+The second also runs your compiled code. A spread with two
+empty tiles suffices. The inspector can still see the empty one on the
 right. Only run native examples on code you trust.
 
 ### Print the wrong album
@@ -12269,6 +12269,56 @@ let any_order items = dearest (List.rev items) = dearest items [@@vox.check]
 `max` or `min`, your own `if a > b then a else b`, or a loop that
 starts with the first element: Vox finds the law for each of them.
 
+### Can I say later what to count?
+
+Yes. Pass the test to the function that counts. Write `parcels.ml`.
+
+```ocaml
+type parcel = { weight : int; paid : bool }
+
+let rec count test parcels =
+  match parcels with
+  | [] -> 0
+  | parcel :: rest -> (if test parcel then 1 else 0) + count test rest
+
+let heavier limit parcel = parcel.weight > limit
+
+let heavy limit parcels = count (heavier limit) parcels
+let unpaid parcels = count (fun parcel -> not parcel.paid) parcels
+
+let fewer_are_heavier parcels = heavy 20 parcels <= heavy 10 parcels [@@vox.check]
+let two_vans test a b = count test (a @ b) = count test a + count test b [@@vox.check]
+
+let paid_or_not parcels =
+  unpaid parcels + count (fun parcel -> parcel.paid) parcels = List.length parcels
+[@@vox.check]
+```
+
+```text
+     3  count  safety by Vox
+     8  heavier  safety by Vox
+    10  heavy  safety by Vox
+    11  unpaid  safety by Vox
+    13  fewer_are_heavier  property by Vox
+    14  two_vans  property by Vox
+    16  paid_or_not  property by Vox
+count assumes argument 1 is pure, total, deterministic.
+two_vans assumes argument 1 is pure, total, deterministic.
+```
+
+`two_vans` holds for every test that gives an answer, and the same one
+each time. Vox can't look at the tests that other files pass, so it
+tells you what it assumes. In `heavy` it knows the test. It proves
+`fewer_are_heavier` about `parcel.weight > 20` itself, so it needs to
+assume nothing.
+
+Swap the 20 and the 10. Vox finds a parcel that weighs exactly 20.
+If it doesn't know the test, it makes one up. For
+`count test parcels < 2` you get `test = (fun _ -> true)` and two parcels.
+
+The function that you pass can return a truth value, a color or a
+record, but no integers. Nothing would say how large those are.
+
 ### What about a tree?
 
 A tree can use the same part twice. After
@@ -12325,9 +12375,6 @@ let rec safe = function
   | box :: above -> bottom box above && safe above
 
 (* What one more box changes. *)
-let lower a b boxes = if carries a b && bottom b boxes then bottom a boxes else true
-[@@vox.check]
-
 let one_more a box boxes = bottom a (insert box boxes) = (carries a box && bottom a boxes)
 [@@vox.check]
 
@@ -12350,21 +12397,20 @@ vox check boxes.ml
 ```
 
 ```text
-     4  carries  no direct claim
-     9  insert  no direct claim
-    13  stack  no direct claim
-    18  bottom  no direct claim
-    20  safe  no direct claim
-    25  lower  property by Vox
-    28  one_more  property by Vox
-    31  stays_safe  property by Vox
-    35  always_safe  property by Vox
-    38  finds  property by Vox
-    41  same_boxes  property by Vox
+     4  carries  safety by Vox
+     9  insert  safety by Vox
+    13  stack  safety by Vox
+    18  bottom  safety by Vox
+    20  safe  safety by Vox
+    25  one_more  property by Vox
+    28  stays_safe  property by Vox
+    32  always_safe  property by Vox
+    35  finds  property by Vox
+    38  same_boxes  property by Vox
 ```
 
 `stays_safe` has a condition. If the stack was safe, it still is with
-one more box. The first three properties lead to `always_safe`, which
+one more box. The first two properties lead to `always_safe`, which
 has no condition. We also need `same_boxes`. A function that always
 returns `[]` gives a safe stack, but the boxes are gone.
 
@@ -12394,19 +12440,21 @@ In `insert`, change `box :: next :: rest` to `box :: rest` and run
 `vox diagnose boxes.ml --run`.
 
 ```text
-Boxes.same_boxes Boxes.Medium [Boxes.Large; Boxes.Medium] returned false.
+Boxes.finds Boxes.Medium Boxes.Large [Boxes.Medium] returned false.
 The property requires true.
 ```
 
-The stack is still safe. Only the second rule notices.
+The stack is still safe. Only the rules about lost boxes notice.
 
 ### How do I find the helping properties?
 
-Ask what the proof would say in words. If a new box goes to the
-bottom, it has to carry all the others. It carries the next one, and
-that one carries the rest. So a larger box carries whatever a smaller
-one does, and that is `lower`. Vox tries each case, and names the
-first one where it is stuck.
+Ask what the proof would say in words. A new box goes somewhere above
+the box at the bottom, which now has to carry the new one as well as
+all that it carried before. That is `one_more`. Without it, Vox is stuck
+at `stays_safe`, and names the case.
+
+You don't have to say that a large box carries whatever a smaller one
+does. Vox needs that too, and works it out from `carries`.
 
 ### Sort records
 
@@ -12439,12 +12487,6 @@ let rec sorted = function
   | t :: rest -> first t rest && sorted rest
 
 (* What an insertion needs to know. *)
-let chain a b c = if before a b && before b c then before a c else true
-[@@vox.check]
-
-let further a b tickets = if before a b && first b tickets then first a tickets else true
-[@@vox.check]
-
 let inserted a t tickets = first a (insert t tickets) = (before a t && first a tickets)
 [@@vox.check]
 
@@ -12467,13 +12509,13 @@ vox check tickets.ml
 ```
 
 ```text
-Both AnTT kernels checked 7 claims without axioms.
+Both AnTT kernels checked 12 claims without axioms.
 ```
 
 The tickets come out in order, and none is lost. To see the second
 rule work, change `t :: next :: rest` to `t :: rest` and run
-`vox diagnose tickets.ml --run`. Vox puts the ticket that you lose
-into the list, and shows you both.
+`vox diagnose tickets.ml --run`. Vox shows you a list and a new ticket
+that takes the place of the one in it.
 
 ## Can I prove a search tree?
 

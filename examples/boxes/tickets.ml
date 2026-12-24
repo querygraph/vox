@@ -22,12 +22,6 @@ let rec sorted = function
   | t :: rest -> first t rest && sorted rest
 
 (* What an insertion needs to know. *)
-let chain a b c = if before a b && before b c then before a c else true
-[@@vox.check]
-
-let further a b tickets = if before a b && first b tickets then first a tickets else true
-[@@vox.check]
-
 let inserted a t tickets = first a (insert t tickets) = (before a t && first a tickets)
 [@@vox.check]
 

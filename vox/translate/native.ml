@@ -14,6 +14,8 @@ type value =
   | Record of (string * value) list
   | Array of { length : Z.t; default : value; cells : (Z.t * value) list }
       (* Only the cells that differ from [default] are listed. *)
+  | Function of { usual : value; except : (value * value) option; arity : int }
+      (* It gives [usual], or another result if its first argument is the exception. *)
 
 type fault =
   | Overflow of { operator : string; operands : Z.t list; wrapped : Z.t }
@@ -88,6 +90,20 @@ let text s =
 let cell index = function
   | Array { default; cells; _ } -> Option.value (List.assoc_opt index cells) ~default
   | _ -> invalid_arg "expected an array"
+
+let answer f arguments =
+  match f, arguments with
+  | Function { except = Some (special, other); _ }, first :: _ when first = special -> other
+  | Function { usual; _ }, _ -> usual
+  | _ -> invalid_arg "expected a function"
+
+(* How the author would write such a function. *)
+let lambda ~show ~usual ~except arity =
+  let rest = List.init (arity - 1) (fun _ -> " _") |> String.concat "" in
+  match except, usual with
+  | None, _ -> Printf.sprintf "(fun _%s -> %s)" rest (show usual)
+  | Some (special, Boolean _), Boolean usual -> Printf.sprintf "(fun x%s -> x %s %s)" rest (if usual then "<>" else "=") (show special)
+  | Some (special, other), _ -> Printf.sprintf "(fun x%s -> if x = %s then %s else %s)" rest (show special) (show other) (show usual)
 
 let rec elements = function Constructor ("::", [ x; rest ]) -> x :: elements rest | _ -> []
 
@@ -243,6 +259,7 @@ and eval run env (e : expr) =
     if not (outer.reply && message <> None) then note run e (Raises name);
     raise (Stopped (match message with Some m -> Invalid_argument m | None -> Other name))
   | Call (name, args) -> apply run e ~owner:run name (List.map sub args)
+  | Apply (slot, args) -> answer (List.assoc slot env) (List.map sub args)
   | Import { unit_name; name; args; _ } ->
     let arguments = List.map sub args in
     let library = List.find (fun (l : Resolved.library) -> l.library = unit_name) run.libraries in

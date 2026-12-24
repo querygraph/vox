@@ -19,8 +19,9 @@ Break a postcondition and an independent law, then link the corrected file.
   $ edit columns.ml 'let rec same_length' 'let tail = function [] -> [] | _ :: xs -> xs
   > let rec same_length'
   $ check columns.ml
-  columns.mli:3:3: V302 AnTT could not prove aligned ((v₀x₀x₀, v₀x₀x₁) ∷ v₀x₁) (split ((v₀x₀x₀, v₀x₀x₁) ∷ v₀x₁)) ≡ true. RewriteNoOccurrence: in `contract_split`: `simp` found no instance of an equation of the list in the goal `aligned ((v₀x₀x₀, v₀x₀x₁) ∷ v₀x₁) (split ((v₀x₀x₀, v₀x₀x₁) ∷ v₀x₁)) ≡ true`. Run vox model columns.ml --goal split for the full goal.
-  The proof is incomplete. A small input may help explain why.
+  columns.ml:11:1: V110 split with arg = [(false, false)] fails because the result violates aligned([(false, false)], ([false], [])).
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose columns.ml --run
   [1]
   $ vox diagnose columns.ml --run
   columns.ml:11:1: V110 Columns.aligned [(false, false)] (Columns.split [(false, false)]) returned false. The property requires true.

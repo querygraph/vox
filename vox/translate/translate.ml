@@ -193,13 +193,14 @@ let guessing ~guess declarations prove =
 
 (* Each use of [List.mem] is a copy with the same meaning, so one will do. A function that computes
    with integers can need a different rule at each place, which Vox finds later. *)
-let with_shared_copies (project : project) =
+let with_shared_copies ~moved (project : project) =
   let may (f : func) =
     Shared.is_length f || (String.starts_with ~prefix:"List." f.uid && f.output <> int && not (Fragment.needs_machine f)) in
   let { declarations; libraries; _ } : Decode.report = project.report in
   (* A proof by hand names the author's functions, and so does a caller in another module. *)
   let alone = libraries = [] && project.laws = [] && not project.offered in
-  let declarations = if alone then Specialize.declarations declarations else declarations in
+  let declarations = if not alone then declarations
+    else let declarations = Specialize.declarations declarations in Callbacks.declarations ~wanted:(Groups.computes ~moved declarations) declarations in
   { project with report = { project.report with declarations = Shared.declarations ~may declarations } }
 
 (* What goes to the prover for arithmetic along with these properties. *)
@@ -213,7 +214,7 @@ let with_all_they_need (project : project) names =
   | _, declarations -> Issue.unsupported ~file (Interface.place (List.hd declarations)) "the prover for arithmetic needs a module without other proofs"
 
 let translate ?(moved = []) ~cases project =
-  let ({ file; report; offered; uses; _ } as project) = with_shared_copies project in
+  let ({ file; report; offered; uses; _ } as project) = with_shared_copies ~moved project in
   let budget = ref cases in
   List.iter (fun library -> provider ~file:(source library) library) report.libraries;
   match connection project with

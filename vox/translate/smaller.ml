@@ -30,14 +30,15 @@ let rec values target layouts ty (value : Native.value) : Native.value list =
   | Record fields ->
     let names, parts = List.split fields in
     one (Option.get (Layouts.fields layouts ty)) parts (fun parts : Native.value -> Record (List.combine names parts))
-  | Boolean false | Character _ | Array _ | Optional None -> []
+  | Function { except = Some _; usual; arity } -> [ Function { except = None; usual; arity } ]
+  | Boolean false | Character _ | Array _ | Function _ | Optional None -> []
 
 let rec integers : Native.value -> Z.t list = function
   | Integer n -> [ n ]
   | Constructor (_, parts) | Together parts -> List.concat_map integers parts
   | Record fields -> List.concat_map (fun (_, part) -> integers part) fields
   | Optional (Some v) -> integers v
-  | Boolean _ | Character _ | Array _ | Optional None -> []
+  | Boolean _ | Character _ | Array _ | Function _ | Optional None -> []
 
 let rec replace n m : Native.value -> Native.value = function
   | Integer k when Z.equal k n -> Integer m

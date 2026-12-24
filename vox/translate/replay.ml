@@ -55,6 +55,14 @@ let rec literal t ty : Native.value -> string = function
     let d = declared t ty value in
     let field ty (label, v) = Printf.sprintf "%s = %s" (field_name t d label) (literal t ty v) in
     Printf.sprintf "({ %s } : %s)" (String.concat "; " (List.map2 field (types ty d (List.hd d.variants).variant) fields)) (annotation ~name:(native t d) d)
+  | Function { usual; except; arity } ->
+    let first, result = match ty with Arrow (a :: rest) -> a, List.nth rest (List.length rest - 1) | _ -> ty, ty in
+    let except = Option.map (fun (a, b) -> (first, a), (result, b)) except in
+    let show (ty, v) = literal t ty v in
+    let rest = String.concat "" (List.init (arity - 1) (fun _ -> " _")) in
+    (match except with
+     | None -> Printf.sprintf "(fun _%s -> %s)" rest (literal t result usual)
+     | Some (a, b) -> Printf.sprintf "(fun x%s -> if x = %s then %s else %s)" rest (show a) (show b) (literal t result usual))
   | Array { length; default; cells } ->
     let literal = literal t (Fragment.element ty) in
     let cell (i, v) rest = Printf.sprintf "if i = %s then %s else %s" (Z.to_string i) (literal v) rest in
@@ -130,6 +138,7 @@ let rec printed : Native.value -> string = function
   | Optional None -> "None"
   | Optional (Some v) -> "Some " ^ Text.argument (printed v)
   | Record fields -> Printf.sprintf "{ %s }" (String.concat "; " (List.map (fun (label, v) -> label ^ " = " ^ printed v) fields))
+  | Function { usual; except; arity } -> Native.lambda ~show:printed ~usual ~except arity
   | Array { length; _ } when Z.gt length (Z.of_int longest) -> "length " ^ Z.to_string length
   | Array { length; default = Character _; _ } as text -> Printf.sprintf "%S" (String.init (Z.to_int length) (Native.byte text))
   | Array { length; _ } when Z.sign length = 0 -> "[: :]"
@@ -169,7 +178,7 @@ let make t (f : func) inputs (settings : string list) position (fault : Native.f
       | Constructor (_, parts) | Together parts -> sum (List.map size parts)
       | Record fields -> sum (List.map (fun (_, v) -> size v) fields)
       | Optional v -> sum (List.map size (Option.to_list v))
-      | Integer _ | Boolean _ | Character _ -> Z.zero in
+      | Integer _ | Boolean _ | Character _ | Function _ -> Z.zero in
     let results = match loop with None -> Z.zero | Some (_, n) -> Z.mul (Z.of_int 3) n in
     List.fold_left Z.add results (List.map size inputs) in
   let observations () =

@@ -8,12 +8,29 @@
 open Program
 open Prove
 
-(* The calls of recursive functions in a property. Their arguments say which values it is about. *)
-let rec within (e : Resolved.expr) =
-  (match e.node with Call { callee; _ } when callee.func.recursive -> [ e ] | _ -> [])
-  @ List.concat_map within (Resolved.children e)
+(* The body of a function that isn't recursive, for these arguments. A variable of its own means
+   nothing to the caller. *)
+let inlined (callee : Resolved.definition) types args body =
+  let known = List.combine (List.map Resolved.slot callee.func.params) args in
+  let rec go (e : Resolved.expr) =
+    match e.node with
+    | Var slot -> Option.value (List.assoc_opt (Some slot) known) ~default:{ e with node = Var (-1) }
+    | _ -> Resolved.map go e in
+  go (Resolved.instantiate types body)
 
-let calls (d : Resolved.definition) = List.concat_map within (Resolved.parts d.body)
+(* The calls of recursive functions in a property. Their arguments say which values it is about.
+   With [through], those behind a function that isn't recursive count too, as in [over 5 items]
+   where [over] calls [hits]. *)
+let rec within ~through (e : Resolved.expr) =
+  (match e.node with
+   | Call { callee; _ } when callee.func.recursive -> [ e ]
+   | Call { callee = { body = Compute body; _ } as callee; args; types; library = None; _ } when through ->
+     within ~through (inlined callee types args body)
+   | _ -> [])
+  @ List.concat_map (within ~through) (Resolved.children e)
+
+let is_law (d : Resolved.definition) = d.func.inside <> None
+let calls (d : Resolved.definition) = List.concat_map (within ~through:(not (is_law d))) (Resolved.parts d.body)
 
 (* A law that Vox wrote is an equation, and says what its left side is. It only helps where all the
    calls of that side occur. *)
@@ -21,7 +38,7 @@ let left (d : Resolved.definition) =
   let rec first (e : Resolved.expr) =
     match e.node, Resolved.children e with
     | Choose (_, yes, _), _ -> first yes
-    | _, left :: _ -> within left
+    | _, left :: _ -> within ~through:false left
     | _, [] -> [] in
   match d.func.inside, d.body with
   | Some _, Compute e -> first e
@@ -149,8 +166,6 @@ let arguments t s (d : Resolved.definition) ?itself path =
    an end by themselves. *)
 let most = 8
 let most_laws = 32
-
-let is_law (d : Resolved.definition) = d.func.inside <> None
 
 (* Show that a test succeeds, with the help of the properties before this one. Each use makes new
    calls, which could be used forever, as in [l @ []] and then [(l @ []) @ []]. So what was possible

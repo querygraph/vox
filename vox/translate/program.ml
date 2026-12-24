@@ -172,10 +172,11 @@ let supplied { jobs; grain; _ } =
   List.filter_map (function name, Given e -> Some (name, e) | _, Fixed _ -> None) [ "jobs", jobs; "grain", grain ]
 
 (* The name of a lifted function inside the one around it. The second use of [List.length] there is
-   [length_], which the author can't know. *)
+   [length_], which the author can't know. A copy of [hits] for a test in [over] is only [hits]. *)
 let own_name (f : func) =
   match f.inside with
   | None -> f.name
+  | Some outer when not (String.starts_with ~prefix:(outer ^ "_") f.name) -> f.name
   | Some outer ->
     let start = String.length outer + 1 in
     let name = String.sub f.name start (String.length f.name - start) in

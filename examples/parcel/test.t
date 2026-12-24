@@ -11,8 +11,9 @@ Keep the selected binder, the full address and the first matching alternative.
   [2]
   $ edit parcel.ml '> West (true' '> West (false'
   $ check parcel.ml
-  parcel.mli:6:31: V302 AnTT could not prove ready (West false v₀x₁) ≡ true. TypeMismatch: in `check_ready`: expected type `ready (West false v₀x₁) ≡ true`, but this has type `ready (West false v₀x₁) ≡ ready (West false v₀x₁)` Run vox model parcel.ml --goal ready for the full goal.
-  The proof is incomplete. A small input may help explain why.
+  parcel.ml:17:15: V110 ready with p = West (false, false) fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose parcel.ml --run
   [1]
   $ vox diagnose parcel.ml --run
   parcel.ml:17:1: V110 Parcel.ready (Parcel.West (false, false)) returned false. The property requires true.

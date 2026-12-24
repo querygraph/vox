@@ -376,3 +376,81 @@ The largest or smallest number has laws like a count
   $ vox diagnose dearest.ml --run
   dearest.ml:4:18: V110 same with items = [] fails because the checked property returns false. Native call produced false.
   [1]
+
+What to count can come later, as a test
+
+  $ check parcels.ml
+  Both AnTT kernels checked 20 claims without axioms.
+  parcels.ml
+       3  count  safety by Vox
+       8  heavier  safety by Vox
+      10  heavy  safety by Vox
+      11  unpaid  safety by Vox
+      13  fewer_are_heavier  property by Vox
+      14  two_vans  property by Vox
+      16  paid_or_not  property by Vox
+  count assumes argument 1 is pure, total, deterministic.
+  two_vans assumes argument 1 is pure, total, deterministic.
+  $ try() { edit parcels.ml "$1" "$2"; vox diagnose parcels.ml --run; restore parcels.ml; }
+  $ try 'heavy 20 parcels <= heavy 10' 'heavy 10 parcels <= heavy 20'
+  parcels.ml:13:33: V110 fewer_are_heavier with parcels = [{ weight = 20; paid = false }] fails because the checked property returns false. Native call produced false.
+  $ try 'count test a + count test b' 'count test a'
+  parcels.ml:14:25: V110 two_vans with test = (fun _ -> true), a = [], b = [false] fails because the checked property returns false. Native call produced false.
+  $ try 'parcel.weight > limit' 'parcel.weight - 1 >= limit'
+  parcels.ml:8:28: V110 heavier with limit = 0, parcel = { weight = min_int; paid = false } fails because min_int - 1 wraps to max_int. Native call produced true.
+
+A test helps with laws about order, and in functions that are generic, nested or in steps
+
+  $ cat > tests.ml <<'EOF'
+  > let rec all test l = match l with [] -> true | x :: rest -> test x && all test rest
+  > let above limit l = all (fun (x : int) -> x > limit) l
+  > let lower limit l = limit < 0 || not (above limit l) || above 0 l [@@vox.check]
+  > let rec hits test l = match l with [] -> 0 | x :: rest -> if test x then 1 + hits test rest else hits test rest
+  > let both f g l = hits (fun x -> f x && g x) l
+  > let fewer f g l = both f g l <= hits g l [@@vox.check]
+  > let between low high l = both (fun x -> low < x) (fun (x : int) -> x < high) l
+  > let none limit l = between limit limit l = 0 [@@vox.check]
+  > let split test l = hits test l = List.length (List.filter test l) [@@vox.check]
+  > EOF
+  $ check tests.ml
+  Both AnTT kernels checked 20 claims without axioms.
+  tests.ml
+       1  all  no direct claim
+       2  above  safety by Vox
+       3  lower  property by Vox
+       4  hits  safety by Vox
+       5  both  safety by Vox
+       6  fewer  property by Vox
+       7  between  safety by Vox
+       8  none  property by Vox
+       9  split  property by Vox
+  all assumes argument 1 is pure, total, deterministic.
+  hits assumes argument 1 is pure, total, deterministic.
+  both assumes argument 1 is pure, total, deterministic.
+  both assumes argument 2 is pure, total, deterministic.
+  fewer assumes argument 1 is pure, total, deterministic.
+  fewer assumes argument 2 is pure, total, deterministic.
+  split assumes argument 1 is pure, total, deterministic.
+  $ edit tests.ml 'limit < 0 ||' 'limit < -1 ||'
+  $ vox diagnose tests.ml --run
+  tests.ml:3:1: V110 Tests.lower (-1) [0] returned false. The property requires true.
+  [1]
+
+A test that Vox doesn't know can be a part of the counterexample
+
+  $ cat > divide.ml <<'EOF'
+  > let share (test : int -> bool) a b = if test a && not (test b) && a > b then 10 / (a - b - 1) else 0
+  > EOF
+  $ vox diagnose divide.ml --run
+  divide.ml:1:78: V110 share with test = (fun x -> x = 1), a = 1, b = 0 fails because dividing 10 by zero raises Division_by_zero. Native call produced Division_by_zero.
+  [1]
+
+It can't return integers here, because nothing would say how large they are
+
+  $ cat > sizes.ml <<'EOF'
+  > let rec total size (l : bool list) = match l with [] -> 0 | x :: rest -> size x + total size rest
+  > EOF
+  $ vox check sizes.ml
+  sizes.ml:1:1: V201 a function that is an argument can't return integers here, because nothing says how large they are
+  Vox cannot check this construct yet. No proof was issued.
+  [1]

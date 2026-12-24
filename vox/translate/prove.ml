@@ -280,6 +280,14 @@ and eval t s (e : Resolved.expr) env path k =
   | Bind (slot, value, body) ->
     eval t s value env path (Named (fun x path -> eval t s body (bind slot x env) path k))
   | Make (tag, parts) -> all t s parts env path (fun values path -> continue s k (Made (tag, values)) path)
+  (* The same arguments give the same result, since a function that is an argument has to be pure. *)
+  | Apply (f, args) ->
+    all t s (f :: args) env path (fun values path ->
+      match values with
+      | Opaque name :: values ->
+        let text = Text.app name (List.map2 (spell t) (List.map Resolved.ty args) values) in
+        continue s k (fst (Path.known t.layouts (Resolved.ty e) text)) path
+      | _ -> invalid_arg "expected a function")
   | Otherwise label ->
     let default, outer = List.assoc label env.shared in
     eval t s default outer path k

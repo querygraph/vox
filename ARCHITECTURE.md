@@ -2266,6 +2266,15 @@ so nothing after it has a case for them.
   copy for each type that the module uses it with, as `List.map` has
   one for each use. Both provers can say more about the copy.
   Functions that call each other stay generic.
+- [Callbacks](vox/translate/callbacks.ml) gives a function a copy for
+  each `fun` that the module passes to it, next to integer arithmetic.
+  The copy has the body of the `fun` where the test was called, and an
+  argument for each variable that the `fun` uses from outside. An
+  overflow in it is then a mistake of the caller, who gets the
+  counterexample. The author's function keeps its own proof, about any
+  test: `Apply` in [Resolved](vox/translate/resolved.ml) is a call of
+  such an argument, and two with the same arguments have one result. An
+  argument that returns integers is refused.
 - [Premises](vox/translate/premises.ml) reads a property with a
   condition as a function from proofs of the conditions to one of
   the conclusion. AnTT's `search` applies it, with a few rules
@@ -2275,9 +2284,11 @@ so nothing after it has a case for them.
   It takes the arguments of an earlier property from the calls on
   the path, and follows the property's definition. Each way through
   it that returns false is impossible. A proof by induction uses
-  the property itself for a smaller argument. If AnTT refuses the
+  the property itself for a smaller argument, also if a function
+  between them only passes that argument on. If AnTT refuses the
   proof of a property on plain data, this prover gets it once, and
-  the saved proof lists such properties as `moved`.
+  the saved proof lists such properties as `moved`. A counterexample
+  from here replaces the first answer.
 - [Shared](vox/translate/shared.ml) makes one function of those that
   say the same. Each `@` in the source is a function of its own at
   first, and a law about one would not be about the next.

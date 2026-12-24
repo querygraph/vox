@@ -26,6 +26,7 @@ let rec plain : value -> value = function
   | Character c -> Integer (Z.of_int (Char.code c))
   | Optional v -> Optional (Option.map plain v)
   | Record fields -> Record (List.map (fun (label, v) -> label, plain v) fields)
+  | Function f -> Function { f with usual = plain f.usual; except = Option.map (fun (a, b) -> plain a, plain b) f.except }
   | Array a -> Array { a with default = plain a.default; cells = List.map (fun (i, v) -> i, plain v) a.cells }
   | Constructor (tag, parts) -> Constructor (tag, List.map plain parts)
   | Together parts -> Together (List.map plain parts)
@@ -102,6 +103,7 @@ let rec eval (target : Target.t) env (e : Resolved.expr) : value =
   | Unreachable _ -> raise Unsafe
   | Succeed e -> sub e
   | Fail message -> raise (Raised message)
+  | Apply (f, args) -> let f = sub f in Native.answer f (List.map sub args)
   | Call { callee; guard; args; library; _ } ->
     let args = List.map sub args in
     let functions = match library with Some l -> l.definitions | None -> env.functions in
