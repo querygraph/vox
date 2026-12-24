@@ -39,6 +39,23 @@ let structures (d : Resolved.definition) =
     | _ -> others @ [ s ] in
   List.fold_left add [] (List.filter_map structure (calls d))
 
+(* The same with one more level: each part of the argument's own type has a case for every
+   constructor too. A rule about neighbors needs to see two of them. *)
+let deeper layouts ty (structure : Resolved.structure) =
+  let own (shape : Resolved.shape) =
+    match shape.made with
+    | None -> [ shape ]
+    | Some (tag, parts) ->
+      let types = List.assoc tag (Option.get (Layouts.constructors layouts ty)) in
+      let split (part : Resolved.shape) part_ty =
+        if part.made <> None || part_ty <> ty then [ part ]
+        else
+          let case (tag, types) = { part with made = Some (tag, List.map (fun _ -> { Resolved.slot = None; made = None }) types) } in
+          List.map case (Option.get (Layouts.constructors layouts ty)) in
+      let all = List.fold_right2 (fun part ty rest -> List.concat_map (fun one -> List.map (List.cons one) rest) (split part ty)) parts types [ [] ] in
+      List.map (fun parts -> { shape with made = Some (tag, parts) }) all in
+  { structure with cases = List.concat_map (fun (shape, body) -> List.map (fun shape -> shape, body) (own shape)) structure.cases }
+
 (* The parts of an argument that has a case of its own. A proof can use itself for them. *)
 let smaller layouts ty value =
   let rec parts part (value : Path.value) =

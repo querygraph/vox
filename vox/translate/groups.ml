@@ -103,12 +103,26 @@ let either declarations name =
   let bound f = Fragment.needs_machine f || List.memq f (counted declarations) in
   if List.exists (fun f -> mine f && f.recursive) functions && not (List.exists (fun f -> mine f && bound f) functions) then group else []
 
+(* The functions that belong with a property on plain data, if the prover for arithmetic can take
+   them. It can look further into an argument than the other one, such as at two neighbors. *)
+let movable ~file declarations name =
+  let declarations = plain ~file declarations in
+  let layouts = Layouts.make declarations and functions = functions declarations in
+  let group = connected ~links functions [ name ] in
+  let mine = List.filter (fun f -> List.mem f.name group) functions in
+  let expression e = match e.term with Lambda _ | Function _ | Apply _ | Import _ -> false | _ -> true in
+  let readable f = supported layouts f && (not (Equality.own f)) && List.for_all expression (expressions f) in
+  if List.exists (fun f -> f.recursive) mine && List.for_all readable mine then List.map (fun f -> f.name) mine else []
+
 (* Another module can only use a library's records as plain data, so records count only in a
-   module that stands [alone]. There, the functions in [kept] still go to the prover for data. *)
-type alone = { kept : string list }
+   module that stands [alone]. There, the functions in [kept] still go to the prover for data, and
+   those in [moved] to the one for arithmetic. *)
+type alone = { kept : string list; moved : string list }
 
 let compared alone declarations = match alone with
-  | Some { kept } -> List.filter (fun f -> not (List.mem f.name kept)) (compares declarations)
+  | Some { kept; moved } ->
+    List.filter (fun f -> not (List.mem f.name kept)) (compares declarations)
+    @ List.filter (fun f -> List.mem f.name moved) (functions declarations)
   | None -> []
 
 let uses_machine ?alone ~file declarations =

@@ -70,8 +70,7 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   The reader writes `List.rev` as `rev rest @ [x]` now, and knows `List.rev_append`. examples/filter is a small
   compiler. Property 107 in modules.jsonl was never accepted by AnTT, on purpose.
 - Properties can have conditions (premises.ml). `given₀p` takes proofs of them, and `Prim.search` finds the rows.
-  examples/boxes is a sort with a full rule. Open: conditional equations as rules, and a rule about neighbors
-  (examples/boxes/test.t). Laws about records work
+  examples/boxes is a sort with a full rule. Open: conditional equations as rules. Laws about records work
   (examples/boxes/tickets.ml): Rewriting knows fields, and Induction adds `bool₀short`, laws that never change
   an order. With the ones that do, AnTT sorted two equal sides differently. Samples also tries inputs of which
   one is a part of another (`meetings`), so that a search finds something.
@@ -82,7 +81,11 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   the copies of `List.mem` for the whole module, but not of functions that compute, because guessed rules differ.
   If both provers fail, the first problem is shown. A part of a pattern that the program builds again is that part
   (`Resolved.rebuilt`), and AnTT accepts the call if the constructor is written out.
-- Next: the rule about neighbors for plain data (the arithmetic prover could try after the other one), and laws such as `map f (a @ b)` without writing them. For arithmetic: `=` on such types, groups without a structure, and
+- If AnTT refuses a property on plain data, Checked.run asks once more with `~moved`, and the arithmetic prover takes
+  the property with all that it needs. If that fails too, the first refusal is shown. result.json has `moved`,
+  because the audit of a saved proof translates again. `Lemmas.deeper` adds one more level of cases. Rules about
+  neighbors are proved that way.
+- Next: laws such as `map f (a @ b)` without writing them. For arithmetic: `=` on such types, groups without a structure, and
   a counterexample that needs one particular integer in a tree (`if n = 77`), which the samples miss.
 - d5dcc48 passed everything on Linux, and b492e74, with the same code, on the Mac.
 - 460 changed programs with nested types (mutate.py) got no wrong verdict: 106 proved without a counterexample,

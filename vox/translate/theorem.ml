@@ -180,6 +180,8 @@ let property t (d : Resolved.definition) =
   match if Lemmas.usable d then Lemmas.structures d else [] with
   | [] -> plain ()
   | structures ->
+    let deeper (s : Resolved.structure) = Lemmas.deeper t.layouts (List.nth d.func.inputs s.place) s in
+    let structures = structures @ List.map deeper structures in
     let quiet = t.quiet and cases = t.cases and names = t.names in
     let restore () = t.quiet <- quiet; t.cases <- cases; t.names <- names; t.induction <- None in
     let quietly way =

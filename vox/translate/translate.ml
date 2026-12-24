@@ -119,17 +119,17 @@ let connection ({ file; report; _ } as project) =
 (* The declarations of a module that is checked by itself, and what the prover for arithmetic may
    take if nobody depends on it. A proof by hand is about the goals of the prover for data, where
    there is a choice. *)
-let standalone ?(kept = []) ({ file; report; offered; laws; _ } : project) =
+let standalone ?(kept = []) ?(moved = []) ({ file; report; offered; laws; _ } : project) =
   let prepare alone = prepare ?alone ~merge:(report.libraries <> []) ~file (visible ~file report) in
   if offered then None, prepare None
   else begin
-    let every = Some { Groups.kept = [] } in
+    let every = Some { Groups.kept = []; moved = [] } in
     let kept =
       if List.mem_assoc (Laws.file file) laws then
         let declarations = prepare every in
         List.concat_map (fun (f : func) -> Groups.either declarations f.name) (functions declarations)
       else kept in
-    let alone = Some { Groups.kept } in
+    let alone = Some { Groups.kept; moved } in
     alone, prepare alone
   end
 
@@ -167,10 +167,10 @@ let with_claims project =
 
 (* Let the prover for arithmetic try first. Without a proof, the other one gets the functions that
    it can take. A counterexample stands. If neither has a proof, the first problem is the one to know. *)
-let rec attempt kept (project : project) prove =
-  let alone, declarations = standalone ~kept project in
+let rec attempt ?(moved = []) kept (project : project) prove =
+  let alone, declarations = standalone ~kept ~moved project in
   try prove (alone, declarations) with
-  | Issue.Found { code = "V201" | "V302" | "V402"; span; _ } as problem when alone <> None && not (List.mem_assoc (Laws.file project.file) project.laws) ->
+  | Issue.Found { code = "V201" | "V302" | "V402"; span; _ } as problem when alone <> None && moved = [] && not (List.mem_assoc (Laws.file project.file) project.laws) ->
     let trap = Printexc.get_raw_backtrace () in
     let inside (f : func) = f.owner = None && f.span.first <= span.first && span.last <= f.span.last in
     let mine : func list = List.filter inside (functions declarations) in
@@ -195,7 +195,17 @@ let with_shared_copies (project : project) =
   let may (f : func) = String.starts_with ~prefix:"List." f.uid && f.output <> int && not (Fragment.needs_machine f) in
   { project with report = { project.report with declarations = Shared.declarations ~may project.report.declarations } }
 
-let translate ~cases project =
+(* What goes to the prover for arithmetic along with these properties. *)
+let with_all_they_need (project : project) names =
+  let file = project.file in
+  match standalone project with
+  | Some _, declarations when not (List.mem_assoc (Laws.file file) project.laws) ->
+    (match List.sort_uniq compare (List.concat_map (Groups.movable ~file declarations) names) with
+     | [] -> Issue.unsupported ~file (Interface.place (List.hd declarations)) "the prover for arithmetic can't read this program"
+     | all -> all)
+  | _, declarations -> Issue.unsupported ~file (Interface.place (List.hd declarations)) "the prover for arithmetic needs a module without other proofs"
+
+let translate ?(moved = []) ~cases project =
   let ({ file; report; offered; uses; _ } as project) = with_shared_copies project in
   let budget = ref cases in
   List.iter (fun library -> provider ~file:(source library) library) report.libraries;
@@ -218,7 +228,8 @@ let translate ~cases project =
   | Alone ->
     let copies = report.libraries <> [] in
     if copies then check_links project;
-    attempt [] project @@ fun (alone, declarations) ->
+    let moved = if moved = [] then [] else with_all_they_need project moved in
+    attempt ~moved [] project @@ fun (alone, declarations) ->
     let client, imported = List.partition (fun d -> owner d = None) declarations in
     Imported.explained imported @@ fun () ->
     let budget = ref cases in

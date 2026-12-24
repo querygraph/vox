@@ -12359,9 +12359,8 @@ vox check prices.ml
 Both AnTT kernels checked 8 claims without axioms.
 ```
 
-The order needs no helping property here. This works if you compare integers.
-For a type like `Large | Medium | Small`, compare each box with all
-that follow it, as in the last chapter.
+The order needs no helping property here. You can write the rule for
+boxes the same way.
 
 ## Can I count what is in a tree?
 

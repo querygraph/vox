@@ -17,8 +17,9 @@ type project = {
   laws : (string * string) list;  (** The AnTT that the authors wrote for these modules, by file. *)
 }
 
-(** [cases] limits how many paths the proofs may follow. *)
-val translate : cases:int -> project -> proof
+(** [cases] limits how many paths the proofs may follow. The [moved] properties are about plain data,
+    but the prover for arithmetic gets them. It can look further into an argument. *)
+val translate : ?moved:string list -> cases:int -> project -> proof
 
 val drafts : cases:int -> project -> (string * Draft.t) list
 (** What the author can prove by hand about each exported function of the module. *)

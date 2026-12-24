@@ -98,7 +98,7 @@ A wrong one
   wrong.ml:3:1: V110 Wrong.half [] [Wrong.Open] returned false. The property requires true.
   [1]
 
-Not yet: a rule about neighbors without integers, because the proof would have to look at the next box as well
+A rule about neighbors. The proof has to look at the next box as well, so the prover for arithmetic takes over
 
   $ cat > open.ml <<'EOF'
   > type box = Large | Small
@@ -108,7 +108,18 @@ Not yet: a rule about neighbors without integers, because the proof would have t
   > let stays box l = if safe l then safe (insert box l) else true [@@vox.check]
   > EOF
   $ check open.ml
-  open.ml:5:64: V302 AnTT could not prove stays Small (Large ∷ v₁x₁) ≡ true. This case doesn't compute to true, and no property before it helps. Run vox model open.ml --goal stays for the full goal.
+  Both AnTT kernels checked 4 claims without axioms.
+  open.ml
+       2  carries  safety by Vox
+       3  insert  safety by Vox
+       4  safe  safety by Vox
+       5  stays  property by Vox
+
+The same, but the box goes in at the wrong place
+
+  $ edit open.ml 'then box :: l' 'then next :: box :: rest'
+  $ check open.ml
+  open.ml:5:64: V302 AnTT could not prove stays Large (Small ∷ v₁x₁) ≡ true. This case doesn't compute to true, and no property before it helps. Run vox model open.ml --goal stays for the full goal.
   The proof is incomplete. A small input may help explain why. To test trusted code locally, run
     vox diagnose open.ml --run
   [1]

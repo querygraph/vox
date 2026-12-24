@@ -2256,7 +2256,9 @@ so nothing after it has a case for them.
   It takes the arguments of an earlier property from the calls on
   the path, and follows the property's definition. Each way through
   it that returns false is impossible. A proof by induction uses
-  the property itself for a smaller argument.
+  the property itself for a smaller argument. If AnTT refuses the
+  proof of a property on plain data, this prover gets it once, and
+  the saved proof lists such properties as `moved`.
 - [Shared](vox/translate/shared.ml) makes one function of those that
   say the same. Each `@` in the source is a function of its own at
   first, and a law about one would not be about the next.

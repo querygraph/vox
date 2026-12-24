@@ -11,6 +11,7 @@ type t = {
   project : Project.t; sources : Project.sources; report : Yojson.Safe.t; objects : (string * string) list;
   proof : Translate.proof; statements : (string * string) list; dependencies : (string * int) list;
   binaries : string list; library : string; log : string;
+  moved : string list;
 }
 
 type kernels = files:(string * string) list -> claims:string list -> string * string
@@ -39,12 +40,23 @@ let input compiler project =
   let sources = Project.sources project in
   input_of project sources (fst (compile compiler project sources))
 
-let translate ~cases project sources report = Translate.translate ~cases (input_of project sources report)
+let translate ?moved ~cases project sources report = Translate.translate ?moved ~cases (input_of project sources report)
 
-let audit project ~sources ~report ~objects (proof : Translate.proof) (log, library) =
+let audit ?(moved = []) project ~sources ~report ~objects (proof : Translate.proof) (log, library) =
   let { Vox_kernels.Log.binaries; statements; dependencies } = Vox_kernels.Log.read ~claims:(List.map fst proof.targets) log in
   proof.audit statements;
-  { project; sources; report; objects; proof; statements; dependencies; binaries; library; log }
+  { project; sources; report; objects; proof; statements; dependencies; binaries; library; log; moved }
+
+(* The properties whose proofs AnTT refused. *)
+let unproved (proof : Translate.proof) output =
+  let place = Str.regexp ": in `\\([^`]*\\)`:" in
+  let rec find from =
+    match Str.search_forward place output from with
+    | exception Not_found -> []
+    | _ -> let name = Str.matched_group 1 output in name :: find (Str.match_end ()) in
+  let claims = find 0 in
+  let refused (f : Program.func) = List.exists (Induction.belongs f) claims in
+  List.map (fun (f : Program.func) -> f.name) (List.filter refused (Splits.marked proof.contents.client))
 
 let run ?runtime ?(progress = ignore) ~cases ~(kernels : kernels) compiler project =
   let sources = Project.sources project in
@@ -52,8 +64,16 @@ let run ?runtime ?(progress = ignore) ~cases ~(kernels : kernels) compiler proje
   let report, objects = compile ?runtime compiler project sources in
   let proof = translate ~cases project sources report in
   progress "kernels";
-  let output =
-    try kernels ~files:proof.files ~claims:(List.map fst proof.targets)
-    with Vox_kernels.Check.Refused output -> raise (Failed { project; sources; report; proof; output }) in
+  let check moved (proof : Translate.proof) = moved, proof, kernels ~files:proof.files ~claims:(List.map fst proof.targets) in
+  let moved, proof, output =
+    try check [] proof
+    with Vox_kernels.Check.Refused output ->
+      let failed = Failed { project; sources; report; proof; output } in
+      match unproved proof output with
+      | [] -> raise failed
+      | moved ->
+        (* The other prover may know what to do. If it doesn't, the first answer says more. *)
+        try check moved (translate ~moved ~cases project sources report)
+        with Vox_kernels.Check.Refused _ | Issue.Found _ -> raise failed in
   if Project.sources project <> sources then failwith "input source changed during verification";
-  audit project ~sources ~report ~objects proof output
+  audit ~moved project ~sources ~report ~objects proof output

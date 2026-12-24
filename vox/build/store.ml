@@ -31,11 +31,12 @@ let line json = Yojson.Safe.to_string json ^ "\n"
    follows from. *)
 let result (c : Checked.t) : Yojson.Safe.t =
   `Assoc
-    [ "format", text "vox-result-1"; "module", text (Project.name c.project); "kernels", texts [ "new"; "proved" ]; "axioms", `List [];
+    ([ "format", text "vox-result-1"; "module", text (Project.name c.project); "kernels", texts [ "new"; "proved" ]; "axioms", `List [];
       "claims", texts (List.map fst c.proof.targets); "targets", `Assoc (List.map (fun (claim, name) -> claim, text name) c.proof.targets);
       "statements", `Assoc (List.map (fun (claim, s) -> claim, text s) c.statements);
       "dependencies", `Assoc (List.map (fun (claim, n) -> claim, `Int n) c.dependencies);
       "binaries", texts c.binaries; "library", text c.library; "objects", digests c.objects ]
+     @ if c.moved = [] then [] else [ "moved", texts c.moved ])
 
 (* {1 Kernel runs}
 
@@ -89,11 +90,13 @@ let audit folder (project : Project.t) =
   let key = Canonical.digest inputs in
   if key_of tools ~cases project <> key then failwith "edited source or different build inputs since this proof";
   let report = Yojson.Safe.from_string (file "native.json") in
-  let proof = Checked.translate ~cases project sources report in
-  let names = List.map fst (to_assoc (member "objects" (Yojson.Safe.from_string (file "result.json")))) in
+  let result = Yojson.Safe.from_string (file "result.json") in
+  let moved = match member "moved" result with `Null -> [] | names -> List.map to_string (to_list names) in
+  let proof = Checked.translate ~moved ~cases project sources report in
+  let names = List.map fst (to_assoc (member "objects" result)) in
   let objects = List.map (fun name -> name, file ("" ^ name)) names in
   let library = to_string (List.assoc "library" tools) in
-  let checked = Checked.audit project ~sources ~report ~objects proof (file "log", library) in
+  let checked = Checked.audit ~moved project ~sources ~report ~objects proof (file "log", library) in
   if `List (List.map text checked.binaries) <> List.assoc "binaries" tools then failwith "the proof used other kernels than its inputs say";
   if List.sort compare (contents inputs checked) <> List.sort compare saved then failwith ("edited files in " ^ folder);
   key, checked

@@ -22,6 +22,7 @@ type t = {
   binaries : string list;
   library : string;  (** The digest of AnTT's standard library. *)
   log : string;
+  moved : string list;  (** The properties on plain data that the prover for arithmetic proved. *)
 }
 
 val temporary : (string -> 'a) -> 'a
@@ -34,10 +35,10 @@ val compile : ?runtime:(unit -> Yojson.Safe.t * (string * string) list) -> Compi
 val input : Compiler.t -> Project.t -> Vox_translate.Translate.project
 (** Compile a module, and give what there is to translate. *)
 
-val translate : cases:int -> Project.t -> Project.sources -> Yojson.Safe.t -> Vox_translate.Translate.proof
+val translate : ?moved:string list -> cases:int -> Project.t -> Project.sources -> Yojson.Safe.t -> Vox_translate.Translate.proof
 
 val audit :
-  Project.t -> sources:Project.sources -> report:Yojson.Safe.t -> objects:(string * string) list ->
+  ?moved:string list -> Project.t -> sources:Project.sources -> report:Yojson.Safe.t -> objects:(string * string) list ->
   Vox_translate.Translate.proof -> string * string -> t
 (** Judge an output of the kernels, new or saved. *)
 
