@@ -2257,6 +2257,11 @@ so nothing after it has a case for them.
   in front as `List.rev acc`, if `go` returns that. As a rule this would
   never end, so it is only for `go (y :: acc) l`. A module without `@`
   gets one for the proof.
+- [Flags](vox/translate/flags.ml) is for a truth value that a function
+  carries along, as in `go (found || p x) rest`. One of the two values
+  never changes again, so `go found l = (found || go false l)`.
+  [Carried](vox/translate/carried.ml) finds what a function passes on,
+  for both of them.
 - [Specialize](vox/translate/specialize.ml) gives a generic function a
   copy for each type that the module uses it with, as `List.map` has
   one for each use. Both provers can say more about the copy.

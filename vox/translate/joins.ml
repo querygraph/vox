@@ -9,7 +9,10 @@ open Program
 type kind = In_order of func | Reversed of func | All | Any  (* The first two have the append of the answers. *)
 
 (* A function that calls itself once for the rest, with its other arguments unchanged. *)
-type walk = { subject : int; base : expr; step : expr; rest : int }
+type walk = { subject : int; base : expr; step : expr; rest : int; item : item option }
+
+(* The variable for the first element, if it has no other pattern. *)
+and item = { item_slot : int; item_type : ty }
 
 let walk (f : func) =
   let slots = List.map (fun p -> match p.shape with Bind { slot; _ } -> slot | _ -> -1) f.params in
@@ -19,13 +22,14 @@ let walk (f : func) =
     | Expression _ -> None in
   match cases with
   | Some (subject, [ { pattern = { shape = Case { constructor = { tag = "[]"; _ }; _ }; _ }; guard = None; body = base; _ };
-                     { pattern = { shape = Case { parts = [ _; { shape = Bind { slot = rest; _ }; _ } ]; _ }; _ }; guard = None; body = step; _ } ]) ->
-    Some { subject; base; step; rest }
+                     { pattern = { shape = Case { parts = [ x; { shape = Bind { slot = rest; _ }; _ } ]; _ }; _ }; guard = None; body = step; _ } ]) ->
+    let item = match x.shape with Bind { slot; _ } -> Some { item_slot = slot; item_type = x.pattern_type } | _ -> None in
+    Some { subject; base; step; rest; item }
   | _ -> None
 
 let truth e = match e.term with Make ({ family = "bool"; tag }, []) -> Some (tag = "true") | _ -> None
 
-let kinds ~appends (f : func) { subject; base; step; rest } =
+let kinds ~appends (f : func) { subject; base; step; rest; _ } =
   let slot i = match List.nth_opt f.params i with Some { shape = Bind { slot; _ }; _ } -> slot | _ -> -1 in
   let again e = match e.term with
     | Call (name, args) when name = f.name -> List.for_all Fun.id (List.mapi (fun i arg -> arg.term = Var (if i = subject then rest else slot i)) args)
@@ -87,17 +91,22 @@ let ignores (f : func) i =
 let most_choices = 4
 
 (* How to write a law of [f] in a list of rules. Its first binders are these arguments of [f]. AnTT
-   can't find an argument that nothing depends on by looking at a call. So take one of the
-   property's own arguments with its type, or else any value. *)
-let fill ~types (f : func) name arguments =
+   can't find an argument that nothing depends on by looking at a call, and it can miss a pair of
+   which it only sees the parts. So take one of the
+   property's own arguments with its type, or else any value. A law of a list that isn't empty needs
+   one, at [opened]. If AnTT has computed a test of the element, it can't see the others either. *)
+let fill ?opened ~types (f : func) name arguments =
   let ty i = List.nth f.inputs i and name_ i = Text.indexed "p" i in
-  if not (List.exists (ignores f) arguments) then None
+  let pair i = match ty i with Tuple _ -> true | _ -> false in
+  if opened = None && not (List.exists (fun i -> ignores f i || pair i) arguments) then None
   else
     let write values =
       let choices i =
-        if not (ignores f i) then [ name_ i ]
+        let own = List.filter_map (fun (other, text) -> if other = ty i then Some text else None) values in
+        if opened = Some i then List.filter (String.starts_with ~prefix:"(") own
+        else if not (ignores f i) then name_ i :: (if pair i || opened <> None then List.sort_uniq compare own else [])
         else
-          match List.filter_map (fun (other, text) -> if other = ty i then Some text else None) values, value types (ty i) with
+          match own, value types (ty i) with
           | [], Some any -> [ any ]
           | [], None -> [ name_ i ]
           | own, _ -> List.sort_uniq compare own in

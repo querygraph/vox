@@ -12134,6 +12134,11 @@ far. Vox sees that `go` only puts mail in front of it, and proves that
 Take out the `List.rev`, and `vox diagnose outbox.ml --run` shows you two
 mails that come out in the wrong order.
 
+A function can also carry a truth value along, as in
+`go (found || mail.urgent) rest`. Once `found` is true, it stays true.
+Vox sees that, and proves that this is the same as `List.exists`. With
+`&&` it is the same as `List.for_all`.
+
 [The example](examples/filter/) has laws about lists and numbers too.
 
 ## Can a count overflow?

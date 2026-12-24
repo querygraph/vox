@@ -77,7 +77,7 @@ let proofs ?symbolic ~file ~budget ~manual ~define context declarations =
       | (rule, text) :: rest when List.memq f lacking -> (rule, define f ^ "\n\n" ^ text) :: rest
       | laws -> laws in
     Joins.twins ~functions:own @ every append_rules @ every (Joins.lifts ~functions:all) @ every (Joins.rules ~functions:all ~types:(data_types declarations))
-    @ every (Collects.rules ~functions:all ~types:(data_types declarations)) in
+    @ every (Collects.rules ~functions:all ~types:(data_types declarations)) @ every (Flags.rules ~functions:all ~types:(data_types declarations) ~define) in
   let proved = List.filter (fun f -> f.check <> None && not (List.mem f.name manual)) (List.map fst marked) in
   (* The properties before [f] that can be rules in its proof. *)
   let rules_for f =

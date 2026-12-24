@@ -85,7 +85,7 @@ type t = {
   role : role;
   stated : bool;  (* The author stated it as a property. *)
   fill : ((ty * string) list -> string list) option;
-      (* What to write for [entry], given the arguments of the property with their types. *)
+      (* What to write for [entry], given values that the property has, with their types. *)
 }
 
 let filled values r =

@@ -217,3 +217,34 @@ It can have other arguments, also one that it doesn't use, and the module needs 
        9  slow  no direct claim
       10  same  property by Vox
       11  start  property by Vox
+
+So does one that carries a truth value along
+
+  $ cat > carry.ml <<'EOF'
+  > type mail = { sent : bool; urgent : bool }
+  > let any_urgent mails =
+  >   let rec go found mails = match mails with [] -> found | mail :: rest -> go (found || mail.urgent) rest in
+  >   go false mails
+  > let same mails = any_urgent mails = List.exists (fun mail -> mail.urgent) mails [@@vox.check]
+  > let in_parts a b = any_urgent (a @ b) = (any_urgent a || any_urgent b) [@@vox.check]
+  > let all_sent (mails : mail list) = List.fold_left (fun ok mail -> ok && mail.sent) true mails
+  > let same_too mails = all_sent mails = List.for_all (fun mail -> mail.sent) mails [@@vox.check]
+  > let late limit (l : int list) =
+  >   let rec go late l = match l with [] -> late | x :: rest -> go (if x > limit then true else late) rest in
+  >   go false l
+  > let same_late l = late 3 l = List.exists (fun x -> x > 3) l [@@vox.check]
+  > EOF
+  $ check carry.ml
+  Both AnTT kernels checked 4 claims without axioms.
+  carry.ml
+       2  any_urgent  no direct claim
+       5  same  property by Vox
+       6  in_parts  property by Vox
+       7  all_sent  no direct claim
+       8  same_too  property by Vox
+       9  late  no direct claim
+      12  same_late  property by Vox
+  $ edit carry.ml 'found || mail.urgent' 'mail.urgent'
+  $ vox diagnose carry.ml --run
+  carry.ml:5:1: V110 Carry.same [({ Carry.sent = false; Carry.urgent = true } : Carry.mail); ({ Carry.sent = false; Carry.urgent = false } : Carry.mail)] returned false. The property requires true.
+  [1]

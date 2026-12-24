@@ -198,13 +198,23 @@ let combines_truth f =
   let claim = match Rewriting.sides f with Some { family = "bool"; _ } -> 1 | _ -> 0 in
   List.length (List.filter combines (expressions f)) > claim
 
+(* What a rule about any arguments can be used with: those of this row, and constants that the property
+   calls a function with. *)
+let values func row =
+  let constant (e : expr) = match e.term with
+    | Integer n when e.ty = int -> Some (e.ty, Spelling.integer n)
+    | Make ({ tag; _ }, []) when e.ty <> bool -> Some (e.ty, Spelling.make tag [])
+    | _ -> None in
+  let constants (e : expr) = match e.term with Call (_, args) -> List.filter_map constant args | _ -> [] in
+  List.combine func.inputs (texts row) @ List.concat_map constants (expressions func)
+
 (* One line for each row. [claim] names what is proved about a function, and [entry] makes a rule
    of a proof of it. With [conditions], the line gets a proof of each. *)
 let lines ?(conditions = 0) members ~claim ~entry ~rules { func; rows; order; _ } =
   let types = Spelling.parameters func.arity in
   let head ty = Spelling.instance (claim (List.find (fun m -> m.whole = Some ty) members).func) types in
   let line row =
-    let rules = List.concat_map (Rewriting.filled (List.combine func.inputs (texts row))) rules in
+    let rules = List.concat_map (Rewriting.filled (values func row)) rules in
     let at, children = smaller order row in
     (* The other arguments of a recursive call can be different ones. *)
     let any (ty, child) =

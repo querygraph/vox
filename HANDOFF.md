@@ -115,6 +115,10 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   induction is on the argument that most functions take apart (`Splits.inductions` with `preferred`). One more attempt
   goes without the author's properties (`stated`). collects.py (scratch) makes random functions of this kind: about 95%
   proved, never V501. Generic properties don't get these laws, as with Joins.
+- Flags does this for a truth value (`stays₀`, `begins₀`, `goes₀`, `split₀`). `shown₀` and `opens₀` take the list `x :: l`
+  from the row (`Joins.fill ~opened`), because AnTT can't find `x` once `p x` has been computed. The other arguments
+  come from the property too, with its constants (`Induction.values`). AnTT's laws shorten a test, so there is a rule
+  for the short form as well (`Flags.shorten`). flags.py (scratch): 266 of 270 true laws proved.
 - Moves learns laws about each count f, one after another (`learn`, `Theorem.gaps ~known`): `f (a @ b) = f a + f b` for
   each join (`Counts.total`), or moved, empty, swapped and alike if there is no sum, as for a largest element; then same
   for a function that turns the list (`f (List.rev l) = f l`). Then the same for f of a map or filter, unless f doesn't see

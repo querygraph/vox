@@ -10,47 +10,37 @@ open Program
 type ending = Behind | In_front of func  (* The function that reverses what was collected. *)
 type t = { place : int; subject : int; ending : ending }  (* The arguments with the collected list and the other one. *)
 
-let find ~appends (f : func) =
-  let slots = List.map (fun p -> match p.shape with Bind { slot; _ } -> slot | _ -> -1) f.params in
-  let collects (w : Joins.walk) place slot =
-    let var slot (e : expr) = e.term = Var slot in
-    (* [grown] has the variables with what was collected. *)
-    let free grown e = not (List.exists (fun e -> match e.term with Var other -> other = w.rest || List.mem other grown | Call (name, _) -> name = f.name | _ -> false) (within e)) in
-    let rec grows grown (e : expr) =
-      match e.term with
-      | Var other -> List.mem other grown
-      | Make ({ tag = "::"; _ }, [ item; others ]) -> free grown item && grows grown others
-      | If (test, a, b) -> free grown test && grows grown a && grows grown b
-      | Let (p, value, body) -> Option.fold ~none:false ~some:(fun grown -> grows grown body) (name grown p value)
-      | _ -> false
-    and name grown p value =
-      match p.shape with
-      | Bind { slot; _ } when grows grown value -> Some (slot :: grown)
-      | _ -> if free grown value then Some grown else None in
-    let argument grown i e = if i = place then grows grown e else var (if i = w.subject then w.rest else List.nth slots i) e in
-    let rec ends grown (e : expr) =
-      match e.term with
-      | Call (name, args) when name = f.name -> List.for_all Fun.id (List.mapi (argument grown) args)
-      | If (test, a, b) -> free grown test && ends grown a && ends grown b
-      | Let (p, value, body) -> Option.fold ~none:false ~some:(fun grown -> ends grown body) (name grown p value)
-      | _ -> false in
-    let reverses (r : func) =
-      match Joins.walk r with
-      | Some walk -> List.exists (function Joins.Reversed _ -> true | _ -> false) (Joins.kinds ~appends r walk)
-      | None -> false in
-    let ending functions =
+(* Does it only put something in front of what the variables in [grown] have? *)
+let rec grows grown (e : expr) =
+  let free e = not (List.exists (fun e -> match e.term with Var slot -> List.mem slot grown | _ -> false) (within e)) in
+  match e.term with
+  | Var slot -> List.mem slot grown
+  | Make ({ tag = "::"; _ }, [ item; others ]) -> free item && grows grown others
+  | If (test, a, b) -> free test && grows grown a && grows grown b
+  | Let ({ shape = Bind { slot; _ }; _ }, value, body) when grows grown value -> grows (slot :: grown) body
+  | Let (_, value, body) -> free value && grows grown body
+  | _ -> false
+
+let find ~appends (f : func) functions =
+  let reverses (r : func) =
+    match Joins.walk r with
+    | Some walk -> List.exists (function Joins.Reversed _ -> true | _ -> false) (Joins.kinds ~appends r walk)
+    | None -> false in
+  let collects (w : Joins.walk) place =
+    let slot = Carried.slot f place in
+    let ending =
       match w.base.term with
       | Var other when other = slot -> Some Behind
-      | Call (name, [ e ]) when var slot e ->
+      | Call (name, [ { term = Var other; _ } ]) when other = slot ->
         Option.map (fun r -> In_front r) (List.find_opt (fun (r : func) -> r.name = name && r.arity = 0 && reverses r) functions)
       | _ -> None in
-    fun functions -> if ends [ slot ] w.step then Option.map (fun ending -> { place; subject = w.subject; ending }) (ending functions) else None in
-  fun functions ->
-    match Joins.walk f with
-    | Some w when f.recursive && f.arity = 0 ->
-      let candidate i ty = if i <> w.subject && ty = f.output then collects w i (List.nth slots i) functions else None in
-      List.find_map Fun.id (List.mapi candidate f.inputs)
-    | _ -> None
+    match ending, Carried.passed f w place with
+    | Some ending, Some passed when List.for_all (grows [ slot ]) (Carried.all passed) -> Some { place; subject = w.subject; ending }
+    | _ -> None in
+  match Joins.walk f with
+  | Some w when f.recursive && f.arity = 0 ->
+    List.find_map Fun.id (List.mapi (fun i ty -> if i <> w.subject && ty = f.output then collects w i else None) f.inputs)
+  | _ -> None
 
 (* The two laws of [f], as rules with their proofs. *)
 let laws ~types (f : func) { place; subject; ending } ((append : func), first) =
