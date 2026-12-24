@@ -74,7 +74,8 @@ let entry t (goal : Goal.t) (worker : Resolved.definition) (call : Program.expr)
     Goal.theorem goal [ [], proof ]
 
 (* What may get smaller in every call: an integer argument, its distance from the largest integer,
-   the difference or the sum of two arguments, what is left of a sum, or the depth of a list. One that some call passes on unchanged can't. *)
+   the difference or the sum of two arguments, what is left of a sum, the depth of a list, or the
+   sum of two depths, as when a call merges the rest of either list. One that some call passes on unchanged can't. *)
 let measures layouts (d : Resolved.definition) =
   let f = d.func in
   let rec calls (e : Resolved.expr) =
@@ -91,9 +92,10 @@ let measures layouts (d : Resolved.definition) =
     let a = argument i and b = argument j in
     if i = j || not (changes [ i; j ]) then []
     else Goal.difference a b :: (if i < j then [ Goal.sum a b; Goal.left_of a b ] else []) in
-  let depth i ty =
-    if changes [ i ] then Option.map Goal.deeper (Model.depth layouts ty (Text.indexed "p" i)) else None in
-  List.filter_map Fun.id (List.mapi depth f.inputs) @ List.concat_map alone integers @ List.concat_map (fun i -> List.concat_map (both i) integers) integers
+  let depths = List.concat (List.mapi (fun i ty -> List.map (fun d -> i, d) (Option.to_list (Model.depth layouts ty (Text.indexed "p" i)))) f.inputs) in
+  let deeper = List.filter_map (fun (i, depth) -> if changes [ i ] then Some (Goal.deeper [ depth ]) else None) depths in
+  let together (i, a) = List.filter_map (fun (j, b) -> if i < j && changes [ i; j ] then Some (Goal.deeper [ a; b ]) else None) depths in
+  deeper @ List.concat_map together depths @ List.concat_map alone integers @ List.concat_map (fun i -> List.concat_map (both i) integers) integers
 
 (* A recursive function gets a theorem for every number of steps, by induction, and then one for
    the number that is always enough. *)
@@ -175,12 +177,12 @@ let property t (d : Resolved.definition) =
   let plain () = let goal = goal t d in goal, Goal.theorem goal (clauses t d goal []) in
   let by_induction (structure : Resolved.structure) () =
     let goal = Goal.with_limits (goal t { d with linear = true }) in
-    t.induction <- Some (d, structure.place, goal);
+    t.induction <- Some (d, structure.places, goal);
     goal, Goal.theorem goal (clauses t d ~structure goal []) in
   match if Lemmas.usable d then Lemmas.structures d else [] with
   | [] -> plain ()
   | structures ->
-    let deeper (s : Resolved.structure) = Lemmas.deeper t.layouts (List.nth d.func.inputs s.place) s in
+    let deeper = Lemmas.deeper t.layouts d.func.inputs in
     let structures = structures @ List.map deeper structures in
     let quiet = t.quiet and cases = t.cases and names = t.names in
     let restore () = t.quiet <- quiet; t.cases <- cases; t.names <- names; t.induction <- None in

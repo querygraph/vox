@@ -113,12 +113,21 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   the first (`chooses`). `about_start` takes the starts that the program uses, and `about_starts` is for others, as
   in `x :: rest -> fold_left max x rest`. A count of what `List.map` returns can agree with one that is known. maxima.py
   (scratch): 141 of 141 true laws proved, all 39 false ones refuted.
+- Functions that take two lists apart together: `merge`, `zip`, `all2 test`, the shared elements of two sorted lists.
+  `structure` in resolved.ml has several `places`: every call passes on a part of the first argument, or the same first
+  one and a part of the second, which AnTT accepts as structural. `Lemmas.structures` takes the cases for a property
+  from what its calls get, also `merge a []`, `merge l l`, either side of a `=`, and two functions together
+  (`zip a b` and `zip b a`). The data prover has the same in descent.ml, for functions that take a test. A call that
+  swaps two lists ends because their depths together get smaller, but laws about it need an `ensures`. The generated
+  `=` on lists can go to the arithmetic prover now. merges.py (scratch): 260 laws, no false one proved, all false ones
+  V110; what is left needs another law first, such as the length of a merge.
+  `Lemmas.instances` has a budget of steps, because `diagnose --run` could search for hours in a long property.
+  Next: laws for functions that end by counting (merge sort, `turns b rest`).
 - A function argument can have several arguments: `sort ( <= ) l`, `count (near 5) 3 l`. The reader writes a function
   that still waits for arguments as `fun x y -> f x y` (`waiting` in pure_term.ml), which `apply` completes for named
   functions, operators and those of List alike. A made-up test differs from its usual answer for one value of any
   argument (`Native.except`). `vox diagnose --run` asks the arithmetic prover for examples of properties on plain data
   after its own runs (`example_of_data`). pairs.py (scratch): 360 laws, all true ones proved, all false ones V110.
-  Still refused: walking two lists at once, as in `all2 test (x :: a) (y :: b)`.
 - Several totals from one function (`{ parcels; weight; heaviest }`): guesses.ml compares parts of an argument or a result
   (`step list`, at most 3 levels and 6 integers), and counts.ml has a `result` with a count or not for each part, also
   for a tuple or a record that is carried along. The search for guesses goes on after a wrong one as if it held, which

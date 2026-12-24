@@ -21,8 +21,8 @@ type t = {
   mutable step : (string * Goal.t) list;  (* What the functions that are being proved may assume about each other's calls. *)
   mutable recursive : (string * Goal.t) list;  (* The recursive functions with a proof. *)
   mutable lemmas : (Resolved.definition * Goal.t) list;  (* The properties with a proof. *)
-  mutable induction : (Resolved.definition * int * Goal.t) option;
-      (* The property that is being proved by induction on the argument at this place. *)
+  mutable induction : (Resolved.definition * int list * Goal.t) option;
+      (* The property that is being proved by induction on the arguments at these places. *)
   mutable phase : Explain.phase option;  (* The part of a fold that is being proved. *)
 }
 
@@ -421,7 +421,7 @@ and fills (shape : Resolved.shape) (value : Path.value) =
 
 and computes (callee : Resolved.definition) args =
   match callee.structure with
-  | Some { place; cases } -> List.exists (fun (shape, _) -> fills shape (List.nth args place)) cases
+  | Some { places; cases } -> List.exists (fun (shapes, _) -> List.for_all2 (fun place shape -> fills shape (List.nth args place)) places shapes) cases
   | None -> false
 
 (* The definition of a recursive function can be followed for a value whose constructor is known.
@@ -448,25 +448,34 @@ and learn t s ~inside ((call : Path.call), (answer : Path.answer)) path follow =
   let own = if call.promise.unit_name = "" then List.assoc_opt call.promise.promised t.functions else None in
   match Option.bind own (fun callee -> Option.map (fun structure -> callee, structure) callee.Resolved.structure) with
   | None -> follow path
-  | Some (callee, { place; cases }) ->
-    match List.nth answer.inputs place with
-    | Unknown { ty; text; _ } when List.mem_assoc text path.tags ->
-      let tag, parts, equation = List.assoc text path.tags in
-      let own = List.mem s.goal.func.name callee.group in
-      let deeper = (inside || own) && List.exists (Layouts.returns t.layouts ~whole:ty) (List.assoc tag (Option.get (Layouts.choices t.layouts ty))) in
-      if deeper || not (List.exists (fun (shape, _) -> fills shape (Path.Made (tag, parts))) cases) then follow path
-      else begin
-        let replace x xs = List.mapi (fun i other -> if i = place then x else other) xs in
-        let run = Spelling.instance (Model.run callee.func.name) (List.map Spelling.ty call.types) in
-        let run = Text.app run (Promise.values callee.given @ (Target.low :: Target.high :: replace "v₀" call.arguments)) in
-        let output = Instance.apply call.types callee.func.output in
-        let returned value path =
-          let same = fresh t in
-          lambda same (agree t s output answer.value value same path follow) in
-        let looked = look t s ~types:call.types callee (replace (Path.Made (tag, parts)) answer.inputs) path (Then returned) in
-        Text.app "Recursion.learn" [ lambda "v₀" run; spell t output answer.value; equation; Printf.sprintf "(%s.1.1.1 _ refl)" answer.given; looked ]
-      end
-    | _ -> follow path
+  | Some (callee, { places; _ }) ->
+    (* The arguments whose constructors are news for this answer. *)
+    let news place = match List.nth answer.inputs place with
+      | Path.Unknown { ty; text; _ } -> Option.map (fun (tag, parts, equation) -> place, (ty, tag, parts, equation)) (List.assoc_opt text path.tags)
+      | _ -> None in
+    let news = List.filter_map news places in
+    let inputs = List.mapi (fun i other -> match List.assoc_opt i news with Some (_, tag, parts, _) -> Path.Made (tag, parts) | None -> other) answer.inputs in
+    let own = List.mem s.goal.func.name callee.group in
+    let endless (_, (ty, tag, _, _)) = List.exists (Layouts.returns t.layouts ~whole:ty) (List.assoc tag (Option.get (Layouts.choices t.layouts ty))) in
+    match List.rev news with
+    | [] -> follow path
+    | _ when ((inside || own) && List.exists endless news) || not (computes callee inputs) -> follow path
+    | (last, (_, _, _, equation)) :: before ->
+      let run = Spelling.instance (Model.run callee.func.name) (List.map Spelling.ty call.types) in
+      let replace x place xs = List.mapi (fun i other -> if i = place then x else other) xs in
+      let run place arguments = lambda "v₀" (Text.app run (Promise.values callee.given @ (Target.low :: Target.high :: replace "v₀" place arguments))) in
+      let result = spell t (Instance.apply call.types callee.func.output) answer.value in
+      (* The same answer, with the constructor in this place. *)
+      let shown (arguments, known) (place, (ty, _, _, equation)) =
+        replace (spell t ty (List.nth inputs place)) place arguments,
+        Text.app "Recursion.shown" [ run place arguments; result; equation; known ] in
+      let arguments, known = List.fold_left shown (call.arguments, Printf.sprintf "(%s.1.1.1 _ refl)" answer.given) before in
+      let output = Instance.apply call.types callee.func.output in
+      let returned value path =
+        let same = fresh t in
+        lambda same (agree t s output answer.value value same path follow) in
+      let looked = look t s ~types:call.types callee inputs path (Then returned) in
+      Text.app "Recursion.learn" [ run last arguments; result; equation; known; looked ]
 
 (* Two values are equal, by a proof [same]. *)
 and agree t s ty (known : Path.value) (value : Path.value) same path follow =

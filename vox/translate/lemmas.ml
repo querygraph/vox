@@ -50,28 +50,66 @@ let usable (d : Resolved.definition) =
   f.check <> None && not f.recursive && d.given = [] && d.context = [] && rule Requires f = None
   && (match d.body with Compute _ -> true | _ -> false) && calls d <> []
 
-(* The arguments on which a property can be proved by induction: one that goes to a recursive
-   function is split like it is there. If it goes to several, the one with the most cases counts. *)
+(* What two shapes say together about one value, unless they exclude each other. *)
+let rec meet (a : Resolved.shape) (b : Resolved.shape) : Resolved.shape option =
+  match a.made, b.made with
+  | None, made | made, None -> Some { slot = None; made }
+  | Some (tag, xs), Some (other, ys) when tag = other ->
+    let parts = List.map2 meet xs ys in
+    if List.mem None parts then None else Some { slot = None; made = Some (tag, List.map Option.get parts) }
+  | _ -> None
+
+let rec written (e : Resolved.expr) : Resolved.shape =
+  match e.node with Make (tag, parts) -> { slot = None; made = Some (tag, List.map written parts) } | _ -> { slot = None; made = None }
+
+(* The cases of a function for these arguments of a call, as cases of the variables among them. The
+   same variable can be there twice, as in [merge l l], and [merge l []] has fewer cases. *)
+let cases_for ~place (structure : Resolved.structure) args =
+  let variable (e : Resolved.expr) = match e.node with Var slot -> place slot | _ -> None in
+  let args = List.map (List.nth args) structure.places in
+  let places = List.fold_left (fun all e -> match variable e with Some i when not (List.mem i all) -> all @ [ i ] | _ -> all) [] args in
+  let case (shapes, body) =
+    let fits = List.for_all2 (fun shape e -> meet shape (written e) <> None) shapes args in
+    let about i = List.filter_map (fun (shape, e) -> if variable e = Some i then Some shape else None) (List.combine shapes args) in
+    let join shapes = List.fold_left (fun all shape -> Option.bind all (meet shape)) (Some (Resolved.part None)) shapes in
+    let found = List.map (fun i -> join (about i)) places in
+    if fits && not (List.mem None found) then Some (List.map Option.get found, body) else None in
+  let add all (shapes, body) = if List.mem_assoc shapes all then all else all @ [ shapes, body ] in
+  let cases = List.fold_left add [] (List.filter_map case structure.cases) in
+  if places = [] || List.exists (fun (shapes, _) -> List.for_all (fun (s : Resolved.shape) -> s.made = None) shapes) cases then None
+  else Some { Resolved.places; cases }
+
+(* The arguments on which a property can be proved by induction: those that go to a recursive
+   function are split like they are there. If they go to several, the one with the most cases counts.
+   Two values can be compared by induction on either. Last come the cases of two functions together,
+   as [zip a b] and [zip b a] need. *)
 let structures (d : Resolved.definition) =
   let place slot = List.find_index (fun p -> Resolved.slot p = Some slot) d.func.params in
   let structure (e : Resolved.expr) =
     match e.node with
-    | Call { callee = { structure = Some structure; _ }; args; _ } ->
-      (match (List.nth args structure.place).node with
-       | Var slot -> Option.map (fun place -> { structure with place }) (place slot)
-       | _ -> None)
-    | _ -> None in
+    | Call { callee = { structure = Some structure; _ } as callee; args; _ } ->
+      List.filter_map (cases_for ~place structure) (args :: if Equality.own callee.func then [ List.rev args ] else [])
+    | _ -> [] in
   let add found (s : Resolved.structure) =
-    let same, others = List.partition (fun (other : Resolved.structure) -> other.place = s.place) found in
+    let same, others = List.partition (fun (other : Resolved.structure) -> other.places = s.places) found in
     match same with
     | [ other ] when List.compare_lengths other.cases s.cases >= 0 -> found
     | _ -> others @ [ s ] in
-  List.fold_left add [] (List.filter_map structure (calls d))
+  let found = List.fold_left add [] (List.concat_map structure (calls d)) in
+  let together (a : Resolved.structure) (b : Resolved.structure) =
+    let places = a.places @ List.filter (fun i -> not (List.mem i a.places)) b.places in
+    let about (s : Resolved.structure) shapes i = Option.value (List.assoc_opt i (List.combine s.places shapes)) ~default:(Resolved.part None) in
+    let case (xs, body) (ys, _) =
+      let shapes = List.map (fun i -> meet (about a xs i) (about b ys i)) places in
+      if List.mem None shapes then None else Some (List.map Option.get shapes, body) in
+    let cases = List.concat_map (fun x -> List.filter_map (case x) b.cases) a.cases in
+    if a == b || List.length places > 2 || List.compare_lengths cases a.cases <= 0 then None else Some { Resolved.places; cases } in
+  found @ List.concat_map (fun a -> List.filter_map (together a) found) found
 
 (* The same with one more level: each part of the argument's own type has a case for every
    constructor too. A rule about neighbors needs to see two of them. *)
-let deeper layouts ty (structure : Resolved.structure) =
-  let own (shape : Resolved.shape) =
+let deeper layouts inputs (structure : Resolved.structure) =
+  let own ty (shape : Resolved.shape) =
     match shape.made with
     | None -> [ shape ]
     | Some (tag, parts) ->
@@ -83,7 +121,9 @@ let deeper layouts ty (structure : Resolved.structure) =
           List.map case (Option.get (Layouts.constructors layouts ty)) in
       let all = List.fold_right2 (fun part ty rest -> List.concat_map (fun one -> List.map (List.cons one) rest) (split part ty)) parts types [ [] ] in
       List.map (fun parts -> { shape with made = Some (tag, parts) }) all in
-  { structure with cases = List.concat_map (fun (shape, body) -> List.map (fun shape -> shape, body) (own shape)) structure.cases }
+  let types = List.map (List.nth inputs) structure.places in
+  let every shapes = List.fold_right2 (fun ty shape rest -> List.concat_map (fun one -> List.map (List.cons one) rest) (own ty shape)) types shapes [ [] ] in
+  { structure with cases = List.concat_map (fun (shapes, body) -> List.map (fun shapes -> shapes, body) (every shapes)) structure.cases }
 
 (* The parts of an argument that has a case of its own. A proof can use itself for them. *)
 let smaller layouts ty value =
@@ -95,13 +135,20 @@ let smaller layouts ty value =
     | _ -> [] in
   parts ty value
 
-(* All ways to choose the inputs of a property so that its calls are among those on this path, and
+(* How many values one search below may compare. Calls inside calls multiply the ways to choose.
+   None of the recorded proofs needs 200 of these steps. *)
+let most_steps = 20_000
+
+(* The ways to choose the inputs of a property so that its calls are among those on this path, and
    how many of them are. *)
 let instances t (d : Resolved.definition) (path : Path.t) =
   let same ty a b = spell t ty a = spell t ty b in
   let types = List.combine (List.map Resolved.slot d.func.params) d.func.inputs in
+  let steps = ref 0 in
   let rec fit (e : Resolved.expr) value known =
+    incr steps;
     match e.node with
+    | _ when !steps > most_steps -> []
     | Var slot when List.mem_assoc (Some slot) types ->
       (match List.assoc_opt slot known with
        | None -> [ (slot, value) :: known ]
@@ -138,13 +185,15 @@ let instances t (d : Resolved.definition) (path : Path.t) =
   |> List.stable_sort (fun (a, _) (b, _) -> List.compare_lengths b a)
   |> List.map (fun (matched, known) -> List.length matched, known)
 
-(* The arguments for a property, best ones first, and how many calls they cover. [itself] has the place of the induction. *)
+(* The arguments for a property, best ones first, and how many calls they cover. [itself]
+   has the places of the induction. The claim holds for a part of the first one, or for the same
+   first one and a part of the next. *)
 let arguments t s (d : Resolved.definition) ?itself path =
   let slots = List.map Resolved.slot d.func.params in
   let complete known =
     let argument i slot = match Option.bind slot (fun slot -> List.assoc_opt slot known), itself with
       | Some value, _ -> Some value
-      | None, Some place when i <> place -> Some (List.nth s.arguments i)
+      | None, Some places when not (List.mem i places) -> Some (List.nth s.arguments i)
       | None, _ -> None in
     List.mapi argument slots in
   let choices (matched, known) =
@@ -152,13 +201,17 @@ let arguments t s (d : Resolved.definition) ?itself path =
     List.map (fun values -> matched, values) @@
     match itself with
     | None -> [ values ]
-    | Some place ->
-      let ty = List.nth d.func.inputs place in
-      let ends = smaller t.layouts ty (List.nth s.arguments place) in
-      let allowed = match List.nth values place with
-        | Some value -> List.filter (fun other -> spell t ty other = spell t ty value) ends
-        | None -> ends in
-      List.map (fun value -> List.mapi (fun i other -> if i = place then Some value else other) values) allowed in
+    | Some places ->
+      let put place value = List.mapi (fun i other -> if i = place then Some value else other) in
+      let rec closer values = function
+        | [] -> []
+        | place :: rest ->
+          let ty = List.nth d.func.inputs place and here = List.nth s.arguments place in
+          let fits other = match List.nth values place with Some value -> spell t ty other = spell t ty value | None -> true in
+          let same = List.mapi (fun i other -> if List.mem i rest && other = None then Some (List.nth s.arguments i) else other) values in
+          List.map (fun value -> put place value same) (List.filter fits (smaller t.layouts ty here))
+          @ if fits here then closer (put place here values) rest else [] in
+      closer values places in
   let all = List.concat_map choices (instances t d path) in
   List.filter_map (fun (matched, values) -> if List.mem None values then None else Some (matched, List.map Option.get values)) all
 
@@ -189,7 +242,7 @@ let truth t s ~at reason value path accept =
         if List.mem_assoc key used then None else Some (matched, (key, (d, goal, args))) in
       List.filter_map fresh_ (arguments t s d ?itself path) in
     let own = match t.induction with
-      | Some (d, place, goal) -> candidate d ~itself:place goal
+      | Some (d, places, goal) -> candidate d ~itself:places goal
       | None -> [] in
     let rec first = function
       | [] -> raise (Unproved (Explain.place at))

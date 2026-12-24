@@ -106,7 +106,7 @@ let counted declarations =
   let layouts = Layouts.make declarations and functions = functions declarations in
   let readable f =
     let group = connected ~links functions [ f.name ] in
-    List.for_all (fun g -> plainly layouts g || not (List.mem g.name group)) functions in
+    List.for_all (fun g -> plainly layouts g || (Equality.own g && supported layouts g) || not (List.mem g.name group)) functions in
   List.filter (fun f -> unstructured f && readable f) functions
 
 (* The functions that belong with [name], if either prover can take them. The one for arithmetic
@@ -126,7 +126,7 @@ let movable ~file declarations name =
   let group = connected ~links functions [ name ] in
   let mine = List.filter (fun f -> List.mem f.name group) functions in
   let expression e = match e.term with Lambda _ | Cases _ | Function _ | Not | Import _ -> false | _ -> true in
-  let readable f = supported layouts f && (not (Equality.own f)) && List.for_all expression (expressions f) in
+  let readable f = supported layouts f && List.for_all expression (expressions f) in
   if List.exists (fun f -> f.recursive) mine && List.for_all readable mine then List.map (fun f -> f.name) mine else []
 
 (* Another module can only use a library's records as plain data, so records count only in a
@@ -185,8 +185,6 @@ let split ?alone ~file declarations =
         "a function that is an argument can't return integers here, because nothing says how large they are"
       else "keep functions on this type apart from integer arithmetic, exceptions and loops" in
     let machine f =
-      if List.mem f.name native && Equality.own f then
-        Issue.unsupported ~file f.span "Vox can't compare values of a type that contains itself next to integer arithmetic yet. Write a recursive function for it";
       List.mem f.name native
       && (List.mem_assoc f.name crossing || supported layouts f
           || Issue.unsupported ~file f.span "%s" (reason f)) in

@@ -76,8 +76,8 @@ A property that is wrong for a tree inside
   > let wrong t = flip t = t [@@vox.check]
   > EOF
   $ vox check wrong.ml
-  wrong.ml:3:26: V302 AnTT could not prove wrong (Node false v₀x₁) ≡ true. What is left to show is Node (not false) (right₀wrong.tree.list v₀x₁) ≡ right₀wrong (Node false v₀x₁). Here right₀ is the right side. Run vox model wrong.ml --goal wrong for the full goal.
-  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
+  wrong.ml:3:15: V110 wrong with t = Node (false, []) fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
     vox diagnose wrong.ml --run
   [1]
   $ vox diagnose wrong.ml --run
@@ -248,6 +248,7 @@ Not yet
   > let p t = spin t = spin t [@@vox.check]
   > EOF
   $ check refused.ml
-  refused.ml:3:60: V201 recursive call must use a strict part of the matched argument
-  Vox cannot check this construct yet. No proof was issued.
+  refused.ml:3:1: V302 spin needs a proof that it ends. In every call to itself, pass on a part of a list or a tree, or make an integer argument, or the difference or sum of two, smaller or larger.
+  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
+    vox diagnose refused.ml --run
   [1]

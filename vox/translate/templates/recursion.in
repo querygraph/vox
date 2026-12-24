@@ -57,6 +57,11 @@ first m n = (n, pos-+ℤ-pos m n)
 pub second : (m n : ℕ) → Le (pos n) (pos (both m n))
 second m n = (m, +ℤ_comm (pos n) (pos m) ∙ pos-+ℤ-pos m n)
 
+-- What a call returns, if one of its arguments is known to be something else.
+pub shown : {A R : Type 0} (f : A → Program R) {x y : A} (r : R) → x ≡ y →
+  (f x).0 (λ v. v ≡ r) → (f y).0 (λ v. v ≡ r)
+shown f r eq known = along (λ v. (f v).0 (λ w. w ≡ r)) (sym eq) known
+
 -- [r] is what [f] returns for [x], and [x] turns out to equal [y]. What
 -- the definition of [f] says about [y] is then true of [r].
 pub learn : {A R G : Type 0} (f : A → Program R) {x y : A} (r : R) → x ≡ y →

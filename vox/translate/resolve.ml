@@ -222,9 +222,9 @@ and choice t scope ~follow (e : expr) (subject : expr) cases : Resolved.expr =
   if not (List.for_all (Layouts.supported t.layouts) (match subject.ty with Tuple parts -> parts | ty -> [ ty ])) then
     fail t subject.span "expected a value of a type that Vox can check in this match";
   (* Each part of a tuple that is only built for the match has a place of its own. *)
-  let whole c = match c.pattern.shape with Product _ | Any -> false | _ -> true in
+  let rec whole p = match p.shape with Product _ | Any -> false | Or (p, q) -> whole p || whole q | _ -> true in
   let parts, tuple = match subject.term with
-    | Pair parts when not (List.exists whole cases) -> parts, true
+    | Pair parts when not (List.exists (fun c -> whole c.pattern) cases) -> parts, true
     | _ -> [ subject ], false in
   let part (e : expr) =
     let value = read t scope e in
@@ -234,13 +234,12 @@ and choice t scope ~follow (e : expr) (subject : expr) cases : Resolved.expr =
   let outer = List.map Decide.root places in
   let decide =
     { Decide.file = t.file; layouts = t.layouts; fresh = (fun () -> unused t); guarded = (fun i -> (List.nth cases i).guard <> None) } in
+  let rec together p = match p.shape with
+    | Product ps -> Decide.all decide (List.combine places ps)
+    | Or (p, q) -> together p @ together q
+    | _ -> Decide.nothing in
   let rows i c =
-    let answers =
-      if not tuple then Decide.read decide (List.hd places) c.pattern
-      else
-        match c.pattern.shape with
-        | Product ps -> Decide.all decide (List.combine places ps)
-        | _ -> Decide.nothing in
+    let answers = if tuple then together c.pattern else Decide.read decide (List.hd places) c.pattern in
     if c.guard <> None then Decide.distinct decide c.pattern answers;
     List.map (Decide.row i) answers in
   let tree = Decide.tree decide ~span:e.span ~taken:outer (List.concat (List.mapi rows cases)) in

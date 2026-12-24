@@ -80,14 +80,6 @@ let application f ~head args =
 
 (* Which arguments to use induction on *)
 
-(* The argument that a recursive function takes apart. *)
-let structural f =
-  let find test = List.find_index (fun p -> test p.shape) f.params in
-  match f.body with
-  | Function_cases _ -> Some (List.length f.params)
-  | Expression { term = Match ({ term = Var subject; _ }, _); _ } -> find (function Bind { slot; _ } -> slot = subject | _ -> false)
-  | Expression _ -> find (function Case _ -> true | _ -> false)
-
 let variables e = List.filter_map (fun e -> match e.term with Var slot -> Some slot | _ -> None) (within e)
 
 (* A recursive function gets smaller on the argument that it matches. A caller may pass it
@@ -96,7 +88,7 @@ let induction_inputs f earlier =
   let slot p = match p.shape with Bind { slot; _ } -> Some slot | _ -> None in
   let positions test = List.filteri (fun i _ -> test (slot (List.nth f.params i))) (List.mapi (fun i _ -> i) f.params) in
   match f.recursive with
-  | true -> Option.to_list (structural f)
+  | true -> Descent.places f
   | false when earlier = [] -> []
   | false ->
     let all = expressions f in
@@ -125,7 +117,7 @@ let preferred ~functions f =
     match e.term with
     | Call (name, args) ->
       (match List.find_opt (fun (g : func) -> g.name = name && g.recursive) functions with
-       | Some g -> (match Option.map (List.nth args) (structural g) with Some { term = Var slot; _ } -> [ slot ] | _ -> [])
+       | Some g -> List.concat_map (fun i -> Option.to_list (match (List.nth args i).term with Var slot -> Some slot | _ -> None)) (Descent.places g)
        | None -> [])
     | _ -> [] in
   let slots = List.concat_map matched (expressions f) in

@@ -15,3 +15,4 @@ overflow, and four properties about the counts. The [test](test.t) has
 counts that can overflow, which Vox refuses.
 [The parcels](parcels.ml) are counted by a function that takes a test.
 [The van](van.ml) adds up the weight and the number of the parcels in one record.
+[The agenda](agenda.ml) merges calendars, and compares two of them event by event.

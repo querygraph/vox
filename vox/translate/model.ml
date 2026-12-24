@@ -216,12 +216,12 @@ let block ?(place = Code) ~layouts ~checked group =
       let helper = run f.name in
       let program = "Checked.Program " ^ result in
       let access' = if place = Code then "" else access in
-      let by_cases { Resolved.place; cases } =
+      let by_cases { Resolved.places; cases } =
         let given = Promise.values given in
         let instance name = Spelling.instance (run name) arguments in
         let head = instance f.name and again name = Text.app (instance name) given in
-        let clause (shape, body) =
-          (* The pattern, and the values that the body has under one name. *)
+        let clause (shapes, body) =
+          (* The patterns, and the values that the body has under one name. *)
           let next = ref 0 in
           let rec spell ~whole (s : Resolved.shape) =
             match s.made with
@@ -232,7 +232,8 @@ let block ?(place = Code) ~layouts ~checked group =
               let names, wholes = List.split (List.map (spell ~whole:(whole || used)) parts) in
               let value = Eliminators.construct tag names in
               value, (if used then [ Option.get s.slot, value ] else []) @ List.concat wholes in
-          let value, wholes = spell ~whole:false shape in
+          let values, wholes = List.split (List.map (spell ~whole:false) shapes) in
+          let wholes = List.concat wholes in
           (* AnTT sees that a part gets smaller if the call names its constructor again. *)
           let passes slot (e : Resolved.expr) = match e.node with
             | Again { args; _ } -> List.exists (fun (arg : Resolved.expr) -> arg.node = Var slot) args
@@ -240,7 +241,7 @@ let block ?(place = Code) ~layouts ~checked group =
           let built_again, wholes = List.partition (fun (slot, _) -> Resolved.exists (passes slot) body) wholes in
           let bind (slot, value) body = Printf.sprintf "(Checked.bind (Checked.value %s) (λ %s. %s))" value (local (Some slot)) body in
           let body = List.fold_right bind wholes (expression ~again ~built_again ~checked body) in
-          let parameters = List.mapi (fun i x -> if i = place then value else x) parameters in
+          let parameters = List.mapi (fun i x -> Option.value (List.assoc_opt i (List.combine places values)) ~default:x) parameters in
           Printf.sprintf "%s =\n  %s" (String.concat " " ((head :: given) @ (low :: high :: parameters))) body in
         String.concat "\n" (Printf.sprintf "%s%s : %s → %s" access' helper (String.concat " → " types) program :: List.map clause cases) in
       let recursive () =

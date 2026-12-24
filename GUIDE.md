@@ -12648,6 +12648,78 @@ Now neither of two equal films can come before the other.
 You can also pass an operator, as in `sort ( <= ) numbers`, or a function
 that still needs its last arguments.
 
+### Walk through two lists together
+
+Merging two calendars takes both lists apart. Each call passes on what is
+left of one of them. Write `agenda.ml`.
+
+```ocaml
+type event = { start : int; people : int }
+
+(* Two calendars in the order of time become one. *)
+let rec merge a b =
+  match a, b with
+  | [], events | events, [] -> events
+  | x :: later_a, y :: later_b ->
+    if x.start <= y.start then x :: merge later_a b else y :: merge a later_b
+
+let rec all = function [] -> [] | calendar :: rest -> merge calendar (all rest)
+
+let rec in_order = function
+  | x :: (y :: _ as rest) -> x.start <= y.start && in_order rest
+  | _ -> true
+
+(* Nothing gets lost, and nothing happens twice. *)
+let same_length a b =
+  List.length (merge a b) = List.length a + List.length b [@@vox.check]
+
+let same_events (e : event) a b =
+  List.mem e (merge a b) = (List.mem e a || List.mem e b) [@@vox.check]
+
+let merged a b =
+  not (in_order a && in_order b) || in_order (merge a b) [@@vox.check]
+
+let all_merged calendars =
+  not (List.for_all in_order calendars) || in_order (all calendars) [@@vox.check]
+
+(* Are two calendars the same, up to some difference in time? *)
+let rec agree near a b =
+  match a, b with
+  | [], [] -> true
+  | x :: a, y :: b -> near x y && agree near a b
+  | _ -> false
+
+let same_people a b = a.people = b.people
+
+let agrees_with_itself a = agree same_people a a [@@vox.check]
+let either_way a b = agree same_people a b = agree same_people b a [@@vox.check]
+let as_long near (a : event list) (b : event list) =
+  not (agree near a b) || List.length a = List.length b [@@vox.check]
+```
+
+```sh
+vox check agenda.ml
+```
+
+```text
+Both AnTT kernels checked 17 claims without axioms.
+```
+
+`merge` ends because one of the calendars gets shorter in every call. The
+proof of `merged` follows it: it can use what it proves for
+`merge later_a b` and for `merge a later_b`. That carries over to any number
+of calendars in `all_merged`.
+
+`agree` takes one event from each list, and stops when either is
+empty. Its last case matters. If you write `| [], _ -> true` in the
+first line, a calendar agrees with a longer one, but not the other way
+round, and `vox diagnose agenda.ml --run` shows an example.
+
+```text
+agenda.ml:39:22: V110 either_way with a = [{ start = 0; people = 0 }], b = [] fails because the
+checked property returns false. Native call produced false.
+```
+
 ## Can I prove a search tree?
 
 Yes, with integers in it. A theater keeps the seats that are taken in

@@ -147,16 +147,18 @@ Constructors with names that AnTT uses. An example has the names of the author.
   names.ml:3:1: V110 weight with arg = Bool true fails because the result violates small(Bool true, 51). Native test small returned false. Native call produced 51.
   [1]
 
-Not yet
+Compare trees next to a sum
 
-  $ cat > refused.ml <<'EOF'
+  $ cat > next.ml <<'EOF'
   > type tree = Node of int * tree list
   > let next (a : tree) (b : tree) n = if a = b && n < 5 then n + 1 else 0
+  > let small a b n = next a b n <= 5 [@@vox.check]
   > EOF
-  $ check refused.ml
-  refused.ml:2:39: V201 Vox can't compare values of a type that contains itself next to integer arithmetic yet. Write a recursive function for it
-  Vox cannot check this construct yet. No proof was issued.
-  [1]
+  $ check next.ml | head -1
+  Both AnTT kernels checked 4 claims without axioms.
+
+Not yet
+
   $ cat > refused.ml <<'EOF'
   > type tree = Leaf | Node of int * forest
   > and forest = Empty | Grow of tree * forest

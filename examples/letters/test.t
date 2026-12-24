@@ -283,7 +283,7 @@ If the largest element counts, the order doesn't matter either
   > let turned l = largest (List.rev l) = largest l [@@vox.check]
   > EOF
   $ check largest.ml
-  Both AnTT kernels checked 8 claims without axioms.
+  Both AnTT kernels checked 5 claims without axioms.
   largest.ml
        1  largest  safety by Vox
        2  swapped  property by Vox
@@ -523,3 +523,104 @@ A part that doubles isn't a count, and neither is one that takes the place of an
   The proof is incomplete. A small input may help explain why. To test trusted code locally, run
     vox diagnose start.ml --run
   [1]
+
+Take two lists apart together, lose an event, mix up the order, and compare with a longer calendar
+
+  $ vox check agenda.ml | head -1
+  Both AnTT kernels checked 17 claims without axioms.
+  $ try() { sed "s/$1/$2/" agenda.ml > broken.ml; vox check broken.ml | head -1; }
+  $ try 'x :: merge later_a b' 'merge later_a b'
+  broken.ml:18:3: V110 same_length with a = [{ start = 0; people = 0 }], b = [{ start = 0; people = 0 }] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+  $ try 'x.start <= y.start then' 'x.start >= y.start then'
+  broken.ml:24:3: V110 merged with a = [{ start = 0; people = 0 }], b = [{ start = 1; people = 0 }] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+  $ try 'y :: merge a later_b' 'x :: merge a later_b'
+  broken.ml:21:3: V110 same_events with e = { start = 0; people = 0 }, a = [{ start = 1; people = 0 }], b = [{ start = 0; people = 0 }] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+  $ try '\[\], \[\] -> true' '[], _ -> true'
+  broken.ml:39:22: V110 either_way with a = [{ start = 0; people = 0 }], b = [] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+
+Lists that a call builds again, that swap places, or that come after a number, and what isn't smaller
+
+  $ cat > pairs.ml <<'EOF'
+  > let rec merge (a : int list) b = match a, b with
+  >   | [], l | l, [] -> l
+  >   | x :: s, y :: t -> if x <= y then x :: merge s (y :: t) else y :: merge (x :: s) t
+  > let alone a = merge a [] = a && merge [] a = a [@@vox.check]
+  > let rec turns a b = match a with [] -> b | (x : int) :: rest -> x :: turns b rest
+  > let rec take n l = match n, l with
+  >   | 0, _ | _, [] -> []
+  >   | n, (x : int) :: rest -> if n < 0 then [] else x :: take (n - 1) rest
+  > let few n l = n < 0 || List.length (take n l) <= n [@@vox.check]
+  > let rec shared (a : int list) b = match a, b with
+  >   | x :: s, y :: t -> if x = y then x :: shared s t else if x < y then shared s b else shared a t
+  >   | _ -> []
+  > let either_way a b = shared a b = shared b a [@@vox.check]
+  > EOF
+  $ vox check pairs.ml | grep -v Proof
+  Both AnTT kernels checked 10 claims without axioms.
+  pairs.ml
+       1  merge  safety by Vox
+       4  alone  property by Vox
+       5  turns  safety by Vox
+       6  take  safety by Vox
+       9  few  property by Vox
+      10  shared  safety by Vox
+      13  either_way  property by Vox
+  $ cat > forever.ml <<'EOF'
+  > let rec merge (a : int list) b = match a, b with
+  >   | [], l | l, [] -> l
+  >   | x :: s, y :: t -> if x <= y then x :: merge s b else merge b a
+  > EOF
+  $ vox check forever.ml
+  forever.ml:1:1: V302 merge needs a proof that it ends. In every call to itself, pass on a part of a list or a tree, or make an integer argument, or the difference or sum of two, smaller or larger.
+  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
+    vox diagnose forever.ml --run
+  [1]
+
+An order that is an argument
+
+  $ cat > orders.ml <<'EOF'
+  > type color = Red | Green | Blue
+  > let rec merge before a b = match a, b with
+  >   | [], l | l, [] -> l
+  >   | x :: s, y :: t -> if before x y then x :: merge before s b else y :: merge before a t
+  > let keeps before (c : color) a b = List.mem c (merge before a b) = (List.mem c a || List.mem c b) [@@vox.check]
+  > let rec all2 test a b = match a, b with
+  >   | x :: a, y :: b -> test x y && all2 test a b
+  >   | _ -> true
+  > let turned test (a : color list) (b : color list) = all2 test a b = all2 (fun x y -> test y x) b a [@@vox.check]
+  > EOF
+  $ vox check orders.ml | head -1
+  Both AnTT kernels checked 4 claims without axioms.
+  $ echo 'let swap before (a : color list) b = merge before a b = merge before b a [@@vox.check]' >> orders.ml
+  $ vox check orders.ml | head -1
+  orders.ml:10:38: V110 swap with before = (fun _ _ -> false), a = [Green], b = [Red] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose orders.ml --run
+
+A property with many calls inside calls doesn't keep the search busy forever
+
+  $ cat > long.ml <<'EOF'
+  > type item = { price : int; paid : bool }
+  > let cheap (x : int) = x < 100
+  > let due i = not i.paid && i.price > 5
+  > let settle i = { i with paid = true }
+  > let clip (x : int) = if x > 100 then 100 else x
+  > let rec join a b = match a with [] -> b | x :: rest -> x :: join rest b
+  > let rec back = function [] -> [] | x :: rest -> join (back rest) [ x ]
+  > let rec keep test = function [] -> [] | x :: rest -> if test x then x :: keep test rest else keep test rest
+  > let rec change f = function [] -> [] | x :: rest -> f x :: change f rest
+  > let rec every test = function [] -> true | x :: rest -> test x && every test rest
+  > let rec worst l = match l with [] -> 0 | i :: rest -> let w = worst rest in if i.price > w then i.price else w
+  > let ends l = join l (back l)
+  > let p (a : int list) = every cheap (List.append (List.append (keep cheap (a)) (keep cheap (a))) (ends (join (a) (a)))) = every cheap (List.append (List.append (keep cheap (a)) (keep cheap (a))) (ends (List.append (a) (a)))) [@@vox.check]
+  > EOF
+  $ vox diagnose long.ml --run
+  No problem found in long.ml. Run vox check for a proof.

@@ -60,10 +60,12 @@ and definition = {
 
 (* A function that first matches on one of its arguments, and passes a part of it to every call of
    itself, can be defined by cases on that argument. So can functions that need each other, if each
-   passes on a part of its own argument. *)
-and structure = { place : int; cases : (shape * expr) list }
+   passes on a part of its own argument. A function that merges two lists needs cases of both: every
+   call passes on a part of the first one, or the same first one and a part of the second. A case
+   has a shape for each of the [places]. *)
+and structure = { places : int list; cases : (shape list * expr) list }
 
-(* What such a case says about its argument: a constructor with its parts, and the variables for
+(* What such a case says about an argument: a constructor with its parts, and the variables for
    the whole and for the parts that have a name. *)
 and shape = { slot : int option; made : (string * shape list) option }
 
@@ -217,7 +219,7 @@ let uses slot = exists (fun e -> e.node = Var slot)
    [x :: y :: rest]. That is the part itself. *)
 let rec rebuilt shape =
   match shape with
-  | { slot = Some whole; made = Some (tag, parts) } ->
+  | { slot = Some whole; made = Some (tag, (_ :: _ as parts)) } ->
     let slots = List.map (fun s -> s.slot) parts in
     let one e = match e.node with
       | Make (other, values) when other = tag && List.map (fun v -> match v.node with Var x -> Some x | _ -> None) values = slots ->
@@ -229,7 +231,7 @@ let rec rebuilt shape =
   | _ -> Fun.id
 
 (* A case for each constructor that a part of this one can have, if the body tells them apart. *)
-let divide slot (shape, body) =
+let divide slot (shapes, body) =
   let rec matches e =
     (match e.node with Switch { subject = { node = Var other; _ }; arms } when other = slot -> [ arms ] | _ -> [])
     @ List.concat_map matches (children e) in
@@ -250,8 +252,39 @@ let divide slot (shape, body) =
       let rec fill s =
         if s.slot = Some slot then { s with made = Some (tag, List.map part slots) }
         else { s with made = Option.map (fun (tag, parts) -> tag, List.map fill parts) s.made } in
-      fill shape, follow body in
+      List.map fill shapes, follow body in
     Some (List.map case first)
+
+(* Does every call in such a case pass on something smaller? The arguments at the first places can
+   be the same as here, and the next one then has to be a part of this one. *)
+let rec closer found shapes e =
+  (match e.node with
+   | Again { callee; args; _ } ->
+     let rec smaller_ shapes places =
+       match shapes, places with
+       | shape :: shapes, place :: places ->
+         (match (List.nth args place).node with
+          | Var x -> List.mem x (smaller shape) || (shape.slot = Some x && smaller_ shapes places)
+          | _ -> false)
+       | _ -> false in
+     Option.fold ~none:false ~some:(fun s -> smaller_ shapes s.places) (List.assoc_opt callee found)
+   | _ -> true)
+  && List.for_all (closer found shapes) (children e)
+
+(* The structures of [found] whose calls all get closer to an end, with a case for each part that
+   they need. *)
+let settled group found =
+  let rec settle (shapes, body) =
+    let body = List.fold_left (fun body shape -> rebuilt shape body) body shapes in
+    if closer found shapes body then Some [ shapes, body ]
+    else
+      let slots = List.concat_map (fun shape -> if shape.made = None then Option.to_list shape.slot else smaller shape) shapes in
+      Option.bind (List.find_map (fun slot -> divide slot (shapes, body)) slots) all
+  and all cases =
+    let settled = List.map settle cases in
+    if List.mem None settled then None else Some (List.concat_map Option.get settled) in
+  let one d = Option.bind (List.assoc_opt d.func.name found) (fun s -> Option.map (fun cases -> d.func.name, { s with cases }) (all s.cases)) in
+  List.filter_map one group
 
 (* The [structure] of each function of a group, if they all have one. *)
 let structured (group : definition list) =
@@ -260,29 +293,21 @@ let structured (group : definition list) =
     | Compute e when d.func.recursive ->
       let place other = List.find_index (fun p -> slot p = Some other) d.func.params in
       Option.bind (opened e) (fun (slot, arms) ->
-        let case (tag, slots, body) = { slot = Some slot; made = Some (tag, List.map part slots) }, body in
-        Option.map (fun place -> { place; cases = List.map case arms }) (place slot))
+        let case (tag, slots, body) = [ { slot = Some slot; made = Some (tag, List.map part slots) } ], body in
+        Option.map (fun place -> { places = [ place ]; cases = List.map case arms }) (place slot))
     | _ -> None in
   let found = List.filter_map (fun d -> Option.map (fun s -> d.func.name, s) (candidate d)) group in
-  let rec closer slots e =
-    (match e.node with
-     | Again { callee; args; _ } ->
-       let argument s = match (List.nth args s.place).node with Var x -> List.mem x slots | _ -> false in
-       Option.fold ~none:false ~some:argument (List.assoc_opt callee found)
-     | _ -> true)
-    && List.for_all (closer slots) (children e) in
-  (* A call can also need a part of a part. *)
-  let rec settle (shape, body) =
-    let slots = smaller shape in
-    let body = List.fold_left (fun body part -> rebuilt part body) body (Option.fold ~none:[] ~some:snd shape.made) in
-    if closer slots body then Some [ shape, body ]
-    else Option.bind (List.find_map (fun slot -> divide slot (shape, body)) slots) all
-  and all cases =
-    let settled = List.map settle cases in
-    if List.mem None settled then None else Some (List.concat_map Option.get settled) in
-  let settled = List.filter_map (fun (name, s) -> Option.map (fun cases -> name, { s with cases }) (all s.cases)) found in
-  if List.compare_lengths settled group = 0 then List.map (fun d -> { d with structure = List.assoc_opt d.func.name settled }) group
-  else group
+  match settled group found, group with
+  | [], [ { func = { recursive = true; params; _ } as func; body = Compute e; _ } as d ] ->
+    (* The match can come later, as after a test, or it takes two arguments together. *)
+    let places = List.filter (fun i -> slot (List.nth params i) <> None) (List.init (List.length params) Fun.id) in
+    let pairs = List.concat_map (fun i -> List.filter_map (fun j -> if i = j then None else Some [ i; j ]) places) places in
+    let way places = settled group [ func.name, { places; cases = [ List.map (fun i -> part (slot (List.nth params i))) places, e ] } ] in
+    let divided (_, s) = List.for_all (fun i -> List.exists (fun (shapes, _) -> (List.nth shapes i).made <> None) s.cases) (List.mapi (fun i _ -> i) s.places) in
+    let found = List.find_opt divided (List.concat_map way (List.map (fun i -> [ i ]) places @ pairs)) in
+    [ { d with structure = Option.map snd found } ]
+  | settled, _ when List.compare_lengths settled group = 0 -> List.map (fun d -> { d with structure = List.assoc_opt d.func.name settled }) group
+  | _ -> group
 
 (* Consecutive definitions that need each other. *)
 let rec groups = function

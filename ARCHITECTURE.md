@@ -2242,6 +2242,9 @@ so nothing after it has a case for them.
   property of a type in such a block needs one for each of the
   others, and [Companions](vox/translate/companions.ml) guesses it.
   A wrong guess can only make the proof fail.
+- [Descent](vox/translate/descent.ml) finds the arguments that a
+  recursive function takes apart, one or two together. The clauses
+  in AnTT then show both.
 - [Rewriting](vox/translate/rewriting.ml) lets a property use the
   equations before it. It gives each one a direction in which
   it ends, and leaves out those about other functions. One that
@@ -2412,7 +2415,10 @@ cases and calls itself for the parts. The case can name a part of
 a part, as `(_, t) :: rest` does. Functions that need each other
 can have a structure together, if each passes on a part of its own
 argument. Then their programs are one `mutual` block, and so are
-their theorems. Such a
+their theorems. A function that merges two lists has cases of both:
+every call gets a part of the first one, or the same first one and a
+part of the second. A property about it has these cases too, limited
+to those that fit what its calls get. Such a
 definition also helps callers. When a path finds out which
 constructor an argument has, the prover follows the
 definition for it, and `Recursion.learn` says that the

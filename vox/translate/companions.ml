@@ -21,7 +21,7 @@ let partner block (g : func) positions other =
   let whole = match List.nth g.inputs (List.hd positions) with Data (name, _) -> name | _ -> raise Different in
   let own ty = match ty with Data (name, _) when name = whole -> other_type other ty | ty -> ty in
   let same (h : func) =
-    h.arity = g.arity && Splits.structural h = Splits.structural g && h.output = own g.output
+    h.arity = g.arity && Descent.places h = Descent.places g && h.output = own g.output
     && h.inputs = List.mapi (fun i ty -> if List.mem i positions then own ty else ty) g.inputs in
   match List.find_opt same (block g.name) with Some h -> h | None -> raise Different
 
@@ -38,7 +38,7 @@ let change ~block ~functions (f : func) index whole other =
        | [] -> { old with term = Call (name, now) }
        | positions ->
          let g : func = List.find (fun (g : func) -> g.name = name) functions in
-         if not (List.mem (Option.value (Splits.structural g) ~default:(-1)) positions) then raise Different;
+         if not (List.exists (fun i -> List.mem i positions) (Descent.places g)) then raise Different;
          let h = partner block g positions other in
          { old with term = Call (h.name, now); ty = (if h.output = g.output then old.ty else other_type other old.ty) })
     | Let (({ shape = Bind { slot; _ }; _ } as p), value, body) ->

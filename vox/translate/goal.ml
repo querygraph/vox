@@ -116,7 +116,9 @@ let given t proposition =
   | Some condition -> Printf.sprintf "%s.given %s (%s)" (library t) condition proposition
 
 (* Enough steps for a measure, given their number. *)
-let deeper depth = { value = Term.atom (Text.app "pos₀" [ depth ]); floor = Term.zero }
+let deeper depths =
+  let whole depth = Term.atom (Text.app "pos₀" [ depth ]) in
+  { value = List.fold_left (fun sum depth -> Term.combine Plus sum (whole depth)) (whole (List.hd depths)) (List.tl depths); floor = Term.zero }
 
 let enough { value; floor } left proof : Order.fact =
   { left = Term.shift 1 value; right = Term.combine Plus floor left; proof }
@@ -292,12 +294,13 @@ let order t =
     Certificate.derive ~anchors:t.anchors ~assume:(limit t) ~limit:limit_ facts goal in
   Order.make ?search:(Option.map search t.sums) t.facts
 
-(* One case for each that the function has for the argument that it is defined by cases on. *)
-let split layouts { Resolved.place; cases } (patterns, inputs, facts) =
-  match List.nth inputs place with
-  | Path.Unknown { ty; text; fits } ->
-    let case (shape, _) =
-      let next = ref 0 in
+(* One case for each that the function has for the arguments that it is defined by cases on. *)
+let split layouts { Resolved.places; cases } (patterns, inputs, facts) =
+  let case (shapes, _) =
+    let next = ref 0 in
+    let one (patterns, inputs, facts) (place, shape) =
+      match List.nth inputs place with
+      | Path.Unknown { ty; text; fits } ->
       let rec known (shape : Resolved.shape) ty fits =
         match shape.made with
         | None ->
@@ -312,9 +315,10 @@ let split layouts { Resolved.place; cases } (patterns, inputs, facts) =
           Eliminators.construct tag (List.map (fun (name, _, _) -> name) found),
           Path.Made (tag, List.map (fun (_, value, _) -> value) found), List.concat_map (fun (_, _, facts) -> facts) found in
       let pattern, value, more = known shape ty fits in
-      (text, pattern) :: patterns, List.mapi (fun i v -> if i = place then value else v) inputs, facts @ more in
-    List.map case cases
-  | _ -> [ patterns, inputs, facts ]
+      (text, pattern) :: patterns, List.mapi (fun i v -> if i = place then value else v) inputs, facts @ more
+      | _ -> patterns, inputs, facts in
+    List.fold_left one (patterns, inputs, facts) (List.combine places shapes) in
+  match List.nth inputs (List.hd places) with Path.Unknown _ -> List.map case cases | _ -> [ patterns, inputs, facts ]
 
 (* One case for each way that the optional inputs can be present or absent. *)
 let cases ?(layouts = []) ?structure t =
