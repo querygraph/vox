@@ -83,19 +83,48 @@ let rec values ?(depth = deepest) (target : Target.t) ~literals ~texts layouts t
 
 let limit = 800
 
+(* At most [limit] combinations, spread over all of them. *)
+let choose columns limit =
+  let total = List.fold_left (fun n column -> min 1_000_000 (n * List.length column)) 1 columns in
+  let arrays = List.map Array.of_list columns in
+  let nth k =
+    let pick (k, row) column = k / Array.length column, column.(k mod Array.length column) :: row in
+    List.rev (snd (List.fold_left pick (k, []) arrays)) in
+  List.init (min total limit) (fun i -> nth (if total <= limit then i else i * 7919 mod total))
+
 (* All combinations if there are few of them. Otherwise half of the choice is among the first
    samples of each type, where a small integer is often a position in a small array. *)
 let combinations columns =
-  let choose columns limit =
-    let total = List.fold_left (fun n column -> min 1_000_000 (n * List.length column)) 1 columns in
-    let arrays = List.map Array.of_list columns in
-    let nth k =
-      let pick (k, row) column = k / Array.length column, column.(k mod Array.length column) :: row in
-      List.rev (snd (List.fold_left pick (k, []) arrays)) in
-    List.init (min total limit) (fun i -> nth (if total <= limit then i else i * 7919 mod total)) in
   if List.fold_left (fun n column -> min (limit + 1) (n * List.length column)) 1 columns <= limit then choose columns limit
   else choose (List.map (List.filteri (fun i _ -> i < 5)) columns) (limit / 2) @ choose columns (limit / 2)
 
+let rec occurs part (value : Native.value) =
+  let within = List.exists (fun value -> occurs part value) in
+  value = part
+  || match value with
+     | Integer _ | Boolean _ | Character _ | Optional None -> false
+     | Constructor (_, values) | Together values -> within values
+     | Optional (Some value) -> occurs part value
+     | Record fields -> within (List.map snd fields)
+     | Array { default; cells; length } -> within (List.map snd cells) || (Z.gt length (Z.of_int (List.length cells)) && occurs part default)
+
+(* Combinations in which one input is a part of another. A search for a ticket is only interesting if
+   the ticket is in the list, and that is rare by chance. *)
+let meetings columns =
+  let first n = List.filteri (fun i _ -> i < n) in
+  let columns = List.map (first 60) columns in
+  let meet i j =
+    let parts = first 12 (List.nth columns i) in
+    let pairs = List.concat_map (fun whole -> List.filter_map (fun part -> if part <> whole && occurs part whole then Some (part, whole) else None) parts) (List.nth columns j) in
+    let others = List.mapi (fun k column -> if k = i || k = j then [ List.hd column ] else first 5 column) columns in
+    let place (part, whole) = List.mapi (fun k value -> if k = i then part else if k = j then whole else value) in
+    let rows = choose others 10 in
+    List.concat_map (fun pair -> List.map (place pair) rows) pairs in
+  let positions = List.mapi (fun i _ -> i) columns in
+  if List.exists (( = ) []) columns then []
+  else List.concat_map (fun i -> List.concat_map (fun j -> if i = j then [] else first (limit / 2) (meet i j)) positions) positions
+
 let inputs target ~literals layouts f =
   let texts = List.sort_uniq compare (List.filter (( <> ) "") (texts f)) in
-  combinations (List.map (values target ~literals ~texts layouts) f.inputs)
+  let columns = List.map (values target ~literals ~texts layouts) f.inputs in
+  combinations columns @ meetings columns

@@ -41,6 +41,8 @@ let tree (f : func) =
     | Primitive { name; args; _ } -> node name args
     | Integer n -> Node (Z.to_string n, [])
     | Not -> Node ("not", [])
+    | If (a, b, c) -> node "if" [ a; b; c ]
+    | Field { base; label; _ } -> node ("." ^ label) [ base ]
     | _ -> raise Opaque in
   match f.body with
   | Expression e -> (match walk [] e with t -> Some t | exception Opaque -> None)

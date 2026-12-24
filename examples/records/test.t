@@ -102,7 +102,7 @@ Try a same-typed swap, an incorrect copy and a missing list element.
   $ restore badge.ml
   $ edit badge.ml 'frozen = true' 'frozen = false'
   $ check badge.ml
-  badge.mli:14:32: V302 AnTT could not prove blocked (Make_badge v₀x₀ Member true false) ≡ true. TypeMismatch: in `check_blocked`: as printed, the two types differ only where one has `true` (expected), right after `blocked (Make_badge v₀x₀ Member true false) ≡` Run vox model badge.ml --goal blocked for the full goal.
+  badge.mli:14:32: V302 AnTT could not prove blocked (Make_badge v₀x₀ Member true false) ≡ true. This case doesn't compute to true, and no property before it helps. Run vox model badge.ml --goal blocked for the full goal.
   badge.antt:7:48: V302 AnTT could not discharge this obligation.
   TypeMismatch: in `proof_closed`: expected type `vox.Code.closed (Make_badge x' x'' x3 x4 ∷ xs) ≡ true`, but this has type `vox.Code.closed xs ≡ true`
     computed as far as they go, the two types differ only where one has `not (x3 && not ((elim x'' as (λ x5. vox.Code.role → Bool) [ vox.Code.Visitor ↦ λ x5. elim x5 a…[498 bytes]…₁) ↦ not (vox.Code.admitted {A₀ = A} x₀) && hx₁ ])`

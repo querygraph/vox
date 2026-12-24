@@ -26,6 +26,29 @@ Put a box on a smaller one, or lose one
   $ try 'then box :: next :: rest else' 'then box :: rest else'
   boxes.ml:41:1: V110 Boxes.same_boxes Boxes.Medium [Boxes.Large; Boxes.Medium] returned false. The property requires true.
 
+Sort tickets with a number and a priority, and lose one, or put it in the wrong place
+
+  $ check tickets.ml
+  Both AnTT kernels checked 7 claims without axioms.
+  tickets.ml
+       4  before  no direct claim
+       9  insert  no direct claim
+      13  sort  no direct claim
+      18  first  no direct claim
+      20  sorted  no direct claim
+      25  chain  property by Vox
+      28  further  property by Vox
+      31  inserted  property by Vox
+      34  stays_sorted  property by Vox
+      37  in_order  property by Vox
+      41  one  property by Vox
+      44  same_tickets  property by Vox
+  $ try() { edit tickets.ml "$1" "$2"; vox diagnose tickets.ml --run; restore tickets.ml; }
+  $ try 'then t :: next :: rest' 'then t :: rest'
+  No problem found in tickets.ml. Run vox check for a proof.
+  $ try 'else next :: insert t rest' 'else t :: next :: rest'
+  tickets.ml:34:1: V110 Tickets.stays_sorted ({ Tickets.id = min_int; Tickets.priority = Tickets.Low } : Tickets.ticket) [({ Tickets.id = 1; Tickets.priority = Tickets.Urgent } : Tickets.ticket)] returned false. The property requires true.
+
 The proof needs to know that a larger box carries what a smaller one does
 
   $ edit boxes.ml '(* What one more box changes. *)

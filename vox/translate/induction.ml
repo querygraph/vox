@@ -12,6 +12,10 @@ open Program
 
 let laws = "bool₀laws"
 
+(* The ones that never change an order. AnTT can sort the two sides of an equation differently, if it
+   shows a function on one side and its cases on the other. *)
+let short_laws = "bool₀short"
+
 (* The order of arguments doesn't matter, [cond] is another way to write both operators, and [not]
    goes to the parts. *)
 let laws_code ~compared =
@@ -26,7 +30,7 @@ let laws_code ~compared =
         (List.concat_map (fun a -> List.map (fun b -> row "first" a (b ^ " c")) [ "false"; "true" ]) [ "false"; "true" ]);
       all "swap" (Printf.sprintf "(a b : Bool) → (a %s b) ≡ (b %s a)" short short)
         (List.concat_map (fun a -> List.map (row "swap" a) [ "false"; "true" ]) [ "false"; "true" ]) ] in
-  let names = List.concat_map (fun op -> List.map (( ^ ) (op ^ "₀")) [ "cond"; "assoc"; "first"; "swap" ]) [ "and"; "or" ] in
+  let names = List.concat_map (fun op -> List.map (( ^ ) (op ^ "₀")) [ "assoc"; "first"; "swap" ]) [ "and"; "or" ] in
   let not_ = {|not₀twice : (a : Bool) → not (not a) ≡ a
 not₀twice false = refl
 not₀twice true = refl
@@ -38,7 +42,16 @@ not₀and true b = refl
 not₀or : (a b : Bool) → not (a || b) ≡ (not a && not b)
 not₀or false b = refl
 not₀or true b = refl|} in
-  let names = names @ [ "not₀twice"; "not₀and"; "not₀or" ] in
+  (* What a side does that is known, or the same as the other one. *)
+  let simple name left right =
+    let name = name ^ "₀" in
+    Printf.sprintf "%s : (a : Bool) → (%s) ≡ %s\n%s false = refl\n%s true = refl" name left right name name in
+  let short =
+    [ simple "and₀false" "a && false" "false"; simple "and₀true" "a && true" "a"; simple "and₀same" "a && a" "a";
+      simple "or₀false" "a || false" "a"; simple "or₀true" "a || true" "true"; simple "or₀same" "a || a" "a";
+      "cond₀same₀ : (a b : Bool) → cond a b b ≡ b\ncond₀same₀ false b = refl\ncond₀same₀ true b = refl" ] in
+  let short_names = [ "and₀cond"; "or₀cond"; "not₀twice"; "and₀false₀"; "and₀true₀"; "and₀same₀"; "or₀false₀"; "or₀true₀"; "or₀same₀"; "cond₀same₀" ] in
+  let names = names @ [ "not₀and"; "not₀or"; short_laws ] in
   (* [equal₀bool] is only there if the module compares Booleans. *)
   let rows = [ "true b", "b"; "false b", "not b"; "b true", "b"; "b false", "not b" ] in
   let name args = "same₀" ^ String.concat "₀" (String.split_on_char ' ' args) in
@@ -58,7 +71,7 @@ same₀not₀right true false = refl
 same₀not₀right true true = refl|} in
   let comparisons = if compared then List.map row rows @ [ nots ] else [] in
   let names = names @ if compared then List.map (fun (args, _) -> name args) rows @ [ "same₀not₀left"; "same₀not₀right" ] else [] in
-  String.concat "\n\n" (binary "and" "&&" @ binary "or" "||" @ not_ :: comparisons @ [ Printf.sprintf "ruleset %s = %s" laws (Text.product names) ])
+  String.concat "\n\n" (binary "and" "&&" @ binary "or" "||" @ not_ :: short @ comparisons @ List.map (fun (set, names) -> Printf.sprintf "ruleset %s = %s" set (Text.product names)) [ short_laws, short_names; laws, names ])
 
 (* A comparison is a type's own test, or a function of [Equality]. It is true of a value and itself. *)
 let same family = "same₀" ^ family
@@ -171,11 +184,14 @@ let tactics rules known =
 
 let first = function [ one ] -> one | several -> Printf.sprintf "Prim.first_of (%s)" (String.concat ", " several)
 
-(* Is there a comparison of two Booleans besides the claim itself, as in [even (append a b) = (even a = even b)]? *)
-let compares_truth f =
-  let truth e = match e.term with Primitive { name = "="; family = Some "bool"; _ } -> true | _ -> false in
+(* Does the claim combine truth values, as in [even (append a b) = (even a = even b)]? Then a case can
+   need more than computing. A comparison that is the whole claim doesn't count. *)
+let combines_truth f =
+  let combines e = match e.term with
+    | Primitive { name = "&&" | "||" | "not"; _ } | Primitive { name = "="; family = Some "bool"; _ } -> true
+    | _ -> false in
   let claim = match Rewriting.sides f with Some { family = "bool"; _ } -> 1 | _ -> 0 in
-  List.length (List.filter truth (expressions f)) > claim
+  List.length (List.filter combines (expressions f)) > claim
 
 (* One line for each row. [claim] names what is proved about a function, and [entry] makes a rule
    of a proof of it. With [conditions], the line gets a proof of each. *)
@@ -198,11 +214,13 @@ let lines ?(conditions = 0) members ~claim ~entry ~rules { func; rows; _ } =
       let plain = List.filter (fun (r : Rewriting.t) -> not r.swaps) rules in
       String.concat " " (left (if children = [] then claim func else Spelling.instance (claim func) types) :: given) ^ " = " ^ search (known @ given) plain
     else if children = [] then
-      let logic = if compares_truth func then [ "Prim.simp " ^ laws ] else [] in
+      let logic = if combines_truth func then [ "Prim.simp " ^ laws ] else [] in
       left (claim func) ^ " = " ^ (match logic @ tactics rules [] with [] -> "refl" | ways -> first ("Prim.search refl" :: ways))
     else
-      let same = "Prim.simp " ^ list (List.map entry (direct ~head row)) in
-      left (Spelling.instance (claim func) types) ^ " = " ^ first (same :: tactics rules (List.map any children)) in
+      let same = List.map entry (direct ~head row) and known = List.map any children in
+      let entries = List.filter_map (fun (r : Rewriting.t) -> if r.swaps || r.conditional then None else Some r.entry) rules in
+      left (Spelling.instance (claim func) types) ^ " = "
+      ^ first ((("Prim.simp " ^ list same) :: tactics rules known) @ [ "Prim.simp " ^ Text.product (same @ entries @ [ short_laws ]) ]) in
   List.map line rows
 
 let inductive members = List.exists (fun m -> List.exists (List.exists (fun (c : Splits.choice) -> c.children <> [])) m.rows) members

@@ -161,10 +161,12 @@ let rec returned (e : expr) =
   | _ -> []
 
 let tested_fields declarations =
+  (* [match a.priority, b.priority with] looks at both. *)
+  let rec together e = match e.term with Pair parts -> List.concat_map together parts | _ -> [ e ] in
   let step seen f =
     let examined e =
       match e.term with
-      | Match ({ term = Var slot; _ }, _) -> [ slot ]
+      | Match (subject, _) -> List.filter_map (fun e -> match e.term with Var slot -> Some slot | _ -> None) (together subject)
       | Primitive { name = "=" | "&&" | "||" | "not"; args; _ } -> List.concat_map variables args
       | If (test, _, _) -> variables test
       | _ -> [] in
@@ -195,7 +197,7 @@ let tested_fields declarations =
     let read e =
       let field e = match e.term with Field { index; record; _ } -> Some (record.tag, index) | _ -> None in
       match e.term with
-      | Match (subject, _) -> Option.to_list (field subject)
+      | Match (subject, _) -> List.filter_map field (together subject)
       | Primitive { name = "="; args; _ } -> List.filter_map field args
       | _ -> [] in
     let own = List.concat_map fields (List.concat_map inside patterns) @ List.concat_map read (expressions f) in

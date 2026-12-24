@@ -47,7 +47,7 @@ Require every reached direct call to satisfy its contract.
   $ edit inbox.ml 'not (ready xs) || supplied xs (first' 'supplied xs (first xs) || not (ready'
   $ edit inbox.mli ' [@@vox.law]' ''
   $ check inbox.ml
-  inbox.mli:6:28: V302 AnTT could not prove ◌&&◌ (admit₀safe []) (safe []) ≡ true. TypeMismatch: in `check_safe`: as printed, the two types differ only where one has `true` (expected), right after `admit₀safe {A₀ = A₀} [] && safe {A₀ = A₀} [] ≡` Check calls where first requires ready. Run vox model inbox.ml --goal safe for the full goal.
+  inbox.mli:6:28: V302 AnTT could not prove ◌&&◌ (admit₀safe []) (safe []) ≡ true. This case doesn't compute to true, and no property before it helps. Check calls where first requires ready. Run vox model inbox.ml --goal safe for the full goal.
   The proof is incomplete. A small input may help explain why.
   [1]
   $ restore inbox.ml

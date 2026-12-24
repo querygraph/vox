@@ -70,10 +70,11 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   The reader writes `List.rev` as `rev rest @ [x]` now, and knows `List.rev_append`. examples/filter is a small
   compiler. Property 107 in modules.jsonl was never accepted by AnTT, on purpose.
 - Properties can have conditions (premises.ml). `given₀p` takes proofs of them, and `Prim.search` finds the rows.
-  examples/boxes is a sort with a full rule. Open: conditional equations as rules, a rule about neighbors
-  (examples/boxes/test.t), and laws about a record. There a comparison computes, one field disappears from the
-  goal, and AnTT can't find which record the law is for (session-notes/v68-probes/conditions/records.ml). Rows with
-  the law applied to the values at hand would help.
+  examples/boxes is a sort with a full rule. Open: conditional equations as rules, and a rule about neighbors
+  (examples/boxes/test.t). Laws about records work
+  (examples/boxes/tickets.ml): Rewriting knows fields, and Induction adds `bool₀short`, laws that never change
+  an order. With the ones that do, AnTT sorted two equal sides differently. Samples also tries inputs of which
+  one is a part of another (`meetings`), so that a search finds something.
 - Rox answers per function and withdraws a failed rule. Vox refuses the whole check. A row for COMMON.md is on the
   local branch one-rule-helps-another of a grotto clone, not pushed.
 - Next: the same for the arithmetic prover, and laws such as `map f (a @ b)` without writing them. For arithmetic: `=` on such types, groups without a structure, and

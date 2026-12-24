@@ -19,5 +19,6 @@ large large medium small
 
 [The program](boxes.ml) sorts boxes, so that none stands on a smaller
 one. Vox proves that every stack is safe and has the same boxes. The
-[test](test.t) breaks the program in two ways, and shows what is
+[second program](tickets.ml) sorts support tickets, which have a number
+as well as a priority. The [test](test.t) breaks the program in two ways, and shows what is
 missing without a helping property.
