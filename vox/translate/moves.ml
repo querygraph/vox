@@ -1,11 +1,12 @@
-(* Two laws that help with a count of a list, so that no author has to write them:
+(* Laws that help with a count of a list, so that no author has to write them:
 
-   [f (a @ []) = f a] and [f (a @ x :: b) = f (x :: a @ b)].
+   [f (a @ x :: b) = f (x :: a @ b)], [f (a @ []) = f a] and [f (a @ b) = f (b @ a)].
 
-   They say that an element counts the same wherever it is. With them, induction proves for example
-   that [length (List.rev l) = length l]. They aren't true for every function, so each one has to
-   have a proof before a property can use it. [List.rev_append], or an author's own function that puts two lists
-   together, can take the place of [@]. *)
+   They say that an element counts the same wherever it is. With them, induction proves the last
+   one, [f (turn l) = f l], for example for [length] and [List.rev]. They aren't true for every function, so each one has to
+   have a proof before a property can use it. [List.rev_append], or an author's own function that
+   puts two lists together, can take the place of [@]. And [f] can be a count of what [List.map],
+   [List.filter] or a function like them makes of the list. *)
 open Program
 
 let list_of = function Data ("list", [ item ]) -> Some item | _ -> None
@@ -17,56 +18,113 @@ let joins (g : func) =
     Option.map (fun (w : Joins.walk) -> w.subject) (Joins.walk g)
   | _ -> None
 
-(* The laws about [f], which gets its list at [place], and [g], as properties next to [p]. *)
-let about (p : func) (f : func) place (g : func) subject =
-  let span = p.span and list = g.output in
-  let item = Option.get (list_of list) in
-  let make ty term = { term; ty; span } in
-  let nil = make list (Make ({ family = "list"; tag = "[]" }, [])) in
-  let cons x rest = make list (Make ({ family = "list"; tag = "::" }, [ x; rest ])) in
-  let others = List.filteri (fun i _ -> i <> place) f.inputs in
-  let count = List.length others in
-  let slot i ty = make ty (Var i) in
-  let measure l = make int (Call (f.name, List.mapi (fun i ty -> if i = place then l else slot (if i < place then i else i - 1) ty) f.inputs)) in
-  let join a b = make list (Call (g.name, if subject = 0 then [ a; b ] else [ b; a ])) in
-  let law suffix more left right =
-    let inputs = others @ more in
-    let param i ty = { shape = Bind { slot = i; name = Printf.sprintf "x%d" i }; pattern_type = ty; pattern_span = span } in
-    let body = make bool (Primitive { name = "="; family = Some "int"; args = [ measure left; measure right ]; wraps = false }) in
-    { p with name = String.concat "_" [ f.name; g.name; suffix ]; uid = String.concat "." [ f.uid; g.uid; suffix ]; recursive = false;
-      arity = f.arity; inputs; output = bool; params = List.mapi param inputs; body = Expression body; labels = None; optional = List.map (fun _ -> None) inputs;
-      check = Some (None, span); law = None; rules = []; public = false; inside = Some p.name; generic = None; reach = Private; gate = None; sites = [] } in
-  let a = slot count list in
-  let x = slot (count + 1) item and b = slot (count + 2) list in
-  [ law "empty" [ list ] (join a nil) a; law "moved" [ list; item; list ] (join a (cons x b)) (cons x (join a b)) ]
+(* Something that is computed from one list and [others]. *)
+type measure = { names : string list; arity : int; others : ty list; list : ty; result : ty; apply : expr list -> expr -> expr }
 
-(* The program with those of the laws that [holds] accepts, each in front of the first property that may need it. *)
+let measures (f : func) =
+  let one place list =
+    let others = List.filteri (fun i _ -> i <> place) f.inputs in
+    let apply others (l : expr) =
+      let rec arguments i others = if i = place then l :: others else match others with e :: rest -> e :: arguments (i + 1) rest | [] -> [] in
+      { term = Call (f.name, arguments 0 others); ty = f.output; span = l.span } in
+    { names = [ (if place = 0 then f.name else Printf.sprintf "%s_%d" f.name place) ]; arity = f.arity; others; list; result = f.output; apply } in
+  if not f.recursive || rule Requires f <> None then []
+  else List.filter_map Fun.id (List.mapi (fun i ty -> if list_of ty = None then None else Some (one i ty)) f.inputs)
+
+(* [m] for lists of this type, if it can take them. *)
+let at list m =
+  if m.list = list then Some m
+  else
+    Option.map (fun types -> { m with arity = 0; others = List.map (Instance.apply types) m.others; list; result = Instance.apply types m.result })
+      (Instance.matching ~arity:m.arity [ m.list ] [ list ])
+
+(* [count] of what [made] returns. *)
+let after made count =
+  let several = List.length count.others in
+  let split others = List.filteri (fun i _ -> i < several) others, List.filteri (fun i _ -> i >= several) others in
+  { names = count.names @ made.names; arity = made.arity; others = count.others @ made.others; list = made.list; result = count.result;
+    apply = (fun others l -> let first, second = split others in count.apply first (made.apply second l)) }
+
+(* A law next to [p], where [left] and [right] are the lists that count the same. They can use the
+   variables in [more], which have these types. *)
+let law (p : func) m suffix more sides =
+  let span = p.span and first = List.length m.others in
+  let inputs = m.others @ more in
+  let variable i ty = { term = Var i; ty; span } in
+  let left, right = sides (List.mapi (fun i ty -> variable (first + i) ty) more) in
+  let measure = m.apply (List.mapi variable m.others) in
+  let param i ty = { shape = Bind { slot = i; name = Printf.sprintf "x%d" i }; pattern_type = ty; pattern_span = span } in
+  let body = { term = Primitive { name = "="; family = Some "int"; args = [ measure left; measure right ]; wraps = false }; ty = bool; span } in
+  let name = String.concat "_" (m.names @ suffix) in
+  { p with name; uid = name; recursive = false; arity = m.arity; inputs; output = bool; params = List.mapi param inputs;
+    body = Expression body; labels = None; optional = List.map (fun _ -> None) inputs; check = Some (None, span); law = None;
+    rules = []; public = false; inside = Some p.name; generic = None; reach = Private; gate = None; sites = [] }
+
+(* [g] puts [a] and [b] together. *)
+let join (g, subject) (a : expr) b = { a with term = Call (g.name, if subject = 0 then [ a; b ] else [ b; a ]) }
+
+(* The order of the elements doesn't matter to [m], also when [g] puts two lists together. *)
+let about_join p m ((g : func), _ as joined) =
+  let list = m.list and item = Option.get (list_of m.list) in
+  let make term = { term; ty = list; span = p.span } in
+  let nil = make (Make ({ family = "list"; tag = "[]" }, [])) in
+  let cons x rest = make (Make ({ family = "list"; tag = "::" }, [ x; rest ])) in
+  let join = join joined in
+  let law suffix = law p m [ g.name; suffix ] in
+  [ law "moved" [ list; item; list ] (function [ a; x; b ] -> join a (cons x b), cons x (join a b) | _ -> assert false);
+    law "empty" [ list ] (function [ a ] -> join a nil, a | _ -> assert false);
+    law "swapped" [ list; list ] (function [ a; b ] -> join a b, join b a | _ -> assert false) ]
+
+(* It doesn't matter to [m] which of two functions puts the lists together. *)
+let alike p m ((g : func), _ as first) ((h : func), _ as second) =
+  law p m [ g.name; h.name; "alike" ] [ m.list; m.list ]
+    (function [ a; b ] -> join second a b, join first a b | _ -> assert false)
+
+(* What [turn] makes of a list counts the same for [m]. *)
+let about_turn p m turn =
+  law p m (turn.names @ [ "same" ]) (turn.others @ [ m.list ]) (fun variables ->
+    let others, last = List.filteri (fun i _ -> i < List.length turn.others) variables, List.nth variables (List.length turn.others) in
+    turn.apply others last, last)
+
+(* The program with these laws, each in front of the first property that may need it. [holds] tells
+   whether one has a proof that may use the [known] ones. *)
 let add ~holds declarations =
   let all = functions declarations in
-  let counts (f : func) =
-    let lists = List.filter (fun i -> list_of (List.nth f.inputs i) <> None) (List.mapi (fun i _ -> i) f.inputs) in
-    if f.recursive && f.output = int && rule Requires f = None then List.map (fun place -> f, place) lists else [] in
-  let known = ref [] in
-  let wanted (p : func) =
-    if p.check = None then []
-    else begin
-      let used = Samples.reach all [ p.name ] in
-      let pair (f, place) g =
-        match joins g with
-        | Some subject when f.arity <= 1 && f.arity = g.arity && List.nth f.inputs place = g.output && not (List.mem (f.name, place, g.name) !known) ->
-          known := (f.name, place, g.name) :: !known;
-          about p f place g subject
-        | _ -> [] in
-      List.concat_map (fun count -> List.concat_map (pair count) used) (List.concat_map counts used)
-    end in
-  let place keep = function
-    | Function_def p as d -> List.map (fun law -> Function_def law) (keep p) @ [ d ]
-    | d -> [ d ] in
-  let laws = List.map (fun (p : func) -> p.name, wanted p) all in
-  let with_ keep = List.concat_map (place (fun p -> List.filter keep (Option.value (List.assoc_opt p.name laws) ~default:[]))) declarations in
-  if List.for_all (fun (_, laws) -> laws = []) laws then None
-  else
-    let everything = with_ (fun _ -> true) in
-    match List.filter (fun (law : func) -> holds everything law.name) (List.concat_map snd laws) with
-    | [] -> None
-    | true_ -> Some (with_ (fun law -> List.memq law true_))
+  let kept = ref [] and seen = ref [] in
+  let with_ laws =
+    let place = function
+      | Function_def p as d -> List.filter_map (fun (law : func) -> if law.inside = Some p.name then Some (Function_def law) else None) laws @ [ d ]
+      | d -> [ d ] in
+    List.concat_map place declarations in
+  let learn (law : func) =
+    match List.assoc_opt law.name !seen with
+    | Some answer -> answer
+    | None ->
+      let known = List.rev_map (fun (f : func) -> f.name) !kept in
+      let answer = holds ~known (with_ (List.rev (law :: !kept))) law.name in
+      seen := (law.name, answer) :: !seen;
+      if answer then kept := law :: !kept;
+      answer in
+  let study (p : func) =
+    let used = Samples.reach all [ p.name ] in
+    let counts = List.concat_map measures (List.filter (fun (f : func) -> f.output = int) used) in
+    let makes = List.concat_map measures (List.filter (fun (f : func) -> list_of f.output <> None && joins f = None) used) in
+    let same_arity arity m = if arity = m.arity && arity <= 1 then Some m else None in
+    let joined m (g : func) =
+      match joins g, Option.bind (at g.output m) (same_arity g.arity) with
+      | Some subject, Some m when List.for_all learn (about_join p m (g, subject)) -> Some (m, (g, subject))
+      | _ -> None in
+    let changes m turn =
+      match if turn.list = turn.result then Option.bind (at turn.list m) (same_arity turn.arity) else None with
+      | Some m -> not (learn (about_turn p m turn))
+      | None -> true in
+    (* Only a list with other elements, or more or fewer of them, needs laws of its own. *)
+    let one m =
+      (match List.filter_map (joined m) used with
+       | (m, first) :: rest -> List.iter (fun (_, other) -> ignore (learn (alike p m first other))) rest
+       | [] -> ());
+      List.filter (changes m) makes in
+    let two m = List.iter (fun turn -> Option.iter (fun m -> ignore (one (after turn m))) (at turn.result m)) (one m) in
+    List.iter two counts in
+  List.iter (fun (p : func) -> if p.check <> None then study p) all;
+  if !kept = [] then None else Some (with_ (List.rev !kept))

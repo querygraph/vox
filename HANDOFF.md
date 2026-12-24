@@ -101,11 +101,14 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   looks at the results of the author's recursive functions too (`answers`), and `Program.stated` leaves those rules
   out of reports. Counts that a function carries along (`go (n + 1) rest`, `List.fold_left`) are included if nobody can start
   them with a large number (`starts_small`); carried.py tests those. Next: `go 0 l = length l`.
-- Moves writes `f (a @ []) = f a` and `f (a @ x :: b) = f (x :: a @ b)` for each count f and join, and keeps those with a
-  proof, so `length (List.rev l) = length l` needs no help. Lemmas takes uses of properties in turn (`waiting`), and
-  matches `x :: b` only with a list that has an element. All uses of `List.length` share one copy (`Shared.is_length`).
-  Guesses also looks at copies of generic functions (`top`). countlaws.py (scratch) makes random equations.
-  Open there: `twice (List.rev l)`, and a map or filter around `List.rev`, which need a law about lists first.
+- Moves learns laws about each count f, one after another (`learn`, `Theorem.gaps ~known`): moved, empty, swapped for each
+  join; alike for two joins; same for a function that turns the list (`f (List.rev l) = f l`). Then the same for f of a
+  map or filter, unless f doesn't see that function. Moved is first, because `rev_append` needs it for empty.
+  Lemmas takes uses of properties in turn (`waiting`), those that fit more calls first, and gives a law of Moves only to
+  a property that calls all its functions. It matches `x :: b` only with a list that has an element. All uses of
+  `List.length` share one copy (`Shared.is_length`). Guesses also looks at copies of generic functions (`top`).
+  countlaws.py (scratch) makes random equations. Open there: `size (List.rev a @ b) = size (a @ b)`, which needs the sum
+  of two counts.
 - A recursive call with a known constructor (`f []`, or `f rest` where `rest` is empty) gave V501. The proof now
   follows the definition there (`computes` in prove.ml), like AnTT does.
 - A rule that several copies of `List.length` share is copied before Vox adds a guess to it. That gave V501 Not_found.

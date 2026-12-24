@@ -12155,11 +12155,12 @@ let same_size box = size (new_first box) = size box [@@vox.check]
 let two_boxes a b = unread (a @ b) = unread (b @ a) [@@vox.check]
 ```
 
-There is no helping property here either. Vox writes two small laws for
-each count: `size (a @ [])` is `size a`, and `size (a @ x :: b)` is
-`size (x :: a @ b)`. If it can prove them, it uses them. They aren't
-true for a function that stops at the first letter you have read, and
-then Vox shows you two boxes for which the order matters.
+There is no helping property here either. Vox learns small laws about
+each count, such as "`size (a @ x :: b)` is `size (x :: a @ b)`", and
+uses those that it can prove. It also does so for a count of what
+`List.filter` or `List.map` returns. The laws aren't true for a function
+that stops at the first letter you have read, and then Vox shows you two
+boxes for which the order matters.
 
 Vox can't say that `size (a @ b)` is `size a + size b`, because that sum
 has no limit of its own.

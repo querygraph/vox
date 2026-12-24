@@ -2,7 +2,7 @@ Counts of a list
 
   $ . ../test.sh
   $ check box.ml
-  Both AnTT kernels checked 12 claims without axioms.
+  Both AnTT kernels checked 14 claims without axioms.
   box.ml
        3  size  safety by Vox
        8  unread  safety by Vox
@@ -178,7 +178,7 @@ A count doesn't depend on the order, whatever puts the lists together
   > let longer (a : int list) b = List.length a <= List.length (a @ b) [@@vox.check]
   > EOF
   $ check order.ml
-  Both AnTT kernels checked 26 claims without axioms.
+  Both AnTT kernels checked 35 claims without axioms.
   order.ml
        1  size  safety by Vox
        2  count  safety by Vox
@@ -207,9 +207,27 @@ Properties about lists of anything can use each other too
   > let thrice a b c = size (a @ b @ c) = size (c @ b @ a) [@@vox.check]
   > EOF
   $ check any.ml
-  Both AnTT kernels checked 9 claims without axioms.
+  Both AnTT kernels checked 11 claims without axioms.
   any.ml
        1  size  safety by Vox
        2  turned  property by Vox
        3  swapped  property by Vox
        4  thrice  property by Vox
+
+It also learns this for a count of what another function returns
+
+  $ cat > through.ml <<'EOF'
+  > let rec size l = match l with [] -> 0 | _ :: rest -> 1 + size rest
+  > let rec twice (l : int list) = match l with [] -> [] | x :: rest -> x :: x :: twice rest
+  > let kept l = size (List.filter (fun x -> x > 1) (List.rev l)) = size (List.filter (fun x -> x > 1) l) [@@vox.check]
+  > let doubled l = size (twice (List.rev l)) = size (twice l) [@@vox.check]
+  > let onto (a : int list) b = size (List.rev (List.rev_append a b)) = size (b @ a) [@@vox.check]
+  > EOF
+  $ check through.ml
+  Both AnTT kernels checked 29 claims without axioms.
+  through.ml
+       1  size  safety by Vox
+       2  twice  safety by Vox
+       3  kept  property by Vox
+       4  doubled  property by Vox
+       5  onto  property by Vox

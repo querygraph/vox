@@ -66,7 +66,8 @@ let smaller layouts ty value =
     | _ -> [] in
   parts ty value
 
-(* All ways to choose the inputs of a property so that its calls are among those on this path. *)
+(* All ways to choose the inputs of a property so that its calls are among those on this path, and
+   how many of them are. *)
 let instances t (d : Resolved.definition) (path : Path.t) =
   let same ty a b = spell t ty a = spell t ty b in
   let types = List.combine (List.map Resolved.slot d.func.params) d.func.inputs in
@@ -105,9 +106,9 @@ let instances t (d : Resolved.definition) (path : Path.t) =
   (* One that covers many calls says more about them. *)
   List.fold_left extend [ [], [] ] (calls d)
   |> List.stable_sort (fun (a, _) (b, _) -> List.compare_lengths b a)
-  |> List.map snd
+  |> List.map (fun (matched, known) -> List.length matched, known)
 
-(* The arguments for a property, best ones first. [itself] has the place of the induction. *)
+(* The arguments for a property, best ones first, and how many calls they cover. [itself] has the place of the induction. *)
 let arguments t s (d : Resolved.definition) ?itself path =
   let slots = List.map Resolved.slot d.func.params in
   let complete known =
@@ -116,8 +117,9 @@ let arguments t s (d : Resolved.definition) ?itself path =
       | None, Some place when i <> place -> Some (List.nth s.arguments i)
       | None, _ -> None in
     List.mapi argument slots in
-  let choices known =
+  let choices (matched, known) =
     let values = complete known in
+    List.map (fun values -> matched, values) @@
     match itself with
     | None -> [ values ]
     | Some place ->
@@ -128,23 +130,29 @@ let arguments t s (d : Resolved.definition) ?itself path =
         | None -> ends in
       List.map (fun value -> List.mapi (fun i other -> if i = place then Some value else other) values) allowed in
   let all = List.concat_map choices (instances t d path) in
-  List.filter_map (fun values -> if List.mem None values then None else Some (List.map Option.get values)) all
+  List.filter_map (fun (matched, values) -> if List.mem None values then None else Some (matched, List.map Option.get values)) all
 
 (* How many properties one step of a proof may use. *)
 let most = 8
 
 (* Show that a test succeeds, with the help of the properties before this one. Each use makes new
    calls, which could be used forever, as in [l @ []] and then [(l @ []) @ []]. So what was possible
-   before the last use comes first. [waiting] has that, in order. *)
+   before the last use comes first. [waiting] has that, in order. Of the new uses, one that is about
+   more of the calls here comes first. *)
 let truth t s ~at reason value path accept =
+  (* A law that Vox wrote is only for the functions in it. *)
+  let here = lazy (List.map (fun (f : func) -> f.name) (Samples.reach (List.map (fun (_, (d : Resolved.definition)) -> d.func) t.functions) [ s.goal.func.name ])) in
+  let helps ((d : Resolved.definition), _) =
+    let known (e : Resolved.expr) = match e.node with Call { callee; _ } -> List.mem callee.func.name (Lazy.force here) | _ -> true in
+    d.func.inside = None || List.for_all known (calls d) in
   let rec attempt used waiting path =
     truth t s ~missing:(fun () -> help used waiting path) ~at reason value path accept
   and help used waiting path =
     let candidate (d : Resolved.definition) ?itself goal =
       if d.func.arity > 0 && d.func.arity <> s.goal.func.arity then [] else
-      let fresh_ args =
+      let fresh_ (matched, args) =
         let key = d.func.name, List.map2 (spell t) d.func.inputs args in
-        if List.mem key used then None else Some (key, (d, goal, args)) in
+        if List.mem key used then None else Some (matched, (key, (d, goal, args))) in
       List.filter_map fresh_ (arguments t s d ?itself path) in
     let own = match t.induction with
       | Some (d, place, goal) -> candidate d ~itself:place goal
@@ -161,7 +169,8 @@ let truth t s ~at reason value path accept =
           first rest in
     if List.length used >= most then raise (Unproved (Explain.place at))
     else
-      let found = own @ List.concat_map (fun (d, goal) -> candidate d goal) t.lemmas in
+      let others = List.concat_map (fun (d, goal) -> candidate d goal) (List.filter helps t.lemmas) in
+      let found = List.map snd (own @ List.stable_sort (fun (a, _) (b, _) -> compare b a) others) in
       let add all (key, use) = if List.mem_assoc key all then all else (key, use) :: all in
       first (List.rev (List.fold_left add (List.rev waiting) found)) in
   if t.lemmas = [] && t.induction = None then Prove.truth t s ~at reason value path accept

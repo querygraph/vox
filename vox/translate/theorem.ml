@@ -252,8 +252,8 @@ let lift prover (d : Resolved.definition) (m : Data_map.t) =
   Printf.sprintf "lifted_%s : Code.Goal_%s\nlifted_%s = Code.lift₀%s proof_%s" name name name name m.func.name
 
 (* The guesses that are wrong, and where the proofs of [mine] stop otherwise. Whatever calls the
-   other functions can rely on their rules. *)
-let gaps prover ~mine definitions =
+   other functions can rely on their rules, and the properties that are [known] can help. *)
+let gaps ?(known = []) prover ~mine definitions =
   let t = prover.search in
   let group ds =
     let gap (d : Resolved.definition) =
@@ -263,7 +263,10 @@ let gaps prover ~mine definitions =
         | exception Unproved span -> Some span
         | exception Issue.Found { code = "V302" | "V402"; _ } -> Some d.func.span in
     let gaps = List.filter_map gap ds in
-    finish t (List.map (fun (d : Resolved.definition) -> d.func.name, goal t d) ds);
+    let goals = List.map (fun (d : Resolved.definition) -> d.func.name, goal t d) ds in
+    finish t goals;
+    let lemma (d : Resolved.definition) (name, goal) = if List.mem name known && Lemmas.usable d then Some (d, goal) else None in
+    t.lemmas <- t.lemmas @ List.filter_map Fun.id (List.map2 lemma ds goals);
     gaps in
   let stops = List.concat_map group (Resolved.groups definitions) in
   stops @ t.wrong

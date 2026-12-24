@@ -198,14 +198,15 @@ let with_guesses ?(libraries = []) ?alone ~file (report : Decode.report) declara
         | Function_def f -> not (List.exists (function Function_def g -> g.name = f.name | Data_type _ -> false) data)
         | Data_type _ -> false in
       resolve ~libraries ~layouts ~file target (List.filter mine declarations) in
-    let gaps ~mine ~cases declarations =
+    let search ?known ~mine ~cases declarations =
       let t = resolve declarations in
       let prover = Theorem.make ~libraries ~quiet:true ~file ~cases ~layouts t.target t.functions in
-      let found = Theorem.gaps ~mine prover (List.rev_map snd t.functions) in
+      let found = Theorem.gaps ?known ~mine prover (List.rev_map snd t.functions) in
       found, prover.search.cases in
+    let gaps ~mine ~cases declarations = search ~mine ~cases declarations in
     let observed declarations = (resolve declarations).functions in
     let ruled = Guesses.find ~libraries ~layouts ~resolve:observed ~gaps target declarations in
-    let holds declarations name = fst (gaps ~mine:(fun (f : func) -> f.name = name) ~cases:Guesses.most_paths declarations) = [] in
+    let holds ~known declarations name = fst (search ~known ~mine:(fun (f : func) -> f.name = name) ~cases:Guesses.most_paths declarations) = [] in
     match Moves.add ~holds (Option.value ruled ~default:declarations) with
     | Some _ as found -> found
     | None -> ruled
