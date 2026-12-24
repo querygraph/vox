@@ -212,5 +212,12 @@ let report j =
     if names = [] then r
     else { r with declarations = all r.declarations;
                   signature = Option.map (fun (s : signature) -> { s with declarations = all s.declarations }) r.signature } in
-  let read r = let r = rename r in { r with declarations = Counts.declarations r.declarations } in
+  let exported r (f : func) =
+    f.public
+    (* A function that the selection leaves out can call this one too. *)
+    && (r.selected || f.reach <> Private)
+    && match if r.selected then None else r.signature with
+      | None -> true
+      | Some s -> List.exists (function Function_def g -> g.name = f.name | Data_type _ -> false) s.declarations in
+  let read r = let r = rename r in { r with declarations = Counts.declarations ~exported:(exported r) r.declarations } in
   { (read r) with libraries = List.map read r.libraries }

@@ -95,3 +95,72 @@ A call for the rest of the list, after another look at it
   every.ml
        1  every_other  safety by Vox
   Safety only. To check which answer you get, add a Boolean property with [@@vox.check] or a result predicate such as [@@vox.ensures right].
+
+A count that a function carries along. In the second file, another one could start with any number
+
+  $ cat > carry.ml <<'EOF'
+  > let size box = let rec go count box = match box with [] -> count | _ :: rest -> go (count + 1) rest in go 0 box
+  > let unread box = List.fold_left (fun count letter -> if letter then count + 1 else count) 0 box
+  > let votes box =
+  >   let rec go yes no box = match box with [] -> yes, no | x :: rest -> if x then go (yes + 1) no rest else go yes (no + 1) rest in
+  >   go 0 0 box
+  > EOF
+  $ check carry.ml
+  Both AnTT kernels checked 6 claims without axioms.
+  carry.ml
+       1  size  safety by Vox
+       2  unread  safety by Vox
+       3  votes  safety by Vox
+  Safety only. To check which answer you get, add a Boolean property with [@@vox.check] or a result predicate such as [@@vox.ensures right].
+  $ cat > open.ml <<'EOF'
+  > let rec go count box = match box with [] -> count | _ :: rest -> go (count + 1) rest
+  > let size box = go 0 box
+  > EOF
+  $ vox check open.ml 2>&1 | head -n 1
+  open.ml:1:69: V110 go with count = max_int, box = [false] fails because max_int + 1 wraps to min_int.
+  $ cat > open.mli <<'EOF'
+  > val size : 'a list -> int
+  > EOF
+  $ check open.ml
+  Both AnTT kernels checked 2 claims without axioms.
+  open.ml
+       1  go (private)  safety by Vox
+       2  size  safety by Vox
+  Safety only. To check which answer you get, add a Boolean property with [@@vox.check] or a result predicate such as [@@vox.ensures right].
+  $ cat > late.ml <<'EOF'
+  > let size box = let rec go count box = match box with [] -> count | _ :: rest -> go (count + 1) rest in go (max_int - 1) box
+  > EOF
+  $ vox check late.ml 2>&1 | head -n 1
+  late.ml:1:84: V110 size with box = [false; false] fails because max_int + 1 wraps to min_int.
+  $ cat > open.mli <<'EOF'
+  > val go : int -> 'a list -> int
+  > val size : 'a list -> int
+  > EOF
+  $ vox check open.ml 2>&1 | head -n 1
+  open.ml:1:69: V110 go with count = max_int, box = [false] fails because max_int + 1 wraps to min_int.
+  $ cat > part.ml <<'EOF'
+  > module Count : sig val size : bool list -> int end = struct
+  >   let rec go count box = match box with [] -> count | (_ : bool) :: rest -> go (count + 1) rest
+  >   let size box = go 0 box
+  > end
+  > EOF
+  $ check part.ml
+  Both AnTT kernels checked 2 claims without axioms.
+  part.ml
+       2  Count.go  safety by Vox
+       3  Count.size  safety by Vox
+  Safety only. To check which answer you get, add a Boolean property with [@@vox.check] or a result predicate such as [@@vox.ensures right].
+
+A function that the selection leaves out can also start with a large number
+
+  $ cat > some.ml <<'EOF'
+  > let rec go count (box : bool list) = match box with [] -> count | _ :: rest -> go (count + 1) rest
+  > let size box = go 0 box
+  > let late box = go (max_int - 1) box
+  > EOF
+  $ cat > some.mli <<'EOF'
+  > val size : bool list -> int
+  > val late : bool list -> int
+  > EOF
+  $ vox check some.ml --only size 2>&1 | head -n 1
+  some.ml:1:83: V110 go with count = max_int, box = [false] fails because max_int + 1 wraps to min_int.

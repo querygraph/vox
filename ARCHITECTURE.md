@@ -2410,7 +2410,9 @@ exceptions and functions inside each other. `List.length`
 stops at `max_int`. No list is that long, because each element
 takes memory. [The same](vox/translate/counts.ml) goes for an author's
 function if each call returns at most the length of its list plus a
-constant. Its sums then stop at `max_int` too. This belongs to the
+constant. Its sums then stop at `max_int` too. A function can also
+carry counts along, if every call from another function starts with a
+small constant and no other file can call it. This belongs to the
 trusted translation. It isn't done for trees, because they can share
 their parts.
 

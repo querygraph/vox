@@ -12144,6 +12144,26 @@ vox check box.ml
 You don't have to say that a count is never negative. Vox tries that
 on small lists, proves it, and uses it for `zero_means_none`.
 
+### May a function carry the count along?
+
+Yes, if nobody can start it with a large number.
+
+```ocaml
+let size box =
+  let rec go count box =
+    match box with
+    | [] -> count
+    | _ :: rest -> go (count + 1) rest in
+  go 0 box
+
+let unread box = List.fold_left (fun count letter -> if letter then count + 1 else count) 0 box
+```
+
+Vox sees that every call from outside starts with a small constant. If
+`go` stands on its own at the top of the file, another file could call
+`go max_int box`, and Vox shows you that. Move it into `size`, or leave
+it out of the `.mli` file.
+
 ### What about a tree?
 
 A tree can use the same part twice. After

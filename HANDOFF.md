@@ -99,8 +99,9 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
 - Counts reads `1 + length rest` in an author's function on a list like that of `List.length`: it stops at `max_int`.
   counts.py (scratch) makes random functions and checks that Vox accepts none that can exceed the length. Guesses
   looks at the results of the author's recursive functions too (`answers`), and `Program.stated` leaves those rules
-  out of reports. Next: counts with an accumulator (`go (n + 1) rest`, `List.fold_left (fun n _ -> n + 1) 0`), and
-  `length (a @ b)` or `length (List.rev l)`, which arithmetic can't prove yet.
+  out of reports. Counts that a function carries along (`go (n + 1) rest`, `List.fold_left`) are included if nobody can start
+  them with a large number (`starts_small`); carried.py tests those. Next: `length (a @ b)` or
+  `length (List.rev l)`, and `go 0 l = length l`, which arithmetic can't prove yet.
 - A recursive call with a known constructor (`f []`, or `f rest` where `rest` is empty) gave V501. The proof now
   follows the definition there (`computes` in prove.ml), like AnTT does.
 - A rule that several copies of `List.length` share is copied before Vox adds a guess to it. That gave V501 Not_found.
