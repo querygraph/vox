@@ -11913,9 +11913,135 @@ smaller one that fails too.
 The type can be in a list, an option, a tuple or another type of your
 module, but not in an array. Two types can also need each other, as
 statements and expressions do. Join them with `and`, and their
-functions too. The next chapter counts what is inside. A property
-that needs another one first can fail, even if it is true. [The example](examples/redact/) has more types like
+functions too. A property can need [another one
+first](#can-one-property-help-another), and you can also [count what is
+inside](#can-i-count-what-is-in-a-tree). [The example](examples/redact/) has more types like
 this one.
+
+## Can one property help another?
+
+Yes. Write the smaller one first. A mail program lets people write
+filters, and compiles each one to steps for a small machine with a
+stack. Do the steps give the answer that the filter does? Make a
+directory and write `filter.ml`.
+
+```ocaml
+type mail = { unread : bool; starred : bool }
+
+type filter =
+  | Unread
+  | Starred
+  | Not of filter
+  | Both of filter * filter
+
+let rec matches mail = function
+  | Unread -> mail.unread
+  | Starred -> mail.starred
+  | Not f -> not (matches mail f)
+  | Both (f, g) -> matches mail f && matches mail g
+
+(* The same filter as steps for a small machine with a stack. *)
+type step = Load_unread | Load_starred | Flip | Join
+
+let rec compile = function
+  | Unread -> [ Load_unread ]
+  | Starred -> [ Load_starred ]
+  | Not f -> compile f @ [ Flip ]
+  | Both (f, g) -> compile f @ compile g @ [ Join ]
+
+let next mail step stack =
+  match step, stack with
+  | Load_unread, _ -> mail.unread :: stack
+  | Load_starred, _ -> mail.starred :: stack
+  | Flip, a :: rest -> not a :: rest
+  | Join, a :: b :: rest -> (a && b) :: rest
+  | (Flip | Join), _ -> stack
+
+let rec run mail steps stack =
+  match steps with
+  | [] -> stack
+  | step :: rest -> run mail rest (next mail step stack)
+
+(* Two programs, one after the other. *)
+let in_turn mail first second stack =
+  run mail (first @ second) stack = run mail second (run mail first stack)
+[@@vox.check]
+
+let correct mail filter stack =
+  run mail (compile filter) stack = matches mail filter :: stack
+[@@vox.check]
+```
+
+```sh
+vox check filter.ml
+```
+
+```text
+     9  matches  no direct claim
+    18  compile  no direct claim
+    24  next  no direct claim
+    32  run  no direct claim
+    38  in_turn  property by Vox
+    42  correct  property by Vox
+```
+
+`correct` is the one that we want. It says that the steps leave the
+answer of the filter on top of the stack, for every filter, mail and
+stack. `in_turn` says that two programs can run one after the other.
+Vox proves it first, and then uses it in the proof of `correct`.
+
+Write `main.ml`.
+
+```ocaml
+open Filter
+
+let () =
+  let steps = compile (Both (Unread, Not Starred)) in
+  let show mail = match run mail steps [] with [ answer ] -> answer | _ -> assert false in
+  Printf.printf "%d steps: %b %b\n" (List.length steps)
+    (show { unread = true; starred = false })
+    (show { unread = true; starred = true })
+```
+
+```sh
+dir=$(vox build filter.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/filter.cmx" main.ml -o filter &&
+./filter
+```
+
+```text
+4 steps: true false
+```
+
+### Forget a step
+
+In `compile`, change `compile f @ [ Flip ]` to `compile f` and run
+`vox diagnose filter.ml --run`.
+
+```text
+Filter.correct ({ Filter.unread = true; Filter.starred = false } : Filter.mail)
+  (Filter.Not Filter.Starred) [] returned false. The property requires true.
+```
+
+### Which property is missing?
+
+Undo that, and take `[@@vox.check]` away from `in_turn`. The compiler is
+still right, but Vox can't prove it any more.
+
+```text
+filter.ml:43:1: V302 AnTT could not prove correct (Make_mail false false) (Not v₁x₀) [] ≡ true.
+```
+
+The case is a filter that starts with `Not`. There the steps are
+`compile f @ [ Flip ]`, and nothing says how a program with `@` runs. That
+is what `in_turn` adds.
+
+An equation helps most if its left side is the longer one, because
+Vox puts the right side in its place. It helps the properties below
+it in the file. You don't have to say that `l @ []` is `l`, or that
+`(a @ b) @ c` is `a @ (b @ c)`. Vox knows that, and proves it each time.
+This works on plain data, and not yet next to integer arithmetic.
+[The example](examples/filter/) has laws about lists and numbers too.
 
 ## Can I count what is in a tree?
 

@@ -49,7 +49,7 @@ let compares declarations =
   List.filter eligible functions
 
 (* The declarations with a name for each type inside a type that contains itself. *)
-let plain ~file declarations = Record_match.declarations ~file (Nested.declarations ~file declarations)
+let plain ~file declarations = Record_match.declarations ~file (Nested.declarations ~file (Names.distinct declarations))
 
 let supported layouts f =
   Fragment.scalar_function f || List.for_all (fun t -> Layouts.supported layouts (Fragment.element t)) (f.output :: f.inputs)

@@ -14,7 +14,7 @@ let laws = "bool₀laws"
 
 (* The order of arguments doesn't matter, [cond] is another way to write both operators, and [not]
    goes to the parts. *)
-let laws_code =
+let laws_code ~compared =
   let binary op short =
     let row law x y = Printf.sprintf "%s₀%s %s %s" op law x y in
     let all law type_ rows = String.concat "\n" (Printf.sprintf "%s₀%s : %s" op law type_ :: List.map (fun row -> row ^ " = refl") rows) in
@@ -39,7 +39,26 @@ not₀or : (a b : Bool) → not (a || b) ≡ (not a && not b)
 not₀or false b = refl
 not₀or true b = refl|} in
   let names = names @ [ "not₀twice"; "not₀and"; "not₀or" ] in
-  String.concat "\n\n" (binary "and" "&&" @ binary "or" "||" @ [ not_; Printf.sprintf "ruleset %s = %s" laws (Text.product names) ])
+  (* [equal₀bool] is only there if the module compares Booleans. *)
+  let rows = [ "true b", "b"; "false b", "not b"; "b true", "b"; "b false", "not b" ] in
+  let name args = "same₀" ^ String.concat "₀" (String.split_on_char ' ' args) in
+  let row (args, answer) =
+    Printf.sprintf "%s : (b : Bool) → equal₀bool %s ≡ %s\n%s false = refl\n%s true = refl" (name args) args answer (name args) (name args) in
+  let nots =
+    {|same₀not₀left : (a b : Bool) → equal₀bool (not a) b ≡ not (equal₀bool a b)
+same₀not₀left false false = refl
+same₀not₀left false true = refl
+same₀not₀left true false = refl
+same₀not₀left true true = refl
+
+same₀not₀right : (a b : Bool) → equal₀bool a (not b) ≡ not (equal₀bool a b)
+same₀not₀right false false = refl
+same₀not₀right false true = refl
+same₀not₀right true false = refl
+same₀not₀right true true = refl|} in
+  let comparisons = if compared then List.map row rows @ [ nots ] else [] in
+  let names = names @ if compared then List.map (fun (args, _) -> name args) rows @ [ "same₀not₀left"; "same₀not₀right" ] else [] in
+  String.concat "\n\n" (binary "and" "&&" @ binary "or" "||" @ not_ :: comparisons @ [ Printf.sprintf "ruleset %s = %s" laws (Text.product names) ])
 
 (* A comparison is a type's own test, or a function of [Equality]. It is true of a value and itself. *)
 let same family = "same₀" ^ family
@@ -113,24 +132,6 @@ let support ~functions ~domains families =
 
 (* {1 The claim} *)
 
-type sides = { left : func; right : func; family : string }
-
-(* The two sides of a function that only compares them. *)
-let sides f =
-  let rec find (e : expr) =
-    match e.term with
-    | Let (p, value, body) ->
-      let around (inner : expr) = { inner with term = Let (p, value, inner) } in
-      Option.map (fun (a, b, family) -> around a, around b, family) (find body)
-    | Primitive { name = "="; family = Some family; args = [ a; b ]; _ } -> Some (a, b, family)
-    | Call (name, [ a; b ]) when String.starts_with ~prefix:Equality.prefix name -> Some (a, b, name)
-    | _ -> None in
-  let side prefix (e : expr) = { f with name = prefix ^ f.name; body = Expression e; output = e.ty; public = false; check = None } in
-  match f.body with
-  | Expression e when f.rules = [] && f.gate = None ->
-    Option.map (fun (a, b, family) -> { left = side "left₀" a; right = side "right₀" b; family }) (find e)
-  | _ -> None
-
 (* A function that the proof is about, with its cases. The first one is the author's. *)
 type member = { func : func; whole : ty option; rows : Splits.choice list list }
 
@@ -154,10 +155,27 @@ let direct ~head row =
   let at, children = smaller row in
   List.map (fun (ty, child) -> Text.app (head ty) (put at child (texts row))) children
 
-let list = function [ one ] -> one | several -> Text.product several
+let list = function [ one ] when not (String.starts_with ~prefix:Rewriting.reversed one) -> one | several -> Text.product several
 
-(* One line for each row. [claim] names what is proved about a function. *)
-let lines members ~claim { func; rows; _ } =
+(* The ways to finish a row with what is [known] about its parts, and with [rules] from earlier
+   properties. Those that swap things come last, because AnTT can go round in a circle with them. *)
+let tactics rules known =
+  let swaps, plain = List.partition (fun (r : Rewriting.t) -> r.swaps) rules in
+  let simp when_ rules =
+    if when_ = [] then [] else [ "Prim.simp " ^ Text.product (known @ List.map (fun (r : Rewriting.t) -> r.entry) rules @ [ laws ]) ] in
+  simp known [] @ simp plain plain @ simp swaps rules
+
+let first = function [ one ] -> one | several -> Printf.sprintf "Prim.first_of (%s)" (String.concat ", " several)
+
+(* Is there a comparison of two Booleans besides the claim itself, as in [even (append a b) = (even a = even b)]? *)
+let compares_truth f =
+  let truth e = match e.term with Primitive { name = "="; family = Some "bool"; _ } -> true | _ -> false in
+  let claim = match Rewriting.sides f with Some { family = "bool"; _ } -> 1 | _ -> 0 in
+  List.length (List.filter truth (expressions f)) > claim
+
+(* One line for each row. [claim] names what is proved about a function, and [entry] makes a rule
+   of a proof of it. *)
+let lines members ~claim ~entry ~rules { func; rows; _ } =
   let types = Spelling.parameters func.arity in
   let head ty = Spelling.instance (claim (List.find (fun m -> m.whole = Some ty) members).func) types in
   let line row =
@@ -167,12 +185,14 @@ let lines members ~claim { func; rows; _ } =
       let names = List.mapi (fun i _ -> Text.indexed "y" i) func.inputs in
       let others = List.filteri (fun i _ -> i <> at) (List.map2 (fun y ty -> Printf.sprintf "(%s : %s)" y (Spelling.ty ty)) names func.inputs) in
       let call = Text.app (head ty) (put at child names) in
-      if others = [] then call else Printf.sprintf "(λ %s. %s)" (String.concat " " others) call in
+      entry (if others = [] then call else Printf.sprintf "(λ %s. %s)" (String.concat " " others) call) in
     let left name = String.concat " " (name :: texts row) in
-    if children = [] then left (claim func) ^ " = refl"
+    if children = [] then
+      let logic = if compares_truth func then [ "Prim.simp " ^ laws ] else [] in
+      left (claim func) ^ " = " ^ (match logic @ tactics rules [] with [] -> "refl" | ways -> first ("Prim.search refl" :: ways))
     else
-      Printf.sprintf "%s = Prim.first_of (Prim.simp %s, Prim.simp %s)" (left (Spelling.instance (claim func) types))
-        (list (direct ~head row)) (Text.product (List.map any children @ [ laws ])) in
+      let same = "Prim.simp " ^ list (List.map entry (direct ~head row)) in
+      left (Spelling.instance (claim func) types) ^ " = " ^ first (same :: tactics rules (List.map any children)) in
   List.map line rows
 
 let inductive members = List.exists (fun m -> List.exists (List.exists (fun (c : Splits.choice) -> c.children <> [])) m.rows) members
@@ -191,28 +211,35 @@ let belongs f theorem = theorem = Splits.claim f || theorem = equation f.name ||
 type proof = { text : string list; compares : string option }  (* The comparison that it needs [support] for. *)
 
 (* The theorem [name] about the first member, with what comes before it. [statement] says what the
-   author claims, and [declare] writes functions that only the proof needs. *)
-let prove ~name ~statement ~declare members =
+   author claims, and [declare] writes functions that only the proof needs. The proof can use the
+   [rules], and it says what it proves as an equation if that is [used] later. *)
+let prove ~name ~statement ~declare ~rules ~used members =
   let f = (List.hd members).func in
-  let block ~claim ~public conclusion =
+  let block ~claim ~entry ~public conclusion =
     let theorem m =
       let head = if public && m.func == f then "pub " else "" in
       let type_ = if m.func == f && public then statement else String.concat " → " (binders m.func @ [ conclusion m.func ]) in
-      String.concat "\n" (Printf.sprintf "%s%s : %s" head (claim m.func) type_ :: lines members ~claim m) in
+      String.concat "\n" (Printf.sprintf "%s%s : %s" head (claim m.func) type_ :: lines members ~claim ~entry:(entry m.func) ~rules m) in
     Blocks.write (List.map theorem members) in
   let applied (g : func) = String.concat " " (Spelling.generic g :: variables g) in
-  let all = List.map (fun m -> sides m.func) members in
+  let apply name = String.concat " " (Spelling.instance name (Spelling.parameters f.arity) :: variables f) in
+  let all = List.map (fun m -> Rewriting.sides m.func) members in
   match all with
-  | Some { family; _ } :: _ when inductive members && List.for_all Option.is_some all ->
+  | Some { family; _ } :: _ when (inductive members || rules <> [] || used) && List.for_all Option.is_some all ->
     let claim (g : func) = equation g.name in
-    let conclusion g = let s = Option.get (sides g) in Printf.sprintf "%s ≡ %s" (applied s.left) (applied s.right) in
-    let definitions = List.concat_map (fun s -> let s = Option.get s in [ declare s.left; declare s.right ]) all in
-    let equation = Text.app (Spelling.instance (claim f) (Spelling.parameters f.arity)) (variables f) in
-    let last =
-      Printf.sprintf "pub %s : %s\n%s = %s _ _ %s" name statement
-        (String.concat " " (Spelling.instance name (Spelling.parameters f.arity) :: variables f)) (agrees family) equation in
-    { text = definitions @ [ block ~claim ~public:false conclusion; last ]; compares = Some family }
+    let conclusion g = let s = Option.get (Rewriting.sides g) in Printf.sprintf "%s ≡ %s" (applied s.left) (applied s.right) in
+    let entry g call = match Rewriting.direction (Option.get (Rewriting.sides g)) with Forward -> call | Backward -> Rewriting.reversed ^ call in
+    let definitions = List.concat_map (fun s -> let s = Option.get s in Rewriting.[ declare s.left; declare s.right ]) all in
+    let last = Printf.sprintf "pub %s : %s\n%s = %s _ _ (%s)" name statement (apply name) (agrees family) (apply (claim f)) in
+    { text = definitions @ [ block ~claim ~entry ~public:false conclusion; last ]; compares = Some family }
   | _ ->
     let claim (g : func) = if g == f then name else part g.name in
     let definitions = List.map (fun m -> declare { m.func with public = false }) (List.tl members) in
-    { text = definitions @ [ block ~claim ~public:true (fun g -> applied g ^ " ≡ true") ]; compares = None }
+    let proof = block ~claim ~entry:(fun _ call -> call) ~public:true (fun g -> applied g ^ " ≡ true") in
+    let last =
+      if not used then []
+      else
+        let whole = { f with name = "left₀" ^ f.name; public = false; check = None } in
+        let head = Printf.sprintf "%s : %s" (equation f.name) (String.concat " → " (binders f @ [ applied whole ^ " ≡ true" ])) in
+        [ declare whole; Printf.sprintf "%s\n%s = %s" head (apply (equation f.name)) (apply name) ] in
+    { text = definitions @ [ proof ] @ last; compares = None }

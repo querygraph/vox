@@ -2242,6 +2242,14 @@ so nothing after it has a case for them.
   property of a type in such a block needs one for each of the
   others, and [Companions](vox/translate/companions.ml) guesses it.
   A wrong guess can only make the proof fail.
+- [Rewriting](vox/translate/rewriting.ml) lets a property use the
+  equations before it. It gives each one a direction in which
+  it ends, and leaves out those about other functions. One that
+  only swaps things, as `add a b = add b a` does, is tried last.
+  It also has the two laws of `@`, with their proofs.
+- [Shared](vox/translate/shared.ml) makes one function of those that
+  say the same. Each `@` in the source is a function of its own at
+  first, and a law about one would not be about the next.
 - [Layouts](vox/translate/layouts.ml) keeps types in the same
   blocks for functions with integer arithmetic. A record that
   contains itself becomes a type with one constructor

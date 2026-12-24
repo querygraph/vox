@@ -124,6 +124,29 @@ The integers in a tree can be anything. A result can also be a tree.
   clean.ml:4:24: V110 clean with arg = Number max_int fails because max_int + 1 wraps to min_int. Native call produced Number (-4611686018427387904).
   [1]
 
+Constructors with names that AnTT uses. An example has the names of the author.
+
+  $ cat > names.ml <<'EOF'
+  > type json = Null | Bool of bool | Int of int | List of json list
+  > let small (_ : json) n = 0 <= n && n <= 50
+  > let rec weight = function
+  >   | Null -> 0
+  >   | Bool b -> if b then 1 else 0
+  >   | Int n -> min 9 (max 0 n)
+  >   | List items -> List.fold_left (fun n j -> min 50 (n + weight j)) 0 items
+  > [@@vox.ensures small]
+  > EOF
+  $ check names.ml
+  Both AnTT kernels checked 5 claims without axioms.
+  names.ml
+       2  small  safety by Vox
+       3  weight  contract by Vox
+  weight ensures small
+  $ edit names.ml 'then 1 else 0' 'then 51 else 0'
+  $ vox diagnose names.ml --run
+  names.ml:3:1: V110 weight with arg = Bool true fails because the result violates small(Bool true, 51). Native test small returned false. Native call produced 51.
+  [1]
+
 Not yet
 
   $ cat > refused.ml <<'EOF'

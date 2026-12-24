@@ -56,7 +56,7 @@ Rules about a filter, a search and a map
   > let both a b = List.append (clamp a) (List.rev (clamp b))
   > EOF
   $ check orders.ml
-  Both AnTT kernels checked 17 claims without axioms.
+  Both AnTT kernels checked 18 claims without axioms.
   orders.ml
        2  positive  safety by Vox
        3  result  safety by Vox
@@ -139,7 +139,7 @@ Functions that call themselves inside another one
   > let map2 (f : int -> int) l = let rec go l = match l with [] -> [] | x :: r -> f x :: go r in go l
   > EOF
   $ check inside.ml
-  Both AnTT kernels checked 7 claims without axioms.
+  Both AnTT kernels checked 8 claims without axioms.
   inside.ml
        1  count_up  safety by Vox
        4  nested  safety by Vox

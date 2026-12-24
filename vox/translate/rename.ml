@@ -10,6 +10,7 @@ type t = {
   import : (string -> string -> string) option;  (* A function of another module, once it is a part of this one. *)
   uid : constructor -> int -> string -> string;  (* The identifier of a field. *)
   place : span -> span;
+  variable : binder -> binder;  (* Where a variable gets its value. A use of it has no name. *)
 }
 
 (* Change only the names in a type. *)
@@ -21,7 +22,7 @@ let rec named family = function
 
 let nothing =
   { family = Fun.id; ty = Fun.id; constructor = (fun _ c -> c); tuple = (fun _ -> None); func = Fun.id;
-    import = None; uid = (fun _ _ uid -> uid); place = Fun.id }
+    import = None; uid = (fun _ _ uid -> uid); place = Fun.id; variable = Fun.id }
 
 let types family = { nothing with family; ty = named family; constructor = (fun _ c -> { c with family = family c.family }) }
 
@@ -29,7 +30,8 @@ let rec pattern r p =
   let sub = pattern r in
   let shape =
     match p.shape with
-    | (Any | Omitted | Bind _) as s -> s
+    | (Any | Omitted) as s -> s
+    | Bind b -> Bind (r.variable b)
     | Alias (a, b) -> Alias (sub a, sub b)
     | Or (a, b) -> Or (sub a, sub b)
     | Product parts ->
@@ -60,6 +62,8 @@ let rec expression r (old : expr) =
     | Unreachable u -> Unreachable { u with check = r.place u.check }
     | Call (name, args) -> Call (r.func name, args)
     | Function name -> Function (r.func name)
+    | Var slot -> Var (r.variable { slot; name = "" }).slot
+    | Apply (slot, args) -> Apply ((r.variable { slot; name = "" }).slot, args)
     | Traverse t ->
       let operation = match t.operation with
         | Fold f -> Fold { f with accumulator = pattern r f.accumulator }

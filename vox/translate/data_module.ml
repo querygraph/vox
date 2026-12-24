@@ -3,7 +3,7 @@ open Program
 (* The same program in terms that AnTT can take. *)
 let spelled ~file declarations =
   let fields = function Function_def f -> Function_def (Record_match.func f) | d -> d in
-  Nested.declarations ~file (Names.distinct (List.map fields declarations))
+  Nested.declarations ~file (Names.distinct (List.map fields (Shared.declarations declarations)))
 
 (* The statement of a claim. The author's proof takes the types as arguments. *)
 let predicate ~functions f ~explicit =
@@ -64,6 +64,20 @@ let proofs ?symbolic ~file ~budget ~manual ~define context declarations =
   let marked = List.map (fun f -> f, companions f) (Splits.marked declarations) in
   let added = List.concat_map (fun (_, others) -> List.map (fun (c : Companions.t) -> Function_def c.func) others) marked in
   let rows = Splits.prover ?symbolic ~file ~budget ~manual (declarations @ added) in
+  (* With only a few values, every case computes. *)
+  let domains = Splits.enumerations declarations in
+  let finite f = List.for_all (function Data (name, []) -> name = "bool" || List.mem_assoc name domains | _ -> false) f.inputs in
+  let known = List.concat_map Rewriting.append_rules own in
+  let proved = List.filter (fun f -> f.check <> None && not (List.mem f.name manual)) (List.map fst marked) in
+  (* The properties before [f] that can be rules in its proof. *)
+  let rules_for f =
+    let rec before = function g :: rest when g != f -> g :: before rest | _ -> [] in
+    let rule g = Option.map (fun rule -> g, rule) (Rewriting.rule (Induction.equation g.name) g) in
+    let rules = List.filter_map rule (before proved) in
+    let fits = Rewriting.relevant ~functions:own (List.map fst known @ List.map snd rules) f in
+    fits, List.map fst (List.filter (fun (_, rule) -> List.memq rule fits) rules) in
+  let rules = List.map (fun (f, _) -> f, if f.check = None || finite f then [], [] else rules_for f) marked in
+  let used f = List.exists (fun (_, (_, from)) -> List.memq f from) rules in
   let prove (f, others) =
     let functions = context.Equations.functions in
     let claimed = List.map (fun (c : Companions.t) -> c.ty) others in
@@ -73,8 +87,10 @@ let proofs ?symbolic ~file ~budget ~manual ~define context declarations =
       let whole = Option.map (List.nth f.inputs) (List.assoc_opt f.name indices) in
       let others = List.map (fun (c : Companions.t) -> { Induction.func = c.func; whole = Some c.ty; rows = Option.get (rows ~claimed:(Option.to_list whole @ claimed) c.func) }) others in
       Induction.prove ~name:(Splits.claim f) ~statement:(predicate ~functions f ~explicit:false) ~declare:define
+        ~rules:(fst (List.assq f rules)) ~used:(used f)
         ({ func = f; whole; rows = own } :: others) in
-  List.map prove marked
+  let needed (rule, _) = List.exists (fun (_, (fits, _)) -> List.memq rule fits) rules in
+  { Induction.text = List.map snd (List.filter needed known); compares = None } :: List.map prove marked
 
 (* [budget] is how many cases are left for proofs. A module that also computes with machine
    integers has names of its own in [taken], and imports [imported] already. *)
@@ -89,7 +105,7 @@ let sections ?symbolic ?taken ?imported ~file ~budget ~manual declarations =
   let compared = List.map (fun family -> Splits.compare family (List.assoc family domains)) needed in
   let families = List.sort_uniq compare (List.filter_map (fun (p : Induction.proof) -> p.compares) proofs) in
   let support = Induction.support ~functions:(functions declarations) ~domains families in
-  let laws = if List.exists (Text.contains Induction.laws) text then [ Induction.laws_code ] else [] in
+  let laws = if List.exists (Text.contains Induction.laws) text then [ Induction.laws_code ~compared:(List.exists (Text.contains (Splits.equality "bool")) (definitions @ compared)) ] else [] in
   complete ?imported (definitions @ compared @ support @ laws @ text)
 
 let text (imports, body) = String.concat "\n\n" (List.filter (( <> ) "") [ imports; body ]) ^ "\n"

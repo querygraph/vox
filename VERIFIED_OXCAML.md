@@ -4013,8 +4013,12 @@ there, with the two constructors of a list. A function that calls itself
 inside `List.for_all` becomes two functions in a `mutual` block, and so
 does its proof. Types joined with `and` share a block in the same way.
 Sums and sizes of such trees work the same way, with their contracts
-in one `mutual` block. Next come properties that need another property
-first.
+in one `mutual` block.
+
+A property can use the ones before it. AnTT rewrites with them, from
+left to right, unless that would never end. So the proof that a small
+compiler is right needs one property about `@`, and no proof by hand.
+This works on plain data. Next to integer arithmetic it is open.
 
 ## V69 · Review in the editor
 

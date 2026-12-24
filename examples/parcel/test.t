@@ -12,7 +12,6 @@ Keep the selected binder, the full address and the first matching alternative.
   $ edit parcel.ml '> West (true' '> West (false'
   $ check parcel.ml
   parcel.mli:6:31: V302 AnTT could not prove ready (West false v₀x₁) ≡ true. TypeMismatch: in `check_ready`: expected type `ready (West false v₀x₁) ≡ true`, but this has type `ready (West false v₀x₁) ≡ ready (West false v₀x₁)` Run vox model parcel.ml --goal ready for the full goal.
-  parcel.mli:10:35: V302 AnTT could not prove sent ((West false v₀x₀x₁) ∷ v₀x₁) ≡ true. RewriteNoOccurrence: in `check_sent`: `simp` found no instance of an equation of the list in the goal `sent (West false v₀x₀x₁ ∷ v₀x₁) ≡ true`. `simp` looks at what that computes to: a term that the print shows may have computed away Run vox model parcel.ml --goal sent for the full goal.
   The proof is incomplete. A small input may help explain why.
   [1]
   $ vox diagnose parcel.ml --run

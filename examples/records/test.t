@@ -67,7 +67,7 @@ Try a same-typed swap, an incorrect copy and a missing list element.
   [1]
   $ edit badge.ml '= { frozen; current' '= { frozen = current; current = frozen'
   $ check badge.ml
-  badge.mli:11:50: V302 AnTT could not prove correct v₀x₀ Visitor false true ≡ true. TypeMismatch: in `check_correct`: computed as far as they go, the two types are `Path Bool false true` (expected) and `Path Bool false false` (found) Run vox model badge.ml --goal correct for the full goal.
+  badge.mli:11:50: V302 AnTT could not prove correct v₀x₀ Visitor false true ≡ true. This case doesn't compute to true, and no property before it helps. Run vox model badge.ml --goal correct for the full goal.
   The proof is incomplete. A small input may help explain why.
   [1]
   $ vox diagnose badge.ml --stdin --run
@@ -143,7 +143,7 @@ Try a same-typed swap, an incorrect copy and a missing list element.
   $ restore badge.ml
   $ edit badge.ml 'b = { b with ' 'b = { b with current = false; '
   $ check badge.ml
-  badge.mli:15:34: V302 AnTT could not prove unchanged (Make_badge v₀x₀ Visitor true false) ≡ true. TypeMismatch: in `check_unchanged`: as printed, the two types differ only where one has `true` (expected), right after `unchanged (Make_badge v₀x₀ Visitor true false) ≡` Run vox model badge.ml --goal unchanged for the full goal.
+  badge.mli:15:34: V302 AnTT could not prove unchanged (Make_badge v₀x₀ Visitor true false) ≡ true. This case doesn't compute to true, and no property before it helps. Run vox model badge.ml --goal unchanged for the full goal.
   The proof is incomplete. A small input may help explain why.
   [1]
   $ restore badge.ml

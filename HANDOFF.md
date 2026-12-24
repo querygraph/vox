@@ -49,8 +49,7 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
 - `=` works on types that contain themselves (equality.ml). Constructors can have names that AnTT uses.
 - `vox diagnose --run` also tries larger values at random, the same in every run, and makes a failing one
   smaller (trial.ml, `reduce` in diagnose.ml).
-- Not proved yet, although true: laws that need another one first, such as `rev (a @ b)`, and
-  `not (a = b) || b = a` on lists.
+- Not proved yet, although true: `not (a = b) || b = a` on lists.
 - The extension at 69a3b3c passed its 24 tests and works in a real VS Code on the Intel Mac.
 - The native Linux `vox` needed glibc 2.38. vox/command/dune links it statically on Linux now. It starts on Debian 12
   and Alpine. The offline installer test passed on Linux.
@@ -66,7 +65,12 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   accept the new ones (recheck.exe).
 - 480 changed programs with arithmetic on trees (session-notes/scripts-1223/amutate.py): each one that was proved
   passed 20,000 random trees in a program without Vox, and each of the 190 counterexamples of the longer run failed there.
-- Next: proved properties as lemmas for others. For arithmetic: `=` on such types, groups without a structure, and
+- Properties on plain data use the ones before them (rewriting.ml, `rules_for` in data_module.ml). Every row tries
+  the old proof first, so nothing that was proved is lost. shared.ml makes one function of all `@` in a module.
+  The reader writes `List.rev` as `rev rest @ [x]` now, and knows `List.rev_append`. examples/filter is a small
+  compiler. Property 107 in modules.jsonl was never accepted by AnTT, on purpose.
+- Next: the same for the arithmetic prover, properties with a condition (`if sorted l then ... else true`), and
+  laws such as `map f (a @ b)` without writing them. For arithmetic: `=` on such types, groups without a structure, and
   a counterexample that needs one particular integer in a tree (`if n = 77`), which the samples miss.
 - d5dcc48 passed everything on Linux, and b492e74, with the same code, on the Mac.
 - 460 changed programs with nested types (mutate.py) got no wrong verdict: 106 proved without a counterexample,

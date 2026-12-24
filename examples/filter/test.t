@@ -1,0 +1,113 @@
+A property that another one needs
+
+  $ . ../test.sh
+  $ check filter.ml
+  Both AnTT kernels checked 2 claims without axioms.
+  filter.ml
+       9  matches  no direct claim
+      18  compile  no direct claim
+      24  next  no direct claim
+      32  run  no direct claim
+      38  in_turn  property by Vox
+      42  correct  property by Vox
+  $ run main filter.ml
+  4 steps: true false
+
+A compiler that forgets a step, or puts one too early
+
+  $ try() { edit filter.ml "$1" "$2"; vox diagnose filter.ml --run; restore filter.ml; }
+  $ try 'compile f @ [ Flip ]' 'compile f'
+  filter.ml:42:1: V110 Filter.correct ({ Filter.unread = true; Filter.starred = false } : Filter.mail) (Filter.Not Filter.Starred) [] returned false. The property requires true.
+  $ try 'compile f @ compile g @ [ Join ]' 'compile f @ [ Join ] @ compile g'
+  filter.ml:42:1: V110 Filter.correct ({ Filter.unread = true; Filter.starred = true } : Filter.mail) (Filter.Both (Filter.Unread, Filter.Unread)) [] returned false. The property requires true.
+
+Without the first property the second one is still true, but Vox can't prove it
+
+  $ edit filter.ml '(run mail first stack)
+  > [@@vox.check]' '(run mail first stack)'
+  $ check filter.ml
+  filter.ml:43:1: V302 AnTT could not prove correct (Make_mail false false) (Not v₁x₀) [] ≡ true. RewriteNoOccurrence: in `equation₀correct`: `simp` found no instance of an equation of the list in the goal `left₀correct (Make_mail false false) (Not v₁x₀) [] ≡ right₀correct (Make_mail false false) (Not v₁x₀) []`. Run vox model filter.ml --goal correct for the full goal.
+  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
+    vox diagnose filter.ml --run
+  [1]
+  $ restore filter.ml
+
+The functions of the library
+
+  $ cat > lists.ml <<'EOF'
+  > let onto (a : bool list) b = List.rev_append a b = List.rev a @ b [@@vox.check]
+  > let turned (a : bool list) b = List.rev (a @ b) = List.rev b @ List.rev a [@@vox.check]
+  > let twice (a : bool list) = List.rev (List.rev a) = a [@@vox.check]
+  > let parts (a : bool list) b = List.map not (a @ b) = List.map not a @ List.map not b [@@vox.check]
+  > let either (a : bool list) = List.map not (List.rev a) = List.rev (List.map not a) [@@vox.check]
+  > EOF
+  $ check lists.ml
+  Both AnTT kernels checked 5 claims without axioms.
+  lists.ml
+       1  onto  property by Vox
+       2  turned  property by Vox
+       3  twice  property by Vox
+       4  parts  property by Vox
+       5  either  property by Vox
+
+A sum can be swapped. Such a rule could go on for ever, so Vox uses it last.
+
+  $ cat > nat.ml <<'EOF'
+  > type nat = Zero | Next of nat
+  > let rec add a b = match a with Zero -> b | Next a -> Next (add a b)
+  > let rec times a b = match a with Zero -> Zero | Next a -> add b (times a b)
+  > let zero a = add a Zero = a [@@vox.check]
+  > let next a b = add a (Next b) = Next (add a b) [@@vox.check]
+  > let swap a b = add a b = add b a [@@vox.check]
+  > let assoc a b c = add (add a b) c = add a (add b c) [@@vox.check]
+  > let share a b c = times (add a b) c = add (times a c) (times b c) [@@vox.check]
+  > EOF
+  $ check nat.ml
+  Both AnTT kernels checked 5 claims without axioms.
+  nat.ml
+       2  add  no direct claim
+       3  times  no direct claim
+       4  zero  property by Vox
+       5  next  property by Vox
+       6  swap  property by Vox
+       7  assoc  property by Vox
+       8  share  property by Vox
+
+An equation the other way round, properties without one, and `=` between answers
+
+  $ cat > bits.ml <<'EOF'
+  > type bit = Zero | One
+  > let flip = function Zero -> One | One -> Zero
+  > let rec append a b = match a with [] -> b | x :: rest -> x :: append rest b
+  > let rec ones = function [] -> true | x :: rest -> x = One && ones rest
+  > let rec even = function [] -> true | _ :: rest -> not (even rest)
+  > let nothing (a : bit list) = a = append a [] [@@vox.check]
+  > let twice b = b = flip (flip b) [@@vox.check]
+  > let all (a : bit list) = List.map flip (List.map flip a) = a [@@vox.check]
+  > let both a b = ones (append a b) = (ones a && ones b) [@@vox.check]
+  > let size (a : bit list) b = even (append a b) = (even a = even b) [@@vox.check]
+  > EOF
+  $ check bits.ml
+  Both AnTT kernels checked 5 claims without axioms.
+  bits.ml
+       2  flip  no direct claim
+       3  append  no direct claim
+       4  ones  no direct claim
+       5  even  no direct claim
+       6  nothing  property by Vox
+       7  twice  property by Vox
+       8  all  property by Vox
+       9  both  property by Vox
+      10  size  property by Vox
+
+A wrong property proves nothing, also if another one uses it
+
+  $ cat > wrong.ml <<'EOF'
+  > let swap (a : bool list) b = a @ b = b @ a [@@vox.check]
+  > let turned (a : bool list) b = List.rev (a @ b) = List.rev a @ List.rev b [@@vox.check]
+  > EOF
+  $ vox check wrong.ml > /dev/null 2>&1
+  [1]
+  $ vox diagnose wrong.ml --run
+  wrong.ml:1:1: V110 Wrong.swap [false] [true] returned false. The property requires true.
+  [1]

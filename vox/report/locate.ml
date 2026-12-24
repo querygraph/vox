@@ -65,8 +65,10 @@ let row (r : Checked.refused) path line =
   | None -> ""
 
 
-(* What rewriting could not finish, as in [... and `a ≡ b` is none]. *)
+(* What rewriting could not finish, as in [... and `a ≡ b` is none]. A case that uses no smaller one
+   starts with a search, which has nothing to say. *)
 let left_over m =
+  if Text.contains "`search`: no proof of" m.reason then "This case doesn't compute to true, and no property before it helps." else
   let rest = Str.regexp ", and `\\([^`]*\\)` is none" in
   match Str.search_forward rest m.more 0 with
   | exception Not_found -> m.reason

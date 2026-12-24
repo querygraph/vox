@@ -352,17 +352,17 @@ and list_function ctx loc ty f args =
   let name,arity = Option.get (listed f) in
   let types,result = arrows f.exp_type in
   let kinds = Lists.parts name types and parts = Lists.parts name args in
-  let define ctx i =
+  let define ?(join=fun _ _ _ -> assert false) name (parts : argument Lists.parts) (kinds : Types.type_expr Lists.parts) result ctx i =
     let read ty = Data.parameter ctx.types loc ty in
     let list = read kinds.list in
-    let kept = match Lists.starts loc name ~list with
+    let kept = match Lists.starts loc name with
       | Some (ty,_) -> Some ty
       | None -> Option.map read kinds.kept in
     let output = Data.signature ctx.types loc result in
     let code pattern x subject_pattern subject =
       let again kept rest = call_inner ctx loc output i (Option.to_list kept @ [rest]) in
       Option.to_list pattern @ [subject_pattern],Option.to_list kept @ [list],output,
-      ["body",list_body ctx loc name parts kinds ~again ~list ~output ~kept:x subject] in
+      ["body",list_body ~join:(join ctx) ctx loc name parts kinds ~again ~list ~output ~kept:x subject] in
     let fresh () = reserve ctx in
     Pure_expr.local ~ty:list fresh loc "list" (fun subject_pattern subject ->
       match kept with
@@ -394,7 +394,13 @@ and list_function ctx loc ty f args =
       let id name = own ctx f name in
       let holds x = [named loc keeps (v.givens @ [id x,result])] in
       {params=[id "accumulator";id "list"]; before=holds "accumulator"; answer=Some (id "answer"); after=holds "answer"}) invariant in
-    let i = lift ?first ?given ctx loc ~source:f ~label:name ~id ~arity define in
+    let join =
+      if name <> "rev" then None
+      else
+        let append = define "append" {parts with callback=None} {kinds with kept=Some kinds.list} kinds.list in
+        let i = lift ctx loc ~source:f ~label:"append" ~id:(own ctx f "List.append") ~arity:2 append in
+        Some (fun ctx a b -> call_inner ctx loc (Data.signature ctx.types loc kinds.list) i [b;a]) in
+    let i = lift ?first ?given ctx loc ~source:f ~label:name ~id ~arity (define ?join name parts kinds result) in
     Option.iter (fun p -> match ctx.lifted.codes with
       | `Assoc code :: rest -> ctx.lifted.codes <- `Assoc (code @ ["ensures",`Assoc ["name",`String p.fn.name; "span",span loc]]) :: rest
       | _ -> assert false) promise;
@@ -402,7 +408,7 @@ and list_function ctx loc ty f args =
   let i,_ = once ctx f ~also:(match invariant with Some (_,(name,_)) -> [name] | None -> []) make in
   let read = function Source e -> pure ctx e | Given x -> x in
   let list = read parts.list in
-  let kept = match Lists.starts loc name ~list:(Statements.type_of list) with
+  let kept = match Lists.starts loc name with
     | Some (_,first) -> Some first
     | None -> Option.map read parts.kept in
   let call kept = call_inner ctx loc ty i (Option.to_list kept @ [list]) in
@@ -415,7 +421,7 @@ and list_function ctx loc ty f args =
         Statements.bind_in loc pattern n (node loc ty "if" ["args",`List [negative;raised;call (Some x)]]))
   | _ -> call kept
 
-and list_body : 'a. context -> _ = fun ctx loc name (parts : argument Lists.parts) (kinds : Types.type_expr Lists.parts) ~again ~list ~output ~kept subject ->
+and list_body : 'a. ?join:_ -> context -> _ = fun ?(join=fun _ _ -> assert false) ctx loc name (parts : argument Lists.parts) (kinds : Types.type_expr Lists.parts) ~again ~list ~output ~kept subject ->
   let item = match list with `List [_;_;item] -> item | _ -> fail loc "expected a list" in
   let apply ty args = match parts.callback with
     | Some (Source f) -> apply ctx f ty args
@@ -426,7 +432,7 @@ and list_body : 'a. context -> _ = fun ctx loc name (parts : argument Lists.part
       | Some ty -> (match Data.enumeration ctx.types ty with Some family -> ["family",`String family] | None -> [])
       | None -> [] in
     node loc Pure_expr.bool_type "primitive" (["name",`String "="; "args",`List [a;b]] @ family) in
-  Lists.body ~reserve:(fun () -> reserve ctx) ~apply ~again ~same loc name ~item ~list ~ty:output ~kept subject
+  Lists.body ~reserve:(fun () -> reserve ctx) ~apply ~again ~same ~join loc name ~item ~list ~ty:output ~kept subject
 
 and matching ?(last=expression) ctx loc ty of_type subject cases =
   if List.exists (fun (p,_,_) -> Constant_match.tested p) cases then

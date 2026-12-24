@@ -15,11 +15,12 @@ type t = {
 let same ~layouts functions = { layouts; functions; value = Fun.id; renamed = false }
 
 let make ~file ~layouts declarations functions =
-  let nested = List.concat_map (fun (m : Nested.made) -> List.map (fun (tag, name) -> name, (m.whole, tag)) m.tags) (Nested.made ~file declarations) in
+  let nested = List.concat_map (fun (m : Nested.made) -> List.map (fun (tag, name) -> name, (m.whole, tag)) m.tags) (Nested.made ~file (Names.distinct declarations)) in
+  let reserved = List.map (fun (tag, (d, own)) -> tag, (Layouts.general d, own)) (Names.changed declarations) in
   let records =
     let changed d = match Layouts.find layouts (Layouts.general d) with Some (other, _) -> d.record <> None && other.record = None | None -> false in
     List.map (fun d -> let tag = (List.hd d.variants).variant in tag, (Layouts.general d, tag)) (List.filter changed (data_types declarations)) in
-  match nested @ records with
+  match nested @ records @ reserved with
   | [] -> same ~layouts functions
   | names ->
     let layouts = List.map (fun d -> [ d ]) (data_types declarations) and own = Program.functions declarations in
