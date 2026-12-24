@@ -69,21 +69,33 @@ let direction { left; right; _ } =
 
 (* {1 Rules from other properties} *)
 
-type t = { entry : string; from : string list; into : string list; swaps : bool }
+type t = {
+  entry : string;
+  from : string list;
+  into : string list;
+  swaps : bool;
+  conditional : bool;  (* Is it a function from proofs of conditions? Only [search] uses those. *)
+}
 
-(* The rule of a property that is proved as [theorem]: its text, the functions that it replaces, the
-   ones that it brings, and whether it only changes the order, as [add a b = add b a] does. *)
-let rule theorem (f : func) =
+(* The rule of a property that is proved as [equation], or as [given] with conditions: its text, the
+   functions that it is about, the ones that it brings, and whether it only changes the order, as
+   [add a b = add b a] does. *)
+let rule ~equation ~given (f : func) =
   let rec outline = function Variable _ -> Variable 0 | Node (name, parts) -> Node (name, List.map outline parts) in
   let make entry a b =
-    if ends a b then Some { entry; from = called a; into = called b; swaps = outline a = outline b } else None in
-  match sides f with
-  | Some s ->
+    if ends a b then Some { entry; from = called a; into = called b; swaps = outline a = outline b; conditional = false } else None in
+  match Premises.read f, sides f with
+  | Some p, _ ->
+    let calls = function Some t -> called t | None -> [] in
+    let from = calls (tree p.conclusion) in
+    if from = [] then None
+    else Some { entry = given; from; into = List.concat_map (fun c -> calls (tree c)) p.conditions; swaps = false; conditional = true }
+  | None, Some s ->
     (match tree s.left, tree s.right, direction s with
-     | Some a, Some b, Forward -> make theorem a b
-     | Some a, Some b, Backward -> make (reversed ^ theorem) b a
+     | Some a, Some b, Forward -> make equation a b
+     | Some a, Some b, Backward -> make (reversed ^ equation) b a
      | _ -> None)
-  | None -> Option.bind (tree f) (fun a -> make theorem a (Node ("true", [])))
+  | None, None -> Option.bind (tree f) (fun a -> make equation a (Node ("true", [])))
 
 (* The [rules] that can say something about [f], and about what they bring into it. *)
 let relevant ~functions rules (f : func) =
@@ -134,7 +146,7 @@ let append_rules (f : func) =
         [ Printf.sprintf "%s : %s" name (String.concat " → " (implicit @ List.map binder ("a₀" :: others) @ [ left ^ " ≡ " ^ right ]));
           line "[]" "refl"; line "(x₀ ∷ l₀)" (Printf.sprintf "Prim.simp (%s)" again) ] in
     let nil = "nil₀" ^ f.name and assoc = "assoc₀" ^ f.name in
-    let rule entry = { entry; from = [ f.name ]; into = [ f.name ]; swaps = false } in
+    let rule entry = { entry; from = [ f.name ]; into = [ f.name ]; swaps = false; conditional = false } in
     [ rule nil, law nil [] (join "a₀" "[]") "a₀";
       rule assoc, law assoc [ "b₀"; "c₀" ] (join (join "a₀" "b₀") "c₀") (join "a₀" (join "b₀" "c₀")) ] in
   Option.fold ~none:[] ~some:write (appends f)

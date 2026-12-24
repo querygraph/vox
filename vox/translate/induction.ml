@@ -157,13 +157,17 @@ let direct ~head row =
 
 let list = function [ one ] when not (String.starts_with ~prefix:Rewriting.reversed one) -> one | several -> Text.product several
 
+(* [search] applies lemmas backward from the goal, also those with conditions. *)
+let search known rules = "Prim.search " ^ Text.product (Premises.logic :: known @ List.map (fun (r : Rewriting.t) -> r.entry) rules)
+
 (* The ways to finish a row with what is [known] about its parts, and with [rules] from earlier
    properties. Those that swap things come last, because AnTT can go round in a circle with them. *)
 let tactics rules known =
-  let swaps, plain = List.partition (fun (r : Rewriting.t) -> r.swaps) rules in
+  let conditional, equations = List.partition (fun (r : Rewriting.t) -> r.conditional) rules in
+  let swaps, plain = List.partition (fun (r : Rewriting.t) -> r.swaps) equations in
   let simp when_ rules =
     if when_ = [] then [] else [ "Prim.simp " ^ Text.product (known @ List.map (fun (r : Rewriting.t) -> r.entry) rules @ [ laws ]) ] in
-  simp known [] @ simp plain plain @ simp swaps rules
+  simp known [] @ simp plain plain @ simp swaps equations @ if conditional = [] then [] else [ search known (conditional @ plain) ]
 
 let first = function [ one ] -> one | several -> Printf.sprintf "Prim.first_of (%s)" (String.concat ", " several)
 
@@ -174,8 +178,8 @@ let compares_truth f =
   List.length (List.filter truth (expressions f)) > claim
 
 (* One line for each row. [claim] names what is proved about a function, and [entry] makes a rule
-   of a proof of it. *)
-let lines members ~claim ~entry ~rules { func; rows; _ } =
+   of a proof of it. With [conditions], the line gets a proof of each. *)
+let lines ?(conditions = 0) members ~claim ~entry ~rules { func; rows; _ } =
   let types = Spelling.parameters func.arity in
   let head ty = Spelling.instance (claim (List.find (fun m -> m.whole = Some ty) members).func) types in
   let line row =
@@ -187,7 +191,13 @@ let lines members ~claim ~entry ~rules { func; rows; _ } =
       let call = Text.app (head ty) (put at child names) in
       entry (if others = [] then call else Printf.sprintf "(λ %s. %s)" (String.concat " " others) call) in
     let left name = String.concat " " (name :: texts row) in
-    if children = [] then
+    if conditions > 0 then
+      let given = List.init conditions (Text.indexed "h") in
+      let known = List.map any children in
+      let known = List.filter (fun call -> not (List.mem call known)) (direct ~head row) @ known in
+      let plain = List.filter (fun (r : Rewriting.t) -> not r.swaps) rules in
+      String.concat " " (left (if children = [] then claim func else Spelling.instance (claim func) types) :: given) ^ " = " ^ search (known @ given) plain
+    else if children = [] then
       let logic = if compares_truth func then [ "Prim.simp " ^ laws ] else [] in
       left (claim func) ^ " = " ^ (match logic @ tactics rules [] with [] -> "refl" | ways -> first ("Prim.search refl" :: ways))
     else
@@ -203,10 +213,10 @@ let part name = "check₀" ^ name
 (* The name of the property for a type inside, if this theorem is about one, such as [same·tree·list]. *)
 let inner (f : func) theorem =
   let own name = if String.starts_with ~prefix:(f.name ^ Text.inner_dot) name then Some name else None in
-  List.find_map (fun prefix -> Option.bind (Text.inside prefix "" theorem) own) [ equation ""; part "" ]
+  List.find_map (fun prefix -> Option.bind (Text.inside prefix "" theorem) own) [ equation ""; part ""; Premises.given "" ]
 
 (* Does a generated theorem belong to the proof about [f]? *)
-let belongs f theorem = theorem = Splits.claim f || theorem = equation f.name || inner f theorem <> None
+let belongs f theorem = List.mem theorem [ Splits.claim f; equation f.name; Premises.given f.name ] || inner f theorem <> None
 
 type proof = { text : string list; compares : string option }  (* The comparison that it needs [support] for. *)
 
@@ -215,16 +225,30 @@ type proof = { text : string list; compares : string option }  (* The comparison
    [rules], and it says what it proves as an equation if that is [used] later. *)
 let prove ~name ~statement ~declare ~rules ~used members =
   let f = (List.hd members).func in
-  let block ~claim ~entry ~public conclusion =
+  let block ?conditions ~claim ~entry ~public conclusion =
     let theorem m =
       let head = if public && m.func == f then "pub " else "" in
       let type_ = if m.func == f && public then statement else String.concat " → " (binders m.func @ [ conclusion m.func ]) in
-      String.concat "\n" (Printf.sprintf "%s%s : %s" head (claim m.func) type_ :: lines members ~claim ~entry:(entry m.func) ~rules m) in
+      String.concat "\n" (Printf.sprintf "%s%s : %s" head (claim m.func) type_ :: lines ?conditions members ~claim ~entry:(entry m.func) ~rules m) in
     Blocks.write (List.map theorem members) in
   let applied (g : func) = String.concat " " (Spelling.generic g :: variables g) in
   let apply name = String.concat " " (Spelling.instance name (Spelling.parameters f.arity) :: variables f) in
   let all = List.map (fun m -> Rewriting.sides m.func) members in
+  let split = List.map (fun m -> m.func, Premises.read m.func) members in
+  let count = function _, Some (p : Premises.t) -> List.length p.conditions | _, None -> 0 in
+  let conditions = count (List.hd split) in
+  let premises (g : func) = Option.get (List.assq g split) in
+  (* From proofs of the conditions to one of the conclusion. *)
+  let given (g : func) =
+    let p = premises g in
+    String.concat " → " (List.map (fun c -> applied c ^ " ≡ true") (p.conditions @ [ p.conclusion ])) in
+  let parts g = let p = premises g in List.map declare (p.conditions @ [ p.conclusion ]) in
   match all with
+  | _ when conditions > 0 && (inductive members || rules <> []) && List.for_all (fun s -> count s = conditions) split ->
+    let claim (g : func) = Premises.given g.name in
+    let functions = List.concat_map (fun m -> parts m.func) members in
+    let last = Printf.sprintf "pub %s : %s\n%s = %s" name statement (apply name) (Premises.whole (premises f) (apply (claim f))) in
+    { text = functions @ [ block ~conditions ~claim ~entry:(fun _ call -> call) ~public:false given; last ]; compares = None }
   | Some { family; _ } :: _ when (inductive members || rules <> [] || used) && List.for_all Option.is_some all ->
     let claim (g : func) = equation g.name in
     let conclusion g = let s = Option.get (Rewriting.sides g) in Printf.sprintf "%s ≡ %s" (applied s.left) (applied s.right) in
@@ -238,6 +262,12 @@ let prove ~name ~statement ~declare ~rules ~used members =
     let proof = block ~claim ~entry:(fun _ call -> call) ~public:true (fun g -> applied g ^ " ≡ true") in
     let last =
       if not used then []
+      else if conditions > 0 then begin
+        let hypotheses = List.init conditions (Text.indexed "h") in
+        let own = Premises.given f.name in
+        let head = Printf.sprintf "%s : %s" own (String.concat " → " (binders f @ [ given f ])) in
+        parts f @ [ Printf.sprintf "%s\n%s = %s" head (String.concat " " (apply own :: hypotheses)) (Premises.applied (premises f) (Printf.sprintf "(%s)" (apply name)) hypotheses) ]
+      end
       else
         let whole = { f with name = "left₀" ^ f.name; public = false; check = None } in
         let head = Printf.sprintf "%s : %s" (equation f.name) (String.concat " → " (binders f @ [ applied whole ^ " ≡ true" ])) in

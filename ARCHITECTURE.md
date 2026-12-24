@@ -2247,6 +2247,11 @@ so nothing after it has a case for them.
   it ends, and leaves out those about other functions. One that
   only swaps things, as `add a b = add b a` does, is tried last.
   It also has the two laws of `@`, with their proofs.
+- [Premises](vox/translate/premises.ml) reads a property with a
+  condition as a function from proofs of the conditions to one of
+  the conclusion. AnTT's `search` applies it, with a few rules
+  about `&&` and `||`. It doesn't use `grind`, which needs AnTT's
+  native numbers.
 - [Shared](vox/translate/shared.ml) makes one function of those that
   say the same. Each `@` in the source is a function of its own at
   first, and a law about one would not be about the next.

@@ -81,14 +81,15 @@ let left_over m =
 (* A line of generated code that proves one case of a property. *)
 let case (r : Checked.refused) ~file ~standalone declarations m =
   let text = String.trim (row r m.path m.line) in
-  let head = List.hd (Str.split_delim (Str.regexp " = Prim\\.\\(simp\\|first_of\\) ") text) in
+  let head = List.hd (Str.split_delim (Str.regexp " = Prim\\.\\(simp\\|search\\|first_of\\) ") text) in
   let without_types = Str.global_replace (Str.regexp " {A[^ }]* = A[^ }]*}") "" in
   let one f =
     let claim = List.hd (String.split_on_char ' ' text) in
     if not (Induction.belongs f claim && (String.ends_with ~suffix:" = refl" text || head <> text)) then None
     else
       let arguments = Str.global_replace (Str.regexp " = refl$") "" (Str.string_after head (String.length claim)) in
-      let arguments = [ String.trim (without_types arguments) ] in
+      let hypotheses = Str.global_replace (Str.regexp "\\( h[₀₁₂₃₄₅₆₇₈₉]+\\)+$") "" in
+      let arguments = [ String.trim (hypotheses (without_types arguments)) ] in
       let goal = match Induction.inner f claim with
         | Some name -> String.concat " " (name :: arguments)
         | None -> Splits.application f ~head:(fun ?types:_ name -> name) arguments in

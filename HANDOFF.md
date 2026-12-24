@@ -69,8 +69,14 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   the old proof first, so nothing that was proved is lost. shared.ml makes one function of all `@` in a module.
   The reader writes `List.rev` as `rev rest @ [x]` now, and knows `List.rev_append`. examples/filter is a small
   compiler. Property 107 in modules.jsonl was never accepted by AnTT, on purpose.
-- Next: the same for the arithmetic prover, properties with a condition (`if sorted l then ... else true`), and
-  laws such as `map f (a @ b)` without writing them. For arithmetic: `=` on such types, groups without a structure, and
+- Properties can have conditions (premises.ml). `given₀p` takes proofs of them, and `Prim.search` finds the rows.
+  examples/boxes is a sort with a full rule. Open: conditional equations as rules, a rule about neighbors
+  (examples/boxes/test.t), and laws about a record. There a comparison computes, one field disappears from the
+  goal, and AnTT can't find which record the law is for (session-notes/v68-probes/conditions/records.ml). Rows with
+  the law applied to the values at hand would help.
+- Rox answers per function and withdraws a failed rule. Vox refuses the whole check. A row for COMMON.md is on the
+  local branch one-rule-helps-another of a grotto clone, not pushed.
+- Next: the same for the arithmetic prover, and laws such as `map f (a @ b)` without writing them. For arithmetic: `=` on such types, groups without a structure, and
   a counterexample that needs one particular integer in a tree (`if n = 77`), which the samples miss.
 - d5dcc48 passed everything on Linux, and b492e74, with the same code, on the Mac.
 - 460 changed programs with nested types (mutate.py) got no wrong verdict: 106 proved without a counterexample,

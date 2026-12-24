@@ -12043,6 +12043,122 @@ it in the file. You don't have to say that `l @ []` is `l`, or that
 This works on plain data, and not yet next to integer arithmetic.
 [The example](examples/filter/) has laws about lists and numbers too.
 
+## Can a property have a condition?
+
+Yes. Write it with `if`. We stack boxes, and none may stand on a
+smaller one. Make a directory and write `boxes.ml`.
+
+```ocaml
+type box = Large | Medium | Small
+
+(* Can [a] be under [b]? *)
+let carries a b =
+  match a, b with
+  | Large, _ | Medium, (Medium | Small) | Small, Small -> true
+  | Medium, Large | Small, (Large | Medium) -> false
+
+let rec insert box = function
+  | [] -> [ box ]
+  | next :: rest -> if carries box next then box :: next :: rest else next :: insert box rest
+
+let rec stack = function
+  | [] -> []
+  | box :: rest -> insert box (stack rest)
+
+(* Each box carries all that are above it. *)
+let bottom box above = List.for_all (fun other -> carries box other) above
+
+let rec safe = function
+  | [] -> true
+  | box :: above -> bottom box above && safe above
+
+(* What one more box changes. *)
+let lower a b boxes = if carries a b && bottom b boxes then bottom a boxes else true
+[@@vox.check]
+
+let one_more a box boxes = bottom a (insert box boxes) = (carries a box && bottom a boxes)
+[@@vox.check]
+
+let stays_safe box boxes = if safe boxes then safe (insert box boxes) else true
+[@@vox.check]
+
+(* So the whole stack is safe, and no box is lost. *)
+let always_safe boxes = safe (stack boxes)
+[@@vox.check]
+
+let finds a box boxes = List.mem a (insert box boxes) = (a = box || List.mem a boxes)
+[@@vox.check]
+
+let same_boxes a boxes = List.mem a (stack boxes) = List.mem a boxes
+[@@vox.check]
+```
+
+```sh
+vox check boxes.ml
+```
+
+```text
+     4  carries  no direct claim
+     9  insert  no direct claim
+    13  stack  no direct claim
+    18  bottom  no direct claim
+    20  safe  no direct claim
+    25  lower  property by Vox
+    28  one_more  property by Vox
+    31  stays_safe  property by Vox
+    35  always_safe  property by Vox
+    38  finds  property by Vox
+    41  same_boxes  property by Vox
+```
+
+`stays_safe` has a condition. If the stack was safe, it still is with
+one more box. The first three properties lead to `always_safe`, which
+has no condition. We also need `same_boxes`. A function that always
+returns `[]` gives a safe stack, but the boxes are gone.
+
+Write `main.ml`.
+
+```ocaml
+open Boxes
+
+let name = function Large -> "large" | Medium -> "medium" | Small -> "small"
+
+let () = print_endline (String.concat " " (List.map name (stack [ Small; Large; Medium; Large ])))
+```
+
+```sh
+dir=$(vox build boxes.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/boxes.cmx" main.ml -o boxes &&
+./boxes
+```
+
+```text
+large large medium small
+```
+
+### Lose a box
+
+In `insert`, change `box :: next :: rest` to `box :: rest` and run
+`vox diagnose boxes.ml --run`.
+
+```text
+Boxes.same_boxes Boxes.Medium [Boxes.Large; Boxes.Medium] returned false.
+The property requires true.
+```
+
+The stack is still safe. Only the second rule notices.
+
+### How do I find the helping properties?
+
+Ask what the proof would say in words. If a new box goes to the
+bottom, it has to carry all the others. It carries the next one, and
+that one carries the rest. So a larger box carries whatever a smaller
+one does, and that is `lower`. Vox tries each case, and names the
+first one where it is stuck.
+
+Records are harder. If your boxes have a weight as well, Vox often
+can't use a property like `lower` yet.
+
 ## Can I count what is in a tree?
 
 Yes. Think of the badge on a comment thread that shows how many

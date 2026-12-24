@@ -72,7 +72,7 @@ let proofs ?symbolic ~file ~budget ~manual ~define context declarations =
   (* The properties before [f] that can be rules in its proof. *)
   let rules_for f =
     let rec before = function g :: rest when g != f -> g :: before rest | _ -> [] in
-    let rule g = Option.map (fun rule -> g, rule) (Rewriting.rule (Induction.equation g.name) g) in
+    let rule g = Option.map (fun rule -> g, rule) (Rewriting.rule ~equation:(Induction.equation g.name) ~given:(Premises.given g.name) g) in
     let rules = List.filter_map rule (before proved) in
     let fits = Rewriting.relevant ~functions:own (List.map fst known @ List.map snd rules) f in
     fits, List.map fst (List.filter (fun (_, rule) -> List.memq rule fits) rules) in
@@ -106,7 +106,8 @@ let sections ?symbolic ?taken ?imported ~file ~budget ~manual declarations =
   let families = List.sort_uniq compare (List.filter_map (fun (p : Induction.proof) -> p.compares) proofs) in
   let support = Induction.support ~functions:(functions declarations) ~domains families in
   let laws = if List.exists (Text.contains Induction.laws) text then [ Induction.laws_code ~compared:(List.exists (Text.contains (Splits.equality "bool")) (definitions @ compared)) ] else [] in
-  complete ?imported (definitions @ compared @ support @ laws @ text)
+  let logic = if List.exists (Text.contains Premises.logic) text then [ Premises.logic_code ] else [] in
+  complete ?imported (definitions @ compared @ support @ laws @ logic @ text)
 
 let text (imports, body) = String.concat "\n\n" (List.filter (( <> ) "") [ imports; body ]) ^ "\n"
 

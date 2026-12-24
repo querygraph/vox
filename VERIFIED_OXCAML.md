@@ -4018,7 +4018,9 @@ in one `mutual` block.
 A property can use the ones before it. AnTT rewrites with them, from
 left to right, unless that would never end. So the proof that a small
 compiler is right needs one property about `@`, and no proof by hand.
-This works on plain data. Next to integer arithmetic it is open.
+A property can also have a condition, as in `if sorted l then sorted
+(insert x l) else true`. A sort is proved that way. All of this works on
+plain data. Next to integer arithmetic it is open.
 
 ## V69 · Review in the editor
 
