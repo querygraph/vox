@@ -108,7 +108,11 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
 - Moves also learns `go n l = n + go 0 l` for a count that is carried along (`about_start`, under the function's own
   `Requires`), and then has `go 0` as the count. Two counts that agree get one law (`about_same`), and the rest is only
   about the first. Guesses looks for facts about an inner function's copy for a type at the function that calls it
-  (`inner`). countlaws2.py (scratch) mixes direct counts, `go` and `fold_left`. Next: carried sums or maxima.
+  (`inner`). countlaws2.py (scratch) mixes direct counts, `go` and `fold_left`. Next: carried sums.
+- Moves has a `combine` for these laws: `Sum`, `Larger` or `Smaller`. A program without a comparison of numbers only gets
+  the first (`chooses`). `about_start` takes the starts that the program uses, and `about_starts` is for others, as
+  in `x :: rest -> fold_left max x rest`. A count of what `List.map` returns can agree with one that is known. maxima.py
+  (scratch): 141 of 141 true laws proved, all 39 false ones refuted.
 - Collects does this for lists in the prover for plain data: `more₀go` (`go (y :: a) l = go [] l @ (y :: a)`) and `split₀go`
   (`go [] (a @ b)`), or the other way around if `go` ends with `List.rev acc`. `Joins.ignores`: AnTT can't settle an
   argument that a function only passes on, so a rule gets it from the property's arguments (`Rewriting.fill`). An

@@ -12250,6 +12250,25 @@ let together a b = size (a @ b) = size a + plain b [@@vox.check]
 Nobody has to say what `go` does. Vox finds that `go count box` is
 `count + go 0 box`, and proves it first.
 
+### What about the largest one?
+
+It works the same way. `dearest` and `top` find the highest price, one
+with a loop and one without.
+
+```ocaml
+type item = { price : int; sold : bool }
+
+let dearest items = List.fold_left (fun best item -> max best item.price) 0 items
+let rec top items = match items with [] -> 0 | item :: rest -> max item.price (top rest)
+
+let same items = dearest items = top items [@@vox.check]
+let in_parts a b = dearest (a @ b) = max (dearest a) (dearest b) [@@vox.check]
+let any_order items = dearest (List.rev items) = dearest items [@@vox.check]
+```
+
+`max` or `min`, your own `if a > b then a else b`, or a loop that
+starts with the first element: Vox finds the law for each of them.
+
 ### What about a tree?
 
 A tree can use the same part twice. After

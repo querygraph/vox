@@ -1,4 +1,5 @@
-(* Laws that help with a count of a list, so that no author has to write them:
+(* Laws that help with a count of a list, or with its largest or smallest number, so that no author
+   has to write them:
 
    [f (a @ x :: b) = f (x :: a @ b)], [f (a @ []) = f a] and [f (a @ b) = f (b @ a)].
 
@@ -21,9 +22,35 @@ let joins (g : func) =
 (* Something that is computed from one list and [others]. *)
 type measure = { names : string list; arity : int; others : ty list; list : ty; result : ty; apply : expr list -> expr -> expr }
 
-(* A function that carries a count along, as in [go (n + 1) rest], can start with any number. As a
-   measure it starts with zero. [at start] is what it returns otherwise. *)
-type carrying = { zero : measure; at : expr -> measure }
+(* What a measure makes of two lists together: a sum for a count, or one of the two results. *)
+type combine = Sum | Larger | Smaller
+
+let combine kind ~slot (whole : expr) a b =
+  match kind with
+  | Sum -> Counts.total ~slot whole a b
+  | Larger | Smaller ->
+    let make ty term = { whole with term; ty } in
+    let name slot value body =
+      make int (Let ({ shape = Bind { slot; name = "one" }; pattern_type = int; pattern_span = whole.span }, value, body)) in
+    let first = make int (Var slot) and second = make int (Var (slot + 1)) in
+    let test = make bool (Primitive { name = (if kind = Larger then "<=" else ">="); family = Some "int"; args = [ first; second ]; wraps = false }) in
+    name slot a (name (slot + 1) b (make int (If (test, second, first))))
+
+let suffix = function Sum -> "sum" | Larger -> "larger" | Smaller -> "smaller"
+
+(* A function that carries something along, as in [go (n + 1) rest], can start with any number. As a
+   measure it starts with [start], as the program does. [at start] is what it returns otherwise. *)
+type carrying = { kind : combine; start : expr; from : measure; at : expr -> measure }
+
+(* Can [f] choose between two numbers? *)
+let chooses functions (f : func) =
+  let compares (e : expr) = match e.term with
+    | If ({ term = Primitive { name = "<" | "<=" | ">" | ">="; family = Some "int"; _ }; _ }, _, _) -> true
+    | _ -> false in
+  let used = Samples.reach functions [ f.name ] in
+  List.exists (fun g -> List.exists compares (expressions g)) used
+
+let kinds functions f = Sum :: if chooses functions f then [ Larger; Smaller ] else []
 
 (* The places of a list among the arguments of [f]. *)
 let lists (f : func) =
@@ -41,13 +68,23 @@ let measure ?(fixed = []) (f : func) (place, list) =
 
 let measures f = if rule Requires f = None then List.map (measure f) (lists f) else []
 
-let carrying (f : func) list =
+let carrying functions (f : func) list =
   let carried i ty =
-    if ty <> int then None
+    if ty <> int then []
     else
-      let at start = measure ~fixed:[ i, start ] f list in
-      Some { zero = at { term = Integer Z.zero; ty = int; span = f.span }; at } in
-  List.filter_map Fun.id (List.mapi carried f.inputs)
+      let starts (g : func) (e : expr) =
+        match e.term with
+        | Call (name, args) when name = f.name && g.name <> f.name && g.check = None ->
+          (match List.nth args i with { term = Integer _ | Smallest | Largest; _ } as start -> [ { start with span = f.span } ] | _ -> [])
+        | _ -> [] in
+      let used = List.concat_map (fun g -> List.concat_map (starts g) (expressions g)) functions in
+      let zero = { term = Integer Z.zero; ty = int; span = f.span } in
+      let one kind start =
+        let at start = measure ~fixed:[ i, start ] f list in
+        { kind; start; from = at start; at } in
+      let choices = if chooses functions f then List.sort_uniq compare used else [] in
+      one Sum zero :: List.concat_map (fun start -> [ one Larger start; one Smaller start ]) choices in
+  List.concat (List.mapi carried f.inputs)
 
 (* [m] for lists of this type, if it can take them. *)
 let at list m =
@@ -88,26 +125,45 @@ let law p m suffix more sides =
 (* [g] puts [a] and [b] together. *)
 let join (g, subject) (a : expr) b = { a with term = Call (g.name, if subject = 0 then [ a; b ] else [ b; a ]) }
 
-(* The measure of two lists together is the sum. *)
-let about_sum p m ((g : func), _ as joined) =
-  equal p m [ g.name; "sum" ] [ m.list; m.list ] (fun others -> function
+(* The measure of two lists together is what [combine] makes of both. *)
+let about_both kind p m ((g : func), _ as joined) =
+  equal p m [ g.name; suffix kind ] [ m.list; m.list ] (fun others -> function
     | [ a; b ] ->
       let measure = m.apply others in
       let whole = measure (join joined a b) in
-      whole, Counts.total ~slot:(List.length m.others + 2) whole (measure a) (measure b)
+      whole, combine kind ~slot:(List.length m.others + 2) whole (measure a) (measure b)
     | _ -> assert false)
 
-(* [go n l] is [n + go 0 l], if [go] can start with [n]. *)
-let about_start (f : func) p { zero; at } =
+(* [go n l] is [n + go 0 l], if [go] can start with [n]. For a largest number it is the larger one of
+   [n] and [go start l], if [n] isn't below [start]. *)
+let about_start (f : func) p { kind; start; from; at } =
   let given others = function
     | [ n; l ] ->
       let whole = (at n).apply others l in
-      Option.map (fun r -> { whole with term = (match whole.term with Call (_, args) -> Call (r.predicate, args) | term -> term); ty = bool }) (rule Requires f)
+      let make term = { whole with term; ty = bool } in
+      let rule = Option.map (fun r -> make (match whole.term with Call (_, args) -> Call (r.predicate, args) | term -> term)) (rule Requires f) in
+      let order name = Some (make (Primitive { name; family = Some "int"; args = [ start; n ]; wraps = false })) in
+      (match rule, (match kind with Sum -> None | Larger -> order "<=" | Smaller -> order ">=") with
+       | Some a, Some b -> Some (make (If (a, b, make (Make ({ family = "bool"; tag = "false" }, [])))))
+       | a, None -> a
+       | None, b -> b)
     | _ -> None in
-  equal ~given p zero [ "start" ] [ int; zero.list ] (fun others -> function
+  equal ~given p from [ "start"; suffix kind ] [ int; from.list ] (fun others -> function
     | [ n; l ] ->
       let whole = (at n).apply others l in
-      whole, Counts.total ~slot:(List.length others + 2) whole n (zero.apply others l)
+      whole, combine kind ~slot:(List.length others + 2) whole n (from.apply others l)
+    | _ -> assert false)
+
+(* The same if the program starts with other numbers, such as the first element. Of two of them, the
+   one that isn't better can go. *)
+let about_starts kind p { from; at; _ } =
+  let given _ = function
+    | m :: n :: _ -> Some { m with term = Primitive { name = (if kind = Larger then "<=" else ">="); family = Some "int"; args = [ n; m ]; wraps = false }; ty = bool }
+    | _ -> None in
+  equal ~given p from [ "starts"; suffix kind ] [ int; int; from.list ] (fun others -> function
+    | [ m; n; l ] ->
+      let whole = (at m).apply others l in
+      whole, combine kind ~slot:(List.length others + 3) whole m ((at n).apply others l)
     | _ -> assert false)
 
 (* Two functions that count the same. *)
@@ -161,21 +217,26 @@ let add ~holds declarations =
   let study (p : func) =
     let used = Samples.reach all [ p.name ] in
     let count (f : func) list =
-      match List.find_opt (fun c -> learn (about_start f p c)) (carrying f list) with
-      | Some { zero; _ } -> Some zero
-      | None when rule Requires f = None -> Some (measure f list)
+      match List.find_opt (fun c -> learn (about_start f p c)) (carrying used f list) with
+      | Some { from; kind; _ } -> Some ([ kind ], from)
+      | None when rule Requires f = None ->
+        let choices = List.filter (fun kind -> kind <> Sum) (kinds used f) in
+        let zeros = List.filter (fun c -> c.kind = Sum) (carrying used f list) in
+        ignore (List.exists (fun c -> List.exists (fun kind -> learn (about_starts kind p c)) choices) zeros);
+        Some (kinds used f, measure f list)
       | None -> None in
     let counts = List.concat_map (fun (f : func) -> if f.output = int then List.filter_map (count f) (lists f) else []) used in
     (* One of those that agree is enough. *)
-    let add counts m =
-      let agrees other = m.arity = other.arity && m.list = other.list && m.others = other.others && learn (about_same p other m) in
-      if List.exists agrees counts then counts else counts @ [ m ] in
+    let known counts m =
+      let agrees (_, other) = m.arity = other.arity && m.list = other.list && m.others = other.others && learn (about_same p other m) in
+      List.exists agrees counts in
+    let add counts (kinds, m) = if known counts m then counts else counts @ [ kinds, m ] in
     let counts = List.fold_left add [] counts in
     let makes = List.concat_map measures (List.filter (fun (f : func) -> list_of f.output <> None && joins f = None) used) in
     let same_arity arity m = if arity = m.arity && arity <= 1 then Some m else None in
-    let joined m (g : func) =
+    let joined kinds m (g : func) =
       match joins g, Option.bind (at g.output m) (same_arity g.arity) with
-      | Some subject, Some m when learn (about_sum p m (g, subject)) -> None
+      | Some subject, Some m when List.exists (fun kind -> learn (about_both kind p m (g, subject))) kinds -> None
       | Some subject, Some m when List.for_all learn (about_join p m (g, subject)) -> Some (m, (g, subject))
       | _ -> None in
     let changes m turn =
@@ -183,12 +244,14 @@ let add ~holds declarations =
       | Some m -> not (learn (about_turn p m turn))
       | None -> true in
     (* Only a list with other elements, or more or fewer of them, needs laws of its own. *)
-    let one m =
-      (match List.filter_map (joined m) used with
+    let one kinds m =
+      (match List.filter_map (joined kinds m) used with
        | (m, first) :: rest -> List.iter (fun (_, other) -> ignore (learn (alike p m first other))) rest
        | [] -> ());
       List.filter (changes m) makes in
-    let two m = List.iter (fun turn -> Option.iter (fun m -> ignore (one (after turn m))) (at turn.result m)) (one m) in
+    let two (kinds, m) = List.iter (fun turn -> Option.iter (fun m ->
+      let whole = after turn m in
+      if not (known counts whole) then ignore (one kinds whole)) (at turn.result m)) (one kinds m) in
     List.iter two counts in
   List.iter (fun (p : func) -> if p.check <> None then study p) all;
   if !kept = [] then None else Some (with_ (List.rev !kept))

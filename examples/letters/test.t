@@ -283,7 +283,7 @@ If the largest element counts, the order doesn't matter either
   > let turned l = largest (List.rev l) = largest l [@@vox.check]
   > EOF
   $ check largest.ml
-  Both AnTT kernels checked 10 claims without axioms.
+  Both AnTT kernels checked 8 claims without axioms.
   largest.ml
        1  largest  safety by Vox
        2  swapped  property by Vox
@@ -345,3 +345,34 @@ A sum of carried counts has the same limit
   > EOF
   $ vox check six.ml 2>&1 | head -n 1 | cut -c1-79
   six.ml:4:15: V302 six needs a proof of a result within min_int and max_int. Vox
+
+The largest or smallest number has laws like a count
+
+  $ cat > dearest.ml <<'EOF'
+  > type item = { price : int; sold : bool }
+  > let dearest items = List.fold_left (fun best item -> max best item.price) 0 items
+  > let rec top items = match items with [] -> 0 | item :: rest -> max item.price (top rest)
+  > let same items = dearest items = top items [@@vox.check]
+  > let in_parts a b = dearest (a @ b) = max (dearest a) (dearest b) [@@vox.check]
+  > let any_order items = dearest (List.rev items) = dearest items [@@vox.check]
+  > let priced items = List.fold_left max 0 (List.map (fun item -> item.price) items)
+  > let same_price items = dearest items = priced items [@@vox.check]
+  > let coldest (days : int list) = match days with [] -> 0 | first :: rest -> List.fold_left min first rest
+  > let no_colder day days = (not (List.mem day days)) || coldest days <= day [@@vox.check]
+  > EOF
+  $ check dearest.ml
+  Both AnTT kernels checked 29 claims without axioms.
+  dearest.ml
+       2  dearest  safety by Vox
+       3  top  safety by Vox
+       4  same  property by Vox
+       5  in_parts  property by Vox
+       6  any_order  property by Vox
+       7  priced  safety by Vox
+       8  same_price  property by Vox
+       9  coldest  safety by Vox
+      10  no_colder  property by Vox
+  $ edit dearest.ml 'max best item.price) 0' 'max best item.price) 1'
+  $ vox diagnose dearest.ml --run
+  dearest.ml:4:18: V110 same with items = [] fails because the checked property returns false. Native call produced false.
+  [1]

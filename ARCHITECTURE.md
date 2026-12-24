@@ -2437,7 +2437,9 @@ If a proof about a count fails, Vox
 it. Other functions with an integer result, such as the largest element,
 can have a law that the order doesn't matter. If a function carries the
 count along, as in `go (n + 1) rest`, a law says that `go n l` is
-`n + go 0 l`, and the others are about `go 0`. If two functions always
+`n + go 0 l`, and the others are about `go 0`. For the largest or
+smallest number, `max` or `min` takes the place of the sum. The law is
+then only for an `n` that isn't worse than the start. If two functions always
 count the same, one of them is enough. Vox does the same for a count of
 what `List.filter` or a function like it returns.
 
