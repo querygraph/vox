@@ -32,6 +32,7 @@ let results = [ Ensures; Ensures_each; Same_as; First; Test ]
 let label kind = List.assoc kind rule_kinds
 
 let promise f =
+  let f = stated f in
   let needs = match rule Requires f with Some r -> [ "requires"; r.predicate ] | None -> [] in
   let says kind = Option.map (fun r -> [ label kind; r.predicate ]) (rule kind f) in
   let result = if f.check <> None then Some [ "check" ] else List.find_map says results in
@@ -109,6 +110,9 @@ let units (checked : Vox_build.Checked.t) =
     List.iter (fun (name, c) -> if not (List.exists (fun (f : func) -> f.name = name) functions) then fail c.claim) claims;
     let row (f : func) =
       let own = List.filter_map (fun (name, c) -> if name = f.name then Some c else None) claims in
+      (* If the author stated no rule, what Vox found out about the result is a part of the safety. *)
+      let shown c = if c.kind = "contract" && (stated f).rules = [] then { c with kind = "safe" } else c in
+      let own = List.map shown own in
       { func = f.name; span = f.span; public = f.public; lifted = f.inside <> None; outside = false; promise = promise f; claims = own } in
     let rows = List.map row functions @ outside report in
     let rows = if Yojson.Safe.Util.member "selection" report = `Null then rows else List.stable_sort (fun a b -> compare a.span b.span) rows in

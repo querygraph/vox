@@ -44,6 +44,9 @@ let rec called (f : func) =
     let start = String.length outer + 1 in
     let own = String.sub f.name start (String.length f.name - start) in
     let is prefix = String.starts_with ~prefix f.uid in
+    (* The second use of [List.length] in a function is [length_]. *)
+    let rec first name = if String.ends_with ~suffix:"_" name then first (String.sub name 0 (String.length name - 1)) else name in
+    let own = if is "List." then first own else own in
     if is "loop." then "The loop in " ^ outer else Printf.sprintf "%s%s in %s" (if is "List." then "List." else "") own outer
 
 let is_loop (f : func) = String.starts_with ~prefix:"loop." f.uid
@@ -243,7 +246,7 @@ let failure ~file ~libraries ~layouts ~(authored : Authored.t) ~limit ~phase tar
     (* Each promised function that this path has called, in order. *)
     let promises = Promise.merge [ List.rev_map (fun ((call : Path.call), _) -> call.promise) path.answers ] in
     let known (p : Promise.t) =
-      let ruled = p.unit_name <> "" || rule Ensures (List.assoc p.promised functions).Resolved.func <> None in
+      let ruled = p.unit_name <> "" || rule Ensures (stated (List.assoc p.promised functions).Resolved.func) <> None in
       let own = if p.unit_name = "" then List.assoc_opt p.promised functions else None in
       let inside = match own with Some { func; _ } -> func.inside <> None && func.generic = None | None -> false in
       if not ruled && inside then
@@ -254,7 +257,8 @@ let failure ~file ~libraries ~layouts ~(authored : Authored.t) ~limit ~phase tar
       else
         let name = match own with Some d -> mention d.func | None -> p.unit_name ^ "." ^ p.promised in
         Printf.sprintf " Vox knows only the rule of %s here, not its definition." name in
-    let promises = String.concat "" (List.map known promises) in
+    let once texts = List.rev (List.fold_left (fun seen text -> if List.mem text seen then seen else text :: seen) [] texts) in
+    let promises = String.concat "" (once (List.map known promises)) in
     let search = match operation with
       | Some (Search _) ->
         " This check tries every live position. No failing search was reproduced from the start of the input."

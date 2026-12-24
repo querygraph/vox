@@ -57,7 +57,8 @@ let contract (f : func) =
   let clause (kind, r) =
     let types = match r.types with None -> "" | Some ts -> " [" ^ list (List.map Interface.display ts) ^ "]" in
     line "%s %s%s" (Functions.label kind) r.predicate types in
-  if f.rules = [] || f.inside <> None then None else Some (String.concat " " (f.name :: List.map clause f.rules))
+  let { rules; _ } = stated f in
+  if rules = [] || f.inside <> None then None else Some (String.concat " " (f.name :: List.map clause rules))
 
 let dependencies (r : Result.t) =
   let { Checked.report; proof; _ } = r.entry.checked in

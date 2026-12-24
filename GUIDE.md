@@ -12093,6 +12093,83 @@ You get two short lists of mail for which it is wrong.
 
 [The example](examples/filter/) has laws about lists and numbers too.
 
+## Can a count overflow?
+
+Not if it counts the elements of a list. Each element takes memory,
+and there is not nearly enough for `max_int` of them. Vox relies on
+that, for `List.length` and for your own functions. Make a directory
+and write `box.ml`.
+
+```ocaml
+type letter = { unread : bool; pages : int }
+
+let rec size box =
+  match box with
+  | [] -> 0
+  | _ :: rest -> 1 + size rest
+
+let rec unread box =
+  match box with
+  | [] -> 0
+  | letter :: rest -> (if letter.unread then 1 else 0) + unread rest
+
+let rec read_all box =
+  match box with
+  | [] -> []
+  | letter :: rest -> { letter with unread = false } :: read_all rest
+
+let at_most_all box = unread box <= size box [@@vox.check]
+let nothing_lost box = size (read_all box) = size box [@@vox.check]
+let nothing_left box = unread (read_all box) = 0 [@@vox.check]
+
+let zero_means_none box =
+  (unread box = 0) = not (List.exists (fun letter -> letter.unread) box)
+[@@vox.check]
+```
+
+```sh
+vox check box.ml
+```
+
+```text
+     3  size  safety by Vox
+     8  unread  safety by Vox
+    13  read_all  safety by Vox
+    18  at_most_all  property by Vox
+    19  nothing_lost  property by Vox
+    20  nothing_left  property by Vox
+    22  zero_means_none  property by Vox
+```
+
+You don't have to say that a count is never negative. Vox tries that
+on small lists, proves it, and uses it for `zero_means_none`.
+
+### What about a tree?
+
+A tree can use the same part twice. After
+`let twice t = Node (t, true, t)`, a tree that is made by 63 calls has
+63 nodes in memory, but a function that counts them on every path finds
+more than `max_int`. It would run for decades, and Vox still doesn't
+prove it. The same goes for a list function that calls itself twice, or
+adds 2 for each element. Give such a count a limit.
+
+```ocaml
+type tree = Leaf | Node of tree * bool * tree
+
+let limit = 1_000_000
+let within (_ : tree) n = 0 <= n && n <= limit
+
+let rec size t =
+  match t with
+  | Leaf -> 0
+  | Node (left, _, right) ->
+    let a = size left and b = size right in
+    if a + b < limit then a + b + 1 else limit
+[@@vox.ensures within]
+```
+
+[The example](examples/letters/) has the mail box.
+
 ## Can a property have a condition?
 
 Yes. Write it with `if`. We stack boxes, and none may stand on a

@@ -158,6 +158,11 @@ let rule_kinds =
 
 let rule kind f = List.assoc_opt kind f.rules
 
+(* The function with only the rules that its author wrote. One that Vox found has the place of the
+   function, because it is nowhere in the source. *)
+let stated (f : func) =
+  if f.inside <> None then f else { f with rules = List.filter (fun (_, r) -> r.rule_span <> f.span) f.rules }
+
 (* A place for the guess with this number. No source has such a line. *)
 let guess i = let at = { Issue.line = -1 - i; column = 0 } in { Issue.first = at; last = at }
 let guessed (span : span) = span.first.line < 0

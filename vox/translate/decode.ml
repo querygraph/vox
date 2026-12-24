@@ -212,4 +212,5 @@ let report j =
     if names = [] then r
     else { r with declarations = all r.declarations;
                   signature = Option.map (fun (s : signature) -> { s with declarations = all s.declarations }) r.signature } in
-  { (rename r) with libraries = List.map rename r.libraries }
+  let read r = let r = rename r in { r with declarations = Counts.declarations r.declarations } in
+  { (read r) with libraries = List.map read r.libraries }

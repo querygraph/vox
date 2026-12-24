@@ -161,7 +161,7 @@ let rule_json r : Json.t =
      @ if r.universal then [ "universal", `Bool true ] else [])
 
 let contract_json (f : func) : string * Json.t =
-  f.name, Json.object_ (fun (kind, r) -> List.assoc kind rule_kinds, rule_json r) f.rules
+  f.name, Json.object_ (fun (kind, r) -> List.assoc kind rule_kinds, rule_json r) (stated f).rules
 
 (* What Vox cannot check itself: that a caller passes a pure function. *)
 let callbacks declarations =
@@ -180,7 +180,7 @@ let conditions declarations =
   let having (test : func -> bool) = List.filter test functions in
   Json.nonempty "callbacks" (Json.object_ callback) (callbacks declarations)
   @ Json.nonempty "callSites" (Json.object_ (fun (f : func) -> f.name, `List (List.map site f.sites))) (having (fun f -> f.sites <> []))
-  @ Json.nonempty "contracts" (Json.object_ contract_json) (having (fun f -> f.rules <> []))
+  @ Json.nonempty "contracts" (Json.object_ contract_json) (having (fun f -> (stated f).rules <> []))
 
 (* {1 Everything} *)
 

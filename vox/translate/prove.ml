@@ -404,13 +404,16 @@ and fills (shape : Resolved.shape) (value : Path.value) =
   | Some (tag, shapes), Made (other, values) -> tag = other && List.for_all2 fills shapes values
   | _ -> false
 
+and computes (callee : Resolved.definition) args =
+  match callee.structure with
+  | Some { place; cases } -> List.exists (fun (shape, _) -> fills shape (List.nth args place)) cases
+  | None -> false
+
 (* The definition of a recursive function can be followed for a value whose constructor is known.
    Any other call only gives what was proved about the function. *)
 and rely ?(inside = false) t s ~at ~types callee guard args path k =
-  match callee.structure with
-  | Some { place; cases } when List.exists (fun (shape, _) -> fills shape (List.nth args place)) cases ->
-    look t s ~types callee args path k
-  | _ ->
+  if computes callee args then look t s ~types callee args path k
+  else
     let before = path.answers in
     let follow value (path : Path.t) =
       let rest = continue s k value in
@@ -488,11 +491,18 @@ and finished t s ~at ~types callee guard args path k =
     Issue.unsupported ~file:t.file at.span "a proof of your own about %s can't help other functions here. Move it to a module of its own"
       callee.func.name
 
-(* A call within the group. What is being proved holds for a call with one step less. *)
+(* A call within the group. What is being proved holds for a call with one step less. AnTT computes
+   a call if it knows the constructors that the definition asks for, and the proof does the same. *)
 and again t s ~at callee guard args path k =
-  let contract = List.assoc callee t.step in
+  let contract = List.assoc callee t.step and definition = List.assoc callee t.functions in
   let f = contract.func in
   let types = List.init f.arity (fun i -> Param i) in
+  if contract.steps = None && computes definition args then
+    admitted t s ~at ~types f guard args path @@ fun path ->
+    (match definition.body with
+     | Compute body -> eval t s body (parameters f args) path k
+     | _ -> invalid_arg "Prove.again")
+  else
   let given = List.map fst (Promise.functions (List.assoc f.name t.functions).given) in
   let run, extra = if contract.steps = None then Model.run f.name, given else Model.steps f.name, given @ [ Model.left ] in
   admitted t s ~at ~types f guard args path @@ fun path -> recurring t s ~at ~types ~run ~extra ~contract [] guard args path k

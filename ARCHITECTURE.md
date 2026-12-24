@@ -2408,7 +2408,11 @@ compares 158,610 calls with the compiled program. Some of them are
 of [random programs](vox/reader/test/random_programs.ml), with loops,
 exceptions and functions inside each other. `List.length`
 stops at `max_int`. No list is that long, because each element
-takes memory.
+takes memory. [The same](vox/translate/counts.ml) goes for an author's
+function if each call returns at most the length of its list plus a
+constant. Its sums then stop at `max_int` too. This belongs to the
+trusted translation. It isn't done for trees, because they can share
+their parts.
 
 If a function with a rule about its result only passes its own list
 on, as in `List.filter test items`, then it is itself read as

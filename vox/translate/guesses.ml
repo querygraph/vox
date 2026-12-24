@@ -22,7 +22,9 @@ let most_rows = 5000
 
 type row = { arguments : Native.value list; result : Native.value option }
 
-let watched f = f.recursive && f.inside <> None
+(* An author's own function may be called with anything, but something can be true of each result. *)
+let answers f = f.recursive && f.inside = None && f.output = int && rule Ensures f = None
+let watched f = f.recursive && (f.inside <> None || answers f)
 
 let observe ~libraries ~layouts target functions ~literals root =
   let root = (List.assoc root.name functions : Resolved.definition).func in
@@ -79,7 +81,7 @@ let first_guesses rows ~constants f =
   let sides = sides f in
   let returned = List.filter (fun row -> row.result <> None) rows in
   let about_result g = g.left = Result || g.right = Result in
-  { before = guesses (List.filter (fun row -> row.result = None) rows) ~sides ~constants;
+  { before = if f.inside = None then [] else guesses (List.filter (fun row -> row.result = None) rows) ~sides ~constants;
     after = if f.output <> int then [] else List.filter about_result (guesses returned ~sides:(Result :: sides) ~constants) }
 
 (* Without the limits that follow from a closer one. *)
@@ -110,10 +112,15 @@ let variable span ty slot = { term = Var slot; ty; span }
 (* The rule of [f] with these guesses added to what it says already. *)
 let extend known (f : func) kind guesses =
   let types = if kind = Ensures then f.inputs @ [ f.output ] else f.inputs in
-  let name = f.name ^ if kind = Ensures then "_after" else "_before" in
+  let rec free name = if List.exists (fun (g : func) -> g.name = name) known then free (name ^ "_too") else name in
+  let name = free (f.name ^ if kind = Ensures then "_after" else "_before") in
   if guesses = [] then f, []
   else begin
     let old = Option.map (fun r -> List.find (fun (g : func) -> g.name = r.predicate) known) (rule kind f) in
+    (* The copies of a library function have one rule together. What is true of one copy may not be true of another. *)
+    let shared (g : func) =
+      let users = List.filter (fun (user : func) -> List.mem g.name (Groups.links user)) known in
+      List.exists (fun (user : func) -> user.name <> f.name) users in
     let bind i ty = { shape = Bind { slot = i; name = Printf.sprintf "x%d" i }; pattern_type = ty; pattern_span = f.span } in
     let params = match old with Some g -> g.params | None -> List.mapi bind types in
     let slot i = Option.get (Resolved.slot (List.nth params i)) in
@@ -122,10 +129,13 @@ let extend known (f : func) kind guesses =
     let tests = List.map (fun g -> expression g ~argument ~result) guesses in
     let conjunction = List.fold_left both (List.hd tests) (List.tl tests) in
     let made = match old with
-      | Some ({ body = Expression body; _ } as g) -> { g with body = Expression (both body conjunction) }
+      | Some ({ body = Expression body; _ } as g) ->
+        let g = if shared g then { g with name; uid = g.uid ^ ".too" } else g in
+        { g with body = Expression (both body conjunction) }
       | Some _ -> invalid_arg "Guesses.extend"
       | None ->
-        { f with name; uid = f.uid ^ (if kind = Ensures then ".after" else ".before"); recursive = false; inputs = types; output = bool;
+        { f with name; uid = f.uid ^ (if kind = Ensures then ".after" else ".before"); recursive = false;
+          inside = Some (Option.value f.inside ~default:f.name); public = false; inputs = types; output = bool;
           params; body = Expression conjunction; rules = []; check = None; law = None } in
     let own = { predicate = made.name; rule_file = None; rule_span = f.span; types = None; universal = false } in
     let rules = (kind, own) :: List.remove_assoc kind f.rules in
@@ -216,7 +226,7 @@ let find ~libraries ~layouts ~resolve ~gaps target declarations =
   else begin
     let known = resolve declarations in
     let about root =
-      let inner = List.filter (fun f -> watched f && f.inside = Some root.name) all in
+      let inner = List.filter (fun f -> watched f && (f.inside = Some root.name || f.name = root.name)) all in
       if inner = [] then []
       else
         let literals = Samples.literals (root :: inner) in
