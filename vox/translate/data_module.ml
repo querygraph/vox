@@ -67,7 +67,17 @@ let proofs ?symbolic ~file ~budget ~manual ~define context declarations =
   (* With only a few values, every case computes. *)
   let domains = Splits.enumerations declarations in
   let finite f = List.for_all (function Data (name, []) -> name = "bool" || List.mem_assoc name domains | _ -> false) f.inputs in
-  let known = Joins.twins ~functions:own @ List.concat_map Rewriting.append_rules own @ List.concat_map (Joins.lifts ~functions:own) own @ List.concat_map (Joins.rules ~functions:own) own in
+  let known =
+    let lacking = Collects.lacking own in
+    let all = own @ lacking in
+    let every laws = List.concat_map laws all in
+    (* The definition of a function that the module lacks comes with its first law. *)
+    let append_rules (f : func) =
+      match Rewriting.append_rules f with
+      | (rule, text) :: rest when List.memq f lacking -> (rule, define f ^ "\n\n" ^ text) :: rest
+      | laws -> laws in
+    Joins.twins ~functions:own @ every append_rules @ every (Joins.lifts ~functions:all) @ every (Joins.rules ~functions:all ~types:(data_types declarations))
+    @ every (Collects.rules ~functions:all ~types:(data_types declarations)) in
   let proved = List.filter (fun f -> f.check <> None && not (List.mem f.name manual)) (List.map fst marked) in
   (* The properties before [f] that can be rules in its proof. *)
   let rules_for f =

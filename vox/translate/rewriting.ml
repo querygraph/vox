@@ -78,7 +78,20 @@ type role =
   | Lifts  (* It moves a test out of an argument. *)
   | Turned  (* Another way to write what a plain one says, for an attempt of its own. *)
 
-type t = { entry : string; from : string list; into : string list; role : role }
+type t = {
+  entry : string;
+  from : string list;
+  into : string list;
+  role : role;
+  stated : bool;  (* The author stated it as a property. *)
+  fill : ((ty * string) list -> string list) option;
+      (* What to write for [entry], given the arguments of the property with their types. *)
+}
+
+let filled values r =
+  match r.fill with
+  | None -> [ r ]
+  | Some fill -> List.map (fun entry -> { r with entry }) (fill values)
 
 let of_role role = List.filter (fun r -> r.role = role)
 
@@ -87,13 +100,13 @@ let of_role role = List.filter (fun r -> r.role = role)
 let rule ~equation ~given (f : func) =
   let rec outline = function Variable _ -> Variable 0 | Node (name, parts) -> Node (name, List.map outline parts) in
   let make entry a b =
-    if ends a b then Some { entry; from = called a; into = called b; role = (if outline a = outline b then Swaps else Plain) } else None in
+    if ends a b then Some { entry; from = called a; into = called b; role = (if outline a = outline b then Swaps else Plain); stated = true; fill = None } else None in
   match Premises.read f, sides f with
   | Some p, _ ->
     let calls = function Some t -> called t | None -> [] in
     let from = calls (tree p.conclusion) in
     if from = [] then None
-    else Some { entry = given; from; into = List.concat_map (fun c -> calls (tree c)) p.conditions; role = Conditional }
+    else Some { entry = given; from; into = List.concat_map (fun c -> calls (tree c)) p.conditions; role = Conditional; stated = true; fill = None }
   | None, Some s ->
     (match tree s.left, tree s.right, direction s with
      | Some a, Some b, Forward -> make equation a b
@@ -150,7 +163,7 @@ let append_rules (f : func) =
         [ Printf.sprintf "%s : %s" name (String.concat " → " (implicit @ List.map binder ("a₀" :: others) @ [ left ^ " ≡ " ^ right ]));
           line "[]" "refl"; line "(x₀ ∷ l₀)" (Printf.sprintf "Prim.simp (%s)" again) ] in
     let nil = "nil₀" ^ f.name and assoc = "assoc₀" ^ f.name in
-    let rule entry = { entry; from = [ f.name ]; into = [ f.name ]; role = Plain } in
+    let rule entry = { entry; from = [ f.name ]; into = [ f.name ]; role = Plain; stated = false; fill = None } in
     [ rule nil, law nil [] (join "a₀" "[]") "a₀";
       rule assoc, law assoc [ "b₀"; "c₀" ] (join (join "a₀" "b₀") "c₀") (join "a₀" (join "b₀" "c₀")) ] in
   Option.fold ~none:[] ~some:write (appends f)

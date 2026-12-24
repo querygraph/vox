@@ -60,6 +60,55 @@ let input_binders (f : func) = List.mapi (fun i ty -> Text.indexed "p" i, ty) f.
 let binder (x, ty) = Printf.sprintf "(%s : %s)" x (Spelling.ty ty)
 let at i text = List.mapi (fun j (p, _) -> if j = i then text else p)
 
+(* Some value of a type. [types] are those that the module declares. *)
+let rec value ?(outer = []) types ty =
+  if List.mem ty outer then None
+  else
+    let all parts =
+      let values = List.map (value ~outer:(ty :: outer) types) parts in
+      if List.mem None values then None else Some (List.map Option.get values) in
+    match ty with
+    | Tuple parts -> Option.map Text.product (all parts)
+    | Data ("bool", _) -> Some "false"
+    | _ ->
+      let make (tag, parts) = Option.map (Spelling.make tag) (all parts) in
+      Option.bind (Layouts.constructors [ types ] ty) (List.find_map make)
+
+(* Does the function only pass this argument on to itself? *)
+let ignores (f : func) i =
+  let slot = match List.nth_opt f.params i with Some { shape = Bind { slot; _ }; _ } -> slot | _ -> -1 in
+  let var (e : expr) = e.term = Var slot in
+  let uses = List.filter var (expressions f) in
+  let passed e = match e.term with
+    | Call (name, args) when name = f.name -> (match List.nth_opt args i with Some arg when var arg -> true | _ -> false)
+    | _ -> false in
+  slot >= 0 && List.compare_lengths uses (List.filter passed (expressions f)) = 0
+
+let most_choices = 4
+
+(* How to write a law of [f] in a list of rules. Its first binders are these arguments of [f]. AnTT
+   can't find an argument that nothing depends on by looking at a call. So take one of the
+   property's own arguments with its type, or else any value. *)
+let fill ~types (f : func) name arguments =
+  let ty i = List.nth f.inputs i and name_ i = Text.indexed "p" i in
+  if not (List.exists (ignores f) arguments) then None
+  else
+    let write values =
+      let choices i =
+        if not (ignores f i) then [ name_ i ]
+        else
+          match List.filter_map (fun (other, text) -> if other = ty i then Some text else None) values, value types (ty i) with
+          | [], Some any -> [ any ]
+          | [], None -> [ name_ i ]
+          | own, _ -> List.sort_uniq compare own in
+      let calls = List.fold_right (fun i rest -> List.concat_map (fun one -> List.map (List.cons one) rest) (choices i)) arguments [ [] ] in
+      let write call =
+        let left = List.filter (fun i -> List.mem (name_ i) call) arguments in
+        let call = Text.app name call in
+        if left = [] then call else Printf.sprintf "(λ %s. %s)" (String.concat " " (List.map (fun i -> binder (name_ i, ty i)) left)) call in
+      List.map write (List.filteri (fun i _ -> i < most_choices) calls) in
+    Some write
+
 (* An equation that computes as soon as [c₀] is known. *)
 let by_truth name binders left right =
   let line value = String.concat " " (name :: value :: List.map fst binders) ^ " = refl" in
@@ -76,7 +125,7 @@ let lifts ~functions (f : func) =
     let inputs = input_binders f in
     let applied list = Text.app f.name (at i list inputs) in
     let binders = List.filteri (fun j _ -> j <> i) inputs @ [ "u₀", ty; "v₀", ty ] in
-    { Rewriting.entry = lift f i; from = [ f.name ]; into = []; role = Lifts },
+    { Rewriting.entry = lift f i; from = [ f.name ]; into = []; role = Lifts; stated = false; fill = None },
     by_truth (lift f i) binders (applied "(cond c₀ u₀ v₀)") (Printf.sprintf "cond c₀ %s %s" (applied "u₀") (applied "v₀")) in
   if f.recursive && f.arity = 0 && f.check = None && List.exists (fun g -> List.exists tests (expressions g)) functions then
     List.concat (List.mapi (fun i ty -> match ty with Data ("list", _) -> [ law i ty ] | _ -> []) f.inputs)
@@ -91,14 +140,14 @@ let twins ~functions =
     | Some g when g != f ->
       let name = "twin₀" ^ f.name and ty = List.hd f.inputs in
       let join (g : func) a b = Text.app g.name (if Rewriting.appends g = Some 0 then [ a; b ] else [ b; a ]) in
-      Some ({ Rewriting.entry = name; from = [ f.name ]; into = [ g.name ]; role = Plain },
+      Some ({ Rewriting.entry = name; from = [ f.name ]; into = [ g.name ]; role = Plain; stated = false; fill = None },
             Printf.sprintf "%s : %s %s → %s ≡ %s\n%s [] b₀ = refl\n%s (x₀ ∷ l₀) b₀ = Prim.simp (%s l₀ b₀)" name (binder ("a₀", ty)) (binder ("b₀", ty))
               (join f "a₀" "b₀") (join g "a₀" "b₀") name name name)
     | _ -> None in
   List.filter_map twin appends
 
 (* The laws of [f], for each append of its lists, as rules with their proofs. *)
-let rules ~functions (f : func) =
+let rules ~functions ~types (f : func) =
   let appends = List.filter_map (fun (g : func) -> Option.map (fun first -> g, first) (Rewriting.appends g)) functions in
   let appends = List.filter (fun ((g : func), _) -> g.arity = 0) appends in
   let law { subject; _ } ((append : func), first) kind =
@@ -128,7 +177,8 @@ let rules ~functions (f : func) =
     let a = applied "a₀" and b = applied "b₀" in
     let type_ name right = Printf.sprintf "%s : %s → %s ≡ %s" name binders (applied (join append first "a₀" "b₀")) right in
     let proof = Printf.sprintf "%s [] b₀ = %s\n%s (x₀ ∷ l₀) b₀ = Prim.simp %s" head base head (Text.product (Printf.sprintf "(%s l₀ b₀)" head :: helpers)) in
-    let rule entry role = { Rewriting.entry; from = [ f.name; append.name ]; into; role } in
+    let arguments = List.filter (( <> ) subject) (List.mapi (fun i _ -> i) f.inputs) in
+    let rule name role = { Rewriting.entry = name; fill = fill ~types f name arguments; from = [ f.name; append.name ]; into; role; stated = false } in
     (* AnTT can put the two halves in the wrong order if it shows a function on one side and its cases
        on the other. *)
     let turned swap =

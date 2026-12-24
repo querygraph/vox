@@ -150,6 +150,7 @@ let kin declarations =
 
 (* One structural argument for each property. *)
 let inductions declarations kin =
+  let functions_ = functions declarations in
   let step (earlier, found) f =
     match induction_inputs f earlier with
     | [] -> earlier, found
@@ -157,11 +158,13 @@ let inductions declarations kin =
       let structural i =
         match List.nth f.inputs i with Data (name, _) -> List.mem_assoc name kin | _ -> false in
       let found =
-        match List.find_opt structural used with
-        | Some i when requested f -> (f.name, i) :: found
-        | _ -> found in
+        if not (requested f) then found
+        else
+          match List.find_opt (fun i -> List.mem i used && structural i) (preferred ~functions:functions_ f) with
+          | Some i -> (f.name, i) :: found
+          | None -> found in
       (f.name, used) :: earlier, found in
-  snd (List.fold_left step ([], []) (functions declarations))
+  snd (List.fold_left step ([], []) functions_)
 
 (* The fields, by constructor and position, that a property's code looks at. Splitting the
    others would only add cases. A tuple has no constructor. *)

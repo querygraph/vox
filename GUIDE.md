@@ -12091,6 +12091,49 @@ In `in_parts`, change `screen second @ screen first` to
 `screen first @ screen second` and run `vox diagnose screen.ml --run`.
 You get two short lists of mail for which it is wrong.
 
+### Does the fast version do the same?
+
+A function that is easy to read often isn't the one that you want to
+run. With a long list, `waiting` can need a lot of stack. `queue` doesn't,
+but is it the same function? Write `outbox.ml`.
+
+```ocaml
+type mail = { sent : bool; urgent : bool }
+
+(* Easy to read, but each mail needs room on the stack until the last one is done. *)
+let rec waiting mails =
+  match mails with
+  | [] -> []
+  | mail :: rest -> if mail.sent then waiting rest else mail :: waiting rest
+
+(* This one doesn't need the stack. It finds the last mail first, so it turns the list around. *)
+let queue mails =
+  let rec go found mails =
+    match mails with
+    | [] -> List.rev found
+    | mail :: rest -> go (if mail.sent then found else mail :: found) rest in
+  go [] mails
+
+let same mails = queue mails = waiting mails [@@vox.check]
+let in_parts first second = queue (first @ second) = queue first @ queue second [@@vox.check]
+
+let backward (mails : mail list) = List.fold_left (fun found mail -> mail :: found) [] mails
+let there_and_back mails = backward (backward mails) = mails [@@vox.check]
+```
+
+```text
+    17  same  property by Vox
+    18  in_parts  property by Vox
+    21  there_and_back  property by Vox
+```
+
+You don't have to say what `go` does with the mail that it has found so
+far. Vox sees that `go` only puts mail in front of it, and proves that
+`go found mails` is `List.rev found @ go [] mails`.
+
+Take out the `List.rev`, and `vox diagnose outbox.ml --run` shows you two
+mails that come out in the wrong order.
+
 [The example](examples/filter/) has laws about lists and numbers too.
 
 ## Can a count overflow?

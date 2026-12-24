@@ -204,6 +204,7 @@ let lines ?(conditions = 0) members ~claim ~entry ~rules { func; rows; order; _ 
   let types = Spelling.parameters func.arity in
   let head ty = Spelling.instance (claim (List.find (fun m -> m.whole = Some ty) members).func) types in
   let line row =
+    let rules = List.concat_map (Rewriting.filled (List.combine func.inputs (texts row))) rules in
     let at, children = smaller order row in
     (* The other arguments of a recursive call can be different ones. *)
     let any (ty, child) =
@@ -230,6 +231,10 @@ let lines ?(conditions = 0) members ~claim ~entry ~rules { func; rows; order; _ 
       left (Spelling.instance (claim func) types) ^ " = "
       ^ first ((("Prim.simp " ^ list same) :: tactics rules known) @ [ careful [] ]
                   @ (if entries Lifts = [] then [] else [ careful (entries Lifts) ])
+                  (* An earlier property can change a call, so that the claim about the rest no longer fits. *)
+                  @ (match List.partition (fun (r : Rewriting.t) -> r.stated) (Rewriting.of_role Plain rules) with
+                     | _ :: _, (_ :: _ as free) -> [ "Prim.simp " ^ Text.product (same @ List.map (fun (r : Rewriting.t) -> r.entry) free @ entries Lifts @ [ short_laws ]) ]
+                     | _ -> [])
                   @ (if entries Turned = [] then [] else [ turned ])
                   (* The claim about the rest can send AnTT round in a circle, and the other laws may be enough. *)
                   @ if entries Plain = [] then [] else [ "Prim.simp " ^ Text.product (entries Plain @ entries Lifts @ [ laws ]) ]) in

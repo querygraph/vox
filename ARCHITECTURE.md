@@ -2251,6 +2251,12 @@ so nothing after it has a case for them.
   through a list once does with `a @ b`, and how a test moves out of
   an argument. If AnTT can't prove such a law, the whole check fails,
   so it only writes one if the function has the right form.
+- [Collects](vox/translate/collects.ml) does the same for a function
+  that collects a list along the way, as in `go (x :: acc) rest`. What
+  it starts with ends up behind the rest: `go acc l = go [] l @ acc`, or
+  in front as `List.rev acc`, if `go` returns that. As a rule this would
+  never end, so it is only for `go (y :: acc) l`. A module without `@`
+  gets one for the proof.
 - [Specialize](vox/translate/specialize.ml) gives a generic function a
   copy for each type that the module uses it with, as `List.map` has
   one for each use. Both provers can say more about the copy.

@@ -175,3 +175,45 @@ Generic functions, on lists with integers and next to arithmetic
   $ vox diagnose worst.ml --run
   worst.ml:6:17: V110 parts with a = [], b = [{ price = 1; paid = false }] fails because the checked property returns false. Native call produced false.
   [1]
+
+A function that collects a list along the way does the same as a simple one
+
+  $ check outbox.ml
+  Both AnTT kernels checked 3 claims without axioms.
+  outbox.ml
+       4  waiting  no direct claim
+      10  queue  no direct claim
+      17  same  property by Vox
+      18  in_parts  property by Vox
+      20  backward  no direct claim
+      21  there_and_back  property by Vox
+  $ edit outbox.ml 'List.rev found' 'found'
+  $ vox diagnose outbox.ml --run
+  outbox.ml:17:1: V110 Outbox.same [({ Outbox.sent = false; Outbox.urgent = false } : Outbox.mail); ({ Outbox.sent = false; Outbox.urgent = true } : Outbox.mail)] returned false. The property requires true.
+  [1]
+  $ restore outbox.ml
+
+It can have other arguments, also one that it doesn't use, and the module needs no [@]
+
+  $ cat > along.ml <<'EOF'
+  > type color = Red | Green | Blue
+  > let fast key l =
+  >   let rec go acc l key = match l with
+  >     | [] -> acc
+  >     | x :: rest -> if x = Red then go acc rest key else let y = Blue in go (x :: y :: acc) rest key in
+  >   go [] l key
+  > let rec turn (note : bool option) acc l = match l with [] -> acc | (x : color) :: rest -> turn note (x :: acc) rest
+  > let twice note l = turn note [] (turn note [] l) = l [@@vox.check]
+  > let rec slow l = match l with [] -> [] | x :: rest -> slow rest @ (if x = Red then [] else [ x; Blue ])
+  > let same (key : bool option) l = fast key l = slow l [@@vox.check]
+  > let start (note : bool option) acc l = turn note acc l = List.rev l @ acc [@@vox.check]
+  > EOF
+  $ check along.ml
+  Both AnTT kernels checked 3 claims without axioms.
+  along.ml
+       2  fast  no direct claim
+       7  turn  no direct claim
+       8  twice  property by Vox
+       9  slow  no direct claim
+      10  same  property by Vox
+      11  start  property by Vox

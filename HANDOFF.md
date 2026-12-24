@@ -108,8 +108,13 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
 - Moves also learns `go n l = n + go 0 l` for a count that is carried along (`about_start`, under the function's own
   `Requires`), and then has `go 0` as the count. Two counts that agree get one law (`about_same`), and the rest is only
   about the first. Guesses looks for facts about an inner function's copy for a type at the function that calls it
-  (`inner`). countlaws2.py (scratch) mixes direct counts, `go` and `fold_left`. Next: `go acc l = rev l @ acc` in the
-  prover for plain data, and carried sums or maxima.
+  (`inner`). countlaws2.py (scratch) mixes direct counts, `go` and `fold_left`. Next: carried sums or maxima.
+- Collects does this for lists in the prover for plain data: `more₀go` (`go (y :: a) l = go [] l @ (y :: a)`) and `split₀go`
+  (`go [] (a @ b)`), or the other way around if `go` ends with `List.rev acc`. `Joins.ignores`: AnTT can't settle an
+  argument that a function only passes on, so a rule gets it from the property's arguments (`Rewriting.fill`). An
+  induction is on the argument that most functions take apart (`Splits.inductions` with `preferred`). One more attempt
+  goes without the author's properties (`stated`). collects.py (scratch) makes random functions of this kind: about 95%
+  proved, never V501. Generic properties don't get these laws, as with Joins.
 - Moves learns laws about each count f, one after another (`learn`, `Theorem.gaps ~known`): `f (a @ b) = f a + f b` for
   each join (`Counts.total`), or moved, empty, swapped and alike if there is no sum, as for a largest element; then same
   for a function that turns the list (`f (List.rev l) = f l`). Then the same for f of a map or filter, unless f doesn't see
