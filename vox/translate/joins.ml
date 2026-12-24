@@ -1,0 +1,123 @@
+(* What a function on lists does with [a @ b].
+
+   [List.map f (a @ b) = List.map f a @ List.map f b] holds for every function that goes through its
+   list once and only adds something in front of the rest. The form of the function shows this, so
+   nobody has to write the law. [for_all] joins with [&&], [mem] with [||], and [rev] with [@] the
+   other way around. *)
+open Program
+
+type kind = In_order of func | Reversed of func | All | Any  (* The first two have the append of the answers. *)
+
+(* A function that calls itself once for the rest, with its other arguments unchanged. *)
+type walk = { subject : int; base : expr; step : expr; rest : int }
+
+let walk (f : func) =
+  let slots = List.map (fun p -> match p.shape with Bind { slot; _ } -> slot | _ -> -1) f.params in
+  let cases = match f.body with
+    | Expression { term = Match ({ term = Var slot; _ }, cases); _ } -> Option.map (fun i -> i, cases) (List.find_index (( = ) slot) slots)
+    | Function_cases cases -> Some (List.length f.params, cases)
+    | Expression _ -> None in
+  match cases with
+  | Some (subject, [ { pattern = { shape = Case { constructor = { tag = "[]"; _ }; _ }; _ }; guard = None; body = base; _ };
+                     { pattern = { shape = Case { parts = [ _; { shape = Bind { slot = rest; _ }; _ } ]; _ }; _ }; guard = None; body = step; _ } ]) ->
+    Some { subject; base; step; rest }
+  | _ -> None
+
+let truth e = match e.term with Make ({ family = "bool"; tag }, []) -> Some (tag = "true") | _ -> None
+
+let kinds ~appends (f : func) { subject; base; step; rest } =
+  let slot i = match List.nth_opt f.params i with Some { shape = Bind { slot; _ }; _ } -> slot | _ -> -1 in
+  let again e = match e.term with
+    | Call (name, args) when name = f.name -> List.for_all Fun.id (List.mapi (fun i arg -> arg.term = Var (if i = subject then rest else slot i)) args)
+    | _ -> false in
+  let free e = not (List.exists (fun e -> match e.term with Var slot -> slot = rest | Call (name, _) -> name = f.name | _ -> false) (within e)) in
+  (* Does every way through the step end with the call for the rest? [also] has the other ends. *)
+  let rec ends also e =
+    again e || also (ends also) e || (match e.term with If (test, a, b) -> free test && ends also a && ends also b | _ -> false) in
+  let empty = match base.term with Make ({ tag = "[]"; _ }, []) -> true | _ -> false in
+  let joined (append, first) e = match e.term with
+    | Call (name, [ a; b ]) when name = append.name -> Some (if first = 0 then a, b else b, a)
+    | _ -> None in
+  let list ((append, _) as one) =
+    let in_order ends e = match e.term, joined one e with
+      | Make ({ tag = "::"; _ }, [ item; others ]), _ -> free item && ends others
+      | _, Some (front, back) -> free front && ends back
+      | _ -> false in
+    let reversed ends e = match joined one e with Some (front, back) -> ends front && free back | None -> false in
+    if not empty || List.hd append.inputs <> f.output then []
+    else if ends in_order step then [ In_order append ]
+    else if ends reversed step then [ Reversed append ]
+    else [] in
+  let connects name value ends e = truth e = Some value || match e.term with
+    | Primitive { name = other; args = [ a; b ]; _ } when other = name -> free a && ends b
+    | _ -> false in
+  match truth base with
+  | Some true when ends (connects "&&" false) step -> [ All ]
+  | Some false when ends (connects "||" true) step -> [ Any ]
+  | _ -> List.concat_map list appends
+
+let input_binders (f : func) = List.mapi (fun i ty -> Text.indexed "p" i, ty) f.inputs
+let binder (x, ty) = Printf.sprintf "(%s : %s)" x (Spelling.ty ty)
+let at i text = List.mapi (fun j (p, _) -> if j = i then text else p)
+
+(* An equation that computes as soon as [c₀] is known. *)
+let by_truth name binders left right =
+  let line value = String.concat " " (name :: value :: List.map fst binders) ^ " = refl" in
+  Printf.sprintf "%s : %s → %s ≡ %s\n%s\n%s" name (String.concat " " ("(c₀ : Bool)" :: List.map binder binders)) left right (line "false") (line "true")
+
+let tests e = match e.term, e.ty with If _, Data ("list", _) -> true | _ -> false
+
+(* [f (if c then a else b) = if c then f a else f b], for each list that [f] gets. With a function such
+   as [List.filter] in the module, a test can end up there. *)
+let lift (f : func) i = Printf.sprintf "lift₀%s₀%d" f.name i
+
+let lifts ~functions (f : func) =
+  let law i ty =
+    let inputs = input_binders f in
+    let applied list = Text.app f.name (at i list inputs) in
+    let binders = List.filteri (fun j _ -> j <> i) inputs @ [ "u₀", ty; "v₀", ty ] in
+    { Rewriting.entry = lift f i; from = [ f.name ]; into = []; role = Lifts },
+    by_truth (lift f i) binders (applied "(cond c₀ u₀ v₀)") (Printf.sprintf "cond c₀ %s %s" (applied "u₀") (applied "v₀")) in
+  if f.recursive && f.arity = 0 && f.check = None && List.exists (fun g -> List.exists tests (expressions g)) functions then
+    List.concat (List.mapi (fun i ty -> match ty with Data ("list", _) -> [ law i ty ] | _ -> []) f.inputs)
+  else []
+
+(* The laws of [f], for each append of its lists, as rules with their proofs. *)
+let rules ~functions (f : func) =
+  let appends = List.filter_map (fun (g : func) -> Option.map (fun first -> g, first) (Rewriting.appends g)) functions in
+  let appends = List.filter (fun ((g : func), _) -> g.arity = 0) appends in
+  let law { subject; _ } ((append : func), first) kind =
+    let join (g : func) first a b = Text.app g.name (if first = 0 then [ a; b ] else [ b; a ]) in
+    let connect a b = match kind with
+      | In_order g -> join g (List.assq g appends) a b
+      | Reversed g -> join g (List.assq g appends) b a
+      | All -> Printf.sprintf "(%s && %s)" a b
+      | Any -> Printf.sprintf "(%s || %s)" a b in
+    let name = Printf.sprintf "join₀%s₀%s" f.name append.name in
+    let inputs = input_binders f in
+    let others = List.filteri (fun i _ -> i <> subject) inputs in
+    let applied list = Text.app f.name (at subject list inputs) in
+    let head = String.concat " " (name :: List.map fst others) in
+    let own prefix = prefix ^ name in
+    (* These never change an order, as the general laws about Booleans do. *)
+    let truths () =
+      let u = "u₀", f.output and v = "v₀", f.output and w = "w₀", f.output in
+      [ own "group₀", by_truth (own "group₀") [ u; v ] (connect (connect "c₀" "u₀") "v₀") (connect "c₀" (connect "u₀" "v₀"));
+        own "apart₀", by_truth (own "apart₀") [ u; v; w ] (connect "(cond c₀ u₀ v₀)" "w₀") (Printf.sprintf "cond c₀ %s %s" (connect "u₀" "w₀") (connect "v₀" "w₀")) ] in
+    let base, others_first, helpers, into = match kind with
+      | In_order g | Reversed g ->
+        let moved = if List.exists tests (expressions f) then [ lift g 0; lift g 1 ] else [] in
+        (match kind with Reversed _ -> Printf.sprintf "Prim.simp (nil₀%s)" g.name | _ -> "refl"), [], ("assoc₀" ^ g.name) :: moved, [ g.name ]
+      | All | Any -> let laws = truths () in "refl", List.map snd laws, List.map fst laws, [] in
+    let type_ =
+      Printf.sprintf "%s : %s → %s ≡ %s" name
+        (String.concat " " (List.map binder (others @ List.map (fun x -> x, List.nth f.inputs subject) [ "a₀"; "b₀" ])))
+        (applied (join append first "a₀" "b₀")) (connect (applied "a₀") (applied "b₀")) in
+    let proof = Printf.sprintf "%s [] b₀ = %s\n%s (x₀ ∷ l₀) b₀ = Prim.simp %s" head base head (Text.product (Printf.sprintf "(%s l₀ b₀)" head :: helpers)) in
+    { Rewriting.entry = name; from = [ f.name; append.name ]; into; role = Plain }, String.concat "\n\n" (others_first @ [ type_ ^ "\n" ^ proof ]) in
+  match walk f with
+  | Some w when f.recursive && f.arity = 0 && Rewriting.appends f = None ->
+    let own = List.filter (fun ((g : func), _) -> List.hd g.inputs = List.nth f.inputs w.subject) appends in
+    let kinds = kinds ~appends f w in
+    List.concat_map (fun append -> List.map (law w append) kinds) own
+  | _ -> []

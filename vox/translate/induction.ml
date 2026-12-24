@@ -176,11 +176,10 @@ let search known rules = "Prim.search " ^ Text.product (Premises.logic :: known 
 (* The ways to finish a row with what is [known] about its parts, and with [rules] from earlier
    properties. Those that swap things come last, because AnTT can go round in a circle with them. *)
 let tactics rules known =
-  let conditional, equations = List.partition (fun (r : Rewriting.t) -> r.conditional) rules in
-  let swaps, plain = List.partition (fun (r : Rewriting.t) -> r.swaps) equations in
+  let conditional = Rewriting.of_role Conditional rules and swaps = Rewriting.of_role Swaps rules and plain = Rewriting.of_role Plain rules in
   let simp when_ rules =
     if when_ = [] then [] else [ "Prim.simp " ^ Text.product (known @ List.map (fun (r : Rewriting.t) -> r.entry) rules @ [ laws ]) ] in
-  simp known [] @ simp plain plain @ simp swaps equations @ if conditional = [] then [] else [ search known (conditional @ plain) ]
+  simp known [] @ simp plain plain @ simp swaps (plain @ swaps) @ if conditional = [] then [] else [ search known (conditional @ plain) ]
 
 let first = function [ one ] -> one | several -> Printf.sprintf "Prim.first_of (%s)" (String.concat ", " several)
 
@@ -211,16 +210,20 @@ let lines ?(conditions = 0) members ~claim ~entry ~rules { func; rows; _ } =
       let given = List.init conditions (Text.indexed "h") in
       let known = List.map any children in
       let known = List.filter (fun call -> not (List.mem call known)) (direct ~head row) @ known in
-      let plain = List.filter (fun (r : Rewriting.t) -> not r.swaps) rules in
+      let plain = Rewriting.of_role Conditional rules @ Rewriting.of_role Plain rules in
       String.concat " " (left (if children = [] then claim func else Spelling.instance (claim func) types) :: given) ^ " = " ^ search (known @ given) plain
     else if children = [] then
       let logic = if combines_truth func then [ "Prim.simp " ^ laws ] else [] in
       left (claim func) ^ " = " ^ (match logic @ tactics rules [] with [] -> "refl" | ways -> first ("Prim.search refl" :: ways))
     else
       let same = List.map entry (direct ~head row) and known = List.map any children in
-      let entries = List.filter_map (fun (r : Rewriting.t) -> if r.swaps || r.conditional then None else Some r.entry) rules in
+      let entries role = List.map (fun (r : Rewriting.t) -> r.entry) (Rewriting.of_role role rules) in
+      let careful more = "Prim.simp " ^ Text.product (same @ entries Plain @ more @ [ short_laws ]) in
       left (Spelling.instance (claim func) types) ^ " = "
-      ^ first ((("Prim.simp " ^ list same) :: tactics rules known) @ [ "Prim.simp " ^ Text.product (same @ entries @ [ short_laws ]) ]) in
+      ^ first ((("Prim.simp " ^ list same) :: tactics rules known) @ [ careful [] ]
+                  @ (if entries Lifts = [] then [] else [ careful (entries Lifts) ])
+                  (* The claim about the rest can send AnTT round in a circle, and the other laws may be enough. *)
+                  @ if entries Plain = [] then [] else [ "Prim.simp " ^ Text.product (entries Plain @ entries Lifts @ [ laws ]) ]) in
   List.map line rows
 
 let inductive members = List.exists (fun m -> List.exists (List.exists (fun (c : Splits.choice) -> c.children <> [])) m.rows) members

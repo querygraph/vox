@@ -85,7 +85,11 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   the property with all that it needs. If that fails too, the first refusal is shown. result.json has `moved`,
   because the audit of a saved proof translates again. `Lemmas.deeper` adds one more level of cases. Rules about
   neighbors are proved that way.
-- Next: laws such as `map f (a @ b)` without writing them. For arithmetic: `=` on such types, groups without a structure, and
+- Joins writes the laws of `f (a @ b)` for `map`, `filter`, `rev`, `exists` and your own functions (arity 0), and
+  `lift₀`, which moves a test out of an argument. 400 random functions (session-notes/scripts-1223/walks.py
+  and walks2.py) gave no law that AnTT refuses. Open: `exists` of `b @ a` against `a || b`, because AnTT sorts a
+  function and its cases differently, and `Prim.first_of` can't take a second pass.
+- Next, for arithmetic: laws like that (`total (a @ b)`), `=` on such types, groups without a structure, and
   a counterexample that needs one particular integer in a tree (`if n = 77`), which the samples miss.
 - d5dcc48 passed everything on Linux, and b492e74, with the same code, on the Mac.
 - 460 changed programs with nested types (mutate.py) got no wrong verdict: 106 proved without a counterexample,

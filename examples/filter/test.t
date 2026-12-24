@@ -111,3 +111,24 @@ A wrong property proves nothing, also if another one uses it
   $ vox diagnose wrong.ml --run
   wrong.ml:1:1: V110 Wrong.swap [false] [true] returned false. The property requires true.
   [1]
+
+Laws about `@` that nobody has to write
+
+  $ check screen.ml
+  Both AnTT kernels checked 3 claims without axioms.
+  screen.ml
+       5  fresh  no direct claim
+       6  screen  no direct claim
+       7  badge  no direct claim
+      10  either_way  property by Vox
+      15  in_parts  property by Vox
+      18  same_badge  property by Vox
+  $ edit screen.ml 'screen second @ screen first' 'screen first @ screen second'
+  $ vox diagnose screen.ml --run
+  screen.ml:15:1: V110 Screen.in_parts [({ Screen.unread = true; Screen.starred = false; Screen.folder = Screen.Inbox } : Screen.mail)] [({ Screen.unread = true; Screen.starred = true; Screen.folder = Screen.Archive } : Screen.mail)] returned false. The property requires true.
+  [1]
+  $ restore screen.ml
+  $ edit screen.ml 'badge first || badge second' 'badge first && badge second'
+  $ vox diagnose screen.ml --run
+  screen.ml:18:1: V110 Screen.same_badge [({ Screen.unread = true; Screen.starred = true; Screen.folder = Screen.Inbox } : Screen.mail)] [] returned false. The property requires true.
+  [1]

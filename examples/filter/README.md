@@ -21,3 +21,5 @@ ocamlopt.opt -O3 -I "$dir" "$dir/filter.cmx" main.ml -o filter &&
 machine. Vox proves that the steps give the answer of the filter, for
 every filter and every mail. The [test](test.t) breaks the compiler, and
 it has laws about lists and numbers that build on each other.
+[The screen](screen.ml) of a mail program needs no laws about lists,
+because Vox writes them.

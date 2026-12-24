@@ -12041,6 +12041,51 @@ Vox puts the right side in its place. It helps the properties below
 it in the file. You don't have to say that `l @ []` is `l`, or that
 `(a @ b) @ c` is `a @ (b @ c)`. Vox knows that, and proves it each time.
 This works on plain data, and not yet next to integer arithmetic.
+
+### Which laws come for free?
+
+Vox also writes the ones about your own lists. A phone shows new mail
+with the last one first. Does it matter whether you turn the list around
+before you filter it, or after? Write `screen.ml`.
+
+```ocaml
+type folder = Inbox | Archive | Trash
+type mail = { unread : bool; starred : bool; folder : folder }
+
+(* A phone shows the new mail with the last one first, and says where each one is. *)
+let fresh mail = mail.unread && mail.folder <> Trash
+let screen mails = List.rev (List.map (fun mail -> mail.folder) (List.filter fresh mails))
+let badge mails = List.exists fresh mails
+
+(* A server may turn the list around first. *)
+let either_way mails =
+  screen mails = List.map (fun mail -> mail.folder) (List.filter fresh (List.rev mails))
+[@@vox.check]
+
+(* It may also send the mail in two parts. The later one goes on top. *)
+let in_parts first second = screen (first @ second) = screen second @ screen first
+[@@vox.check]
+
+let same_badge first second = badge (first @ second) = (badge first || badge second)
+[@@vox.check]
+```
+
+```text
+    10  either_way  property by Vox
+    15  in_parts  property by Vox
+    18  same_badge  property by Vox
+```
+
+There is no helping property here. `List.filter`, `List.map` and
+`List.exists` go through a list once, so Vox can say what each of them
+does with `a @ b`. It does the same for a function that you write that
+way yourself, if its types are known. Write `badge first` before
+`badge second` on both sides. Vox doesn't always find the other order.
+
+In `in_parts`, change `screen second @ screen first` to
+`screen first @ screen second` and run `vox diagnose screen.ml --run`.
+You get two short lists of mail for which it is wrong.
+
 [The example](examples/filter/) has laws about lists and numbers too.
 
 ## Can a property have a condition?

@@ -67,7 +67,7 @@ let proofs ?symbolic ~file ~budget ~manual ~define context declarations =
   (* With only a few values, every case computes. *)
   let domains = Splits.enumerations declarations in
   let finite f = List.for_all (function Data (name, []) -> name = "bool" || List.mem_assoc name domains | _ -> false) f.inputs in
-  let known = List.concat_map Rewriting.append_rules own in
+  let known = List.concat_map Rewriting.append_rules own @ List.concat_map (Joins.lifts ~functions:own) own @ List.concat_map (Joins.rules ~functions:own) own in
   let proved = List.filter (fun f -> f.check <> None && not (List.mem f.name manual)) (List.map fst marked) in
   (* The properties before [f] that can be rules in its proof. *)
   let rules_for f =

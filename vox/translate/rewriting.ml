@@ -71,27 +71,28 @@ let direction { left; right; _ } =
 
 (* {1 Rules from other properties} *)
 
-type t = {
-  entry : string;
-  from : string list;
-  into : string list;
-  swaps : bool;
-  conditional : bool;  (* Is it a function from proofs of conditions? Only [search] uses those. *)
-}
+type role =
+  | Plain
+  | Swaps  (* It only changes the order, as [add a b = add b a] does. *)
+  | Conditional  (* A function from proofs of conditions. Only [search] uses those. *)
+  | Lifts  (* It moves a test out of an argument. *)
+
+type t = { entry : string; from : string list; into : string list; role : role }
+
+let of_role role = List.filter (fun r -> r.role = role)
 
 (* The rule of a property that is proved as [equation], or as [given] with conditions: its text, the
-   functions that it is about, the ones that it brings, and whether it only changes the order, as
-   [add a b = add b a] does. *)
+   functions that it is about, and the ones that it brings. *)
 let rule ~equation ~given (f : func) =
   let rec outline = function Variable _ -> Variable 0 | Node (name, parts) -> Node (name, List.map outline parts) in
   let make entry a b =
-    if ends a b then Some { entry; from = called a; into = called b; swaps = outline a = outline b; conditional = false } else None in
+    if ends a b then Some { entry; from = called a; into = called b; role = (if outline a = outline b then Swaps else Plain) } else None in
   match Premises.read f, sides f with
   | Some p, _ ->
     let calls = function Some t -> called t | None -> [] in
     let from = calls (tree p.conclusion) in
     if from = [] then None
-    else Some { entry = given; from; into = List.concat_map (fun c -> calls (tree c)) p.conditions; swaps = false; conditional = true }
+    else Some { entry = given; from; into = List.concat_map (fun c -> calls (tree c)) p.conditions; role = Conditional }
   | None, Some s ->
     (match tree s.left, tree s.right, direction s with
      | Some a, Some b, Forward -> make equation a b
@@ -148,7 +149,7 @@ let append_rules (f : func) =
         [ Printf.sprintf "%s : %s" name (String.concat " → " (implicit @ List.map binder ("a₀" :: others) @ [ left ^ " ≡ " ^ right ]));
           line "[]" "refl"; line "(x₀ ∷ l₀)" (Printf.sprintf "Prim.simp (%s)" again) ] in
     let nil = "nil₀" ^ f.name and assoc = "assoc₀" ^ f.name in
-    let rule entry = { entry; from = [ f.name ]; into = [ f.name ]; swaps = false; conditional = false } in
+    let rule entry = { entry; from = [ f.name ]; into = [ f.name ]; role = Plain } in
     [ rule nil, law nil [] (join "a₀" "[]") "a₀";
       rule assoc, law assoc [ "b₀"; "c₀" ] (join (join "a₀" "b₀") "c₀") (join "a₀" (join "b₀" "c₀")) ] in
   Option.fold ~none:[] ~some:write (appends f)
