@@ -12223,6 +12223,146 @@ rule work, change `t :: next :: rest` to `t :: rest` and run
 `vox diagnose tickets.ml --run`. Vox puts the ticket that you lose
 into the list, and shows you both.
 
+## Can I prove a search tree?
+
+Yes, with integers in it. A theater keeps the seats that are taken in
+a tree, with the smaller numbers on the left. To find one, it looks on
+one side only. Make a directory and write `seats.ml`.
+
+```ocaml
+type seats = Empty | Seat of seats * int * seats
+
+(* Smaller numbers are on the left. *)
+let rec reserve (n : int) = function
+  | Empty -> Seat (Empty, n, Empty)
+  | Seat (left, m, right) ->
+    if n < m then Seat (reserve n left, m, right)
+    else if n > m then Seat (left, m, reserve n right)
+    else Seat (left, m, right)
+
+(* This looks on one side only, so it relies on the order. *)
+let rec taken (n : int) = function
+  | Empty -> false
+  | Seat (left, m, right) -> if n < m then taken n left else if n > m then taken n right else true
+
+let rec below (n : int) = function
+  | Empty -> true
+  | Seat (left, m, right) -> m < n && below n left && below n right
+
+let rec above (n : int) = function
+  | Empty -> true
+  | Seat (left, m, right) -> n < m && above n left && above n right
+
+let rec ordered = function
+  | Empty -> true
+  | Seat (left, m, right) -> below m left && above m right && ordered left && ordered right
+
+(* What the order needs to know about one more seat. *)
+let still_below n m seats = if n < m && below m seats then below m (reserve n seats) else true
+[@@vox.check]
+
+let still_above n m seats = if m < n && above m seats then above m (reserve n seats) else true
+[@@vox.check]
+
+(* The rules. *)
+let stays_ordered n seats = if ordered seats then ordered (reserve n seats) else true
+[@@vox.check]
+
+let is_taken n seats = taken n (reserve n seats)
+[@@vox.check]
+
+let others_stay n m seats = n = m || taken m (reserve n seats) = taken m seats
+[@@vox.check]
+```
+
+```sh
+vox check seats.ml
+```
+
+```text
+Both AnTT kernels checked 10 claims without axioms.
+```
+
+The last three are the rules that matter. A new seat keeps the order,
+can be found, and changes nothing for any other seat. The first two
+help with the order.
+
+Write `main.ml`.
+
+```ocaml
+let () =
+  let seats = List.fold_left (fun seats n -> Seats.reserve n seats) Seats.Empty [ 14; 3; 27; 8 ] in
+  List.iter (fun n -> Printf.printf "seat %d %s\n" n (if Seats.taken n seats then "taken" else "free")) [ 8; 9 ]
+```
+
+```sh
+dir=$(vox build seats.ml) &&
+ocamlopt.opt -O3 -I "$dir" "$dir/seats.cmx" main.ml -o seats &&
+./seats
+```
+
+```text
+seat 8 taken
+seat 9 free
+```
+
+### Put a seat on the wrong side
+
+In the first branch of `reserve`, write
+`Seat (left, m, reserve n right)` and run
+`vox diagnose seats.ml --run`.
+
+```text
+stays_ordered with n = -1, seats = Seat (Empty, 0, Empty) fails
+because the checked property returns false.
+```
+
+### Compare neighbors
+
+A sorted list can also be checked by comparing each item with the next
+one. Here is a shopping list, sorted by price. Write `prices.ml`.
+
+```ocaml
+type item = { price : int; paid : bool }
+
+let rec insert item = function
+  | [] -> [ item ]
+  | next :: rest -> if item.price <= next.price then item :: next :: rest else next :: insert item rest
+
+let rec sort = function
+  | [] -> []
+  | item :: rest -> insert item (sort rest)
+
+(* Compare each item with the next one only. *)
+let rec sorted = function
+  | [] | [ _ ] -> true
+  | a :: b :: rest -> a.price <= b.price && sorted (b :: rest)
+
+let stays_sorted item items = if sorted items then sorted (insert item items) else true
+[@@vox.check]
+
+let in_order items = sorted (sort items)
+[@@vox.check]
+
+let one item new_ items = List.mem item (insert new_ items) = (item = new_ || List.mem item items)
+[@@vox.check]
+
+let same_items item items = List.mem item (sort items) = List.mem item items
+[@@vox.check]
+```
+
+```sh
+vox check prices.ml
+```
+
+```text
+Both AnTT kernels checked 8 claims without axioms.
+```
+
+The order needs no helping property here. This works if you compare integers.
+For a type like `Large | Medium | Small`, compare each box with all
+that follow it, as in the last chapter.
+
 ## Can I count what is in a tree?
 
 Yes. Think of the badge on a comment thread that shows how many

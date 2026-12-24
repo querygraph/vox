@@ -13,13 +13,16 @@ type t = {
   functions : (string * Resolved.definition) list;
   libraries : Resolved.library list;
   copies : int;
-  quiet : bool;  (* Only say where a proof stops, without looking for an example. *)
+  mutable quiet : bool;  (* Only say where a proof stops, without looking for an example. *)
   mutable wrong : span list;  (* The guesses that turned out to have no proof. *)
   mutable cases : int;  (* How many more paths may be followed. *)
   mutable names : int;
   mutable ranges : (string * Goal.t) list;  (* Theorems that a final call can reuse. *)
   mutable step : (string * Goal.t) list;  (* What the functions that are being proved may assume about each other's calls. *)
   mutable recursive : (string * Goal.t) list;  (* The recursive functions with a proof. *)
+  mutable lemmas : (Resolved.definition * Goal.t) list;  (* The properties with a proof. *)
+  mutable induction : (Resolved.definition * int * Goal.t) option;
+      (* The property that is being proved by induction on the argument at this place. *)
   mutable phase : Explain.phase option;  (* The part of a fold that is being proved. *)
 }
 
@@ -55,7 +58,7 @@ type contract = {
 }
 
 let make ?(libraries = []) ~file ?(quiet = false) ?authored ~cases ~layouts target functions =
-  { file; target; layouts; functions; authored = Option.value authored ~default:(Authored.same ~layouts functions); libraries; quiet; wrong = []; copies = cases; cases; names = 0; ranges = []; step = []; recursive = []; phase = None }
+  { file; target; layouts; functions; authored = Option.value authored ~default:(Authored.same ~layouts functions); libraries; quiet; wrong = []; copies = cases; cases; names = 0; ranges = []; step = []; recursive = []; lemmas = []; induction = None; phase = None }
 
 let nothing = { locals = []; shared = []; within = None }
 let fresh t = t.names <- t.names + 1; Text.indexed "q" t.names
@@ -121,8 +124,9 @@ let fitting t s ~at ty value path =
     | _ -> "tt" in
   fit (Param 0) ty value
 
-(* How a value is spelled as an argument. One that was only taken apart keeps its name. *)
-let rec spell t ty : Path.value -> string = function
+(* How a value is spelled as an argument. One that was only taken apart keeps its name. A [plain]
+   spelling shows AnTT the constructors, so that it sees which part of an argument this is. *)
+let rec spell ?(plain = false) t ty : Path.value -> string = function
   | Int x -> Term.show x
   | Bit b -> string_of_bool b
   | Opaque name | Unknown { text = name; _ } -> name
@@ -130,11 +134,12 @@ let rec spell t ty : Path.value -> string = function
   | Made ("None", []) -> Text.app "Choice.absent" (match ty with Data (_, types) -> List.map Spelling.ty types | _ -> [])
   | Made (tag, parts) ->
     let types = List.assoc tag (Option.get (Layouts.constructors t.layouts ty)) in
-    let parts = List.map2 (spell t) types parts in
+    let parts = List.map2 (fun ty part -> spell ~plain t ty part) types parts in
     let whole i part = Text.inside ("(" ^ Layouts.projection ty i ^ " ") ")" part in
-    match if Layouts.fields t.layouts ty = None then [] else List.sort_uniq compare (List.mapi whole parts) with
+    let whole_type = Layouts.fields t.layouts ty <> None in
+    match if not whole_type then [] else List.sort_uniq compare (List.mapi whole parts) with
     | [ Some name ] -> name
-    | _ -> if tag = "Some" then Text.app "some₀" parts else Model.built ty tag parts
+    | _ -> if tag = "Some" then Text.app "some₀" parts else if plain && not whole_type then Eliminators.construct tag parts else Model.built ty tag parts
 
 (* The calls of a recursive function to itself may never end. *)
 exception Unbounded of expr
@@ -529,7 +534,7 @@ and answered t s ~at { promise; instance = types; contract; kept; requirement; g
       | Some guard ->
         let holds ok path = truth t s ~at (Option.get requirement) ok path (leaf t s) in
         enter t s guard ~types:(tested guard types f []) args path (Then holds) in
-    let kept = kept (discharge t s ~at contract ~texts args path) accepted in
+    let kept = kept (discharge t s ~at contract ~types args path) accepted in
     let answer = fresh t in
     let x = fresh t in
     let value, facts =
@@ -550,8 +555,10 @@ and answered t s ~at { promise; instance = types; contract; kept; requirement; g
     Printf.sprintf "(let %s = %s in (let %s = %s.0 in (%s.1.1.1 _ (%s.1.1.0 _ %s))))" answer kept x answer answer answer rest
 
 (* Give a rule the actual inputs, and a proof of each premise about them. *)
-and discharge t s ~at (contract : Goal.t) ~texts args (path : Path.t) =
+and discharge t s ~at (contract : Goal.t) ~types args (path : Path.t) =
   let f = contract.func in
+  let itself = List.exists (fun (_, goal) -> goal == contract) t.step || (match t.induction with Some (_, _, goal) -> goal == contract | None -> false) in
+  let texts = List.map2 (fun ty arg -> spell ~plain:itself t (Instance.apply types ty) arg) f.inputs args in
   (* Follow an input of the rule and the argument side by side. *)
   let rec meet ty (input : Path.value) (arg : Path.value) =
     match input, arg with
@@ -768,3 +775,26 @@ and read t s ~at buffer index path k =
       pair missing (lambda payload (lambda equation present))
     | ty -> give path ?fits:proof ty (Printf.sprintf "(%s.1 %s %s)" buffer.name (Term.show index) valid) Certain (continue s k) in
   pair (pair above inside) (lambda valid rest)
+
+(* Read the definition of a property for these arguments. Its proof says that it returns true, so
+   every other way through it is impossible. *)
+let suppose t s ~at (d : Resolved.definition) (goal : Goal.t) args path follow =
+  let f = d.func in
+  let texts = List.map2 (spell t) f.inputs args in
+  let known = Text.app goal.name (discharge t s ~at goal ~types:[] args path) in
+  let returned value path =
+    let p = fresh t in
+    let impossible proof = leaf t s (Text.app "Machine.conflict" [ proof; p ]) in
+    lambda p
+      (match (value : Path.value) with
+       | Bit true -> follow path
+       | Bit false -> impossible "refl"
+       | Opaque name ->
+         (match Path.bit path name with
+          | Some (true, _) -> follow path
+          | Some (false, proof) -> impossible proof
+          | None -> follow (Path.record path name true p))
+       | _ -> invalid_arg "Prove.suppose") in
+  let looked = look t s ~types:[] d args path (Then returned) in
+  let run = Text.app (Model.run f.name) (Target.low :: Target.high :: texts) in
+  Text.app "Recursion.suppose" [ "(λ b. b ≡ true)"; run; known; looked ]

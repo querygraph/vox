@@ -166,7 +166,7 @@ let with_claims project =
   List.filter_map claims (snd (visible ~file:project.file project.report))
 
 (* Let the prover for arithmetic try first. Without a proof, the other one gets the functions that
-   it can take. A counterexample stands. *)
+   it can take. A counterexample stands. If neither has a proof, the first problem is the one to know. *)
 let rec attempt kept (project : project) prove =
   let alone, declarations = standalone ~kept project in
   try prove (alone, declarations) with
@@ -175,7 +175,10 @@ let rec attempt kept (project : project) prove =
     let inside (f : func) = f.owner = None && f.span.first <= span.first && span.last <= f.span.last in
     let mine : func list = List.filter inside (functions declarations) in
     let more = List.filter (fun name -> not (List.mem name kept)) (List.concat_map (fun (f : func) -> Groups.either declarations f.name) mine) in
-    if more = [] then Printexc.raise_with_backtrace problem trap else attempt (more @ kept) project prove
+    if more = [] then Printexc.raise_with_backtrace problem trap
+    else
+      try attempt (more @ kept) project prove with
+      | Issue.Found { code = "V302" | "V402"; _ } -> Printexc.raise_with_backtrace problem trap
 
 (* If a proof fails, see if Vox finds what is missing about the functions inside others. *)
 let guessing ~guess declarations prove =
@@ -186,7 +189,14 @@ let guessing ~guess declarations prove =
     | Some proof -> proof
     | None | exception Issue.Found { code = "V301" | "V402"; _ } -> Printexc.raise_with_backtrace problem trap
 
-let translate ~cases ({ file; report; offered; uses; _ } as project) =
+(* Each use of [List.mem] is a copy with the same meaning, so one will do. A function that computes
+   with integers can need a different rule at each place, which Vox finds later. *)
+let with_shared_copies (project : project) =
+  let may (f : func) = String.starts_with ~prefix:"List." f.uid && f.output <> int && not (Fragment.needs_machine f) in
+  { project with report = { project.report with declarations = Shared.declarations ~may project.report.declarations } }
+
+let translate ~cases project =
+  let ({ file; report; offered; uses; _ } as project) = with_shared_copies project in
   let budget = ref cases in
   List.iter (fun library -> provider ~file:(source library) library) report.libraries;
   match connection project with

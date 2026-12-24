@@ -4020,7 +4020,8 @@ left to right, unless that would never end. So the proof that a small
 compiler is right needs one property about `@`, and no proof by hand.
 A property can also have a condition, as in `if sorted l then sorted
 (insert x l) else true`. A sort is proved that way. All of this works on
-plain data. Next to integer arithmetic it is open.
+plain data and next to integer arithmetic. The second prover looks for
+the arguments of an earlier property among the calls on its path.
 
 ## V69 · Review in the editor
 

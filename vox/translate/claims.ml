@@ -53,7 +53,7 @@ let reference t s path name value =
 
 let returned t s value path =
   let f = s.goal.func and at = s.body in
-  if f.check <> None then truth t s ~at "a true result on this path" value path (leaf t s)
+  if f.check <> None then Lemmas.truth t s ~at "a true result on this path" value path (leaf t s)
   else begin
     let safe = fitting t s ~at (Fragment.result f) value path in
     let promise r extra =

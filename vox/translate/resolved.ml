@@ -201,6 +201,21 @@ let rec smaller shape = List.concat_map (fun s -> Option.to_list s.slot @ smalle
 
 let uses slot = exists (fun e -> e.node = Var slot)
 
+(* The program may build a part of the argument again, as in [sorted (y :: rest)] after a match with
+   [x :: y :: rest]. That is the part itself. *)
+let rec rebuilt shape =
+  match shape with
+  | { slot = Some whole; made = Some (tag, parts) } ->
+    let slots = List.map (fun s -> s.slot) parts in
+    let one e = match e.node with
+      | Make (other, values) when other = tag && List.map (fun v -> match v.node with Var x -> Some x | _ -> None) values = slots ->
+        { e with node = Var whole }
+      | _ -> e in
+    let rec all e = one (map all e) in
+    fun body -> List.fold_left (fun body part -> rebuilt part body) (all body) parts
+  | { made = Some (_, parts); _ } -> fun body -> List.fold_left (fun body part -> rebuilt part body) body parts
+  | _ -> Fun.id
+
 (* A case for each constructor that a part of this one can have, if the body tells them apart. *)
 let divide slot (shape, body) =
   let rec matches e =
@@ -247,6 +262,7 @@ let structured (group : definition list) =
   (* A call can also need a part of a part. *)
   let rec settle (shape, body) =
     let slots = smaller shape in
+    let body = List.fold_left (fun body part -> rebuilt part body) body (Option.fold ~none:[] ~some:snd shape.made) in
     if closer slots body then Some [ shape, body ]
     else Option.bind (List.find_map (fun slot -> divide slot (shape, body)) slots) all
   and all cases =

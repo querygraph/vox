@@ -2252,6 +2252,11 @@ so nothing after it has a case for them.
   the conclusion. AnTT's `search` applies it, with a few rules
   about `&&` and `||`. It doesn't use `grind`, which needs AnTT's
   native numbers.
+- [Lemmas](vox/translate/lemmas.ml) does the same for arithmetic.
+  It takes the arguments of an earlier property from the calls on
+  the path, and follows the property's definition. Each way through
+  it that returns false is impossible. A proof by induction uses
+  the property itself for a smaller argument.
 - [Shared](vox/translate/shared.ml) makes one function of those that
   say the same. Each `@` in the source is a function of its own at
   first, and a law about one would not be about the next.

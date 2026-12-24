@@ -98,7 +98,7 @@ A wrong one
   wrong.ml:3:1: V110 Wrong.half [] [Wrong.Open] returned false. The property requires true.
   [1]
 
-Not yet: a rule about neighbors, because the proof would have to look at the next box as well
+Not yet: a rule about neighbors without integers, because the proof would have to look at the next box as well
 
   $ cat > open.ml <<'EOF'
   > type box = Large | Small

@@ -169,6 +169,28 @@ let clauses t (d : Resolved.definition) ?structure goal facts =
   let started (patterns, arguments, order) = patterns, arguments, if facts = [] then order else Order.extend order facts in
   List.map (fun inputs -> explained (started inputs)) (Goal.cases ~layouts:t.layouts ?structure goal)
 
+(* A property that isn't recursive itself. If it doesn't follow from the ones before it, try
+   induction on each argument that a recursive function takes apart. *)
+let property t (d : Resolved.definition) =
+  let plain () = let goal = goal t d in goal, Goal.theorem goal (clauses t d goal []) in
+  let by_induction (structure : Resolved.structure) () =
+    let goal = Goal.with_limits (goal t { d with linear = true }) in
+    t.induction <- Some (d, structure.place, goal);
+    goal, Goal.theorem goal (clauses t d ~structure goal []) in
+  match if Lemmas.usable d then Lemmas.structures d else [] with
+  | [] -> plain ()
+  | structures ->
+    let quiet = t.quiet and cases = t.cases and names = t.names in
+    let restore () = t.quiet <- quiet; t.cases <- cases; t.names <- names; t.induction <- None in
+    let quietly way =
+      t.quiet <- true;
+      match way () with
+      | found -> t.quiet <- quiet; t.induction <- None; Some found
+      | exception (Unproved _ | Unbounded _ | Certificate.Large _ | Issue.Found { code = "V302" | "V402"; _ }) -> restore (); None in
+    match List.find_map quietly (plain :: List.map by_induction structures) with
+    | Some found -> found
+    | None -> plain ()
+
 (* The theorem about one function of a group, and its text. The theorems call each other for the
    parts of an argument, as the functions do. *)
 let theorem prover (group : Resolved.definition list) (d : Resolved.definition) =
@@ -190,6 +212,7 @@ let theorem prover (group : Resolved.definition list) (d : Resolved.definition) 
           let goal = List.assoc f.name t.step in
           goal, Goal.theorem goal (clauses t d ~structure goal [])
         | None when f.recursive -> by_steps t d (clauses t d ?structure:None)
+        | None when f.check <> None -> property t d
         | None -> let goal = goal t d in goal, Goal.theorem goal (clauses t d goal [])
       with Certificate.Large n ->
         Issue.resource ~file:t.file f.span "this arithmetic proof needs %s copies of a bound, raise --cases" (Z.to_string n) in
@@ -206,6 +229,8 @@ let prove prover (group : Resolved.definition list) =
   let one (d : Resolved.definition) = let goal, text = theorem prover group d in (d.func.name, goal), text in
   let proved, texts = List.split (List.map one group) in
   finish t proved;
+  let lemma (d : Resolved.definition) (_, (goal : Goal.t)) = if Lemmas.usable d && goal.required = [] then Some (d, goal) else None in
+  t.lemmas <- t.lemmas @ List.filter_map Fun.id (List.map2 lemma group proved);
   prover.proved <- proved @ prover.proved;
   let range_only (_, (goal : Goal.t)) =
     goal.range_only && goal.loop = None && rule Requires goal.func = None && List.for_all (( = ) int) goal.func.inputs in

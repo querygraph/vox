@@ -161,7 +161,7 @@ Not yet
   > type tree = Leaf | Node of int * forest
   > and forest = Empty | Grow of tree * forest
   > let rec walk = function Leaf -> 0 | Node (n, f) -> min 9 (max 0 n + max 0 (walks f))
-  > and walks f = match f with Empty -> 0 | Grow (Leaf, f) -> walks f | Grow (Node (n, g), f) -> max (walk (Node (n, g))) (walks f)
+  > and walks f = match f with Empty -> 0 | Grow (Leaf, f) -> walks f | Grow (Node (n, g), f) -> max (walk (Node (0, g))) (walks f)
   > EOF
   $ check refused.ml
   refused.ml:3:1: V201 walk and walks need each other. Each has to match on an argument first, and pass on a part of it

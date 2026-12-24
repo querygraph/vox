@@ -56,7 +56,7 @@ Rules about a filter, a search and a map
   > let both a b = List.append (clamp a) (List.rev (clamp b))
   > EOF
   $ check orders.ml
-  Both AnTT kernels checked 18 claims without axioms.
+  Both AnTT kernels checked 16 claims without axioms.
   orders.ml
        2  positive  safety by Vox
        3  result  safety by Vox
@@ -86,7 +86,7 @@ What a caller knows about the length and about an element that was found
   > let mean l = let n = List.length l in if n = 0 then 0 else List.fold_left (fun a x -> if x < 0 || a < 0 || a > 1000 || x > 1000 then a else a + x) 0 l / n
   > EOF
   $ check length.ml
-  Both AnTT kernels checked 23 claims without axioms.
+  Both AnTT kernels checked 20 claims without axioms.
   length.ml
        1  long  safety by Vox
        2  some  property by Vox
@@ -204,7 +204,7 @@ A callback can use the tests around it and the rule of its function.
   > let below n l = if 0 < n && n < 50 then List.filter (fun x -> 0 <= x && x < 50 && x * n < 99) l else []
   > EOF
   $ check around.ml
-  Both AnTT kernels checked 14 claims without axioms.
+  Both AnTT kernels checked 13 claims without axioms.
   around.ml
        1  scale  safety by Vox
        2  half  safety by Vox

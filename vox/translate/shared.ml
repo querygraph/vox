@@ -18,9 +18,9 @@ let meaning (f : func) =
   let f = Rename.func { Rename.nothing with func; variable; place = (fun _ -> { Issue.first = nowhere; last = nowhere }) } f in
   { f with uid = ""; inside = None; sites = [] }
 
-let rec declarations all =
+let rec declarations ?(may = fun _ -> true) all =
   let rec twins known = function
-    | f :: rest when plain f ->
+    | f :: rest when plain f && may f ->
       let key = meaning f in
       (match List.find_opt (fun (other, _) -> other = key) known with
        | Some (_, name) -> (f.name, name) :: twins known rest
@@ -38,4 +38,4 @@ let rec declarations all =
          | Function_def f -> Some (Function_def { f with inside = Option.map func f.inside })
          | d -> Some d) in
     (* Two functions that call twins can be twins now. *)
-    declarations (List.filter_map one all)
+    declarations ~may (List.filter_map one all)

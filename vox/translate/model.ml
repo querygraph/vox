@@ -47,10 +47,11 @@ let total layouts inputs =
   let add n (ty, x) = match depth layouts ty x with Some d -> Printf.sprintf "(Recursion.both %s %s)" d n | None -> n in
   List.fold_left add (Printf.sprintf "(Recursion.plenty %s %s)" low high) inputs
 
-let rec expression ?(position = "") ?(again = fun name -> name) ~checked (e : Resolved.expr) =
+let rec expression ?(position = "") ?(again = fun name -> name) ?(built_again = []) ~checked (e : Resolved.expr) =
   let impl = if checked then "Checked" else "Machine" in
   let gate = if checked then "Checked" else "Contract" in
-  let expression = expression ~position ~again ~checked in
+  let expression = expression ~position ~again ~built_again ~checked in
+  let named slot = Option.value (List.assoc_opt slot built_again) ~default:(local (Some slot)) in
   let value text = Printf.sprintf "(%s.value %s)" impl text in
   let bind a name body = Printf.sprintf "(%s.bind %s (λ %s. %s))" impl (expression a) name body in
   let apply name args = Text.app (impl ^ "." ^ name) (List.map expression args) in
@@ -59,7 +60,7 @@ let rec expression ?(position = "") ?(again = fun name -> name) ~checked (e : Re
   | Integer n -> value (Term.show (Digits.literal n))
   | Text s -> value (Characters.spelled s)
   | Boolean b -> value (string_of_bool b)
-  | Var slot -> value (local (Some slot))
+  | Var slot -> value (named slot)
   | Limit step -> value (if step = Down then low else high)
   | Step { step; wraps; operand } ->
     bounded (match wraps, step with
@@ -124,7 +125,7 @@ let rec expression ?(position = "") ?(again = fun name -> name) ~checked (e : Re
   | Unreachable _ -> Printf.sprintf "(%s.stop {A = %s})" gate (Spelling.ty e.source.ty)
   | Again { callee; guard; args } ->
     (* AnTT has to see that a variable is passed on as it is, because it may be the smaller part. *)
-    let name i (arg : Resolved.expr) = match arg.node with Var slot -> local (Some slot) | _ -> Text.indexed "a" i in
+    let name i (arg : Resolved.expr) = match arg.node with Var slot -> named slot | _ -> Text.indexed "a" i in
     let bind (arg : Resolved.expr) name rest = match arg.node with Var _ -> rest | _ -> bind arg name rest in
     let names = List.mapi name args in
     let call = Text.app (again callee) (low :: high :: names) in
@@ -226,10 +227,15 @@ let block ?(place = Code) ~layouts ~checked group =
               let used = Option.fold ~none:false ~some:(fun slot -> Resolved.uses slot body) s.slot in
               let names, wholes = List.split (List.map (spell ~whole:(whole || used)) parts) in
               let value = Eliminators.construct tag names in
-              value, (if used then [ local s.slot, value ] else []) @ List.concat wholes in
+              value, (if used then [ Option.get s.slot, value ] else []) @ List.concat wholes in
           let value, wholes = spell ~whole:false shape in
-          let bind (name, value) body = Printf.sprintf "(Checked.bind (Checked.value %s) (λ %s. %s))" value name body in
-          let body = List.fold_right bind wholes (expression ~again ~checked body) in
+          (* AnTT sees that a part gets smaller if the call names its constructor again. *)
+          let passes slot (e : Resolved.expr) = match e.node with
+            | Again { args; _ } -> List.exists (fun (arg : Resolved.expr) -> arg.node = Var slot) args
+            | _ -> false in
+          let built_again, wholes = List.partition (fun (slot, _) -> Resolved.exists (passes slot) body) wholes in
+          let bind (slot, value) body = Printf.sprintf "(Checked.bind (Checked.value %s) (λ %s. %s))" value (local (Some slot)) body in
+          let body = List.fold_right bind wholes (expression ~again ~built_again ~checked body) in
           let parameters = List.mapi (fun i x -> if i = place then value else x) parameters in
           Printf.sprintf "%s =\n  %s" (String.concat " " ((head :: given) @ (low :: high :: parameters))) body in
         String.concat "\n" (Printf.sprintf "%s%s : %s → %s" access' helper (String.concat " → " types) program :: List.map clause cases) in

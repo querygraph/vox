@@ -77,7 +77,12 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   one is a part of another (`meetings`), so that a search finds something.
 - Rox answers per function and withdraws a failed rule. Vox refuses the whole check. A row for COMMON.md is on the
   local branch one-rule-helps-another of a grotto clone, not pushed.
-- Next: the same for the arithmetic prover, and laws such as `map f (a @ b)` without writing them. For arithmetic: `=` on such types, groups without a structure, and
+- The arithmetic prover uses earlier properties too (lemmas.ml, `suppose` in prove.ml, `property` in theorem.ml).
+  examples/seats is a search tree and a sort by price, and the rule about neighbors works there. Translate merges
+  the copies of `List.mem` for the whole module, but not of functions that compute, because guessed rules differ.
+  If both provers fail, the first problem is shown. A part of a pattern that the program builds again is that part
+  (`Resolved.rebuilt`), and AnTT accepts the call if the constructor is written out.
+- Next: the rule about neighbors for plain data (the arithmetic prover could try after the other one), and laws such as `map f (a @ b)` without writing them. For arithmetic: `=` on such types, groups without a structure, and
   a counterexample that needs one particular integer in a tree (`if n = 77`), which the samples miss.
 - d5dcc48 passed everything on Linux, and b492e74, with the same code, on the Mac.
 - 460 changed programs with nested types (mutate.py) got no wrong verdict: 106 proved without a counterexample,

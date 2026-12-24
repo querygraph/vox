@@ -66,6 +66,13 @@ learn {G = G} f {x = x} r eq known look =
   let same = (run.1 (λ v. v ≡ r)).0 known in
   (run.1 (λ v. r ≡ v → G)).0 (along (λ v. (f v).0 (λ w. r ≡ w → G)) eq look) (sym same)
 
+-- What is proved about the result of a program can be used together with what its definition says.
+pub suppose : {A G : Type 0} (claim : A → Type 0) (program : Program A) →
+  program.0 claim → program.0 (λ v. claim v → G) → G
+suppose {G = G} claim program known look =
+  let run = program.1 claim known in
+  (run.1 (λ v. claim v → G)).0 look ((run.1 claim).0 known)
+
 pub chain : {A : Type 0} {x y z : A} → x ≡ y → y ≡ z → x ≡ z
 chain p q = p ∙ q
 

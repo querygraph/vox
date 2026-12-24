@@ -69,7 +69,7 @@ let compare_module input output =
 (* What the translator says now, in the form of the recorded output. *)
 let accept input output =
   let old = J.to_assoc output in
-  let replace name value = List.map (fun (key, v) -> key, if key = name then value else v) in
+  let replace name value old = List.map (fun (key, v) -> key, if key = name then value else v) old in
   match translate input with
   | proof ->
     let recorded = match J.member "files" output with `Null -> [] | files -> J.to_assoc files in
@@ -82,7 +82,7 @@ let accept input output =
     let added = List.filter (fun (name, _) -> not (List.mem_assoc name recorded)) proof.files in
     let files = List.map (fun file -> fst file, text file) (kept @ added) in
     let targets = List.map (fun (claim, _) -> `String claim) proof.targets in
-    if recorded = [] then `Assoc [ "files", `Assoc files; "targets", `List targets ] else `Assoc (replace "files" (`Assoc files) old)
+    if recorded = [] then `Assoc [ "files", `Assoc files; "targets", `List targets ] else `Assoc (replace "files" (`Assoc files) (replace "targets" (`List targets) old))
   | exception error when refusal error <> None -> `Assoc (replace "text" (`String (Option.get (refusal error))) old)
 
 let folder path =
