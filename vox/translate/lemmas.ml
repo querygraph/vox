@@ -9,11 +9,18 @@ open Program
 open Prove
 
 (* The calls of recursive functions in a property. Their arguments say which values it is about. *)
-let calls (d : Resolved.definition) =
-  let rec within (e : Resolved.expr) =
-    (match e.node with Call { callee; _ } when callee.func.recursive -> [ e ] | _ -> [])
-    @ List.concat_map within (Resolved.children e) in
-  List.concat_map within (Resolved.parts d.body)
+let rec within (e : Resolved.expr) =
+  (match e.node with Call { callee; _ } when callee.func.recursive -> [ e ] | _ -> [])
+  @ List.concat_map within (Resolved.children e)
+
+let calls (d : Resolved.definition) = List.concat_map within (Resolved.parts d.body)
+
+(* A law that Vox wrote is an equation, and says what its left side is. It only helps where all the
+   calls of that side occur. *)
+let left (d : Resolved.definition) =
+  match d.func.inside, d.body with
+  | Some _, Compute e -> (match Resolved.children e with left :: _ -> within left | [] -> [])
+  | _ -> []
 
 (* Can a proof use this property? One without a recursive function says nothing new. *)
 let usable (d : Resolved.definition) =
@@ -99,10 +106,11 @@ let instances t (d : Resolved.definition) (path : Path.t) =
           List.map (fun known -> answer, known) (all args answer.inputs known) in
       List.concat_map from path.answers
     | _ -> [] in
+  let needed = left d in
   let extend all e =
     let more (matched, known) =
       List.map (fun ((answer : Path.answer), known) -> (if List.mem answer.given matched then matched else answer.given :: matched), known) (answers e known) in
-    List.concat_map (fun one -> more one @ [ one ]) all in
+    List.concat_map (fun one -> if List.memq e needed then more one else more one @ [ one ]) all in
   (* One that covers many calls says more about them. *)
   List.fold_left extend [ [], [] ] (calls d)
   |> List.stable_sort (fun (a, _) (b, _) -> List.compare_lengths b a)
@@ -132,19 +140,25 @@ let arguments t s (d : Resolved.definition) ?itself path =
   let all = List.concat_map choices (instances t d path) in
   List.filter_map (fun (matched, values) -> if List.mem None values then None else Some (matched, List.map Option.get values)) all
 
-(* How many properties one step of a proof may use. *)
+(* How many properties one step of a proof may use, and how many laws that Vox wrote. These come to
+   an end by themselves. *)
 let most = 8
+let most_laws = 32
+
+let is_law (d : Resolved.definition) = d.func.inside <> None
 
 (* Show that a test succeeds, with the help of the properties before this one. Each use makes new
    calls, which could be used forever, as in [l @ []] and then [(l @ []) @ []]. So what was possible
    before the last use comes first. [waiting] has that, in order. Of the new uses, one that is about
-   more of the calls here comes first. *)
+   more of the calls here comes first. Vox's own laws come before all others, because they make a
+   value simpler. *)
 let truth t s ~at reason value path accept =
-  (* A law that Vox wrote is only for the functions in it. *)
+  (* A law that Vox wrote is only for the functions in it. Its own proof only uses other laws, as
+     when Vox found it. *)
   let here = lazy (List.map (fun (f : func) -> f.name) (Samples.reach (List.map (fun (_, (d : Resolved.definition)) -> d.func) t.functions) [ s.goal.func.name ])) in
   let helps ((d : Resolved.definition), _) =
     let known (e : Resolved.expr) = match e.node with Call { callee; _ } -> List.mem callee.func.name (Lazy.force here) | _ -> true in
-    d.func.inside = None || List.for_all known (calls d) in
+    if not (is_law d) then s.goal.func.inside = None else List.for_all known (calls d) in
   let rec attempt used waiting path =
     truth t s ~missing:(fun () -> help used waiting path) ~at reason value path accept
   and help used waiting path =
@@ -152,7 +166,7 @@ let truth t s ~at reason value path accept =
       if d.func.arity > 0 && d.func.arity <> s.goal.func.arity then [] else
       let fresh_ (matched, args) =
         let key = d.func.name, List.map2 (spell t) d.func.inputs args in
-        if List.mem key used then None else Some (matched, (key, (d, goal, args))) in
+        if List.mem_assoc key used then None else Some (matched, (key, (d, goal, args))) in
       List.filter_map fresh_ (arguments t s d ?itself path) in
     let own = match t.induction with
       | Some (d, place, goal) -> candidate d ~itself:place goal
@@ -161,18 +175,21 @@ let truth t s ~at reason value path accept =
       | [] -> raise (Unproved (Explain.place at))
       | (key, (d, goal, args)) :: rest ->
         let cases = t.cases and reached = ref false in
-        let follow path = reached := true; attempt (key :: used) rest path in
+        let follow path = reached := true; attempt ((key, is_law d) :: used) rest path in
         (* More facts can't hurt, so go back only if this property says nothing here. *)
         try suppose t s ~at d goal args path follow with
         | (Unproved _ | Unbounded _ | Certificate.Large _ | Issue.Found { code = "V302"; _ }) when not !reached ->
           t.cases <- cases;
           first rest in
-    if List.length used >= most then raise (Unproved (Explain.place at))
+    let laws, properties = List.partition snd used in
+    if List.length properties >= most || List.length laws >= most_laws then raise (Unproved (Explain.place at))
     else
-      let others = List.concat_map (fun (d, goal) -> candidate d goal) (List.filter helps t.lemmas) in
-      let found = List.map snd (own @ List.stable_sort (fun (a, _) (b, _) -> compare b a) others) in
+      let sorted lemmas =
+        List.concat_map (fun (d, goal) -> candidate d goal) lemmas |> List.stable_sort (fun (a, _) (b, _) -> compare b a) in
+      let found = List.map snd (own @ sorted (List.filter helps t.lemmas)) in
       let add all (key, use) = if List.mem_assoc key all then all else (key, use) :: all in
-      first (List.rev (List.fold_left add (List.rev waiting) found)) in
+      let laws, others = List.partition (fun (_, (d, _, _)) -> is_law d) (List.rev (List.fold_left add (List.rev waiting) found)) in
+      first (laws @ others) in
   if t.lemmas = [] && t.induction = None then Prove.truth t s ~at reason value path accept
   else
     let cases = t.cases and quiet = t.quiet in

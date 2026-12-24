@@ -45,23 +45,34 @@ let after made count =
   { names = count.names @ made.names; arity = made.arity; others = count.others @ made.others; list = made.list; result = count.result;
     apply = (fun others l -> let first, second = split others in count.apply first (made.apply second l)) }
 
-(* A law next to [p], where [left] and [right] are the lists that count the same. They can use the
-   variables in [more], which have these types. *)
-let law (p : func) m suffix more sides =
+(* A law next to [p]. [sides] has two results that are equal, given the measure and variables of the
+   types in [more]. *)
+let equal (p : func) m suffix more sides =
   let span = p.span and first = List.length m.others in
   let inputs = m.others @ more in
   let variable i ty = { term = Var i; ty; span } in
-  let left, right = sides (List.mapi (fun i ty -> variable (first + i) ty) more) in
-  let measure = m.apply (List.mapi variable m.others) in
+  let left, right = sides (m.apply (List.mapi variable m.others)) (List.mapi (fun i ty -> variable (first + i) ty) more) in
   let param i ty = { shape = Bind { slot = i; name = Printf.sprintf "x%d" i }; pattern_type = ty; pattern_span = span } in
-  let body = { term = Primitive { name = "="; family = Some "int"; args = [ measure left; measure right ]; wraps = false }; ty = bool; span } in
+  let body = { term = Primitive { name = "="; family = Some "int"; args = [ left; right ]; wraps = false }; ty = bool; span } in
   let name = String.concat "_" (m.names @ suffix) in
   { p with name; uid = name; recursive = false; arity = m.arity; inputs; output = bool; params = List.mapi param inputs;
     body = Expression body; labels = None; optional = List.map (fun _ -> None) inputs; check = Some (None, span); law = None;
     rules = []; public = false; inside = Some p.name; generic = None; reach = Private; gate = None; sites = [] }
 
+(* The same if [sides] has two lists that count the same. *)
+let law p m suffix more sides =
+  equal p m suffix more (fun measure variables -> let left, right = sides variables in measure left, measure right)
+
 (* [g] puts [a] and [b] together. *)
 let join (g, subject) (a : expr) b = { a with term = Call (g.name, if subject = 0 then [ a; b ] else [ b; a ]) }
+
+(* The measure of two lists together is the sum. *)
+let about_sum p m ((g : func), _ as joined) =
+  equal p m [ g.name; "sum" ] [ m.list; m.list ] (fun measure -> function
+    | [ a; b ] ->
+      let whole = measure (join joined a b) in
+      whole, Counts.total ~slot:(List.length m.others + 2) whole (measure a) (measure b)
+    | _ -> assert false)
 
 (* The order of the elements doesn't matter to [m], also when [g] puts two lists together. *)
 let about_join p m ((g : func), _ as joined) =
@@ -112,6 +123,7 @@ let add ~holds declarations =
     let same_arity arity m = if arity = m.arity && arity <= 1 then Some m else None in
     let joined m (g : func) =
       match joins g, Option.bind (at g.output m) (same_arity g.arity) with
+      | Some subject, Some m when learn (about_sum p m (g, subject)) -> None
       | Some subject, Some m when List.for_all learn (about_join p m (g, subject)) -> Some (m, (g, subject))
       | _ -> None in
     let changes m turn =

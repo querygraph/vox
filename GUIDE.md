@@ -12155,15 +12155,18 @@ let same_size box = size (new_first box) = size box [@@vox.check]
 let two_boxes a b = unread (a @ b) = unread (b @ a) [@@vox.check]
 ```
 
-There is no helping property here either. Vox learns small laws about
-each count, such as "`size (a @ x :: b)` is `size (x :: a @ b)`", and
-uses those that it can prove. It also does so for a count of what
-`List.filter` or `List.map` returns. The laws aren't true for a function
-that stops at the first letter you have read, and then Vox shows you two
-boxes for which the order matters.
+There is no helping property here either. Vox learns laws about each
+count, such as "`size (a @ b)` is `size a + size b`", and uses those
+that it can prove. It also does so for a count of what `List.filter` or
+`List.map` returns. The laws aren't true for a function that stops at
+the first letter you have read, and then Vox shows you two boxes for
+which the order matters.
 
-Vox can't say that `size (a @ b)` is `size a + size b`, because that sum
-has no limit of its own.
+You can write such a sum yourself. A few counts can't overflow
+together, so Vox accepts a sum of up to four of them, and `size box + 1`.
+Not so for all the boxes in a list, because the same box could be there
+many times. Say what to do then, for example with
+`if n > max_int - size box`.
 
 ### May a function carry the count along?
 

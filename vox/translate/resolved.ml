@@ -146,6 +146,15 @@ let map f e =
     | Again a -> Again { a with args = List.map f a.args } in
   { e with node }
 
+(* The body of a generic function for a call with these types. Only calls have types of their own. *)
+let instantiate types body =
+  let rec go e =
+    let e = map go e in
+    match e.node with
+    | Call c -> { e with node = Call { c with types = List.map (Instance.apply types) c.types } }
+    | _ -> e in
+  if List.for_all Fun.id (List.mapi (fun i ty -> ty = Param i) types) then body else go body
+
 let rec exists test e = test e || List.exists (exists test) (children e)
 
 (* Name a value, unless the name is the subject of the first choice and has no other use. *)

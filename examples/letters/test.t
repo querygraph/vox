@@ -178,7 +178,7 @@ A count doesn't depend on the order, whatever puts the lists together
   > let longer (a : int list) b = List.length a <= List.length (a @ b) [@@vox.check]
   > EOF
   $ check order.ml
-  Both AnTT kernels checked 35 claims without axioms.
+  Both AnTT kernels checked 24 claims without axioms.
   order.ml
        1  size  safety by Vox
        2  count  safety by Vox
@@ -207,7 +207,7 @@ Properties about lists of anything can use each other too
   > let thrice a b c = size (a @ b @ c) = size (c @ b @ a) [@@vox.check]
   > EOF
   $ check any.ml
-  Both AnTT kernels checked 11 claims without axioms.
+  Both AnTT kernels checked 9 claims without axioms.
   any.ml
        1  size  safety by Vox
        2  turned  property by Vox
@@ -224,10 +224,85 @@ It also learns this for a count of what another function returns
   > let onto (a : int list) b = size (List.rev (List.rev_append a b)) = size (b @ a) [@@vox.check]
   > EOF
   $ check through.ml
-  Both AnTT kernels checked 29 claims without axioms.
+  Both AnTT kernels checked 20 claims without axioms.
   through.ml
        1  size  safety by Vox
        2  twice  safety by Vox
        3  kept  property by Vox
        4  doubled  property by Vox
        5  onto  property by Vox
+
+A few counts can be added
+
+  $ cat > sums.ml <<'EOF'
+  > let rec size l = match l with [] -> 0 | _ :: rest -> 1 + size rest
+  > let both a b = size a + size b
+  > let with_stamp a = let n = size a in n + 1
+  > let joined a b = size (a @ b) = both a b [@@vox.check]
+  > let one_more x a = size (x :: a) = with_stamp a [@@vox.check]
+  > let two_more x a = size (x :: x :: a) = 2 + size a [@@vox.check]
+  > let library (a : int list) b = List.length (a @ b) = List.length b + List.length a [@@vox.check]
+  > EOF
+  $ check sums.ml
+  Both AnTT kernels checked 14 claims without axioms.
+  sums.ml
+       1  size  safety by Vox
+       2  both  safety by Vox
+       3  with_stamp  safety by Vox
+       4  joined  property by Vox
+       5  one_more  property by Vox
+       6  two_more  property by Vox
+       7  library  property by Vox
+  $ cat > wrong.ml <<'EOF'
+  > let rec size l = match l with [] -> 0 | _ :: rest -> 1 + size rest
+  > let joined (a : int list) b = size (a @ b) = size a + size b + 1 [@@vox.check]
+  > EOF
+  $ vox check wrong.ml 2>&1 | head -n 1
+  wrong.ml:2:31: V110 joined with a = [], b = [] fails because the checked property returns false.
+
+But not five, and not those of a list of lists, which can have the same list many times
+
+  $ cat > five.ml <<'EOF'
+  > let rec size l = match l with [] -> 0 | _ :: rest -> 1 + size rest
+  > let five (a : int list) = size a + size a + size a + size a + size a
+  > EOF
+  $ vox check five.ml 2>&1 | head -n 1 | cut -c1-80
+  five.ml:2:27: V302 five needs a proof of a result within min_int and max_int. Vo
+  $ cat > lists.ml <<'EOF'
+  > let rec size l = match l with [] -> 0 | _ :: rest -> 1 + size rest
+  > let rec all (a : int list list) = match a with [] -> 0 | l :: rest -> size l + all rest
+  > EOF
+  $ vox check lists.ml 2>&1 | head -n 1 | cut -c1-80
+  lists.ml:2:71: V302 all needs a proof of a result within min_int and max_int. Vo
+
+If the largest element counts, the order doesn't matter either
+
+  $ cat > largest.ml <<'EOF'
+  > let rec largest l = match l with [] -> 0 | x :: rest -> let m = largest rest in if (x : int) > m then x else m
+  > let swapped a b = largest (a @ b) = largest (b @ a) [@@vox.check]
+  > let turned l = largest (List.rev l) = largest l [@@vox.check]
+  > EOF
+  $ check largest.ml
+  Both AnTT kernels checked 10 claims without axioms.
+  largest.ml
+       1  largest  safety by Vox
+       2  swapped  property by Vox
+       3  turned  property by Vox
+
+A function for two types can be used with one
+
+  $ cat > types.ml <<'EOF'
+  > let rec size l = match l with [] -> 0 | _ :: rest -> 1 + size rest
+  > let longer a b = size a >= size b
+  > let same a = longer a a [@@vox.check]
+  > let swapped a b = size (a @ b) = size (b @ a) [@@vox.check]
+  > let thrice a b c = size (a @ b @ c) = size (c @ b @ a) [@@vox.check]
+  > EOF
+  $ check types.ml
+  Both AnTT kernels checked 8 claims without axioms.
+  types.ml
+       1  size  safety by Vox
+       2  longer  safety by Vox
+       3  same  property by Vox
+       4  swapped  property by Vox
+       5  thrice  property by Vox

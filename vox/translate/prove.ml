@@ -232,7 +232,9 @@ and enter ?types t s (callee : Resolved.definition) arguments path k =
   | Compute _ when callee.func.recursive ->
     let types = Option.value types ~default:(List.init callee.func.arity (fun i -> Param i)) in
     rely t s ~at:s.body ~types callee None arguments path k
-  | Compute body -> eval t s body (parameters callee.func arguments) path k
+  | Compute body ->
+    let body = Option.fold ~none:body ~some:(fun types -> Resolved.instantiate types body) types in
+    eval t s body (parameters callee.func arguments) path k
   | _ -> invalid_arg "Prove.enter"
 
 (* Evaluate from left to right, and pass on all the values. *)
@@ -372,7 +374,7 @@ and call t s ~at ?library ~types callee guard args path k =
     | Some l when callee.func.recursive ->
       Issue.unsupported ~file:t.file at.span "say what %s.%s returns with [@@vox.ensures], because it calls itself" l.library name
     | None when callee.func.recursive -> rely t s ~at ~types callee guard args path k
-    | _ -> enter t s callee args path k in
+    | _ -> enter t s ~types callee args path k in
   match reused, guard with
   | Some proof, _ -> leaf t s proof
   | None, _ -> admitted t s ~at ?library ~types callee.func guard args path run
@@ -422,7 +424,7 @@ and rely ?(inside = false) t s ~at ~types callee guard args path k =
 
 and look t s ~types callee args path k =
   match callee.body with
-  | Compute body -> eval t s body { (parameters callee.func args) with within = Some (callee, types) } path k
+  | Compute body -> eval t s (Resolved.instantiate types body) { (parameters callee.func args) with within = Some (callee, types) } path k
   | _ -> invalid_arg "Prove.look"
 
 (* Once the constructor of an argument is known, the definition says more about an earlier answer.

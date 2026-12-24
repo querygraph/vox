@@ -2416,13 +2416,19 @@ small constant and no other file can call it. This belongs to the
 trusted translation. It isn't done for trees, because they can share
 their parts.
 
-A count doesn't depend on the order of the list. If a proof fails, Vox
-[learns laws](vox/translate/moves.ml) about each count: that it is the
-same for `a @ b` and `b @ a`, and for a list and `List.rev` of it. It
-does the same for a count of what `List.filter` or a function like it
-returns. It looks for one after another, so that a later one can use
+A sum of up to four counts can't overflow either. A cell of a list takes
+24 bytes, so a list has less than 2^60 of them, and `max_int` is
+2^62 - 1. Vox lets such a sum stop at `max_int` too.
+
+If a proof about a count fails, Vox
+[learns laws](vox/translate/moves.ml) about it: that the count of
+`a @ b` is the sum of both counts, and that `List.rev` doesn't change
+it. Other functions with an integer result, such as the largest element,
+can have a law that the order doesn't matter. Vox does the same for a
+count of what `List.filter` or a function like it returns. It looks for one after another, so that a later one can use
 those that have a proof. A property only gets a law if it calls all the
-functions in it.
+functions in it, and uses it from left to right. These laws come
+to an end by themselves, so they come before the author's properties.
 
 A proof that uses earlier properties
 [takes them in turn](vox/translate/lemmas.ml): what was possible before

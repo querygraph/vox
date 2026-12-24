@@ -101,14 +101,19 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   looks at the results of the author's recursive functions too (`answers`), and `Program.stated` leaves those rules
   out of reports. Counts that a function carries along (`go (n + 1) rest`, `List.fold_left`) are included if nobody can start
   them with a large number (`starts_small`); carried.py tests those. Next: `go 0 l = length l`.
-- Moves learns laws about each count f, one after another (`learn`, `Theorem.gaps ~known`): moved, empty, swapped for each
-  join; alike for two joins; same for a function that turns the list (`f (List.rev l) = f l`). Then the same for f of a
-  map or filter, unless f doesn't see that function. Moved is first, because `rev_append` needs it for empty.
-  Lemmas takes uses of properties in turn (`waiting`), those that fit more calls first, and gives a law of Moves only to
-  a property that calls all its functions. It matches `x :: b` only with a list that has an element. All uses of
-  `List.length` share one copy (`Shared.is_length`). Guesses also looks at copies of generic functions (`top`).
-  countlaws.py (scratch) makes random equations. Open there: `size (List.rev a @ b) = size (a @ b)`, which needs the sum
-  of two counts.
+- Counts.totals lets a sum of up to four counts (`size a + size b`, `size a + 1`) stop at max_int, also through a
+  variable (bound `Total`). A sum over a list of lists isn't one: the lists can share their elements.
+- Following the body of a generic function puts the caller's types in place (`Resolved.instantiate`). A function with two
+  type parameters, used in one with a single one, gave V501 (`A₁` is not in scope).
+- Moves learns laws about each count f, one after another (`learn`, `Theorem.gaps ~known`): `f (a @ b) = f a + f b` for
+  each join (`Counts.total`), or moved, empty, swapped and alike if there is no sum, as for a largest element; then same
+  for a function that turns the list (`f (List.rev l) = f l`). Then the same for f of a map or filter, unless f doesn't see
+  that function. Moved is first, because `rev_append` needs it for empty.
+  Lemmas takes uses of properties in turn (`waiting`), those that fit more calls first. It gives a law of Moves only to a
+  property that calls all its functions, where its whole left side occurs (`left`). It matches `x :: b` only with a list
+  that has an element. All uses of `List.length` share one copy (`Shared.is_length`). Guesses also looks at copies of
+  generic functions (`top`). countlaws.py (scratch) makes random equations. Open there: counts that stop early, after a
+  map or filter that makes the order irrelevant.
 - A recursive call with a known constructor (`f []`, or `f rest` where `rest` is empty) gave V501. The proof now
   follows the definition there (`computes` in prove.ml), like AnTT does.
 - A rule that several copies of `List.length` share is copied before Vox adds a guess to it. That gave V501 Not_found.
