@@ -358,7 +358,7 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
   let files = ("Code.antt", code ^ "\n" ^ proofs ^ "\n") :: ("Lib.antt", main) :: files @ Surface.files interfaces in
   let numbers = if linear then [ "Code/Digits.antt", digits t.target (mentioned (String.concat "\n" (List.map snd files))) ] else [] in
   { Proof.files = files @ numbers;
-    targets = targets @ shared @ keeps; audit;
+    targets = targets @ shared @ keeps; audit; instead = None;
     contents =
       { client = declarations; imported = []; provider = None; machine = definitions; scheduler = about_scheduler; hypotheses = [];
         written = goals @ Data_module.written ~manual data;

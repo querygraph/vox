@@ -36,10 +36,11 @@ let rec show (target : Target.t) : Native.value -> string = function
 
 (* What the author calls a function. One that was inside another has a name like [bill_go], or
    [bill_fold_left] for [List.fold_left]. Its number says whether it was a loop. *)
-let called (f : func) =
-  match f.inside with
-  | None -> f.name
-  | Some outer ->
+let rec called (f : func) =
+  match f.generic, f.inside with
+  | Some name, inside -> called { f with name; generic = None; inside = if inside = Some name then None else inside }
+  | None, None -> f.name
+  | None, Some outer ->
     let start = String.length outer + 1 in
     let own = String.sub f.name start (String.length f.name - start) in
     let is prefix = String.starts_with ~prefix f.uid in
@@ -242,12 +243,12 @@ let failure ~file ~libraries ~layouts ~(authored : Authored.t) ~limit ~phase tar
     let known (p : Promise.t) =
       let ruled = p.unit_name <> "" || rule Ensures (List.assoc p.promised functions).Resolved.func <> None in
       let own = if p.unit_name = "" then List.assoc_opt p.promised functions else None in
-      let inside = Option.bind own (fun (d : Resolved.definition) -> d.func.inside) <> None in
+      let inside = match own with Some { func; _ } -> func.inside <> None && func.generic = None | None -> false in
       if not ruled && inside then
         Printf.sprintf " Vox doesn't look inside %s from here. To say what it returns, move it to the top level and add [@@vox.ensures]."
           (called (Option.get own).func)
       else if not ruled then
-        Printf.sprintf " Say what %s returns with [@@vox.ensures], because Vox doesn't look inside a function that calls itself." p.promised
+        Printf.sprintf " Say what %s returns with [@@vox.ensures], because Vox doesn't look inside a function that calls itself." (match own with Some d -> called d.func | None -> p.promised)
       else
         let name = match own with Some d -> mention d.func | None -> p.unit_name ^ "." ^ p.promised in
         Printf.sprintf " Vox knows only the rule of %s here, not its definition." name in

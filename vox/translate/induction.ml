@@ -11,6 +11,7 @@ open Program
 (* {1 What AnTT has to know about Booleans and integers} *)
 
 let laws = "bool₀laws"
+let swap operator = if operator = "&&" then "and₀swap" else "or₀swap"
 
 (* The ones that never change an order. AnTT can sort the two sides of an equation differently, if it
    shows a function on one side and its cases on the other. *)
@@ -146,7 +147,12 @@ let support ~functions ~domains families =
 (* {1 The claim} *)
 
 (* A function that the proof is about, with its cases. The first one is the author's. *)
-type member = { func : func; whole : ty option; rows : Splits.choice list list }
+type member = {
+  func : func;
+  whole : ty option;
+  rows : Splits.choice list list;
+  order : int list;  (* The arguments, best one for an induction first. *)
+}
 
 let variables (f : func) = List.mapi (fun i _ -> Text.indexed "p" i) f.inputs
 
@@ -154,9 +160,9 @@ let binders (f : func) =
   List.map (Printf.sprintf "{%s : Type 0}") (Spelling.parameters f.arity)
   @ List.map2 (fun x ty -> Printf.sprintf "(%s : %s)" x (Spelling.ty ty)) (variables f) f.inputs
 
-(* The argument with smaller parts in a row, and those parts. *)
-let smaller row =
-  match List.find_index (fun (c : Splits.choice) -> c.children <> []) row with
+(* The first argument with smaller parts in a row, and those parts. *)
+let smaller order row =
+  match List.find_opt (fun i -> (List.nth row i).Splits.children <> []) order with
   | Some at -> at, (List.nth row at).Splits.children
   | None -> -1, []
 
@@ -164,8 +170,8 @@ let put at child = List.mapi (fun i text -> if i = at then child else text)
 let texts = List.map (fun (c : Splits.choice) -> c.text)
 
 (* What a row can use: the claim [head] about each smaller part, and the same other arguments. *)
-let direct ~head row =
-  let at, children = smaller row in
+let direct ~head order row =
+  let at, children = smaller order row in
   List.map (fun (ty, child) -> Text.app (head ty) (put at child (texts row))) children
 
 let list = function [ one ] when not (String.starts_with ~prefix:Rewriting.reversed one) -> one | several -> Text.product several
@@ -194,11 +200,11 @@ let combines_truth f =
 
 (* One line for each row. [claim] names what is proved about a function, and [entry] makes a rule
    of a proof of it. With [conditions], the line gets a proof of each. *)
-let lines ?(conditions = 0) members ~claim ~entry ~rules { func; rows; _ } =
+let lines ?(conditions = 0) members ~claim ~entry ~rules { func; rows; order; _ } =
   let types = Spelling.parameters func.arity in
   let head ty = Spelling.instance (claim (List.find (fun m -> m.whole = Some ty) members).func) types in
   let line row =
-    let at, children = smaller row in
+    let at, children = smaller order row in
     (* The other arguments of a recursive call can be different ones. *)
     let any (ty, child) =
       let names = List.mapi (fun i _ -> Text.indexed "y" i) func.inputs in
@@ -209,19 +215,22 @@ let lines ?(conditions = 0) members ~claim ~entry ~rules { func; rows; _ } =
     if conditions > 0 then
       let given = List.init conditions (Text.indexed "h") in
       let known = List.map any children in
-      let known = List.filter (fun call -> not (List.mem call known)) (direct ~head row) @ known in
+      let known = List.filter (fun call -> not (List.mem call known)) (direct ~head order row) @ known in
       let plain = Rewriting.of_role Conditional rules @ Rewriting.of_role Plain rules in
       String.concat " " (left (if children = [] then claim func else Spelling.instance (claim func) types) :: given) ^ " = " ^ search (known @ given) plain
     else if children = [] then
       let logic = if combines_truth func then [ "Prim.simp " ^ laws ] else [] in
       left (claim func) ^ " = " ^ (match logic @ tactics rules [] with [] -> "refl" | ways -> first ("Prim.search refl" :: ways))
     else
-      let same = List.map entry (direct ~head row) and known = List.map any children in
+      let same = List.map entry (direct ~head order row) and known = List.map any children in
       let entries role = List.map (fun (r : Rewriting.t) -> r.entry) (Rewriting.of_role role rules) in
       let careful more = "Prim.simp " ^ Text.product (same @ entries Plain @ more @ [ short_laws ]) in
+      (* AnTT takes the first law that fits. *)
+      let turned = "Prim.simp " ^ Text.product (entries Turned @ same @ entries Plain @ entries Lifts @ [ short_laws ]) in
       left (Spelling.instance (claim func) types) ^ " = "
       ^ first ((("Prim.simp " ^ list same) :: tactics rules known) @ [ careful [] ]
                   @ (if entries Lifts = [] then [] else [ careful (entries Lifts) ])
+                  @ (if entries Turned = [] then [] else [ turned ])
                   (* The claim about the rest can send AnTT round in a circle, and the other laws may be enough. *)
                   @ if entries Plain = [] then [] else [ "Prim.simp " ^ Text.product (entries Plain @ entries Lifts @ [ laws ]) ]) in
   List.map line rows

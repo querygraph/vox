@@ -69,9 +69,10 @@ let run ?runtime ?(progress = ignore) ~cases ~(kernels : kernels) compiler proje
     try check [] proof
     with Vox_kernels.Check.Refused output ->
       let failed = Failed { project; sources; report; proof; output } in
-      match unproved proof output with
-      | [] -> raise failed
-      | moved ->
+      match proof.instead, unproved proof output with
+      | Some problem, _ -> raise (Issue.Found problem)
+      | None, [] -> raise failed
+      | None, moved ->
         (* The other prover may know what to do. If it doesn't, the first answer says more. *)
         try check moved (translate ~moved ~cases project sources report)
         with Vox_kernels.Check.Refused _ | Issue.Found _ -> raise failed in

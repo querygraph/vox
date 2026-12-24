@@ -12040,7 +12040,8 @@ An equation helps most if its left side is the longer one, because
 Vox puts the right side in its place. It helps the properties below
 it in the file. You don't have to say that `l @ []` is `l`, or that
 `(a @ b) @ c` is `a @ (b @ c)`. Vox knows that, and proves it each time.
-This works on plain data, and not yet next to integer arithmetic.
+This works on plain data, also if you compare integers in it, and not
+yet for a sum.
 
 ### Which laws come for free?
 
@@ -12079,7 +12080,7 @@ let same_badge first second = badge (first @ second) = (badge first || badge sec
 There is no helping property here. `List.filter`, `List.map` and
 `List.exists` go through a list once, so Vox can say what each of them
 does with `a @ b`. It does the same for a function that you write that
-way yourself, if its types are known. Write `badge first` before
+way yourself, and a generic one too. Write `badge first` before
 `badge second` on both sides. Vox doesn't always find the other order.
 
 In `in_parts`, change `screen second @ screen first` to

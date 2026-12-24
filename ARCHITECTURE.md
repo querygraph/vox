@@ -2251,6 +2251,10 @@ so nothing after it has a case for them.
   through a list once does with `a @ b`, and how a test moves out of
   an argument. If AnTT can't prove such a law, the whole check fails,
   so it only writes one if the function has the right form.
+- [Specialize](vox/translate/specialize.ml) gives a generic function a
+  copy for each type that the module uses it with, as `List.map` has
+  one for each use. Both provers can say more about the copy.
+  Functions that call each other stay generic.
 - [Premises](vox/translate/premises.ml) reads a property with a
   condition as a function from proofs of the conditions to one of
   the conclusion. AnTT's `search` applies it, with a few rules

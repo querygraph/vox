@@ -87,9 +87,15 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   neighbors are proved that way.
 - Joins writes the laws of `f (a @ b)` for `map`, `filter`, `rev`, `exists` and your own functions (arity 0), and
   `lift₀`, which moves a test out of an argument. 400 random functions (session-notes/scripts-1223/walks.py
-  and walks2.py) gave no law that AnTT refuses. Open: `exists` of `b @ a` against `a || b`, because AnTT sorts a
+  and walks2.py) gave no law that AnTT refuses. `turned₀` is the other order of `&&`
+  and `||`. Open: `exists` of `b @ a` against `a || b` with two lists, because AnTT sorts a
   function and its cases differently, and `Prim.first_of` can't take a second pass.
-- Next, for arithmetic: laws like that (`total (a @ b)`), `=` on such types, groups without a structure, and
+- Specialize copies generic functions, one for each closed type, if the module has no libraries and no proofs by
+  hand. Before, a generic function on lists of integers gave V501 next to arithmetic. `func.generic` has the
+  author's name. A small function on `int` only prefers the arithmetic prover now (`needing ~kept`), and `instead`
+  in a proof is the problem to show if the kernels refuse it. Splits.preferred picks the argument for an induction,
+  and Joins.twins says that two appends are the same. laws.py makes random equations between generic functions.
+- Next, for arithmetic: laws like that (`worst (a @ b)` needs `worst l >= 0` before it, `total (a @ b)`), `=` on such types, groups without a structure, and
   a counterexample that needs one particular integer in a tree (`if n = 77`), which the samples miss.
 - d5dcc48 passed everything on Linux, and b492e74, with the same code, on the Mac.
 - 460 changed programs with nested types (mutate.py) got no wrong verdict: 106 proved without a counterexample,

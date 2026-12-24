@@ -5,6 +5,7 @@ type proof = Proof.t = {
   targets : (string * string) list;
   audit : Audit.statements -> unit;
   contents : Proof.contents;
+  instead : Issue.t option;
 }
 
 type project = {
@@ -170,14 +171,15 @@ let with_claims project =
 let rec attempt ?(moved = []) kept (project : project) prove =
   let alone, declarations = standalone ~kept ~moved project in
   try prove (alone, declarations) with
-  | Issue.Found { code = "V201" | "V302" | "V402"; span; _ } as problem when alone <> None && moved = [] && not (List.mem_assoc (Laws.file project.file) project.laws) ->
+  | Issue.Found ({ code = "V201" | "V302" | "V402" as code; span; _ } as missed) as problem when alone <> None && moved = [] && not (List.mem_assoc (Laws.file project.file) project.laws) ->
     let trap = Printexc.get_raw_backtrace () in
     let inside (f : func) = f.owner = None && f.span.first <= span.first && span.last <= f.span.last in
     let mine : func list = List.filter inside (functions declarations) in
     let more = List.filter (fun name -> not (List.mem name kept)) (List.concat_map (fun (f : func) -> Groups.either declarations f.name) mine) in
     if more = [] then Printexc.raise_with_backtrace problem trap
     else
-      try attempt (more @ kept) project prove with
+      (* If the kernels refuse this one, the first problem says more, except that Vox can't read something. *)
+      try { (attempt (more @ kept) project prove) with instead = (if code = "V201" then None else Some missed) } with
       | Issue.Found { code = "V302" | "V402"; _ } -> Printexc.raise_with_backtrace problem trap
 
 (* If a proof fails, see if Vox finds what is missing about the functions inside others. *)
@@ -193,7 +195,11 @@ let guessing ~guess declarations prove =
    with integers can need a different rule at each place, which Vox finds later. *)
 let with_shared_copies (project : project) =
   let may (f : func) = String.starts_with ~prefix:"List." f.uid && f.output <> int && not (Fragment.needs_machine f) in
-  { project with report = { project.report with declarations = Shared.declarations ~may project.report.declarations } }
+  let { declarations; libraries; _ } : Decode.report = project.report in
+  (* A proof by hand names the author's functions, and so does a caller in another module. *)
+  let alone = libraries = [] && project.laws = [] && not project.offered in
+  let declarations = if alone then Specialize.declarations declarations else declarations in
+  { project with report = { project.report with declarations = Shared.declarations ~may declarations } }
 
 (* What goes to the prover for arithmetic along with these properties. *)
 let with_all_they_need (project : project) names =

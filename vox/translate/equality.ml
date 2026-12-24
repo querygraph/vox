@@ -122,7 +122,7 @@ and func_for t span ty =
     let f =
       { t.whole with name; uid = name; span; recursive = true; arity = 0; inputs = [ ty; ty ]; output = bool; params = [ first; second ];
                      body = Expression a; labels = None; entry = false; optional = []; check = None; law = None; rules = []; public = false;
-                     inside = Some (Option.value t.whole.inside ~default:t.whole.name); reach = Private; gate = None; sites = [] } in
+                     inside = Some (Option.value t.whole.inside ~default:t.whole.name); reach = Private; generic = None; gate = None; sites = [] } in
     t.made := (ty, f) :: !(t.made);
     let t = { t with next = 2; apart = true } in
     let expr term = { term; ty = bool; span } in

@@ -18,6 +18,7 @@ type t = {
   targets : (string * string) list;  (* Each claim and the function that it is about. *)
   audit : Audit.statements -> unit;  (* Fail unless these say exactly what Vox claims. *)
   contents : contents;
+  instead : Issue.t option;  (* What the prover for arithmetic missed, if the other one only got this program for that reason. *)
 }
 
 (* A module on its own, without machine integers. *)

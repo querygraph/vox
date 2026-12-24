@@ -31,8 +31,7 @@ The order needs to know that all the seats on one side stay there
   $ edit seats.ml 'let still_below n m seats = if n < m && below m seats then below m (reserve n seats) else true
   > [@@vox.check]' ''
   $ check seats.ml
-  seats.ml:32:1: V302 AnTT could not prove still_above (pos₀ (suc₀ v₀)) (pos₀ zero₀) (Seat v₂x₀ (pos₀ (suc₀ v₂x₁)) v₂x₂) ≡ true. This case doesn't compute to true, and no property before it helps. Run vox model seats.ml --goal still_above for the full goal.
-  seats.ml:39:1: V302 AnTT could not prove is_taken (pos₀ (suc₀ v₀)) Empty ≡ true. TypeMismatch: in `check_is_taken`: as printed, the two types differ only where one has `true` (expected), right after `is_taken (pos₀ (suc₀ v₀)) Empty ≡` Run vox model seats.ml --goal is_taken for the full goal.
+  seats.ml:35:29: V302 stays_ordered needs a proof of a true result on this path. Say what ordered returns with [@@vox.ensures], because Vox doesn't look inside a function that calls itself. Say what reserve returns with [@@vox.ensures], because Vox doesn't look inside a function that calls itself. Use vox model seats.ml --goal stays_ordered for a template.
   The proof is incomplete. A small input may help explain why. To test trusted code locally, run
     vox diagnose seats.ml --run
   [1]

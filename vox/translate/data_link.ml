@@ -98,7 +98,7 @@ let abstract ~budget client library =
       "Lib.antt", String.concat "\n" root ^ "\n" ]
     @ List.map (fun laws -> "Proof.antt", laws) (Option.to_list client.laws) in
   let contents = { (Proof.plain client.declarations) with provider = Some library.declarations; hypotheses = laws } in
-  { Proof.files; targets; audit; contents }
+  { Proof.files; targets; audit; contents; instead = None }
 
 (* The library's part of the run. [selected] are the properties that a worker proves for every
    element, whether Vox or the author proved them here. *)
@@ -165,6 +165,6 @@ let mapped ~budget client library =
   let audit statements =
     Proof.part "Provider." (Audit.data ~namespace:"Provider.Code" library.declarations targets) statements;
     own.audit (List.filter (fun (claim, _) -> not (Audit.starts "Provider." claim)) statements) in
-  { Proof.files = files @ List.map root own.files; audit;
+  { Proof.files = files @ List.map root own.files; audit; instead = None;
     contents = { own.contents with provider = Some library.declarations; written = own.contents.written @ written };
     targets = List.map (fun (claim, name) -> "Provider." ^ claim, name) targets @ own.targets }

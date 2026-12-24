@@ -82,6 +82,21 @@ let lifts ~functions (f : func) =
     List.concat (List.mapi (fun i ty -> match ty with Data ("list", _) -> [ law i ty ] | _ -> []) f.inputs)
   else []
 
+(* That a second way to put lists together, such as [@] next to one's own function, is the same as
+   the first one. *)
+let twins ~functions =
+  let appends = List.filter (fun (f : func) -> f.arity = 0 && Rewriting.appends f <> None) functions in
+  let twin (f : func) =
+    match List.find_opt (fun (g : func) -> g.inputs = f.inputs) appends with
+    | Some g when g != f ->
+      let name = "twin₀" ^ f.name and ty = List.hd f.inputs in
+      let join (g : func) a b = Text.app g.name (if Rewriting.appends g = Some 0 then [ a; b ] else [ b; a ]) in
+      Some ({ Rewriting.entry = name; from = [ f.name ]; into = [ g.name ]; role = Plain },
+            Printf.sprintf "%s : %s %s → %s ≡ %s\n%s [] b₀ = refl\n%s (x₀ ∷ l₀) b₀ = Prim.simp (%s l₀ b₀)" name (binder ("a₀", ty)) (binder ("b₀", ty))
+              (join f "a₀" "b₀") (join g "a₀" "b₀") name name name)
+    | _ -> None in
+  List.filter_map twin appends
+
 (* The laws of [f], for each append of its lists, as rules with their proofs. *)
 let rules ~functions (f : func) =
   let appends = List.filter_map (fun (g : func) -> Option.map (fun first -> g, first) (Rewriting.appends g)) functions in
@@ -109,15 +124,24 @@ let rules ~functions (f : func) =
         let moved = if List.exists tests (expressions f) then [ lift g 0; lift g 1 ] else [] in
         (match kind with Reversed _ -> Printf.sprintf "Prim.simp (nil₀%s)" g.name | _ -> "refl"), [], ("assoc₀" ^ g.name) :: moved, [ g.name ]
       | All | Any -> let laws = truths () in "refl", List.map snd laws, List.map fst laws, [] in
-    let type_ =
-      Printf.sprintf "%s : %s → %s ≡ %s" name
-        (String.concat " " (List.map binder (others @ List.map (fun x -> x, List.nth f.inputs subject) [ "a₀"; "b₀" ])))
-        (applied (join append first "a₀" "b₀")) (connect (applied "a₀") (applied "b₀")) in
+    let binders = String.concat " " (List.map binder (others @ List.map (fun x -> x, List.nth f.inputs subject) [ "a₀"; "b₀" ])) in
+    let a = applied "a₀" and b = applied "b₀" in
+    let type_ name right = Printf.sprintf "%s : %s → %s ≡ %s" name binders (applied (join append first "a₀" "b₀")) right in
     let proof = Printf.sprintf "%s [] b₀ = %s\n%s (x₀ ∷ l₀) b₀ = Prim.simp %s" head base head (Text.product (Printf.sprintf "(%s l₀ b₀)" head :: helpers)) in
-    { Rewriting.entry = name; from = [ f.name; append.name ]; into; role = Plain }, String.concat "\n\n" (others_first @ [ type_ ^ "\n" ^ proof ]) in
+    let rule entry role = { Rewriting.entry; from = [ f.name; append.name ]; into; role } in
+    (* AnTT can put the two halves in the wrong order if it shows a function on one side and its cases
+       on the other. *)
+    let turned swap =
+      let name = own "turned₀" in
+      let left = String.concat " " (name :: List.map fst others @ [ "a₀"; "b₀" ]) in
+      rule name Turned, Printf.sprintf "%s\n%s = Prim.simp (%s a₀ b₀) (%s %s %s)" (type_ name (connect b a)) left head swap a b in
+    (rule name Plain, String.concat "\n\n" (others_first @ [ type_ name (connect a b) ^ "\n" ^ proof ]))
+    :: (match kind with All -> [ turned (Induction.swap "&&") ] | Any -> [ turned (Induction.swap "||") ] | In_order _ | Reversed _ -> []) in
   match walk f with
   | Some w when f.recursive && f.arity = 0 && Rewriting.appends f = None ->
     let own = List.filter (fun ((g : func), _) -> List.hd g.inputs = List.nth f.inputs w.subject) appends in
     let kinds = kinds ~appends f w in
-    List.concat_map (fun append -> List.map (law w append) kinds) own
+    (* If the answers can go together with several functions, take the one for the argument. *)
+    let kind (append, _) = match List.find_opt (( = ) (In_order append)) kinds, kinds with Some _ as one, _ -> one | None, first :: _ -> Some first | None, [] -> None in
+    List.concat_map (fun append -> Option.fold ~none:[] ~some:(law w append) (kind append)) own
   | _ -> []

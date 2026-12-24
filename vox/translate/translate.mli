@@ -7,6 +7,7 @@ type proof = Proof.t = {
     (** Compare the claims with what the kernels print for each, and fail if one says something
         else than Vox claims. *)
   contents : Proof.contents;
+  instead : Issue.t option;  (** The problem to show if the kernels refuse this proof, if there is a better one. *)
 }
 
 type project = {

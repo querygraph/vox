@@ -55,12 +55,13 @@ let supported layouts f =
   Fragment.scalar_function f || List.for_all (fun t -> Layouts.supported layouts (Fragment.element t)) (f.output :: f.inputs)
 
 (* The functions that the prover for arithmetic has to take. It can only take one with all that
-   belongs to it, so a preference doesn't count if it can't read some of that. *)
-let needing layouts functions =
+   belongs to it, so a preference doesn't count if it can't read some of that. It doesn't count
+   either for a function in [kept], for which the other prover gets a try. *)
+let needing ?(kept = []) layouts functions =
   let readable f =
     let group = connected ~links functions [ f.name ] in
-    List.for_all (fun g -> supported layouts g || not (List.mem g.name group)) functions in
-  List.filter (fun f -> Fragment.effects f || (Fragment.prefers_machine f && readable f)) functions
+    List.for_all (fun g -> (supported layouts g && not (Equality.own g)) || not (List.mem g.name group)) functions in
+  List.filter (fun f -> Fragment.effects f || (Fragment.prefers_machine f && (not (List.mem f.name kept)) && readable f)) functions
 
 (* Whether each call to itself in these cases passes on a part of what was matched, as argument [i]. *)
 let steps_into f i cases =
@@ -100,7 +101,7 @@ let either declarations name =
   let functions = functions declarations in
   let group = connected ~links functions [ name ] in
   let mine f = List.mem f.name group in
-  let bound f = Fragment.needs_machine f || List.memq f (counted declarations) in
+  let bound f = Fragment.effects f || List.memq f (counted declarations) in
   if List.exists (fun f -> mine f && f.recursive) functions && not (List.exists (fun f -> mine f && bound f) functions) then group else []
 
 (* The functions that belong with a property on plain data, if the prover for arithmetic can take
@@ -119,6 +120,8 @@ let movable ~file declarations name =
    those in [moved] to the one for arithmetic. *)
 type alone = { kept : string list; moved : string list }
 
+let kept alone = Option.fold ~none:[] ~some:(fun a -> a.kept) alone
+
 let compared alone declarations = match alone with
   | Some { kept; moved } ->
     List.filter (fun f -> not (List.mem f.name kept)) (compares declarations)
@@ -129,7 +132,7 @@ let uses_machine ?alone ~file declarations =
   let fs = functions declarations in
   let scalar_only f = (not f.recursive) && List.for_all Fragment.value (f.output :: f.inputs) && not (Fragment.guarded f) in
   let data_effect d = List.exists (fun v -> List.exists (Fragment.exists_type Fragment.native) v.fields) d.variants in
-  needing (Layouts.make (plain ~file declarations)) fs <> []
+  needing ~kept:(kept alone) (Layouts.make (plain ~file declarations)) fs <> []
   || compared alone declarations <> []
   || (alone <> None && counted declarations <> [])
   || List.exists data_effect (data_types declarations)
@@ -155,7 +158,7 @@ let split ?alone ~file declarations =
       match maps_to f with
       | Some name -> List.filter (( <> ) name) (links { f with rules = [] }) @ rules
       | None -> links f in
-    let needing = needing layouts functions in
+    let needing = needing ~kept:(kept alone) layouts functions in
     let needs f = List.memq f needing || List.memq f own in
     let native = connected ~links functions (List.map (fun f -> f.name) (List.filter needs functions)) in
     let crossing = List.filter_map (fun f -> Option.map (fun name -> f.name, name) (maps_to f)) functions in

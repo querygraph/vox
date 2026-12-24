@@ -130,6 +130,7 @@ type func = {
   rules : (rule_kind * rule) list;  (* In the order of [rule_kinds]. *)
   public : bool;
   inside : string option;  (* The function that this one was written in, if the reader took it out. *)
+  generic : string option;  (* The author's function that this is a copy of, for some types. *)
   reach : reach;
   gate : func option;  (* When the restricted calls in the body are allowed. *)
   sites : call_site list;

@@ -132,3 +132,46 @@ Laws about `@` that nobody has to write
   $ vox diagnose screen.ml --run
   screen.ml:18:1: V110 Screen.same_badge [({ Screen.unread = true; Screen.starred = true; Screen.folder = Screen.Inbox } : Screen.mail)] [] returned false. The property requires true.
   [1]
+
+Generic functions, on lists with integers and next to arithmetic
+
+  $ cat > lists.ml <<'EOF'
+  > type item = { price : int; paid : bool }
+  > let rec join a b = match a with [] -> b | x :: rest -> x :: join rest b
+  > let rec back = function [] -> [] | x :: rest -> join (back rest) [ x ]
+  > let clip (x : int) = if x > 100 then 100 else x
+  > let same a (b : bool list) = join b a = b @ a [@@vox.check]
+  > let twice (l : item list) = back (back l) = l [@@vox.check]
+  > let clipped l = List.map clip (back l) = back (List.map clip l) [@@vox.check]
+  > let any l = List.exists (fun (x : int) -> x > 7) (back l) = List.exists (fun x -> x > 7) l [@@vox.check]
+  > EOF
+  $ check lists.ml
+  Both AnTT kernels checked 4 claims without axioms.
+  lists.ml
+       2  join  no direct claim
+       3  back  no direct claim
+       4  clip  no direct claim
+       5  same  property by Vox
+       6  twice  property by Vox
+       7  clipped  property by Vox
+       8  any  property by Vox
+  $ cat > worst.ml <<'EOF'
+  > type item = { price : int; paid : bool }
+  > let larger (a : int) b = if a > b then a else b
+  > let rec join a b = match a with [] -> b | x :: rest -> x :: join rest b
+  > let rec worst l = match l with [] -> 0 | i :: rest -> larger i.price (worst rest)
+  > let positive l = worst l >= 0 [@@vox.check]
+  > let parts a b = worst (join a b) = larger (worst a) (worst b) [@@vox.check]
+  > EOF
+  $ check worst.ml
+  Both AnTT kernels checked 5 claims without axioms.
+  worst.ml
+       2  larger  safety by Vox
+       3  join  no direct claim
+       4  worst  safety by Vox
+       5  positive  property by Vox
+       6  parts  property by Vox
+  $ edit worst.ml 'larger (worst a) (worst b)' 'worst a'
+  $ vox diagnose worst.ml --run
+  worst.ml:6:17: V110 parts with a = [], b = [{ price = 1; paid = false }] fails because the checked property returns false. Native call produced false.
+  [1]

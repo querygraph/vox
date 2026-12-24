@@ -76,6 +76,7 @@ type role =
   | Swaps  (* It only changes the order, as [add a b = add b a] does. *)
   | Conditional  (* A function from proofs of conditions. Only [search] uses those. *)
   | Lifts  (* It moves a test out of an argument. *)
+  | Turned  (* Another way to write what a plain one says, for an attempt of its own. *)
 
 type t = { entry : string; from : string list; into : string list; role : role }
 

@@ -156,7 +156,7 @@ let func j =
     entry = false;
     optional = Option.value (maybe "optional" labels j) ~default:[];
     check = maybe "check" (fun s -> None, span s) j; law = maybe "law" span j;
-    rules; public = get "inside" j = `Null; inside = maybe "inside" Yojson.Safe.Util.to_string j; reach = Reachable; gate = None; sites = [] }
+    rules; public = get "inside" j = `Null; inside = maybe "inside" Yojson.Safe.Util.to_string j; reach = Reachable; generic = None; gate = None; sites = [] }
 
 let data j =
   let variant j = { variant = text "name" j; fields = list "fields" ty j; variant_span = at j } in

@@ -118,6 +118,22 @@ let induction_inputs f earlier =
     let used = follow [] (List.concat_map passed all) in
     positions (function Some slot -> List.mem slot used | None -> false)
 
+(* The arguments of a property, those first that most recursive functions take apart as they are. An
+   induction over one of these lets each of the calls compute. *)
+let preferred ~functions f =
+  let matched e =
+    match e.term with
+    | Call (name, args) ->
+      (match List.find_opt (fun (g : func) -> g.name = name && g.recursive) functions with
+       | Some g -> (match Option.map (List.nth args) (structural g) with Some { term = Var slot; _ } -> [ slot ] | _ -> [])
+       | None -> [])
+    | _ -> [] in
+  let slots = List.concat_map matched (expressions f) in
+  let count i = match List.nth_opt f.params i with
+    | Some { shape = Bind { slot; _ }; _ } -> List.length (List.filter (( = ) slot) slots)
+    | _ -> 0 in
+  List.stable_sort (fun a b -> Int.compare (count b) (count a)) (List.mapi (fun i _ -> i) f.inputs)
+
 (* Functions that call each other, in one block. *)
 let blocks (functions : func list) =
   let calls f = List.filter_map (fun e -> match e.term with Call (name, _) | Function name -> Some name | _ -> None) (expressions f) in
