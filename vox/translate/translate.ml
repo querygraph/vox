@@ -194,7 +194,8 @@ let guessing ~guess declarations prove =
 (* Each use of [List.mem] is a copy with the same meaning, so one will do. A function that computes
    with integers can need a different rule at each place, which Vox finds later. *)
 let with_shared_copies (project : project) =
-  let may (f : func) = String.starts_with ~prefix:"List." f.uid && f.output <> int && not (Fragment.needs_machine f) in
+  let may (f : func) =
+    Shared.is_length f || (String.starts_with ~prefix:"List." f.uid && f.output <> int && not (Fragment.needs_machine f)) in
   let { declarations; libraries; _ } : Decode.report = project.report in
   (* A proof by hand names the author's functions, and so does a caller in another module. *)
   let alone = libraries = [] && project.laws = [] && not project.offered in

@@ -2,7 +2,7 @@ Counts of a list
 
   $ . ../test.sh
   $ check box.ml
-  Both AnTT kernels checked 11 claims without axioms.
+  Both AnTT kernels checked 12 claims without axioms.
   box.ml
        3  size  safety by Vox
        8  unread  safety by Vox
@@ -73,7 +73,7 @@ Two elements at a time, a sum that is written the other way, and List.length twi
   > let long (l : int list) = List.length l > 100
   > EOF
   $ check more.ml
-  Both AnTT kernels checked 11 claims without axioms.
+  Both AnTT kernels checked 9 claims without axioms.
   more.ml
        1  pairs  safety by Vox
        2  count  safety by Vox
@@ -164,3 +164,52 @@ A function that the selection leaves out can also start with a large number
   > EOF
   $ vox check some.ml --only size 2>&1 | head -n 1
   some.ml:1:83: V110 go with count = max_int, box = [false] fails because max_int + 1 wraps to min_int.
+
+A count doesn't depend on the order, whatever puts the lists together
+
+  $ cat > order.ml <<'EOF'
+  > let rec size l = match l with [] -> 0 | _ :: rest -> 1 + size rest
+  > let rec count (k : int) l = match l with [] -> 0 | x :: rest -> if x = k then 1 + count k rest else count k rest
+  > let rec join a b = match a with [] -> b | (x : int) :: rest -> x :: join rest b
+  > let turned (l : int list) = size (List.rev l) = size l [@@vox.check]
+  > let library (l : int list) = List.length (List.rev l) = List.length l [@@vox.check]
+  > let swapped k a b = count k (a @ b) = count k (b @ a) [@@vox.check]
+  > let onto a b = size (List.rev_append a b) = size (join a b) [@@vox.check]
+  > let longer (a : int list) b = List.length a <= List.length (a @ b) [@@vox.check]
+  > EOF
+  $ check order.ml
+  Both AnTT kernels checked 26 claims without axioms.
+  order.ml
+       1  size  safety by Vox
+       2  count  safety by Vox
+       3  join  safety by Vox
+       4  turned  property by Vox
+       5  library  property by Vox
+       6  swapped  property by Vox
+       7  onto  property by Vox
+       8  longer  property by Vox
+
+It does for one that stops early
+
+  $ cat > first.ml <<'EOF'
+  > let rec first l = match l with [] -> 0 | x :: rest -> if x then 1 + first rest else 0
+  > let swapped a b = first (a @ b) = first (b @ a) [@@vox.check]
+  > EOF
+  $ vox check first.ml 2>&1 | head -n 1
+  first.ml:2:19: V110 swapped with a = [true], b = [false] fails because the checked property returns false.
+
+Properties about lists of anything can use each other too
+
+  $ cat > any.ml <<'EOF'
+  > let rec size l = match l with [] -> 0 | _ :: rest -> 1 + size rest
+  > let turned l = size (List.rev l) = size l [@@vox.check]
+  > let swapped a b = size (a @ b) = size (b @ a) [@@vox.check]
+  > let thrice a b c = size (a @ b @ c) = size (c @ b @ a) [@@vox.check]
+  > EOF
+  $ check any.ml
+  Both AnTT kernels checked 9 claims without axioms.
+  any.ml
+       1  size  safety by Vox
+       2  turned  property by Vox
+       3  swapped  property by Vox
+       4  thrice  property by Vox

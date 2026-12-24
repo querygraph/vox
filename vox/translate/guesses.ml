@@ -22,9 +22,11 @@ let most_rows = 5000
 
 type row = { arguments : Native.value list; result : Native.value option }
 
-(* An author's own function may be called with anything, but something can be true of each result. *)
-let answers f = f.recursive && f.inside = None && f.output = int && rule Ensures f = None
-let watched f = f.recursive && (f.inside <> None || answers f)
+(* A function at the top level, or its copy for a type. It may be called with anything, but something
+   can be true of each result. *)
+let top f = f.inside = None || f.inside = f.generic
+let answers f = f.recursive && top f && f.output = int && rule Ensures f = None
+let watched f = f.recursive && ((not (top f)) || answers f)
 
 let observe ~libraries ~layouts target functions ~literals root =
   let root = (List.assoc root.name functions : Resolved.definition).func in
@@ -81,7 +83,7 @@ let first_guesses rows ~constants f =
   let sides = sides f in
   let returned = List.filter (fun row -> row.result <> None) rows in
   let about_result g = g.left = Result || g.right = Result in
-  { before = if f.inside = None then [] else guesses (List.filter (fun row -> row.result = None) rows) ~sides ~constants;
+  { before = if top f then [] else guesses (List.filter (fun row -> row.result = None) rows) ~sides ~constants;
     after = if f.output <> int then [] else List.filter about_result (guesses returned ~sides:(Result :: sides) ~constants) }
 
 (* Without the limits that follow from a closer one. *)
@@ -226,7 +228,7 @@ let find ~libraries ~layouts ~resolve ~gaps target declarations =
   else begin
     let known = resolve declarations in
     let about root =
-      let inner = List.filter (fun f -> watched f && (f.inside = Some root.name || f.name = root.name)) all in
+      let inner = List.filter (fun f -> watched f && (f.name = root.name || (f.inside = Some root.name && not (top f)))) all in
       if inner = [] then []
       else
         let literals = Samples.literals (root :: inner) in
@@ -237,7 +239,7 @@ let find ~libraries ~layouts ~resolve ~gaps target declarations =
         let proved = Option.value (settle (gaps ~mine) declarations rules) ~default:[] in
         List.map (fun (name, { before; after }) -> name, { before = closest before; after = closest after }) proved in
     (* The other functions have the data prover, which needs no rules from here. *)
-    let roots = List.filter (fun f -> f.inside = None && List.mem_assoc f.name known) all in
+    let roots = List.filter (fun f -> top f && List.mem_assoc f.name known) all in
     match List.concat_map about roots with
     | [] -> None
     | rules -> Some (add declarations rules)

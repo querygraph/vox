@@ -4,8 +4,11 @@
    them would then say nothing about the next. *)
 open Program
 
+(* [List.length], and the rule of each copy that its result isn't negative. *)
+let is_length (f : func) = String.starts_with ~prefix:"List." f.uid && List.mem (own_name f) [ "length"; "length_after" ]
+
 (* A function that nobody else can see, and that no rule is about. *)
-let plain (f : func) = f.inside <> None && (not f.public) && f.check = None && f.law = None && f.rules = [] && f.gate = None
+let plain (f : func) = f.inside <> None && (not f.public) && f.check = None && f.law = None && (f.rules = [] || is_length f) && f.gate = None
 
 (* What the function does, without its name and places, and with its variables in order. *)
 let meaning (f : func) =

@@ -12144,6 +12144,26 @@ vox check box.ml
 You don't have to say that a count is never negative. Vox tries that
 on small lists, proves it, and uses it for `zero_means_none`.
 
+### Does the order matter?
+
+Not for a count. Add this to `box.ml`.
+
+```ocaml
+let new_first box = List.rev box
+
+let same_size box = size (new_first box) = size box [@@vox.check]
+let two_boxes a b = unread (a @ b) = unread (b @ a) [@@vox.check]
+```
+
+There is no helping property here either. Vox writes two small laws for
+each count: `size (a @ [])` is `size a`, and `size (a @ x :: b)` is
+`size (x :: a @ b)`. If it can prove them, it uses them. They aren't
+true for a function that stops at the first letter you have read, and
+then Vox shows you two boxes for which the order matters.
+
+Vox can't say that `size (a @ b)` is `size a + size b`, because that sum
+has no limit of its own.
+
 ### May a function carry the count along?
 
 Yes, if nobody can start it with a large number.

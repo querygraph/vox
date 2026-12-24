@@ -100,8 +100,12 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   counts.py (scratch) makes random functions and checks that Vox accepts none that can exceed the length. Guesses
   looks at the results of the author's recursive functions too (`answers`), and `Program.stated` leaves those rules
   out of reports. Counts that a function carries along (`go (n + 1) rest`, `List.fold_left`) are included if nobody can start
-  them with a large number (`starts_small`); carried.py tests those. Next: `length (a @ b)` or
-  `length (List.rev l)`, and `go 0 l = length l`, which arithmetic can't prove yet.
+  them with a large number (`starts_small`); carried.py tests those. Next: `go 0 l = length l`.
+- Moves writes `f (a @ []) = f a` and `f (a @ x :: b) = f (x :: a @ b)` for each count f and join, and keeps those with a
+  proof, so `length (List.rev l) = length l` needs no help. Lemmas takes uses of properties in turn (`waiting`), and
+  matches `x :: b` only with a list that has an element. All uses of `List.length` share one copy (`Shared.is_length`).
+  Guesses also looks at copies of generic functions (`top`). countlaws.py (scratch) makes random equations.
+  Open there: `twice (List.rev l)`, and a map or filter around `List.rev`, which need a law about lists first.
 - A recursive call with a known constructor (`f []`, or `f rest` where `rest` is empty) gave V501. The proof now
   follows the definition there (`computes` in prove.ml), like AnTT does.
 - A rule that several copies of `List.length` share is copied before Vox adds a guess to it. That gave V501 Not_found.

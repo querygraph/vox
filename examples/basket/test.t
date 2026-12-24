@@ -86,7 +86,7 @@ What a caller knows about the length and about an element that was found
   > let mean l = let n = List.length l in if n = 0 then 0 else List.fold_left (fun a x -> if x < 0 || a < 0 || a > 1000 || x > 1000 then a else a + x) 0 l / n
   > EOF
   $ check length.ml
-  Both AnTT kernels checked 20 claims without axioms.
+  Both AnTT kernels checked 17 claims without axioms.
   length.ml
        1  long  safety by Vox
        2  some  property by Vox

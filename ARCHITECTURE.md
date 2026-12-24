@@ -2416,6 +2416,13 @@ small constant and no other file can call it. This belongs to the
 trusted translation. It isn't done for trees, because they can share
 their parts.
 
+A count doesn't depend on the order of the list. If a proof fails, Vox
+[adds two laws](vox/translate/moves.ml) about each count and each
+function that puts two lists together, and keeps those that have a
+proof. A proof that uses earlier properties
+[takes them in turn](vox/translate/lemmas.ml): what was possible before
+the last use comes first, since every use makes new calls.
+
 If a function with a rule about its result only passes its own list
 on, as in `List.filter test items`, then it is itself read as
 the recursive function. Its rule is proved by induction in that

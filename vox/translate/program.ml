@@ -171,6 +171,17 @@ let guessed (span : span) = span.first.line < 0
 let supplied { jobs; grain; _ } =
   List.filter_map (function name, Given e -> Some (name, e) | _, Fixed _ -> None) [ "jobs", jobs; "grain", grain ]
 
+(* The name of a lifted function inside the one around it. The second use of [List.length] there is
+   [length_], which the author can't know. *)
+let own_name (f : func) =
+  match f.inside with
+  | None -> f.name
+  | Some outer ->
+    let start = String.length outer + 1 in
+    let name = String.sub f.name start (String.length f.name - start) in
+    let rec first name = if String.ends_with ~suffix:"_" name then first (String.sub name 0 (String.length name - 1)) else name in
+    if String.starts_with ~prefix:"List." f.uid then first name else name
+
 let traversal f = match f.body with Expression { term = Traverse t; _ } -> Some t | _ -> None
 
 (* The names of all types in a type. *)

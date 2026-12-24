@@ -184,7 +184,7 @@ let library ~libraries ~file (report : Decode.report) declarations : Resolved.li
   List.iter (fun (l : Resolved.library) -> agree t.target l.target) libraries;
   { library = Links.unit_of file; file; target = t.target; definitions = List.rev t.functions; below = libraries; hides }
 
-(* The module with rules for its inner functions that Vox found itself, if some help. *)
+(* The module with rules and laws that Vox found itself, if some help. *)
 let with_guesses ?(libraries = []) ?alone ~file (report : Decode.report) declarations =
   let data, maps =
     if libraries <> [] then [], []
@@ -204,7 +204,11 @@ let with_guesses ?(libraries = []) ?alone ~file (report : Decode.report) declara
       let found = Theorem.gaps ~mine prover (List.rev_map snd t.functions) in
       found, prover.search.cases in
     let observed declarations = (resolve declarations).functions in
-    Guesses.find ~libraries ~layouts ~resolve:observed ~gaps target declarations
+    let ruled = Guesses.find ~libraries ~layouts ~resolve:observed ~gaps target declarations in
+    let holds declarations name = fst (gaps ~mine:(fun (f : func) -> f.name = name) ~cases:Guesses.most_paths declarations) = [] in
+    match Moves.add ~holds (Option.value ruled ~default:declarations) with
+    | Some _ as found -> found
+    | None -> ruled
   end
 
 (* Read a module. The result proves it. [libraries] are those that it uses itself, and [all] has

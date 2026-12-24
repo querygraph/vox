@@ -791,7 +791,10 @@ and read t s ~at buffer index path k =
 let suppose t s ~at (d : Resolved.definition) (goal : Goal.t) args path follow =
   let f = d.func in
   let texts = List.map2 (spell t) f.inputs args in
-  let known = Text.app goal.name (discharge t s ~at goal ~types:[] args path) in
+  (* A generic property has the same type parameters here. *)
+  let types = List.init f.arity (fun i -> Param i) in
+  let instance name = Spelling.instance name (List.map Spelling.ty types) in
+  let known = Text.app (instance goal.name) (discharge t s ~at goal ~types args path) in
   let returned value path =
     let p = fresh t in
     let impossible proof = leaf t s (Text.app "Machine.conflict" [ proof; p ]) in
@@ -805,6 +808,6 @@ let suppose t s ~at (d : Resolved.definition) (goal : Goal.t) args path follow =
           | Some (false, proof) -> impossible proof
           | None -> follow (Path.record path name true p))
        | _ -> invalid_arg "Prove.suppose") in
-  let looked = look t s ~types:[] d args path (Then returned) in
-  let run = Text.app (Model.run f.name) (Target.low :: Target.high :: texts) in
+  let looked = look t s ~types d args path (Then returned) in
+  let run = Text.app (instance (Model.run f.name)) (Target.low :: Target.high :: texts) in
   Text.app "Recursion.suppose" [ "(λ b. b ≡ true)"; run; known; looked ]

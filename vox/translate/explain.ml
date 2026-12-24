@@ -41,13 +41,10 @@ let rec called (f : func) =
   | Some name, inside -> called { f with name; generic = None; inside = if inside = Some name then None else inside }
   | None, None -> f.name
   | None, Some outer ->
-    let start = String.length outer + 1 in
-    let own = String.sub f.name start (String.length f.name - start) in
-    let is prefix = String.starts_with ~prefix f.uid in
-    (* The second use of [List.length] in a function is [length_]. *)
-    let rec first name = if String.ends_with ~suffix:"_" name then first (String.sub name 0 (String.length name - 1)) else name in
-    let own = if is "List." then first own else own in
-    if is "loop." then "The loop in " ^ outer else Printf.sprintf "%s%s in %s" (if is "List." then "List." else "") own outer
+    let own = own_name f and is prefix = String.starts_with ~prefix f.uid in
+    (* Those that take no function are the same everywhere, and all uses share one copy. *)
+    let same = [ "length"; "append"; "rev"; "rev_append"; "mem"; "mem_assoc"; "assoc_opt"; "nth_opt" ] in
+    if is "loop." then "The loop in " ^ outer else if is "List." && List.mem own same then "List." ^ own else Printf.sprintf "%s%s in %s" (if is "List." then "List." else "") own outer
 
 let is_loop (f : func) = String.starts_with ~prefix:"loop." f.uid
 let mention f = if is_loop f then String.uncapitalize_ascii (called f) else called f

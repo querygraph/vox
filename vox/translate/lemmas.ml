@@ -18,7 +18,7 @@ let calls (d : Resolved.definition) =
 (* Can a proof use this property? One without a recursive function says nothing new. *)
 let usable (d : Resolved.definition) =
   let f = d.func in
-  f.check <> None && not f.recursive && f.arity = 0 && d.given = [] && d.context = [] && rule Requires f = None
+  f.check <> None && not f.recursive && d.given = [] && d.context = [] && rule Requires f = None
   && (match d.body with Compute _ -> true | _ -> false) && calls d <> []
 
 (* The arguments on which a property can be proved by induction: one that goes to a recursive
@@ -78,16 +78,24 @@ let instances t (d : Resolved.definition) (path : Path.t) =
        | Some other -> if same (List.assoc (Some slot) types) other value then [ known ] else [])
     | Call { callee; _ } when callee.func.recursive ->
       List.filter_map (fun (found, known) -> if same callee.func.output found.Path.value value then Some known else None) (answers e known)
+    | Make (tag, parts) ->
+      (match value with
+       | Made (other, values) -> if other = tag then all parts values known else []
+       | Unknown { text; _ } ->
+         (match List.assoc_opt text path.tags with
+          | Some (other, values, _) when other = tag -> all parts values known
+          | _ -> [])
+       | _ -> [ known ])
     (* Any other expression may have this value. The proof finds out. *)
     | _ -> [ known ]
+  and all parts values known = List.fold_left2 (fun all part value -> List.concat_map (fit part value) all) [ known ] parts values
   and answers e known =
     match e.node with
-    | Call { callee; args; _ } ->
+    | Call { callee; args; types; _ } ->
       let from ((call : Path.call), (answer : Path.answer)) =
-        if call.promise.unit_name <> "" || call.promise.promised <> callee.func.name then []
+        if call.promise.unit_name <> "" || call.promise.promised <> callee.func.name || call.types <> types then []
         else
-          let fitted = List.fold_left2 (fun all arg value -> List.concat_map (fit arg value) all) [ known ] args answer.inputs in
-          List.map (fun known -> answer, known) fitted in
+          List.map (fun known -> answer, known) (all args answer.inputs known) in
       List.concat_map from path.answers
     | _ -> [] in
   let extend all e =
@@ -125,38 +133,44 @@ let arguments t s (d : Resolved.definition) ?itself path =
 (* How many properties one step of a proof may use. *)
 let most = 8
 
-(* Show that a test succeeds, with the help of the properties before this one. *)
+(* Show that a test succeeds, with the help of the properties before this one. Each use makes new
+   calls, which could be used forever, as in [l @ []] and then [(l @ []) @ []]. So what was possible
+   before the last use comes first. [waiting] has that, in order. *)
 let truth t s ~at reason value path accept =
-  let rec attempt used path =
-    truth t s ~missing:(fun () -> help used path) ~at reason value path accept
-  and help used path =
+  let rec attempt used waiting path =
+    truth t s ~missing:(fun () -> help used waiting path) ~at reason value path accept
+  and help used waiting path =
     let candidate (d : Resolved.definition) ?itself goal =
+      if d.func.arity > 0 && d.func.arity <> s.goal.func.arity then [] else
       let fresh_ args =
         let key = d.func.name, List.map2 (spell t) d.func.inputs args in
-        if List.mem key used then None else Some (key, d, goal, args) in
+        if List.mem key used then None else Some (key, (d, goal, args)) in
       List.filter_map fresh_ (arguments t s d ?itself path) in
     let own = match t.induction with
       | Some (d, place, goal) -> candidate d ~itself:place goal
       | None -> [] in
     let rec first = function
       | [] -> raise (Unproved (Explain.place at))
-      | (key, d, goal, args) :: rest ->
+      | (key, (d, goal, args)) :: rest ->
         let cases = t.cases and reached = ref false in
-        let follow path = reached := true; attempt (key :: used) path in
+        let follow path = reached := true; attempt (key :: used) rest path in
         (* More facts can't hurt, so go back only if this property says nothing here. *)
         try suppose t s ~at d goal args path follow with
         | (Unproved _ | Unbounded _ | Certificate.Large _ | Issue.Found { code = "V302"; _ }) when not !reached ->
           t.cases <- cases;
           first rest in
     if List.length used >= most then raise (Unproved (Explain.place at))
-    else first (own @ List.concat_map (fun (d, goal) -> candidate d goal) t.lemmas) in
+    else
+      let found = own @ List.concat_map (fun (d, goal) -> candidate d goal) t.lemmas in
+      let add all (key, use) = if List.mem_assoc key all then all else (key, use) :: all in
+      first (List.rev (List.fold_left add (List.rev waiting) found)) in
   if t.lemmas = [] && t.induction = None then Prove.truth t s ~at reason value path accept
   else
     let cases = t.cases and quiet = t.quiet in
     let missing () =
       match
         t.quiet <- true;
-        Fun.protect ~finally:(fun () -> t.quiet <- quiet) (fun () -> help [] path)
+        Fun.protect ~finally:(fun () -> t.quiet <- quiet) (fun () -> help [] [] path)
       with
       | proof -> proof
       | exception (Unproved _ | Unbounded _ | Certificate.Large _ | Issue.Found { code = "V302"; _ }) ->
