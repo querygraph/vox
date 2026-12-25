@@ -118,9 +118,19 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   in a step were too few (`Lemmas.most` is 16), and a function with its own `ensures` couldn't be borrowed. borrowed.ml also
   took a rule with several more arguments for one without any, which ended in V201.
   Open: the short way, `keeps_most p l = not (most p l) || most p (sort l)` and then `sorted (sort l)` without a rule.
-  The first one is proved now. Its second step needs the first one for a copy of `sort`, for any `p`. A better way than
-  copies: prove for each function that counts its steps that more steps don't change its result. Then its definition is
-  an equation, and a property can use induction on the length of a list (`depth₀list`).
+  The first one is proved now. The second needs the first one inside the proof about `sort`, for any `p`, and a copy
+  of `sort` can't have it. Next: read the definition of a function that counts its steps as an equation, without copies.
+  A proof by hand passes AnTT's elaborator (session-notes/v68-probes/unfold, one second):
+  1. `more₀_sort`: one more step doesn't change a result. The proof has the shape of the program. `Grown` holds the
+     program with fewer steps, the one with more and the proof, and `grow` is `bind` for it. So Model has to write each
+     body a second time, with `still` around every part that doesn't call the function. No arithmetic is needed.
+  2. `Recursion.steady` takes a result to any larger number of steps, and `Recursion.unfolded` reads the definition once.
+  3. In Prove, a call in the property itself is then followed like that of a structural function. The calls inside
+     get their answer from `run₀_sort`, so that earlier properties apply to them, and `steady` takes it to `n₀` steps. That
+     needs `depth l' <= depth l`, which the proof of termination has shown already.
+  4. Theorem needs induction on the length of a list for a property (`by_steps` does it for a recursive function), and
+     Lemmas the property itself for every shorter list.
+  If that works, borrowed.ml may not be needed any more.
 - Laws about tests (moves.ml, `Both`, `Either`, `about_kept`): `f (a @ b) = (f a && f b)`, or `||`, and `f l` implies
   `f (filter g l)`. Only for a property or an `ensures` that has no proof without them, so a failed proof takes 1 or 2 s
   longer. `Lemmas.left` read the wrong side of an equation between tests.
