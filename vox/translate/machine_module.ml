@@ -185,7 +185,7 @@ let library ~libraries ~file (report : Decode.report) declarations : Resolved.li
   { library = Links.unit_of file; file; target = t.target; definitions = List.rev t.functions; below = libraries; hides }
 
 (* The module with rules and laws that Vox found itself, if some help. *)
-let with_guesses ?(libraries = []) ?alone ~file (report : Decode.report) declarations =
+let with_guesses ?(libraries = []) ?alone ~file ~cases:budget (report : Decode.report) declarations =
   let data, maps =
     if libraries <> [] then [], []
     else let g = Groups.split ?alone ~file declarations in g.data, g.maps in
@@ -198,26 +198,33 @@ let with_guesses ?(libraries = []) ?alone ~file (report : Decode.report) declara
         | Function_def f -> not (List.exists (function Function_def g -> g.name = f.name | Data_type _ -> false) data)
         | Data_type _ -> false in
       resolve ~libraries ~layouts ~file target (List.filter mine declarations) in
-    let search ?known ~mine ~cases declarations =
+    let search ?known ?endings ~mine ~cases declarations =
       let t = resolve declarations in
       let prover = Theorem.make ~libraries ~quiet:true ~file ~cases ~layouts t.target t.functions in
-      let found = Theorem.gaps ?known ~mine prover (List.rev_map snd t.functions) in
-      found, prover.search.cases in
-    let gaps ~mine ~cases declarations = search ~mine ~cases declarations in
+      let stops, wrong = Theorem.gaps ?known ?endings ~mine prover (List.rev_map snd t.functions) in
+      stops, wrong, prover.search.cases in
+    let gaps ~mine ~cases declarations =
+      let stops, wrong, cases = search ~mine ~cases declarations in
+      List.map snd stops @ wrong, cases in
     let observed declarations = (resolve declarations).functions in
     let ruled = Guesses.find ~libraries ~layouts ~resolve:observed ~gaps target declarations in
-    let holds ~known declarations names = fst (search ~known ~mine:(fun (f : func) -> List.mem f.name names) ~cases:Guesses.most_paths declarations) = [] in
+    (* The laws below don't change any function. *)
+    let endings = Hashtbl.create 8 in
+    let holds ~known declarations name =
+      let stops, wrong, _ = search ~known ~endings ~mine:(fun (f : func) -> f.name = name) ~cases:Guesses.most_paths declarations in
+      stops = [] && wrong = [] in
     let then_ add found = match add (Option.value found ~default:declarations) with Some _ as more -> more | None -> found in
-    let moved = then_ (Moves.add ~holds:(fun ~known declarations name -> holds ~known declarations [ name ])) ruled in
-    (* The properties and promises without a proof may need laws about tests, which take more time. *)
-    let unproved =
-      let program = Option.value moved ~default:declarations in
-      let one (known, stuck) (f : func) =
-        if (f.check = None && rule Ensures f = None) || f.inside <> None then known, stuck
-        else (if f.check = None then known else f.name :: known), if holds ~known program [ f.name ] then stuck else f.name :: stuck in
-      snd (List.fold_left one ([], []) (functions program)) in
-    let more tests = Moves.add ~tests ~holds:(fun ~known declarations name -> holds ~known declarations [ name ]) (Option.value moved ~default:declarations) in
-    match if unproved = [] then None else more unproved with Some _ as more -> more | None -> moved
+    let moved = then_ (Moves.add ~holds) ruled in
+    (* The properties and promises without a proof may need laws about tests, which take more time.
+       The whole module has to do with the same [budget] as for its real proof. *)
+    let unproved program =
+      let author (f : func) = f.inside = None && (f.check <> None || rule Ensures f <> None) in
+      let known = List.filter_map (fun (f : func) -> if f.check <> None then Some f.name else None) (functions program) in
+      let stops, _, _ = search ~known ~mine:(fun _ -> true) ~cases:budget program in
+      List.filter_map (fun (f : func) -> if author f && List.mem_assoc f.name stops then Some f.name else None) (functions program) in
+    let program = Option.value moved ~default:declarations in
+    let stuck = unproved program in
+    match if stuck = [] then None else Moves.add ~tests:{ names = stuck; unproved } ~holds program with Some _ as more -> more | None -> moved
   end
 
 (* Read a module. The result proves it. [libraries] are those that it uses itself, and [all] has

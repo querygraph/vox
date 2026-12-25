@@ -240,17 +240,32 @@ let lift prover (d : Resolved.definition) (m : Data_map.t) =
     (Goal.manual goal).statement name m.func.name name name arguments name arguments proof,
   Printf.sprintf "lifted_%s : Code.Goal_%s\nlifted_%s = Code.lift₀%s proof_%s" name name name name m.func.name
 
-(* The guesses that are wrong, and where the proofs of [mine] stop otherwise. Whatever calls the
-   other functions can rely on their rules, and the properties that are [known] can help. *)
-let gaps ?(known = []) prover ~mine definitions =
+(* Where the proofs of [mine] stop, by the names of the functions, and the guesses that are wrong. Whatever calls the
+   other functions can rely on their rules, and the properties that are [known] can help. A proof
+   that reads the definition of another function needs the reason why that one ends. [endings]
+   keeps those for the next search in the same program. *)
+let gaps ?(known = []) ?endings prover ~mine definitions =
   let t = prover.search in
+  let ending endings ds (d : Resolved.definition) =
+    let name = d.func.name in
+    let find () =
+      match theorem prover ds d with
+      | _ -> List.assoc_opt name t.counted
+      | exception (Unproved _ | Issue.Found { code = "V302" | "V402"; _ }) -> None in
+    let found = match Hashtbl.find_opt endings name with
+      | Some found -> found
+      | None -> let found = find () in Hashtbl.replace endings name found; found in
+    if not (List.mem_assoc name t.counted) then Option.iter (fun reason -> t.counted <- (name, reason) :: t.counted) found in
   let group ds =
     let gap (d : Resolved.definition) =
-      if not (mine d.func) then None
+      if not (mine d.func) then begin
+        if Grown.possible d then Option.iter (fun endings -> ending endings ds d) endings;
+        None
+      end
       else match theorem prover ds d with
         | _ -> None
-        | exception Unproved span -> Some span
-        | exception Issue.Found { code = "V302" | "V402"; _ } -> Some d.func.span in
+        | exception Unproved span -> Some (d.func.name, span)
+        | exception Issue.Found { code = "V302" | "V402"; _ } -> Some (d.func.name, d.func.span) in
     let gaps = List.filter_map gap ds in
     let goals = List.map (fun (d : Resolved.definition) -> d.func.name, goal t d) ds in
     finish t goals;
@@ -258,4 +273,4 @@ let gaps ?(known = []) prover ~mine definitions =
     t.lemmas <- t.lemmas @ List.filter_map Fun.id (List.map2 lemma ds goals);
     gaps in
   let stops = List.concat_map group (Resolved.groups definitions) in
-  stops @ t.wrong
+  stops, t.wrong

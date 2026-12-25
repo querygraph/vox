@@ -130,8 +130,12 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   have constants among its arguments (`readable`). Groups work, because the reader makes one loop of them (merged.ml),
   and all their functions share it, so a property can be about several of them. For one about `items` alone, `Moves.about_any`
   proposes the same for any value of the constant that the loop starts with, here the number of the function. The law
-  assumes the rule that Vox guessed for the loop. A definition is read once, so `sorted (upto low high)` needs a property before it
-  that says how `upto low high` starts.
+  assumes the rule that Vox guessed for the loop. For
+  `sorted (upto low high)`, `Moves.about_first` compares the first element with the arguments, and with what `upto` puts in
+  front of a list (`bounds`). `Theorem.gaps` keeps why each function ends (`endings`), or no law could read a definition.
+  Vox asks which properties have no proof with one pass over the module and the user's own `--cases` (`unproved` in
+  machine_module.ml). A larger budget there once hid that the real proof ran out of cases. The laws come in three rounds
+  (`Moves.add`), with one such pass between them.
 - Laws about tests (moves.ml, `Both`, `Either`, `about_kept`): `f (a @ b) = (f a && f b)`, or `||`, and `f l` implies
   `f (filter g l)`. Only for a property or an `ensures` that has no proof without them, so a failed proof takes 1 or 2 s
   longer. `Lemmas.left` read the wrong side of an equation between tests.

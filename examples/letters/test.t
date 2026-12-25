@@ -702,7 +702,7 @@ A quicksort
   > let same_items k l = List.mem k (sort l) = List.mem k l [@@vox.check]
   > EOF
   $ vox check quick.ml | head -1
-  Both AnTT kernels checked 12 claims without axioms.
+  Both AnTT kernels checked 11 claims without axioms.
 
 A quicksort that puts its list in order, and one that doesn't, never ends, or loses a number
 
@@ -817,6 +817,27 @@ An inner function can leave the type of its answer open
   $ vox check untyped.ml | head -1
   Both AnTT kernels checked 9 claims without axioms.
 
+A list is in order if each number fits the first one of the rest
+
+  $ cat > upward.ml <<'EOF'
+  > let rec upto (low : int) high = if low > high then [] else low :: (if low = max_int then [] else upto (low + 1) high)
+  > let rec sorted (l : int list) = match l with a :: (b :: _ as rest) -> a <= b && sorted rest | _ -> true
+  > let in_order low high = sorted (upto low high) [@@vox.check]
+  > let rec odd (n : int) = if n <= 0 then [] else if n mod 2 = 1 then (n - 1) :: odd (n - 1) else odd (n - 1)
+  > let rec falling (l : int list) = match l with a :: (b :: _ as rest) -> a > b && falling rest | _ -> true
+  > let downward n = falling (odd n) [@@vox.check]
+  > EOF
+  $ vox check upward.ml | head -1
+  Both AnTT kernels checked 10 claims without axioms.
+  $ sed 's/:: (if low/:: low - 1 :: (if low/' upward.ml > broken.ml; vox check broken.ml | head -1
+  broken.ml:1:67: V110 upto with low = min_int, high = 0 fails because min_int - 1 wraps to max_int.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+  $ sed 's/a > b/a > b \&\& b > 0/' upward.ml > broken.ml; vox check broken.ml | head -1
+  broken.ml:6:18: V110 downward with n = 3 fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+
 What is true of all numbers stays true, without a word about `@` or `List.filter`
 
   $ cat > keeps.ml <<'EOF'
@@ -847,7 +868,7 @@ A property of a sort that has a rule of its own, which helps or not
   > let keeps l = List.length (sort l) = List.length l [@@vox.check]
   > EOF
   $ vox check own.ml | head -1
-  Both AnTT kernels checked 13 claims without axioms.
+  Both AnTT kernels checked 12 claims without axioms.
   $ sed 's/(sort l) = List.length l/(sort l) <= 2/' own.ml > broken.ml
   $ vox check broken.ml | head -1
   broken.ml:10:15: V110 keeps with l = [0; 0; 0] fails because the checked property returns false.
