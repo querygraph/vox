@@ -1,6 +1,9 @@
 (* Change one operation of a resolved program at a time. [Meaning] has to notice, unless the
    changed program gives the same answers. That happens a lot, for instance in a property that is
-   always true, so ask for three changes in four. SHOW=1 lists the others. *)
+   always true, so ask for three changes in four. SHOW=1 lists the others.
+
+   The cases of a function are another way to write its body, and [Cases] compares the two without
+   running them. It has to notice every change. *)
 open Vox_translate
 module J = Yojson.Safe.Util
 
@@ -40,9 +43,9 @@ let others (e : Resolved.expr) : Resolved.node list =
   | _ -> []
 
 (* Every program with one change in it. *)
-let rec changes (e : Resolved.expr) : Resolved.expr list =
+let rec changes ?(others = others) (e : Resolved.expr) : Resolved.expr list =
   let here = List.map (fun node -> { e with node }) (others e) in
-  let inside part build = List.map (fun part -> { e with Resolved.node = build part }) (changes part) in
+  let inside part build = List.map (fun part -> { e with Resolved.node = build part }) (changes ~others part) in
   let below : Resolved.expr list =
     match e.node with
     | Step s -> inside s.operand (fun operand -> Step { s with operand })
@@ -78,7 +81,22 @@ let bodies : Resolved.body -> Resolved.body list = function
   | Search s -> List.map (fun test -> Resolved.Search { s with test }) (changes s.test)
   | Map _ | Entry _ -> []
 
-let noticed = ref 0 and missed = ref []
+(* The same function with one change in its cases. It can also take the matched value for another one
+   of the same type. *)
+let cases (d : Resolved.definition) =
+  let changed ({ places; cases } : Resolved.structure) =
+    let matched shapes (e : Resolved.expr) =
+      let whole place (shape : Resolved.shape) = match shape.slot, e.node with
+        | Some slot, (Make (_, _ :: _) | Again _ | Call _) when List.nth d.func.inputs place = Resolved.ty e -> [ Resolved.Var slot ]
+        | _ -> [] in
+      others e @ List.concat (List.map2 whole places shapes) in
+    let one i (shapes, body) =
+      let replace body = { Resolved.places; cases = List.mapi (fun j case -> if i = j then shapes, body else case) cases } in
+      List.map replace (changes ~others:(matched shapes) body) in
+    List.concat (List.mapi one cases) in
+  List.map (fun s -> { d with structure = Some s }) (Option.fold ~none:[] ~some:changed d.structure)
+
+let noticed = ref 0 and missed = ref [] and refused = ref 0 and accepted = ref []
 
 let literals functions =
   let rec of_expr (e : Resolved.expr) =
@@ -97,10 +115,13 @@ let modules line =
     let compare_ = Meaning.compare_ ~file ~libraries:[] ~layouts ~authored:(Vox_translate.Authored.same ~layouts functions) ~literals (Target.of_report report) functions in
     let change (d : Resolved.definition) =
       let attempt body =
-        match compare_ { d with body } with
+        match compare_ { d with body; structure = None } with
         | () -> missed := (file, d.func.name, body) :: !missed
         | exception Issue.Found { code = "V501"; _ } -> incr noticed in
-      List.iter attempt (bodies d.body) in
+      List.iter attempt (bodies d.body);
+      let judge changed = if Cases.faithful changed then accepted := (file, d.func.name) :: !accepted else incr refused in
+      if not (Cases.faithful d) then accepted := (file, d.func.name ^ " unchanged") :: !accepted;
+      List.iter judge (cases d) in
     List.iter change machine
 
 let () =
@@ -108,6 +129,9 @@ let () =
   let start = Unix.gettimeofday () in
   List.iter (fun path -> List.iter modules (List.filter (( <> ) "") (read path))) (List.tl (Array.to_list Sys.argv));
   Printf.printf "%d changes noticed, %d with the same answers, %.1f s\n" !noticed (List.length !missed) (Unix.gettimeofday () -. start);
+  Printf.printf "%d changes of cases noticed, %d not\n" !refused (List.length !accepted);
+  List.iter (fun (file, name) -> Printf.printf "%s %s\n" file name) !accepted;
+  if !accepted <> [] || !refused = 0 then exit 1;
   if 4 * !noticed < 3 * (!noticed + List.length !missed) then exit 1;
   if Sys.getenv_opt "SHOW" <> None then List.iter (fun (file, name, body) ->
       let text = match body with Resolved.Compute e | Each { item = e; _ } | Fold { step = e; _ } | Search { test = e; _ } -> Model.expression ~checked:false e | _ -> "" in

@@ -146,6 +146,10 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
 - `Resolved.rebuilt` took `[ l ]` or `(n + 1) :: put 0 []` for the matched list after `_ :: _`, because it compared unnamed
   parts as equal (since d86a85f, in no release). `Model` writes the program for AnTT from these cases, so AnTT judged another
   program: V501, an endless search, or claims about the wrong program. A part now has to be the variable with its name.
+- `Cases.faithful` (cases.ml) now compares the cases of every function with its body, on every check and without inputs, so
+  such a fault gives V501 even if only a rare input shows it. `Meaning` had only run the body. `change_meaning.ml` changes
+  one operation of the cases at a time, and all 452 changes are noticed. What `Model` writes as text is still only compared
+  by the proofs themselves, which follow the body.
 - Laws about tests (moves.ml, `Both`, `Either`, `about_kept`): `f (a @ b) = (f a && f b)`, or `||`, and `f l` implies
   `f (filter g l)`. Only for a property or an `ensures` that has no proof without them, so a failed proof takes 1 or 2 s
   longer. `Lemmas.left` read the wrong side of an equation between tests.

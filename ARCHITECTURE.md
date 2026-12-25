@@ -2386,6 +2386,13 @@ one operation at a time in 700 recorded modules, and at least
 three changes in four have to be noticed. Most of the
 others don't change any answer.
 
+The model of a recursive function can have a case for each
+constructor of an argument, while the proof follows its body.
+[Another check](vox/translate/cases.ml) compares the two
+expressions. It needs no inputs, so a difference that only
+shows for a rare number can't hide from it. The same test
+changes these cases too, and has to notice every change.
+
 Both interpreters use exact integers. [A third
 test](vox/translate/test/native_meaning.ml) compares each operation with the
 instruction that the compiler makes for it, at zero, at the

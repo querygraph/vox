@@ -173,6 +173,7 @@ let compare_ ~file ~libraries ~layouts ~(authored : Authored.t) ~literals target
     | Entry _ | Map _ -> []
     | Compute _ | Fold _ | Search _ -> [ Z.zero ]
     | Each { array; _ } -> List.init (Z.to_int (length (List.assoc array (parameters ~layouts ~functions d args).locals))) Z.of_int in
+  if not (Cases.faithful d) then disagrees ~file f;
   let inputs = Samples.inputs target ~literals layouts d.func in
   List.iter (fun args -> List.iter (at args) (positions args)) inputs
 
