@@ -182,7 +182,6 @@ What Vox can't do yet, or refuses
        1  size  safety by Vox
   Safety only. To check which answer you get, add a Boolean property with [@@vox.check] or a result predicate such as [@@vox.ensures right].
   $ refuse 'let rec turn (l : int list) n = if n > 100 then l else match l with [] -> [ n ] | _ -> turn l n'
-  refused.ml:1:1: V302 turn needs a proof that it ends. In every call to itself, pass on a part of a list or a tree, or make an integer argument, or the difference or sum of two, smaller or larger.
-  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
-    vox diagnose refused.ml --run
+  refused.ml:1:1: V110 turn with l = [0], n = 0 never ends, because it calls itself with the same arguments again.
+  The model found a counterexample.
   [1]

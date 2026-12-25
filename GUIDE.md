@@ -11056,9 +11056,9 @@ Replace `(middle + 1)` with `middle`, a famous mistake. With one
 line left, the search looks at it again and again.
 
 ```text
-directory.ml:14:1: V302 search needs a proof that it ends. In every
-call to itself, pass on a part of a list or a tree, or make an integer
-argument, or the difference or sum of two, smaller or larger.
+directory.ml:14:1: V110 search with book = [: { number = -1; name =
+"\002" } :], number = 1, low = 0, high = 1 never ends, because it calls
+itself with the same arguments again.
 ```
 
 Put it back, and replace `if low = high` with `if low > high`. Now
@@ -12830,7 +12830,7 @@ Both AnTT kernels checked 16 claims without axioms.
 Vox finds out by itself that `deal` returns two lists that are shorter
 than a list with at least two letters, and proves it. That is why `sort`
 needs the case `[ _ ]`. Without it, `sort` would call itself with the
-same letter forever, and Vox says that it needs a proof that it ends.
+same letter forever, and Vox shows you that letter.
 
 The properties of `deal` and `merge` come first, because the proofs about
 `sort` use them. If `sort` forgets to sort the right pile, Vox shows a

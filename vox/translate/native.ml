@@ -364,3 +364,18 @@ let watched ~libraries ~layouts ?position target functions f arguments =
     | Overflow _ | Division_by_zero _ | Bounds _ | Missing_option | False_assertion | Broken_requirement _ | Broken_round _ | Raises _ -> true
     | _ -> false in
   outcome, List.exists operation !(run.faults)
+
+(* Does this call of [f] lead to another one of [f] with the same arguments before it is over? Then
+   it never ends, because a function that Vox checks always does the same for the same arguments. *)
+let repeats ~libraries ~layouts target functions (f : func) arguments =
+  let exception Repeated in
+  let waiting = ref [] in
+  let watch (g : func) arguments result =
+    if g.name = f.name then
+      match result with
+      | Some _ -> waiting := List.tl !waiting
+      | None -> if List.mem arguments !waiting then raise Repeated else waiting := arguments :: !waiting in
+  match ignore (call { (start ~libraries ~layouts target functions) with watch } f arguments) with
+  | () -> false
+  | exception Repeated -> true
+  | exception (Stopped _ | Endless) -> false

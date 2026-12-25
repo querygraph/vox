@@ -2585,6 +2585,12 @@ smaller](vox/translate/smaller.ml) while the same thing goes
 wrong. An integer becomes 0, 1, -1 or 2 if it can, or else one of
 the program's own constants.
 
+If a call leads to another one of the same function with the same
+arguments, it never ends, because these functions always do the
+same for the same arguments. [Vox looks for one](vox/translate/explain.ml)
+among the likely inputs before it asks for a proof that the
+function ends. It never runs such a program.
+
 [The comparison](vox/translate/meaning.ml) of the model with the typed
 program follows up to 300 calls, and skips an input that
 needs more.

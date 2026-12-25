@@ -115,10 +115,10 @@ let rec place (at : expr) =
 
 (* [f] fails with these values. *)
 let counterexample ~file span (f : func) bindings problem replay =
-  let replay = if Replay.callable f then Some (replay ()) else None in
+  let native = if Replay.callable f then Issue.Replay (replay ()) else Unreachable in
   let note = if f.reach <> Abstract then "" else
     " A type here is abstract, so maybe no program makes this value. If so, say which values are right with [@@vox.requires]." in
-  Issue.raise_ ?replay ~file ~code:"V110" ~category:"counterexample" span "%s with %s fails because %s.%s" f.name (String.concat ", " bindings) problem note
+  Issue.raise_ ~native ~file ~code:"V110" ~category:"counterexample" span "%s with %s fails because %s.%s" f.name (String.concat ", " bindings) problem note
 
 (* Run a function on likely inputs, and report the first thing that goes wrong and is [relevant]. *)
 let try_samples ~file ~libraries ~layouts ~(authored : Authored.t) target functions ~literals ~relevant (func : func) =
@@ -138,6 +138,27 @@ let try_samples ~file ~libraries ~layouts ~(authored : Authored.t) target functi
   if schedule func = None then
     Option.iter show_
       (List.find_map (fun inputs -> Option.map (fun found -> inputs, found) (fails inputs)) (Samples.inputs target ~literals layouts func))
+
+(* Look for inputs with which a function never ends. There is nothing to run for them later. *)
+let endless ~file ~libraries ~layouts ~(authored : Authored.t) target functions (f : func) =
+  let reached = Samples.reach (List.map (fun (_, (d : Resolved.definition)) -> d.func) functions) [ f.name ] in
+  let literals = Samples.literals reached in
+  let accepted inputs = match rule Requires f with
+    | None -> true
+    | Some r -> Native.holds (Native.start ~libraries ~layouts target functions) r.predicate inputs in
+  let fails inputs =
+    match accepted inputs && Native.repeats ~libraries ~layouts target functions f inputs with
+    | true -> Some ()
+    | false | exception (Native.Stopped _ | Native.Endless) -> None in
+  let show_ inputs =
+    let inputs, () = Smaller.example target ~literals layouts f.inputs ~fails inputs () in
+    let func = Authored.func authored f in
+    let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in
+    let bindings = List.map2 (fun name v -> Printf.sprintf "%s = %s" name (show target v)) (List.mapi name func.params) inputs in
+    Issue.raise_ ~native:Endless ~file ~code:"V110" ~category:"counterexample" f.span
+      "%s with %s never ends, because it calls itself with the same arguments again." func.name (String.concat ", " bindings) in
+  if f.inside = None && f.generic = None then
+    Option.iter show_ (List.find_opt (fun inputs -> fails inputs <> None) (Samples.inputs target ~literals layouts f))
 
 (* [at] is the expression whose safety, or whose result, could not be proved. *)
 let failure ~file ~libraries ~layouts ~(authored : Authored.t) ~limit ~phase target functions (goal : Goal.t) arguments path missing ~at reason =

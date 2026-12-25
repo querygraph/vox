@@ -42,9 +42,8 @@ Run the published command surface in a blank, isolated client.
   $ restore shapes.ml
   $ edit shapes.ml 'mirror right' 'mirror t'
   $ check shapes.ml
-  shapes.ml:5:1: V302 mirror needs a proof that it ends. In every call to itself, pass on a part of a list or a tree, or make an integer argument, or the difference or sum of two, smaller or larger.
-  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
-    vox diagnose shapes.ml --run
+  shapes.ml:5:1: V110 mirror with t = Branch (Leaf false, Leaf false) never ends, because it calls itself with the same arguments again.
+  The model found a counterexample.
   [1]
   $ hide shapes.antt
   $ cat > shapes.antt <<'EOF'

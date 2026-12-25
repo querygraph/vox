@@ -687,9 +687,8 @@ Sort by merging, forget a pile, lose a letter, and never end
   The model found a counterexample. To test trusted code locally, run
     vox diagnose broken.ml --run
   $ try '| \[\] | \[ _ \] ->' '| [] ->'
-  broken.ml:14:1: V302 sort needs a proof that it ends. In every call to itself, pass on a part of a list or a tree, or make an integer argument, or the difference or sum of two, smaller or larger.
-  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
-    vox diagnose broken.ml --run
+  broken.ml:14:1: V110 sort with letters = [{ house = 0; urgent = false }] never ends, because it calls itself with the same arguments again.
+  The model found a counterexample.
 
 A quicksort
 

@@ -32,6 +32,8 @@ the example. An exit code of 1 means that there is a problem.
     exit 1
   mirror.ml:4:1: V110 Mirror.same (Mirror.Node (Mirror.Leaf, 0, (Mirror.Node (Mirror.Leaf, 0, Mirror.Leaf)))) returned false. The property requires true.
     exit 1
+  never.ml:1:1: V110 wait with n = 1 never ends, because it calls itself with the same arguments again.
+    exit 1
   number.ml:2:14: V110 none with l = [5009] fails because the checked property returns false. Native call produced false.
     exit 1
   opt.ml:1:26: V110 f with x = None fails because Option.get receives None. Native call produced Invalid_argument "option is None".

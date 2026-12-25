@@ -248,7 +248,6 @@ Not yet
   > let p t = spin t = spin t [@@vox.check]
   > EOF
   $ check refused.ml
-  refused.ml:3:1: V302 spin needs a proof that it ends. In every call to itself, pass on a part of a list or a tree, or make an integer argument, or the difference or sum of two, smaller or larger.
-  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
-    vox diagnose refused.ml --run
+  refused.ml:3:1: V110 spin with arg = Node (false, Empty) never ends, because it calls itself with the same arguments again.
+  The model found a counterexample.
   [1]

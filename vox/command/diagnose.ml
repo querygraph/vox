@@ -35,11 +35,12 @@ let program (replay : Issue.replay) (observations : Issue.observation list) =
 
 let confirm ~most run (i : Issue.t) =
   let say note = { i with message = i.message ^ note } in
-  match i.replay with
-  | None -> say " Vox can only run a function that another file can call with this value."
-  | Some { elements; _ } when Z.gt elements (Z.of_int most) ->
+  match i.native with
+  | Endless -> i
+  | Unreachable -> say " Vox can only run a function that another file can call with this value."
+  | Replay { elements; _ } when Z.gt elements (Z.of_int most) ->
     say (Printf.sprintf " Native replay needs %s elements. Raise --max-elements to run it." (Z.to_string elements))
-  | Some replay ->
+  | Replay replay ->
     let observations = replay.observations () in
     let expected = List.map (fun (o : Issue.observation) -> Text.dotted o.expected) observations in
     let found = run (program replay observations) in

@@ -58,6 +58,7 @@ let next_step path ~using (i : Vox_translate.Issue.t) =
   match i.code with
   | "V201" -> [ "Vox cannot check this construct yet. No proof was issued." ]
   | "V402" -> [ "The proof budget ran out. The result is inconclusive." ]
+  | "V110" when i.native = Endless -> [ "The model found a counterexample." ]
   | "V110" -> [ "The model found a counterexample." ^ retry () ]
   | "V302" when Filename.check_suffix i.file ".antt" -> [ "This proof is incomplete. Check the obligation and the proposed proof." ]
   | "V302" -> [ "The proof is incomplete. A small input may help explain why." ^ retry () ]

@@ -22,9 +22,8 @@ one that starts outside it
 
   $ edit directory.ml '(middle + 1) high' 'middle high'
   $ check directory.ml
-  directory.ml:14:1: V302 search needs a proof that it ends. In every call to itself, pass on a part of a list or a tree, or make an integer argument, or the difference or sum of two, smaller or larger.
-  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
-    vox diagnose directory.ml --run
+  directory.ml:14:1: V110 search with book = [: { number = -1; name = "\002" } :], number = 1, low = 0, high = 1 never ends, because it calls itself with the same arguments again.
+  The model found a counterexample.
   [1]
   $ restore directory.ml
   $ edit directory.ml 'if entry.number = number' 'if entry.number >= number'
@@ -125,7 +124,15 @@ What Vox refuses
 
   $ refuse() { echo "$1" > refused.ml; check refused.ml; }
   $ refuse 'let rec forever n = if n = 0 then 0 else forever n'
-  refused.ml:1:1: V302 forever needs a proof that it ends. In every call to itself, pass on a part of a list or a tree, or make an integer argument, or the difference or sum of two, smaller or larger.
+  refused.ml:1:1: V110 forever with n = 1 never ends, because it calls itself with the same arguments again.
+  The model found a counterexample.
+  [1]
+  $ refuse 'let rec spin n = if n = 5 then spin n else 0 let rec outer n = if n = 0 then 0 else outer (spin n)'
+  refused.ml:1:1: V110 spin with n = 5 never ends, because it calls itself with the same arguments again.
+  The model found a counterexample.
+  [1]
+  $ refuse 'let small n = n = 0 let rec forever n = if n = 0 then 0 else forever n [@@vox.requires small]'
+  refused.ml:1:21: V302 forever needs a proof that it ends. In every call to itself, pass on a part of a list or a tree, or make an integer argument, or the difference or sum of two, smaller or larger.
   The proof is incomplete. A small input may help explain why. To test trusted code locally, run
     vox diagnose refused.ml --run
   [1]

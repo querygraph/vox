@@ -15,15 +15,21 @@ type replay = {
   observations : unit -> observation list;
 }
 
-type t = { file : string; span : span; code : string; category : string; message : string; replay : replay option }
+(* Can a native program show the problem too? *)
+type native =
+  | Replay of replay
+  | Unreachable  (* No other file can call the function with this value. *)
+  | Endless  (* The program would never end. *)
+
+type t = { file : string; span : span; code : string; category : string; message : string; native : native }
 
 exception Found of t
 
-let make ?replay ~file ~code ~category span format =
-  Printf.ksprintf (fun message -> { file; span; code; category; message; replay }) format
+let make ?(native = Unreachable) ~file ~code ~category span format =
+  Printf.ksprintf (fun message -> { file; span; code; category; message; native }) format
 
-let raise_ ?replay ~file ~code ~category span format =
-  Printf.ksprintf (fun message -> raise (Found { file; span; code; category; message; replay })) format
+let raise_ ?(native = Unreachable) ~file ~code ~category span format =
+  Printf.ksprintf (fun message -> raise (Found { file; span; code; category; message; native })) format
 
 let unsupported ~file span = raise_ ~file ~code:"V201" ~category:"unsupported" span
 let contract ~file span = raise_ ~file ~code:"V301" ~category:"contract" span

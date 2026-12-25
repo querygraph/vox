@@ -79,7 +79,7 @@ let explained imported prove =
   | Issue.Found i ->
     let observation (o : Issue.observation) = { o with note = readable o.note } in
     let replay (r : Issue.replay) = { r with observations = (fun () -> List.map observation (r.observations ())) } in
-    raise (Issue.Found { i with message = readable i.message; replay = Option.map replay i.replay })
+    raise (Issue.Found { i with message = readable i.message; native = (match i.native with Replay r -> Replay (replay r) | other -> other) })
 
 (* The names of functions and types that a declaration needs. *)
 let needs d =

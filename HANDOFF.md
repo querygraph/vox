@@ -113,14 +113,17 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   the first (`chooses`). `about_start` takes the starts that the program uses, and `about_starts` is for others, as
   in `x :: rest -> fold_left max x rest`. A count of what `List.map` returns can agree with one that is known. maxima.py
   (scratch): 141 of 141 true laws proved, all 39 false ones refuted.
+- A function that never ends gets an example, "sort with letters = [...] never ends", if a call leads to one with the
+  same arguments (`Native.repeats`, `Explain.endless`). `Issue.native` says why `vox diagnose --run` has nothing to run.
+  A loop whose arguments change forever, such as `n - 2` from an odd number, runs into the limits of integers instead.
+  Not yet for functions inside others, for loops, or for merged and generic functions.
 - Merge sort and quicksort end: guesses.ml proves how long the lists in a result are (`shorter`), with the new node
   `Depth`. Lemmas now ranks an instance by the calls it covers less those that would be new, and doesn't count a call
   with unknown arguments. That took random sorts (sorts.py, scratch) from 3 proved of 40 true laws to 29. No false one was
   proved. Samples got single elements and mixed lists of 4 and 5.
   smaller.ml also tries the program's own constants, so an example says 10000 instead of `max_int`.
   Open: the length of a filtered list needs its own law, `sorted` of a quicksort isn't proved, sorts that split
-  with `x :: b, a` don't always get laws about `List.mem`, a split into halves by position (`take n`, `drop n`),
-  and an example for a sort that never ends.
+  with `x :: b, a` don't always get laws about `List.mem`, a split into halves by position (`take n`, `drop n`).
 - Laws about functions that count their steps: `zipper b rest`, `digits (n / 10)`, `down (n - 1)`, a merge sort with
   a depth limit. borrowed.ml makes the property the rule of a copy. It needs one call, with different variables as
   arguments. Earlier properties now help to prove an `ensures` too (claims.ml). `Lemmas.instances` keeps 300 ways at

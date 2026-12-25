@@ -143,6 +143,7 @@ let by_steps t (d : Resolved.definition) clauses =
     outer, induction ^ "\n\n" ^ Goal.theorem outer [ [], applied ] in
   let rec first = function
     | [] ->
+      if not t.quiet then Explain.endless ~file:t.file ~libraries:t.libraries ~layouts:t.layouts ~authored:t.authored t.target t.functions f;
       Issue.raise_ ~file:t.file ~code:"V302" ~category:"proof" f.span
         "%s needs a proof that it ends. %s smaller or larger." (Explain.called f)
         (if Explain.is_loop f then "In every round, make an integer, or the difference or sum of two,"
