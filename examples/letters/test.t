@@ -624,3 +624,51 @@ A property with many calls inside calls doesn't keep the search busy forever
   > EOF
   $ vox diagnose long.ml --run
   No problem found in long.ml. Run vox check for a proof.
+
+Take turns, lose a car, forget a lane, and write a digit that isn't one
+
+  $ vox check lanes.ml | head -1
+  Both AnTT kernels checked 21 claims without axioms.
+  $ try() { sed "s/$1/$2/" lanes.ml > broken.ml; vox check broken.ml | head -1; }
+  $ try 'car :: zipper right rest' 'zipper right rest'
+  broken.ml:10:3: V110 every_car with left = [false], right = [] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+  $ try '\[\] -> right' '[] -> []'
+  broken.ml:10:3: V110 every_car with left = [false; false], right = [] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+  $ try 'n < 10 then' 'n < 11 then'
+  broken.ml:27:3: V110 one_digit_each with n = 10 fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+
+A merge sort that stops after some levels, with the help of properties about its parts
+
+  $ cat > sort.ml <<'EOF'
+  > let rec split = function
+  >   | x :: y :: rest -> let a, b = split rest in (x : int) :: a, y :: b
+  >   | l -> l, []
+  > let rec merge (a : int list) b = match a, b with
+  >   | [], l | l, [] -> l
+  >   | x :: s, y :: t -> if x <= y then x :: merge s b else y :: merge a t
+  > let rec sorted = function (x : int) :: (y :: _ as r) -> x <= y && sorted r | _ -> true
+  > let sum (l : int list) = let a, b = split l in List.length a + List.length b = List.length l [@@vox.check]
+  > let size (a : int list) b = List.length (merge a b) = List.length a + List.length b [@@vox.check]
+  > let up a b = not (sorted a && sorted b) || sorted (merge a b) [@@vox.check]
+  > let halves k l = let a, b = split l in List.mem k l = (List.mem k a || List.mem k b) [@@vox.check]
+  > let keeps k a b = List.mem k (merge a b) = (List.mem k a || List.mem k b) [@@vox.check]
+  > let rec sort n l = match l with
+  >   | [] | [ _ ] -> l
+  >   | _ when n <= 0 -> l
+  >   | _ -> let a, b = split l in merge (sort (n - 1) a) (sort (n - 1) b)
+  > let same_length n l = List.length (sort n l) = List.length l [@@vox.check]
+  > let same_items k n l = List.mem k (sort n l) = List.mem k l [@@vox.check]
+  > EOF
+  $ vox check sort.ml | head -1
+  Both AnTT kernels checked 18 claims without axioms.
+  $ sed -i.old 's/merge (sort (n - 1) a)/merge (sort (n - 1) b)/' sort.ml
+  $ vox check sort.ml | head -1
+  sort.ml:17:23: V110 same_length with n = 1, l = [0; 0; 0] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose sort.ml --run

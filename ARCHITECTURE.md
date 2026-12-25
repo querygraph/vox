@@ -2292,6 +2292,12 @@ so nothing after it has a case for them.
   proof of a property on plain data, this prover gets it once, and
   the saved proof lists such properties as `moved`. A counterexample
   from here replaces the first answer.
+- [Borrowed](vox/translate/borrowed.ml) helps a property about a function
+  that counts its steps, which no proof can look inside. The property
+  becomes the `ensures` of a copy of the function, where the proof can
+  use it for the calls inside. The copy also passes on the other
+  variables of the property. Like a guess, it only stays if it has
+  a proof.
 - [Shared](vox/translate/shared.ml) makes one function of those that
   say the same. Each `@` in the source is a function of its own at
   first, and a law about one would not be about the next.

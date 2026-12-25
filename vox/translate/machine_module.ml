@@ -206,10 +206,14 @@ let with_guesses ?(libraries = []) ?alone ~file (report : Decode.report) declara
     let gaps ~mine ~cases declarations = search ~mine ~cases declarations in
     let observed declarations = (resolve declarations).functions in
     let ruled = Guesses.find ~libraries ~layouts ~resolve:observed ~gaps target declarations in
-    let holds ~known declarations name = fst (search ~known ~mine:(fun (f : func) -> f.name = name) ~cases:Guesses.most_paths declarations) = [] in
-    match Moves.add ~holds (Option.value ruled ~default:declarations) with
-    | Some _ as found -> found
-    | None -> ruled
+    let holds ~known declarations names = fst (search ~known ~mine:(fun (f : func) -> List.mem f.name names) ~cases:Guesses.most_paths declarations) = [] in
+    let then_ add found = match add (Option.value found ~default:declarations) with Some _ as more -> more | None -> found in
+    let moved = then_ (Moves.add ~holds:(fun ~known declarations name -> holds ~known declarations [ name ])) ruled in
+    let borrowed declarations =
+      let steps (_, (d : Resolved.definition)) = if d.func.recursive && d.structure = None then Some d.func.name else None in
+      let steps = List.filter_map steps (resolve declarations).functions in
+      if steps = [] then None else Borrowed.add ~counts:(fun name -> List.mem name steps) ~holds declarations in
+    then_ borrowed moved
   end
 
 (* Read a module. The result proves it. [libraries] are those that it uses itself, and [all] has

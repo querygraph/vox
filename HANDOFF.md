@@ -113,6 +113,13 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   the first (`chooses`). `about_start` takes the starts that the program uses, and `about_starts` is for others, as
   in `x :: rest -> fold_left max x rest`. A count of what `List.map` returns can agree with one that is known. maxima.py
   (scratch): 141 of 141 true laws proved, all 39 false ones refuted.
+- Laws about functions that count their steps: `zipper b rest`, `digits (n / 10)`, `down (n - 1)`, a merge sort with
+  a depth limit. borrowed.ml makes the property the rule of a copy. It needs one call, with different variables as
+  arguments. Earlier properties now help to prove an `ensures` too (claims.ml). `Lemmas.instances` keeps 300 ways at
+  a time, which took that merge sort from 30 s to 4 s before the kernels. steps.py (scratch): 100 laws, no false one
+  proved, each false one V110.
+  Next: a merge sort or quicksort without a limit. Vox has to find out that `split l` or `List.filter p l` isn't
+  deeper than `l`. Also refused: `let f = List.for_all p in f a && f b` next to arithmetic.
 - Functions that take two lists apart together: `merge`, `zip`, `all2 test`, the shared elements of two sorted lists.
   `structure` in resolved.ml has several `places`: every call passes on a part of the first argument, or the same first
   one and a part of the second, which AnTT accepts as structural. `Lemmas.structures` takes the cases for a property
@@ -122,7 +129,6 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   `=` on lists can go to the arithmetic prover now. merges.py (scratch): 260 laws, no false one proved, all false ones
   V110; what is left needs another law first, such as the length of a merge.
   `Lemmas.instances` has a budget of steps, because `diagnose --run` could search for hours in a long property.
-  Next: laws for functions that end by counting (merge sort, `turns b rest`).
 - A function argument can have several arguments: `sort ( <= ) l`, `count (near 5) 3 l`. The reader writes a function
   that still waits for arguments as `fun x y -> f x y` (`waiting` in pure_term.ml), which `apply` completes for named
   functions, operators and those of List alike. A made-up test differs from its usual answer for one value of any

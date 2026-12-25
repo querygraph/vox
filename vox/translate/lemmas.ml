@@ -139,6 +139,9 @@ let smaller layouts ty value =
    None of the recorded proofs needs 200 of these steps. *)
 let most_steps = 20_000
 
+(* How many ways to keep at a time, of those that cover the most calls. *)
+let most_ways = 300
+
 (* The ways to choose the inputs of a property so that its calls are among those on this path, and
    how many of them are. *)
 let instances t (d : Resolved.definition) (path : Path.t) =
@@ -176,13 +179,14 @@ let instances t (d : Resolved.definition) (path : Path.t) =
       List.concat_map from path.answers
     | _ -> [] in
   let needed = left d in
+  (* One that covers many calls says more about them. *)
+  let best all = List.stable_sort (fun (a, _) (b, _) -> List.compare_lengths b a) all in
   let extend all e =
     let more (matched, known) =
       List.map (fun ((answer : Path.answer), known) -> (if List.mem answer.given matched then matched else answer.given :: matched), known) (answers e known) in
-    List.concat_map (fun one -> if List.memq e needed then more one else more one @ [ one ]) all in
-  (* One that covers many calls says more about them. *)
-  List.fold_left extend [ [], [] ] (calls d)
-  |> List.stable_sort (fun (a, _) (b, _) -> List.compare_lengths b a)
+    let all = List.concat_map (fun one -> if List.memq e needed then more one else more one @ [ one ]) all in
+    if List.compare_length_with all most_ways <= 0 then all else List.filteri (fun i _ -> i < most_ways) (best all) in
+  best (List.fold_left extend [ [], [] ] (calls d))
   |> List.map (fun (matched, known) -> List.length matched, known)
 
 (* The arguments for a property, best ones first, and how many calls they cover. [itself]
@@ -231,7 +235,7 @@ let truth t s ~at reason value path accept =
   let here = lazy (List.map (fun (f : func) -> f.name) (Samples.reach (List.map (fun (_, (d : Resolved.definition)) -> d.func) t.functions) [ s.goal.func.name ])) in
   let helps ((d : Resolved.definition), _) =
     let known (e : Resolved.expr) = match e.node with Call { callee; _ } -> List.mem callee.func.name (Lazy.force here) | _ -> true in
-    if not (is_law d) then s.goal.func.inside = None else List.for_all known (calls d) in
+    if not (is_law d) then s.goal.func.inside = None || s.goal.func.check = None else List.for_all known (calls d) in
   let rec attempt used waiting path =
     truth t s ~missing:(fun () -> help used waiting path) ~at reason value path accept
   and help used waiting path =

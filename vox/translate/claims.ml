@@ -57,7 +57,7 @@ let returned t s value path =
   else begin
     let safe = fitting t s ~at (Fragment.result f) value path in
     let promise r extra =
-      let holds ok path = truth t s ~at (if f.inside = None then "postcondition " ^ r.predicate else "the right result") ok path (leaf t s) in
+      let holds ok path = Lemmas.truth t s ~at (if f.inside = None then "postcondition " ^ r.predicate else "the right result") ok path (leaf t s) in
       pair safe (enter t s ?types:r.types (List.assoc r.predicate t.functions) (s.arguments @ extra @ [ value ]) path (Then holds)) in
     match rule Same_as f, rule Ensures_each f, rule Ensures f with
     | Some r, _, _ -> pair safe (reference t s path r.predicate value)

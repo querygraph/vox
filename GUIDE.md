@@ -12720,6 +12720,58 @@ agenda.ml:39:22: V110 either_way with a = [{ start = 0; people = 0 }], b = [] fa
 checked property returns false. Native call produced false.
 ```
 
+### Take turns
+
+In `zipper`, the two lists swap places in every call. Neither argument is
+always a part of the one before. Write `lanes.ml`.
+
+```ocaml
+type car = { plate : int; electric : bool }
+
+(* Two lanes become one, and the cars take turns. *)
+let rec zipper left right =
+  match left with
+  | [] -> right
+  | car :: rest -> car :: zipper right rest
+
+let every_car left right =
+  List.length (zipper left right) = List.length left + List.length right
+[@@vox.check]
+
+let same_cars (car : car) left right =
+  List.mem car (zipper left right) = (List.mem car left || List.mem car right)
+[@@vox.check]
+
+let electric cars = List.for_all (fun car -> car.electric) cars
+
+let only_electric left right =
+  electric (zipper left right) = (electric left && electric right)
+[@@vox.check]
+
+(* The digits of a number, the last one first. *)
+let rec digits n = if n < 10 then [ n ] else (n mod 10) :: digits (n / 10)
+
+let one_digit_each n =
+  n < 0 || List.for_all (fun d -> 0 <= d && d < 10) (digits n) [@@vox.check]
+```
+
+```sh
+vox check lanes.ml
+```
+
+```text
+Both AnTT kernels checked 21 claims without axioms.
+```
+
+`zipper` ends because the two lanes together get shorter, and `digits`
+because `n` gets closer to zero. The five properties are proved along
+with the calls: what a property says about `zipper left right`, it also
+says about the call inside. You don't have to write
+`[@@vox.ensures]` for that.
+
+That works if a property has one call of such a function, and each
+argument is a variable of the property.
+
 ## Can I prove a search tree?
 
 Yes, with integers in it. A theater keeps the seats that are taken in
