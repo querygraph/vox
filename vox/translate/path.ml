@@ -162,6 +162,27 @@ let mark t ~ty text tag parts proof ~tags =
 let remember t call answer = { t with answers = (call, answer) :: t.answers }
 let answer t call = List.assoc_opt call t.answers
 
+(* An earlier call that only differs in values which are known to be equal, such as [l] and [x :: rest]
+   after a match on [l]. Each difference has its place, whether [l] is in the earlier call, and the
+   proof that [l] is equal to the other one. [spelled] writes a constructor with its parts. *)
+let similar t call ~spelled =
+  let equal i (before, now) =
+    if before = now then Some None
+    else
+      let known text other = match List.assoc_opt text t.tags with
+        | Some (tag, parts, proof) when spelled i (Made (tag, parts)) = other -> Some proof
+        | _ -> None in
+      match known before now, known now before with
+      | Some proof, _ -> Some (Some (i, true, proof))
+      | None, Some proof -> Some (Some (i, false, proof))
+      | None, None -> None in
+  let about (other, answer) =
+    if other.promise <> call.promise || other.types <> call.types then None
+    else
+      let places = List.mapi equal (List.combine other.arguments call.arguments) in
+      if List.mem None places then None else Some (other, answer, List.filter_map Option.get places) in
+  List.find_map about t.answers
+
 let named t z = List.find_map (fun (sum, name) -> if Term.equal sum z then Some name else None) t.sums
 
 let find x y entries =

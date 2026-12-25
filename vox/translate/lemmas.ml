@@ -232,7 +232,7 @@ let arguments t s (d : Resolved.definition) ?itself path =
 
 (* How many properties one step of a proof may use, and how many laws that Vox wrote. These come to
    an end by themselves. *)
-let most = 8
+let most = 16
 let most_laws = 32
 
 (* Show that a test succeeds, with the help of the properties before this one. Each use makes new

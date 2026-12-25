@@ -570,14 +570,35 @@ and recurring t s ~at ~types ~run ~extra ~(contract : Goal.t) given guard args p
     String.concat " " (proof @ [ accepted ]) in
   let promise = { Promise.unit_name = ""; promised = f.name; needs = [] } in
   let requirement = Option.map (requires None f) guard in
-  answered t s ~at { promise; instance = types; contract; kept; requirement; guard; rule } args path k
+  let program texts = Text.app (Spelling.instance run spelled) (Promise.values given @ extra @ (Target.low :: Target.high :: texts)) in
+  answered t s ~at ~program { promise; instance = types; contract; kept; requirement; guard; rule } args path k
 
-and answered t s ~at { promise; instance = types; contract; kept; requirement; guard; rule } args path k =
+(* What an earlier call returned, if this one has equal arguments. *)
+and carried t ~program (call : Path.call) inputs args path =
+  let spelled i value = spell t (List.nth inputs i) value in
+  let from ((other : Path.call), (answer : Path.answer), places) =
+    let result output = spell t output answer.value in
+    let carry (texts, given) (place, forward, equation) =
+      let replace x = List.mapi (fun i other -> if i = place then x else other) texts in
+      let equation = if forward then equation else Text.app "Recursion.back" [ equation ] in
+      let text = List.nth call.arguments place in
+      replace text, fun output -> Text.app "Recursion.carried" [ lambda "v₀" (program (replace "v₀")); result output; equation; given output ^ ".1.1.1" ] in
+    let _, given = List.fold_left carry (other.arguments, fun _ -> answer.given) places in
+    { answer with inputs = args }, given in
+  Option.map from (Path.similar path call ~spelled)
+
+and answered t s ~at ?program { promise; instance = types; contract; kept; requirement; guard; rule } args path k =
   let f = contract.func in
   let texts = List.map2 (spell t) (List.map (Instance.apply types) f.inputs) args in
   let key = { Path.promise; types; arguments = texts } in
   match Path.answer path key with
   | Some { given; value; _ } -> Printf.sprintf "(%s.1.1.1 _ %s)" given (continue s k value path)
+  | None ->
+  match Option.bind program (fun program -> carried t ~program key (List.map (Instance.apply types) f.inputs) args path) with
+  | Some (answer, given) ->
+    let name = fresh t in
+    let path = Path.remember path key { answer with given = name } in
+    Printf.sprintf "(let %s = %s in (%s.1.1.1 _ %s))" name (given (Instance.apply types f.output)) name (continue s k answer.value path)
   | None ->
     let accepted =
       match guard with

@@ -81,9 +81,11 @@ let add ~counts ~holds declarations =
       let attempt (name, slots, types) =
         Option.bind (typed (List.find (fun (g : func) -> g.name = name) all) p types) @@ fun f ->
         let known = List.filter_map (fun (g : func) -> if g.check <> None && g.name <> p.name then Some g.name else None) (functions before) in
-        if not (Callbacks.plain f) || holds ~known (List.rev_append before after) [ p.name ] then None
+        if not (Callbacks.plain { f with rules = List.remove_assoc Ensures f.rules }) || holds ~known (List.rev_append before after) [ p.name ] then None
         else
-          let earlier = List.filter_map (fun (of_, (rule : func)) -> if of_ = f.name && rule.arity = 0 && f.arity = 0 then Some rule else None) rules in
+          (* The author's own rule about [f] can help like those of the copies. *)
+          let own = List.filter_map (fun (kind, r) -> if kind = Ensures then Some (f.name, List.find (fun (g : func) -> g.name = r.predicate) all) else None) f.rules in
+          let earlier = List.filter_map (fun (of_, (rule : func)) -> if of_ = f.name && rule.arity = 0 && f.arity = 0 then Some rule else None) (own @ rules) in
           let way earlier =
             let made = instead ~free ~earlier f slots p in
             let whole = List.rev_append before (List.map (fun g -> Function_def g) made @ rest) in
@@ -95,7 +97,7 @@ let add ~counts ~holds declarations =
          let rule = List.hd made in
          (* Only a rule without arguments of its own can help others. *)
          let f = List.find (fun (g : func) -> g.name = of_) all in
-         let shared = List.compare_lengths rule.inputs f.inputs = 1 in
+         let shared = List.length rule.inputs = List.length f.inputs + 1 in
          List.rev_append (List.map (fun g -> Function_def g) made) before, rest, (if shared then rules @ [ of_, rule ] else rules)
        | None -> d :: before, rest, rules)
     | d :: rest -> d :: before, rest, rules in

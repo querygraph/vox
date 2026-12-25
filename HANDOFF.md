@@ -113,6 +113,12 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   the first (`chooses`). `about_start` takes the starts that the program uses, and `about_starts` is for others, as
   in `x :: rest -> fold_left max x rest`. A count of what `List.map` returns can agree with one that is known. maxima.py
   (scratch): 141 of 141 true laws proved, all 39 false ones refuted.
+- A quicksort is in order (doors.ml), with `sorted` as the rule of `sort` and 13 properties before it. What was
+  missing: `f l` and `f (x :: rest)` after a match on `l` were two calls (`Path.similar`, `Prove.carried`), 8 properties
+  in a step were too few (`Lemmas.most` is 16), and a function with its own `ensures` couldn't be borrowed. borrowed.ml also
+  took a rule with several more arguments for one without any, which ended in V201.
+  Open: the short way, `keeps_most p l = not (most p l) || most p (sort l)` and then `sorted (sort l)` without a rule.
+  Its second step needs the first one for a copy of `sort`, for any `p`.
 - A function that never ends gets an example, "sort with letters = [...] never ends", if a call leads to one with the
   same arguments (`Native.repeats`, `Explain.endless`). `Issue.native` says why `vox diagnose --run` has nothing to run.
   A loop whose arguments change forever, such as `n - 2` from an odd number, runs into the limits of integers instead.
@@ -122,7 +128,7 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   with unknown arguments. That took random sorts (sorts.py, scratch) from 3 proved of 40 true laws to 29. No false one was
   proved. Samples got single elements and mixed lists of 4 and 5.
   smaller.ml also tries the program's own constants, so an example says 10000 instead of `max_int`.
-  Open: the length of a filtered list needs its own law, `sorted` of a quicksort isn't proved, sorts that split
+  Open: the length of a filtered list needs its own law, sorts that split
   with `x :: b, a` don't always get laws about `List.mem`, a split into halves by position (`take n`, `drop n`).
 - Laws about functions that count their steps: `zipper b rest`, `digits (n / 10)`, `down (n - 1)`, a merge sort with
   a depth limit. borrowed.ml makes the property the rule of a copy. It needs one call, with different variables as

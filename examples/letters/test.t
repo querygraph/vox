@@ -299,7 +299,7 @@ A function for two types can be used with one
   > let thrice a b c = size (a @ b @ c) = size (c @ b @ a) [@@vox.check]
   > EOF
   $ check types.ml
-  Both AnTT kernels checked 8 claims without axioms.
+  Both AnTT kernels checked 6 claims without axioms.
   types.ml
        1  size  safety by Vox
        2  longer  safety by Vox
@@ -703,3 +703,46 @@ A quicksort
   > EOF
   $ vox check quick.ml | head -1
   Both AnTT kernels checked 13 claims without axioms.
+
+A quicksort that puts its list in order, and one that doesn't, never ends, or loses a number
+
+  $ vox check doors.ml | head -1
+  Both AnTT kernels checked 33 claims without axioms.
+  $ try() { sed "s/$1/$2/" doors.ml > broken.ml; vox check broken.ml | head -1; }
+  $ try 'sort (up_to door rest) @ door :: sort (after door rest)' 'sort (after door rest) @ door :: sort (up_to door rest)'
+  broken.ml:47:3: V110 sort with doors = [1; 0] fails because the result violates sorted([1; 0], [1; 0]).
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+  $ try 'sort (up_to door rest) @' 'sort (up_to door doors) @'
+  broken.ml:46:1: V110 sort with doors = [0] never ends, because it calls itself with the same arguments again.
+  The model found a counterexample.
+  $ try 'd <= door) doors$' 'd < door) doors'
+  broken.ml:18:3: V110 up_to_has with door = 0, d = 0, doors = [0] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+  $ try '@ door :: sort (after door rest)' '@ [ door ]'
+  broken.ml:52:28: V110 nothing_lost with d = 0, doors = [-1; 0] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+
+A property of a sort that has a rule of its own, which helps or not
+
+  $ cat > own.ml <<'EOF'
+  > let rec split (l : int list) = match l with [] -> [], [] | x :: rest -> let a, b = split rest in x :: b, a
+  > let rec merge (a : int list) (b : int list) = match a, b with [], l | l, [] -> l | x :: r, y :: s -> if x <= y then x :: merge r b else y :: merge a s
+  > let rec sorted (l : int list) = match l with x :: (y :: _ as rest) -> x <= y && sorted rest | _ -> true
+  > let merges a b = not (sorted a && sorted b) || sorted (merge a b) [@@vox.check]
+  > let right (_ : int list) r = sorted r
+  > let rec sort l = match l with [] | [ _ ] -> l | _ -> let a, b = split l in merge (sort a) (sort b)
+  > [@@vox.ensures right]
+  > let len1 a b = List.length (merge a b) = List.length a + List.length b [@@vox.check]
+  > let len2 (l : int list) = let a, b = split l in List.length a + List.length b = List.length l [@@vox.check]
+  > let keeps l = List.length (sort l) = List.length l [@@vox.check]
+  > EOF
+  $ vox check own.ml | head -1
+  Both AnTT kernels checked 14 claims without axioms.
+  $ sed 's/(sort l) = List.length l/(sort l) <= 2/' own.ml > broken.ml
+  $ vox check broken.ml | head -1
+  broken.ml:10:15: V110 keeps with l = [0; 0; 0] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run

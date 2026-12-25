@@ -78,6 +78,16 @@ suppose {G = G} claim program known look =
   let run = program.1 claim known in
   (run.1 (λ v. claim v → G)).0 look ((run.1 claim).0 known)
 
+-- [f] returns [r] for [x], so it also does for an equal [y]. The other parts are only there because
+-- this takes the place of what a contract says about a call.
+pub carried : {A R : Type 0} (f : A → Program R) {x y : A} (r : R) → x ≡ y →
+  ((k : R → Type 0) → k r → (f x).0 k) →
+  Unit {0} × (Unit {0} × (Unit {0} × ((k : R → Type 0) → k r → (f y).0 k)))
+carried f r eq known = (tt, (tt, (tt, λ k h. along (λ v. (f v).0 k) (sym eq) (known k h))))
+
+pub back : {A : Type 0} {x y : A} → x ≡ y → y ≡ x
+back p = sym p
+
 pub chain : {A : Type 0} {x y z : A} → x ≡ y → y ≡ z → x ≡ z
 chain p q = p ∙ q
 

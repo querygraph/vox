@@ -2591,6 +2591,11 @@ same for the same arguments. [Vox looks for one](vox/translate/explain.ml)
 among the likely inputs before it asks for a proof that the
 function ends. It never runs such a program.
 
+After a match on `l`, a proof can meet both `f l` and `f (x :: rest)`.
+[Vox carries the answer](vox/translate/prove.ml) of one call over to the
+other, with the equation of the match. Without that, a property about
+one of them says nothing about the other.
+
 [The comparison](vox/translate/meaning.ml) of the model with the typed
 program follows up to 300 calls, and skips an input that
 needs more.
