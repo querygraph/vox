@@ -2478,9 +2478,14 @@ then only for an `n` that isn't worse than the start. If two functions always
 count the same, one of them is enough. Vox does the same for a count of
 what `List.filter` or a function like it returns.
 
+If a property or an `ensures` still has no proof, Vox also tries laws
+about tests. `List.for_all f (a @ b)` needs both halves, and
+`List.mem x (a @ b)` one of them. What is true of a list with
+`List.for_all` stays true of what `List.filter` returns.
+
 It looks for one law after another, so that a later one can use those
-that have a proof. A property only gets a law if it calls all the
-functions in it, and uses it from left to right. These laws come to an
+that have a proof. A property only gets a law if it, or its
+rule, calls all the functions in it, and uses it from left to right. These laws come to an
 end by themselves, so they come before the author's properties.
 
 A proof that uses earlier properties

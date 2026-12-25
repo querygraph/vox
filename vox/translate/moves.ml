@@ -7,7 +7,12 @@
    one, [f (turn l) = f l], for example for [length] and [List.rev]. They aren't true for every function, so each one has to
    have a proof before a property can use it. [List.rev_append], or an author's own function that
    puts two lists together, can take the place of [@]. And [f] can be a count of what [List.map],
-   [List.filter] or a function like them makes of the list. *)
+   [List.filter] or a function like them makes of the list.
+
+   A property that has no proof yet can also need laws about a test, such as [List.for_all f]:
+
+   [f (a @ b) = (f a && f b)], or [||] for one like [List.mem x], and [f (g l)] if [f l], for a [g] like
+   [List.filter]. *)
 open Program
 
 let list_of = function Data ("list", [ item ]) -> Some item | _ -> None
@@ -22,12 +27,14 @@ let joins (g : func) =
 (* Something that is computed from one list and [others]. *)
 type measure = { names : string list; arity : int; others : ty list; list : ty; result : ty; apply : expr list -> expr -> expr }
 
-(* What a measure makes of two lists together: a sum for a count, or one of the two results. *)
-type combine = Sum | Larger | Smaller
+(* What a measure makes of two lists together: a sum for a count, or one of the two results. A test
+   needs both or one of them. *)
+type combine = Sum | Larger | Smaller | Both | Either
 
 let combine kind ~slot (whole : expr) a b =
   match kind with
   | Sum -> Counts.total ~slot whole a b
+  | Both | Either -> { whole with term = Primitive { name = (if kind = Both then "&&" else "||"); family = None; args = [ a; b ]; wraps = false } }
   | Larger | Smaller ->
     let make ty term = { whole with term; ty } in
     let name slot value body =
@@ -36,7 +43,7 @@ let combine kind ~slot (whole : expr) a b =
     let test = make bool (Primitive { name = (if kind = Larger then "<=" else ">="); family = Some "int"; args = [ first; second ]; wraps = false }) in
     name slot a (name (slot + 1) b (make int (If (test, second, first))))
 
-let suffix = function Sum -> "sum" | Larger -> "larger" | Smaller -> "smaller"
+let suffix = function Sum -> "sum" | Larger -> "larger" | Smaller -> "smaller" | Both -> "both" | Either -> "either"
 
 (* A function that carries something along, as in [go (n + 1) rest], can start with any number. As a
    measure it starts with [start], as the program does. [at start] is what it returns otherwise. *)
@@ -109,7 +116,8 @@ let equal ?(given = fun _ _ -> None) (p : func) m suffix more sides =
   let others = List.mapi variable m.others and own = List.mapi (fun i ty -> variable (first + i) ty) more in
   let left, right = sides others own in
   let param i ty = { shape = Bind { slot = i; name = Printf.sprintf "x%d" i }; pattern_type = ty; pattern_span = span } in
-  let body = { term = Primitive { name = "="; family = Some "int"; args = [ left; right ]; wraps = false }; ty = bool; span } in
+  let family = if left.ty = bool then "bool" else "int" in
+  let body = { term = Primitive { name = "="; family = Some family; args = [ left; right ]; wraps = false }; ty = bool; span } in
   let body = match given others own with
     | None -> body
     | Some test -> { body with term = If (test, body, { body with term = Make ({ family = "bool"; tag = "true" }, []) }) } in
@@ -143,7 +151,7 @@ let about_start (f : func) p { kind; start; from; at } =
       let make term = { whole with term; ty = bool } in
       let rule = Option.map (fun r -> make (match whole.term with Call (_, args) -> Call (r.predicate, args) | term -> term)) (rule Requires f) in
       let order name = Some (make (Primitive { name; family = Some "int"; args = [ start; n ]; wraps = false })) in
-      (match rule, (match kind with Sum -> None | Larger -> order "<=" | Smaller -> order ">=") with
+      (match rule, (match kind with Larger -> order "<=" | Smaller -> order ">=" | Sum | Both | Either -> None) with
        | Some a, Some b -> Some (make (If (a, b, make (Make ({ family = "bool"; tag = "false" }, [])))))
        | a, None -> a
        | None, b -> b)
@@ -195,9 +203,20 @@ let about_turn p m turn =
     let others, last = List.filteri (fun i _ -> i < List.length turn.others) variables, List.nth variables (List.length turn.others) in
     turn.apply others last, last)
 
+(* What is true of a list is true of what [turn] makes of it. *)
+let about_kept p m turn =
+  let several = List.length turn.others in
+  let sides variables = List.filteri (fun i _ -> i < several) variables, List.nth variables several in
+  equal p m (turn.names @ [ "kept" ]) (turn.others @ [ m.list ])
+    ~given:(fun others variables -> Some (m.apply others (snd (sides variables))))
+    (fun others variables ->
+      let mine, l = sides variables in
+      let whole = m.apply others (turn.apply mine l) in
+      whole, { whole with term = Make ({ family = "bool"; tag = "true" }, []) })
+
 (* The program with these laws, each in front of the first property that may need it. [holds] tells
    whether one has a proof that may use the [known] ones. *)
-let add ~holds declarations =
+let add ?tests ~holds declarations =
   let all = functions declarations in
   let kept = ref [] and seen = ref [] in
   let with_ laws =
@@ -253,5 +272,27 @@ let add ~holds declarations =
       let whole = after turn m in
       if not (known counts whole) then ignore (one kinds whole)) (at turn.result m)) (one kinds m) in
     List.iter two counts in
-  List.iter (fun (p : func) -> if p.check <> None then study p) all;
+  (* The laws about tests, for a property or a promise without a proof. *)
+  let test (p : func) =
+    let used = Samples.reach all (p.name :: List.map (fun (_, r) -> r.predicate) p.rules) in
+    (* The laws come in front of [p], so they can't mention it. *)
+    let place name = List.find_index (fun (f : func) -> f.name = name) all in
+    let used = List.filter (fun (f : func) -> place f.name < place p.name) used in
+    let tests = List.concat_map measures (List.filter (fun (f : func) -> f.output = bool) used) in
+    let turns = List.concat_map measures (List.filter (fun (f : func) -> list_of f.output <> None && joins f = None) used) in
+    let about m =
+      let fitting arity (m : measure) = m.arity = arity || m.arity = 0 in
+      let join (g : func) =
+        match joins g, at g.output m with
+        | Some subject, Some m when fitting g.arity m -> ignore (List.exists (fun kind -> learn (about_both kind p m (g, subject))) [ Both; Either ])
+        | _ -> () in
+      let keep turn =
+        if turn.list = turn.result then
+          match at turn.list m with Some m when fitting turn.arity m -> ignore (learn (about_kept p m turn)) | _ -> () in
+      List.iter join used;
+      List.iter keep turns in
+    List.iter about tests in
+  (match tests with
+   | None -> List.iter (fun (p : func) -> if p.check <> None then study p) all
+   | Some names -> List.iter (fun (p : func) -> if List.mem p.name names then test p) all);
   if !kept = [] then None else Some (with_ (List.rev !kept))

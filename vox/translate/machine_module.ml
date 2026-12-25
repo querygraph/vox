@@ -213,7 +213,18 @@ let with_guesses ?(libraries = []) ?alone ~file (report : Decode.report) declara
       let steps (_, (d : Resolved.definition)) = if d.func.recursive && d.structure = None then Some d.func.name else None in
       let steps = List.filter_map steps (resolve declarations).functions in
       if steps = [] then None else Borrowed.add ~counts:(fun name -> List.mem name steps) ~holds declarations in
-    then_ borrowed moved
+    let found = then_ borrowed moved in
+    (* The properties and promises without a proof may need laws about tests, which take more time. *)
+    let unproved =
+      let program = Option.value found ~default:declarations in
+      let one (known, stuck) (f : func) =
+        if (f.check = None && rule Ensures f = None) || f.inside <> None then known, stuck
+        else (if f.check = None then known else f.name :: known), if holds ~known program [ f.name ] then stuck else f.name :: stuck in
+      snd (List.fold_left one ([], []) (functions program)) in
+    let more tests = Moves.add ~tests ~holds:(fun ~known declarations name -> holds ~known declarations [ name ]) (Option.value moved ~default:declarations) in
+    match if unproved = [] then None else more unproved with
+    | Some _ as more -> then_ borrowed more
+    | None -> found
   end
 
 (* Read a module. The result proves it. [libraries] are those that it uses itself, and [all] has

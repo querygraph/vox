@@ -707,21 +707,36 @@ A quicksort
 A quicksort that puts its list in order, and one that doesn't, never ends, or loses a number
 
   $ vox check doors.ml | head -1
-  Both AnTT kernels checked 33 claims without axioms.
+  Both AnTT kernels checked 35 claims without axioms.
   $ try() { sed "s/$1/$2/" doors.ml > broken.ml; vox check broken.ml | head -1; }
   $ try 'sort (up_to door rest) @ door :: sort (after door rest)' 'sort (after door rest) @ door :: sort (up_to door rest)'
-  broken.ml:47:3: V110 sort with doors = [1; 0] fails because the result violates sorted([1; 0], [1; 0]).
+  broken.ml:45:3: V110 sort with doors = [1; 0] fails because the result violates sorted([1; 0], [1; 0]).
   The model found a counterexample. To test trusted code locally, run
     vox diagnose broken.ml --run
   $ try 'sort (up_to door rest) @' 'sort (up_to door doors) @'
-  broken.ml:46:1: V110 sort with doors = [0] never ends, because it calls itself with the same arguments again.
+  broken.ml:44:1: V110 sort with doors = [0] never ends, because it calls itself with the same arguments again.
   The model found a counterexample.
   $ try 'd <= door) doors$' 'd < door) doors'
   broken.ml:18:3: V110 up_to_has with door = 0, d = 0, doors = [0] fails because the checked property returns false.
   The model found a counterexample. To test trusted code locally, run
     vox diagnose broken.ml --run
   $ try '@ door :: sort (after door rest)' '@ [ door ]'
-  broken.ml:52:28: V110 nothing_lost with d = 0, doors = [-1; 0] fails because the checked property returns false.
+  broken.ml:50:28: V110 nothing_lost with d = 0, doors = [-1; 0] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+
+What is true of all numbers stays true, without a word about `@` or `List.filter`
+
+  $ cat > keeps.ml <<'EOF'
+  > let most (p : int) l = List.for_all (fun x -> x <= p) l
+  > let rec sort (l : int list) = match l with [] -> [] | (p : int) :: rest -> sort (List.filter (fun x -> x <= p) rest) @ p :: sort (List.filter (fun x -> x > p) rest)
+  > let keeps (p : int) l = not (most p l) || most p (sort l) [@@vox.check]
+  > EOF
+  $ vox check keeps.ml | head -1
+  Both AnTT kernels checked 14 claims without axioms.
+  $ sed 's/x > p/x >= p + 1/; s/most p (sort l)/most 5 (sort l)/' keeps.ml > broken.ml
+  $ vox check broken.ml | head -1
+  broken.ml:2:158: V110 sort with l = [max_int; 0] fails because max_int + 1 wraps to min_int.
   The model found a counterexample. To test trusted code locally, run
     vox diagnose broken.ml --run
 

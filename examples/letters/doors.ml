@@ -33,9 +33,7 @@ let among_up_to (door : int) doors some =
 let among_after (door : int) doors some =
   not (among (after door doors) some) || among (door :: doors) some [@@vox.check]
 
-(* Putting the halves together. *)
-let join_has (d : int) a b = List.mem d (a @ b) = (List.mem d a || List.mem d b) [@@vox.check]
-let join_among doors a b = among doors (a @ b) = (among doors a && among doors b) [@@vox.check]
+(* The halves together. *)
 let join_in_order (door : int) a b =
   not (in_order a && none_after door a && in_order b && all_after door b)
   || in_order (a @ door :: b)

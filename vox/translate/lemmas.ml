@@ -37,6 +37,8 @@ let calls (d : Resolved.definition) = List.concat_map (within ~through:(not (is_
 let left (d : Resolved.definition) =
   let rec first (e : Resolved.expr) =
     match e.node, Resolved.children e with
+    (* An equation between tests is a choice too. *)
+    | Choose (left, _, _), _ when (match e.source.term with Primitive { name = "="; _ } -> true | _ -> false) -> within ~through:false left
     | Choose (_, yes, _), _ -> first yes
     | _, left :: _ -> within ~through:false left
     | _, [] -> [] in
@@ -241,9 +243,9 @@ let most_laws = 32
    more of the calls here comes first. Vox's own laws come before all others, because they make a
    value simpler. *)
 let truth t s ~at reason value path accept =
-  (* A law that Vox wrote is only for the functions in it. Its own proof only uses other laws, as
+  (* A law that Vox wrote is only for the functions in it, or in its rules. Its own proof only uses other laws, as
      when Vox found it. *)
-  let here = lazy (List.map (fun (f : func) -> f.name) (Samples.reach (List.map (fun (_, (d : Resolved.definition)) -> d.func) t.functions) [ s.goal.func.name ])) in
+  let here = lazy (List.map (fun (f : func) -> f.name) (Samples.reach (List.map (fun (_, (d : Resolved.definition)) -> d.func) t.functions) (s.goal.func.name :: List.map (fun (_, r) -> r.predicate) s.goal.func.rules))) in
   let helps ((d : Resolved.definition), _) =
     let known (e : Resolved.expr) = match e.node with Call { callee; _ } -> List.mem callee.func.name (Lazy.force here) | _ -> true in
     if not (is_law d) then s.goal.func.inside = None || s.goal.func.check = None else List.for_all known (calls d) in

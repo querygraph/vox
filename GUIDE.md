@@ -12880,9 +12880,7 @@ let among_up_to (door : int) doors some =
 let among_after (door : int) doors some =
   not (among (after door doors) some) || among (door :: doors) some [@@vox.check]
 
-(* Putting the halves together. *)
-let join_has (d : int) a b = List.mem d (a @ b) = (List.mem d a || List.mem d b) [@@vox.check]
-let join_among doors a b = among doors (a @ b) = (among doors a && among doors b) [@@vox.check]
+(* The halves together. *)
 let join_in_order (door : int) a b =
   not (in_order a && none_after door a && in_order b && all_after door b)
   || in_order (a @ door :: b)
@@ -12904,12 +12902,13 @@ vox check doors.ml
 ```
 
 ```text
-Both AnTT kernels checked 33 claims without axioms.
+Both AnTT kernels checked 35 claims without axioms.
 ```
 
 Each property is one step of the argument, and Vox proves it from the ones
 before. You don't say how. If one is missing, Vox names the first property
-or function that it can't prove without it.
+or function that it can't prove without it. A few you can leave out:
+Vox finds by itself that a test of `a @ b` is a test of `a` and of `b`.
 
 `sorted` alone would let a sort lose numbers. That is why there is
 `nothing_lost`. It says which numbers are there, but not how often.
@@ -12918,7 +12917,7 @@ Sort the wrong way around, with `sort (after door rest)` first, and run
 `vox check doors.ml` again.
 
 ```text
-doors.ml:47:3: V110 sort with doors = [1; 0] fails because the result
+doors.ml:45:3: V110 sort with doors = [1; 0] fails because the result
 violates sorted([1; 0], [1; 0]).
 ```
 
