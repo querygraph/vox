@@ -150,6 +150,10 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   such a fault gives V501 even if only a rare input shows it. `Meaning` had only run the body. `change_meaning.ml` changes
   one operation of the cases at a time, and all 452 changes are noticed. What `Model` writes as text is still only compared
   by the proofs themselves, which follow the body.
+- That text was tested with 380 random programs. The compiler ran each one, and its results were stated as properties. No
+  text gave another result. `vox/command/test/facts.t` keeps 14. They found that a pair
+  with an unused name gave V501 (`Bind` in model.ml now writes its type), and that `let none = [] in` gave V201
+  (`Constants.replace` now writes such a value out where it is used, with the type of the use).
 - Laws about tests (moves.ml, `Both`, `Either`, `about_kept`): `f (a @ b) = (f a && f b)`, or `||`, and `f l` implies
   `f (filter g l)`. Only for a property or an `ensures` that has no proof without them, so a failed proof takes 1 or 2 s
   longer. `Lemmas.left` read the wrong side of an equation between tests.

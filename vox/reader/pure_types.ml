@@ -89,7 +89,7 @@ let rec read ?(introduce=false) ?(callback=false) s loc ty : Reader_json.t =
             let n = arity s in
             s.params <- s.params @ [id];
             n
-        | None -> fail loc "write the type of each parameter of this inner function, as in (x : int), because it accepts any" in
+        | None -> fail loc "write a type here, as in (x : int), because any type fits. An inner function needs one for each parameter" in
       `List [`String "param"; `Int index]
   | Tconstr (path,[],_) when callback && pool_type path ->
       `List [`String "capability"; `String "Aurox.Parallel.pool"]

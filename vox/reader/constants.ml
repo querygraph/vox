@@ -66,10 +66,26 @@ let binding item =
     when plain value -> Some (id,fold value)
   | _ -> None
 
-let replace known =
+(* [let none = [] in e] gives a value of every type, and each use has a type of its own. *)
+let of_any_type value =
+  let found = ref false in
+  let rec look ty =
+    match Types.get_desc ty with Tvar _ -> found := true | _ -> Btype.iter_type_expr look ignore ty in
+  look value.exp_type;
+  !found
+
+let rec replace known : Tast_mapper.mapper =
   let base = Tast_mapper.default in
   let expr self e =
     match e.exp_desc with
+    | Texp_let (Nonrecursive,[{vb_pat={pat_desc=(Tpat_var _ | Tpat_any) as pattern;_};vb_expr=value;vb_attributes=[];_}],body)
+      when of_any_type value && plain (self.Tast_mapper.expr self value) ->
+        let known = match pattern with
+          | Tpat_var {id;_} -> (Path.Pident id,self.expr self value) :: known
+          | _ -> known in
+        let mapper : Tast_mapper.mapper = replace known in
+        let body = mapper.expr mapper body in
+        {body with exp_extra=body.exp_extra @ e.exp_extra}
     | Texp_ident {path;_} ->
         (match List.find_opt (fun (other,_) -> Path.same path other) known with
         | Some (_,value) -> written e value
@@ -80,7 +96,7 @@ let replace known =
 let write_out libraries items =
   let next (known,items) item =
     let mapper = replace known in
-    let item = if known = [] then item else mapper.structure_item mapper item in
+    let item = mapper.structure_item mapper item in
     match binding item with
     | Some (id,value) -> (Path.Pident id,value) :: known,items
     | None -> known,item :: items in

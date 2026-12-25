@@ -111,6 +111,11 @@ let rec expression ?(position = "") ?(again = fun name -> name) ?(built_again = 
     bind subject "u₀" (String.concat " " (Eliminators.branch ~checked (Resolved.ty subject) :: "u₀" :: List.map arm arms))
   | Share { label; default; body } ->
     Printf.sprintf "(Choice.share %s (λ %s. %s))" (expression default) (Text.indexed "otherwise" label) (expression body)
+  | Bind (slot, a, body)
+    when Fragment.exists_type (function Tuple _ -> true | _ -> false) (Resolved.ty a)
+         && Option.fold ~none:true ~some:(fun slot -> not (Resolved.uses slot body)) slot ->
+    (* AnTT finds the type of a pair from its uses, and there are none. *)
+    Printf.sprintf "(%s.bind {A = %s} %s (λ %s. %s))" impl (Spelling.ty (Resolved.ty a)) (expression a) (local slot) (expression body)
   | Bind (slot, a, body) -> bind a (local slot) (expression body)
   | Is { tag; operand } -> bind operand "v₀" (Printf.sprintf "%s.value (%s v₀)" impl (Eliminators.test (Resolved.ty operand) tag))
   | Field { index; base } -> bind base "v₀" (Printf.sprintf "%s.value (%s v₀)" impl (Layouts.projection (Resolved.ty base) index))

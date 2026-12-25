@@ -101,10 +101,21 @@ An operator or a function of String can be an argument
   > EOF
   Both AnTT kernels checked 1 claim without axioms.
 
+A local value of any type, and a pair that nothing uses
+
+  $ cat > any.ml <<'EOF'
+  > let toppings (n : int) : int list = let none = [] in let some = n :: none in if n > 0 then some else none
+  > let plain (n : int) = n > 0 || toppings n = [] [@@vox.check]
+  > let slices (n : int) = let none = None in let _box = (n, true) in let _both = Some (n, none = Some n) in n
+  > let same (n : int) = slices n = n [@@vox.check]
+  > EOF
+  $ vox check any.ml | head -1
+  Both AnTT kernels checked 4 claims without axioms.
+
 What is still refused says what to write
 
   $ refuse() { cat > no.ml; vox check no.ml 2>&1 | head -1; }
   $ refuse <<'EOF'
   > let f a = let same x = x in same a + 1
   > EOF
-  no.ml:1:20: V201 write the type of each parameter of this inner function, as in (x : int), because it accepts any
+  no.ml:1:20: V201 write a type here, as in (x : int), because any type fits. An inner function needs one for each parameter
