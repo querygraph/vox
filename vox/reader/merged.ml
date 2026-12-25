@@ -10,6 +10,8 @@
          match which with 0 -> ... | _ -> ...  (* What each did before. *)
        in full_or_half 0 total items
 
+   Both have the very same loop, and [Lifted.once] reads it once. So a property can be about both.
+
    They have to take arguments of the same types and give the same type of answer. *)
 open Typedtree
 open Frontend
@@ -109,7 +111,7 @@ let separate interface bindings =
     let values = List.map (fun ((p : pattern),id) -> var example f.binding.vb_loc p.pat_type id) given in
     body f (List.map (fun (p,id) -> {param with fp_kind=Tparam_pat (bind id p)}) given)
       (call example f.binding.vb_loc f.answer run (number which :: values)) in
-  let loop () =
+  let run,loop =
     let run = Frontend.variable (String.concat "_or_" (List.map (fun f -> Ident.name f.id) funcs)) and which = Frontend.variable "which" in
     let given = fresh_arguments first in
     let inner = List.map (fun f -> f.id,Frontend.variable (Ident.name f.id)) funcs in
@@ -145,7 +147,6 @@ let separate interface bindings =
     let params = which :: List.map (fun (p,id) -> bind id p) given in
     run,define first.binding run (body first (List.map (fun p -> {param with fp_kind=Tparam_pat p}) params) inside) in
   let whole i f =
-    let run,loop = loop () in
     let e = start f run i in
     match e.exp_desc with
     | Texp_function ({body=Tfunction_body inside;_} as g) ->

@@ -188,8 +188,9 @@ let inspect ?(libraries=[]) ?signature ?request kind source file : Reader_json.t
               let items,seen,finish = read_signature ~libraries ~temporary:(Option.is_some request) ~inside ~implementation:flat src cmti in
               items,Some seen,(fun keep -> ["signature",finish keep]) in
         let reach = Hidden.report ~inside:all ~signature:seen (Submodules.functions flat) in
-        let items_here = Together.rewrite items flat in
-        let structure = {structure with str_items=snd (Constants.write_out (List.concat_map (constants libraries) libraries) items_here)} in
+        let written = snd (Constants.write_out (List.concat_map (constants libraries) libraries) flat) in
+        (* This comes last, because functions that need each other then share a part of the tree. *)
+        let structure = {structure with str_items=Together.rewrite items written} in
         Aliases.in_structure (aliases libraries) structure.str_items;
         let definitions,keep = Pure.inspect ~providers:(List.map fst libraries) ~request ~interface:items source structure in
         definitions @ reach @ interface keep

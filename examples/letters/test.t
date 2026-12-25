@@ -764,6 +764,27 @@ The same for a function on any list, and for one with a precondition
   The model found a counterexample. To test trusted code locally, run
     vox diagnose broken.ml --run
 
+A property about two functions that need each other, and about a call with a constant
+
+  $ cat > group.ml <<'EOF'
+  > type token = Quote | Word of int
+  > let rec outside (l : token list) = match l with [] -> [] | Word n :: rest -> n :: outside rest | Quote :: rest -> quoted rest
+  > and quoted (l : token list) = match l with [] -> [] | Word _ :: rest -> quoted rest | Quote :: rest -> outside rest
+  > let shorter l = List.length (outside l) <= List.length l && List.length (quoted l) <= List.length l [@@vox.check]
+  > let rec flip (n : int) (up : bool) = if n <= 0 then up else flip (n - 1) (not up)
+  > let differ n = flip n true <> flip n false [@@vox.check]
+  > EOF
+  $ vox check group.ml | head -1
+  Both AnTT kernels checked 10 claims without axioms.
+  $ sed 's/(quoted l) <=/(quoted l) </' group.ml > broken.ml; vox check broken.ml | head -1
+  broken.ml:4:17: V110 shorter with l = [] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+  $ sed 's/true <> flip/true = flip/' group.ml > broken.ml; vox check broken.ml | head -1
+  broken.ml:6:16: V110 differ with n = 0 fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+
 What is true of all numbers stays true, without a word about `@` or `List.filter`
 
   $ cat > keeps.ml <<'EOF'

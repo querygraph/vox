@@ -2,7 +2,7 @@ Functions that need each other
 
   $ . ../test.sh
   $ check till.ml
-  Both AnTT kernels checked 11 claims without axioms.
+  Both AnTT kernels checked 8 claims without axioms.
   till.ml
        6  started  safety by Vox
        7  fair  safety by Vox
@@ -93,7 +93,7 @@ Trees, and types that are not known
   > and skip x l = match l with [] -> x | _ :: r -> pick x r
   > EOF
   $ check tree.ml
-  Both AnTT kernels checked 6 claims without axioms.
+  Both AnTT kernels checked 5 claims without axioms.
   tree.ml
        2  evens  safety by Vox
        3  odds  safety by Vox
@@ -114,7 +114,7 @@ In a module, with a promise that another function uses
   > let h n = 10 / (1 + M.f n + M.g n)
   > EOF
   $ check inside.ml
-  Both AnTT kernels checked 10 claims without axioms.
+  Both AnTT kernels checked 7 claims without axioms.
   inside.ml
        2  M.small  safety by Vox
        3  M.f  contract by Vox

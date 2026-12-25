@@ -20,6 +20,13 @@ and buffer = {
   size : Term.t option;  (* The length of a constant. *)
 }
 
+(* Is every part of this value known? *)
+let rec constant = function
+  | Bit _ -> true
+  | Int n -> List.for_all (fun (atom, _) -> Digits.is_literal atom) (snd (Term.linear n))
+  | Made (_, parts) -> List.for_all constant parts
+  | Opaque _ | Unknown _ | Buffer _ -> false
+
 type observation = Certain | Missing of string | Present of { equation : string; payload : string }
 
 type read = {

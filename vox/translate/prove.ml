@@ -470,11 +470,11 @@ and rely ?(inside = false) t s ~at ~types callee guard args path k =
       if path.answers == before then rest path else learn t s ~inside (List.hd path.answers) path rest in
     finished t s ~at ~types callee guard args path (Then follow)
 
-(* Is this a call with the arguments of the property that is being proved? *)
+(* Is this a call with the arguments of the property that is being proved, or with constants? *)
 and readable t s ~types (callee : Resolved.definition) args =
   let own = List.map2 (spell t) s.goal.func.inputs s.arguments in
   Grown.possible callee && List.mem_assoc callee.func.name t.recursive
-  && List.for_all2 (fun ty arg -> List.mem (spell t ty arg) own) (List.map (Instance.apply types) callee.func.inputs) args
+  && List.for_all2 (fun ty arg -> Path.constant arg || List.mem (spell t ty arg) own) (List.map (Instance.apply types) callee.func.inputs) args
 
 (* Name such evidence for [use], which takes the result and the proof that it is the result. *)
 and returning t evidence use =

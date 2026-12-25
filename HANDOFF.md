@@ -126,7 +126,11 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   Compared with the build before on 413 saved programs: 9 more proved, none lost, 7% more time in all. The 9 take 13 to
   25 s instead of failing in 4 to 6. Random sorts (sorts.py 3 40): 27 of 32 true laws, 24 before.
   Generic functions and those with `requires` work too: `known` and `evidence` in prove.ml build the proof that a call has
-  a result, for an ordinary call and for reading a definition. Not yet: groups (`Grown.possible`). A definition is read once, so `sorted (upto low high)` still fails: it needs the first element of the inner call.
+  a result, for an ordinary call and for reading a definition. A call may also
+  have constants among its arguments (`readable`). Groups work, because the reader makes one loop of them (merged.ml),
+  and all their functions share it, so a property can be about several of them. It has to be: one about `items` alone
+  fails if `items` calls `nested`. A definition is read once, so `sorted (upto low high)` needs a property before it
+  that says how `upto low high` starts.
 - Laws about tests (moves.ml, `Both`, `Either`, `about_kept`): `f (a @ b) = (f a && f b)`, or `||`, and `f l` implies
   `f (filter g l)`. Only for a property or an `ensures` that has no proof without them, so a failed proof takes 1 or 2 s
   longer. `Lemmas.left` read the wrong side of an equation between tests.
