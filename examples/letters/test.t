@@ -838,6 +838,26 @@ A list is in order if each number fits the first one of the rest
   The model found a counterexample. To test trusted code locally, run
     vox diagnose broken.ml --run
 
+Split a list by position. The parts make the whole, and the first part stays in order
+
+  $ cat > parts.ml <<'EOF'
+  > let rec take (n : int) l = match l with x :: rest when n > 0 -> x :: take (n - 1) rest | _ -> []
+  > let rec drop (n : int) l = match l with _ :: rest when n > 0 -> drop (n - 1) rest | _ -> l
+  > let whole n (l : int list) = take n l @ drop n l = l [@@vox.check]
+  > let rec sorted (l : int list) = match l with a :: (b :: _ as rest) -> a <= b && sorted rest | _ -> true
+  > let front n l = not (sorted l) || sorted (take n l) [@@vox.check]
+  > EOF
+  $ vox check parts.ml | head -1
+  Both AnTT kernels checked 12 claims without axioms.
+  $ sed 's/_ -> \[\]/_ -> l/' parts.ml > broken.ml; vox check broken.ml | head -1
+  broken.ml:3:30: V110 whole with n = 0, l = [0] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+  $ sed 's/x :: take (n - 1) rest/take (n - 1) rest @ [ x ]/' parts.ml > broken.ml; vox check broken.ml | head -1
+  broken.ml:3:30: V110 whole with n = 2, l = [1; 0] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+
 What is true of all numbers stays true, without a word about `@` or `List.filter`
 
   $ cat > keeps.ml <<'EOF'

@@ -132,12 +132,16 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   proposes the same for any value of the constant that the loop starts with, here the number of the function. The law
   assumes the rule that Vox guessed for the loop. For
   `sorted (upto low high)`, `Moves.about_first` compares the first element with the arguments, and with what `upto` puts in
-  front of a list (`bounds`). `Theorem.gaps` keeps why each function ends (`endings`), or no law could read a definition.
+  front of a list (`bounds`). It also tries the first element of a list argument, as in `take n l`, and
+  `about_itself` says that a value equals itself. `Theorem.gaps` keeps why each function ends (`endings`), or no law could read a definition.
   Vox looks for the first property without a proof, with the user's own `--cases` (`open_` in machine_module.ml). A larger
   budget there once hid that the real proof ran out of cases. `Moves.add` helps that property with three kinds of laws,
   one after another, and then looks for the next one. If nothing helps, it stops, because that is the error to report,
   unless the author has proofs of their own. `Theorem.memory` keeps how many cases each proof took, so that a search
   doesn't repeat what has a proof.
+  Open: `List.length (drop n l) = List.length l - n` has no proof, because a count stops at `max_int` (counts.ml), and
+  there it is false. No run has such a list, but saying so in a claim is a decision about what claims assume. A merge
+  sort on `take half l` and `drop half l` has no proof that it ends.
 - Laws about tests (moves.ml, `Both`, `Either`, `about_kept`): `f (a @ b) = (f a && f b)`, or `||`, and `f l` implies
   `f (filter g l)`. Only for a property or an `ensures` that has no proof without them, so a failed proof takes 1 or 2 s
   longer. `Lemmas.left` read the wrong side of an equation between tests.

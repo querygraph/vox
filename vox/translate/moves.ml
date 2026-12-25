@@ -226,8 +226,18 @@ let about_made p m turn =
       whole, { whole with term = Make ({ family = "bool"; tag = "true" }, []) }
     | _ -> assert false)
 
-(* What the first element of a list that [g] makes may be compared with: the integers among its
-   arguments, and what it puts in front of a list, if that only needs its arguments. *)
+(* [g] with the types of a call that makes a list of integers. *)
+let on_integers (g : func) =
+  let typed types = { g with arity = 0; inputs = List.map (Instance.apply types) g.inputs; output = Instance.apply types g.output } in
+  Option.map typed (Instance.matching ~arity:g.arity [ g.output ] [ Data ("list", [ int ]) ])
+
+(* What the first element of a list that [g] makes may be compared with. *)
+type bound =
+  | Number of expr
+  | Front of int  (* The first element of the list at this place of the arguments. *)
+
+(* The integers among the arguments of [g], what it puts in front of a list, if that only needs its
+   arguments, and the lists among them. *)
 let bounds (g : func) =
   let g, _ = Resolve.direct g in
   let slots = List.map (fun p -> Option.get (Resolved.slot p)) g.params in
@@ -245,27 +255,45 @@ let bounds (g : func) =
   let front (e : expr) = match e.term with
     | Make ({ family = "list"; tag = "::" }, [ x; _ ]) when x.ty = int -> Option.to_list (plain x)
     | _ -> [] in
-  let argument i ty = if ty = int then [ { term = Var i; ty; span = g.span } ] else [] in
+  let argument i ty = if ty = int then [ Number { term = Var i; ty; span = g.span } ] else [] in
+  let same i ty = if ty = g.output then [ Front i ] else [] in
   let once found e = if List.mem e found then found else found @ [ e ] in
-  List.fold_left once [] (List.concat (List.mapi argument g.inputs) @ List.concat_map front (expressions g))
+  List.fold_left once [] (List.concat (List.mapi argument g.inputs) @ List.map (fun e -> Number e) (List.concat_map front (expressions g))
+    @ List.concat (List.mapi same g.inputs))
 
 (* How the first element of the list that [g] makes compares with one of the [bounds]. *)
-let about_first (g : func) (p : func) number (bound : expr) name =
+let about_first (g : func) (p : func) number bound name =
   let span = p.span and item = Option.get (list_of g.output) and slot = List.length g.inputs in
   let pattern pattern_type shape = { shape; pattern_type; pattern_span = span } in
   let make term = { term; ty = bool; span } in
   let variable slot ty = { term = Var slot; ty; span } in
   let whole = { term = Call (g.name, List.mapi variable g.inputs); ty = g.output; span } in
-  let test = make (Primitive { name; family = Some "int"; args = [ variable slot item; bound ]; wraps = false }) in
+  let compare_ other = make (Primitive { name; family = Some "int"; args = [ variable slot item; other ]; wraps = false }) in
+  let truth b = make (Make ({ family = "bool"; tag = string_of_bool b }, [])) in
   let case shape body = { pattern = pattern g.output shape; guard = None; admitted = None; body } in
-  let first = Case { constructor = { family = "list"; tag = "::" }; parts = [ pattern item (Bind { slot; name = "first" }); pattern g.output Any ]; width = None } in
-  let body = make (Match (whole, [ case first test; case Any (make (Make ({ family = "bool"; tag = "true" }, []))) ])) in
+  let starts slot = Case { constructor = { family = "list"; tag = "::" }; parts = [ pattern item (Bind { slot; name = "first" }); pattern g.output Any ]; width = None } in
+  (* An empty list has no first element, and then the answer is [empty]. *)
+  let with_first list slot test ~empty = make (Match (list, [ case (starts slot) test; case Any (truth empty) ])) in
+  let test = match bound with
+    | Number n -> compare_ n
+    | Front place -> with_first (variable place g.output) (slot + 1) (compare_ (variable (slot + 1) item)) ~empty:false in
+  let body = with_first whole slot test ~empty:true in
   let word = match name with "=" -> "is" | "<=" -> "below" | _ -> "above" in
   let name = String.concat "_" [ g.name; "first"; word; string_of_int number ] in
   { p with name; uid = name; recursive = false; arity = g.arity; inputs = g.inputs; output = bool;
     params = List.mapi (fun slot ty -> pattern ty (Bind { slot; name = Printf.sprintf "x%d" slot })) g.inputs;
     body = Expression body; labels = None; optional = List.map (fun _ -> None) g.inputs; law = None; rules = [];
     public = false; inside = Some p.name; generic = None; reach = Private; gate = None; sites = [] }
+
+(* Every value of the type that [f] compares is equal to itself. *)
+let about_itself (f : func) p =
+  let ty = List.hd f.inputs in
+  let nothing = { names = [ f.name ]; arity = f.arity; others = []; list = ty; result = bool; apply = (fun _ e -> e) } in
+  equal p nothing [ "itself" ] [ ty ] (fun _ -> function
+    | [ x ] ->
+      let make term = { x with term; ty = bool } in
+      make (Call (f.name, [ x; x ])), make (Make ({ family = "bool"; tag = "true" }, []))
+    | _ -> assert false)
 
 (* A function that only calls another one, with its own arguments and constants, stands for that call.
    So does each function of a group, which starts the loop of all of them with its own number. *)
@@ -393,6 +421,7 @@ let add ?tests ~holds declarations =
   (* The laws about tests, for a property or a promise without a proof. *)
   let test (p : func) =
     let used = around p in
+    List.iter (fun (f : func) -> if f.recursive && Equality.own f then ignore (learn (about_itself f p))) used;
     let tests = List.concat_map measures (List.filter (fun (f : func) -> f.output = bool) used) in
     let turns = List.concat_map measures (List.filter (fun (f : func) -> list_of f.output <> None && joins f = None) used) in
     let about m =
@@ -415,9 +444,12 @@ let add ?tests ~holds declarations =
   let start (p : func) =
     let used = around p in
     let starts (g : func) =
-      let compare_ i bound = ignore (List.exists (fun name -> learn (about_first g p i bound name)) [ "="; "<="; ">=" ]) in
-      if g.recursive && g.output = Data ("list", [ int ]) && rule Requires g = None then List.iteri compare_ (bounds g) in
-    if List.exists (fun (f : func) -> f.output = bool && lists f <> []) used then List.iter starts used in
+      let compare_ i bound =
+        let names = match bound with Number _ -> [ "="; "<="; ">=" ] | Front _ -> [ "=" ] in
+        ignore (List.exists (fun name -> learn (about_first g p i bound name)) names) in
+      List.iteri compare_ (bounds g) in
+    let makes = List.filter_map (fun (g : func) -> if g.recursive && rule Requires g = None then on_integers g else None) used in
+    if List.exists (fun (f : func) -> f.output = bool && lists f <> []) used then List.iter starts makes in
   let any (p : func) = if p.check <> None then ignore (List.exists learn (about_any (around p) p)) in
   (match tests with
    | None -> List.iter (fun (p : func) -> if p.check <> None then study p) all
