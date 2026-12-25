@@ -12,7 +12,9 @@
    A property that has no proof yet can also need laws about a test, such as [List.for_all f]:
 
    [f (a @ b) = (f a && f b)], or [||] for one like [List.mem x], and [f (g l)] if [f l], for a [g] like
-   [List.filter]. All that [g] keeps by the test [f] passes it: [f (g l)]. *)
+   [List.filter]. All that [g] keeps by the test [f] passes it: [f (g l)].
+
+   A property of [go l true] may only follow by induction from the same one for any flag. *)
 open Program
 
 let list_of = function Data ("list", [ item ]) -> Some item | _ -> None
@@ -222,6 +224,63 @@ let about_made p m turn =
       whole, { whole with term = Make ({ family = "bool"; tag = "true" }, []) }
     | _ -> assert false)
 
+(* A function that only calls another one, with its own arguments and constants, stands for that call.
+   So does each function of a group, which starts the loop of all of them with its own number. *)
+let started functions (e : expr) =
+  match e.term with
+  | Call (name, args) ->
+    (match List.find_opt (fun (g : func) -> g.name = name && not g.recursive) functions with
+     | Some ({ body = Expression { term = Call (loop, given); _ }; _ } as g) ->
+       let slots = List.map Resolved.slot g.params in
+       let value (given : expr) = match given.term with
+         | Var slot -> List.assoc_opt (Some slot) (List.combine slots args)
+         | Integer _ | Make (_, []) -> Some given
+         | _ -> None in
+       let given = List.map value given in
+       if List.mem None given then e else { e with term = Call (loop, List.map Option.get given) }
+     | _ -> e)
+  | _ -> e
+
+(* The laws that say the same as [p] for any value in place of a constant that a recursive function
+   starts with, if it accepts that value. *)
+let about_any functions (p : func) =
+  let p, _ = Resolve.direct p in
+  let rec go e = started functions (map_children go e) in
+  let p = { p with body = map_body go p.body } in
+  let recursive name = List.exists (fun (f : func) -> f.name = name && f.recursive) functions in
+  let constant (e : expr) = match e.term with Integer _ | Make (_, []) -> true | _ -> false in
+  let starts (e : expr) = match e.term with
+    | Call (name, args) when recursive name ->
+      List.concat (List.mapi (fun i (arg : expr) -> if constant arg then [ name, i, arg.term, arg.ty ] else []) args)
+    | _ -> [] in
+  let slot = unused_slot p in
+  let own = Some slot :: List.map Resolved.slot p.params in
+  let known (e : expr) = match e.term with Var slot -> List.mem (Some slot) own | _ -> constant e in
+  let law (name, i, term, ty) =
+    let rec replace (e : expr) =
+      let e = map_children replace e in
+      match e.term with
+      | Call (other, args) when other = name ->
+        { e with term = Call (name, List.mapi (fun j (arg : expr) -> if j = i && arg.term = term then { arg with term = Var slot } else arg) args) }
+      | _ -> e in
+    let body = map_body replace p.body in
+    (* The rule for the arguments of the calls, if they are those of [p]. *)
+    let requirement = Option.bind (List.find_opt (fun (f : func) -> f.name = name) functions) (rule Requires) in
+    let premise (e : expr) = match requirement, e.term with
+      | Some r, Call (other, args) when other = name && List.for_all known args -> [ { e with term = Call (r.predicate, args); ty = bool } ]
+      | _ -> [] in
+    let premises = List.sort_uniq compare (List.concat_map premise (expressions { p with body })) in
+    let given (test : expr) (e : expr) = { e with term = If (test, e, { e with term = Make ({ family = "bool"; tag = "true" }, []) }) } in
+    let body = map_body (List.fold_right given premises) body in
+    let name = String.concat "_" [ p.name; name; "any"; string_of_int i ] in
+    { p with name; uid = name; inputs = p.inputs @ [ ty ]; body; labels = None;
+      params = p.params @ [ { shape = Bind { slot; name = "any" }; pattern_type = ty; pattern_span = p.span } ];
+      optional = List.map (fun _ -> None) (ty :: p.inputs); law = None; public = false; inside = Some p.name;
+      generic = None; reach = Private; gate = None; sites = [] } in
+  let place (name, i, _, _) = name, i in
+  let once found start = if List.exists (fun other -> place other = place start) found then found else found @ [ start ] in
+  if rule Requires p <> None then [] else List.map law (List.fold_left once [] (List.concat_map starts (expressions p)))
+
 (* The program with these laws, each in front of the first property that may need it. [holds] tells
    whether one has a proof that may use the [known] ones. *)
 let add ?tests ~holds declarations =
@@ -303,7 +362,8 @@ let add ?tests ~holds declarations =
           | _ -> () in
       List.iter join used;
       List.iter keep turns in
-    List.iter about tests in
+    List.iter about tests;
+    if p.check <> None then ignore (List.exists learn (about_any used p)) in
   (match tests with
    | None -> List.iter (fun (p : func) -> if p.check <> None then study p) all
    | Some names -> List.iter (fun (p : func) -> if List.mem p.name names then test p) all);

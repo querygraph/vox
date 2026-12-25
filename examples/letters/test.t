@@ -785,6 +785,38 @@ A property about two functions that need each other, and about a call with a con
   The model found a counterexample. To test trusted code locally, run
     vox diagnose broken.ml --run
 
+A property about one function of a group, or about one value of a flag, needs the same for the others
+
+  $ cat > alone.ml <<'EOF'
+  > let rec one (l : int list) = match l with [] -> [] | x :: rest -> if x > 2 then x :: two rest else one rest
+  > and two (l : int list) = match l with [] -> [] | x :: rest -> if x > 2 then two rest else three rest
+  > and three (l : int list) = match l with [] -> [] | x :: rest -> if x > 2 then three rest else x :: one rest
+  > let member k l = not (List.mem k (one l)) || List.mem k l [@@vox.check]
+  > let rec every (l : int list) (now : bool) = match l with [] -> [] | x :: rest -> if now then x :: every rest false else every rest true
+  > let shorter l = List.length (every l true) <= List.length l [@@vox.check]
+  > EOF
+  $ vox check alone.ml | head -1
+  Both AnTT kernels checked 12 claims without axioms.
+  $ sed 's/else x :: one rest/else 7 :: one rest/' alone.ml > broken.ml; vox check broken.ml | head -1
+  broken.ml:4:18: V110 member with k = 7, l = [max_int; 0; 0] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+  $ sed 's/true) <=/true) </' alone.ml > broken.ml; vox check broken.ml | head -1
+  broken.ml:6:17: V110 shorter with l = [] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+
+An inner function can leave the type of its answer open
+
+  $ cat > untyped.ml <<'EOF'
+  > let f (l : int list) =
+  >   let rec go (which : int) (l : int list) = match l with [] -> [] | x :: rest -> if x > 2 then go which rest else go (1 - which) rest in
+  >   go 0 l
+  > let law l = List.for_all (fun x -> x > 2) (f l) [@@vox.check]
+  > EOF
+  $ vox check untyped.ml | head -1
+  Both AnTT kernels checked 9 claims without axioms.
+
 What is true of all numbers stays true, without a word about `@` or `List.filter`
 
   $ cat > keeps.ml <<'EOF'

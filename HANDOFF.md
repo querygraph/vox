@@ -128,8 +128,9 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   Generic functions and those with `requires` work too: `known` and `evidence` in prove.ml build the proof that a call has
   a result, for an ordinary call and for reading a definition. A call may also
   have constants among its arguments (`readable`). Groups work, because the reader makes one loop of them (merged.ml),
-  and all their functions share it, so a property can be about several of them. It has to be: one about `items` alone
-  fails if `items` calls `nested`. A definition is read once, so `sorted (upto low high)` needs a property before it
+  and all their functions share it, so a property can be about several of them. For one about `items` alone, `Moves.about_any`
+  proposes the same for any value of the constant that the loop starts with, here the number of the function. The law
+  assumes the rule that Vox guessed for the loop. A definition is read once, so `sorted (upto low high)` needs a property before it
   that says how `upto low high` starts.
 - Laws about tests (moves.ml, `Both`, `Either`, `about_kept`): `f (a @ b) = (f a && f b)`, or `||`, and `f l` implies
   `f (filter g l)`. Only for a property or an `ensures` that has no proof without them, so a failed proof takes 1 or 2 s

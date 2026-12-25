@@ -213,6 +213,24 @@ let expression { left; strict; right; over } ~fresh ~argument ~(result : expr) =
     | None -> test left right
     | Some n -> make bool (Primitive { name = "||"; family = None; args = [ compare_ "<=" right (make int (Integer n)); test left right ]; wraps = false })))
 
+(* The same guess with other types. *)
+let retype change guess =
+  let step s = { s with whole = change s.whole; parts = List.map change s.parts } in
+  let rec side = function
+    | Argument (i, steps) -> Argument (i, List.map step steps)
+    | Result steps -> Result (List.map step steps)
+    | Depth inner -> Depth (side inner)
+    | (Length _ | Constant _) as other -> other in
+  { guess with left = side guess.left; right = side guess.right }
+
+(* The type parameters in these types, in order. *)
+let parameters types =
+  let rec go = function
+    | Param i -> [ i ]
+    | Data (_, parts) | Tuple parts | Arrow parts -> List.concat_map go parts
+    | Capability _ -> [] in
+  List.sort_uniq compare (List.concat_map go types)
+
 let both a b = { a with term = Primitive { name = "&&"; family = None; args = [ a; b ]; wraps = false } }
 
 let variable span ty slot = { term = Var slot; ty; span }
@@ -229,6 +247,12 @@ let extend known (f : func) kind guesses =
     let shared (g : func) =
       let users = List.filter (fun (user : func) -> List.mem g.name (Groups.links user)) known in
       List.exists (fun (user : func) -> user.name <> f.name) users in
+    (* A new rule has only the type parameters that its inputs mention. A call has to find them all,
+       and the result of [f] can have more. *)
+    let own = parameters types in
+    let renamed i = Param (Option.value (List.find_index (( = ) i) own) ~default:i) in
+    let change ty = if old = None then Instance.apply (List.init f.arity renamed) ty else ty in
+    let types = List.map change types and guesses = List.map (retype change) guesses in
     let bind i ty = { shape = Bind { slot = i; name = Printf.sprintf "x%d" i }; pattern_type = ty; pattern_span = f.span } in
     let params = match old with Some g -> g.params | None -> List.mapi bind types in
     let slot i = Option.get (Resolved.slot (List.nth params i)) in
@@ -243,7 +267,7 @@ let extend known (f : func) kind guesses =
         { g with body = Expression (both body conjunction) }
       | Some _ -> invalid_arg "Guesses.extend"
       | None ->
-        { f with name; uid = f.uid ^ (if kind = Ensures then ".after" else ".before"); recursive = false;
+        { f with name; arity = List.length own; uid = f.uid ^ (if kind = Ensures then ".after" else ".before"); recursive = false;
           inside = Some (Option.value f.inside ~default:f.name); public = false; inputs = types; output = bool;
           params; body = Expression conjunction; rules = []; check = None; law = None } in
     let own = { predicate = made.name; rule_file = None; rule_span = f.span; types = None; universal = false } in
