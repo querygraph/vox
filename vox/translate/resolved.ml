@@ -222,9 +222,10 @@ let uses slot = exists (fun e -> e.node = Var slot)
 let rec rebuilt shape =
   match shape with
   | { slot = Some whole; made = Some (tag, (_ :: _ as parts)) } ->
-    let slots = List.map (fun s -> s.slot) parts in
+    (* A part without a name can't be used, so nothing is known to be that part. *)
+    let itself (v : expr) part = match v.node, part.slot with Var x, Some y -> x = y | _ -> false in
     let one e = match e.node with
-      | Make (other, values) when other = tag && List.map (fun v -> match v.node with Var x -> Some x | _ -> None) values = slots ->
+      | Make (other, values) when other = tag && List.compare_lengths values parts = 0 && List.for_all2 itself values parts ->
         { e with node = Var whole }
       | _ -> e in
     let rec all e = one (map all e) in
