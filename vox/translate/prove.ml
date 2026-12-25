@@ -397,7 +397,7 @@ and eval t s (e : Resolved.expr) env path k =
         admitted t s ~at:e.source ~types callee.func guard args path (fun path ->
           match env.outer with
           | None -> rely ~inside:true t s ~at:e.source ~types callee guard args path k
-          | Some outer -> steadily t s ~at:e.source ~types callee ~outer args path (finished t s ~at:e.source ~types callee guard args path k)) in
+          | Some outer -> steadily t s ~at:e.source ~types callee guard ~outer args path (finished t s ~at:e.source ~types callee guard args path k)) in
     all ~named:true t s args env path call
 
 and integers ?named t s a b env path follow =
@@ -462,7 +462,7 @@ and computes (callee : Resolved.definition) args =
    Any other call only gives what was proved about the function. *)
 and rely ?(inside = false) t s ~at ~types callee guard args path k =
   if computes callee args then look t s ~types callee args path k
-  else if t.opens && (not inside) && readable t s callee args then unfold t s ~at ~types callee args path k
+  else if t.opens && (not inside) && readable t s ~types callee args then unfold t s ~at ~types callee guard args path k
   else
     let before = path.answers in
     let follow value (path : Path.t) =
@@ -471,39 +471,46 @@ and rely ?(inside = false) t s ~at ~types callee guard args path k =
     finished t s ~at ~types callee guard args path (Then follow)
 
 (* Is this a call with the arguments of the property that is being proved? *)
-and readable t s (callee : Resolved.definition) args =
+and readable t s ~types (callee : Resolved.definition) args =
   let own = List.map2 (spell t) s.goal.func.inputs s.arguments in
   Grown.possible callee && List.mem_assoc callee.func.name t.recursive
-  && List.for_all2 (fun ty arg -> List.mem (spell t ty arg) own) callee.func.inputs args
+  && List.for_all2 (fun ty arg -> List.mem (spell t ty arg) own) (List.map (Instance.apply types) callee.func.inputs) args
+
+(* Name such evidence for [use], which takes the result and the proof that it is the result. *)
+and returning t evidence use =
+  let name = fresh t in
+  Printf.sprintf "(let %s = %s in %s)" name evidence (use [ name ^ ".0"; name ^ ".1.1.1" ])
 
 (* The function for these arguments and any number of steps, the proof that more steps don't matter,
    and the number that is enough. *)
-and counted t (callee : Resolved.definition) args =
+and counted t ~types (callee : Resolved.definition) args =
   let f = callee.func in
-  let texts = List.map2 (spell t) f.inputs args in
-  let at name = lambda Model.left (Text.app name (Model.left :: Target.low :: Target.high :: texts)) in
-  [ at (Model.steps f.name); at (Grown.name f.name) ], Model.total t.layouts (List.combine f.inputs texts)
+  let inputs = List.map (Instance.apply types) f.inputs in
+  let texts = List.map2 (spell t) inputs args in
+  let at name = lambda Model.left (Text.app (Spelling.instance name (List.map Spelling.ty types)) (Model.left :: Target.low :: Target.high :: texts)) in
+  [ at (Model.steps f.name); at (Grown.name f.name) ], Model.total t.layouts (List.combine inputs texts)
 
 (* With enough steps, a call is equal to the definition for one step less. *)
-and unfold t s ~at ~types (callee : Resolved.definition) args path k =
+and unfold t s ~at ~types (callee : Resolved.definition) guard args path k =
   if not (List.memq callee t.opened) then t.opened <- callee :: t.opened;
-  let steps, total = counted t callee args in
-  let contract = List.assoc callee.func.name t.recursive in
-  let enough = Text.app contract.name (discharge t s ~at contract ~types args path) in
+  let name = callee.func.name in
+  let steps, total = counted t ~types callee args in
+  let known = known t ~types ~run:(Model.run name) ~extra:[] ~contract:(List.assoc name t.recursive) [] guard args in
+  let enough = evidence t s ~at known args path in
   let body = match callee.body with
-    | Compute body -> eval t s body { (parameters callee.func args) with within = Some (callee, types); outer = Some args } path k
+    | Compute body -> eval t s (Resolved.instantiate types body) { (parameters callee.func args) with within = Some (callee, types); outer = Some args } path k
     | _ -> invalid_arg "Prove.unfold" in
-  Text.app "Steps.unfolded" (steps @ [ total; enough; "_"; body ])
+  returning t enough (fun result -> Text.app "Steps.unfolded" (steps @ (total :: result) @ [ "_"; body ]))
 
 (* A call inside such a definition has the steps of the [outer] one. They are enough for it too,
    because something gets smaller, so its result is the same. *)
-and steadily t s ~at ~types (callee : Resolved.definition) ~outer args (path : Path.t) proof =
-  let f = callee.func in
-  let _, inner = List.assoc f.name t.counted in
-  let steps, total = counted t callee args and _, most = counted t callee outer in
-  let known = Ending.plenty t.layouts s.goal path.order (List.map2 (fun ty x -> ty, spell t ty x) f.inputs outer) in
-  let enough = Text.app inner.name (discharge t s ~at ~steps:most inner ~types args (Path.extend path known)) in
-  Text.app "Steps.agree" (steps @ [ total; most; enough; "_"; proof ])
+and steadily t s ~at ~types (callee : Resolved.definition) guard ~outer args (path : Path.t) proof =
+  let name = callee.func.name and inputs = List.map (Instance.apply types) callee.func.inputs in
+  let steps, total = counted t ~types callee args and _, most = counted t ~types callee outer in
+  let plenty = Ending.plenty t.layouts s.goal path.order (List.map2 (fun ty x -> ty, spell t ty x) inputs outer) in
+  let known = known t ~types ~run:(Model.steps name) ~extra:[ most ] ~contract:(snd (List.assoc name t.counted)) [] guard args in
+  let enough = evidence ~steps:most t s ~at known args (Path.extend path plenty) in
+  returning t enough (fun result -> Text.app "Steps.agree" (steps @ (total :: most :: result) @ [ "_"; proof ]))
 
 and look t s ~types callee args path k =
   match callee.body with
@@ -601,7 +608,13 @@ and again t s ~at callee guard args path k =
   let run, extra = if contract.steps = None then Model.run f.name, given else Model.steps f.name, given @ [ Model.left ] in
   admitted t s ~at ~types f guard args path @@ fun path -> recurring t s ~at ~types ~run ~extra ~contract [] guard args path k
 
-and recurring t s ~at ~types ~run ~extra ~(contract : Goal.t) given guard args path k =
+and recurring t s ~at ~types ~run ~extra ~contract given guard args path k =
+  let spelled = Text.app (Spelling.instance run (List.map Spelling.ty types)) (Promise.values given @ extra) in
+  let program texts = Text.app spelled (Target.low :: Target.high :: texts) in
+  answered t s ~at ~program (known t ~types ~run ~extra ~contract given guard args) args path k
+
+(* What was proved about a function that calls itself. *)
+and known t ~types ~run ~extra ~(contract : Goal.t) given guard args =
   let f = contract.func in
   let spelled = List.map Spelling.ty types in
   let inputs = List.map (Instance.apply types) f.inputs in
@@ -623,8 +636,7 @@ and recurring t s ~at ~types ~run ~extra ~(contract : Goal.t) given guard args p
     String.concat " " (proof @ [ accepted ]) in
   let promise = { Promise.unit_name = ""; promised = f.name; needs = [] } in
   let requirement = Option.map (requires None f) guard in
-  let program texts = Text.app (Spelling.instance run spelled) (Promise.values given @ extra @ (Target.low :: Target.high :: texts)) in
-  answered t s ~at ~program { promise; instance = types; contract; kept; requirement; guard; rule } args path k
+  { promise; instance = types; contract; kept; requirement; guard; rule }
 
 (* What an earlier call returned, if this one has equal arguments. *)
 and carried t ~program (call : Path.call) inputs args path =
@@ -640,7 +652,17 @@ and carried t ~program (call : Path.call) inputs args path =
     { answer with inputs = args }, given in
   Option.map from (Path.similar path call ~spelled)
 
-and answered t s ~at ?program { promise; instance = types; contract; kept; requirement; guard; rule } args path k =
+(* The proof that a call has a result, with what the contract says about it. *)
+and evidence ?steps t s ~at { instance = types; contract; kept; requirement; guard; _ } args path =
+  let accepted =
+    match guard with
+    | None -> "refl"
+    | Some guard ->
+      let holds ok path = truth t s ~at (Option.get requirement) ok path (leaf t s) in
+      enter t s guard ~types:(tested guard types contract.func []) args path (Then holds) in
+  kept (discharge ?steps t s ~at contract ~types args path) accepted
+
+and answered t s ~at ?program ({ promise; instance = types; contract; rule; _ } as known) args path k =
   let f = contract.func in
   let texts = List.map2 (spell t) (List.map (Instance.apply types) f.inputs) args in
   let key = { Path.promise; types; arguments = texts } in
@@ -653,13 +675,7 @@ and answered t s ~at ?program { promise; instance = types; contract; kept; requi
     let path = Path.remember path key { answer with given = name } in
     Printf.sprintf "(let %s = %s in (%s.1.1.1 _ %s))" name (given (Instance.apply types f.output)) name (continue s k answer.value path)
   | None ->
-    let accepted =
-      match guard with
-      | None -> "refl"
-      | Some guard ->
-        let holds ok path = truth t s ~at (Option.get requirement) ok path (leaf t s) in
-        enter t s guard ~types:(tested guard types f []) args path (Then holds) in
-    let kept = kept (discharge t s ~at contract ~types args path) accepted in
+    let kept = evidence t s ~at known args path in
     let answer = fresh t in
     let x = fresh t in
     let value, facts =

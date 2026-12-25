@@ -121,10 +121,12 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   a property that way, with the reason of the function (ending.ml), and lemmas.ml uses the property for whatever is
   smaller (`Smaller`). A short quicksort without a rule is doors.ml now, 5 properties before the last one.
   Laws and lemmas now also look at the functions of earlier properties about the same function (`Samples.near`).
+  7a137bf broke lanes.ml, a generic function, and its test.t was accepted with the V302. The commit after it is right.
+  When you accept new output, look for proofs that became a V302 (weaker.py in session-notes/v68-probes/steps).
   Compared with the build before on 413 saved programs: 9 more proved, none lost, 7% more time in all. The 9 take 13 to
   25 s instead of failing in 4 to 6. Random sorts (sorts.py 3 40): 27 of 32 true laws, 24 before.
-  Not yet: generic functions, functions with `requires`, groups, or two calls inside each other (`Grown.possible`). A
-  definition is read once, so `sorted (upto low high)` still fails: it needs the first element of the inner call.
+  Generic functions and those with `requires` work too: `known` and `evidence` in prove.ml build the proof that a call has
+  a result, for an ordinary call and for reading a definition. Not yet: groups (`Grown.possible`). A definition is read once, so `sorted (upto low high)` still fails: it needs the first element of the inner call.
 - Laws about tests (moves.ml, `Both`, `Either`, `about_kept`): `f (a @ b) = (f a && f b)`, or `||`, and `f l` implies
   `f (filter g l)`. Only for a property or an `ensures` that has no proof without them, so a failed proof takes 1 or 2 s
   longer. `Lemmas.left` read the wrong side of an equation between tests.

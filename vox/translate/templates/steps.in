@@ -20,14 +20,16 @@ follow p q f g first rest k h =
   let run = p.1 (λ x. (f x).0 k) h in
   first (λ x. (g x).0 k) ((run.1 (λ x. (g x).0 k)).1 (rest run.0 k ((run.1 (λ x. (f x).0 k)).0 h)))
 
+-- Everything that is true of [x] holds for the result of [p].
+abbrev pub Returns : {A : Type 0} → Program A → A → Type 1
+Returns {A} p x = (k : A → Type 0) → k x → p.0 k
+
 -- And the other way around, if [p] has a result at all.
-back : {A : Type 0} (p q : Program A) → Under p q → {safe : A → Type 0} → p.0 safe → Under q p
-back p q more {safe} ok k h =
-  let run = p.1 safe ok in
-  let r = run.0 in
-  let up = more (λ v. r ≡ v) ((run.1 (λ v. r ≡ v)).1 refl) in
+back : {A : Type 0} (p q : Program A) → Under p q → (x : A) → Returns p x → Under q p
+back p q more x done k h =
   let next = q.1 k h in
-  (run.1 k).1 (along k ((next.1 (λ v. r ≡ v)).0 up) ((next.1 k).0 h))
+  let same = (next.1 (λ v. x ≡ v)).0 (more (λ v. x ≡ v) (done (λ v. x ≡ v) refl)) in
+  done k (along k same ((next.1 k).0 h))
 
 swap : (m n : ℕ) → m + n ≡ n + m
 swap m n = Recursion.same_number (sym (pos-+ℤ-pos m n) ∙ +ℤ_comm (pos m) (pos n) ∙ pos-+ℤ-pos n m)
@@ -41,13 +43,13 @@ mod _ {A : Type 0} (steps : ℕ → Program A) (more : (n : ℕ) → Under (step
   higher d n k h = along (λ i. (steps i).0 k) (swap d n) (climb d n k h)
 
   -- If there are enough steps, one more is the definition.
-  pub unfolded : (n : ℕ) {safe : A → Type 0} → (steps n).0 safe → Under (steps (suc n)) (steps n)
-  unfolded n ok = back (steps n) (steps (suc n)) (more n) ok
+  pub unfolded : (n : ℕ) (x : A) → Returns (steps n) x → Under (steps (suc n)) (steps n)
+  unfolded n x done = back (steps n) (steps (suc n)) (more n) x done
 
   -- Any two numbers of steps that are enough have the same result.
-  pub agree : (n m : ℕ) {safe : A → Type 0} → (steps m).0 safe → Under (steps n) (steps m)
-  agree n m ok k h =
-    back (steps m) (steps (n + m)) (higher n m) ok k (climb m n k h)
+  pub agree : (n m : ℕ) (x : A) → Returns (steps m) x → Under (steps n) (steps m)
+  agree n m x done k h =
+    back (steps m) (steps (n + m)) (higher n m) x done k (climb m n k h)
 
 -- A program with fewer and with more steps.
 abbrev pub Grown : Type 0 → Type 1

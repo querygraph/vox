@@ -12761,7 +12761,7 @@ vox check lanes.ml
 ```
 
 ```text
-Both AnTT kernels checked 21 claims without axioms.
+Both AnTT kernels checked 13 claims without axioms.
 ```
 
 `zipper` ends because the two lanes together get shorter, and `digits`
@@ -12824,7 +12824,7 @@ vox check route.ml
 ```
 
 ```text
-Both AnTT kernels checked 16 claims without axioms.
+Both AnTT kernels checked 12 claims without axioms.
 ```
 
 Vox finds out by itself that `deal` returns two lists that are shorter

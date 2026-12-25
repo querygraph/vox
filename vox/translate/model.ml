@@ -47,6 +47,11 @@ let total layouts inputs =
   let add n (ty, x) = match depth layouts ty x with Some d -> Printf.sprintf "(Recursion.both %s %s)" d n | None -> n in
   List.fold_left add (Printf.sprintf "(Recursion.plenty %s %s)" low high) inputs
 
+(* The precondition of a call within a group, for arguments with these names. *)
+let guarding ({ func; given; _ } : Resolved.definition) args names =
+  let types = List.map Spelling.ty (Instance.test func (List.map Resolved.ty args)) in
+  Text.app (Spelling.instance (run func.name) types) (Promise.values given @ (low :: high :: names))
+
 let rec expression ?(position = "") ?(again = fun name -> name) ?(built_again = []) ~checked (e : Resolved.expr) =
   let impl = if checked then "Checked" else "Machine" in
   let gate = if checked then "Checked" else "Contract" in
@@ -134,9 +139,7 @@ let rec expression ?(position = "") ?(again = fun name -> name) ?(built_again = 
     let bind (arg : Resolved.expr) name rest = match arg.node with Var _ -> rest | _ -> bind arg name rest in
     let names = List.mapi name args in
     let call = Text.app (again callee) (low :: high :: names) in
-    let require ({ func; given; _ } : Resolved.definition) =
-      let test = Spelling.instance (run func.name) (List.map Spelling.ty (Instance.test func (List.map Resolved.ty args))) in
-      Text.app "Checked.require" [ Text.app test (Promise.values given @ (low :: high :: names)); call ] in
+    let require guard = Text.app "Checked.require" [ guarding guard args names; call ] in
     List.fold_right2 bind args names (Option.fold ~none:call ~some:require guard)
   | Call { callee; types; guard; args; library } ->
     let names = List.mapi (fun i _ -> Text.indexed "a" i) args in

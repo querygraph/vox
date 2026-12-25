@@ -628,9 +628,7 @@ A property with many calls inside calls doesn't keep the search busy forever
 Take turns, lose a car, forget a lane, and write a digit that isn't one
 
   $ vox check lanes.ml | head -1
-  lanes.ml:10:3: V302 every_car needs a proof of a true result on this path. Say what zipper returns with [@@vox.ensures], because Vox doesn't look inside a function that calls itself. Vox knows only the rule of List.length here, not its definition. Use vox model lanes.ml --goal every_car for a template.
-  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
-    vox diagnose lanes.ml --run
+  Both AnTT kernels checked 13 claims without axioms.
   $ try() { sed "s/$1/$2/" lanes.ml > broken.ml; vox check broken.ml | head -1; }
   $ try 'car :: zipper right rest' 'zipper right rest'
   broken.ml:10:3: V110 every_car with left = [false], right = [] fails because the checked property returns false.
@@ -641,8 +639,8 @@ Take turns, lose a car, forget a lane, and write a digit that isn't one
   The model found a counterexample. To test trusted code locally, run
     vox diagnose broken.ml --run
   $ try 'n < 10 then' 'n < 11 then'
-  broken.ml:10:3: V302 every_car needs a proof of a true result on this path. Say what zipper returns with [@@vox.ensures], because Vox doesn't look inside a function that calls itself. Vox knows only the rule of List.length here, not its definition. Use vox model broken.ml --goal every_car for a template.
-  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
+  broken.ml:27:3: V110 one_digit_each with n = 10 fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
     vox diagnose broken.ml --run
 
 A merge sort that stops after some levels, with the help of properties about its parts
@@ -743,6 +741,26 @@ A property about a function whose lists or numbers get smaller together, and a f
     vox diagnose broken.ml --run
   $ sed 's/k <= high/k < high/' turns.ml > broken.ml; vox check broken.ml | head -1
   broken.ml:4:33: V110 inside with k = 0, low = 0, high = 0 fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+
+The same for a function on any list, and for one with a precondition
+
+  $ cat > any.ml <<'EOF'
+  > let rec turns a b = match a with [] -> b | x :: rest -> x :: turns b rest
+  > let same_length a b = List.length (turns a b) = List.length a + List.length b [@@vox.check]
+  > let small (n : int) (_ : int list) = 0 <= n && n <= 1000
+  > let rec down n l = if n = 0 then l else down (n - 1) (n :: l) [@@vox.requires small]
+  > let longer n l = not (small n l) || List.length (down n l) >= List.length l [@@vox.check]
+  > EOF
+  $ vox check any.ml | head -1
+  Both AnTT kernels checked 9 claims without axioms.
+  $ sed 's/not (small n l) || //' any.ml > broken.ml; vox check broken.ml | head -1
+  broken.ml:5:30: V110 longer with n = -1, l = [] fails because the call to down requires small(-1, []).
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+  $ sed 's/>= List/> List/' any.ml > broken.ml; vox check broken.ml | head -1
+  broken.ml:5:18: V110 longer with n = 0, l = [] fails because the checked property returns false.
   The model found a counterexample. To test trusted code locally, run
     vox diagnose broken.ml --run
 
