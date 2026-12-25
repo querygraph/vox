@@ -240,13 +240,20 @@ let lift prover (d : Resolved.definition) (m : Data_map.t) =
     (Goal.manual goal).statement name m.func.name name name arguments name arguments proof,
   Printf.sprintf "lifted_%s : Code.Goal_%s\nlifted_%s = Code.lift₀%s proof_%s" name name name name m.func.name
 
+(* What a search in a program keeps for the next one: why a function that counts its steps ends, if
+   that has a proof, and how many cases the proof of a function took. *)
+type memory = { endings : (string, (Ending.t * Goal.t) option) Hashtbl.t; costs : (string, int) Hashtbl.t }
+
+let memory () = { endings = Hashtbl.create 8; costs = Hashtbl.create 8 }
+
 (* Where the proofs of [mine] stop, by the names of the functions, and the guesses that are wrong. Whatever calls the
    other functions can rely on their rules, and the properties that are [known] can help. A proof
-   that reads the definition of another function needs the reason why that one ends. [endings]
-   keeps those for the next search in the same program. *)
-let gaps ?(known = []) ?endings prover ~mine definitions =
-  let t = prover.search in
-  let ending endings ds (d : Resolved.definition) =
+   that reads the definition of another function needs the reason why that one ends. What the
+   [memory] has a proof of only uses up its cases again. With [first], don't look any further than
+   the first place. *)
+let gaps ?(known = []) ?memory ?(first = false) prover ~mine definitions =
+  let t = prover.search and over = ref false in
+  let ending { endings; _ } ds (d : Resolved.definition) =
     let name = d.func.name in
     let find () =
       match theorem prover ds d with
@@ -258,14 +265,23 @@ let gaps ?(known = []) ?endings prover ~mine definitions =
     if not (List.mem_assoc name t.counted) then Option.iter (fun reason -> t.counted <- (name, reason) :: t.counted) found in
   let group ds =
     let gap (d : Resolved.definition) =
-      if not (mine d.func) then begin
-        if Grown.possible d then Option.iter (fun endings -> ending endings ds d) endings;
-        None
-      end
-      else match theorem prover ds d with
-        | _ -> None
+      let name = d.func.name and before = t.cases in
+      let ends () = if Grown.possible d then Option.iter (fun memory -> ending memory ds d) memory in
+      match Option.bind memory (fun { costs; _ } -> Hashtbl.find_opt costs name) with
+      | _ when !over -> None
+      | _ when not (mine d.func) -> ends (); None
+      | Some cost when cost < before -> ends (); t.cases <- before - cost; None
+      | _ ->
+        match theorem prover ds d with
+        | _ ->
+          let keep { endings; costs } =
+            Hashtbl.replace costs name (before - t.cases);
+            if Grown.possible d then Hashtbl.replace endings name (List.assoc_opt name t.counted) in
+          Option.iter keep memory;
+          None
         | exception Unproved span -> Some (d.func.name, span)
         | exception Issue.Found { code = "V302" | "V402"; _ } -> Some (d.func.name, d.func.span) in
+    let gap d = let found = gap d in if first && found <> None then over := true; found in
     let gaps = List.filter_map gap ds in
     let goals = List.map (fun (d : Resolved.definition) -> d.func.name, goal t d) ds in
     finish t goals;

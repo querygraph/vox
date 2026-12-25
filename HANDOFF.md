@@ -133,9 +133,11 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   assumes the rule that Vox guessed for the loop. For
   `sorted (upto low high)`, `Moves.about_first` compares the first element with the arguments, and with what `upto` puts in
   front of a list (`bounds`). `Theorem.gaps` keeps why each function ends (`endings`), or no law could read a definition.
-  Vox asks which properties have no proof with one pass over the module and the user's own `--cases` (`unproved` in
-  machine_module.ml). A larger budget there once hid that the real proof ran out of cases. The laws come in three rounds
-  (`Moves.add`), with one such pass between them.
+  Vox looks for the first property without a proof, with the user's own `--cases` (`open_` in machine_module.ml). A larger
+  budget there once hid that the real proof ran out of cases. `Moves.add` helps that property with three kinds of laws,
+  one after another, and then looks for the next one. If nothing helps, it stops, because that is the error to report,
+  unless the author has proofs of their own. `Theorem.memory` keeps how many cases each proof took, so that a search
+  doesn't repeat what has a proof.
 - Laws about tests (moves.ml, `Both`, `Either`, `about_kept`): `f (a @ b) = (f a && f b)`, or `||`, and `f l` implies
   `f (filter g l)`. Only for a property or an `ensures` that has no proof without them, so a failed proof takes 1 or 2 s
   longer. `Lemmas.left` read the wrong side of an equation between tests.

@@ -185,7 +185,7 @@ let library ~libraries ~file (report : Decode.report) declarations : Resolved.li
   { library = Links.unit_of file; file; target = t.target; definitions = List.rev t.functions; below = libraries; hides }
 
 (* The module with rules and laws that Vox found itself, if some help. *)
-let with_guesses ?(libraries = []) ?alone ~file ~cases:budget (report : Decode.report) declarations =
+let with_guesses ?(libraries = []) ?alone ~file ~authored ~cases:budget (report : Decode.report) declarations =
   let data, maps =
     if libraries <> [] then [], []
     else let g = Groups.split ?alone ~file declarations in g.data, g.maps in
@@ -198,10 +198,10 @@ let with_guesses ?(libraries = []) ?alone ~file ~cases:budget (report : Decode.r
         | Function_def f -> not (List.exists (function Function_def g -> g.name = f.name | Data_type _ -> false) data)
         | Data_type _ -> false in
       resolve ~libraries ~layouts ~file target (List.filter mine declarations) in
-    let search ?known ?endings ~mine ~cases declarations =
+    let search ?known ?memory ?first ~mine ~cases declarations =
       let t = resolve declarations in
       let prover = Theorem.make ~libraries ~quiet:true ~file ~cases ~layouts t.target t.functions in
-      let stops, wrong = Theorem.gaps ?known ?endings ~mine prover (List.rev_map snd t.functions) in
+      let stops, wrong = Theorem.gaps ?known ?memory ?first ~mine prover (List.rev_map snd t.functions) in
       stops, wrong, prover.search.cases in
     let gaps ~mine ~cases declarations =
       let stops, wrong, cases = search ~mine ~cases declarations in
@@ -209,22 +209,20 @@ let with_guesses ?(libraries = []) ?alone ~file ~cases:budget (report : Decode.r
     let observed declarations = (resolve declarations).functions in
     let ruled = Guesses.find ~libraries ~layouts ~resolve:observed ~gaps target declarations in
     (* The laws below don't change any function. *)
-    let endings = Hashtbl.create 8 in
+    let memory = Theorem.memory () in
     let holds ~known declarations name =
-      let stops, wrong, _ = search ~known ~endings ~mine:(fun (f : func) -> f.name = name) ~cases:Guesses.most_paths declarations in
+      let stops, wrong, _ = search ~known ~memory ~mine:(fun (f : func) -> f.name = name) ~cases:Guesses.most_paths declarations in
       stops = [] && wrong = [] in
     let then_ add found = match add (Option.value found ~default:declarations) with Some _ as more -> more | None -> found in
     let moved = then_ (Moves.add ~holds) ruled in
-    (* The properties and promises without a proof may need laws about tests, which take more time.
-       The whole module has to do with the same [budget] as for its real proof. *)
-    let unproved program =
-      let author (f : func) = f.inside = None && (f.check <> None || rule Ensures f <> None) in
+    (* A property or a promise without a proof may need laws about tests, which take more time. The
+       whole module has to do with the same [budget] as for its real proof. *)
+    let open_ ~skip program =
       let known = List.filter_map (fun (f : func) -> if f.check <> None then Some f.name else None) (functions program) in
-      let stops, _, _ = search ~known ~mine:(fun _ -> true) ~cases:budget program in
-      List.filter_map (fun (f : func) -> if author f && List.mem_assoc f.name stops then Some f.name else None) (functions program) in
-    let program = Option.value moved ~default:declarations in
-    let stuck = unproved program in
-    match if stuck = [] then None else Moves.add ~tests:{ names = stuck; unproved } ~holds program with Some _ as more -> more | None -> moved
+      let mine (f : func) = not (List.mem f.name skip) in
+      let stops, _, _ = search ~known ~memory ~first:true ~mine ~cases:budget program in
+      Option.map fst (List.nth_opt stops 0) in
+    then_ (Moves.add ~tests:{ open_; authored } ~holds) moved
   end
 
 (* Read a module. The result proves it. [libraries] are those that it uses itself, and [all] has

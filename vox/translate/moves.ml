@@ -324,8 +324,9 @@ let about_any functions (p : func) =
   let once found start = if List.exists (fun other -> place other = place start) found then found else found @ [ start ] in
   if rule Requires p <> None then [] else List.map law (List.fold_left once [] (List.concat_map starts (expressions p)))
 
-(* The properties and promises without a proof, and how to find those of another program. *)
-type stuck = { names : string list; unproved : declaration list -> string list }
+(* The first property or promise that has no proof in a program, other than those to [skip]. The
+   author of a module may have [authored] some proofs, and then the others still matter. *)
+type tests = { open_ : skip:string list -> declaration list -> string option; authored : bool }
 
 (* The program with these laws, each in front of the first property that may need it. [holds] tells
    whether one has a proof that may use the [known] ones. *)
@@ -420,14 +421,18 @@ let add ?tests ~holds declarations =
   let any (p : func) = if p.check <> None then ignore (List.exists learn (about_any (around p) p)) in
   (match tests with
    | None -> List.iter (fun (p : func) -> if p.check <> None then study p) all
-   | Some { names; unproved } ->
-     (* Each kind is only for what the ones before it leave without a proof. *)
-     let asked = ref 0 in
-     let round names propose =
-       let laws = List.length !kept in
-       let names = if names = [] || laws = !asked then names else unproved (with_ (List.rev !kept)) in
-       asked := laws;
-       List.iter (fun (p : func) -> if List.mem p.name names then propose p) all;
-       names in
-     ignore (List.fold_left round names [ test; start; any ]));
+   | Some { open_; authored } ->
+     (* Help the first one. If nothing does, that is the error to report, and the rest can wait. *)
+     let next skip = open_ ~skip (with_ (List.rev !kept)) in
+     let author (f : func) = f.inside = None && (f.check <> None || rule Ensures f <> None) in
+     let rec settle skip =
+       Option.iter (fun name -> help skip name [ test; start; any ])
+     and help skip name = function
+       | [] -> if authored then let skip = name :: skip in settle skip (next skip)
+       | propose :: rest ->
+         let before = List.length !kept in
+         List.iter (fun (p : func) -> if p.name = name && author p then propose p) all;
+         let still = if List.length !kept = before then Some name else next skip in
+         if still = Some name then help skip name rest else settle skip still in
+     settle [] (next []));
   if !kept = [] then None else Some (with_ (List.rev !kept))
