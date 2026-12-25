@@ -20,8 +20,10 @@ type step = { whole : ty; tag : string; only : bool; parts : ty list; index : in
 type side = Argument of int * step list | Length of int | Result of step list | Constant of Z.t | Depth of side  (* How long this list is. *)
 
 (* It says nothing about a value without such a part, as [None] here, or if the right side isn't
-   more than [over]. *)
-type guess = { left : side; strict : bool; right : side; over : Z.t option }
+   more than [over]. It can also ask that [given] is more than a number. *)
+type guess = { left : side; strict : bool; right : side; over : Z.t option; given : (side * Z.t) option }
+
+let claim ?over ?given ?(strict = false) left right = { left; strict; right; over; given }
 
 (* The guesses about the arguments of a function, and those about its result. *)
 type rules = { before : guess list; after : guess list }
@@ -56,11 +58,14 @@ let integers = ways (fun ty -> ty = int)
 let lists = ways (function Data ("list", _) -> true | _ -> false)
 
 (* The functions whose results a function depends on that calls itself with more than a part of its
-   argument. It may need to know how long these are. *)
+   argument. It may need to know how long these are, or how the numbers that they count compare with
+   the length of a list. *)
 let shortening layouts all known =
   let counts (_, (d : Resolved.definition)) = if d.func.recursive && d.structure = None && List.exists (fun ty -> lists layouts ty <> []) d.func.inputs then Some d.func.name else None in
   let used name = List.filter (fun (f : func) -> f.name <> name) (Samples.reach all [ name ]) in
-  let answers (f : func) = f.recursive && lists layouts f.output <> [] && List.exists (fun ty -> lists layouts ty <> []) f.inputs && rule Ensures f = None in
+  let answers (f : func) =
+    f.recursive && List.exists (fun ty -> lists layouts ty <> []) f.inputs
+    && (f.output = int || (lists layouts f.output <> [] && rule Ensures f = None)) in
   List.sort_uniq compare (List.map (fun (f : func) -> f.name) (List.filter answers (List.concat_map used (List.filter_map counts known))))
 
 let answers layouts f = f.recursive && top f && integers layouts f.output <> [] && rule Ensures f = None
@@ -123,11 +128,11 @@ let guesses rows ~sides ~constants =
     let seen = List.filter_map (fun row -> match value row a, value row b with Some x, Some y -> Some (test x y) | _ -> None) rows in
     seen <> [] && List.for_all Fun.id seen in
   let compare_ a b =
-    if holds Z.lt a b then Some { left = a; strict = true; right = b; over = None }
-    else if holds Z.leq a b then Some { left = a; strict = false; right = b; over = None }
+    if holds Z.lt a b then Some (claim a b ~strict:true)
+    else if holds Z.leq a b then Some (claim a b)
     else None in
   let about side =
-    let limit left right = if holds Z.leq left right then Some { left; strict = false; right; over = None } else None in
+    let limit left right = if holds Z.leq left right then Some (claim left right) else None in
     let first = List.filteri (fun i _ -> i < most_limits) in
     first (List.filter_map (fun n -> limit (Constant n) side) (List.rev constants))
     @ first (List.filter_map (fun n -> limit side (Constant n)) constants) in
@@ -140,18 +145,29 @@ let sides layouts f =
   List.concat (List.mapi argument f.inputs)
 
 (* No list in the result is longer than one in the arguments, or it is shorter than one with at
-   least one or two elements. *)
+   least one or two elements. That can depend on an integer, as in [drop n l], and [take n l] has no
+   more than [n] elements. A result that is an integer may count the elements of a list. Then it is no
+   more than their number, and at least one or two if the list has so many. *)
 let shorter layouts rows (f : func) =
   let arguments = List.concat (List.mapi (fun i ty -> List.map (fun steps -> Depth (Argument (i, steps))) (lists layouts ty)) f.inputs) in
   let results = List.map (fun steps -> Depth (Result steps)) (lists layouts f.output) in
+  let numbers = List.concat (List.mapi (fun i ty -> if ty = int then [ Argument (i, []) ] else []) f.inputs) in
   let holds g =
-    let test row = match value row g.left, value row g.right with
+    let applies row = match g.given with Some (side, n) -> Option.fold ~none:true ~some:(fun m -> Z.gt m n) (value row side) | None -> true in
+    let test row = (not (applies row)) || match value row g.left, value row g.right with
       | Some a, Some b -> (match g.over with Some n when Z.leq b n -> true | _ -> if g.strict then Z.lt a b else Z.leq a b)
       | _ -> true in
     List.for_all test rows in
   let about left right =
-    { left; right; strict = false; over = None } :: List.map (fun n -> { left; right; strict = true; over = Some n }) [ Z.zero; Z.one ] in
-  if rows = [] then [] else List.filter holds (List.concat_map (fun result -> List.concat_map (about result) arguments) results)
+    let always = List.filter holds [ claim left right; claim left right ~strict:true ~over:Z.zero; claim left right ~strict:true ~over:Z.one ] in
+    let sometimes number = claim left right ~strict:true ~over:Z.zero ~given:(number, Z.zero) in
+    always @ if List.exists (fun g -> g.strict) always then [] else List.filter holds (List.map sometimes numbers) in
+  let at_most left right = List.filter holds [ claim left right ~over:Z.minus_one ] in
+  let counting count list = claim count list :: List.map (fun n -> claim (Constant (Z.succ n)) count ~given:(list, n)) [ Z.zero; Z.one ] in
+  let each about others left = List.concat_map (about left) others in
+  if rows = [] then []
+  else if f.output = int then List.filter holds (each counting arguments (Result []))
+  else List.concat_map (each about arguments) results @ List.concat_map (each at_most numbers) results
 
 (* Everything that seems to be true of a function. *)
 let first_guesses ~short layouts rows ~constants (f : func) =
@@ -171,7 +187,8 @@ let closest guesses =
     | { left; right = Constant m; _ }, { left = other; right = Constant n; _ } -> left = other && Z.gt m n
     | { over = Some m; _ }, { over = Some n; _ } -> { a with over = b.over } = b && Z.gt m n
     | _ -> false in
-  List.filter (fun a -> not (List.exists (weaker a) guesses)) guesses
+  (* Under another condition it says something else. *)
+  List.filter (fun a -> not (List.exists (fun b -> a.given = b.given && weaker a b) guesses)) guesses
 
 (* {1 A program with these rules} *)
 
@@ -181,7 +198,7 @@ let slots first =
   fun () -> let slot = !next in incr next; slot
 
 (* [fresh] gives a slot that nothing else has. *)
-let expression { left; strict; right; over } ~fresh ~argument ~(result : expr) =
+let expression { left; strict; right; over; given } ~fresh ~argument ~(result : expr) =
   let make ty term = { term; ty; span = result.span } in
   let pattern pattern_type shape = { shape; pattern_type; pattern_span = result.span } in
   (* Go on with the part of [e], if it is there. *)
@@ -208,10 +225,13 @@ let expression { left; strict; right; over } ~fresh ~argument ~(result : expr) =
     | Result steps -> inside result steps go in
   let compare_ name a b = make bool (Primitive { name; family = Some "int"; args = [ a; b ]; wraps = false }) in
   let test left right = compare_ (if strict then "<" else "<=") left right in
+  let unless side n rest =
+    make bool (Primitive { name = "||"; family = None; args = [ compare_ "<=" side (make int (Integer n)); rest ]; wraps = false }) in
   side left (fun left -> side right (fun right ->
-    match over with
-    | None -> test left right
-    | Some n -> make bool (Primitive { name = "||"; family = None; args = [ compare_ "<=" right (make int (Integer n)); test left right ]; wraps = false })))
+    let body = Option.fold ~none:(test left right) ~some:(fun n -> unless right n (test left right)) over in
+    match given with
+    | None -> body
+    | Some (number, n) -> side number (fun number -> unless number n body)))
 
 (* The same guess with other types. *)
 let retype change guess =
@@ -221,7 +241,7 @@ let retype change guess =
     | Result steps -> Result (List.map step steps)
     | Depth inner -> Depth (side inner)
     | (Length _ | Constant _) as other -> other in
-  { guess with left = side guess.left; right = side guess.right }
+  { guess with left = side guess.left; right = side guess.right; given = Option.map (fun (s, n) -> side s, n) guess.given }
 
 (* The type parameters in these types, in order. *)
 let parameters types =

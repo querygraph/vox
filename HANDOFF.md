@@ -140,8 +140,12 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   unless the author has proofs of their own. `Theorem.memory` keeps how many cases each proof took, so that a search
   doesn't repeat what has a proof.
   Open: `List.length (drop n l) = List.length l - n` has no proof, because a count stops at `max_int` (counts.ml), and
-  there it is false. No run has such a list, but saying so in a claim is a decision about what claims assume. A merge
-  sort on `take half l` and `drop half l` has no proof that it ends.
+  there it is false. No run has such a list, but saying so in a claim is a decision about what claims assume.
+- A function can call itself on parts split by position (`sort (take half l)`). `Guesses.shorter` proposes how the length of
+  a result depends on an integer (`given`), and limits of a count such as `List.length`. Randomly: 27 of 27 that end.
+- `Resolved.rebuilt` took `[ l ]` or `(n + 1) :: put 0 []` for the matched list after `_ :: _`, because it compared unnamed
+  parts as equal (since d86a85f, in no release). `Model` writes the program for AnTT from these cases, so AnTT judged another
+  program: V501, an endless search, or claims about the wrong program. A part now has to be the variable with its name.
 - Laws about tests (moves.ml, `Both`, `Either`, `about_kept`): `f (a @ b) = (f a && f b)`, or `||`, and `f l` implies
   `f (filter g l)`. Only for a property or an `ensures` that has no proof without them, so a failed proof takes 1 or 2 s
   longer. `Lemmas.left` read the wrong side of an equation between tests.

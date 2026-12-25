@@ -858,6 +858,46 @@ Split a list by position. The parts make the whole, and the first part stays in 
   The model found a counterexample. To test trusted code locally, run
     vox diagnose broken.ml --run
 
+Sort by position. The parts are shorter, so this ends
+
+  $ cat > halves.ml <<'EOF'
+  > let rec take (n : int) l = match l with x :: rest when n > 0 -> x :: take (n - 1) rest | _ -> []
+  > let rec drop (n : int) l = match l with _ :: rest when n > 0 -> drop (n - 1) rest | _ -> l
+  > let rec merge (a : int list) b =
+  >   match a, b with
+  >   | [], l | l, [] -> l
+  >   | x :: r, y :: s -> if x <= y then x :: merge r b else y :: merge a s
+  > let rec sort l =
+  >   match l with
+  >   | [] | [ _ ] -> l
+  >   | _ -> let half = List.length l / 2 in merge (sort (take half l)) (sort (drop half l))
+  > let rec sorted (l : int list) = match l with a :: (b :: _ as rest) -> a <= b && sorted rest | _ -> true
+  > let merged a b = not (sorted a && sorted b) || sorted (merge a b) [@@vox.check]
+  > let in_order l = sorted (sort l) [@@vox.check]
+  > EOF
+  $ vox check halves.ml | head -1
+  Both AnTT kernels checked 13 claims without axioms.
+  $ sed 's/ | \[ _ \] -> l/ -> l/' halves.ml > endless.ml; vox check endless.ml | head -1
+  endless.ml:7:1: V110 sort with l = [0] never ends, because it calls itself with the same arguments again.
+  The model found a counterexample.
+  $ cat > chunks.ml <<'EOF'
+  > let rec take (n : int) l = match l with x :: rest when n > 0 -> x :: take (n - 1) rest | _ -> []
+  > let rec drop (n : int) l = match l with _ :: rest when n > 0 -> drop (n - 1) rest | _ -> l
+  > let rec chunks (n : int) l = if n < 1 then [] else match l with [] -> [] | _ -> take n l :: chunks n (drop n l)
+  > EOF
+  $ vox check chunks.ml | head -1
+  Both AnTT kernels checked 5 claims without axioms.
+
+A list that is built from other values is not the list that was matched, even if its parts have no names
+
+  $ cat > unnamed.ml <<'EOF'
+  > let rec put (n : int) (l : int list) =
+  >   match l with [] -> [] | _ :: _ -> if n = 12345 then (n + 1) :: put 0 [] else l
+  > let rec wrap (n : int) l = if n < 1 then [] else match l with [] -> [] | _ -> [ l ] :: wrap (n - 1) l
+  > EOF
+  $ vox check unnamed.ml | head -1
+  Both AnTT kernels checked 2 claims without axioms.
+
 What is true of all numbers stays true, without a word about `@` or `List.filter`
 
   $ cat > keeps.ml <<'EOF'
