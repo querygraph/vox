@@ -302,6 +302,7 @@ and primitive run e name ~wraps args =
     Integer wrapped in
   match name, args with
   | "not", [ Boolean b ] -> Boolean (not b)
+  | "depth", [ list ] -> Integer (Z.of_int (List.length (elements list)))
   | "~-", [ Integer a ] -> arithmetic (Z.neg a)
   | "+", [ Integer a; Integer b ] -> arithmetic (Z.add a b)
   | "-", [ Integer a; Integer b ] -> arithmetic (Z.sub a b)

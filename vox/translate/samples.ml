@@ -51,7 +51,15 @@ let deepest = 3
 
 (* A sum or a counter needs the same element more than once to get anywhere. *)
 let most_repeated = 12
-let repeated items make = List.concat_map (fun n -> List.map (make n) (List.filteri (fun i _ -> i < most_repeated) items)) [ 2; 3; 4 ]
+let repeated ?(from = 2) items make =
+  List.concat_map (fun n -> List.map (make n) (List.filteri (fun i _ -> i < most_repeated) items)) (List.filter (fun n -> n >= from) [ 1; 2; 3; 4 ])
+
+(* A list that is split in two is only interesting if both halves have a few different elements. *)
+let mixed items make =
+  let items = Array.of_list (List.filteri (fun i _ -> i < 4) items) in
+  let count = Array.length items in
+  let one n (start, step) = make (List.init n (fun i -> items.((start + (i * step) + (i * i / 3)) mod count))) in
+  if count < 2 then [] else List.concat_map (fun n -> List.map (one n) [ 0, 1; 1, 1; 1, 3; 2, 1; 3, 3 ]) [ 4; 5 ]
 
 (* Values that are likely to tell two programs apart. Types that a function leaves open are Booleans. *)
 let rec values ?(depth = deepest) (target : Target.t) ~literals ~texts layouts ty : Native.value list =
@@ -100,8 +108,9 @@ let rec values ?(depth = deepest) (target : Target.t) ~literals ~texts layouts t
       (match constructors with
        | [ (nil, []); (cons, [ item; rest ]) ] when depth = deepest && rest = ty && item <> ty ->
          let link item rest = Native.build layouts ty cons [ item; rest ] in
-         let same n item = List.fold_right link (List.init n (fun _ -> item)) (Native.build layouts ty nil []) in
-         some @ repeated (sub item) same
+         let all items = List.fold_right link items (Native.build layouts ty nil []) in
+         let items = sub item in
+         some @ repeated ~from:1 items (fun n item -> all (List.init n (fun _ -> item))) @ mixed items all
        | _ -> some)
     | None, None -> [ Boolean false; Boolean true ]
 
@@ -148,7 +157,12 @@ let meetings columns =
   if List.exists (( = ) []) columns then []
   else List.concat_map (fun i -> List.concat_map (fun j -> if i = j then [] else first (limit / 2) (meet i j)) positions) positions
 
+(* Combinations in which only one input is unusual. *)
+let single columns =
+  let vary i column = List.map (fun value -> List.mapi (fun j other -> if i = j then value else List.hd other) columns) column in
+  if List.exists (( = ) []) columns then [] else List.concat (List.mapi vary columns)
+
 let inputs target ~literals layouts f =
   let texts = List.sort_uniq compare (List.filter (( <> ) "") (texts f)) in
   let columns = List.map (values target ~literals ~texts layouts) f.inputs in
-  combinations columns @ meetings columns
+  combinations columns @ meetings columns @ if List.length columns < 2 then [] else single columns

@@ -181,6 +181,9 @@ let choose ?(by = "Machine.split") t s (value : Path.value) path yes no =
     let no = branch false no in
     Text.app by [ name; yes; no ]
 
+(* No depth is negative. *)
+let natural depth : Order.fact = { left = Term.zero; right = Term.atom (Text.app "pos₀" [ depth ]); proof = Text.app "Recursion.natural" [ depth ] }
+
 (* Follow an unknown value once for each constructor, unless it is known here. [follow] gets the
    constructor, its parts and an equation. *)
 let distinguish t s ~ty ~text ~fits (path : Path.t) follow =
@@ -188,6 +191,8 @@ let distinguish t s ~ty ~text ~fits (path : Path.t) follow =
   | Some (tag, parts, equation) -> follow (tag, parts, equation) path
   | None ->
     let constructors = Option.get (Layouts.choices t.layouts ty) in
+    let deep r = List.exists (Resolved.exists (fun e -> match e.node with Depth _ -> true | _ -> false)) (Resolved.parts (List.assoc r.predicate t.functions).body) in
+    let measured = match rule Ensures s.goal.func with Some r -> deep r | None -> false in
     let tags = List.map fst constructors in
     let case (tag, types) =
       let names = List.map (fun _ -> fresh t) types in
@@ -201,15 +206,17 @@ let distinguish t s ~ty ~text ~fits (path : Path.t) follow =
       let part (ty, name) fits = Path.known t.layouts ?fits ty name in
       let parts, facts = List.split (List.map2 part (List.combine types names) proofs) in
       let path = Path.mark path ~ty text tag parts equation ~tags in
-      let depth ty x = Option.map (fun d -> Term.atom (Text.app "pos₀" [ d ])) (Model.depth t.layouts ty x) in
-      (* In a recursive function, a part that can contain such a value is a step closer to the end. *)
-      let closer i (ty', x) : Order.fact option =
-        if not (List.exists (fun (_, (goal : Goal.t)) -> goal.steps <> None) t.step && Layouts.returns t.layouts ~whole:ty ty') then None
+      let depth ty x = Option.map (fun d -> Term.atom (Text.app "pos₀" [ d ]), d) (Model.depth t.layouts ty x) in
+      (* In a recursive function, a part that can contain such a value is a step closer to the end.
+         A rule about the length of a list needs to know that too. *)
+      let closer i (ty', x) : Order.fact list =
+        if not ((List.exists (fun (_, (goal : Goal.t)) -> goal.steps <> None) t.step || measured) && Layouts.returns t.layouts ~whole:ty ty') then []
         else
-          let less part whole : Order.fact =
-            { left = Term.shift 1 part; right = whole; proof = Text.app (Eliminators.closer tag i) [ equation ] } in
-          Option.bind (depth ty' x) (fun part -> Option.map (less part) (depth ty text)) in
-      let closer = List.filter_map Fun.id (List.mapi closer (List.combine types names)) in
+          match depth ty' x, depth ty text with
+          | Some (part, name), Some (whole, _) ->
+            [ { left = Term.shift 1 part; right = whole; proof = Text.app (Eliminators.closer tag i) [ equation ] }; natural name ]
+          | _ -> [] in
+      let closer = List.concat (List.mapi closer (List.combine types names)) in
       let path = match List.concat facts @ closer with [] -> path | facts -> Path.extend path facts in
       let proof = match Path.contradiction path with Some proof -> leaf t s proof | None -> follow (tag, parts, equation) path in
       lambda (String.concat " " (names @ [ equation ])) proof in
@@ -345,6 +352,16 @@ and eval t s (e : Resolved.expr) env path k =
     eval t s operand env path (Then (fun x path -> move t s ~at:e.source step ~wraps (integer x) path k))
   | Length a ->
     eval t s a env path (Then (fun a path -> continue s k (Int (Path.length (buffer a))) path))
+  | Depth a ->
+    let rec depth : Path.value -> Term.t * Order.fact list = function
+      | Made ("::", [ _; rest ]) -> let n, facts = depth rest in Term.shift 1 n, facts
+      | Made (_, _) -> Term.zero, []
+      | value ->
+        let name = Option.get (Model.depth t.layouts (Resolved.ty a) (spell t (Resolved.ty a) value)) in
+        Term.atom (Text.app "pos₀" [ name ]), [ natural name ] in
+    eval t s a env path (Then (fun a path ->
+      let n, facts = depth a in
+      continue s k (Int n) (if facts = [] then path else Path.extend path facts)))
   | Arithmetic { op; wraps; left; right } ->
     integers t s left right env path (fun x y path -> arithmetic t s ~at:e.source op ~wraps x y path k)
   | Multiply (a, b) -> integers ~named:true t s a b env path (fun x y path -> times t s ~at:e.source x y path k)

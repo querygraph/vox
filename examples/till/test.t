@@ -21,7 +21,7 @@ Break the rules. A call inside the group has to obey them too.
   $ try 'full 0 items' 'half (-1) items'
   till.ml:25:18: V110 cost with items = [] fails because the call to half requires started(-1, []). Native test started returned false. Native call produced -1.
   $ try '(min most (total + max 0 (min most p) / 2))' '(total + max 0 (min most p) / 2)'
-  till.ml:9:1: V110 full with total = 10000, items = [Half; Price 2] fails because the result violates fair(10000, [Half; Price 2], 10001). Native test fair returned false. Native call produced 10001.
+  till.ml:9:1: V110 full with total = 0, items = [Price 10000; Half; Price 2] fails because the result violates fair(0, [Price 10000; Half; Price 2], 10001). Native test fair returned false. Native call produced 10001.
 
 A loop that never ends
 

@@ -79,6 +79,7 @@ let rec expression ?(position = "") ?(again = fun name -> name) ?(built_again = 
   | Compare (op, a, b) -> apply (match op with Less -> "less" | At_most -> "atMost" | Equal -> "equal") [ a; b ]
   | Choose (a, b, c) -> apply "choose" [ a; b; c ]
   | Length a -> apply "size" [ a ]
+  | Depth a -> bind a "u₀" (value (Text.app "pos₀" [ Option.get (depth [] (Resolved.ty a) "u₀") ]))
   | Read (a, i) when Fragment.option e.source.ty ->
     let view =
       if checked then "(Choice.observe u₀, λ _ _. (u₀, λ p. (Choice.get u₀ p, Choice.put u₀ p)))"

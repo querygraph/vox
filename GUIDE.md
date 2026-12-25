@@ -11804,8 +11804,9 @@ to `full (total + max 0 (min most p) / 2) rest` and run
 `vox diagnose till.ml --run`.
 
 ```text
-full with total = 10000, items = [Half; Price 2] fails because
-the result violates fair(10000, [Half; Price 2], 10001).
+full with total = 0, items = [Price 10000; Half; Price 2] fails
+because the result violates
+fair(0, [Price 10000; Half; Price 2], 10001).
 ```
 
 ### What are the limits?
@@ -12771,6 +12772,71 @@ says about the call inside. You don't have to write
 
 That works if a property has one call of such a function, and each
 argument is a variable of the property.
+
+### Prove a merge sort
+
+A merge sort calls itself on two new lists, and neither is a part of the
+one before. It ends because both are shorter. Write `route.ml`, which
+sorts letters by house number.
+
+```ocaml
+type letter = { house : int; urgent : bool }
+
+(* Deal the letters into two piles. *)
+let rec deal = function
+  | [] -> [], []
+  | letter :: rest -> let left, right = deal rest in letter :: right, left
+
+let rec merge a b =
+  match a, b with
+  | [], letters | letters, [] -> letters
+  | x :: more, y :: others ->
+    if x.house <= y.house then x :: merge more b else y :: merge a others
+
+let rec sort letters =
+  match letters with
+  | [] | [ _ ] -> letters
+  | _ -> let left, right = deal letters in merge (sort left) (sort right)
+
+let rec in_order = function
+  | first :: (next :: _ as rest) -> first.house <= next.house && in_order rest
+  | _ -> true
+
+let merge_keeps_order a b =
+  not (in_order a && in_order b) || in_order (merge a b) [@@vox.check]
+
+let sort_puts_in_order letters = in_order (sort letters) [@@vox.check]
+
+let deal_keeps_all (letters : letter list) =
+  let left, right = deal letters in
+  List.length left + List.length right = List.length letters
+[@@vox.check]
+
+let merge_keeps_all a b =
+  List.length (merge a b) = List.length a + List.length b [@@vox.check]
+
+let sort_keeps_all letters =
+  List.length (sort letters) = List.length letters [@@vox.check]
+```
+
+```sh
+vox check route.ml
+```
+
+```text
+Both AnTT kernels checked 16 claims without axioms.
+```
+
+Vox finds out by itself that `deal` returns two lists that are shorter
+than a list with at least two letters, and proves it. That is why `sort`
+needs the case `[ _ ]`. Without it, `sort` would call itself with the
+same letter forever, and Vox says that it needs a proof that it ends.
+
+The properties of `deal` and `merge` come first, because the proofs about
+`sort` use them. If `sort` forgets to sort the right pile, Vox shows a
+list that comes out in the wrong order.
+
+A quicksort works too, with `List.filter` or `List.partition`.
 
 ## Can I prove a search tree?
 

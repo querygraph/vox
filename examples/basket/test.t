@@ -35,7 +35,7 @@ A wrong test, a bill without a limit, and a limit that a bill can reach
   $ restore basket.ml
   $ edit basket.ml '0 <= total && total <= limit' '0 <= total && total < limit'
   $ vox diagnose basket.ml --run
-  basket.ml:16:3: V110 bill with items = [{ name = ""; cents = 999999; stock = 0 }; { name = ""; cents = 1; stock = 0 }] fails because the result violates fair([{ name = ""; cents = 999999; stock = 0 }; { name = ""; cents = 1; stock = 0 }], 1000000). Native test fair returned false. Native call produced 1000000.
+  basket.ml:16:3: V110 bill with items = [{ name = ""; cents = 1000000; stock = 0 }] fails because the result violates fair([{ name = ""; cents = 1000000; stock = 0 }], 1000000). Native test fair returned false. Native call produced 1000000.
   [1]
   $ restore basket.ml
 

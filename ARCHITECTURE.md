@@ -2292,6 +2292,12 @@ so nothing after it has a case for them.
   proof of a property on plain data, this prover gets it once, and
   the saved proof lists such properties as `moved`. A counterexample
   from here replaces the first answer.
+- A recursive function that passes on what another one returns, as a merge
+  sort does, ends if that is shorter. [Guesses](vox/translate/guesses.ml)
+  runs the other function, guesses which of its lists are shorter than its
+  arguments, and keeps what has a proof as its rule. The rule compares
+  lengths as natural numbers, which can't overflow (`Depth` in
+  [Resolved](vox/translate/resolved.ml)). No program can say that itself.
 - [Borrowed](vox/translate/borrowed.ml) helps a property about a function
   that counts its steps, which no proof can look inside. The property
   becomes the `ensures` of a copy of the function, where the proof can
@@ -2576,7 +2582,8 @@ hand keeps the goals of the prover for data.
 
 A counterexample with a list is [made
 smaller](vox/translate/smaller.ml) while the same thing goes
-wrong.
+wrong. An integer becomes 0, 1, -1 or 2 if it can, or else one of
+the program's own constants.
 
 [The comparison](vox/translate/meaning.ml) of the model with the typed
 program follows up to 300 calls, and skips an input that

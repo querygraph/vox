@@ -106,7 +106,6 @@ let by_steps t (d : Resolved.definition) clauses =
     t.cases <- cases; t.names <- names; t.ranges <- ranges;
     let inner = goal ~measure t d in
     let proof = snd (Option.get inner.steps) in
-    let natural x : Order.fact = { left = Term.zero; right = Term.atom (Text.app "pos₀" [ x ]); proof = Text.app "Recursion.natural" [ x ] } in
     let depths = List.filter_map Fun.id (List.mapi (fun i ty -> Model.depth t.layouts ty (Text.indexed "p" i)) f.inputs) in
     let stepped (left, pattern) prove =
       let order = Goal.enough measure left proof :: List.map natural depths in

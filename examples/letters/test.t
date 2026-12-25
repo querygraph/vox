@@ -666,9 +666,41 @@ A merge sort that stops after some levels, with the help of properties about its
   > let same_items k n l = List.mem k (sort n l) = List.mem k l [@@vox.check]
   > EOF
   $ vox check sort.ml | head -1
-  Both AnTT kernels checked 18 claims without axioms.
+  Both AnTT kernels checked 19 claims without axioms.
   $ sed -i.old 's/merge (sort (n - 1) a)/merge (sort (n - 1) b)/' sort.ml
   $ vox check sort.ml | head -1
   sort.ml:17:23: V110 same_length with n = 1, l = [0; 0; 0] fails because the checked property returns false.
   The model found a counterexample. To test trusted code locally, run
     vox diagnose sort.ml --run
+
+Sort by merging, forget a pile, lose a letter, and never end
+
+  $ vox check route.ml | head -1
+  Both AnTT kernels checked 16 claims without axioms.
+  $ try() { sed "s/$1/$2/" route.ml > broken.ml; vox check broken.ml | head -1; }
+  $ try '(sort left) (sort right)' '(sort left) right'
+  broken.ml:26:34: V110 sort_puts_in_order with letters = [{ house = 0; urgent = false }; { house = 0; urgent = false }; { house = 0; urgent = false }; { house = -1; urgent = false }] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+  $ try 'x :: merge more b' 'merge more b'
+  broken.ml:34:3: V110 merge_keeps_all with a = [{ house = 0; urgent = false }], b = [{ house = 0; urgent = false }] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+  $ try '| \[\] | \[ _ \] ->' '| [] ->'
+  broken.ml:14:1: V302 sort needs a proof that it ends. In every call to itself, pass on a part of a list or a tree, or make an integer argument, or the difference or sum of two, smaller or larger.
+  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
+    vox diagnose broken.ml --run
+
+A quicksort
+
+  $ cat > quick.ml <<'EOF'
+  > let rec sort l = match l with
+  >   | [] -> []
+  >   | (p : int) :: rest -> sort (List.filter (fun x -> x < p) rest) @ (p :: sort (List.filter (fun x -> x >= p) rest))
+  > let small k p l = List.mem k (List.filter (fun x -> (x : int) < p) l) = (k < p && List.mem k l) [@@vox.check]
+  > let large k p l = List.mem k (List.filter (fun x -> (x : int) >= p) l) = (k >= p && List.mem k l) [@@vox.check]
+  > let joined k (a : int list) b = List.mem k (a @ b) = (List.mem k a || List.mem k b) [@@vox.check]
+  > let same_items k l = List.mem k (sort l) = List.mem k l [@@vox.check]
+  > EOF
+  $ vox check quick.ml | head -1
+  Both AnTT kernels checked 13 claims without axioms.

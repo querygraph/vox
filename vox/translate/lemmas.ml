@@ -142,8 +142,9 @@ let most_steps = 20_000
 (* How many ways to keep at a time, of those that cover the most calls. *)
 let most_ways = 300
 
-(* The ways to choose the inputs of a property so that its calls are among those on this path, and
-   how many of them are. *)
+(* The ways to choose the inputs of a property so that its calls are among those on this path. The
+   number says how close it is to what is here: how many of the calls are among them, less those
+   that would be new. *)
 let instances t (d : Resolved.definition) (path : Path.t) =
   let same ty a b = spell t ty a = spell t ty b in
   let types = List.combine (List.map Resolved.slot d.func.params) d.func.inputs in
@@ -178,18 +179,28 @@ let instances t (d : Resolved.definition) (path : Path.t) =
           List.map (fun known -> answer, known) (all args answer.inputs known) in
       List.concat_map from path.answers
     | _ -> [] in
+  (* A call says what the property is about only if its arguments are known. In
+     [let a, b = split l in length a + length b], any call of [length] could be one of these two. *)
+  let rec exact (e : Resolved.expr) =
+    match e.node with
+    | Var slot -> List.mem_assoc (Some slot) types
+    | Call { callee; args; _ } -> callee.func.recursive && List.for_all exact args
+    | Make (_, parts) -> List.for_all exact parts
+    | _ -> false in
   let needed = left d in
   (* One that covers many calls says more about them. *)
   let best all = List.stable_sort (fun (a, _) (b, _) -> List.compare_lengths b a) all in
   let extend all e =
+    let exact = exact e in
     let more (matched, known) =
-      List.map (fun ((answer : Path.answer), known) -> (if List.mem answer.given matched then matched else answer.given :: matched), known) (answers e known) in
+      List.map (fun ((answer : Path.answer), known) -> (if (not exact) || List.mem answer.given matched then matched else answer.given :: matched), known) (answers e known) in
     let all = List.concat_map (fun one -> if List.memq e needed then more one else more one @ [ one ]) all in
     if List.compare_length_with all most_ways <= 0 then all else List.filteri (fun i _ -> i < most_ways) (best all) in
+  let certain = List.length (List.filter exact (calls d)) in
   best (List.fold_left extend [ [], [] ] (calls d))
-  |> List.map (fun (matched, known) -> List.length matched, known)
+  |> List.map (fun (matched, known) -> (2 * List.length matched) - certain, known)
 
-(* The arguments for a property, best ones first, and how many calls they cover. [itself]
+(* The arguments for a property, best ones first, and how close they are. [itself]
    has the places of the induction. The claim holds for a part of the first one, or for the same
    first one and a part of the next. *)
 let arguments t s (d : Resolved.definition) ?itself path =

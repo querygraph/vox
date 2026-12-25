@@ -5,7 +5,10 @@
    really come up. What is always true there is a guess, such as [0 <= count] or
    [low <= Iarray.length shelf]. Then drop every guess that has no proof, assuming the others,
    until all the rest have one. They become rules of the inner function like any other, so a
-   wrong one can't make a proof pass. *)
+   wrong one can't make a proof pass.
+
+   A merge sort ends because the halves of a list with at least two elements are shorter than the
+   list. For a function like that, guess also how long the lists in the results of others are. *)
 open Program
 
 (* The part at [index] of a value that has the constructor [tag]. It is the only constructor of a
@@ -14,10 +17,11 @@ type step = { whole : ty; tag : string; only : bool; parts : ty list; index : in
 
 (* Something that a guess compares. The arguments and the result are those of the inner function, or
    an integer inside them, such as the [sum] in [Some { count; sum }]. *)
-type side = Argument of int * step list | Length of int | Result of step list | Constant of Z.t
+type side = Argument of int * step list | Length of int | Result of step list | Constant of Z.t | Depth of side  (* How long this list is. *)
 
-(* It says nothing about a value without such a part, as [None] here. *)
-type guess = { left : side; strict : bool; right : side }
+(* It says nothing about a value without such a part, as [None] here, or if the right side isn't
+   more than [over]. *)
+type guess = { left : side; strict : bool; right : side; over : Z.t option }
 
 (* The guesses about the arguments of a function, and those about its result. *)
 type rules = { before : guess list; after : guess list }
@@ -37,9 +41,9 @@ let top f = f.inside = None || f.inside = f.generic
 let deepest = 3
 let most_parts = 6
 
-let integers layouts ty =
+let ways here layouts ty =
   let rec go depth ty =
-    if ty = int then [ [] ]
+    if here ty then [ [] ]
     else if depth = 0 || Layouts.recursive layouts ty then []
     else
       let only = Layouts.fields layouts ty <> None in
@@ -47,6 +51,17 @@ let integers layouts ty =
         List.concat (List.mapi (fun index part -> List.map (fun rest -> { whole = ty; tag; only; parts; index } :: rest) (go (depth - 1) part)) parts) in
       List.concat_map through (Option.value (Layouts.constructors layouts ty) ~default:[]) in
   List.filteri (fun i _ -> i < most_parts) (go deepest ty)
+
+let integers = ways (fun ty -> ty = int)
+let lists = ways (function Data ("list", _) -> true | _ -> false)
+
+(* The functions whose results a function depends on that calls itself with more than a part of its
+   argument. It may need to know how long these are. *)
+let shortening layouts all known =
+  let counts (_, (d : Resolved.definition)) = if d.func.recursive && d.structure = None && List.exists (fun ty -> lists layouts ty <> []) d.func.inputs then Some d.func.name else None in
+  let used name = List.filter (fun (f : func) -> f.name <> name) (Samples.reach all [ name ]) in
+  let answers (f : func) = f.recursive && lists layouts f.output <> [] && List.exists (fun ty -> lists layouts ty <> []) f.inputs && rule Ensures f = None in
+  List.sort_uniq compare (List.map (fun (f : func) -> f.name) (List.filter answers (List.concat_map used (List.filter_map counts known))))
 
 let answers layouts f = f.recursive && top f && integers layouts f.output <> [] && rule Ensures f = None
 
@@ -58,13 +73,13 @@ let inner all (root : func) =
     && ((f.generic = None && root.generic = None) || List.memq f called) in
   List.filter within all
 
-let watched layouts f = f.recursive && ((not (top f)) || answers layouts f)
+let watched ~short layouts (f : func) = f.recursive && ((not (top f)) || answers layouts f || List.mem f.name short)
 
-let observe ~libraries ~layouts target functions ~literals root =
+let observe ~short ~libraries ~layouts target functions ~literals root =
   let root = (List.assoc root.name functions : Resolved.definition).func in
   let rows = Hashtbl.create 8 in
   let watch (f : func) arguments result =
-    if watched layouts f then begin
+    if watched ~short layouts f then begin
       let known = Option.value (Hashtbl.find_opt rows f.name) ~default:[] in
       if List.compare_length_with known most_rows < 0 then Hashtbl.replace rows f.name ({ arguments; result } :: known)
     end in
@@ -78,21 +93,27 @@ let observe ~libraries ~layouts target functions ~literals root =
   List.iteri (fun i arguments -> if i mod step = 0 then one arguments) inputs;
   rows
 
+let long list = Z.of_int (List.length (Native.elements list))
+
 let rec part steps (value : Native.value) =
   match steps, value with
-  | [], Integer n -> Some n
+  | [], value -> Some value
   | { index; _ } :: rest, Together parts -> part rest (List.nth parts index)
   | { index; _ } :: rest, Record fields -> part rest (snd (List.nth fields index))
   | { tag = "Some"; _ } :: rest, Optional (Some value) -> part rest value
   | { tag; index; _ } :: rest, Constructor (own, parts) when own = tag -> part rest (List.nth parts index)
   | _ -> None
 
-let value row side =
+let rec value row side =
+  let integer = function Some (Native.Integer n) -> Some n | _ -> None in
   match side with
   | Constant n -> Some n
-  | Argument (i, steps) -> part steps (List.nth row.arguments i)
+  | Depth (Argument (i, steps)) -> Option.map long (part steps (List.nth row.arguments i))
+  | Depth (Result steps) -> Option.map long (Option.bind row.result (part steps))
+  | Depth side -> value row side
+  | Argument (i, steps) -> integer (part steps (List.nth row.arguments i))
   | Length i -> (match List.nth row.arguments i with Array { length; _ } -> Some length | _ -> None)
-  | Result steps -> Option.bind row.result (part steps)
+  | Result steps -> integer (Option.bind row.result (part steps))
 
 (* What holds in every row. A few runs may stay below a limit, so guess the next constants too. *)
 let most_limits = 4
@@ -102,11 +123,11 @@ let guesses rows ~sides ~constants =
     let seen = List.filter_map (fun row -> match value row a, value row b with Some x, Some y -> Some (test x y) | _ -> None) rows in
     seen <> [] && List.for_all Fun.id seen in
   let compare_ a b =
-    if holds Z.lt a b then Some { left = a; strict = true; right = b }
-    else if holds Z.leq a b then Some { left = a; strict = false; right = b }
+    if holds Z.lt a b then Some { left = a; strict = true; right = b; over = None }
+    else if holds Z.leq a b then Some { left = a; strict = false; right = b; over = None }
     else None in
   let about side =
-    let limit left right = if holds Z.leq left right then Some { left; strict = false; right } else None in
+    let limit left right = if holds Z.leq left right then Some { left; strict = false; right; over = None } else None in
     let first = List.filteri (fun i _ -> i < most_limits) in
     first (List.filter_map (fun n -> limit (Constant n) side) (List.rev constants))
     @ first (List.filter_map (fun n -> limit side (Constant n)) constants) in
@@ -118,14 +139,29 @@ let sides layouts f =
   let argument i ty = if Fragment.array ty then [ Length i ] else List.map (fun steps -> Argument (i, steps)) (integers layouts ty) in
   List.concat (List.mapi argument f.inputs)
 
+(* No list in the result is longer than one in the arguments, or it is shorter than one with at
+   least one or two elements. *)
+let shorter layouts rows (f : func) =
+  let arguments = List.concat (List.mapi (fun i ty -> List.map (fun steps -> Depth (Argument (i, steps))) (lists layouts ty)) f.inputs) in
+  let results = List.map (fun steps -> Depth (Result steps)) (lists layouts f.output) in
+  let holds g =
+    let test row = match value row g.left, value row g.right with
+      | Some a, Some b -> (match g.over with Some n when Z.leq b n -> true | _ -> if g.strict then Z.lt a b else Z.leq a b)
+      | _ -> true in
+    List.for_all test rows in
+  let about left right =
+    { left; right; strict = false; over = None } :: List.map (fun n -> { left; right; strict = true; over = Some n }) [ Z.zero; Z.one ] in
+  if rows = [] then [] else List.filter holds (List.concat_map (fun result -> List.concat_map (about result) arguments) results)
+
 (* Everything that seems to be true of a function. *)
-let first_guesses layouts rows ~constants f =
+let first_guesses ~short layouts rows ~constants (f : func) =
   let sides = sides layouts f in
   let results = List.map (fun steps -> Result steps) (integers layouts f.output) in
   let returned = List.filter (fun row -> row.result <> None) rows in
   let about_result g = List.mem g.left results || List.mem g.right results in
   { before = if top f then [] else guesses (List.filter (fun row -> row.result = None) rows) ~sides ~constants;
-    after = if results = [] then [] else List.filter about_result (guesses returned ~sides:(results @ sides) ~constants) }
+    after = (if results = [] then [] else List.filter about_result (guesses returned ~sides:(results @ sides) ~constants))
+            @ if List.mem f.name short then shorter layouts returned f else [] }
 
 (* Without the limits that follow from a closer one. *)
 let closest guesses =
@@ -133,6 +169,7 @@ let closest guesses =
     match a, b with
     | { left = Constant m; right; _ }, { left = Constant n; right = other; _ } -> right = other && Z.lt m n
     | { left; right = Constant m; _ }, { left = other; right = Constant n; _ } -> left = other && Z.gt m n
+    | { over = Some m; _ }, { over = Some n; _ } -> { a with over = b.over } = b && Z.gt m n
     | _ -> false in
   List.filter (fun a -> not (List.exists (weaker a) guesses)) guesses
 
@@ -144,7 +181,7 @@ let slots first =
   fun () -> let slot = !next in incr next; slot
 
 (* [fresh] gives a slot that nothing else has. *)
-let expression { left; strict; right } ~fresh ~argument ~(result : expr) =
+let expression { left; strict; right; over } ~fresh ~argument ~(result : expr) =
   let make ty term = { term; ty; span = result.span } in
   let pattern pattern_type shape = { shape; pattern_type; pattern_span = result.span } in
   (* Go on with the part of [e], if it is there. *)
@@ -162,14 +199,19 @@ let expression { left; strict; right } ~fresh ~argument ~(result : expr) =
       let found = case (pattern whole shape) (inside (make (List.nth parts index) (Var slot)) rest go) in
       let otherwise = case (pattern whole Any) (make bool (Make ({ family = "bool"; tag = "true" }, []))) in
       make bool (Match (e, if only then [ found ] else [ found; otherwise ])) in
-  let side side go =
-    match side with
+  let rec side it go =
+    match it with
+    | Depth list -> side list (fun e -> go (make int (Primitive { name = "depth"; family = None; args = [ e ]; wraps = false })))
     | Constant n -> go (make int (Integer n))
     | Argument (i, steps) -> inside (argument i) steps go
     | Length i -> go (make int (Primitive { name = "Iarray.length"; family = None; args = [ argument i ]; wraps = false }))
     | Result steps -> inside result steps go in
-  let name = if strict then "<" else "<=" in
-  side left (fun left -> side right (fun right -> make bool (Primitive { name; family = Some "int"; args = [ left; right ]; wraps = false })))
+  let compare_ name a b = make bool (Primitive { name; family = Some "int"; args = [ a; b ]; wraps = false }) in
+  let test left right = compare_ (if strict then "<" else "<=") left right in
+  side left (fun left -> side right (fun right ->
+    match over with
+    | None -> test left right
+    | Some n -> make bool (Primitive { name = "||"; family = None; args = [ compare_ "<=" right (make int (Integer n)); test left right ]; wraps = false })))
 
 let both a b = { a with term = Primitive { name = "&&"; family = None; args = [ a; b ]; wraps = false } }
 
@@ -291,9 +333,11 @@ let rec settle ?(cases = most_paths) gaps declarations rules =
 (* The program with rules for its inner functions, if there are any that help. *)
 let find ~libraries ~layouts ~resolve ~gaps target declarations =
   let all = functions declarations in
-  if not (List.exists (fun f -> watched layouts f) all) then None
+  if not (List.exists (fun (f : func) -> f.recursive) all) then None
   else begin
     let known = resolve declarations in
+    let short = shortening layouts all known in
+    let watched = watched ~short in
     let about root =
       let own = List.filter (fun (f : func) -> f.name = root.name) all @ inner all root in
       let inner = List.filter (watched layouts) own in
@@ -303,8 +347,8 @@ let find ~libraries ~layouts ~resolve ~gaps target declarations =
         let used = Samples.reach all (List.map (fun (f : func) -> f.name) (root :: inner)) in
         let literals = Samples.literals used in
         let constants = List.sort_uniq Z.compare (Z.zero :: Z.one :: List.concat_map (fun n -> [ Z.pred n; n; Z.succ n ]) literals) in
-        let rows = observe ~libraries ~layouts target known ~literals root in
-        let rules = List.map (fun (f : func) -> f.name, first_guesses layouts (Option.value (Hashtbl.find_opt rows f.name) ~default:[]) ~constants f) inner in
+        let rows = observe ~short ~libraries ~layouts target known ~literals root in
+        let rules = List.map (fun (f : func) -> f.name, first_guesses ~short layouts (Option.value (Hashtbl.find_opt rows f.name) ~default:[]) ~constants f) inner in
         let mine (f : func) = f.name = root.name || f.inside = Some (Option.value root.generic ~default:root.name) in
         let proved = Option.value (settle (gaps ~mine) declarations rules) ~default:[] in
         List.map (fun (name, { before; after }) -> name, { before = closest before; after = closest after }) proved in

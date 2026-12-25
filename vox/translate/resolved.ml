@@ -33,6 +33,7 @@ and node =
   | Otherwise of int
   | Bind of int option * expr * expr
   | Length of expr
+  | Depth of expr  (* How long a list is, as a natural number without a limit. Only rules that Vox finds itself mention it. *)
   | Read of expr * expr
   | Record of { tag : string; base : expr option; fields : expr option list }
       (* A field without a value comes from [base], which is evaluated first. *)
@@ -108,7 +109,7 @@ let loops = function Compute _ -> false | Each _ | Map _ | Fold _ | Search _ | E
 let children e =
   match e.node with
   | Var _ | Integer _ | Text _ | Boolean _ | Limit _ | Otherwise _ | Unreachable _ -> []
-  | Step { operand; _ } | Scale { operand; _ } | Length operand
+  | Step { operand; _ } | Scale { operand; _ } | Length operand | Depth operand
   | Is { operand; _ } -> [ operand ]
   | Arithmetic { left; right; _ } -> [ left; right ]
   | Divide { left = a; right = b; _ } | Multiply (a, b) | Compare (_, a, b) | Bind (_, a, b) | Read (a, b) | Assert (a, b) -> [ a; b ]
@@ -129,6 +130,7 @@ let map f e =
     | Step s -> Step { s with operand = f s.operand }
     | Scale s -> Scale { s with operand = f s.operand }
     | Length a -> Length (f a)
+    | Depth a -> Depth (f a)
     | Is i -> Is { i with operand = f i.operand }
     | Arithmetic a -> let left = f a.left in Arithmetic { a with left; right = f a.right }
     | Divide d -> let left = f d.left in Divide { d with left; right = f d.right }

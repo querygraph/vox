@@ -126,7 +126,7 @@ let try_samples ~file ~libraries ~layouts ~(authored : Authored.t) target functi
     let faults = Option.value (Native.faults ~libraries ~layouts target functions func inputs) ~default:[] in
     List.find_opt relevant faults in
   let show_ (inputs, (found : Native.report)) =
-    let inputs, found = Smaller.example target layouts func.inputs ~fails inputs found in
+    let inputs, found = Smaller.example target ~literals layouts func.inputs ~fails inputs found in
     let shown (inputs, (found : Native.report)) =
       let func = Authored.func authored func and functions = authored.functions in
       let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in
@@ -181,7 +181,7 @@ let failure ~file ~libraries ~layouts ~(authored : Authored.t) ~limit ~phase tar
       | found -> found in
   let simplest (inputs, position, report) =
     let fails inputs = Option.map (fun (_, _, report) -> report) (confirmed (inputs, position)) in
-    let inputs, report = Smaller.example target layouts f.inputs ~fails inputs report in
+    let inputs, report = Smaller.example target ~literals layouts f.inputs ~fails inputs report in
     Option.map (fun (inputs, report) -> inputs, position, report) (Authored.fault authored ~libraries ?position target f inputs report) in
   let try_samples = try_samples ~file ~libraries ~layouts ~authored target functions ~literals in
   (* A function that was written inside another one can only be called from there. Look for a call

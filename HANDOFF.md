@@ -113,13 +113,20 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   the first (`chooses`). `about_start` takes the starts that the program uses, and `about_starts` is for others, as
   in `x :: rest -> fold_left max x rest`. A count of what `List.map` returns can agree with one that is known. maxima.py
   (scratch): 141 of 141 true laws proved, all 39 false ones refuted.
+- Merge sort and quicksort end: guesses.ml proves how long the lists in a result are (`shorter`), with the new node
+  `Depth`. Lemmas now ranks an instance by the calls it covers less those that would be new, and doesn't count a call
+  with unknown arguments. That took random sorts (sorts.py, scratch) from 3 proved of 40 true laws to 29. No false one was
+  proved. Samples got single elements and mixed lists of 4 and 5.
+  smaller.ml also tries the program's own constants, so an example says 10000 instead of `max_int`.
+  Open: the length of a filtered list needs its own law, `sorted` of a quicksort isn't proved, sorts that split
+  with `x :: b, a` don't always get laws about `List.mem`, a split into halves by position (`take n`, `drop n`),
+  and an example for a sort that never ends.
 - Laws about functions that count their steps: `zipper b rest`, `digits (n / 10)`, `down (n - 1)`, a merge sort with
   a depth limit. borrowed.ml makes the property the rule of a copy. It needs one call, with different variables as
   arguments. Earlier properties now help to prove an `ensures` too (claims.ml). `Lemmas.instances` keeps 300 ways at
   a time, which took that merge sort from 30 s to 4 s before the kernels. steps.py (scratch): 100 laws, no false one
   proved, each false one V110.
-  Next: a merge sort or quicksort without a limit. Vox has to find out that `split l` or `List.filter p l` isn't
-  deeper than `l`. Also refused: `let f = List.for_all p in f a && f b` next to arithmetic.
+  Also refused: `let f = List.for_all p in f a && f b` next to arithmetic.
 - Functions that take two lists apart together: `merge`, `zip`, `all2 test`, the shared elements of two sorted lists.
   `structure` in resolved.ml has several `places`: every call passes on a part of the first argument, or the same first
   one and a part of the second, which AnTT accepts as structural. `Lemmas.structures` takes the cases for a property
