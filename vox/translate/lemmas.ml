@@ -108,6 +108,20 @@ let structures (d : Resolved.definition) =
     if a == b || List.length places > 2 || List.compare_lengths cases a.cases <= 0 then None else Some { Resolved.places; cases } in
   found @ List.concat_map (fun a -> List.filter_map (together a) found) found
 
+(* A property about a function that counts its steps can be proved for smaller arguments first: what
+   gets smaller in the calls of the function gets smaller here. *)
+let sized t (d : Resolved.definition) =
+  let place (arg : Resolved.expr) = match arg.node with
+    | Var slot -> List.find_index (fun p -> Resolved.slot p = Some slot) d.func.params
+    | _ -> None in
+  let reason (e : Resolved.expr) = match e.node with
+    | Call { callee; args; library = None; _ } when Grown.possible callee ->
+      let places = List.map place args in
+      let use (by, _) = if List.for_all (fun i -> List.nth places i <> None) (Ending.places by) then Some (Ending.move (fun i -> Option.get (List.nth places i)) by) else None in
+      Option.bind (List.assoc_opt callee.func.name t.counted) use
+    | _ -> None in
+  List.sort_uniq compare (List.filter_map reason (calls d))
+
 (* The same with one more level: each part of the argument's own type has a case for every
    constructor too. A rule about neighbors needs to see two of them. *)
 let deeper layouts inputs (structure : Resolved.structure) =
@@ -143,6 +157,9 @@ let most_steps = 20_000
 
 (* How many ways to keep at a time, of those that cover the most calls. *)
 let most_ways = 300
+
+(* How well a property fits the calls here. A [settled] one only has calls that were made already. *)
+type fit = { closeness : int; settled : bool }
 
 (* The ways to choose the inputs of a property so that its calls are among those on this path. The
    number says how close it is to what is here: how many of the calls are among them, less those
@@ -200,7 +217,7 @@ let instances t (d : Resolved.definition) (path : Path.t) =
     if List.compare_length_with all most_ways <= 0 then all else List.filteri (fun i _ -> i < most_ways) (best all) in
   let certain = List.length (List.filter exact (calls d)) in
   best (List.fold_left extend [ [], [] ] (calls d))
-  |> List.map (fun (matched, known) -> (2 * List.length matched) - certain, known)
+  |> List.map (fun (matched, known) -> { closeness = (2 * List.length matched) - certain; settled = certain > 0 && List.length matched = certain }, known)
 
 (* The arguments for a property, best ones first, and how close they are. [itself]
    has the places of the induction. The claim holds for a part of the first one, or for the same
@@ -210,15 +227,16 @@ let arguments t s (d : Resolved.definition) ?itself path =
   let complete known =
     let argument i slot = match Option.bind slot (fun slot -> List.assoc_opt slot known), itself with
       | Some value, _ -> Some value
-      | None, Some places when not (List.mem i places) -> Some (List.nth s.arguments i)
+      | None, Some (Parts places) when not (List.mem i places) -> Some (List.nth s.arguments i)
+      | None, Some Smaller when known <> [] -> Some (List.nth s.arguments i)
       | None, _ -> None in
     List.mapi argument slots in
   let choices (matched, known) =
     let values = complete known in
     List.map (fun values -> matched, values) @@
     match itself with
-    | None -> [ values ]
-    | Some places ->
+    | None | Some Smaller -> [ values ]
+    | Some (Parts places) ->
       let put place value = List.mapi (fun i other -> if i = place then Some value else other) in
       let rec closer values = function
         | [] -> []
@@ -245,7 +263,8 @@ let most_laws = 32
 let truth t s ~at reason value path accept =
   (* A law that Vox wrote is only for the functions in it, or in its rules. Its own proof only uses other laws, as
      when Vox found it. *)
-  let here = lazy (List.map (fun (f : func) -> f.name) (Samples.reach (List.map (fun (_, (d : Resolved.definition)) -> d.func) t.functions) (s.goal.func.name :: List.map (fun (_, r) -> r.predicate) s.goal.func.rules))) in
+  let functions = List.rev_map (fun (_, (d : Resolved.definition)) -> d.func) t.functions in
+  let here = lazy (List.map (fun (f : func) -> f.name) (Samples.near ~lemmas:t.opens functions s.goal.func)) in
   let helps ((d : Resolved.definition), _) =
     let known (e : Resolved.expr) = match e.node with Call { callee; _ } -> List.mem callee.func.name (Lazy.force here) | _ -> true in
     if not (is_law d) then s.goal.func.inside = None || s.goal.func.check = None else List.for_all known (calls d) in
@@ -259,7 +278,7 @@ let truth t s ~at reason value path accept =
         if List.mem_assoc key used then None else Some (matched, (key, (d, goal, args))) in
       List.filter_map fresh_ (arguments t s d ?itself path) in
     let own = match t.induction with
-      | Some (d, places, goal) -> candidate d ~itself:places goal
+      | Some (d, itself, goal) -> candidate d ~itself goal
       | None -> [] in
     let rec first = function
       | [] -> raise (Unproved (Explain.place at))
@@ -274,11 +293,18 @@ let truth t s ~at reason value path accept =
     let laws, properties = List.partition snd used in
     if List.length properties >= most || List.length laws >= most_laws then raise (Unproved (Explain.place at))
     else
-      let sorted lemmas =
-        List.concat_map (fun (d, goal) -> candidate d goal) lemmas |> List.stable_sort (fun (a, _) (b, _) -> compare b a) in
-      let found = List.map snd (own @ sorted (List.filter helps t.lemmas)) in
+      let others = List.concat_map (fun (d, goal) -> candidate d goal) (List.filter helps t.lemmas) in
+      let sorted = List.stable_sort (fun (a, _) (b, _) -> compare b.closeness a.closeness) in
+      (* With cases on an argument, the property itself says most about the parts. *)
+      let by_size = match t.induction with Some (_, Smaller, _) -> true | _ -> false in
+      let found = List.map snd (if by_size then sorted (own @ others) else own @ sorted others) in
+      (* A property without new calls can't be used forever, and neither can one that is proved for
+         smaller arguments first. If they fit, they come before anything that was possible earlier. *)
+      let first_of fits uses = List.filter_map (fun (fit, use) -> if fits fit then Some use else None) uses in
+      let close =
+        (if by_size then first_of (fun fit -> fit.closeness >= 0) own else []) @ first_of (fun fit -> fit.settled) (own @ others) in
       let add all (key, use) = if List.mem_assoc key all then all else (key, use) :: all in
-      let laws, others = List.partition (fun (_, (d, _, _)) -> is_law d) (List.rev (List.fold_left add (List.rev waiting) found)) in
+      let laws, others = List.partition (fun (_, (d, _, _)) -> is_law d) (List.rev (List.fold_left add [] (close @ waiting @ found))) in
       first (laws @ others) in
   if t.lemmas = [] && t.induction = None then Prove.truth t s ~at reason value path accept
   else

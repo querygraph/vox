@@ -5,6 +5,11 @@
    here can only lose one. *)
 open Program
 
+(* What a property may use itself for. *)
+type induction =
+  | Parts of int list  (* Parts of the arguments at these places. *)
+  | Smaller  (* Any arguments that make the function it is about end sooner. *)
+
 type t = {
   file : string;
   target : Target.t;
@@ -21,8 +26,13 @@ type t = {
   mutable step : (string * Goal.t) list;  (* What the functions that are being proved may assume about each other's calls. *)
   mutable recursive : (string * Goal.t) list;  (* The recursive functions with a proof. *)
   mutable lemmas : (Resolved.definition * Goal.t) list;  (* The properties with a proof. *)
-  mutable induction : (Resolved.definition * int list * Goal.t) option;
-      (* The property that is being proved by induction on the arguments at these places. *)
+  mutable induction : (Resolved.definition * induction * Goal.t) option;  (* The property that is being proved by induction. *)
+  mutable counted : (string * (Ending.t * Goal.t)) list;
+      (* Why each function that counts its steps ends, and its theorem for any number of steps. *)
+  mutable opens : bool;
+      (* May this proof read the definition of a function that counts its steps? Only a call with the
+         arguments of the property itself, because the proof wouldn't end otherwise. *)
+  mutable opened : Resolved.definition list;  (* Those that some proof reads. They need [Grown]. *)
   mutable phase : Explain.phase option;  (* The part of a fold that is being proved. *)
 }
 
@@ -39,6 +49,7 @@ type environment = {
   shared : (int * (Resolved.expr * environment)) list;
   within : (Resolved.definition * ty list) option;
       (* The recursive function whose definition this is, if it isn't the one that is being proved. *)
+  outer : Path.value list option;  (* Its arguments, if it counts its steps. *)
 }
 
 type continuation =
@@ -58,9 +69,13 @@ type contract = {
 }
 
 let make ?(libraries = []) ~file ?(quiet = false) ?authored ~cases ~layouts target functions =
-  { file; target; layouts; functions; authored = Option.value authored ~default:(Authored.same ~layouts functions); libraries; quiet; wrong = []; copies = cases; cases; names = 0; ranges = []; step = []; recursive = []; lemmas = []; induction = None; phase = None }
+  { file; target; layouts; functions; authored = Option.value authored ~default:(Authored.same ~layouts functions); libraries; quiet; wrong = []; copies = cases; cases; names = 0; ranges = []; step = []; recursive = []; lemmas = []; induction = None; counted = []; opens = false; opened = []; phase = None }
 
-let nothing = { locals = []; shared = []; within = None }
+let nothing = { locals = []; shared = []; within = None; outer = None }
+
+(* Is this the definition of another function? One that counts its steps is only read once, so
+   there it is safe to use what the constructor of an argument says about earlier answers. *)
+let inside env = env.within <> None && env.outer = None
 let fresh t = t.names <- t.names + 1; Text.indexed "q" t.names
 let pair a b = Text.product [ a; b ]
 let lambda = Scope.lambda
@@ -182,7 +197,6 @@ let choose ?(by = "Machine.split") t s (value : Path.value) path yes no =
     Text.app by [ name; yes; no ]
 
 (* No depth is negative. *)
-let natural depth : Order.fact = { left = Term.zero; right = Term.atom (Text.app "pos₀" [ depth ]); proof = Text.app "Recursion.natural" [ depth ] }
 
 (* Follow an unknown value once for each constructor, unless it is known here. [follow] gets the
    constructor, its parts and an equation. *)
@@ -210,11 +224,11 @@ let distinguish t s ~ty ~text ~fits (path : Path.t) follow =
       (* In a recursive function, a part that can contain such a value is a step closer to the end.
          A rule about the length of a list needs to know that too. *)
       let closer i (ty', x) : Order.fact list =
-        if not ((List.exists (fun (_, (goal : Goal.t)) -> goal.steps <> None) t.step || measured) && Layouts.returns t.layouts ~whole:ty ty') then []
+        if not ((List.exists (fun (_, (goal : Goal.t)) -> goal.steps <> None) t.step || measured || t.opens) && Layouts.returns t.layouts ~whole:ty ty') then []
         else
           match depth ty' x, depth ty text with
           | Some (part, name), Some (whole, _) ->
-            [ { left = Term.shift 1 part; right = whole; proof = Text.app (Eliminators.closer tag i) [ equation ] }; natural name ]
+            [ { left = Term.shift 1 part; right = whole; proof = Text.app (Eliminators.closer tag i) [ equation ] }; Ending.natural name ]
           | _ -> [] in
       let closer = List.concat (List.mapi closer (List.combine types names)) in
       let path = match List.concat facts @ closer with [] -> path | facts -> Path.extend path facts in
@@ -313,7 +327,7 @@ and eval t s (e : Resolved.expr) env path k =
       match value with
       | Made (tag, values) -> arm tag values path
       | Unknown { ty; text; fits } ->
-        apart t s ~inside:(env.within <> None) ~ty ~text ~fits path (fun (tag, values, equation) path ->
+        apart t s ~inside:(inside env) ~ty ~text ~fits path (fun (tag, values, equation) path ->
           Text.app (Eliminators.enter ty tag) [ equation; arm tag values path ])
       | _ -> invalid_arg "expected a value with a constructor" in
     eval t s subject env path (Then branch)
@@ -325,7 +339,7 @@ and eval t s (e : Resolved.expr) env path k =
       match value with
       | Made (other, _) -> continue s k (Bit (other = tag)) path
       | Unknown { ty; text; fits } ->
-        apart t s ~inside:(env.within <> None) ~ty ~text ~fits path (fun _ -> continue s k (Opaque (Text.app (Eliminators.test ty tag) [ text ])))
+        apart t s ~inside:(inside env) ~ty ~text ~fits path (fun _ -> continue s k (Opaque (Text.app (Eliminators.test ty tag) [ text ])))
       | _ -> invalid_arg "expected an enumeration" in
     eval t s operand env path (Then test)
   | Field { index; base; _ } ->
@@ -358,7 +372,7 @@ and eval t s (e : Resolved.expr) env path k =
       | Made (_, _) -> Term.zero, []
       | value ->
         let name = Option.get (Model.depth t.layouts (Resolved.ty a) (spell t (Resolved.ty a) value)) in
-        Term.atom (Text.app "pos₀" [ name ]), [ natural name ] in
+        Term.atom (Text.app "pos₀" [ name ]), [ Ending.natural name ] in
     eval t s a env path (Then (fun a path ->
       let n, facts = depth a in
       continue s k (Int n) (if facts = [] then path else Path.extend path facts)))
@@ -380,7 +394,10 @@ and eval t s (e : Resolved.expr) env path k =
       | None -> again t s ~at:e.source callee guard args path k
       | Some (_, types) ->
         let callee = List.assoc callee t.functions in
-        admitted t s ~at:e.source ~types callee.func guard args path (fun path -> rely ~inside:true t s ~at:e.source ~types callee guard args path k) in
+        admitted t s ~at:e.source ~types callee.func guard args path (fun path ->
+          match env.outer with
+          | None -> rely ~inside:true t s ~at:e.source ~types callee guard args path k
+          | Some outer -> steadily t s ~at:e.source ~types callee ~outer args path (finished t s ~at:e.source ~types callee guard args path k)) in
     all ~named:true t s args env path call
 
 and integers ?named t s a b env path follow =
@@ -445,12 +462,48 @@ and computes (callee : Resolved.definition) args =
    Any other call only gives what was proved about the function. *)
 and rely ?(inside = false) t s ~at ~types callee guard args path k =
   if computes callee args then look t s ~types callee args path k
+  else if t.opens && (not inside) && readable t s callee args then unfold t s ~at ~types callee args path k
   else
     let before = path.answers in
     let follow value (path : Path.t) =
       let rest = continue s k value in
       if path.answers == before then rest path else learn t s ~inside (List.hd path.answers) path rest in
     finished t s ~at ~types callee guard args path (Then follow)
+
+(* Is this a call with the arguments of the property that is being proved? *)
+and readable t s (callee : Resolved.definition) args =
+  let own = List.map2 (spell t) s.goal.func.inputs s.arguments in
+  Grown.possible callee && List.mem_assoc callee.func.name t.recursive
+  && List.for_all2 (fun ty arg -> List.mem (spell t ty arg) own) callee.func.inputs args
+
+(* The function for these arguments and any number of steps, the proof that more steps don't matter,
+   and the number that is enough. *)
+and counted t (callee : Resolved.definition) args =
+  let f = callee.func in
+  let texts = List.map2 (spell t) f.inputs args in
+  let at name = lambda Model.left (Text.app name (Model.left :: Target.low :: Target.high :: texts)) in
+  [ at (Model.steps f.name); at (Grown.name f.name) ], Model.total t.layouts (List.combine f.inputs texts)
+
+(* With enough steps, a call is equal to the definition for one step less. *)
+and unfold t s ~at ~types (callee : Resolved.definition) args path k =
+  if not (List.memq callee t.opened) then t.opened <- callee :: t.opened;
+  let steps, total = counted t callee args in
+  let contract = List.assoc callee.func.name t.recursive in
+  let enough = Text.app contract.name (discharge t s ~at contract ~types args path) in
+  let body = match callee.body with
+    | Compute body -> eval t s body { (parameters callee.func args) with within = Some (callee, types); outer = Some args } path k
+    | _ -> invalid_arg "Prove.unfold" in
+  Text.app "Steps.unfolded" (steps @ [ total; enough; "_"; body ])
+
+(* A call inside such a definition has the steps of the [outer] one. They are enough for it too,
+   because something gets smaller, so its result is the same. *)
+and steadily t s ~at ~types (callee : Resolved.definition) ~outer args (path : Path.t) proof =
+  let f = callee.func in
+  let _, inner = List.assoc f.name t.counted in
+  let steps, total = counted t callee args and _, most = counted t callee outer in
+  let known = Ending.plenty t.layouts s.goal path.order (List.map2 (fun ty x -> ty, spell t ty x) f.inputs outer) in
+  let enough = Text.app inner.name (discharge t s ~at ~steps:most inner ~types args (Path.extend path known)) in
+  Text.app "Steps.agree" (steps @ [ total; most; enough; "_"; proof ])
 
 and look t s ~types callee args path k =
   match callee.body with
@@ -629,8 +682,8 @@ and answered t s ~at ?program { promise; instance = types; contract; kept; requi
     Printf.sprintf "(let %s = %s in (let %s = %s.0 in (%s.1.1.1 _ (%s.1.1.0 _ %s))))" answer kept x answer answer answer rest
 
 (* Give a rule the actual inputs, and a proof of each premise about them. *)
-and discharge t s ~at (contract : Goal.t) ~types args (path : Path.t) =
-  let f = contract.func in
+and discharge ?(steps = Model.left) t s ~at (contract : Goal.t) ~types args (path : Path.t) =
+  let f = contract.func and left = steps in
   let itself = List.exists (fun (_, goal) -> goal == contract) t.step || (match t.induction with Some (_, _, goal) -> goal == contract | None -> false) in
   let texts = List.map2 (fun ty arg -> spell ~plain:itself t (Instance.apply types ty) arg) f.inputs args in
   (* Follow an input of the rule and the argument side by side. *)
@@ -663,12 +716,12 @@ and discharge t s ~at (contract : Goal.t) ~types args (path : Path.t) =
   let limits = List.map (fun (name, proof) -> proof, Goal.limit s.goal name) contract.limits in
   let steps =
     let enough (measure, proof) =
-      let { Order.left; right; _ } = Goal.enough measure Goal.left "" in
+      let { Order.left; right; _ } = Goal.enough measure (Ending.number steps) "" in
       match Goal.prove s.goal path.order (actual left) right with
       | Some found -> proof, found
       | None -> raise (Unbounded at) in
     Option.map enough contract.steps in
-  let known = limits @ bounds @ Option.to_list steps @ proofs @ List.combine contract.arguments texts in
+  let known = (Model.left, left) :: limits @ bounds @ Option.to_list steps @ proofs @ List.combine contract.arguments texts in
   List.filteri (fun i _ -> i >= contract.assumed) contract.binders
   |> List.map (fun name -> Option.value (List.assoc_opt name known) ~default:name)
 

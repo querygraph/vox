@@ -12,7 +12,7 @@
    A property that has no proof yet can also need laws about a test, such as [List.for_all f]:
 
    [f (a @ b) = (f a && f b)], or [||] for one like [List.mem x], and [f (g l)] if [f l], for a [g] like
-   [List.filter]. *)
+   [List.filter]. All that [g] keeps by the test [f] passes it: [f (g l)]. *)
 open Program
 
 let list_of = function Data ("list", [ item ]) -> Some item | _ -> None
@@ -214,6 +214,14 @@ let about_kept p m turn =
       let whole = m.apply others (turn.apply mine l) in
       whole, { whole with term = Make ({ family = "bool"; tag = "true" }, []) })
 
+(* What [turn] keeps by a test passes that test. *)
+let about_made p m turn =
+  equal p m (turn.names @ [ "made" ]) [ m.list ] (fun others -> function
+    | [ l ] ->
+      let whole = m.apply others (turn.apply others l) in
+      whole, { whole with term = Make ({ family = "bool"; tag = "true" }, []) }
+    | _ -> assert false)
+
 (* The program with these laws, each in front of the first property that may need it. [holds] tells
    whether one has a proof that may use the [known] ones. *)
 let add ?tests ~holds declarations =
@@ -274,7 +282,7 @@ let add ?tests ~holds declarations =
     List.iter two counts in
   (* The laws about tests, for a property or a promise without a proof. *)
   let test (p : func) =
-    let used = Samples.reach all (p.name :: List.map (fun (_, r) -> r.predicate) p.rules) in
+    let used = Samples.near ~lemmas:true all p in
     (* The laws come in front of [p], so they can't mention it. *)
     let place name = List.find_index (fun (f : func) -> f.name = name) all in
     let used = List.filter (fun (f : func) -> place f.name < place p.name) used in
@@ -288,7 +296,11 @@ let add ?tests ~holds declarations =
         | _ -> () in
       let keep turn =
         if turn.list = turn.result then
-          match at turn.list m with Some m when fitting turn.arity m -> ignore (learn (about_kept p m turn)) | _ -> () in
+          match at turn.list m with
+          | Some m when fitting turn.arity m ->
+            ignore (learn (about_kept p m turn));
+            if m.others = turn.others && m.others <> [] then ignore (learn (about_made p m turn))
+          | _ -> () in
       List.iter join used;
       List.iter keep turns in
     List.iter about tests in

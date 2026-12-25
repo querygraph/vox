@@ -38,6 +38,22 @@ let reach functions names =
       | _ -> grow found rest in
   grow [] names
 
+(* What a proof about [p] can mention: the functions that [p] and its rules use. With [~lemmas], also
+   those of each earlier property that shares a function that calls itself with them. *)
+let near ?(lemmas = false) functions (p : func) =
+  let about (f : func) = reach functions (f.name :: List.map (fun (_, r) -> r.predicate) f.rules) in
+  let own = about p in
+  let rec earlier = function
+    | [] -> []
+    | (f : func) :: _ when f.name = p.name -> []
+    | f :: rest -> f :: earlier rest in
+  let shares (f : func) = f.recursive && List.exists (fun (g : func) -> g.name = f.name) own in
+  let help (f : func) =
+    let used = if f.check <> None && f.inside = None then about f else [] in
+    if List.exists shares used then List.map (fun (f : func) -> f.name) used else [] in
+  if not lemmas then own
+  else reach functions (List.map (fun (f : func) -> f.name) own @ List.concat_map help (earlier functions))
+
 (* Different steps through the columns, so that equal parts and different ones both occur. *)
 let rows columns =
   let height = List.fold_left (fun n column -> max n (List.length column)) 0 columns in

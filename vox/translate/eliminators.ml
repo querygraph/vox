@@ -16,6 +16,9 @@ let branch ~checked = function
   | Data ("option", _) -> if checked then "Checked.optional" else "Choice.branch"
   | ty -> "branch₀" ^ suffix ty
 
+(* The same for a program with fewer and with more steps. *)
+let grown = function Data ("option", _) -> "Steps.optional" | ty -> "grown₀" ^ suffix ty
+
 (* A proof by cases on a value. Each case gets the parts, and an equation. *)
 let cases = function Data ("option", _) -> "Choice.cases" | ty -> "cases₀" ^ suffix ty
 
@@ -101,8 +104,23 @@ let program ~checked d =
         (String.concat " " (real :: "x₀" :: names "p" d.variants)) ]
   end
 
-let entries d =
+(* A match in a function that counts its steps. *)
+let growing d =
+  let name = "grown₀" ^ d.data_name and under = "under₀" ^ d.data_name and branch = "branch₀" ^ d.data_name in
   let results = names "p" d.variants in
+  let one part v p =
+    match v.fields with
+    | [] -> p ^ part
+    | fields -> let ys = String.concat " " (names "y" fields) in Printf.sprintf "(λ %s. (%s %s)%s)" ys p ys part in
+  let run part = String.concat " " (branch :: "x₀" :: List.map2 (one part) d.variants results) in
+  let premises = List.map2 (Printf.sprintf "(%s : %s)") results (arms d "Steps.Grown R₀") in
+  let head = String.concat " " (name :: "x₀" :: results) in
+  [ lines (Printf.sprintf "pub %s : %s{R₀ : Type 0} → (x₀ : %s) → %s → Steps.Under (%s) (%s)" under (given d) (spelled d) (arrows premises) (run ".0") (run ".1.0")
+           :: rows d under (fun i v -> Text.app (Text.indexed "p" i) (names "x" v.fields) ^ ".1.1"));
+    Printf.sprintf "abbrev pub %s : %s{R₀ : Type 0} → %s → Steps.Grown R₀\n%s = (%s, (%s, %s))" name (given d) (arrows (spelled d :: arms d "Steps.Grown R₀")) head
+      (run ".0") (run ".1.0") (String.concat " " (under :: "x₀" :: results)) ]
+
+let entries d =  let results = names "p" d.variants in
   let implicit name ty = Printf.sprintf "{%s : %s} → " name ty in
   let motive = Printf.sprintf "(λ x₀. match₀%s x₀ %s)" d.data_name (String.concat " " results) in
   let entry i v =
@@ -206,9 +224,15 @@ let always layouts d =
     Printf.sprintf "%s %s low₀ high₀ %s = %s" name (String.concat " " proofs) (construct v.variant (names "x" v.fields)) result in
   lines (signature :: List.map row d.variants)
 
-let definitions ~checked ~recursive layouts functions =
+let blocks layouts functions =
   let add found block = if List.memq (List.hd block) (List.concat found) then found else found @ [ block ] in
-  let used = List.fold_left add [] (List.concat_map (Layouts.used layouts) functions) in
+  List.fold_left add [] (List.concat_map (Layouts.used layouts) functions)
+
+(* What [Grown] needs to follow a match. *)
+let growth layouts functions =
+  List.concat_map growing (List.filter (fun d -> d.record = None) (List.concat (blocks layouts functions)))
+
+let definitions ~checked ~recursive layouts functions =
   let define block =
     let first = general (List.hd block) in
     let covered = Layouts.covered layouts first in
@@ -220,4 +244,4 @@ let definitions ~checked ~recursive layouts functions =
     @ (if covered then [ Blocks.write ~abbreviated:true (List.map condition block) ] else [])
     @ (if recursive && Layouts.recursive layouts first then depths block else [])
     @ if covered && free then [ Blocks.write (List.map (always layouts) block) ] else [] in
-  List.concat_map define used
+  List.concat_map define (blocks layouts functions)

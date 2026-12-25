@@ -12838,63 +12838,46 @@ list that comes out in the wrong order.
 
 ### Prove a quicksort
 
-A quicksort is short, but the reason why it works isn't. The list is in
-order because everything before `door` is smaller, and that must still be
-true after the smaller numbers have been sorted. So `sort` promises two
-things: its result is in order, and has only numbers from the list. Write
-`doors.ml`.
+A quicksort is short, but the reason why it works isn't. Each step of that
+reason is a property of its own here. Write `doors.ml`.
 
 ```ocaml
 (* The house numbers up to this one, and those after it. *)
 let up_to (door : int) doors = List.filter (fun d -> d <= door) doors
 let after (door : int) doors = List.filter (fun d -> d > door) doors
 
-let none_after (door : int) doors = List.for_all (fun d -> d <= door) doors
-let all_after (door : int) doors = List.for_all (fun d -> d > door) doors
-let among (doors : int list) some = List.for_all (fun d -> List.mem d doors) some
+let rec sort doors =
+  match doors with
+  | [] -> []
+  | door :: rest -> sort (up_to door rest) @ door :: sort (after door rest)
 
+(* Nothing is lost. *)
+let up_to_has (door : int) d doors =
+  List.mem d (up_to door doors) = (d <= door && List.mem d doors) [@@vox.check]
+let after_has (door : int) d doors =
+  List.mem d (after door doors) = (d > door && List.mem d doors) [@@vox.check]
+let nothing_lost d doors = List.mem d (sort doors) = List.mem d doors [@@vox.check]
+
+(* The numbers are in order. *)
 let rec in_order (doors : int list) =
   match doors with
   | first :: (next :: _ as rest) -> first <= next && in_order rest
   | _ -> true
 
-(* What the two halves have. *)
-let up_to_ends (door : int) doors = none_after door (up_to door doors) [@@vox.check]
-let after_starts (door : int) doors = all_after door (after door doors) [@@vox.check]
-let up_to_has (door : int) d doors =
-  List.mem d (up_to door doors) = (d <= door && List.mem d doors) [@@vox.check]
-let after_has (door : int) d doors =
-  List.mem d (after door doors) = (d > door && List.mem d doors) [@@vox.check]
+let none_after (door : int) doors = List.for_all (fun d -> d <= door) doors
+let all_after (door : int) doors = List.for_all (fun d -> d > door) doors
 
-(* Some of these doors have the same limits as all of them. *)
-let one_ends (door : int) d doors =
-  not (List.mem d doors && none_after door doors) || d <= door [@@vox.check]
-let one_starts (door : int) d doors =
-  not (List.mem d doors && all_after door doors) || d > door [@@vox.check]
-let some_end (door : int) doors some =
-  not (among doors some && none_after door doors) || none_after door some [@@vox.check]
-let some_start (door : int) doors some =
-  not (among doors some && all_after door doors) || all_after door some [@@vox.check]
-let among_up_to (door : int) doors some =
-  not (among (up_to door doors) some) || among (door :: doors) some [@@vox.check]
-let among_after (door : int) doors some =
-  not (among (after door doors) some) || among (door :: doors) some [@@vox.check]
-
-(* The halves together. *)
 let join_in_order (door : int) a b =
   not (in_order a && none_after door a && in_order b && all_after door b)
   || in_order (a @ door :: b)
 [@@vox.check]
 
-let sorted doors result = in_order result && among doors result
+let sort_ends (door : int) doors =
+  not (none_after door doors) || none_after door (sort doors) [@@vox.check]
+let sort_starts (door : int) doors =
+  not (all_after door doors) || all_after door (sort doors) [@@vox.check]
 
-let rec sort doors =
-  match doors with
-  | [] -> []
-  | door :: rest -> sort (up_to door rest) @ door :: sort (after door rest)
-[@@vox.ensures sorted]
-
-let nothing_lost d doors = List.mem d (sort doors) = List.mem d doors [@@vox.check]
+let sort_in_order doors = in_order (sort doors) [@@vox.check]
 ```
 
 ```sh
@@ -12902,23 +12885,28 @@ vox check doors.ml
 ```
 
 ```text
-Both AnTT kernels checked 35 claims without axioms.
+Both AnTT kernels checked 30 claims without axioms.
 ```
 
-Each property is one step of the argument, and Vox proves it from the ones
-before. You don't say how. If one is missing, Vox names the first property
-or function that it can't prove without it. A few you can leave out:
-Vox finds by itself that a test of `a @ b` is a test of `a` and of `b`.
+The list is in order because everything before `door` is smaller. That has to
+stay true after the smaller numbers have been sorted, which is what `sort_ends`
+says. Vox proves it for shorter lists first, so it can use it for the two calls
+inside `sort`.
 
-`sorted` alone would let a sort lose numbers. That is why there is
+You don't say how the properties follow from each other. If one is missing, Vox
+names the first one that it can't prove without it. A few you can leave out: Vox
+finds by itself that a test of `a @ b` is a test of `a` and of `b`, and that
+`up_to door` only keeps numbers up to `door`.
+
+`sort_in_order` alone would let a sort lose numbers. That is why there is
 `nothing_lost`. It says which numbers are there, but not how often.
 
 Sort the wrong way around, with `sort (after door rest)` first, and run
 `vox check doors.ml` again.
 
 ```text
-doors.ml:45:3: V110 sort with doors = [1; 0] fails because the result
-violates sorted([1; 0], [1; 0]).
+doors.ml:36:27: V110 sort_in_order with doors = [1; 0] fails because the
+checked property returns false.
 ```
 
 ## Can I prove a search tree?

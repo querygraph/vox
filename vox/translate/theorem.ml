@@ -7,9 +7,9 @@ type nonrec t = { search : t; mutable proved : (string * Goal.t) list }
 let make ?libraries ?quiet ?authored ~file ~cases ~layouts target functions =
   { search = Prove.make ?libraries ?quiet ?authored ~file ~cases ~layouts target functions; proved = [] }
 
-let goal ?measure t (d : Resolved.definition) =
-  let goal = Goal.make ?sums:(if d.linear then Some t.copies else None) ?measure ~layouts:t.layouts t.target t.functions d in
-  if d.func.recursive then Goal.with_limits goal else goal
+let goal ?measure ?counted t (d : Resolved.definition) =
+  let goal = Goal.make ?sums:(if d.linear then Some t.copies else None) ?measure ?counted ~layouts:t.layouts t.target t.functions d in
+  if d.func.recursive || counted <> None then Goal.with_limits goal else goal
 
 let accept t s (body : Resolved.body) =
   match body with
@@ -73,65 +73,47 @@ let entry t (goal : Goal.t) (worker : Resolved.definition) (call : Program.expr)
     let proof = Printf.sprintf "%s %s (%s)" (Entry.names worker.func).verify goal.plan (String.concat " " (prior.name :: goal.binders)) in
     Goal.theorem goal [ [], proof ]
 
-(* What may get smaller in every call: an integer argument, its distance from the largest integer,
-   the difference or the sum of two arguments, what is left of a sum, the depth of a list, or the
-   sum of two depths, as when a call merges the rest of either list. One that some call passes on unchanged can't. *)
-let measures layouts (d : Resolved.definition) =
-  let f = d.func in
-  let rec calls (e : Resolved.expr) =
-    (match e.node with Again { args; _ } -> [ args ] | _ -> []) @ List.concat_map calls (Resolved.children e) in
-  let calls = List.concat_map calls (Resolved.parts d.body) in
-  let slots = List.map Resolved.slot f.params in
-  let kept i args = match (List.nth args i : Resolved.expr).node with Var slot -> Some slot = List.nth slots i | _ -> false in
-  let changes places = List.for_all (fun args -> not (List.for_all (fun i -> kept i args) places)) calls in
-  let integers = List.concat (List.mapi (fun i ty -> if ty = int then [ i ] else []) f.inputs) in
-  let argument i = Term.atom (Text.indexed "p" i) in
-  let alone i =
-    if changes [ i ] then [ Goal.difference (argument i) Path.low; Goal.difference Path.high (argument i) ] else [] in
-  let both i j =
-    let a = argument i and b = argument j in
-    if i = j || not (changes [ i; j ]) then []
-    else Goal.difference a b :: (if i < j then [ Goal.sum a b; Goal.left_of a b ] else []) in
-  let depths = List.concat (List.mapi (fun i ty -> List.map (fun d -> i, d) (Option.to_list (Model.depth layouts ty (Text.indexed "p" i)))) f.inputs) in
-  let deeper = List.filter_map (fun (i, depth) -> if changes [ i ] then Some (Goal.deeper [ depth ]) else None) depths in
-  let together (i, a) = List.filter_map (fun (j, b) -> if i < j && changes [ i; j ] then Some (Goal.deeper [ a; b ]) else None) depths in
-  deeper @ List.concat_map together depths @ List.concat_map alone integers @ List.concat_map (fun i -> List.concat_map (both i) integers) integers
+(* What [prove] returns, and the functions whose definitions it reads. An attempt that fails reads none. *)
+let reading t prove =
+  let before = t.opened in
+  t.opened <- [];
+  match prove () with
+  | found ->
+    let mine = t.opened in
+    t.opened <- mine @ List.filter (fun d -> not (List.memq d mine)) before;
+    found, mine
+  | exception e -> t.opened <- before; raise e
 
 (* A recursive function gets a theorem for every number of steps, by induction, and then one for
    the number that is always enough. *)
-let by_steps t (d : Resolved.definition) clauses =
+let by_steps ?property t (d : Resolved.definition) clauses =
   let f = d.func in
   let cases = t.cases and names = t.names and ranges = t.ranges in
-  let attempt measure =
+  let attempt by =
+    let measure = Ending.measure t.layouts f.inputs by in
     t.cases <- cases; t.names <- names; t.ranges <- ranges;
-    let inner = goal ~measure t d in
+    let counted = property = None in
+    let inner = goal ~measure ~counted t d in
     let proof = snd (Option.get inner.steps) in
     let depths = List.filter_map Fun.id (List.mapi (fun i ty -> Model.depth t.layouts ty (Text.indexed "p" i)) f.inputs) in
     let stepped (left, pattern) prove =
-      let order = Goal.enough measure left proof :: List.map natural depths in
+      let order = Goal.enough measure left proof :: List.map Ending.natural depths in
       List.map (fun (patterns, proof) -> (Model.left, pattern) :: patterns, proof) (prove inner order) in
-    t.step <- [ f.name, inner ];
+    if counted then t.step <- [ f.name, inner ] else t.induction <- Some (d, Smaller, inner);
     let none (goal : Goal.t) facts =
       match Order.contradiction (Order.extend (Goal.order goal) facts) with
       | Some proof -> [ [], proof ]
       | None -> failwith "a call without steps must be impossible" in
     let zero = stepped (Term.zero, "zero₀") none in
-    let next = stepped (Term.shift 1 Goal.left, Text.app "suc₀" [ Model.left ]) clauses in
-    let head = String.concat " " (Model.steps f.name :: []) in
-    let induction = Goal.theorem ~unfolding:("\nunfolding " ^ head) inner (zero @ next) in
-    let outer = goal t d in
-    let known a b = match Goal.prove outer (Goal.order outer) a b with Some proof -> proof | None -> failwith "the limits are in order" in
-    let plenty = Printf.sprintf "(Recursion.plenty %s %s)" Target.low Target.high in
-    let number x = Term.atom (Text.app "pos₀" [ x ]) in
-    let add (total, facts) depth =
-      let sum = Printf.sprintf "(Recursion.both %s %s)" depth total in
-      let fact : Order.fact =
-        { left = Term.combine Plus (number depth) (number total); right = number sum; proof = Text.app "Recursion.add" [ depth; total ] } in
-      sum, fact :: natural depth :: facts in
-    let total, sums = List.fold_left add (plenty, []) depths in
-    let widest = Goal.enough (Goal.difference Path.high Path.low) (number plenty) (Text.app "Recursion.enough" [ known Path.low Path.high ]) in
-    let wanted = Goal.enough measure (number total) "" in
-    let enough = match Order.prove (Order.extend (Goal.order outer) (widest :: sums)) wanted.left wanted.right with
+    let next, opened = reading t (fun () -> stepped (Term.shift 1 Goal.left, Text.app "suc₀" [ Model.left ]) clauses) in
+    let read = List.map (fun (d : Resolved.definition) -> d.func.name) (if counted then [ d ] else opened) in
+    let unfolding = if read = [] then "" else "\nunfolding " ^ String.concat " " (List.map Model.steps read) in
+    let induction = Goal.theorem ~unfolding inner (zero @ next) in
+    let outer = goal ~counted t d in
+    let inputs = List.mapi (fun i ty -> ty, Text.indexed "p" i) f.inputs in
+    let total = Model.total t.layouts inputs and order = Goal.order outer in
+    let wanted = Goal.enough measure (Ending.number total) "" in
+    let enough = match Order.prove (Order.extend order (Ending.plenty t.layouts outer order inputs)) wanted.left wanted.right with
       | Some proof -> proof
       | None -> failwith "every measure needs fewer steps" in
     let limits = List.map (fun (name, proof) -> proof, Goal.limit outer name) inner.limits in
@@ -140,6 +122,7 @@ let by_steps t (d : Resolved.definition) clauses =
     let same = List.combine others (List.filter (fun name -> not (List.exists (fun (_, x) -> x = name) (limits @ facts))) outer.binders) in
     let terms = ((Model.left, total) :: (proof, enough) :: limits) @ facts @ same in
     let applied = Text.app (Spelling.instance inner.name inner.parameters) (List.map (fun name -> List.assoc name terms) inner.binders) in
+    if counted then t.counted <- (f.name, (by, inner)) :: t.counted;
     outer, induction ^ "\n\n" ^ Goal.theorem outer [ [], applied ] in
   let rec first = function
     | [] ->
@@ -148,8 +131,8 @@ let by_steps t (d : Resolved.definition) clauses =
         "%s needs a proof that it ends. %s smaller or larger." (Explain.called f)
         (if Explain.is_loop f then "In every round, make an integer, or the difference or sum of two,"
          else "In every call to itself, pass on a part of a list or a tree, or make an integer argument, or the difference or sum of two,")
-    | measure :: rest -> try attempt measure with Unbounded _ -> first rest in
-  first (measures t.layouts d)
+    | by :: rest -> try attempt by with Unbounded _ -> first rest in
+  match property with Some by -> attempt by | None -> first (Ending.candidates t.layouts d)
 
 (* The clauses of a theorem, one for each case of the inputs. *)
 let clauses t (d : Resolved.definition) ?structure goal facts =
@@ -177,21 +160,25 @@ let property t (d : Resolved.definition) =
   let plain () = let goal = goal t d in goal, Goal.theorem goal (clauses t d goal []) in
   let by_induction (structure : Resolved.structure) () =
     let goal = Goal.with_limits (goal t { d with linear = true }) in
-    t.induction <- Some (d, structure.places, goal);
+    t.induction <- Some (d, Parts structure.places, goal);
     goal, Goal.theorem goal (clauses t d ~structure goal []) in
-  match if Lemmas.usable d then Lemmas.structures d else [] with
-  | [] -> plain ()
-  | structures ->
+  let by_size property () =
+    t.opens <- true;
+    let d = { d with linear = true } in
+    by_steps ~property t d (clauses t d ?structure:None) in
+  match if Lemmas.usable d then Lemmas.structures d, Lemmas.sized t d else [], [] with
+  | [], [] -> plain ()
+  | structures, sized ->
     let deeper = Lemmas.deeper t.layouts d.func.inputs in
     let structures = structures @ List.map deeper structures in
     let quiet = t.quiet and cases = t.cases and names = t.names in
-    let restore () = t.quiet <- quiet; t.cases <- cases; t.names <- names; t.induction <- None in
+    let restore () = t.quiet <- quiet; t.cases <- cases; t.names <- names; t.induction <- None; t.opens <- false in
     let quietly way =
       t.quiet <- true;
       match way () with
-      | found -> t.quiet <- quiet; t.induction <- None; Some found
+      | found -> t.quiet <- quiet; t.induction <- None; t.opens <- false; Some found
       | exception (Unproved _ | Unbounded _ | Certificate.Large _ | Issue.Found { code = "V302" | "V402"; _ }) -> restore (); None in
-    match List.find_map quietly (plain :: List.map by_induction structures) with
+    match List.find_map quietly (plain :: List.map by_induction structures @ List.map by_size sized) with
     | Some found -> found
     | None -> plain ()
 

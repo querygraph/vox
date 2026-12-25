@@ -1,0 +1,88 @@
+-- The definition of a function that counts its steps, as an equation. More steps than
+-- enough don't change its result.
+use vox.Code.Checked
+use vox.Code.Recursion
+from vox.Code.Machine use along
+from vox.Code.Checked use Program
+from std.Int use pos, +ℤ_comm, pos-+ℤ-pos
+from std.Nat use ℕ, zero, suc, ◌+◌
+from std.Option use Option, none, some
+from std.Bool use Bool, true, false, cond
+from std.Path use ◌≡◌, refl, sym, ◌∙◌
+
+-- Whatever holds for the result of [p] holds for the result of [q].
+abbrev pub Under : {A : Type 0} → Program A → Program A → Type 1
+Under {A} p q = (k : A → Type 0) → p.0 k → q.0 k
+
+pub follow : {A B : Type 0} (p q : Program A) (f g : A → Program B) →
+  Under p q → ((x : A) → Under (f x) (g x)) → Under (Checked.bind p f) (Checked.bind q g)
+follow p q f g first rest k h =
+  let run = p.1 (λ x. (f x).0 k) h in
+  first (λ x. (g x).0 k) ((run.1 (λ x. (g x).0 k)).1 (rest run.0 k ((run.1 (λ x. (f x).0 k)).0 h)))
+
+-- And the other way around, if [p] has a result at all.
+back : {A : Type 0} (p q : Program A) → Under p q → {safe : A → Type 0} → p.0 safe → Under q p
+back p q more {safe} ok k h =
+  let run = p.1 safe ok in
+  let r = run.0 in
+  let up = more (λ v. r ≡ v) ((run.1 (λ v. r ≡ v)).1 refl) in
+  let next = q.1 k h in
+  (run.1 k).1 (along k ((next.1 (λ v. r ≡ v)).0 up) ((next.1 k).0 h))
+
+swap : (m n : ℕ) → m + n ≡ n + m
+swap m n = Recursion.same_number (sym (pos-+ℤ-pos m n) ∙ +ℤ_comm (pos m) (pos n) ∙ pos-+ℤ-pos n m)
+
+mod _ {A : Type 0} (steps : ℕ → Program A) (more : (n : ℕ) → Under (steps n) (steps (suc n))) where
+  climb : (d n : ℕ) → Under (steps n) (steps (n + d))
+  climb zero n k h = h
+  climb (suc d) n k h = more (n + d) k (climb d n k h)
+
+  higher : (d n : ℕ) → Under (steps n) (steps (d + n))
+  higher d n k h = along (λ i. (steps i).0 k) (swap d n) (climb d n k h)
+
+  -- If there are enough steps, one more is the definition.
+  pub unfolded : (n : ℕ) {safe : A → Type 0} → (steps n).0 safe → Under (steps (suc n)) (steps n)
+  unfolded n ok = back (steps n) (steps (suc n)) (more n) ok
+
+  -- Any two numbers of steps that are enough have the same result.
+  pub agree : (n m : ℕ) {safe : A → Type 0} → (steps m).0 safe → Under (steps n) (steps m)
+  agree n m ok k h =
+    back (steps m) (steps (n + m)) (higher n m) ok k (climb m n k h)
+
+-- A program with fewer and with more steps.
+abbrev pub Grown : Type 0 → Type 1
+Grown A = (p : Program A) × ((q : Program A) × Under p q)
+
+abbrev pub still : {A : Type 0} → Program A → Grown A
+still p = (p, (p, λ k h. h))
+
+abbrev pub grow : {A B : Type 0} → Grown A → (A → Grown B) → Grown B
+grow a f = (Checked.bind a.0 (λ x. (f x).0), (Checked.bind a.1.0 (λ x. (f x).1.0),
+  follow a.0 a.1.0 (λ x. (f x).0) (λ x. (f x).1.0) a.1.1 (λ x. (f x).1.1)))
+
+mod _ {A : Type 0} where
+  pub either_way : (b : Bool) (p q : Grown A) (k : A → Type 0) → cond b (p.0.0 k) (q.0.0 k) → cond b (p.1.0.0 k) (q.1.0.0 k)
+  either_way true p _ = p.1.1
+  either_way false _ q = q.1.1
+
+  abbrev pick_one : Bool → Program A → Program A → Program A
+  pick_one b p q = ((λ k. cond b (p.0 k) (q.0 k)), Checked.conditional b p q)
+
+  abbrev pub chosen : Bool → Grown A → Grown A → Grown A
+  chosen b p q = (pick_one b p.0 q.0, (pick_one b p.1.0 q.1.0, either_way b p q))
+
+  abbrev sure : Bool → Program A → Program A
+  sure ok body = ((λ k. (ok ≡ true) × body.0 k), λ P h.
+    let v = body.1 P h.1 in
+    (v.0, λ Q. ((λ k. (v.1 Q).0 k.1), λ q. (h.0, (v.1 Q).1 q))))
+
+  abbrev pub assured : Bool → Grown A → Grown A
+  assured ok p = (sure ok p.0, (sure ok p.1.0, λ k h. (h.0, p.1.1 k h.1)))
+
+  pub optionally : {B : Type 0} (x : Option B) (z : Grown A) (f : B → Grown A) →
+    Under (Checked.optional x z.0 (λ y. (f y).0)) (Checked.optional x z.1.0 (λ y. (f y).1.0))
+  optionally none z _ = z.1.1
+  optionally (some y) _ f = (f y).1.1
+
+  abbrev pub optional : {B : Type 0} → Option B → Grown A → (B → Grown A) → Grown A
+  optional x z f = (Checked.optional x z.0 (λ y. (f y).0), (Checked.optional x z.1.0 (λ y. (f y).1.0), optionally x z f))

@@ -113,24 +113,18 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   the first (`chooses`). `about_start` takes the starts that the program uses, and `about_starts` is for others, as
   in `x :: rest -> fold_left max x rest`. A count of what `List.map` returns can agree with one that is known. maxima.py
   (scratch): 141 of 141 true laws proved, all 39 false ones refuted.
-- A quicksort is in order (doors.ml), with `sorted` as the rule of `sort` and 11 properties before it. What was
-  missing: `f l` and `f (x :: rest)` after a match on `l` were two calls (`Path.similar`, `Prove.carried`), 8 properties
-  in a step were too few (`Lemmas.most` is 16), and a function with its own `ensures` couldn't be borrowed. borrowed.ml also
-  took a rule with several more arguments for one without any, which ended in V201.
-  Open: the short way, `keeps_most p l = not (most p l) || most p (sort l)` and then `sorted (sort l)` without a rule.
-  The first one is proved now. The second needs the first one inside the proof about `sort`, for any `p`, and a copy
-  of `sort` can't have it. Next: read the definition of a function that counts its steps as an equation, without copies.
-  A proof by hand passes AnTT's elaborator (session-notes/v68-probes/unfold, one second):
-  1. `more₀_sort`: one more step doesn't change a result. The proof has the shape of the program. `Grown` holds the
-     program with fewer steps, the one with more and the proof, and `grow` is `bind` for it. So Model has to write each
-     body a second time, with `still` around every part that doesn't call the function. No arithmetic is needed.
-  2. `Recursion.steady` takes a result to any larger number of steps, and `Recursion.unfolded` reads the definition once.
-  3. In Prove, a call in the property itself is then followed like that of a structural function. The calls inside
-     get their answer from `run₀_sort`, so that earlier properties apply to them, and `steady` takes it to `n₀` steps. That
-     needs `depth l' <= depth l`, which the proof of termination has shown already.
-  4. Theorem needs induction on the length of a list for a property (`by_steps` does it for a recursive function), and
-     Lemmas the property itself for every shorter list.
-  If that works, borrowed.ml may not be needed any more.
+- Vox reads the definition of a function that counts its steps as an equation. borrowed.ml and its copies are gone.
+  grown.ml writes the body again as the proof that one more step changes nothing, templates/steps.in has `unfolded` (read
+  the definition once) and `agree` (two numbers of steps that are enough have one result). In prove.ml, `readable` allows
+  it only for arguments of the property itself, `unfold` does it, and `steadily` gives a call inside the steps of the
+  outer one. Its proof is the function's theorem for any number of steps (`counted`). theorem.ml's `by_steps` also proves
+  a property that way, with the reason of the function (ending.ml), and lemmas.ml uses the property for whatever is
+  smaller (`Smaller`). A short quicksort without a rule is doors.ml now, 5 properties before the last one.
+  Laws and lemmas now also look at the functions of earlier properties about the same function (`Samples.near`).
+  Compared with the build before on 413 saved programs: 9 more proved, none lost, 7% more time in all. The 9 take 13 to
+  25 s instead of failing in 4 to 6. Random sorts (sorts.py 3 40): 27 of 32 true laws, 24 before.
+  Not yet: generic functions, functions with `requires`, groups, or two calls inside each other (`Grown.possible`). A
+  definition is read once, so `sorted (upto low high)` still fails: it needs the first element of the inner call.
 - Laws about tests (moves.ml, `Both`, `Either`, `about_kept`): `f (a @ b) = (f a && f b)`, or `||`, and `f l` implies
   `f (filter g l)`. Only for a property or an `ensures` that has no proof without them, so a failed proof takes 1 or 2 s
   longer. `Lemmas.left` read the wrong side of an equation between tests.
@@ -146,8 +140,7 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   Open: the length of a filtered list needs its own law, sorts that split
   with `x :: b, a` don't always get laws about `List.mem`, a split into halves by position (`take n`, `drop n`).
 - Laws about functions that count their steps: `zipper b rest`, `digits (n / 10)`, `down (n - 1)`, a merge sort with
-  a depth limit. borrowed.ml makes the property the rule of a copy. It needs one call, with different variables as
-  arguments. Earlier properties now help to prove an `ensures` too (claims.ml). `Lemmas.instances` keeps 300 ways at
+  a depth limit. Earlier properties now help to prove an `ensures` too (claims.ml). `Lemmas.instances` keeps 300 ways at
   a time, which took that merge sort from 30 s to 4 s before the kernels. steps.py (scratch): 100 laws, no false one
   proved, each false one V110.
   Also refused: `let f = List.for_all p in f a && f b` next to arithmetic.

@@ -125,7 +125,7 @@ let enough { value; floor } left proof : Order.fact =
 
 let left = Term.atom (Text.app "pos₀" [ Model.left ])
 
-let rec make ?sums ?measure ~layouts (target : Target.t) (functions : (string * Resolved.definition) list) (d : Resolved.definition) =
+let rec make ?sums ?measure ?(counted = true) ~layouts (target : Target.t) (functions : (string * Resolved.definition) list) (d : Resolved.definition) =
   let f = d.func in
   (* A map never looks inside the elements. *)
   let layouts = match d.body with Map _ -> [] | _ -> layouts in
@@ -153,7 +153,7 @@ let rec make ?sums ?measure ~layouts (target : Target.t) (functions : (string * 
     Printf.sprintf (if each = None then "(Direct.each %s)" else "(λ i₀. %s)") promise in
   let call =
     let applied name extra = String.concat " " (Spelling.instance name parameters :: Promise.values d.given @ extra @ bounds) in
-    if measure = None then applied f.name [] else "(" ^ applied (Model.steps f.name) [ Model.left ] ^ ").0" in
+    if measure = None || not counted then applied f.name [] else "(" ^ applied (Model.steps f.name) [ Model.left ] ^ ").0" in
   let range = Printf.sprintf " %s %s" Target.low Target.high in
   let filled = match traversal f with Some { operation = Fill _; _ } -> true | _ -> false in
   let admitted = predicate ~checked:true Requires in

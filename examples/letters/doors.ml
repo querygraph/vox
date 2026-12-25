@@ -2,49 +2,35 @@
 let up_to (door : int) doors = List.filter (fun d -> d <= door) doors
 let after (door : int) doors = List.filter (fun d -> d > door) doors
 
-let none_after (door : int) doors = List.for_all (fun d -> d <= door) doors
-let all_after (door : int) doors = List.for_all (fun d -> d > door) doors
-let among (doors : int list) some = List.for_all (fun d -> List.mem d doors) some
+let rec sort doors =
+  match doors with
+  | [] -> []
+  | door :: rest -> sort (up_to door rest) @ door :: sort (after door rest)
 
+(* Nothing is lost. *)
+let up_to_has (door : int) d doors =
+  List.mem d (up_to door doors) = (d <= door && List.mem d doors) [@@vox.check]
+let after_has (door : int) d doors =
+  List.mem d (after door doors) = (d > door && List.mem d doors) [@@vox.check]
+let nothing_lost d doors = List.mem d (sort doors) = List.mem d doors [@@vox.check]
+
+(* The numbers are in order. *)
 let rec in_order (doors : int list) =
   match doors with
   | first :: (next :: _ as rest) -> first <= next && in_order rest
   | _ -> true
 
-(* What the two halves have. *)
-let up_to_ends (door : int) doors = none_after door (up_to door doors) [@@vox.check]
-let after_starts (door : int) doors = all_after door (after door doors) [@@vox.check]
-let up_to_has (door : int) d doors =
-  List.mem d (up_to door doors) = (d <= door && List.mem d doors) [@@vox.check]
-let after_has (door : int) d doors =
-  List.mem d (after door doors) = (d > door && List.mem d doors) [@@vox.check]
+let none_after (door : int) doors = List.for_all (fun d -> d <= door) doors
+let all_after (door : int) doors = List.for_all (fun d -> d > door) doors
 
-(* Some of these doors have the same limits as all of them. *)
-let one_ends (door : int) d doors =
-  not (List.mem d doors && none_after door doors) || d <= door [@@vox.check]
-let one_starts (door : int) d doors =
-  not (List.mem d doors && all_after door doors) || d > door [@@vox.check]
-let some_end (door : int) doors some =
-  not (among doors some && none_after door doors) || none_after door some [@@vox.check]
-let some_start (door : int) doors some =
-  not (among doors some && all_after door doors) || all_after door some [@@vox.check]
-let among_up_to (door : int) doors some =
-  not (among (up_to door doors) some) || among (door :: doors) some [@@vox.check]
-let among_after (door : int) doors some =
-  not (among (after door doors) some) || among (door :: doors) some [@@vox.check]
-
-(* The halves together. *)
 let join_in_order (door : int) a b =
   not (in_order a && none_after door a && in_order b && all_after door b)
   || in_order (a @ door :: b)
 [@@vox.check]
 
-let sorted doors result = in_order result && among doors result
+let sort_ends (door : int) doors =
+  not (none_after door doors) || none_after door (sort doors) [@@vox.check]
+let sort_starts (door : int) doors =
+  not (all_after door doors) || all_after door (sort doors) [@@vox.check]
 
-let rec sort doors =
-  match doors with
-  | [] -> []
-  | door :: rest -> sort (up_to door rest) @ door :: sort (after door rest)
-[@@vox.ensures sorted]
-
-let nothing_lost d doors = List.mem d (sort doors) = List.mem d doors [@@vox.check]
+let sort_in_order doors = in_order (sort doors) [@@vox.check]

@@ -152,7 +152,7 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
   String.concat "\n" (((if stored then header ^ equal_fields else header) :: above) @ List.concat_map fst parts), ("Code/Machine.antt", Library.file "machine") :: files, linear
 
 (* The names that the generated machine code defines or imports next to plain data. *)
-let provided = [ "Machine"; "Parallel"; "Contract"; "Checked"; "Direct"; "Linear"; "Digits"; "Product"; "Times"; "Characters"; "Recursion"; "Promise"; "Choice"; "Tuple"; "ℤ" ]
+let provided = [ "Machine"; "Parallel"; "Contract"; "Checked"; "Direct"; "Linear"; "Digits"; "Product"; "Times"; "Characters"; "Recursion"; "Steps"; "Promise"; "Choice"; "Tuple"; "ℤ" ]
 
 (* Resolve the functions of a module. Their names must not meet those of the generated code. *)
 let resolve ?libraries ?offers ?(layouts = []) ?(maps = []) ~file target declarations =
@@ -209,22 +209,15 @@ let with_guesses ?(libraries = []) ?alone ~file (report : Decode.report) declara
     let holds ~known declarations names = fst (search ~known ~mine:(fun (f : func) -> List.mem f.name names) ~cases:Guesses.most_paths declarations) = [] in
     let then_ add found = match add (Option.value found ~default:declarations) with Some _ as more -> more | None -> found in
     let moved = then_ (Moves.add ~holds:(fun ~known declarations name -> holds ~known declarations [ name ])) ruled in
-    let borrowed declarations =
-      let steps (_, (d : Resolved.definition)) = if d.func.recursive && d.structure = None then Some d.func.name else None in
-      let steps = List.filter_map steps (resolve declarations).functions in
-      if steps = [] then None else Borrowed.add ~counts:(fun name -> List.mem name steps) ~holds declarations in
-    let found = then_ borrowed moved in
     (* The properties and promises without a proof may need laws about tests, which take more time. *)
     let unproved =
-      let program = Option.value found ~default:declarations in
+      let program = Option.value moved ~default:declarations in
       let one (known, stuck) (f : func) =
         if (f.check = None && rule Ensures f = None) || f.inside <> None then known, stuck
         else (if f.check = None then known else f.name :: known), if holds ~known program [ f.name ] then stuck else f.name :: stuck in
       snd (List.fold_left one ([], []) (functions program)) in
     let more tests = Moves.add ~tests ~holds:(fun ~known declarations name -> holds ~known declarations [ name ]) (Option.value moved ~default:declarations) in
-    match if unproved = [] then None else more unproved with
-    | Some _ as more -> then_ borrowed more
-    | None -> found
+    match if unproved = [] then None else more unproved with Some _ as more -> more | None -> moved
   end
 
 (* Read a module. The result proves it. [libraries] are those that it uses itself, and [all] has
@@ -332,13 +325,19 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
       Issue.unsupported ~file d.func.span "%s needs other functions that need it, so its proof can't be your own yet" (Text.dotted d.func.name)
     | group -> Some (Theorem.prove prover group) in
   let proofs = List.filter_map prove groups in
+  (* Only a proof that reads the definition of a function that counts its steps needs these. *)
+  let head, grown, files =
+    match List.filter (fun d -> List.memq d prover.search.opened) definitions with
+    | [] -> head, [], files
+    | opened ->
+      "pub mod Steps\n" ^ head, Eliminators.growth layouts looks_inside @ List.map Grown.block opened, files @ [ "Code/Steps.antt", Library.file "steps" ] in
   let goal (claim, name) =
     match List.assoc_opt name t.functions with
     | Some d when String.starts_with ~prefix:"proof_" claim ->
       let goal = Goal.make ~layouts t.target t.functions d in
       Some (claim, Goal.manual (if d.linear then Goal.with_limits goal else goal))
     | _ -> None in
-  let code = String.concat "\n\n" (head :: List.map (Model.block ~place:(if offered then Library_code else Code) ~layouts ~checked) groups) ^ "\n" in
+  let code = String.concat "\n\n" (head :: List.map (Model.block ~place:(if offered then Library_code else Code) ~layouts ~checked) groups @ grown) ^ "\n" in
   let lift (claim, name) =
     if String.starts_with ~prefix:"lifted_" claim then
       Some (Theorem.lift prover (List.assoc name t.functions) (List.assoc name maps))

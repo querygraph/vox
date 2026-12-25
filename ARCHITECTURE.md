@@ -2298,12 +2298,17 @@ so nothing after it has a case for them.
   arguments, and keeps what has a proof as its rule. The rule compares
   lengths as natural numbers, which can't overflow (`Depth` in
   [Resolved](vox/translate/resolved.ml)). No program can say that itself.
-- [Borrowed](vox/translate/borrowed.ml) helps a property about a function
-  that counts its steps, which no proof can look inside. The property
-  becomes the `ensures` of a copy of the function, where the proof can
-  use it for the calls inside. The copy also passes on the other
-  variables of the property. Like a guess, it only stays if it has
-  a proof.
+- A property about a function that counts its steps needs the definition
+  of the function, but the kernels only see what is left when the steps run
+  out. [Grown](vox/translate/grown.ml) writes the body of the function a
+  second time, as a proof that one more step doesn't change the result.
+  From that, `Code/Steps.antt` shows that the definition is an equation if
+  there are enough steps, and that any two numbers of steps that are enough
+  agree. A proof can then read the definition for the arguments of the
+  property. The property itself is proved for smaller arguments first.
+  [Ending](vox/translate/ending.ml) says what gets smaller: the same as in
+  the proof that the function ends. These files are only there if a proof
+  needs them.
 - [Shared](vox/translate/shared.ml) makes one function of those that
   say the same. Each `@` in the source is a function of its own at
   first, and a law about one would not be about the next.
@@ -2481,7 +2486,8 @@ what `List.filter` or a function like it returns.
 If a property or an `ensures` still has no proof, Vox also tries laws
 about tests. `List.for_all f (a @ b)` needs both halves, and
 `List.mem x (a @ b)` one of them. What is true of a list with
-`List.for_all` stays true of what `List.filter` returns.
+`List.for_all` stays true of what `List.filter` returns, and what
+`List.filter f` returns passes the test `f`.
 
 It looks for one law after another, so that a later one can use those
 that have a proof. A property only gets a law if it, or its
@@ -2491,7 +2497,8 @@ end by themselves, so they come before the author's properties.
 A proof that uses earlier properties
 [takes them in turn](vox/translate/lemmas.ml): what was possible before
 the last use comes first, since every use makes new calls. Of the new
-ones, a use that fits more of the calls at hand comes first.
+ones, a use that fits more of the calls at hand comes first. One that makes
+no new calls can go before all others.
 
 If a function with a rule about its result only passes its own list
 on, as in `List.filter test items`, then it is itself read as

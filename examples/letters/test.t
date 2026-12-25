@@ -628,7 +628,9 @@ A property with many calls inside calls doesn't keep the search busy forever
 Take turns, lose a car, forget a lane, and write a digit that isn't one
 
   $ vox check lanes.ml | head -1
-  Both AnTT kernels checked 21 claims without axioms.
+  lanes.ml:10:3: V302 every_car needs a proof of a true result on this path. Say what zipper returns with [@@vox.ensures], because Vox doesn't look inside a function that calls itself. Vox knows only the rule of List.length here, not its definition. Use vox model lanes.ml --goal every_car for a template.
+  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
+    vox diagnose lanes.ml --run
   $ try() { sed "s/$1/$2/" lanes.ml > broken.ml; vox check broken.ml | head -1; }
   $ try 'car :: zipper right rest' 'zipper right rest'
   broken.ml:10:3: V110 every_car with left = [false], right = [] fails because the checked property returns false.
@@ -639,8 +641,8 @@ Take turns, lose a car, forget a lane, and write a digit that isn't one
   The model found a counterexample. To test trusted code locally, run
     vox diagnose broken.ml --run
   $ try 'n < 10 then' 'n < 11 then'
-  broken.ml:27:3: V110 one_digit_each with n = 10 fails because the checked property returns false.
-  The model found a counterexample. To test trusted code locally, run
+  broken.ml:10:3: V302 every_car needs a proof of a true result on this path. Say what zipper returns with [@@vox.ensures], because Vox doesn't look inside a function that calls itself. Vox knows only the rule of List.length here, not its definition. Use vox model broken.ml --goal every_car for a template.
+  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
     vox diagnose broken.ml --run
 
 A merge sort that stops after some levels, with the help of properties about its parts
@@ -666,7 +668,7 @@ A merge sort that stops after some levels, with the help of properties about its
   > let same_items k n l = List.mem k (sort n l) = List.mem k l [@@vox.check]
   > EOF
   $ vox check sort.ml | head -1
-  Both AnTT kernels checked 19 claims without axioms.
+  Both AnTT kernels checked 14 claims without axioms.
   $ sed -i.old 's/merge (sort (n - 1) a)/merge (sort (n - 1) b)/' sort.ml
   $ vox check sort.ml | head -1
   sort.ml:17:23: V110 same_length with n = 1, l = [0; 0; 0] fails because the checked property returns false.
@@ -676,7 +678,7 @@ A merge sort that stops after some levels, with the help of properties about its
 Sort by merging, forget a pile, lose a letter, and never end
 
   $ vox check route.ml | head -1
-  Both AnTT kernels checked 16 claims without axioms.
+  Both AnTT kernels checked 12 claims without axioms.
   $ try() { sed "s/$1/$2/" route.ml > broken.ml; vox check broken.ml | head -1; }
   $ try '(sort left) (sort right)' '(sort left) right'
   broken.ml:26:34: V110 sort_puts_in_order with letters = [{ house = 0; urgent = false }; { house = 0; urgent = false }; { house = 0; urgent = false }; { house = -1; urgent = false }] fails because the checked property returns false.
@@ -702,26 +704,45 @@ A quicksort
   > let same_items k l = List.mem k (sort l) = List.mem k l [@@vox.check]
   > EOF
   $ vox check quick.ml | head -1
-  Both AnTT kernels checked 13 claims without axioms.
+  Both AnTT kernels checked 12 claims without axioms.
 
 A quicksort that puts its list in order, and one that doesn't, never ends, or loses a number
 
   $ vox check doors.ml | head -1
-  Both AnTT kernels checked 35 claims without axioms.
+  Both AnTT kernels checked 30 claims without axioms.
   $ try() { sed "s/$1/$2/" doors.ml > broken.ml; vox check broken.ml | head -1; }
   $ try 'sort (up_to door rest) @ door :: sort (after door rest)' 'sort (after door rest) @ door :: sort (up_to door rest)'
-  broken.ml:45:3: V110 sort with doors = [1; 0] fails because the result violates sorted([1; 0], [1; 0]).
+  broken.ml:36:27: V110 sort_in_order with doors = [1; 0] fails because the checked property returns false.
   The model found a counterexample. To test trusted code locally, run
     vox diagnose broken.ml --run
   $ try 'sort (up_to door rest) @' 'sort (up_to door doors) @'
-  broken.ml:44:1: V110 sort with doors = [0] never ends, because it calls itself with the same arguments again.
+  broken.ml:5:1: V110 sort with doors = [0] never ends, because it calls itself with the same arguments again.
   The model found a counterexample.
   $ try 'd <= door) doors$' 'd < door) doors'
-  broken.ml:18:3: V110 up_to_has with door = 0, d = 0, doors = [0] fails because the checked property returns false.
+  broken.ml:12:3: V110 up_to_has with door = 0, d = 0, doors = [0] fails because the checked property returns false.
   The model found a counterexample. To test trusted code locally, run
     vox diagnose broken.ml --run
   $ try '@ door :: sort (after door rest)' '@ [ door ]'
-  broken.ml:50:28: V110 nothing_lost with d = 0, doors = [-1; 0] fails because the checked property returns false.
+  broken.ml:15:28: V110 nothing_lost with d = 0, doors = [-1; 0] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+
+A property about a function whose lists or numbers get smaller together, and a false one
+
+  $ cat > turns.ml <<'EOF'
+  > let rec turns (a : int list) b = match a with [] -> b | x :: rest -> x :: turns b rest
+  > let keeps (k : int) a b = List.mem k (turns a b) = (List.mem k a || List.mem k b) [@@vox.check]
+  > let rec upto low high = if low > high then [] else (low : int) :: (if low = max_int then [] else upto (low + 1) high)
+  > let inside (k : int) low high = not (List.mem k (upto low high)) || (low <= k && k <= high) [@@vox.check]
+  > EOF
+  $ vox check turns.ml | head -1
+  Both AnTT kernels checked 5 claims without axioms.
+  $ sed 's/k a || List/k a \&\& List/' turns.ml > broken.ml; vox check broken.ml | head -1
+  broken.ml:2:27: V110 keeps with k = 0, a = [0], b = [] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose broken.ml --run
+  $ sed 's/k <= high/k < high/' turns.ml > broken.ml; vox check broken.ml | head -1
+  broken.ml:4:33: V110 inside with k = 0, low = 0, high = 0 fails because the checked property returns false.
   The model found a counterexample. To test trusted code locally, run
     vox diagnose broken.ml --run
 
@@ -733,7 +754,7 @@ What is true of all numbers stays true, without a word about `@` or `List.filter
   > let keeps (p : int) l = not (most p l) || most p (sort l) [@@vox.check]
   > EOF
   $ vox check keeps.ml | head -1
-  Both AnTT kernels checked 14 claims without axioms.
+  Both AnTT kernels checked 13 claims without axioms.
   $ sed 's/x > p/x >= p + 1/; s/most p (sort l)/most 5 (sort l)/' keeps.ml > broken.ml
   $ vox check broken.ml | head -1
   broken.ml:2:158: V110 sort with l = [max_int; 0] fails because max_int + 1 wraps to min_int.
@@ -755,7 +776,7 @@ A property of a sort that has a rule of its own, which helps or not
   > let keeps l = List.length (sort l) = List.length l [@@vox.check]
   > EOF
   $ vox check own.ml | head -1
-  Both AnTT kernels checked 14 claims without axioms.
+  Both AnTT kernels checked 13 claims without axioms.
   $ sed 's/(sort l) = List.length l/(sort l) <= 2/' own.ml > broken.ml
   $ vox check broken.ml | head -1
   broken.ml:10:15: V110 keeps with l = [0; 0; 0] fails because the checked property returns false.

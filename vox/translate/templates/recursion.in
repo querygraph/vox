@@ -94,3 +94,7 @@ chain p q = p ∙ q
 pub either : {G : Type 0} (b : Bool) → (b ≡ true → G) → (b ≡ false → G) → G
 either true p _ = p refl
 either false _ q = q refl
+
+pub same_number : {m n : ℕ} → pos m ≡ pos n → m ≡ n
+unfolding size
+same_number p = ap size p
