@@ -6,11 +6,16 @@ open Pure_expr
 (* With the number of arguments. *)
 let functions =
   ["fold_left",3; "map",2; "filter",2; "filter_map",2; "find_opt",2; "exists",2; "for_all",2; "mem",2; "rev",1; "rev_append",2; "append",2; "length",1;
-   "fold_right",3; "mapi",2; "partition",2; "assoc_opt",2; "mem_assoc",2; "nth_opt",2]
+   "fold_right",3; "mapi",2; "partition",2; "assoc_opt",2; "mem_assoc",2; "nth_opt",2; "concat",1; "concat_map",2]
+
+(* Other names for some of them. *)
+let same_as = [["@"],"append"; ["List";"flatten"],"concat"]
 
 let find path =
-  if Path.same path (Frontend.path ["@"]) then Some ("append",2)
-  else List.find_opt (fun (name,_) -> Path.same path (Frontend.path ["List";name])) functions
+  let is names = Path.same path (Frontend.path names) in
+  match List.find_opt (fun (names,_) -> is names) same_as with
+  | Some (_,name) -> Some (name,List.assoc name functions)
+  | None -> List.find_opt (fun (name,_) -> is ["List";name]) functions
 
 let construct loc ty family tag args =
   node loc ty "construct" ["family",`String family; "name",`String tag; "args",`List args]
@@ -27,7 +32,7 @@ let parts name args = match name,args with
   | "nth_opt",[list;n] -> {callback=None; kept=Some n; list}
   | ("mem" | "assoc_opt" | "mem_assoc"),[x;list] -> {callback=None; kept=Some x; list}
   | ("append" | "rev_append"),[list;last] -> {callback=None; kept=Some last; list}
-  | ("rev" | "length"),[list] -> {callback=None; kept=None; list}
+  | ("rev" | "length" | "concat"),[list] -> {callback=None; kept=None; list}
   | _,[f;list] -> {callback=Some f; kept=None; list}
   | _ -> invalid_arg "Lists.parts"
 
@@ -37,7 +42,10 @@ let starts loc name = match name with
   | _ -> None
 
 (* Does the function only pass its arguments on, without a start, a test or a helper of its own? *)
-let direct name = not (List.mem name ["rev"; "mapi"; "nth_opt"])
+let direct name = not (List.mem name ["rev"; "concat"; "concat_map"; "mapi"; "nth_opt"])
+
+(* Does it need another function, which puts two lists together? *)
+let joins name = List.mem name ["rev"; "concat"; "concat_map"]
 
 (* Follow a list [subject]. [item] is the type of its elements and [ty] that of the answer. [again]
    calls the function itself, with what it keeps now and the rest of the list. [apply] calls the
@@ -66,6 +74,8 @@ let body ~reserve ~apply ~again ~same ~join loc name ~item ~list ~ty ~kept subje
     let step = match name with
       | "fold_left" -> again (Some (apply ty [kept ();x])) rest
       | "rev" -> join (again None rest) (cons loc ty x (empty loc ty))
+      | "concat" -> join x (again None rest)
+      | "concat_map" -> join (apply ty [x]) (again None rest)
       | "rev_append" -> again (Some (cons loc ty x (kept ()))) rest
       | "length" -> bind reserve loc "count" (again None rest) next
       | "fold_right" -> apply ty [x;again (Some (kept ())) rest]

@@ -422,11 +422,11 @@ and list_function ctx loc ty f args =
       let holds x = [named loc keeps (v.givens @ [id x,result])] in
       {params=[id "accumulator";id "list"]; before=holds "accumulator"; answer=Some (id "answer"); after=holds "answer"}) invariant in
     let join =
-      if name <> "rev" then None
+      if not (Lists.joins name) then None
       else
-        let append = define "append" {parts with callback=None} {kinds with kept=Some kinds.list} kinds.list in
+        let append = define "append" {parts with callback=None} {callback=None; kept=Some result; list=result} result in
         let i = lift ctx loc ~source:f ~label:"append" ~id:(own ctx f "List.append") ~arity:2 append in
-        Some (fun ctx a b -> call_inner ctx loc (Data.signature ctx.types loc kinds.list) i [b;a]) in
+        Some (fun ctx a b -> call_inner ctx loc (Data.signature ctx.types loc result) i [b;a]) in
     let i = lift ?first ?given ctx loc ~source:f ~label:name ~id ~arity (define ?join name parts kinds result) in
     Option.iter (fun p -> match ctx.lifted.codes with
       | `Assoc code :: rest -> ctx.lifted.codes <- `Assoc (code @ ["ensures",`Assoc ["name",`String p.fn.name; "span",span loc]]) :: rest

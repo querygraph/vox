@@ -257,6 +257,24 @@ let translated ~moved ~cases ({ file; report; offered; uses; _ } as project) =
       { proof with contents = { proof.contents with client; imported; machine; proved = with_claims project } }
     end
 
+(* If a property about plain data has no proof next to integer arithmetic, set it [Apart], and those
+   that fail after it. The first problem stands if that doesn't help. *)
+let rec with_apart names ({ report; _ } as project : project) prove =
+  let separated () =
+    if names = [] then project
+    else { project with report = { report with declarations = Apart.declarations ~file:project.file ~names report.declarations } } in
+  try prove (separated ()) with
+  | Issue.Found ({ code = "V302" | "V402"; span; _ } as missed) as problem when report.libraries = [] && project.laws = [] && not project.offered ->
+    let trap = Printexc.get_raw_backtrace () in
+    let functions = functions report.declarations in
+    let here (f : func) = f.span.first <= span.first && span.last <= f.span.last && not (List.mem f.name names) in
+    match List.find_opt (fun f -> here f && Apart.possible functions f) functions with
+    | None -> Printexc.raise_with_backtrace problem trap
+    | Some f ->
+      (* If the kernels refuse this one, the first problem says more. *)
+      try { (with_apart (f.name :: names) project prove) with instead = Some missed } with
+      | Issue.Found { code = "V201" | "V301" | "V302" | "V402"; _ } -> Printexc.raise_with_backtrace problem trap
+
 (* A property about any list says nothing yet about a copy of its functions for lists of integers. If a
    proof is missing, it is copied too. *)
 let translate ?(moved = []) ~cases project =
@@ -264,7 +282,7 @@ let translate ?(moved = []) ~cases project =
   let more shared =
     let more = with_shared_copies ~laws:true ~moved project in
     if more = shared then None else Some more in
-  guessing ~guess:more shared (translated ~moved ~cases)
+  guessing ~guess:more shared (fun project -> with_apart [] project (translated ~moved ~cases))
 
 (* Translate as if the author proved everything. This works for a program that Vox cannot prove. *)
 let open_ ~cases ({ file; report; laws; _ } as project) =

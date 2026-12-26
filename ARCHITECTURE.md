@@ -2269,6 +2269,13 @@ so nothing after it has a case for them.
   copy for each type that the module uses it with, as `List.map` has
   one for each use. Both provers can say more about the copy.
   Functions that call each other stay generic.
+- [Apart](vox/translate/apart.ml) helps a property about plain data
+  that has no proof next to integer arithmetic. If a module counts
+  `List.rev l` somewhere, the prover for arithmetic gets every
+  property about `rev`, although the other one knows more about
+  `rev (a @ b)`. So the property gets copies of the functions that it
+  needs, which nothing else calls. If that doesn't help, the first
+  problem is the answer.
 - [Callbacks](vox/translate/callbacks.ml) gives a function a copy for
   each `fun` that the module passes to it, next to integer arithmetic.
   The copy has the body of the `fun` where the test was called, and an

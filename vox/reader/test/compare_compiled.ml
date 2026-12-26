@@ -24,6 +24,7 @@ let compiled : (string * (int -> int list -> Native.value)) list =
     "late", !(fun (l, n) -> Native.Together [ numbers l; number n ]) Shelf.late; "shadow", !number Shelf.shadow;
     "fold_right", !number Shelf.fold_right; "mapi", !numbers Shelf.mapi;
     "partition", !(fun (a, b) -> Native.Together [ numbers a; numbers b ]) Shelf.partition;
+    "concat", !numbers Shelf.concat; "flatten", !numbers Shelf.flatten; "concat_map", !numbers Shelf.concat_map;
     "assoc_opt", !(fun o -> Native.Optional (Option.map number o)) Shelf.assoc_opt; "mem_assoc", !truth Shelf.mem_assoc;
     "nth_opt", !(fun o -> Native.Optional (Option.map number o)) Shelf.nth_opt; "order", !numbers Shelf.order;
     "bits", !(list (fun (a, b, c) -> Native.Together [ pair a; pair b; pair c ])) Shelf.bits;

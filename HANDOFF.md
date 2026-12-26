@@ -164,6 +164,11 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
 - `--only NAME`, and so the editor, left out the properties in front of a function, and then refused what the whole file
   proves. If one function has no proof, `Checked.run` now tries again with them (`Focus.about`). They become a part of
   what was checked. If that doesn't help, the first answer stands.
+- `List.concat`, `List.flatten` and `List.concat_map` are supported (reader/lists.ml, `joins`).
+- translate/apart.ml: a property about plain data had no proof if something else in the module counted the same
+  lists, because the prover for arithmetic took it. After V302 or V402 it now gets copies of the functions it needs.
+  Only for modules without libraries and laws files. command/test/apart.t.
+- Not proved yet, although true: `n < 1 || List.concat (chunks n l) = l`, with `chunks` made of `take` and `drop`.
 - The function list now has each member of a `let rec .. and ..` group, so the editor can check one of them.
 - Tried and dropped: not to use such a rule for the calls that a law brings. It halves a proof and wins no program.
 - `Resolved.rebuilt` took `[ l ]` or `(n + 1) :: put 0 []` for the matched list after `_ :: _`, because it compared unnamed
