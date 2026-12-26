@@ -877,6 +877,13 @@ Sort by position. The parts are shorter, so this ends
   > EOF
   $ vox check halves.ml | head -1
   Both AnTT kernels checked 13 claims without axioms.
+  $ cat >> halves.ml <<'EOF'
+  > let sum a b = List.length (merge a b) = List.length a + List.length b [@@vox.check]
+  > let parts n (l : int list) = List.length (take n l) + List.length (drop n l) = List.length l [@@vox.check]
+  > let same_length l = List.length (sort l) = List.length l [@@vox.check]
+  > EOF
+  $ vox check halves.ml | head -1
+  Both AnTT kernels checked 16 claims without axioms.
   $ sed 's/ | \[ _ \] -> l/ -> l/' halves.ml > endless.ml; vox check endless.ml | head -1
   endless.ml:7:1: V110 sort with l = [0] never ends, because it calls itself with the same arguments again.
   The model found a counterexample.
@@ -887,6 +894,16 @@ Sort by position. The parts are shorter, so this ends
   > EOF
   $ vox check chunks.ml | head -1
   Both AnTT kernels checked 5 claims without axioms.
+
+A rule about the elements of a list, for a function that calls itself
+
+  $ cat > size.ml <<'EOF'
+  > let some (l : int list) size = match l with [] -> size = 0 | _ -> size >= 1
+  > let rec size (l : int list) = match l with [] -> 0 | _ :: rest -> 1 + size rest [@@vox.ensures some]
+  > let joined a b = size (a @ b) = size a + size b [@@vox.check]
+  > EOF
+  $ vox check size.ml | head -1
+  Both AnTT kernels checked 4 claims without axioms.
 
 A list that is built from other values is not the list that was matched, even if its parts have no names
 

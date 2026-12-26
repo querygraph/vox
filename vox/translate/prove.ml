@@ -248,14 +248,17 @@ let rec continue s k value path =
   | Result -> s.accept value path
   | Named follow | Then follow -> follow value path
 
-and enter ?types t s (callee : Resolved.definition) arguments path k =
+(* [inside] says that this belongs to a definition that is being followed, as for the rule of a call
+   there. See [learn]. *)
+and enter ?types ?(inside = false) t s (callee : Resolved.definition) arguments path k =
   match callee.body with
   | Compute _ when callee.func.recursive ->
     let types = Option.value types ~default:(List.init callee.func.arity (fun i -> Param i)) in
-    rely t s ~at:s.body ~types callee None arguments path k
+    rely ~inside t s ~at:s.body ~types callee None arguments path k
   | Compute body ->
     let body = Option.fold ~none:body ~some:(fun types -> Resolved.instantiate types body) types in
-    eval t s body (parameters callee.func arguments) path k
+    let within = if inside then Some (callee, Option.value types ~default:[]) else None in
+    eval t s body { (parameters callee.func arguments) with within } path k
   | _ -> invalid_arg "Prove.enter"
 
 (* Evaluate from left to right, and pass on all the values. *)
@@ -468,7 +471,7 @@ and rely ?(inside = false) t s ~at ~types callee guard args path k =
     let follow value (path : Path.t) =
       let rest = continue s k value in
       if path.answers == before then rest path else learn t s ~inside (List.hd path.answers) path rest in
-    finished t s ~at ~types callee guard args path (Then follow)
+    finished ~inside t s ~at ~types callee guard args path (Then follow)
 
 (* Is this a call with the arguments of the property that is being proved, or with constants? *)
 and readable t s ~types (callee : Resolved.definition) args =
@@ -585,9 +588,9 @@ and apart t s ~inside ~ty ~text ~fits (path : Path.t) follow =
   distinguish t s ~ty ~text ~fits path follow
 
 (* A call of a recursive function of this module, after its proof. *)
-and finished t s ~at ~types callee guard args path k =
+and finished ?inside t s ~at ~types callee guard args path k =
   match List.assoc_opt callee.func.name t.recursive with
-  | Some contract -> recurring t s ~at ~types ~run:(Model.run callee.func.name) ~extra:[] ~contract callee.given guard args path k
+  | Some contract -> recurring ?inside t s ~at ~types ~run:(Model.run callee.func.name) ~extra:[] ~contract callee.given guard args path k
   | None ->
     Issue.unsupported ~file:t.file at.span "a proof of your own about %s can't help other functions here. Move it to a module of its own"
       callee.func.name
@@ -608,10 +611,10 @@ and again t s ~at callee guard args path k =
   let run, extra = if contract.steps = None then Model.run f.name, given else Model.steps f.name, given @ [ Model.left ] in
   admitted t s ~at ~types f guard args path @@ fun path -> recurring t s ~at ~types ~run ~extra ~contract [] guard args path k
 
-and recurring t s ~at ~types ~run ~extra ~contract given guard args path k =
+and recurring ?inside t s ~at ~types ~run ~extra ~contract given guard args path k =
   let spelled = Text.app (Spelling.instance run (List.map Spelling.ty types)) (Promise.values given @ extra) in
   let program texts = Text.app spelled (Target.low :: Target.high :: texts) in
-  answered t s ~at ~program (known t ~types ~run ~extra ~contract given guard args) args path k
+  answered ?inside t s ~at ~program (known t ~types ~run ~extra ~contract given guard args) args path k
 
 (* What was proved about a function that calls itself. *)
 and known t ~types ~run ~extra ~(contract : Goal.t) given guard args =
@@ -662,7 +665,7 @@ and evidence ?steps t s ~at { instance = types; contract; kept; requirement; gua
       enter t s guard ~types:(tested guard types contract.func []) args path (Then holds) in
   kept (discharge ?steps t s ~at contract ~types args path) accepted
 
-and answered t s ~at ?program ({ promise; instance = types; contract; rule; _ } as known) args path k =
+and answered ?inside t s ~at ?program ({ promise; instance = types; contract; rule; _ } as known) args path k =
   let f = contract.func in
   let texts = List.map2 (spell t) (List.map (Instance.apply types) f.inputs) args in
   let key = { Path.promise; types; arguments = texts } in
@@ -694,7 +697,7 @@ and answered t s ~at ?program ({ promise; instance = types; contract; rule; _ } 
       | None -> continue s k value path
       | Some rule ->
         let follow ok path = choose t s ok path (continue s k value) (fun _ -> leaf t s "tt") in
-        enter t s rule ~types:(tested rule types f [ f.output ]) (args @ [ value ]) path (Then follow) in
+        enter ?inside t s rule ~types:(tested rule types f [ f.output ]) (args @ [ value ]) path (Then follow) in
     Printf.sprintf "(let %s = %s in (let %s = %s.0 in (%s.1.1.1 _ (%s.1.1.0 _ %s))))" answer kept x answer answer answer rest
 
 (* Give a rule the actual inputs, and a proof of each premise about them. *)

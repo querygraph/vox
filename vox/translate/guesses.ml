@@ -17,11 +17,12 @@ type step = { whole : ty; tag : string; only : bool; parts : ty list; index : in
 
 (* Something that a guess compares. The arguments and the result are those of the inner function, or
    an integer inside them, such as the [sum] in [Some { count; sum }]. *)
-type side = Argument of int * step list | Length of int | Result of step list | Constant of Z.t | Depth of side  (* How long this list is. *)
+type side = Argument of int * step list | Length of int | Result of step list | Constant of Z.t | Largest_integer | Depth of side  (* How long this list is. *)
 
 (* It says nothing about a value without such a part, as [None] here, or if the right side isn't
-   more than [over]. It can also ask that [given] is more than a number. *)
-type guess = { left : side; strict : bool; right : side; over : Z.t option; given : (side * Z.t) option }
+   more than [over]. It can also ask that the first side of
+   [given] is less than the second. *)
+type guess = { left : side; strict : bool; right : side; over : Z.t option; given : (side * side) option }
 
 let claim ?over ?given ?(strict = false) left right = { left; strict; right; over; given }
 
@@ -113,6 +114,7 @@ let rec value row side =
   let integer = function Some (Native.Integer n) -> Some n | _ -> None in
   match side with
   | Constant n -> Some n
+  | Largest_integer -> Some (Z.of_int max_int)  (* This only judges a guess, which still needs a proof. *)
   | Depth (Argument (i, steps)) -> Option.map long (part steps (List.nth row.arguments i))
   | Depth (Result steps) -> Option.map long (Option.bind row.result (part steps))
   | Depth side -> value row side
@@ -146,24 +148,24 @@ let sides layouts f =
 
 (* No list in the result is longer than one in the arguments, or it is shorter than one with at
    least one or two elements. That can depend on an integer, as in [drop n l], and [take n l] has no
-   more than [n] elements. A result that is an integer may count the elements of a list. Then it is no
-   more than their number, and at least one or two if the list has so many. *)
+   more than [n] elements. A result that is an integer may count the elements of a list. Then it is
+   their number, or the largest integer if there are more. *)
 let shorter layouts rows (f : func) =
   let arguments = List.concat (List.mapi (fun i ty -> List.map (fun steps -> Depth (Argument (i, steps))) (lists layouts ty)) f.inputs) in
   let results = List.map (fun steps -> Depth (Result steps)) (lists layouts f.output) in
   let numbers = List.concat (List.mapi (fun i ty -> if ty = int then [ Argument (i, []) ] else []) f.inputs) in
   let holds g =
-    let applies row = match g.given with Some (side, n) -> Option.fold ~none:true ~some:(fun m -> Z.gt m n) (value row side) | None -> true in
+    let applies row = match Option.map (fun (a, b) -> value row a, value row b) g.given with Some (Some a, Some b) -> Z.lt a b | _ -> true in
     let test row = (not (applies row)) || match value row g.left, value row g.right with
       | Some a, Some b -> (match g.over with Some n when Z.leq b n -> true | _ -> if g.strict then Z.lt a b else Z.leq a b)
       | _ -> true in
     List.for_all test rows in
   let about left right =
     let always = List.filter holds [ claim left right; claim left right ~strict:true ~over:Z.zero; claim left right ~strict:true ~over:Z.one ] in
-    let sometimes number = claim left right ~strict:true ~over:Z.zero ~given:(number, Z.zero) in
+    let sometimes number = claim left right ~strict:true ~over:Z.zero ~given:(Constant Z.zero, number) in
     always @ if List.exists (fun g -> g.strict) always then [] else List.filter holds (List.map sometimes numbers) in
   let at_most left right = List.filter holds [ claim left right ~over:Z.minus_one ] in
-  let counting count list = claim count list :: List.map (fun n -> claim (Constant (Z.succ n)) count ~given:(list, n)) [ Z.zero; Z.one ] in
+  let counting count list = [ claim count list; claim list count ~given:(count, Largest_integer) ] in
   let each about others left = List.concat_map (about left) others in
   if rows = [] then []
   else if f.output = int then List.filter holds (each counting arguments (Result []))
@@ -220,6 +222,7 @@ let expression { left; strict; right; over; given } ~fresh ~argument ~(result : 
     match it with
     | Depth list -> side list (fun e -> go (make int (Primitive { name = "depth"; family = None; args = [ e ]; wraps = false })))
     | Constant n -> go (make int (Integer n))
+    | Largest_integer -> go (make int Largest)
     | Argument (i, steps) -> inside (argument i) steps go
     | Length i -> go (make int (Primitive { name = "Iarray.length"; family = None; args = [ argument i ]; wraps = false }))
     | Result steps -> inside result steps go in
@@ -231,7 +234,9 @@ let expression { left; strict; right; over; given } ~fresh ~argument ~(result : 
     let body = Option.fold ~none:(test left right) ~some:(fun n -> unless right n (test left right)) over in
     match given with
     | None -> body
-    | Some (number, n) -> side number (fun number -> unless number n body)))
+    | Some (less, more) ->
+      side less (fun less -> side more (fun more ->
+        make bool (Primitive { name = "||"; family = None; args = [ compare_ "<=" more less; body ]; wraps = false })))))
 
 (* The same guess with other types. *)
 let retype change guess =
@@ -240,8 +245,8 @@ let retype change guess =
     | Argument (i, steps) -> Argument (i, List.map step steps)
     | Result steps -> Result (List.map step steps)
     | Depth inner -> Depth (side inner)
-    | (Length _ | Constant _) as other -> other in
-  { guess with left = side guess.left; right = side guess.right; given = Option.map (fun (s, n) -> side s, n) guess.given }
+    | (Length _ | Constant _ | Largest_integer) as other -> other in
+  { guess with left = side guess.left; right = side guess.right; given = Option.map (fun (a, b) -> side a, side b) guess.given }
 
 (* The type parameters in these types, in order. *)
 let parameters types =

@@ -143,6 +143,13 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   there it is false. No run has such a list, but saying so in a claim is a decision about what claims assume.
 - A function can call itself on parts split by position (`sort (take half l)`). `Guesses.shorter` proposes how the length of
   a result depends on an integer (`given`), and limits of a count such as `List.length`. Randomly: 27 of 27 that end.
+- `List.length (sort l) = List.length l` for such a sort needs the laws for `merge` and for the split. The guess about a
+  count is now that it is the length of the list, or `max_int` (`Guesses.shorter`, `Largest_integer`). Two weaker guesses
+  before that split the proof at every call, and made it 29,000 lines long. Open: a generic `sort` with `@` and a property
+  about `int list` (`(l : int list)` in the definition helps), because laws are about one copy of each function.
+- A rule that matches on a list, for a function that calls itself, made the search endless: the rule gave the constructor,
+  `Prove.learn` then read the definition, and that called the function again. `Prove.enter` now knows if it is `inside` one.
+- Tried and dropped: not to use such a rule for the calls that a law brings. It halves a proof and wins no program.
 - `Resolved.rebuilt` took `[ l ]` or `(n + 1) :: put 0 []` for the matched list after `_ :: _`, because it compared unnamed
   parts as equal (since d86a85f, in no release). `Model` writes the program for AnTT from these cases, so AnTT judged another
   program: V501, an endless search, or claims about the wrong program. A part now has to be the variable with its name.
