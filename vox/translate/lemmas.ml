@@ -317,11 +317,12 @@ let truth t s ~at reason value path accept =
       first (laws @ others) in
   if t.lemmas = [] && t.induction = None then Prove.truth t s ~at reason value path accept
   else
-    let cases = t.cases and quiet = t.quiet in
+    let cases = t.cases and quiet = t.quiet and patient = t.patient in
     let missing () =
       match
         t.quiet <- true;
-        Fun.protect ~finally:(fun () -> t.quiet <- quiet) (fun () -> help [] [] path)
+        t.patient <- false;
+        Fun.protect ~finally:(fun () -> t.quiet <- quiet; t.patient <- patient) (fun () -> help [] [] path)
       with
       | proof -> proof
       | exception (Unproved _ | Unbounded _ | Certificate.Large _ | Issue.Found { code = "V302"; _ }) ->

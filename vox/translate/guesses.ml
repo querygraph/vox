@@ -356,24 +356,25 @@ let ask declarations numbered =
   List.map (function Function_def f -> Function_def (change f) | d -> d) declarations
 
 (* Drop guesses until the rest have a proof. [gaps] says where proofs stop. If something else is
-   missing too, keep the guesses that hold, so that the error is about that. *)
+   missing too, keep the guesses that hold, so that the error is about that. A proof that stops there
+   may not have come to every guess, so a [patient] search goes on to the others. *)
 let most_paths = 10000
 
-let rec settle ?(cases = most_paths) gaps declarations rules =
+let rec settle ?(patient = false) ?(cases = most_paths) gaps declarations rules =
   let list (name, { before; after }) =
     List.map (fun g -> name, Requires, g) before @ List.map (fun g -> name, Ensures, g) after in
   let numbered = List.mapi (fun i g -> i, g) (List.concat_map list rules) in
   if numbered = [] then None
   else
-    match gaps ~cases (ask (add declarations rules) numbered) with
+    match gaps ~patient ~cases (ask (add declarations rules) numbered) with
     | [], _ -> Some rules
     | places, cases ->
-      if not (List.exists guessed places) then Some rules
+      if not (List.exists guessed places) then if patient then Some rules else settle ~patient:true ~cases gaps declarations rules
       else
         let wrong name kind g = List.exists (fun (i, other) -> other = (name, kind, g) && List.mem (guess i) places) numbered in
         let keep (name, { before; after }) =
           name, { before = List.filter (fun g -> not (wrong name Requires g)) before; after = List.filter (fun g -> not (wrong name Ensures g)) after } in
-        settle ~cases gaps declarations (List.map keep rules)
+        settle ~patient ~cases gaps declarations (List.map keep rules)
 
 (* The program with rules for its inner functions, if there are any that help. *)
 let find ~libraries ~layouts ~resolve ~gaps target declarations =

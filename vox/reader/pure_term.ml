@@ -194,6 +194,7 @@ and expression ctx e =
             ~apply:(apply ctx) ~read ~ty
             desc.val_uid name loc args
       | "constructor" -> Choices.construct loc ty name (List.map arg args)
+      | "identity" -> arg (List.hd args)
       | "part" -> Pure_expr.part fresh loc name (arg (List.hd args))
       | "integer_call" ->
           let known = match name,args with
@@ -320,6 +321,7 @@ and apply ctx f result args =
            | "integer_call",name,_ -> Pure_expr.integer (fun () -> reserve ctx) loc name args
            | "primitive",name,_ when not (List.mem name comparisons) -> named "primitive" name []
            | "constructor",name,_ -> Choices.construct loc result name args
+           | "identity",_,_ -> List.hd args
            | "part",name,_ -> Pure_expr.part (fun () -> reserve ctx) loc name (List.hd args)
            | "primitive",name,_ when Data.ordered (List.hd (fst (arrows f.exp_type))) -> named "primitive" name ["family",`String "int"]
            | _,name,_ -> fail loc "write a function for %s, as in (fun x -> ...)" name)

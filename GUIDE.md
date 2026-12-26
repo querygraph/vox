@@ -10844,9 +10844,10 @@ Vox can't tell which, it asks you to write it, as in
 `(x : int)`.
 
 These work on `Option`: `is_some`, `is_none`, `get`, `value`, `map`,
-`bind`, `fold`, `to_result` and `some`. These work on `Result`:
+`bind`, `fold`, `to_result`, `to_list` and `some`. These work on `Result`:
 `is_ok`, `is_error`, `value`, `map`, `bind`, `map_error`, `fold`,
-`to_option`, `ok` and `error`. `|>` and `@@` work as well.
+`to_option`, `ok` and `error`. `|>`, `@@`, `Fun.id`, `Bool.not` and
+`Bool.to_int` work as well.
 
 [The example](examples/pizza/) compares the compiled program with
 a direct answer for 220 orders.
@@ -11322,8 +11323,8 @@ wraps to min_int.
 `find_opt`, `assoc_opt`, `nth_opt`, `exists`, `for_all`, `mem`,
 `mem_assoc`, `fold_left`, `fold_right`, `rev`, `append`, `concat`,
 `flatten`, `concat_map`, `length` and `@`, also after `|>`. So do
-`take`, `drop`, `take_while`, `drop_while`, `find_map`, `split` and
-`is_empty`. Give them a function by name or write it there.
+`take`, `drop`, `take_while`, `drop_while`, `find_map`, `find_index`,
+`filteri`, `remove_assoc`, `split`, `cons` and `is_empty`. Give them a function by name or write it there.
 After `List.find_opt`, Vox knows that the element passed the test.
 After `List.length`, it knows that the number isn't
 negative.

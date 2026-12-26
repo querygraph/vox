@@ -183,12 +183,15 @@ let primitives =
     ["length","primitive","Iarray.length",1; "get","primitive","Iarray.get",2; "equal","primitive","=",2;
      "for_all","traversal","for_all",2; "exists","traversal","exists",2; "fold_left","traversal","fold_left",3] @
   List.map (fun name -> Frontend.path [name;"equal"], "primitive", "=", 2) ["Int"; "Char"; "Bool"] @
-  List.map (fun (unit_name,name,tag) -> Frontend.path [unit_name;name], "constructor", tag, 1)
-    ["Option","some","Some"; "Result","ok","Ok"; "Result","error","Error"] @
+  List.map (fun (unit_name,name,tag,n) -> Frontend.path [unit_name;name], "constructor", tag, n)
+    ["Option","some","Some",1; "Result","ok","Ok",1; "Result","error","Error",1; "List","cons","::",2] @
   List.concat_map (fun name -> [Frontend.path [name], "part", name, 1; Frontend.path ["Pair";name], "part", name, 1]) ["fst"; "snd"] @
   [Frontend.path ["Int";"compare"], "integer_call", "compare", 2;
    Frontend.path ["Char";"compare"], "integer_call", "compare", 2;
    Frontend.path ["compare"], "integer_call", "compare", 2;
+   Frontend.path ["Bool";"to_int"], "integer_call", "to_int", 1;
+   Frontend.path ["Bool";"not"], "primitive", "not", 1;
+   Frontend.path ["Fun";"id"], "identity", "id", 1;
    Frontend.path ["Char";"code"], "primitive", "Char.code", 1;
    Frontend.path ["Iarray";"fold_left"], "traversal", "fold_left", 3]
 

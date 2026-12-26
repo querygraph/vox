@@ -190,6 +190,11 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
 - `List.take`, `drop`, `take_while`, `drop_while`, `find_map`, `split` and `is_empty` are in reader/lists.ml. Copies of
   `take`, `drop` and `nth_opt` are shared now (`is_safe` in shared.ml): they compute, but never need a rule.
   command/test/parts.t.
+- `List.filteri`, `find_index` and `remove_assoc` are in reader/lists.ml, `Option.to_list` in choices.ml, and `List.cons`,
+  `Fun.id`, `Bool.not` and `Bool.to_int` in pure_context.ml. `List.combine`, `for_all2`, `init` and `equal` aren't supported.
+- A guessed rule could stay without a proof if the search had stopped before it. Then Vox blamed the program: "the
+  invariant is false before a round". `patient` in prove.ml goes on, and `settle` in guesses.ml asks for it when only
+  something else has no proof. Nobody has checked whether 0.7.2 has this. The proof was refused, never wrongly given.
 - Exact has no theorems for records and tuples, generic types and types in groups yet. Those are proved as before.
 - The function list now has each member of a `let rec .. and ..` group, so the editor can check one of them.
 - Tried and dropped: not to use such a rule for the calls that a law brings. It halves a proof and wins no program.

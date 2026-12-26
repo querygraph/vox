@@ -3,14 +3,15 @@ open Frontend
 open Pure_expr
 
 let functions = [
-  "Option",["is_some",1; "is_none",1; "get",1; "value",2; "map",2; "bind",2; "fold",3; "to_result",2];
+  "Option",["is_some",1; "is_none",1; "get",1; "value",2; "map",2; "bind",2; "fold",3; "to_result",2; "to_list",1];
   "Result",["is_ok",1; "is_error",1; "value",2; "map",2; "bind",2; "map_error",2; "fold",3; "to_option",1];
   "List",["hd",1; "tl",1]
 ]
 
 let make loc ty family tag args =
   node loc ty "construct" ["family",`String family; "name",`String tag; "args",`List args]
-let construct loc ty tag args = make loc ty (if tag = "Some" then "option" else "result") tag args
+let construct loc ty tag args =
+  make loc ty (match tag with "Some" -> "option" | "::" -> "list" | _ -> "result") tag args
 let truth loc b = make loc bool_type "bool" (string_of_bool b) []
 
 let payloads loc : Reader_json.t -> Reader_json.t list = function
@@ -62,6 +63,9 @@ let expand ~reserve ~type_of ~read ~apply loc ty unit_name name args =
   | "Option","bind",[o;f] -> cases o [nothing; next f]
   | "Option","fold",[z;f;o] -> default z (fun z -> cases o [`Constant z; next f])
   | "Option","to_result",[e;o] -> default e (fun e -> cases o [`Constant (make loc ty "result" "Error" [e]); made "result" "Ok"])
+  | "Option","to_list",[o] ->
+      let nil = make loc ty "list" "[]" [] in
+      cases o [`Constant nil; `Part (fun _ x -> make loc ty "list" "::" [x;nil])]
   | "Result","is_ok",[r] -> cases r [is true; is false]
   | "Result","is_error",[r] -> cases r [is false; is true]
   | "Result","value",[r;z] -> default z (fun z -> cases r [same; `Constant z])

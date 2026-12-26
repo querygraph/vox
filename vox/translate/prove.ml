@@ -19,7 +19,8 @@ type t = {
   libraries : Resolved.library list;
   copies : int;
   mutable quiet : bool;  (* Only say where a proof stops, without looking for an example. *)
-  mutable wrong : span list;  (* The guesses that turned out to have no proof. *)
+  mutable patient : bool;  (* Go on after something without a proof, to see what else has none. *)
+  mutable wrong : span list;  (* What had no proof where the search went on: guesses, and all else if it is patient. *)
   mutable cases : int;  (* How many more paths may be followed. *)
   mutable names : int;
   mutable ranges : (string * Goal.t) list;  (* Theorems that a final call can reuse. *)
@@ -72,7 +73,7 @@ type contract = {
 }
 
 let make ?(libraries = []) ~file ?(quiet = false) ?authored ~cases ~layouts target functions =
-  { file; target; layouts; functions; authored = Option.value authored ~default:(Authored.same ~layouts functions); libraries; quiet; wrong = []; copies = cases; cases; names = 0; ranges = []; step = []; recursive = []; lemmas = []; induction = None; counted = []; opens = false; opened = []; compared = []; exact = []; phase = None }
+  { file; target; layouts; functions; authored = Option.value authored ~default:(Authored.same ~layouts functions); libraries; quiet; patient = false; wrong = []; copies = cases; cases; names = 0; ranges = []; step = []; recursive = []; lemmas = []; induction = None; counted = []; opens = false; opened = []; compared = []; exact = []; phase = None }
 
 let nothing = { locals = []; shared = []; within = None; outer = None }
 
@@ -100,8 +101,9 @@ let leaf t s proof =
 exception Unproved of span
 
 let fail t s ?missing ~at path reason =
-  if t.quiet then raise (Unproved (Explain.place at));
-  Explain.failure ~file:t.file ~libraries:t.libraries ~layouts:t.layouts ~authored:t.authored ~limit:t.copies ~phase:t.phase t.target t.functions s.goal s.arguments path missing ~at reason
+  if t.patient then (t.wrong <- Explain.place at :: t.wrong; "")
+  else if t.quiet then raise (Unproved (Explain.place at))
+  else Explain.failure ~file:t.file ~libraries:t.libraries ~layouts:t.layouts ~authored:t.authored ~limit:t.copies ~phase:t.phase t.target t.functions s.goal s.arguments path missing ~at reason
 
 let at_most t s ~at (path : Path.t) reason a b =
   match Goal.prove s.goal path.order a b with
@@ -289,7 +291,7 @@ and eval t s (e : Resolved.expr) env path k =
   | Fail _ ->
     (* An exception is only wrong if the function promises something about every result. *)
     if s.goal.func.check <> None || List.exists (fun kind -> rule kind s.goal.func <> None) [ Ensures_each; Same_as ] then
-      fail t s ~at:e.source path "a successful callback on this path";
+      ignore (fail t s ~at:e.source path "a successful callback on this path");
     leaf t s "tt"
   | Unreachable wanted -> fail t s ~at:e.source path wanted
   | Assert (test, body) ->

@@ -57,6 +57,7 @@ let integer reserve loc name args =
     int loc "if" ["args",`List [test;a;b]] in
   let bind = bind reserve loc in
   match name,args with
+  | "to_int",[b] -> int loc "if" ["args",`List [b;literal 1;literal 0]]
   | "succ",[x] -> arithmetic "+" [x;literal 1]
   | "pred",[x] -> arithmetic "-" [x;literal 1]
   | "abs",[value] ->

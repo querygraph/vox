@@ -2596,7 +2596,9 @@ two values or lengths. An integer inside a tuple, a record or an
 option counts too. For an option, the limit only says something about
 `Some`. Then it tries to prove all of these at
 once, drops the ones that fail, and starts again until the rest
-hold together. They become ordinary preconditions and rules of
+hold together. A search ends at the first thing without a proof. If
+that isn't a guess, a patient search goes on past it, so that no guess
+stays only because nobody came to it. They become ordinary preconditions and rules of
 the inner functions, and the whole module is proved again with them. A
 wrong guess can't get into a proof, because nothing takes its
 word for it. The search has a budget of paths for each outer function,

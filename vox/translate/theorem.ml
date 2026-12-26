@@ -250,9 +250,10 @@ let memory () = { endings = Hashtbl.create 8; costs = Hashtbl.create 8 }
    other functions can rely on their rules, and the properties that are [known] can help. A proof
    that reads the definition of another function needs the reason why that one ends. What the
    [memory] has a proof of only uses up its cases again. With [first], don't look any further than
-   the first place. *)
-let gaps ?(known = []) ?memory ?(first = false) prover ~mine definitions =
+   the first place. A [patient] search goes on after each place, and says those with the wrong guesses. *)
+let gaps ?(known = []) ?memory ?(first = false) ?(patient = false) prover ~mine definitions =
   let t = prover.search and over = ref false in
+  t.patient <- patient;
   let ending { endings; _ } ds (d : Resolved.definition) =
     let name = d.func.name in
     let find () =

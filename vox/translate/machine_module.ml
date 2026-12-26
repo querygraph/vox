@@ -198,13 +198,13 @@ let with_guesses ?(libraries = []) ?alone ~file ~authored ~cases:budget (report 
         | Function_def f -> not (List.exists (function Function_def g -> g.name = f.name | Data_type _ -> false) data)
         | Data_type _ -> false in
       resolve ~libraries ~layouts ~file target (List.filter mine declarations) in
-    let search ?known ?memory ?first ~mine ~cases declarations =
+    let search ?known ?memory ?first ?patient ~mine ~cases declarations =
       let t = resolve declarations in
       let prover = Theorem.make ~libraries ~quiet:true ~file ~cases ~layouts t.target t.functions in
-      let stops, wrong = Theorem.gaps ?known ?memory ?first ~mine prover (List.rev_map snd t.functions) in
+      let stops, wrong = Theorem.gaps ?known ?memory ?first ?patient ~mine prover (List.rev_map snd t.functions) in
       stops, wrong, prover.search.cases in
-    let gaps ~mine ~cases declarations =
-      let stops, wrong, cases = search ~mine ~cases declarations in
+    let gaps ~mine ~patient ~cases declarations =
+      let stops, wrong, cases = search ~patient ~mine ~cases declarations in
       List.map snd stops @ wrong, cases in
     let observed declarations = (resolve declarations).functions in
     let ruled = Guesses.find ~libraries ~layouts ~resolve:observed ~gaps target declarations in

@@ -30,6 +30,8 @@ let compiled : (string * (int -> int list -> Native.value)) list =
     "take", !numbers Shelf.take; "drop", !numbers Shelf.drop; "take_while", !numbers Shelf.take_while;
     "drop_while", !numbers Shelf.drop_while; "find_map", !(fun o -> Native.Optional (Option.map number o)) Shelf.find_map;
     "split", !(fun (a, b) -> Native.Together [ numbers a; list truth b ]) Shelf.split; "is_empty", !truth Shelf.is_empty;
+    "filteri", !numbers Shelf.filteri; "find_index", !(fun o -> Native.Optional (Option.map number o)) Shelf.find_index;
+    "remove_assoc", !(list pair) Shelf.remove_assoc; "small", !numbers Shelf.small;
     "assoc_opt", !(fun o -> Native.Optional (Option.map number o)) Shelf.assoc_opt; "mem_assoc", !truth Shelf.mem_assoc;
     "nth_opt", !(fun o -> Native.Optional (Option.map number o)) Shelf.nth_opt; "order", !numbers Shelf.order;
     "bits", !(list (fun (a, b, c) -> Native.Together [ pair a; pair b; pair c ])) Shelf.bits;

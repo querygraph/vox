@@ -117,6 +117,12 @@ let drop_while (x : int) l = List.drop_while (fun y -> y <> x) l
 let find_map (x : int) l = List.find_map (fun y -> if y > x then Some (y * 2) else None) l
 let split (x : int) l = List.split (List.map (fun y -> (y, y = x)) l)
 let is_empty (x : int) l = List.is_empty (List.filter (fun y -> y > x) l)
+let filteri (x : int) l = List.filteri (fun i y -> y > x && i <> 1) l
+let find_index (x : int) l = List.find_index (fun y -> y = x) l
+let remove_assoc (x : int) l = List.remove_assoc x (table l)
+let small (x : int) l =
+  let first = Option.to_list (List.find_opt (fun y -> y > x) l) in
+  List.fold_right List.cons first (List.map (fun y -> Bool.to_int (Bool.not (y = x))) (List.filter_map Fun.id [ Some x; None; List.nth_opt l 1 ]))
 let order (x : int) l = List.map (fun y -> compare x y) l
 let numbers x (l : int list) =
   List.map (fun y -> if y = 0 then min_int + 1 else if y = 1 then max_int - 5 else if y = 2 then -9 + x else 14 + x) l

@@ -8,7 +8,8 @@ let functions =
   ["fold_left",3; "map",2; "filter",2; "filter_map",2; "find_opt",2; "exists",2; "for_all",2; "mem",2; "rev",1; "rev_append",2; "append",2; "length",1;
    "fold_right",3; "mapi",2; "partition",2; "assoc_opt",2; "mem_assoc",2; "nth_opt",2; "concat",1; "concat_map",2;
    "sort",2; "stable_sort",2; "sort_uniq",2;
-   "take",2; "drop",2; "take_while",2; "drop_while",2; "find_map",2; "split",1; "is_empty",1]
+   "take",2; "drop",2; "take_while",2; "drop_while",2; "find_map",2; "split",1; "is_empty",1;
+   "filteri",2; "find_index",2; "remove_assoc",2]
 
 (* Other names for some of them. *)
 let same_as = [["@"],"append"; ["List";"flatten"],"concat"; ["List";"fast_sort"],"sort"]
@@ -32,7 +33,7 @@ let parts name args = match name,args with
   | "fold_left",[f;first;list] -> {callback=Some f; kept=Some first; list}
   | "fold_right",[f;list;last] -> {callback=Some f; kept=Some last; list}
   | "nth_opt",[list;n] -> {callback=None; kept=Some n; list}
-  | ("mem" | "assoc_opt" | "mem_assoc" | "take" | "drop"),[x;list] -> {callback=None; kept=Some x; list}
+  | ("mem" | "assoc_opt" | "mem_assoc" | "remove_assoc" | "take" | "drop"),[x;list] -> {callback=None; kept=Some x; list}
   | ("append" | "rev_append"),[list;last] -> {callback=None; kept=Some last; list}
   | ("rev" | "length" | "concat" | "split" | "is_empty"),[list] -> {callback=None; kept=None; list}
   | _,[f;list] -> {callback=Some f; kept=None; list}
@@ -40,7 +41,7 @@ let parts name args = match name,args with
 
 (* One keeps a value that the caller doesn't give: an index. This is its type and how it starts. *)
 let starts loc name = match name with
-  | "mapi" -> Some (integer_type,node loc integer_type "integer" ["value",`Int 0])
+  | "mapi" | "filteri" | "find_index" -> Some (integer_type,node loc integer_type "integer" ["value",`Int 0])
   | _ -> None
 
 (* Another function that it needs: one that puts two lists together, or one that puts an element where
@@ -54,7 +55,7 @@ let helper = function
 let sorts name = List.mem name ["sort"; "stable_sort"; "sort_uniq"]
 
 (* Does the function only pass its arguments on, without a start, a test or a helper of its own? *)
-let direct name = not (List.mem name ["mapi"; "nth_opt"]) && helper name = None
+let direct name = not (List.mem name ["mapi"; "filteri"; "find_index"; "nth_opt"]) && helper name = None
 
 (* Follow a list [subject]. [item] is the type of its elements and [ty] that of the answer. [again]
    calls the function itself, with what it keeps now and the rest of the list. [apply] calls the
@@ -74,7 +75,7 @@ let body ~reserve ~apply ~again ~same ~join loc name ~item ~list ~ty ~kept subje
     | "fold_left" | "fold_right" | "append" | "rev_append" -> kept ()
     | "exists" | "mem" | "mem_assoc" -> truth false
     | "for_all" | "is_empty" -> truth true
-    | "find_opt" | "find_map" | "assoc_opt" | "nth_opt" -> construct loc ty "option" "None" []
+    | "find_opt" | "find_map" | "find_index" | "assoc_opt" | "nth_opt" -> construct loc ty "option" "None" []
     | "partition" | "split" ->
         (match ty with
         | `List [_;a;b] -> node loc ty "tuple" ["args",`List [empty loc a;empty loc b]]
@@ -101,6 +102,11 @@ let body ~reserve ~apply ~again ~same ~join loc name ~item ~list ~ty ~kept subje
       | "mapi" ->
           let mapped = match ty with `List [_;_;t] -> t | _ -> invalid_arg "Lists.body" in
           cons loc ty (apply mapped [kept ();x]) (again (Some (next (kept ()))) rest)
+      | "filteri" ->
+          let others = again (Some (next (kept ()))) rest in
+          choose (apply bool_type [kept ();x]) (cons loc ty x others) others
+      | "find_index" ->
+          choose (apply bool_type [x]) (construct loc ty "option" "Some" [kept ()]) (again (Some (next (kept ()))) rest)
       | "nth_opt" ->
           choose (none_left ()) (construct loc ty "option" "Some" [x]) (again (fewer ()) rest)
       | "take" -> choose (none_left ()) (empty loc ty) (cons loc ty x (again (fewer ()) rest))
@@ -119,12 +125,16 @@ let body ~reserve ~apply ~again ~same ~join loc name ~item ~list ~ty ~kept subje
           let left,right = types ty in
           parts ("left","right") item x (fun a b -> parts ("lefts","rights") ty (again None rest) (fun xs ys ->
             pair ty (cons loc left a xs) (cons loc right b ys)))
-      | "assoc_opt" | "mem_assoc" ->
+      | "assoc_opt" | "mem_assoc" | "remove_assoc" ->
           let key,value = match item with `List [_;key;value] -> key,value | _ -> invalid_arg "Lists.body" in
           local ~ty:key reserve loc "key" (fun first k -> local ~ty:value reserve loc "value" (fun second v ->
-            let found = if name = "mem_assoc" then truth true else construct loc ty "option" "Some" [v] in
+            let other = again (Some (kept ())) rest in
+            let found,other = match name with
+              | "mem_assoc" -> truth true,other
+              | "assoc_opt" -> construct loc ty "option" "Some" [v],other
+              | _ -> rest,cons loc ty (node loc item "tuple" ["args",`List [k;v]]) other in
             node loc ty "match" ["subject",x; "cases",`List
-              [case (node loc item "tuple" ["args",`List [first;second]]) (choose (same k (kept ())) found (again (Some (kept ())) rest))]]))
+              [case (node loc item "tuple" ["args",`List [first;second]]) (choose (same k (kept ())) found other)]]))
       | "partition" ->
           local ~ty:list reserve loc "yes" (fun first yes -> local ~ty:list reserve loc "no" (fun second no ->
             let both a b = node loc ty "tuple" ["args",`List [a;b]] in
