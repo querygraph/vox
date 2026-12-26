@@ -19,15 +19,23 @@ let meaning (f : func) =
     { slot = Hashtbl.find numbers slot; name = "" } in
   let func name = if name = f.name then "" else name in
   let f = Rename.func { Rename.nothing with func; variable; place = (fun _ -> { Issue.first = nowhere; last = nowhere }) } f in
-  { f with uid = ""; inside = None; sites = [] }
+  { f with uid = ""; inside = None; generic = None; sites = [] }
 
-let rec declarations ?(may = fun _ -> true) all =
+(* Is [f] the function [g] for some types? *)
+let is_instance (g : func) f =
+  f.arity = 0 && g.arity > 0
+  && match Instance.matching ~arity:g.arity (g.inputs @ [ g.output ]) (f.inputs @ [ f.output ]) with
+     | Some types -> meaning { (Rename.func { Rename.nothing with ty = Instance.apply types } g) with arity = 0 } = meaning f
+     | None -> false
+
+(* With [types], a function also gives way to an earlier one that does the same for any types. *)
+let rec declarations ?(types = false) ?(may = fun _ -> true) all =
   let rec twins known = function
     | f :: rest when plain f && may f ->
       let key = meaning f in
-      (match List.find_opt (fun (other, _) -> other = key) known with
-       | Some (_, name) -> (f.name, name) :: twins known rest
-       | None -> twins ((key, f.name) :: known) rest)
+      (match List.find_opt (fun (other, g) -> other = key || (types && is_instance g f)) known with
+       | Some (_, g) -> (f.name, g.name) :: twins known rest
+       | None -> twins ((key, f) :: known) rest)
     | _ :: rest -> twins known rest
     | [] -> [] in
   match twins [] (functions all) with
@@ -41,4 +49,4 @@ let rec declarations ?(may = fun _ -> true) all =
          | Function_def f -> Some (Function_def { f with inside = Option.map func f.inside })
          | d -> Some d) in
     (* Two functions that call twins can be twins now. *)
-    declarations ~may (List.filter_map one all)
+    declarations ~types ~may (List.filter_map one all)

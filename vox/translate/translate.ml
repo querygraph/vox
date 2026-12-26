@@ -193,14 +193,17 @@ let guessing ~guess declarations prove =
 
 (* Each use of [List.mem] is a copy with the same meaning, so one will do. A function that computes
    with integers can need a different rule at each place, which Vox finds later. *)
-let with_shared_copies ~moved (project : project) =
+let with_shared_copies ?laws ~moved (project : project) =
   let may (f : func) =
     Shared.is_length f || (String.starts_with ~prefix:"List." f.uid && f.output <> int && not (Fragment.needs_machine f)) in
   let { declarations; libraries; _ } : Decode.report = project.report in
   (* A proof by hand names the author's functions, and so does a caller in another module. *)
   let alone = libraries = [] && project.laws = [] && not project.offered in
   let declarations = if not alone then declarations
-    else let declarations = Specialize.declarations declarations in Callbacks.declarations ~wanted:(Groups.computes ~moved declarations) declarations in
+    else
+      (* One [@] on any list, for lists of integers too, so that a property about it is about all of them. *)
+      let declarations = if laws = None then declarations else Shared.declarations ~types:true ~may declarations in
+      let declarations = Specialize.declarations ?laws declarations in Callbacks.declarations ~wanted:(Groups.computes ~moved declarations) declarations in
   { project with report = { project.report with declarations = Shared.declarations ~may declarations } }
 
 (* What goes to the prover for arithmetic along with these properties. *)
@@ -213,8 +216,7 @@ let with_all_they_need (project : project) names =
      | all -> all)
   | _, declarations -> Issue.unsupported ~file (Interface.place (List.hd declarations)) "the prover for arithmetic needs a module without other proofs"
 
-let translate ?(moved = []) ~cases project =
-  let ({ file; report; offered; uses; _ } as project) = with_shared_copies ~moved project in
+let translated ~moved ~cases ({ file; report; offered; uses; _ } as project) =
   let budget = ref cases in
   List.iter (fun library -> provider ~file:(source library) library) report.libraries;
   match connection project with
@@ -254,6 +256,15 @@ let translate ?(moved = []) ~cases project =
       let machine = List.filter (fun (d : Resolved.definition) -> d.func.owner = None) proof.contents.machine in
       { proof with contents = { proof.contents with client; imported; machine; proved = with_claims project } }
     end
+
+(* A property about any list says nothing yet about a copy of its functions for lists of integers. If a
+   proof is missing, it is copied too. *)
+let translate ?(moved = []) ~cases project =
+  let shared = with_shared_copies ~moved project in
+  let more shared =
+    let more = with_shared_copies ~laws:true ~moved project in
+    if more = shared then None else Some more in
+  guessing ~guess:more shared (translated ~moved ~cases)
 
 (* Translate as if the author proved everything. This works for a program that Vox cannot prove. *)
 let open_ ~cases ({ file; report; laws; _ } as project) =

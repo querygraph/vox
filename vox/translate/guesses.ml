@@ -36,10 +36,6 @@ let most_rows = 5000
 
 type row = { arguments : Native.value list; result : Native.value option }
 
-(* A function at the top level, or its copy for a type. It may be called with anything, but something
-   can be true of each result. *)
-let top f = f.inside = None || f.inside = f.generic
-
 (* The ways to the integers inside a value, a few levels down. A type that contains itself has no end of them. *)
 let deepest = 3
 let most_parts = 6

@@ -199,6 +199,10 @@ let data_types = List.filter_map (function Data_type d -> Some d | Function_def 
 
 let owner = function Function_def f -> f.owner | Data_type d -> d.owner
 
+(* A function at the top level, or its copy for a type. It may be called with anything, but something
+   can be true of each result. *)
+let top (f : func) = f.inside = None || f.inside = f.generic
+
 (* The name of a copy in AnTT. *)
 let joined owner name = owner ^ "_" ^ name
 

@@ -177,3 +177,16 @@ A quicksort
   > EOF
   $ vox check quick.ml | head -1
   Both AnTT kernels checked 11 claims without axioms.
+
+Laws about any list help a property about lists of integers
+
+  $ cat > general.ml <<'EOF'
+  > let rec take (n : int) l = match l with x :: rest when n > 0 -> x :: take (n - 1) rest | _ -> []
+  > let rec drop (n : int) l = match l with _ :: rest when n > 0 -> drop (n - 1) rest | _ -> l
+  > let joined (a : 'a list) b = List.length (a @ b) = List.length a + List.length b [@@vox.check]
+  > let parts n (l : 'a list) = List.length (take n l) + List.length (drop n l) = List.length l [@@vox.check]
+  > let rec split l = match l with [] | [ _ ] -> l | _ -> let half = List.length l / 2 in split (take half l) @ split (drop half l)
+  > let same (l : int list) = List.length (split l) = List.length l [@@vox.check]
+  > EOF
+  $ vox check general.ml | head -1
+  Both AnTT kernels checked 27 claims without axioms.

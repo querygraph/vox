@@ -145,8 +145,10 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   a result depends on an integer (`given`), and limits of a count such as `List.length`. Randomly: 27 of 27 that end.
 - `List.length (sort l) = List.length l` for such a sort needs the laws for `merge` and for the split. The guess about a
   count is now that it is the length of the list, or `max_int` (`Guesses.shorter`, `Largest_integer`). Two weaker guesses
-  before that split the proof at every call, and made it 29,000 lines long. Open: a generic `sort` with `@` and a property
-  about `int list` (`(l : int list)` in the definition helps), because laws are about one copy of each function.
+  before that split the proof at every call, and made it 29,000 lines long. A law about any
+  list now also helps a property about `int list`: `Specialize` copies it for the types of the functions that it is
+  about, and `Shared.is_instance` sees that a `List.length` for integers is the general one. That is a second attempt,
+  only after a V302, so other programs cost the same.
 - A rule that matches on a list, for a function that calls itself, made the search endless: the rule gave the constructor,
   `Prove.learn` then read the definition, and that called the function again. `Prove.enter` now knows if it is `inside` one.
 - A cram test runs its commands one after another, and one that is stopped starts again from nothing. The test of

@@ -29,7 +29,7 @@ let rec within ~through (e : Resolved.expr) =
    | _ -> [])
   @ List.concat_map (within ~through) (Resolved.children e)
 
-let is_law (d : Resolved.definition) = d.func.inside <> None
+let is_law (d : Resolved.definition) = not (top d.func)
 let calls (d : Resolved.definition) = List.concat_map (within ~through:(not (is_law d))) (Resolved.parts d.body)
 
 (* A law that Vox wrote is an equation, and says what its left side is. It only helps where all the
@@ -267,7 +267,7 @@ let truth t s ~at reason value path accept =
   let here = lazy (List.map (fun (f : func) -> f.name) (Samples.near ~lemmas:t.opens functions s.goal.func)) in
   let helps ((d : Resolved.definition), _) =
     let known (e : Resolved.expr) = match e.node with Call { callee; _ } -> List.mem callee.func.name (Lazy.force here) | _ -> true in
-    if not (is_law d) then s.goal.func.inside = None || s.goal.func.check = None else List.for_all known (calls d) in
+    if not (is_law d) then top s.goal.func || s.goal.func.check = None else List.for_all known (calls d) in
   let rec attempt used waiting path =
     truth t s ~missing:(fun () -> help used waiting path) ~at reason value path accept
   and help used waiting path =
