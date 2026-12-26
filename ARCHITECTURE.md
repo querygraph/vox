@@ -2681,8 +2681,13 @@ refused for the same reason.
 Two strings are equal if they have the same length and the same
 bytes. [A recursive function](vox/translate/equality.ml) goes
 through those. It tests its position against both strings, so it
-needs no rule about them. If a proof needs it, Vox shows that every
-string equals itself, by induction on the bytes that are left.
+needs no rule about them. For AnTT, two strings with the same bytes
+need not be the same value, because an array there also has values
+outside its bounds. So a proof can't put one in place of the other.
+If a proof needs them, Vox shows [three laws](vox/translate/moves.ml)
+instead, by induction on the bytes that are left: a string equals
+itself, `a = b` is `b = a`, and `a = b` with `b = c` gives `a = c`.
+It shows the same for a type with strings in it.
 
 A match on constants becomes [a chain of
 tests](vox/reader/constant_match.ml). The compiler has shown

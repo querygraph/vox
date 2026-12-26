@@ -10280,7 +10280,9 @@ well. `Char.chr n` needs an `n` between 0 and 255.
 
 Two strings can be compared with `=`, and a string can be [kept in a
 record](#what-goes-on-the-badge) or a list. `List.mem` and
-`List.assoc_opt` find one. Vox knows that a string equals itself.
+`List.assoc_opt` find one. Vox knows that a string equals itself, that
+`a = b` means the same as `b = a`, and that two strings equal to a
+third one are equal.
 It still refuses to join two strings, or to sort them. It also won't make an array as long
 as a string, because a string can be longer than any array.
 

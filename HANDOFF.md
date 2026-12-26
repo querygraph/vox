@@ -204,9 +204,13 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   longer, so it can't work that way. In Vox a list may be too long for `List.length`, so
   `List.length a = List.length b` doesn't say that they are equally long.
 - `Char.chr`, `lowercase_ascii` and `uppercase_ascii` are `character` in reader/pure_expr.ml. command/test/characters.t.
-- `=` on two strings: `strings` in translate/equality.ml writes `equal·string` and the loop `bytes·string`. The law that a
-  string equals itself (`about_itself` in moves.ml) assumes the rule that Vox may have guessed for that loop. There is no
-  law yet that `a = b` is `b = a` for strings, and exact.ml has no theorem for them. command/test/strings.t.
+- `=` on two strings: `strings` in translate/equality.ml writes `equal·string` and the loop `bytes·string`. exact.ml can
+  have no theorem for them, since arrays with equal cells needn't be the same value. `about_equality` in moves.ml has the
+  laws instead: itself, turned, through. They assume the rule that Vox may have guessed for the loop. Still missing: equal
+  strings have equal bytes (`a <> b || a = "" || a.[0] = b.[0]`), and two empty strings are equal. command/test/strings.t.
+- A law of Vox's own that the path already tells is skipped (`known_already` in lemmas.ml), so `most_laws` is 16 now
+  instead of 32. That gave up sooner on a hopeless property: 12 s instead of 68 s for `ebb3078393`. Properties of the
+  author aren't skipped, because no program needed it yet.
 - Faster search: an order keeps the last values that satisfied all its facts (translate/witness.ml), and asks the solver
   only if they don't answer. The proofs are the same byte for byte. Saved programs on the iMac Pro: 3,258 s before and
   2,958 s after, for 511 of them. The merge sort `34b532670d` searches for 17 s instead of 34 s. `goal.anchors` grows

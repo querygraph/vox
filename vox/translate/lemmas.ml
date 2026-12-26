@@ -220,6 +220,36 @@ let instances t (d : Resolved.definition) ~loose (path : Path.t) =
   best (List.fold_left extend [ [], [] ] (calls d))
   |> List.map (fun (matched, known) -> { closeness = (2 * List.length matched) - certain; settled = certain > 0 && List.length matched = certain }, known)
 
+(* Does this path tell already that the property is true for these arguments? Then it says nothing new. *)
+let known_already t (d : Resolved.definition) args (path : Path.t) =
+  let given = List.combine (List.map Resolved.slot d.func.params) args in
+  let rec value (e : Resolved.expr) : Path.value option =
+    match e.node with
+    | Var slot -> List.assoc_opt (Some slot) given
+    | Make (tag, parts) ->
+      let parts = List.map value parts in
+      if List.mem None parts then None else Some (Made (tag, List.map Option.get parts))
+    | _ -> None in
+  let rec truth (e : Resolved.expr) =
+    match e.node with
+    | Boolean b -> Some b
+    | Choose (test, yes, no) ->
+      (match truth test with
+       | Some b -> truth (if b then yes else no)
+       | None -> (match truth yes with Some b when truth no = Some b -> Some b | _ -> None))
+    | Call { callee; args; types; _ } when callee.func.recursive ->
+      let same (ty, arg) other = match value arg with Some v -> spell t ty v = spell t ty other | None -> false in
+      let made ((call : Path.call), (answer : Path.answer)) =
+        call.promise.unit_name = "" && call.promise.promised = callee.func.name && call.types = types
+        && List.for_all2 same (List.combine callee.func.inputs args) answer.inputs in
+      Option.bind (List.find_opt made path.answers) (fun (_, (answer : Path.answer)) ->
+        match answer.value with
+        | Bit b -> Some b
+        | Opaque bit -> Option.map fst (List.assoc_opt bit path.bits)
+        | _ -> None)
+    | _ -> None in
+  match d.body with Compute body -> truth body = Some true | _ -> false
+
 (* The arguments for a property, best ones first, and how close they are. [itself]
    has the places of the induction. The claim holds for a part of the first one, or for the same
    first one and a part of the next. *)
@@ -254,7 +284,7 @@ let arguments t s (d : Resolved.definition) ?itself ~loose path =
 (* How many properties one step of a proof may use, and how many laws that Vox wrote. These come to
    an end by themselves. *)
 let most = 16
-let most_laws = 32
+let most_laws = 16
 
 (* The definition of a property can have tests of its own, which need a proof again. Only the
    properties before it can help with those, as they did for the property itself, so this ends. *)
@@ -315,6 +345,7 @@ let truth t s ~at reason value path accept =
       | None -> raise (Unproved (Explain.place at)) in
     let rec first = function
       | [] -> give_up ()
+      | (_, (d, _, args)) :: rest when is_law d && known_already t d args path -> first rest
       | (key, (d, goal, args)) :: rest ->
         let cases = t.cases and reached = ref false in
         let follow path = reached := true; attempt accept ((key, is_law d) :: used) rest path in

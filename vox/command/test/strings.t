@@ -9,6 +9,9 @@ Compare two strings, in a record and in a list.
   > let first item rest = find item.name (item :: rest) = Some item.price [@@vox.check]
   > let there name (l : string list) = List.mem name (name :: l) [@@vox.check]
   > let price (l : (string * int) list) name = List.assoc_opt name l
+  > let turned (a : string list) b = (a = b) = (b = a) [@@vox.check]
+  > let through (a : item list) b c = not (a = b && b = c) || a = c [@@vox.check]
+  > let either a b l = a <> b || List.mem (a : string) l = List.mem b l [@@vox.check]
   > type key = Name of string | Number of int | Both of key * key
   > let same (k : key) = k = k [@@vox.check]
   > EOF
@@ -20,6 +23,6 @@ Strings of the same length can differ. A message says nothing about the loop tha
   $ echo 'let same (a : string) b = String.length a <> String.length b || a = b [@@vox.check]' > same.ml
   $ vox check same.ml 2>&1 | head -1 | cut -c1-28
   same.ml:1:27: V110 same with
-  $ echo 'let into (a : string) b c = not (a = b && b = c) || a = c [@@vox.check]' > into.ml
-  $ vox check into.ml 2>&1 | head -1
-  into.ml:1:29: V302 into needs a proof of a true result on this path. Use vox model into.ml --goal into for a template.
+  $ echo 'let first (a : string) b = a <> b || a = "" || a.[0] = b.[0] [@@vox.check]' > first.ml
+  $ vox check first.ml 2>&1 | head -1
+  first.ml:1:28: V302 first needs a proof of a true result on this path. Use vox model first.ml --goal first for a template.

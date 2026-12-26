@@ -323,18 +323,44 @@ let about_first (g : func) (p : func) number bound name =
     body = Expression body; labels = None; optional = List.map (fun _ -> None) g.inputs; law = None; rules = [];
     public = false; inside = Some p.name; generic = None; reach = Private; gate = None; sites = [] }
 
-(* Every value of the type that [f] compares is equal to itself. For strings, that is so from any
-   position that [f] accepts. *)
-let about_itself (f : func) p =
-  let ty = List.hd f.inputs in
+(* Laws about [f], which compares two values of one type, or two strings from a position on. *)
+type equality =
+  | Itself  (* a = a *)
+  | Turned  (* a = b is b = a *)
+  | Through  (* If a = b and b = c, then a = c. *)
+
+let about_equality kind (f : func) p =
+  let ty = List.hd f.inputs and position = List.tl (List.tl f.inputs) in
   let nothing = { names = [ f.name ]; arity = f.arity; others = []; list = ty; result = bool; apply = (fun _ e -> e) } in
-  let call name = function
-    | x :: more -> { x with term = Call (name, x :: x :: more); ty = bool }
-    | [] -> assert false in
-  let given _ own = Option.map (fun r -> call r.predicate own) (rule Requires f) in
-  equal ~given p nothing [ "itself" ] (List.tl f.inputs) (fun _ own ->
-    let same = call f.name own in
-    same, { same with term = Make ({ family = "bool"; tag = "true" }, []) })
+  let term like ty term = { like with term; ty } in
+  let truth (like : expr) = term like bool (Make ({ family = "bool"; tag = "true" }, [])) in
+  let test (like : expr) family name args = term like bool (Primitive { name; family; args; wraps = false }) in
+  let call name (x : expr) y more = term x bool (Call (name, x :: y :: more)) in
+  (* The scan says nothing about bytes after the end of the shorter string. *)
+  let same_length x y =
+    let length (s : expr) = term s int (Primitive { name = "Iarray.length"; family = None; args = [ s ]; wraps = false }) in
+    if f.name = Equality.bytes then [ test x (Some "int") "=" [ length x; length y ] ] else [] in
+  let accepted (e : expr) = match e.term, rule Requires f with
+    | Call (name, args), Some r when name = f.name -> [ { e with term = Call (r.predicate, args) } ]
+    | _ -> [] in
+  (* [sides] are equal for so many values and a position, if the tests that are [given] succeed. *)
+  let law suffix values ?(given = fun _ _ -> []) sides =
+    let split own = List.filteri (fun i _ -> i < values) own, List.filteri (fun i _ -> i >= values) own in
+    let given _ own =
+      let xs, more = split own in
+      let tests = given xs more and left, right = sides xs more in
+      match List.concat_map accepted (tests @ [ left; right ]) @ tests with
+      | [] -> None
+      | first :: rest -> Some (List.fold_left (fun a b -> test first None "&&" [ a; b ]) first rest) in
+    equal ~given p nothing [ suffix ] (List.init values (fun _ -> ty) @ position) (fun _ own -> let xs, more = split own in sides xs more) in
+  let same a b xs more = call f.name (List.nth xs a) (List.nth xs b) more in
+  let always a b xs more = let whole = same a b xs more in whole, truth whole in
+  match kind with
+  | Itself -> law "itself" 1 (always 0 0)
+  | Turned -> law "turned" 2 (fun xs more -> same 0 1 xs more, same 1 0 xs more)
+  | Through ->
+    let given xs more = same_length (List.nth xs 0) (List.nth xs 1) @ [ same 0 1 xs more; same 1 2 xs more ] in
+    law "through" 3 ~given (always 0 2)
 
 (* A function that only calls another one, with its own arguments and constants, stands for that call.
    So does each function of a group, which starts the loop of all of them with its own number. *)
@@ -469,7 +495,11 @@ let add ?tests ~holds declarations =
   (* The laws about tests, for a property or a promise without a proof. *)
   let test (p : func) =
     let used = around p in
-    List.iter (fun (f : func) -> if f.recursive && Equality.meaning f then ignore (learn (about_itself f p))) used;
+    (* Equal values are the same value for AnTT, except for strings, which have more than their bytes there. *)
+    let with_strings (f : func) = List.exists (fun (g : func) -> g.name = Equality.bytes) (Samples.reach all [ f.name ]) in
+    let kinds f = if with_strings f then [ Itself; Turned; Through ] else [ Itself ] in
+    List.iter (fun (f : func) ->
+      if f.recursive && Equality.meaning f then List.iter (fun kind -> ignore (learn (about_equality kind f p))) (kinds f)) used;
     let turns = List.concat_map measures (List.filter (fun (f : func) -> list_of f.output <> None && joins f = None) used) in
     let about m =
       let join (g : func) =
