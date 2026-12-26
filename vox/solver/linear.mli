@@ -13,6 +13,9 @@ type answer =
   | Unknown
       (** The bounds have a rational solution. No integer solution was found, or none was asked for. *)
 
+(** Rational values that satisfy every bound, or the multipliers of a [Contradiction]. *)
+val solve : unknowns:int -> bound array -> (Q.t array, (int * Z.t) list) result
+
 (** [sizes] asks for a point as well, preferring one where the sum of these unknowns is small.
     An unknown may be listed more than once. *)
 val search : unknowns:int -> ?sizes:int list -> bound array -> answer

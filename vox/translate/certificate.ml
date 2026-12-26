@@ -164,15 +164,17 @@ let derive ~anchors ~assume ~limit facts goal =
     | Some (a, b) -> facts @ [ { Order.left = Term.shift 1 b; right = a; proof = contra } ] in
   let attempt anchors =
     let { System.names; bounds } = System.make anchors facts in
-    match Linear.search ~unknowns:(List.length names) bounds with
-    | Point _ | Unknown -> None
-    | Contradiction weights ->
-      Some (certificate ~positive ~merge ~limit (unite (Array.of_list facts) weights)) in
+    match Linear.solve ~unknowns:(List.length names) bounds with
+    | Ok values -> Error (Witness.make ~anchors names values)
+    | Error weights -> Ok (certificate ~positive ~merge ~limit (unite (Array.of_list facts) weights)) in
   (* A proof for every machine is better than one for this machine. *)
-  let found = match attempt [] with Some proof -> Some proof | None -> attempt anchors in
+  let found = match attempt [] with Ok proof -> Ok proof | Error _ -> attempt anchors in
   match goal with
   | None -> found
   | Some (a, b) ->
     let refute proof =
       Printf.sprintf "(Machine.total %s %s (λ h. h) (λ %s. %s))" (Term.show a) (Term.show b) contra proof in
-    Option.map refute found
+    Result.map refute found
+
+let search ~anchors ~assume ~limit : Order.search =
+  { anchors; solve = (fun facts goal -> derive ~anchors:(anchors ()) ~assume ~limit facts goal) }

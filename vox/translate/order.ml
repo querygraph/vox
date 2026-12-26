@@ -1,5 +1,8 @@
 type fact = { left : Term.t; right : Term.t; proof : string }
-type search = fact list -> (Term.t * Term.t) option -> string option
+type search = {
+  anchors : unit -> (string * Z.t) list;
+  solve : fact list -> (Term.t * Term.t) option -> (string, Witness.t) result;
+}
 
 (* A chain of facts from one base to another, with the sum of their weights. *)
 type route = { cost : int; path : fact list }
@@ -9,7 +12,12 @@ type routes =
   | Cycle of string * fact list  (* The facts lead from a base back to less than itself. *)
 
 (* Each order is built and used while translating one module, on one domain. *)
-type t = { facts : fact list; search : search option; routes : routes Lazy.t }
+type t = {
+  facts : fact list;
+  search : search option;
+  routes : routes Lazy.t;
+  mutable witness : Witness.t option;  (* It satisfies all the facts. [None] if nobody has one yet. *)
+}
 
 let weight f = Term.offset f.right - Term.offset f.left
 
@@ -108,8 +116,17 @@ let connect facts =
     let named = Hashtbl.fold (fun base i found -> if i = a then base else found) index "" in
     Cycle (named, path)
 
-let make ?search facts = { facts; search; routes = lazy (connect facts) }
-let extend t more = make ?search:t.search (t.facts @ more)
+let make ?search facts = { facts; search; routes = lazy (connect facts); witness = None }
+
+let witness t =
+  match t.search, t.witness with
+  | Some search, Some witness -> Witness.current ~anchors:(search.anchors ()) witness
+  | _ -> None
+
+let extend t more =
+  let also witness (f : fact) = Option.bind witness (fun w -> Witness.at_most w f.left f.right) in
+  { (make ?search:t.search (t.facts @ more)) with witness = List.fold_left also (witness t) more }
+
 let facts t = t.facts
 
 let route t a b =
@@ -122,15 +139,27 @@ let route t a b =
 
 let distance t a b = if a = b then Some 0 else Option.map (fun r -> r.cost) (route t a b)
 
-let search t goal = Option.bind t.search (fun search -> search t.facts goal)
+let search t goal =
+  let solve { solve; _ } =
+    match solve t.facts goal with
+    | Ok proof -> Some proof
+    | Error witness -> t.witness <- Some witness; None in
+  Option.bind t.search solve
+
+(* Do the values at hand say that this doesn't follow from the facts? *)
+let refuted t (a : Term.t) (b : Term.t) =
+  match witness t with
+  | Some witness -> Witness.at_most witness (Term.shift 1 b) a <> None
+  | None -> false
 
 let contradiction t =
-  match Lazy.force t.routes with
-  | Cycle (base, path) ->
+  match witness t, t.routes with
+  | Some _, _ -> None
+  | None, (lazy (Cycle (base, path))) ->
     let x = Term.atom base in
     let proof = replay (Term.shift 1 x) x path in
     Some (Printf.sprintf "(Machine.impossible {x = %s} %s)" base proof)
-  | Routes _ -> search t None
+  | None, (lazy (Routes _)) -> search t None
 
 let prove t (a : Term.t) (b : Term.t) =
   let gap = Term.offset b - Term.offset a in
@@ -139,6 +168,7 @@ let prove t (a : Term.t) (b : Term.t) =
   else
     match List.find_opt stated t.facts with
     | Some fact -> Some fact.proof
+    | None when refuted t a b -> None
     | None ->
       match route t a.base b.base, Lazy.force t.routes with
       | Some { cost; path }, _ when cost <= gap -> Some (replay a b path)

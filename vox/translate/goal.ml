@@ -290,8 +290,7 @@ let limit t name =
 
 (* What holds at the start. Sums are searched for only if the function computes any. *)
 let order t =
-  let search limit_ facts goal =
-    Certificate.derive ~anchors:t.anchors ~assume:(limit t) ~limit:limit_ facts goal in
+  let search limit_ = Certificate.search ~anchors:(fun () -> t.anchors) ~assume:(limit t) ~limit:limit_ in
   Order.make ?search:(Option.map search t.sums) t.facts
 
 (* One case for each that the function has for the arguments that it is defined by cases on. *)

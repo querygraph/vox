@@ -113,27 +113,33 @@ let holds point { constant; terms } =
   let sum = List.fold_left (fun sum (x, k) -> Z.add sum (Z.mul k point.(x))) constant terms in
   Z.sign sum >= 0
 
+let values ~slacks ~unknowns rows =
+  Array.init unknowns (fun x -> match Rows.find_opt (slacks + x) rows with None -> Q.zero | Some row -> row.value)
+
 (* A rational solution says nothing about the integers. Try those nearby on every bound. *)
 let integer_point bounds ~unknowns rows =
-  let slacks = Array.length bounds in
-  let value x =
-    match Rows.find_opt (slacks + x) rows with None -> Q.zero | Some row -> row.value in
+  let values = values ~slacks:(Array.length bounds) ~unknowns rows in
   let nearby whole =
-    let point = Array.init unknowns (fun x -> whole (value x)) in
+    let point = Array.map whole values in
     if Array.for_all (holds point) bounds then Some point else None
   in
   List.find_map nearby [ round; floor; ceiling ]
 
 let total sizes point = List.fold_left (fun sum x -> Z.add sum point.(x)) Z.zero sizes
 
-let search ~unknowns ?sizes bounds =
+let start bounds =
   let slacks = Array.length bounds in
   let row { constant; terms } =
     let column (x, k) = Option.map (fun k -> slacks + x, k) (nonzero (Q.of_bigint k)) in
     { value = Q.of_bigint constant; columns = Columns.of_list (List.filter_map column terms) }
   in
-  let rows = Rows.of_seq (Array.to_seqi (Array.map row bounds)) in
-  match feasible slacks rows, sizes with
+  feasible slacks (Rows.of_seq (Array.to_seqi (Array.map row bounds)))
+
+let solve ~unknowns bounds = Result.map (values ~slacks:(Array.length bounds) ~unknowns) (start bounds)
+
+let search ~unknowns ?sizes bounds =
+  let slacks = Array.length bounds in
+  match start bounds, sizes with
   | Error weights, _ -> Contradiction weights
   | Ok _, None -> Unknown
   | Ok rows, Some sizes ->

@@ -1315,6 +1315,16 @@ a shortest path supplies a chain of inequalities. Each edge is
 transported to the required offset. Each cancellation, such as
 `pred (succ x)`, has an explicit justification in the term.
 No graph search or arithmetic decision is an oracle for AnTT.
+
+If neither gives a proof, the solver looks for a sum of the facts
+that does. Most questions have the answer no. Then the solver
+has found values that satisfy every fact, and the branch
+[keeps them](vox/translate/witness.ml). While they satisfy each
+new fact too, the facts can't contradict each other, and an
+inequality that is false for them doesn't follow. So most
+questions are answered without solving anything. The values are
+only used to say no. They never become part of a proof.
+
 A case budget bounds the number of paths. Rebuild those proofs
 from the captured inputs on offline verification. A
 `vox-machine-1` verdict includes the generated modules, the

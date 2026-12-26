@@ -207,6 +207,10 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
 - `=` on two strings: `strings` in translate/equality.ml writes `equal·string` and the loop `bytes·string`. The law that a
   string equals itself (`about_itself` in moves.ml) assumes the rule that Vox may have guessed for that loop. There is no
   law yet that `a = b` is `b = a` for strings, and exact.ml has no theorem for them. command/test/strings.t.
+- Faster search: an order keeps the last values that satisfied all its facts (translate/witness.ml), and asks the solver
+  only if they don't answer. The proofs are the same byte for byte. Saved programs on the iMac Pro: 3,258 s before and
+  2,958 s after, for 511 of them. The merge sort `34b532670d` searches for 17 s instead of 34 s. `goal.anchors` grows
+  during a proof, so read it again for each question. A hash of old questions was no faster, except for that one.
 - Exact has no theorems for records and tuples, generic types and types in groups yet. Those are proved as before.
 - The function list now has each member of a `let rec .. and ..` group, so the editor can check one of them.
 - Tried and dropped: not to use such a rule for the calls that a law brings. It halves a proof and wins no program.
