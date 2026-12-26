@@ -149,6 +149,8 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   about `int list` (`(l : int list)` in the definition helps), because laws are about one copy of each function.
 - A rule that matches on a list, for a function that calls itself, made the search endless: the rule gave the constructor,
   `Prove.learn` then read the definition, and that called the function again. `Prove.enter` now knows if it is `inside` one.
+- A cram test runs its commands one after another, and one that is stopped starts again from nothing. The test of
+  `examples/letters` had grown to 102 of them, so it is four files now. Start another file at about 25.
 - Tried and dropped: not to use such a rule for the calls that a law brings. It halves a proof and wins no program.
 - `Resolved.rebuilt` took `[ l ]` or `(n + 1) :: put 0 []` for the matched list after `_ :: _`, because it compared unnamed
   parts as equal (since d86a85f, in no release). `Model` writes the program for AnTT from these cases, so AnTT judged another
