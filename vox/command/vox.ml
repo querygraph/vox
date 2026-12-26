@@ -215,6 +215,24 @@ let functions =
     print (List.map (fun f -> to_string (member "name" f)) (to_list (member "functions" json))) in
   finish ~command:"functions" ~as_json ~to_json:Fun.id ~to_text (Outcome.run ~jobs:1 run)
 
+let verdicts =
+  let doc = "Check a file or a project, and give other programs one verdict on every function." in
+  Cmd.v (Cmd.info "verdicts" ~doc)
+  @@
+  let+ path = target ~doc:"An implementation, or a folder with vox.project.json." and+ jobs and+ cases and+ using in
+  let folder = whole_project ~using ~only:None path in
+  let modules () = if folder then Manifest.(modules (read path)) else let one = select ~using path in Project.closure one @ [ one ] in
+  let check () =
+    List.map Result.make (if folder then (Builds.project ~cases ~jobs path).entries else Builds.prove { root = local; cases; jobs } [ select ~using path ]) in
+  match Outcome.run ~jobs (fun () -> Verdicts.functions (modules ())) with
+  | (Problems _ | Failed _) as none -> finish ~command:"verdicts" ~as_json:false ~to_json:(fun _ -> `Null) ~to_text:ignore none
+  | Done files ->
+    let outcome = Outcome.run ~jobs check in
+    let same () = if Verdicts.functions (modules ()) <> files then failwith "a file changed during the check" in
+    match Outcome.run ~jobs same with
+    | Done () -> print [ Yojson.Safe.to_string (Verdicts.json (Verdicts.judge files outcome)) ]; Outcome.status outcome
+    | changed -> finish ~command:"verdicts" ~as_json:false ~to_json:(fun _ -> `Null) ~to_text:ignore changed
+
 let explain =
   let doc = "Read a reviewed contract of the scheduler or of Aurox, or the exact statement of a claim." in
   let contract = Arg.(value & pos 0 (some string) None & info [] ~docv:"NAME" ~doc:"A binding or a claim. Without one, list every contract.") in
@@ -310,7 +328,7 @@ let lsp =
 
 exception Interrupted of int
 
-let commands = Cmd.group (Cmd.info "vox" ~version:("vox " ^ Release.version) ~doc:"Verify parallel OxCaml programs.") [ check; build; prove; verify; diagnose; model; functions; explain; doctor; editor; lsp ]
+let commands = Cmd.group (Cmd.info "vox" ~version:("vox " ^ Release.version) ~doc:"Verify parallel OxCaml programs.") [ check; build; prove; verify; diagnose; model; functions; verdicts; explain; doctor; editor; lsp ]
 
 let () =
   (* Unwind, so that private folders go away and no compiler or prover stays behind. *)

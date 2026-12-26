@@ -151,6 +151,11 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   `Prove.learn` then read the definition, and that called the function again. `Prove.enter` now knows if it is `inside` one.
 - A cram test runs its commands one after another, and one that is stopped starts again from nothing. The test of
   `examples/letters` had grown to 102 of them, so it is four files now. Start another file at about 25.
+- `vox verdicts FILE.ml|DIR` prints one verdict on every function as `verdicts-1`, a format to share with Rox
+  (`vox/command/verdicts.ml`). The page that describes it and its shared cases are a proposal for grotto, on the local
+  branch `verdicts-as-data`, and need a pull request that the user agrees to. Until then the Guide doesn't mention it.
+  The rules of a function come from the source (`Outline.rules`), so that they are there when nothing was proved.
+- The function list now has each member of a `let rec .. and ..` group, so the editor can check one of them.
 - Tried and dropped: not to use such a rule for the calls that a law brings. It halves a proof and wins no program.
 - `Resolved.rebuilt` took `[ l ]` or `(n + 1) :: put 0 []` for the matched list after `_ :: _`, because it compared unnamed
   parts as equal (since d86a85f, in no release). `Model` writes the program for AnTT from these cases, so AnTT judged another

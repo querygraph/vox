@@ -45,6 +45,9 @@ let after prefix text =
     Some (String.sub text (String.length prefix) (String.length text - String.length prefix))
   else None
 
+(* The claims about what the function does. The others are about its calls, or were written for another proof. *)
+let direct row = List.filter (fun c -> not (List.mem c.kind [ "law"; "calls" ])) row.claims
+
 (* The function that a claim is about, and which of the two modules has it. *)
 let subject claim target =
   match after "Link.Provider.Code." target, after "Client." target with
