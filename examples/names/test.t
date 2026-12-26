@@ -144,8 +144,8 @@ A library can read text, and workers can share a string
 What Vox refuses
 
   $ refuse() { echo "$1" > refused.ml; check refused.ml; }
-  $ refuse 'let same (a : string) b = a = b'
-  refused.ml:1:27: V201 compare two strings in a loop of your own, or one with a constant
+  $ refuse 'let first (a : string) b = a < b'
+  refused.ml:1:28: V201 this comparison requires integers or characters
   Vox cannot check this construct yet. No proof was issued.
   [1]
   $ refuse 'let codes s = Iarray.init (String.length s) (fun i -> Char.code s.[i])'

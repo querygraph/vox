@@ -1,6 +1,7 @@
 (* What [a = b] means for a value with parts: the same constructor, and equal parts. This writes
    it out with matches and fields, which every later step knows already. A type that contains
-   itself gets a recursive function, such as [equal·list·int]. *)
+   itself gets a recursive function, such as [equal·list·int]. Two strings are equal if they have
+   the same length and the same bytes. *)
 open Program
 
 type family = { choices : (string * ty list) list; labels : label list option }
@@ -46,6 +47,12 @@ let rec spelled = function
 (* The name of the function that compares two values of this type. *)
 let for_type ty = prefix ^ spelled ty
 
+(* The function that compares two strings from a position on. *)
+let bytes = "bytes" ^ Text.inner_dot ^ "string"
+
+(* Does [f] only say what [=] means? The author didn't write it. *)
+let meaning (f : func) = own f || f.name = bytes
+
 let variable t span ty =
   let slot = t.next in
   t.next <- slot + 1;
@@ -68,7 +75,7 @@ let rec same t span (a : expr) (b : expr) =
   match ty with
   | Data (("int" | "bool") as family, []) -> primitive family [ a; b ]
   | Data ("char", []) -> primitive "int" [ a; b ]
-  | Data ("string", []) -> fail "compare two strings in a loop of your own, or one with a constant"
+  | Data ("string", []) -> call ()
   | Tuple _ when t.apart -> call ()
   | Tuple types ->
     let xs, left = fresh types and ys, right = fresh types in
@@ -127,6 +134,13 @@ and func_for t span ty =
                      body = Expression a; labels = None; entry = false; optional = []; check = None; law = None; rules = []; public = false;
                      inside = Some (Option.value t.whole.inside ~default:t.whole.name); reach = Private; generic = None; gate = None; sites = [] } in
     t.made := (ty, f) :: !(t.made);
+    if ty = string then begin
+      let f, scan = strings f a b in
+      (* No program can compare two values of this type, so nothing else goes by it. *)
+      t.made := (ty, f) :: (Arrow [ string; string; int; bool ], scan) :: List.remove_assoc ty !(t.made);
+      f
+    end
+    else
     let t = { t with next = 2; apart = true } in
     let expr term = { term; ty = bool; span } in
     let truth value = expr (Make ({ family = "bool"; tag = string_of_bool value }, [])) in
@@ -153,6 +167,24 @@ and func_for t span ty =
     (* It is finished after those that it calls. *)
     t.made := (ty, f) :: List.remove_assoc ty !(t.made);
     f
+
+(* The function [f] for two strings [a] and [b], and the one that goes through the bytes. That one
+   tests its position against both strings, so it needs no rule about where it is. *)
+and strings f a b =
+  let make ty term = { a with term; ty } in
+  let number n = make int (Integer (Z.of_int n)) and position = make int (Var 2) in
+  let primitive ?family ty name args = make ty (Primitive { name; family; args; wraps = false }) in
+  let compare_ name x y = primitive ~family:"int" bool name [ x; y ] in
+  let both x y = primitive bool "&&" [ x; y ] in
+  let length s = primitive int "Iarray.length" [ s ] and byte s = primitive char "Iarray.get" [ s; position ] in
+  let inside = both (compare_ "<=" (number 0) position) (both (compare_ "<" position (length a)) (compare_ "<" position (length b))) in
+  let scan from = make bool (Call (bytes, [ a; b; from ])) in
+  let next = both (compare_ "=" (byte a) (byte b)) (scan (primitive int "+" [ position; number 1 ])) in
+  let truth = make bool (Make ({ family = "bool"; tag = "true" }, [])) in
+  let third = { shape = Bind { slot = 2; name = "position" }; pattern_type = int; pattern_span = a.span } in
+  { f with recursive = false; body = Expression (both (compare_ "=" (length a) (length b)) (scan (number 0))) },
+  { f with name = bytes; uid = bytes; inputs = f.inputs @ [ int ]; params = f.params @ [ third ];
+           body = Expression (make bool (If (inside, next, truth))) }
 
 (* Compute each side once, and first. *)
 let compare t span a b =

@@ -323,15 +323,18 @@ let about_first (g : func) (p : func) number bound name =
     body = Expression body; labels = None; optional = List.map (fun _ -> None) g.inputs; law = None; rules = [];
     public = false; inside = Some p.name; generic = None; reach = Private; gate = None; sites = [] }
 
-(* Every value of the type that [f] compares is equal to itself. *)
+(* Every value of the type that [f] compares is equal to itself. For strings, that is so from any
+   position that [f] accepts. *)
 let about_itself (f : func) p =
   let ty = List.hd f.inputs in
   let nothing = { names = [ f.name ]; arity = f.arity; others = []; list = ty; result = bool; apply = (fun _ e -> e) } in
-  equal p nothing [ "itself" ] [ ty ] (fun _ -> function
-    | [ x ] ->
-      let make term = { x with term; ty = bool } in
-      make (Call (f.name, [ x; x ])), make (Make ({ family = "bool"; tag = "true" }, []))
-    | _ -> assert false)
+  let call name = function
+    | x :: more -> { x with term = Call (name, x :: x :: more); ty = bool }
+    | [] -> assert false in
+  let given _ own = Option.map (fun r -> call r.predicate own) (rule Requires f) in
+  equal ~given p nothing [ "itself" ] (List.tl f.inputs) (fun _ own ->
+    let same = call f.name own in
+    same, { same with term = Make ({ family = "bool"; tag = "true" }, []) })
 
 (* A function that only calls another one, with its own arguments and constants, stands for that call.
    So does each function of a group, which starts the loop of all of them with its own number. *)
@@ -466,7 +469,7 @@ let add ?tests ~holds declarations =
   (* The laws about tests, for a property or a promise without a proof. *)
   let test (p : func) =
     let used = around p in
-    List.iter (fun (f : func) -> if f.recursive && Equality.own f then ignore (learn (about_itself f p))) used;
+    List.iter (fun (f : func) -> if f.recursive && Equality.meaning f then ignore (learn (about_itself f p))) used;
     let turns = List.concat_map measures (List.filter (fun (f : func) -> list_of f.output <> None && joins f = None) used) in
     let about m =
       let join (g : func) =

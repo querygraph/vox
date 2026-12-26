@@ -204,6 +204,9 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   longer, so it can't work that way. In Vox a list may be too long for `List.length`, so
   `List.length a = List.length b` doesn't say that they are equally long.
 - `Char.chr`, `lowercase_ascii` and `uppercase_ascii` are `character` in reader/pure_expr.ml. command/test/characters.t.
+- `=` on two strings: `strings` in translate/equality.ml writes `equal·string` and the loop `bytes·string`. The law that a
+  string equals itself (`about_itself` in moves.ml) assumes the rule that Vox may have guessed for that loop. There is no
+  law yet that `a = b` is `b = a` for strings, and exact.ml has no theorem for them. command/test/strings.t.
 - Exact has no theorems for records and tuples, generic types and types in groups yet. Those are proved as before.
 - The function list now has each member of a `let rec .. and ..` group, so the editor can check one of them.
 - Tried and dropped: not to use such a rule for the calls that a law brings. It halves a proof and wins no program.

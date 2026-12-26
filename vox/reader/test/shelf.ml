@@ -130,6 +130,10 @@ let letters (x : int) l =
   (* Those around the first and the last letter, small and large. *)
   let near start n = Char.chr (((n land 7) * 32) + ((start + x) land 31)) in
   List.map (fun c -> Char.code (Char.lowercase_ascii c), Char.uppercase_ascii c = c) (List.concat_map (fun n -> [ near 1 n; near 26 n ]) l)
+let words (x : int) l =
+  let word n = match n with -1 -> "" | 0 -> "a" | 1 -> "ab" | _ -> "b" in
+  let all = List.map word l in
+  [ List.mem (word x) all; List.for_all (fun w -> w <> word x) all; all = List.rev all; List.assoc_opt (word x) (List.map (fun w -> w, w = word 1) all) = Some true ]
 let small (x : int) l =
   let first = Option.to_list (List.find_opt (fun y -> y > x) l) in
   List.fold_right List.cons first (List.map (fun y -> Bool.to_int (Bool.not (y = x))) (List.filter_map Fun.id [ Some x; None; List.nth_opt l 1 ]))

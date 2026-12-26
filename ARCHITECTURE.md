@@ -2668,6 +2668,12 @@ A string can be longer than the longest array, so its length
 is only bounded by `max_int`. An array as long as a string is
 refused for the same reason.
 
+Two strings are equal if they have the same length and the same
+bytes. [A recursive function](vox/translate/equality.ml) goes
+through those. It tests its position against both strings, so it
+needs no rule about them. If a proof needs it, Vox shows that every
+string equals itself, by induction on the bytes that are left.
+
 A match on constants becomes [a chain of
 tests](vox/reader/constant_match.ml). The compiler has shown
 that the cases cover every value, so the last one needs no

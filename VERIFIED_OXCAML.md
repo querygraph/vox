@@ -3936,8 +3936,8 @@ Remove the rewrites that programmers meet most often.
   equality a model that matches the native bytes. Prove a
   small validator before adding any library functions.
   [Is this a name?](GUIDE.md#is-this-a-name) does. Match on
-  characters, strings and integers. Comparing two strings
-  that both vary is still refused.
+  characters, strings and integers. Two strings can be compared
+  with `=`, but not joined or put in order.
 - [ ] **Start from existing programs.** Choose the cases
   from real files that Vox refuses, and record each
   refusal and rewrite before adding the feature.

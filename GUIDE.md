@@ -10278,9 +10278,10 @@ constant patterns too, such as `4 | 6 | 9 | 11 -> 30`.
 `Char.uppercase_ascii`, `Char.lowercase_ascii` and `Char.chr` work as
 well. `Char.chr n` needs an `n` between 0 and 255.
 
-A string can be compared with a constant, and [kept in a
-record](#what-goes-on-the-badge). Vox still refuses to compare two strings
-that both vary, or to join them. It also won't make an array as long
+Two strings can be compared with `=`, and a string can be [kept in a
+record](#what-goes-on-the-badge) or a list. `List.mem` and
+`List.assoc_opt` find one. Vox knows that a string equals itself.
+It still refuses to join two strings, or to sort them. It also won't make an array as long
 as a string, because a string can be longer than any array.
 
 [The example](examples/names/) compares every function with
