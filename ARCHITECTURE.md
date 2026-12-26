@@ -2684,10 +2684,13 @@ through those. It tests its position against both strings, so it
 needs no rule about them. For AnTT, two strings with the same bytes
 need not be the same value, because an array there also has values
 outside its bounds. So a proof can't put one in place of the other.
-If a proof needs them, Vox shows [three laws](vox/translate/moves.ml)
+If a proof needs them, Vox shows [laws](vox/translate/moves.ml)
 instead, by induction on the bytes that are left: a string equals
 itself, `a = b` is `b = a`, and `a = b` with `b = c` gives `a = c`.
-It shows the same for a type with strings in it.
+It shows the same for a type with strings in it. Two more laws are
+about the bytes: equal strings agree at each position, and nothing
+is left to compare after the end of one. To use the first, the search
+takes the positions from the reads of both strings on the branch.
 
 A match on constants becomes [a chain of
 tests](vox/reader/constant_match.ml). The compiler has shown

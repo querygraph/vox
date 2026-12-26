@@ -32,16 +32,21 @@ let rec within ~through (e : Resolved.expr) =
 let is_law (d : Resolved.definition) = not (top d.func)
 let calls (d : Resolved.definition) = List.concat_map (within ~through:(not (is_law d))) (Resolved.parts d.body)
 
+(* The reads in a law that Vox wrote. They say which positions it is about. *)
+let rec reads (e : Resolved.expr) =
+  (match e.node with Read _ -> [ e ] | _ -> []) @ List.concat_map reads (Resolved.children e)
+
 (* A law that Vox wrote is an equation, and says what its left side is. It only helps where all the
    calls of that side occur. In its own proof by induction it may help elsewhere too, which is
    [loose] below. *)
 let left (d : Resolved.definition) =
+  let within e = within ~through:false e @ reads e in
   let rec first (e : Resolved.expr) =
     match e.node, Resolved.children e with
     (* An equation between tests is a choice too. *)
-    | Choose (left, _, _), _ when (match e.source.term with Primitive { name = "="; _ } -> true | _ -> false) -> within ~through:false left
+    | Choose (left, _, _), _ when (match e.source.term with Primitive { name = "="; _ } -> true | _ -> false) -> within left
     | Choose (_, yes, _), _ -> first yes
-    | _, left :: _ -> within ~through:false left
+    | _, left :: _ -> within left
     | _, [] -> [] in
   match d.func.inside, d.body with
   | Some _, Compute e -> first e
@@ -198,6 +203,13 @@ let instances t (d : Resolved.definition) ~loose (path : Path.t) =
         else
           List.map (fun known -> answer, known) (all args answer.inputs known) in
       List.concat_map from path.answers
+    | Read (array, index) ->
+      let from (read : Path.read) =
+        let place = Term.show read.index in
+        let value = Path.Buffer read.buffer and index_value = Path.Int read.index in
+        let answer = { Path.given = read.buffer.name ^ " " ^ place; value = Option.value read.content ~default:(Path.Opaque ""); inputs = [ value; index_value ]; origin = [] } in
+        List.map (fun known -> answer, known) (all [ array; index ] [ value; index_value ] known) in
+      List.concat_map from path.reads
     | _ -> [] in
   (* A call says what the property is about only if its arguments are known. In
      [let a, b = split l in length a + length b], any call of [length] could be one of these two. *)
@@ -205,6 +217,7 @@ let instances t (d : Resolved.definition) ~loose (path : Path.t) =
     match e.node with
     | Var slot -> List.mem_assoc (Some slot) types
     | Call { callee; args; _ } -> callee.func.recursive && List.for_all exact args
+    | Read (array, index) -> exact array && exact index
     | Make (_, parts) -> List.for_all exact parts
     | _ -> false in
   let needed = if loose then [] else left d in
@@ -216,8 +229,9 @@ let instances t (d : Resolved.definition) ~loose (path : Path.t) =
       List.map (fun ((answer : Path.answer), known) -> (if (not exact) || List.mem answer.given matched then matched else answer.given :: matched), known) (answers e known) in
     let all = List.concat_map (fun one -> if List.memq e needed then more one else more one @ [ one ]) all in
     if List.compare_length_with all most_ways <= 0 then all else List.filteri (fun i _ -> i < most_ways) (best all) in
-  let certain = List.length (List.filter exact (calls d)) in
-  best (List.fold_left extend [ [], [] ] (calls d))
+  let calls = calls d @ if is_law d then List.concat_map reads (Resolved.parts d.body) else [] in
+  let certain = List.length (List.filter exact calls) in
+  best (List.fold_left extend [ [], [] ] calls)
   |> List.map (fun (matched, known) -> { closeness = (2 * List.length matched) - certain; settled = certain > 0 && List.length matched = certain }, known)
 
 (* Does this path tell already that the property is true for these arguments? Then it says nothing new. *)

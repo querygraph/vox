@@ -206,8 +206,10 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
 - `Char.chr`, `lowercase_ascii` and `uppercase_ascii` are `character` in reader/pure_expr.ml. command/test/characters.t.
 - `=` on two strings: `strings` in translate/equality.ml writes `equal·string` and the loop `bytes·string`. exact.ml can
   have no theorem for them, since arrays with equal cells needn't be the same value. `about_equality` in moves.ml has the
-  laws instead: itself, turned, through. They assume the rule that Vox may have guessed for the loop. Still missing: equal
-  strings have equal bytes (`a <> b || a = "" || a.[0] = b.[0]`), and two empty strings are equal. command/test/strings.t.
+  laws instead: itself, turned, through, cells, past. They assume the rule that Vox may have guessed for the loop.
+  `reads` in lemmas.ml finds the position for cells. command/test/strings.t.
+- Samples of strings and arrays were all the same element if there were 5, 10, ... elements to choose from (samples.ml). So
+  Vox said V302 for some false properties where it now shows a counterexample.
 - A law of Vox's own that the path already tells is skipped (`known_already` in lemmas.ml), so `most_laws` is 16 now
   instead of 32. That gave up sooner on a hopeless property: 12 s instead of 68 s for `ebb3078393`. Properties of the
   author aren't skipped, because no program needed it yet.

@@ -95,8 +95,10 @@ let rec values ?(depth = deepest) (target : Target.t) ~literals ~texts layouts t
   | ty when Fragment.array ty ->
     let items = sub (Fragment.element ty) in
     let count = List.length items in
+    (* Go through all the items, whatever their number. *)
+    let step = if count mod 5 = 0 then 1 else 5 in
     let array n first : Native.value =
-      let cell i = Z.of_int i, List.nth items ((first + (i * 5)) mod count) in
+      let cell i = Z.of_int i, List.nth items ((first + (i * step)) mod count) in
       Array { length = Z.of_int n; default = List.hd items; cells = List.init n cell } in
     let known = if ty = string then List.map Native.text texts else [] in
     let same n item : Native.value = Array { length = Z.of_int n; default = item; cells = [] } in
