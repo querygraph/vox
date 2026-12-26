@@ -33,6 +33,9 @@ type t = {
       (* May this proof read the definition of a function that counts its steps? Only a call with the
          arguments of the property itself, because the proof wouldn't end otherwise. *)
   mutable opened : Resolved.definition list;  (* Those that some proof reads. They need [Grown]. *)
+  mutable compared : (string * Resolved.definition option) list;
+      (* The functions behind [=] that a proof asked for, if they have the theorems of [Exact]. *)
+  mutable exact : Resolved.definition list;  (* The functions behind [=] whose answers some proof uses as equations. *)
   mutable phase : Explain.phase option;  (* The part of a fold that is being proved. *)
 }
 
@@ -69,7 +72,7 @@ type contract = {
 }
 
 let make ?(libraries = []) ~file ?(quiet = false) ?authored ~cases ~layouts target functions =
-  { file; target; layouts; functions; authored = Option.value authored ~default:(Authored.same ~layouts functions); libraries; quiet; wrong = []; copies = cases; cases; names = 0; ranges = []; step = []; recursive = []; lemmas = []; induction = None; counted = []; opens = false; opened = []; phase = None }
+  { file; target; layouts; functions; authored = Option.value authored ~default:(Authored.same ~layouts functions); libraries; quiet; wrong = []; copies = cases; cases; names = 0; ranges = []; step = []; recursive = []; lemmas = []; induction = None; counted = []; opens = false; opened = []; compared = []; exact = []; phase = None }
 
 let nothing = { locals = []; shared = []; within = None; outer = None }
 
@@ -524,38 +527,136 @@ and look t s ~types callee args path k =
    While a definition is being followed, this is only done for a constructor without a smaller
    part. It would not end otherwise. The same goes for the function that is being proved, because
    its own proof can only be used for the parts that the theorem names. *)
-and learn t s ~inside ((call : Path.call), (answer : Path.answer)) path follow =
-  let own = if call.promise.unit_name = "" then List.assoc_opt call.promise.promised t.functions else None in
-  match Option.bind own (fun callee -> Option.map (fun structure -> callee, structure) callee.Resolved.structure) with
+and learn ?known t s ~inside call path follow =
+  match Option.bind known (fun known -> settled t ~known call path) with
+  | Some (d, changes) ->
+    let same = fresh t in
+    let b = List.nth (fst call).Path.arguments 1 in
+    let bounds = [ Target.low; Target.high; b ] in
+    if not (List.memq d t.exact) then t.exact <- d :: t.exact;
+    let look = Text.app "Recursion.telling"
+        [ Text.app (Model.run d.func.name) (bounds @ [ b ]); Text.app (Exact.always d.func.name) bounds;
+          lambda same (agree t s bool (snd call).Path.value (Path.Bit true) same path follow) ] in
+    because t d call changes look
+  | None ->
+  match news ~known:(Option.value known ~default:[]) t s ~inside call path with
   | None -> follow path
-  | Some (callee, { places; _ }) ->
-    (* The arguments whose constructors are news for this answer. *)
-    let news place = match List.nth answer.inputs place with
-      | Path.Unknown { ty; text; _ } -> Option.map (fun (tag, parts, equation) -> place, (ty, tag, parts, equation)) (List.assoc_opt text path.tags)
+  | Some ((callee : Resolved.definition), inputs, changes, replaced) ->
+    let (call : Path.call), (answer : Path.answer) = call in
+    let output = Instance.apply call.types callee.func.output in
+    let origin = path.origin in
+    let returned value (path : Path.t) =
+      let path = { path with origin } in
+      let same = fresh t in
+      lambda same (agree t s output answer.value value same path follow) in
+    let followed = List.map (fun text -> callee.func.name, text) replaced in
+    let revisited = List.map (fun text -> answer.given, text) replaced @ path.revisited in
+    let within = { path with origin = followed @ answer.origin; revisited } in
+    because t callee (call, answer) changes (look t s ~types:call.types callee inputs within (Then returned))
+
+(* Does this answer say whether two equal values are equal? It is true then, which isn't known yet. *)
+and settled t ~known ((call : Path.call), (answer : Path.answer)) path =
+  match call.arguments, answer.value with
+  | [ a; b ], Opaque name when call.promise.unit_name = "" && (match Path.bit path name with Some (true, _) -> false | _ -> true) ->
+    Option.bind (compares t call.promise.promised) (fun (d : Resolved.definition) ->
+      let proof = if a = b then Some "refl" else equal ~known (List.hd d.func.inputs) a b in
+      Option.map (fun proof -> d, [ 0, b, proof ]) proof)
+  | _ -> None
+
+(* The definition that says more about this answer, for which inputs, and which arguments change:
+   the place, the new spelling and the proof that it is equal. Last come those whose constructor is
+   only known from an equal value. *)
+and news ~known t s ~inside ((call : Path.call), (answer : Path.answer)) path =
+  match if call.promise.unit_name = "" then List.assoc_opt call.promise.promised t.functions else None with
+  | Some ({ Resolved.structure = Some { places; _ }; _ } as callee) ->
+    let replaced = ref [] in
+    let form place = match List.nth answer.inputs place with
+      | Path.Unknown { ty; text; _ } ->
+        let found = match List.assoc_opt text path.tags with
+          | Some known -> Some known
+          | None ->
+            let found = form ~known callee answer ty text path in
+            if found <> None then replaced := text :: !replaced;
+            found in
+        Option.map (fun (tag, parts, equation) -> place, ty, tag, parts, equation) found
       | _ -> None in
-    let news = List.filter_map news places in
-    let inputs = List.mapi (fun i other -> match List.assoc_opt i news with Some (_, tag, parts, _) -> Path.Made (tag, parts) | None -> other) answer.inputs in
+    let forms = List.filter_map form places in
+    let change i other =
+      let here (place, _, tag, parts, _) = if place = i then Some (Path.Made (tag, parts)) else None in
+      Option.value (List.find_map here forms) ~default:other in
+    let inputs = List.mapi change answer.inputs in
     let own = List.mem s.goal.func.name callee.group in
-    let endless (_, (ty, tag, _, _)) = List.exists (Layouts.returns t.layouts ~whole:ty) (List.assoc tag (Option.get (Layouts.choices t.layouts ty))) in
-    match List.rev news with
-    | [] -> follow path
-    | _ when ((inside || own) && List.exists endless news) || not (computes callee inputs) -> follow path
-    | (last, (_, _, _, equation)) :: before ->
-      let run = Spelling.instance (Model.run callee.func.name) (List.map Spelling.ty call.types) in
-      let replace x place xs = List.mapi (fun i other -> if i = place then x else other) xs in
-      let run place arguments = lambda "v₀" (Text.app run (Promise.values callee.given @ (Target.low :: Target.high :: replace "v₀" place arguments))) in
-      let result = spell t (Instance.apply call.types callee.func.output) answer.value in
-      (* The same answer, with the constructor in this place. *)
-      let shown (arguments, known) (place, (ty, _, _, equation)) =
-        replace (spell t ty (List.nth inputs place)) place arguments,
-        Text.app "Recursion.shown" [ run place arguments; result; equation; known ] in
-      let arguments, known = List.fold_left shown (call.arguments, Printf.sprintf "(%s.1.1.1 _ refl)" answer.given) before in
-      let output = Instance.apply call.types callee.func.output in
-      let returned value path =
-        let same = fresh t in
-        lambda same (agree t s output answer.value value same path follow) in
-      let looked = look t s ~types:call.types callee inputs path (Then returned) in
-      Text.app "Recursion.learn" [ run last arguments; result; equation; known; looked ]
+    let endless (_, ty, tag, _, _) = List.exists (Layouts.returns t.layouts ~whole:ty) (List.assoc tag (Option.get (Layouts.choices t.layouts ty))) in
+    if forms = [] || ((inside || own) && List.exists endless forms) || not (computes callee inputs) then None
+    else Some (callee, inputs, List.map (fun (place, ty, tag, parts, equation) -> place, spell t ty (Made (tag, parts)), equation) forms, !replaced)
+  | _ -> None
+
+(* The constructor of a value that this one is equal to, with the proof. A call that came from such
+   a step of this function doesn't take the same step again. *)
+and form ~known (callee : Resolved.definition) (answer : Path.answer) ty text (path : Path.t) =
+  if List.mem (callee.func.name, text) answer.origin || List.mem (answer.given, text) path.revisited then None
+  else
+    let shape (_, (value : Path.value), proof) =
+      match value with
+      | Made (tag, parts) -> Some (tag, parts, proof)
+      | Unknown { text; _ } ->
+        Option.map (fun (tag, parts, equation) -> tag, parts, Text.app "Recursion.chain" [ proof; equation ]) (List.assoc_opt text path.tags)
+      | _ -> None in
+    List.find_map shape (equals ~known ty text)
+
+(* Some arguments of a call are equal to others. [look] shows what follows from the result for those. *)
+and because t (callee : Resolved.definition) ((call : Path.call), (answer : Path.answer)) changes look =
+  let run = Spelling.instance (Model.run callee.func.name) (List.map Spelling.ty call.types) in
+  let replace x place xs = List.mapi (fun i other -> if i = place then x else other) xs in
+  let run place arguments = lambda "v₀" (Text.app run (Promise.values callee.given @ (Target.low :: Target.high :: replace "v₀" place arguments))) in
+  let result = spell t (Instance.apply call.types callee.func.output) answer.value in
+  let rec go arguments known = function
+    | [] -> invalid_arg "Prove.because"
+    | [ place, _, equation ] -> Text.app "Recursion.learn" [ run place arguments; result; equation; known; look ]
+    | (place, text, equation) :: rest ->
+      go (replace text place arguments) (Text.app "Recursion.shown" [ run place arguments; result; equation; known ]) rest in
+  go call.arguments (Printf.sprintf "(%s.1.1.1 _ refl)" answer.given) changes
+
+(* Two values can turn out to be equal after the calls with them were made. Then two calls with equal
+   arguments have equal results, and one of the values says more about the calls with the other. That
+   comes last, because it follows a definition, which can have many paths. The answer is [None] if
+   there is nothing new. *)
+and revisit t s (path : Path.t) follow =
+  let again path = match revisit t s path follow with Some proof -> proof | None -> follow path in
+  let known = equations t path in
+  let said one = Some (learn ~known t s ~inside:false one path again) in
+  let rec pairs = function
+    | [] -> None
+    | one :: rest ->
+      (match List.find_map (fun other -> alike t ~known one other) rest with
+       | None -> pairs rest
+       | Some ((callee : Resolved.definition), changes, (other : Path.answer)) ->
+         let (call : Path.call), (answer : Path.answer) = one in
+         let same = fresh t in
+         let found = agree t s (Instance.apply call.types callee.func.output) answer.value other.value same path again in
+         Some (because t callee one changes (Printf.sprintf "(%s.1.1.1 _ %s)" other.given (lambda same found)))) in
+  let more one = match news ~known t s ~inside:false one path with Some (_, _, _, _ :: _) -> true | _ -> false in
+  match List.find_opt (fun one -> settled t ~known one path <> None) path.answers with
+  | Some one -> said one
+  | None ->
+    match pairs path.answers with
+    | Some proof -> Some proof
+    | None -> Option.bind (List.find_opt (fun one -> more one) path.answers) said
+
+(* Do these two calls have equal arguments, and results that aren't known to be equal yet? *)
+and alike t ~known ((call : Path.call), (answer : Path.answer)) ((other : Path.call), (result : Path.answer)) =
+  match if call.promise.unit_name = "" then List.assoc_opt call.promise.promised t.functions else None with
+  | Some (callee : Resolved.definition) when call.promise = other.promise && call.types = other.types ->
+    let output = Instance.apply call.types callee.func.output in
+    let a = spell t output answer.value and b = spell t output result.value in
+    (* [agree] can only note an equation for a value without a known constructor. *)
+    let noted = Layouts.recursive t.layouts output && (match answer.value with Unknown _ -> true | _ -> false) in
+    if (not noted) || a = b || equal ~known output a b <> None then None
+    else
+      let place i (ty, (a, b)) = if a = b then Some None else Option.map (fun proof -> Some (i, b, proof)) (equal ~known (Instance.apply call.types ty) a b) in
+      let places = List.mapi place (List.combine callee.func.inputs (List.combine call.arguments other.arguments)) in
+      if List.mem None places then None else Some (callee, List.filter_map Option.get places, result)
+  | _ -> None
 
 (* Two values are equal, by a proof [same]. *)
 and agree t s ty (known : Path.value) (value : Path.value) same path follow =
@@ -574,6 +675,8 @@ and agree t s ty (known : Path.value) (value : Path.value) same path follow =
     let path = Path.extend path
         [ { left = x; right = y; proof = Text.app "Machine.via" [ same ] }; { left = y; right = x; proof = Text.app "Machine.reverse" [ same ] } ] in
     (match Path.contradiction path with Some proof -> leaf t s proof | None -> follow path)
+  | Unknown { text; _ }, (Unknown _ | Made _) ->
+    follow { path with equations = { ty; left = text, known; right = spell t ty value, value; same } :: path.equations }
   | _ -> follow path
 
 (* Find out which constructor a value has, and what that says about the calls with this value. *)
@@ -641,9 +744,55 @@ and known t ~types ~run ~extra ~(contract : Goal.t) given guard args =
   let requirement = Option.map (requires None f) guard in
   { promise; instance = types; contract; kept; requirement; guard; rule }
 
+(* The function behind [=] with this name, if it has the theorems of [Exact]. *)
+and compares t name =
+  match List.assoc_opt name t.compared with
+  | Some known -> known
+  | None ->
+    let known = Option.bind (List.assoc_opt name t.functions) (fun d -> if Exact.possible t.layouts d then Some d else None) in
+    t.compared <- (name, known) :: t.compared;
+    known
+
+(* The values that are equal on this path: those that a definition gave, and what [=] returned. *)
+and equations t (path : Path.t) =
+  let told ((call : Path.call), (answer : Path.answer)) =
+    match call.arguments, answer.inputs, answer.value with
+    | [ a; b ], [ x; y ], Opaque bit when call.promise.unit_name = "" ->
+      (match Path.bit path bit, compares t call.promise.promised with
+       | Some (true, proof), Some d ->
+         let bounds = [ Target.low; Target.high; a; b ] in
+         let known = Text.app "Recursion.settled"
+             [ Text.app (Model.run d.func.name) bounds; Printf.sprintf "(%s.1.1.1 _ refl)" answer.given; proof ] in
+         if not (List.memq d t.exact) then t.exact <- d :: t.exact;
+         Some { Path.ty = List.hd d.func.inputs; left = a, x; right = b, y; same = Text.app (Exact.only d.func.name) (bounds @ [ known ]) }
+       | _ -> None)
+    | _ -> None in
+  path.equations @ List.filter_map told path.answers
+
+(* The values that this one is equal to by the [known] equations, each with its spelling and a proof. *)
+and equals ~known ty text =
+  (* Follow each equation at most once. *)
+  let rec reach found = function
+    | [], _ -> List.rev found
+    | (here, before) :: rest, left ->
+      let step { Path.left = a, x; right = b, y; same; _ } =
+        if a = here then Some (b, y, same) else if b = here then Some (a, x, Text.app "Recursion.back" [ same ]) else None in
+      let next, left = List.partition (fun e -> step e <> None) left in
+      let further e =
+        let there, value, equal = Option.get (step e) in
+        there, value, match before with None -> equal | Some proof -> Text.app "Recursion.chain" [ proof; equal ] in
+      let next = List.map further next in
+      reach (List.rev_append next found) (rest @ List.map (fun (text, _, proof) -> text, Some proof) next, left) in
+  reach [] ([ text, None ], List.filter (fun (e : Path.equation) -> e.ty = ty) known)
+
+(* A proof that two spellings are the same value. *)
+and equal ~known ty a b = List.find_map (fun (text, _, proof) -> if text = b then Some proof else None) (equals ~known ty a)
+
 (* What an earlier call returned, if this one has equal arguments. *)
 and carried t ~program (call : Path.call) inputs args path =
   let spelled i value = spell t (List.nth inputs i) value in
+  let known = lazy (equations t path) in
+  let same i before now = equal ~known:(Lazy.force known) (List.nth inputs i) before now in
   let from ((other : Path.call), (answer : Path.answer), places) =
     let result output = spell t output answer.value in
     let carry (texts, given) (place, forward, equation) =
@@ -652,8 +801,8 @@ and carried t ~program (call : Path.call) inputs args path =
       let text = List.nth call.arguments place in
       replace text, fun output -> Text.app "Recursion.carried" [ lambda "v₀" (program (replace "v₀")); result output; equation; given output ^ ".1.1.1" ] in
     let _, given = List.fold_left carry (other.arguments, fun _ -> answer.given) places in
-    { answer with inputs = args }, given in
-  Option.map from (Path.similar path call ~spelled)
+    { answer with inputs = args; origin = path.origin }, given in
+  Option.map from (Path.similar path call ~spelled ~same)
 
 (* The proof that a call has a result, with what the contract says about it. *)
 and evidence ?steps t s ~at { instance = types; contract; kept; requirement; guard; _ } args path =
@@ -691,7 +840,7 @@ and answered ?inside t s ~at ?program ({ promise; instance = types; contract; ru
         else Path.known t.layouts ty x in
     let path = if facts = [] then path else Path.extend path facts in
     let path = if f.check = None then path else Path.record path x true (answer ^ ".1.0") in
-    let path = Path.remember path key { given = answer; value; inputs = args } in
+    let path = Path.remember path key { given = answer; value; inputs = args; origin = path.origin } in
     let rest =
       match rule with
       | None -> continue s k value path

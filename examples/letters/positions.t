@@ -29,7 +29,7 @@ Split a list by position. The parts make the whole, and the first part stays in 
   > let front n l = not (sorted l) || sorted (take n l) [@@vox.check]
   > EOF
   $ vox check parts.ml | head -1
-  Both AnTT kernels checked 12 claims without axioms.
+  Both AnTT kernels checked 9 claims without axioms.
   $ sed 's/_ -> \[\]/_ -> l/' parts.ml > broken.ml; vox check broken.ml | head -1
   broken.ml:3:30: V110 whole with n = 0, l = [0] fails because the checked property returns false.
   The model found a counterexample. To test trusted code locally, run

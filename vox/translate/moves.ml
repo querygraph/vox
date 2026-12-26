@@ -17,6 +17,9 @@
    For a [g] that puts one element somewhere in a list, as an insertion sort does, each kind can need
    [f (g x l) = f (x :: l)]. A test of the order needs [f (g x l) = f l] instead.
 
+   Two sorted lists are equal if [g x (g y l) = g y (g x l)], and then a sort that uses [g] doesn't
+   depend on the order of the elements, so the first three laws hold for it as well.
+
    Whether [upto low high] is in order depends on how it starts: [match upto low high with x :: _ -> x = low | [] -> true].
 
    A property of [go l true] may only follow by induction from the same one for any flag. *)
@@ -134,8 +137,11 @@ let equal ?(given = fun _ _ -> None) (p : func) m suffix more sides =
   let others = List.mapi variable m.others and own = List.mapi (fun i ty -> variable (first + i) ty) more in
   let left, right = sides others own in
   let param i ty = { shape = Bind { slot = i; name = Printf.sprintf "x%d" i }; pattern_type = ty; pattern_span = span } in
-  let family = if left.ty = bool then "bool" else "int" in
-  let body = { term = Primitive { name = "="; family = Some family; args = [ left; right ]; wraps = false }; ty = bool; span } in
+  let compare_ family = Primitive { name = "="; family = Some family; args = [ left; right ]; wraps = false } in
+  let term = match left.ty with
+    | Data (("bool" | "int") as family, []) -> compare_ family
+    | ty -> Call (Equality.for_type ty, [ left; right ]) in
+  let body = { term; ty = bool; span } in
   let body = match given others own with
     | None -> body
     | Some test -> { body with term = If (test, body, { body with term = Make ({ family = "bool"; tag = "true" }, []) }) } in
@@ -217,6 +223,15 @@ let about_insert ~without p m ((g : func), subject) =
       let list term = { l with term } in
       list (Call (g.name, if subject = 0 then [ l; x ] else [ x; l ])),
       if without then l else list (Make ({ family = "list"; tag = "::" }, [ x; l ]))
+    | _ -> assert false)
+
+(* It doesn't matter which of two elements [g] puts into a list first. *)
+let about_order (g : func) subject p =
+  let insert x (l : expr) = { l with term = Call (g.name, if subject = 0 then [ l; x ] else [ x; l ]) } in
+  let nothing = { names = [ g.name ]; arity = g.arity; others = []; list = g.output; result = g.output; apply = (fun _ l -> l) } in
+  let item = List.nth g.inputs (1 - subject) in
+  equal p nothing [ "order" ] [ item; item; g.output ] (fun _ -> function
+    | [ x; y; l ] -> insert x (insert y l), insert y (insert x l)
     | _ -> assert false)
 
 (* It doesn't matter to [m] which of two functions puts the lists together. *)
@@ -480,6 +495,22 @@ let add ?tests ~holds declarations =
     let makes = List.filter_map (fun (g : func) -> if g.recursive && rule Requires g = None then on_integers g else None) used in
     if List.exists (fun (f : func) -> f.output = bool && lists f <> []) used then List.iter starts makes;
     List.iter (fun m -> List.iter (insert ~without:true p m) used) (questions used) in
+  (* A function that sorts gives the same list for the same elements in another order. *)
+  let arrange (p : func) =
+    let used = around p in
+    let compared ty = List.exists (fun (f : func) -> Equality.own f && List.hd f.inputs = ty) used in
+    let order (g : func) = match inserts g with
+      | Some subject -> compared g.output && learn (about_order g subject p)
+      | None -> false in
+    let sorts (f : func) = List.exists (fun g -> List.memq g (Samples.reach all [ f.name ])) in
+    let ordered = List.filter (fun g -> order g) used in
+    let about m =
+      let join (g : func) = match joins g with
+        | Some subject when g.output = m.list -> ignore (List.for_all learn (about_join p m (g, subject)))
+        | _ -> () in
+      List.iter join used in
+    let sorting (f : func) = f.arity = 0 && list_of f.output <> None && inserts f = None && joins f = None && compared f.output && sorts f ordered in
+    List.iter about (List.concat_map measures (List.filter (fun f -> sorting f) used)) in
   let any (p : func) = if p.check <> None then ignore (List.exists learn (about_any (around p) p)) in
   (match tests with
    | None -> List.iter (fun (p : func) -> if p.check <> None then study p) all
@@ -488,7 +519,7 @@ let add ?tests ~holds declarations =
      let next skip = open_ ~skip (with_ (List.rev !kept)) in
      let author (f : func) = f.inside = None && (f.check <> None || rule Ensures f <> None) in
      let rec settle skip =
-       Option.iter (fun name -> help skip name [ test; start; any ])
+       Option.iter (fun name -> help skip name [ test; start; arrange; any ])
      and help skip name = function
        | [] -> if authored then let skip = name :: skip in settle skip (next skip)
        | propose :: rest ->

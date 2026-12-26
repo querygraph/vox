@@ -285,8 +285,12 @@ let truth t s ~at reason value path accept =
     let loose = match t.induction with
       | Some (d, itself, goal) when left d <> [] -> candidate d ~itself ~loose:true goal
       | _ -> [] in
+    (* When no property is left, see what those that were used say about the calls before them. *)
+    let give_up () = match revisit t s path (attempt used []) with
+      | Some proof -> proof
+      | None -> raise (Unproved (Explain.place at)) in
     let rec first = function
-      | [] -> raise (Unproved (Explain.place at))
+      | [] -> give_up ()
       | (key, (d, goal, args)) :: rest ->
         let cases = t.cases and reached = ref false in
         let follow path = reached := true; attempt ((key, is_law d) :: used) rest path in
@@ -296,7 +300,7 @@ let truth t s ~at reason value path accept =
           t.cases <- cases;
           first rest in
     let laws, properties = List.partition snd used in
-    if List.length properties >= most || List.length laws >= most_laws then raise (Unproved (Explain.place at))
+    if List.length properties >= most || List.length laws >= most_laws then give_up ()
     else
       let others = List.concat_map (fun (d, goal) -> candidate d goal) (List.filter helps t.lemmas) in
       let sorted = List.stable_sort (fun (a, _) (b, _) -> compare b.closeness a.closeness) in

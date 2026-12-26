@@ -43,6 +43,9 @@ let rec spelled = function
   | Tuple parts -> String.concat Text.inner_dot ("tuple" :: List.map spelled parts)
   | Param _ | Arrow _ | Capability _ -> "other"
 
+(* The name of the function that compares two values of this type. *)
+let for_type ty = prefix ^ spelled ty
+
 let variable t span ty =
   let slot = t.next in
   t.next <- slot + 1;
@@ -118,7 +121,7 @@ and func_for t span ty =
     let any = { shape = Any; pattern_type = ty; pattern_span = span } in
     let slot i = { term = Var i; ty; span }, { any with shape = Bind { slot = i; name = (if i = 0 then "a" else "b") } } in
     let (a, first), (b, second) = slot 0, slot 1 in
-    let name = prefix ^ spelled ty in
+    let name = for_type ty in
     let f =
       { t.whole with name; uid = name; span; recursive = true; arity = 0; inputs = [ ty; ty ]; output = bool; params = [ first; second ];
                      body = Expression a; labels = None; entry = false; optional = []; check = None; law = None; rules = []; public = false;
@@ -141,11 +144,14 @@ and func_for t span ty =
       | Tuple types -> [ arm false ((fun parts -> Product parts), types) ]
       | Data (name, args) ->
         let d = List.assoc name t.families in
-        let choice (tag, fields) = (fun parts -> Case { constructor = { family = name; tag }; parts; width = None }), List.map (Instance.apply args) fields in
+        let choice (tag, fields) =
+          let width = Option.map List.length d.labels in
+          (fun parts -> Case { constructor = { family = name; tag }; parts; width }), List.map (Instance.apply args) fields in
         List.map (fun v -> arm (List.length d.choices > 1) (choice v)) d.choices
       | _ -> invalid_arg "Equality.func_for" in
     let f = { f with body = Expression (expr (Match (a, arms))) } in
-    t.made := List.map (fun (known, g) -> known, if known = ty then f else g) !(t.made);
+    (* It is finished after those that it calls. *)
+    t.made := (ty, f) :: List.remove_assoc ty !(t.made);
     f
 
 (* Compute each side once, and first. *)

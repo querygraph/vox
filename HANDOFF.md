@@ -49,7 +49,6 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
 - `=` works on types that contain themselves (equality.ml). Constructors can have names that AnTT uses.
 - `vox diagnose --run` also tries larger values at random, the same in every run, and makes a failing one
   smaller (trial.ml, `reduce` in diagnose.ml).
-- Not proved yet, although true: `not (a = b) || b = a` on lists.
 - The extension at 69a3b3c passed its 24 tests and works in a real VS Code on the Intel Mac.
 - The native Linux `vox` needed glibc 2.38. vox/command/dune links it statically on Linux now. It starts on Debian 12
   and Alpine. The offline installer test passed on Linux.
@@ -177,9 +176,18 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   induction it now may (`loose`), after all else. Used earlier, that loses `general.ml` in examples/letters/sorting.t.
 - So insertion sorts such as examples/boxes, seats/prices.ml and boxes/tickets.ml need no helping properties.
 - The 458 saved programs didn't show that loss, so run the examples too before you trust such a change.
-- Not proved yet, although true: sorting twice, `List.sort compare (List.rev l) = List.sort compare l`, and that a
-  list in order stays as it is. They need that two insertions can change places.
-- Not proved yet, although true: `n < 1 || List.concat (chunks n l) = l`, with `chunks` made of `take` and `drop`.
+- Equal lists can take each other's place. translate/exact.ml writes two theorems for each function behind `=`: it is
+  true for the same value, and only then. `revisit` in prove.ml uses them for the calls that were made before: equal
+  arguments give equal results (`alike`), an equal value with a known constructor lets a call follow its definition
+  (`news`), and `=` on equal values is true (`settled`). lemmas.ml only asks for it when no property is left. An
+  earlier version did it after each property and lost nine programs with `merge`. command/test/equal.t.
+- An answer has an `origin`, the steps with an equal value that led to it. A function doesn't take such a step for the
+  same argument twice in a row of them, so this ends.
+- Moves guesses that two insertions can change places (`about_order`), and then that a sort doesn't depend on the order
+  of the elements. So `sort (List.rev l) = sort l` and `sort (a @ b) = sort (b @ a)` need no help. Proved as well: a list in
+  order stays as it is, and `n < 1 || List.concat (chunks n l) = l`. Sorting twice needs the two properties in equal.t.
+- Fixed: `=` on lists of lists ("expected an earlier function") and of records was refused next to integer arithmetic.
+- Exact has no theorems for records and tuples, generic types and types in groups yet. Those are proved as before.
 - The function list now has each member of a `let rec .. and ..` group, so the editor can check one of them.
 - Tried and dropped: not to use such a rule for the calls that a law brings. It halves a proof and wins no program.
 - `Resolved.rebuilt` took `[ l ]` or `(n + 1) :: put 0 []` for the matched list after `_ :: _`, because it compared unnamed

@@ -2261,7 +2261,18 @@ so nothing after it has a case for them.
   answer could depend on how the library sorts, and Vox refuses it.
 - [Moves](vox/translate/moves.ml) guesses what such an insertion does:
   `f (insert x l) = f (x :: l)` for a count or a search, and
-  `f (insert x l) = f l` for a test of the order.
+  `f (insert x l) = f l` for a test of the order. If two insertions
+  can change places, a sort doesn't depend on the order of the
+  elements: `sort (a @ b) = sort (b @ a)`.
+- [Exact](vox/translate/exact.ml) writes two theorems about the function
+  behind `=` on a type such as `int list`: it returns true for the same
+  value, and only then. So a proof can put one of two equal values in
+  place of the other. When no property is left to use, `revisit` in
+  [Prove](vox/translate/prove.ml) goes back to the calls so far. Two
+  calls with equal arguments have equal results, and if one of two
+  equal lists has a known first element, a call with the other can
+  follow its definition. This comes last because it costs the most,
+  and so nothing that had a proof before takes another way.
 - [Collects](vox/translate/collects.ml) does the same for a function
   that collects a list along the way, as in `go (x :: acc) rest`. What
   it starts with ends up behind the rest: `go acc l = go [] l @ acc`, or

@@ -41,7 +41,12 @@ type read = {
 (* A call of a promised function. Two calls with the same arguments have one result. *)
 type call = { promise : Promise.t; types : Program.ty list; arguments : string list }
 
-type answer = { given : string; value : value; inputs : value list }
+(* [origin] has the steps that led to the call, with an equal value in place of an argument: the
+   function and the argument of each. *)
+type answer = { given : string; value : value; inputs : value list; origin : (string * string) list }
+
+(* Two values that are equal, each with its spelling, and the proof. *)
+type equation = { ty : Program.ty; left : string * value; right : string * value; same : string }
 
 type t = {
   order : Order.t;
@@ -50,6 +55,9 @@ type t = {
       (* The constructors of unknown values, with their parts and proofs. *)
   reads : read list;
   answers : (call * answer) list;  (* The latest first. *)
+  equations : equation list;  (* Those of lists and trees that a definition gave. [=] can give more. *)
+  revisited : (string * string) list;  (* The answers for which an equal value took the place of an argument. *)
+  origin : (string * string) list;  (* That of the next calls. *)
   sums : (Term.t * Term.t) list;  (* The names of computed integers. *)
   quotients : ((Term.t * Term.t) * (Term.t * Term.t)) list;  (* The quotient and remainder of two integers. *)
   areas : ((Term.t * Term.t) * Term.t) list;  (* The product of two integers that both vary. *)
@@ -156,7 +164,7 @@ let reconcile t =
   | [] | [ _ ] -> t
   | reads -> { t with order = settle t.order (List.concat_map integers (pairs reads)) }
 
-let start order = { order; bits = []; tags = []; reads = []; answers = []; sums = []; quotients = []; areas = []; products = [] }
+let start order = { order; bits = []; tags = []; reads = []; answers = []; equations = []; revisited = []; origin = []; sums = []; quotients = []; areas = []; products = [] }
 let extend t facts = reconcile { t with order = Order.extend t.order facts }
 let record t name bit proof = { t with bits = (name, (bit, proof)) :: List.remove_assoc name t.bits }
 
@@ -171,8 +179,9 @@ let answer t call = List.assoc_opt call t.answers
 
 (* An earlier call that only differs in values which are known to be equal, such as [l] and [x :: rest]
    after a match on [l]. Each difference has its place, whether [l] is in the earlier call, and the
-   proof that [l] is equal to the other one. [spelled] writes a constructor with its parts. *)
-let similar t call ~spelled =
+   proof that [l] is equal to the other one. [spelled] writes a constructor with its parts. [same]
+   may know another reason why two arguments at this place are equal. *)
+let similar t call ~spelled ~same =
   let equal i (before, now) =
     if before = now then Some None
     else
@@ -182,7 +191,7 @@ let similar t call ~spelled =
       match known before now, known now before with
       | Some proof, _ -> Some (Some (i, true, proof))
       | None, Some proof -> Some (Some (i, false, proof))
-      | None, None -> None in
+      | None, None -> Option.map (fun proof -> Some (i, true, proof)) (same i before now) in
   let about (other, answer) =
     if other.promise <> call.promise || other.types <> call.types then None
     else

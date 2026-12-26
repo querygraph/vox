@@ -336,6 +336,7 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
     | [] -> head, [], files
     | opened ->
       "pub mod Steps\n" ^ head, Eliminators.growth layouts looks_inside @ List.map Grown.block opened, files @ [ "Code/Steps.antt", Library.file "steps" ] in
+  let grown = grown @ Exact.blocks layouts prover.search.exact in
   let goal (claim, name) =
     match List.assoc_opt name t.functions with
     | Some d when String.starts_with ~prefix:"proof_" claim ->

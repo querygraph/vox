@@ -1,10 +1,10 @@
-from vox.Code.Machine use along, Le, raise, via, plus, minus
+from vox.Code.Machine use along, Le, raise, via, plus, minus, total, antisymmetric, conflict, impossible
 from std.Int use ℤ, pos, negsuc, suc_ℤ, neg_ℤ, ◌+ℤ◌, ◌-ℤ◌, +ℤ_assoc, +ℤ_comm, +ℤ_idl,
   +ℤ_invl, pos-+ℤ-pos, +ℤ-neg_ℤ_cancel, neg_ℤ-+ℤ, neg_ℤ-neg_ℤ
 from std.Nat use ℕ, zero, suc, ◌+◌
-from std.Bool use Bool, true, false
+from std.Bool use Bool, true, false, cond
 from std.Path use ◌≡◌, refl, ap, sym, ◌∙◌
-from vox.Code.Checked use Program
+from vox.Code.Checked use Program, value, choose, equal
 
 -- A recursive function takes a number of steps, and has no result
 -- when they run out. The difference of two integers in range takes
@@ -98,3 +98,52 @@ either false _ q = q refl
 pub same_number : {m n : ℕ} → pos m ≡ pos n → m ≡ n
 unfolding size
 same_number p = ap size p
+
+-- What the answer [true] says about a test. The function behind [=] on a list is made of these.
+pub settled : (e : Program Bool) {x : Bool} → e.0 (λ v. v ≡ x) → x ≡ true → e.0 (λ v. v ≡ true)
+settled e known p = along (λ w. e.0 (λ v. v ≡ w)) (sym p) known
+
+holds : {B : Type 0} (x : Bool) → cond x B (false ≡ true) → (x ≡ true) × B
+holds true p = (refl, p)
+holds false p = conflict refl p
+
+pub conjunct : (a b : Program Bool) → (choose a b (value false)).0 (λ v. v ≡ true) →
+  a.0 (λ v. v ≡ true) × b.0 (λ v. v ≡ true)
+conjunct a b h =
+  let post = λ (x : Bool). cond x (b.0 (λ v. v ≡ true)) (false ≡ true) in
+  let run = a.1 post h in
+  let both = holds run.0 ((run.1 post).0 h) in
+  ((run.1 (λ v. v ≡ true)).1 both.0, both.1)
+
+pub number : (x y : ℤ) → (equal (value x) (value y)).0 (λ v. v ≡ true) → x ≡ y
+number x y h = total x y
+  (λ le. total y x (λ ge. antisymmetric le ge) (λ lt. conflict refl (h.1 lt)))
+  (λ gt. conflict refl (h.2 gt))
+
+pub agreed : (a b : Program Bool) → a.0 (λ v. v ≡ true) → b.0 (λ v. v ≡ true) →
+  (choose a b (value false)).0 (λ v. v ≡ true)
+agreed a b p q =
+  let post = λ (x : Bool). cond x (b.0 (λ v. v ≡ true)) (false ≡ true) in
+  let run = a.1 (λ v. v ≡ true) p in
+  (run.1 post).1 (along post ((run.1 (λ v. v ≡ true)).0 p) q)
+
+pub same_number_again : (x : ℤ) → (equal (value x) (value x)).0 (λ v. v ≡ true)
+same_number_again x = (λ _ _. refl, λ lt. impossible lt, λ gt. impossible gt)
+
+pub flag : (x y : Bool) →
+  (choose (value x) (value y) (choose (value y) (value false) (value true))).0 (λ v. v ≡ true) → x ≡ y
+flag true true _ = refl
+flag true false p = conflict refl p
+flag false true p = conflict refl p
+flag false false _ = refl
+
+pub flag_again : (x : Bool) →
+  (choose (value x) (value x) (choose (value x) (value false) (value true))).0 (λ v. v ≡ true)
+flag_again true = refl
+flag_again false = refl
+
+-- A test is known to succeed, so [r], which is its result, is true.
+pub telling : {G : Type 0} (e : Program Bool) {r : Bool} → e.0 (λ v. v ≡ true) → (r ≡ true → G) → e.0 (λ v. r ≡ v → G)
+telling {G = G} e {r = r} known look =
+  let run = e.1 (λ v. v ≡ true) known in
+  (run.1 (λ v. r ≡ v → G)).1 (λ p. look (p ∙ (run.1 (λ v. v ≡ true)).0 known))

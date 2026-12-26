@@ -10,7 +10,7 @@
  (alias diagnose))
 
 (cram
- (applies_to apart check facts projects sorting store verdicts)
+ (applies_to apart check facts projects sorting store verdicts equal)
  (deps %{bin:vox})
  (runtest_alias false)
  (alias check))

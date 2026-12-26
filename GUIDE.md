@@ -11336,7 +11336,15 @@ let cheapest items = List.stable_sort by_price items
 ```
 
 Properties such as "the result is in order" and "nothing got lost"
-need no help from you. To sort by a part, use `stable_sort`, because
+need no help from you. Neither does "the order doesn't matter".
+
+```ocaml
+let same_either_way (a : int list) b =
+  List.sort compare (a @ b) = List.sort compare (b @ a)
+[@@vox.check]
+```
+
+To sort by a part, use `stable_sort`, because
 `List.sort` doesn't say what happens to two elements with the same
 price.
 
