@@ -6,10 +6,11 @@ open Pure_expr
 (* With the number of arguments. *)
 let functions =
   ["fold_left",3; "map",2; "filter",2; "filter_map",2; "find_opt",2; "exists",2; "for_all",2; "mem",2; "rev",1; "rev_append",2; "append",2; "length",1;
-   "fold_right",3; "mapi",2; "partition",2; "assoc_opt",2; "mem_assoc",2; "nth_opt",2; "concat",1; "concat_map",2]
+   "fold_right",3; "mapi",2; "partition",2; "assoc_opt",2; "mem_assoc",2; "nth_opt",2; "concat",1; "concat_map",2;
+   "sort",2; "stable_sort",2; "sort_uniq",2]
 
 (* Other names for some of them. *)
-let same_as = [["@"],"append"; ["List";"flatten"],"concat"]
+let same_as = [["@"],"append"; ["List";"flatten"],"concat"; ["List";"fast_sort"],"sort"]
 
 let find path =
   let is names = Path.same path (Frontend.path names) in
@@ -41,15 +42,25 @@ let starts loc name = match name with
   | "mapi" -> Some (integer_type,node loc integer_type "integer" ["value",`Int 0])
   | _ -> None
 
-(* Does the function only pass its arguments on, without a start, a test or a helper of its own? *)
-let direct name = not (List.mem name ["rev"; "concat"; "concat_map"; "mapi"; "nth_opt"])
+(* Another function that it needs: one that puts two lists together, or one that puts an element where
+   it belongs in a sorted list. [insert_new] leaves out an element that is there already. *)
+let helper = function
+  | "rev" | "concat" | "concat_map" -> Some "append"
+  | "sort" | "stable_sort" -> Some "insert"
+  | "sort_uniq" -> Some "insert_new"
+  | _ -> None
 
-(* Does it need another function, which puts two lists together? *)
-let joins name = List.mem name ["rev"; "concat"; "concat_map"]
+let sorts name = List.mem name ["sort"; "stable_sort"; "sort_uniq"]
+
+(* Does the function only pass its arguments on, without a start, a test or a helper of its own? *)
+let direct name = not (List.mem name ["mapi"; "nth_opt"]) && helper name = None
 
 (* Follow a list [subject]. [item] is the type of its elements and [ty] that of the answer. [again]
    calls the function itself, with what it keeps now and the rest of the list. [apply] calls the
-   callback, for an answer of a type. [join] puts two lists together. *)
+   callback, for an answer of a type. [join] calls the [helper].
+
+   Sorting puts each element in front of the sorted rest, and before those that are equal to it, as
+   [List.stable_sort] does. For [insert], [apply] says whether the first argument may be in front. *)
 let number loc fields op = node loc integer_type op fields
 let compare_ loc op a b = node loc bool_type "primitive" ["name",`String op; "family",`String "int"; "args",`List [a;b]]
 
@@ -65,6 +76,7 @@ let body ~reserve ~apply ~again ~same ~join loc name ~item ~list ~ty ~kept subje
     | "find_opt" | "assoc_opt" | "nth_opt" -> construct loc ty "option" "None" []
     | "partition" -> node loc ty "tuple" ["args",`List [empty loc list;empty loc list]]
     | "length" -> number loc ["value",`Int 0] "integer"
+    | "insert" | "insert_new" -> cons loc ty (kept ()) (empty loc ty)
     | _ -> empty loc ty in
   let constant n = number loc ["value",`Int n] "integer" in
   let arithmetic op n = number loc ["name",`String op; "args",`List [n;constant 1]] "primitive" in
@@ -74,7 +86,7 @@ let body ~reserve ~apply ~again ~same ~join loc name ~item ~list ~ty ~kept subje
     let step = match name with
       | "fold_left" -> again (Some (apply ty [kept ();x])) rest
       | "rev" -> join (again None rest) (cons loc ty x (empty loc ty))
-      | "concat" -> join x (again None rest)
+      | "concat" | "sort" | "stable_sort" | "sort_uniq" -> join x (again None rest)
       | "concat_map" -> join (apply ty [x]) (again None rest)
       | "rev_append" -> again (Some (cons loc ty x (kept ()))) rest
       | "length" -> bind reserve loc "count" (again None rest) next
@@ -98,6 +110,12 @@ let body ~reserve ~apply ~again ~same ~join loc name ~item ~list ~ty ~kept subje
               [case (node loc ty "tuple" ["args",`List [first;second]])
                  (choose (apply bool_type [x]) (both (cons loc list x yes) no) (both yes (cons loc list x no)))]]))
       | "append" -> cons loc ty x (again (Some (kept ())) rest)
+      | "insert" | "insert_new" ->
+          let in_front a b = apply bool_type [a;b] in
+          let there = cons loc ty x rest in
+          let first = cons loc ty (kept ()) there in
+          let first = if name = "insert" then first else choose (in_front x (kept ())) there first in
+          choose (in_front (kept ()) x) first (cons loc ty x (again (Some (kept ())) rest))
       | "mem" -> choose (same (kept ()) x) (truth true) (again (Some (kept ())) rest)
       | "map" ->
           let mapped = match ty with `List [_;_;t] -> t | _ -> invalid_arg "Lists.body" in

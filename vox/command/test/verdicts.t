@@ -40,21 +40,21 @@ A mistake is in one function, and says nothing of the others
 
 Vox can't read one function, and another one needs it. The cause has no name from this file
 
-  $ cat > sorted.ml <<'EOF'
+  $ cat > joined.ml <<'EOF'
   > let same (x : int) = x = x [@@vox.check]
-  > let sorted (l : int list) = List.sort compare l
-  > let kept l = List.length (sorted l) = List.length l [@@vox.check]
+  > let joined (l : int list) = List.combine l l
+  > let kept l = List.length (joined l) = List.length l [@@vox.check]
   > EOF
   $ short() { vox verdicts "$1" | grep -o '"function":"[^"]*"\|"line":[0-9]*,"verdict":"[^"]*"\|"cause":"[^"]*"' | cut -d: -f2-; }
-  $ short sorted.ml
+  $ short joined.ml
   "same"
   1,"verdict":"proved"
-  "sorted"
+  "joined"
   2,"verdict":"unknown"
-  "unsupported callee Stdlib.List.sort in a pure module"
+  "unsupported callee Stdlib.List.combine in a pure module"
   "kept"
   3,"verdict":"unknown"
-  "unsupported callee Stdlib.List.sort in a pure module"
+  "unsupported callee Stdlib.List.combine in a pure module"
 
 Functions that nothing is asked about, and one mistake among several properties
 

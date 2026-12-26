@@ -379,6 +379,9 @@ and list_function ctx loc ty f args =
   let name,arity = Option.get (listed f) in
   let types,result = arrows f.exp_type in
   let kinds = Lists.parts name types and parts = Lists.parts name args in
+  (match parts.callback,kinds.callback with
+  | Some (Source f),Some ty when Lists.sorts name -> check_order ctx ~element:(List.hd (fst (arrows ty))) name f
+  | _ -> ());
   let define ?(join=fun _ _ _ -> assert false) name (parts : argument Lists.parts) (kinds : Types.type_expr Lists.parts) result ctx i =
     let read ty = Data.parameter ctx.types loc ty in
     let list = read kinds.list in
@@ -422,11 +425,13 @@ and list_function ctx loc ty f args =
       let holds x = [named loc keeps (v.givens @ [id x,result])] in
       {params=[id "accumulator";id "list"]; before=holds "accumulator"; answer=Some (id "answer"); after=holds "answer"}) invariant in
     let join =
-      if not (Lists.joins name) then None
-      else
-        let append = define "append" {parts with callback=None} {callback=None; kept=Some result; list=result} result in
-        let i = lift ctx loc ~source:f ~label:"append" ~id:(own ctx f "List.append") ~arity:2 append in
-        Some (fun ctx a b -> call_inner ctx loc (Data.signature ctx.types loc result) i [b;a]) in
+      Option.map (fun helper ->
+        let sorts = Lists.sorts name in
+        let callback = if sorts then parts.callback else None in
+        let kept = match kinds.callback with Some f when sorts -> List.hd (fst (arrows f)) | _ -> result in
+        let define = define helper {parts with callback} {callback=None; kept=Some kept; list=result} result in
+        let i = lift ctx loc ~source:f ~label:helper ~id:(own ctx f ("List." ^ helper)) ~arity:2 define in
+        fun ctx a b -> call_inner ctx loc (Data.signature ctx.types loc result) i (if sorts then [a;b] else [b;a])) (Lists.helper name) in
     let i = lift ?first ?given ctx loc ~source:f ~label:name ~id ~arity (define ?join name parts kinds result) in
     Option.iter (fun p -> match ctx.lifted.codes with
       | `Assoc code :: rest -> ctx.lifted.codes <- `Assoc (code @ ["ensures",`Assoc ["name",`String p.fn.name; "span",span loc]]) :: rest
@@ -451,6 +456,7 @@ and list_function ctx loc ty f args =
 and list_body : 'a. ?join:_ -> context -> _ = fun ?(join=fun _ _ -> assert false) ctx loc name (parts : argument Lists.parts) (kinds : Types.type_expr Lists.parts) ~again ~list ~output ~kept subject ->
   let item = match list with `List [_;_;item] -> item | _ -> fail loc "expected a list" in
   let apply ty args = match parts.callback with
+    | Some (Source f) when name = "insert" || name = "insert_new" -> in_front ctx f args
     | Some (Source f) -> apply ctx f ty args
     | _ -> fail loc "write the function here, as in (fun x -> ...), or use its name" in
   let same a b =
@@ -460,6 +466,44 @@ and list_body : 'a. ?join:_ -> context -> _ = fun ?(join=fun _ _ -> assert false
       | None -> [] in
     node loc Pure_expr.bool_type "primitive" (["name",`String "="; "args",`List [a;b]] @ family) in
   Lists.body ~reserve:(fun () -> reserve ctx) ~apply ~again ~same ~join loc name ~item ~list ~ty:output ~kept subject
+
+(* The order that [f] stands for, also by the name of a function before it. *)
+and order_of ctx f =
+  let is id (other,_) = Ident.same id other in
+  match Orders.read f,f.exp_desc with
+  | None,Texp_ident {path=Pident id;_} ->
+      (match List.find_opt (is id) ctx.locals with
+       | Some (_,binding) -> Orders.read binding.vb_expr
+       | None -> Option.bind (List.find_opt (fun fn -> Ident.same fn.id id) ctx.functions) (fun fn -> fn.order))
+  | order,_ -> order
+
+(* Can Vox say what [name] does with this order? *)
+and check_order ctx ~element name f =
+  let loc = f.exp_loc in
+  let known ty =
+    if Data.ordered ty then ()
+    else match Types.get_desc ty with
+      | Tvar _ | Tunivar _ -> fail loc "write the type of the elements, as in (l : int list), because compare also accepts other types"
+      | _ -> fail loc "sort by an integer or a character, because Vox can't compare other values yet" in
+  match order_of ctx f with
+  | Some (Whole _) -> known element
+  | Some (Key {left;_}) ->
+      known left.exp_type;
+      if name <> "stable_sort" then fail loc "use List.stable_sort, because List.%s doesn't promise what happens to two elements that are equal here" name
+  | None -> fail loc "sort with compare here, as in (fun a b -> compare a.size b.size), because Vox has to know that it is an order"
+
+(* Whether an element may be in front of another. *)
+and in_front ctx f args =
+  let loc = f.exp_loc in
+  let test a b = Lists.compare_ loc "<=" a b in
+  match order_of ctx f,args with
+  | Some (Whole First),[a;b] -> test a b
+  | Some (Whole Second),[a;b] -> test b a
+  | Some (Key {params;left;right}),_ ->
+      let patterns = List.map (fun p -> pattern ctx (argument ~top:true p)) params in
+      List.fold_right2 (fun pat value body -> node loc Pure_expr.bool_type "let" ["pattern",pat; "value",value; "body",body])
+        patterns args (test (pure ctx left) (pure ctx right))
+  | _ -> invalid_arg "Pure_term.in_front"
 
 and matching ?(last=expression) ctx loc ty of_type subject cases =
   if List.exists (fun (p,_,_) -> Constant_match.tested p) cases then

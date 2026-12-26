@@ -11326,6 +11326,20 @@ After `List.find_opt`, Vox knows that the element passed the test.
 After `List.length`, it knows that the number isn't
 negative.
 
+`List.sort`, `sort_uniq` and `stable_sort` need a comparison that is
+plainly an order: `compare` on integers or characters, or on one
+part of each element. It can have a name.
+
+```ocaml
+let by_price a b = compare a.price b.price
+let cheapest items = List.stable_sort by_price items
+```
+
+Properties such as "the result is in order" and "nothing got lost"
+need no help from you. To sort by a part, use `stable_sort`, because
+`List.sort` doesn't say what happens to two elements with the same
+price.
+
 A function that calls itself can also sit inside another one.
 
 ```ocaml
@@ -12506,13 +12520,16 @@ The stack is still safe. Only the rules about lost boxes notice.
 
 ### How do I find the helping properties?
 
-Ask what the proof would say in words. A new box goes somewhere above
-the box at the bottom, which now has to carry the new one as well as
-all that it carried before. That is `one_more`. Without it, Vox is stuck
-at `stays_safe`, and names the case.
+Often you don't have to. Vox knows what to ask about a function that
+puts one element into a list. Leave out `one_more`, `stays_safe` and
+`finds`, and it still proves `always_safe` and `same_boxes`. It also
+works out from `carries` that a large box carries whatever a smaller
+one does.
 
-You don't have to say that a large box carries whatever a smaller one
-does. Vox needs that too, and works it out from `carries`.
+If Vox is stuck, it names the case. Then ask what the proof would say in
+words. A new box goes somewhere above the box at the bottom, which now
+has to carry the new one as well as all that it carried before. That is
+`one_more`.
 
 ### Sort records
 

@@ -1,7 +1,7 @@
 A quicksort that puts its list in order, and one that doesn't, never ends, or loses a number
 
   $ vox check doors.ml | head -1
-  Both AnTT kernels checked 30 claims without axioms.
+  Both AnTT kernels checked 31 claims without axioms.
   $ try() { sed "s/$1/$2/" doors.ml > broken.ml; vox check broken.ml | head -1; }
   $ try 'sort (up_to door rest) @ door :: sort (after door rest)' 'sort (after door rest) @ door :: sort (up_to door rest)'
   broken.ml:36:27: V110 sort_in_order with doors = [1; 0] fails because the checked property returns false.

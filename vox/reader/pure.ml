@@ -68,7 +68,7 @@ let head binding =
     | Texp_function {params;body;_} -> params,body
     | _ -> fail loc "expected a function definition for %s, or a constant such as 100" name in
   let uid = Format.asprintf "%a" Shape.Uid.print uid in
-  {name; id; uid; arity=Typedtree.function_arity params body},params,body
+  {name; id; uid; arity=Typedtree.function_arity params body; order=Orders.read impl},params,body
 
 (* [functions] are those before this one, and [group] has it with all that are defined together. *)
 let definition lifted wraps providers families functions flag group binding =

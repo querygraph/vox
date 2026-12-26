@@ -4,7 +4,10 @@ open Typedtree
 open Frontend
 module Data = Pure_types
 
-type fn = { id : Ident.t; uid : string; name : string; arity : int }
+type fn = {
+  id : Ident.t; uid : string; name : string; arity : int;
+  order : Orders.t option;  (* If a list can be sorted by it. *)
+}
 
 (* A recursive function inside another one becomes a function of its own. What it uses from
    [outside] comes in front of its parameters. *)

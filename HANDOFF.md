@@ -168,6 +168,17 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
 - translate/apart.ml: a property about plain data had no proof if something else in the module counted the same
   lists, because the prover for arithmetic took it. After V302 or V402 it now gets copies of the functions it needs.
   Only for modules without libraries and laws files. command/test/apart.t.
+- `List.sort`, `stable_sort`, `fast_sort` and `sort_uniq` are read as insertion sorts, with `insert` as the helper.
+  Only for comparisons that reader/orders.ml knows: `compare` on integers or characters, or on the same part of both
+  elements, written there or in a named function (`order` of a `fn`). A part needs `stable_sort`. The reader's test
+  compares them with the compiled library, also the order of equal elements. command/test/sorting.t.
+- Moves guesses `f (insert x l) = f (x :: l)` and `f (insert x l) = f l`, for the author's own insertions too.
+- `left` in lemmas.ml kept a guessed law from using itself where not all calls of its left side occur. In its own
+  induction it now may (`loose`), after all else. Used earlier, that loses `general.ml` in examples/letters/sorting.t.
+- So insertion sorts such as examples/boxes, seats/prices.ml and boxes/tickets.ml need no helping properties.
+- The 458 saved programs didn't show that loss, so run the examples too before you trust such a change.
+- Not proved yet, although true: sorting twice, `List.sort compare (List.rev l) = List.sort compare l`, and that a
+  list in order stays as it is. They need that two insertions can change places.
 - Not proved yet, although true: `n < 1 || List.concat (chunks n l) = l`, with `chunks` made of `take` and `drop`.
 - The function list now has each member of a `let rec .. and ..` group, so the editor can check one of them.
 - Tried and dropped: not to use such a rule for the calls that a law brings. It halves a proof and wins no program.

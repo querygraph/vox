@@ -14,6 +14,9 @@
    [f (a @ b) = (f a && f b)], or [||] for one like [List.mem x], and [f (g l)] if [f l], for a [g] like
    [List.filter]. All that [g] keeps by the test [f] passes it: [f (g l)].
 
+   For a [g] that puts one element somewhere in a list, as an insertion sort does, each kind can need
+   [f (g x l) = f (x :: l)]. A test of the order needs [f (g x l) = f l] instead.
+
    Whether [upto low high] is in order depends on how it starts: [match upto low high with x :: _ -> x = low | [] -> true].
 
    A property of [go l true] may only follow by induction from the same one for any flag. *)
@@ -26,6 +29,13 @@ let joins (g : func) =
   match g.inputs with
   | [ a; b ] when g.recursive && a = b && g.output = a && list_of a <> None ->
     Option.map (fun (w : Joins.walk) -> w.subject) (Joins.walk g)
+  | _ -> None
+
+(* The argument that [g] takes apart, if it puts one element into a list. *)
+let inserts (g : func) =
+  match g.inputs, list_of g.output with
+  | [ a; b ], Some item when g.recursive && rule Requires g = None && ((a = item && b = g.output) || (a = g.output && b = item)) ->
+    Option.bind (Joins.walk g) (fun (w : Joins.walk) -> if List.nth g.inputs w.subject = g.output then Some w.subject else None)
   | _ -> None
 
 (* Something that is computed from one list and [others]. *)
@@ -199,6 +209,15 @@ let about_join p m ((g : func), _ as joined) =
   [ law "moved" [ list; item; list ] (function [ a; x; b ] -> join a (cons x b), cons x (join a b) | _ -> assert false);
     law "empty" [ list ] (function [ a ] -> join a nil, a | _ -> assert false);
     law "swapped" [ list; list ] (function [ a; b ] -> join a b, join b a | _ -> assert false) ]
+
+(* What [g] makes counts as the list with the element in front, or as the list [without] it. *)
+let about_insert ~without p m ((g : func), subject) =
+  law p m [ g.name; (if without then "without" else "inserted") ] [ Option.get (list_of m.list); m.list ] (function
+    | [ x; l ] ->
+      let list term = { l with term } in
+      list (Call (g.name, if subject = 0 then [ l; x ] else [ x; l ])),
+      if without then l else list (Make ({ family = "list"; tag = "::" }, [ x; l ]))
+    | _ -> assert false)
 
 (* It doesn't matter to [m] which of two functions puts the lists together. *)
 let alike p m ((g : func), _ as first) ((h : func), _ as second) =
@@ -379,6 +398,11 @@ let add ?tests ~holds declarations =
       seen := (law.name, answer) :: !seen;
       if answer then kept := law :: !kept;
       answer in
+  let fitting arity (m : measure) = m.arity = arity || m.arity = 0 in
+  let insert ~without p m (g : func) =
+    match inserts g, at g.output m with
+    | Some subject, Some m when fitting g.arity m -> ignore (learn (about_insert ~without p m (g, subject)))
+    | _ -> () in
   let study (p : func) =
     let used = Samples.reach all [ p.name ] in
     let count (f : func) list =
@@ -413,6 +437,7 @@ let add ?tests ~holds declarations =
       (match List.filter_map (joined kinds m) used with
        | (m, first) :: rest -> List.iter (fun (_, other) -> ignore (learn (alike p m first other))) rest
        | [] -> ());
+      List.iter (insert ~without:false p m) used;
       List.filter (changes m) makes in
     let two (kinds, m) = List.iter (fun turn -> Option.iter (fun m ->
       let whole = after turn m in
@@ -422,14 +447,13 @@ let add ?tests ~holds declarations =
   let around (p : func) =
     let place name = List.find_index (fun (f : func) -> f.name = name) all in
     List.filter (fun (f : func) -> place f.name < place p.name) (Samples.near ~lemmas:true all p) in
+  let questions used = List.concat_map measures (List.filter (fun (f : func) -> f.output = bool) used) in
   (* The laws about tests, for a property or a promise without a proof. *)
   let test (p : func) =
     let used = around p in
     List.iter (fun (f : func) -> if f.recursive && Equality.own f then ignore (learn (about_itself f p))) used;
-    let tests = List.concat_map measures (List.filter (fun (f : func) -> f.output = bool) used) in
     let turns = List.concat_map measures (List.filter (fun (f : func) -> list_of f.output <> None && joins f = None) used) in
     let about m =
-      let fitting arity (m : measure) = m.arity = arity || m.arity = 0 in
       let join (g : func) =
         match joins g, at g.output m with
         | Some subject, Some m when fitting g.arity m -> ignore (List.exists (fun kind -> learn (about_both kind p m (g, subject))) [ Both; Either ])
@@ -442,8 +466,9 @@ let add ?tests ~holds declarations =
             if m.others = turn.others && m.others <> [] then ignore (learn (about_made p m turn))
           | _ -> () in
       List.iter join used;
+      List.iter (insert ~without:false p m) used;
       List.iter keep turns in
-    List.iter about tests in
+    List.iter about (questions used) in
   (* How a list starts matters to a test that compares neighbors. *)
   let start (p : func) =
     let used = around p in
@@ -453,7 +478,8 @@ let add ?tests ~holds declarations =
         ignore (List.exists (fun name -> learn (about_first g p i bound name)) names) in
       List.iteri compare_ (bounds g) in
     let makes = List.filter_map (fun (g : func) -> if g.recursive && rule Requires g = None then on_integers g else None) used in
-    if List.exists (fun (f : func) -> f.output = bool && lists f <> []) used then List.iter starts makes in
+    if List.exists (fun (f : func) -> f.output = bool && lists f <> []) used then List.iter starts makes;
+    List.iter (fun m -> List.iter (insert ~without:true p m) used) (questions used) in
   let any (p : func) = if p.check <> None then ignore (List.exists learn (about_any (around p) p)) in
   (match tests with
    | None -> List.iter (fun (p : func) -> if p.check <> None then study p) all

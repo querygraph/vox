@@ -46,17 +46,13 @@ Sort tickets with a number and a priority, and lose one, or put it in the wrong 
   $ try 'else next :: insert t rest' 'else t :: next :: rest'
   tickets.ml:28:30: V110 stays_sorted with t = { id = 0; priority = Normal }, tickets = [{ id = 0; priority = Urgent }] fails because the checked property returns false. Native call produced false.
 
-The proof needs to know what one more box changes
+Vox finds what one more box changes without help
 
-  $ edit boxes.ml '(* What one more box changes. *)
-  > let one_more a box boxes = bottom a (insert box boxes) = (carries a box && bottom a boxes)
-  > [@@vox.check]' ''
-  $ check boxes.ml
-  boxes.ml:27:1: V302 AnTT could not prove stays_safe Large (Medium ∷ v₁x₁) ≡ true. This case doesn't compute to true, and no property before it helps. Run vox model boxes.ml --goal stays_safe for the full goal.
-  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
-    vox diagnose boxes.ml --run
-  [1]
-  $ restore boxes.ml
+  $ sed -e '/^(\* What one more/,/^\[@@vox.check\]/d' -e '/^let stays_safe/,/^\[@@vox.check\]/d' -e '/^let finds/,/^\[@@vox.check\]/d' boxes.ml > alone.ml
+  $ grep -c vox.check alone.ml
+  2
+  $ vox check alone.ml | head -1
+  Both AnTT kernels checked 16 claims without axioms.
 
 The other way to write a condition, two of them, and one that a property without induction has
 

@@ -100,6 +100,13 @@ let table (l : int list) = List.mapi (fun i y -> (y, i)) l
 let concat (x : int) l = List.concat (List.map (fun y -> if y = x then [] else if y > x then [ y; x ] else [ y ]) l)
 let flatten (x : int) l = List.flatten [ l; [ x ]; []; l ]
 let concat_map (x : int) l = List.concat_map (fun y -> if y = x then [] else if y > x then [ y; x ] else l) l
+let sort (x : int) l = List.sort compare (x :: l)
+let fast_sort (x : int) l = List.fast_sort (fun a b -> Int.compare b a) (x :: l)
+let sort_uniq (x : int) l = List.sort_uniq compare (x :: l)
+(* Elements with the same key keep their order. *)
+let half y = y / 2
+let stable_sort (x : int) l = List.stable_sort (fun a b -> compare (half a) (half b)) (x :: l)
+let by_part (x : int) l = List.stable_sort (fun a b -> compare (fst b) (fst a)) ((x, 7) :: table l)
 let assoc_opt (x : int) l = List.assoc_opt x (table l)
 let mem_assoc (x : int) l = List.mem_assoc x (table l)
 let nth_opt x l = if x < 0 then None else List.nth_opt l (x * 2)

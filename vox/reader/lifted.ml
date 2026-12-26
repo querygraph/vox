@@ -106,7 +106,7 @@ let lift ?(first=[]) ?(kind="List") ?(total=false) ?(given=nothing) ctx loc ~sou
     ctx.lifted.made <- made;
     ctx.lifted.taken <- name :: taken;
     ctx.wraps := wraps;
-    let i = {fn={id; uid; name; arity}; outside} in
+    let i = {fn={id; uid; name; arity; order=None}; outside} in
     ctx.lifted.known <- i :: known;
     let types = Data.scope ~providers:ctx.providers ctx.types.families in
     let inside = {ctx with types; slots=[]; next_slot=0; tests=None; cell=None; copies=0; captured=[]; owner=name; enclosing=Some ctx; rules=None; cells=[]; constants=[]; final=[]} in

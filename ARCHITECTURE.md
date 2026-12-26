@@ -2254,6 +2254,14 @@ so nothing after it has a case for them.
   through a list once does with `a @ b`, and how a test moves out of
   an argument, where a second question about it is settled. If AnTT can't prove such a law, the whole check fails,
   so it only writes one if the function has the right form.
+- [Orders](vox/reader/orders.ml) says if a comparison is `compare` on
+  the elements, or on the same part of both. Then a sorted list has only
+  one form, so [Lists](vox/reader/lists.ml) reads `List.stable_sort` as an
+  insertion sort, although the library merges. For anything else the
+  answer could depend on how the library sorts, and Vox refuses it.
+- [Moves](vox/translate/moves.ml) guesses what such an insertion does:
+  `f (insert x l) = f (x :: l)` for a count or a search, and
+  `f (insert x l) = f l` for a test of the order.
 - [Collects](vox/translate/collects.ml) does the same for a function
   that collects a list along the way, as in `go (x :: acc) rest`. What
   it starts with ends up behind the rest: `go acc l = go [] l @ acc`, or
