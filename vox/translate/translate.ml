@@ -195,7 +195,7 @@ let guessing ~guess declarations prove =
    with integers can need a different rule at each place, which Vox finds later. *)
 let with_shared_copies ?laws ~moved (project : project) =
   let may (f : func) =
-    Shared.is_safe f || (String.starts_with ~prefix:"List." f.uid && f.output <> int && not (Fragment.needs_machine f)) in
+    Shared.is_safe f || (from_list f && f.output <> int && not (Fragment.needs_machine f)) in
   let { declarations; libraries; _ } : Decode.report = project.report in
   (* A proof by hand names the author's functions, and so does a caller in another module. *)
   let alone = libraries = [] && project.laws = [] && not project.offered in

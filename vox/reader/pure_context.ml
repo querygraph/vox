@@ -188,7 +188,7 @@ let primitives =
     ["Option","some","Some",1; "Result","ok","Ok",1; "Result","error","Error",1; "List","cons","::",2] @
   List.concat_map (fun name -> [Frontend.path [name], "part", name, 1; Frontend.path ["Pair";name], "part", name, 1]) ["fst"; "snd"] @
   [Frontend.path ["Int";"compare"], "integer_call", "compare", 2;
-   Frontend.path ["Char";"compare"], "integer_call", "compare", 2;
+   Frontend.path ["Char";"compare"], "integer_call", "difference", 2;
    Frontend.path ["compare"], "integer_call", "compare", 2;
    Frontend.path ["Bool";"to_int"], "integer_call", "to_int", 1;
    Frontend.path ["Bool";"not"], "primitive", "not", 1;

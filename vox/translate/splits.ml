@@ -128,7 +128,6 @@ let preferred ~functions f =
 
 (* Functions that call each other, in one block. *)
 let blocks (functions : func list) =
-  let calls f = List.filter_map (fun e -> match e.term with Call (name, _) | Function name -> Some name | _ -> None) (expressions f) in
   Blocks.sort ~name:(fun (f : func) -> f.name) ~needs:calls functions
 
 (* The types that need each other and this one, by their names. A list of trees is one, if a tree has it inside. *)
@@ -212,9 +211,8 @@ let tested_fields declarations =
       | Primitive { name = "="; args; _ } -> List.filter_map field args
       | _ -> [] in
     let own = List.concat_map fields (List.concat_map inside patterns) @ List.concat_map read (expressions f) in
-    let calls e = match e.term with Call (name, _) | Function name -> Some name | _ -> None in
     let contract kind = Option.map (fun r -> r.predicate) (rule kind f) in
-    let used = List.filter_map calls (expressions f) @ List.filter_map contract [ Requires; Ensures ] in
+    let used = calls f @ List.filter_map contract [ Requires; Ensures ] in
     let theirs = List.concat_map (fun name -> Option.value (List.assoc_opt name seen) ~default:[]) used in
     (f.name, List.sort_uniq Stdlib.compare (own @ theirs)) :: seen in
   List.fold_left step [] (functions declarations)

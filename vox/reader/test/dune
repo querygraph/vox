@@ -2,6 +2,10 @@
  (name shelf)
  (modules shelf))
 
+(library
+ (name basics)
+ (modules basics))
+
 (executable
  (name random_programs)
  (modules random_programs))
@@ -9,7 +13,7 @@
 (executable
  (name compare_compiled)
  (modules compare_compiled programs table)
- (libraries shelf vox_reader vox_translate yojson)
+ (libraries shelf basics vox_reader vox_translate yojson)
  ; Random programs have variables that they don't use.
  (flags
   (:standard -w -a)))
@@ -32,6 +36,9 @@
  (copy shelf.ml taken.ml))
 
 (rule
+ (copy basics.ml given.ml))
+
+(rule
  (copy programs.ml read.ml))
 
 (rule
@@ -39,6 +46,12 @@
  (deps taken.ml)
  (action
   (run %{ocamlc} -bin-annot -c taken.ml)))
+
+(rule
+ (targets given.cmt given.cmi given.cmo)
+ (deps given.ml)
+ (action
+  (run %{ocamlc} -bin-annot -c given.ml)))
 
 (rule
  (targets read.cmt read.cmi read.cmo)
@@ -53,5 +66,7 @@
    ./compare_compiled.exe
    %{dep:taken.ml}
    %{dep:taken.cmt}
+   %{dep:given.ml}
+   %{dep:given.cmt}
    %{dep:read.ml}
    %{dep:read.cmt})))

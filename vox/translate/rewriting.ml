@@ -116,7 +116,6 @@ let rule ~equation ~given (f : func) =
 
 (* The [rules] that can say something about [f], and about what they bring into it. *)
 let relevant ~functions rules (f : func) =
-  let calls (f : func) = List.filter_map (fun e -> match e.term with Call (name, _) | Function name -> Some name | _ -> None) (expressions f) in
   let rec reach found = function
     | [] -> found
     | name :: rest when List.mem name found -> reach found rest

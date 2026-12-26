@@ -1,0 +1,76 @@
+(* The functions of other modules that Vox accepts, for one number and a list, an array or a string.
+   compare_compiled.ml runs them. *)
+let flag b = if b then 1 else 0
+
+let numbers (x : int) (l : int list) =
+  let one y =
+    [ min x y; max x y; Int.min y x; Int.max y x; abs y; Int.abs x; succ x; Int.succ y; pred x; Int.pred y; compare x y; Int.compare y x;
+      flag (Int.equal x y); x mod 3; y / 2 ] in
+  List.concat_map one l
+
+let bools (x : int) (l : int list) =
+  let one y =
+    let a = x > 0 and b = y > 0 in
+    [ flag (Bool.equal a b); flag (Bool.not a); Bool.to_int b; flag (not b); flag (a && b); flag (a || b) ] in
+  List.concat_map one l
+
+(* Letters far from each other, and characters just outside of them. *)
+let letter n =
+  match n with
+  | -1 -> 'a' | 0 -> 'z' | 1 -> 'A' | _ -> '['
+
+let characters (x : int) (l : int list) =
+  let one y =
+    let a = letter x and b = letter y in
+    [ Char.code a; Char.code (Char.chr (Char.code b)); Char.compare a b; compare a b; flag (Char.equal a b); flag (a < b); flag (a >= b);
+      Char.code (Char.lowercase_ascii b); Char.code (Char.uppercase_ascii b) ] in
+  List.concat_map one l
+
+(* Every character that a letter's case could be wrong for. *)
+let cases (x : int) (_ : int list) =
+  let rec go n = if n <= 0 then [] else Char.code (Char.lowercase_ascii (Char.chr n)) :: Char.code (Char.uppercase_ascii (Char.chr n)) :: go (n - 1) in
+  if x = 0 then go 140 else []
+
+let pairs (x : int) (l : int list) =
+  let one y = let p = (x, y) in [ fst p; snd p; Fun.id y ] in
+  List.concat_map one l
+
+let options (x : int) (l : int list) =
+  let first = match l with [] -> None | y :: _ -> Some y in
+  let half n = if n > 0 then Some 7 else None in
+  let number = function None -> -9 | Some n -> n in
+  [ flag (Option.is_some first); flag (Option.is_none first); Option.value first ~default:x; number (Option.map (fun y -> min x y) first);
+    number (Option.bind first half); Option.fold ~none:x ~some:(fun y -> max x y) first; number (Option.some x);
+    (match Option.to_result ~none:x first with Ok n -> n | Error _ -> -8); List.length (Option.to_list first) ]
+
+let results (x : int) (l : int list) =
+  let first = match l with [] -> Error x | y :: _ -> Ok y in
+  let half n = if n > 0 then Ok 7 else Error 5 in
+  let number = function Ok n -> n | Error n -> if n = 5 then 6 else -9 in
+  [ flag (Result.is_ok first); flag (Result.is_error first); Result.value first ~default:x; number (Result.map (fun y -> min x y) first);
+    number (Result.bind first half); number (Result.map_error (fun _ -> 5) first); number (Result.ok x); number (Result.error x);
+    Result.fold ~ok:(fun y -> max x y) ~error:(fun e -> e) first; (match Result.to_option first with None -> -8 | Some n -> n) ]
+
+let get (_ : int) (l : int list) =
+  let first = match l with [] -> None | y :: _ -> Some y in
+  [ Option.get first ]
+
+let head (x : int) (l : int list) = List.cons x [ List.hd l ]
+let tail (_ : int) (l : int list) = List.tl l
+
+(* A walk along an array or a string is a function's whole body. *)
+let array_length (_ : int) (a : int iarray) = Iarray.length a
+let array_get (x : int) (a : int iarray) = Iarray.get a x
+let array_fold (x : int) (a : int iarray) = Iarray.fold_left (fun known y -> if y > known then y else known) x a
+let array_exists (x : int) (a : int iarray) = Iarray.exists (fun y -> y > x) a
+let array_for_all (x : int) (a : int iarray) = Iarray.for_all (fun y -> y > x) a
+let array_find_opt (x : int) (a : int iarray) = Iarray.find_opt (fun y -> y > x) a
+let array_find_index (x : int) (a : int iarray) = Iarray.find_index (fun y -> y > x) a
+
+let text_length (_ : int) (s : string) = String.length s
+let text_get (x : int) (s : string) = Char.code (String.get s x)
+let text_fold (x : int) (s : string) = String.fold_left (fun known c -> if c = 'a' then 0 else known) x s
+let text_exists (x : int) (s : string) = String.exists (fun c -> c = letter x) s
+let text_for_all (x : int) (s : string) = String.for_all (fun c -> c = letter x) s
+let text_equal (_ : int) (s : string) = String.equal s "az"
+let text_empty (_ : int) (s : string) = s = ""

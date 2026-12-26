@@ -11331,11 +11331,17 @@ wraps to min_int.
 `flatten`, `concat_map`, `length` and `@`, also after `|>`. So do
 `take`, `drop`, `take_while`, `drop_while`, `find_map`, `find_index`,
 `filteri`, `remove_assoc`, `split`, `cons`, `is_empty`, `equal`,
-`compare_lengths`, `compare_length_with`, `combine` and `map2`.
+`compare_lengths`, `compare_length_with`, `combine`, `map2`,
+`rev_map`, `find_all`, `find`, `assoc` and `nth`.
 Give them a function by name or write it there.
 After `List.find_opt`, Vox knows that the element passed the test.
 After `List.length`, it knows that the number isn't
 negative.
+
+`List.find`, `assoc` and `nth` raise an exception if there is nothing
+to find. Vox knows that a test in front of them is enough:
+`if List.exists f l then List.find f l else ...`, `List.mem_assoc`
+for `List.assoc`, and the length of the list for `List.nth`.
 
 `List.combine` and `List.map2` raise an exception if one list is
 longer. Test that with `List.compare_lengths a b = 0`. Two equal

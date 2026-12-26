@@ -11,10 +11,14 @@ let functions =
    "take",2; "drop",2; "take_while",2; "drop_while",2; "find_map",2; "split",1; "is_empty",1;
    "filteri",2; "find_index",2; "remove_assoc",2;
    "equal",3; "compare_lengths",2; "compare_length_with",2;
-   "combine",2; "map2",3]
+   "combine",2; "map2",3; "rev_map",2;
+   "find",2; "assoc",2; "nth",2]
 
 (* Other names for some of them. *)
-let same_as = [["@"],"append"; ["List";"flatten"],"concat"; ["List";"fast_sort"],"sort"]
+let same_as = [["@"],"append"; ["List";"flatten"],"concat"; ["List";"fast_sort"],"sort"; ["List";"find_all"],"filter"]
+
+(* A function that raises an exception where this other one returns [None]. *)
+let partial = ["find",("find_opt","Not_found"); "assoc",("assoc_opt","Not_found"); "nth",("nth_opt","Failure")]
 
 let find path =
   let is names = Path.same path (Frontend.path names) in
@@ -35,8 +39,8 @@ let parts name args = match name,args with
   | "fold_left",[f;first;list] -> {callback=Some f; kept=Some first; list}
   | "fold_right",[f;list;last] -> {callback=Some f; kept=Some last; list}
   | ("equal" | "map2"),[f;list;other] -> {callback=Some f; kept=Some other; list}
-  | ("nth_opt" | "compare_length_with"),[list;n] -> {callback=None; kept=Some n; list}
-  | ("mem" | "assoc_opt" | "mem_assoc" | "remove_assoc" | "take" | "drop"),[x;list] -> {callback=None; kept=Some x; list}
+  | ("nth_opt" | "nth" | "compare_length_with"),[list;n] -> {callback=None; kept=Some n; list}
+  | ("mem" | "assoc_opt" | "assoc" | "mem_assoc" | "remove_assoc" | "take" | "drop"),[x;list] -> {callback=None; kept=Some x; list}
   | ("append" | "rev_append" | "compare_lengths" | "combine"),[list;last] -> {callback=None; kept=Some last; list}
   | ("rev" | "length" | "concat" | "split" | "is_empty"),[list] -> {callback=None; kept=None; list}
   | _,[f;list] -> {callback=Some f; kept=None; list}
@@ -50,7 +54,7 @@ let starts loc name = match name with
 (* Another function that it needs: one that puts two lists together, or one that puts an element where
    it belongs in a sorted list. [insert_new] leaves out an element that is there already. *)
 let helper = function
-  | "rev" | "concat" | "concat_map" -> Some "append"
+  | "rev" | "rev_map" | "concat" | "concat_map" -> Some "append"
   | "sort" | "stable_sort" -> Some "insert"
   | "sort_uniq" -> Some "insert_new"
   | _ -> None
@@ -58,7 +62,7 @@ let helper = function
 let sorts name = List.mem name ["sort"; "stable_sort"; "sort_uniq"]
 
 (* Does the function only pass its arguments on, without a start, a test or a helper of its own? *)
-let direct name = not (List.mem name ["mapi"; "filteri"; "find_index"; "nth_opt"; "combine"; "map2"]) && helper name = None
+let direct name = not (List.mem name ["mapi"; "filteri"; "find_index"; "nth_opt"; "combine"; "map2"]) && helper name = None && not (List.mem_assoc name partial)
 
 (* Follow a list [subject]. [item] is the type of its elements and [ty] that of the answer. [again]
    calls the function itself, with what it keeps now and the rest of the list. [apply] calls the
@@ -109,6 +113,9 @@ let body ~reserve ~apply ~again ~same ~join loc name ~item ~list ~ty ~kept subje
     let step = match name with
       | "fold_left" -> again (Some (apply ty [kept ();x])) rest
       | "rev" -> join (again None rest) (cons loc ty x (empty loc ty))
+      | "rev_map" ->
+          let mapped = match ty with `List [_;_;t] -> t | _ -> invalid_arg "Lists.body" in
+          join (again None rest) (cons loc ty (apply mapped [x]) (empty loc ty))
       | "concat" | "sort" | "stable_sort" | "sort_uniq" -> join x (again None rest)
       | "concat_map" -> join (apply ty [x]) (again None rest)
       | "rev_append" -> again (Some (cons loc ty x (kept ()))) rest

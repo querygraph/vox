@@ -2536,6 +2536,12 @@ about tests. `List.for_all f (a @ b)` needs both halves, and
 `List.for_all` stays true of what `List.filter` returns, and what
 `List.filter f` returns passes the test `f`.
 
+A function that may raise an exception can need a law about a search:
+`List.find_opt f l` finds something exactly if `List.exists f l` is true,
+and `List.nth_opt l n` does for each `n` from 0 up to the length. `List.find`
+is `List.find_opt` with an exception for `None`, so the same laws help
+with it. Like all others, they need a proof before anything uses them.
+
 It looks for one law after another, so that a later one can use those
 that have a proof. A property only gets a law if it, or its
 rule, calls all the functions in it, and uses it from left to right. These laws come to an

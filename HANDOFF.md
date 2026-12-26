@@ -190,6 +190,19 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
 - `List.take`, `drop`, `take_while`, `drop_while`, `find_map`, `split` and `is_empty` are in reader/lists.ml. Copies of
   `take`, `drop` and `nth_opt` are shared now (`is_safe` in shared.ml): they compute, but never need a rule.
   command/test/parts.t.
+- `List.find`, `assoc` and `nth` are the `_opt` function and a match that raises (`partial` in reader/lists.ml), so they
+  share what Vox knows about it. `about_search` and `about_place` in moves.ml say when a search finds something. Vox
+  tries them for any function that may raise, not only for properties. Copies of `find_opt`, and of functions that only
+  compare strings, are shared now. Also new: `List.rev_map`, `find_all`, `Option.join` and `equal`. Not yet: `fold_left2`
+  (two values to keep), `fold_left_map`, `partition_map`, `merge`, `String.concat` and the others that make strings.
+  `for_all2` can answer before it sees that a list is longer. command/test/searches.t.
+- Fixed, a wrong proof (never released; since 1f3062e): Vox read `Char.compare` as an answer of -1, 0 or 1, but the
+  library returns the difference of the codes. `Char.compare 'a' 'c' = -1` had a proof. Most uses were refused by a second
+  mistake ("unbound or polymorphic local variable"), which hid the first one. The new reader/test/basics.ml compares all
+  that Vox accepts from `Option`, `Result`, `Int`, `Bool`, `Char`, `Iarray` and `String` with the compiled program. A new
+  library function needs a line there or in shelf.ml. Functions that return an array aren't compared there.
+- Fixed: a guess about a copy of `List.nth_opt` came from only one of the functions that share it, and Vox blamed another
+  one ("the invariant is false before a round"). `shared` in guesses.ml: such a copy gets no guess about its arguments.
 - `List.filteri`, `find_index` and `remove_assoc` are in reader/lists.ml, `Option.to_list` in choices.ml, and `List.cons`,
   `Fun.id`, `Bool.not` and `Bool.to_int` in pure_context.ml. `List.init` and `for_all2` aren't supported.
 - A guessed rule could stay without a proof if the search had stopped before it. Then Vox blamed the program: "the

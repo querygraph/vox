@@ -394,7 +394,10 @@ let find ~libraries ~layouts ~resolve ~gaps target declarations =
         let literals = Samples.literals used in
         let constants = List.sort_uniq Z.compare (Z.zero :: Z.one :: List.concat_map (fun n -> [ Z.pred n; n; Z.succ n ]) literals) in
         let rows = observe ~short ~libraries ~layouts target known ~literals root in
-        let rules = List.map (fun (f : func) -> f.name, first_guesses ~short layouts (Option.value (Hashtbl.find_opt rows f.name) ~default:[]) ~constants f) inner in
+        (* Another function can share a copy of [List.nth_opt]. The runs of [root] don't show what that one gives it. *)
+        let shared (f : func) = from_list f && List.exists (fun g -> not (List.memq g own) && List.mem f.name (calls g)) all in
+        let guess f guesses = if shared f then { guesses with before = [] } else guesses in
+        let rules = List.map (fun (f : func) -> f.name, guess f @@ first_guesses ~short layouts (Option.value (Hashtbl.find_opt rows f.name) ~default:[]) ~constants f) inner in
         let mine (f : func) = f.name = root.name || f.inside = Some (Option.value root.generic ~default:root.name) in
         let proved = Option.value (settle (gaps ~mine) declarations rules) ~default:[] in
         List.map (fun (name, { before; after }) -> name, { before = closest before; after = closest after }) proved in

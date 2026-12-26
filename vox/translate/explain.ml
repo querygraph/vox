@@ -220,7 +220,7 @@ let failure ~file ~libraries ~layouts ~(authored : Authored.t) ~limit ~phase tar
   | Some (inputs, _, { fault; _ }) when f.inside <> None ->
     let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in
     let bindings = List.map2 (fun name v -> Printf.sprintf "%s = %s" name (show target v)) (List.mapi name f.params) inputs in
-    let fold = String.ends_with ~suffix:"_fold_left" f.name && String.starts_with ~prefix:"List." f.uid in
+    let fold = String.ends_with ~suffix:"_fold_left" f.name && from_list f in
     Issue.raise_ ~file ~code:"V302" ~category:"proof" span
       "%s needs a proof of %s. It would go wrong with %s because %s. Vox found no such call, but can't rule it out. %s" (called f) reason
       (String.concat ", " bindings) (problem functions target fault)

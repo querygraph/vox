@@ -383,6 +383,17 @@ and list_function ctx loc ty f args = library ctx loc ty f (fst (Option.get (lis
 
 (* The function [name] of [List] with these types, for the call of [f]. *)
 and library ctx loc ty f name (types,result) args =
+  match List.assoc_opt name Lists.partial with
+  | None -> total ctx loc ty f name (types,result) args
+  | Some (name,exception_) ->
+      let family = Data.option ty in
+      let found = total ctx loc family f name (types,Predef.type_option result) args in
+      Pure_expr.local ~ty (fun () -> reserve ctx) loc "part" (fun part x ->
+        let case tag args body = `Assoc ["pattern",Lists.construct loc family "option" tag args; "body",body] in
+        node loc ty "match" ["subject",found; "cases",`List
+          [case "None" [] (node loc ty "raise" ["name",`String exception_]); case "Some" [part] x]])
+
+and total ctx loc ty f name (types,result) args =
   let arity = List.assoc name Lists.functions in
   let kinds = Lists.parts name types and parts = Lists.parts name args in
   (match parts.callback,kinds.callback with

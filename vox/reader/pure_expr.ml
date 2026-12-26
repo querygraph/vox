@@ -35,7 +35,7 @@ let part reserve loc name pair =
     node loc ty "let" ["pattern",node loc whole "tuple" ["args",`List parts]; "value",pair; "body",x])
 
 let bind reserve loc name value k =
-  local reserve loc name (fun pat x ->
+  local ~ty:(type_of value) reserve loc name (fun pat x ->
     int loc "let" ["pattern",pat; "value",value; "body",k x])
 
 (* A string equals a constant if it has the same length and the same bytes. *)
@@ -72,6 +72,10 @@ let integer reserve loc name args =
   | "compare",[a;b] ->
       bind "left" a (fun x -> bind "right" b (fun y ->
         choose "<" x y (literal (-1)) (choose "=" x y (literal 0) (literal 1))))
+  (* [Char.compare] subtracts one code from the other, so it can return more than 1. *)
+  | "difference",[a;b] ->
+      let code x = int loc "primitive" ["name",`String "Char.code"; "args",`List [x]] in
+      arithmetic "-" [code a;code b]
   | _ -> fail loc "unknown integer helper %s" name
 
 (* A function of [Char] that makes a character. In a proof that is its code, between 0 and 255. *)

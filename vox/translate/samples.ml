@@ -28,7 +28,6 @@ let literals functions =
 
 (* The functions with these names, and all that they call. *)
 let reach functions names =
-  let calls f = List.filter_map (fun e -> match e.term with Call (name, _) | Function name -> Some name | _ -> None) (expressions f) in
   let find name = List.find_opt (fun (f : func) -> f.name = name) functions in
   let rec grow found = function
     | [] -> List.rev found

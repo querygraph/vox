@@ -124,6 +124,14 @@ let equal (x : int) l = List.equal (fun a b -> a = b || a = x) l (List.rev l)
 let lengths (x : int) l =
   [ List.compare_lengths l (List.filter (fun y -> y > x) l); List.compare_lengths (List.filter (fun y -> y = x) l) l;
     List.compare_lengths (List.take 1 l) (List.drop 1 l); List.compare_length_with l x; List.compare_length_with l 2 ]
+let rev_map (x : int) l = List.rev_map (fun y -> if y > x then x else y) l
+let find (x : int) l = List.find (fun y -> y > x) l
+let assoc (x : int) l = List.assoc x (List.map (fun y -> (y, y > 0)) l)
+let nth (x : int) (l : int list) = List.nth l x
+let find_all (x : int) l = List.find_all (fun y -> y <> x) l
+let same_option (x : int) l =
+  let first = function [] -> None | (y : int) :: _ -> Some y in
+  (Option.equal (fun a b -> a <= b) (first l) (if x = 0 then None else Some x), Option.join (Some (first l)))
 let combine (x : int) l = List.combine l (List.map (fun y -> y > x) l)
 let map2 (x : int) l = List.map2 (fun a b -> if a > b then x else b) l (List.rev l)
 let letters (x : int) l =

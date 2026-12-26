@@ -171,6 +171,9 @@ let guessed (span : span) = span.first.line < 0
 let supplied { jobs; grain; _ } =
   List.filter_map (function name, Given e -> Some (name, e) | _, Fixed _ -> None) [ "jobs", jobs; "grain", grain ]
 
+(* Is it a function of [List]? The reader writes one for each place that uses it. *)
+let from_list (f : func) = String.starts_with ~prefix:"List." f.uid
+
 (* The name of a lifted function inside the one around it. The second use of [List.length] there is
    [length_], which the author can't know. A copy of [hits] for a test in [over] is only [hits]. *)
 let own_name (f : func) =
@@ -181,7 +184,7 @@ let own_name (f : func) =
     let start = String.length outer + 1 in
     let name = String.sub f.name start (String.length f.name - start) in
     let rec first name = if String.ends_with ~suffix:"_" name then first (String.sub name 0 (String.length name - 1)) else name in
-    if String.starts_with ~prefix:"List." f.uid then first name else name
+    if from_list f then first name else name
 
 let traversal f = match f.body with Expression { term = Traverse t; _ } -> Some t | _ -> None
 
@@ -320,6 +323,10 @@ let body_cases = function
 (* Everything in a function, with the condition on its calls. *)
 let bodies f = f.body :: List.map (fun g -> g.body) (Option.to_list f.gate)
 let expressions f = List.concat_map within (List.concat_map roots (bodies f))
+
+(* The names of the functions that [f] calls or passes on. *)
+let calls f =
+  List.filter_map (fun e -> match e.term with Call (name, _) | Function name -> Some name | _ -> None) (expressions f)
 
 let all_cases f =
   let direct = function Function_cases cases -> cases | Expression _ -> [] in

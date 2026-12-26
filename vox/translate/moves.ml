@@ -22,6 +22,9 @@
 
    Whether [upto low high] is in order depends on how it starts: [match upto low high with x :: _ -> x = low | [] -> true].
 
+   A search such as [List.find_opt f] finds something exactly if a test such as [List.exists f] succeeds. So
+   [if List.exists f l then List.find f l else ...] raises no exception.
+
    A property of [go l true] may only follow by induction from the same one for any flag. *)
 open Program
 
@@ -377,6 +380,48 @@ let about_equality kind (f : func) p =
     let given xs more = [ test (List.hd xs) (Some "int") "<=" [ length (List.hd xs); List.hd more ] ] in
     law "past" 2 ~given (always 0 1)
 
+(* The search [g] finds something if a call of [asked] with the same arguments returns true, and only then. Without it,
+   [g] always finds something if the tests that are [given] succeed. *)
+let about_found ?(given = fun _ -> []) ?asked (g : func) p names =
+  let make (like : expr) ty term = { like with term; ty } in
+  let given _ own =
+    let rules f = match rule Requires f with Some r -> [ make (List.hd own) bool (Call (r.predicate, own)) ] | None -> [] in
+    let both a b = make a bool (Primitive { name = "&&"; family = None; args = [ a; b ]; wraps = false }) in
+    match rules g @ Option.fold ~none:[] ~some:rules asked @ given own with
+    | [] -> None
+    | first :: rest -> Some (List.fold_left both first rest) in
+  let nothing = { names; arity = g.arity; others = []; list = g.output; result = bool; apply = (fun _ e -> e) } in
+  let sides _ own =
+    let first = List.hd own in
+    let truth b = make first bool (Make ({ family = "bool"; tag = string_of_bool b }, [])) in
+    let pattern shape = { shape; pattern_type = g.output; pattern_span = first.span } in
+    let case shape body = { pattern = pattern shape; guard = None; admitted = None; body } in
+    let none = Case { constructor = { family = "option"; tag = "None" }; parts = []; width = None } in
+    let found = make first bool (Match (make first g.output (Call (g.name, own)), [ case none (truth false); case Any (truth true) ])) in
+    match asked with Some h -> make first bool (Call (h.name, own)), found | None -> found, truth true in
+  equal ~given p nothing [ "found" ] g.inputs sides
+
+(* [h] tells whether the search [g] finds something. *)
+let about_search (h : func) (g : func) p =
+  match g.output with
+  | Data ("option", _) when h.output = bool && h.inputs = g.inputs && h.arity = g.arity ->
+    Some (about_found g p [ h.name; g.name ] ~asked:h)
+  | _ -> None
+
+(* Every position of a list has an element. [h] counts them. *)
+let about_place (h : func) (g : func) p =
+  match g.inputs, h.inputs with
+  | [ n; list ], [ other ] when Shared.is_length h && h.output = int && rule Requires h = None && n = int
+                                && from_list g && own_name g = "nth_opt" && (list = other || h.arity > 0) ->
+    let given = function
+      | [ n; l ] ->
+        let test name args = { n with ty = bool; term = Primitive { name; family = Some "int"; args; wraps = false } } in
+        let zero = { n with term = Integer Z.zero } and length = { n with term = Call (h.name, [ l ]) } in
+        [ test "<=" [ zero; n ]; test "<" [ n; length ] ]
+      | _ -> [] in
+    Some (about_found g p [ h.name; g.name ] ~given)
+  | _ -> None
+
 (* A function that only calls another one, with its own arguments and constants, stands for that call.
    So does each function of a group, which starts the loop of all of them with its own number. *)
 let started functions (e : expr) =
@@ -562,20 +607,25 @@ let add ?tests ~holds declarations =
       List.iter join used in
     let sorting (f : func) = f.arity = 0 && list_of f.output <> None && inserts f = None && joins f = None && compared f.output && sorts f ordered in
     List.iter about (List.concat_map measures (List.filter (fun f -> sorting f) used)) in
+  (* Whether a search finds something, for a function that would raise an exception otherwise. *)
+  let found (p : func) =
+    let used = List.filter (fun (f : func) -> f.recursive) (around p) in
+    let learn law = Option.iter (fun law -> ignore (learn law)) law in
+    List.iter (fun g -> List.iter (fun h -> learn (about_search h g p); learn (about_place h g p)) used) used in
   let any (p : func) = if p.check <> None then ignore (List.exists learn (about_any (around p) p)) in
   (match tests with
    | None -> List.iter (fun (p : func) -> if p.check <> None then study p) all
    | Some { open_; authored } ->
      (* Help the first one. If nothing does, that is the error to report, and the rest can wait. *)
      let next skip = open_ ~skip (with_ (List.rev !kept)) in
-     let author (f : func) = f.inside = None && (f.check <> None || rule Ensures f <> None) in
+     let promised propose (f : func) = if f.check <> None || rule Ensures f <> None then propose f in
      let rec settle skip =
-       Option.iter (fun name -> help skip name [ test; start; arrange; any ])
+       Option.iter (fun name -> help skip name (found :: List.map promised [ test; start; arrange; any ]))
      and help skip name = function
        | [] -> if authored then let skip = name :: skip in settle skip (next skip)
        | propose :: rest ->
          let before = List.length !kept in
-         List.iter (fun (p : func) -> if p.name = name && author p then propose p) all;
+         List.iter (fun (p : func) -> if p.name = name && p.inside = None then propose p) all;
          let still = if List.length !kept = before then Some name else next skip in
          if still = Some name then help skip name rest else settle skip still in
      settle [] (next []));

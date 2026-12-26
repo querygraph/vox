@@ -5,15 +5,19 @@
 open Program
 
 (* [List.length], and the rule of each copy that its result isn't negative. *)
-let is_length (f : func) = String.starts_with ~prefix:"List." f.uid && List.mem (own_name f) [ "length"; "length_after" ]
+let is_length (f : func) = from_list f && List.mem (own_name f) [ "length"; "length_after" ]
 
-(* A function of [List] that computes with integers, but never needs a rule about them: it tests a
-   number before it takes one away. *)
+(* A function of [List] that Vox gives a rule about its answer. Its copies all have the same one. *)
+let is_promised (f : func) = is_length f || (from_list f && List.mem (own_name f) [ "find_opt"; "find_opt_after" ])
+
+(* A function of [List] that never needs a rule about its integers. It only compares elements, which can
+   be strings, or it tests a number before it takes one away. *)
 let is_safe (f : func) =
-  is_length f || (String.starts_with ~prefix:"List." f.uid && List.mem (own_name f) [ "take"; "drop"; "nth_opt"; "compare_lengths"; "compare_length_with" ])
+  let safe = [ "mem"; "mem_assoc"; "assoc_opt"; "remove_assoc"; "take"; "drop"; "nth_opt"; "compare_lengths"; "compare_length_with" ] in
+  is_length f || (from_list f && List.mem (own_name f) safe)
 
 (* A function that nobody else can see, and that no rule is about. *)
-let plain (f : func) = f.inside <> None && (not f.public) && f.check = None && f.law = None && (f.rules = [] || is_length f) && f.gate = None
+let plain (f : func) = f.inside <> None && (not f.public) && f.check = None && f.law = None && (f.rules = [] || is_promised f) && f.gate = None
 
 (* What the function does, without its name and places, and with its variables in order. *)
 let meaning (f : func) =

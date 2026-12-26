@@ -3,7 +3,7 @@ open Frontend
 open Pure_expr
 
 let functions = [
-  "Option",["is_some",1; "is_none",1; "get",1; "value",2; "map",2; "bind",2; "fold",3; "to_result",2; "to_list",1];
+  "Option",["is_some",1; "is_none",1; "get",1; "value",2; "map",2; "bind",2; "fold",3; "to_result",2; "to_list",1; "join",1; "equal",3];
   "Result",["is_ok",1; "is_error",1; "value",2; "map",2; "bind",2; "map_error",2; "fold",3; "to_option",1];
   "List",["hd",1; "tl",1]
 ]
@@ -60,6 +60,9 @@ let expand ~reserve ~type_of ~read ~apply loc ty unit_name name args =
   | "List","tl",[l] -> cases l [`Constant (node loc ty "raise" ["name",`String "Failure"]); `Rest]
   | "Option","value",[o;z] -> default z (fun z -> cases o [`Constant z; same])
   | "Option","map",[f;o] -> cases o [nothing; mapped "option" "Some" f (List.hd (payloads loc ty))]
+  | "Option","join",[o] -> cases o [nothing; same]
+  | "Option","equal",[f;a;b] ->
+      cases a [`Constant (cases b [is true; is false]); `Part (fun _ x -> cases b [is false; `Part (fun _ y -> apply f ty [x;y])])]
   | "Option","bind",[o;f] -> cases o [nothing; next f]
   | "Option","fold",[z;f;o] -> default z (fun z -> cases o [`Constant z; next f])
   | "Option","to_result",[e;o] -> default e (fun e -> cases o [`Constant (make loc ty "result" "Error" [e]); made "result" "Ok"])
