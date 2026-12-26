@@ -74,6 +74,26 @@ let integer reserve loc name args =
         choose "<" x y (literal (-1)) (choose "=" x y (literal 0) (literal 1))))
   | _ -> fail loc "unknown integer helper %s" name
 
+(* A function of [Char] that makes a character. In a proof that is its code, between 0 and 255. *)
+let character reserve loc name arg =
+  let code n = int loc "integer" ["value",`Int n] in
+  let primitive ty name ?(more=[]) args = node loc ty "primitive" (["name",`String name; "args",`List args] @ more) in
+  let between low x high =
+    let at_most a b = primitive bool_type "<=" ~more:["family",`String "int"] [a;b] in
+    primitive bool_type "&&" [at_most (code low) x;at_most x (code high)] in
+  let choose test yes no = node loc char_type "if" ["args",`List [test;yes;no]] in
+  let chr n = primitive char_type "Char.chr" [n] in
+  local ~ty:(type_of arg) reserve loc "arg" (fun pattern x ->
+    let shift (first,last) op =
+      let n = primitive integer_type "Char.code" [x] in
+      choose (between (Char.code first) n (Char.code last)) (chr (primitive integer_type op [n;code 32])) x in
+    let body = match name with
+      | "chr" -> choose (between 0 x 255) (chr x) (node loc char_type "raise" ["name",`String "Invalid_argument"])
+      | "lowercase_ascii" -> shift ('A','Z') "+"
+      | "uppercase_ascii" -> shift ('a','z') "-"
+      | _ -> fail loc "unknown function Char.%s" name in
+    node loc char_type "let" ["pattern",pattern; "value",arg; "body",body])
+
 (* {1 Division and bits with a constant}
 
    Integers have two's complement, so these are divisions by a power of two that round down. *)

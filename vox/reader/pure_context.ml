@@ -182,6 +182,7 @@ let primitives =
   List.map (fun (name,op,shared,n) -> Frontend.path ["String";name], op, shared, n)
     ["length","primitive","Iarray.length",1; "get","primitive","Iarray.get",2; "equal","primitive","=",2;
      "for_all","traversal","for_all",2; "exists","traversal","exists",2; "fold_left","traversal","fold_left",3] @
+  List.map (fun name -> Frontend.path ["Char";name], "character_call", name, 1) ["chr"; "lowercase_ascii"; "uppercase_ascii"] @
   List.map (fun name -> Frontend.path [name;"equal"], "primitive", "=", 2) ["Int"; "Char"; "Bool"] @
   List.map (fun (unit_name,name,tag,n) -> Frontend.path [unit_name;name], "constructor", tag, n)
     ["Option","some","Some",1; "Result","ok","Ok",1; "Result","error","Error",1; "List","cons","::",2] @

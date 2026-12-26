@@ -203,6 +203,7 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   keep. `combine` and `map2` compare the lengths at the call. `for_all2` may answer before it sees that one list is
   longer, so it can't work that way. In Vox a list may be too long for `List.length`, so
   `List.length a = List.length b` doesn't say that they are equally long.
+- `Char.chr`, `lowercase_ascii` and `uppercase_ascii` are `character` in reader/pure_expr.ml. command/test/characters.t.
 - Exact has no theorems for records and tuples, generic types and types in groups yet. Those are proved as before.
 - The function list now has each member of a `let rec .. and ..` group, so the editor can check one of them.
 - Tried and dropped: not to use such a rule for the calls that a law brings. It halves a proof and wins no program.

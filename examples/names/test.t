@@ -164,7 +164,7 @@ What Vox refuses
   refused.ml:1:29: V201 unsupported callee Stdlib.^ in a pure module
   Vox cannot check this construct yet. No proof was issued.
   [1]
-  $ refuse 'let low c = Char.lowercase_ascii c'
-  refused.ml:1:13: V201 unsupported callee Stdlib.Char.lowercase_ascii in a pure module
+  $ refuse 'let low s = String.lowercase_ascii s'
+  refused.ml:1:13: V201 unsupported callee Stdlib.String.lowercase_ascii in a pure module
   Vox cannot check this construct yet. No proof was issued.
   [1]

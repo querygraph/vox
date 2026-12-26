@@ -126,6 +126,10 @@ let lengths (x : int) l =
     List.compare_lengths (List.take 1 l) (List.drop 1 l); List.compare_length_with l x; List.compare_length_with l 2 ]
 let combine (x : int) l = List.combine l (List.map (fun y -> y > x) l)
 let map2 (x : int) l = List.map2 (fun a b -> if a > b then x else b) l (List.rev l)
+let letters (x : int) l =
+  (* Those around the first and the last letter, small and large. *)
+  let near start n = Char.chr (((n land 7) * 32) + ((start + x) land 31)) in
+  List.map (fun c -> Char.code (Char.lowercase_ascii c), Char.uppercase_ascii c = c) (List.concat_map (fun n -> [ near 1 n; near 26 n ]) l)
 let small (x : int) l =
   let first = Option.to_list (List.find_opt (fun y -> y > x) l) in
   List.fold_right List.cons first (List.map (fun y -> Bool.to_int (Bool.not (y = x))) (List.filter_map Fun.id [ Some x; None; List.nth_opt l 1 ]))

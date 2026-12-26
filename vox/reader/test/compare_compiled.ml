@@ -32,6 +32,7 @@ let compiled : (string * (int -> int list -> Native.value)) list =
     "split", !(fun (a, b) -> Native.Together [ numbers a; list truth b ]) Shelf.split; "is_empty", !truth Shelf.is_empty;
     "filteri", !numbers Shelf.filteri; "find_index", !(fun o -> Native.Optional (Option.map number o)) Shelf.find_index;
     "remove_assoc", !(list pair) Shelf.remove_assoc; "combine", !(list (fun (n, b) -> Native.Together [ number n; truth b ])) Shelf.combine; "map2", !numbers Shelf.map2;
+    "letters", !(list (fun (n, b) -> Native.Together [ number n; truth b ])) Shelf.letters;
     "small", !numbers Shelf.small; "lengths", !numbers Shelf.lengths; "equal", !truth Shelf.equal;
     "assoc_opt", !(fun o -> Native.Optional (Option.map number o)) Shelf.assoc_opt; "mem_assoc", !truth Shelf.mem_assoc;
     "nth_opt", !(fun o -> Native.Optional (Option.map number o)) Shelf.nth_opt; "order", !numbers Shelf.order;

@@ -168,7 +168,7 @@ and primitive t e ~name ~family ~wraps (args : Resolved.expr list) : Resolved.no
   | "-", [ a; b ] -> Some (sum Minus a b)
   | "Iarray.length", [ a ] -> Some (Length a)
   | "depth", [ a ] -> Some (Depth a)
-  | "Char.code", [ a ] -> Some a.node
+  | ("Char.code" | "Char.chr"), [ a ] -> Some a.node
   | "Iarray.get", [ a; i ] -> Some (Read (a, i))
   | "not", [ a ] -> Some (Choose (a, no, yes))
   | "&&", [ a; b ] -> Some (Choose (a, b, no))

@@ -2656,7 +2656,9 @@ needs more.
 In a proof, a character is its code, and a string is an
 immutable array of codes. Bounds, loops and searches need
 nothing new. `s.[i]` and `String.length` arrive as the reads
-of an array, and `Char.code` disappears.
+of an array, and `Char.code` disappears. `Char.chr` does too, after
+[a test of the range](vox/reader/pure_expr.ml) that raises the same
+exception. Changing the case is such a test and an addition.
 
 Two limits differ. A character lies between 0 and 255,
 [on every machine](vox/translate/templates/characters.in).

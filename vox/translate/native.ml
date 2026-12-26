@@ -310,6 +310,7 @@ and primitive run e name ~wraps args =
   | ("/" | "mod"), [ Integer a; Integer b ] ->
     if Z.sign b = 0 then stop (Division_by_zero a) Division else arithmetic ((if name = "/" then Z.div else Z.rem) a b)
   | "Char.code", [ Character c ] -> Integer (Z.of_int (Char.code c))
+  | "Char.chr", [ Integer n ] -> Character (Char.chr (Z.to_int n))
   | "Iarray.length", [ Array { length; _ } ] -> Integer length
   | "Iarray.get", [ (Array { length; _ } as array); Integer index ] ->
     let text = match e.term with Primitive { args = a :: _; _ } -> a.ty = string | _ -> false in
