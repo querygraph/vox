@@ -228,9 +228,17 @@ let verdicts =
   | (Problems _ | Failed _) as none -> finish ~command:"verdicts" ~as_json:false ~to_json:(fun _ -> `Null) ~to_text:ignore none
   | Done files ->
     let outcome = Outcome.run ~jobs check in
+    let alone file (func : Outline.found) =
+      let one (m : Project.t) = Project.name m = file in
+      let m = List.find one (modules ()) in
+      Outcome.run ~jobs:1 (fun () ->
+        match Builds.prove { root = local; cases; jobs = 1 } [ Project.make ~only:func.name ~offered:m.offered m.file m.uses ] with
+        | entries -> List.map Result.make entries
+        | exception Vox_translate.Laws.Nothing_to_prove _ -> []) in
+    let judged = Verdicts.judge ~jobs ~alone files outcome in
     let same () = if Verdicts.functions (modules ()) <> files then failwith "a file changed during the check" in
     match Outcome.run ~jobs same with
-    | Done () -> print [ Yojson.Safe.to_string (Verdicts.json (Verdicts.judge files outcome)) ]; Outcome.status outcome
+    | Done () -> print [ Yojson.Safe.to_string (Verdicts.json judged) ]; Outcome.status outcome
     | changed -> finish ~command:"verdicts" ~as_json:false ~to_json:(fun _ -> `Null) ~to_text:ignore changed
 
 let explain =

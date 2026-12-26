@@ -139,7 +139,7 @@ let read_signature ~libraries ~temporary ~inside ~implementation source file =
   | _ -> failwith ("expected complete interface for " ^ unit_name)
 
 (* [libraries] are the units before this one, each with its compiled interface. *)
-let inspect ?(libraries=[]) ?signature ?request kind source file : Reader_json.t =
+let inspect ?(libraries=[]) ?signature ?request ?helped kind source file : Reader_json.t =
   let unit_name,path = match kind with
     | "parallel" | "worker" | "pool" | "scheduler-body" -> "Leanox_core__Parallel","lib/parallel.ml"
     | "stream" -> "Leanox_core__Record_stream","lib/record_stream.ml"
@@ -192,7 +192,7 @@ let inspect ?(libraries=[]) ?signature ?request kind source file : Reader_json.t
         (* This comes last, because functions that need each other then share a part of the tree. *)
         let structure = {structure with str_items=Together.rewrite items written} in
         Aliases.in_structure (aliases libraries) structure.str_items;
-        let definitions,keep = Pure.inspect ~providers:(List.map fst libraries) ~request ~interface:items source structure in
+        let definitions,keep = Pure.inspect ?helped ~providers:(List.map fst libraries) ~request ~interface:items source structure in
         definitions @ reach @ interface keep
     | "decision" -> ["decision",Finite.decision structure]
     | "ranked" -> ["ranked",Ranked.inspect structure]

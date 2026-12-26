@@ -27,7 +27,7 @@ The rules can be in the interface
   $ verdicts dial.ml | grep up
   {"file":"dial.ml","function":"up","line":3,"verdict":"proved","given":["requires small"],"asked":[{"text":"safe","verdict":"proved"},{"text":"ensures larger","verdict":"proved"}],"why":[]},
 
-A mistake is in one function, and the others wait for it
+A mistake is in one function, and says nothing of the others
 
   $ cat > wrong.ml <<'EOF'
   > let same (x : int) = x = x [@@vox.check]
@@ -35,18 +35,59 @@ A mistake is in one function, and the others wait for it
   > EOF
   $ verdicts wrong.ml
   {"format":"verdicts-1","tool":"vox","functions":[
-  {"file":"wrong.ml","function":"same","line":1,"verdict":"unknown","given":[],"asked":[{"text":"safe","verdict":"unknown"},{"text":"check","verdict":"unknown"}],"why":[{"cause":"a counterexample","message":"small with x = 5 fails because the checked property returns false.","file":"wrong.ml","line":2}]},
+  {"file":"wrong.ml","function":"same","line":1,"verdict":"proved","given":[],"asked":[{"text":"safe","verdict":"proved"},{"text":"check","verdict":"proved"}],"why":[]},
   {"file":"wrong.ml","function":"small","line":2,"verdict":"refuted","given":[],"asked":[{"text":"safe","verdict":"unknown"},{"text":"check","verdict":"unknown"}],"why":[{"cause":"a counterexample","message":"small with x = 5 fails because the checked property returns false.","file":"wrong.ml","line":2}]}]}
 
-Vox can't read this, so it says nothing of any function. The cause has no name from this file
+Vox can't read one function, and another one needs it. The cause has no name from this file
 
   $ cat > sorted.ml <<'EOF'
   > let same (x : int) = x = x [@@vox.check]
   > let sorted (l : int list) = List.sort compare l
+  > let kept l = List.length (sorted l) = List.length l [@@vox.check]
   > EOF
-  $ verdicts sorted.ml | grep -o '"cause":"[^"]*"'
-  "cause":"unsupported callee Stdlib.List.sort in a pure module"
-  "cause":"unsupported callee Stdlib.List.sort in a pure module"
+  $ short() { vox verdicts "$1" | grep -o '"function":"[^"]*"\|"line":[0-9]*,"verdict":"[^"]*"\|"cause":"[^"]*"' | cut -d: -f2-; }
+  $ short sorted.ml
+  "same"
+  1,"verdict":"proved"
+  "sorted"
+  2,"verdict":"unknown"
+  "unsupported callee Stdlib.List.sort in a pure module"
+  "kept"
+  3,"verdict":"unknown"
+  "unsupported callee Stdlib.List.sort in a pure module"
+
+Functions that nothing is asked about, and one mistake among several properties
+
+  $ cat > laws.ml <<'EOF'
+  > let rec app a b = match a with [] -> b | x :: r -> x :: app r b
+  > let rec rev l = match l with [] -> [] | x :: r -> app (rev r) [ x ]
+  > let size (a : int list) b = List.length (app a b) = List.length a + List.length b [@@vox.check]
+  > let kept (l : int list) = List.length (rev l) = List.length l [@@vox.check]
+  > let wrong (l : int list) = List.length (rev l) < 3 [@@vox.check]
+  > EOF
+  $ short laws.ml
+  "app"
+  1,"verdict":"partial"
+  "no claim of its own"
+  "rev"
+  2,"verdict":"partial"
+  "no claim of its own"
+  "size"
+  3,"verdict":"proved"
+  "kept"
+  4,"verdict":"proved"
+  "wrong"
+  5,"verdict":"refuted"
+  "a counterexample"
+  $ vox check laws.ml --only kept | sed '/^Proof directory/d'
+  Reused local evidence for 7 claims checked by both AnTT kernels without axioms.
+  laws.ml
+       1  app  no direct claim
+       2  rev  no direct claim
+       4  kept  property by Vox
+  Laws selects kept. Checked source includes app, rev, kept.
+    size at line 3 is outside the proof.
+    wrong at line 5 is outside the proof.
 
 Without a list of the functions there is no report
 

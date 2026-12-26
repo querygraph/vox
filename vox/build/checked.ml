@@ -20,14 +20,14 @@ let temporary run =
   let root = Unix.realpath (Filename.temp_dir "vox-" "") in
   Fun.protect ~finally:(fun () -> ignore (Process.run [ "rm"; "-r"; root ])) (fun () -> run root)
 
-let compile ?runtime compiler (project : Project.t) sources =
+let compile ?runtime ?helped compiler (project : Project.t) sources =
   temporary @@ fun root ->
   let build = Compile.start ?runtime compiler root in
-  let one ?only m =
+  let one ?only ?helped m =
     let name = Project.name m in
-    Compile.module_ build ?only ~name ~source:(List.assoc name sources) ~signature:(List.assoc_opt (name ^ "i") sources) () in
+    Compile.module_ build ?only ?helped ~name ~source:(List.assoc name sources) ~signature:(List.assoc_opt (name ^ "i") sources) () in
   let libraries = List.map one (Project.closure project) in
-  let caller = one ?only:project.only project in
+  let caller = one ?only:project.only ?helped project in
   let report = if libraries = [] then caller else Compiler.set [ "libraries", `List libraries ] caller in
   report, Compile.finish build
 
@@ -60,24 +60,33 @@ let unproved (proof : Translate.proof) output =
 
 let run ?runtime ?(progress = ignore) ~cases ~(kernels : kernels) compiler project =
   let sources = Project.sources project in
-  progress "compile";
-  let report, objects = compile ?runtime compiler project sources in
-  let proof = translate ~cases project sources report in
-  progress "kernels";
-  let check moved (proof : Translate.proof) = moved, proof, kernels ~files:proof.files ~claims:(List.map fst proof.targets) in
-  let moved, proof, output =
-    try check [] proof
-    with Vox_kernels.Check.Refused output ->
-      let failed = Failed { project; sources; report; proof; output } in
-      match proof.instead, unproved proof output with
-      | Some problem, _ -> raise (Issue.Found problem)
-      | None, [] -> raise failed
-      | None, moved ->
-        (* The other prover may know what to do, or find an example of what goes wrong. If it doesn't,
-           the first answer says more. *)
-        try check moved (translate ~moved ~cases project sources report)
-        with
-        | Issue.Found { code = "V110"; _ } as example -> raise example
-        | Vox_kernels.Check.Refused _ | Issue.Found _ -> raise failed in
-  if Project.sources project <> sources then failwith "input source changed during verification";
-  audit ~moved project ~sources ~report ~objects proof output
+  let compiled ?helped () = progress "compile"; compile ?runtime ?helped compiler project sources in
+  let prove (report, objects) =
+    let proof = translate ~cases project sources report in
+    progress "kernels";
+    let check moved (proof : Translate.proof) = moved, proof, kernels ~files:proof.files ~claims:(List.map fst proof.targets) in
+    let moved, proof, output =
+      try check [] proof
+      with Vox_kernels.Check.Refused output ->
+        let failed = Failed { project; sources; report; proof; output } in
+        match proof.instead, unproved proof output with
+        | Some problem, _ -> raise (Issue.Found problem)
+        | None, [] -> raise failed
+        | None, moved ->
+          (* The other prover may know what to do, or find an example of what goes wrong. If it doesn't,
+             the first answer says more. *)
+          try check moved (translate ~moved ~cases project sources report)
+          with
+          | Issue.Found { code = "V110"; _ } as example -> raise example
+          | Vox_kernels.Check.Refused _ | Issue.Found _ -> raise failed in
+    if Project.sources project <> sources then failwith "input source changed during verification";
+    audit ~moved project ~sources ~report ~objects proof output in
+  let first = compiled () in
+  try prove first with
+  | (Issue.Found { code = "V302" | "V402"; _ } | Failed _) as problem when project.only <> None ->
+    (* One function without the properties in front of it may lack their help. *)
+    let trap = Printexc.get_raw_backtrace () in
+    let helped () = let more = compiled ~helped:true () in if fst more = fst first then None else Some (prove more) in
+    match helped () with
+    | Some proof -> proof
+    | None | exception (Issue.Found _ | Failed _) -> Printexc.raise_with_backtrace problem trap

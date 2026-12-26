@@ -36,7 +36,29 @@ let outside item label kind =
   let name = match label with Some id -> `String (Ident.name id) | None -> `Null in
   item.str_loc, `Assoc ["name",name; "kind",`String kind; "span",span item.str_loc]
 
-let select ~request ~interface items =
+(* The properties in front of [root] that are about functions that it needs, or about
+   none of this module. A proof may need their help. *)
+let about needed root items =
+  let own = Hashtbl.create 16 in
+  List.iter (fun item -> match item.str_desc with
+    | Tstr_value (_,bindings) -> List.iter (fun b -> Option.iter (fun id -> Hashtbl.replace own id ()) (name b)) bindings
+    | _ -> ()) items;
+  let property b = List.exists (fun (a : Parsetree.attribute) -> a.attr_name.txt = "vox.check") b.vb_attributes in
+  let rec go = function
+    | {str_desc=Tstr_value (_,[b]); _} :: rest ->
+        begin match name b with
+        | Some id when Ident.same id root -> []
+        | Some id when property b ->
+            let used = ref [] in
+            references (fun id -> if Hashtbl.mem own id then used := id :: !used) b.vb_expr;
+            if !used = [] || List.exists (fun id -> Ident.Set.mem id needed) !used then id :: go rest else go rest
+        | _ -> go rest
+        end
+    | _ :: rest -> go rest
+    | [] -> [] in
+  go items
+
+let select ?(helped=false) ~request ~interface items =
   let declared = List.filter_map only items in
   if declared = [] && request = None then items,([],[]),[],(fun _ -> true) else
   let exports = List.filter_map (fun item ->
@@ -114,6 +136,12 @@ let select ~request ~interface items =
         end
     | _ -> item :: kept,inside,skipped in
   let kept,inside,skipped = List.fold_right read items ([],[],[]) in
+  let kept,inside,skipped =
+    match request with
+    | Some label when helped ->
+        List.iter add (about !needed (fst (Hashtbl.find names label)) items);
+        List.fold_right read items ([],[],[])
+    | _ -> kept,inside,skipped in
   let root (label,loc) = `Assoc ["name",`String label; "span",span loc] in
   let module Names = Set.Make (String) in
   let retained = Names.of_list inside in

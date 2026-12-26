@@ -205,3 +205,9 @@ A law about lists of integers says nothing about any list, and the message is ab
   mixed.ml:6:21: V302 given needs a proof of a true result on this path
   $ sed 's/parts n (l : int list)/parts n l/' mixed.ml > general.ml; vox check general.ml | head -1
   Both AnTT kernels checked 10 claims without axioms.
+
+Those that help one function are a part of its check
+
+  $ vox check general.ml --only given | grep given
+       6  given  property by Vox
+  General selects given. Checked source includes take, drop, merge, merged, parts, given.

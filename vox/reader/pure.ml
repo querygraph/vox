@@ -170,8 +170,8 @@ let definition lifted wraps providers families functions flag group binding =
                "arity",`Int (Data.arity types); "inputs",`List inputs; "output",output;
                "params",`List patterns] @ labels @ optional @ requests @ code)
 
-let inspect ~providers ~request ~interface source structure =
-  let items,(selected,omitted),coverage,keep = Focus.select ~request ~interface structure.str_items in
+let inspect ?helped ~providers ~request ~interface source structure =
+  let items,(selected,omitted),coverage,keep = Focus.select ?helped ~request ~interface structure.str_items in
   let attributes = List.concat_map (fun item -> match item.str_desc with
     | Tstr_value (_,bindings) -> List.concat_map (fun b -> b.vb_attributes) bindings
     | _ -> []) items in

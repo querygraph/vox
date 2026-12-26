@@ -160,6 +160,10 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   (`vox/command/verdicts.ml`). The page that describes it and its shared cases are a proposal for grotto, on the local
   branch `verdicts-as-data`, and need a pull request that the user agrees to. Until then the Guide doesn't mention it.
   The rules of a function come from the source (`Outline.rules`), so that they are there when nothing was proved.
+- When the whole program has no proof, `vox verdicts` asks about each function alone, several at a time.
+- `--only NAME`, and so the editor, left out the properties in front of a function, and then refused what the whole file
+  proves. If one function has no proof, `Checked.run` now tries again with them (`Focus.about`). They become a part of
+  what was checked. If that doesn't help, the first answer stands.
 - The function list now has each member of a `let rec .. and ..` group, so the editor can check one of them.
 - Tried and dropped: not to use such a rule for the calls that a law brings. It halves a proof and wins no program.
 - `Resolved.rebuilt` took `[ l ]` or `(n + 1) :: put 0 []` for the matched list after `_ :: _`, because it compared unnamed

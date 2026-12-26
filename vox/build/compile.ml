@@ -51,7 +51,7 @@ let bind t ~name ~text ~command report =
   let search = (if t.uses_aurox then [ t.folder ] else []) @ [ t.compiler.standard_library ] in
   set [ "interfaces", interfaces report ~search ~known:(own :: t.resolved) ] report
 
-let module_ t ?only ~name ~source ~signature () =
+let module_ t ?only ?helped ~name ~source ~signature () =
   if t.resolved <> [] && Sys.file_exists (path t (of_module name ".cmi")) then
     failwith "each compilation unit needs its own name";
   let interface = of_module name ".mli" in
@@ -60,7 +60,7 @@ let module_ t ?only ~name ~source ~signature () =
   let read : Yojson.Safe.t =
     let files = Option.map (fun _ -> path t interface, path t (of_module name ".cmti")) signature in
     try
-      (Vox_reader.Reading.inspect ~libraries:(List.rev t.resolved) ?signature:files ?request:only "module"
+      (Vox_reader.Reading.inspect ~libraries:(List.rev t.resolved) ?signature:files ?request:only ?helped "module"
         (path t name) (path t (of_module name ".cmt")) :> Yojson.Safe.t)
     with Failure message ->
       let in_interface = signature <> None && String.starts_with ~prefix:(interface ^ ":") message in

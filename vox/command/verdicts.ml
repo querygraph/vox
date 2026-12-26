@@ -1,5 +1,5 @@
 (* One verdict on every function, in the format that Vox shares with Rox. COMMON.md in the grotto
-   repository describes it. When a problem stops the check, each function still says what it waits for. *)
+   repository describes it. When a problem stops the check, Vox asks about each function alone. *)
 open Vox_translate
 open Vox_build
 open Vox_report
@@ -38,35 +38,49 @@ let why functions ~file ~line code message =
 
 (* {1 Verdicts} *)
 
-let stopped files (issues : Issue.t list) =
-  let all = List.concat_map snd files in
-  let reason (i : Issue.t) = i, why all ~file:i.file ~line:i.span.first.line i.code i.message in
-  let reasons = List.map reason issues in
-  let judge file (func : Outline.found) =
-    let first, last = func.lines in
-    let here ((i : Issue.t), _) = i.file = file && first <= i.span.first.line && i.span.first.line <= last in
-    match List.filter here reasons with
-    | [] -> { file; func; verdict = Unknown; why = List.map snd reasons }
-    | (worst, _) :: _ as own -> { file; func; verdict = fst (meaning worst.code); why = List.map snd own } in
-  List.concat_map (fun (file, functions) -> List.map (judge file) functions) files
+(* What a proof says of one function. There is none if there was nothing to prove about it. *)
+let proved results file (func : Outline.found) =
+  let of_unit (u : Functions.unit_) =
+    if u.file <> file then None else List.find_opt (fun (r : Functions.row) -> Vox_translate.Text.dotted r.func = func.name) u.rows in
+  let because verdict cause = { file; func; verdict; why = [ { cause; message = func.name ^ " has " ^ cause; file; line = fst func.lines } ] } in
+  match List.find_map of_unit (List.concat_map (fun (r : Result.t) -> r.units) results) with
+  | None when results = [] -> because Partial "no claim of its own"
+  | None | Some { outside = true; _ } -> because Unknown "no place in the proof"
+  | Some row when Functions.direct row = [] -> because Partial "no claim of its own"
+  | Some _ -> { file; func; verdict = Proved; why = [] }
 
-let proved files results =
-  let judge file (func : Outline.found) =
-    let of_unit (u : Functions.unit_) =
-      if u.file <> file then None else List.find_opt (fun (r : Functions.row) -> Vox_translate.Text.dotted r.func = func.name) u.rows in
-    let because verdict cause = { file; func; verdict; why = [ { cause; message = func.name ^ " has " ^ cause; file; line = fst func.lines } ] } in
-    match List.find_map of_unit (List.concat_map (fun (r : Result.t) -> r.units) results) with
-    | None | Some { outside = true; _ } -> because Unknown "no place in the proof"
-    | Some row when Functions.direct row = [] -> because Partial "no claim of its own"
-    | Some _ -> { file; func; verdict = Proved; why = [] } in
-  List.concat_map (fun (file, functions) -> List.map (judge file) functions) files
+let inside file (func : Outline.found) (i : Issue.t) =
+  let first, last = func.lines in
+  i.file = file && first <= i.span.first.line && i.span.first.line <= last
 
-let judge files = function
-  | Outcome.Done results -> proved files results
-  | Problems issues -> stopped files issues
-  | Failed { code; message; _ } ->
-    let judge file func = { file; func; verdict = Unknown; why = [ why (List.concat_map snd files) ~file ~line:(fst func.Outline.lines) code message ] } in
-    List.concat_map (fun (file, functions) -> List.map (judge file) functions) files
+(* What problems say of one function. It waits for those that are somewhere else. *)
+let stopped functions issues file func =
+  let reason (i : Issue.t) = why functions ~file:i.file ~line:i.span.first.line i.code i.message in
+  match List.filter (inside file func) issues with
+  | [] -> { file; func; verdict = Unknown; why = List.map reason issues }
+  | worst :: _ as own -> { file; func; verdict = fst (meaning worst.code); why = List.map reason own }
+
+let of_outcome functions outcome file func =
+  match outcome with
+  | Outcome.Done results -> proved results file func
+  | Problems issues -> stopped functions issues file func
+  | Failed { code; message; _ } -> { file; func; verdict = Unknown; why = [ why functions ~file ~line:(fst func.lines) code message ] }
+
+(* Could another function still have a proof? Not if the compiler or a tool has a problem. *)
+let may_go_on = function
+  | Outcome.Problems issues -> List.for_all (fun (i : Issue.t) -> List.mem i.code [ "V110"; "V201"; "V302"; "V303"; "V402" ]) issues
+  | Done _ | Failed _ -> false
+
+(* A verdict on every function. [outcome] is that of the whole program. A proof of it is enough, but a
+   problem hides the others, so ask about each function [alone], with what it needs. *)
+let judge ~jobs ~alone files outcome =
+  let functions = List.concat_map snd files in
+  let one (file, func) =
+    let own = match outcome with Outcome.Problems issues -> List.exists (inside file func) issues | _ -> false in
+    if own || not (may_go_on outcome) then of_outcome functions outcome file func
+    else of_outcome functions (alone file func) file func in
+  let all = List.concat_map (fun (file, functions) -> List.map (fun func -> file, func) functions) files in
+  Vox_system.Tasks.map ~at_once:jobs one all
 
 (* {1 The report} *)
 
