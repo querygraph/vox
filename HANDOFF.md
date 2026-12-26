@@ -149,6 +149,9 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   list now also helps a property about `int list`: `Specialize` copies it for the types of the functions that it is
   about, and `Shared.is_instance` sees that a `List.length` for integers is the general one. That is a second attempt,
   only after a V302, so other programs cost the same.
+- A V201 at column 1 of a property with "consistent scalar types" was a law of `Moves` with a wrong type: the call that a
+  `measure` builds had the general type for a list of integers. Its type now follows from its arguments.
+- No message in 458 saved programs names a law that Vox wrote.
 - A rule that matches on a list, for a function that calls itself, made the search endless: the rule gave the constructor,
   `Prove.learn` then read the definition, and that called the function again. `Prove.enter` now knows if it is `inside` one.
 - A cram test runs its commands one after another, and one that is stopped starts again from nothing. The test of

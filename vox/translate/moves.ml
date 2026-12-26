@@ -73,7 +73,11 @@ let measure ?(fixed = []) (f : func) (place, list) =
   let free = List.filter (fun i -> i <> place && not (List.mem_assoc i fixed)) (List.mapi (fun i _ -> i) f.inputs) in
   let apply others (l : expr) =
     let known = ((place, l) :: fixed) @ List.combine free others in
-    { term = Call (f.name, List.mapi (fun i _ -> List.assoc i known) f.inputs); ty = f.output; span = l.span } in
+    let args = List.mapi (fun i _ -> List.assoc i known) f.inputs in
+    (* The list can be one of integers where [f] takes any. *)
+    let types = Instance.matching ~arity:f.arity f.inputs (List.map (fun (a : expr) -> a.ty) args) in
+    let ty = Option.fold ~none:f.output ~some:(fun types -> Instance.apply types f.output) types in
+    { term = Call (f.name, args); ty; span = l.span } in
   let name = String.concat "_" (f.name :: (if place = 0 then [] else [ string_of_int place ]) @ List.map (fun (i, _) -> "from" ^ string_of_int i) fixed) in
   { names = [ name ]; arity = f.arity; others = List.map (List.nth f.inputs) free; list; result = f.output; apply }
 
