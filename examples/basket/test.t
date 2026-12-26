@@ -250,8 +250,8 @@ What Vox refuses
   The proof is incomplete. A small input may help explain why. To test trusted code locally, run
     vox diagnose refused.ml --run
   [1]
-  $ refuse 'let joined (l : int list) = List.combine l l'
-  refused.ml:1:29: V201 unsupported callee Stdlib.List.combine in a pure module
+  $ refuse 'let joined (l : int list) = List.merge compare l l'
+  refused.ml:1:29: V201 unsupported callee Stdlib.List.merge in a pure module
   Vox cannot check this construct yet. No proof was issued.
   [1]
   $ refuse 'let f l = List.map (List.mem 3) l'

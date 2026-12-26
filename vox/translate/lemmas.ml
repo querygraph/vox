@@ -256,12 +256,36 @@ let arguments t s (d : Resolved.definition) ?itself ~loose path =
 let most = 16
 let most_laws = 32
 
+(* The definition of a property can have tests of its own, which need a proof again. Only the
+   properties before it can help with those, as they did for the property itself, so this ends. *)
+let allowed t =
+  match t.using with
+  | None -> t.induction, t.lemmas
+  | Some used ->
+    let rec before = function
+      | (d, _) :: _ when d == used -> []
+      | lemma :: rest -> lemma :: before rest
+      | [] -> [] in
+    None, before t.lemmas
+
+let use t s ~at d goal args path follow =
+  let during using run =
+    let outer = t.using in
+    t.using <- using;
+    Fun.protect ~finally:(fun () -> t.using <- outer) run in
+  let outer = t.using in
+  during (Some d) (fun () -> suppose t s ~at d goal args path (fun path -> during outer (fun () -> follow path)))
+
+(* Something went wrong after a test, so it is not about the test, and no search for a proof of that may catch it. *)
+exception Later of exn
+
 (* Show that a test succeeds, with the help of the properties before this one. Each use makes new
    calls, which could be used forever, as in [l @ []] and then [(l @ []) @ []]. So what was possible
    before the last use comes first. [waiting] has that, in order. Of the new uses, one that is about
    more of the calls here comes first. Vox's own laws come before all others, because they make a
    value simpler. *)
 let truth t s ~at reason value path accept =
+  let induction, lemmas = allowed t in
   (* A law that Vox wrote is only for the functions in it, or in its rules. Its own proof only uses other laws, as
      when Vox found it. *)
   let functions = List.rev_map (fun (_, (d : Resolved.definition)) -> d.func) t.functions in
@@ -269,43 +293,43 @@ let truth t s ~at reason value path accept =
   let helps ((d : Resolved.definition), _) =
     let known (e : Resolved.expr) = match e.node with Call { callee; _ } -> List.mem callee.func.name (Lazy.force here) | _ -> true in
     if not (is_law d) then top s.goal.func || s.goal.func.check = None else List.for_all known (calls d) in
-  let rec attempt used waiting path =
-    truth t s ~missing:(fun () -> help used waiting path) ~at reason value path accept
-  and help used waiting path =
+  let rec attempt accept used waiting path =
+    truth t s ~missing:(fun () -> help accept used waiting path) ~at reason value path accept
+  and help accept used waiting path =
     let candidate (d : Resolved.definition) ?itself ?(loose = false) goal =
       if d.func.arity > 0 && d.func.arity <> s.goal.func.arity then [] else
       let fresh_ (matched, args) =
         let key = d.func.name, List.map2 (spell t) d.func.inputs args in
         if List.mem_assoc key used then None else Some (matched, (key, (d, goal, args))) in
       List.filter_map fresh_ (arguments t s d ?itself ~loose path) in
-    let own = match t.induction with
+    let own = match induction with
       | Some (d, itself, goal) -> candidate d ~itself goal
       | None -> [] in
     (* Only after all others, because it can go on for long without getting closer. *)
-    let loose = match t.induction with
+    let loose = match induction with
       | Some (d, itself, goal) when left d <> [] -> candidate d ~itself ~loose:true goal
       | _ -> [] in
     (* When no property is left, see what those that were used say about the calls before them. *)
-    let give_up () = match revisit t s path (attempt used []) with
+    let give_up () = match revisit t s path (attempt accept used []) with
       | Some proof -> proof
       | None -> raise (Unproved (Explain.place at)) in
     let rec first = function
       | [] -> give_up ()
       | (key, (d, goal, args)) :: rest ->
         let cases = t.cases and reached = ref false in
-        let follow path = reached := true; attempt ((key, is_law d) :: used) rest path in
+        let follow path = reached := true; attempt accept ((key, is_law d) :: used) rest path in
         (* More facts can't hurt, so go back only if this property says nothing here. *)
-        try suppose t s ~at d goal args path follow with
+        try use t s ~at d goal args path follow with
         | (Unproved _ | Unbounded _ | Certificate.Large _ | Issue.Found { code = "V302"; _ }) when not !reached ->
           t.cases <- cases;
           first rest in
     let laws, properties = List.partition snd used in
     if List.length properties >= most || List.length laws >= most_laws then give_up ()
     else
-      let others = List.concat_map (fun (d, goal) -> candidate d goal) (List.filter helps t.lemmas) in
+      let others = List.concat_map (fun (d, goal) -> candidate d goal) (List.filter helps lemmas) in
       let sorted = List.stable_sort (fun (a, _) (b, _) -> compare b.closeness a.closeness) in
       (* With cases on an argument, the property itself says most about the parts. *)
-      let by_size = match t.induction with Some (_, Smaller, _) -> true | _ -> false in
+      let by_size = match induction with Some (_, Smaller, _) -> true | _ -> false in
       let found = List.map snd ((if by_size then sorted (own @ others) else own @ sorted others) @ loose) in
       (* A property without new calls can't be used forever, and neither can one that is proved for
          smaller arguments first. If they fit, they come before anything that was possible earlier. *)
@@ -315,17 +339,20 @@ let truth t s ~at reason value path accept =
       let add all (key, use) = if List.mem_assoc key all then all else (key, use) :: all in
       let laws, others = List.partition (fun (_, (d, _, _)) -> is_law d) (List.rev (List.fold_left add [] (close @ waiting @ found))) in
       first (laws @ others) in
-  if t.lemmas = [] && t.induction = None then Prove.truth t s ~at reason value path accept
+  if lemmas = [] && induction = None then Prove.truth t s ~at reason value path accept
   else
     let cases = t.cases and quiet = t.quiet and patient = t.patient in
+    let with_ ~quiet ~patient run =
+      let before = t.quiet, t.patient in
+      t.quiet <- quiet;
+      t.patient <- patient;
+      Fun.protect ~finally:(fun () -> t.quiet <- fst before; t.patient <- snd before) run in
     let missing () =
-      match
-        t.quiet <- true;
-        t.patient <- false;
-        Fun.protect ~finally:(fun () -> t.quiet <- quiet; t.patient <- patient) (fun () -> help [] [] path)
-      with
+      let go_on proof = try with_ ~quiet ~patient (fun () -> accept proof) with e -> raise (Later e) in
+      match with_ ~quiet:true ~patient:false (fun () -> help go_on [] [] path) with
       | proof -> proof
+      | exception Later e -> raise e
       | exception (Unproved _ | Unbounded _ | Certificate.Large _ | Issue.Found { code = "V302"; _ }) ->
         t.cases <- cases;
-        fail t s ~at path reason in
+        accept (fail t s ~at path reason) in
     Prove.truth t s ~missing ~at reason value path accept

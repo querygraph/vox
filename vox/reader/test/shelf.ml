@@ -120,6 +120,12 @@ let is_empty (x : int) l = List.is_empty (List.filter (fun y -> y > x) l)
 let filteri (x : int) l = List.filteri (fun i y -> y > x && i <> 1) l
 let find_index (x : int) l = List.find_index (fun y -> y = x) l
 let remove_assoc (x : int) l = List.remove_assoc x (table l)
+let equal (x : int) l = List.equal (fun a b -> a = b || a = x) l (List.rev l)
+let lengths (x : int) l =
+  [ List.compare_lengths l (List.filter (fun y -> y > x) l); List.compare_lengths (List.filter (fun y -> y = x) l) l;
+    List.compare_lengths (List.take 1 l) (List.drop 1 l); List.compare_length_with l x; List.compare_length_with l 2 ]
+let combine (x : int) l = List.combine l (List.map (fun y -> y > x) l)
+let map2 (x : int) l = List.map2 (fun a b -> if a > b then x else b) l (List.rev l)
 let small (x : int) l =
   let first = Option.to_list (List.find_opt (fun y -> y > x) l) in
   List.fold_right List.cons first (List.map (fun y -> Bool.to_int (Bool.not (y = x))) (List.filter_map Fun.id [ Some x; None; List.nth_opt l 1 ]))

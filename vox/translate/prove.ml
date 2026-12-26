@@ -28,6 +28,7 @@ type t = {
   mutable recursive : (string * Goal.t) list;  (* The recursive functions with a proof. *)
   mutable lemmas : (Resolved.definition * Goal.t) list;  (* The properties with a proof. *)
   mutable induction : (Resolved.definition * induction * Goal.t) option;  (* The property that is being proved by induction. *)
+  mutable using : Resolved.definition option;  (* The property whose definition is being read for a proof. *)
   mutable counted : (string * (Ending.t * Goal.t)) list;
       (* Why each function that counts its steps ends, and its theorem for any number of steps. *)
   mutable opens : bool;
@@ -38,10 +39,14 @@ type t = {
       (* The functions behind [=] that a proof asked for, if they have the theorems of [Exact]. *)
   mutable exact : Resolved.definition list;  (* The functions behind [=] whose answers some proof uses as equations. *)
   mutable phase : Explain.phase option;  (* The part of a fold that is being proved. *)
+  help : helper;  (* [truth] with the help of the properties. *)
 }
 
+(* Show that a test succeeds here, or that this path is impossible. Then go on with the proof. *)
+and helper = t -> subject -> at:expr -> string -> Path.value -> Path.t -> (string -> string) -> string
+
 (* The function that is being proved. *)
-type subject = {
+and subject = {
   goal : Goal.t;
   arguments : Path.value list;
   body : expr;
@@ -72,8 +77,8 @@ type contract = {
   rule : Resolved.definition option;
 }
 
-let make ?(libraries = []) ~file ?(quiet = false) ?authored ~cases ~layouts target functions =
-  { file; target; layouts; functions; authored = Option.value authored ~default:(Authored.same ~layouts functions); libraries; quiet; patient = false; wrong = []; copies = cases; cases; names = 0; ranges = []; step = []; recursive = []; lemmas = []; induction = None; counted = []; opens = false; opened = []; compared = []; exact = []; phase = None }
+let make ?(libraries = []) ~help ~file ?(quiet = false) ?authored ~cases ~layouts target functions =
+  { help; file; target; layouts; functions; authored = Option.value authored ~default:(Authored.same ~layouts functions); libraries; quiet; patient = false; wrong = []; copies = cases; cases; names = 0; ranges = []; step = []; recursive = []; lemmas = []; induction = None; using = None; counted = []; opens = false; opened = []; compared = []; exact = []; phase = None }
 
 let nothing = { locals = []; shared = []; within = None; outer = None }
 
@@ -100,6 +105,7 @@ let leaf t s proof =
 
 exception Unproved of span
 
+(* This only returns if the search is patient. *)
 let fail t s ?missing ~at path reason =
   if t.patient then (t.wrong <- Explain.place at :: t.wrong; "")
   else if t.quiet then raise (Unproved (Explain.place at))
@@ -169,7 +175,7 @@ let truth t s ?missing ~at reason (value : Path.value) (path : Path.t) accept =
   let otherwise () =
     match Order.contradiction (Goal.refine s.goal path.order None) with
     | Some proof -> leaf t s proof
-    | None -> match missing with Some follow -> follow () | None -> fail t s ~at path reason in
+    | None -> match missing with Some follow -> follow () | None -> accept (fail t s ~at path reason) in
   match value with
   | Bit true -> accept "refl"
   | Opaque name ->
@@ -293,7 +299,7 @@ and eval t s (e : Resolved.expr) env path k =
     if s.goal.func.check <> None || List.exists (fun kind -> rule kind s.goal.func <> None) [ Ensures_each; Same_as ] then
       ignore (fail t s ~at:e.source path "a successful callback on this path");
     leaf t s "tt"
-  | Unreachable wanted -> fail t s ~at:e.source path wanted
+  | Unreachable wanted -> t.help t s ~at:e.source wanted (Bit false) path Fun.id
   | Assert (test, body) ->
     let confirm ok path =
       let go path = eval t s body env path k in
@@ -309,7 +315,8 @@ and eval t s (e : Resolved.expr) env path k =
       let wanted = match e.source.term, test.node with
         | Program.Assert { callee = Some callee; _ }, Call { callee = rule; _ } -> Printf.sprintf "%s requires %s" callee rule.func.name
         | _ -> "a true assertion" in
-      truth t s ?missing ~at:e.source wanted ok path follow in
+      if Option.is_none missing then t.help t s ~at:e.source wanted ok path follow
+      else truth t s ?missing ~at:e.source wanted ok path follow in
     eval t s test env path (Then confirm)
   | Bind (slot, value, body) ->
     eval t s value env path (Named (fun x path -> eval t s body (bind slot x env) path k))
@@ -439,7 +446,7 @@ and admitted t s ~at ?library ~types f guard args path run =
   match guard with
   | None -> run path
   | Some guard ->
-    let invoke ok path = truth t s ~at (requires library f guard) ok path (fun proof -> pair proof (run path)) in
+    let invoke ok path = t.help t s ~at (requires library f guard) ok path (fun proof -> pair proof (run path)) in
     enter t s guard ~types:(tested guard types f []) args path (Then invoke)
 
 (* The type arguments of a predicate about a call. *)
@@ -812,7 +819,7 @@ and evidence ?steps t s ~at { instance = types; contract; kept; requirement; gua
     match guard with
     | None -> "refl"
     | Some guard ->
-      let holds ok path = truth t s ~at (Option.get requirement) ok path (leaf t s) in
+      let holds ok path = t.help t s ~at (Option.get requirement) ok path (leaf t s) in
       enter t s guard ~types:(tested guard types contract.func []) args path (Then holds) in
   kept (discharge ?steps t s ~at contract ~types args path) accepted
 

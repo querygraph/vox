@@ -11324,10 +11324,17 @@ wraps to min_int.
 `mem_assoc`, `fold_left`, `fold_right`, `rev`, `append`, `concat`,
 `flatten`, `concat_map`, `length` and `@`, also after `|>`. So do
 `take`, `drop`, `take_while`, `drop_while`, `find_map`, `find_index`,
-`filteri`, `remove_assoc`, `split`, `cons` and `is_empty`. Give them a function by name or write it there.
+`filteri`, `remove_assoc`, `split`, `cons`, `is_empty`, `equal`,
+`compare_lengths`, `compare_length_with`, `combine` and `map2`.
+Give them a function by name or write it there.
 After `List.find_opt`, Vox knows that the element passed the test.
 After `List.length`, it knows that the number isn't
 negative.
+
+`List.combine` and `List.map2` raise an exception if one list is
+longer. Test that with `List.compare_lengths a b = 0`. Two equal
+numbers from `List.length` aren't enough for Vox, because it allows
+for lists that are too long to count.
 
 `List.sort`, `sort_uniq` and `stable_sort` need a comparison that is
 plainly an order: `compare` on integers or characters, or on one
@@ -12072,6 +12079,23 @@ it in the file. You don't have to say that `l @ []` is `l`, or that
 `(a @ b) @ c` is `a @ (b @ c)`. Vox knows that, and proves it each time.
 This works on plain data, also if you compare integers in it, and not
 yet for a sum.
+
+A property also helps with a call that has a precondition. Here
+`first` only takes a list in order, and `in_order` says that a sorted
+list is one.
+
+```ocaml
+let rec sorted (l : int list) =
+  match l with
+  | [] | [ _ ] -> true
+  | a :: (b :: _ as rest) -> a <= b && sorted rest
+
+let first (l : int list) = match l with [] -> None | x :: _ -> Some x
+[@@vox.requires sorted]
+
+let in_order (l : int list) = sorted (List.sort compare l) [@@vox.check]
+let least l = first (List.sort compare l)
+```
 
 ### Which laws come for free?
 

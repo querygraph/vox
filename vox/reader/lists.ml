@@ -9,7 +9,9 @@ let functions =
    "fold_right",3; "mapi",2; "partition",2; "assoc_opt",2; "mem_assoc",2; "nth_opt",2; "concat",1; "concat_map",2;
    "sort",2; "stable_sort",2; "sort_uniq",2;
    "take",2; "drop",2; "take_while",2; "drop_while",2; "find_map",2; "split",1; "is_empty",1;
-   "filteri",2; "find_index",2; "remove_assoc",2]
+   "filteri",2; "find_index",2; "remove_assoc",2;
+   "equal",3; "compare_lengths",2; "compare_length_with",2;
+   "combine",2; "map2",3]
 
 (* Other names for some of them. *)
 let same_as = [["@"],"append"; ["List";"flatten"],"concat"; ["List";"fast_sort"],"sort"]
@@ -26,15 +28,16 @@ let empty loc ty = construct loc ty "list" "[]" []
 let cons loc ty x rest = construct loc ty "list" "::" [x;rest]
 
 (* What a function keeps next to the list: an accumulator, the element to look for, a number of
-   elements, or the list that comes last. The rest is a callback, if there is one, and the list itself. *)
+   elements, the list that comes last, or one that it follows as well. The rest is a callback, if there is one, and the list itself. *)
 type 'a parts = { callback : 'a option; kept : 'a option; list : 'a }
 
 let parts name args = match name,args with
   | "fold_left",[f;first;list] -> {callback=Some f; kept=Some first; list}
   | "fold_right",[f;list;last] -> {callback=Some f; kept=Some last; list}
-  | "nth_opt",[list;n] -> {callback=None; kept=Some n; list}
+  | ("equal" | "map2"),[f;list;other] -> {callback=Some f; kept=Some other; list}
+  | ("nth_opt" | "compare_length_with"),[list;n] -> {callback=None; kept=Some n; list}
   | ("mem" | "assoc_opt" | "mem_assoc" | "remove_assoc" | "take" | "drop"),[x;list] -> {callback=None; kept=Some x; list}
-  | ("append" | "rev_append"),[list;last] -> {callback=None; kept=Some last; list}
+  | ("append" | "rev_append" | "compare_lengths" | "combine"),[list;last] -> {callback=None; kept=Some last; list}
   | ("rev" | "length" | "concat" | "split" | "is_empty"),[list] -> {callback=None; kept=None; list}
   | _,[f;list] -> {callback=Some f; kept=None; list}
   | _ -> invalid_arg "Lists.parts"
@@ -55,7 +58,7 @@ let helper = function
 let sorts name = List.mem name ["sort"; "stable_sort"; "sort_uniq"]
 
 (* Does the function only pass its arguments on, without a start, a test or a helper of its own? *)
-let direct name = not (List.mem name ["mapi"; "filteri"; "find_index"; "nth_opt"]) && helper name = None
+let direct name = not (List.mem name ["mapi"; "filteri"; "find_index"; "nth_opt"; "combine"; "map2"]) && helper name = None
 
 (* Follow a list [subject]. [item] is the type of its elements and [ty] that of the answer. [again]
    calls the function itself, with what it keeps now and the rest of the list. [apply] calls the
@@ -71,7 +74,20 @@ let body ~reserve ~apply ~again ~same ~join loc name ~item ~list ~ty ~kept subje
   let choose test yes no = node loc ty "if" ["args",`List [test;yes;no]] in
   let case pattern body = `Assoc ["pattern",pattern; "body",body] in
   let kept () = Option.get kept in
+  let constant n = number loc ["value",`Int n] "integer" in
+  (* The two forms of a second list. *)
+  let other nil more =
+    let second = type_of (kept ()) in
+    let element = match second with `List [_;_;t] -> t | _ -> invalid_arg "Lists.body" in
+    local ~ty:element reserve loc "other" (fun first y -> local ~ty:second reserve loc "others" (fun others ys ->
+      node loc ty "match" ["subject",kept (); "cases",`List
+        [case (empty loc second) nil; case (cons loc second first others) (more y ys)]])) in
   let nothing = match name with
+    | "equal" -> other (truth true) (fun _ _ -> truth false)
+    | "compare_lengths" -> other (constant 0) (fun _ _ -> constant (-1))
+    | "compare_length_with" ->
+        choose (compare_ loc "=" (kept ()) (constant 0)) (constant 0)
+          (choose (compare_ loc "<" (constant 0) (kept ())) (constant (-1)) (constant 1))
     | "fold_left" | "fold_right" | "append" | "rev_append" -> kept ()
     | "exists" | "mem" | "mem_assoc" -> truth false
     | "for_all" | "is_empty" -> truth true
@@ -83,7 +99,6 @@ let body ~reserve ~apply ~again ~same ~join loc name ~item ~list ~ty ~kept subje
     | "length" -> number loc ["value",`Int 0] "integer"
     | "insert" | "insert_new" -> cons loc ty (kept ()) (empty loc ty)
     | _ -> empty loc ty in
-  let constant n = number loc ["value",`Int n] "integer" in
   let arithmetic op n = number loc ["name",`String op; "args",`List [n;constant 1]] "primitive" in
   (* No list has [max_int] elements, because each one takes memory. *)
   let next n = node loc integer_type "if" ["args",`List [compare_ loc "<" n (number loc [] "max_int"); arithmetic "+" n; n]] in
@@ -109,6 +124,14 @@ let body ~reserve ~apply ~again ~same ~join loc name ~item ~list ~ty ~kept subje
           choose (apply bool_type [x]) (construct loc ty "option" "Some" [kept ()]) (again (Some (next (kept ()))) rest)
       | "nth_opt" ->
           choose (none_left ()) (construct loc ty "option" "Some" [x]) (again (fewer ()) rest)
+      | "equal" -> other (truth false) (fun y ys -> choose (apply bool_type [x;y]) (again (Some ys) rest) (truth false))
+      | "compare_lengths" -> other (constant 1) (fun _ ys -> again (Some ys) rest)
+      | "compare_length_with" -> choose (none_left ()) (constant 1) (again (fewer ()) rest)
+      (* The call has compared the lengths already. *)
+      | "combine" | "map2" ->
+          let result = match ty with `List [_;_;t] -> t | _ -> invalid_arg "Lists.body" in
+          let made y = if name = "map2" then apply result [x;y] else node loc result "tuple" ["args",`List [x;y]] in
+          other (empty loc ty) (fun y ys -> cons loc ty (made y) (again (Some ys) rest))
       | "take" -> choose (none_left ()) (empty loc ty) (cons loc ty x (again (fewer ()) rest))
       | "drop" -> choose (none_left ()) whole (again (fewer ()) rest)
       | "take_while" -> choose (apply bool_type [x]) (cons loc ty x (again None rest)) (empty loc ty)

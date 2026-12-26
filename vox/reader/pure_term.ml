@@ -267,7 +267,7 @@ and with_names ctx loc values next =
   match values with
   | [] -> next []
   | value :: rest ->
-      Pure_expr.local ~ty:(Statements.type_of value) (fun () -> reserve ctx) loc "x" (fun pat x ->
+      Pure_expr.local ~ty:(Pure_expr.type_of value) (fun () -> reserve ctx) loc "x" (fun pat x ->
         Statements.bind_in loc pat value (with_names ctx loc rest (fun xs -> next (x :: xs))))
 
 (* Give a callback all of its arguments. A function that is defined on the spot is written out,
@@ -377,9 +377,11 @@ and let_rec ctx binding =
   ctx.lifted.known <- i :: ctx.lifted.known
 
 (* [f] is a function of [List] with all of its arguments. *)
-and list_function ctx loc ty f args =
-  let name,arity = Option.get (listed f) in
-  let types,result = arrows f.exp_type in
+and list_function ctx loc ty f args = library ctx loc ty f (fst (Option.get (listed f))) (arrows f.exp_type) args
+
+(* The function [name] of [List] with these types, for the call of [f]. *)
+and library ctx loc ty f name (types,result) args =
+  let arity = List.assoc name Lists.functions in
   let kinds = Lists.parts name types and parts = Lists.parts name args in
   (match parts.callback,kinds.callback with
   | Some (Source f),Some ty when Lists.sorts name -> check_order ctx ~element:(List.hd (fst (arrows ty))) name f
@@ -439,21 +441,28 @@ and list_function ctx loc ty f args =
       | `Assoc code :: rest -> ctx.lifted.codes <- `Assoc (code @ ["ensures",`Assoc ["name",`String p.fn.name; "span",span loc]]) :: rest
       | _ -> assert false) promise;
     i,ty in
-  let i,_ = once ctx f ~also:(match invariant with Some (_,(name,_)) -> [name] | None -> []) make in
+  let i,_ = once ctx f ~also:(name :: match invariant with Some (_,(rule,_)) -> [rule] | None -> []) make in
   let read = function Source e -> pure ctx e | Given x -> x in
   let list = read parts.list in
   let kept = match Lists.starts loc name with
     | Some (_,first) -> Some first
     | None -> Option.map read parts.kept in
-  let call kept = call_inner ctx loc ty i (Option.to_list kept @ [list]) in
+  let call list kept = call_inner ctx loc ty i (Option.to_list kept @ [list]) in
+  let raised = node loc ty "raise" ["name",`String "Invalid_argument"] in
+  let fresh () = reserve ctx in
   match name,kept with
   | "nth_opt",Some n ->
       (* The library raises this for a negative position. *)
-      Pure_expr.local (fun () -> reserve ctx) loc "position" (fun pattern x ->
+      Pure_expr.local fresh loc "position" (fun pattern x ->
         let negative = Statements.(compare_ loc "<" x (number loc 0)) in
-        let raised = node loc ty "raise" ["name",`String "Invalid_argument"] in
-        Statements.bind_in loc pattern n (node loc ty "if" ["args",`List [negative;raised;call (Some x)]]))
-  | _ -> call kept
+        Statements.bind_in loc pattern n (node loc ty "if" ["args",`List [negative;raised;call list (Some x)]]))
+  | ("combine" | "map2"),Some other ->
+      let bound name value k = Pure_expr.local ~ty:(Pure_expr.type_of value) fresh loc name (fun pattern x -> Statements.bind_in loc pattern value (k x)) in
+      bound "list" list (fun a -> bound "other" other (fun b ->
+        let compared = library ctx loc Pure_expr.integer_type f "compare_lengths" ([kinds.list;Option.get kinds.kept],Predef.type_int) [Given a;Given b] in
+        let same = Statements.(compare_ loc "=" compared (number loc 0)) in
+        node loc ty "if" ["args",`List [same;call a (Some b);raised]]))
+  | _ -> call list kept
 
 and list_body : 'a. ?join:_ -> context -> _ = fun ?(join=fun _ _ -> assert false) ctx loc name (parts : argument Lists.parts) (kinds : Types.type_expr Lists.parts) ~again ~list ~output ~kept subject ->
   let item = match list with `List [_;_;item] -> item | _ -> fail loc "expected a list" in

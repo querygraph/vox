@@ -87,12 +87,8 @@ let fork ctx read =
   ctx.cells <- cells;
   result
 
-let type_of : Reader_json.t -> Reader_json.t = function
-  | `Assoc fields -> List.assoc "type" fields
-  | _ -> invalid_arg "Statements.type_of"
-
 let bind_in loc pattern value body =
-  node loc (type_of body) "let" ["pattern",pattern; "value",value; "body",body]
+  node loc (Pure_expr.type_of body) "let" ["pattern",pattern; "value",value; "body",body]
 
 (* A new variable for the reference [id]. *)
 let renew ctx loc (id,ty) =
@@ -105,14 +101,14 @@ let state ctx loc cells =
   match List.map (current ctx loc) cells with
   | [] -> node loc Pure_expr.bool_type "construct" ["family",`String "bool"; "name",`String "true"; "args",`List []]
   | [x] -> x
-  | xs -> node loc (`List (`String "tuple" :: List.map type_of xs)) "tuple" ["args",`List xs]
+  | xs -> node loc (`List (`String "tuple" :: List.map Pure_expr.type_of xs)) "tuple" ["args",`List xs]
 
 (* Go on after a statement that gave this state. *)
 let resume ctx loc cells value next =
   let pattern = match List.map (renew ctx loc) cells with
-    | [] -> node loc (type_of value) "any" []
+    | [] -> node loc (Pure_expr.type_of value) "any" []
     | [x] -> x
-    | xs -> node loc (type_of value) "tuple" ["args",`List xs] in
+    | xs -> node loc (Pure_expr.type_of value) "tuple" ["args",`List xs] in
   bind_in loc pattern value (next ctx)
 
 let remember ctx id value =
@@ -180,7 +176,7 @@ let rec run r ctx e (next : next) =
         resume ctx loc [cell] value (fun ctx -> remember ctx id value; next ctx) in
   let join branches =
     let cells = assigned ctx e in
-    let ty = type_of (fork ctx (fun ctx -> state ctx loc cells)) in
+    let ty = Pure_expr.type_of (fork ctx (fun ctx -> state ctx loc cells)) in
     let last ?(facts=[]) ctx e = fork ctx (fun ctx -> Facts.add ctx facts; run r ctx e (fun ctx -> state ctx loc cells)) in
     resume ctx loc cells (branches cells ty last) next in
   match e.exp_desc with
@@ -200,7 +196,7 @@ let rec run r ctx e (next : next) =
       let test = r.read ctx test in
       Facts.add ctx known;
       let body = next ctx in
-      node loc (type_of body) "assert" ["check",span loc; "args",`List [test;body]]
+      node loc (Pure_expr.type_of body) "assert" ["check",span loc; "args",`List [test;body]]
   | Texp_sequence (first,_,second) -> run r ctx first (fun ctx -> run r ctx second next)
   | Texp_ifthenelse (test,yes,no) ->
       let known = Facts.tested ~read:r.read ctx test in
@@ -222,7 +218,7 @@ let rec run r ctx e (next : next) =
 (* Nothing gets past an exception, so only the type of the rest matters. *)
 and stop raised rest : Reader_json.t =
   match raised with
-  | `Assoc fields -> `Assoc (("type",type_of rest) :: List.remove_assoc "type" fields)
+  | `Assoc fields -> `Assoc (("type",Pure_expr.type_of rest) :: List.remove_assoc "type" fields)
   | _ -> invalid_arg "Statements.stop"
 
 and shape r ctx e =
@@ -299,7 +295,7 @@ and loop r ctx e shape next =
       ctx.rules <- rules;
       result in
     let otherwise = rest ctx in
-    answer := type_of otherwise;
+    answer := Pure_expr.type_of otherwise;
     let again first ctx = call_inner ctx loc !answer i (first @ List.map (current ctx loc) cells) in
     (* A loop inside this one can't call it, so it gives its values back. *)
     let round ?(facts=[]) body (follow : next) =

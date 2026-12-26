@@ -191,10 +191,18 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   `take`, `drop` and `nth_opt` are shared now (`is_safe` in shared.ml): they compute, but never need a rule.
   command/test/parts.t.
 - `List.filteri`, `find_index` and `remove_assoc` are in reader/lists.ml, `Option.to_list` in choices.ml, and `List.cons`,
-  `Fun.id`, `Bool.not` and `Bool.to_int` in pure_context.ml. `List.combine`, `for_all2`, `init` and `equal` aren't supported.
+  `Fun.id`, `Bool.not` and `Bool.to_int` in pure_context.ml. `List.init` and `for_all2` aren't supported.
 - A guessed rule could stay without a proof if the search had stopped before it. Then Vox blamed the program: "the
   invariant is false before a round". `patient` in prove.ml goes on, and `settle` in guesses.ml asks for it when only
   something else has no proof. Nobody has checked whether 0.7.2 has this. The proof was refused, never wrongly given.
+- Properties help with preconditions, assertions and branches that raise now (`help` in prove.ml, which is `Lemmas.truth`).
+  Before, they only helped with a result. `using` has the property whose definition is being read: only those before
+  it help there, otherwise the search runs for ever. `Later` keeps mistakes after the test out of the search.
+  All 505 saved programs keep their verdict, and one that took too long has a proof. command/test/helps.t.
+- `List.equal`, `compare_lengths`, `compare_length_with`, `combine` and `map2` follow a second list, which is what they
+  keep. `combine` and `map2` compare the lengths at the call. `for_all2` may answer before it sees that one list is
+  longer, so it can't work that way. In Vox a list may be too long for `List.length`, so
+  `List.length a = List.length b` doesn't say that they are equally long.
 - Exact has no theorems for records and tuples, generic types and types in groups yet. Those are proved as before.
 - The function list now has each member of a `let rec .. and ..` group, so the editor can check one of them.
 - Tried and dropped: not to use such a rule for the calls that a law brings. It halves a proof and wins no program.

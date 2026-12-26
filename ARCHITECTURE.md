@@ -2314,7 +2314,11 @@ so nothing after it has a case for them.
   the path, and follows the property's definition. Each way through
   it that returns false is impossible. A proof by induction uses
   the property itself for a smaller argument, also if a function
-  between them only passes that argument on. If AnTT refuses the
+  between them only passes that argument on. The same help goes to
+  every test that needs a proof: a precondition, an assertion, and a
+  branch that must be impossible because it raises. The definition of
+  a property can have such tests too. Only the properties before it
+  help with those, so this ends. If AnTT refuses the
   proof of a property on plain data, this prover gets it once, and
   the saved proof lists such properties as `moved`. A counterexample
   from here replaces the first answer.
