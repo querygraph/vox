@@ -27,6 +27,9 @@ let compiled : (string * (int -> int list -> Native.value)) list =
     "concat", !numbers Shelf.concat; "flatten", !numbers Shelf.flatten; "concat_map", !numbers Shelf.concat_map;
     "sort", !numbers Shelf.sort; "fast_sort", !numbers Shelf.fast_sort; "sort_uniq", !numbers Shelf.sort_uniq;
     "stable_sort", !numbers Shelf.stable_sort; "by_part", !(list pair) Shelf.by_part;
+    "take", !numbers Shelf.take; "drop", !numbers Shelf.drop; "take_while", !numbers Shelf.take_while;
+    "drop_while", !numbers Shelf.drop_while; "find_map", !(fun o -> Native.Optional (Option.map number o)) Shelf.find_map;
+    "split", !(fun (a, b) -> Native.Together [ numbers a; list truth b ]) Shelf.split; "is_empty", !truth Shelf.is_empty;
     "assoc_opt", !(fun o -> Native.Optional (Option.map number o)) Shelf.assoc_opt; "mem_assoc", !truth Shelf.mem_assoc;
     "nth_opt", !(fun o -> Native.Optional (Option.map number o)) Shelf.nth_opt; "order", !numbers Shelf.order;
     "bits", !(list (fun (a, b, c) -> Native.Together [ pair a; pair b; pair c ])) Shelf.bits;

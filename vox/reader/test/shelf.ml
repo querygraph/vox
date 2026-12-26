@@ -110,6 +110,13 @@ let by_part (x : int) l = List.stable_sort (fun a b -> compare (fst b) (fst a)) 
 let assoc_opt (x : int) l = List.assoc_opt x (table l)
 let mem_assoc (x : int) l = List.mem_assoc x (table l)
 let nth_opt x l = if x < 0 then None else List.nth_opt l (x * 2)
+let take (x : int) (l : int list) = List.take x l
+let drop (x : int) l = List.drop x (x :: l)
+let take_while (x : int) l = List.take_while (fun y -> y <> x) l
+let drop_while (x : int) l = List.drop_while (fun y -> y <> x) l
+let find_map (x : int) l = List.find_map (fun y -> if y > x then Some (y * 2) else None) l
+let split (x : int) l = List.split (List.map (fun y -> (y, y = x)) l)
+let is_empty (x : int) l = List.is_empty (List.filter (fun y -> y > x) l)
 let order (x : int) l = List.map (fun y -> compare x y) l
 let numbers x (l : int list) =
   List.map (fun y -> if y = 0 then min_int + 1 else if y = 1 then max_int - 5 else if y = 2 then -9 + x else 14 + x) l

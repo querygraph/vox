@@ -7,6 +7,11 @@ open Program
 (* [List.length], and the rule of each copy that its result isn't negative. *)
 let is_length (f : func) = String.starts_with ~prefix:"List." f.uid && List.mem (own_name f) [ "length"; "length_after" ]
 
+(* A function of [List] that computes with integers, but never needs a rule about them: it tests a
+   number before it takes one away. *)
+let is_safe (f : func) =
+  is_length f || (String.starts_with ~prefix:"List." f.uid && List.mem (own_name f) [ "take"; "drop"; "nth_opt" ])
+
 (* A function that nobody else can see, and that no rule is about. *)
 let plain (f : func) = f.inside <> None && (not f.public) && f.check = None && f.law = None && (f.rules = [] || is_length f) && f.gate = None
 

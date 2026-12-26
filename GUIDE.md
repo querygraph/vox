@@ -11321,7 +11321,9 @@ wraps to min_int.
 `List.map`, `mapi`, `filter`, `filter_map`, `partition`,
 `find_opt`, `assoc_opt`, `nth_opt`, `exists`, `for_all`, `mem`,
 `mem_assoc`, `fold_left`, `fold_right`, `rev`, `append`, `concat`,
-`flatten`, `concat_map`, `length` and `@`, also after `|>`. Give them a function by name or write it there.
+`flatten`, `concat_map`, `length` and `@`, also after `|>`. So do
+`take`, `drop`, `take_while`, `drop_while`, `find_map`, `split` and
+`is_empty`. Give them a function by name or write it there.
 After `List.find_opt`, Vox knows that the element passed the test.
 After `List.length`, it knows that the number isn't
 negative.

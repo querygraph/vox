@@ -44,7 +44,7 @@ let rec called (f : func) =
   | None, Some outer ->
     let own = own_name f and is prefix = String.starts_with ~prefix f.uid in
     (* Those that take no function are the same everywhere, and all uses share one copy. *)
-    let same = [ "length"; "append"; "rev"; "rev_append"; "mem"; "mem_assoc"; "assoc_opt"; "nth_opt"; "concat" ] in
+    let same = [ "length"; "append"; "rev"; "rev_append"; "mem"; "mem_assoc"; "assoc_opt"; "nth_opt"; "concat"; "take"; "drop"; "split"; "is_empty" ] in
     if is "loop." then "The loop in " ^ outer else if is "List." && List.mem own same then "List." ^ own else Printf.sprintf "%s%s in %s" (if is "List." then "List." else "") own outer
 
 let is_loop (f : func) = String.starts_with ~prefix:"loop." f.uid

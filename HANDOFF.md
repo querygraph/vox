@@ -187,6 +187,9 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   of the elements. So `sort (List.rev l) = sort l` and `sort (a @ b) = sort (b @ a)` need no help. Proved as well: a list in
   order stays as it is, and `n < 1 || List.concat (chunks n l) = l`. Sorting twice needs the two properties in equal.t.
 - Fixed: `=` on lists of lists ("expected an earlier function") and of records was refused next to integer arithmetic.
+- `List.take`, `drop`, `take_while`, `drop_while`, `find_map`, `split` and `is_empty` are in reader/lists.ml. Copies of
+  `take`, `drop` and `nth_opt` are shared now (`is_safe` in shared.ml): they compute, but never need a rule.
+  command/test/parts.t.
 - Exact has no theorems for records and tuples, generic types and types in groups yet. Those are proved as before.
 - The function list now has each member of a `let rec .. and ..` group, so the editor can check one of them.
 - Tried and dropped: not to use such a rule for the calls that a law brings. It halves a proof and wins no program.
