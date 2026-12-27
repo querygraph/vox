@@ -10400,8 +10400,8 @@ let loud s = String.map Char.uppercase_ascii s
 [@@vox.ensures_each no_small]
 ```
 
-Such a call has to be the whole body of a function. Other functions
-can use the string that it makes, and say something about all of it.
+Other functions can use the string that it makes, and say something
+about all of it.
 
 ```ocaml
 let long s = String.length (loud s) = String.length s
@@ -10412,6 +10412,10 @@ let once s = loud (loud s) = loud s [@@vox.check]
 let joined a b = loud (a ^ b) = loud a ^ loud b
 [@@vox.check]
 ```
+
+The call can also be a part of a longer line, as in
+`"> " ^ String.map Char.uppercase_ascii s`. Give it a function of its
+own if you want to promise something about each character.
 
 Say `loud s = s` instead, and Vox shows you a string with a small
 letter in it.

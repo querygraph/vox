@@ -75,11 +75,13 @@ let basic =
     on_array "array_exists" truth array_exists; on_array "array_for_all" truth array_for_all;
     on_array "array_find_opt" found array_find_opt; on_array "array_find_index" found array_find_index;
     to_array "array_map" array_map; to_array "array_mapi" array_mapi; to_array "array_init" array_init;
+    on_array "array_twice" (list number) array_twice;
     on_text "text_length" number text_length; on_text "text_get" number text_get; on_text "text_fold" number text_fold;
     on_text "text_exists" truth text_exists; on_text "text_for_all" truth text_for_all; on_text "text_equal" truth text_equal;
     on_text "text_empty" truth text_empty; on_text "text_joined" (list number) text_joined; on_text "text_past" number text_past;
     on_text "text_sub" number text_sub; on_text "text_rest" number text_rest; on_text "text_sides" (list number) text_sides;
     to_text "text_map" text_map; to_text "text_mapi" text_mapi; to_text "text_init" text_init;
+    on_text "text_twice" (list number) text_twice; on_text "text_nested" (list number) text_nested;
     List.map (fun position -> entry ~position ~given:elements "text_letters" (fun x l -> Native.Character (String.get (text_letters x (Iarray.of_list l)) position))) [ -1; 0; 1; 2 ];
     on_text "text_concat" (list number) text_concat ]
 

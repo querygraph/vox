@@ -65,7 +65,7 @@ let get (_ : int) (l : int list) =
 let head (x : int) (l : int list) = List.cons x [ List.hd l ]
 let tail (_ : int) (l : int list) = List.tl l
 
-(* A walk along an array or a string is a function's whole body. *)
+(* A walk along an array or a string is a function's whole body. Only a loop that makes one can be inside of it. *)
 let array_length (_ : int) (a : int iarray) = Iarray.length a
 let array_get (x : int) (a : int iarray) = Iarray.get a x
 let array_fold (x : int) (a : int iarray) = Iarray.fold_left (fun known y -> if y > known then y else known) x a
@@ -77,6 +77,11 @@ let array_find_index (x : int) (a : int iarray) = Iarray.find_index (fun y -> y 
 let array_map (x : int) (a : int iarray) = Iarray.map (fun y -> if y > x then x - y else 7) a
 let array_mapi (x : int) (a : int iarray) = Iarray.mapi (fun i y -> if i = 1 then x else i + y) a
 let array_init (x : int) (a : int iarray) = Iarray.init (Iarray.length a) (fun i -> if i = 0 then x else Iarray.get a (i - 1))
+
+let array_twice (x : int) (a : int iarray) =
+  let b = Iarray.map (fun y -> y - Iarray.length (Iarray.mapi (fun i z -> i + z) a)) (Iarray.mapi (fun i y -> if i = 1 then x else i + y) a) in
+  let at i = if i < Iarray.length b then Iarray.get b i else 9 in
+  [ Iarray.length b; at 0; at 1; at 2 ]
 
 let text_length (_ : int) (s : string) = String.length s
 let text_get (x : int) (s : string) = Char.code (String.get s x)
@@ -98,6 +103,14 @@ let text_sub (x : int) (s : string) = Char.code (String.sub (s ^ "az") (x + 1) 2
 let text_rest (x : int) (s : string) = Char.code (String.sub s x (String.length s - x)).[0]
 let text_map (x : int) (s : string) = String.map (fun c -> if c = letter x then 'z' else Char.uppercase_ascii c) s
 let text_mapi (x : int) (s : string) = String.mapi (fun i c -> if i = x then c else '-') s
+let text_twice (x : int) (s : string) =
+  let t = String.mapi (fun i c -> if i = x then c else '-') (String.map (fun c -> if c = letter x then 'z' else Char.uppercase_ascii c) s) in
+  let at i = if i < String.length t then Char.code t.[i] else 0 in
+  [ String.length t; at 0; at 1; at 2 ]
+let text_nested (x : int) (s : string) =
+  let t = String.map (fun c -> if c = letter x then 'z' else c) s in
+  [ String.length (String.map Char.uppercase_ascii t); flag (t = s); flag (String.map Char.uppercase_ascii s = s);
+    flag (x > 0 && String.starts_with ~prefix:"z" (String.map (fun c -> if c = letter x then 'z' else c) (s ^ "a"))) ]
 let text_init (_ : int) (s : string) = String.init (String.length s) (fun i -> String.get s (String.length s - 1 - i))
 let text_letters (x : int) (a : int iarray) = String.init (Iarray.length a) (fun i -> if Iarray.get a i > x then '+' else '-')
 let text_concat (x : int) (s : string) =

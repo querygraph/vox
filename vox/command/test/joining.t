@@ -165,6 +165,43 @@ Every element has to be there before anyone can use one of them.
   $ vox check each.ml 2>&1 | head -1 | grep -o 'V[0-9]* first'
   V110 first
 
+A loop can be a part of a longer line. Vox moves it to a function of its own.
+
+  $ cat > nested.ml <<'EOF'
+  > let size s = String.length (String.map Char.uppercase_ascii s)
+  > let kept s = size s = String.length s [@@vox.check]
+  > let quiet s = String.map Char.lowercase_ascii (String.map Char.uppercase_ascii s)
+  > let long s = String.length (quiet s) = String.length s [@@vox.check]
+  > let shout s = "> " ^ String.map Char.uppercase_ascii s
+  > let marked s = String.starts_with ~prefix:"> " (shout s) [@@vox.check]
+  > let above (a : int iarray) limit = Iarray.length (Iarray.map (fun x -> if x > limit then 1 else 0) a)
+  > let same (a : int iarray) limit = above a limit = Iarray.length a [@@vox.check]
+  > EOF
+  $ vox check nested.ml | grep -v '^Assumes\|^Proof'
+  Both AnTT kernels checked 13 claims without axioms.
+  nested.ml
+       1  size  safety by Vox
+       2  kept  property by Vox
+       3  quiet  safety by Vox
+       4  long  property by Vox
+       5  shout  safety by Vox
+       6  marked  property by Vox
+       7  above  safety by Vox
+       8  same  property by Vox
+
+The proof of such a loop has to hold for all values of the variables that it uses.
+
+  $ cat > divided.ml <<'EOF'
+  > let part (a : int iarray) d = if d > 0 then Iarray.length (Iarray.map (fun x -> x / d) a) else 0
+  > EOF
+  $ vox check divided.ml 2>&1 | head -1
+  divided.ml:1:81: V302 loop in part needs a proof of a positive divisor. It would go wrong with a = [: 0 :], d = 0 because dividing 0 by zero raises Division_by_zero. Vox found no such call, but can't rule it out. Move the function to the top level, and say what it accepts with [@@vox.requires].
+  $ cat > given.ml <<'EOF'
+  > let go f (a : int iarray) = Iarray.length (Iarray.map (fun x -> f x) a)
+  > EOF
+  $ vox check given.ml 2>&1 | head -1
+  given.ml:1:43: V201 move this loop to a function of its own, because it uses a function that is passed in
+
 A promise about a whole string gets the same help as a property.
 
   $ cat > voice.ml <<'EOF'

@@ -95,7 +95,9 @@ let rec read t scope (e : expr) : Resolved.expr =
   | Call (name, args) -> call t e name (List.map sub args)
   | Traverse { operation = Search _; _ } -> fail "return the Iarray search directly, without nesting"
   | Traverse { operation = Fold _; _ } -> fail "return Iarray.fold_left directly, without nesting"
-  | Traverse { operation = Tabulate | Fill _; _ } -> fail "return the immutable array directly, without nesting"
+  | Traverse { operation = Fill { ranges = Some _; _ }; _ } -> fail "return the immutable array directly, without nesting"
+  (* [Loops_apart] moves the others. *)
+  | Traverse { operation = Tabulate | Fill _; _ } -> fail "move this loop to a function of its own, because it uses a function that is passed in"
   | Traverse { operation = Parallel _; _ } -> fail "return Parallel.init directly, without nesting or cancellation"
   | Raise { name; _ } -> node (Unreachable ("never raising " ^ name))
   | Record { base; fields; record; _ } ->

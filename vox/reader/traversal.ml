@@ -23,7 +23,17 @@ let visit op read src i =
   let cell = node at input "primitive" ["name",`String "Iarray.get"; "args",`List [array;i]] in
   length,cell
 
-let capture ~reserve ~apply ~read ~ty uid op loc args =
+(* An array that is computed on the spot gets a name in front of the loop, because the loop reads it
+   at every position. The compiled call computes it first too: the last argument comes first. *)
+let named ~reserve ~read loc src k =
+  match read src with
+  | `Assoc fields when List.assoc "op" fields = `String "var" -> k read
+  | array ->
+      local ~ty:(type_of array) reserve loc "array" (fun pat x ->
+        let body = k (fun e -> if e == src then x else read e) in
+        node loc (type_of body) "let" ["pattern",pat; "value",array; "body",body])
+
+let loop ~reserve ~apply ~read ~ty uid op loc args =
   let fold = op = "fold_left" and search = List.mem op searches in
   let result = if fold then ty else if search then bool_type else element loc ty in
   let index,length,callback,arguments,extra =
@@ -43,3 +53,8 @@ let capture ~reserve ~apply ~read ~ty uid op loc args =
     (["operation",`String ("Iarray." ^ op);
       "uid",`String (Format.asprintf "%a" Shape.Uid.print uid);
       "length",length; "index",index; "body",body] @ extra)
+
+let capture ~reserve ~apply ~read ~ty uid op loc args =
+  match op,args with
+  | ("map" | "mapi"),[_;_,Arg (src,_)] -> named ~reserve ~read loc src (fun read -> loop ~reserve ~apply ~read ~ty uid op loc args)
+  | _ -> loop ~reserve ~apply ~read ~ty uid op loc args
