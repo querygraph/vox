@@ -17360,7 +17360,8 @@ release needs: the tests of the command, the reviewed proofs, all
 examples, the policy, this Guide and the extension. The image with
 AnTT can be [assembled again](tools/portable/README.md) from pinned
 parts, and `_build/default/vox/dev/dev.exe library FOLDER` makes the
-archive of Aurox. Both give the released bytes.
+archive of Aurox. A Mac gives the released bytes. On Linux `gzip`
+compresses differently, so compare the output of `gzip -dc` there.
 
 ## The first visible result
 

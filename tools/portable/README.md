@@ -62,7 +62,8 @@ $dev image build _build/portable-inputs "$RATTLE" "$ANTT_BIN" "$RUST_DOCS" _buil
 ```
 
 With the current pins this gives the released image and source archive
-byte for byte. It does not renew the pins. Review any
+byte for byte on a Mac. The `gzip` of Linux compresses differently, so
+there the files inside are the same and the archive isn’t. It does not renew the pins. Review any
 difference before updating them. Keep the compressed image beside the
 separate `vox-antt-debian-sources.tar` in every distribution. That
 archive contains the matching unmodified Debian source and packaging

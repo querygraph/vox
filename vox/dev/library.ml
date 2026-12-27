@@ -1,4 +1,5 @@
-(* The Aurox library as an archive of its own, the same bytes on every computer. *)
+(* The Aurox library as an archive of its own. The tar inside is the same on every computer.
+   Around it, the gzip of macOS and the one of Linux write different bytes. *)
 
 open Vox_system
 open Vox_kernels
