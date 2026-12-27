@@ -25,7 +25,9 @@ receipt.json came from the Python tools and are gone. `make vox-release` runs th
 decided that it may assume enough memory, as `@` on lists does. pieces.ml gives `^` its length as a count,
 templates/pieces.in has the proofs, and `located` in prove.ml learns which of the two strings a character is from.
 `String.sub` works the same way, after a test that raises Invalid_argument. `starts_with` and `ends_with` use it, or
-look at each character of a constant.
+look at each character of a constant. Seven laws in moves.ml (`piece`) say that strings made in two ways are equal. For
+these, `readable` in prove.ml opens the scan for strings made of the arguments, and lemmas.ml looks inside of them.
+Open: `String.sub ("id-" ^ s) 3 (String.length ("id-" ^ s) - 3) = s`, where the lengths are equal but look different.
 The model has strings up to max_int characters. Explain.too_long keeps those that no computer can hold out of the
 examples, and the message says to add a rule about the length. To know the real limit without such a rule, the
 theorems would need it as a premise, and a joined string that is passed to a function would have to keep it.

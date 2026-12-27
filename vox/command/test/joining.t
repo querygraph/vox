@@ -51,3 +51,16 @@ Take strings apart. The part has to be there.
   $ echo 'let swapped s = String.length s <> 4 || String.sub s 0 2 = String.sub s 2 2 [@@vox.check]' > swapped.ml
   $ vox check swapped.ml 2>&1 | head -1 | cut -c1-34
   swapped.ml:1:17: V110 swapped with
+
+Strings made in two ways can be the same.
+
+  $ cat > same.ml <<'EOF'
+  > let nothing s = "" ^ s = s && s ^ "" = s [@@vox.check]
+  > let grouped (a : string) b c = (a ^ b) ^ c = a ^ (b ^ c) [@@vox.check]
+  > let first_part a b = String.starts_with ~prefix:a (a ^ b) [@@vox.check]
+  > let short a b = String.length a < 1000 && String.length b < 1000
+  > let last_part a b = String.sub (a ^ b) (String.length a) (String.length b) = b [@@vox.requires short] [@@vox.check]
+  > let glued s n = n < 0 || n > String.length s || String.sub s 0 n ^ String.sub s n (String.length s - n) = s [@@vox.check]
+  > EOF
+  $ vox check same.ml 2>&1 | head -1 | sed 's/checked [0-9]* claims/checked the claims/'
+  Both AnTT kernels checked the claims without axioms.

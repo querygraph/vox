@@ -520,11 +520,19 @@ and rely ?(inside = false) t s ~at ~types callee guard args path k =
       if path.answers == before then rest path else learn t s ~inside (List.hd path.answers) path rest in
     finished ~inside t s ~at ~types callee guard args path (Then follow)
 
-(* Is this a call with the arguments of the property that is being proved, or with constants? *)
+(* Is this a call with the arguments of the property that is being proved, or with constants? A
+   string can also be made of these. *)
 and readable t s ~types (callee : Resolved.definition) args =
   let own = List.map2 (spell t) s.goal.func.inputs s.arguments in
+  let rec made ty (arg : Path.value) =
+    Path.constant arg || List.mem (spell t ty arg) own
+    || match arg with
+       | Buffer { made = Joined (a, b); _ } -> made ty (Buffer a) && made ty (Buffer b)
+       | Buffer { made = Part (a, _); _ } -> made ty (Buffer a)
+       | Buffer { made = Constant _; _ } -> true
+       | _ -> false in
   Grown.possible callee && List.mem_assoc callee.func.name t.recursive
-  && List.for_all2 (fun ty arg -> Path.constant arg || List.mem (spell t ty arg) own) (List.map (Instance.apply types) callee.func.inputs) args
+  && List.for_all2 made (List.map (Instance.apply types) callee.func.inputs) args
 
 (* Name such evidence for [use], which takes the result and the proof that it is the result. *)
 and returning t evidence use =

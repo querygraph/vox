@@ -10348,9 +10348,28 @@ string. Vox proves that it is, so `name_in` needs the test in front.
 Take it away, and Vox finds a string that is too short.
 `String.ends_with ~suffix:".ml"` looks at the other end.
 
-Vox compares two strings character by character, and doesn't know yet
-that strings made in two ways are the same. It can't prove
-`"" ^ s = s`, or that `name_in (label name)` gives the name back.
+Two strings can be the same although they were made in different ways.
+Vox can prove these.
+
+```ocaml
+let nothing s = "" ^ s = s && s ^ "" = s [@@vox.check]
+
+let grouped (a : string) b c =
+  (a ^ b) ^ c = a ^ (b ^ c)
+[@@vox.check]
+
+let first_part a b = String.starts_with ~prefix:a (a ^ b)
+[@@vox.check]
+
+let glued s n =
+  n < 0 || n > String.length s
+  || String.sub s 0 n ^ String.sub s n (String.length s - n) = s
+[@@vox.check]
+```
+
+It can't prove yet that `name_in (label name)` gives the name back,
+because it cuts after three characters, and Vox would have to see that
+`"id-"` is as long as that.
 
 [The example](examples/names/) compares every function with
 a simple version on all 256 bytes and on short strings.

@@ -70,6 +70,10 @@ let rec read next (e : expr) =
   | Primitive { name = "String.ends_with"; args = [ suffix; s ]; _ } -> has End (fresh ()) e suffix s
   | _ -> e
 
+(* Does this function join strings or cut them? *)
+let used f =
+  List.exists (fun (e : expr) -> match e.term with Primitive { name = "^" | "String.sub"; _ } -> true | _ -> false) (expressions f)
+
 let declaration = function
   | Function_def f ->
     let next = ref (unused_slot f) in

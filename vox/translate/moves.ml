@@ -333,6 +333,37 @@ type equality =
   | Through  (* If a = b and b = c, then a = c. *)
   | Cells  (* If a and b agree from a position on, then a.[i] = b.[i] for each i from there on. *)
   | Past  (* There is nothing to compare after the end of a string. *)
+  | Pieces of piece  (* Two ways to make the same string. *)
+
+and piece =
+  | Before  (* "" ^ a = a *)
+  | After  (* a ^ "" = a *)
+  | Whole  (* All of a string, taken out of it, is that string. *)
+  | Front  (* The part of a ^ b that comes from a *)
+  | Back  (* The part of a ^ b that comes from b *)
+  | Regrouped  (* (a ^ b) ^ c = a ^ (b ^ c) *)
+  | Cut  (* The two parts of a string, together again, are that string. *)
+
+(* The two strings that such a law compares. [place] says where to cut. Each piece gets slots of its own from [slot] on. *)
+let two_ways piece ~slot xs place =
+  let like = List.hd xs in
+  let next = ref slot in
+  let fresh () = let slot = !next in next := slot + Pieces.slots; slot in
+  let constant = { like with term = Text "" } and zero = { like with term = Integer Z.zero; ty = int } in
+  let join a b = Pieces.join (fresh ()) like a b in
+  let part s from size = Pieces.part (fresh ()) like s from size in
+  let minus a b = Pieces.primitive like int "-" [ a; b ] in
+  match piece, xs with
+  | Before, [ a ] -> join constant a, a
+  | After, [ a ] -> join a constant, a
+  | Whole, [ a ] -> part a zero (Pieces.length a), a
+  | Front, [ a; b ] -> part (join a b) zero (Pieces.length a), a
+  | Back, [ a; b ] -> part (join a b) (Pieces.length a) (Pieces.length b), b
+  | Regrouped, [ a; b; c ] -> join (join a b) c, join a (join b c)
+  | Cut, [ a ] ->
+    let place = Option.get place in
+    join (part a zero place) (part a place (minus (Pieces.length a) place)), a
+  | _ -> invalid_arg "Moves.two_ways"
 
 let about_equality kind (f : func) p =
   let ty = List.hd f.inputs and position = List.tl (List.tl f.inputs) in
@@ -347,15 +378,16 @@ let about_equality kind (f : func) p =
   let accepted (e : expr) = match e.term, rule Requires f with
     | Call (name, args), Some r when name = f.name -> [ { e with term = Call (r.predicate, args) } ]
     | _ -> [] in
-  (* [sides] are equal for so many values and a position, if the tests that are [given] succeed. *)
-  let law suffix values ?(extra = []) ?(given = fun _ _ -> []) sides =
+  (* [sides] are equal for so many values and a position, if the tests that are [given] succeed. The
+     sides may only make sense after those that come [first]. *)
+  let law suffix values ?(extra = []) ?(first = fun _ _ -> []) ?(given = fun _ _ -> []) sides =
     let split own = List.filteri (fun i _ -> i < values) own, List.filteri (fun i _ -> i >= values) own in
     let given _ own =
       let xs, more = split own in
       let tests = given xs more and left, right = sides xs more in
-      match List.concat_map accepted (tests @ [ left; right ]) @ tests with
+      match first xs more @ List.concat_map accepted (tests @ [ left; right ]) @ tests with
       | [] -> None
-      | first :: rest -> Some (List.fold_left (fun a b -> test first None "&&" [ a; b ]) first rest) in
+      | one :: rest -> Some (List.fold_left (fun a b -> test one None "&&" [ a; b ]) one rest) in
     equal ~given p nothing [ suffix ] (List.init values (fun _ -> ty) @ position @ extra) (fun _ own -> let xs, more = split own in sides xs more) in
   let same a b xs more = call f.name (List.nth xs a) (List.nth xs b) more in
   let always a b xs more = let whole = same a b xs more in whole, truth whole in
@@ -376,6 +408,21 @@ let about_equality kind (f : func) p =
       let equal = test (List.hd xs) (Some "int") "=" [ cell (List.nth xs 0) (place more); cell (List.nth xs 1) (place more) ] in
       equal, truth equal in
     law "cells" 2 ~extra:[ int ] ~given sides
+  | Pieces piece ->
+    let values, suffix = match piece with
+      | Before -> 1, "in_front" | After -> 1, "behind" | Whole -> 1, "whole"
+      | Front -> 2, "front" | Back -> 2, "back" | Regrouped -> 3, "regrouped" | Cut -> 1, "cut" in
+    (* The model has strings that are too long for their sum. *)
+    let at_most a b = test a (Some "int") "<=" [ a; b ] in
+    let first xs more = match piece, xs with
+      | Back, [ a; b ] -> [ at_most (length a) (Pieces.primitive a int "-" [ term a int Largest; length b ]) ]
+      | Cut, [ a ] -> let place = List.nth more 1 in [ at_most (term a int (Integer Z.zero)) place; at_most place (length a) ]
+      | _ -> [] in
+    let extra = if piece = Cut then [ int ] else [] in
+    law suffix values ~extra ~first (fun xs more ->
+      let left, right = two_ways piece ~slot:(values + 2) xs (List.nth_opt more 1) in
+      let whole = call f.name left right [ List.hd more ] in
+      whole, truth whole)
   | Past ->
     let given xs more = [ test (List.hd xs) (Some "int") "<=" [ length (List.hd xs); List.hd more ] ] in
     law "past" 2 ~given (always 0 1)
@@ -555,10 +602,12 @@ let add ?tests ~holds declarations =
   (* The laws about tests, for a property or a promise without a proof. *)
   let test (p : func) =
     let used = around p in
+    let used_here = p :: used in
     (* Equal values are the same value for AnTT, except for strings, which have more than their bytes there. *)
     let with_strings (f : func) = List.exists (fun (g : func) -> g.name = Equality.bytes) (Samples.reach all [ f.name ]) in
     let kinds (f : func) =
       if f.name = Equality.bytes then [ Itself; Turned; Through; Cells; Past ]
+        @ if List.exists Pieces.used used_here then List.map (fun piece -> Pieces piece) [ Before; After; Whole; Front; Back; Regrouped; Cut ] else []
       else if with_strings f then [ Itself; Turned; Through ]
       else [ Itself ] in
     List.iter (fun (f : func) ->

@@ -173,6 +173,10 @@ type fit = { closeness : int; settled : bool }
 let instances t (d : Resolved.definition) ~loose (path : Path.t) =
   let same ty a b = spell t ty a = spell t ty b in
   let types = List.combine (List.map Resolved.slot d.func.params) d.func.inputs in
+  (* What the names inside of the property stand for. *)
+  let rec binds (e : Resolved.expr) =
+    (match e.node with Bind (Some slot, value, _) -> [ slot, value ] | _ -> []) @ List.concat_map binds (Resolved.children e) in
+  let bound = List.concat_map binds (Resolved.parts d.body) in
   let steps = ref 0 in
   let rec fit (e : Resolved.expr) value known =
     incr steps;
@@ -192,6 +196,14 @@ let instances t (d : Resolved.definition) ~loose (path : Path.t) =
           | Some (other, values, _) when other = tag -> all parts values known
           | _ -> [])
        | _ -> [ known ])
+    (* A string that is made of others. *)
+    | Join (_, a, b) ->
+      (match value with Buffer { made = Joined (x, y); _ } -> all [ a; b ] [ Buffer x; Buffer y ] known | _ -> [])
+    | Slice (a, from, _) ->
+      (match value with Buffer { made = Part (x, place); _ } -> all [ a; from ] [ Buffer x; Int place ] known | _ -> [])
+    | Var slot when List.mem_assoc slot bound -> fit (List.assoc slot bound) value known
+    | Bind (_, _, body) -> fit body value known
+    | Choose (_, yes, { node = Unreachable _; _ }) -> fit yes value known
     (* Any other expression may have this value. The proof finds out. *)
     | _ -> [ known ]
   and all parts values known = List.fold_left2 (fun all part value -> List.concat_map (fit part value) all) [ known ] parts values
