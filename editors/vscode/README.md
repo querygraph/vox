@@ -123,7 +123,8 @@ project open in your editor.
 
 Use VS Code 1.93 or later, an OxCaml 5.4.0+ox switch with the native
 assembler, and a running local Docker engine. In Extensions choose
-**Install from VSIX…**, then select [vox-0.7.2.vsix](https://querygraph.github.io/vox/vox-0.7.2.vsix). The development branch also has a smaller build for
+**Install from VSIX…**, then select the file for your computer from the
+[download page](https://querygraph.github.io/vox/#downloads). The development branch also has a smaller build for
 contributors who already have the tools.
 
 | Host | Local compiler and driver | AnTT in Docker |
@@ -210,7 +211,7 @@ With Node.js 22.18 or later on PATH and the OxCaml switch, run
 ```sh
 (cd editors && npm ci)
 node editors/vscode/build.ts
-code --install-extension _build/vscode/vox-0.7.2-darwin-x64.vsix
+code --install-extension _build/vscode/vox-0.8.0-darwin-x64.vsix
 ```
 
 This runs the tests, builds the Vox command and makes a VSIX for this

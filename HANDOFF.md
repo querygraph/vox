@@ -1,6 +1,29 @@
 # Vox development handoff
 
-## Resume · 2026-12-23 · Function groups and no Python, on the local main
+## Resume · 2026-12-26 · Preparing Vox 0.8.0
+
+The user chose 0.8.0 and asked to prepare it. Nothing of Vox is pushed: pushing main, the tag, the downloads and the
+page each need the user's word. The version is in aurox/dune-project, editors/vscode/manifest.json, book.build.json
+and the texts. The notes are release/0.8.0.md.
+
+Files: vox-0.8.0-darwin-arm64.vsix, vox-0.8.0-darwin-x64.vsix, vox-0.8.0-linux-x64.vsix, aurox-0.8.0.tar.gz, the
+unchanged vox-antt-linux-amd64.tar.gz and vox-antt-debian-sources.tar, and SHA256SUMS. The proof archive and
+receipt.json came from the Python tools and are gone. `make vox-release` runs those checks.
+
+- [ ] Gate on the Intel Mac and on Linux at the release commit
+- [ ] The three VSIX files, each built on its own kind of computer, and the installer tests of docs/start
+- [ ] Examples and suite on Apple silicon (Capitola, when the user says that it is free)
+- [ ] Timings on both hosts, then "What we checked" in the notes and VOX_BENCHMARKS.md
+- [ ] After the release: vox.rattle.fast, First Pair, `VOX_ANTT_IMAGE` text and FIRSTPAIR.md
+
+Next after the release, decided by the user: `a ^ b` may assume that memory is enough, as `@` on lists does. The
+length has to be a count (counts.ml), so that `String.length (a ^ b) = String.length a + String.length b` holds
+where a sum would stop at max_int. It needs an operation in templates/characters.in with a proof that its bytes fit, a
+value next to `Text` in resolved.ml, a split at `i < String.length a` when a byte is read, and native.ml.
+
+grotto: `verdicts-1` is in its main (8bd8859), and editors/core is a copy of that. `vox verdicts` writes it.
+
+## Checkpoint · 2026-12-23 · Function groups and no Python, on the local main
 
 All of this is local, nothing is pushed. The user approved the merge of native-vox and everyday-oxcaml into the
 local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/native.

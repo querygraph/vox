@@ -7,6 +7,10 @@ verified parallel software.**
 plan for Vox, verified parallel programming with AnTT and OxCaml.
 Aurox names its ecosystem and its aurochs avatar.
 
+**[Vox 0.8.0 · Prove a Sort](https://github.com/querygraph/vox/releases/tag/v0.8.0)**
+proves functions that call themselves on lists, trees and integers,
+sorting included, and checks a whole project.
+
 **[Vox 0.7.2 · Review in the Editor](https://github.com/querygraph/vox/releases/tag/v0.7.2)**
 puts the predicate review in VS Code, with a saved approval and a comparison.
 

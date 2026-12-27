@@ -30,7 +30,7 @@ make that promise because each callback has its own place to put its
 answer. There is no race to decide who gets to announce the error.
 
 **Vox** checks parallel OxCaml programs with AnTT.
-This edition follows [Vox 0.7.2](https://github.com/querygraph/vox/releases/tag/v0.7.2).
+This edition follows [Vox 0.8.0](https://github.com/querygraph/vox/releases/tag/v0.8.0).
 [Set up a new Mac](GUIDE.md#getting-started-on-a-mac) and
 choose [VS Code](GUIDE.md#start-with-vs-code) or
 [the command line](GUIDE.md#start-with-the-command-line).
@@ -188,11 +188,12 @@ Both paths end with the same question. If you turn the volume
 up to 101, does the control give you exactly 100?
 
 [Download Vox](https://querygraph.github.io/vox/) for either path.
-One file, `vox-0.7.2.vsix`, contains the complete VS Code extension,
-the command, a private interpreter for each supported host, and an
-image with both AnTT kernels and their standard library. You can
+There is one file for each kind of computer: `vox-0.8.0-darwin-arm64.vsix`
+for Apple silicon, `vox-0.8.0-darwin-x64.vsix` for an Intel Mac and
+`vox-0.8.0-linux-x64.vsix`. It contains the complete VS Code extension,
+the command, and an image with both AnTT kernels and their standard library. You can
 use the command without installing VS Code. You won’t need to
-install Node, Lean, Rust or Rattle, or build AnTT.
+install Python, Node, Lean, Rust or Rattle, or build AnTT.
 
 The host compiler builds your code. Only the proof checker runs
 inside Docker. Use a native terminal on Apple Silicon. The compiler
@@ -235,7 +236,7 @@ opam --version
 ### Install OxCaml
 
 An opam *switch* is a named compiler and its own set of libraries.
-Download the [installer](https://querygraph.github.io/vox/0.7.2/mac-oxcaml.sh)
+Download the [installer](https://querygraph.github.io/vox/0.8.0/mac-oxcaml.sh)
 to a new folder. You can [read the script](docs/start/mac-oxcaml.sh)
 before you run it. Leave Terminal open while it works.
 If you want to try the vault demo, use the [TypeSec
@@ -244,7 +245,7 @@ setup](GUIDE.md#typesec-from-scratch) to include its libraries.
 ```sh
 mkdir -p "$HOME/vox-start"
 cd "$HOME/vox-start"
-curl -fL https://querygraph.github.io/vox/0.7.2/mac-oxcaml.sh \
+curl -fL https://querygraph.github.io/vox/0.8.0/mac-oxcaml.sh \
   -o mac-oxcaml.sh
 sh mac-oxcaml.sh
 eval "$(opam env --switch=5.4.0+ox --set-switch)"
@@ -301,12 +302,13 @@ Install [Visual Studio Code for Mac](https://code.visualstudio.com/docs/setup/ma
 to Applications and launch it. You can do everything in this chapter
 without installing a `code` command.
 
-1. [Download Vox for VS Code](https://querygraph.github.io/vox/vox-0.7.2.vsix).
+1. Download Vox for VS Code, for [Apple silicon](https://querygraph.github.io/vox/vox-0.8.0-darwin-arm64.vsix)
+   or [Intel](https://querygraph.github.io/vox/vox-0.8.0-darwin-x64.vsix).
    Leave the `.vsix` file intact. If a browser adds `.zip`, remove
    that extra suffix. The [download page](https://querygraph.github.io/vox/#downloads)
    has the checksum and the corresponding sources.
 2. Press Command, Shift and P to open the Command Palette. Choose
-   **Extensions: Install from VSIX…** and select `vox-0.7.2.vsix`
+   **Extensions: Install from VSIX…** and select the `vox-0.8.0` file
    in Downloads. Review the publisher **querygraph** and reload the
    window if VS Code asks.
 
@@ -460,13 +462,13 @@ without changing your terminal settings.
 ## Start with the command line
 
 Use this path with or without VS Code. Finish the [Mac setup](GUIDE.md#getting-started-on-a-mac)
-first. In Terminal, download the [CLI installer](https://querygraph.github.io/vox/0.7.2/install-cli.sh)
+first. In Terminal, download the [CLI installer](https://querygraph.github.io/vox/0.8.0/install-cli.sh)
 and choose **one** of the next two ways to run it.
 
 ```sh
 mkdir -p "$HOME/vox-start"
 cd "$HOME/vox-start"
-curl -fL https://querygraph.github.io/vox/0.7.2/install-cli.sh \
+curl -fL https://querygraph.github.io/vox/0.8.0/install-cli.sh \
   -o install-cli.sh
 ```
 
@@ -480,11 +482,11 @@ sh install-cli.sh
 skip the second download.
 
 ```sh
-sh install-cli.sh "$HOME/Downloads/vox-0.7.2.vsix"
+sh install-cli.sh "$HOME"/Downloads/vox-0.8.0-*.vsix
 ```
 
 The installer checks the archive’s SHA-256 before unpacking the Vox
-command, this Mac’s interpreter, the examples and the very same
+command, the examples and the very same
 Docker image. Everything lives under `~/.local/share/vox`. You can
 inspect [the installer](docs/start/install-cli.sh.in) in the repository.
 It never edits your shell settings.
@@ -500,7 +502,7 @@ vox doctor --editor
 ```
 
 The path should end in `.local/share/vox/bin/vox`. Expect
-`vox 0.7.2`, then `ok` beside OxCaml and AnTT. The command
+`vox 0.8.0`, then `ok` beside OxCaml and AnTT. The command
 `vox doctor --editor` checks the tools you need for a file.
 The longer repository check needs extra development tools.
 
@@ -577,7 +579,7 @@ the compiler.
 ```sh
 mkdir -p "$HOME/vox-start"
 cd "$HOME/vox-start"
-curl -fL https://querygraph.github.io/vox/0.7.2/mac-oxcaml.sh \
+curl -fL https://querygraph.github.io/vox/0.8.0/mac-oxcaml.sh \
   -o mac-oxcaml.sh
 sh mac-oxcaml.sh --typesec
 eval "$(opam env --switch=5.4.0+ox --set-switch)"
@@ -957,15 +959,15 @@ against the image digest for this edition.
 
 ```sh
 mkdir -p "$HOME/.local/share/vox"
-export VOX_ANTT_IMAGE="$HOME/.local/share/vox/antt-0.7.2.tar.gz"
-url=https://github.com/querygraph/vox/releases/download/v0.7.2
+export VOX_ANTT_IMAGE="$HOME/.local/share/vox/antt-0.8.0.tar.gz"
+url=https://github.com/querygraph/vox/releases/download/v0.8.0
 curl -fL "$url/vox-antt-linux-amd64.tar.gz" -o "$VOX_ANTT_IMAGE"
 sha=9eed10cb494f9a5b7b0c7551765ea4f341ee1efc4f582ee9faee5582cc852dc3
 echo "$sha  $VOX_ANTT_IMAGE" | shasum -a 256 -c -
 vox doctor --editor
 ```
 
-Look for `ok` beside OxCaml and AnTT. The [release checksums](https://github.com/querygraph/vox/releases/download/v0.7.2/SHA256SUMS)
+Look for `ok` beside OxCaml and AnTT. The [release checksums](https://github.com/querygraph/vox/releases/download/v0.8.0/SHA256SUMS)
 cover every download. On Linux you can use `sha256sum -c -` in
 place of `shasum -a 256 -c -`. Repeat the export in a new shell
 for the standalone command. You can [start proving](GUIDE.md#ask-for-one-proof-and-get-two)
@@ -16477,6 +16479,16 @@ vox check . --approved vox-approvals.json
 Vox stops at a rule that changed or is gone. It
 never writes this file, so a new rule needs a person.
 
+Another program can read the result of each function. This prints one
+verdict on every function as JSON, even if one of them has a mistake:
+
+```sh
+vox verdicts fare.ml
+```
+
+The format is `verdicts-1`, which
+[grotto describes](https://github.com/querygraph/grotto/blob/main/COMMON.md#verdicts-as-data).
+
 ### Make the wrong price provable
 
 Save a copy of `fare.ml` outside the set of module
@@ -16628,13 +16640,13 @@ the approved digest where a change to the code cannot silently
 replace it. It records which rule you read. You still have to
 decide whether the rule protects your readers.
 
-Vox 0.7.2 can do this in VS Code. Verify `search`, click
+Vox 0.8.0 can do this in VS Code. Verify `search`, click
 **Review the rule** in the Vox view, read `correct` and choose
 **Approve this rule**. Make the same two edits and verify again.
 The proof passes, and Vox reports that the approved rule changed.
 **Compare privacy.ml** shows both versions side by side.
-The approval stays in VS Code on your machine. A build still
-needs the `--review` option.
+The approval stays in VS Code on your machine until you export it
+with **Vox: Export Approved Rules…**, for `vox check --approved`.
 
 ## Which callers relied on the price I just changed?
 
@@ -17320,17 +17332,17 @@ in Lean.
 
 ### Reproduce a release
 
-Download the [release files](https://github.com/querygraph/vox/releases/tag/v0.7.2)
+Download the [release files](https://github.com/querygraph/vox/releases/tag/v0.8.0)
 and compare them with the published checksums.
 
 ```sh
-downloads=$(mktemp -d "${TMPDIR:-/tmp}/vox-0.7.2.XXXXXXXX")
+downloads=$(mktemp -d "${TMPDIR:-/tmp}/vox-0.8.0.XXXXXXXX")
 (
   set -eu
-  url=https://github.com/querygraph/vox/releases/download/v0.7.2
-  for file in aurox-0.7.2.tar.gz vox-0.7.2-proofs.tar.gz \
-      vox-0.7.2.vsix vox-antt-linux-amd64.tar.gz \
-      vox-antt-debian-sources.tar receipt.json SHA256SUMS
+  url=https://github.com/querygraph/vox/releases/download/v0.8.0
+  for file in aurox-0.8.0.tar.gz vox-0.8.0-darwin-arm64.vsix \
+      vox-0.8.0-darwin-x64.vsix vox-0.8.0-linux-x64.vsix \
+      vox-antt-linux-amd64.tar.gz vox-antt-debian-sources.tar SHA256SUMS
   do
     curl -fsSL --retry 3 "$url/$file" -o "$downloads/$file"
   done

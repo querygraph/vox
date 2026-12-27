@@ -10,10 +10,10 @@ Lean provides an independent check of the scheduler arithmetic.
 
 **[Read The Vox Guide](https://firstpair.org/read/vox/)** · [Chapters](https://firstpair.org/read/vox/chapters/) · [PDF](https://firstpair.org/vox/pdf/) · [EPUB](https://firstpair.org/vox/epub/)
 
-**[Vox 0.7.2 · Review in the Editor](https://github.com/querygraph/vox/releases/tag/v0.7.2)**
+**[Vox 0.8.0 · Prove a Sort](https://github.com/querygraph/vox/releases/tag/v0.8.0)**
 
 **[Download Vox](https://querygraph.github.io/vox/)** ·
-[VS Code extension](https://querygraph.github.io/vox/vox-0.7.2.vsix) ·
+[VS Code extension](https://querygraph.github.io/vox/#downloads) ·
 [Command line](https://querygraph.github.io/vox/#cli) ·
 [Watch Vox 0.7.1 in VS Code](https://youtu.be/Qob4Z0yWqVM)
 
@@ -27,8 +27,7 @@ rule. The video is narrated and captioned.
 
 [Start on a new Mac](https://firstpair.org/read/vox/#getting-started-on-a-mac).
 Install OxCaml and Docker, then choose **VS Code** or **Terminal**.
-The same download contains the command, a private interpreter and
-the AnTT image. It works on Intel Mac, Apple Silicon with Docker’s
+The same download contains the command and the AnTT image. It works on Intel Mac, Apple Silicon with Docker’s
 x86-64 emulation and Linux x86-64 with glibc. No Rattle build.
 
 Run **Vox: Check Setup**, then **Vox: Open Volume Example**.
@@ -52,12 +51,12 @@ or [prove two loops agree](https://firstpair.org/read/vox/#can-i-replace-a-loop-
 [Which files do I write?](ANTT.md#where-do-i-write-a-proof) ·
 [Examples](#verify-a-module-of-your-own)
 
-[Download Aurox 0.7.2](https://github.com/querygraph/vox/releases/download/v0.7.2/aurox-0.7.2.tar.gz)
-for the `Aurox` library and the `vox` command.
+[Download Aurox 0.8.0](https://github.com/querygraph/vox/releases/download/v0.8.0/aurox-0.8.0.tar.gz)
+for the `Aurox` library.
 
-The [offline image](https://github.com/querygraph/vox/releases/download/v0.7.2/vox-antt-linux-amd64.tar.gz)
+The [offline image](https://github.com/querygraph/vox/releases/download/v0.8.0/vox-antt-linux-amd64.tar.gz)
 is also available separately for the CLI. Set `VOX_ANTT_IMAGE`
-to its absolute path. Check the [release checksums](https://github.com/querygraph/vox/releases/download/v0.7.2/SHA256SUMS).
+to its absolute path. Check the [release checksums](https://github.com/querygraph/vox/releases/download/v0.8.0/SHA256SUMS).
 [Reproduce the downloads](https://firstpair.org/read/vox/#reproduce-a-release)
 or [follow the release checks](VOX_BENCHMARKS.md#replaying-the-072-downloads).
 
@@ -158,7 +157,7 @@ vox check examples/lookup/lookup.ml
 
 ## Verify a module of your own
 
-Vox 0.7.2 checks ordinary OxCaml files.
+Vox 0.8.0 checks ordinary OxCaml files.
 
 With the switch and [AnTT configured](GUIDE.md#configure-antt-once),
 run `vox check examples/records/badge.ml`. The [file report](GUIDE.md#who-proved-what)
