@@ -10286,8 +10286,44 @@ record](#what-goes-on-the-badge) or a list. `List.mem` and
 `a = b` means the same as `b = a`, and that two strings equal to a
 third one are equal. Equal strings have the same character at each
 position.
-It still refuses to join two strings, or to sort them. It also won't make an array as long
+It still refuses to sort strings. It also won't make an array as long
 as a string, because a string can be longer than any array.
+
+### Put two strings together
+
+Save this as `label.ml`.
+
+```ocaml
+let label name = "id-" ^ name
+
+let marked _ r = String.length r >= 3 && r.[0] = 'i'
+
+let marked_label name = label name [@@vox.ensures marked]
+
+let adds a b =
+  String.length (a ^ b) = String.length a + String.length b
+[@@vox.check]
+```
+
+`vox check label.ml` proves all of it. Vox knows the length of
+`a ^ b`, that the characters of `a` come first, and that those of `b`
+follow. `String.cat` is the same function.
+
+A string can get too long for the memory of your computer. Then
+`^` raises an exception, or the program stops. Vox doesn't
+warn you about that, as it doesn't when a list gets too long. A proof
+is about a program that has the memory it needs. On a 32-bit
+computer the limit is only 16 MB, and Vox isn't for those.
+
+The proof itself covers strings of every length up to `max_int`. A
+length stops there, so `String.length (a ^ b) > String.length a` is
+false for an `a` of that length, even if `b` has characters. Vox
+then says that it goes wrong with a string that is too long for any
+computer. Add a limit, such as `String.length a < 1_000_000`, in
+[a rule for the caller](#who-has-to-check-the-input).
+
+Vox doesn't know by itself that `"" ^ s = s`, or that it makes no difference
+which of two joins comes first.
 
 [The example](examples/names/) compares every function with
 a simple version on all 256 bytes and on short strings.

@@ -71,7 +71,7 @@ let basic =
     to_array "array_map" array_map; to_array "array_mapi" array_mapi; to_array "array_init" array_init;
     on_text "text_length" number text_length; on_text "text_get" number text_get; on_text "text_fold" number text_fold;
     on_text "text_exists" truth text_exists; on_text "text_for_all" truth text_for_all; on_text "text_equal" truth text_equal;
-    on_text "text_empty" truth text_empty ]
+    on_text "text_empty" truth text_empty; on_text "text_joined" (list number) text_joined; on_text "text_past" number text_past ]
 
 let rec lists n = if n = 0 then [ [] ] else [] :: List.concat_map (fun l -> List.map (fun x -> x :: l) [ -1; 0; 1; 2 ]) (lists (n - 1))
 

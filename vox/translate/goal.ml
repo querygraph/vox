@@ -96,7 +96,7 @@ let rec input ?(inside = false) t layouts ty x : Path.value =
     let cells condition =
       premise t (Printf.sprintf "((j : ℤ) (w : Machine.Index %s j) → %s %s %s (%s.1 j w))" (Term.show length)
         condition Target.low Target.high x) in
-    Buffer { name = x; cells = Option.map cells (Layouts.validity layouts element); element; size = None }
+    Buffer { name = x; cells = Option.map cells (Layouts.validity layouts element); element; size = None; made = Given }
   | _ ->
     match Layouts.fields layouts ty with
     | Some types ->

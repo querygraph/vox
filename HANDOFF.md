@@ -21,10 +21,12 @@ receipt.json came from the Python tools and are gone. `make vox-release` runs th
 - [ ] "What we checked" in the notes, after Apple silicon
 - [ ] After the release: vox.rattle.fast, First Pair and FIRSTPAIR.md
 
-Next after the release, decided by the user: `a ^ b` may assume that memory is enough, as `@` on lists does. The
-length has to be a count (counts.ml), so that `String.length (a ^ b) = String.length a + String.length b` holds
-where a sum would stop at max_int. It needs an operation in templates/characters.in with a proof that its bytes fit, a
-value next to `Text` in resolved.ml, a split at `i < String.length a` when a byte is read, and native.ml.
+`a ^ b` is on the branch `joined-strings`, not on main, because main stays the release until its tag. The user
+decided that it may assume enough memory, as `@` on lists does. appended.ml gives `^` its length as a count,
+templates/joined.in has the proofs, and `located` in prove.ml learns which of the two strings a character is from.
+The model has strings up to max_int characters. Explain.too_long keeps those that no computer can hold out of the
+examples, and the message says to add a rule about the length. To know the real limit without such a rule, the
+theorems would need it as a premise, and a joined string that is passed to a function would have to keep it.
 
 grotto: `verdicts-1` is in its main (8bd8859), and editors/core is a copy of that. `vox verdicts` writes it.
 

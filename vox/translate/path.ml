@@ -17,8 +17,14 @@ and buffer = {
   name : string;
   cells : string option;  (* A proof that every integer in the array fits. *)
   element : Program.ty;
-  size : Term.t option;  (* The length of a constant. *)
+  size : Term.t option;  (* The length of a constant, or of two strings together. *)
+  made : made;
 }
+
+and made =
+  | Given
+  | Constant of string
+  | Joined of buffer * buffer  (* One string after another. *)
 
 (* Is every part of this value known? *)
 let rec constant = function
@@ -65,6 +71,7 @@ type t = {
 }
 
 let length buffer = Option.value buffer.size ~default:(Term.atom (buffer.name ^ ".0"))
+let cell buffer index valid = Printf.sprintf "(%s.1 %s %s)" buffer.name (Term.show index) valid
 let position = Term.atom Target.position
 let low = Term.atom Target.low
 let high = Term.atom Target.high
@@ -88,7 +95,7 @@ let rec known layouts ?fits ty text : value * Order.fact list =
   else if Fragment.array ty then
     let cells = Option.map (fun proof -> proof ^ ".1") fits in
     let size = Option.fold ~none:[] ~some:(fun proof -> within Term.zero (Term.atom (text ^ ".0")) high (proof ^ ".0")) fits in
-    Buffer { name = text; cells; element = Fragment.element ty; size = None }, size
+    Buffer { name = text; cells; element = Fragment.element ty; size = None; made = Given }, size
   else
     match Layouts.fields layouts ty with
     | Some types ->

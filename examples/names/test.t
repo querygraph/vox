@@ -160,10 +160,6 @@ What Vox refuses
   refused.ml:1:1: V201 choose another name for this type, because char is built in
   Vox cannot check this construct yet. No proof was issued.
   [1]
-  $ refuse 'let full first last = first ^ last'
-  refused.ml:1:29: V201 unsupported callee Stdlib.^ in a pure module
-  Vox cannot check this construct yet. No proof was issued.
-  [1]
   $ refuse 'let low s = String.lowercase_ascii s'
   refused.ml:1:13: V201 unsupported callee Stdlib.String.lowercase_ascii in a pure module
   Vox cannot check this construct yet. No proof was issued.

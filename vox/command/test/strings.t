@@ -26,9 +26,6 @@ Strings of the same length can differ, also after the first character.
   $ echo 'let wrong (a : string) b = String.length a <> String.length b || a = "" || a.[0] <> b.[0] || a = b [@@vox.check]' > wrong.ml
   $ vox check wrong.ml 2>&1 | head -1
   wrong.ml:1:28: V110 wrong with a = "\000\000", b = "\000\001" fails because the checked property returns false.
-  $ echo 'let joined (a : string) b = String.length (a ^ b) = String.length a + String.length b [@@vox.check]' > joined.ml
-  $ vox check joined.ml 2>&1 | head -1
-  joined.ml:1:46: V201 unsupported callee Stdlib.^ in a pure module
 
 Equal strings have equal characters, and there is only one empty string.
 

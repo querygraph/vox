@@ -93,6 +93,20 @@ let cell index = function
   | Array { default; cells; _ } -> Option.value (List.assoc_opt index cells) ~default
   | _ -> invalid_arg "expected an array"
 
+(* One string after another. [Endless] if both are too long to list the characters of one of them. *)
+let join length a b =
+  match a, b with
+  | Array a, Array b ->
+    let after (i, v) = Z.add a.length i, v in
+    let short (n : Z.t) = Z.leq n (Z.of_int 4096) in
+    let all (n : Z.t) array = List.init (Z.to_int n) (fun i -> Z.of_int i, cell (Z.of_int i) array) in
+    let inside n = List.filter (fun (i, _) -> Z.lt i n) in
+    if a.default = b.default then Array { length; default = a.default; cells = inside a.length a.cells @ List.map after b.cells }
+    else if short b.length then Array { length; default = a.default; cells = inside a.length a.cells @ List.map after (all b.length (Array b)) }
+    else if short a.length then Array { length; default = b.default; cells = all a.length (Array a) @ List.map after b.cells }
+    else raise Endless
+  | _ -> invalid_arg "Native.join"
+
 let answer f arguments =
   match f, arguments with
   | Function { except = Some { place; special; other }; _ }, _ when List.nth arguments place = special -> other
@@ -312,6 +326,7 @@ and primitive run e name ~wraps args =
   | "Char.code", [ Character c ] -> Integer (Z.of_int (Char.code c))
   | "Char.chr", [ Integer n ] -> Character (Char.chr (Z.to_int n))
   | "Iarray.length", [ Array { length; _ } ] -> Integer length
+  | "^", [ Integer length; a; b ] -> join length a b
   | "Iarray.get", [ (Array { length; _ } as array); Integer index ] ->
     let text = match e.term with Primitive { args = a :: _; _ } -> a.ty = string | _ -> false in
     if Z.sign index < 0 || Z.geq index length then

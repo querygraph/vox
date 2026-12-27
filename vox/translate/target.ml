@@ -15,6 +15,11 @@ let of_report (report : Decode.report) =
      | _ -> ());
     { minimum = Z.neg half; maximum; array_limit }
 
+(* The longest string. It takes as many words as the largest array, and its last byte is padding. *)
+let string_limit t =
+  let word = if Z.numbits t.maximum = 30 then 4 else 8 in
+  Z.pred (Z.mul (Z.of_int word) t.array_limit)
+
 (* These names stand for the limits in generated code, so a proof holds on other machines. *)
 let low = "lo₀"
 let high = "hi₀"

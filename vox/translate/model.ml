@@ -84,6 +84,9 @@ let rec expression ?(position = "") ?(again = fun name -> name) ?(built_again = 
   | Compare (op, a, b) -> apply (match op with Less -> "less" | At_most -> "atMost" | Equal -> "equal") [ a; b ]
   | Choose (a, b, c) -> apply "choose" [ a; b; c ]
   | Length a -> apply "size" [ a ]
+  | Join (size, a, b) ->
+    let names = [ "u₀"; "v₀"; "w₀" ] in
+    List.fold_right2 bind [ size; a; b ] names (value (Text.app "Joined.join" names))
   | Depth a -> bind a "u₀" (value (Text.app "pos₀" [ Option.get (depth [] (Resolved.ty a) "u₀") ]))
   | Read (a, i) when Fragment.option e.source.ty ->
     let view =

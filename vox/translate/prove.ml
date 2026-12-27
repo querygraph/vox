@@ -292,7 +292,7 @@ and eval t s (e : Resolved.expr) env path k =
     give (Int (Goal.literal s.goal n))
   | Text text ->
     let size = Goal.literal s.goal (Z.of_int (String.length text)) in
-    give (Buffer { name = Characters.spelled text; cells = Some (Characters.proof text); element = char; size = Some size })
+    give (Buffer { name = Characters.spelled text; cells = Some (Characters.proof text); element = char; size = Some size; made = Constant text })
   | Succeed e -> eval t s e env path k
   | Fail _ ->
     (* An exception is only wrong if the function promises something about every result. *)
@@ -381,6 +381,19 @@ and eval t s (e : Resolved.expr) env path k =
     eval t s operand env path (Then (fun x path -> move t s ~at:e.source step ~wraps (integer x) path k))
   | Length a ->
     eval t s a env path (Then (fun a path -> continue s k (Int (Path.length (buffer a))) path))
+  | Join (size, a, b) ->
+    let join values path =
+      match values with
+      | [ size; a; b ] ->
+        let size = integer size and a = buffer a and b = buffer b in
+        let arguments = [ Term.show size; a.name; b.name ] in
+        let cells = match a.cells, b.cells with
+          | Some first, Some second ->
+            Some (Text.app "Joined.holds" ([ Text.app "Characters.Fits" [ Term.origin; Term.origin ]; Digits.byte 0 ] @ arguments @ [ first; second ]))
+          | _ -> None in
+        continue s k (Buffer { name = Text.app "Joined.join" arguments; cells; element = char; size = Some size; made = Joined (a, b) }) path
+      | _ -> assert false in
+    all ~named:true t s [ size; a; b ] env path join
   | Depth a ->
     let rec depth : Path.value -> Term.t * Order.fact list = function
       | Made ("::", [ _; rest ]) -> let n, facts = depth rest in Term.shift 1 n, facts
@@ -1077,8 +1090,67 @@ and read t s ~at buffer index path k =
         give path ?fits:(Option.map fits proof) item payload (Present { equation; payload }) (fun value path ->
           settle path (continue s k (Made ("Some", [ value ])))) in
       pair missing (lambda payload (lambda equation present))
-    | ty -> give path ?fits:proof ty (Printf.sprintf "(%s.1 %s %s)" buffer.name (Term.show index) valid) Certain (continue s k) in
+    | ty ->
+      located t s ~at buffer index ~above:(valid ^ ".0") valid path (fun path ->
+        give path ?fits:proof ty (Path.cell buffer index valid) Certain (continue s k)) in
   pair (pair above inside) (lambda valid rest)
+
+(* A character of two strings together is one of the first string or one of the second. Learn which,
+   and that it is the same character. One of a constant is known if its position is. [above] is the
+   first half of [valid], that the index is not negative. *)
+and located t s ~at (buffer : Path.buffer) index ~above valid path follow =
+  match buffer.made with
+  | Given | Constant "" -> follow path
+  | Constant text ->
+    (* In steps from zero, so that AnTT computes the character there. *)
+    let place k = Term.shift k Term.zero in
+    let below k = Goal.prove s.goal path.order index (place k) in
+    (* The least position that the index is known not to exceed. *)
+    let rec least lo hi = if lo = hi then lo else let k = (lo + hi) / 2 in if below k <> None then least lo k else least (k + 1) hi in
+    let last = String.length text - 1 in
+    let k = least 0 last in
+    (match below k, Goal.prove s.goal path.order (place k) index with
+     | Some up, Some down ->
+       let prove = at_most t s ~at path "a position in this constant" in
+       let there = pair (prove Term.zero (place k)) (prove (Term.shift 1 (place k)) (Path.length buffer)) in
+       let same = Text.app "Machine.sameCell" [ buffer.name; Term.show index; Term.show (place k); valid; there; up; down ] in
+       let code = Goal.literal s.goal (Z.of_int (Char.code text.[k])) in
+       follow (Path.extend path (Scope.equal (Term.atom (Path.cell buffer index valid)) code same))
+     | _ -> follow path)
+  | Joined (a, b) ->
+    let whole = Path.cell buffer index valid in
+    let own (part : Path.buffer) = Term.atom (part.name ^ ".0") in
+    let size part : Order.fact list =
+      match part.Path.size with
+      | None -> []
+      | Some size ->
+        let proof = Text.app "Machine.same" [ Term.show size ] in
+        [ { left = own part; right = size; proof }; { left = size; right = own part; proof } ] in
+    let path = Path.extend path (size a @ size b) in
+    let rule name proofs =
+      Text.app ("Joined." ^ name) ([ Term.show (Path.length buffer); a.name; b.name; Term.show index; valid ] @ proofs) in
+    let side left right take =
+      let proof = fresh t in
+      let path = Path.extend path [ ({ left; right; proof } : Order.fact) ] in
+      lambda proof (match Path.contradiction path with Some proof -> leaf t s proof | None -> take proof path) in
+    let part (part : Path.buffer) index ~above below same path =
+      let valid = pair above below in
+      let text = Path.cell part index valid in
+      let fits = Option.map (fun cells -> Text.app cells [ Term.show index; valid ]) part.cells in
+      let value, facts = Path.known t.layouts ?fits part.element text in
+      let facts = facts @ Scope.equal (Term.atom whole) (Term.atom text) same in
+      let parts = Path.scalars t.layouts part.element value in
+      let path = Path.read path { buffer = part; index; valid; seen = Certain; content = Some value; parts } facts in
+      located t s ~at part index ~above valid path follow in
+    let first = side (Term.shift 1 index) (own a) (fun below path ->
+      part a index ~above below (rule "first" [ below ]) path) in
+    let second = side (own a) index (fun past path ->
+      let index = Term.combine Minus index (own a) in
+      let prove = at_most t s ~at path "a position in the second string" in
+      let above = prove Term.zero index in
+      let below = prove (Term.shift 1 index) (own b) in
+      part b index ~above below (rule "second" [ past; pair above below ]) path) in
+    Text.app "Machine.total" [ Term.show (own a); Term.show index; second; first ]
 
 (* Read the definition of a property for these arguments. Its proof says that it returns true, so
    every other way through it is impossible. *)

@@ -1,0 +1,74 @@
+use vox.Code.Machine
+from vox.Code.Machine use Le, Buffer, Index, minus, before, total, impossible, sameCell
+from std.Int use ℤ, pos, suc_ℤ
+from std.Logic use ◌⊎◌, inl, inr
+from std.Nat use zero
+from std.Path use ◌≡◌, refl, ◌∙◌
+
+-- One string after another. [size] is the sum of the two lengths, or max_int if that is
+-- larger. No string gets that long, because the memory runs out before. Every position has an
+-- answer here, so this needs no rule about [size].
+
+abbrev either : (n i : ℤ) → Le n i ⊎ Le (suc_ℤ i) n
+either n i = total n i inl inr
+
+abbrev inside : (a : Buffer ℤ) (i : ℤ) → Le (pos zero) i → Le a.0 i ⊎ Le (suc_ℤ i) a.0 → ℤ → ℤ
+inside _ _ _ (inl _) other = other
+inside a i above (inr below) _ = a.1 i (above, below)
+
+abbrev rest : (b : Buffer ℤ) (j : ℤ) → Le (suc_ℤ j) (pos zero) ⊎ Le (pos zero) j → ℤ
+rest _ _ (inl _) = pos zero
+rest b j (inr above) = inside b j above (either b.0 j) (pos zero)
+
+abbrev sign : (j : ℤ) → Le (suc_ℤ j) (pos zero) ⊎ Le (pos zero) j
+sign j = total (pos zero) j inr inl
+
+abbrev cell : (a b : Buffer ℤ) (i : ℤ) → Le (pos zero) i → ℤ
+cell a b i above = inside a i above (either a.0 i) (rest b (minus i a.0) (sign (minus i a.0)))
+
+abbrev pub join : ℤ → Buffer ℤ → Buffer ℤ → Buffer ℤ
+join size a b = (size, λ i p. cell a b i p.0)
+
+-- A character of the first string
+insideFirst : (a : Buffer ℤ) (i : ℤ) (above : Le (pos zero) i) (below : Le (suc_ℤ i) a.0)
+  (side : Le a.0 i ⊎ Le (suc_ℤ i) a.0) (other : ℤ) → inside a i above side other ≡ a.1 i (above, below)
+insideFirst a i above below (inl past) other = impossible {x = i} (before below past)
+insideFirst a i above below (inr q) other = sameCell a i i (above, q) (above, below) (Machine.same i) (Machine.same i)
+
+insideAfter : (a : Buffer ℤ) (i : ℤ) (above : Le (pos zero) i) (past : Le a.0 i)
+  (side : Le a.0 i ⊎ Le (suc_ℤ i) a.0) (other : ℤ) → inside a i above side other ≡ other
+insideAfter a i above past (inl _) other = refl
+insideAfter a i above past (inr below) other = impossible {x = i} (before below past)
+
+restCell : (b : Buffer ℤ) (j : ℤ) (p : Index b.0 j)
+  (side : Le (suc_ℤ j) (pos zero) ⊎ Le (pos zero) j) → rest b j side ≡ b.1 j p
+restCell b j p (inl under) = impossible {x = j} (before under p.0)
+restCell b j p (inr above) = insideFirst b j above p.1 (either b.0 j) (pos zero) ∙
+  sameCell b j j (above, p.1) p (Machine.same j) (Machine.same j)
+
+pub first : (size : ℤ) (a b : Buffer ℤ) (i : ℤ) (p : Index size i) (below : Le (suc_ℤ i) a.0) →
+  (join size a b).1 i p ≡ a.1 i (p.0, below)
+first size a b i p below = insideFirst a i p.0 below (either a.0 i) _
+
+pub second : (size : ℤ) (a b : Buffer ℤ) (i : ℤ) (p : Index size i) (past : Le a.0 i)
+  (q : Index b.0 (minus i a.0)) → (join size a b).1 i p ≡ b.1 (minus i a.0) q
+second size a b i p past q = insideAfter a i p.0 past (either a.0 i) _ ∙
+  restCell b (minus i a.0) q (sign (minus i a.0))
+
+-- What holds for the characters of both holds for the whole.
+insideHas : (P : ℤ → Type 0) (a : Buffer ℤ) → ((i : ℤ) (p : Index a.0 i) → P (a.1 i p)) →
+  (i : ℤ) (above : Le (pos zero) i) (side : Le a.0 i ⊎ Le (suc_ℤ i) a.0) (other : ℤ) → P other →
+  P (inside a i above side other)
+insideHas P a has i above (inl _) other p = p
+insideHas P a has i above (inr below) other _ = has i (above, below)
+
+restHas : (P : ℤ → Type 0) → P (pos zero) → (b : Buffer ℤ) → ((i : ℤ) (p : Index b.0 i) → P (b.1 i p)) →
+  (j : ℤ) (side : Le (suc_ℤ j) (pos zero) ⊎ Le (pos zero) j) → P (rest b j side)
+restHas P none b has j (inl _) = none
+restHas P none b has j (inr above) = insideHas P b has j above (either b.0 j) (pos zero) none
+
+pub holds : (P : ℤ → Type 0) → P (pos zero) → (size : ℤ) (a b : Buffer ℤ) →
+  ((i : ℤ) (p : Index a.0 i) → P (a.1 i p)) → ((i : ℤ) (p : Index b.0 i) → P (b.1 i p)) →
+  (i : ℤ) (p : Index size i) → P ((join size a b).1 i p)
+holds P none size a b left right i p = insideHas P a left i p.0 (either a.0 i) _
+  (restHas P none b right (minus i a.0) (sign (minus i a.0)))

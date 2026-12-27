@@ -7,7 +7,10 @@
    The same is true for a sum of a few counts, such as [length a + length b]. A cell of a list takes
    24 bytes, so a list has less than 2^60 of them, and [max_int] is 2^62 - 1.
 
-   This is only right for lists. A tree can use one part twice, so a tree that is small in memory
+   A string takes memory for each of its characters too, and none has more than 2^57 of them. So the
+   length of a string is such a count, and so is a sum of a few lengths.
+
+   This is not right for trees. A tree can use one part twice, so a tree that is small in memory
    can stand for more nodes than [max_int]. *)
 open Program
 
@@ -173,6 +176,8 @@ let rec read t known (e : expr) =
   | Integer n when e.ty = int && Z.sign n >= 0 && Z.leq n (Z.of_int allowance) -> e, Some (Constant (Z.to_int n))
   | Var slot -> e, List.assoc_opt slot known.counts
   | Raise _ | Unreachable _ -> e, Some (Constant 0)
+  | Primitive ({ name = "Iarray.length"; args = [ s ]; _ } as p) when s.ty = string ->
+    { e with term = Primitive { p with args = [ inside s ] } }, Some (Total 1)
   | Pair values ->
     let values, bounds = List.split (List.map (read t known) values) in
     { e with term = Pair values }, Some (Parts bounds)

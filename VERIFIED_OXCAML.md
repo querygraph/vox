@@ -3937,7 +3937,10 @@ Remove the rewrites that programmers meet most often.
   small validator before adding any library functions.
   [Is this a name?](GUIDE.md#is-this-a-name) does. Match on
   characters, strings and integers. Two strings can be compared
-  with `=`, but not joined or put in order.
+  with `=`, and [joined](GUIDE.md#put-two-strings-together) with `^`, but
+  not put in order. A proof covers strings of every length up to
+  `max_int`, although a computer can only hold much shorter ones. To
+  use that limit without `[@@vox.requires]` is still open.
 - [ ] **Start from existing programs.** Choose the cases
   from real files that Vox refuses, and record each
   refusal and rewrite before adding the feature.
@@ -3988,6 +3991,7 @@ of the standard library, tried one at a time.
 | Recursion on a list or a tree next to integers | a fold over an array | Accepted |
 | Arrays, strings and characters inside a declared type | separate arguments | Accepted |
 | A string constant as a value | a match where it is used | Accepted, up to 256 bytes |
+| `a ^ b` and `String.cat` | nothing | Accepted |
 | `Option.map`, `Result.bind` and the like | a match | Accepted |
 | `List.fold_left`, `map`, `filter` and fifteen more | a function that calls itself | Accepted |
 | A function inside a function, also a recursive one | a top-level one | Accepted |

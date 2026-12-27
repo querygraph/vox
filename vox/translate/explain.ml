@@ -35,6 +35,16 @@ let rec show (target : Target.t) : Native.value -> string = function
     let kind = match default with Character _ -> "string" | _ -> "iarray" in
     Printf.sprintf "%s(%s)" kind (String.concat ", " parts)
 
+(* A proof is about strings of any length up to [max_int]. No computer can hold most of those, so
+   they are no use as an example. *)
+let rec too_long (target : Target.t) : Native.value -> bool = function
+  | Array { length; default = Character _; _ } -> Z.gt length (Target.string_limit target)
+  | Array { default; cells; _ } -> List.exists (too_long target) (default :: List.map snd cells)
+  | Constructor (_, parts) | Together parts -> List.exists (too_long target) parts
+  | Record fields -> List.exists (fun (_, part) -> too_long target part) fields
+  | Optional (Some v) -> too_long target v
+  | Boolean _ | Character _ | Integer _ | Optional None | Function _ -> false
+
 (* What the author calls a function. One that was inside another has a name like [bill_go], or
    [bill_fold_left] for [List.fold_left]. Its number says whether it was a loop. *)
 let rec called (f : func) =
@@ -178,12 +188,15 @@ let failure ~file ~libraries ~layouts ~(authored : Authored.t) ~limit ~phase tar
     | Some (Fold _), _ -> Z.leq length (Z.of_int longest_fold)
     | Some (Search _), _ | _, Some { point = Some _; _ } -> Z.leq length (Z.of_int limit)
     | _ -> true in
+  let long = ref false in
   let confirmed (inputs, position) =
     let position = match operation with Some (Search _ | Fold _) -> None | _ -> position in
     if not (runs inputs) then None
     else
       let faults = Option.value (Native.faults ~libraries ~layouts ?position target functions f inputs) ~default:[] in
-      Option.map (fun report -> inputs, position, report) (List.find_opt (fun (r : Native.report) -> r.at == at) faults) in
+      let found = List.find_opt (fun (r : Native.report) -> r.at == at) faults in
+      if found <> None && List.exists (too_long target) inputs then (long := true; None)
+      else Option.map (fun report -> inputs, position, report) found in
   (* The solver looks for an input that takes this path. If it finds none, try likely ones. *)
   let literals = List.filter_map (fun (name, n) -> if List.mem_assoc name Digits.limits then None else Some n) goal.anchors in
   (* A function inside this one, or next to it, or one that these call may wait for a number that this
@@ -286,4 +299,7 @@ let failure ~file ~libraries ~layouts ~(authored : Authored.t) ~limit ~phase tar
       | _ -> "" in
     let fold = Option.fold ~none:"" ~some:(fold_help f) phase in
     let help = if f.public then Printf.sprintf " Use vox model %s --goal %s for a template." file f.name else "" in
-    Issue.raise_ ~file ~code:"V302" ~category:"proof" span "%s needs a proof of %s.%s%s%s%s" (called f) reason promises search fold help
+    let long = if !long then
+        " It goes wrong with a string that is too long for any computer. If nothing else is wrong, say how long the strings can be with [@@vox.requires]."
+      else "" in
+    Issue.raise_ ~file ~code:"V302" ~category:"proof" span "%s needs a proof of %s.%s%s%s%s%s" (called f) reason long promises search fold help

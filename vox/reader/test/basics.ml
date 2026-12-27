@@ -85,3 +85,11 @@ let text_exists (x : int) (s : string) = String.exists (fun c -> c = letter x) s
 let text_for_all (x : int) (s : string) = String.for_all (fun c -> c = letter x) s
 let text_equal (_ : int) (s : string) = String.equal s "az"
 let text_empty (_ : int) (s : string) = s = ""
+let text_joined (x : int) (s : string) =
+  let t = s ^ "az" in
+  let u = String.cat (letter x |> fun c -> if c = 'a' then "[" else "") (t ^ s) in
+  let at (s : string) i = if 0 <= i && i < String.length s then Char.code s.[i] else -1 in
+  [ String.length t; String.length u; String.length t + String.length u; at t 0; at t (x + 1); at t (String.length s); at t 3; at t 4;
+    at u 0; at u 1; at u 2; at u 3; at u (String.length t + x); at u (String.length u - 1);
+    flag (s ^ "" = s); flag ("" ^ s = s); flag (s ^ "a" = "a" ^ s); flag (t = "aaz") ]
+let text_past (x : int) (s : string) = Char.code (s ^ "a").[String.length s + x]
