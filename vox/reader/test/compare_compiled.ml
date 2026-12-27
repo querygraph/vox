@@ -46,19 +46,29 @@ let array default items =
   Native.Array { length = Z.of_int (List.length items); default;
                  cells = List.filter (fun (_, item) -> item <> default) (List.mapi (fun i item -> (Z.of_int i, item)) items) }
 
-let basic : (string * (int list -> Native.value) * (int -> int list -> Native.value)) list =
-  let on_list name f = name, numbers, fun x l -> numbers (f x l) in
-  let on_array name result f = name, (fun l -> array (number 0) (List.map number l)), fun x l -> result (f x (Iarray.of_list l)) in
+(* What to run: how to give it a list, and which position of an array to look at if it returns one. *)
+type entry = { name : string; given : int list -> Native.value; position : int option; native : int -> int list -> Native.value }
+let entry ?position ?(given = numbers) name native = { name; given; position; native }
+
+let basic =
+  let on_list name f = [ entry name (fun x l -> numbers (f x l)) ] in
+  let elements l = array (number 0) (List.map number l) in
+  let on_array name result f = [ entry ~given:elements name (fun x l -> result (f x (Iarray.of_list l))) ] in
+  (* No list here is longer than 3, so the first and the last position are outside of the array. *)
+  let to_array name f =
+    let at position = entry ~position ~given:elements name (fun x l -> number (Iarray.get (f x (Iarray.of_list l)) position)) in
+    List.map at [ -1; 0; 1; 2; 3 ] in
   let on_text name result f =
-    name, (fun l -> array (Native.Character '\000') (List.map (fun n -> Native.Character (Basics.letter n)) l)),
-    fun x l -> result (f x (String.of_seq (List.to_seq (List.map Basics.letter l)))) in
+    [ entry name ~given:(fun l -> array (Native.Character '\000') (List.map (fun n -> Native.Character (Basics.letter n)) l))
+        (fun x l -> result (f x (String.of_seq (List.to_seq (List.map Basics.letter l))))) ] in
   let found o = Native.Optional (Option.map number o) in
-  Basics.[
+  List.concat Basics.[
     on_list "numbers" numbers; on_list "bools" bools; on_list "characters" characters; on_list "cases" cases; on_list "pairs" pairs;
-    on_list "options" options; on_list "results" results; on_list "get" get; on_list "head" head; on_list "tail" tail;
+    on_list "adapted" adapted; on_list "options" options; on_list "results" results; on_list "get" get; on_list "head" head; on_list "tail" tail;
     on_array "array_length" number array_length; on_array "array_get" number array_get; on_array "array_fold" number array_fold;
     on_array "array_exists" truth array_exists; on_array "array_for_all" truth array_for_all;
     on_array "array_find_opt" found array_find_opt; on_array "array_find_index" found array_find_index;
+    to_array "array_map" array_map; to_array "array_mapi" array_mapi; to_array "array_init" array_init;
     on_text "text_length" number text_length; on_text "text_get" number text_get; on_text "text_fold" number text_fold;
     on_text "text_exists" truth text_exists; on_text "text_for_all" truth text_for_all; on_text "text_equal" truth text_equal;
     on_text "text_empty" truth text_empty ]
@@ -74,8 +84,8 @@ let read ~file source cmt =
   let functions = List.filter (function Program.Function_def _ -> true | Data_type _ -> false) declarations in
   let layouts = Layouts.make declarations and target = Target.of_report report in
   let { Resolve.functions = known; _ } = Machine_module.resolve ~layouts ~file target functions in
-  fun name arguments ->
-    let run = Native.start ~libraries:[] ~layouts target known in
+  fun ?position name arguments ->
+    let run = Native.start ~libraries:[] ~layouts ?position:(Option.map Z.of_int position) target known in
     let answer =
       match Native.call run (List.assoc name known : Resolved.definition).func arguments with
       | value -> Some value
@@ -88,34 +98,27 @@ let read ~file source cmt =
 
 let count = ref 0
 
-(* [expected] is the answer of the compiled program. A call can take too long to follow. *)
-let compare_ ?(given = numbers) read name expected x l =
+(* A call can take too long to follow. Vox proves that there is no exception, so it doesn't matter which
+   one comes first. *)
+let compare_ read { name; given; position; native } x l =
   incr count;
-  match read name [ number x; given l ] with
+  let expected = match native x l with value -> Some value | exception _ -> None in
+  match read ?position name [ number x; given l ] with
   | answer when answer = expected -> ()
   | exception Native.Endless -> decr count
   | _ -> Printf.printf "%s differs at %d [%s]\n" name x (String.concat "; " (List.map string_of_int l)); exit 1
 
-let library ~file ~size functions source cmt =
+let run ~file entries ~numbers ~lists source cmt =
   let read = read ~file source cmt in
-  let lists = List.sort_uniq compare (lists size) in
-  let answer native x l = match native x l with value -> Some value | exception (Not_found | Failure _ | Invalid_argument _) -> None in
-  let one (name, given, native) =
-    List.iter (fun x -> List.iter (fun l -> compare_ ~given read name (answer native x l) x l) lists) [ -1; 0; 1 ] in
-  List.iter one functions
-
-(* Vox proves that there is no exception, so it doesn't matter which one comes first. *)
-let random source cmt =
-  let read = read ~file:"programs.ml" source cmt in
-  let one (name, native) =
-    let on x l = compare_ read name (match native x l with n -> Some (number n) | exception _ -> None) x l in
-    List.iter (fun x -> List.iter (on x) [ []; [ 0 ]; [ 3; -1 ]; [ 1; 2; 5 ]; [ -4; 0; 7; 1 ] ]) [ -3; 0; 1; 6 ] in
-  List.iter one Table.all
+  List.iter (fun entry -> List.iter (fun x -> List.iter (compare_ read entry x) lists) numbers) entries
 
 let () =
   try
-    library ~file:"shelf.ml" ~size:5 (List.map (fun (name, f) -> name, numbers, f) compiled) Sys.argv.(1) Sys.argv.(2);
-    library ~file:"basics.ml" ~size:3 basic Sys.argv.(3) Sys.argv.(4);
-    random Sys.argv.(5) Sys.argv.(6);
+    let lists size = List.sort_uniq compare (lists size) in
+    let few = [ -1; 0; 1 ] in
+    run ~file:"shelf.ml" (List.map (fun (name, f) -> entry name f) compiled) ~numbers:few ~lists:(lists 5) Sys.argv.(1) Sys.argv.(2);
+    run ~file:"basics.ml" basic ~numbers:few ~lists:(lists 3) Sys.argv.(3) Sys.argv.(4);
+    run ~file:"programs.ml" (List.map (fun (name, f) -> entry name (fun x l -> number (f x l))) Table.all)
+      ~numbers:[ -3; 0; 1; 6 ] ~lists:[ []; [ 0 ]; [ 3; -1 ]; [ 1; 2; 5 ]; [ -4; 0; 7; 1 ] ] Sys.argv.(5) Sys.argv.(6);
     Printf.printf "%d calls agree with the compiled program\n" !count
   with Issue.Found { file; span; message; _ } -> Printf.printf "%s:%d: %s\n" file span.first.line message; exit 1

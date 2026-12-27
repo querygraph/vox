@@ -196,11 +196,16 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   compare strings, are shared now. Also new: `List.rev_map`, `find_all`, `Option.join` and `equal`. Not yet: `fold_left2`
   (two values to keep), `fold_left_map`, `partition_map`, `merge`, `String.concat` and the others that make strings.
   `for_all2` can answer before it sees that a list is longer. command/test/searches.t.
+- `Fun.negate`, `flip` and `const` are read in place (`adapted` in reader/pure_term.ml), also as a callback. An argument
+  that `const` drops is still evaluated, so it can still fail. `Option.compare` is in choices.ml.
+  `List.for_all2` isn't there on purpose: it can return false before it sees that one list is longer, so a test of the
+  lengths in front, as for `map2`, would refuse calls that raise nothing.
 - Fixed, a wrong proof (never released; since 1f3062e): Vox read `Char.compare` as an answer of -1, 0 or 1, but the
   library returns the difference of the codes. `Char.compare 'a' 'c' = -1` had a proof. Most uses were refused by a second
   mistake ("unbound or polymorphic local variable"), which hid the first one. The new reader/test/basics.ml compares all
   that Vox accepts from `Option`, `Result`, `Int`, `Bool`, `Char`, `Iarray` and `String` with the compiled program. A new
-  library function needs a line there or in shelf.ml. Functions that return an array aren't compared there.
+  library function needs a line there or in shelf.ml. An array that a function returns is compared
+  position by position.
 - Fixed: a guess about a copy of `List.nth_opt` came from only one of the functions that share it, and Vox blamed another
   one ("the invariant is false before a round"). `shared` in guesses.ml: such a copy gets no guess about its arguments.
 - `List.filteri`, `find_index` and `remove_assoc` are in reader/lists.ml, `Option.to_list` in choices.ml, and `List.cons`,

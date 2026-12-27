@@ -251,6 +251,12 @@ let listed f =
   | Texp_ident {path;_} -> Lists.find path
   | _ -> None
 
+(* A function of [Fun] that makes a new function from its first argument. *)
+let adapter f =
+  match f.exp_desc with
+  | Texp_ident {path=p;_} -> List.find_opt (fun name -> Path.same p (path ["Fun";name])) ["negate"; "flip"; "const"]
+  | _ -> None
+
 let argument ?(top=false) p = match p.fp_arg_label,p.fp_kind,p.fp_partial with
   | (Types.Labelled _ | Optional _),Tparam_pat pat,Total when top -> pat
   | Types.Nolabel,Tparam_pat pat,Total -> pat

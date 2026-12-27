@@ -10850,8 +10850,8 @@ Vox can't tell which, it asks you to write it, as in
 `(x : int)`.
 
 These work on `Option`: `is_some`, `is_none`, `get`, `value`, `map`,
-`bind`, `fold`, `to_result`, `to_list` and `some`. These work on `Result`:
-`is_ok`, `is_error`, `value`, `map`, `bind`, `map_error`, `fold`,
+`bind`, `fold`, `to_result`, `to_list`, `join`, `equal`, `compare` and
+`some`. These work on `Result`: `is_ok`, `is_error`, `value`, `map`, `bind`, `map_error`, `fold`,
 `to_option`, `ok` and `error`. `|>`, `@@`, `Fun.id`, `Bool.not` and
 `Bool.to_int` work as well.
 
@@ -11342,6 +11342,9 @@ negative.
 to find. Vox knows that a test in front of them is enough:
 `if List.exists f l then List.find f l else ...`, `List.mem_assoc`
 for `List.assoc`, and the length of the list for `List.nth`.
+
+`Fun.negate`, `Fun.flip` and `Fun.const` can make the function, as in
+`List.filter (Fun.negate positive) l`.
 
 `List.combine` and `List.map2` raise an exception if one list is
 longer. Test that with `List.compare_lengths a b = 0`. Two equal

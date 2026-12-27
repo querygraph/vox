@@ -131,6 +131,9 @@ and expression ctx e =
       let unit_name,name = Option.get (choice p) in
       let type_of (a : Typedtree.expression) = Data.read ~callback:true ctx.types a.exp_loc a.exp_type in
       Choices.expand ~reserve:(fun () -> reserve ctx) ~type_of ~read ~apply:(apply ctx) loc ty unit_name name (given loc args)
+  | Texp_apply (f,first :: (_ :: _ as args),_,_,_,_) when adapter f <> None ->
+      annotations f.exp_extra;
+      adapted ctx loc ty (Option.get (adapter f)) (List.hd (given loc [first])) (List.map read (given loc args))
   | Texp_apply ({exp_desc=Texp_ident {path=p;_};exp_extra;_},[_,Arg (x,_);_,Arg (f,_)],_,_,_,_) when Path.same p (path ["|>"]) ->
       annotations exp_extra;
       apply ctx f ty [read x]
@@ -277,6 +280,9 @@ and apply ctx f result args =
   annotations f.exp_extra;
   let loc = f.exp_loc in
   let known = ctx.slots in
+  (* The arguments that a function has already. Each call reads them again. *)
+  let named_before e = if not (simple e) then fail e.exp_loc "name this value before the function that uses it" in
+  let early first = List.map (fun e -> named_before e; pure ctx e) (given loc first) in
   let named params args body =
     let patterns = List.map (fun p -> pattern ctx (argument ~top:true p)) params in
     List.fold_right2 (fun pat value body -> node loc result "let" ["pattern",pat; "value",value; "body",body])
@@ -308,6 +314,10 @@ and apply ctx f result args =
         call_inner ctx loc result i args
     | Texp_ident _ when (match listed f with Some (_,n) -> n = List.length args | None -> false) ->
         list_function ctx loc result f (List.map (fun x -> Given x) args)
+    | Texp_apply (g,first :: more,_,_,_,_) when adapter g <> None ->
+        let first = List.hd (given loc [first]) in
+        if adapter g = Some "const" then named_before first;
+        adapted ctx loc result (Option.get (adapter g)) first (early more @ args)
     | Texp_apply (g,first,_,_,_,_) when listed g <> None ->
         let first = List.map (fun e -> Source e) (given loc first) in
         if Option.map snd (listed g) <> Some (List.length first + List.length args) then fail loc "supply every argument here";
@@ -328,8 +338,7 @@ and apply ctx f result args =
            | "primitive",name,_ when Data.ordered (List.hd (fst (arrows f.exp_type))) -> named "primitive" name ["family",`String "int"]
            | _,name,_ -> fail loc "write a function for %s, as in (fun x -> ...)" name)
     | Texp_apply (f,first,_,_,_,_) ->
-        apply ctx f result (List.map (fun e ->
-          if simple e then pure ctx e else fail e.exp_loc "name this value before the function that uses it") (given loc first) @ args)
+        apply ctx f result (early first @ args)
     | _ -> fail loc "use a function by name, or write it here as in (fun x -> ...)" in
   ctx.slots <- known;
   body
@@ -380,6 +389,15 @@ and let_rec ctx binding =
 
 (* [f] is a function of [List] with all of its arguments. *)
 and list_function ctx loc ty f args = library ctx loc ty f (fst (Option.get (listed f))) (arrows f.exp_type) args
+
+(* What a function of [Fun] makes of [first], with the arguments of the new function. *)
+and adapted ctx loc result name first args =
+  match name,args with
+  | "negate",[_] -> node loc result "primitive" ["name",`String "not"; "args",`List [apply ctx first result args]]
+  | "flip",[a;b] -> apply ctx first result [b;a]
+  (* An argument that isn't used can still go wrong. *)
+  | "const",[_] -> with_names ctx loc args (fun _ -> pure ctx first)
+  | _ -> fail loc "supply every argument to the function from Fun.%s" name
 
 (* The function [name] of [List] with these types, for the call of [f]. *)
 and library ctx loc ty f name (types,result) args =

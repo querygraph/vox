@@ -35,12 +35,19 @@ let pairs (x : int) (l : int list) =
   let one y = let p = (x, y) in [ fst p; snd p; Fun.id y ] in
   List.concat_map one l
 
+let adapted (x : int) (l : int list) =
+  let below (a : int) (b : int) = a < b in
+  let from (a : int) (b : int) = if a > b then 5 else b in
+  List.filter (Fun.negate (fun y -> y > x)) l @ List.map (Fun.flip from x) l @ List.map (Fun.const x) l
+  @ [ Fun.flip from x 1; Fun.const x 7; flag (Fun.negate (below x) 0); flag (Fun.negate Bool.not (x > 0)) ]
+
 let options (x : int) (l : int list) =
   let first = match l with [] -> None | y :: _ -> Some y in
   let half n = if n > 0 then Some 7 else None in
   let number = function None -> -9 | Some n -> n in
   [ flag (Option.is_some first); flag (Option.is_none first); Option.value first ~default:x; number (Option.map (fun y -> min x y) first);
     number (Option.bind first half); Option.fold ~none:x ~some:(fun y -> max x y) first; number (Option.some x);
+    Option.compare Int.compare first (if x < 0 then None else Some x);
     (match Option.to_result ~none:x first with Ok n -> n | Error _ -> -8); List.length (Option.to_list first) ]
 
 let results (x : int) (l : int list) =
@@ -66,6 +73,10 @@ let array_exists (x : int) (a : int iarray) = Iarray.exists (fun y -> y > x) a
 let array_for_all (x : int) (a : int iarray) = Iarray.for_all (fun y -> y > x) a
 let array_find_opt (x : int) (a : int iarray) = Iarray.find_opt (fun y -> y > x) a
 let array_find_index (x : int) (a : int iarray) = Iarray.find_index (fun y -> y > x) a
+
+let array_map (x : int) (a : int iarray) = Iarray.map (fun y -> if y > x then x - y else 7) a
+let array_mapi (x : int) (a : int iarray) = Iarray.mapi (fun i y -> if i = 1 then x else i + y) a
+let array_init (x : int) (a : int iarray) = Iarray.init (Iarray.length a) (fun i -> if i = 0 then x else Iarray.get a (i - 1))
 
 let text_length (_ : int) (s : string) = String.length s
 let text_get (x : int) (s : string) = Char.code (String.get s x)
