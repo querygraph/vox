@@ -3995,6 +3995,7 @@ of the standard library, tried one at a time.
 | `String.sub`, `starts_with` and `ends_with` | nothing | Accepted |
 | `String.map`, `mapi` and `init`, and loops that make an array | a claim about each element | Accepted. A promise about each element needs a function with only the loop |
 | What such a loop makes, in another function's claim | a claim about each element | Accepted, except from parallel work, a library, or a `requires` about each element |
+| `Iarray.exists`, `for_all`, `find_index`, `find_opt`, `fold_left` and those of `String`, inside another expression or a claim | a function with only the search | Accepted, unless they use a function that is passed in |
 | `String.concat` | nothing, if there is enough memory, as for `a ^ b` | Accepted |
 | That two strings made in different ways are equal, as in `"" ^ s = s` | a claim about each character | Accepted for `^` and `String.sub` |
 | `Option.map`, `Result.bind` and the like | a match | Accepted |

@@ -242,7 +242,11 @@ let instances t (d : Resolved.definition) ~loose (path : Path.t) =
      [let a, b = split l in length a + length b], any call of [length] could be one of these two. *)
   let rec exact (e : Resolved.expr) =
     match e.node with
+    | Var slot when List.mem_assoc slot bound -> exact (List.assoc slot bound)
     | Var slot -> List.mem_assoc (Some slot) types
+    | Bind (_, _, body) | Choose (_, body, { node = Unreachable _; _ }) -> exact body
+    | Join (_, a, b) -> exact a && exact b
+    | Slice (a, from, size) -> exact a && exact from && exact size
     | Call { callee; args; _ } -> (callee.func.recursive || makes callee.func) && List.for_all exact args
     | Read (array, index) -> exact array && exact index
     | Make (_, parts) -> List.for_all exact parts
@@ -360,7 +364,7 @@ let truth t s ~at reason value path accept =
   (* A law that Vox wrote is only for the functions in it, or in its rules. Its own proof only uses other laws, as
      when Vox found it. *)
   let functions = List.rev_map (fun (_, (d : Resolved.definition)) -> d.func) t.functions in
-  let here = lazy (List.map (fun (f : func) -> f.name) (Samples.near ~lemmas:t.opens functions s.goal.func)) in
+  let here = lazy (List.map (fun (f : func) -> f.name) (Samples.near ~lemmas:(t.opens <> Nothing) functions s.goal.func)) in
   let helps ((d : Resolved.definition), _) =
     let known (e : Resolved.expr) = match e.node with Call { callee; _ } -> List.mem callee.func.name (Lazy.force here) | _ -> true in
     if not (is_law d) then top s.goal.func || s.goal.func.check = None else List.for_all known (calls d) in

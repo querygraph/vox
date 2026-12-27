@@ -34,8 +34,8 @@ theorems would need it as a premise, and a joined string that is passed to a fun
 
 Also on `joined-strings`, at 2f62ff6: other functions can use what a loop makes. Gate at that
 commit, 2026-12-27: unit, examples and suite pass on the Intel Mac; on Linux unit and suite pass, and the examples
-need another run, because they ran into their time limit. Next: loops_apart.ml moves a loop inside another expression
-to a function of its own, as in `String.length (String.map f s)`, and the reader names an array that is computed on the spot.
+need another run, because they ran into their time limit. Loops inside another
+expression are at ba6b6d7, with the full gate on both systems. After it: searches and folds inside other expressions.
 
 grotto: `verdicts-1` is in its main, and `vox verdicts` writes it. The release has the editor core at 02e33671. The
 branch `joined-strings` has 0e80de9, where a tool only reads its own settings.
@@ -248,6 +248,16 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   `back (a ^ b) = back b ^ back a` for short strings.
   Not yet: a loop of another module, parallel work, and a loop whose `requires` tests each element. The interpreters
   list at most 4096 elements (`Native.made`), so an open claim that is only false for a huge string has no hint about that.
+- A search or a fold inside another expression becomes a function that calls itself with the next position (`walk` in
+  loops_apart.ml). So do those that are the whole body of a function that others call, or of a property. A search for a
+  position promises that it is in the array and passes the test (`found`), because the author reads the array there.
+  Nothing else in Vox knows about these functions, apart from one group of laws: `about_walk` in moves.ml says what a test
+  tells about `a ^ b`. command/test/searches_inside.t.
+- An induction can now keep a call that it opens (`opened` in prove.ml, `Both`). Before, `scan (a ^ b) p` was only its
+  definition, and a law about the call said nothing. This is the last thing that `property` tries, so older proofs stay.
+  `about_any` opens helpers and can also put the new value in place of the constant everywhere (`every`).
+- Not yet: the same laws for folds, whose running value is spelled differently on both sides, and a search in a constant
+  that is joined to other strings, as in `has '"' ("\"" ^ s)`.
 - `for_all2` can answer before it sees that a list is longer. command/test/searches.t.
 - `Fun.negate`, `flip` and `const` are read in place (`adapted` in reader/pure_term.ml), also as a callback. An argument
   that `const` drops is still evaluated, so it can still fail. `Option.compare` is in choices.ml.

@@ -83,6 +83,13 @@ let array_twice (x : int) (a : int iarray) =
   let at i = if i < Iarray.length b then Iarray.get b i else 9 in
   [ Iarray.length b; at 0; at 1; at 2 ]
 
+(* These searches and folds are inside of other expressions. *)
+let array_searched (x : int) (a : int iarray) =
+  let place = match Iarray.find_index (fun y -> y > x) a with Some i -> i | None -> -1 in
+  let item = match Iarray.find_opt (fun y -> y > x) (Iarray.map (fun y -> y + 1) a) with Some y -> y | None -> -9 in
+  [ flag (not (Iarray.exists (fun y -> y > x) a)); flag (Iarray.for_all (fun y -> y > x) a && x > 0); place; item;
+    1 + Iarray.fold_left (fun known y -> if y > known then y else 2 * known) x a ]
+
 let text_length (_ : int) (s : string) = String.length s
 let text_get (x : int) (s : string) = Char.code (String.get s x)
 let text_fold (x : int) (s : string) = String.fold_left (fun known c -> if c = 'a' then 0 else known) x s
@@ -111,6 +118,10 @@ let text_nested (x : int) (s : string) =
   let t = String.map (fun c -> if c = letter x then 'z' else c) s in
   [ String.length (String.map Char.uppercase_ascii t); flag (t = s); flag (String.map Char.uppercase_ascii s = s);
     flag (x > 0 && String.starts_with ~prefix:"z" (String.map (fun c -> if c = letter x then 'z' else c) (s ^ "a"))) ]
+let text_searched (x : int) (s : string) =
+  let loud = String.map Char.uppercase_ascii s in
+  [ flag (String.exists (fun c -> c = letter x) (s ^ "a")); flag (String.for_all (fun c -> c <> letter x) loud);
+    x + String.fold_left (fun known c -> if c = 'a' then known + 1 else known) 0 s ]
 let text_init (_ : int) (s : string) = String.init (String.length s) (fun i -> String.get s (String.length s - 1 - i))
 let text_letters (x : int) (a : int iarray) = String.init (Iarray.length a) (fun i -> if Iarray.get a i > x then '+' else '-')
 let text_concat (x : int) (s : string) =

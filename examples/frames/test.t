@@ -62,8 +62,9 @@ Use the installed command to prove and replay both kinds of decision.
   > let f (a : int iarray) = Iarray.exists (fun _ -> false) a [@@vox.check]
   > EOF
   $ check wrong.ml
-  wrong.ml:1:59: V201 a search may find no match. Name its criterion instead of requiring true
-  Vox cannot check this construct yet. No proof was issued.
+  wrong.ml:1:26: V110 f with a = [: :] fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose wrong.ml --run
   [1]
   $ cat > flags.ml <<'EOF'
   > let live (_ : int iarray) (_ : int) = true

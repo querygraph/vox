@@ -10,6 +10,13 @@ type induction =
   | Parts of int list  (* Parts of the arguments at these places. *)
   | Smaller  (* Any arguments that make the function it is about end sooner. *)
 
+(* May a proof read the definition of a function that counts its steps? Only for a call with the
+   arguments of the property itself, because the proof wouldn't end otherwise. *)
+type opens =
+  | Nothing
+  | Instead  (* The call itself is forgotten. *)
+  | Both  (* It is also known as a call, so that a property can say something about it. *)
+
 type t = {
   file : string;
   target : Target.t;
@@ -31,9 +38,7 @@ type t = {
   mutable using : Resolved.definition option;  (* The property whose definition is being read for a proof. *)
   mutable counted : (string * (Ending.t * Goal.t)) list;
       (* Why each function that counts its steps ends, and its theorem for any number of steps. *)
-  mutable opens : bool;
-      (* May this proof read the definition of a function that counts its steps? Only a call with the
-         arguments of the property itself, because the proof wouldn't end otherwise. *)
+  mutable opens : opens;
   mutable opened : Resolved.definition list;  (* Those that some proof reads. They need [Grown]. *)
   mutable compared : (string * Resolved.definition option) list;
       (* The functions behind [=] that a proof asked for, if they have the theorems of [Exact]. *)
@@ -78,7 +83,7 @@ type contract = {
 }
 
 let make ?(libraries = []) ~help ~file ?(quiet = false) ?authored ~cases ~layouts target functions =
-  { help; file; target; layouts; functions; authored = Option.value authored ~default:(Authored.same ~layouts functions); libraries; quiet; patient = false; wrong = []; copies = cases; cases; names = 0; ranges = []; step = []; recursive = []; lemmas = []; induction = None; using = None; counted = []; opens = false; opened = []; compared = []; exact = []; phase = None }
+  { help; file; target; layouts; functions; authored = Option.value authored ~default:(Authored.same ~layouts functions); libraries; quiet; patient = false; wrong = []; copies = cases; cases; names = 0; ranges = []; step = []; recursive = []; lemmas = []; induction = None; using = None; counted = []; opens = Nothing; opened = []; compared = []; exact = []; phase = None }
 
 let nothing = { locals = []; shared = []; within = None; outer = None }
 
@@ -248,7 +253,7 @@ let distinguish t s ~ty ~text ~fits (path : Path.t) follow =
       (* In a recursive function, a part that can contain such a value is a step closer to the end.
          A rule about the length of a list needs to know that too. *)
       let closer i (ty', x) : Order.fact list =
-        if not ((List.exists (fun (_, (goal : Goal.t)) -> goal.steps <> None) t.step || measured || t.opens) && Layouts.returns t.layouts ~whole:ty ty') then []
+        if not ((List.exists (fun (_, (goal : Goal.t)) -> goal.steps <> None) t.step || measured || t.opens <> Nothing) && Layouts.returns t.layouts ~whole:ty ty') then []
         else
           match depth ty' x, depth ty text with
           | Some (part, name), Some (whole, _) ->
@@ -557,13 +562,28 @@ and computes (callee : Resolved.definition) args =
    Any other call only gives what was proved about the function. *)
 and rely ?(inside = false) t s ~at ~types callee guard args path k =
   if computes callee args then look t s ~types callee args path k
-  else if t.opens && (not inside) && readable t s ~types callee args then unfold t s ~at ~types callee guard args path k
+  else if (not inside) && readable t s ~types callee args then opened t s ~at ~types callee guard args path k
   else
     let before = path.answers in
     let follow value (path : Path.t) =
       let rest = continue s k value in
       if path.answers == before then rest path else learn t s ~inside (List.hd path.answers) path rest in
     finished ~inside t s ~at ~types callee guard args path (Then follow)
+
+and opened t s ~at ~types callee guard args path k =
+  if t.opens = Instead then unfold t s ~at ~types callee guard args path k
+  else
+    let before = path.answers in
+    let output = Instance.apply types callee.func.output in
+    let follow answer (path : Path.t) =
+      if path.answers == before then continue s k answer path
+      else
+        let returned value path =
+          let same = fresh t in
+          lambda same (agree t s output answer value same path (continue s k answer)) in
+        let (call : Path.call), _ as one = List.hd path.answers in
+        because t callee one [ 0, List.hd call.arguments, "refl" ] (unfold t s ~at ~types callee guard args path (Then returned)) in
+    finished t s ~at ~types callee guard args path (Then follow)
 
 (* Is this a call with the arguments of the property that is being proved, or with constants? A
    string can also be made of these. *)
@@ -578,7 +598,7 @@ and readable t s ~types (callee : Resolved.definition) args =
        | Buffer { made = Looped { loop; types; inputs; _ }; _ } ->
          List.for_all2 made (List.map (Instance.apply types) (List.assoc loop t.functions).func.inputs) inputs
        | _ -> false in
-  Grown.possible callee && List.mem_assoc callee.func.name t.recursive
+  t.opens <> Nothing && Grown.possible callee && List.mem_assoc callee.func.name t.recursive
   && List.for_all2 made (List.map (Instance.apply types) callee.func.inputs) args
 
 (* Name such evidence for [use], which takes the result and the proof that it is the result. *)

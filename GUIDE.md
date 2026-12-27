@@ -10420,6 +10420,16 @@ own if you want to promise something about each character.
 Say `loud s = s` instead, and Vox shows you a string with a small
 letter in it.
 
+A search can also be a part of a longer line, or a claim of its own.
+
+```ocaml
+let none s = String.for_all (fun c -> not (is_small c)) (loud s)
+[@@vox.check]
+
+let has_dash s = String.exists (fun c -> c = '-') s
+let kind s = if has_dash s then "long" else "short"
+```
+
 [The example](examples/names/) compares every function with
 a simple version on all 256 bytes and on short strings.
 

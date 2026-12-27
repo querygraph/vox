@@ -55,6 +55,7 @@ let loop ~reserve ~apply ~read ~ty uid op loc args =
       "length",length; "index",index; "body",body] @ extra)
 
 let capture ~reserve ~apply ~read ~ty uid op loc args =
-  match op,args with
-  | ("map" | "mapi"),[_;_,Arg (src,_)] -> named ~reserve ~read loc src (fun read -> loop ~reserve ~apply ~read ~ty uid op loc args)
-  | _ -> loop ~reserve ~apply ~read ~ty uid op loc args
+  let loop read = loop ~reserve ~apply ~read ~ty uid op loc args in
+  match List.rev args with
+  | (_,Arg (src,_)) :: _ when op <> "init" -> named ~reserve ~read loc src loop
+  | _ -> loop read

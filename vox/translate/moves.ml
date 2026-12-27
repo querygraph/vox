@@ -438,6 +438,63 @@ let about_equality kind (f : func) p =
     let given xs more = [ test (List.hd xs) (Some "int") "<=" [ length (List.hd xs); List.hd more ] ] in
     law "past" 2 ~given (always 0 1)
 
+(* A test that goes through a string by position, as [Loops_apart] writes a search. It takes other
+   values, then the string and then the position. The answer is the place of the string. *)
+let walks (f : func) =
+  match List.rev f.inputs with
+  | position :: _ when f.recursive && f.arity = 0 && f.output = bool && position = int ->
+    (match List.filter (fun i -> List.nth f.inputs i = string) (List.init (List.length f.inputs) Fun.id) with
+     | [ subject ] -> Some subject
+     | _ -> None)
+  | _ -> None
+
+(* What such a test says about [a ^ b]. *)
+type walk =
+  | Beyond  (* Behind the end of a, it goes through b. *)
+  | Border  (* At the end of a, it starts with b. *)
+  | Across of combine  (* Before that, it is the answer for the rest of a and for b together. *)
+
+let about_walk kind (f : func) subject p =
+  let last = List.length f.inputs - 1 in
+  let others = List.filteri (fun i _ -> i < last && i <> subject) f.inputs in
+  let nothing = { names = [ f.name ]; arity = 0; others; list = string; result = bool; apply = (fun _ e -> e) } in
+  let suffix, numbers = match kind with
+    | Beyond -> "beyond", 2
+    | Border -> "border", 1
+    | Across c -> "across_" ^ suffix c, 1 in
+  let more = [ string; string ] @ List.init numbers (fun _ -> int) in
+  let split = function a :: b :: numbers -> a, b, numbers | _ -> assert false in
+  let zero (like : expr) = { like with term = Integer Z.zero; ty = int } in
+  let sides others own =
+    let a, b, numbers = split own in
+    let call (s : expr) position =
+      let before, after = List.filteri (fun i _ -> i < subject) others, List.filteri (fun i _ -> i >= subject) others in
+      { s with term = Call (f.name, before @ [ s ] @ after @ [ position ]); ty = bool } in
+    let whole = call (Pieces.join (List.length others + List.length more) a a b) in
+    match kind, numbers with
+    | Beyond, [ i; place ] -> whole place, call b i
+    | Border, [ place ] -> whole place, call b (zero a)
+    | Across c, [ i ] -> let left = whole i in left, combine c ~slot:0 left (call a i) (call b (zero a))
+    | _ -> assert false in
+  let given others own =
+    let a, b, numbers = split own in
+    let test name x y = Pieces.primitive ~family:"int" a bool name [ x; y ] in
+    let minus x y = Pieces.primitive a int "-" [ x; y ] and length = Pieces.length in
+    let place i s = [ test "<=" (zero a) i; test "<=" i (length s) ] in
+    (* The model has strings that are too long for their sum. *)
+    let fits = test "<=" (length a) (minus { (zero a) with term = Largest } (length b)) in
+    let tests = match kind, numbers with
+      | Beyond, [ i; whole ] -> place i b @ [ test "=" whole (Pieces.primitive a int "+" [ length a; i ]) ]
+      | Border, [ whole ] -> [ test "=" whole (length a) ]
+      | Across _, [ i ] -> place i a
+      | _ -> assert false in
+    let accepted (e : expr) = match e.term, rule Requires f with
+      | Call (name, args), Some r when name = f.name -> [ { e with term = Call (r.predicate, args) } ]
+      | _ -> [] in
+    let left, right = sides others own in
+    Some (List.fold_left (fun x y -> Pieces.primitive a bool "&&" [ x; y ]) fits (tests @ List.concat_map accepted (within left @ within right))) in
+  equal ~given p nothing [ suffix ] more sides
+
 (* The search [g] finds something if a call of [asked] with the same arguments returns true, and only then. Without it,
    [g] always finds something if the tests that are [given] succeed. *)
 let about_found ?(given = fun _ -> []) ?asked (g : func) p names =
@@ -500,6 +557,12 @@ let started functions (e : expr) =
      | _ -> e)
   | _ -> e
 
+(* The body of [g] for these arguments, with variables from [first] on. *)
+let written ~first (g : func) args (e : expr) =
+  let variable b = { b with slot = first + b.slot } in
+  let g, body = Resolve.direct (Rename.func { Rename.nothing with variable } g) in
+  { e with term = (List.fold_right2 (fun param value body -> { body with term = Let (param, value, body) }) g.params args body).term }
+
 (* What [p] promises about its result, as a property of its arguments. *)
 let as_property functions (p : func) =
   match p.check, rule Ensures p with
@@ -509,23 +572,33 @@ let as_property functions (p : func) =
     let own = List.map (fun param -> Option.map (fun slot -> { term = Var slot; ty = param.pattern_type; span = p.span }) (Resolved.slot param)) p.params in
     (match List.find_opt (fun (g : func) -> g.name = predicate) functions with
      | Some g when (not g.recursive) && traversal g = None && not (List.mem None own) ->
-       let first = unused_slot p in
-       let variable b = { b with slot = first + b.slot } in
-       let g, wanted = Resolve.direct (Rename.func { Rename.nothing with variable } g) in
-       let named param value body = { body with term = Let (param, value, body) } in
-       let body = List.fold_right2 named g.params (List.map Option.get own @ [ result ]) wanted in
+       let body = written ~first:(unused_slot p) g (List.map Option.get own @ [ result ]) { result with ty = bool } in
        Some { p with output = bool; body = Expression body; check = Some (None, p.span); rules = List.filter (fun (kind, _) -> kind = Requires) p.rules }
      | _ -> None)
   | _ -> None
 
 (* The laws that say the same as [p] for any value in place of a constant that a recursive function
-   starts with, if it accepts that value. *)
+   starts with, if it accepts that value. The property can mention the constant itself too, as in
+   [i < 0 || ... || walk s 0], so another law has the value there as well. *)
 let about_any functions (p : func) =
   let p, _ = Resolve.direct p in
-  let rec go e = started functions (map_children go e) in
-  let p = { p with body = map_body go p.body } in
   let recursive name = List.exists (fun (f : func) -> f.name = name && f.recursive) functions in
   let constant (e : expr) = match e.term with Integer _ | Make (_, []) -> true | _ -> false in
+  let begins (e : expr) = match e.term with Call (name, args) -> recursive name && List.exists constant args | _ -> false in
+  (* A helper that starts one is opened. *)
+  let helper name =
+    let opens (g : func) = g.name = name && (not g.recursive) && g.arity = 0 && g.rules = [] && g.gate = None && List.exists begins (expressions g) in
+    List.find_opt opens functions in
+  let first = ref (unused_slot p) in
+  let rec go e =
+    let e = started functions (map_children go e) in
+    match e.term with
+    | Call (name, args) when not (begins e) ->
+      (match helper name with
+       | Some g -> let e = written ~first:!first g args e in first := !first + unused_slot g + List.length args; e
+       | None -> e)
+    | _ -> e in
+  let p = { p with body = map_body go p.body } in
   let starts (e : expr) = match e.term with
     | Call (name, args) when recursive name ->
       List.concat (List.mapi (fun i (arg : expr) -> if constant arg then [ name, i, arg.term, arg.ty ] else []) args)
@@ -533,7 +606,7 @@ let about_any functions (p : func) =
   let slot = unused_slot p in
   let own = Some slot :: List.map Resolved.slot p.params in
   let known (e : expr) = match e.term with Var slot -> List.mem (Some slot) own | _ -> constant e in
-  let law (name, i, term, ty) =
+  let law ~everywhere (name, i, term, ty) =
     let requirement = Option.bind (List.find_opt (fun (f : func) -> f.name = name) functions) (rule Requires) in
     let given (test : expr) (e : expr) = { e with term = If (test, e, { e with term = Make ({ family = "bool"; tag = "true" }, []) }) } in
     (* The law is only about arguments that the function accepts. Those of [p] are tested first, and others at the call. *)
@@ -546,6 +619,7 @@ let about_any functions (p : func) =
         (match requirement with
          | Some r when e.ty = bool && not (List.for_all known args) -> given { e with term = Call (r.predicate, args) } e
          | _ -> e)
+      | _ when everywhere && e.term = term && e.ty = ty -> { e with term = Var slot }
       | _ -> e in
     let body = map_body replace p.body in
     let premise (e : expr) = match requirement, e.term with
@@ -553,14 +627,20 @@ let about_any functions (p : func) =
       | _ -> [] in
     let premises = List.sort_uniq compare (List.concat_map premise (expressions { p with body })) in
     let body = map_body (List.fold_right given premises) body in
-    let name = String.concat "_" [ p.name; name; "any"; string_of_int i ] in
+    let name = String.concat "_" [ p.name; name; (if everywhere then "every" else "any"); string_of_int i ] in
     { p with name; uid = name; inputs = p.inputs @ [ ty ]; body; labels = None;
       params = p.params @ [ { shape = Bind { slot; name = "any" }; pattern_type = ty; pattern_span = p.span } ];
       optional = List.map (fun _ -> None) (ty :: p.inputs); law = None; public = false; inside = Some p.name;
       generic = None; reach = Private; gate = None; sites = [] } in
   let place (name, i, _, _) = name, i in
   let once found start = if List.exists (fun other -> place other = place start) found then found else found @ [ start ] in
-  if rule Requires p <> None then [] else List.map law (List.fold_left once [] (List.concat_map starts (expressions p)))
+  if rule Requires p <> None then [] else
+  let starts = List.fold_left once [] (List.concat_map starts (expressions p)) in
+  let mentioned (name, _, term, _) =
+    let inside_calls = List.concat_map (fun (e : expr) -> match e.term with Call (other, args) when other = name -> args | _ -> []) (expressions p) in
+    let count all = List.length (List.filter (fun (e : expr) -> e.term = term) all) in
+    count (expressions p) > count inside_calls in
+  List.map (law ~everywhere:false) starts @ List.map (law ~everywhere:true) (List.filter mentioned starts)
 
 (* The first property or promise that has no proof in a program, other than those to [skip]. The
    author of a module may have [authored] some proofs, and then the others still matter. *)
@@ -648,6 +728,11 @@ let add ?tests ~holds declarations =
       else [ Itself ] in
     List.iter (fun (f : func) ->
       if f.recursive && Equality.meaning f then List.iter (fun kind -> ignore (learn (about_equality kind f p))) (kinds f)) used;
+    let walk (f : func) =
+      Option.iter (fun subject ->
+        let learn kind = learn (about_walk kind f subject p) in
+        if learn Beyond && learn Border then ignore (List.exists learn [ Across Either; Across Both ])) (walks f) in
+    if List.exists Pieces.used used_here then List.iter walk used;
     let turns = List.concat_map measures (List.filter (fun (f : func) -> list_of f.output <> None && joins f = None) used) in
     let about m =
       let join (g : func) =

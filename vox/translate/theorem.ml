@@ -162,8 +162,8 @@ let property t (d : Resolved.definition) =
     let goal = Goal.with_limits (goal t { d with linear = true }) in
     t.induction <- Some (d, Parts structure.places, goal);
     goal, Goal.theorem goal (clauses t d ~structure goal []) in
-  let by_size property () =
-    t.opens <- true;
+  let by_size opens property () =
+    t.opens <- opens;
     let d = { d with linear = true } in
     by_steps ~property t d (clauses t d ?structure:None) in
   match if Lemmas.usable d then Lemmas.structures d, Lemmas.sized t d else [], [] with
@@ -172,13 +172,13 @@ let property t (d : Resolved.definition) =
     let deeper = Lemmas.deeper t.layouts d.func.inputs in
     let structures = structures @ List.map deeper structures in
     let quiet = t.quiet and cases = t.cases and names = t.names in
-    let restore () = t.quiet <- quiet; t.cases <- cases; t.names <- names; t.induction <- None; t.opens <- false in
+    let restore () = t.quiet <- quiet; t.cases <- cases; t.names <- names; t.induction <- None; t.opens <- Nothing in
     let quietly way =
       t.quiet <- true;
       match way () with
-      | found -> t.quiet <- quiet; t.induction <- None; t.opens <- false; Some found
+      | found -> t.quiet <- quiet; t.induction <- None; t.opens <- Nothing; Some found
       | exception (Unproved _ | Unbounded _ | Certificate.Large _ | Issue.Found { code = "V302" | "V402"; _ }) -> restore (); None in
-    match List.find_map quietly (plain :: List.map by_induction structures @ List.map by_size sized) with
+    match List.find_map quietly (plain :: List.map by_induction structures @ List.map (by_size Instead) sized @ List.map (by_size Both) sized) with
     | Some found -> found
     | None -> plain ()
 
