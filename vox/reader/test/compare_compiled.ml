@@ -62,6 +62,11 @@ let basic =
   let on_text name result f =
     [ entry name ~given:(fun l -> array (Native.Character '\000') (List.map (fun n -> Native.Character (Basics.letter n)) l))
         (fun x l -> result (f x (String.of_seq (List.to_seq (List.map Basics.letter l))))) ] in
+  (* A string that is made can also be looked at only at a position. *)
+  let to_text name f =
+    let at position = entry ~position name ~given:(fun l -> array (Native.Character '\000') (List.map (fun n -> Native.Character (Basics.letter n)) l))
+        (fun x l -> Native.Character (String.get (f x (String.of_seq (List.to_seq (List.map Basics.letter l)))) position)) in
+    List.map at [ -1; 0; 1; 2; 3 ] in
   let found o = Native.Optional (Option.map number o) in
   List.concat Basics.[
     on_list "numbers" numbers; on_list "bools" bools; on_list "characters" characters; on_list "cases" cases; on_list "pairs" pairs;
@@ -74,6 +79,8 @@ let basic =
     on_text "text_exists" truth text_exists; on_text "text_for_all" truth text_for_all; on_text "text_equal" truth text_equal;
     on_text "text_empty" truth text_empty; on_text "text_joined" (list number) text_joined; on_text "text_past" number text_past;
     on_text "text_sub" number text_sub; on_text "text_rest" number text_rest; on_text "text_sides" (list number) text_sides;
+    to_text "text_map" text_map; to_text "text_mapi" text_mapi; to_text "text_init" text_init;
+    List.map (fun position -> entry ~position ~given:elements "text_letters" (fun x l -> Native.Character (String.get (text_letters x (Iarray.of_list l)) position))) [ -1; 0; 1; 2 ];
     on_text "text_concat" (list number) text_concat ]
 
 let rec lists n = if n = 0 then [ [] ] else [] :: List.concat_map (fun l -> List.map (fun x -> x :: l) [ -1; 0; 1; 2 ]) (lists (n - 1))

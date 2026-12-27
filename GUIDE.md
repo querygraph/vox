@@ -10389,6 +10389,20 @@ let one w = line [ w ] = w [@@vox.check]
 let two a b = line [ a; b ] = a ^ ", " ^ b [@@vox.check]
 ```
 
+`String.map`, `mapi` and `init` make a string with a function for
+each character. Say what is true of each one, as for an array.
+
+```ocaml
+let is_small c = c >= 'a' && c <= 'z'
+let no_small (_ : string) (_ : int) c = not (is_small c)
+
+let loud s = String.map Char.uppercase_ascii s
+[@@vox.ensures_each no_small]
+```
+
+Such a call has to be the whole body of a function, and other
+functions can't use its string in a claim yet.
+
 [The example](examples/names/) compares every function with
 a simple version on all 256 bytes and on short strings.
 

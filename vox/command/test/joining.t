@@ -94,3 +94,38 @@ A list of strings, and a fold that also makes a list.
   > EOF
   $ vox check swapped.ml 2>&1 | head -1 | cut -c1-32
   swapped.ml:1:17: V110 wrong with
+
+A function for each character.
+
+  $ cat > loud.ml <<'EOF'
+  > let is_small c = c >= 'a' && c <= 'z'
+  > let no_small (_ : string) (_ : int) c = not (is_small c)
+  > let loud s = String.map Char.uppercase_ascii s [@@vox.ensures_each no_small]
+  > let starred (s : string) i c = i <= 0 || i >= String.length s || c = '*'
+  > let hide s = String.mapi (fun i c -> if i = 0 then c else '*') s [@@vox.ensures_each starred]
+  > let mirrored s i c = i < 0 || i >= String.length s || c = s.[String.length s - 1 - i]
+  > let back s = String.init (String.length s) (fun i -> s.[String.length s - 1 - i]) [@@vox.ensures_each mirrored]
+  > EOF
+  $ vox check loud.ml 2>&1 | head -1 | sed 's/checked [0-9]* claims/checked the claims/'
+  Both AnTT kernels checked the claims without axioms.
+
+  $ cat > quiet.ml <<'EOF'
+  > let is_small c = c >= 'a' && c <= 'z'
+  > let no_small (_ : string) (_ : int) c = not (is_small c)
+  > let quiet s = String.map Char.lowercase_ascii s [@@vox.ensures_each no_small]
+  > EOF
+  $ vox check quiet.ml 2>&1 | head -1 | grep -o 'V[0-9]* quiet'
+  V110 quiet
+
+  $ cat > past.ml <<'EOF'
+  > let next s = String.mapi (fun i _ -> s.[i + 1]) s
+  > EOF
+  $ vox check past.ml 2>&1 | head -1
+  past.ml:1:38: V110 next with s = "\000", callback position 0 fails because index 1 is outside a string of length 1.
+
+  $ cat > again.ml <<'EOF'
+  > let loud s = String.map Char.uppercase_ascii s
+  > let same s = loud s = s [@@vox.check]
+  > EOF
+  $ vox check again.ml 2>&1 | head -1
+  again.ml:2:14: V201 loud makes a string with a loop, and Vox can't use that inside of another function yet. Say what is true of each element with [@@vox.ensures_each]

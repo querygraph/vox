@@ -231,7 +231,13 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   share what Vox knows about it. `about_search` and `about_place` in moves.ml say when a search finds something. Vox
   tries them for any function that may raise, not only for properties. Copies of `find_opt`, and of functions that only
   compare strings, are shared now. Also new: `List.rev_map`, `find_all`, `Option.join` and `equal`. Not yet: `fold_left2`
-  (two values to keep), `partition_map`, `merge`, and `String.map`, `make` and `init`.
+  (two values to keep), `partition_map`, `merge`, and `String.make`. `String.map`, `mapi` and `init`
+  are loops like those of `Iarray`. Next: use what a loop made in a claim, as in `loud (loud s) = loud s`. A loop's model
+  is a plan (`Direct.Plan`), and the caller needs the buffer that `Direct.verify` gives. Design to try: give each loop a second
+  function for one element, `loud.cell s i`, which requires a position inside. Its proof is the one that the loop has now.
+  The finished value is a buffer with the loop's length whose elements are calls of that function, as Pieces does for
+  joined strings, so `readable`, the laws about equal strings and the examples need no new idea. A loop that can raise
+  needs every element to be safe before the value exists, so the caller has to prove that first.
   `for_all2` can answer before it sees that a list is longer. command/test/searches.t.
 - `Fun.negate`, `flip` and `const` are read in place (`adapted` in reader/pure_term.ml), also as a callback. An argument
   that `const` drops is still evaluated, so it can still fail. `Option.compare` is in choices.ml.

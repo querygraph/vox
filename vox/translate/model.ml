@@ -179,7 +179,7 @@ let rec expression ?(position = "") ?(again = fun name -> name) ?(built_again = 
 let plan ~parameters (f : func) (body : Resolved.body) =
   let expression ?position = expression ?position ~checked:true in
   let length array = local (Some array) ^ ".0" in
-  let element = match f.output with Data (_, [ t ]) -> t | t -> t in
+  let element = match f.output with Data (_, [ t ]) -> t | t -> Fragment.element t in
   let position = function None -> Target.position | slot -> local slot in
   let each array callback =
     let kind, settings =

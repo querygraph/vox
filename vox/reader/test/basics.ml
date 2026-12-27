@@ -96,6 +96,10 @@ let text_past (x : int) (s : string) = Char.code (s ^ "a").[String.length s + x]
 
 let text_sub (x : int) (s : string) = Char.code (String.sub (s ^ "az") (x + 1) 2).[0]
 let text_rest (x : int) (s : string) = Char.code (String.sub s x (String.length s - x)).[0]
+let text_map (x : int) (s : string) = String.map (fun c -> if c = letter x then 'z' else Char.uppercase_ascii c) s
+let text_mapi (x : int) (s : string) = String.mapi (fun i c -> if i = x then c else '-') s
+let text_init (_ : int) (s : string) = String.init (String.length s) (fun i -> String.get s (String.length s - 1 - i))
+let text_letters (x : int) (a : int iarray) = String.init (Iarray.length a) (fun i -> if Iarray.get a i > x then '+' else '-')
 let text_concat (x : int) (s : string) =
   let all = String.concat (String.sub s 0 (min 1 (String.length s))) (List.take (x + 1) [ s; "b"; ""; s ]) in
   let at n = if n < String.length all then Char.code all.[n] else 0 - 1 in

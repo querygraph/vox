@@ -208,7 +208,10 @@ and call ?library t e name args =
     | Some types when (match callee.body with Compute _ -> true | _ -> not (Fragment.array callee.func.output)) ->
       let guard = Option.map (fun r -> List.assoc r.predicate functions) (rule Requires callee.func) in
       { node = Call { callee; types; guard; args; library }; source = e }
-    | _ -> fail t e.span "expected a full call with consistent scalar types"
+    | Some _ ->
+      let what = if callee.func.output = string then "a string" else "an array" in
+      fail t e.span "%s makes %s with a loop, and Vox can't use that inside of another function yet. Say what is true of each element with [@@vox.ensures_each]" (Text.dotted callee.func.name) what
+    | None -> fail t e.span "expected a full call with consistent scalar types"
 
 (* The rest of a case, with the parts that its pattern names. *)
 and naming (scope : scope) names read =
@@ -336,7 +339,7 @@ let traverse t scope ?map (e : expr) { operation; length; index; body; _ } : Res
   let inner = bind t scope index in
   if index.pattern_type <> int then fail index.pattern_span "expected an integer callback position";
   let name p = Resolved.slot p in
-  let text = match length.term with Primitive { args = a :: _; _ } -> a.ty = string | _ -> false in
+  let text = match length.term with Primitive { args = a :: _; _ } -> a.ty = string && e.ty <> string | _ -> false in
   (match operation with
    | (Tabulate | Fill _ | Parallel _) when text -> fail length.span "a string can be longer than any array, so its length can't be the length of one"
    | _ -> ());
