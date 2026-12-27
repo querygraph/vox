@@ -49,6 +49,7 @@ type run = {
   libraries : Resolved.library list;
   reply : bool;  (* [invalid_arg] is a permitted answer here. *)
   position : Z.t option;  (* The result of a traversal to compute. *)
+  whole : bool;  (* Compute all of them. *)
   faults : report list ref;  (* The latest first. *)
   calls : int ref;  (* How many more calls of recursive functions to follow. *)
   watch : func -> value list -> value option -> unit;  (* Sees every call, before it has a result and after. *)
@@ -114,6 +115,16 @@ let slice s from length =
     Array { s with length; cells = List.map (fun (i, v) -> Z.sub i from, v) (List.filter inside s.cells) }
   | _ -> invalid_arg "Native.slice"
 
+(* What a loop makes. [Endless] if it is too long to list. [usual] is the default of a string. *)
+let made ~usual ty (length : Z.t) item =
+  if Z.gt length (Z.of_int 4096) then raise Endless;
+  let cells = List.init (Z.to_int length) (fun i -> let i = Z.of_int i in i, item i) in
+  let default = match cells with
+    | _ when ty = string -> usual
+    | (_, first) :: _ -> first
+    | [] -> Boolean false in
+  Array { length; default; cells = List.filter (fun (_, v) -> v <> default) cells }
+
 let answer f arguments =
   match f, arguments with
   | Function { except = Some { place; special; other }; _ }, _ when List.nth arguments place = special -> other
@@ -178,6 +189,8 @@ and traverse run f arguments env { operation; length; index; body; _ } =
   | Tabulate | Fill _ | Parallel _ ->
     (* Compute only the result in question. The array can be too large to fill. *)
     match run.position with
+    | _ when run.whole ->
+      made ~usual:(Character '\000') f.output n (fun i -> eval { run with whole = false } (assign index (Integer i) env) body)
     | Some i when Z.sign i >= 0 && Z.lt i n ->
       let parallel = match operation with Parallel _ -> true | _ -> false in
       let promises = f.check <> None || List.exists (fun kind -> rule kind f <> None) [ Ensures_each; Same_as ] in
@@ -310,7 +323,7 @@ and apply run e ~owner ?(prefix = "") name arguments =
         note run e (Broken_round (List.map2 (fun p v -> name p, v) f.params arguments))
       else note run e (Broken_requirement { callee = prefix ^ name; predicate = prefix ^ r.predicate; arguments }) in
   Option.iter check (rule Requires f);
-  call owner f arguments
+  call { owner with position = None; whole = true } f arguments
 
 and primitive run e name ~wraps args =
   let stop fault raised = note run e fault; raise (Stopped raised) in
@@ -347,7 +360,7 @@ and primitive run e name ~wraps args =
   | _ -> invalid_arg "Native.primitive"
 
 let start ~libraries ~layouts ?position target functions =
-  { layouts; reply = false; target; functions; position; faults = ref []; calls = ref patience; watch = (fun _ _ _ -> ()); libraries }
+  { layouts; reply = false; target; functions; position; whole = false; faults = ref []; calls = ref patience; watch = (fun _ _ _ -> ()); libraries }
 
 (* Everything that goes wrong for these arguments, in order. [None] if the function doesn't
    accept them. *)

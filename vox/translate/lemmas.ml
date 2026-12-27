@@ -29,6 +29,13 @@ let rec within ~through (e : Resolved.expr) =
    | _ -> [])
   @ List.concat_map (within ~through) (Resolved.children e)
 
+(* The same with the names inside of it replaced by what they stand for. *)
+let rec written_out known (e : Resolved.expr) =
+  match e.node with
+  | Var slot -> Option.value (List.assoc_opt slot known) ~default:e
+  | Bind (Some slot, value, body) -> written_out ((slot, written_out known value) :: known) body
+  | _ -> Resolved.map (written_out known) e
+
 let is_law (d : Resolved.definition) = not (top d.func)
 let calls (d : Resolved.definition) = List.concat_map (within ~through:(not (is_law d))) (Resolved.parts d.body)
 
@@ -201,6 +208,14 @@ let instances t (d : Resolved.definition) ~loose (path : Path.t) =
       (match value with Buffer { made = Joined (x, y); _ } -> all [ a; b ] [ Buffer x; Buffer y ] known | _ -> [])
     | Slice (a, from, size) ->
       (match value with Buffer { made = Part (x, place); size = Some long; _ } -> all [ a; from; size ] [ Buffer x; Int place; Int long ] known | _ -> [])
+    (* A string or an array that a loop makes. *)
+    | Call { callee; args; types; _ } when makes callee.func ->
+      (match value with
+       | Buffer { made = Looped { loop; types = others; inputs; _ }; _ } when loop = callee.func.name && others = types -> all args inputs known
+       | _ -> [])
+    | Call { callee = { body = Compute body; _ } as callee; args; types; library = None; _ } when Fragment.array callee.func.output && not callee.func.recursive ->
+      let parameters = List.map (fun p -> Option.value (Resolved.slot p) ~default:(-1)) callee.func.params in
+      fit (written_out (List.combine parameters args) (Resolved.instantiate types body)) value known
     | Var slot when List.mem_assoc slot bound -> fit (List.assoc slot bound) value known
     | Bind (_, _, body) -> fit body value known
     | Choose (_, yes, { node = Unreachable _; _ }) -> fit yes value known
@@ -228,7 +243,7 @@ let instances t (d : Resolved.definition) ~loose (path : Path.t) =
   let rec exact (e : Resolved.expr) =
     match e.node with
     | Var slot -> List.mem_assoc (Some slot) types
-    | Call { callee; args; _ } -> callee.func.recursive && List.for_all exact args
+    | Call { callee; args; _ } -> (callee.func.recursive || makes callee.func) && List.for_all exact args
     | Read (array, index) -> exact array && exact index
     | Make (_, parts) -> List.for_all exact parts
     | _ -> false in

@@ -205,12 +205,12 @@ and call ?library t e name args =
     let admissible = if library = None then Layouts.supported t.layouts else Fragment.scalar in
     let types = Instance.arguments ~admissible callee.func inputs e.ty in
     match types with
-    | Some types when (match callee.body with Compute _ -> true | _ -> not (Fragment.array callee.func.output)) ->
+    | Some types when (match callee.body with Compute _ -> true | _ -> library = None && makes callee.func) ->
       let guard = Option.map (fun r -> List.assoc r.predicate functions) (rule Requires callee.func) in
       { node = Call { callee; types; guard; args; library }; source = e }
     | Some _ ->
       let what = if callee.func.output = string then "a string" else "an array" in
-      fail t e.span "%s makes %s with a loop, and Vox can't use that inside of another function yet. Say what is true of each element with [@@vox.ensures_each]" (Text.dotted callee.func.name) what
+      fail t e.span "Vox can't use %s that %s makes with a loop here yet. Say what is true of each element with [@@vox.ensures_each]" what (Text.dotted callee.func.name)
     | None -> fail t e.span "expected a full call with consistent scalar types"
 
 (* The rest of a case, with the parts that its pattern names. *)

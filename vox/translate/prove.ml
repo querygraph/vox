@@ -471,6 +471,7 @@ and call t s ~at ?library ~types callee guard args path k =
     | Some l when callee.func.recursive ->
       Issue.unsupported ~file:t.file at.span "say what %s.%s returns with [@@vox.ensures], because it calls itself" l.library name
     | None when callee.func.recursive -> rely t s ~at ~types callee guard args path k
+    | None when makes callee.func -> gather t s ~types callee args path k
     | _ -> enter t s ~types callee args path k in
   match reused, guard with
   | Some proof, _ -> leaf t s proof
@@ -483,6 +484,50 @@ and admitted t s ~at ?library ~types f guard args path run =
   | Some guard ->
     let invoke ok path = t.help t s ~at (requires library f guard) ok path (fun proof -> pair proof (run path)) in
     enter t s guard ~types:(tested guard types f []) args path (Then invoke)
+
+(* The array or the string that a loop makes. Every element has to be safe first. A second call with
+   the same arguments makes the same one. *)
+and gather t s ~types (callee : Resolved.definition) args path k =
+  let f = callee.func in
+  let texts = List.map2 (spell t) (List.map (Instance.apply types) f.inputs) args in
+  let key = { Path.promise = { unit_name = ""; promised = f.name; needs = [] }; types; arguments = texts } in
+  match Path.answer path key with
+  | Some { given; value; _ } -> Printf.sprintf "(%s.1.1.1 _ %s)" given (continue s k value path)
+  | None ->
+    let array, _ = looped callee args and element = Fragment.element (Instance.apply types f.output) in
+    let i = fresh t and live = fresh t in
+    let place = Term.atom i in
+    let safe =
+      let path = Path.extend path (Path.inside place array live) in
+      match Path.contradiction path with
+      | Some proof -> leaf t s proof
+      | None -> compute t s ~types callee args place path (fun value path -> leaf t s (fitting t s ~at:s.body element value path)) in
+    let fits = match Layouts.validity t.layouts element with
+      | Some condition -> Text.app condition [ Target.low; Target.high ]
+      | None -> "(λ _. Unit {0})" in
+    let plan = Text.app (Spelling.instance f.name (List.map Spelling.ty types)) (Promise.values callee.given @ (Target.low :: Target.high :: texts)) in
+    let given = fresh t and name = fresh t in
+    let value = Path.Buffer
+        { name; element; size = None; made = Looped { loop = f.name; types; inputs = args; given };
+          cells = Option.map (fun _ -> given ^ ".1.0") (Layouts.validity t.layouts element) } in
+    let path = Path.extend path (Scope.equal (Path.length (buffer value)) (Path.length array) (given ^ ".1.1.0.0")) in
+    let path = Path.remember path key { given; value; inputs = args; origin = path.origin } in
+    Printf.sprintf "(let %s = %s in (let %s = %s.0 in (%s.1.1.1 _ %s)))" given
+      (Text.app "Direct.made" [ plan; fits; lambda (i ^ " " ^ live) safe ]) name given given (continue s k value path)
+
+(* The array that a loop goes over, and the names that its body has for the arguments. *)
+and looped (callee : Resolved.definition) args =
+  match callee.body with
+  | Each { array; _ } -> let env = parameters callee.func args in buffer (List.assoc array env.locals), env
+  | _ -> invalid_arg "Prove.looped"
+
+(* What the body of a loop computes at this position. *)
+and compute t s ~types (callee : Resolved.definition) args place path follow =
+  match callee.body with
+  | Each { index; item; _ } ->
+    let _, env = looped callee args in
+    eval t s (Resolved.instantiate types item) (bind index (Path.Int place) env) path (Then follow)
+  | _ -> invalid_arg "Prove.compute"
 
 (* The type arguments of a predicate about a call. *)
 and tested (d : Resolved.definition) types f extra = Instance.test d.func (List.map (Instance.apply types) (f.inputs @ extra))
@@ -530,6 +575,8 @@ and readable t s ~types (callee : Resolved.definition) args =
        | Buffer { made = Joined (a, b); _ } -> made ty (Buffer a) && made ty (Buffer b)
        | Buffer { made = Part (a, _); _ } -> made ty (Buffer a)
        | Buffer { made = Constant _; _ } -> true
+       | Buffer { made = Looped { loop; types; inputs; _ }; _ } ->
+         List.for_all2 made (List.map (Instance.apply types) (List.assoc loop t.functions).func.inputs) inputs
        | _ -> false in
   Grown.possible callee && List.mem_assoc callee.func.name t.recursive
   && List.for_all2 made (List.map (Instance.apply types) callee.func.inputs) args
@@ -1109,7 +1156,10 @@ and read t s ~at buffer index path k =
       let equation = fresh t in
       let missing =
         let path = Path.read path { buffer; index; valid; seen = Missing equation; content = None; parts = [] } [] in
-        lambda equation (settle path (continue s k (Made ("None", [])))) in
+        lambda equation (settle path (told t s buffer index valid (fun said path ->
+          match said with
+          | Some (Path.Made ("Some", _), same) -> leaf t s (Text.app "Choice.different" [ same; equation; "refl" ])
+          | _ -> continue s k (Made ("None", [])) path))) in
       let equation = fresh t in
       let fits proof =
         if item = int then Text.app "Choice.bounded" [ proof; equation ]
@@ -1118,7 +1168,13 @@ and read t s ~at buffer index path k =
           Text.app "Machine.carry" [ condition; equation; proof ] in
       let present =
         give path ?fits:(Option.map fits proof) item payload (Present { equation; payload }) (fun value path ->
-          settle path (continue s k (Made ("Some", [ value ])))) in
+          let some = continue s k (Path.Made ("Some", [ value ])) in
+          settle path (told t s buffer index valid (fun said path ->
+            match said with
+            | Some (Path.Made ("None", _), same) -> leaf t s (Text.app "Choice.different" [ "refl"; same; equation ])
+            | Some (Made ("Some", [ found ]), same) ->
+              known_as t s item value found (Text.app "Choice.agree" [ same; equation; "refl" ]) path some
+            | _ -> some path))) in
       pair missing (lambda payload (lambda equation present))
     | ty ->
       located t s ~at buffer index ~above:(valid ^ ".0") valid path (fun path ->
@@ -1164,6 +1220,14 @@ and located t s ~at (buffer : Path.buffer) index ~above valid path follow =
       let below = prove (Term.shift 1 place) (own_length b) in
       moved t s ~at ~whole b place ~above below (rule "second" [ past; pair above below ]) path follow) in
     Text.app "Machine.total" [ Term.show (own_length a); Term.show index; second; first ]
+  | Looped _ ->
+    let fits = Option.map (fun cells -> Text.app cells [ Term.show index; valid ]) buffer.cells in
+    let known, facts = Path.known t.layouts ?fits buffer.element whole in
+    let path = if facts = [] then path else Path.extend path facts in
+    let learn said path = match said with
+      | Some (value, same) -> known_as t s buffer.element known value same path follow
+      | None -> follow path in
+    told t s buffer index valid learn path
   | Part (a, from) ->
     let path = Path.extend path (own_size a) in
     let place = Term.combine Plus from index in
@@ -1172,6 +1236,33 @@ and located t s ~at (buffer : Path.buffer) index ~above valid path follow =
     let below = prove (Term.shift 1 place) (own_length a) in
     let same = Text.app "Pieces.piece" [ a.name; Term.show from; Term.show (Path.length buffer); Term.show index; valid; pair above below ] in
     moved t s ~at ~whole a place ~above below same path follow
+
+(* What the loop that made this array computes at a position, with the proof that it is the element there. *)
+and told t s (buffer : Path.buffer) index valid follow path =
+  match buffer.made with
+  | Looped { loop; types; inputs; given } ->
+    let same = fresh t in
+    let look = compute t s ~types (List.assoc loop t.functions) inputs index path (fun value path ->
+      lambda same (follow (Some (value, same)) path)) in
+    Text.app (given ^ ".1.1.0.1") [ Term.show index; valid; "_"; look ]
+  | _ -> follow None path
+
+(* Two values are equal, by a proof [same], and what the second one is says what the first one is. *)
+and known_as t s ty (known : Path.value) (value : Path.value) same (path : Path.t) follow =
+  match known, value with
+  | Unknown { text; _ }, Made (tag, parts) when not (List.mem_assoc text path.tags) ->
+    follow (Path.mark path ~ty text tag parts same ~tags:(List.map fst (Option.get (Layouts.choices t.layouts ty))))
+  | Unknown _, Unknown { text; _ } when List.mem_assoc text path.tags ->
+    let tag, parts, equation = List.assoc text path.tags in
+    known_as t s ty known (Made (tag, parts)) (Text.app "Recursion.chain" [ same; equation ]) path follow
+  | Made (_, xs), Made (_, ys) when Layouts.fields t.layouts ty <> None ->
+    let rec each i types xs ys path =
+      match types, xs, ys with
+      | ty' :: types, x :: xs, y :: ys ->
+        known_as t s ty' x y (Path.field_equal (Layouts.projection ty i) same) path (each (i + 1) types xs ys)
+      | _ -> follow path in
+    each 0 (Option.get (Layouts.fields t.layouts ty)) xs ys path
+  | _ -> agree t s ty known value same path follow
 
 (* The character [whole] is the one at [index] of this other string. Learn that, and go on there. *)
 and moved t s ~at ~whole (part : Path.buffer) index ~above below same path follow =

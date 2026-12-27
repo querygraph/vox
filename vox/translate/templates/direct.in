@@ -1,8 +1,10 @@
 use vox.Code.Machine
 use vox.Code.Checked
+from vox.Code.Machine use Buffer, Index
+from vox.Code.Checked use Program
 from std.Int use ℤ, pos
 from std.Nat use zero
-from std.Path use ◌≡◌
+from std.Path use ◌≡◌, refl, ap, fun_ext
 
 -- The library visits the input in order. Its length bounds both the
 -- visit and the returned array. There are no scheduling parameters.
@@ -34,3 +36,38 @@ mod _ {A : Type 0} (plan : Plan A) (P : ℤ → A → Type 0) where
       let run = plan.1 i in
       let ok = safe i live in
       (((run.1 (P i) ok).1 (P i)).0 ok, λ q. Checked.unique run (P i) (P i) ok q))
+
+-- The whole array, as a value that the rest of a program goes on with. Every element has to be
+-- safe before there is an array. Two proofs of that give the same one.
+mod _ {A : Type 0} (plan : Plan A) where
+  abbrev Ready : Type 0
+  Ready = Safe plan (λ _ _. Unit {0})
+
+  abbrev array : Ready → Buffer A
+  array safe = (plan.0, λ i live. ((plan.1 i).1 (λ _. Unit {0}) (safe i live)).0)
+
+  same : (a b : Ready) → array a ≡ array b
+  same a b = ap (λ cells. (plan.0, cells)) (fun_ext λ i. fun_ext λ live.
+    Checked.unique (plan.1 i) (λ _. Unit {0}) (λ _. Unit {0}) (a i live) (b i live))
+
+  pub finish : Program (Buffer A)
+  finish = ((λ Q. (safe : Ready) × Q (array safe)), λ P ok.
+    (array ok.0, λ Q. ((λ q. Machine.carry Q (same q.0 ok.0) q.1), λ q. (ok.0, q))))
+
+  -- What a proof about the rest can use: the array, what holds for each element, its length, that
+  -- an element is what the callback computes at its position, and that this is the array.
+  abbrev pub Made : (A → Type 0) → Type 1
+  Made P = (made : Buffer A) × (((i : ℤ) (live : Index made.0 i) → P (made.1 i live)) ×
+    (((made.0 ≡ plan.0) × ((i : ℤ) (live : Index made.0 i) (G : Type 0) →
+      (plan.1 i).0 (λ x. made.1 i live ≡ x → G) → G)) ×
+     ((Q : Buffer A → Type 0) → Q made → finish.0 Q)))
+
+  pub made : (P : A → Type 0) → Safe plan (λ _. P) → Made P
+  unfolding finish
+  made P safe =
+    let ready = λ (i : ℤ) (live : Index plan.0 i).
+      (((plan.1 i).1 P (safe i live)).1 (λ _. Unit {0})).1 tt in
+    let cell = λ (i : ℤ) (live : Index plan.0 i). (plan.1 i).1 (λ _. Unit {0}) (ready i live) in
+    (array ready, ((λ i live. ((cell i live).1 P).0 (safe i live)),
+      ((refl, λ i live G look. ((cell i live).1 (λ x. (cell i live).0 ≡ x → G)).0 look refl),
+       λ Q q. (ready, q))))

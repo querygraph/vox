@@ -188,6 +188,13 @@ let own_name (f : func) =
 
 let traversal f = match f.body with Expression { term = Traverse t; _ } -> Some t | _ -> None
 
+(* Does it make an array or a string with a loop, in order and without an exception of its own? Then
+   other functions can use what it makes. *)
+let makes f = match traversal f with
+  | Some { operation = Tabulate | Fill { ranges = None; _ }; _ } ->
+    not (List.exists (fun (kind, r) -> kind = Requires && r.universal) f.rules)
+  | _ -> false
+
 (* The names of all types in a type. *)
 let rec mentioned = function
   | Data (name, args) -> name :: List.concat_map mentioned args

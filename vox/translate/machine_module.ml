@@ -110,7 +110,9 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
   let direct = slices || fills || loop (function Tabulate | Search _ -> true | _ -> false) in
   let iteration = loop (function Fold { counter; _ } -> counter | _ -> false) || ruled_by [ Step ] in
   let guard = List.exists (fun f -> match rule Requires f with Some r -> r.universal | None -> false) functions in
-  let recursive = shown Surface.recursive || List.exists (fun f -> f.recursive) functions in
+  (* A proof about what a loop makes chains equations, as one about a recursive function does. *)
+  let used = has_node (function Call { callee; _ } -> makes callee.func | _ -> false) in
+  let recursive = shown Surface.recursive || used || List.exists (fun f -> f.recursive) functions in
   let part condition name lines =
     if not condition then None
     else Some (("pub mod " ^ name) :: lines, ("Code/" ^ name ^ ".antt", Library.file (String.lowercase_ascii name))) in

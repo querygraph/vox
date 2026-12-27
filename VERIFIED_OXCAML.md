@@ -3994,7 +3994,7 @@ of the standard library, tried one at a time.
 | `a ^ b` and `String.cat` | nothing | Accepted |
 | `String.sub`, `starts_with` and `ends_with` | nothing | Accepted |
 | `String.map`, `mapi` and `init`, as a function's whole body | a claim about each character | Accepted |
-| That string, or an array from a loop, in another function's claim | the finished value of a loop, where the model has a plan for each element | Open |
+| That string, or an array from a loop, in another function's claim | a claim about each element | Accepted, except from parallel work, a library, or a `requires` about each element |
 | `String.concat` | nothing, if there is enough memory, as for `a ^ b` | Accepted |
 | That two strings made in different ways are equal, as in `"" ^ s = s` | a claim about each character | Accepted for `^` and `String.sub` |
 | `Option.map`, `Result.bind` and the like | a match | Accepted |

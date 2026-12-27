@@ -281,7 +281,7 @@ let failure ~file ~libraries ~layouts ~(authored : Authored.t) ~limit ~phase tar
     let known (p : Promise.t) =
       let ruled = p.unit_name <> "" || rule Ensures (stated (List.assoc p.promised functions).Resolved.func) <> None in
       let own = if p.unit_name = "" then List.assoc_opt p.promised functions else None in
-      if (match own with Some { func; _ } -> Equality.meaning func | None -> false) then "" else
+      if (match own with Some { func; _ } -> Equality.meaning func || makes func | None -> false) then "" else
       let inside = match own with Some { func; _ } -> func.inside <> None && func.generic = None | None -> false in
       if not ruled && inside then
         Printf.sprintf " Vox doesn't look inside %s from here. To say what it returns, move it to the top level and add [@@vox.ensures]."

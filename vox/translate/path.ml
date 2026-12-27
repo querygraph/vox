@@ -26,6 +26,8 @@ and made =
   | Constant of string
   | Joined of buffer * buffer  (* One string after another. *)
   | Part of buffer * Term.t  (* The characters of a string from this position on. *)
+  | Looped of { loop : string; types : Program.ty list; inputs : value list; given : string }
+      (* What a loop makes of these arguments. [given] is the proof of [Direct.Made]. *)
 
 (* Is every part of this value known? *)
 let rec constant = function

@@ -127,5 +127,55 @@ A function for each character.
   > let loud s = String.map Char.uppercase_ascii s
   > let same s = loud s = s [@@vox.check]
   > EOF
-  $ vox check again.ml 2>&1 | head -1
-  again.ml:2:14: V201 loud makes a string with a loop, and Vox can't use that inside of another function yet. Say what is true of each element with [@@vox.ensures_each]
+  $ vox check again.ml 2>&1 | head -1 | cut -c1-29
+  again.ml:2:14: V110 same with
+
+Other functions can use what a loop makes.
+
+  $ cat > whole.ml <<'EOF'
+  > let loud s = String.map Char.uppercase_ascii s
+  > let back s = String.init (String.length s) (fun i -> s.[String.length s - 1 - i])
+  > let long s = String.length (loud s) = String.length s [@@vox.check]
+  > let once s = loud (loud s) = loud s [@@vox.check]
+  > let twice s = back (back s) = s [@@vox.check]
+  > let joined a b = loud (a ^ b) = loud a ^ loud b [@@vox.check]
+  > let quote s = "> " ^ loud s
+  > let marked s = String.starts_with ~prefix:"> " (quote s) [@@vox.check]
+  > type spot = { green : bool; size : int }
+  > let grow (a : spot iarray) = Iarray.map (fun s -> { s with green = true }) a
+  > let green a i =
+  >   i < 0 || i >= Iarray.length a
+  >   || ((Iarray.get (grow a) i).green && (Iarray.get (grow a) i).size = (Iarray.get a i).size)
+  > [@@vox.check]
+  > let sign (a : int iarray) = Iarray.map (fun x -> if x > 0 then Some x else None) a
+  > let above a i =
+  >   i < 0 || i >= Iarray.length a || (match Iarray.get (sign a) i with Some x -> x > 0 | None -> true)
+  > [@@vox.check]
+  > EOF
+  $ vox check whole.ml 2>&1 | head -1 | sed 's/checked [0-9]* claims/checked the claims/'
+  Both AnTT kernels checked the claims without axioms.
+
+Every element has to be there before anyone can use one of them.
+
+  $ cat > each.ml <<'EOF'
+  > let one (a : int iarray) = Iarray.length a = 1 && Iarray.get a 0 > 0
+  > let parts (a : int iarray) = Iarray.mapi (fun i x -> if i = 0 then 100 / x else 0) a [@@vox.requires one]
+  > let first a = if Iarray.length a = 1 then Iarray.get (parts a) 0 else 0
+  > EOF
+  $ vox check each.ml 2>&1 | head -1 | grep -o 'V[0-9]* first'
+  V110 first
+
+A promise about a whole string gets the same help as a property.
+
+  $ cat > voice.ml <<'EOF'
+  > let up s = String.map Char.uppercase_ascii s
+  > let is_up s r = r = up s
+  > let twice s = up (up s) [@@vox.ensures is_up]
+  > EOF
+  $ vox check voice.ml | grep -v '^Assumes\|^Proof'
+  Both AnTT kernels checked 12 claims without axioms.
+  voice.ml
+       1  up  safety by Vox
+       2  is_up  safety by Vox
+       3  twice  contract by Vox
+  twice ensures is_up

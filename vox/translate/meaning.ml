@@ -124,6 +124,10 @@ and call target env callee guard args =
     if d.func.recursive then Native.follow env.calls;
     match d.body with
     | Compute body -> eval target (parameters ~layouts:env.layouts ~calls:env.calls ~functions:env.functions d args) body
+    | Each { array; index; item } when makes d.func ->
+      let env = parameters ~layouts:env.layouts ~calls:env.calls ~functions:env.functions d args in
+      let item i = eval target (bind index (Native.Integer i) env) item in
+      Native.made ~usual:(Integer Z.zero) d.func.output (length (List.assoc array env.locals)) item
     | _ -> invalid_arg "Meaning.call" in
   let accepted guard = boolean (compute guard) in
   if not (Option.fold ~none:true ~some:accepted guard) then raise Unsafe;

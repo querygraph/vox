@@ -484,6 +484,9 @@ let about_place (h : func) (g : func) p =
    So does each function of a group, which starts the loop of all of them with its own number. *)
 let started functions (e : expr) =
   match e.term with
+  (* Two equal strings also have the same length, but the law is about their bytes. *)
+  | Call (name, args) when name = Equality.for_type string ->
+    { e with term = Call (Equality.bytes, args @ [ { e with term = Integer Z.zero; ty = int } ]) }
   | Call (name, args) ->
     (match List.find_opt (fun (g : func) -> g.name = name && not g.recursive) functions with
      | Some ({ body = Expression { term = Call (loop, given); _ }; _ } as g) ->
@@ -496,6 +499,24 @@ let started functions (e : expr) =
        if List.mem None given then e else { e with term = Call (loop, List.map Option.get given) }
      | _ -> e)
   | _ -> e
+
+(* What [p] promises about its result, as a property of its arguments. *)
+let as_property functions (p : func) =
+  match p.check, rule Ensures p with
+  | Some _, _ -> Some p
+  | None, Some { predicate; types = None; _ } when not p.recursive && traversal p = None ->
+    let p, result = Resolve.direct p in
+    let own = List.map (fun param -> Option.map (fun slot -> { term = Var slot; ty = param.pattern_type; span = p.span }) (Resolved.slot param)) p.params in
+    (match List.find_opt (fun (g : func) -> g.name = predicate) functions with
+     | Some g when (not g.recursive) && traversal g = None && not (List.mem None own) ->
+       let first = unused_slot p in
+       let variable b = { b with slot = first + b.slot } in
+       let g, wanted = Resolve.direct (Rename.func { Rename.nothing with variable } g) in
+       let named param value body = { body with term = Let (param, value, body) } in
+       let body = List.fold_right2 named g.params (List.map Option.get own @ [ result ]) wanted in
+       Some { p with output = bool; body = Expression body; check = Some (None, p.span); rules = List.filter (fun (kind, _) -> kind = Requires) p.rules }
+     | _ -> None)
+  | _ -> None
 
 (* The laws that say the same as [p] for any value in place of a constant that a recursive function
    starts with, if it accepts that value. *)
@@ -513,20 +534,24 @@ let about_any functions (p : func) =
   let own = Some slot :: List.map Resolved.slot p.params in
   let known (e : expr) = match e.term with Var slot -> List.mem (Some slot) own | _ -> constant e in
   let law (name, i, term, ty) =
+    let requirement = Option.bind (List.find_opt (fun (f : func) -> f.name = name) functions) (rule Requires) in
+    let given (test : expr) (e : expr) = { e with term = If (test, e, { e with term = Make ({ family = "bool"; tag = "true" }, []) }) } in
+    (* The law is only about arguments that the function accepts. Those of [p] are tested first, and others at the call. *)
     let rec replace (e : expr) =
       let e = map_children replace e in
       match e.term with
       | Call (other, args) when other = name ->
-        { e with term = Call (name, List.mapi (fun j (arg : expr) -> if j = i && arg.term = term then { arg with term = Var slot } else arg) args) }
+        let args = List.mapi (fun j (arg : expr) -> if j = i && arg.term = term then { arg with term = Var slot } else arg) args in
+        let e = { e with term = Call (name, args) } in
+        (match requirement with
+         | Some r when e.ty = bool && not (List.for_all known args) -> given { e with term = Call (r.predicate, args) } e
+         | _ -> e)
       | _ -> e in
     let body = map_body replace p.body in
-    (* The rule for the arguments of the calls, if they are those of [p]. *)
-    let requirement = Option.bind (List.find_opt (fun (f : func) -> f.name = name) functions) (rule Requires) in
     let premise (e : expr) = match requirement, e.term with
       | Some r, Call (other, args) when other = name && List.for_all known args -> [ { e with term = Call (r.predicate, args); ty = bool } ]
       | _ -> [] in
     let premises = List.sort_uniq compare (List.concat_map premise (expressions { p with body })) in
-    let given (test : expr) (e : expr) = { e with term = If (test, e, { e with term = Make ({ family = "bool"; tag = "true" }, []) }) } in
     let body = map_body (List.fold_right given premises) body in
     let name = String.concat "_" [ p.name; name; "any"; string_of_int i ] in
     { p with name; uid = name; inputs = p.inputs @ [ ty ]; body; labels = None;
@@ -672,7 +697,7 @@ let add ?tests ~holds declarations =
     let used = List.filter (fun (f : func) -> f.recursive) (around p) in
     let learn law = Option.iter (fun law -> ignore (learn law)) law in
     List.iter (fun g -> List.iter (fun h -> learn (about_search h g p); learn (about_place h g p)) used) used in
-  let any (p : func) = if p.check <> None then ignore (List.exists learn (about_any (around p) p)) in
+  let any (p : func) = Option.iter (fun q -> ignore (List.exists learn (about_any (around p) q))) (as_property (around p) p) in
   (match tests with
    | None -> List.iter (fun (p : func) -> if p.check <> None then study p) all
    | Some { open_; authored } ->

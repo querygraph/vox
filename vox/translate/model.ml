@@ -156,8 +156,10 @@ let rec expression ?(position = "") ?(again = fun name -> name) ?(built_again = 
     let names = List.mapi (fun i _ -> Text.indexed "a" i) args in
     let invoke (d : Resolved.definition) types =
       let types = List.map Spelling.ty types in
-      let name = if checked then run d.func.name else d.func.name in
-      let visible name = Text.app (Spelling.instance name types) (Promise.values d.given @ (low :: high :: names)) in
+      let made = makes d.func in
+      let name = if checked && not made then run d.func.name else d.func.name in
+      let whole call = if made then Text.app "Direct.finish" [ call ] ^ (if checked then "" else ".0") else call in
+      let visible name = whole @@ Text.app (Spelling.instance name types) (Promise.values d.given @ (low :: high :: names)) in
       match library with
       | Some l when Promise.promised l d ->
         (* The caller received this function as an argument. *)
