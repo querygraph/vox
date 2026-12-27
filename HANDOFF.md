@@ -17,7 +17,8 @@ receipt.json came from the Python tools and are gone. `make vox-release` runs th
 - [ ] VSIX for darwin-arm64, built and tested on Capitola
 - [ ] Rebuild all files from the tagged commit, then SHA256SUMS
 - [ ] Examples and suite on Apple silicon (Capitola, when the user says that it is free)
-- [ ] Timings on both hosts, then "What we checked" in the notes and VOX_BENCHMARKS.md
+- [x] Timings against 0.7.2 on the Intel Mac, in VOX_BENCHMARKS.md
+- [ ] "What we checked" in the notes, after Apple silicon
 - [ ] After the release: vox.rattle.fast, First Pair and FIRSTPAIR.md
 
 Next after the release, decided by the user: `a ^ b` may assume that memory is enough, as `@` on lists does. The

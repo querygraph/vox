@@ -27,6 +27,22 @@ and Docker, but no Dune and no Node.
 
 The archive of Aurox built from a fresh unpacking, and its tests passed.
 
+Both installed downloads checked eight examples of the 0.7.2 tag, on
+the Intel Mac and with the same checker image. The table has the median
+of three rounds in seconds. Every round used an empty folder, and the
+two versions took turns at going first.
+
+| File | 0.7.2, first check | 0.8.0 | 0.7.2, unchanged file | 0.8.0 |
+| --- | ---: | ---: | ---: | ---: |
+| `records/badge.ml` | 9.52 | 5.28 | 1.91 | 0.76 |
+| `bounds/cursor.ml` | 8.14 | 4.19 | 1.62 | 0.77 |
+| `limiter/limiter.ml` | 10.51 | 6.42 | 1.64 | 0.92 |
+| `lookup/lookup.ml` | 7.75 | 4.05 | 1.57 | 0.78 |
+| `data/pack.ml` | 8.67 | 4.85 | 1.60 | 0.75 |
+| `optional/readings.ml` | 10.13 | 5.81 | 1.60 | 0.77 |
+| `programs/signals.ml` | 8.64 | 4.97 | 1.59 | 0.75 |
+| `window/window.ml` | 10.75 | 6.25 | 1.65 | 0.81 |
+
 ## Replaying the 0.7.2 downloads
 
 0.7.2 changes the VS Code extension and its request to the
