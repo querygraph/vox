@@ -32,7 +32,10 @@ The model has strings up to max_int characters. Explain.too_long keeps those tha
 examples, and the message says to add a rule about the length. To know the real limit without such a rule, the
 theorems would need it as a premise, and a joined string that is passed to a function would have to keep it.
 
-grotto: `verdicts-1` is in its main (8bd8859), and editors/core is a copy of that. `vox verdicts` writes it.
+grotto: `verdicts-1` is in its main, and `vox verdicts` writes it. The release has the editor core at 02e33671. The
+branch `joined-strings` has 0e80de9, where a tool only reads its own settings.
+
+Build the release files from the tag, with `main` checked out. A VSIX from the branch has the same name.
 
 ## Checkpoint · 2026-12-23 · Function groups and no Python, on the local main
 
