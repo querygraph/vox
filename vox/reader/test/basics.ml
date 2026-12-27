@@ -96,6 +96,10 @@ let text_past (x : int) (s : string) = Char.code (s ^ "a").[String.length s + x]
 
 let text_sub (x : int) (s : string) = Char.code (String.sub (s ^ "az") (x + 1) 2).[0]
 let text_rest (x : int) (s : string) = Char.code (String.sub s x (String.length s - x)).[0]
+let text_concat (x : int) (s : string) =
+  let all = String.concat (String.sub s 0 (min 1 (String.length s))) (List.take (x + 1) [ s; "b"; ""; s ]) in
+  let at n = if n < String.length all then Char.code all.[n] else 0 - 1 in
+  [ String.length all; at 0; at 1; at 2; at 3; at 4; at 5; at 6; at 7 ]
 let text_sides (x : int) (s : string) =
   [ flag (String.starts_with ~prefix:"a" s); flag (String.starts_with ~prefix:"" s); flag (String.starts_with ~prefix:"az" s);
     flag (String.ends_with ~suffix:"a" s); flag (String.ends_with ~suffix:"" s); flag (String.ends_with ~suffix:"za" s);

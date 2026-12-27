@@ -3993,6 +3993,7 @@ of the standard library, tried one at a time.
 | A string constant as a value | a match where it is used | Accepted, up to 256 bytes |
 | `a ^ b` and `String.cat` | nothing | Accepted |
 | `String.sub`, `starts_with` and `ends_with` | nothing | Accepted |
+| `String.concat` | nothing, if there is enough memory, as for `a ^ b` | Accepted |
 | That two strings made in different ways are equal, as in `"" ^ s = s` | a claim about each character | Accepted for `^` and `String.sub` |
 | `Option.map`, `Result.bind` and the like | a match | Accepted |
 | `List.fold_left`, `map`, `filter` and fifteen more | a function that calls itself | Accepted |

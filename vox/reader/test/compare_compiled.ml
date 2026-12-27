@@ -32,6 +32,7 @@ let compiled : (string * (int -> int list -> Native.value)) list =
     "split", !(fun (a, b) -> Native.Together [ numbers a; list truth b ]) Shelf.split; "is_empty", !truth Shelf.is_empty;
     "filteri", !numbers Shelf.filteri; "find_index", !(fun o -> Native.Optional (Option.map number o)) Shelf.find_index;
     "remove_assoc", !(list pair) Shelf.remove_assoc; "combine", !(list (fun (n, b) -> Native.Together [ number n; truth b ])) Shelf.combine; "map2", !numbers Shelf.map2;
+    "fold_left_map", !(fun (n, l) -> Native.Together [ number n; numbers l ]) Shelf.fold_left_map;
     "rev_map", !numbers Shelf.rev_map; "find", !number Shelf.find; "assoc", !truth Shelf.assoc; "nth", !number Shelf.nth; "find_all", !numbers Shelf.find_all;
     "same_option", !(fun (b, o) -> Native.Together [ truth b; Native.Optional (Option.map number o) ]) Shelf.same_option;
     "letters", !(list (fun (n, b) -> Native.Together [ number n; truth b ])) Shelf.letters;
@@ -72,7 +73,8 @@ let basic =
     on_text "text_length" number text_length; on_text "text_get" number text_get; on_text "text_fold" number text_fold;
     on_text "text_exists" truth text_exists; on_text "text_for_all" truth text_for_all; on_text "text_equal" truth text_equal;
     on_text "text_empty" truth text_empty; on_text "text_joined" (list number) text_joined; on_text "text_past" number text_past;
-    on_text "text_sub" number text_sub; on_text "text_rest" number text_rest; on_text "text_sides" (list number) text_sides ]
+    on_text "text_sub" number text_sub; on_text "text_rest" number text_rest; on_text "text_sides" (list number) text_sides;
+    on_text "text_concat" (list number) text_concat ]
 
 let rec lists n = if n = 0 then [ [] ] else [] :: List.concat_map (fun l -> List.map (fun x -> x :: l) [ -1; 0; 1; 2 ]) (lists (n - 1))
 

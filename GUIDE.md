@@ -10380,6 +10380,15 @@ Vox works out that three characters are all of `"id-"`, and that the
 rest is the name. Change the 3 in `name_in` to a 2 in both places, and
 it shows you a name that comes back with a dash in front.
 
+`String.concat` joins a whole list, with a separator in between.
+
+```ocaml
+let line words = String.concat ", " words
+
+let one w = line [ w ] = w [@@vox.check]
+let two a b = line [ a; b ] = a ^ ", " ^ b [@@vox.check]
+```
+
 [The example](examples/names/) compares every function with
 a simple version on all 256 bytes and on short strings.
 
@@ -11423,7 +11432,7 @@ wraps to min_int.
 `mem_assoc`, `fold_left`, `fold_right`, `rev`, `append`, `concat`,
 `flatten`, `concat_map`, `length` and `@`, also after `|>`. So do
 `take`, `drop`, `take_while`, `drop_while`, `find_map`, `find_index`,
-`filteri`, `remove_assoc`, `split`, `cons`, `is_empty`, `equal`,
+`filteri`, `remove_assoc`, `fold_left_map`, `split`, `cons`, `is_empty`, `equal`,
 `compare_lengths`, `compare_length_with`, `combine`, `map2`,
 `rev_map`, `find_all`, `find`, `assoc` and `nth`.
 Give them a function by name or write it there.

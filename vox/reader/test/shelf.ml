@@ -173,3 +173,5 @@ let around (x : int) l =
   let last = List.length l - 1 in
   for i = 0 to last do r := !r + i done;
   !r
+(* The function sees the state before it changes. *)
+let fold_left_map (x : int) l = List.fold_left_map (fun a y -> if y > x then (a + y, a) else (a, y - a)) x l

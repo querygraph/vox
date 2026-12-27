@@ -75,3 +75,22 @@ Strings made in two ways can be the same.
   > EOF
   $ vox check cut.ml 2>&1 | head -1 | cut -c1-28
   cut.ml:2:15: V110 wrong with
+
+A list of strings, and a fold that also makes a list.
+
+  $ cat > line.ml <<'EOF'
+  > let line words = String.concat ", " words
+  > let nothing () = line [] = "" [@@vox.check]
+  > let one w = line [ w ] = w [@@vox.check]
+  > let two a b = line [ a; b ] = a ^ ", " ^ b [@@vox.check]
+  > let tops (l : int list) = List.fold_left_map (fun top x -> (max top x, max top x)) 0 l
+  > let as_many (l : int list) = List.length (snd (tops l)) = List.length l [@@vox.check]
+  > EOF
+  $ vox check line.ml 2>&1 | head -1 | sed 's/checked [0-9]* claims/checked the claims/'
+  Both AnTT kernels checked the claims without axioms.
+
+  $ cat > swapped.ml <<'EOF'
+  > let wrong a b = String.concat "" [ a; b ] = b ^ a [@@vox.check]
+  > EOF
+  $ vox check swapped.ml 2>&1 | head -1 | cut -c1-32
+  swapped.ml:1:17: V110 wrong with

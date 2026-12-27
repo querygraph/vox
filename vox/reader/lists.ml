@@ -12,10 +12,10 @@ let functions =
    "filteri",2; "find_index",2; "remove_assoc",2;
    "equal",3; "compare_lengths",2; "compare_length_with",2;
    "combine",2; "map2",3; "rev_map",2;
-   "find",2; "assoc",2; "nth",2]
+   "find",2; "assoc",2; "nth",2; "fold_left_map",3; "concat_strings",2]
 
 (* Other names for some of them. *)
-let same_as = [["@"],"append"; ["List";"flatten"],"concat"; ["List";"fast_sort"],"sort"; ["List";"find_all"],"filter"]
+let same_as = [["@"],"append"; ["List";"flatten"],"concat"; ["List";"fast_sort"],"sort"; ["List";"find_all"],"filter"; ["String";"concat"],"concat_strings"]
 
 (* A function that raises an exception where this other one returns [None]. *)
 let partial = ["find",("find_opt","Not_found"); "assoc",("assoc_opt","Not_found"); "nth",("nth_opt","Failure")]
@@ -36,11 +36,11 @@ let cons loc ty x rest = construct loc ty "list" "::" [x;rest]
 type 'a parts = { callback : 'a option; kept : 'a option; list : 'a }
 
 let parts name args = match name,args with
-  | "fold_left",[f;first;list] -> {callback=Some f; kept=Some first; list}
+  | ("fold_left" | "fold_left_map"),[f;first;list] -> {callback=Some f; kept=Some first; list}
   | "fold_right",[f;list;last] -> {callback=Some f; kept=Some last; list}
   | ("equal" | "map2"),[f;list;other] -> {callback=Some f; kept=Some other; list}
   | ("nth_opt" | "nth" | "compare_length_with"),[list;n] -> {callback=None; kept=Some n; list}
-  | ("mem" | "assoc_opt" | "assoc" | "mem_assoc" | "remove_assoc" | "take" | "drop"),[x;list] -> {callback=None; kept=Some x; list}
+  | ("concat_strings" | "mem" | "assoc_opt" | "assoc" | "mem_assoc" | "remove_assoc" | "take" | "drop"),[x;list] -> {callback=None; kept=Some x; list}
   | ("append" | "rev_append" | "compare_lengths" | "combine"),[list;last] -> {callback=None; kept=Some last; list}
   | ("rev" | "length" | "concat" | "split" | "is_empty"),[list] -> {callback=None; kept=None; list}
   | _,[f;list] -> {callback=Some f; kept=None; list}
@@ -73,6 +73,8 @@ let direct name = not (List.mem name ["mapi"; "filteri"; "find_index"; "nth_opt"
 let number loc fields op = node loc integer_type op fields
 let compare_ loc op a b = node loc bool_type "primitive" ["name",`String op; "family",`String "int"; "args",`List [a;b]]
 
+let text loc codes = node loc string_type "text" ["codes",`List codes]
+
 let body ~reserve ~apply ~again ~same ~join loc name ~item ~list ~ty ~kept subject =
   let truth b = construct loc bool_type "bool" (string_of_bool b) [] in
   let choose test yes no = node loc ty "if" ["args",`List [test;yes;no]] in
@@ -96,6 +98,11 @@ let body ~reserve ~apply ~again ~same ~join loc name ~item ~list ~ty ~kept subje
     | "exists" | "mem" | "mem_assoc" -> truth false
     | "for_all" | "is_empty" -> truth true
     | "find_opt" | "find_map" | "find_index" | "assoc_opt" | "nth_opt" -> construct loc ty "option" "None" []
+    | "concat_strings" -> text loc []
+    | "fold_left_map" ->
+        (match ty with
+        | `List [_;_;mapped] -> node loc ty "tuple" ["args",`List [kept ();empty loc mapped]]
+        | _ -> invalid_arg "Lists.body")
     | "partition" | "split" ->
         (match ty with
         | `List [_;a;b] -> node loc ty "tuple" ["args",`List [empty loc a;empty loc b]]
@@ -108,10 +115,28 @@ let body ~reserve ~apply ~again ~same ~join loc name ~item ~list ~ty ~kept subje
   let next n = node loc integer_type "if" ["args",`List [compare_ loc "<" n (number loc [] "max_int"); arithmetic "+" n; n]] in
   let none_left () = compare_ loc "<=" (kept ()) (constant 0) in
   let fewer () = Some (arithmetic "-" (kept ())) in
+  let types = function `List [_;a;b] -> a,b | _ -> invalid_arg "Lists.body" in
+  let pair ty a b = node loc ty "tuple" ["args",`List [a;b]] in
+  (* Take a pair apart, and say what follows from its parts. *)
+  let parts names pair_ty subject body =
+    let a,b = types pair_ty in
+    local ~ty:a reserve loc (fst names) (fun p x -> local ~ty:b reserve loc (snd names) (fun q y ->
+      node loc ty "match" ["subject",subject; "cases",`List [case (pair pair_ty p q) (body x y)]])) in
   local ~ty:item reserve loc "item" (fun first x -> local ~ty:list reserve loc "rest" (fun others rest ->
     let whole = cons loc list x rest in
     let step = match name with
       | "fold_left" -> again (Some (apply ty [kept ();x])) rest
+      | "fold_left_map" ->
+          let state,all = types ty in
+          let mapped = match all with `List [_;_;t] -> t | _ -> invalid_arg "Lists.body" in
+          let one = `List [`String "tuple";state;mapped] in
+          parts ("state","mapped") one (apply one [kept ();x]) (fun state y ->
+            parts ("last","others") ty (again (Some state) rest) (fun last ys -> pair ty last (cons loc all y ys)))
+      | "concat_strings" ->
+          let string op args = node loc ty "primitive" ["name",`String op; "args",`List args] in
+          let any = local ~ty:item reserve loc "next" (fun p _ -> local ~ty:list reserve loc "more" (fun q _ -> cons loc list p q)) in
+          node loc ty "match" ["subject",rest; "cases",`List
+            [case (empty loc list) x; case any (string "^" [x;string "^" [kept ();again (Some (kept ())) rest]])]]
       | "rev" -> join (again None rest) (cons loc ty x (empty loc ty))
       | "rev_map" ->
           let mapped = match ty with `List [_;_;t] -> t | _ -> invalid_arg "Lists.body" in
@@ -145,13 +170,6 @@ let body ~reserve ~apply ~again ~same ~join loc name ~item ~list ~ty ~kept subje
       | "drop_while" -> choose (apply bool_type [x]) (again None rest) whole
       | "is_empty" -> truth false
       | "split" ->
-          let types = function `List [_;a;b] -> a,b | _ -> invalid_arg "Lists.body" in
-          let pair ty a b = node loc ty "tuple" ["args",`List [a;b]] in
-          (* Take a pair apart, and say what follows from its parts. *)
-          let parts names pair_ty subject body =
-            let a,b = types pair_ty in
-            local ~ty:a reserve loc (fst names) (fun p x -> local ~ty:b reserve loc (snd names) (fun q y ->
-              node loc ty "match" ["subject",subject; "cases",`List [case (pair pair_ty p q) (body x y)]])) in
           let left,right = types ty in
           parts ("left","right") item x (fun a b -> parts ("lefts","rights") ty (again None rest) (fun xs ys ->
             pair ty (cons loc left a xs) (cons loc right b ys)))
