@@ -89,6 +89,10 @@ let rec eval (target : Target.t) env (e : Resolved.expr) : value =
     eval target (List.fold_left2 (fun env slot v -> bind slot v env) env slots parts) body
   | Bind (slot, a, body) -> let value = sub a in eval target (bind slot value env) body
   | Length a -> Integer (length (sub a))
+  | Slice (s, from, size) ->
+    let s = sub s in
+    let from = int from in
+    Native.slice s from (int size)
   | Join (size, a, b) ->
     let length = int size in
     let a = sub a in

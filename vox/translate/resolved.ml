@@ -34,6 +34,7 @@ and node =
   | Bind of int option * expr * expr
   | Length of expr
   | Join of expr * expr * expr  (* The length of the result, then two strings, one after the other. *)
+  | Slice of expr * expr * expr  (* A string, where to start, and how many characters to take. They are there. *)
   | Depth of expr  (* How long a list is, as a natural number without a limit. Only rules that Vox finds itself mention it. *)
   | Read of expr * expr
   | Record of { tag : string; base : expr option; fields : expr option list }
@@ -114,7 +115,7 @@ let children e =
   | Is { operand; _ } -> [ operand ]
   | Arithmetic { left; right; _ } -> [ left; right ]
   | Divide { left = a; right = b; _ } | Multiply (a, b) | Compare (_, a, b) | Bind (_, a, b) | Read (a, b) | Assert (a, b) -> [ a; b ]
-  | Choose (a, b, c) | Join (a, b, c) -> [ a; b; c ]
+  | Choose (a, b, c) | Join (a, b, c) | Slice (a, b, c) -> [ a; b; c ]
   | Make (_, parts) -> parts
   | Switch { subject; arms } -> subject :: List.map (fun (_, _, body) -> body) arms
   | Share { default; body; _ } -> [ default; body ]
@@ -142,6 +143,7 @@ let map f e =
     | Assert (a, b) -> let a = f a in Assert (a, f b)
     | Choose (a, b, c) -> let a = f a in let b = f b in Choose (a, b, f c)
     | Join (a, b, c) -> let a = f a in let b = f b in Join (a, b, f c)
+    | Slice (a, b, c) -> let a = f a in let b = f b in Slice (a, b, f c)
     | Make (tag, parts) -> Make (tag, List.map f parts)
     | Switch { subject; arms } ->
       let subject = f subject in

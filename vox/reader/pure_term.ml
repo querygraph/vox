@@ -156,6 +156,7 @@ and expression ctx e =
         | None -> callee ctx exp_loc path desc.val_uid (List.length args) in
       let arg = function
         | Types.Nolabel,Arg (a,_) -> read a
+        | Types.Labelled ("prefix" | "suffix"),Arg (a,_) when op = "primitive" -> read a
         | _ -> fail loc "expected a full positional application" in
       let extra = match op,name,args with
         | "primitive",("=" | "<>" | "<" | "<=" | ">" | ">="),(_,Arg (a,_))::_ ->

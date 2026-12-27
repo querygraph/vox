@@ -86,7 +86,10 @@ let rec expression ?(position = "") ?(again = fun name -> name) ?(built_again = 
   | Length a -> apply "size" [ a ]
   | Join (size, a, b) ->
     let names = [ "u₀"; "v₀"; "w₀" ] in
-    List.fold_right2 bind [ size; a; b ] names (value (Text.app "Joined.join" names))
+    List.fold_right2 bind [ size; a; b ] names (value (Text.app "Pieces.join" names))
+  | Slice (s, from, size) ->
+    let names = [ "u₀"; "v₀"; "w₀" ] in
+    List.fold_right2 bind [ s; from; size ] names (value (Text.app "Pieces.slice" names))
   | Depth a -> bind a "u₀" (value (Text.app "pos₀" [ Option.get (depth [] (Resolved.ty a) "u₀") ]))
   | Read (a, i) when Fragment.option e.source.ty ->
     let view =

@@ -25,6 +25,7 @@ and made =
   | Given
   | Constant of string
   | Joined of buffer * buffer  (* One string after another. *)
+  | Part of buffer * Term.t  (* The characters of a string from this position on. *)
 
 (* Is every part of this value known? *)
 let rec constant = function

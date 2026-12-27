@@ -219,5 +219,5 @@ let report j =
     && match if r.selected then None else r.signature with
       | None -> true
       | Some s -> List.exists (function Function_def g -> g.name = f.name | Data_type _ -> false) s.declarations in
-  let read r = let r = rename r in { r with declarations = List.map Appended.declaration (Counts.declarations ~exported:(exported r) r.declarations) } in
+  let read r = let r = rename r in { r with declarations = List.map Pieces.declaration (Counts.declarations ~exported:(exported r) r.declarations) } in
   { (read r) with libraries = List.map read r.libraries }

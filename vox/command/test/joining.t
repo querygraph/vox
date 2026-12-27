@@ -32,3 +32,22 @@ An empty string has no characters to read.
   $ echo 'let none i = i < 0 || i >= String.length "" [@@vox.check]' >> empty.ml
   $ vox check empty.ml 2>&1 | head -1
   Both AnTT kernels checked 2 claims without axioms.
+
+Take strings apart. The part has to be there.
+
+  $ cat > parts.ml <<'EOF'
+  > let is_label s = String.starts_with ~prefix:"id-" s
+  > let name_in s = if is_label s then Some (String.sub s 3 (String.length s - 3)) else None
+  > let recognized name = is_label ("id-" ^ name) [@@vox.check]
+  > let same s = match name_in s with Some n when n <> "" -> n.[0] = s.[3] | _ -> true [@@vox.check]
+  > let source s = String.ends_with ~suffix:".ml" s = (String.length s >= 3 && String.sub s (String.length s - 3) 3 = ".ml") [@@vox.check]
+  > let fits p s = not (String.starts_with ~prefix:p s) || String.length p <= String.length s [@@vox.check]
+  > EOF
+  $ vox check parts.ml 2>&1 | head -1 | sed 's/checked [0-9]* claims/checked the claims/'
+  Both AnTT kernels checked the claims without axioms.
+  $ echo 'let two s = String.sub s 0 2' > two.ml
+  $ vox check two.ml 2>&1 | head -1
+  two.ml:1:13: V110 two with s = "" fails because it raises Invalid_argument.
+  $ echo 'let swapped s = String.length s <> 4 || String.sub s 0 2 = String.sub s 2 2 [@@vox.check]' > swapped.ml
+  $ vox check swapped.ml 2>&1 | head -1 | cut -c1-34
+  swapped.ml:1:17: V110 swapped with

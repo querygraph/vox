@@ -69,6 +69,9 @@ let most_repeated = 12
 let repeated ?(from = 2) items make =
   List.concat_map (fun n -> List.map (make n) (List.filteri (fun i _ -> i < most_repeated) items)) (List.filter (fun n -> n >= from) [ 1; 2; 3; 4 ])
 
+(* A string that is longer than this makes an example hard to read. *)
+let longest = 16
+
 (* A list that is split in two is only interesting if both halves have a few different elements. *)
 let mixed items make =
   let items = Array.of_list (List.filteri (fun i _ -> i < 4) items) in
@@ -101,7 +104,10 @@ let rec values ?(depth = deepest) (target : Target.t) ~literals ~texts layouts t
       Array { length = Z.of_int n; default = List.hd items; cells = List.init n cell } in
     let known = if ty = string then List.map Native.text texts else [] in
     let same n item : Native.value = Array { length = Z.of_int n; default = item; cells = [] } in
-    (array 0 0 :: known) @ List.concat_map (fun n -> List.init (min count 6) (array n)) [ 1; 2; 3 ] @ repeated items same
+    (* A program that mentions 4 may want a string of 4 characters. *)
+    let own = List.filter (fun n -> Z.gt n (Z.of_int 3) && Z.leq n (Z.of_int longest)) literals in
+    let sizes = [ 1; 2; 3 ] @ List.map Z.to_int (if ty = string then own else []) in
+    (array 0 0 :: known) @ List.concat_map (fun n -> List.init (min count 6) (array n)) sizes @ repeated items same
   | Arrow parts ->
     let arity = List.length parts - 1 in
     let results = sub (List.nth parts arity) in

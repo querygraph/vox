@@ -111,6 +111,19 @@ let fail t s ?missing ~at path reason =
   else if t.quiet then raise (Unproved (Explain.place at))
   else Explain.failure ~file:t.file ~libraries:t.libraries ~layouts:t.layouts ~authored:t.authored ~limit:t.copies ~phase:t.phase t.target t.functions s.goal s.arguments path missing ~at reason
 
+(* The rule that every character is a byte, and a byte for a position outside of a string. *)
+let bytes = [ Text.app "Characters.Fits" [ Term.origin; Term.origin ]; Digits.byte 0 ]
+
+(* How the definition of a string spells its length, and that this is the length that Vox knows. *)
+let own_length (s : Path.buffer) = Term.atom (s.name ^ ".0")
+
+let own_size (s : Path.buffer) : Order.fact list =
+  match s.size with
+  | None -> []
+  | Some size ->
+    let proof = Text.app "Machine.same" [ Term.show size ] in
+    [ { left = own_length s; right = size; proof }; { left = size; right = own_length s; proof } ]
+
 let at_most t s ~at (path : Path.t) reason a b =
   match Goal.prove s.goal path.order a b with
   | Some proof -> proof
@@ -381,6 +394,16 @@ and eval t s (e : Resolved.expr) env path k =
     eval t s operand env path (Then (fun x path -> move t s ~at:e.source step ~wraps (integer x) path k))
   | Length a ->
     eval t s a env path (Then (fun a path -> continue s k (Int (Path.length (buffer a))) path))
+  | Slice (a, from, size) ->
+    let slice values path =
+      match values with
+      | [ a; from; size ] ->
+        let a = buffer a and from = integer from and size = integer size in
+        let arguments = [ a.name; Term.show from; Term.show size ] in
+        let cells = Option.map (fun known -> Text.app "Pieces.part" (bytes @ arguments @ [ known ])) a.cells in
+        continue s k (Buffer { name = Text.app "Pieces.slice" arguments; cells; element = char; size = Some size; made = Part (a, from) }) path
+      | _ -> assert false in
+    all ~named:true t s [ a; from; size ] env path slice
   | Join (size, a, b) ->
     let join values path =
       match values with
@@ -388,10 +411,9 @@ and eval t s (e : Resolved.expr) env path k =
         let size = integer size and a = buffer a and b = buffer b in
         let arguments = [ Term.show size; a.name; b.name ] in
         let cells = match a.cells, b.cells with
-          | Some first, Some second ->
-            Some (Text.app "Joined.holds" ([ Text.app "Characters.Fits" [ Term.origin; Term.origin ]; Digits.byte 0 ] @ arguments @ [ first; second ]))
+          | Some first, Some second -> Some (Text.app "Pieces.holds" (bytes @ arguments @ [ first; second ]))
           | _ -> None in
-        continue s k (Buffer { name = Text.app "Joined.join" arguments; cells; element = char; size = Some size; made = Joined (a, b) }) path
+        continue s k (Buffer { name = Text.app "Pieces.join" arguments; cells; element = char; size = Some size; made = Joined (a, b) }) path
       | _ -> assert false in
     all ~named:true t s [ size; a; b ] env path join
   | Depth a ->
@@ -1095,10 +1117,11 @@ and read t s ~at buffer index path k =
         give path ?fits:proof ty (Path.cell buffer index valid) Certain (continue s k)) in
   pair (pair above inside) (lambda valid rest)
 
-(* A character of two strings together is one of the first string or one of the second. Learn which,
-   and that it is the same character. One of a constant is known if its position is. [above] is the
+(* A character of two strings together is one of the first string or one of the second, and one of a
+   part of a string is one of that string. Learn which, and that it is the same. One of a constant is known if its position is. [above] is the
    first half of [valid], that the index is not negative. *)
 and located t s ~at (buffer : Path.buffer) index ~above valid path follow =
+  let whole = Path.cell buffer index valid in
   match buffer.made with
   | Given | Constant "" -> follow path
   | Constant text ->
@@ -1115,42 +1138,43 @@ and located t s ~at (buffer : Path.buffer) index ~above valid path follow =
        let there = pair (prove Term.zero (place k)) (prove (Term.shift 1 (place k)) (Path.length buffer)) in
        let same = Text.app "Machine.sameCell" [ buffer.name; Term.show index; Term.show (place k); valid; there; up; down ] in
        let code = Goal.literal s.goal (Z.of_int (Char.code text.[k])) in
-       follow (Path.extend path (Scope.equal (Term.atom (Path.cell buffer index valid)) code same))
+       follow (Path.extend path (Scope.equal (Term.atom whole) code same))
      | _ -> follow path)
   | Joined (a, b) ->
-    let whole = Path.cell buffer index valid in
-    let own (part : Path.buffer) = Term.atom (part.name ^ ".0") in
-    let size part : Order.fact list =
-      match part.Path.size with
-      | None -> []
-      | Some size ->
-        let proof = Text.app "Machine.same" [ Term.show size ] in
-        [ { left = own part; right = size; proof }; { left = size; right = own part; proof } ] in
-    let path = Path.extend path (size a @ size b) in
-    let rule name proofs =
-      Text.app ("Joined." ^ name) ([ Term.show (Path.length buffer); a.name; b.name; Term.show index; valid ] @ proofs) in
+    let path = Path.extend path (own_size a @ own_size b) in
+    let rule name proofs = Text.app ("Pieces." ^ name) ([ Term.show (Path.length buffer); a.name; b.name; Term.show index; valid ] @ proofs) in
     let side left right take =
       let proof = fresh t in
       let path = Path.extend path [ ({ left; right; proof } : Order.fact) ] in
       lambda proof (match Path.contradiction path with Some proof -> leaf t s proof | None -> take proof path) in
-    let part (part : Path.buffer) index ~above below same path =
-      let valid = pair above below in
-      let text = Path.cell part index valid in
-      let fits = Option.map (fun cells -> Text.app cells [ Term.show index; valid ]) part.cells in
-      let value, facts = Path.known t.layouts ?fits part.element text in
-      let facts = facts @ Scope.equal (Term.atom whole) (Term.atom text) same in
-      let parts = Path.scalars t.layouts part.element value in
-      let path = Path.read path { buffer = part; index; valid; seen = Certain; content = Some value; parts } facts in
-      located t s ~at part index ~above valid path follow in
-    let first = side (Term.shift 1 index) (own a) (fun below path ->
-      part a index ~above below (rule "first" [ below ]) path) in
-    let second = side (own a) index (fun past path ->
-      let index = Term.combine Minus index (own a) in
+    let first = side (Term.shift 1 index) (own_length a) (fun below path ->
+      moved t s ~at ~whole a index ~above below (rule "first" [ below ]) path follow) in
+    let second = side (own_length a) index (fun past path ->
+      let place = Term.combine Minus index (own_length a) in
       let prove = at_most t s ~at path "a position in the second string" in
-      let above = prove Term.zero index in
-      let below = prove (Term.shift 1 index) (own b) in
-      part b index ~above below (rule "second" [ past; pair above below ]) path) in
-    Text.app "Machine.total" [ Term.show (own a); Term.show index; second; first ]
+      let above = prove Term.zero place in
+      let below = prove (Term.shift 1 place) (own_length b) in
+      moved t s ~at ~whole b place ~above below (rule "second" [ past; pair above below ]) path follow) in
+    Text.app "Machine.total" [ Term.show (own_length a); Term.show index; second; first ]
+  | Part (a, from) ->
+    let path = Path.extend path (own_size a) in
+    let place = Term.combine Plus from index in
+    let prove = at_most t s ~at path "a position in this part of a string" in
+    let above = prove Term.zero place in
+    let below = prove (Term.shift 1 place) (own_length a) in
+    let same = Text.app "Pieces.piece" [ a.name; Term.show from; Term.show (Path.length buffer); Term.show index; valid; pair above below ] in
+    moved t s ~at ~whole a place ~above below same path follow
+
+(* The character [whole] is the one at [index] of this other string. Learn that, and go on there. *)
+and moved t s ~at ~whole (part : Path.buffer) index ~above below same path follow =
+  let valid = pair above below in
+  let text = Path.cell part index valid in
+  let fits = Option.map (fun cells -> Text.app cells [ Term.show index; valid ]) part.cells in
+  let value, facts = Path.known t.layouts ?fits part.element text in
+  let facts = facts @ Scope.equal (Term.atom whole) (Term.atom text) same in
+  let parts = Path.scalars t.layouts part.element value in
+  let path = Path.read path { buffer = part; index; valid; seen = Certain; content = Some value; parts } facts in
+  located t s ~at part index ~above valid path follow
 
 (* Read the definition of a property for these arguments. Its proof says that it returns true, so
    every other way through it is impossible. *)

@@ -1,5 +1,5 @@
 use vox.Code.Machine
-from vox.Code.Machine use Le, Buffer, Index, minus, before, total, impossible, sameCell
+from vox.Code.Machine use Le, Buffer, Index, minus, plus, before, total, impossible, sameCell
 from std.Int use ℤ, pos, suc_ℤ
 from std.Logic use ◌⊎◌, inl, inr
 from std.Nat use zero
@@ -29,6 +29,10 @@ cell a b i above = inside a i above (either a.0 i) (rest b (minus i a.0) (sign (
 abbrev pub join : ℤ → Buffer ℤ → Buffer ℤ → Buffer ℤ
 join size a b = (size, λ i p. cell a b i p.0)
 
+-- The characters of [s] from [from] on. The result has the length [size].
+abbrev pub slice : Buffer ℤ → ℤ → ℤ → Buffer ℤ
+slice s from size = (size, λ i _. rest s (plus from i) (sign (plus from i)))
+
 -- A character of the first string
 insideFirst : (a : Buffer ℤ) (i : ℤ) (above : Le (pos zero) i) (below : Le (suc_ℤ i) a.0)
   (side : Le a.0 i ⊎ Le (suc_ℤ i) a.0) (other : ℤ) → inside a i above side other ≡ a.1 i (above, below)
@@ -55,6 +59,10 @@ pub second : (size : ℤ) (a b : Buffer ℤ) (i : ℤ) (p : Index size i) (past 
 second size a b i p past q = insideAfter a i p.0 past (either a.0 i) _ ∙
   restCell b (minus i a.0) q (sign (minus i a.0))
 
+pub piece : (s : Buffer ℤ) (from size : ℤ) (i : ℤ) (p : Index size i) (q : Index s.0 (plus from i)) →
+  (slice s from size).1 i p ≡ s.1 (plus from i) q
+piece s from size i p q = restCell s (plus from i) q (sign (plus from i))
+
 -- What holds for the characters of both holds for the whole.
 insideHas : (P : ℤ → Type 0) (a : Buffer ℤ) → ((i : ℤ) (p : Index a.0 i) → P (a.1 i p)) →
   (i : ℤ) (above : Le (pos zero) i) (side : Le a.0 i ⊎ Le (suc_ℤ i) a.0) (other : ℤ) → P other →
@@ -72,3 +80,7 @@ pub holds : (P : ℤ → Type 0) → P (pos zero) → (size : ℤ) (a b : Buffer
   (i : ℤ) (p : Index size i) → P ((join size a b).1 i p)
 holds P none size a b left right i p = insideHas P a left i p.0 (either a.0 i) _
   (restHas P none b right (minus i a.0) (sign (minus i a.0)))
+
+pub part : (P : ℤ → Type 0) → P (pos zero) → (s : Buffer ℤ) (from size : ℤ) →
+  ((i : ℤ) (p : Index s.0 i) → P (s.1 i p)) → (i : ℤ) (p : Index size i) → P ((slice s from size).1 i p)
+part P none s from size has i p = restHas P none s has (plus from i) (sign (plus from i))

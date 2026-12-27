@@ -10322,8 +10322,35 @@ then says that it goes wrong with a string that is too long for any
 computer. Add a limit, such as `String.length a < 1_000_000`, in
 [a rule for the caller](#who-has-to-check-the-input).
 
-Vox doesn't know by itself that `"" ^ s = s`, or that it makes no difference
-which of two joins comes first.
+### Take a string apart
+
+Add this to `label.ml`.
+
+```ocaml
+let is_label s = String.starts_with ~prefix:"id-" s
+
+let name_in s =
+  if is_label s then Some (String.sub s 3 (String.length s - 3))
+  else None
+
+let recognized name = is_label (label name) [@@vox.check]
+
+let same_end s =
+  match name_in s with
+  | Some name when name <> "" ->
+    name.[String.length name - 1] = s.[String.length s - 1]
+  | _ -> true
+[@@vox.check]
+```
+
+`String.sub` raises an exception if the part isn't inside of the
+string. Vox proves that it is, so `name_in` needs the test in front.
+Take it away, and Vox finds a string that is too short.
+`String.ends_with ~suffix:".ml"` looks at the other end.
+
+Vox compares two strings character by character, and doesn't know yet
+that strings made in two ways are the same. It can't prove
+`"" ^ s = s`, or that `name_in (label name)` gives the name back.
 
 [The example](examples/names/) compares every function with
 a simple version on all 256 bytes and on short strings.

@@ -107,6 +107,13 @@ let join length a b =
     else raise Endless
   | _ -> invalid_arg "Native.join"
 
+let slice s from length =
+  match s with
+  | Array s ->
+    let inside (i, _) = Z.leq from i && Z.lt i (Z.add from length) in
+    Array { s with length; cells = List.map (fun (i, v) -> Z.sub i from, v) (List.filter inside s.cells) }
+  | _ -> invalid_arg "Native.slice"
+
 let answer f arguments =
   match f, arguments with
   | Function { except = Some { place; special; other }; _ }, _ when List.nth arguments place = special -> other
@@ -327,6 +334,7 @@ and primitive run e name ~wraps args =
   | "Char.chr", [ Integer n ] -> Character (Char.chr (Z.to_int n))
   | "Iarray.length", [ Array { length; _ } ] -> Integer length
   | "^", [ Integer length; a; b ] -> join length a b
+  | "String.sub", [ s; Integer from; Integer length ] -> slice s from length
   | "Iarray.get", [ (Array { length; _ } as array); Integer index ] ->
     let text = match e.term with Primitive { args = a :: _; _ } -> a.ty = string | _ -> false in
     if Z.sign index < 0 || Z.geq index length then

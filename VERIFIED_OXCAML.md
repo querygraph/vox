@@ -3992,6 +3992,8 @@ of the standard library, tried one at a time.
 | Arrays, strings and characters inside a declared type | separate arguments | Accepted |
 | A string constant as a value | a match where it is used | Accepted, up to 256 bytes |
 | `a ^ b` and `String.cat` | nothing | Accepted |
+| `String.sub`, `starts_with` and `ends_with` | nothing | Accepted |
+| That two strings made in different ways are equal, as in `"" ^ s = s` | a claim about each character | Open |
 | `Option.map`, `Result.bind` and the like | a match | Accepted |
 | `List.fold_left`, `map`, `filter` and fifteen more | a function that calls itself | Accepted |
 | A function inside a function, also a recursive one | a top-level one | Accepted |

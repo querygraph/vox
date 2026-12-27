@@ -124,7 +124,7 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
       (if linear then Some ([ "pub mod Digits" ], ("", "")) else None);
       part product "Product" [];
       part characters "Characters" [];
-      part (has_node (function Join _ -> true | _ -> false)) "Joined" [];
+      part (has_node (function Join _ | Slice _ -> true | _ -> false)) "Pieces" [];
       part (has (function Fold _ -> true | _ -> false)) "Fold" [];
       part (iteration || fills || slices) "Interval" [];
       part iteration "Iteration" [];
@@ -153,7 +153,7 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
   String.concat "\n" (((if stored then header ^ equal_fields else header) :: above) @ List.concat_map fst parts), ("Code/Machine.antt", Library.file "machine") :: files, linear
 
 (* The names that the generated machine code defines or imports next to plain data. *)
-let provided = [ "Machine"; "Parallel"; "Contract"; "Checked"; "Direct"; "Linear"; "Digits"; "Product"; "Times"; "Characters"; "Joined"; "Recursion"; "Steps"; "Promise"; "Choice"; "Tuple"; "ℤ" ]
+let provided = [ "Machine"; "Parallel"; "Contract"; "Checked"; "Direct"; "Linear"; "Digits"; "Product"; "Times"; "Characters"; "Pieces"; "Recursion"; "Steps"; "Promise"; "Choice"; "Tuple"; "ℤ" ]
 
 (* Resolve the functions of a module. Their names must not meet those of the generated code. *)
 let resolve ?libraries ?offers ?(layouts = []) ?(maps = []) ~file target declarations =

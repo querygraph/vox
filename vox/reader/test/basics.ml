@@ -93,3 +93,11 @@ let text_joined (x : int) (s : string) =
     at u 0; at u 1; at u 2; at u 3; at u (String.length t + x); at u (String.length u - 1);
     flag (s ^ "" = s); flag ("" ^ s = s); flag (s ^ "a" = "a" ^ s); flag (t = "aaz") ]
 let text_past (x : int) (s : string) = Char.code (s ^ "a").[String.length s + x]
+
+let text_sub (x : int) (s : string) = Char.code (String.sub (s ^ "az") (x + 1) 2).[0]
+let text_rest (x : int) (s : string) = Char.code (String.sub s x (String.length s - x)).[0]
+let text_sides (x : int) (s : string) =
+  [ flag (String.starts_with ~prefix:"a" s); flag (String.starts_with ~prefix:"" s); flag (String.starts_with ~prefix:"az" s);
+    flag (String.ends_with ~suffix:"a" s); flag (String.ends_with ~suffix:"" s); flag (String.ends_with ~suffix:"za" s);
+    flag (String.starts_with ~prefix:s "aza"); flag (String.ends_with ~suffix:s "zaz"); flag (String.starts_with ~prefix:s (s ^ "a"));
+    flag (String.ends_with ~suffix:s (s ^ "a")); x ]

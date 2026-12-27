@@ -22,8 +22,10 @@ receipt.json came from the Python tools and are gone. `make vox-release` runs th
 - [ ] After the release: vox.rattle.fast, First Pair and FIRSTPAIR.md
 
 `a ^ b` is on the branch `joined-strings`, not on main, because main stays the release until its tag. The user
-decided that it may assume enough memory, as `@` on lists does. appended.ml gives `^` its length as a count,
-templates/joined.in has the proofs, and `located` in prove.ml learns which of the two strings a character is from.
+decided that it may assume enough memory, as `@` on lists does. pieces.ml gives `^` its length as a count,
+templates/pieces.in has the proofs, and `located` in prove.ml learns which of the two strings a character is from.
+`String.sub` works the same way, after a test that raises Invalid_argument. `starts_with` and `ends_with` use it, or
+look at each character of a constant.
 The model has strings up to max_int characters. Explain.too_long keeps those that no computer can hold out of the
 examples, and the message says to add a rule about the length. To know the real limit without such a rule, the
 theorems would need it as a premise, and a joined string that is passed to a function would have to keep it.
