@@ -67,7 +67,10 @@ Mac or Linux x86-64 switch with the TypeSec dependencies, run
 
 ## Release check
 
-Start from the tagged checkout. Verify the seven release files
+Start from the tagged checkout. Make the archive of Aurox with
+`_build/default/vox/dev/dev.exe library "$downloads"`, put the three
+VSIX files, the image and the Debian sources beside it, and write
+`SHA256SUMS` with `shasum -a 256`. Verify the seven files
 together with the [normal release checks](../../GUIDE.md#reproduce-a-release).
 Build into an empty destination using the actual release folder
 in place of `$downloads`.

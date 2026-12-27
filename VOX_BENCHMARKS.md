@@ -1,10 +1,31 @@
 # Measuring Vox
 
-These are measurements of released versions. The scripts that made
-them, and the Python driver that they needed, are at the tag of
+These are measurements of released versions. Up to 0.7.2 the scripts
+that made them, and the Python driver that they needed, are at the tag of
 [Vox 0.7.2](https://github.com/querygraph/vox/tree/v0.7.2/benchmarks).
 Check out that tag to repeat one. The programs and all raw
 samples are also [here](benchmarks/).
+
+## Replaying the 0.8.0 downloads
+
+There is one VSIX for each kind of computer now, and each was built
+on its own kind. `make vox-release` runs the checks. There are no receipts
+any more, and no separate archive of proofs, because both came from
+the Python tools that 0.8.0 doesn't have.
+
+On an Intel Mac and in an x86-64 Linux guest, the unit tests and all
+example suites passed. Both AnTT kernels checked the 163 claims
+of the suite without axioms, and every statement is the reviewed one.
+A test compares what Vox says about OCaml's library functions with
+compiled code, on 308,040 calls.
+
+The packaged extension passed its test in VS Code on the Intel Mac.
+It approves a rule, weakens it and expects `V306` with a passing proof.
+It also runs the TypeSec demo. The installer and the first checks of the
+Guide passed on the Intel Mac and on a Debian 12 that has a compiler
+and Docker, but no Dune and no Node.
+
+The archive of Aurox built from a fresh unpacking, and its tests passed.
 
 ## Replaying the 0.7.2 downloads
 

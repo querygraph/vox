@@ -17352,14 +17352,15 @@ downloads=$(mktemp -d "${TMPDIR:-/tmp}/vox-0.8.0.XXXXXXXX")
 
 A checksum says that you have the published bytes. For evidence of
 your own, check out the tag and follow the same section of the Guide
-there. The [release report](https://github.com/querygraph/vox/blob/main/VOX_BENCHMARKS.md#replaying-the-072-downloads)
+there. The [release report](https://github.com/querygraph/vox/blob/main/VOX_BENCHMARKS.md#replaying-the-080-downloads)
 records the runs on both hosts.
 
 In this checkout `make vox-release JOBS=8` runs every check that a
 release needs: the tests of the command, the reviewed proofs, all
 examples, the policy, this Guide and the extension. The image with
 AnTT can be [assembled again](tools/portable/README.md) from pinned
-parts, byte for byte.
+parts, and `_build/default/vox/dev/dev.exe library FOLDER` makes the
+archive of Aurox. Both give the released bytes.
 
 ## The first visible result
 

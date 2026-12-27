@@ -1,12 +1,10 @@
 # Aurox parallel arrays, ordered selection and byte histograms
 
-`aurox` is the OCaml package. Import the module `Aurox` in code
-and run **`vox`** in the shell. From this package directory, put
-its command on your path. With Dune 3.20 or newer and OxCaml
-5.4.0+ox you can build and run the library without a prover.
+`aurox` is the OCaml package. Import the module `Aurox` in code.
+With Dune 3.20 or newer and OxCaml 5.4.0+ox you can build and run
+the library without a prover.
 
 ```sh
-export PATH="$PWD:$PATH"
 dune build --root . --profile release @install @runtest frequencies.exe
 printf 'zoo\n' | _build/default/frequencies.exe -j 2 -g 1 --pooled
 ```
@@ -18,9 +16,8 @@ and 7a once. Pass a file name to read a binary file. Omitting
 
 ## Verify your own file
 
-Use the [Vox Guide](https://firstpair.org/read/vox/) to
-[configure AnTT](https://firstpair.org/read/vox/#configure-antt-once).
-With this package's `vox` on your path, start in a new directory.
+The `vox` command is a [separate download](https://querygraph.github.io/vox/#cli),
+and it has the prover with it. With `vox` on your path, start in a new directory.
 Save two lines as `counter.ml`.
 
 ```ocaml

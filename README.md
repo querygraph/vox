@@ -58,7 +58,7 @@ The [offline image](https://github.com/querygraph/vox/releases/download/v0.8.0/v
 is also available separately for the CLI. Set `VOX_ANTT_IMAGE`
 to its absolute path. Check the [release checksums](https://github.com/querygraph/vox/releases/download/v0.8.0/SHA256SUMS).
 [Reproduce the downloads](https://firstpair.org/read/vox/#reproduce-a-release)
-or [follow the release checks](VOX_BENCHMARKS.md#replaying-the-072-downloads).
+or [follow the release checks](VOX_BENCHMARKS.md#replaying-the-080-downloads).
 
 [Run a search with two failures](GUIDE.md#when-a-full-answer-can-still-fail)
 to see why a worker can stop saving results while it still has to

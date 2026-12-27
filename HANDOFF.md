@@ -10,11 +10,15 @@ Files: vox-0.8.0-darwin-arm64.vsix, vox-0.8.0-darwin-x64.vsix, vox-0.8.0-linux-x
 unchanged vox-antt-linux-amd64.tar.gz and vox-antt-debian-sources.tar, and SHA256SUMS. The proof archive and
 receipt.json came from the Python tools and are gone. `make vox-release` runs those checks.
 
-- [ ] Gate on the Intel Mac and on Linux at the release commit
-- [ ] The three VSIX files, each built on its own kind of computer, and the installer tests of docs/start
+- [x] Gate on the Intel Mac and on Linux at a2729aa. Later commits touch the texts and `dev library` only.
+- [x] VSIX for darwin-x64 and linux-x64. test-install.sh and test-setup.sh pass on the Mac and in vox-empty, and
+      try.ts with TypeSec passes in VS Code on the Mac.
+- [x] `dev library FOLDER` makes aurox-0.8.0.tar.gz. It builds and passes its tests after unpacking.
+- [ ] VSIX for darwin-arm64, built and tested on Capitola
+- [ ] Rebuild all files from the tagged commit, then SHA256SUMS
 - [ ] Examples and suite on Apple silicon (Capitola, when the user says that it is free)
 - [ ] Timings on both hosts, then "What we checked" in the notes and VOX_BENCHMARKS.md
-- [ ] After the release: vox.rattle.fast, First Pair, `VOX_ANTT_IMAGE` text and FIRSTPAIR.md
+- [ ] After the release: vox.rattle.fast, First Pair and FIRSTPAIR.md
 
 Next after the release, decided by the user: `a ^ b` may assume that memory is enough, as `@` on lists does. The
 length has to be a count (counts.ml), so that `String.length (a ^ b) = String.length a + String.length b` holds
