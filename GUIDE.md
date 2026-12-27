@@ -10367,9 +10367,18 @@ let glued s n =
 [@@vox.check]
 ```
 
-It can't prove yet that `name_in (label name)` gives the name back,
-because it cuts after three characters, and Vox would have to see that
-`"id-"` is as long as that.
+So put a label on a name and take it off again. Add this too.
+
+```ocaml
+let short name = String.length name < 1_000_000
+
+let comes_back name = name_in (label name) = Some name
+[@@vox.requires short] [@@vox.check]
+```
+
+Vox works out that three characters are all of `"id-"`, and that the
+rest is the name. Change the 3 in `name_in` to a 2 in both places, and
+it shows you a name that comes back with a dash in front.
 
 [The example](examples/names/) compares every function with
 a simple version on all 256 bytes and on short strings.

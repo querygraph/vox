@@ -199,8 +199,8 @@ let instances t (d : Resolved.definition) ~loose (path : Path.t) =
     (* A string that is made of others. *)
     | Join (_, a, b) ->
       (match value with Buffer { made = Joined (x, y); _ } -> all [ a; b ] [ Buffer x; Buffer y ] known | _ -> [])
-    | Slice (a, from, _) ->
-      (match value with Buffer { made = Part (x, place); _ } -> all [ a; from ] [ Buffer x; Int place ] known | _ -> [])
+    | Slice (a, from, size) ->
+      (match value with Buffer { made = Part (x, place); size = Some long; _ } -> all [ a; from; size ] [ Buffer x; Int place; Int long ] known | _ -> [])
     | Var slot when List.mem_assoc slot bound -> fit (List.assoc slot bound) value known
     | Bind (_, _, body) -> fit body value known
     | Choose (_, yes, { node = Unreachable _; _ }) -> fit yes value known

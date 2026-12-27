@@ -344,8 +344,10 @@ and piece =
   | Regrouped  (* (a ^ b) ^ c = a ^ (b ^ c) *)
   | Cut  (* The two parts of a string, together again, are that string. *)
 
-(* The two strings that such a law compares. [place] says where to cut. Each piece gets slots of its own from [slot] on. *)
-let two_ways piece ~slot xs place =
+(* The two strings that such a law compares, and what has to be true of the [numbers] in it. Those say
+   where a part starts and how long it is. A program can compute them in many ways, so the law is
+   about any number that is equal. Each piece gets slots of its own from [slot] on. *)
+let two_ways piece ~slot xs numbers =
   let like = List.hd xs in
   let next = ref slot in
   let fresh () = let slot = !next in next := slot + Pieces.slots; slot in
@@ -353,17 +355,33 @@ let two_ways piece ~slot xs place =
   let join a b = Pieces.join (fresh ()) like a b in
   let part s from size = Pieces.part (fresh ()) like s from size in
   let minus a b = Pieces.primitive like int "-" [ a; b ] in
-  match piece, xs with
-  | Before, [ a ] -> join constant a, a
-  | After, [ a ] -> join a constant, a
-  | Whole, [ a ] -> part a zero (Pieces.length a), a
-  | Front, [ a; b ] -> part (join a b) zero (Pieces.length a), a
-  | Back, [ a; b ] -> part (join a b) (Pieces.length a) (Pieces.length b), b
-  | Regrouped, [ a; b; c ] -> join (join a b) c, join a (join b c)
-  | Cut, [ a ] ->
-    let place = Option.get place in
-    join (part a zero place) (part a place (minus (Pieces.length a) place)), a
+  let test name a b = Pieces.primitive ~family:"int" like bool name [ a; b ] in
+  let length = Pieces.length in
+  match piece, xs, numbers with
+  | Before, [ a ], [] -> [], join constant a, a
+  | After, [ a ], [] -> [], join a constant, a
+  | Whole, [ a ], [ size ] -> [ test "=" size (length a) ], part a zero size, a
+  | Front, [ a; b ], [ size ] -> [ test "=" size (length a) ], part (join a b) zero size, a
+  | Back, [ a; b ], [ from; size ] ->
+    (* The model has strings that are too long for their sum. *)
+    let fits = test "<=" (length a) (minus { zero with term = Largest } (length b)) in
+    [ fits; test "=" from (length a); test "=" size (length b) ], part (join a b) from size, b
+  | Regrouped, [ a; b; c ], [] -> [], join (join a b) c, join a (join b c)
+  | Cut, [ a ], [ place; size ] ->
+    [ test "<=" zero place; test "<=" place (length a); test "=" size (minus (length a) place) ], join (part a zero place) (part a place size), a
   | _ -> invalid_arg "Moves.two_ways"
+
+(* How many strings and numbers it is about. *)
+let sizes = function
+  | Before | After -> 1, 0
+  | Whole -> 1, 1
+  | Front -> 2, 1
+  | Back -> 2, 2
+  | Regrouped -> 3, 0
+  | Cut -> 1, 2
+
+let word = function
+  | Before -> "in_front" | After -> "behind" | Whole -> "whole" | Front -> "front" | Back -> "back" | Regrouped -> "regrouped" | Cut -> "cut"
 
 let about_equality kind (f : func) p =
   let ty = List.hd f.inputs and position = List.tl (List.tl f.inputs) in
@@ -409,18 +427,11 @@ let about_equality kind (f : func) p =
       equal, truth equal in
     law "cells" 2 ~extra:[ int ] ~given sides
   | Pieces piece ->
-    let values, suffix = match piece with
-      | Before -> 1, "in_front" | After -> 1, "behind" | Whole -> 1, "whole"
-      | Front -> 2, "front" | Back -> 2, "back" | Regrouped -> 3, "regrouped" | Cut -> 1, "cut" in
-    (* The model has strings that are too long for their sum. *)
-    let at_most a b = test a (Some "int") "<=" [ a; b ] in
-    let first xs more = match piece, xs with
-      | Back, [ a; b ] -> [ at_most (length a) (Pieces.primitive a int "-" [ term a int Largest; length b ]) ]
-      | Cut, [ a ] -> let place = List.nth more 1 in [ at_most (term a int (Integer Z.zero)) place; at_most place (length a) ]
-      | _ -> [] in
-    let extra = if piece = Cut then [ int ] else [] in
-    law suffix values ~extra ~first (fun xs more ->
-      let left, right = two_ways piece ~slot:(values + 2) xs (List.nth_opt more 1) in
+    let values, numbers = sizes piece in
+    let ways xs more = two_ways piece ~slot:(values + 1 + numbers) xs (List.tl more) in
+    let first xs more = let needed, _, _ = ways xs more in needed in
+    law (word piece) values ~extra:(List.init numbers (fun _ -> int)) ~first (fun xs more ->
+      let _, left, right = ways xs more in
       let whole = call f.name left right [ List.hd more ] in
       whole, truth whole)
   | Past ->

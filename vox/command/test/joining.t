@@ -60,7 +60,18 @@ Strings made in two ways can be the same.
   > let first_part a b = String.starts_with ~prefix:a (a ^ b) [@@vox.check]
   > let short a b = String.length a < 1000 && String.length b < 1000
   > let last_part a b = String.sub (a ^ b) (String.length a) (String.length b) = b [@@vox.requires short] [@@vox.check]
+  > let label name = "id-" ^ name
+  > let name_in s = if String.starts_with ~prefix:"id-" s then Some (String.sub s 3 (String.length s - 3)) else None
+  > let little s = String.length s < 1000
+  > let comes_back s = name_in (label s) = Some s [@@vox.requires little] [@@vox.check]
   > let glued s n = n < 0 || n > String.length s || String.sub s 0 n ^ String.sub s n (String.length s - n) = s [@@vox.check]
   > EOF
   $ vox check same.ml 2>&1 | head -1 | sed 's/checked [0-9]* claims/checked the claims/'
   Both AnTT kernels checked the claims without axioms.
+
+  $ cat > cut.ml <<'EOF'
+  > let little s = String.length s < 1000
+  > let wrong s = String.sub ("id-" ^ s) 2 (String.length s + 1) = s [@@vox.requires little] [@@vox.check]
+  > EOF
+  $ vox check cut.ml 2>&1 | head -1 | cut -c1-28
+  cut.ml:2:15: V110 wrong with
