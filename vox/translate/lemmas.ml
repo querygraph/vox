@@ -185,12 +185,20 @@ let instances t (d : Resolved.definition) ~loose (path : Path.t) =
     (match e.node with Bind (Some slot, value, _) -> [ slot, value ] | _ -> []) @ List.concat_map binds (Resolved.children e) in
   let bound = List.concat_map binds (Resolved.parts d.body) in
   let steps = ref 0 in
+  (* The values that one is equal to. The path stays the same here, so each is only looked up once. *)
+  let equations = lazy (equations t path) and found = Hashtbl.create 16 in
+  let others ty text =
+    match Hashtbl.find_opt found (ty, text) with
+    | Some others -> others
+    | None ->
+      let others = equals ~known:(Lazy.force equations) ty text in
+      Hashtbl.add found (ty, text) others;
+      others in
   (* The constructor of a value, which can also be known because the value is equal to another one. *)
-  let equations = lazy (equations t path) in
   let made ty text =
     match List.assoc_opt text path.tags with
     | Some (tag, values, _) -> Some (tag, values)
-    | None -> List.find_map (function _, Path.Made (tag, values), _ -> Some (tag, values) | _ -> None) (equals ~known:(Lazy.force equations) ty text) in
+    | None -> List.find_map (function _, Path.Made (tag, values), _ -> Some (tag, values) | _ -> None) (others ty text) in
   let rec fit (e : Resolved.expr) value known =
     incr steps;
     match e.node with
@@ -200,7 +208,8 @@ let instances t (d : Resolved.definition) ~loose (path : Path.t) =
        | None -> [ (slot, value) :: known ]
        | Some other ->
          let ty = List.assoc (Some slot) types in
-         if same ty other value || equal ~known:(Lazy.force equations) ty (spell t ty other) (spell t ty value) <> None then [ known ] else [])
+         let text = spell t ty value in
+         if same ty other value || List.exists (fun (other, _, _) -> other = text) (others ty (spell t ty other)) then [ known ] else [])
     | Call { callee; _ } when callee.func.recursive ->
       List.filter_map (fun (found, known) -> if same callee.func.output found.Path.value value then Some known else None) (answers e known)
     | Make (tag, parts) ->

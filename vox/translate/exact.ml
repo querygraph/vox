@@ -200,3 +200,24 @@ let blocks layouts used =
   let add all (name, text) = if List.mem_assoc name all then all else all @ [ name, text ] in
   let all = List.concat_map (fun d -> theorems ~converse:(not (has_text d)) layouts d) (List.concat_map (fun d -> below d @ [ d ]) used) in
   List.map snd (List.fold_left add [] all)
+
+(* One part of a value with this constructor. If [S a] is [S b], taking the part of both says that [a]
+   is [b]. A value with another constructor has no such part, so the function takes one to return then. *)
+type taken = { ty : ty; tag : string; index : int }
+
+let rec closed = function Param _ | Arrow _ | Capability _ -> false | Data (_, types) | Tuple types -> List.for_all closed types
+
+let take { ty; tag; index } = Text.indexed ("take₀" ^ Eliminators.word tag ^ Text.inner_dot ^ Equality.spelled ty ^ Text.inner_dot) index
+
+let pattern ty tag parts = match ty, tag with
+  | Data ("option", _), "None" -> "none₀"
+  | Data ("option", _), "Some" -> Text.app "some₀" parts
+  | _ -> Eliminators.construct tag parts
+
+let taking layouts ({ ty; tag; index } as taken) =
+  let constructors = Option.get (Layouts.constructors layouts ty) in
+  let part = Spelling.ty (List.nth (List.assoc tag constructors) index) in
+  let row (other, types) =
+    let value = pattern ty other (List.mapi (fun i _ -> if other = tag && i = index then "x₀" else "_") types) in
+    Printf.sprintf "%s %s %s = %s" (take taken) (if other = tag then "_" else "d₀") value (if other = tag then "x₀" else "d₀") in
+  String.concat "\n" (Printf.sprintf "abbrev pub %s : %s → %s → %s" (take taken) part (Spelling.ty ty) part :: List.map row constructors)

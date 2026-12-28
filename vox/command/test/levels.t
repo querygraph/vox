@@ -1,6 +1,6 @@
 Universe levels, as in the kernel of LeanOx. The three functions are copied from its lib/level.ml
 without a change. A level that the kernel calls positive is worth more than zero, and `maximum` is
-worth the larger of the two, also where it takes a shortcut.
+worth the larger of the two, also where it takes a shortcut. `imax` keeps the worth of `Imax`.
 
   $ cat > level.ml <<'EOF'
   > type t = Zero | Param of string | Succ of t | Max of t * t | Imax of t * t
@@ -33,9 +33,10 @@ worth the larger of the two, also where it takes a shortcut.
   > let either a b = some (larger a b) = (some a || some b) [@@vox.check]
   > let above l a = not (positive a) || some (worth l a) [@@vox.check]
   > let maximum_right l a b = worth l (maximum a b) = larger (worth l a) (worth l b) [@@vox.check]
+  > let imax_right l a b = worth l (imax a b) = worth l (Imax (a, b)) [@@vox.check]
   > EOF
   $ vox check level.ml | grep -v '^Assumes\|^Proof'
-  Both AnTT kernels checked 16 claims without axioms.
+  Both AnTT kernels checked 17 claims without axioms.
   level.ml
        3  positive  safety by Vox
        9  maximum  safety by Vox
@@ -49,6 +50,7 @@ worth the larger of the two, also where it takes a shortcut.
       28  either  property by Vox
       29  above  property by Vox
       30  maximum_right  property by Vox
+      31  imax_right  property by Vox
 
 Equal values have equal answers, also if their type has many constructors.
 
@@ -69,6 +71,28 @@ Equal values have equal answers, also if their type has many constructors.
        2  size  safety by Vox
        8  one  property by Vox
        9  two  property by Vox
+
+If two values with the same constructor are equal, so are their parts.
+
+  $ cat > parts.ml <<'EOF'
+  > type nat = O | S of nat
+  > type tree = Leaf | Node of tree * int * tree
+  > let one a b = not (S a = S b) || a = b [@@vox.check]
+  > let rec size = function Leaf -> O | Node (l, _, _) -> S (S (size l))
+  > let two a (n : int) b c (m : int) d = not (Node (a, n, b) = Node (c, m, d)) || size a = size c [@@vox.check]
+  > let three a (n : int) b = not (Leaf = Node (a, n, b)) [@@vox.check]
+  > let rec larger a b = match a, b with O, n -> n | n, O -> n | S a, S b -> S (larger a b)
+  > let four a b c = not (c = S a && c = S b) || larger a c = larger b c [@@vox.check]
+  > EOF
+  $ vox check parts.ml | grep -v '^Assumes\|^Proof'
+  Both AnTT kernels checked 8 claims without axioms.
+  parts.ml
+       3  one  property by Vox
+       4  size  safety by Vox
+       5  two  property by Vox
+       6  three  property by Vox
+       7  larger  safety by Vox
+       8  four  property by Vox
 
 Two strings that compare equal are the same string, and so are values that contain them.
 

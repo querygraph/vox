@@ -42,6 +42,7 @@ type t = {
   mutable opened : Resolved.definition list;  (* Those that some proof reads. They need [Grown]. *)
   mutable compared : (string * Resolved.definition option) list;
       (* The functions behind [=] that a proof asked for, if they have the theorems of [Exact]. *)
+  mutable taken : Exact.taken list;  (* The parts of equal values that some proof compares. *)
   mutable exact : Resolved.definition list;  (* The functions behind [=] whose answers some proof uses as equations. *)
   mutable phase : Explain.phase option;  (* The part of a fold that is being proved. *)
   help : helper;  (* [truth] with the help of the properties. *)
@@ -83,7 +84,7 @@ type contract = {
 }
 
 let make ?(libraries = []) ~help ~file ?(quiet = false) ?authored ~cases ~layouts target functions =
-  { help; file; target; layouts; functions; authored = Option.value authored ~default:(Authored.same ~layouts functions); libraries; quiet; patient = false; wrong = []; copies = cases; cases; names = 0; ranges = []; step = []; recursive = []; lemmas = []; induction = None; using = None; counted = []; opens = Nothing; opened = []; compared = []; exact = []; phase = None }
+  { help; file; target; layouts; functions; authored = Option.value authored ~default:(Authored.same ~layouts functions); libraries; quiet; patient = false; wrong = []; copies = cases; cases; names = 0; ranges = []; step = []; recursive = []; lemmas = []; induction = None; using = None; counted = []; opens = Nothing; opened = []; compared = []; exact = []; taken = []; phase = None }
 
 let nothing = { locals = []; shared = []; within = None; outer = None }
 
@@ -706,8 +707,19 @@ and news ~known t s ~inside ((call : Path.call), (answer : Path.answer)) path =
       Option.value (List.find_map here forms) ~default:other in
     let inputs = List.mapi change answer.inputs in
     let own = List.mem s.goal.func.name callee.group in
-    let endless (_, ty, tag, _, _) = List.exists (Layouts.returns t.layouts ~whole:ty) (List.assoc tag (Option.get (Layouts.choices t.layouts ty))) in
-    if forms = [] || ((inside || own) && List.exists endless forms) || not (computes callee inputs) then None
+    let known = lazy (equations t path) in
+    (* Can a definition go on with a part of this value? Not for ever if the value is known down to its
+       last part, such as [S (S O)]. Within a group the claim itself answers for the parts. *)
+    let rec goes_on seen ty (tag, parts) =
+      let made value = List.find_map (fun (tag, parts, _) -> Some (tag, parts)) (forms_of ~known:(Lazy.force known) path ty value) in
+      let part (part, value) =
+        Layouts.returns t.layouts ~whole:ty part
+        && (own || part <> ty
+            || (let text = spell t part value in
+                List.mem text seen || match made (text, value) with Some form -> goes_on (text :: seen) ty form | None -> true)) in
+      List.exists part (List.combine (List.assoc tag (Option.get (Layouts.constructors t.layouts ty))) parts) in
+    let goes_on (_, ty, tag, parts, _) = goes_on [] ty (tag, parts) in
+    if forms = [] || ((inside || own) && List.exists goes_on forms) || not (computes callee inputs) then None
     else Some (callee, inputs, List.map (fun (place, ty, tag, parts, equation) -> place, spell t ty (Made (tag, parts)), equation) forms, !replaced)
   | _ -> None
 
@@ -740,7 +752,8 @@ and because t (callee : Resolved.definition) ((call : Path.call), (answer : Path
 (* Two values can turn out to be equal after the calls with them were made. Then two calls with equal
    arguments have equal results, and one of the values says more about the calls with the other. That
    comes last, because it follows a definition, which can have many paths. The answer is [None] if
-   there is nothing new. Only with [look] does it follow a definition for that. *)
+   there is nothing new. Without [look] it only follows a definition for values that are known down to
+   their last part. *)
 and revisit t s ~look (path : Path.t) follow =
   let again path = match revisit t s ~look path follow with Some proof -> proof | None -> follow path in
   let known = equations t path in
@@ -755,51 +768,70 @@ and revisit t s ~look (path : Path.t) follow =
          let same = fresh t in
          let found = agree t s (Instance.apply call.types callee.func.output) answer.value other.value same path again in
          Some (because t callee one changes (Printf.sprintf "(%s.1.1.1 _ %s)" other.given (lambda same found)))) in
-  let more one = match news ~known t s ~inside:false one path with Some (_, _, _, _ :: _) -> true | _ -> false in
-  match torn ~known path with
-  | Some proof -> Some (leaf t s proof)
+  let more one = match news ~known t s ~inside:(not look) one path with Some (_, _, _, _ :: _) -> true | _ -> false in
+  match compared t s ~known path again with
+  | Some proof -> Some proof
   | None ->
   match List.find_opt (fun one -> settled t ~known one path <> None) path.answers with
   | Some one -> said one
   | None ->
     match pairs path.answers with
     | Some proof -> Some proof
-    | None -> if look then Option.bind (List.find_opt more path.answers) said else None
+    | None -> Option.bind (List.find_opt more path.answers) said
 
-(* Is there a value with one constructor that is equal to one with another? Then this path can't happen. *)
-and torn ~known (path : Path.t) =
-  let types text = List.sort_uniq compare (List.filter_map (fun (e : Path.equation) -> if fst e.left = text || fst e.right = text then Some e.ty else None) known) in
-  let conflict (text, (tag, _, seen)) =
-    let other ty (_, (value : Path.value), same) =
-      let test other proof =
-        let test = Eliminators.test ty other in
-        Text.app "Machine.conflict" [ Path.field_equal test seen; Path.field_equal test proof ] in
-      match value with
-      | Made (other, _) when other <> tag -> Some (test other same)
-      | Unknown { text; _ } ->
-        (match List.assoc_opt text path.tags with
-         | Some (other, _, made) when other <> tag -> Some (test other (Text.app "Recursion.chain" [ same; made ]))
-         | _ -> None)
-      | _ -> None in
-    List.find_map (fun ty -> List.find_map (other ty) (equals ~known ty text)) (types text) in
-  if known = [] then None else List.find_map conflict path.tags
+(* The constructors that a value has on this path, each with its parts and the proof that the value is equal to that. *)
+and forms_of ~known (path : Path.t) ty (text, (value : Path.value)) =
+  let form proof = function
+    | Path.Made (tag, parts) -> Some (tag, parts, proof)
+    | Unknown { text; _ } -> Option.map (fun (tag, parts, made) -> tag, parts, if proof = "refl" then made else Text.app "Recursion.chain" [ proof; made ]) (List.assoc_opt text path.tags)
+    | _ -> None in
+  List.filter_map Fun.id (form "refl" value :: List.map (fun (_, other, proof) -> form proof other) (equals ~known ty text))
+
+(* A value has only one constructor. If two are known, this path can't happen when they differ. When they
+   are the same, their parts are equal. *)
+and compared t s ~known (path : Path.t) follow =
+  let within ty (tag, parts, first) (other, others, second) =
+    if tag <> other then
+      let test = Eliminators.test ty other in
+      let no = if first = "refl" then first else Path.field_equal test first in
+      Some (leaf t s (Text.app "Machine.conflict" [ no; Path.field_equal test second ]))
+    else
+      let constructors = Option.get (Layouts.constructors t.layouts ty) in
+      let part i (ty', (a, b)) =
+        if not (Exact.closed ty && tells t ~known path ty' a b) then None
+        else
+          let taken = { Exact.ty; tag; index = i } in
+          if not (List.mem taken t.taken) then t.taken <- taken :: t.taken;
+          let take = Text.app (Exact.take taken) [ spell t ty' a ] in
+          let same = fresh t in
+          let proof = Path.field_equal take (if first = "refl" then second else Text.app "Recursion.chain" [ Text.app "Recursion.back" [ first ]; second ]) in
+          Some (Printf.sprintf "(let %s = %s in %s)" same proof (agree t s ty' a b same path follow)) in
+      List.find_map Fun.id (List.mapi part (List.combine (List.assoc tag constructors) (List.combine parts others))) in
+  let side ty value =
+    match forms_of ~known path ty value with
+    | first :: rest -> List.find_map (within ty first) rest
+    | [] -> None in
+  let sides = List.sort_uniq compare (List.concat_map (fun (e : Path.equation) -> [ e.ty, e.left; e.ty, e.right ]) known) in
+  List.find_map (fun (ty, value) -> side ty value) sides
+
+(* Is there something that [agree] can note about two equal values, and that isn't known yet? It can only
+   note an equation for a value without a known constructor. *)
+and tells t ~known (path : Path.t) ty (value : Path.value) (other : Path.value) =
+  let news = match value, other with
+    | Unknown _, _ -> Layouts.recursive t.layouts ty
+    | Int x, Int y -> Order.prove path.order x y = None || Order.prove path.order y x = None
+    | Opaque x, Opaque y when ty = bool ->
+      (match Path.bit path x, Path.bit path y with Some (p, _), Some (q, _) -> p <> q | _ -> true)
+    | Opaque x, Bit bit -> (match Path.bit path x with Some (known, _) -> known <> bit | None -> true)
+    | _ -> false in
+  news && (let a = spell t ty value and b = spell t ty other in a <> b && equal ~known ty a b = None)
 
 (* Do these two calls have equal arguments, and results that aren't known to be equal yet? *)
 and alike t ~known (path : Path.t) ((call : Path.call), (answer : Path.answer)) ((earlier : Path.call), (other : Path.answer)) =
   match if call.promise.unit_name = "" then List.assoc_opt call.promise.promised t.functions else None with
   | Some (callee : Resolved.definition) when call.promise = earlier.promise && call.types = earlier.types ->
     let output = Instance.apply call.types callee.func.output in
-    let a = spell t output answer.value and b = spell t output other.value in
-    (* Is there something that [agree] can note, and that isn't known yet? It can only note an
-       equation for a value without a known constructor. *)
-    let news = match answer.value, other.value with
-      | Unknown _, _ -> Layouts.recursive t.layouts output
-      | Int x, Int y -> Order.prove path.order x y = None || Order.prove path.order y x = None
-      | Opaque x, Opaque y when output = bool ->
-        (match Path.bit path x, Path.bit path y with Some (p, _), Some (q, _) -> p <> q | _ -> true)
-      | Opaque x, Bit bit -> (match Path.bit path x with Some (known, _) -> known <> bit | None -> true)
-      | _ -> false in
-    if (not news) || a = b || equal ~known output a b <> None then None
+    if not (tells t ~known path output answer.value other.value) then None
     else
       let place i (ty, (a, b)) = if a = b then Some None else Option.map (fun proof -> Some (i, b, proof)) (equal ~known (Instance.apply call.types ty) a b) in
       let places = List.mapi place (List.combine callee.func.inputs (List.combine call.arguments earlier.arguments)) in

@@ -52,9 +52,10 @@ proofs, and so are types with strings. The proof is fixed text, `texts` in exact
 steps of `bytes·string`. There is no converse, because `a = a` needs the length to be an integer. `equations` in
 prove.ml has the case for two plain strings, since proofs look inside `equal·string`. `revisit` now also compares
 calls that return integers and Booleans. The search for a law (lemmas.ml) knows a constructor from an equation, matches
-`larger x x` when both values are equal, and uses equal arguments before other properties. `torn` ends a path where one
-value has two constructors. With this, `worth l (maximum a b) = larger (worth l a) (worth l b)` for LeanOx's Level is
-proved in 6 seconds. Open: the same for `imax`. Each of its cases holds alone, but not all in one claim.
+`larger x x` when both values are equal, and uses equal arguments before other properties. `compared` ends a path where one
+value has two constructors, and says that the parts are equal if the constructor is the same (`take₀…` in exact.ml). With this, `worth l (maximum a b) = larger (worth l a) (worth l b)` for LeanOx's Level is
+proved in 6 seconds, and `imax` keeps the worth of `Imax` (12 seconds). For that, `revisit` opens a definition before any
+law is tried if the value is known down to its last part (`goes_on` in prove.ml).
 1a935bc, f7a0876 and ceac634 have the full gate on the Intel Mac and on Linux (2026-12-28). Apple silicon isn't tested.
 
 The nightly cleanup of /private/tmp removed files that were older than three days, so sources and scripts now live
