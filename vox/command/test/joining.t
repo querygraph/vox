@@ -195,7 +195,7 @@ The proof of such a loop has to hold for all values of the variables that it use
   > let part (a : int iarray) d = if d > 0 then Iarray.length (Iarray.map (fun x -> x / d) a) else 0
   > EOF
   $ vox check divided.ml 2>&1 | head -1
-  divided.ml:1:81: V302 loop in part needs a proof of a positive divisor. It would go wrong with a = [: 0 :], d = 0 because dividing 0 by zero raises Division_by_zero. Vox found no such call, but can't rule it out. Move the function to the top level, and say what it accepts with [@@vox.requires].
+  divided.ml:1:81: V302 The loop in part needs a proof of a positive divisor. It would go wrong with a = [: 0 :], d = 0 because dividing 0 by zero raises Division_by_zero. Vox found no such call, but can't rule it out. Give the loop a function of its own, and say what that accepts with [@@vox.requires].
   $ cat > given.ml <<'EOF'
   > let go f (a : int iarray) = Iarray.length (Iarray.map (fun x -> f x) a)
   > EOF

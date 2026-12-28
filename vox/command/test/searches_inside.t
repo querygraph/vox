@@ -66,3 +66,25 @@ What is wrong still gets an example.
   > EOF
   $ vox check twice.ml 2>&1 | head -1 | grep -o 'V[0-9]* twice'
   V110 twice
+
+A message calls the search by the name of the author's function.
+
+  $ cat > swapped.ml <<'EOF'
+  > let has_dash s = String.exists (fun c -> c = '-') s
+  > let joined a b = has_dash (a ^ b) = has_dash (b ^ a) [@@vox.check]
+  > EOF
+  $ vox check swapped.ml 2>&1 | head -1
+  swapped.ml:2:18: V302 joined needs a proof of a true result on this path. Vox knows too little about the search in has_dash. A simpler property of it in front of this one may help. Use vox model swapped.ml --goal joined for a template.
+
+The claim can say which strings it is about.
+
+  $ cat > bytes.ml <<'EOF'
+  > let short (a : string) (b : string) = String.length a <= 1000 && String.length b <= 1000
+  > let small (a : string) (b : string) = String.for_all (fun c -> c >= '\000') (a ^ b) [@@vox.requires short] [@@vox.check]
+  > EOF
+  $ vox check bytes.ml | grep -v '^Assumes\|^Proof'
+  Both AnTT kernels checked 8 claims without axioms.
+  bytes.ml
+       1  short  safety by Vox
+       2  small  contract by Vox
+  small requires short

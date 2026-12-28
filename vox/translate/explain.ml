@@ -56,10 +56,11 @@ let rec called (f : func) =
     (* Those that take no function are the same everywhere, and all uses share one copy. *)
     let same = [ "length"; "append"; "rev"; "rev_append"; "mem"; "mem_assoc"; "assoc_opt"; "nth_opt"; "concat"; "take"; "drop"; "split"; "is_empty";
                  "compare_lengths"; "compare_length_with"; "combine" ] in
-    if is "loop." then "The loop in " ^ outer else if is "List." && List.mem own same then "List." ^ own else Printf.sprintf "%s%s in %s" (if is "List." then "List." else "") own outer
+    let part = if is "loop." then Some "loop" else Loops_apart.word f in
+    if part <> None then Printf.sprintf "The %s in %s" (Option.get part) outer else if is "List." && List.mem own same then "List." ^ own else Printf.sprintf "%s%s in %s" (if is "List." then "List." else "") own outer
 
 let is_loop (f : func) = String.starts_with ~prefix:"loop." f.uid
-let mention f = if is_loop f then String.uncapitalize_ascii (called f) else called f
+let mention f = if is_loop f || Loops_apart.word f <> None then String.uncapitalize_ascii (called f) else called f
 
 (* The rules of a function inside another one have names that nobody wrote. *)
 let hidden functions name =
@@ -243,7 +244,10 @@ let failure ~file ~libraries ~layouts ~(authored : Authored.t) ~limit ~phase tar
        else if is_loop f then
          Printf.sprintf "Say what stays true with [@@vox.invariant keeps] on %s. The function keeps takes the same inputs, then the index of a for loop, and then each reference that the loop assigns."
            (Option.get f.inside)
-       else "Move the function to the top level, and say what it accepts with [@@vox.requires].")
+       else
+         match Loops_apart.word f with
+         | Some word -> Printf.sprintf "Give the %s a function of its own, and say what that accepts with [@@vox.requires]." word
+         | None -> "Move the function to the top level, and say what it accepts with [@@vox.requires].")
   | Some (inputs, position, { fault; searched; visited; _ }) ->
     let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in
     let binding (i, p) v = Printf.sprintf "%s = %s" (name i p) (show target v) in
@@ -283,7 +287,10 @@ let failure ~file ~libraries ~layouts ~(authored : Authored.t) ~limit ~phase tar
       let own = if p.unit_name = "" then List.assoc_opt p.promised functions else None in
       if (match own with Some { func; _ } -> Equality.meaning func || makes func | None -> false) then "" else
       let inside = match own with Some { func; _ } -> func.inside <> None && func.generic = None | None -> false in
-      if not ruled && inside then
+      let apart = Option.bind own (fun d -> Option.map (fun _ -> mention d.func) (Loops_apart.word d.func)) in
+      if apart <> None then
+        Printf.sprintf " Vox knows too little about %s. A simpler property of it in front of this one may help." (Option.get apart)
+      else if not ruled && inside then
         Printf.sprintf " Vox doesn't look inside %s from here. To say what it returns, move it to the top level and add [@@vox.ensures]."
           (called (Option.get own).func)
       else if not ruled then

@@ -13,6 +13,11 @@
    says about them isn't known there. *)
 open Program
 
+(* What a message calls such a function: the loop, the search or the fold in [f]. No function of the
+   source has this identifier. *)
+let prefix = "apart."
+let word (f : func) = List.find_opt (fun word -> f.uid = prefix ^ word) [ "loop"; "search"; "fold" ]
+
 (* Only a variable with a value can be passed on. *)
 let movable (_, ty) = match ty with Arrow _ | Capability _ -> false | _ -> true
 
@@ -81,11 +86,11 @@ let declarations all =
   let apart (f : func) =
     let moved = ref [] and names = names f and next_slot = ref (unused_slot f) in
     let outer = Option.value f.inside ~default:f.name in
-    let add ?(rules = []) ~name ~recursive (e : expr) params body =
+    let add ?(rules = []) ~word ~name ~recursive (e : expr) params body =
       let param i (slot, ty) =
         { shape = Bind { slot = i; name = Option.value (List.assoc_opt slot names) ~default:"position" }; pattern_type = ty; pattern_span = e.span } in
       let own =
-        { f with name; body = Expression (Callbacks.relative (List.map fst params) body); span = e.span; recursive;
+        { f with name; uid = prefix ^ word; body = Expression (Callbacks.relative (List.map fst params) body); span = e.span; recursive;
                  inputs = List.map snd params; output = body.ty; params = List.mapi param params; optional = List.map (fun _ -> None) params;
                  labels = None; entry = false; check = None; law = None; rules; public = false; inside = Some outer; reach = Private;
                  gate = None; sites = [] } in
@@ -93,13 +98,13 @@ let declarations all =
     let variable (e : expr) (slot, ty) = { e with term = Var slot; ty } in
     let move (e : expr) outside =
       let name = fresh (outer ^ "_loop") 1 in
-      add ~name ~recursive:false e outside e;
+      add ~word:"loop" ~name ~recursive:false e outside e;
       { e with term = Call (name, List.map (variable e) outside) } in
     let start (e : expr) t outside =
       let name = fresh (outer ^ "_walk") 1 in
       let slot () = let slot = !next_slot in next_slot := slot + 1; slot in
       let place = slot (), int in
-      let known = match t.operation with Fold _ -> [ slot (), e.ty ] | _ -> [] in
+      let word, known = match t.operation with Fold _ -> "fold", [ slot (), e.ty ] | _ -> "search", [] in
       let call position known = { e with term = Call (name, List.map (variable e) outside @ [ position ] @ known) } in
       let next position step =
         match t.operation, step with
@@ -108,12 +113,12 @@ let declarations all =
       let rules =
         if t.operation <> Search First_index then [] else begin
           let predicate = fresh (outer ^ "_found") 1 and answer = slot (), e.ty in
-          add ~name:predicate ~recursive:false e (outside @ [ place; answer ])
+          add ~word ~name:predicate ~recursive:false e (outside @ [ place; answer ])
             (found e t ~zero:{ e with term = Integer Z.zero; ty = int } ~slot:(slot ()) (variable e answer));
           (* It has the place of the function, as other rules that Vox finds. *)
           [ Ensures, { predicate; rule_file = None; rule_span = e.span; types = None; universal = false } ]
         end in
-      add ~rules ~name ~recursive:true e (outside @ [ place ] @ known) (walk e t ~position:(variable e place) ~next);
+      add ~rules ~word ~name ~recursive:true e (outside @ [ place ] @ known) (walk e t ~position:(variable e place) ~next);
       let seed = match t.operation with Fold { seed; _ } -> [ seed ] | _ -> [] in
       call { e with term = Integer Z.zero; ty = int } seed in
     (* What the function itself uses, not what it starts with. *)

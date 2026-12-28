@@ -606,6 +606,12 @@ let about_any functions (p : func) =
   let slot = unused_slot p in
   let own = Some slot :: List.map Resolved.slot p.params in
   let known (e : expr) = match e.term with Var slot -> List.mem (Some slot) own | _ -> constant e in
+  (* What the property itself requires comes first. *)
+  let assumed = match rule Requires p, p.body with
+    | Some r, Expression body ->
+      let arg param = { body with term = Var (Option.value (Resolved.slot param) ~default:(-1)); ty = param.pattern_type } in
+      [ { body with term = Call (r.predicate, List.map arg p.params); ty = bool } ]
+    | _ -> [] in
   let law ~everywhere (name, i, term, ty) =
     let requirement = Option.bind (List.find_opt (fun (f : func) -> f.name = name) functions) (rule Requires) in
     let given (test : expr) (e : expr) = { e with term = If (test, e, { e with term = Make ({ family = "bool"; tag = "true" }, []) }) } in
@@ -626,15 +632,16 @@ let about_any functions (p : func) =
       | Some r, Call (other, args) when other = name && List.for_all known args -> [ { e with term = Call (r.predicate, args); ty = bool } ]
       | _ -> [] in
     let premises = List.sort_uniq compare (List.concat_map premise (expressions { p with body })) in
-    let body = map_body (List.fold_right given premises) body in
+    let body = map_body (List.fold_right given (assumed @ premises)) body in
     let name = String.concat "_" [ p.name; name; (if everywhere then "every" else "any"); string_of_int i ] in
     { p with name; uid = name; inputs = p.inputs @ [ ty ]; body; labels = None;
       params = p.params @ [ { shape = Bind { slot; name = "any" }; pattern_type = ty; pattern_span = p.span } ];
-      optional = List.map (fun _ -> None) (ty :: p.inputs); law = None; public = false; inside = Some p.name;
+      optional = List.map (fun _ -> None) (ty :: p.inputs); law = None; rules = []; public = false; inside = Some p.name;
       generic = None; reach = Private; gate = None; sites = [] } in
   let place (name, i, _, _) = name, i in
   let once found start = if List.exists (fun other -> place other = place start) found then found else found @ [ start ] in
-  if rule Requires p <> None then [] else
+  let plain = function Some { universal = false; types = None; _ } -> not (List.exists (fun param -> Resolved.slot param = None) p.params) | r -> r = None in
+  if not (plain (rule Requires p)) then [] else
   let starts = List.fold_left once [] (List.concat_map starts (expressions p)) in
   let mentioned (name, _, term, _) =
     let inside_calls = List.concat_map (fun (e : expr) -> match e.term with Call (other, args) when other = name -> args | _ -> []) (expressions p) in
