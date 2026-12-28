@@ -38,7 +38,9 @@ need another run, because they ran into their time limit. Loops inside another
 expression are at ba6b6d7, with the full gate on both systems. After it, at 6045d2d,
 searches and folds inside other expressions, also with the full gate on both systems. b90b2e4 names them in
 messages as the search in f (`word` in loops_apart.ml), and a law of `about_any` can assume what the claim requires.
-It has the full gate on both systems too (2026-12-27).
+It has the full gate on both systems too, and so has b1185cc
+with `String.contains`, `index_opt` and `make` (2026-12-27). Next: `init` and `make` with any length, and that a found
+position is the first one.
 
 grotto: `verdicts-1` is in its main, and `vox verdicts` writes it. The release has the editor core at 02e33671. The
 branch `joined-strings` has 0e80de9, where a tool only reads its own settings.
