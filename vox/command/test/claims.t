@@ -52,6 +52,8 @@ An answer for the wrong fee is a counterexample, and the old proof doesn't count
   {"format":"engine-run-1","exit":1,"changed":[]}
   $ grep -A 1 '"witness"\|"message"\|"verdict"' wrong/result.json
         "verdict": "refuted",
+        "contract": {
+  --
         "witness": {
           "inputs": { "subtotal": "5000" },
   --
@@ -81,12 +83,20 @@ A file that wasn't there is a change too
   {"format":"engine-run-1","exit":2,"changed":["result.json"]}
   $ rm shop/postage/vox.project.json
 
-There is no answer about code that Vox can't read, or about something else than the function promises
+Code that Vox can't read has no answer, but a claim about another function of the same request has one. A claim has to
+be about what the function promises
 
   $ cp -r shop strange
   $ sed -i.old 's/499 else 0$/Obj.magic 499 else 0/' strange/postage/rate.ml
-  $ claims strange check.json none
-  rate.ml:7:27: V201 unsupported callee Stdlib.Obj.magic in a pure module
+  $ sed 's/"units":\[{/&"name":"valid","source":"postage\/rate.ml","symbol":"valid"},{/;s/"claims":\[{/&"name":"valid_safe","kind":"safety","units":["valid"]},{/' check.json > both.json
+  $ claims strange both.json both
+  {"format":"engine-run-1","exit":2,"changed":[]}
+  $ grep '"verdict"\|"message"\|"statement"' both/result.json
+        "statement": "valid is safe\nrule 5bbf5235a9f0eb4a1235fabec7aaee38f21cdc3e3e15fea11e2eec9a95cd4803",
+        "verdict": "proved",
+        "statement": "quote requires valid ensures standard\nVox can't read what this means.",
+        "verdict": "unknown",
+            "message": "unsupported callee Stdlib.Obj.magic in a pure module"
   $ request check "" property > other.json
   $ claims shop other.json none
   V301 Vox claims failed. quote has a claim of the kind contract, not property

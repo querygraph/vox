@@ -89,14 +89,15 @@ let target (compiler : Compiler.t) =
 type tool = { root : string; files : string list }
 
 (* The compiler, and the interfaces of its library that the module imports. *)
-let toolchain (compiler : Compiler.t) report =
+let toolchain (compiler : Compiler.t) reports =
   let root = Filename.dirname (Filename.dirname compiler.path) in
   let interface (name, _) =
     let path = Filename.concat compiler.standard_library (String.uncapitalize_ascii name ^ ".cmi") in
     if Sys.file_exists path then Some path else None in
   let local path =
     match Functions.after (root ^ "/") path with Some path -> path | None -> fail "the compiler's files are in several places" in
-  let reports = report :: (match J.member "libraries" report with `List l -> l | _ -> []) in
+  let library report = match J.member "libraries" report with `List l -> l | _ -> [] in
+  let reports = reports @ List.concat_map library reports in
   let imports = List.concat_map (fun r -> J.to_assoc (J.member "imports" r)) reports in
   { root; files = List.sort_uniq compare (List.map local (compiler.path :: List.filter_map interface imports)) }
 
@@ -115,13 +116,17 @@ let statement (c : claim) (rule : Review.t) functions sources =
   let used = List.map fst (J.to_assoc (J.member "definitions" rule.contract)) in
   String.concat "\n" (((c.symbol ^ promise) :: List.map text used) @ [ "rule " ^ rule.digest ])
 
+(* The same if Vox can't read what the function promises. *)
+let unread (c : claim) (f : Outline.found) =
+  String.concat " " (c.symbol :: List.map Verdicts.rule f.rules) ^ "\nVox can't read what this means."
+
 (* What the statement takes for granted. *)
-let given report (f : Outline.found) =
+let given (compiler : Compiler.t) (f : Outline.found) =
   let rules, _ = Verdicts.sorted f.rules in
-  Printf.sprintf "int has %d bits" (J.to_int (J.member "intBits" report)) :: List.map Verdicts.rule rules
+  [ Printf.sprintf "int has %d bits" compiler.int_size; "the shared libraries of the system" ] @ List.map Verdicts.rule rules
 
 (* The input that fails, as OxCaml expressions. Vox found it by running its model, and no kernel has seen it. *)
-let witness report symbol = function
+let witness symbol report = function
   | Outcome.Problems [ { code = "V110"; native = Replay { inputs; _ }; _ } ] ->
     let same d = J.member "name" d = `String (Vox_translate.Text.undotted symbol) && J.member "kind" d = `String "function" in
     let params = J.to_list (J.member "params" (List.find same (J.to_list (J.member "declarations" report)))) in
@@ -145,11 +150,15 @@ let answer ~jobs ~cases ~root compiler (c : claim) =
     | Some f -> f
     | None -> fail "no function %s in %s" c.symbol c.source in
   if kind func <> c.kind then fail "%s has a claim of the kind %s, not %s" c.symbol (kind func) c.kind;
-  let report, _ = Checked.compile compiler project sources in
-  let rule = Review.describe ~file ~report (Project.unit_name project ^ "." ^ Vox_translate.Text.undotted c.symbol) in
-  let outcome = Outcome.run ~jobs (fun () ->
-    (* A store of its own, so that both kernels really run. *)
-    Checked.temporary (fun store -> List.map Result.make (Builds.prove { root = Filename.concat store "store"; cases; jobs } [ project ]))) in
+  let read () =
+    let report, _ = Checked.compile compiler project sources in
+    report, Review.describe ~file ~report (Project.unit_name project ^ "." ^ Vox_translate.Text.undotted c.symbol) in
+  (* A store of its own, so that both kernels really run. *)
+  let prove () =
+    Checked.temporary (fun store -> List.map Result.make (Builds.prove { root = Filename.concat store "store"; cases; jobs } [ project ])) in
+  let meaning, outcome = match Outcome.run ~jobs read with
+    | Done found -> Some found, Outcome.run ~jobs prove
+    | (Problems _ | Failed _) as other -> None, other in
   Outcome.answered outcome;
   if Project.sources project <> sources then failwith "a file changed during the check";
   let judged = Verdicts.of_outcome (List.concat_map snd functions) outcome file func in
@@ -164,31 +173,35 @@ let answer ~jobs ~cases ~root compiler (c : claim) =
   let json : Json.t =
     `Assoc
       ([ "name", Json.text c.name; "kind", Json.text c.kind; "units", Json.texts [ c.unit_name ];
-         "statement", Json.text (statement c rule functions sources); "given", Json.texts (given report func);
+         "statement", Json.text (match meaning with Some (_, rule) -> statement c rule functions sources | None -> unread c func);
+         "given", Json.texts (given compiler func);
          "source", `Assoc [ "file", Json.text c.source; "line", `Int (fst func.lines) ];
          "verdict", Json.text (List.assoc judged.verdict Verdicts.named) ]
-       @ witness report c.symbol outcome
-       @ [ "why", `List (List.map reason judged.why); "contract", rule.contract;
+       @ (match meaning with Some (report, rule) -> ("contract", rule.contract) :: witness c.symbol report outcome | None -> [])
+       @ [ "why", `List (List.map reason judged.why);
            "checkers", Json.texts (if results = [] then [] else [ "antt-new"; "antt-proved" ]);
            "antt", `Assoc (List.map (fun (name, text) -> name, Json.text text) proved);
            "inputs", Json.texts (List.map (fun i -> i.path) inputs); "artifacts", Json.texts (List.map fst files) ]) in
-  { verdict = judged.verdict; json; inputs; tools = toolchain compiler report; files }
+  { verdict = judged.verdict; json; inputs; tools = toolchain compiler (List.map fst (Option.to_list meaning)); files }
 
 (* {1 All claims} *)
 
-(* [antt] and [antt-core] may run in a container, where nobody else can take their digests. *)
-let measured () =
+(* The digest of the compiler covers its whole library and the assembler, also what is not among the inputs.
+   [antt] and [antt-core] may run in a container, where nobody else can take their digests. *)
+let measured compiler =
   let binaries, library = Vox_kernels.Tools.identity () in
   let binary line : Json.t =
     match String.index_opt line ' ' with
     | Some i -> `Assoc [ "name", Json.text (Filename.basename line); "sha256", Json.text (String.sub line 0 i); "measured_by", Json.text "vox" ]
     | None -> fail "unexpected digest of AnTT" in
-  `List (List.map binary binaries @ [ `Assoc [ "name", Json.text "antt-library"; "sha256", Json.text library; "measured_by", Json.text "vox" ] ])
+  let ocaml : Json.t =
+    `Assoc [ "name", Json.text "ocaml"; "version", Json.text Compiler.version; "blake2b256", Json.text (Compiler.identity compiler); "measured_by", Json.text "vox" ] in
+  `List (ocaml :: List.map binary binaries @ [ `Assoc [ "name", Json.text "antt-library"; "sha256", Json.text library; "measured_by", Json.text "vox" ] ])
 
 let result_file = "result.json"
 
 (* The folder of the answer. *)
-let folder answers =
+let folder compiler answers =
   let input { path; bytes } : Json.t =
     `Assoc [ "path", Json.text path; (match bytes with Some b -> "sha256", Json.text (Sha256.string b) | None -> "absent", `Bool true) ] in
   let tool root file : Json.t = `Assoc [ "path", Json.text ("toolchain:" ^ file); "sha256", Json.text (Sha256.file (Filename.concat root file)) ] in
@@ -198,7 +211,7 @@ let folder answers =
       [ "format", Json.text "engine-claims-1"; "engine", Json.text "vox"; "version", Json.text Release.version;
         "inputs", `List (List.map input (List.sort_uniq compare (List.concat_map (fun a -> a.inputs) answers))
                          @ List.map (tool root) (List.sort_uniq compare (List.concat_map (fun a -> a.tools.files) answers)));
-        "tools", measured (); "claims", `List (List.map (fun a -> a.json) answers) ] in
+        "tools", measured compiler; "claims", `List (List.map (fun a -> a.json) answers) ] in
   (result_file, Yojson.Safe.pretty_to_string result ^ "\n") :: List.concat_map (fun a -> a.files) answers
 
 (* 2 if an answer is missing, 1 if there is one other than a proof. *)
@@ -216,7 +229,7 @@ let run ~jobs ~cases ~out text =
   let compiler = Compiler.find () in
   if target compiler <> wanted then fail "this compiler is for %s, not %s" (target compiler) wanted;
   let answers = List.map (answer ~jobs ~cases ~root compiler) claims in
-  let files = folder answers in
+  let files = folder compiler answers in
   if not (Files.publish_folder out files) then fail "choose a new folder instead of %s" out;
   let differs saved name = List.assoc_opt name saved <> List.assoc_opt name files in
   let changed = match saved with

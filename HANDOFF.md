@@ -235,8 +235,8 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
 - `vox claims REQUEST.json --out DIR` answers a request in Rat's form `engine-request-1` (claims.ml), for the shared
   workflow UniRox. The folder has nothing of the time or the place in it, so a replay is a new check that has to give the
   same folder. No saved result is used, and both kernels run. A statement carries the source of its predicates and the
-  digest of the approved-rule format. A witness says that only Vox checked it. If Vox can't read one function, or a tool
-  fails, there is no folder at all, and the exit code is 2. claims.t has the example, examples/postage/rate.ml.
+  digest of the approved-rule format. A witness says that only Vox checked it. A function that Vox can't read is
+  `unknown`, and the exit code is 2. If a tool fails there is no folder at all. claims.t has the example, examples/postage/rate.ml.
 - When the whole program has no proof, `vox verdicts` asks about each function alone, several at a time.
 - `--only NAME`, and so the editor, left out the properties in front of a function, and then refused what the whole file
   proves. If one function has no proof, `Checked.run` now tries again with them (`Focus.about`). They become a part of
