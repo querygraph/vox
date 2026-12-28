@@ -55,6 +55,7 @@ calls that return integers and Booleans. The search for a law (lemmas.ml) knows 
 `larger x x` when both values are equal, and uses equal arguments before other properties. `torn` ends a path where one
 value has two constructors. With this, `worth l (maximum a b) = larger (worth l a) (worth l b)` for LeanOx's Level is
 proved in 6 seconds. Open: the same for `imax`. Each of its cases holds alone, but not all in one claim.
+1a935bc, f7a0876 and ceac634 have the full gate on the Intel Mac and on Linux (2026-12-28). Apple silicon isn't tested.
 
 The nightly cleanup of /private/tmp removed files that were older than three days, so sources and scripts now live
 in dev-v8/work and dev-v8/session-notes/scratch. `linux.sh` there runs a command in the container and stops it if somebody
