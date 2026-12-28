@@ -1,0 +1,57 @@
+use vox.Code.Machine
+from vox.Code.Machine use Le, Buffer, Index, total, antisymmetric, conflict, before, raise, via, reverse, sameCell
+from vox.Code.Checked use Program
+from std.Bool use Bool, true, false
+from std.Int use ℤ, suc_ℤ, pos
+from std.Nat use zero
+from std.Path use ◌≡◌, refl, ap, ◌∙◌, fun_ext
+
+-- Two strings with the same length and the same characters are the same string.
+abbrev made : (n : ℤ) → ((i : ℤ) → Index n i → ℤ) → Buffer ℤ
+made n cells = (n, cells)
+
+cells : (n : ℤ) (f g : (i : ℤ) → Index n i → ℤ) →
+  ((i : ℤ) (p q : Index n i) → f i p ≡ g i q) → made n f ≡ made n g
+cells n f g equal = ap (made n) (fun_ext λ i. fun_ext λ live. equal i live live)
+
+pub same : (a b : Buffer ℤ) → a.0 ≡ b.0 →
+  ((i : ℤ) (p : Index a.0 i) (q : Index b.0 i) → a.1 i p ≡ b.1 i q) → a ≡ b
+same a b size = Machine.carry
+  (λ m. (g : (i : ℤ) → Index m i → ℤ) →
+    ((i : ℤ) (p : Index a.0 i) (q : Index m i) → a.1 i p ≡ g i q) → made a.0 a.1 ≡ made m g)
+  size (cells a.0 a.1) b.1
+
+-- What it says that a test of two numbers succeeds, before something else that does.
+abbrev pub Tested : ℤ → ℤ → Type 0 → Type 0
+Tested x y Next = (Le x y → Le y x → Next) ×
+  (Le (suc_ℤ x) y → false ≡ true) × (Le (suc_ℤ y) x → false ≡ true)
+
+pub number : {Next : Type 0} (x y : ℤ) → Tested x y Next → x ≡ y
+number x y h = total x y
+  (λ le. total y x (λ ge. antisymmetric le ge) (λ lt. conflict refl (h.1 lt)))
+  (λ gt. conflict refl (h.2 gt))
+
+pub further : {Next : Type 0} (x y : ℤ) → Tested x y Next → Next
+further x y h = let equal = number x y h in h.0 (via equal) (reverse equal)
+
+-- A call can come after a check of its rule.
+pub checked : {A : Type 0} (rule : Program Bool) → rule.0 (λ ok. (ok ≡ true) × A) → A
+checked {A} rule h =
+  let post = λ (ok : Bool). (ok ≡ true) × A in
+  let run = rule.1 post h in
+  ((run.1 post).0 h).1
+
+-- The strings have the same characters from [x] on.
+abbrev pub Alike : Buffer ℤ → Buffer ℤ → ℤ → Type 0
+Alike a b x = (j : ℤ) → Le x j → (p : Index a.0 j) (q : Index b.0 j) → a.1 j p ≡ b.1 j q
+
+pub onward : (a b : Buffer ℤ) (x : ℤ) (above : Le (pos zero) x) →
+  ((i : Le (suc_ℤ x) a.0) (j : Le (suc_ℤ x) b.0) →
+    (a.1 x (above, i) ≡ b.1 x (above, j)) × Alike a b (suc_ℤ x)) → Alike a b x
+onward a b x above look j from p q =
+  let i = before (raise from) p.1 in
+  let k = before (raise from) q.1 in
+  let found = look i k in
+  total j x
+    (λ le. sameCell a j x p (above, i) le from ∙ found.0 ∙ sameCell b x j (above, k) q from le)
+    (λ lt. found.1 j lt p q)

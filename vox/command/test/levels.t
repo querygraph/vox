@@ -62,3 +62,36 @@ Equal values have equal answers, also if their type has many constructors.
        2  size  safety by Vox
        8  one  property by Vox
        9  two  property by Vox
+
+Two strings that compare equal are the same string, and so are values that contain them.
+
+  $ cat > names.ml <<'EOF'
+  > let rec count (s : string) i = if i <= 0 || i > String.length s then 0 else if s.[i - 1] = 'a' then 1 else count s (i - 1)
+  > let one (a : string) (b : string) i = not (a = b) || count a i = count b i [@@vox.check]
+  > let rec known (name : string) = function [] -> false | n :: rest -> n = name || known name rest
+  > let two (a : string) b l = not (a = b) || known a l = known b l [@@vox.check]
+  > type t = Name of string | Pair of t * t | Not of t
+  > let rec depth = function Name _ -> 0 | Pair (a, b) -> max (depth a) (depth b) | Not a -> depth a
+  > let three (a : t) b = not (a = b) || depth a = depth b [@@vox.check]
+  > EOF
+  $ vox check names.ml | grep -v '^Assumes\|^Proof'
+  Both AnTT kernels checked 9 claims without axioms.
+  names.ml
+       1  count  safety by Vox
+       2  one  property by Vox
+       3  known  safety by Vox
+       4  two  property by Vox
+       6  depth  safety by Vox
+       7  three  property by Vox
+
+The same length isn't enough.
+
+  $ cat > lengths.ml <<'EOF'
+  > let rec count (s : string) i = if i <= 0 || i > String.length s then 0 else if s.[i - 1] = 'a' then 1 else count s (i - 1)
+  > let one (a : string) (b : string) i = not (String.length a = String.length b) || count a i = count b i [@@vox.check]
+  > EOF
+  $ vox check lengths.ml
+  lengths.ml:2:39: V110 one with a = "a", b = "\000", i = 1 fails because the checked property returns false.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose lengths.ml --run
+  [1]

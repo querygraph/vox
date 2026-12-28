@@ -678,6 +678,7 @@ and settled t ~known ((call : Path.call), (answer : Path.answer)) path =
   match call.arguments, answer.value with
   | [ a; b ], Opaque name when call.promise.unit_name = "" && (match Path.bit path name with Some (true, _) -> false | _ -> true) ->
     Option.bind (compares t call.promise.promised) (fun (d : Resolved.definition) ->
+      if Exact.has_text d then None else
       let proof = if a = b then Some "refl" else equal ~known (List.hd d.func.inputs) a b in
       Option.map (fun proof -> d, [ 0, b, proof ]) proof)
   | _ -> None
@@ -747,7 +748,7 @@ and revisit t s (path : Path.t) follow =
   let rec pairs = function
     | [] -> None
     | one :: rest ->
-      (match List.find_map (fun other -> alike t ~known one other) rest with
+      (match List.find_map (fun other -> alike t ~known path one other) rest with
        | None -> pairs rest
        | Some ((callee : Resolved.definition), changes, (other : Path.answer)) ->
          let (call : Path.call), (answer : Path.answer) = one in
@@ -763,18 +764,25 @@ and revisit t s (path : Path.t) follow =
     | None -> Option.bind (List.find_opt (fun one -> more one) path.answers) said
 
 (* Do these two calls have equal arguments, and results that aren't known to be equal yet? *)
-and alike t ~known ((call : Path.call), (answer : Path.answer)) ((other : Path.call), (result : Path.answer)) =
+and alike t ~known (path : Path.t) ((call : Path.call), (answer : Path.answer)) ((earlier : Path.call), (other : Path.answer)) =
   match if call.promise.unit_name = "" then List.assoc_opt call.promise.promised t.functions else None with
-  | Some (callee : Resolved.definition) when call.promise = other.promise && call.types = other.types ->
+  | Some (callee : Resolved.definition) when call.promise = earlier.promise && call.types = earlier.types ->
     let output = Instance.apply call.types callee.func.output in
-    let a = spell t output answer.value and b = spell t output result.value in
-    (* [agree] can only note an equation for a value without a known constructor. *)
-    let noted = Layouts.recursive t.layouts output && (match answer.value with Unknown _ -> true | _ -> false) in
-    if (not noted) || a = b || equal ~known output a b <> None then None
+    let a = spell t output answer.value and b = spell t output other.value in
+    (* Is there something that [agree] can note, and that isn't known yet? It can only note an
+       equation for a value without a known constructor. *)
+    let news = match answer.value, other.value with
+      | Unknown _, _ -> Layouts.recursive t.layouts output
+      | Int x, Int y -> Order.prove path.order x y = None || Order.prove path.order y x = None
+      | Opaque x, Opaque y when output = bool ->
+        (match Path.bit path x, Path.bit path y with Some (p, _), Some (q, _) -> p <> q | _ -> true)
+      | Opaque x, Bit bit -> (match Path.bit path x with Some (known, _) -> known <> bit | None -> true)
+      | _ -> false in
+    if (not news) || a = b || equal ~known output a b <> None then None
     else
       let place i (ty, (a, b)) = if a = b then Some None else Option.map (fun proof -> Some (i, b, proof)) (equal ~known (Instance.apply call.types ty) a b) in
-      let places = List.mapi place (List.combine callee.func.inputs (List.combine call.arguments other.arguments)) in
-      if List.mem None places then None else Some (callee, List.filter_map Option.get places, result)
+      let places = List.mapi place (List.combine callee.func.inputs (List.combine call.arguments earlier.arguments)) in
+      if List.mem None places then None else Some (callee, List.filter_map Option.get places, other)
   | _ -> None
 
 (* Two values are equal, by a proof [same]. *)
@@ -874,15 +882,30 @@ and compares t name =
 
 (* The values that are equal on this path: those that a definition gave, and what [=] returned. *)
 and equations t (path : Path.t) =
+  let given (d : Resolved.definition) = if not (List.memq d t.exact) then t.exact <- d :: t.exact in
+  let true_ (answer : Path.answer) proof run arguments =
+    Text.app "Recursion.settled" [ Text.app run (Target.low :: Target.high :: arguments); Printf.sprintf "(%s.1.1.1 _ refl)" answer.given; proof ] in
   let told ((call : Path.call), (answer : Path.answer)) =
     match call.arguments, answer.inputs, answer.value with
+    (* Proofs look inside the function that compares two strings, so they know that the lengths are
+       equal, and what the comparison of the bytes returned. *)
+    | [ a; b; start ], Buffer x :: Buffer y :: _, Opaque bit
+      when call.promise = { unit_name = ""; promised = Equality.bytes; needs = [] } && start = Term.show Term.zero ->
+      let m = Path.length x and n = Path.length y in
+      (match Path.bit path bit, compares t Equality.strings_name, Order.prove path.order m n, Order.prove path.order n m with
+       | Some (true, proof), Some d, Some le, Some ge ->
+         given d;
+         let size = Text.app "Machine.antisymmetric" [ le; ge ] in
+         let known = true_ answer proof (Model.run Equality.bytes) call.arguments in
+         Some { Path.ty = string; left = a, Buffer x; right = b, Buffer y;
+                same = Text.app (Exact.only Equality.bytes) [ Target.low; Target.high; a; b; size; known ] }
+       | _ -> None)
     | [ a; b ], [ x; y ], Opaque bit when call.promise.unit_name = "" ->
       (match Path.bit path bit, compares t call.promise.promised with
        | Some (true, proof), Some d ->
          let bounds = [ Target.low; Target.high; a; b ] in
-         let known = Text.app "Recursion.settled"
-             [ Text.app (Model.run d.func.name) bounds; Printf.sprintf "(%s.1.1.1 _ refl)" answer.given; proof ] in
-         if not (List.memq d t.exact) then t.exact <- d :: t.exact;
+         let known = true_ answer proof (Model.run d.func.name) [ a; b ] in
+         given d;
          Some { Path.ty = List.hd d.func.inputs; left = a, x; right = b, y; same = Text.app (Exact.only d.func.name) (bounds @ [ known ]) }
        | _ -> None)
     | _ -> None in

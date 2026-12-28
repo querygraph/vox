@@ -47,6 +47,18 @@ branch `joined-strings` has 0e80de9, where a tool only reads its own settings.
 
 Build the release files from the tag, with `main` checked out. A VSIX from the branch has the same name.
 
+Equality, on the branch `equal-strings` (worktree dev-v8/work): two strings that compare equal are the same value in
+proofs, and so are types with strings. The proof is fixed text, `texts` in exact.ml with templates/texts.in: an induction over the
+steps of `bytes·string`. There is no converse, because `a = a` needs the length to be an integer. `equations` in
+prove.ml has the case for two plain strings, since proofs look inside `equal·string`. `revisit` now also compares
+calls that return integers and Booleans. Open: `worth l (maximum a b) = larger (worth l a) (worth l b)` for LeanOx's
+Level. Each case holds alone. Together, `a = Zero || a = b` splits `a` before `a = b` is known, and then `=` is
+opened for every pair of constructors. Idea: don't open a comparison that has the theorems of Exact until the end.
+
+The nightly cleanup of /private/tmp removed files that were older than three days, so sources and scripts now live
+in dev-v8/work and dev-v8/session-notes/scratch. `linux.sh` there runs a command in the container and stops it if somebody
+takes the Mac alone.
+
 ## Checkpoint · 2026-12-23 · Function groups and no Python, on the local main
 
 All of this is local, nothing is pushed. The user approved the merge of native-vox and everyday-oxcaml into the
