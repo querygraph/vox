@@ -6,9 +6,10 @@ import path from 'node:path'
 import {performance} from 'node:perf_hooks'
 import * as vscode from 'vscode'
 import {commands, window, workspace} from 'vscode'
-import {Approvals, changes, exported, standing} from './approvals.ts'
+import {Approvals, changes, exported, imported, met, standing} from './approvals.ts'
+import type {Met} from './approvals.ts'
 import {documents} from './documents.ts'
-import {settingsOf} from './manifest.ts'
+import {settingKeys, settingsOf} from './manifest.ts'
 import {Outline} from './outline.ts'
 import * as snapshots from './snapshots.ts'
 import * as text from './text.ts'
@@ -54,7 +55,7 @@ export async function install<L extends FunctionList, R, F extends Found>(contex
   const cwd = (context.storageUri || context.globalStorageUri).fsPath
   await fs.mkdir(cwd, {recursive: true, mode: 0o700})
   const options = (): Options => ({cwd, storage: context.globalStorageUri.fsPath, extension: context.extensionPath,
-    ...Object.fromEntries(settingsOf(id, Object.keys(context.extension.packageJSON.contributes.configuration.properties))
+    ...Object.fromEntries(settingsOf(id, settingKeys(context.extension.packageJSON.contributes.configuration))
       .map(([key, name]) => [name, workspace.getConfiguration().get(key)]))})
   const isSource = (doc?: vscode.TextDocument): doc is vscode.TextDocument => doc?.uri.scheme === 'file' && doc.fileName.endsWith(adapter.extension)
   const setContext = (key: string, value: boolean) => commands.executeCommand('setContext', id + '.' + key, value)
@@ -147,16 +148,19 @@ export async function install<L extends FunctionList, R, F extends Found>(contex
   function ruleRows(now: State<F>): Row[] {
     const current = rule(), saved = approved(), where = standing(current, saved)
     if (where === 'none') return []
-    const compare = saved ? changes(saved, now.snapshot).map(({file}) =>
+    // A mark from an exported file came without the text that was approved, so there is nothing to compare.
+    const compare = saved && !saved.elsewhere ? changes(saved, now.snapshot).map(({file}) =>
       ({label: 'Compare ' + file, icon: 'diff', detail: 'Approved · current', run: 'compareRule', arguments: [file]})) : []
+    const told = saved?.contract === undefined ? '' : JSON.stringify(saved.contract)
+    const from = saved?.elsewhere ? [{label: 'Approved elsewhere', icon: 'file', detail: 'From an exported file · ' + told, tooltip: told}] : []
     const forget = {label: 'Forget the approval', icon: 'trash', run: 'forgetRule'}
-    if (where === 'unknown') return [{label: 'The rule you approved wasn\'t compared', icon: 'question', detail: '', children: [...compare, forget]}]
-    if (where === 'removed') return [{label: 'The rule you approved is gone', icon: 'warning', children: [...compare, forget], open: true, detail: ''}]
+    if (where === 'unknown') return [{label: 'The rule you approved wasn\'t compared', icon: 'question', detail: '', children: [...compare, ...from, forget]}]
+    if (where === 'removed') return [{label: 'The rule you approved is gone', icon: 'warning', children: [...compare, ...from, forget], open: true, detail: ''}]
     if (!current) return []
     if (where === 'approved') return [{label: 'Matches the rule you approved', icon: 'pass', detail: current.title, children: [...current.rows, forget]}]
     const changed = where === 'changed'
     return [{label: changed ? 'The rule you approved has changed' : 'Review the rule', icon: changed ? 'warning' : 'checklist', detail: current.title, open: true,
-      children: [...current.rows, ...compare,
+      children: [...current.rows, ...compare, ...from,
         {label: changed ? 'Approve the new rule' : 'Approve this rule', icon: 'thumbsup', detail: 'Report later changes', run: 'approveRule'}, ...(changed ? [forget] : [])]}]
   }
 
@@ -367,7 +371,7 @@ export async function install<L extends FunctionList, R, F extends Found>(contex
     await approvals.forget(now.file, now.id)
     if (now === state && isDone(now)) show(now)
   })
-  // Writes the approvals of the functions in this file for a build to check. Nothing here ever reads them back.
+  // Writes the approvals of the functions in this file for a build to check.
   register('exportApprovals', async (target?: vscode.Uri) => {
     const now = state
     if (!now?.result) return
@@ -385,6 +389,50 @@ export async function install<L extends FunctionList, R, F extends Found>(contex
     await fs.writeFile(target.fsPath, exported(id, before, file, all))
     window.setStatusBarMessage(name + ' · Exported the approved rules', 3000)
     return target
+  })
+  // Takes approved rules of this file's functions from an exported file. That happens only when a person asks, and each rule is compared
+  // with the code as it is. One that is the same is shown as the tool reads it now, and counts once the person says yes to it.
+  // One that isn't is marked: it shows as changed or gone, and can't count as approved. A rule of a function that this check said nothing
+  // about is named as not verified yet, so that nobody takes the import for whole.
+  // `yes` names the rules to approve without asking, and counts only in a test of the extension. In the extension that people have, the
+  // person chooses them, whoever calls this. Otherwise a project could call it, and approve its own rules.
+  register('importApprovals', async (source?: vscode.Uri, yes?: string[]) => {
+    const now = state
+    if (!now || !isDone(now)) return void window.showInformationMessage('Verify the file first. Each approved rule is compared with the code as it is.')
+    if (context.extensionMode !== vscode.ExtensionMode.Test) yes = undefined
+    const root = workspace.getWorkspaceFolder(vscode.Uri.file(now.file))?.uri || vscode.Uri.file(path.dirname(now.file))
+    source ||= (await window.showOpenDialog({title: name + ' · Import approved rules', filters: {JSON: ['json']},
+      defaultUri: vscode.Uri.joinPath(root, id + '-approvals.json')}))?.[0]
+    if (!source || now !== state) return
+    const file = path.relative(path.dirname(source.fsPath), now.file).split(path.sep).join('/')
+    const from = imported(id, await fs.readFile(source.fsPath, 'utf8'), file)
+    const has = (key: string) => Object.hasOwn(now.result.functions, key), listed = new Set(now.items.map(item => item.id))
+    // Every rule that the file has for this source: first those of the functions in the result, in its order, and then the others.
+    // Of the others, a function that the source no longer has is gone, and one that it has wasn't verified.
+    const names = [...Object.keys(now.result.functions).filter(key => Object.hasOwn(from, key)), ...Object.keys(from).filter(key => !has(key))]
+    const all = names.map(key => {
+      const current = has(key) ? adapter.rule?.(now.result, key) : undefined
+      return {key, current, how: met(current, from[key], approvals.get(now.file, key), has(key) || !listed.has(key))}
+    })
+    const same = all.filter(each => each.how === 'same')
+    yes ||= !same.length ? [] : (await window.showQuickPick(same.map(({key, current}) => ({label: key, detail: current!.title})), {canPickMany: true,
+      title: name + ' · The code has the same rule as ' + path.basename(source.fsPath), placeHolder: 'Choose the rules that you approve'}))?.map(item => item.label)
+    if (!yes || now !== state) return
+    for (const {key, current, how} of all) {
+      if (how === 'same' && yes.includes(key)) await approvals.approve(now.file, key, current!, now.snapshot)
+      if (how === 'changed' || how === 'gone') await approvals.mark(now.file, key, from[key])
+    }
+    if (now === state) now.whole ? showFile(now, false) : show(now, false)
+    const of = (how: Met) => all.filter(each => each.how === how).map(each => each.key)
+    const taken = {approved: of('same').filter(key => yes!.includes(key)), changed: of('changed'), gone: of('gone'), kept: of('kept'), uncompared: of('uncompared'),
+      unverified: of('unverified')}
+    const said = [taken.approved.length + ' approved', ...([['changed', 'changed since'], ['gone', 'gone'], ['kept', 'kept as approved here'],
+      ['uncompared', 'not compared'], ['unverified', 'not verified yet']] as const).filter(([part]) => taken[part].length)
+      .map(([part, words]) => taken[part].length + ' ' + words + ': ' + taken[part].join(', '))]
+    const message = name + ' · ' + (all.length ? said.join(' · ') : path.basename(source.fsPath) + ' has no rule for ' + path.basename(now.file))
+    if (taken.changed.length || taken.gone.length || taken.unverified.length) window.showWarningMessage(message)
+    else window.setStatusBarMessage(message, 5000)
+    return taken
   })
   register('compareRule', async (file: string) => {
     const now = state, saved = approved()
@@ -411,3 +459,50 @@ export async function install<L extends FunctionList, R, F extends Found>(contex
   update()
 }
 
+// What a tool sees of an extension that it shares with others: a folder of its own in the extension, with its id for a name,
+// and folders of its own for what it keeps. What it adds is its own to take away. The rest is the extension's.
+function apart(context: vscode.ExtensionContext, folder: string, subscriptions: vscode.Disposable[]): vscode.ExtensionContext {
+  const inside = (uri: vscode.Uri) => vscode.Uri.joinPath(uri, folder)
+  const own: Record<string | symbol, unknown> = {
+    subscriptions,
+    extensionUri: inside(context.extensionUri),
+    extensionPath: path.join(context.extensionPath, folder),
+    asAbsolutePath: (relative: string) => path.join(context.extensionPath, folder, relative),
+    globalStorageUri: inside(context.globalStorageUri),
+    globalStoragePath: path.join(context.globalStorageUri.fsPath, folder),
+    storageUri: context.storageUri && inside(context.storageUri),
+    storagePath: context.storageUri && path.join(context.storageUri.fsPath, folder)
+  }
+  // VS Code's own object can't be changed, so a plain one stands in front of it.
+  return new Proxy({} as vscode.ExtensionContext, {
+    get: (_, key) => key in own ? own[key] : Reflect.get(context, key, context),
+    has: (_, key) => key in own || key in context
+  })
+}
+
+/**
+ * Installs the tools of an extension that has several. Each sees a folder of its own in the extension, with its id for
+ * a name, and folders of its own for what it keeps. One that can't start says so, and the others work.
+ * Returns the ids of those that couldn't.
+ */
+export async function installAll(context: vscode.ExtensionContext, adapters: Adapter<any, any, any>[]) {
+  const failed: string[] = []
+  for (const adapter of adapters) {
+    const own: vscode.Disposable[] = []
+    const drop = () => { for (const each of own.splice(0).reverse()) each.dispose() }
+    try {
+      await install(apart(context, adapter.id, own), adapter)
+      context.subscriptions.push({dispose: drop})
+    } catch (thrown) {
+      // Nothing of it stays, so that no command of it is there and does nothing.
+      drop()
+      failed.push(adapter.id)
+      const message = adapter.name + ' could not start: ' + String((thrown as Failure).message || thrown).slice(0, 450)
+      const log = window.createOutputChannel(adapter.name)
+      log.appendLine(message)
+      context.subscriptions.push(log)
+      window.showWarningMessage(message, 'Show details').then(choice => { if (choice) log.show(true) })
+    }
+  }
+  return failed
+}

@@ -68,7 +68,6 @@ async function exerciseReview(ext: Extension) {
   assert.deepEqual([entry.file, entry.function, entry.digest], [path.basename(pathOnDisk), first.id, first.digest])
   assert(entry.contract.promise && entry.contract.definitions.length)
   assert(!JSON.stringify(approvals).includes(path.dirname(pathOnDisk)))
-  await fs.unlink(exported.fsPath)
   assert.equal(await execute('vox.copyReview'), '--review Privacy.search=' + first.digest)
   // A comment moves the rule without changing it.
   await replace('let correct within', '(* Who may know? *)\nlet correct within')
@@ -95,6 +94,22 @@ async function exerciseReview(ext: Extension) {
   assert.equal((await check()).rule, 'approved')
   await execute('vox.forgetRule')
   assert.equal((await check()).rule, 'new')
+  // The exported file brings the approval back, for the same rule only.
+  const none = {approved: [], changed: [], gone: [], kept: [], uncompared: [], unverified: []}
+  const take = () => execute('vox.importApprovals', exported, [first.id])
+  assert.deepEqual(await take(), {...none, approved: [first.id]})
+  assert.equal((await check()).rule, 'approved')
+  await execute('vox.forgetRule')
+  await replace('disclosure within false', 'disclosure within true')
+  await replace('false, Suppress -> true', 'false, Redact -> true')
+  assert.equal((await check()).rule, 'new')
+  assert.deepEqual(await take(), {...none, changed: [first.id]})
+  assert.equal((await check()).rule, 'changed')
+  await execute('vox.forgetRule')
+  await replace('disclosure within true', 'disclosure within false')
+  await replace('false, Redact -> true', 'false, Suppress -> true')
+  assert.equal(doc.getText(), saved)
+  await fs.unlink(exported.fsPath)
   await doc.save()
   console.log('Reviewed and approved a rule, then caught a weaker one with a passing proof')
 }

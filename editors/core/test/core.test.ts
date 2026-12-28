@@ -3,8 +3,8 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import {Approvals, changes, exported, standing} from '../approvals.ts'
-import {manifest, settingsOf} from '../manifest.ts'
+import {Approvals, changes, exported, imported, met, standing} from '../approvals.ts'
+import {manifest, settingKeys, settingsOf} from '../manifest.ts'
 import {run} from '../process.ts'
 import * as snapshots from '../snapshots.ts'
 import * as text from '../text.ts'
@@ -109,6 +109,35 @@ test('exported approvals are the same on every machine', () => {
   assert.throws(() => exported('u', first, 'a.t', {}), /something else/)
 })
 
+test('an exported file approves nothing by itself, and nothing that the code doesn\'t have', () => {
+  const file = exported('t', undefined, 'src/a.t', {f: {digest: 'p', contract: {rules: ['r']}}, g: {digest: 'q'}})
+  assert.deepEqual(imported('t', file, 'src/a.t'), {f: {digest: 'p', contract: {rules: ['r']}}, g: {digest: 'q'}})
+  assert.deepEqual(imported('t', file, 'b.t'), {})
+  assert.throws(() => imported('u', file, 'src/a.t'), /something else/)
+  assert.throws(() => imported('t', file.replace('"digest": "q"', '"digest": 7'), 'src/a.t'), /something else/)
+  assert.throws(() => imported('t', file.replace('"function": "g"', '"function": "f"'), 'src/a.t'), /something else/)
+  assert.throws(() => imported('t', file, '../a.t'), /folder that holds/)
+  // Only a rule that the code still has can be approved, and that takes a person. What was approved here stays.
+  assert.deepEqual([met({digest: 'p'}, {digest: 'p'}), met({digest: 'x'}, {digest: 'p'}), met(undefined, {digest: 'p'}), met(null, {digest: 'p'})],
+    ['same', 'changed', 'gone', 'uncompared'])
+  assert.equal(met({digest: 'p'}, {digest: 'p'}, {}), 'kept')
+  // Nothing is known of a function that the check said nothing about, unless its rule was approved here.
+  assert.deepEqual([met(undefined, {digest: 'p'}, undefined, false), met(undefined, {digest: 'p'}, {elsewhere: true}, false), met(undefined, {digest: 'p'}, {}, false)],
+    ['unverified', 'unverified', 'kept'])
+  // One that the code doesn't have is marked. A mark never counts as approved, also if the code gets that rule again.
+  const kept = new Map<string, Approval | undefined>()
+  const approvals = new Approvals({get: k => kept.get(k), update: (k, v) => kept.set(k, v)}, 't')
+  approvals.mark('/x/src/a.t', 'f', {digest: 'p', contract: {rules: ['r']}})
+  const mark = approvals.get('/x/src/a.t', 'f')!
+  assert.deepEqual(mark, {digest: 'p', contract: {rules: ['r']}, sources: {}, elsewhere: true})
+  assert.deepEqual([standing({digest: 'x'}, mark), standing({digest: 'p'}, mark), standing(undefined, mark), standing(null, mark)],
+    ['changed', 'changed', 'removed', 'unknown'])
+  // A person can still say yes to it, when the file is taken in again.
+  assert.equal(met({digest: 'p'}, {digest: 'p'}, mark), 'same')
+  // It is exported as what was approved, so a build goes on holding the code to that.
+  assert.deepEqual(JSON.parse(exported('t', undefined, 'src/a.t', {f: mark})).rules, [{file: 'src/a.t', function: 'f', digest: 'p', contract: {rules: ['r']}}])
+})
+
 test('an unknown verdict is refused', () => {
   const result = (verdict: string) => ({functions: {f: {verdict: verdict as Verdict, sentence: 's'}}})
   assert.ok(checked(result('open'), 'f'))
@@ -155,4 +184,44 @@ test('a tool reads only its own settings', () => {
   assert.deepEqual(settingsOf('on', keys), [['on.executable', 'executable']])
   const {contributes} = manifest({id: 't', name: 'T', extension: '.t', settings: {'t.ends': {type: 'boolean'}}})
   assert.deepEqual(settingsOf('t', Object.keys(contributes.configuration.properties)).map(([, name]) => name), ['executable', 'codeLens', 'ends'])
+})
+
+test('an extension with one tool has the package.json that it had', () => {
+  const made = manifest({id: 't', name: 'T', extension: '.t', version: '1.0.0', files: ['tool'], offers: ['checkSetup']})
+  assert.deepEqual(Object.keys(made), ['version', 'name', 'engines', 'categories', 'extensionKind', 'activationEvents', 'main', 'capabilities', 'contributes', 'files'])
+  assert.deepEqual(made.files, ['extension.js', 'adapter.js', 'core', 'tool', 'README.md'])
+  assert.deepEqual(Object.keys(made.contributes), ['commands', 'menus', 'views', 'configuration'])
+  assert.deepEqual(Object.keys(made.contributes.menus), ['editor/title', 'editor/context', 'view/title'])
+  assert.deepEqual([made.contributes.configuration.title, settingKeys(made.contributes.configuration)], ['T', ['t.executable', 't.codeLens']])
+})
+
+test('several tools share an extension, and each has its own commands, view and settings', () => {
+  const one = {id: 'one', name: 'One', extension: '.one', offers: ['checkSetup' as const], settings: {'one.loud': {type: 'boolean'}}}
+  const two = {id: 'two', name: 'Two', extension: '.two', files: ['tool'], commands: [{command: 'two.more', title: 'More'}],
+    menus: {'view/title': [{command: 'two.more', when: 'view == two.results'}], 'explorer/context': [{command: 'two.more'}]}}
+  const made = manifest({id: 'both', name: 'Both', version: '1.0.0', publisher: 'test', files: ['never']}, [one, two])
+  assert.deepEqual([made.name, made.version, made.publisher, made.files], ['both', '1.0.0', 'test', ['extension.js', 'core', 'one', 'two', 'README.md']])
+  assert.match(made.capabilities.untrustedWorkspaces.description, /^Both /)
+  const {commands, menus, views, configuration} = made.contributes
+  const known = commands.map(c => c.command)
+  assert.equal(new Set(known).size, known.length)
+  for (const id of ['one', 'two']) for (const key of ['verifyFunction', 'selectFunction', 'showResults', 'approveRule', 'cancel']) assert.ok(known.includes(id + '.' + key), id + '.' + key)
+  assert.deepEqual(['one.checkSetup', 'two.checkSetup', 'two.more'].map(key => known.includes(key)), [true, false, true])
+  assert.deepEqual(commands.filter(c => c.command.endsWith('.verifyFunction')).map(c => c.category), ['One', 'Two'])
+  assert.deepEqual(views.explorer.map(v => [v.id, v.name, v.when]), [['one.results', 'One', 'one.active'], ['two.results', 'Two', 'two.active']])
+  // A link shows only in a file of its tool's language.
+  assert.deepEqual(menus['editor/title'].map(e => [e.command, /resourceExtname == (\S+)/.exec(e.when!)![1]]), [['one.verifyFunction', '.one'], ['two.verifyFunction', '.two']])
+  assert.deepEqual([menus['view/title'].length, menus['view/title'].at(-1)!.command, menus['explorer/context'].length], [5, 'two.more', 1])
+  for (const entry of Object.values(menus).flat()) assert.ok(known.includes(entry.command), entry.command)
+  assert.deepEqual(configuration.map(section => section.title), ['One', 'Two'])
+  const keys = settingKeys(configuration)
+  assert.deepEqual(settingsOf('one', keys).map(([, name]) => name), ['executable', 'codeLens', 'loud'])
+  assert.deepEqual(settingsOf('two', keys).map(([, name]) => name), ['executable', 'codeLens'])
+})
+
+test('a tool can name nothing that is another tool\'s', () => {
+  const tool = {id: 't', name: 'T', extension: '.t'}
+  assert.throws(() => manifest({...tool, settings: {'u.loud': {}}}), /`u\.loud`/)
+  assert.throws(() => manifest({...tool, commands: [{command: 'more', title: 'More'}]}), /`more`/)
+  assert.throws(() => manifest({id: 'both', name: 'Both'}, [tool, {...tool, name: 'Other'}]), /`t`/)
 })

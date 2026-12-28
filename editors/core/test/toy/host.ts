@@ -43,6 +43,10 @@ export async function run() {
   assert.equal(await title('first'), '$(verified-filled) Toy: yes', 'a write of the same text dropped the verdict')
   await fs.writeFile(file, doc.getText() + 'fourth = yes\n')
   await until(async () => /Verify first/.test(await title('first')), 'a stale verdict stayed')
+  // VS Code reads a file again when the system reports the change, and on a busy machine that report can come after any wait
+  // that a test can afford, or not at all. The steps below need the new text in the editor, so the test has VS Code read it.
+  await vscode.window.showTextDocument(doc)
+  await execute('workbench.action.files.revert')
   await until(() => doc.getText().includes('fourth'), 'the editor did not read the file again')
 
   await check('second')
@@ -89,6 +93,35 @@ export async function run() {
   await execute('toy.forgetRule')
   assert.deepEqual(problems(), [])
 
+  // A person can take approved rules from that file. One that the code still has is approved when they say yes to it, and no sooner.
+  await fs.writeFile(target.fsPath, text)
+  await check('first')
+  await execute('toy.forgetRule')
+  assert.deepEqual(await execute('toy.importApprovals', target, []), {approved: [], changed: [], gone: ['second'], kept: [], uncompared: [], unverified: []})
+  assert.equal((await check('first')).rule, 'new')
+  // One that the code no longer has is marked, as it would be where it was approved.
+  assert.equal((await check('second')).rule, 'removed')
+  assert.deepEqual((await execute('toy.importApprovals', target, ['first'])).approved, ['first'])
+  assert.equal((await check('first')).rule, 'approved')
+  assert.deepEqual((await execute('toy.importApprovals', target, ['first'])).kept, ['first'])
+  // One that changed since is marked too. It doesn't count as approved, also when the code gets the old rule back, until the person says yes.
+  await execute('toy.forgetRule')
+  await replace('bigger', 'biggest')
+  await check('first')
+  assert.deepEqual((await execute('toy.importApprovals', target, ['first'])).changed, ['first'])
+  const marked = await check('first')
+  assert.deepEqual([marked.verdict, marked.rule, marked.title], ['proved', 'changed', '$(warning) Toy: first · approved rule changed'])
+  await replace('biggest', 'bigger')
+  assert.equal((await check('first')).rule, 'changed')
+  assert.deepEqual((await execute('toy.importApprovals', target, ['first'])).approved, ['first'])
+  assert.equal((await check('first')).rule, 'approved')
+  // A file of another tool is refused.
+  await fs.writeFile(target.fsPath, text.replace('"tool": "toy"', '"tool": "other"'))
+  await assert.rejects(async () => execute('toy.importApprovals', target, []), /something else/)
+  await check('second')
+  await execute('toy.forgetRule')
+  assert.deepEqual(problems(), [])
+
   // A change right after the verdict, before the system watches the files, makes it stale too.
   for (const text of ['one', 'two', 'three', 'four']) {
     assert.equal((await until(async () => { const r = await check('first'); return r?.verdict === 'proved' && r }, 'no verdict')).rule, 'approved')
@@ -132,6 +165,11 @@ export async function run() {
   const some = await execute('toy.verifyFile')
   assert.deepEqual([some.functions, some.title], [{one: 'proved', two: 'unknown'}, '$(question) Toy: c.toy · 1 of 2 proved'])
   assert.equal(await execute('toy.showFunction', 'two'), undefined)
+  // No rule of an exported file is passed over. One of a function that the check said nothing about is named as not verified yet,
+  // and one of a function that the source no longer has is gone, like one that the function no longer has.
+  const rules = ['one', 'two', 'zero'].map(name => ({file: 'c.toy', function: name, digest: 'd'}))
+  await fs.writeFile(target.fsPath, JSON.stringify({format: 'approved-rules-1', tool: 'toy', rules}))
+  assert.deepEqual(await execute('toy.importApprovals', target, []), {approved: [], changed: [], gone: ['one', 'zero'], kept: [], uncompared: [], unverified: ['two']})
 
   assert.equal((await execute('toy.checkSetup')).ready, true)
   const example = await execute('toy.openExample')

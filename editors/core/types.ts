@@ -74,6 +74,8 @@ export interface Approval {
   digest: string
   contract?: unknown
   sources: Record<string, string>
+  /** It came from an exported file, for a rule that the code didn't have then. Such a one shows as changed or gone, and is never the approved one. */
+  elsewhere?: true
 }
 
 /** The file that a project can commit, so that a build can hold the code to what was approved. */

@@ -24,15 +24,21 @@ export class Approvals {
     const sources = Object.fromEntries(Object.entries(snapshot.files).map(([name, data]) => [name, data.toString()]))
     return this.memento.update(this.key(file, id), {digest: rule.digest, contract: rule.contract, sources})
   }
+
+  /** Marks a rule that an exported file has as approved and the code doesn't have. It shows as changed or gone until a person approves or forgets it. */
+  mark(file: string, id: string, from: Pick<Approval, 'digest' | 'contract'>) {
+    return this.memento.update(this.key(file, id), {digest: from.digest, ...(from.contract ? {contract: from.contract} : {}), sources: {}, elsewhere: true})
+  }
 }
 
 // 'none' without a rule, and otherwise 'new', 'approved', 'changed' or 'removed'. A tool gives null for a rule that
 // it couldn't read, for example because the proof failed. That says nothing about an approval, so it is 'unknown'.
-export function standing(rule: Pick<Rule, 'digest'> | null | undefined, approved?: Pick<Approval, 'digest'>): Standing {
+export function standing(rule: Pick<Rule, 'digest'> | null | undefined, approved?: Pick<Approval, 'digest' | 'elsewhere'>): Standing {
   if (rule === null) return approved ? 'unknown' : 'none'
   if (!rule) return approved ? 'removed' : 'none'
   if (!approved) return 'new'
-  return approved.digest === rule.digest ? 'approved' : 'changed'
+  // A mark from an exported file is nothing that a person said yes to here, whatever its digest is.
+  return approved.digest === rule.digest && !approved.elsewhere ? 'approved' : 'changed'
 }
 
 // The files that differ from the approved ones, with those added and removed.
@@ -51,7 +57,7 @@ export const portable = (file: string) => !/^([/\\]|[A-Za-z]:)|\\|(^|\/)\.\.(\/|
 // The text of a file that a project can commit, so that a build on any machine can hold the code to what was approved.
 // It has no full path, name or date. `before` is the file's text so far, and `file` is relative to it, with `/`.
 // `approvals` maps each function that was checked to its approval, or to nothing if it has none.
-// The editor only writes this file. It never reads an approval from it.
+// The editor takes no approval from this file by itself. See `imported`.
 export function exported(tool: string, before: string | undefined, file: string, approvals: Record<string, Pick<Approval, 'digest' | 'contract'> | undefined>) {
   const old: ApprovedRules = before ? JSON.parse(before) : {format: FORMAT, tool, rules: []}
   if (old.format !== FORMAT || old.tool !== tool || !Array.isArray(old.rules)) throw Error('That file has something else in it.')
@@ -65,3 +71,30 @@ export function exported(tool: string, before: string | undefined, file: string,
   return JSON.stringify({format: FORMAT, tool, rules}, null, 2) + '\n'
 }
 
+
+// What an exported file has for one source file: the rule that was approved for each function. `file` is relative to the exported
+// file, with `/`. None of this is an approval here. The editor compares each with the code as it is, and a person says yes.
+export function imported(tool: string, text: string, file: string): Record<string, Pick<Approval, 'digest' | 'contract'>> {
+  const all: ApprovedRules = JSON.parse(text)
+  const whole = all?.format === FORMAT && all.tool === tool && Array.isArray(all.rules)
+    && all.rules.every(rule => [rule?.file, rule?.function, rule?.digest].every(part => typeof part === 'string'))
+  const here = whole ? all.rules.filter(rule => rule.file === file) : []
+  // Two rules for one function would leave open which of them was approved.
+  if (!whole || new Set(here.map(rule => rule.function)).size < here.length) throw Error('That file has something else in it.')
+  if (!portable(file)) throw Error('Keep the approved rules in a folder that holds the source.')
+  return Object.fromEntries(here.map(rule => [rule.function, {digest: rule.digest, ...(rule.contract ? {contract: rule.contract} : {})}]))
+}
+
+/** How a rule from an exported file stands: against the rule that the code has now, and against what was approved in this editor. */
+export type Met = 'same' | 'changed' | 'gone' | 'uncompared' | 'unverified' | 'kept'
+
+// Only 'same' can become an approval, and only when a person says yes to the rule as it is now. What was approved here is kept
+// as it is. A mark from an earlier file is no approval, so such a rule is compared again. `verified` is false for a function
+// that the source has and that the check said nothing about: nothing is known of its rule, so nothing is compared or marked.
+export function met(rule: Pick<Rule, 'digest'> | null | undefined, from: Pick<Approval, 'digest'>, here?: Pick<Approval, 'elsewhere'>, verified = true): Met {
+  if (here && !here.elsewhere) return 'kept'
+  if (!verified) return 'unverified'
+  if (rule === null) return 'uncompared'
+  if (!rule) return 'gone'
+  return rule.digest === from.digest ? 'same' : 'changed'
+}

@@ -394,6 +394,11 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   107 with one. Cases that nothing reaches gave V501, and are left out now (`reachable` in equations.ml).
 - `flip (flip t) = t` isn't proved if the function for the list doesn't call the one for the tree.
 - 0b1f3b8 (nested types) and 2f15cbd (types joined with `and`) passed everything on the Mac and on Linux.
+- Branch new-core has the editor core of grotto's pull requests 10 to 13 (776136f), which are still open. It adds **Import
+  Approved Rules...**. Don't merge the branch before they are merged. Then run dev/core.ts with grotto's main, because
+  core.json has to name a commit that is there. test/host.ts imports what it exported: once with the same rule, and once
+  with a weaker one, which must show as changed. That test in VS Code passes on the Intel Mac with this core, and with
+  7 and 9 to 14 merged together in a local clone, which had no conflicts (2026-12-27).
 - The editor core comes from querygraph/grotto now (core.json names 6543422, which is in its main). Change it there by
   pull request. Its `setup` and `example` replaced Vox's own commands. Unit tests can't see two commands with one
   name, so run test/try.ts in a real VS Code after each new copy. It passed on this Mac, with TypeSec.

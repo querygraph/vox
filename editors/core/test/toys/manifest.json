@@ -1,0 +1,38 @@
+{
+  "id": "toys",
+  "name": "Toys",
+  "publisher": "test",
+  "version": "0.0.1",
+  "tools": [
+    {
+      "id": "toy",
+      "name": "Toy",
+      "extension": ".toy",
+      "offers": ["verifyFile", "checkSetup", "openExample"],
+      "commands": [{"command": "toy.drop", "title": "Drop", "category": "Toy"}],
+      "settings": {"toy.loud": {"type": "boolean", "default": false}}
+    },
+    {
+      "id": "bad",
+      "name": "Bad",
+      "extension": ".bad",
+      "offers": ["checkSetup"],
+      "commands": [{"command": "bad.drop", "title": "Drop", "category": "Bad"}]
+    },
+    {
+      "id": "tin",
+      "name": "Tin",
+      "extension": ".tin",
+      "offers": ["verifyFile", "checkSetup", "openExample"],
+      "commands": [{"command": "tin.drop", "title": "Drop", "category": "Tin"}],
+      "settings": {"tin.loud": {"type": "boolean", "default": false}}
+    },
+    {
+      "id": "out",
+      "name": "Out",
+      "extension": ".out",
+      "offers": ["checkSetup"],
+      "commands": [{"command": "out.drop", "title": "Drop", "category": "Out"}]
+    }
+  ]
+}

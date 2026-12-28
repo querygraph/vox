@@ -16620,6 +16620,10 @@ vox check . --approved vox-approvals.json
 Vox stops at a rule that changed or is gone. It
 never writes this file, so a new rule needs a person.
 
+On another computer, verify the file and run **Vox: Import Approved
+Rules…**. It shows you the rules that the code still has, and you choose
+those that you approve. The others are marked as changed or gone.
+
 Another program can read the result of each function. This prints one
 verdict on every function as JSON, even if one of them has a mistake:
 

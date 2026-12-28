@@ -9,7 +9,7 @@ import {compile} from './compile.ts'
 /** Fills a folder with an extension, and returns the script that tests it inside VS Code. */
 export type Maker = (folder: string) => string
 
-const toyFolder = path.join(import.meta.dirname, '../test/toy')
+const toyFolder = path.join(import.meta.dirname, '../test/toy'), toysFolder = path.join(import.meta.dirname, '../test/toys')
 
 function code() {
   if (process.env.CODE) return process.env.CODE
@@ -36,6 +36,19 @@ function toy(folder: string) {
   return path.join(folder, 'test/toy/host.js')
 }
 
+/** The core with three tools in one extension, one of which can't start. */
+function toys(folder: string) {
+  compile(toysFolder, folder)
+  const {tools, ...whole} = JSON.parse(fs.readFileSync(path.join(toysFolder, 'manifest.json'), 'utf8'))
+  fs.writeFileSync(path.join(folder, 'package.json'), JSON.stringify({...manifest(whole, tools), main: './test/toys/extension.js'}))
+  // Each tool's files are in a folder that has its id for a name.
+  for (const {id, extension} of tools) {
+    fs.mkdirSync(path.join(folder, id))
+    fs.writeFileSync(path.join(folder, id, 'example' + extension), `one = yes ; ${id}\n`)
+  }
+  return path.join(folder, 'test/toys/host.js')
+}
+
 async function attempt(name: string, make: Maker) {
   const profile = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'An editor ')))
   try {
@@ -58,7 +71,7 @@ async function attempt(name: string, make: Maker) {
 
 /** Run those that the command line names, or all. `makers` maps a name to a function that fills a folder and returns the tests. */
 export async function main(makers: Record<string, Maker>) {
-  const all = Object.entries({toy, ...makers}), wanted = process.argv.slice(2)
+  const all = Object.entries({toy, toys, ...makers}), wanted = process.argv.slice(2)
   const works = await Promise.all(all.filter(([name]) => !wanted.length || wanted.includes(name)).map(each => attempt(...each)))
   process.exitCode = works.length && works.every(Boolean) ? 0 : 1
 }

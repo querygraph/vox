@@ -82,6 +82,12 @@
         "enablement": "vox.hasRule"
       },
       {
+        "command": "vox.importApprovals",
+        "title": "Import Approved Rules…",
+        "category": "Vox",
+        "enablement": "vox.hasResult"
+      },
+      {
         "command": "vox.cancel",
         "title": "Cancel Verification",
         "category": "Vox",
