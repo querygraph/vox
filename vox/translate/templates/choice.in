@@ -54,6 +54,12 @@ pub always : {A : Type 0} {P : ℤ → ℤ → A → Type 0} →
 always _ _ _ none = tt
 always p lo hi (some y) = p lo hi y
 
+pub looser : {A : Type 0} {P Q : ℤ → ℤ → A → Type 0} →
+  ((lo hi : ℤ) (y : A) → P lo hi y → Q lo hi y) →
+  (lo hi : ℤ) (x : Option A) → holds P lo hi x → holds Q lo hi x
+looser _ _ _ none _ = tt
+looser f lo hi (some y) h = f lo hi y h
+
 mod _ {A : Type 0} where
   -- A reader must discharge the remainder with the constructor it
   -- actually observed. These two directions connect it to the value.

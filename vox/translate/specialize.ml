@@ -13,12 +13,14 @@ let closed ty = not (Fragment.exists_type (function Param _ -> true | _ -> false
 
 (* The functions to copy: a generic one that calls itself, or another one of these. Without a
    call like that, a function is read at the place of the call anyway. Functions that call each
-   other stay as they are, and so do those that use them. *)
+   other stay as they are, and so do those that use them. A rule names the author's function, so a
+   call of that one can't go to a copy. *)
 let generic all =
+  let rules = List.concat_map (fun (f : func) -> List.map (fun (_, r) -> r.predicate) f.rules) (functions all) in
   let calls f = List.filter_map (fun e -> match e.term with Call (name, _) -> Some name | _ -> None) (expressions f) in
   let add (found, before, whole) (f : func) =
     let mine = List.filter (( <> ) f.name) (calls f) in
-    let whole = if List.exists (fun name -> List.mem name whole || not (List.mem name before)) mine then f.name :: whole else whole in
+    let whole = if List.exists (fun name -> List.mem name whole || not (List.mem name before)) mine || (f.recursive && List.mem f.name rules) then f.name :: whole else whole in
     let plain =
       f.arity > 0 && (not (List.mem f.name whole)) && f.check = None && f.law = None && f.rules = [] && f.gate = None
       && f.labels = None && f.owner = None && traversal f = None in

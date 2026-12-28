@@ -55,9 +55,10 @@ let near ?(lemmas = false) functions (p : func) =
 
 (* Different steps through the columns, so that equal parts and different ones both occur. *)
 let rows columns =
-  let height = List.fold_left (fun n column -> max n (List.length column)) 0 columns in
+  let columns = List.map Array.of_list columns in
+  let height = List.fold_left (fun n column -> max n (Array.length column)) 0 columns in
   let row step i =
-    let pick j column = List.nth column ((i * (1 + (j * step))) mod List.length column) in
+    let pick j column = column.((i * (1 + (j * step))) mod Array.length column) in
     List.mapi pick columns in
   if columns = [] then [ [] ] else List.concat_map (fun step -> List.init height (row step)) (if List.length columns = 1 then [ 0 ] else [ 0; 1; 2 ])
 
@@ -79,10 +80,20 @@ let mixed items make =
   let one n (start, step) = make (List.init n (fun i -> items.((start + (i * step) + (i * i / 3)) mod count))) in
   if count < 2 then [] else List.concat_map (fun n -> List.map (one n) [ 0, 1; 1, 1; 1, 3; 2, 1; 3, 3 ]) [ 4; 5 ]
 
+(* So many values of one type are enough. A list of pairs with trees would have hundreds of thousands.
+   The small ones come first, so keep half from there and spread the others over the rest. *)
+let limit = 800
+let spread values =
+  let count = List.length values and half = limit / 2 in
+  if count <= limit then values
+  else
+    let values = Array.of_list values in
+    List.init limit (fun i -> values.(if i < half then i else half + ((i - half) * (count - half) / half)))
+
 (* Values that are likely to tell two programs apart. Types that a function leaves open are Booleans. *)
 let rec values ?(depth = deepest) (target : Target.t) ~literals ~texts layouts ty : Native.value list =
   let sub t = values ~depth:(if Layouts.returns layouts ~whole:ty t then depth - 1 else deepest) target ~literals ~texts layouts t in
-  match ty with
+  spread @@ match ty with
   | Data ("int", []) ->
     let near n = [ Z.pred n; n; Z.succ n ] in
     let edges n = [ n; Z.neg n; Z.sub target.maximum n; Z.add target.minimum n ] in
@@ -136,8 +147,6 @@ let rec values ?(depth = deepest) (target : Target.t) ~literals ~texts layouts t
          some @ repeated ~from:1 items (fun n item -> all (List.init n (fun _ -> item))) @ mixed items all
        | _ -> some)
     | None, None -> [ Boolean false; Boolean true ]
-
-let limit = 800
 
 (* At most [limit] combinations, spread over all of them. *)
 let choose columns limit =

@@ -72,6 +72,89 @@ Equal values have equal answers, also if their type has many constructors.
        8  one  property by Vox
        9  two  property by Vox
 
+`subst` never raises Not_found if each parameter of the level is in the environment. The rule is for an
+environment of any values, and the function for one of levels.
+
+  $ cat > subst.ml <<'EOF'
+  > type t = Zero | Param of string | Succ of t | Max of t * t | Imax of t * t
+  > 
+  > let rec positive = function
+  >   | Succ _ -> true
+  >   | Max (a,b) -> positive a || positive b
+  >   | Imax (_,b) -> positive b
+  >   | _ -> false
+  > 
+  > let maximum a b =
+  >   if a = Zero || a = b then b else if b = Zero then a else Max (a,b)
+  > 
+  > let imax a b =
+  >   if b = Zero || a = Zero || a = Succ Zero || a = b then b
+  >   else if positive b then maximum a b else Imax (a,b)
+  > 
+  > let rec covers env = function
+  >   | Zero -> true
+  >   | Param p -> List.mem_assoc p env
+  >   | Succ a -> covers env a
+  >   | Max (a, b) | Imax (a, b) -> covers env a && covers env b
+  > 
+  > let rec subst env = function
+  >   | Zero -> Zero
+  >   | Param p -> List.assoc p env
+  >   | Succ a -> Succ (subst env a)
+  >   | Max (a,b) -> maximum (subst env a) (subst env b)
+  >   | Imax (a,b) -> imax (subst env a) (subst env b)
+  > [@@vox.requires covers]
+  > EOF
+  $ vox check subst.ml | grep -v '^Assumes\|^Proof'
+  Both AnTT kernels checked 12 claims without axioms.
+  subst.ml
+       3  positive  safety by Vox
+       9  maximum  safety by Vox
+      12  imax  safety by Vox
+      16  covers  safety by Vox
+      22  subst  contract by Vox
+  subst requires covers [t]
+
+Without the rule, it does.
+
+  $ sed '/vox.requires/d' subst.ml > open.ml
+  $ vox check open.ml
+  open.ml:24:16: V110 subst with env = [], arg = Param "" fails because it raises Not_found.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose open.ml --run
+  [1]
+
+A rule for values of any type also works for one whose own values have to fit, wherever they are.
+
+  $ cat > kinds.ml <<'EOF'
+  > type t = Zero | Param of string | Succ of t
+  > type ('a, 'b) tree = Leaf of 'b | Node of ('a, 'b) tree * (string * 'a) * ('a, 'b) tree
+  > type 'a row = { name : string; value : 'a; others : 'a list }
+  > let rec one = function [] -> true | Some (q, _) :: l -> String.length q > 0 && one l | None :: l -> one l
+  > let options (l : (string * t) option list) = match l with Some (q, _) :: _ -> q.[0] | _ -> 'a' [@@vox.requires one]
+  > let rec two = function Leaf _ -> true | Node (l, (n, _), r) -> String.length n > 0 && two l && two r
+  > let trees (l : (t, int) tree) = match l with Node (_, (q, _), _) -> q.[0] | _ -> 'a' [@@vox.requires two]
+  > let rec three = function [] -> true | r :: l -> String.length r.name > 0 && three l
+  > let rows (l : t row list) = match l with r :: _ -> r.name.[0] | _ -> 'a' [@@vox.requires three]
+  > let rec four (a : (string * 'a) iarray) (i : int) = i <= 0 || i > Iarray.length a || (String.length (fst (Iarray.get a (i - 1))) >= 0 && four a (i - 1))
+  > let arrays (a : (string * t) iarray) (i : int) = i [@@vox.requires four]
+  > EOF
+  $ vox check kinds.ml | grep -v '^Assumes\|^Proof'
+  Both AnTT kernels checked 8 claims without axioms.
+  kinds.ml
+       4  one  safety by Vox
+       5  options  contract by Vox
+       6  two  safety by Vox
+       7  trees  contract by Vox
+       8  three  safety by Vox
+       9  rows  contract by Vox
+      10  four  safety by Vox
+      11  arrays  contract by Vox
+  options requires one [t]
+  trees requires two [t, int]
+  rows requires three [t]
+  arrays requires four [t]
+
 If two values with the same constructor are equal, so are their parts.
 
   $ cat > parts.ml <<'EOF'

@@ -42,6 +42,7 @@ type t = {
   mutable opened : Resolved.definition list;  (* Those that some proof reads. They need [Grown]. *)
   mutable compared : (string * Resolved.definition option) list;
       (* The functions behind [=] that a proof asked for, if they have the theorems of [Exact]. *)
+  mutable looser : string list;  (* Proofs that a value fits, for a function that asks less than the caller knows. *)
   mutable taken : Exact.taken list;  (* The parts of equal values that some proof compares. *)
   mutable exact : Resolved.definition list;  (* The functions behind [=] whose answers some proof uses as equations. *)
   mutable phase : Explain.phase option;  (* The part of a fold that is being proved. *)
@@ -84,7 +85,7 @@ type contract = {
 }
 
 let make ?(libraries = []) ~help ~file ?(quiet = false) ?authored ~cases ~layouts target functions =
-  { help; file; target; layouts; functions; authored = Option.value authored ~default:(Authored.same ~layouts functions); libraries; quiet; patient = false; wrong = []; copies = cases; cases; names = 0; ranges = []; step = []; recursive = []; lemmas = []; induction = None; using = None; counted = []; opens = Nothing; opened = []; compared = []; exact = []; taken = []; phase = None }
+  { help; file; target; layouts; functions; authored = Option.value authored ~default:(Authored.same ~layouts functions); libraries; quiet; patient = false; wrong = []; copies = cases; cases; names = 0; ranges = []; step = []; recursive = []; lemmas = []; induction = None; using = None; counted = []; opens = Nothing; opened = []; compared = []; exact = []; looser = []; taken = []; phase = None }
 
 let nothing = { locals = []; shared = []; within = None; outer = None }
 
@@ -1049,24 +1050,36 @@ and discharge ?(steps = Model.left) t s ~at (contract : Goal.t) ~types args (pat
   let f = contract.func and left = steps in
   let itself = List.exists (fun (_, goal) -> goal == contract) t.step || (match t.induction with Some (_, _, goal) -> goal == contract | None -> false) in
   let texts = List.map2 (fun ty arg -> spell ~plain:itself t (Instance.apply types ty) arg) f.inputs args in
+  let looser ty value proof =
+    match Looser.call t.layouts ~types ty with
+    | None -> proof
+    | Some turn ->
+      let proof = turn { limits = [ Target.low; Target.high ]; value; proof } in
+      t.looser <- proof :: t.looser;
+      proof in
+  let fitting ty arg = looser ty (spell t (Instance.apply types ty) arg) (fitting t s ~at (Instance.apply types ty) arg path) in
   (* Follow an input of the rule and the argument side by side. *)
   let rec meet ty (input : Path.value) (arg : Path.value) =
     match input, arg with
     | Int a, Int b -> [ a.base, b ], []
     | Buffer a, Buffer b ->
-      let cells = Option.map (fun proof -> proof, Option.value b.cells ~default:"(λ _ _. tt)") a.cells in
+      let known = Option.value b.cells ~default:"(λ _ _. tt)" in
+      let cells = match Looser.call t.layouts ~types (Fragment.element ty) with
+        | None -> known
+        | Some _ -> Printf.sprintf "(λ m₀ n₀. %s)" (looser (Fragment.element ty) (Text.app (b.name ^ ".1") [ "m₀"; "n₀" ]) (Text.app known [ "m₀"; "n₀" ])) in
+      let cells = Option.map (fun proof -> proof, cells) a.cells in
       [ (Path.length a).base, Path.length b ], Option.to_list cells
     | Unknown { fits; text; _ }, _ ->
       let depth x = Option.map (fun d -> Text.app "pos₀" [ d ]) (Model.depth t.layouts ty x) in
       let depths = match depth text, depth (spell t ty arg) with Some a, Some b -> [ a, Term.atom b ] | _ -> [] in
-      depths, List.map (fun proof -> proof, fitting t s ~at ty arg path) (Option.to_list fits)
+      depths, List.map (fun proof -> proof, fitting ty arg) (Option.to_list fits)
     | Made (_, xs), Made (_, ys) when Layouts.fields t.layouts ty <> None ->
       let parts = List.map2 (fun ty (x, y) -> meet ty x y) (Option.get (Layouts.fields t.layouts ty)) (List.combine xs ys) in
       List.concat_map fst parts, List.concat_map snd parts
     | _ -> [], [] in
   let met = List.map2 (fun ty (x, y) -> meet ty x y) f.inputs (List.combine contract.inputs args) in
   let optional (_, (i, _, _, fits)) =
-    Option.map (fun proof -> proof, fitting t s ~at (List.nth f.inputs i) (List.nth args i) path) fits in
+    Option.map (fun proof -> proof, fitting (List.nth f.inputs i) (List.nth args i)) fits in
   let terms = List.concat_map fst met and proofs = List.concat_map snd met @ List.filter_map optional contract.options in
   let rec actual (x : Term.t) =
     let base = match x.parts with

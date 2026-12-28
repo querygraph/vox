@@ -56,6 +56,14 @@ calls that return integers and Booleans. The search for a law (lemmas.ml) knows 
 value has two constructors, and says that the parts are equal if the constructor is the same (`take₀…` in exact.ml). With this, `worth l (maximum a b) = larger (worth l a) (worth l b)` for LeanOx's Level is
 proved in 6 seconds, and `imax` keeps the worth of `Imax` (12 seconds). For that, `revisit` opens a definition before any
 law is tried if the value is known down to its last part (`goes_on` in prove.ml).
+
+`subst` from Level needed three things. A type gives at most 800 sample inputs (`spread` in samples.ml), where a list
+of pairs with trees had hundreds of thousands. The law that ties a search to its test is stated for the type of the more
+definite one (`about_search` in moves.ml). And a call of a function for any type passes a weaker proof than the
+caller has: looser.ml writes that step, with a lemma `looser₀TYPE` where one is needed. So a recursive function that is a
+rule keeps its generic form (`generic` in specialize.ml). Laws now match the result of a call up to equality.
+Open: that `subst` keeps the worth of a level. It holds with `Max` and `Imax` in place of `maximum` and `imax`, and with `maximum`
+alone in 20 seconds. With `imax` the search doesn't end within 280 seconds (q3.ml in session-notes/scratch/lv).
 1a935bc, f7a0876, ceac634 and e5199eb have the full gate on the Intel Mac and on Linux (2026-12-28). Apple silicon isn't tested.
 
 The nightly cleanup of /private/tmp removed files that were older than three days, so sources and scripts now live

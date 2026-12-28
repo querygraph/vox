@@ -194,6 +194,7 @@ let instances t (d : Resolved.definition) ~loose (path : Path.t) =
       let others = equals ~known:(Lazy.force equations) ty text in
       Hashtbl.add found (ty, text) others;
       others in
+  let alike ty a b = same ty a b || (let text = spell t ty b in List.exists (fun (other, _, _) -> other = text) (others ty (spell t ty a))) in
   (* The constructor of a value, which can also be known because the value is equal to another one. *)
   let made ty text =
     match List.assoc_opt text path.tags with
@@ -208,10 +209,9 @@ let instances t (d : Resolved.definition) ~loose (path : Path.t) =
        | None -> [ (slot, value) :: known ]
        | Some other ->
          let ty = List.assoc (Some slot) types in
-         let text = spell t ty value in
-         if same ty other value || List.exists (fun (other, _, _) -> other = text) (others ty (spell t ty other)) then [ known ] else [])
+         if alike ty other value then [ known ] else [])
     | Call { callee; _ } when callee.func.recursive ->
-      List.filter_map (fun (found, known) -> if same callee.func.output found.Path.value value then Some known else None) (answers e known)
+      List.filter_map (fun (found, known) -> if alike callee.func.output found.Path.value value then Some known else None) (answers e known)
     | Make (tag, parts) ->
       (match value with
        | Made (other, values) -> if other = tag then all parts values known else []
