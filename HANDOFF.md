@@ -256,6 +256,9 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   position promises that it is in the array and passes the test (`found`), because the author reads the array there.
   Nothing else in Vox knows about these functions, apart from one group of laws: `about_walk` in moves.ml says what a test
   tells about `a ^ b`. command/test/searches_inside.t.
+- `String.make`, `contains` and `index_opt` are read as `init`, `exists` and `find_index` with one character
+  (`with_character` in reader/traversal.ml). Vox doesn't know yet that a found position is the first one.
+  `make` has the limit of `init`: its length is that of an array or a string. command/test/letters.t.
 - An induction can now keep a call that it opens (`opened` in prove.ml, `Both`). Before, `scan (a ^ b) p` was only its
   definition, and a law about the call said nothing. This is the last thing that `property` tries, so older proofs stay.
   `about_any` opens helpers and can also put the new value in place of the constant everywhere (`every`).

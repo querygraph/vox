@@ -330,7 +330,7 @@ let traverse t scope ?map (e : expr) { operation; length; index; body; _ } : Res
   let array =
     match (read t scope length).node with
     | Length { node = Var slot; _ } -> slot
-    | _ -> fail length.span "expected the length of an immutable array parameter" in
+    | _ -> fail length.span "take the length of an array or a string, as in String.length s. No other length works here yet" in
   let positive (name, setting) =
     match setting with
     | Fixed n when Z.sign n <= 0 -> fail e.span (Printf.sprintf "expected a positive constant for ~%s" name)

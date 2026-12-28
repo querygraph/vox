@@ -10275,7 +10275,8 @@ validator refuses it.
 
 You can compare characters and match on them, read a
 string at a position, and scan it with `String.for_all`,
-`String.exists` or `String.fold_left`. Integers have
+`String.exists` or `String.fold_left`. `String.contains` and
+`String.index_opt` look for one character. Integers have
 constant patterns too, such as `4 | 6 | 9 | 11 -> 30`.
 `Char.uppercase_ascii`, `Char.lowercase_ascii` and `Char.chr` work as
 well. `Char.chr n` needs an `n` between 0 and 255.

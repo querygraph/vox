@@ -23,15 +23,15 @@ let visit op read src i =
   let cell = node at input "primitive" ["name",`String "Iarray.get"; "args",`List [array;i]] in
   length,cell
 
-(* An array that is computed on the spot gets a name in front of the loop, because the loop reads it
-   at every position. The compiled call computes it first too: the last argument comes first. *)
-let named ~reserve ~read loc src k =
-  match read src with
-  | `Assoc fields when List.assoc "op" fields = `String "var" -> k read
-  | array ->
-      local ~ty:(type_of array) reserve loc "array" (fun pat x ->
-        let body = k (fun e -> if e == src then x else read e) in
-        node loc (type_of body) "let" ["pattern",pat; "value",array; "body",body])
+(* What a loop uses at every position gets a name in front of it. The compiled call computes it first
+   too: the last argument comes first. *)
+let named ~reserve loc name value k =
+  match value with
+  | `Assoc fields when List.mem (List.assoc "op" fields) [`String "var"; `String "integer"] -> k value
+  | _ ->
+      local ~ty:(type_of value) reserve loc name (fun pat x ->
+        let body = k x in
+        node loc (type_of body) "let" ["pattern",pat; "value",value; "body",body])
 
 let loop ~reserve ~apply ~read ~ty uid op loc args =
   let fold = op = "fold_left" and search = List.mem op searches in
@@ -54,8 +54,21 @@ let loop ~reserve ~apply ~read ~ty uid op loc args =
       "uid",`String (Format.asprintf "%a" Shape.Uid.print uid);
       "length",length; "index",index; "body",body] @ extra)
 
-let capture ~reserve ~apply ~read ~ty uid op loc args =
-  let loop read = loop ~reserve ~apply ~read ~ty uid op loc args in
-  match List.rev args with
-  | (_,Arg (src,_)) :: _ when op <> "init" -> named ~reserve ~read loc src loop
-  | _ -> loop read
+let rec capture ~reserve ~apply ~read ~ty uid op loc args =
+  (* These have a character where the others have a function. *)
+  let with_character op char args =
+    named ~reserve loc "character" (read char) (fun c ->
+      let apply _ _ = function [cell] when op <> "init" -> same_code loc cell c | _ -> c in
+      capture ~reserve ~apply ~read ~ty uid op loc args) in
+  match op,args with
+  | "make",[_;_,Typedtree.Arg (char,_)] -> with_character "init" char args
+  | "contains",[text;_,Arg (char,_) as last] -> with_character "exists" char [last;text]
+  | "index_opt",[text;_,Arg (char,_) as last] -> with_character "find_index" char [last;text]
+  | "init",_ -> loop ~reserve ~apply ~read ~ty uid op loc args
+  | _ ->
+      match List.rev args with
+      | (_,Arg (src,_)) :: _ ->
+          named ~reserve loc "array" (read src) (fun array ->
+            let read e = if e == src then array else read e in
+            loop ~reserve ~apply ~read ~ty uid op loc args)
+      | _ -> fail loc "supply every argument to %s" op
