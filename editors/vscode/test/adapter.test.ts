@@ -9,7 +9,7 @@ import * as snapshots from '../../core/snapshots.ts'
 import {hash} from '../../core/text.ts'
 import type {Approval, Result} from '../../core/types.ts'
 import {checked, headline} from '../../core/verdicts.ts'
-import {create} from '../adapter.ts'
+import {create} from '../language.ts'
 import type {FileCheck, Judged, Outline, Span} from '../report.ts'
 import * as sources from '../sources.ts'
 

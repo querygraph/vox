@@ -198,7 +198,7 @@ names no language. Vox shares it with Rox, a verifier for Rust. Change it
 in grotto, then run `node editors/vscode/dev/core.ts` with the path of
 that checkout. `editors/core.json` has the hash of each file.
 
-[`adapter.ts`](adapter.ts) says what is particular to Vox, and
+[`language.ts`](language.ts) says what is particular to Vox, and
 [`protocol.ts`](protocol.ts) decides what counts as a proof.
 [`report.ts`](report.ts) has the types of what Vox prints.
 [`manifest.json`](manifest.json) has Vox's own commands and settings.

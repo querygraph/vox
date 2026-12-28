@@ -74,7 +74,7 @@ selection, source digests, direct claims, both AnTT kernels and
 the empty axiom list. The editor distinguishes safety from a result
 contract and lists the bindings outside the proof. Everything that is
 not about OxCaml is in a [core](editors/vscode/README.md#the-code) shared
-with Rox, and an [adapter](editors/vscode/adapter.ts) connects the two. The
+with Rox, and an [adapter](editors/vscode/language.ts) connects the two. The
 worker adds the digest of a public function's rule to its proof. The
 editor compares it with the approved one. The core discards
 stale results and checks the generated file's digest before
