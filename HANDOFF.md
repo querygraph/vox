@@ -261,6 +261,15 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
 - `String.make`, `contains` and `index_opt` are read as `init`, `exists` and `find_index` with one character
   (`with_character` in reader/traversal.ml). Vox doesn't know yet that a found position is the first one.
   `make` has the limit of `init`: its length is that of an array or a string. command/test/letters.t.
+- `a = b` now gives the same value for types with three or more constructors too. They share the answer `false`
+  (`Share` in exact.ml). Still open for types that contain a string.
+- A survey of LeanOx asked the reader about each of its 1,918 functions with only what that one needs: it reads 52.
+  The types stop nearly all others: those of another module, `Map.Make`, mutable fields, `Z.t`, `format4`, arrays.
+  Start with lib/level.ml, which all others need: six of its eleven functions are read, and command/test/levels.t proves
+  that `positive` is right. Open: that `maximum` and `imax` keep the worth of a level. All cases of `maximum` are proved
+  alone, except `a = b` because of the string. Together they aren't, even with an int in place of the string: after a test
+  such as `a = Zero || a = b`, no attempt combines the equation with a property about `larger x x`.
+  `validate` (a function called only for its exception), `Map.Make` and `List.assoc` come next.
 - An induction can now keep a call that it opens (`opened` in prove.ml, `Both`). Before, `scan (a ^ b) p` was only its
   definition, and a law about the call said nothing. This is the last thing that `property` tries, so older proofs stay.
   `about_any` opens helpers and can also put the new value in place of the constant everywhere (`every`).

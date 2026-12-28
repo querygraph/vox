@@ -70,6 +70,8 @@ let rec together test =
 let clauses (d : Resolved.definition) ((shapes : Resolved.shape list), (body : Resolved.expr)) =
   let slot (s : Resolved.shape) = if s.made = None && s.slot <> None then Option.get s.slot else raise Other in
   let slots = List.map (function Some slot -> slot | None -> raise Other) in
+  (* With several constructors, those that differ share one [false]. *)
+  let body = match body.node with Share { default = { node = Boolean false; _ }; body; _ } -> body | _ -> body in
   let tag, parts, arms = match shapes, body.node with
     | [ { made = Some (tag, parts); _ } ], Switch { subject = { node = Var _; _ }; arms } when tag <> "" -> tag, parts, arms
     | _ -> raise Other in
