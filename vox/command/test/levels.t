@@ -1,5 +1,5 @@
-Universe levels, as in the kernel of LeanOx. The three functions are copied from its lib/level.ml
-without a change. A level that the kernel calls positive is worth more than zero, and `maximum` is
+Universe levels, as in the kernel of LeanOx. The first three functions and `zero` are copied from its
+lib/level.ml without a change. A level that the kernel calls positive is worth more than zero, and `maximum` is
 worth the larger of the two, also where it takes a shortcut. `imax` keeps the worth of `Imax`.
 
   $ cat > level.ml <<'EOF'
@@ -34,9 +34,15 @@ worth the larger of the two, also where it takes a shortcut. `imax` keeps the wo
   > let above l a = not (positive a) || some (worth l a) [@@vox.check]
   > let maximum_right l a b = worth l (maximum a b) = larger (worth l a) (worth l b) [@@vox.check]
   > let imax_right l a b = worth l (imax a b) = worth l (Imax (a, b)) [@@vox.check]
+  > let rec zero = function
+  >   | Zero -> true
+  >   | Succ _ | Param _ -> false
+  >   | Max (a,b) -> zero a && zero b
+  >   | Imax (_,b) -> zero b
+  > let zero_right l a = not (zero a) || worth l a = O [@@vox.check]
   > EOF
   $ vox check level.ml | grep -v '^Assumes\|^Proof'
-  Both AnTT kernels checked 17 claims without axioms.
+  Both AnTT kernels checked 19 claims without axioms.
   level.ml
        3  positive  safety by Vox
        9  maximum  safety by Vox
@@ -51,6 +57,8 @@ worth the larger of the two, also where it takes a shortcut. `imax` keeps the wo
       29  above  property by Vox
       30  maximum_right  property by Vox
       31  imax_right  property by Vox
+      32  zero  safety by Vox
+      37  zero_right  property by Vox
 
 Equal values have equal answers, also if their type has many constructors.
 
@@ -122,6 +130,44 @@ Without the rule, it does.
   open.ml:24:16: V110 subst with env = [], arg = Param "" fails because it raises Not_found.
   The model found a counterexample. To test trusted code locally, run
     vox diagnose open.ml --run
+  [1]
+
+`validate` raises Failure for an unknown parameter, and for nothing else. It returns nothing, so calls of it
+are only written one after another.
+
+  $ cat > validate.ml <<'EOF'
+  > type t = Zero | Param of string | Succ of t | Max of t * t | Imax of t * t
+  > 
+  > let rec known params = function
+  >   | Zero -> true
+  >   | Param p -> List.mem p params
+  >   | Succ a -> known params a
+  >   | Max (a, b) | Imax (a, b) -> known params a && known params b
+  > 
+  > let rec validate params = function
+  >   | Param p when not (List.mem p params) ->
+  >       failwith ("invalid reference to undefined universe level parameter '" ^ p ^ "'")
+  >   | Zero | Param _ -> ()
+  >   | Succ a -> validate params a
+  >   | Max (a,b) | Imax (a,b) -> validate params a; validate params b
+  > [@@vox.requires known]
+  > EOF
+  $ vox check validate.ml | grep -v '^Assumes\|^Proof'
+  Both AnTT kernels checked 5 claims without axioms.
+  validate.ml
+       3  known  safety by Vox
+       9  validate  contract by Vox
+  validate requires known
+
+  $ cat > checks.ml <<'EOF'
+  > let check (n : int) = if n < 0 then failwith "no"
+  > let good a b = a >= 0 && b >= 0
+  > let pair a b = check a; check b; a >= 0 && b >= 0 [@@vox.requires good]
+  > EOF
+  $ vox check checks.ml
+  checks.ml:1:37: V110 check with n = -1 fails because it raises Failure.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose checks.ml --run
   [1]
 
 A rule for values of any type also works for one whose own values have to fit, wherever they are.

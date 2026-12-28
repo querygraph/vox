@@ -215,8 +215,9 @@ and expression ctx e =
   | Texp_sequence (first,_,next) -> Statements.run statements ctx first (fun ctx -> expression ctx next)
   | Texp_assert (test,_) ->
       item "unreachable" ["check",span loc; "test",read test]
-  | Texp_ifthenelse (test,yes,Some no) ->
-      item "if" ["args",`List [read test; last ~facts:(tested test true) yes; last ~facts:(tested test false) no]]
+  | Texp_ifthenelse (test,yes,no) ->
+      let no = match no with Some no -> last ~facts:(tested test false) no | None -> Pure_expr.nothing loc in
+      item "if" ["args",`List [read test; last ~facts:(tested test true) yes; no]]
   | Texp_let _ | Texp_open _ -> definition ctx e expression
   | Texp_match _ -> cases ctx e ty expression
   | _ -> fail loc "unsupported expression in a pure module"

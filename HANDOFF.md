@@ -63,7 +63,10 @@ definite one (`about_search` in moves.ml). And a call of a function for any type
 caller has: looser.ml writes that step, with a lemma `looser₀TYPE` where one is needed. So a recursive function that is a
 rule keeps its generic form (`generic` in specialize.ml). Laws now match the result of a call up to equality.
 Open: that `subst` keeps the worth of a level. It holds with `Max` and `Imax` in place of `maximum` and `imax`, and with `maximum`
-alone in 20 seconds. With `imax` the search doesn't end within 280 seconds (q3.ml in session-notes/scratch/lv).
+alone in 20 seconds. With `imax` the search tries too many properties that don't help, and reaches the most that one
+proof may use (q4.ml in session-notes/scratch/lv, with the type of `env` written). That is about how `help` in lemmas.ml orders them.
+`zero` and `validate` are proved unchanged too. The reader takes `f a; f b` for calls that return nothing, and `if` without
+`else` as a result. Left in Level: `normalize`, and what uses it (`predecessor`, `equal`, `geq`), which need `Map.Make`.
 1a935bc, f7a0876, ceac634 and e5199eb have the full gate on the Intel Mac and on Linux (2026-12-28). Apple silicon isn't tested.
 
 The nightly cleanup of /private/tmp removed files that were older than three days, so sources and scripts now live

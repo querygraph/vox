@@ -13428,6 +13428,10 @@ and `assert false`. `List.hd`, `List.tl` and `Option.get` raise
 one by themselves, and Vox proves that they don't. If an exception is a
 real answer, return an option or a result instead.
 
+A function can also just check something and return nothing, as in
+`let check n = if n < 0 then failwith "negative"`. Write `check a; check b`
+in front of a result to use it.
+
 ## Can two files share a type?
 
 An account lives in one file and the till that charges it in

@@ -211,7 +211,8 @@ let rec run r ctx e (next : next) =
       begin match r.read ctx e with
       | `Assoc fields as raised when List.assoc "op" fields = `String "raise" || List.assoc "op" fields = `String "invalid_arg" ->
           stop raised (next ctx)
-      | _ -> fail loc "this call changes nothing here. Expected an assignment, a condition or a loop"
+      (* It returns nothing, but it can raise an exception, or have a rule. *)
+      | called -> bind_in loc (Pure_expr.nothing loc) called (next ctx)
       end
   | _ -> fail loc "expected an assignment, a condition or a loop"
 

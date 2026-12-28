@@ -7,6 +7,9 @@ let node loc ty op fields : Reader_json.t =
   `Assoc (["op",`String op; "type",ty; "span",span loc] @ fields)
 
 let scalar ty : Reader_json.t = `List [`String "data"; `String ty]
+
+(* The value [()], or its pattern. *)
+let nothing loc = node loc (scalar "unit") "construct" ["family",`String "unit"; "name",`String "unit_value"; "args",`List []]
 let integer_type = scalar "int"
 let bool_type = scalar "bool"
 let char_type = scalar "char"
