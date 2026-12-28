@@ -56,7 +56,7 @@ calls that return integers and Booleans. The search for a law (lemmas.ml) knows 
 value has two constructors, and says that the parts are equal if the constructor is the same (`take₀…` in exact.ml). With this, `worth l (maximum a b) = larger (worth l a) (worth l b)` for LeanOx's Level is
 proved in 6 seconds, and `imax` keeps the worth of `Imax` (12 seconds). For that, `revisit` opens a definition before any
 law is tried if the value is known down to its last part (`goes_on` in prove.ml).
-1a935bc, f7a0876 and ceac634 have the full gate on the Intel Mac and on Linux (2026-12-28). Apple silicon isn't tested.
+1a935bc, f7a0876, ceac634 and e5199eb have the full gate on the Intel Mac and on Linux (2026-12-28). Apple silicon isn't tested.
 
 The nightly cleanup of /private/tmp removed files that were older than three days, so sources and scripts now live
 in dev-v8/work and dev-v8/session-notes/scratch. `linux.sh` there runs a command in the container and stops it if somebody
