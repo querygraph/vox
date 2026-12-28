@@ -1,5 +1,6 @@
 Universe levels, as in the kernel of LeanOx. The three functions are copied from its lib/level.ml
-without a change. A level that the kernel calls positive is worth more than zero.
+without a change. A level that the kernel calls positive is worth more than zero, and `maximum` is
+worth the larger of the two, also where it takes a shortcut.
 
   $ cat > level.ml <<'EOF'
   > type t = Zero | Param of string | Succ of t | Max of t * t | Imax of t * t
@@ -27,11 +28,14 @@ without a change. A level that the kernel calls positive is worth more than zero
   >   | Succ a -> S (worth l a)
   >   | Max (a, b) -> larger (worth l a) (worth l b)
   >   | Imax (a, b) -> (match worth l b with O -> O | S _ as n -> larger (worth l a) n)
+  > let same a = larger a a = a [@@vox.check]
+  > let right a = larger a O = a [@@vox.check]
   > let either a b = some (larger a b) = (some a || some b) [@@vox.check]
   > let above l a = not (positive a) || some (worth l a) [@@vox.check]
+  > let maximum_right l a b = worth l (maximum a b) = larger (worth l a) (worth l b) [@@vox.check]
   > EOF
   $ vox check level.ml | grep -v '^Assumes\|^Proof'
-  Both AnTT kernels checked 12 claims without axioms.
+  Both AnTT kernels checked 16 claims without axioms.
   level.ml
        3  positive  safety by Vox
        9  maximum  safety by Vox
@@ -40,8 +44,11 @@ without a change. A level that the kernel calls positive is worth more than zero
       18  value  safety by Vox
       19  larger  safety by Vox
       20  worth  safety by Vox
-      26  either  property by Vox
-      27  above  property by Vox
+      26  same  property by Vox
+      27  right  property by Vox
+      28  either  property by Vox
+      29  above  property by Vox
+      30  maximum_right  property by Vox
 
 Equal values have equal answers, also if their type has many constructors.
 

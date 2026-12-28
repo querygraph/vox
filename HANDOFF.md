@@ -51,9 +51,10 @@ Equality, on the branch `equal-strings` (worktree dev-v8/work): two strings that
 proofs, and so are types with strings. The proof is fixed text, `texts` in exact.ml with templates/texts.in: an induction over the
 steps of `bytes·string`. There is no converse, because `a = a` needs the length to be an integer. `equations` in
 prove.ml has the case for two plain strings, since proofs look inside `equal·string`. `revisit` now also compares
-calls that return integers and Booleans. Open: `worth l (maximum a b) = larger (worth l a) (worth l b)` for LeanOx's
-Level. Each case holds alone. Together, `a = Zero || a = b` splits `a` before `a = b` is known, and then `=` is
-opened for every pair of constructors. Idea: don't open a comparison that has the theorems of Exact until the end.
+calls that return integers and Booleans. The search for a law (lemmas.ml) knows a constructor from an equation, matches
+`larger x x` when both values are equal, and uses equal arguments before other properties. `torn` ends a path where one
+value has two constructors. With this, `worth l (maximum a b) = larger (worth l a) (worth l b)` for LeanOx's Level is
+proved in 6 seconds. Open: the same for `imax`. Each of its cases holds alone, but not all in one claim.
 
 The nightly cleanup of /private/tmp removed files that were older than three days, so sources and scripts now live
 in dev-v8/work and dev-v8/session-notes/scratch. `linux.sh` there runs a command in the container and stops it if somebody

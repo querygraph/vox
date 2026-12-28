@@ -740,9 +740,9 @@ and because t (callee : Resolved.definition) ((call : Path.call), (answer : Path
 (* Two values can turn out to be equal after the calls with them were made. Then two calls with equal
    arguments have equal results, and one of the values says more about the calls with the other. That
    comes last, because it follows a definition, which can have many paths. The answer is [None] if
-   there is nothing new. *)
-and revisit t s (path : Path.t) follow =
-  let again path = match revisit t s path follow with Some proof -> proof | None -> follow path in
+   there is nothing new. Only with [look] does it follow a definition for that. *)
+and revisit t s ~look (path : Path.t) follow =
+  let again path = match revisit t s ~look path follow with Some proof -> proof | None -> follow path in
   let known = equations t path in
   let said one = Some (learn ~known t s ~inside:false one path again) in
   let rec pairs = function
@@ -756,12 +756,33 @@ and revisit t s (path : Path.t) follow =
          let found = agree t s (Instance.apply call.types callee.func.output) answer.value other.value same path again in
          Some (because t callee one changes (Printf.sprintf "(%s.1.1.1 _ %s)" other.given (lambda same found)))) in
   let more one = match news ~known t s ~inside:false one path with Some (_, _, _, _ :: _) -> true | _ -> false in
+  match torn ~known path with
+  | Some proof -> Some (leaf t s proof)
+  | None ->
   match List.find_opt (fun one -> settled t ~known one path <> None) path.answers with
   | Some one -> said one
   | None ->
     match pairs path.answers with
     | Some proof -> Some proof
-    | None -> Option.bind (List.find_opt (fun one -> more one) path.answers) said
+    | None -> if look then Option.bind (List.find_opt more path.answers) said else None
+
+(* Is there a value with one constructor that is equal to one with another? Then this path can't happen. *)
+and torn ~known (path : Path.t) =
+  let types text = List.sort_uniq compare (List.filter_map (fun (e : Path.equation) -> if fst e.left = text || fst e.right = text then Some e.ty else None) known) in
+  let conflict (text, (tag, _, seen)) =
+    let other ty (_, (value : Path.value), same) =
+      let test other proof =
+        let test = Eliminators.test ty other in
+        Text.app "Machine.conflict" [ Path.field_equal test seen; Path.field_equal test proof ] in
+      match value with
+      | Made (other, _) when other <> tag -> Some (test other same)
+      | Unknown { text; _ } ->
+        (match List.assoc_opt text path.tags with
+         | Some (other, _, made) when other <> tag -> Some (test other (Text.app "Recursion.chain" [ same; made ]))
+         | _ -> None)
+      | _ -> None in
+    List.find_map (fun ty -> List.find_map (other ty) (equals ~known ty text)) (types text) in
+  if known = [] then None else List.find_map conflict path.tags
 
 (* Do these two calls have equal arguments, and results that aren't known to be equal yet? *)
 and alike t ~known (path : Path.t) ((call : Path.call), (answer : Path.answer)) ((earlier : Path.call), (other : Path.answer)) =

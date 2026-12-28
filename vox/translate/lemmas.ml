@@ -185,6 +185,12 @@ let instances t (d : Resolved.definition) ~loose (path : Path.t) =
     (match e.node with Bind (Some slot, value, _) -> [ slot, value ] | _ -> []) @ List.concat_map binds (Resolved.children e) in
   let bound = List.concat_map binds (Resolved.parts d.body) in
   let steps = ref 0 in
+  (* The constructor of a value, which can also be known because the value is equal to another one. *)
+  let equations = lazy (equations t path) in
+  let made ty text =
+    match List.assoc_opt text path.tags with
+    | Some (tag, values, _) -> Some (tag, values)
+    | None -> List.find_map (function _, Path.Made (tag, values), _ -> Some (tag, values) | _ -> None) (equals ~known:(Lazy.force equations) ty text) in
   let rec fit (e : Resolved.expr) value known =
     incr steps;
     match e.node with
@@ -192,15 +198,17 @@ let instances t (d : Resolved.definition) ~loose (path : Path.t) =
     | Var slot when List.mem_assoc (Some slot) types ->
       (match List.assoc_opt slot known with
        | None -> [ (slot, value) :: known ]
-       | Some other -> if same (List.assoc (Some slot) types) other value then [ known ] else [])
+       | Some other ->
+         let ty = List.assoc (Some slot) types in
+         if same ty other value || equal ~known:(Lazy.force equations) ty (spell t ty other) (spell t ty value) <> None then [ known ] else [])
     | Call { callee; _ } when callee.func.recursive ->
       List.filter_map (fun (found, known) -> if same callee.func.output found.Path.value value then Some known else None) (answers e known)
     | Make (tag, parts) ->
       (match value with
        | Made (other, values) -> if other = tag then all parts values known else []
-       | Unknown { text; _ } ->
-         (match List.assoc_opt text path.tags with
-          | Some (other, values, _) when other = tag -> all parts values known
+       | Unknown { ty; text; _ } ->
+         (match made ty text with
+          | Some (other, values) when other = tag -> all parts values known
           | _ -> [])
        | _ -> [ known ])
     (* A string that is made of others. *)
@@ -370,7 +378,11 @@ let truth t s ~at reason value path accept =
     if not (is_law d) then top s.goal.func || s.goal.func.check = None else List.for_all known (calls d) in
   let rec attempt accept used waiting path =
     truth t s ~missing:(fun () -> help accept used waiting path) ~at reason value path accept
+  (* What equal values say about the calls that are here comes before any property, which can make new calls. *)
   and help accept used waiting path =
+    match revisit t s ~look:false path (attempt accept used waiting) with
+    | Some proof -> proof
+    | None ->
     let candidate (d : Resolved.definition) ?itself ?(loose = false) goal =
       if d.func.arity > 0 && d.func.arity <> s.goal.func.arity then [] else
       let fresh_ (matched, args) =
@@ -384,8 +396,8 @@ let truth t s ~at reason value path accept =
     let loose = match induction with
       | Some (d, itself, goal) when left d <> [] -> candidate d ~itself ~loose:true goal
       | _ -> [] in
-    (* When no property is left, see what those that were used say about the calls before them. *)
-    let give_up () = match revisit t s path (attempt accept used []) with
+    (* When no property is left, the definitions may say more about calls with a value whose constructor is known by now. *)
+    let give_up () = match revisit t s ~look:true path (attempt accept used []) with
       | Some proof -> proof
       | None -> raise (Unproved (Explain.place at)) in
     let rec first = function
