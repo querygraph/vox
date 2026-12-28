@@ -232,6 +232,11 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   (`vox/command/verdicts.ml`). The page that describes it and its shared cases are a proposal for grotto, on the local
   branch `verdicts-as-data`, and need a pull request that the user agrees to. Until then the Guide doesn't mention it.
   The rules of a function come from the source (`Outline.rules`), so that they are there when nothing was proved.
+- `vox claims REQUEST.json --out DIR` answers a request in Rat's form `engine-request-1` (claims.ml), for the shared
+  workflow UniRox. The folder has nothing of the time or the place in it, so a replay is a new check that has to give the
+  same folder. No saved result is used, and both kernels run. A statement carries the source of its predicates and the
+  digest of the approved-rule format. A witness says that only Vox checked it. If Vox can't read one function, or a tool
+  fails, there is no folder at all, and the exit code is 2. claims.t has the example, examples/postage/rate.ml.
 - When the whole program has no proof, `vox verdicts` asks about each function alone, several at a time.
 - `--only NAME`, and so the editor, left out the properties in front of a function, and then refused what the whole file
   proves. If one function has no proof, `Checked.run` now tries again with them (`Focus.about`). They become a part of

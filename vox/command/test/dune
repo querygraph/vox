@@ -10,7 +10,7 @@
  (alias diagnose))
 
 (cram
- (applies_to apart joining searches_inside letters levels check facts projects sorting store verdicts equal parts helps characters strings searches)
+ (applies_to apart claims joining searches_inside letters levels check facts projects sorting store verdicts equal parts helps characters strings searches)
  (deps %{bin:vox})
  (runtest_alias false)
  (alias check))
