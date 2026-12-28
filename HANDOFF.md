@@ -36,8 +36,9 @@ Also on `joined-strings`, at 2f62ff6: other functions can use what a loop makes.
 commit, 2026-12-27: unit, examples and suite pass on the Intel Mac; on Linux unit and suite pass, and the examples
 need another run, because they ran into their time limit. Loops inside another
 expression are at ba6b6d7, with the full gate on both systems. After it, at 6045d2d,
-searches and folds inside other expressions, also with the full gate on both systems. The next commit names them in
+searches and folds inside other expressions, also with the full gate on both systems. b90b2e4 names them in
 messages as the search in f (`word` in loops_apart.ml), and a law of `about_any` can assume what the claim requires.
+It has the full gate on both systems too (2026-12-27).
 
 grotto: `verdicts-1` is in its main, and `vox verdicts` writes it. The release has the editor core at 02e33671. The
 branch `joined-strings` has 0e80de9, where a tool only reads its own settings.
