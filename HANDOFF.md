@@ -43,7 +43,9 @@ receipt.json came from the Python tools and are gone. `make vox-release` runs th
 - [x] Unit tests, suite and examples on Apple silicon at 73ff4f3
 - [x] Timings against 0.7.2 on the Intel Mac, in VOX_BENCHMARKS.md
 - [x] "What we checked" in the notes
-- [ ] After the release: vox.rattle.fast, First Pair and FIRSTPAIR.md
+- [x] First Pair has The Vox Guide 0.8.0 (0.8.0-3ad9f76e)
+- [ ] vox.rattle.fast: 231e3df in dev-v8/rattlefast-080, Rat publishes it
+- [ ] The 0.8.0 post: a draft in dev-v8/blog, branch `blog-0.8.0`, not pushed. The user reads it first
 
 `a ^ b` is on the branch `joined-strings`, not on main, because main stays the release until its tag. The user
 decided that it may assume enough memory, as `@` on lists does. pieces.ml gives `^` its length as a count,
