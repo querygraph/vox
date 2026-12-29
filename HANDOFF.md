@@ -2,10 +2,19 @@
 
 ## Resume · 2026-12-26 · Preparing Vox 0.8.0
 
-**State on 2026-12-29, 00:56.** Branch `joined-strings`, nothing pushed. At 31b8f1a the unit tests, the suite and all
-examples pass on the Intel Mac and on Linux. Apple silicon isn't tested. This commit is meant to be Vox's pin in
-UniRox. New since e5199eb: `subst`, `validate` and `zero` of LeanOx's Level, calls that only check something, and
-`vox claims`, where every counterexample has its arguments by name (`Issue.inputs`) and every claim names its tools.
+**State on 2026-12-29, 02:40.** The branches `joined-strings` and `unirox-pin` are on GitHub. `main` with the release state
+of 0.8.0 (73ff4f3) isn't pushed.
+- UniRox pins 31b8f1a. The unit tests, the suite and all examples pass there on the Intel Mac and on Linux, and Rox's
+  joint test passes with it on Linux.
+- 78f845b takes the editor core from grotto's main, where pull requests 7 and 9 to 14 are merged now, and drops unused
+  arguments, so that dune's dev profile builds. The unit tests, the suite and all examples pass on the Intel Mac. The
+  test in VS Code passed with the new core, just before that cleanup. Linux hasn't run it.
+- 73ff4f3 passes the unit tests, the suite and all examples on Apple silicon (Capitola, macOS 26.2). The package
+  vox-0.8.0-darwin-arm64.vsix of that commit is in dev-v8/release-0.8.0-arm64. Nobody has tested it in VS Code or with
+  the installer yet. Capitola is away from 2026-12-29 on.
+
+New since e5199eb: `subst`, `validate` and `zero` of LeanOx's Level, calls that only check something, and `vox claims`,
+where every counterexample has its arguments by name (`Issue.inputs`) and every claim names its tools.
 
 To run all tests again, first see that Docker (Colima) and the container of AnTT run. On the Mac:
 `free.sh zsh gate.sh unit`, `suite`, `examples 570` until it ends with 0, all in session-notes/scratch. Then the same on
@@ -18,7 +27,7 @@ New language work pauses until the shared workflow UniRox passes its joint test 
 All tests of examples/ depend on the whole folder, so accepting one output runs all of them again, for half an hour.
 Run a single one with `dune build @examples/till/test`.
 
-The user chose 0.8.0 and asked to prepare it. Nothing of Vox is pushed: pushing main, the tag, the downloads and the
+The user chose 0.8.0 and asked to prepare it. Work branches are pushed as they pass. Pushing main, the tag, the downloads and the
 page each need the user's word. The version is in aurox/dune-project, editors/vscode/manifest.json, book.build.json
 and the texts. The notes are release/0.8.0.md.
 
@@ -30,11 +39,11 @@ receipt.json came from the Python tools and are gone. `make vox-release` runs th
 - [x] VSIX for darwin-x64 and linux-x64. test-install.sh and test-setup.sh pass on the Mac and in vox-empty, and
       try.ts with TypeSec passes in VS Code on the Mac.
 - [x] `dev library FOLDER` makes aurox-0.8.0.tar.gz. It builds and passes its tests after unpacking.
-- [ ] VSIX for darwin-arm64, built and tested on Capitola
+- [ ] VSIX for darwin-arm64: built from 73ff4f3, still to test in VS Code and with the installer
 - [ ] Rebuild all files from the tagged commit, then SHA256SUMS
-- [ ] Examples and suite on Apple silicon (Capitola, when the user says that it is free)
+- [x] Unit tests, suite and examples on Apple silicon at 73ff4f3
 - [x] Timings against 0.7.2 on the Intel Mac, in VOX_BENCHMARKS.md
-- [ ] "What we checked" in the notes, after Apple silicon
+- [ ] "What we checked" in the notes, after the test of the arm64 package
 - [ ] After the release: vox.rattle.fast, First Pair and FIRSTPAIR.md
 
 `a ^ b` is on the branch `joined-strings`, not on main, because main stays the release until its tag. The user
