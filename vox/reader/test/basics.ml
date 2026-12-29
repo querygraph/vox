@@ -122,6 +122,14 @@ let text_searched (x : int) (s : string) =
   let loud = String.map Char.uppercase_ascii s in
   [ flag (String.exists (fun c -> c = letter x) (s ^ "a")); flag (String.for_all (fun c -> c <> letter x) loud);
     x + String.fold_left (fun known c -> if c = 'a' then known + 1 else known) 0 s ]
+let text_made (x : int) (s : string) =
+  let t = String.make (String.length s) (letter x) in
+  let at i = if i < String.length t then Char.code t.[i] else 0 in
+  [ String.length t; at 0; at 1; at 2; at 3 ]
+let text_letter (x : int) (s : string) =
+  let at c = match String.index_opt (s ^ "z") c with Some i -> i | None -> -1 in
+  [ flag (String.contains s (letter x)); flag (String.contains (String.map Char.uppercase_ascii s) 'A'); at 'a'; at 'q'; at (letter x);
+    String.length (String.make (String.length s) 'b'); flag (String.make (String.length s) 'a' = s); flag (not (String.contains s 'a') && x > 0) ]
 let text_init (_ : int) (s : string) = String.init (String.length s) (fun i -> String.get s (String.length s - 1 - i))
 let text_letters (x : int) (a : int iarray) = String.init (Iarray.length a) (fun i -> if Iarray.get a i > x then '+' else '-')
 let text_concat (x : int) (s : string) =

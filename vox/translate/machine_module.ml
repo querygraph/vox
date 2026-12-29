@@ -155,7 +155,7 @@ let support ~stored ~checked ~scheduler ~interfaces ~relies ~uses:above (t : Res
   String.concat "\n" (((if stored then header ^ equal_fields else header) :: above) @ List.concat_map fst parts), ("Code/Machine.antt", Library.file "machine") :: files, linear
 
 (* The names that the generated machine code defines or imports next to plain data. *)
-let provided = [ "Machine"; "Parallel"; "Contract"; "Checked"; "Direct"; "Linear"; "Digits"; "Product"; "Times"; "Characters"; "Pieces"; "Recursion"; "Steps"; "Promise"; "Choice"; "Tuple"; "ℤ" ]
+let provided = [ "Machine"; "Parallel"; "Contract"; "Checked"; "Direct"; "Linear"; "Digits"; "Product"; "Times"; "Characters"; "Pieces"; "Recursion"; "Steps"; "Texts"; "Promise"; "Choice"; "Tuple"; "ℤ" ]
 
 (* Resolve the functions of a module. Their names must not meet those of the generated code. *)
 let resolve ?libraries ?offers ?(layouts = []) ?(maps = []) ~file target declarations =
@@ -339,7 +339,10 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
     | [] -> head, [], files
     | opened ->
       "pub mod Steps\n" ^ head, Eliminators.growth layouts looks_inside @ List.map Grown.block opened, files @ [ "Code/Steps.antt", Library.file "steps" ] in
-  let grown = grown @ Exact.blocks layouts prover.search.exact in
+  let head, files =
+    if not (List.exists Exact.has_text prover.search.exact) then head, files
+    else "pub mod Texts\n" ^ head, files @ [ "Code/Texts.antt", Library.file "texts" ] in
+  let grown = grown @ Looser.blocks layouts prover.search.looser @ Exact.blocks layouts prover.search.exact @ List.map (Exact.taking layouts) prover.search.taken in
   let goal (claim, name) =
     match List.assoc_opt name t.functions with
     | Some d when String.starts_with ~prefix:"proof_" claim ->

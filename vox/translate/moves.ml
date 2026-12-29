@@ -516,11 +516,18 @@ let about_found ?(given = fun _ -> []) ?asked (g : func) p names =
     match asked with Some h -> make first bool (Call (h.name, own)), found | None -> found, truth true in
   equal ~given p nothing [ "found" ] g.inputs sides
 
-(* [h] tells whether the search [g] finds something. *)
+(* [h] tells whether the search [g] finds something. One of them can be for any type and the other for
+   a certain one. Then the law is about that type. *)
 let about_search (h : func) (g : func) p =
+  let law g = Some (about_found g p [ h.name; g.name ] ~asked:h) in
   match g.output with
-  | Data ("option", _) when h.output = bool && h.inputs = g.inputs && h.arity = g.arity ->
-    Some (about_found g p [ h.name; g.name ] ~asked:h)
+  | Data ("option", _) when h.output = bool ->
+    if h.inputs = g.inputs && h.arity = g.arity then law g
+    else if g.arity = 0 then Option.bind (Instance.arguments h g.inputs bool) (fun _ -> law g)
+    else if h.arity = 0 then
+      Option.bind (Instance.matching ~arity:g.arity g.inputs h.inputs) (fun types ->
+        law { g with arity = 0; inputs = h.inputs; output = Instance.apply types g.output })
+    else None
   | _ -> None
 
 (* Every position of a list has an element. [h] counts them. *)

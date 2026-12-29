@@ -10275,7 +10275,8 @@ validator refuses it.
 
 You can compare characters and match on them, read a
 string at a position, and scan it with `String.for_all`,
-`String.exists` or `String.fold_left`. Integers have
+`String.exists` or `String.fold_left`. `String.contains` and
+`String.index_opt` look for one character. Integers have
 constant patterns too, such as `4 | 6 | 9 | 11 -> 30`.
 `Char.uppercase_ascii`, `Char.lowercase_ascii` and `Char.chr` work as
 well. `Char.chr n` needs an `n` between 0 and 255.
@@ -11994,9 +11995,9 @@ to `full (total + max 0 (min most p) / 2) rest` and run
 `vox diagnose till.ml --run`.
 
 ```text
-full with total = 0, items = [Price 10000; Half; Price 2] fails
+full with total = 10000, items = [Half; Price 2] fails
 because the result violates
-fair(0, [Price 10000; Half; Price 2], 10001).
+fair(10000, [Half; Price 2], 10001).
 ```
 
 ### What are the limits?
@@ -13426,6 +13427,10 @@ You can write `raise`, `raise_notrace`, `failwith`, `invalid_arg`
 and `assert false`. `List.hd`, `List.tl` and `Option.get` raise
 one by themselves, and Vox proves that they don't. If an exception is a
 real answer, return an option or a result instead.
+
+A function can also just check something and return nothing, as in
+`let check n = if n < 0 then failwith "negative"`. Write `check a; check b`
+in front of a result to use it.
 
 ## Can two files share a type?
 

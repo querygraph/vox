@@ -2,6 +2,22 @@
 
 ## Resume · 2026-12-26 · Preparing Vox 0.8.0
 
+**State on 2026-12-29, 00:56.** Branch `joined-strings`, nothing pushed. At 31b8f1a the unit tests, the suite and all
+examples pass on the Intel Mac and on Linux. Apple silicon isn't tested. This commit is meant to be Vox's pin in
+UniRox. New since e5199eb: `subst`, `validate` and `zero` of LeanOx's Level, calls that only check something, and
+`vox claims`, where every counterexample has its arguments by name (`Issue.inputs`) and every claim names its tools.
+
+To run all tests again, first see that Docker (Colima) and the container of AnTT run. On the Mac:
+`free.sh zsh gate.sh unit`, `suite`, `examples 570` until it ends with 0, all in session-notes/scratch. Then the same on
+Linux with a new bundle and `linux.sh bash /home/vox/vox-linux/gate7t.sh`. The Mac needs about 20 minutes with 8
+processes. Linux needs an hour when the other containers are busy.
+
+New language work pauses until the shared workflow UniRox passes its joint test (Rat keeps the plan and the answers in
+~/src/rat/.git/unirox.md). Vox's part of it is done. Rox takes a counterexample that only Vox checked for `refuted`. Afterwards go on with `subst` and `imax`, see below.
+
+All tests of examples/ depend on the whole folder, so accepting one output runs all of them again, for half an hour.
+Run a single one with `dune build @examples/till/test`.
+
 The user chose 0.8.0 and asked to prepare it. Nothing of Vox is pushed: pushing main, the tag, the downloads and the
 page each need the user's word. The version is in aurox/dune-project, editors/vscode/manifest.json, book.build.json
 and the texts. The notes are release/0.8.0.md.
@@ -38,12 +54,40 @@ need another run, because they ran into their time limit. Loops inside another
 expression are at ba6b6d7, with the full gate on both systems. After it, at 6045d2d,
 searches and folds inside other expressions, also with the full gate on both systems. b90b2e4 names them in
 messages as the search in f (`word` in loops_apart.ml), and a law of `about_any` can assume what the claim requires.
-It has the full gate on both systems too (2026-12-27).
+It has the full gate on both systems too, and so has b1185cc
+with `String.contains`, `index_opt` and `make` (2026-12-27). Next: `init` and `make` with any length, and that a found
+position is the first one.
 
 grotto: `verdicts-1` is in its main, and `vox verdicts` writes it. The release has the editor core at 02e33671. The
 branch `joined-strings` has 0e80de9, where a tool only reads its own settings.
 
 Build the release files from the tag, with `main` checked out. A VSIX from the branch has the same name.
+
+Equality, on the branch `equal-strings` (worktree dev-v8/work): two strings that compare equal are the same value in
+proofs, and so are types with strings. The proof is fixed text, `texts` in exact.ml with templates/texts.in: an induction over the
+steps of `bytes·string`. There is no converse, because `a = a` needs the length to be an integer. `equations` in
+prove.ml has the case for two plain strings, since proofs look inside `equal·string`. `revisit` now also compares
+calls that return integers and Booleans. The search for a law (lemmas.ml) knows a constructor from an equation, matches
+`larger x x` when both values are equal, and uses equal arguments before other properties. `compared` ends a path where one
+value has two constructors, and says that the parts are equal if the constructor is the same (`take₀…` in exact.ml). With this, `worth l (maximum a b) = larger (worth l a) (worth l b)` for LeanOx's Level is
+proved in 6 seconds, and `imax` keeps the worth of `Imax` (12 seconds). For that, `revisit` opens a definition before any
+law is tried if the value is known down to its last part (`goes_on` in prove.ml).
+
+`subst` from Level needed three things. A type gives at most 800 sample inputs (`spread` in samples.ml), where a list
+of pairs with trees had hundreds of thousands. The law that ties a search to its test is stated for the type of the more
+definite one (`about_search` in moves.ml). And a call of a function for any type passes a weaker proof than the
+caller has: looser.ml writes that step, with a lemma `looser₀TYPE` where one is needed. So a recursive function that is a
+rule keeps its generic form (`generic` in specialize.ml). Laws now match the result of a call up to equality.
+Open: that `subst` keeps the worth of a level. It holds with `Max` and `Imax` in place of `maximum` and `imax`, and with `maximum`
+alone in 20 seconds. With `imax` the search tries too many properties that don't help, and reaches the most that one
+proof may use (q4.ml in session-notes/scratch/lv, with the type of `env` written). That is about how `help` in lemmas.ml orders them.
+`zero` and `validate` are proved unchanged too. The reader takes `f a; f b` for calls that return nothing, and `if` without
+`else` as a result. Left in Level: `normalize`, and what uses it (`predecessor`, `equal`, `geq`), which need `Map.Make`.
+1a935bc, f7a0876, ceac634 and e5199eb have the full gate on the Intel Mac and on Linux (2026-12-28). Apple silicon isn't tested.
+
+The nightly cleanup of /private/tmp removed files that were older than three days, so sources and scripts now live
+in dev-v8/work and dev-v8/session-notes/scratch. `linux.sh` there runs a command in the container and stops it if somebody
+takes the Mac alone.
 
 ## Checkpoint · 2026-12-23 · Function groups and no Python, on the local main
 
@@ -204,6 +248,11 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   (`vox/command/verdicts.ml`). The page that describes it and its shared cases are a proposal for grotto, on the local
   branch `verdicts-as-data`, and need a pull request that the user agrees to. Until then the Guide doesn't mention it.
   The rules of a function come from the source (`Outline.rules`), so that they are there when nothing was proved.
+- `vox claims REQUEST.json --out DIR` answers a request in Rat's form `engine-request-1` (claims.ml), for the shared
+  workflow UniRox. The folder has nothing of the time or the place in it, so a replay is a new check that has to give the
+  same folder. No saved result is used, and both kernels run. A statement carries the source of its predicates and the
+  digest of the approved-rule format. A witness says that only Vox checked it. A function that Vox can't read is
+  `unknown`, and the exit code is 2. If a tool fails there is no folder at all. claims.t has the example, examples/postage/rate.ml.
 - When the whole program has no proof, `vox verdicts` asks about each function alone, several at a time.
 - `--only NAME`, and so the editor, left out the properties in front of a function, and then refused what the whole file
   proves. If one function has no proof, `Checked.run` now tries again with them (`Focus.about`). They become a part of
@@ -256,6 +305,18 @@ local main, and later `mutual-recursion` after its gate. Work goes on in dev-v8/
   position promises that it is in the array and passes the test (`found`), because the author reads the array there.
   Nothing else in Vox knows about these functions, apart from one group of laws: `about_walk` in moves.ml says what a test
   tells about `a ^ b`. command/test/searches_inside.t.
+- `String.make`, `contains` and `index_opt` are read as `init`, `exists` and `find_index` with one character
+  (`with_character` in reader/traversal.ml). Vox doesn't know yet that a found position is the first one.
+  `make` has the limit of `init`: its length is that of an array or a string. command/test/letters.t.
+- `a = b` now gives the same value for types with three or more constructors too. They share the answer `false`
+  (`Share` in exact.ml). Still open for types that contain a string.
+- A survey of LeanOx asked the reader about each of its 1,918 functions with only what that one needs: it reads 52.
+  The types stop nearly all others: those of another module, `Map.Make`, mutable fields, `Z.t`, `format4`, arrays.
+  Start with lib/level.ml, which all others need: six of its eleven functions are read, and command/test/levels.t proves
+  that `positive` is right. Open: that `maximum` and `imax` keep the worth of a level. All cases of `maximum` are proved
+  alone, except `a = b` because of the string. Together they aren't, even with an int in place of the string: after a test
+  such as `a = Zero || a = b`, no attempt combines the equation with a property about `larger x x`.
+  `validate` (a function called only for its exception), `Map.Make` and `List.assoc` come next.
 - An induction can now keep a call that it opens (`opened` in prove.ml, `Both`). Before, `scan (a ^ b) p` was only its
   definition, and a law about the call said nothing. This is the last thing that `property` tries, so older proofs stay.
   `about_any` opens helpers and can also put the new value in place of the constant everywhere (`every`).

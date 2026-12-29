@@ -81,7 +81,8 @@ let basic =
     on_text "text_empty" truth text_empty; on_text "text_joined" (list number) text_joined; on_text "text_past" number text_past;
     on_text "text_sub" number text_sub; on_text "text_rest" number text_rest; on_text "text_sides" (list number) text_sides;
     to_text "text_map" text_map; to_text "text_mapi" text_mapi; to_text "text_init" text_init;
-    on_text "text_twice" (list number) text_twice; on_text "text_searched" (list number) text_searched; on_text "text_nested" (list number) text_nested;
+    on_text "text_twice" (list number) text_twice; on_text "text_made" (list number) text_made; on_text "text_letter" (list number) text_letter;
+    on_text "text_searched" (list number) text_searched; on_text "text_nested" (list number) text_nested;
     List.map (fun position -> entry ~position ~given:elements "text_letters" (fun x l -> Native.Character (String.get (text_letters x (Iarray.of_list l)) position))) [ -1; 0; 1; 2 ];
     on_text "text_concat" (list number) text_concat ]
 

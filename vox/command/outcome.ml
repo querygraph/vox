@@ -24,6 +24,13 @@ let run ~jobs f =
   | exception ((Invalid_argument _ | Not_found | Assert_failure _ | Match_failure _ | Division_by_zero) as error) ->
     failed "V501" "tool" (mistake error)
 
+(* Go on unless a tool failed, which says nothing about the program. *)
+let answered = function
+  | Failed { code = "V401"; _ } -> raise Vox_system.Process.Timeout
+  | Failed { code = "V501"; message; _ } -> Vox_system.Process.unavailable "%s" message
+  | Problems ({ category = "tool" | "timeout"; _ } as issue :: _) -> raise (Issue.Found issue)
+  | Problems _ | Failed _ | Done _ -> ()
+
 let status = function
   | Done _ -> 0
   | Problems ({ category = "tool" | "timeout" | "resource"; _ } :: _) | Failed { category = "tool" | "timeout"; _ } -> 2

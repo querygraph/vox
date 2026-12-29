@@ -241,6 +241,18 @@ let verdicts =
     | Done () -> print [ Yojson.Safe.to_string (Verdicts.json judged) ]; Outcome.status outcome
     | changed -> finish ~command:"verdicts" ~as_json:false ~to_json:(fun _ -> `Null) ~to_text:ignore changed
 
+let claims =
+  let doc = "Answer a request of Rat for named claims, in a new folder that depends only on what Vox read." in
+  let request = Arg.(required & pos 0 (some file) None & info [] ~docv:"REQUEST.json" ~doc:"The functions, and what to prove about them.") in
+  let out = Arg.(required & opt (some string) None & info [ "out" ] ~docv:"DIR" ~doc:"A new folder for the answer.") in
+  Cmd.v (Cmd.info "claims" ~doc)
+  @@
+  let+ request and+ out and+ jobs and+ cases in
+  let outcome = Outcome.run ~jobs (fun () -> Claims.run ~jobs ~cases ~out (Compiler.read_file request)) in
+  let code = finish ~command:"claims" ~as_json:false ~to_json:Claims.json ~to_text:(fun r -> print [ Yojson.Safe.to_string (Claims.json r) ]) outcome in
+  (* Without an answer it is never 1, which means that Vox could not prove a claim. *)
+  match outcome with Done r -> r.status | _ -> max code 2
+
 let explain =
   let doc = "Read a reviewed contract of the scheduler or of Aurox, or the exact statement of a claim." in
   let contract = Arg.(value & pos 0 (some string) None & info [] ~docv:"NAME" ~doc:"A binding or a claim. Without one, list every contract.") in
@@ -336,7 +348,7 @@ let lsp =
 
 exception Interrupted of int
 
-let commands = Cmd.group (Cmd.info "vox" ~version:("vox " ^ Release.version) ~doc:"Verify parallel OxCaml programs.") [ check; build; prove; verify; diagnose; model; functions; verdicts; explain; doctor; editor; lsp ]
+let commands = Cmd.group (Cmd.info "vox" ~version:("vox " ^ Release.version) ~doc:"Verify parallel OxCaml programs.") [ check; build; prove; verify; diagnose; model; functions; verdicts; claims; explain; doctor; editor; lsp ]
 
 let () =
   (* Unwind, so that private folders go away and no compiler or prover stays behind. *)

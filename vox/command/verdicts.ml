@@ -89,11 +89,12 @@ let sorted rules =
   let rules = List.filter (fun (key, _) -> key <> "step") rules in
   List.partition (fun (key, _) -> key = "requires") rules
 
+let rule (key, name) = String.concat " " (key :: Option.to_list name)
+
 let json judged : Json.t =
-  let text (key, name) = String.concat " " (key :: Option.to_list name) in
   let one { file; func; verdict = verdict_; why } : Json.t =
     let given, rules = sorted func.rules in
-    let asked = if verdict_ = Partial then [] else "safe" :: List.map text rules in
+    let asked = if verdict_ = Partial then [] else "safe" :: List.map rule rules in
     (* A problem doesn't say which of several things it is about. *)
     let each = match verdict_, asked with Proved, _ | _, [ _ ] -> verdict_ | _ -> Unknown in
     let verdict v = Json.text (List.assoc v named) in
@@ -102,7 +103,7 @@ let json judged : Json.t =
       `Assoc [ "cause", Json.text cause; "message", Json.text message; "file", Json.text file; "line", `Int line ] in
     `Assoc
       [ "file", Json.text file; "function", Json.text func.name; "line", `Int (fst func.lines); "verdict", verdict verdict_;
-        "given", Json.texts (List.map text given); "asked", `List (List.map question asked); "why", `List (List.map reason why) ] in
+        "given", Json.texts (List.map rule given); "asked", `List (List.map question asked); "why", `List (List.map reason why) ] in
   `Assoc [ "format", Json.text "verdicts-1"; "tool", Json.text "vox"; "functions", `List (List.map one judged) ]
 
 (* The functions of these modules, with the rules of their interfaces. *)

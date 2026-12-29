@@ -7,6 +7,9 @@ let node loc ty op fields : Reader_json.t =
   `Assoc (["op",`String op; "type",ty; "span",span loc] @ fields)
 
 let scalar ty : Reader_json.t = `List [`String "data"; `String ty]
+
+(* The value [()], or its pattern. *)
+let nothing loc = node loc (scalar "unit") "construct" ["family",`String "unit"; "name",`String "unit_value"; "args",`List []]
 let integer_type = scalar "int"
 let bool_type = scalar "bool"
 let char_type = scalar "char"
@@ -38,10 +41,13 @@ let bind reserve loc name value k =
   local ~ty:(type_of value) reserve loc name (fun pat x ->
     int loc "let" ["pattern",pat; "value",value; "body",k x])
 
+(* Integers are compared in the same way, because a character is its code. *)
+let same_code loc a b = node loc bool_type "primitive" ["name",`String "="; "family",`String "int"; "args",`List [a;b]]
+
 (* A string equals a constant if it has the same length and the same bytes. *)
 let same_text reserve loc subject constant =
   let test op args ty = node loc ty "primitive" ["name",`String op; "args",`List args] in
-  let equal a b = node loc bool_type "primitive" ["name",`String "="; "family",`String "int"; "args",`List [a;b]] in
+  let equal = same_code loc in
   let number n = int loc "integer" ["value",`Int n] in
   let byte text i = equal (test "Iarray.get" [text;number i] char_type)
       (node loc char_type "integer" ["value",`Int (Char.code constant.[i])]) in

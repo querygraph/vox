@@ -49,6 +49,7 @@ let for_type ty = prefix ^ spelled ty
 
 (* The function that compares two strings from a position on. *)
 let bytes = "bytes" ^ Text.inner_dot ^ "string"
+let strings_name = prefix ^ "string"
 
 (* Does [f] only say what [=] means? The author didn't write it. *)
 let meaning (f : func) = own f || f.name = bytes
