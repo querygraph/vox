@@ -2,21 +2,15 @@
 
 ## Resume · 2026-12-26 · Preparing Vox 0.8.0
 
-**State on 2026-12-28, 17:36.** Branch `joined-strings`, nothing pushed. At fd48428 the unit tests, the suite and all
-examples pass on the Intel Mac and on Linux. On the Mac, `till` was run again alone after its new output was accepted.
-Two tests have other counterexamples now, both confirmed by the compiled program, since samples.ml spreads its values.
-Apple silicon isn't tested. New since e5199eb: `subst`, `validate` and `zero` of LeanOx's Level, calls that only check
-something, and `vox claims`.
+**State on 2026-12-29, 00:56.** Branch `joined-strings`, nothing pushed. At 31b8f1a the unit tests, the suite and all
+examples pass on the Intel Mac and on Linux. Apple silicon isn't tested. This commit is meant to be Vox's pin in
+UniRox. New since e5199eb: `subst`, `validate` and `zero` of LeanOx's Level, calls that only check something, and
+`vox claims`, where every counterexample has its arguments by name (`Issue.inputs`) and every claim names its tools.
 
-After fd48428 a counterexample keeps its arguments by name (`Issue.inputs`), so that `vox claims` always has a witness.
-Rox counts a refuted record without one as invalid, and wants the tools of each claim. The recorded messages are the same, and claims.t, verdicts.t and
-diagnose.t pass on the Intel Mac. The examples, the suite and Linux have not run on that commit yet.
-
-Next, after the restart of this Mac on 2026-12-28 at about 23:10: Rat writes when it is back. Then run the full gate at
-the head of `joined-strings` with 8 processes, about 23:45 to 01:15, over before 01:40. If it can't start by 00:15, it
-moves to the next day after 08:15. First see that Docker (Colima) and the container of AnTT run. On the Mac:
+To run all tests again, first see that Docker (Colima) and the container of AnTT run. On the Mac:
 `free.sh zsh gate.sh unit`, `suite`, `examples 570` until it ends with 0, all in session-notes/scratch. Then the same on
-Linux with a new bundle and `linux.sh bash /home/vox/vox-linux/gate7t.sh`. Afterwards write the result to Rat.
+Linux with a new bundle and `linux.sh bash /home/vox/vox-linux/gate7t.sh`. The Mac needs about 20 minutes with 8
+processes. Linux needs an hour when the other containers are busy.
 
 New language work pauses until the shared workflow UniRox passes its joint test (Rat keeps the plan and the answers in
 ~/src/rat/.git/unirox.md). Vox's part of it is done. Rox takes a counterexample that only Vox checked for `refuted`. Afterwards go on with `subst` and `imax`, see below.
