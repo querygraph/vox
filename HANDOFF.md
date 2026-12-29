@@ -2,6 +2,19 @@
 
 ## Resume · 2026-12-26 · Preparing Vox 0.8.0
 
+**State on 2026-12-28, 17:36.** Branch `joined-strings`, nothing pushed. At fd48428 the unit tests, the suite and all
+examples pass on the Intel Mac and on Linux. On the Mac, `till` was run again alone after its new output was accepted.
+Two tests have other counterexamples now, both confirmed by the compiled program, since samples.ml spreads its values.
+Apple silicon isn't tested. New since e5199eb: `subst`, `validate` and `zero` of LeanOx's Level, calls that only check
+something, and `vox claims`.
+
+New language work pauses until the shared workflow UniRox passes its joint test (Rat keeps the plan and the answers in
+~/src/rat/.git/unirox.md). Vox's part of it is done. Open there: whether Rox takes a counterexample that only Vox
+checked for `refuted`. Afterwards go on with `subst` and `imax`, see below.
+
+All tests of examples/ depend on the whole folder, so accepting one output runs all of them again, for half an hour.
+Run a single one with `dune build @examples/till/test`.
+
 The user chose 0.8.0 and asked to prepare it. Nothing of Vox is pushed: pushing main, the tag, the downloads and the
 page each need the user's word. The version is in aurox/dune-project, editors/vscode/manifest.json, book.build.json
 and the texts. The notes are release/0.8.0.md.
