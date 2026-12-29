@@ -93,7 +93,16 @@ public reader URL in the release README.
 
 ## Published editions
 
-[The Vox Guide 0.7.2](https://firstpair.org/read/vox/) installs
+[The Vox Guide 0.8.0](https://github.com/querygraph/vox/blob/3ad9f76e/GUIDE.md) installs
+[Vox 0.8.0](https://github.com/querygraph/vox/releases/tag/v0.8.0) and
+[proves a merge sort](https://firstpair.org/read/vox/#prove-a-merge-sort).
+First Pair published it as `0.8.0-3ad9f76e` in
+[f746445](https://github.com/firstpair/firstpair/commit/f746445).
+It has 447 pages, 930 examples and nine screenshots. The public PDF,
+EPUB and iCloud copies matched the build. The software and its tag
+did not change.
+
+[The Vox Guide 0.7.2](https://github.com/querygraph/vox/blob/7647e467/GUIDE.md) installs
 [Vox 0.7.2](https://github.com/querygraph/vox/releases/tag/v0.7.2) and
 [approves a rule in VS Code](https://firstpair.org/read/vox/#what-if-someone-changes-the-privacy-rule-too).
 First Pair published it as `0.7.2-7647e467` in
