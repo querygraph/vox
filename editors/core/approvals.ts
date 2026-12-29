@@ -58,13 +58,14 @@ export const portable = (file: string) => !/^([/\\]|[A-Za-z]:)|\\|(^|\/)\.\.(\/|
 // It has no full path, name or date. `before` is the file's text so far, and `file` is relative to it, with `/`.
 // `approvals` maps each function that was checked to its approval, or to nothing if it has none.
 // The editor takes no approval from this file by itself. See `imported`.
-export function exported(tool: string, before: string | undefined, file: string, approvals: Record<string, Pick<Approval, 'digest' | 'contract'> | undefined>) {
+export function exported(tool: string, before: string | undefined, file: string, approvals: Record<string, Pick<Approval, 'digest' | 'contract' | 'elsewhere'> | undefined>) {
   const old: ApprovedRules = before ? JSON.parse(before) : {format: FORMAT, tool, rules: []}
   if (old.format !== FORMAT || old.tool !== tool || !Array.isArray(old.rules)) throw Error('That file has something else in it.')
   if (!portable(file)) throw Error('Keep the approved rules in a folder that holds the source.')
-  const rules = old.rules.filter(rule => rule.file !== file || !Object.hasOwn(approvals, rule.function))
+  // Import can leave a comparison mark. That gives us no authority to add or replace a reviewed rule in any file.
+  const rules = old.rules.filter(rule => rule.file !== file || !Object.hasOwn(approvals, rule.function) || approvals[rule.function]?.elsewhere)
   for (const [id, approval] of Object.entries(approvals)) {
-    if (approval) rules.push({file, function: id, digest: approval.digest, ...(approval.contract ? {contract: approval.contract} : {})})
+    if (approval && !approval.elsewhere) rules.push({file, function: id, digest: approval.digest, ...(approval.contract ? {contract: approval.contract} : {})})
   }
   const order = (rule: ApprovedRules['rules'][number]) => rule.file + '\0' + rule.function
   rules.sort((a, b) => order(a) < order(b) ? -1 : 1)

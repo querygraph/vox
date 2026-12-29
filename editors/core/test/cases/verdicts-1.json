@@ -1,5 +1,5 @@
 {
-  "about": "What a tool says of each function that a check was about. A case has either `waits`, which gives the functions without a verdict by cause, the most first and then by the cause's text, or `refused`. `waitsFor` counts them by the unit that has to come first.",
+  "about": "What a tool says of each function that a check was about. A case has either `waits`, which gives the functions without a verdict by cause, the most first and then by the cause's text, or `refused`. `waitsFor` counts them by the unit that has to come first. A refused case can have `says`, a part of what each reader says when it refuses the report: the readers agree on these words where the report has the right shape, and each has its own for a part of the wrong kind.",
   "cases": [
     {"why": "proved, with a rule and a condition on the caller", "waits": [], "functions": [
       {"file": "src/a.x", "function": "f", "line": 3, "verdict": "proved", "given": ["requires small"], "asked": [{"text": "ensures larger", "verdict": "proved"}], "why": []}]},
@@ -25,20 +25,38 @@
       {"file": "a.x", "function": "f", "line": 1, "verdict": "unknown", "given": [], "asked": [{"text": "safe", "verdict": "unknown"}],
        "why": [{"cause": "out of time in the contract step", "message": "large has no verdict yet", "file": "a.x", "line": 1, "waitsFor": "large 2.1"}]}]},
     {"why": "no functions", "waits": [], "functions": []},
-    {"why": "a failure without a reason", "refused": true, "functions": [
+    {"why": "a failure without a reason", "refused": true, "says": "no reason", "functions": [
       {"file": "a.x", "function": "f", "line": 1, "verdict": "unknown", "given": [], "asked": [], "why": []}]},
-    {"why": "proved, but not its rule", "refused": true, "functions": [
+    {"why": "proved, but not its rule", "refused": true, "says": "proved, and also not", "functions": [
       {"file": "a.x", "function": "f", "line": 1, "verdict": "proved", "given": [], "asked": [{"text": "ensures larger", "verdict": "open"}], "why": []}]},
-    {"why": "proved, with a reason why not", "refused": true, "functions": [
+    {"why": "proved, with a reason why not", "refused": true, "says": "proved, and also not", "functions": [
       {"file": "a.x", "function": "f", "line": 1, "verdict": "proved", "given": [], "asked": [], "why": [{"cause": "needs a proof", "message": "f needs a proof here", "file": "a.x", "line": 2}]}]},
     {"why": "a verdict without a meaning", "refused": true, "functions": [
       {"file": "a.x", "function": "f", "line": 1, "verdict": "fine", "given": [], "asked": [], "why": []}]},
-    {"why": "two verdicts on one function", "refused": true, "functions": [
+    {"why": "two verdicts on one function", "refused": true, "says": "two verdicts", "functions": [
       {"file": "a.x", "function": "f", "line": 1, "verdict": "proved", "given": [], "asked": [], "why": []},
       {"file": "a.x", "function": "f", "line": 1, "verdict": "proved", "given": [], "asked": [], "why": []}]},
-    {"why": "a full path", "refused": true, "functions": [
+    {"why": "a full path", "refused": true, "says": "a place that means nothing elsewhere", "functions": [
       {"file": "/src/a.x", "function": "f", "line": 1, "verdict": "proved", "given": [], "asked": [], "why": []}]},
-    {"why": "a unit without a name", "unit": "", "refused": true, "functions": []},
-    {"why": "another format", "format": "verdicts-9", "refused": true, "functions": []}
+    {"why": "a file without a name", "refused": true, "says": "a place that means nothing elsewhere", "functions": [
+      {"file": "", "function": "f", "line": 1, "verdict": "proved", "given": [], "asked": [], "why": []}]},
+    {"why": "a reason in a file without a name", "refused": true, "says": "a place that means nothing elsewhere", "functions": [
+      {"file": "a.x", "function": "f", "line": 1, "verdict": "open", "given": [], "asked": [], "why": [{"cause": "needs a proof", "message": "f needs a proof here", "file": "", "line": 2}]}]},
+    {"why": "a line that is none", "refused": true, "says": "a place that means nothing elsewhere", "functions": [
+      {"file": "a.x", "function": "f", "line": 0, "verdict": "proved", "given": [], "asked": [], "why": []}]},
+    {"why": "a function without a name", "refused": true, "says": "a function without a name", "functions": [
+      {"file": "a.x", "function": "", "line": 1, "verdict": "proved", "given": [], "asked": [], "why": []}]},
+    {"why": "an empty condition", "refused": true, "says": "an empty text", "functions": [
+      {"file": "a.x", "function": "f", "line": 1, "verdict": "proved", "given": [""], "asked": [], "why": []}]},
+    {"why": "no function at all", "refused": true, "functions": [
+      {"file": "a.x", "line": 1, "verdict": "proved", "given": [], "asked": [], "why": []}]},
+    {"why": "a number for a function", "refused": true, "functions": [
+      {"file": "a.x", "function": 3, "line": 1, "verdict": "proved", "given": [], "asked": [], "why": []}]},
+    {"why": "a number for a condition", "refused": true, "functions": [
+      {"file": "a.x", "function": "f", "line": 1, "verdict": "proved", "given": [3], "asked": [], "why": []}]},
+    {"why": "no list of reasons", "refused": true, "functions": [
+      {"file": "a.x", "function": "f", "line": 1, "verdict": "proved", "given": [], "asked": []}]},
+    {"why": "a unit without a name", "unit": "", "refused": true, "says": "This is something else.", "functions": []},
+    {"why": "another format", "format": "verdicts-9", "refused": true, "says": "This is something else.", "functions": []}
   ]
 }

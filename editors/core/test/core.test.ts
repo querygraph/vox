@@ -134,8 +134,13 @@ test('an exported file approves nothing by itself, and nothing that the code doe
     ['changed', 'changed', 'removed', 'unknown'])
   // A person can still say yes to it, when the file is taken in again.
   assert.equal(met({digest: 'p'}, {digest: 'p'}, mark), 'same')
-  // It is exported as what was approved, so a build goes on holding the code to that.
-  assert.deepEqual(JSON.parse(exported('t', undefined, 'src/a.t', {f: mark})).rules, [{file: 'src/a.t', function: 'f', digest: 'p', contract: {rules: ['r']}}])
+  // It cannot manufacture local approval, nor can it overwrite a review in the destination.
+  assert.deepEqual(JSON.parse(exported('t', undefined, 'src/a.t', {f: mark})).rules, [])
+  const earlier = exported('t', undefined, 'src/a.t', {f: {digest: 'kept'}, other: {digest: 'other'}})
+  assert.equal(exported('t', earlier, 'src/a.t', {f: mark}), earlier)
+  approvals.approve('/x/src/a.t', 'f', {digest: 'new', contract: {}}, {files: {}})
+  assert.deepEqual(imported('t', exported('t', earlier, 'src/a.t', {f: approvals.get('/x/src/a.t', 'f')}), 'src/a.t'),
+    {f: {digest: 'new', contract: {}}, other: {digest: 'other'}})
 })
 
 test('an unknown verdict is refused', () => {
@@ -147,9 +152,10 @@ test('an unknown verdict is refused', () => {
 
 test('a report of verdicts has a reason for each failure', async () => {
   const {cases} = JSON.parse(await fs.readFile(path.join(import.meta.dirname, 'cases/verdicts-1.json'), 'utf8'))
-  for (const {why, format = 'verdicts-1', unit, functions, waits: expected, waitsFor = [], refused} of cases) {
+  for (const {why, format = 'verdicts-1', unit, functions, waits: expected, waitsFor = [], refused, says = ''} of cases) {
     const text = JSON.stringify({format, tool: 't', unit, functions})
-    if (refused) assert.throws(() => read(text), why)
+    // Where a case says why, each reader refuses it in those words.
+    if (refused) assert.throws(() => read(text), (wrong: Error) => wrong.message.includes(says), why)
     else assert.deepEqual([waits(read(text)), waits(read(text), 'waitsFor')], [expected, waitsFor], why)
   }
 })

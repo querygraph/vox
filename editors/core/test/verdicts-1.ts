@@ -7,14 +7,23 @@ interface Asked {text: string, verdict: Verdict}
 interface Why {cause: string, message: string, file: string, line: number, waitsFor?: string}
 interface Judged {file: string, function: string, line: number, verdict: Verdict, given: string[], asked: Asked[], why: Why[]}
 
+const isText = (value: unknown) => typeof value === 'string'
+const isList = (value: unknown, each: (item: any) => boolean) => Array.isArray(value) && value.every(each)
+
 export function read(text: string): Judged[] {
   const {format, tool, unit = 'one', functions} = JSON.parse(text)
   if (format !== 'verdicts-1' || ![tool, unit].every(name => name && typeof name === 'string') || !Array.isArray(functions)) throw Error('This is something else.')
   const seen = new Set<string>()
   for (const {file, function: name, line, verdict, given, asked, why} of functions as Judged[]) {
     const wrong = (what: string) => Error(`${file} ${name}: ${what}.`)
+    // A reader in a language with types refuses these as it reads. This one has to look.
+    const isWhole = isText(file) && isText(name) && isList(given, isText) && isList(asked, rule => rule && isText(rule.text))
+      && isList(why, each => each && [each.file, each.cause, each.message, each.waitsFor ?? ''].every(isText))
+    if (!isWhole) throw wrong('a part of the wrong kind')
+    if (!name) throw wrong('a function without a name')
     const places = [{file, line}, ...why]
-    if (!places.every(at => portable(at.file) && Number.isInteger(at.line) && at.line > 0)) throw wrong('a place that means nothing elsewhere')
+    // No name is no file, though nothing in it belongs to one machine.
+    if (!places.every(at => at.file && portable(at.file) && Number.isInteger(at.line) && at.line > 0)) throw wrong('a place that means nothing elsewhere')
     if (![verdict, ...asked.map(rule => rule.verdict)].every(each => Object.hasOwn(verdicts, each))) throw wrong('an unknown verdict')
     if (![...given, ...asked.map(rule => rule.text), ...why.flatMap(each => [each.cause, each.message, each.waitsFor ?? 'nothing'])].every(Boolean)) throw wrong('an empty text')
     if (verdict === 'proved' && (why.length || asked.some(rule => rule.verdict !== 'proved'))) throw wrong('proved, and also not')
