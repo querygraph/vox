@@ -12,6 +12,12 @@ After fd48428 a counterexample keeps its arguments by name (`Issue.inputs`), so 
 Rox counts a refuted record without one as invalid. The recorded messages are the same, and claims.t, verdicts.t and
 diagnose.t pass on the Intel Mac. The examples, the suite and Linux have not run on that commit yet.
 
+Next, after the restart of this Mac on 2026-12-28 at about 23:10: Rat writes when it is back. Then run the full gate at
+the head of `joined-strings` with 8 processes, about 23:45 to 01:15, over before 01:40. If it can't start by 00:15, it
+moves to the next day after 08:15. First see that Docker (Colima) and the container of AnTT run. On the Mac:
+`free.sh zsh gate.sh unit`, `suite`, `examples 570` until it ends with 0, all in session-notes/scratch. Then the same on
+Linux with a new bundle and `linux.sh bash /home/vox/vox-linux/gate7t.sh`. Afterwards write the result to Rat.
+
 New language work pauses until the shared workflow UniRox passes its joint test (Rat keeps the plan and the answers in
 ~/src/rat/.git/unirox.md). Vox's part of it is done. Rox takes a counterexample that only Vox checked for `refuted`. Afterwards go on with `subst` and `imax`, see below.
 
