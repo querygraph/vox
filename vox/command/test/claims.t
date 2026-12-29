@@ -65,6 +65,22 @@ An answer for the wrong fee is a counterexample, and the old proof doesn't count
   $ claims other again.json fourth
   {"format":"engine-run-1","exit":1,"changed":[]}
 
+A refuted claim always names the input, also when there is nothing to run
+
+  $ mkdir -p spin/postage
+  $ cat > spin/postage/rate.ml <<'END'
+  > let rec quote fee = if fee = 0 then 0 else quote fee
+  > END
+  $ request check "" safety > spin.json
+  $ claims spin spin.json endless
+  {"format":"engine-run-1","exit":1,"changed":[]}
+  $ grep -A 1 '"witness"\|"message"' endless/result.json
+        "witness": { "inputs": { "fee": "1" }, "checked_by": [ "vox" ] },
+        "why": [
+  --
+            "message": "quote with fee = 1 never ends, because it calls itself with the same arguments again."
+          }
+
 A weaker rule is another statement, although the promise has the same words
 
   $ sed -i.old 's/then fee = 0 else fee = 499/then fee >= 0 else fee >= 0/' other/postage/rate.ml

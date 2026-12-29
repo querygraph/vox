@@ -21,15 +21,17 @@ type native =
   | Unreachable  (* No other file can call the function with this value. *)
   | Endless  (* The program would never end. *)
 
-type t = { file : string; span : span; code : string; category : string; message : string; native : native }
+type t = { file : string; span : span; code : string; category : string; message : string; native : native;
+  inputs : (string * string) list;  (* The arguments of a counterexample, by name, as the message shows them. *)
+}
 
 exception Found of t
 
-let make ?(native = Unreachable) ~file ~code ~category span format =
-  Printf.ksprintf (fun message -> { file; span; code; category; message; native }) format
+let make ?(native = Unreachable) ?(inputs = []) ~file ~code ~category span format =
+  Printf.ksprintf (fun message -> { file; span; code; category; message; native; inputs }) format
 
-let raise_ ?(native = Unreachable) ~file ~code ~category span format =
-  Printf.ksprintf (fun message -> raise (Found { file; span; code; category; message; native })) format
+let raise_ ?native ?inputs ~file ~code ~category span format =
+  Printf.ksprintf (fun message -> raise (Found (make ?native ?inputs ~file ~code ~category span "%s" message))) format
 
 let unsupported ~file span = raise_ ~file ~code:"V201" ~category:"unsupported" span
 let contract ~file span = raise_ ~file ~code:"V301" ~category:"contract" span

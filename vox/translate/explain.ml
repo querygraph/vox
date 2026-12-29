@@ -125,12 +125,20 @@ let rec place (at : expr) =
   | Assert { check; _ } | Unreachable { check; _ } -> check
   | _ -> at.span
 
-(* [f] fails with these values. *)
-let counterexample ~file span (f : func) bindings problem replay =
+(* The arguments of a call by name. *)
+let named target (f : func) inputs =
+  let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in
+  List.map2 (fun name v -> name, show target v) (List.mapi name f.params) inputs
+
+let bindings inputs = List.map (fun (name, value) -> name ^ " = " ^ value) inputs
+
+(* [f] fails with these inputs. [more] says how it was called. *)
+let counterexample ~file span (f : func) inputs ?(settings = []) ?(more = []) problem replay =
   let native = if Replay.callable f then Issue.Replay (replay ()) else Unreachable in
   let note = if f.reach <> Abstract then "" else
     " A type here is abstract, so maybe no program makes this value. If so, say which values are right with [@@vox.requires]." in
-  Issue.raise_ ~native ~file ~code:"V110" ~category:"counterexample" span "%s with %s fails because %s.%s" f.name (String.concat ", " bindings) problem note
+  Issue.raise_ ~native ~inputs ~file ~code:"V110" ~category:"counterexample" span "%s with %s fails because %s.%s" f.name
+    (String.concat ", " ((if settings = [] then [] else [ String.concat " " settings ]) @ bindings inputs @ more)) problem note
 
 (* Run a function on likely inputs, and report the first thing that goes wrong and is [relevant]. *)
 let try_samples ~file ~libraries ~layouts ~(authored : Authored.t) target functions ~literals ~relevant (func : func) =
@@ -141,10 +149,8 @@ let try_samples ~file ~libraries ~layouts ~(authored : Authored.t) target functi
     let inputs, found = Smaller.example target ~literals layouts func.inputs ~fails inputs found in
     let shown (inputs, (found : Native.report)) =
       let func = Authored.func authored func and functions = authored.functions in
-      let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in
-      let bindings = List.map2 (fun name v -> Printf.sprintf "%s = %s" name (show target v)) (List.mapi name func.params) inputs in
       let unit_name = String.capitalize_ascii (Filename.remove_extension (Filename.basename file)) in
-      counterexample ~file (place found.at) func bindings (problem functions target found.fault)
+      counterexample ~file (place found.at) func (named target func inputs) (problem functions target found.fault)
         (fun () -> Replay.make { target; layouts = authored.layouts; functions; libraries; unit_name } func inputs [] None found.fault) in
     Option.iter shown (Authored.fault authored ~libraries target func inputs found) in
   if schedule func = None then
@@ -165,10 +171,9 @@ let endless ~file ~libraries ~layouts ~(authored : Authored.t) target functions 
   let show_ inputs =
     let inputs, () = Smaller.example target ~literals layouts f.inputs ~fails inputs () in
     let func = Authored.func authored f in
-    let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in
-    let bindings = List.map2 (fun name v -> Printf.sprintf "%s = %s" name (show target v)) (List.mapi name func.params) inputs in
-    Issue.raise_ ~native:Endless ~file ~code:"V110" ~category:"counterexample" f.span
-      "%s with %s never ends, because it calls itself with the same arguments again." func.name (String.concat ", " bindings) in
+    let inputs = named target func inputs in
+    Issue.raise_ ~native:Endless ~inputs ~file ~code:"V110" ~category:"counterexample" f.span
+      "%s with %s never ends, because it calls itself with the same arguments again." func.name (String.concat ", " (bindings inputs)) in
   if f.inside = None && f.generic = None then
     Option.iter show_ (List.find_opt (fun inputs -> fails inputs <> None) (Samples.inputs target ~literals layouts f))
 
@@ -232,12 +237,10 @@ let failure ~file ~libraries ~layouts ~(authored : Authored.t) ~limit ~phase tar
   let f = Authored.func authored f and functions = authored.functions in
   match example with
   | Some (inputs, _, { fault; _ }) when f.inside <> None ->
-    let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in
-    let bindings = List.map2 (fun name v -> Printf.sprintf "%s = %s" name (show target v)) (List.mapi name f.params) inputs in
     let fold = String.ends_with ~suffix:"_fold_left" f.name && from_list f in
     Issue.raise_ ~file ~code:"V302" ~category:"proof" span
       "%s needs a proof of %s. It would go wrong with %s because %s. Vox found no such call, but can't rule it out. %s" (called f) reason
-      (String.concat ", " bindings) (problem functions target fault)
+      (String.concat ", " (bindings (named target f inputs))) (problem functions target fault)
       (if fold then
          Printf.sprintf "Say what stays true with [@@vox.invariant keeps] on %s. The function keeps takes the same inputs and then the accumulator."
            (Option.get f.inside)
@@ -249,9 +252,6 @@ let failure ~file ~libraries ~layouts ~(authored : Authored.t) ~limit ~phase tar
          | Some word -> Printf.sprintf "Give the %s a function of its own, and say what that accepts with [@@vox.requires]." word
          | None -> "Move the function to the top level, and say what it accepts with [@@vox.requires].")
   | Some (inputs, position, { fault; searched; visited; _ }) ->
-    let name i p = match p.shape with Bind { name; _ } -> name | _ -> Printf.sprintf "arg%d" (i + 1) in
-    let binding (i, p) v = Printf.sprintf "%s = %s" (name i p) (show target v) in
-    let bindings = List.map2 binding (List.mapi (fun i p -> i, p) f.params) inputs in
     let slot = match operation with Some (Fill _) -> "output slot" | _ -> "callback position" in
     let round = match operation with Some (Fold { counter = true; _ }) -> "loop index" | _ -> "fold index" in
     let place label = Option.map (fun i -> Printf.sprintf "%s %s" label i) in
@@ -267,12 +267,11 @@ let failure ~file ~libraries ~layouts ~(authored : Authored.t) ~limit ~phase tar
         let start = Z.mul (Z.div i grain) grain in
         Printf.sprintf " in range [%s, %s)" (Z.to_string start) (Z.to_string (Z.min length (Z.add start grain)))
       | _ -> "" in
-    let bindings = if settings = [] then bindings else String.concat " " settings :: bindings in
     let places =
       [ place slot (Option.map (fun i -> Z.to_string i ^ range i) position); place "search position" (Option.map string_of_int searched);
         place round (Option.map string_of_int visited) ] in
     let unit_name = String.capitalize_ascii (Filename.remove_extension (Filename.basename file)) in
-    counterexample ~file span f (bindings @ List.filter_map Fun.id places) (problem functions target fault)
+    counterexample ~file span f (named target f inputs) ~settings ~more:(List.filter_map Fun.id places) (problem functions target fault)
       (fun () -> Replay.make { target; layouts = authored.layouts; functions; libraries; unit_name } f inputs settings (Option.map Z.to_int position) fault)
   | None ->
     let kind = match operation with Some (Fold { counter = true; _ }) -> "loop" | _ -> "fold" in

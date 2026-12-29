@@ -8,9 +8,12 @@ Two tests have other counterexamples now, both confirmed by the compiled program
 Apple silicon isn't tested. New since e5199eb: `subst`, `validate` and `zero` of LeanOx's Level, calls that only check
 something, and `vox claims`.
 
+After fd48428 a counterexample keeps its arguments by name (`Issue.inputs`), so that `vox claims` always has a witness.
+Rox counts a refuted record without one as invalid. The recorded messages are the same, and claims.t, verdicts.t and
+diagnose.t pass on the Intel Mac. The examples, the suite and Linux have not run on that commit yet.
+
 New language work pauses until the shared workflow UniRox passes its joint test (Rat keeps the plan and the answers in
-~/src/rat/.git/unirox.md). Vox's part of it is done. Open there: whether Rox takes a counterexample that only Vox
-checked for `refuted`. Afterwards go on with `subst` and `imax`, see below.
+~/src/rat/.git/unirox.md). Vox's part of it is done. Rox takes a counterexample that only Vox checked for `refuted`. Afterwards go on with `subst` and `imax`, see below.
 
 All tests of examples/ depend on the whole folder, so accepting one output runs all of them again, for half an hour.
 Run a single one with `dune build @examples/till/test`.

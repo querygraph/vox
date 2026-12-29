@@ -125,17 +125,11 @@ let given (compiler : Compiler.t) (f : Outline.found) =
   let rules, _ = Verdicts.sorted f.rules in
   [ Printf.sprintf "int has %d bits" compiler.int_size; "the shared libraries of the system" ] @ List.map Verdicts.rule rules
 
-(* The input that fails, as OxCaml expressions. Vox found it by running its model, and no kernel has seen it. *)
-let witness symbol report = function
-  | Outcome.Problems [ { code = "V110"; native = Replay { inputs; _ }; _ } ] ->
-    let same d = J.member "name" d = `String (Vox_translate.Text.undotted symbol) && J.member "kind" d = `String "function" in
-    let params = J.to_list (J.member "params" (List.find same (J.to_list (J.member "declarations" report)))) in
-    let name i = match List.nth_opt params i with
-      | Some p when J.member "op" p = `String "bind" -> J.to_string (J.member "name" p)
-      | _ -> Printf.sprintf "arg%d" (i + 1) in
-    let plain = Str.regexp "^(\\(-?[0-9]+\\))$" in
-    let input i text = name i, Json.text (Str.global_replace plain "\\1" text) in
-    [ "witness", (`Assoc [ "inputs", `Assoc (List.mapi input inputs); "checked_by", Json.texts [ "vox" ] ] : Json.t) ]
+(* The input that fails. Vox found it by running its model, and no kernel has seen it. *)
+let witness = function
+  | Outcome.Problems [ { code = "V110"; inputs; _ } ] ->
+    let inputs = List.map (fun (name, value) -> name, Json.text value) inputs in
+    [ "witness", (`Assoc [ "inputs", `Assoc inputs; "checked_by", Json.texts [ "vox" ] ] : Json.t) ]
   | _ -> []
 
 type answer = { verdict : Verdicts.verdict; json : Json.t; inputs : input list; tools : tool; files : (string * string) list }
@@ -177,7 +171,7 @@ let answer ~jobs ~cases ~root compiler (c : claim) =
          "given", Json.texts (given compiler func);
          "source", `Assoc [ "file", Json.text c.source; "line", `Int (fst func.lines) ];
          "verdict", Json.text (List.assoc judged.verdict Verdicts.named) ]
-       @ (match meaning with Some (report, rule) -> ("contract", rule.contract) :: witness c.symbol report outcome | None -> [])
+       @ (match meaning with Some (_, rule) -> ("contract", rule.contract) :: witness outcome | None -> [])
        @ [ "why", `List (List.map reason judged.why);
            "checkers", Json.texts (if results = [] then [] else [ "antt-new"; "antt-proved" ]);
            "antt", `Assoc (List.map (fun (name, text) -> name, Json.text text) proved);
