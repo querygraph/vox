@@ -2,16 +2,16 @@
 
 ## Resume · 2026-12-26 · Preparing Vox 0.8.0
 
-**State on 2026-12-29, 02:40.** The branches `joined-strings` and `unirox-pin` are on GitHub. `main` with the release state
-of 0.8.0 (73ff4f3) isn't pushed.
+**State on 2026-12-29, 06:15.** Vox 0.8.0 is released: `main` and the tag `v0.8.0` are at be7e90a, with the
+downloads on GitHub and the new download page. The branches `joined-strings` and `unirox-pin` are on GitHub too.
 - UniRox pins 31b8f1a. The unit tests, the suite and all examples pass there on the Intel Mac and on Linux, and Rox's
   joint test passes with it on Linux.
 - 78f845b takes the editor core from grotto's main, where pull requests 7 and 9 to 14 are merged now, and drops unused
   arguments, so that dune's dev profile builds. The unit tests, the suite and all examples pass on the Intel Mac. The
   test in VS Code passed with the new core, just before that cleanup. Linux hasn't run it.
 - 73ff4f3 passes the unit tests, the suite and all examples on Apple silicon (Capitola, macOS 26.2). The package
-  vox-0.8.0-darwin-arm64.vsix of that commit is in dev-v8/release-0.8.0-arm64. Nobody has tested it in VS Code or with
-  the installer yet. Capitola is away from 2026-12-29 on.
+  vox-0.8.0-darwin-arm64.vsix passes test-install.sh and test-setup.sh there. Nobody has tested it in VS Code yet, and
+  the notes say so. Capitola is away from 2026-12-29 on.
 
 New since e5199eb: `subst`, `validate` and `zero` of LeanOx's Level, calls that only check something, and `vox claims`,
 where every counterexample has its arguments by name (`Issue.inputs`) and every claim names its tools.
@@ -27,8 +27,7 @@ New language work pauses until the shared workflow UniRox passes its joint test 
 All tests of examples/ depend on the whole folder, so accepting one output runs all of them again, for half an hour.
 Run a single one with `dune build @examples/till/test`.
 
-The user chose 0.8.0 and asked to prepare it. Work branches are pushed as they pass. Pushing main, the tag, the downloads and the
-page each need the user's word. The version is in aurox/dune-project, editors/vscode/manifest.json, book.build.json
+Work branches are pushed as they pass. A release or a tag needs the user's word. The version is in aurox/dune-project, editors/vscode/manifest.json, book.build.json
 and the texts. The notes are release/0.8.0.md.
 
 Files: vox-0.8.0-darwin-arm64.vsix, vox-0.8.0-darwin-x64.vsix, vox-0.8.0-linux-x64.vsix, aurox-0.8.0.tar.gz, the
@@ -39,11 +38,11 @@ receipt.json came from the Python tools and are gone. `make vox-release` runs th
 - [x] VSIX for darwin-x64 and linux-x64. test-install.sh and test-setup.sh pass on the Mac and in vox-empty, and
       try.ts with TypeSec passes in VS Code on the Mac.
 - [x] `dev library FOLDER` makes aurox-0.8.0.tar.gz. It builds and passes its tests after unpacking.
-- [ ] VSIX for darwin-arm64: built from 73ff4f3, still to test in VS Code and with the installer
-- [ ] Rebuild all files from the tagged commit, then SHA256SUMS
+- [ ] VSIX for darwin-arm64: released, still to test in VS Code when Capitola is back
+- [x] Rebuild all files from the tagged commit, then SHA256SUMS
 - [x] Unit tests, suite and examples on Apple silicon at 73ff4f3
 - [x] Timings against 0.7.2 on the Intel Mac, in VOX_BENCHMARKS.md
-- [ ] "What we checked" in the notes, after the test of the arm64 package
+- [x] "What we checked" in the notes
 - [ ] After the release: vox.rattle.fast, First Pair and FIRSTPAIR.md
 
 `a ^ b` is on the branch `joined-strings`, not on main, because main stays the release until its tag. The user
