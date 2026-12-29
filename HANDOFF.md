@@ -9,7 +9,7 @@ Apple silicon isn't tested. New since e5199eb: `subst`, `validate` and `zero` of
 something, and `vox claims`.
 
 After fd48428 a counterexample keeps its arguments by name (`Issue.inputs`), so that `vox claims` always has a witness.
-Rox counts a refuted record without one as invalid. The recorded messages are the same, and claims.t, verdicts.t and
+Rox counts a refuted record without one as invalid, and wants the tools of each claim. The recorded messages are the same, and claims.t, verdicts.t and
 diagnose.t pass on the Intel Mac. The examples, the suite and Linux have not run on that commit yet.
 
 Next, after the restart of this Mac on 2026-12-28 at about 23:10: Rat writes when it is back. Then run the full gate at

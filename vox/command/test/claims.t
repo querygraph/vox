@@ -28,12 +28,13 @@ Named claims for a program that joins several verifiers. Its request says which 
   $ claims() { (cd "$1" && vox claims "../$2" --out "../$3" | sed 's/"roots":{[^}]*},//'); }
   $ claims shop check.json first
   {"format":"engine-run-1","exit":0,"changed":[]}
-  $ grep '"verdict"\|"statement"\|"absent"\|"checkers"' first/result.json
+  $ grep '"verdict"\|"statement"\|"absent"\|"checkers"\|"tools": \[ ' first/result.json
       { "path": "postage/rate.antt", "absent": true },
       { "path": "postage/vox.project.json", "absent": true },
         "statement": "quote requires valid ensures standard\nlet standard subtotal fee =\n  if subtotal >= 5000 then fee = 0 else fee = 499\nlet valid subtotal = 0 <= subtotal\nrule 39fcaffd3f107df6e00142584e29a5526daaf46a6e66a7a5750b9124f846f921",
         "verdict": "proved",
         "checkers": [ "antt-new", "antt-proved" ],
+        "tools": [ "ocaml", "antt", "antt-core", "antt-library" ],
 
 The answer is the same in another folder, and a replay proves it again
 
@@ -50,7 +51,7 @@ An answer for the wrong fee is a counterexample, and the old proof doesn't count
   $ sed -i.old 's/< 5000/< 5001/' other/postage/rate.ml
   $ claims other check.json wrong
   {"format":"engine-run-1","exit":1,"changed":[]}
-  $ grep -A 1 '"witness"\|"message"\|"verdict"' wrong/result.json
+  $ grep -A 1 '"witness"\|"message"\|"verdict"\|"tools": \[ ' wrong/result.json
         "verdict": "refuted",
         "contract": {
   --
@@ -59,6 +60,9 @@ An answer for the wrong fee is a counterexample, and the old proof doesn't count
   --
             "message": "quote with subtotal = 5000 fails because the result violates standard(5000, 499)."
           }
+  --
+        "tools": [ "ocaml" ],
+        "antt": {},
   $ claims other replay.json third
   {"format":"engine-run-1","exit":2,"changed":["quote_standard/Rate/Code.antt","quote_standard/Rate/Code/Contract.antt","quote_standard/Rate/Code/Digits.antt","quote_standard/Rate/Code/Linear.antt","quote_standard/Rate/Code/Machine.antt","quote_standard/Rate/Lib.antt","result.json"]}
   $ request replay ../wrong > again.json

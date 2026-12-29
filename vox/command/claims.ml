@@ -132,6 +132,10 @@ let witness = function
     [ "witness", (`Assoc [ "inputs", `Assoc inputs; "checked_by", Json.texts [ "vox" ] ] : Json.t) ]
   | _ -> []
 
+(* The tools of a claim, by the names that [measured] gives them. A counterexample needs no AnTT. *)
+let compiler_name = "ocaml"
+let antt_names = [ "antt"; "antt-core"; "antt-library" ]
+
 type answer = { verdict : Verdicts.verdict; json : Json.t; inputs : input list; tools : tool; files : (string * string) list }
 
 let answer ~jobs ~cases ~root compiler (c : claim) =
@@ -174,6 +178,7 @@ let answer ~jobs ~cases ~root compiler (c : claim) =
        @ (match meaning with Some (_, rule) -> ("contract", rule.contract) :: witness outcome | None -> [])
        @ [ "why", `List (List.map reason judged.why);
            "checkers", Json.texts (if results = [] then [] else [ "antt-new"; "antt-proved" ]);
+           "tools", Json.texts (compiler_name :: if results = [] then [] else antt_names);
            "antt", `Assoc (List.map (fun (name, text) -> name, Json.text text) proved);
            "inputs", Json.texts (List.map (fun i -> i.path) inputs); "artifacts", Json.texts (List.map fst files) ]) in
   { verdict = judged.verdict; json; inputs; tools = toolchain compiler (List.map fst (Option.to_list meaning)); files }
@@ -184,13 +189,11 @@ let answer ~jobs ~cases ~root compiler (c : claim) =
    [antt] and [antt-core] may run in a container, where nobody else can take their digests. *)
 let measured compiler =
   let binaries, library = Vox_kernels.Tools.identity () in
-  let binary line : Json.t =
-    match String.index_opt line ' ' with
-    | Some i -> `Assoc [ "name", Json.text (Filename.basename line); "sha256", Json.text (String.sub line 0 i); "measured_by", Json.text "vox" ]
-    | None -> fail "unexpected digest of AnTT" in
+  let digest line = match String.index_opt line ' ' with Some i -> String.sub line 0 i | None -> fail "unexpected digest of AnTT" in
+  let antt name sha256 : Json.t = `Assoc [ "name", Json.text name; "sha256", Json.text sha256; "measured_by", Json.text "vox" ] in
   let ocaml : Json.t =
-    `Assoc [ "name", Json.text "ocaml"; "version", Json.text Compiler.version; "blake2b256", Json.text (Compiler.identity compiler); "measured_by", Json.text "vox" ] in
-  `List (ocaml :: List.map binary binaries @ [ `Assoc [ "name", Json.text "antt-library"; "sha256", Json.text library; "measured_by", Json.text "vox" ] ])
+    `Assoc [ "name", Json.text compiler_name; "version", Json.text Compiler.version; "blake2b256", Json.text (Compiler.identity compiler); "measured_by", Json.text "vox" ] in
+  `List (ocaml :: List.map2 antt antt_names (List.map digest binaries @ [ library ]))
 
 let result_file = "result.json"
 
