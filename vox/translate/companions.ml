@@ -25,8 +25,8 @@ let partner block (g : func) positions other =
     && h.inputs = List.mapi (fun i ty -> if List.mem i positions then own ty else ty) g.inputs in
   match List.find_opt same (block g.name) with Some h -> h | None -> raise Different
 
-(* [f] for the type [other] instead of [whole], its argument at the position [index]. *)
-let change ~block ~functions (f : func) index whole other =
+(* [f] for the type [other] of its argument at the position [index]. *)
+let change ~block ~functions (f : func) index other =
   let ty = Data (fst other, snd other) in
   let changed (e : expr) (old : expr) = e.ty <> old.ty in
   let rec expression slots (old : expr) =
@@ -60,11 +60,11 @@ let change ~block ~functions (f : func) index whole other =
                           inputs = replace [ index ] ty f.inputs; params = replace [ index ] { p with pattern_type = ty } f.params } }
   | _ -> raise Different
 
-(* One for each other type that needs [whole], where there is one. *)
+(* One for each other type of that argument, where there is one. *)
 let find ~types ~block ~functions f index =
   match List.nth f.inputs index with
-  | Data (name, args) as whole ->
+  | Data (name, args) ->
     let other (d : data) = d.data_name <> name && d.data_arity = List.length args in
-    let try_ (d : data) = match change ~block ~functions f index whole (d.data_name, args) with c -> Some c | exception Different -> None in
+    let try_ (d : data) = match change ~block ~functions f index (d.data_name, args) with c -> Some c | exception Different -> None in
     List.filter_map try_ (List.filter other (types name))
   | _ -> []

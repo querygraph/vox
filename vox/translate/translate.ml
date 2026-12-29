@@ -61,7 +61,7 @@ let prepare ?alone ~merge ~file (own, libraries) =
   let own = Standard.declare (if merge then Imported.merge ~libraries own else own) in
   let prepared = Settings.prepare ~file (Equality.prepare ~file own) in
   let machine = Groups.uses_machine ?alone ~file prepared in
-  let bound = Interface.bind ~file ~machine prepared in
+  let bound = Interface.bind ~file prepared in
   if machine then bound else Conditions.prepare ~file bound
 
 let declarations ~file report =

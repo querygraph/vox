@@ -111,7 +111,7 @@ let reference ~fail f other =
 
 (* A predicate for machine code may be more general than the function. It can ignore an
    argument, or need only the length of an array. *)
-let resolve ~file ~machine f earlier =
+let resolve ~file f earlier =
   let operation = Option.map (fun t -> t.operation) (traversal f) in
   let array = match operation with Some (Tabulate | Fill _ | Parallel _) -> true | _ -> false in
   let resolve (kind, rule) =
@@ -173,8 +173,8 @@ let resolve ~file ~machine f earlier =
     end in
   { f with rules = List.map resolve f.rules }
 
-let bind ~file ~machine declarations =
+let bind ~file declarations =
   let bind (earlier, result) = function
     | Data_type _ as d -> earlier, d :: result
-    | Function_def f -> let f = resolve ~file ~machine f earlier in f :: earlier, Function_def f :: result in
+    | Function_def f -> let f = resolve ~file f earlier in f :: earlier, Function_def f :: result in
   List.rev (snd (List.fold_left bind ([], []) declarations))

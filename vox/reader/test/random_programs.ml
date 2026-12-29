@@ -6,7 +6,6 @@ let programs = 150
 type scope = {
   ints : string list; lists : string list;  (* Variables that can be read here. *)
   refs : string list; heads : string list;  (* References to integers and to lists. *)
-  owned : bool;  (* This function can assign them. *)
 }
 
 let count = ref 0
@@ -38,18 +37,18 @@ let rec integer d s =
         (integer (d - 1) { s with ints = h :: s.ints; lists = t :: s.lists })
     | 12 ->
       let a = fresh "a" and y = fresh "y" in
-      text "(List.fold_left (fun %s %s -> %s) %s %s)" a y (integer (d - 1) { s with ints = a :: y :: s.ints; owned = false }) (sub ()) (several (d - 1) s)
-    | 13 -> text "(match List.find_opt (fun y -> %s) %s with Some z -> z | None -> %s)" (boolean (d - 1) { s with ints = "y" :: s.ints; owned = false }) (several (d - 1) s) (sub ())
+      text "(List.fold_left (fun %s %s -> %s) %s %s)" a y (integer (d - 1) { s with ints = a :: y :: s.ints }) (sub ()) (several (d - 1) s)
+    | 13 -> text "(match List.find_opt (fun y -> %s) %s with Some z -> z | None -> %s)" (boolean (d - 1) { s with ints = "y" :: s.ints }) (several (d - 1) s) (sub ())
     | 14 -> text "(%s %s %s)" (pick [ "min"; "max"; "compare" ]) (text "(%s : int)" (sub ())) (sub ())
     | 15 -> text "(if %s then %s else %s)" (boolean (d - 1) s) (sub ()) (pick [ "failwith \"stop\""; "raise Not_found"; "invalid_arg \"stop\"" ])
     | 16 ->
       let go = fresh "go" and i = fresh "i" and a = fresh "a" in
-      let inner = { s with ints = i :: a :: s.ints; owned = false } in
+      let inner = { s with ints = i :: a :: s.ints } in
       text "(let rec %s (%s : int) (%s : int) = if %s <= 0 then %s else %s (%s - 1) %s in %s (%s land 3) %s)" go i a i (integer (d - 1) inner) go i
         (integer (d - 1) inner) go (sub ()) (sub ())
     | 17 ->
       let f = fresh "f" and y = fresh "y" in
-      let body = integer (d - 1) { s with ints = y :: s.ints; owned = false } in
+      let body = integer (d - 1) { s with ints = y :: s.ints } in
       text "(let %s (%s : int) = %s in %s %s + %s (%s))" f y body f (pick [ "2"; "(-1)" ]) f (sub ())
     | 18 | 19 ->
       (* Two or three functions that need each other. The last one also calls the first twice, and
@@ -57,7 +56,7 @@ let rec integer d s =
       let all = Random.bool () in
       let names = List.init (2 + Random.int 2) (fun _ -> fresh "m") in
       let i = fresh "i" and a = fresh "a" in
-      let inner = { s with ints = i :: a :: s.ints; owned = false } in
+      let inner = { s with ints = i :: a :: s.ints } in
       let step name = text "%s (%s - 1) %s" name i (integer (d - 1) inner) in
       let define j name =
         let next = if j + 1 < List.length names then step (List.nth names (j + 1)) else text "%s + %s" (step (List.hd names)) (step (List.hd names)) in
@@ -69,10 +68,10 @@ let rec integer d s =
 (* A value that needs statements. It can only assign the references that it makes. *)
 and block d s =
   let r = fresh "r" and q = fresh "q" in
-  let inner = { ints = s.ints; lists = s.lists; refs = [ r ]; heads = [ q ]; owned = true } in
+  let inner = { ints = s.ints; lists = s.lists; refs = [ r ]; heads = [ q ] } in
   let visible = { inner with refs = r :: s.refs; heads = q :: s.heads } in
   let steps = String.concat "; " (List.init (1 + Random.int 3) (fun _ -> statement (d - 1) inner visible)) in
-  text "(let %s = ref %s in let %s = ref %s in %s; %s)" r (integer (d - 1) s) q (several (d - 1) s) steps (integer (d - 1) { visible with owned = false })
+  text "(let %s = ref %s in let %s = ref %s in %s; %s)" r (integer (d - 1) s) q (several (d - 1) s) steps (integer (d - 1) visible)
 
 (* [own] has the references to assign, and [s] everything to read. *)
 and statement d own s =
@@ -109,13 +108,13 @@ and boolean d s =
   else match Random.int 7 with
     | 0 -> text "(%s && %s)" (boolean (d - 1) s) (boolean (d - 1) s)
     | 1 -> text "(%s || not %s)" (boolean (d - 1) s) (boolean (d - 1) s)
-    | 2 -> text "List.%s (fun y -> %s) %s" (pick [ "exists"; "for_all" ]) (boolean (d - 1) { s with ints = "y" :: s.ints; owned = false }) (several (d - 1) s) |> text "(%s)"
+    | 2 -> text "List.%s (fun y -> %s) %s" (pick [ "exists"; "for_all" ]) (boolean (d - 1) { s with ints = "y" :: s.ints }) (several (d - 1) s) |> text "(%s)"
     | 3 -> text "(List.mem %s %s)" (integer (d - 1) s) (several (d - 1) s)
     | _ -> text "(%s %s %s)" (integer (d - 1) s) (pick [ "="; "<>"; "<"; "<="; ">"; ">=" ]) (integer (d - 1) s)
 
 and several d s =
   let sub () = several (d - 1) s in
-  let inner = { s with ints = "y" :: s.ints; owned = false } in
+  let inner = { s with ints = "y" :: s.ints } in
   if d <= 0 then pick ([ "([] : int list)"; "l" ] @ s.lists @ List.map (( ^ ) "!") s.heads)
   else match Random.int 9 with
     | 0 -> text "(%s :: %s)" (integer (d - 1) s) (sub ())
@@ -132,7 +131,7 @@ and several d s =
 let () =
   let seed = int_of_string Sys.argv.(1) and table = Array.length Sys.argv > 2 in
   Random.init seed;
-  let start = { ints = [ "x" ]; lists = [ "l" ]; refs = []; heads = []; owned = true } in
+  let start = { ints = [ "x" ]; lists = [ "l" ]; refs = []; heads = [] } in
   if table then Printf.printf "let all = [ %s ]\n" (String.concat "; " (List.init programs (fun i -> text "\"f%d\", Programs.f%d" i i)))
   else
     for i = 0 to programs - 1 do
