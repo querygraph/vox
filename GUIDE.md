@@ -11995,9 +11995,9 @@ to `full (total + max 0 (min most p) / 2) rest` and run
 `vox diagnose till.ml --run`.
 
 ```text
-full with total = 0, items = [Price 10000; Half; Price 2] fails
+full with total = 10000, items = [Half; Price 2] fails
 because the result violates
-fair(0, [Price 10000; Half; Price 2], 10001).
+fair(10000, [Half; Price 2], 10001).
 ```
 
 ### What are the limits?
