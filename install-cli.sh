@@ -3,23 +3,22 @@
 set -eu
 umask 077
 die() { printf '%s\n' "$*" >&2; exit 1; }
-version='0.7.2'
-expected='add29266c1b896d4d955245c21fcd97c29494b62ec05dbf64c8b7b8f53d25fe2'
-url="https://querygraph.github.io/vox/vox-$version.vsix"
-test "$#" -le 1 || die "Usage: sh install-cli.sh [path/to/vox-$version.vsix]"
+version='0.8.0'
 case $(uname -s)-$(uname -m) in
-  Darwin-arm64) host=darwin-arm64 ;;
+  Darwin-arm64) host=darwin-arm64; expected='e5dac79b6018b81223a4ff91a5dfdf9e57a7836e5706d924307a897fd443433a' ;;
   Darwin-x86_64)
     if test "$(/usr/sbin/sysctl -in sysctl.proc_translated 2>/dev/null || true)" = 1; then
-      die "Open Terminal without Rosetta to install the Apple Silicon runtime."
+      die "Open Terminal without Rosetta to install the version for Apple silicon."
     fi
-    host=darwin-x64 ;;
-  Linux-x86_64) host=linux-x64 ;;
+    host=darwin-x64; expected='4d918e6267ec3060615b0176c8ea516d51b7b68a85a380f040012991d3e5e46b' ;;
+  Linux-x86_64) host=linux-x64; expected='f1053eee2603a37edd6d02c9d8cfe78c4d90c27faefcd40239c3daa5e3131d22' ;;
   *) die "This release supports Apple Silicon, Intel Mac and Linux x86-64 with glibc." ;;
 esac
-for tool in unzip tar; do
-  command -v "$tool" >/dev/null || die "Install $tool first."
-done
+name="vox-$version-$host.vsix"
+url="https://querygraph.github.io/vox/$name"
+test "$#" -le 1 || die "Usage: sh install-cli.sh [path/to/$name]"
+test "$expected" != none || die "This release has no download for $host."
+command -v unzip >/dev/null || die "Install unzip first."
 hash() {
   if command -v shasum >/dev/null; then shasum -a 256
   elif command -v sha256sum >/dev/null; then sha256sum
@@ -42,27 +41,20 @@ else
   curl -fL --proto '=https' --proto-redir '=https' --retry 3 "$url" -o "$download"
 fi
 sum=$(hash < "$download")
-test "${sum%% *}" = "$expected" || die "Wrong SHA-256. Download vox-$version.vsix again."
-echo "Verified vox-$version.vsix"
+test "${sum%% *}" = "$expected" || die "Wrong SHA-256. Download $name again."
+echo "Verified $name"
 stage="$temp/cli"
 mkdir "$stage"
 extract() { unzip -p "$download" "extension/$1" > "$2"; }
-extract "runtime/$host.tar.gz" "$temp/python.tar.gz"
-tar -xzf "$temp/python.tar.gz" -C "$stage"
-mkdir "$stage/example"
-extract bin/vox "$stage/bin/vox"
-extract example/typesec.py "$stage/example/typesec.py"
-extract example/typesec.zip "$stage/example/typesec.zip"
-extract runtime/vox-antt-linux-amd64.tar.gz "$stage/vox-antt-linux-amd64.tar.gz"
+mkdir "$stage/bin"
+extract tool/bin/vox "$stage/bin/vox"
+chmod 755 "$stage/bin/vox"
+extract tool/vox-antt-linux-amd64.tar.gz "$stage/vox-antt-linux-amd64.tar.gz"
 for name in volume.ml privacy.ml; do
   extract "example/$name" "$stage/$name"
 done
 extract LICENSE.txt "$stage/LICENSE.txt"
-(
-  cd "$stage"
-  actual=$(bin/python3.13 -I -B -S bin/vox --version)
-  test "$actual" = "vox 0.7.2" || die "Unexpected Vox command version."
-)
+test "$("$stage/bin/vox" --version)" = "vox $version" || die "Unexpected Vox command version."
 release="$version-$host-$expected"
 dest="$base/versions/$release"
 if test -e "$dest"; then
@@ -79,18 +71,7 @@ export PATH="${OPAMROOT:-$HOME/.opam}/5.4.0+ox/bin:$HOME/.docker/bin:$PATH"
 if test -z "${ANTT:-}${ANTT_CORE:-}${ANTT_BIN:-}${ANTT_CONTAINER:-}${ANTT_SSH:-}"; then
   export VOX_ANTT_IMAGE="${VOX_ANTT_IMAGE:-$root/vox-antt-linux-amd64.tar.gz}"
 fi
-if test "$#" = 1 && { test "$1" = --help || test "$1" = -h; }; then
-  "$root/bin/python3.13" -I -B -S "$root/bin/vox" "$1"
-  echo
-  echo 'This download also includes the TypeSec demo.'
-  echo 'Run vox typesec for the full demo or vox typesec --help for the native examples.'
-  exit 0
-fi
-if test "${1:-}" = typesec; then
-  shift
-  exec "$root/bin/python3.13" -I -B -S "$root/example/typesec.py" "$@"
-fi
-exec "$root/bin/python3.13" -I -B -S "$root/bin/vox" "$@"
+exec "$root/bin/vox" "$@"
 LAUNCH
 sed "s/__RELEASE__/$release/" "$temp/vox" > "$temp/launch"
 chmod 755 "$temp/launch"
@@ -101,6 +82,6 @@ for name in volume.ml privacy.ml; do
   fi
 done
 mv -f "$temp/launch" "$bin"
-echo "Installed Vox 0.7.2 for $host. In your terminal run"
+echo "Installed Vox $version for $host. In your terminal run"
 echo 'export PATH="$HOME/.local/share/vox/bin:$PATH"'
 echo 'vox doctor --editor'
