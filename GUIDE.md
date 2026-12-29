@@ -11072,7 +11072,7 @@ ocamlopt.opt -O3 -I "$dir" "$dir/badges.cmx" main.ml -o badges &&
 ```
 
 ```text
-Welcome, Ada 
+Welcome, Ada
 Welcome back, Acme **
 Welcome back, Guest ***
 ```
