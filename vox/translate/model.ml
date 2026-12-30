@@ -214,10 +214,12 @@ let plan ~parameters (f : func) (body : Resolved.body) =
    and a rule in its interface can use a private function. *)
 type place = Code | Library_code | Interface_file
 
-(* The functions of a group. A program with checks comes first, and then the one that the claims are about. *)
-let block ?(place = Code) ~layouts ~checked group =
+(* The functions of a group. A program with checks comes first, and then the one that the claims are about. AnTT doesn't
+   unfold the program of a [folded] one by itself. *)
+let block ?(place = Code) ?(folded = []) ~layouts ~checked group =
   let func ({ func = f; body; given; structure; _ } : Resolved.definition) =
     let access = if f.public || place = Interface_file then "pub " else "" in
+    let stays = List.mem f.name folded in
     let arguments = Spelling.parameters f.arity in
     let types = List.map (Printf.sprintf "{%s : Type 0}") arguments
       @ List.map (fun (x, ty) -> Printf.sprintf "(%s : %s)" x ty) (Promise.functions given) @ [ "ℤ"; "ℤ" ] @ List.map Spelling.ty f.inputs in
@@ -232,7 +234,7 @@ let block ?(place = Code) ~layouts ~checked group =
     | Compute e when checked ->
       let helper = run f.name in
       let program = "Checked.Program " ^ result in
-      let access' = if place = Code then "" else access in
+      let access' = if stays then "pub " else if place = Code then "" else access in
       let by_cases { Resolved.places; cases } =
         let given = Promise.values given in
         let instance name = Spelling.instance (run name) arguments in
@@ -283,8 +285,9 @@ let block ?(place = Code) ~layouts ~checked group =
       before, Some own, define access f.name ("Machine.Calc " ^ result) (Printf.sprintf "(%s %s).0" (Spelling.instance helper arguments) bound)
     | Compute e -> "", None, define access f.name ("Machine.Calc " ^ result) (expression ~checked e)
     | _ -> let ty, value = plan ~parameters f body in "", None, define access f.name ty value in
+  let abbreviated = not (List.exists (fun (d : Resolved.definition) -> List.mem d.func.name folded) group) in
   let parts = List.map func group in
   let before = String.concat "" (List.map (fun (before, _, _) -> before) parts) in
   let own = List.filter_map (fun (_, own, _) -> own) parts in
   let public = List.map (fun (_, _, public) -> "abbrev " ^ public) parts in
-  before ^ String.concat "\n\n" ((if own = [] then [] else [ Blocks.write ~abbreviated:true own ]) @ public)
+  before ^ String.concat "\n\n" ((if own = [] then [] else [ Blocks.write ~abbreviated own ]) @ public)

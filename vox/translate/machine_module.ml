@@ -188,7 +188,7 @@ let library ~libraries ~file (report : Decode.report) declarations : Resolved.li
   { library = Links.unit_of file; file; target = t.target; definitions = List.rev t.functions; below = libraries; hides }
 
 (* The module with rules and laws that Vox found itself, if some help. *)
-let with_guesses ?(libraries = []) ?alone ~file ~authored ~cases:budget (report : Decode.report) declarations =
+let with_guesses ?(libraries = []) ?alone ~closing ~file ~authored ~cases:budget (report : Decode.report) declarations =
   let data, maps =
     if libraries <> [] then [], []
     else let g = Groups.split ?alone ~file declarations in g.data, g.maps in
@@ -203,7 +203,7 @@ let with_guesses ?(libraries = []) ?alone ~file ~authored ~cases:budget (report 
       resolve ~libraries ~layouts ~file target (List.filter mine declarations) in
     let search ?known ?memory ?first ?patient ~mine ~cases declarations =
       let t = resolve declarations in
-      let prover = Theorem.make ~libraries ~quiet:true ~file ~cases ~layouts t.target t.functions in
+      let prover = Theorem.make ~libraries ~closing ~quiet:true ~file ~cases ~layouts t.target t.functions in
       let stops, wrong = Theorem.gaps ?known ?memory ?first ?patient ~mine prover (List.rev_map snd t.functions) in
       stops, wrong, prover.search.cases in
     let gaps ~mine ~patient ~cases declarations =
@@ -322,7 +322,7 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
       let lines = List.filter (( <> ) "") [ imports; head ] in
       String.concat "\n\n" (List.filter (( <> ) "") (String.concat "\n" lines :: equations :: eliminators))
     end in
-  let prover = Theorem.make ~libraries ~authored ~file ~cases:!budget ~layouts t.target t.functions in
+  let prover = Theorem.make ~libraries ~closing:(laws = None && not offered) ~authored ~file ~cases:!budget ~layouts t.target t.functions in
   let automatic (d : Resolved.definition) = List.mem_assoc ("Code." ^ Model.claim d.func) targets || (d.func.recursive && d.func.owner <> None) in
   let groups = Resolved.groups definitions in
   let prove group =
@@ -333,12 +333,14 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
       Issue.unsupported ~file d.func.span "%s needs other functions that need it, so its proof can't be your own yet" (Text.dotted d.func.name)
     | group -> Some (Theorem.prove prover group) in
   let proofs = List.filter_map prove groups in
+  let folded = prover.search.folded in
+  let proofs = List.map (fun text -> text folded) proofs in
   (* Only a proof that reads the definition of a function that counts its steps needs these. *)
   let head, grown, files =
     match List.filter (fun d -> List.memq d prover.search.opened) definitions with
     | [] -> head, [], files
     | opened ->
-      "pub mod Steps\n" ^ head, Eliminators.growth layouts looks_inside @ List.map Grown.block opened, files @ [ "Code/Steps.antt", Library.file "steps" ] in
+      "pub mod Steps\n" ^ head, Eliminators.growth layouts looks_inside @ List.map (Grown.block ~folded) opened, files @ [ "Code/Steps.antt", Library.file "steps" ] in
   let head, files =
     if not (List.exists Exact.has_text prover.search.exact) then head, files
     else "pub mod Texts\n" ^ head, files @ [ "Code/Texts.antt", Library.file "texts" ] in
@@ -349,7 +351,7 @@ let read ?(libraries = []) ?(all = []) ?(proved_by_author = []) ?(offered = fals
       let goal = Goal.make ~layouts t.target t.functions d in
       Some (claim, Goal.manual (if d.linear then Goal.with_limits goal else goal))
     | _ -> None in
-  let code = String.concat "\n\n" (head :: List.map (Model.block ~place:(if offered then Library_code else Code) ~layouts ~checked) groups @ grown) ^ "\n" in
+  let code = String.concat "\n\n" (head :: List.map (Model.block ~place:(if offered then Library_code else Code) ~folded ~layouts ~checked) groups @ grown) ^ "\n" in
   let lift (claim, name) =
     if String.starts_with ~prefix:"lifted_" claim then
       Some (Theorem.lift prover (List.assoc name t.functions) (List.assoc name maps))

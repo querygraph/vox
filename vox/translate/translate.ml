@@ -229,7 +229,7 @@ let translated ~moved ~cases ({ file; report; offered; uses; _ } as project) =
        let own, all = connect ~named client libraries in
        let with_laws (m : Data_link.t) = if m.laws = None then None else Some m.file in
        let proved_by_author = List.filter_map with_laws libraries in
-       guessing ~guess:(Machine_module.with_guesses ~libraries:own ~file ~authored:(laws <> None) ~cases report) declarations (fun declarations ->
+       guessing ~guess:(Machine_module.with_guesses ~libraries:own ~closing:(laws = None && not offered) ~file ~authored:(laws <> None) ~cases report) declarations (fun declarations ->
          Machine_module.read ~libraries:own ~all ~proved_by_author ~offered ~file report declarations ~laws ~required ~budget)
      | Abstract, [ library ] -> Data_link.abstract ~budget client library
      | Mapped, [ library ] -> Data_link.mapped ~budget client library
@@ -247,7 +247,7 @@ let translated ~moved ~cases ({ file; report; offered; uses; _ } as project) =
     let proof =
       if Groups.uses_machine ?alone ~file declarations then begin
         if offered then provider ~file report;
-        guessing ~guess:(Machine_module.with_guesses ?alone ~file ~authored:(laws <> None) ~cases report) declarations (fun declarations ->
+        guessing ~guess:(Machine_module.with_guesses ?alone ~closing:(laws = None && not offered) ~file ~authored:(laws <> None) ~cases report) declarations (fun declarations ->
           Machine_module.read ~offered ?alone ~file report declarations ~laws ~required ~budget)
       end
       else Data_module.translate ~allow_empty:offered ~file ~laws ~budget ~required declarations in

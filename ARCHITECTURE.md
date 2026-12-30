@@ -2563,6 +2563,17 @@ search takes too long. So Vox first uses only those that have
 Only if that isn't enough does it use the others too. This changes the order
 of the search and nothing about what counts as a proof.
 
+A property can be about a function that doesn't call itself, such as
+`worth l (maximum a b) = larger (worth l a) (worth l b)`. Then a later proof
+first takes `maximum` as closed: it knows that `maximum` returns a value that
+fits, and what the properties say. It has one path there, where the
+definition has many. Only if that finds no proof does it read the definition.
+For AnTT, the program of a function that some proof took as closed is no
+abbreviation, so that it stays folded there. All other proofs name it under
+`unfolding`. Vox doesn't do this in a module that others use, or with a proof
+by the author, because those can look inside too. See `closed` in
+[prove.ml](vox/translate/prove.ml) and [theorem.ml](vox/translate/theorem.ml).
+
 If a function with a rule about its result only passes its own list
 on, as in `List.filter test items`, then it is itself read as
 the recursive function. Its rule is proved by induction in that

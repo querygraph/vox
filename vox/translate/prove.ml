@@ -32,7 +32,12 @@ type t = {
   mutable names : int;
   mutable ranges : (string * Goal.t) list;  (* Theorems that a final call can reuse. *)
   mutable step : (string * Goal.t) list;  (* What the functions that are being proved may assume about each other's calls. *)
-  mutable recursive : (string * Goal.t) list;  (* The recursive functions with a proof. *)
+  mutable proved : (string * Goal.t) list;  (* The functions with a proof that a call can use. *)
+  mutable closed : string list;
+      (* Functions that don't call themselves, but whose definitions this proof doesn't read either. It only uses
+         what was proved about them. *)
+  mutable folded : string list;  (* Those that some proof used in this way. AnTT may not unfold them by itself. *)
+  closing : bool;  (* May a proof do that? Not if another module or a proof by the author looks inside. *)
   mutable lemmas : (Resolved.definition * Goal.t) list;  (* The properties with a proof. *)
   mutable induction : (Resolved.definition * induction * Goal.t) option;  (* The property that is being proved by induction. *)
   mutable using : Resolved.definition option;  (* The property whose definition is being read for a proof. *)
@@ -84,14 +89,16 @@ type contract = {
   rule : Resolved.definition option;
 }
 
-let make ?(libraries = []) ~help ~file ?(quiet = false) ?authored ~cases ~layouts target functions =
-  { help; file; target; layouts; functions; authored = Option.value authored ~default:(Authored.same ~layouts functions); libraries; quiet; patient = false; wrong = []; copies = cases; cases; names = 0; ranges = []; step = []; recursive = []; lemmas = []; induction = None; using = None; counted = []; opens = Nothing; opened = []; compared = []; exact = []; looser = []; taken = []; phase = None }
+let make ?(libraries = []) ?(closing = false) ~help ~file ?(quiet = false) ?authored ~cases ~layouts target functions =
+  { help; file; target; layouts; functions; authored = Option.value authored ~default:(Authored.same ~layouts functions); libraries; quiet; patient = false; wrong = []; copies = cases; cases; names = 0; ranges = []; step = []; proved = []; closed = []; folded = []; closing; lemmas = []; induction = None; using = None; counted = []; opens = Nothing; opened = []; compared = []; exact = []; looser = []; taken = []; phase = None }
 
 let nothing = { locals = []; shared = []; within = None; outer = None }
 
 (* Is this the definition of another function? One that counts its steps is only read once, so
    there it is safe to use what the constructor of an argument says about earlier answers. *)
 let inside env = env.within <> None && env.outer = None
+(* Is a call of this function only known by what was proved about it? *)
+let opaque t (callee : Resolved.definition) = callee.func.recursive || List.mem callee.func.name t.closed
 let fresh t = t.names <- t.names + 1; Text.indexed "q" t.names
 let pair a b = Text.product [ a; b ]
 let lambda = Scope.lambda
@@ -478,6 +485,9 @@ and call t s ~at ?library ~types callee guard args path k =
     | Some l when callee.func.recursive ->
       Issue.unsupported ~file:t.file at.span "say what %s.%s returns with [@@vox.ensures], because it calls itself" l.library name
     | None when callee.func.recursive -> rely t s ~at ~types callee guard args path k
+    | None when opaque t callee ->
+      if not (List.mem name t.folded) then t.folded <- name :: t.folded;
+      finished t s ~at ~types callee guard args path k
     | None when makes callee.func -> gather t s ~types callee args path k
     | _ -> enter t s ~types callee args path k in
   match reused, guard with
@@ -600,7 +610,7 @@ and readable t s ~types (callee : Resolved.definition) args =
        | Buffer { made = Looped { loop; types; inputs; _ }; _ } ->
          List.for_all2 made (List.map (Instance.apply types) (List.assoc loop t.functions).func.inputs) inputs
        | _ -> false in
-  t.opens <> Nothing && Grown.possible callee && List.mem_assoc callee.func.name t.recursive
+  t.opens <> Nothing && Grown.possible callee && List.mem_assoc callee.func.name t.proved
   && List.for_all2 made (List.map (Instance.apply types) callee.func.inputs) args
 
 (* Name such evidence for [use], which takes the result and the proof that it is the result. *)
@@ -622,7 +632,7 @@ and unfold t s ~at ~types (callee : Resolved.definition) guard args path k =
   if not (List.memq callee t.opened) then t.opened <- callee :: t.opened;
   let name = callee.func.name in
   let steps, total = counted t ~types callee args in
-  let known = known t ~types ~run:(Model.run name) ~extra:[] ~contract:(List.assoc name t.recursive) [] guard args in
+  let known = known t ~types ~run:(Model.run name) ~extra:[] ~contract:(List.assoc name t.proved) [] guard args in
   let enough = evidence t s ~at known args path in
   let body = match callee.body with
     | Compute body -> eval t s (Resolved.instantiate types body) { (parameters callee.func args) with within = Some (callee, types); outer = Some args } path k
@@ -872,7 +882,7 @@ and apart t s ~inside ~ty ~text ~fits (path : Path.t) follow =
 
 (* A call of a recursive function of this module, after its proof. *)
 and finished ?inside t s ~at ~types callee guard args path k =
-  match List.assoc_opt callee.func.name t.recursive with
+  match List.assoc_opt callee.func.name t.proved with
   | Some contract -> recurring ?inside t s ~at ~types ~run:(Model.run callee.func.name) ~extra:[] ~contract callee.given guard args path k
   | None ->
     Issue.unsupported ~file:t.file at.span "a proof of your own about %s can't help other functions here. Move it to a module of its own"

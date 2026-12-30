@@ -23,7 +23,7 @@ search only runs if the first one put something off. The gates compare answers, 
 Linux showed it. Another part came with ceac634, which lets laws fit values that are only known to be equal: `alike` in prove.ml
 asked the arithmetic prover about the results of two calls before it compared their arguments. It asks last now.
 With that and one search less (`audit ?made` in store.ml), `same` takes 40 s. In 0.8.0 it took 42.
-2d91b62 passes everything on the Intel Mac and on Linux. The change to `alike` passes on the Mac.
+2d91b62 passes everything on the Intel Mac and on Linux. c9a6c97, with the change to `alike`, passes everything on both too.
 
 New since e5199eb: `subst`, `validate` and `zero` of LeanOx's Level, calls that only check something, and `vox claims`,
 where every counterexample has its arguments by name (`Issue.inputs`) and every claim names its tools.
@@ -100,11 +100,10 @@ of pairs with trees had hundreds of thousands. The law that ties a search to its
 definite one (`about_search` in moves.ml). And a call of a function for any type passes a weaker proof than the
 caller has: looser.ml writes that step, with a lemma `looser₀TYPE` where one is needed. So a recursive function that is a
 rule keeps its generic form (`generic` in specialize.ml). Laws now match the result of a call up to equality.
-That `subst` keeps the worth of a level is proved since 2026-12-29, in 75 seconds (worth.t). It needed two things:
-properties with one case left on a path come first (outlook.ml), and a property `step` about `imax`. Without `step` it takes too long.
-Open: the same with all shortcuts of `maximum`.
-- With the one for a level inside of a `Max`, `maximum` alone takes 12 seconds, with four laws about `larger`. `subst` takes more
-  than 400 seconds, because `maximum` is opened again inside of `imax`. A proof should use what is proved about `maximum`.
+That `subst` keeps the worth of a level is proved since 2026-12-29 (worth.t), with the shortcuts for a level inside of a
+`Max`, in about 150 s of CPU time. Two things made it possible: properties with one case left on a path come first
+(outlook.ml), and a proof takes a function as closed if a property is about it (`closed` in theorem.ml).
+Open: the same with the last shortcut of `maximum`.
 - With the one that compares `base 0 a` and `base 0 b`, the claim is wrong in the model for a level with max_int successors,
   because the count stops there. It needs a rule about the depth, and a law that `base n a` counts from `n`, for a pair.
 `zero` and `validate` are proved unchanged too. The reader takes `f a; f b` for calls that return nothing, and `if` without

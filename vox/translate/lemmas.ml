@@ -20,14 +20,14 @@ let inlined (callee : Resolved.definition) types args body =
 
 (* The calls of recursive functions in a property. Their arguments say which values it is about.
    With [through], those behind a function that isn't recursive count too, as in [over 5 items]
-   where [over] calls [hits]. *)
-let rec within ~through (e : Resolved.expr) =
+   where [over] calls [hits]. The [closed] functions count like recursive ones. *)
+let rec within ?(closed = []) ~through (e : Resolved.expr) =
   (match e.node with
-   | Call { callee; _ } when callee.func.recursive -> [ e ]
+   | Call { callee; _ } when callee.func.recursive || List.mem callee.func.name closed -> [ e ]
    | Call { callee = { body = Compute body; _ } as callee; args; types; library = None; _ } when through ->
-     within ~through (inlined callee types args body)
+     within ~closed ~through (inlined callee types args body)
    | _ -> [])
-  @ List.concat_map (within ~through) (Resolved.children e)
+  @ List.concat_map (within ~closed ~through) (Resolved.children e)
 
 (* The same with the names inside of it replaced by what they stand for. *)
 let rec written_out known (e : Resolved.expr) =
@@ -37,7 +37,7 @@ let rec written_out known (e : Resolved.expr) =
   | _ -> Resolved.map (written_out known) e
 
 let is_law (d : Resolved.definition) = not (top d.func)
-let calls (d : Resolved.definition) = List.concat_map (within ~through:(not (is_law d))) (Resolved.parts d.body)
+let calls ?closed (d : Resolved.definition) = List.concat_map (within ?closed ~through:(not (is_law d))) (Resolved.parts d.body)
 
 (* The reads in a law that Vox wrote. They say which positions it is about. *)
 let rec reads (e : Resolved.expr) =
@@ -210,7 +210,7 @@ let instances t (d : Resolved.definition) ~loose (path : Path.t) =
        | Some other ->
          let ty = List.assoc (Some slot) types in
          if alike ty other value then [ known ] else [])
-    | Call { callee; _ } when callee.func.recursive ->
+    | Call { callee; _ } when opaque t callee ->
       List.filter_map (fun (found, known) -> if alike callee.func.output found.Path.value value then Some known else None) (answers e known)
     | Make (tag, parts) ->
       (match value with
@@ -264,7 +264,7 @@ let instances t (d : Resolved.definition) ~loose (path : Path.t) =
     | Bind (_, _, body) | Choose (_, body, { node = Unreachable _; _ }) -> exact body
     | Join (_, a, b) -> exact a && exact b
     | Slice (a, from, size) -> exact a && exact from && exact size
-    | Call { callee; args; _ } -> (callee.func.recursive || makes callee.func) && List.for_all exact args
+    | Call { callee; args; _ } -> (opaque t callee || makes callee.func) && List.for_all exact args
     | Read (array, index) -> exact array && exact index
     | Make (_, parts) -> List.for_all exact parts
     | _ -> false in
@@ -277,7 +277,7 @@ let instances t (d : Resolved.definition) ~loose (path : Path.t) =
       List.map (fun ((answer : Path.answer), known) -> (if (not exact) || List.mem answer.given matched then matched else answer.given :: matched), known) (answers e known) in
     let all = List.concat_map (fun one -> if List.memq e needed then more one else more one @ [ one ]) all in
     if List.compare_length_with all most_ways <= 0 then all else List.filteri (fun i _ -> i < most_ways) (best all) in
-  let calls = calls d @ if is_law d then List.concat_map reads (Resolved.parts d.body) else [] in
+  let calls = calls ~closed:t.closed d @ if is_law d then List.concat_map reads (Resolved.parts d.body) else [] in
   let certain = List.length (List.filter exact calls) in
   best (List.fold_left extend [ [], [] ] calls)
   |> List.map (fun (matched, known) -> { closeness = (2 * List.length matched) - certain; settled = certain > 0 && List.length matched = certain }, known)
@@ -354,7 +354,7 @@ let truth t s ~at reason value path accept =
   let here = lazy (List.map (fun (f : func) -> f.name) (Samples.near ~lemmas:(t.opens <> Nothing) functions s.goal.func)) in
   let helps ((d : Resolved.definition), _) =
     let known (e : Resolved.expr) = match e.node with Call { callee; _ } -> List.mem callee.func.name (Lazy.force here) | _ -> true in
-    if not (is_law d) then top s.goal.func || s.goal.func.check = None else List.for_all known (calls d) in
+    if not (is_law d) then top s.goal.func || s.goal.func.check = None else List.for_all known (calls ~closed:t.closed d) in
   let put_off = ref false in
   let rec attempt ~single accept used waiting path =
     truth t s ~missing:(fun () -> help ~single accept used waiting path) ~at reason value path accept

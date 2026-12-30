@@ -67,7 +67,7 @@ let program ~func:(f : func) ~parameters (e : Resolved.expr) =
 let possible (d : Resolved.definition) =
   d.func.recursive && d.structure = None && d.given = [] && List.length d.group = 1 && (match d.body with Compute _ -> true | _ -> false)
 
-let block (d : Resolved.definition) =
+let block ~folded (d : Resolved.definition) =
   let f = d.func in
   let e = match d.body with Compute e -> e | _ -> invalid_arg "Grown.block" in
   let parameters = List.mapi (fun i p -> match Resolved.slot p with None -> Text.indexed "z" i | slot -> Model.local slot) f.params in
@@ -77,6 +77,6 @@ let block (d : Resolved.definition) =
   let at steps = Text.app (Spelling.instance (Model.steps f.name) types) (steps :: Target.low :: Target.high :: parameters) in
   let more = Text.app "suc₀" [ Model.left ] in
   Printf.sprintf "pub %s : %s(%s : ℕ) (%s %s : ℤ) %s → Steps.Under %s %s\nunfolding %s\n%s zero₀ %s = λ k₀ h₀. absurd h₀\n%s %s %s =\n  %s.1.1"
-    (name f.name) (String.concat "" implicit) Model.left Target.low Target.high (String.concat " " inputs) (at Model.left) (at more) (Model.steps f.name)
+    (name f.name) (String.concat "" implicit) Model.left Target.low Target.high (String.concat " " inputs) (at Model.left) (at more) (String.concat " " (Model.steps f.name :: List.map Model.run folded))
     head (String.concat " " (List.map (fun _ -> "_") (Target.low :: Target.high :: parameters)))
     head more (String.concat " " (Target.low :: Target.high :: parameters)) (program ~func:f ~parameters:(List.filter_map Resolved.slot f.params) e)

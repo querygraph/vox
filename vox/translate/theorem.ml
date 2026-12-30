@@ -4,12 +4,20 @@ open Prove
 
 type nonrec t = { search : t; mutable proved : (string * Goal.t) list }
 
-let make ?libraries ?quiet ?authored ~file ~cases ~layouts target functions =
-  { search = Prove.make ~help:Lemmas.truth ?libraries ?quiet ?authored ~file ~cases ~layouts target functions; proved = [] }
+let make ?libraries ?closing ?quiet ?authored ~file ~cases ~layouts target functions =
+  { search = Prove.make ~help:Lemmas.truth ?libraries ?closing ?quiet ?authored ~file ~cases ~layouts target functions; proved = [] }
 
 let goal ?measure ?counted t (d : Resolved.definition) =
   let goal = Goal.make ?sums:(if d.linear then Some t.copies else None) ?measure ?counted ~layouts:t.layouts t.target t.functions d in
   if d.func.recursive || counted <> None then Goal.with_limits goal else goal
+
+(* The text of a theorem, once it is known which functions stay [folded]. Its proof can look inside those that it didn't
+   keep closed itself. *)
+let written ?(reads = []) t goal clauses =
+  let closed = t.closed in
+  fun folded ->
+    let names = reads @ List.filter_map (fun name -> if List.mem name closed then None else Some (Model.run name)) folded in
+    Goal.theorem ~unfolding:(if names = [] then "" else "\nunfolding " ^ String.concat " " names) goal clauses
 
 let accept t s (body : Resolved.body) =
   match body with
@@ -71,7 +79,7 @@ let entry t (goal : Goal.t) (worker : Resolved.definition) (call : Program.expr)
     List.iter (fun (limit, _) -> ignore (Goal.limit goal limit)) prior.limits;
     if goal.types <> prior.types then failwith "different evidence required at the validated call";
     let proof = Printf.sprintf "%s %s (%s)" (Entry.names worker.func).verify goal.plan (String.concat " " (prior.name :: goal.binders)) in
-    Goal.theorem goal [ [], proof ]
+    written t.search goal [ [], proof ]
 
 (* What [prove] returns, and the functions whose definitions it reads. An attempt that fails reads none. *)
 let reading t prove =
@@ -107,8 +115,7 @@ let by_steps ?property t (d : Resolved.definition) clauses =
     let zero = stepped (Term.zero, "zero₀") none in
     let next, opened = reading t (fun () -> stepped (Term.shift 1 Goal.left, Text.app "suc₀" [ Model.left ]) clauses) in
     let read = List.map (fun (d : Resolved.definition) -> d.func.name) (if counted then [ d ] else opened) in
-    let unfolding = if read = [] then "" else "\nunfolding " ^ String.concat " " (List.map Model.steps read) in
-    let induction = Goal.theorem ~unfolding inner (zero @ next) in
+    let induction = written ~reads:(List.map Model.steps read) t inner (zero @ next) in
     let outer = goal ~counted t d in
     let inputs = List.mapi (fun i ty -> ty, Text.indexed "p" i) f.inputs in
     let total = Model.total t.layouts inputs and order = Goal.order outer in
@@ -123,7 +130,8 @@ let by_steps ?property t (d : Resolved.definition) clauses =
     let terms = ((Model.left, total) :: (proof, enough) :: limits) @ facts @ same in
     let applied = Text.app (Spelling.instance inner.name inner.parameters) (List.map (fun name -> List.assoc name terms) inner.binders) in
     if counted then t.counted <- (f.name, (by, inner)) :: t.counted;
-    outer, induction ^ "\n\n" ^ Goal.theorem outer [ [], applied ] in
+    let whole = written t outer [ [], applied ] in
+    outer, (fun folded -> induction folded ^ "\n\n" ^ whole folded) in
   let rec first = function
     | [] ->
       if not t.quiet then Explain.endless ~file:t.file ~libraries:t.libraries ~layouts:t.layouts ~authored:t.authored t.target t.functions f;
@@ -154,31 +162,47 @@ let clauses t (d : Resolved.definition) ?structure goal facts =
   let started (patterns, arguments, order) = patterns, arguments, if facts = [] then order else Order.extend order facts in
   List.map (fun inputs -> explained (started inputs)) (Goal.cases ~layouts:t.layouts ?structure goal)
 
+(* The functions of the author that don't call themselves and that an earlier property is about. *)
+let closed (t : Prove.t) =
+  let helper (f : func) =
+    top f && not (f.recursive || Equality.own f) && f.check = None && List.mem_assoc f.name t.proved in
+  let rec helpers (e : Resolved.expr) =
+    (match e.node with
+     | Call { callee = { body = Compute _; given = []; func; _ }; library = None; _ } when helper func -> [ func.name ]
+     | _ -> [])
+    @ List.concat_map helpers (Resolved.children e) in
+  let about ((d : Resolved.definition), _) = if Lemmas.is_law d then [] else List.concat_map helpers (Resolved.parts d.body) in
+  if t.closing then List.sort_uniq compare (List.concat_map about t.lemmas) else []
+
 (* A property that isn't recursive itself. If it doesn't follow from the ones before it, try
    induction on each argument that a recursive function takes apart. *)
 let property t (d : Resolved.definition) =
-  let plain () = let goal = goal t d in goal, Goal.theorem goal (clauses t d goal []) in
+  let plain () = let goal = goal t d in goal, written t goal (clauses t d goal []) in
   let by_induction (structure : Resolved.structure) () =
     let goal = Goal.with_limits (goal t { d with linear = true }) in
     t.induction <- Some (d, Parts structure.places, goal);
-    goal, Goal.theorem goal (clauses t d ~structure goal []) in
+    goal, written t goal (clauses t d ~structure goal []) in
   let by_size opens property () =
     t.opens <- opens;
     let d = { d with linear = true } in
     by_steps ~property t d (clauses t d ?structure:None) in
+  let closed = if Lemmas.usable d then closed t else [] in
   match if Lemmas.usable d then Lemmas.structures d, Lemmas.sized t d else [], [] with
-  | [], [] -> plain ()
+  | [], [] when closed = [] -> plain ()
   | structures, sized ->
     let deeper = Lemmas.deeper t.layouts d.func.inputs in
     let structures = structures @ List.map deeper structures in
-    let quiet = t.quiet and cases = t.cases and names = t.names in
-    let restore () = t.quiet <- quiet; t.cases <- cases; t.names <- names; t.induction <- None; t.opens <- Nothing in
+    let quiet = t.quiet and cases = t.cases and names = t.names and folded = t.folded in
+    let restore () = t.quiet <- quiet; t.cases <- cases; t.names <- names; t.folded <- folded; t.induction <- None; t.opens <- Nothing; t.closed <- [] in
     let quietly way =
       t.quiet <- true;
       match way () with
-      | found -> t.quiet <- quiet; t.induction <- None; t.opens <- Nothing; Some found
+      | found -> t.quiet <- quiet; t.induction <- None; t.opens <- Nothing; t.closed <- []; Some found
       | exception (Unproved _ | Unbounded _ | Certificate.Large _ | Issue.Found { code = "V302" | "V402"; _ }) -> restore (); None in
-    match List.find_map quietly (plain :: List.map by_induction structures @ List.map (by_size Instead) sized @ List.map (by_size Both) sized) with
+    let ways = plain :: List.map by_induction structures @ List.map (by_size Instead) sized @ List.map (by_size Both) sized in
+    (* What is proved about a function can be all that is needed, and has fewer cases than its definition. *)
+    let apart way () = t.closed <- closed; way () in
+    match List.find_map quietly ((if closed = [] then [] else List.map apart ways) @ ways) with
     | Some found -> found
     | None -> plain ()
 
@@ -194,26 +218,26 @@ let theorem prover (group : Resolved.definition list) (d : Resolved.definition) 
     | Map { mapped; _ } ->
       let goal = goal t d in
       let holds = Option.map (fun _ -> Data_map.theorem mapped) f.check in
-      goal, Goal.theorem goal [ [], map t (subject t goal goal.inputs d) mapped ~holds ]
+      goal, written t goal [ [], map t (subject t goal goal.inputs d) mapped ~holds ]
     | _ ->
       try
         match d.structure with
         | Some structure ->
           t.step <- List.map (fun (d : Resolved.definition) -> d.func.name, goal t d) group;
           let goal = List.assoc f.name t.step in
-          goal, Goal.theorem goal (clauses t d ~structure goal [])
+          goal, written t goal (clauses t d ~structure goal [])
         | None when f.recursive -> by_steps t d (clauses t d ?structure:None)
         | None when f.check <> None -> property t d
-        | None -> let goal = goal t d in goal, Goal.theorem goal (clauses t d goal [])
+        | None -> let goal = goal t d in goal, written t goal (clauses t d goal [])
       with Certificate.Large n ->
         Issue.resource ~file:t.file f.span "this arithmetic proof needs %s copies of a bound, raise --cases" (Z.to_string n) in
   t.step <- [];
   found
 
 (* The functions that come later can use what was proved. *)
-let finish t proved =
-  let recursive = List.filter (fun (_, (goal : Goal.t)) -> goal.func.recursive) proved in
-  t.recursive <- recursive @ t.recursive
+let finish (t : Prove.t) proved =
+  let known (_, (goal : Goal.t)) = goal.func.check = None && goal.loop = None in
+  t.proved <- List.filter known proved @ t.proved
 
 let prove prover (group : Resolved.definition list) =
   let t = prover.search in
@@ -226,7 +250,7 @@ let prove prover (group : Resolved.definition list) =
   let range_only (_, (goal : Goal.t)) =
     goal.range_only && goal.loop = None && rule Requires goal.func = None && List.for_all (( = ) int) goal.func.inputs in
   t.ranges <- List.filter range_only proved @ t.ranges;
-  Blocks.write texts
+  fun folded -> Blocks.write (List.map (fun text -> text folded) texts)
 
 (* The author proved that a data function always returns true. Conclude it for the worker that
    applies it. The result is a definition for the code and one that joins it to the proof. *)

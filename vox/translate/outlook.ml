@@ -55,7 +55,7 @@ let outcomes t (path : Path.t) known (e : Resolved.expr) : outcome list =
     | Bind (Some slot, value, body) -> each (fun value -> go ((slot, value) :: known) shared body) (go known shared value)
     | Bind (None, _, body) | Assert (_, body) -> go known shared body
     | Unreachable _ -> []
-    | Call { callee = { body = Compute body; _ } as callee; args; types; library = None; _ } when not callee.func.recursive ->
+    | Call { callee = { body = Compute body; _ } as callee; args; types; library = None; _ } when not (opaque t callee) ->
       let slots = List.map Resolved.slot callee.func.params in
       let enter args = List.filter_map (fun (slot, value) -> Option.map (fun slot -> slot, value) slot) (List.combine slots args) in
       each (fun args -> go (enter args) [] (Resolved.instantiate types body)) (all args)
