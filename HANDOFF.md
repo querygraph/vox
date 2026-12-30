@@ -15,14 +15,20 @@ downloads on GitHub and the new download page. The branches `joined-strings` and
 
 New on 2026-12-29: counts of the steps on one path into a tree can't overflow (counts.ml). With that, LeanOx's current
 `maximum`, which has more shortcuts now and counts with `base`, is safe unchanged if the `.mli` hides `base`. A property that has one case left on a path comes before
-those with several (outlook.ml). Full gate on the Intel Mac for both, not yet on Linux.
+those with several (outlook.ml). Both have the full gate on the Intel Mac and on Linux.
+
+That order made one check slow: examples/letters, `same` in general.ml took 240 s of CPU time instead of 115. A sum that
+stops at `max_int` is written as a choice, and outlook.ml counted it as two cases. It is one number now, and the second
+search only runs if the first one put something off. The gates compare answers, not times, so only the time limit on
+Linux showed it. `same` took 42 s in 0.8.0, 58 s at 1a935bc and 110 s at ceac634, which lets laws fit values that are
+only known to be equal. The proofs about LeanOx's Level need that, so next find out how to do it with less work.
 
 New since e5199eb: `subst`, `validate` and `zero` of LeanOx's Level, calls that only check something, and `vox claims`,
 where every counterexample has its arguments by name (`Issue.inputs`) and every claim names its tools.
 
 To run all tests again, first see that Docker (Colima) and the container of AnTT run. On the Mac:
 `free.sh zsh gate.sh unit`, `suite`, `examples 570` until it ends with 0, all in session-notes/scratch. Then the same on
-Linux with a new bundle and `linux.sh bash /home/vox/vox-linux/gate7t.sh`. The Mac needs about 20 minutes with 8
+Linux with a new bundle and `linux.sh bash /home/vox/vox-linux/gate7long.sh`. The Mac needs about 20 minutes with 8
 processes. Linux needs an hour when the other containers are busy.
 
 New language work pauses until the shared workflow UniRox passes its joint test (Rat keeps the plan and the answers in

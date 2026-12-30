@@ -35,6 +35,8 @@ let outcomes t (path : Path.t) known (e : Resolved.expr) : outcome list =
     match e.node with
     | Boolean b -> [ Some (Bit b) ]
     | Var slot -> [ Option.map bit (Option.join (List.assoc_opt slot known)) ]
+    (* One number, whichever it is. A sum that stops at [max_int] is such a choice. *)
+    | Choose (test, _, _) when Resolved.ty e = Program.int -> List.map (fun _ -> None) (go known shared test)
     | Choose (test, yes, no) -> choose (go known shared test) (fun () -> go known shared yes) (fun () -> go known shared no)
     | Make (tag, parts) ->
       List.map (fun parts -> if List.mem None parts then None else Some (Path.Made (tag, List.map Option.get parts))) (all parts)

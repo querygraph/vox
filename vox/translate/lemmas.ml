@@ -355,6 +355,7 @@ let truth t s ~at reason value path accept =
   let helps ((d : Resolved.definition), _) =
     let known (e : Resolved.expr) = match e.node with Call { callee; _ } -> List.mem callee.func.name (Lazy.force here) | _ -> true in
     if not (is_law d) then top s.goal.func || s.goal.func.check = None else List.for_all known (calls d) in
+  let put_off = ref false in
   let rec attempt ~single accept used waiting path =
     truth t s ~missing:(fun () -> help ~single accept used waiting path) ~at reason value path accept
   (* What equal values say about the calls that are here comes before any property, which can make new calls. *)
@@ -408,6 +409,7 @@ let truth t s ~at reason value path accept =
       if not single then first (laws @ others)
       else
         let one, several = List.partition (fun (_, (d, _, args)) -> is_law d || Outlook.single t d args path) (laws @ others) in
+        if several <> [] then put_off := true;
         first ~later:several one in
   if lemmas = [] && induction = None then Prove.truth t s ~at reason value path accept
   else
@@ -428,5 +430,7 @@ let truth t s ~at reason value path accept =
           none () in
       (* A property with several cases left can make several of each path. So first use only those that
          say one thing here. *)
-      search ~single:true (fun () -> search ~single:false (fun () -> accept (fail t s ~at path reason))) in
+      let give_up () = accept (fail t s ~at path reason) in
+      put_off := false;
+      search ~single:true (fun () -> if !put_off then search ~single:false give_up else give_up ()) in
     Prove.truth t s ~missing ~at reason value path accept
