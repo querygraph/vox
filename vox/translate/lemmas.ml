@@ -282,36 +282,6 @@ let instances t (d : Resolved.definition) ~loose (path : Path.t) =
   best (List.fold_left extend [ [], [] ] calls)
   |> List.map (fun (matched, known) -> { closeness = (2 * List.length matched) - certain; settled = certain > 0 && List.length matched = certain }, known)
 
-(* Does this path tell already that the property is true for these arguments? Then it says nothing new. *)
-let known_already t (d : Resolved.definition) args (path : Path.t) =
-  let given = List.combine (List.map Resolved.slot d.func.params) args in
-  let rec value (e : Resolved.expr) : Path.value option =
-    match e.node with
-    | Var slot -> List.assoc_opt (Some slot) given
-    | Make (tag, parts) ->
-      let parts = List.map value parts in
-      if List.mem None parts then None else Some (Made (tag, List.map Option.get parts))
-    | _ -> None in
-  let rec truth (e : Resolved.expr) =
-    match e.node with
-    | Boolean b -> Some b
-    | Choose (test, yes, no) ->
-      (match truth test with
-       | Some b -> truth (if b then yes else no)
-       | None -> (match truth yes with Some b when truth no = Some b -> Some b | _ -> None))
-    | Call { callee; args; types; _ } when callee.func.recursive ->
-      let same (ty, arg) other = match value arg with Some v -> spell t ty v = spell t ty other | None -> false in
-      let made ((call : Path.call), (answer : Path.answer)) =
-        call.promise.unit_name = "" && call.promise.promised = callee.func.name && call.types = types
-        && List.for_all2 same (List.combine callee.func.inputs args) answer.inputs in
-      Option.bind (List.find_opt made path.answers) (fun (_, (answer : Path.answer)) ->
-        match answer.value with
-        | Bit b -> Some b
-        | Opaque bit -> Option.map fst (List.assoc_opt bit path.bits)
-        | _ -> None)
-    | _ -> None in
-  match d.body with Compute body -> truth body = Some true | _ -> false
-
 (* The arguments for a property, best ones first, and how close they are. [itself]
    has the places of the induction. The claim holds for a part of the first one, or for the same
    first one and a part of the next. *)
@@ -385,11 +355,11 @@ let truth t s ~at reason value path accept =
   let helps ((d : Resolved.definition), _) =
     let known (e : Resolved.expr) = match e.node with Call { callee; _ } -> List.mem callee.func.name (Lazy.force here) | _ -> true in
     if not (is_law d) then top s.goal.func || s.goal.func.check = None else List.for_all known (calls d) in
-  let rec attempt accept used waiting path =
-    truth t s ~missing:(fun () -> help accept used waiting path) ~at reason value path accept
+  let rec attempt ~single accept used waiting path =
+    truth t s ~missing:(fun () -> help ~single accept used waiting path) ~at reason value path accept
   (* What equal values say about the calls that are here comes before any property, which can make new calls. *)
-  and help accept used waiting path =
-    match revisit t s ~look:false path (attempt accept used waiting) with
+  and help ~single accept used waiting path =
+    match revisit t s ~look:false path (attempt ~single accept used waiting) with
     | Some proof -> proof
     | None ->
     let candidate (d : Resolved.definition) ?itself ?(loose = false) goal =
@@ -406,20 +376,20 @@ let truth t s ~at reason value path accept =
       | Some (d, itself, goal) when left d <> [] -> candidate d ~itself ~loose:true goal
       | _ -> [] in
     (* When no property is left, the definitions may say more about calls with a value whose constructor is known by now. *)
-    let give_up () = match revisit t s ~look:true path (attempt accept used []) with
+    let give_up () = match revisit t s ~look:true path (attempt ~single accept used []) with
       | Some proof -> proof
       | None -> raise (Unproved (Explain.place at)) in
-    let rec first = function
+    let rec first ?(later = []) = function
       | [] -> give_up ()
-      | (_, (d, _, args)) :: rest when is_law d && known_already t d args path -> first rest
+      | (_, (d, _, args)) :: rest when is_law d && Outlook.certain t d args path -> first ~later rest
       | (key, (d, goal, args)) :: rest ->
         let cases = t.cases and reached = ref false in
-        let follow path = reached := true; attempt accept ((key, is_law d) :: used) rest path in
+        let follow path = reached := true; attempt ~single accept ((key, is_law d) :: used) (rest @ later) path in
         (* More facts can't hurt, so go back only if this property says nothing here. *)
         try use t s ~at d goal args path follow with
         | (Unproved _ | Unbounded _ | Certificate.Large _ | Issue.Found { code = "V302"; _ }) when not !reached ->
           t.cases <- cases;
-          first rest in
+          first ~later rest in
     let laws, properties = List.partition snd used in
     if List.length properties >= most || List.length laws >= most_laws then give_up ()
     else
@@ -435,7 +405,10 @@ let truth t s ~at reason value path accept =
         (if by_size then first_of (fun fit -> fit.closeness >= 0) own else []) @ first_of (fun fit -> fit.settled) (own @ others) in
       let add all (key, use) = if List.mem_assoc key all then all else (key, use) :: all in
       let laws, others = List.partition (fun (_, (d, _, _)) -> is_law d) (List.rev (List.fold_left add [] (close @ waiting @ found))) in
-      first (laws @ others) in
+      if not single then first (laws @ others)
+      else
+        let one, several = List.partition (fun (_, (d, _, args)) -> is_law d || Outlook.single t d args path) (laws @ others) in
+        first ~later:several one in
   if lemmas = [] && induction = None then Prove.truth t s ~at reason value path accept
   else
     let cases = t.cases and quiet = t.quiet and patient = t.patient in
@@ -446,10 +419,14 @@ let truth t s ~at reason value path accept =
       Fun.protect ~finally:(fun () -> t.quiet <- fst before; t.patient <- snd before) run in
     let missing () =
       let go_on proof = try with_ ~quiet ~patient (fun () -> accept proof) with e -> raise (Later e) in
-      match with_ ~quiet:true ~patient:false (fun () -> help go_on [] [] path) with
-      | proof -> proof
-      | exception Later e -> raise e
-      | exception (Unproved _ | Unbounded _ | Certificate.Large _ | Issue.Found { code = "V302"; _ }) ->
-        t.cases <- cases;
-        accept (fail t s ~at path reason) in
+      let search ~single none =
+        match with_ ~quiet:true ~patient:false (fun () -> help ~single go_on [] [] path) with
+        | proof -> proof
+        | exception Later e -> raise e
+        | exception (Unproved _ | Unbounded _ | Certificate.Large _ | Issue.Found { code = "V302"; _ }) ->
+          t.cases <- cases;
+          none () in
+      (* A property with several cases left can make several of each path. So first use only those that
+         say one thing here. *)
+      search ~single:true (fun () -> search ~single:false (fun () -> accept (fail t s ~at path reason))) in
     Prove.truth t s ~missing ~at reason value path accept

@@ -2557,6 +2557,12 @@ the last use comes first, since every use makes new calls. Of the new
 ones, a use that fits more of the calls at hand comes first. One that makes
 no new calls can go before all others.
 
+A property with several cases can make several of each path, and then the
+search takes too long. So Vox first uses only those that have
+[one case left here](vox/translate/outlook.ml), given what the path knows.
+Only if that isn't enough does it use the others too. This changes the order
+of the search and nothing about what counts as a proof.
+
 If a function with a rule about its result only passes its own list
 on, as in `List.filter test items`, then it is itself read as
 the recursive function. Its rule is proved by induction in that

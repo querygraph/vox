@@ -14,8 +14,8 @@ downloads on GitHub and the new download page. The branches `joined-strings` and
   the notes say so. Capitola is away from 2026-12-29 on.
 
 New on 2026-12-29: counts of the steps on one path into a tree can't overflow (counts.ml). With that, LeanOx's current
-`maximum`, which has more shortcuts now and counts with `base`, is safe unchanged if the `.mli` hides `base`. Full gate on
-the Intel Mac, not yet on Linux.
+`maximum`, which has more shortcuts now and counts with `base`, is safe unchanged if the `.mli` hides `base`. A property that has one case left on a path comes before
+those with several (outlook.ml). Full gate on the Intel Mac for both, not yet on Linux.
 
 New since e5199eb: `subst`, `validate` and `zero` of LeanOx's Level, calls that only check something, and `vox claims`,
 where every counterexample has its arguments by name (`Issue.inputs`) and every claim names its tools.
@@ -92,9 +92,13 @@ of pairs with trees had hundreds of thousands. The law that ties a search to its
 definite one (`about_search` in moves.ml). And a call of a function for any type passes a weaker proof than the
 caller has: looser.ml writes that step, with a lemma `looser₀TYPE` where one is needed. So a recursive function that is a
 rule keeps its generic form (`generic` in specialize.ml). Laws now match the result of a call up to equality.
-Open: that `subst` keeps the worth of a level. It holds with `Max` and `Imax` in place of `maximum` and `imax`, and with `maximum`
-alone in 20 seconds. With `imax` the search tries too many properties that don't help, and reaches the most that one
-proof may use (q4.ml in session-notes/scratch/lv, with the type of `env` written). That is about how `help` in lemmas.ml orders them.
+That `subst` keeps the worth of a level is proved since 2026-12-29, in 75 seconds (worth.t). It needed two things:
+properties with one case left on a path come first (outlook.ml), and a property `step` about `imax`. Without `step` it takes too long.
+Open: the same with all shortcuts of `maximum`.
+- With the one for a level inside of a `Max`, `maximum` alone takes 12 seconds, with four laws about `larger`. `subst` takes more
+  than 400 seconds, because `maximum` is opened again inside of `imax`. A proof should use what is proved about `maximum`.
+- With the one that compares `base 0 a` and `base 0 b`, the claim is wrong in the model for a level with max_int successors,
+  because the count stops there. It needs a rule about the depth, and a law that `base n a` counts from `n`, for a pair.
 `zero` and `validate` are proved unchanged too. The reader takes `f a; f b` for calls that return nothing, and `if` without
 `else` as a result. Left in Level: `normalize`, and what uses it (`predecessor`, `equal`, `geq`), which need `Map.Make`.
 1a935bc, f7a0876, ceac634 and e5199eb have the full gate on the Intel Mac and on Linux (2026-12-28). Apple silicon isn't tested.

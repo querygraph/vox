@@ -1,6 +1,7 @@
-Universe levels, as in the kernel of LeanOx. `positive`, `imax` and `zero` are copied from
-its lib/level.ml without a change, and `maximum` without some of its shortcuts. A level that the kernel calls positive is worth more than zero, and `maximum` is
-worth the larger of the two, also where it takes a shortcut. `imax` keeps the worth of `Imax`.
+Universe levels, as in the kernel of LeanOx. `positive`, `imax` and `zero` are copied from its lib/level.ml
+without a change, and `maximum` without some of its shortcuts. A level that the kernel calls positive is worth
+more than zero, and `maximum` is worth the larger of the two, also where it takes a shortcut. `imax` keeps the
+worth of `Imax`. worth.t goes on with `subst`.
 
   $ cat > level.ml <<'EOF'
   > type t = Zero | Param of string | Succ of t | Max of t * t | Imax of t * t
