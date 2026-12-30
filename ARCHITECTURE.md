@@ -3078,6 +3078,11 @@ compiler identity, generated terms, statements, claimed trust,
 current sources and all object digests before returning a path.
 A damaged entry is an error. A failed attempt supplies no path.
 
+The audit of a hit searches for the proof again. A new entry doesn't
+need that: its files are compared with the proof that both kernels
+have just checked, if sources, compiler report and settings are still
+the same. This halves the time of a check with a long search.
+
 The store is local to a trusted builder. It offers no authenticity
 against replacement by a party that can also rewrite the records.
 It assumes a stable machine, operating system, tool installation,

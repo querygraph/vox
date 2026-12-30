@@ -76,8 +76,10 @@ let contents inputs (c : Checked.t) =
   sources @ c.proof.files @ c.objects
   @ [ "inputs.json", line inputs; "native.json", line c.report; "log", c.log; "result.json", line (result c) ]
 
-(* Do everything again except the runs of other programs, and expect the same folder. *)
-let audit folder (project : Project.t) =
+(* Do everything again except the runs of other programs, and expect the same folder. [made] is the check that
+   has just written it. Its proof is as good as a new one if it is for the same sources, compiler report and
+   settings, and saves a second search. Everything in the folder is still compared with it. *)
+let audit ?made folder (project : Project.t) =
   if Files.is_link folder || not (Sys.file_exists (Filename.concat folder "inputs.json")) then
     failwith "changed build record or incomplete local build";
   let inside (name, _) = not (String.starts_with ~prefix:(libraries ^ "/") name) in
@@ -92,7 +94,10 @@ let audit folder (project : Project.t) =
   let report = Yojson.Safe.from_string (file "native.json") in
   let result = Yojson.Safe.from_string (file "result.json") in
   let moved = match member "moved" result with `Null -> [] | names -> List.map to_string (to_list names) in
-  let proof = Checked.translate ~moved ~cases project sources report in
+  let proof =
+    match made with
+    | Some (made : Checked.t) when made.moved = moved && made.sources = sources && made.report = report -> made.proof
+    | _ -> Checked.translate ~moved ~cases project sources report in
   let names = List.map fst (to_assoc (member "objects" result)) in
   let objects = List.map (fun name -> name, file ("" ^ name)) names in
   let library = to_string (List.assoc "library" tools) in
@@ -103,12 +108,15 @@ let audit folder (project : Project.t) =
 
 let known directory (key, checked) : Entry.t = { checked; key; directory; fresh = false; replay = None }
 
-let verify folder project = known (Unix.realpath folder) (audit folder project)
+let audited ?made folder project = known (Unix.realpath folder) (audit ?made folder project)
+let verify folder project = audited folder project
 
-let find ~root project key =
-  let found = verify (folder ~root key) project in
+let find_after ?made ~root project key =
+  let found = audited ?made (folder ~root key) project in
   if found.key <> key then failwith "changed build record or incomplete local build";
   found
+
+let find ~root project key = find_after ~root project key
 
 (* Check a module, perhaps with the kernel run of another one. *)
 let check ~root tools ~jobs ~cases ?runtime ?(progress = ignore) compiler (project : Project.t) key =
@@ -131,17 +139,17 @@ let check ~root tools ~jobs ~cases ?runtime ?(progress = ignore) compiler (proje
   if Canonical.digest inputs <> key then failwith "build tools or inputs changed while proving";
   (* Others can only use a run that passed its own audit. *)
   !made ();
-  contents inputs checked, !replay
+  checked, contents inputs checked, !replay
 
 let obtain ~root tools ~jobs ~cases ?runtime ?(progress = ignore) compiler project key =
   let made =
     if mem ~root key then None
     else
-      let files, replay = check ~root tools ~jobs ~cases ?runtime ~progress compiler project key in
-      if Files.publish_folder (folder ~root key) files then Some replay else None in
+      let checked, files, replay = check ~root tools ~jobs ~cases ?runtime ~progress compiler project key in
+      if Files.publish_folder (folder ~root key) files then Some (checked, replay) else None in
   progress "audit";
-  let entry = find ~root project key in
-  match made with None -> entry | Some replay -> { entry with fresh = true; replay }
+  let entry = find_after ?made:(Option.map fst made) ~root project key in
+  match made with None -> entry | Some (_, replay) -> { entry with fresh = true; replay }
 
 let copy (entry : Entry.t) folder =
   if not (Files.publish_folder folder (Files.tree entry.directory)) then failwith ("choose a new folder instead of " ^ folder)
