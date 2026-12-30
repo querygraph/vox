@@ -1,4 +1,4 @@
-(* Functions that count elements of a list.
+(* Functions that count elements of a list, or steps into a tree.
 
    Each element of a list takes memory, so no list comes near [max_int] elements, and a count of
    them can't overflow. [List.length] uses this already. Here is the same for the author's own
@@ -10,8 +10,14 @@
    A string takes memory for each of its characters too, and none has more than 2^57 of them. So the
    length of a string is such a count, and so is a sum of a few lengths.
 
-   This is not right for trees. A tree can use one part twice, so a tree that is small in memory
-   can stand for more nodes than [max_int]. *)
+   The same is true for the steps on one path into any value, as from [Succ (Succ a)] to [a]. Each step
+   from a value to one of the same type inside of it reaches another block in memory, of at least 16
+   bytes, so a path has less than 2^59 of them.
+
+   It is not true for all the nodes of a tree. A tree can use one part twice, so a tree that is small in
+   memory can stand for more nodes than [max_int]. So [depth a + depth b] isn't such a count.
+
+   Below, a list is any value like that, and its rests are the values of the same type inside of it. *)
 open Program
 
 (* A function counts if every call returns something between zero and the length of its list plus
@@ -44,6 +50,7 @@ type bound =
 type t = {
   name : string;
   place : int;  (* Which argument is the list. *)
+  ty : ty;  (* The type of that argument. *)
   counters : (string * result) list;  (* The functions that count, and what they return. *)
   result : result;  (* What this function is assumed to return. *)
   carried : (int * result) list;  (* The arguments with counts that the function carries along. *)
@@ -58,7 +65,11 @@ type known = {
   counts : (int * bound) list;  (* The variables with a bound. *)
 }
 
-let is_list = function Data ("list", _) -> true | _ -> false
+(* The arguments that a path can go into, lists first. *)
+let paths inputs =
+  let places = List.mapi (fun i ty -> i, ty) inputs in
+  let lists, others = List.partition (function _, Data ("list", _) -> true | _ -> false) places in
+  List.map fst (lists @ List.filter (function _, Data _ -> true | _ -> false) others)
 
 (* The value of a call that returns this. *)
 let rec returned count = function
@@ -103,39 +114,47 @@ let sum known a b =
   | Some (Constant c), Some (Below n) | Some (Below n), Some (Constant c) when c <= n -> Some (Below (n - c))
   | _ -> None
 
-(* A part of the list with [gone] elements in front of it meets a pattern. *)
-let rec rests gone p =
+(* The variables of a pattern with a value of type [ty], and how many steps each is from the start. [above] is
+   the number of values of that type around this part of the pattern. *)
+let rec rests ty above p =
+  let inside = if p.pattern_type = ty then above + 1 else above in
   match p.shape with
-  | Bind { slot; _ } -> [ slot, gone ]
-  | Alias (a, b) -> rests gone a @ rests gone b
-  | Case { constructor = { tag = "::"; _ }; parts = [ _; rest ]; _ } -> rests (gone + 1) rest
+  | Bind { slot; _ } -> if p.pattern_type = ty then [ slot, above ] else []
+  | Alias (a, b) -> rests ty above a @ rests ty above b
+  | Or (a, b) ->
+    let others = rests ty above b in
+    List.filter_map (fun (slot, n) -> Option.map (fun m -> slot, min n m) (List.assoc_opt slot others)) (rests ty above a)
+  | Case { parts; _ } | Product parts -> List.concat_map (rests ty inside) parts
   | _ -> []
 
-(* How many elements a list has if it fits a pattern. *)
-let rec needs p =
+(* How many values of type [ty] are inside each other at least, if a value fits a pattern. *)
+let rec nested ty p =
+  let deepest parts = List.fold_left (fun most p -> max most (nested ty p)) 0 parts + if p.pattern_type = ty then 1 else 0 in
   match p.shape with
-  | Alias (a, b) -> max (needs a) (needs b)
-  | Or (a, b) -> min (needs a) (needs b)
-  | Case { constructor = { tag = "::"; _ }; parts = [ _; rest ]; _ } -> 1 + needs rest
-  | _ -> 0
+  | Alias (a, b) -> max (nested ty a) (nested ty b)
+  | Or (a, b) -> min (nested ty a) (nested ty b)
+  | Case { parts; _ } | Product parts -> deepest parts
+  | _ -> deepest []
 
-let meet known gone p = { known with gone = max known.gone (gone + needs p); rests = rests gone p @ known.rests }
+(* A part of the list with [gone] elements in front of it meets a pattern. *)
+let meet ty known gone p =
+  { known with gone = max known.gone (gone + max 0 (nested ty p - 1)); rests = rests ty gone p @ known.rests }
 
 (* A part of a value that has no expression of its own. It can't be a rest of the list. *)
 let nothing span = { term = Pair []; ty = Tuple []; span }
 
 (* What the variables of a pattern are, if it meets the value of [e]. *)
-let rec learn known p (e : expr) bound =
+let rec learn ty known p (e : expr) bound =
   let several n = match bound with Some (Parts bounds) when List.length bounds = n -> bounds | _ -> List.init n (fun _ -> None) in
   let all known parts values =
     let bounds = several (List.length parts) in
-    List.fold_left2 (fun known (p, e) bound -> learn known p e bound) known (List.combine parts values) bounds in
+    List.fold_left2 (fun known (p, e) bound -> learn ty known p e bound) known (List.combine parts values) bounds in
   match p.shape, e.term with
   | Product parts, Pair values when List.compare_lengths parts values = 0 -> all known parts values
   | (Product parts | Case { parts; width = Some _; _ }), _ ->
     all known parts (List.map (fun _ -> nothing e.span) parts)
-  | Alias (a, b), _ when bound <> None -> learn (learn known a e bound) b e bound
-  | _, Var slot when List.mem_assoc slot known.rests -> meet known (List.assoc slot known.rests) p
+  | Alias (a, b), _ when bound <> None -> learn ty (learn ty known a e bound) b e bound
+  | _, Var slot when List.mem_assoc slot known.rests -> meet ty known (List.assoc slot known.rests) p
   | Bind { slot; _ }, _ -> (match bound with Some b -> { known with counts = (slot, b) :: known.counts } | None -> known)
   | _ -> known
 
@@ -196,7 +215,7 @@ let rec read t known (e : expr) =
     { e with term = Assert { a with test = inside a.test; body } }, bound
   | Let (p, value, body) ->
     let value, bound = read t known value in
-    let body, result = read t (learn known p value bound) body in
+    let body, result = read t (learn t.ty known p value bound) body in
     { e with term = Let (p, value, body) }, result
   (* This one stops already, as those of [List.length] do. *)
   | If ({ term = Primitive { name = "<"; family = Some "int"; args = [ { term = Var n; _ }; { term = Var _ | Integer _ | Largest; _ } ]; _ }; _ },
@@ -208,7 +227,7 @@ let rec read t known (e : expr) =
     { e with term = If (inside test, yes, no) }, either a b
   | Match (subject, cases) ->
     let subject, bound = read t known subject in
-    let cases, result = read_cases t (fun p -> learn known p subject bound) cases in
+    let cases, result = read_cases t (fun p -> learn t.ty known p subject bound) cases in
     { e with term = Match (subject, cases) }, result
   | Primitive ({ name = "+"; args = [ a; b ]; wraps = false; _ } as p) ->
     let a, first = read t known a and b, second = read t known b in
@@ -249,20 +268,20 @@ let read_body t known ~place (f : func) =
   match f.body with
   | Expression e -> let e, bound = read t known e in Expression e, bound
   | Function_cases cases ->
-    let last p = if place = List.length f.params then meet known 0 p else known in
+    let last p = if place = List.length f.params then meet t.ty known 0 p else known in
     let cases, bound = read_cases t last cases in
     Function_cases cases, bound
 
 (* [f] with sums that stop, if it counts the elements of the argument at [place], and which parts of
    what it returns are such counts. [shape] has those that could be. *)
 let rec count ?(carried = []) ~shape (f : func) place =
-  let t = { name = f.name; place; counters = []; result = shape; carried; next = unused_slot f; changed = false; passed = carried } in
+  let t = { name = f.name; place; ty = List.nth f.inputs place; counters = []; result = shape; carried; next = unused_slot f; changed = false; passed = carried } in
   let start known (i, shape) =
     match List.nth_opt f.params i with
-    | Some p -> learn known p (nothing f.span) (returned (fun _ -> Carried 0) shape)
+    | Some p -> learn t.ty known p (nothing f.span) (returned (fun _ -> Carried 0) shape)
     | None -> known in
   let known = List.fold_left start { gone = 0; rests = []; counts = [] } carried in
-  let known = Option.fold ~none:known ~some:(meet known 0) (List.nth_opt f.params place) in
+  let known = Option.fold ~none:known ~some:(meet t.ty known 0) (List.nth_opt f.params place) in
   let body, bound = read_body t known ~place f in
   if t.passed <> carried then
     match List.filter (fun (_, shape) -> counts shape) t.passed with
@@ -277,7 +296,7 @@ let rec count ?(carried = []) ~shape (f : func) place =
 
 (* [f] with sums of these counts that stop, and the counts that it returns itself. *)
 let totals counters (f : func) =
-  let t = { name = ""; place = -1; counters; result = Unknown; carried = []; next = unused_slot f; changed = false; passed = [] } in
+  let t = { name = ""; place = -1; ty = Tuple []; counters; result = Unknown; carried = []; next = unused_slot f; changed = false; passed = [] } in
   let body, bound = read_body t { gone = 0; rests = []; counts = [] } ~place:(-1) f in
   let rec shape = function
     | Some (Total n) -> Count n
@@ -324,7 +343,7 @@ let declarations ~exported all =
   let functions = functions all and types = data_types all in
   let one (f : func) =
     let places = List.mapi (fun i ty -> i, ty) f.inputs in
-    let lists = List.filter_map (fun (i, ty) -> if is_list ty then Some i else None) places in
+    let lists = paths f.inputs in
     let first count f = Option.value (List.find_map (count f) lists) ~default:(f, Unknown) in
     let shape = integers types f.output in
     let f, made = if counts shape then first (count ~shape) f else f, Unknown in

@@ -12425,6 +12425,10 @@ Not so for all the boxes in a list, because the same box could be there
 many times. Say what to do then, for example with
 `if n > max_int - size box`.
 
+The depth of a tree can't overflow either, as in
+`1 + max (depth left) (depth right)`. The number of its nodes can,
+because a tree can have the same part in many places.
+
 ### May a function carry the count along?
 
 Yes, if nobody can start it with a large number.

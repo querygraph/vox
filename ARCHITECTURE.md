@@ -2505,8 +2505,12 @@ function if each call returns at most the length of its list plus a
 constant. Its sums then stop at `max_int` too. A function can also
 carry counts along, if every call from another function starts with a
 small constant and no other file can call it. This belongs to the
-trusted translation. It isn't done for trees, because they can share
-their parts.
+trusted translation.
+
+The same goes for the steps on one path into a tree, as in
+`1 + max (depth a) (depth b)`. Each step to a value of the same type
+reaches another block in memory, of at least 16 bytes. It isn't done for
+all nodes, as in `size a + size b`, because a tree can share its parts.
 
 A tuple or a record can have such counts next to other values, as a
 result or as something that a function carries along. Vox first assumes

@@ -1,5 +1,5 @@
-Universe levels, as in the kernel of LeanOx. The first three functions and `zero` are copied from its
-lib/level.ml without a change. A level that the kernel calls positive is worth more than zero, and `maximum` is
+Universe levels, as in the kernel of LeanOx. `positive`, `imax` and `zero` are copied from
+its lib/level.ml without a change, and `maximum` without some of its shortcuts. A level that the kernel calls positive is worth more than zero, and `maximum` is
 worth the larger of the two, also where it takes a shortcut. `imax` keeps the worth of `Imax`.
 
   $ cat > level.ml <<'EOF'
@@ -255,3 +255,97 @@ The same length isn't enough.
   The model found a counterexample. To test trusted code locally, run
     vox diagnose lengths.ml --run
   [1]
+
+This is all of `maximum`. `base` counts the steps on one path into a level. Each step reaches another
+block in memory, so the count can't overflow if it starts with a small number. The interface hides `base`,
+so no other file can start it with a large one.
+
+  $ cat > whole.ml <<'EOF'
+  > type t = Zero | Param of string | Succ of t | Max of t * t | Imax of t * t
+  > 
+  > let rec positive = function
+  >   | Succ _ -> true
+  >   | Max (a,b) -> positive a || positive b
+  >   | Imax (_,b) -> positive b
+  >   | _ -> false
+  > 
+  > let rec base n = function Succ a -> base (n+1) a | b -> b,n
+  > 
+  > let maximum a b =
+  >   if a = Zero || a = b then b else if b = Zero then a else
+  >   match a,b with
+  >   | _,Max (x,y) when x = a || y = a -> b
+  >   | Max (x,y),_ when x = b || y = b -> a
+  >   | _ ->
+  >       let x,i = base 0 a and y,j = base 0 b in
+  >       if x = y then (if i > j then a else b) else Max (a,b)
+  > 
+  > let imax a b =
+  >   if b = Zero || a = Zero || a = Succ Zero || a = b then b
+  >   else if positive b then maximum a b else Imax (a,b)
+  > EOF
+  $ cat > whole.mli <<'EOF'
+  > type t = Zero | Param of string | Succ of t | Max of t * t | Imax of t * t
+  > val positive : t -> bool
+  > val maximum : t -> t -> t
+  > val imax : t -> t -> t
+  > EOF
+  $ vox check whole.ml | grep -v '^Assumes\|^Proof'
+  Both AnTT kernels checked 7 claims without axioms.
+  whole.ml
+       3  positive  safety by Vox
+       9  base (private)  safety by Vox
+      11  maximum  safety by Vox
+      20  imax  safety by Vox
+  Safety only. To check which answer you get, add a Boolean property with [@@vox.check] or a result predicate such as [@@vox.ensures right].
+  $ rm whole.mli
+  $ vox check whole.ml
+  whole.ml:9:42: V110 base with n = max_int, arg = Succ Zero fails because max_int + 1 wraps to min_int.
+  The model found a counterexample. To test trusted code locally, run
+    vox diagnose whole.ml --run
+  [1]
+
+The depth of a tree is such a count. The number of its nodes isn't, because a tree can have the same part in
+many places. Two steps for one node are too many.
+
+  $ cat > depths.ml <<'EOF'
+  > type t = L | N of t * t | S of t
+  > let rec depth = function L -> 0 | S a -> 1 + depth a | N (a, b) -> 1 + max (depth a) (depth b)
+  > let rec left = function L -> 0 | N (S a, _) | S (N (a, _)) -> 2 + left a | S _ -> 1 | N (a, _) -> 1 + left a
+  > let both t =
+  >   let rec go n = function L -> n | S a | N (_, a) -> go (n + 1) a in
+  >   go 0 t + go 1 t
+  > EOF
+  $ vox check depths.ml | grep -v '^Assumes\|^Proof'
+  Both AnTT kernels checked 8 claims without axioms.
+  depths.ml
+       2  depth  safety by Vox
+       3  left  safety by Vox
+       4  both  safety by Vox
+  Safety only. To check which answer you get, add a Boolean property with [@@vox.check] or a result predicate such as [@@vox.ensures right].
+  $ cat > nodes.ml <<'EOF'
+  > type t = L | N of t * t | S of t
+  > let rec nodes = function L -> 0 | S a -> 1 + nodes a | N (a, b) -> 1 + nodes a + nodes b
+  > EOF
+  $ vox check nodes.ml | head -1
+  nodes.ml:2:68: V302 nodes needs a proof of a result within min_int and max_int. Say what nodes returns with [@@vox.ensures], because Vox doesn't look inside a function that calls itself. Use vox model nodes.ml --goal nodes for a template.
+  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
+    vox diagnose nodes.ml --run
+  $ cat > through.ml <<'EOF'
+  > type t = L | N of t * t | S of t
+  > let nodes t =
+  >   let rec go n = function L -> n | S a -> go (n + 1) a | N (a, b) -> go (go (n + 1) a) b in
+  >   go 0 t
+  > EOF
+  $ vox check through.ml | head -1
+  through.ml:3:77: V302 go in nodes needs a proof of a result within min_int and max_int. It would go wrong with n = max_int, arg = N (L, L) because max_int + 1 wraps to min_int. Vox found no such call, but can't rule it out. Move the function to the top level, and say what it accepts with [@@vox.requires].
+  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
+    vox diagnose through.ml --run
+  $ cat > twice.ml <<'EOF'
+  > type t = L | N of t * t | S of t
+  > let rec left = function L -> 0 | N (S a, _) | N (a, _) -> 2 + left a | S _ -> 1
+  > EOF
+  $ vox check twice.ml | head -1
+  twice.ml:2:59: V302 left needs a proof of a result within min_int and max_int. Say what left returns with [@@vox.ensures], because Vox doesn't look inside a function that calls itself. Use vox model twice.ml --goal left for a template.
+  The proof is incomplete. A small input may help explain why. To test trusted code locally, run
+    vox diagnose twice.ml --run

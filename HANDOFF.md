@@ -13,6 +13,10 @@ downloads on GitHub and the new download page. The branches `joined-strings` and
   vox-0.8.0-darwin-arm64.vsix passes test-install.sh and test-setup.sh there. Nobody has tested it in VS Code yet, and
   the notes say so. Capitola is away from 2026-12-29 on.
 
+New on 2026-12-29: counts of the steps on one path into a tree can't overflow (counts.ml). With that, LeanOx's current
+`maximum`, which has more shortcuts now and counts with `base`, is safe unchanged if the `.mli` hides `base`. Full gate on
+the Intel Mac, not yet on Linux.
+
 New since e5199eb: `subst`, `validate` and `zero` of LeanOx's Level, calls that only check something, and `vox claims`,
 where every counterexample has its arguments by name (`Issue.inputs`) and every claim names its tools.
 
@@ -44,7 +48,7 @@ receipt.json came from the Python tools and are gone. `make vox-release` runs th
 - [x] Timings against 0.7.2 on the Intel Mac, in VOX_BENCHMARKS.md
 - [x] "What we checked" in the notes
 - [x] First Pair has The Vox Guide 0.8.0 (0.8.0-3ad9f76e)
-- [ ] vox.rattle.fast: 231e3df in dev-v8/rattlefast-080, Rat publishes it
+- [x] vox.rattle.fast shows 0.8.0, checked on 2026-12-29
 - [ ] The 0.8.0 post: a draft in dev-v8/blog, branch `blog-0.8.0`, not pushed. The user reads it first
 
 `a ^ b` is on the branch `joined-strings`, not on main, because main stays the release until its tag. The user
