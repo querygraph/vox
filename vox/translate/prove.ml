@@ -827,16 +827,15 @@ and tells t ~known (path : Path.t) ty (value : Path.value) (other : Path.value) 
     | _ -> false in
   news && (let a = spell t ty value and b = spell t ty other in a <> b && equal ~known ty a b = None)
 
-(* Do these two calls have equal arguments, and results that aren't known to be equal yet? *)
+(* Do these two calls have equal arguments, and results that aren't known to be equal yet? The arguments come first,
+   because most calls differ there, and results can need arithmetic. *)
 and alike t ~known (path : Path.t) ((call : Path.call), (answer : Path.answer)) ((earlier : Path.call), (other : Path.answer)) =
   match if call.promise.unit_name = "" then List.assoc_opt call.promise.promised t.functions else None with
   | Some (callee : Resolved.definition) when call.promise = earlier.promise && call.types = earlier.types ->
     let output = Instance.apply call.types callee.func.output in
-    if not (tells t ~known path output answer.value other.value) then None
-    else
-      let place i (ty, (a, b)) = if a = b then Some None else Option.map (fun proof -> Some (i, b, proof)) (equal ~known (Instance.apply call.types ty) a b) in
-      let places = List.mapi place (List.combine callee.func.inputs (List.combine call.arguments earlier.arguments)) in
-      if List.mem None places then None else Some (callee, List.filter_map Option.get places, other)
+    let place i (ty, (a, b)) = if a = b then Some None else Option.map (fun proof -> Some (i, b, proof)) (equal ~known (Instance.apply call.types ty) a b) in
+    let places = List.mapi place (List.combine callee.func.inputs (List.combine call.arguments earlier.arguments)) in
+    if List.mem None places || not (tells t ~known path output answer.value other.value) then None else Some (callee, List.filter_map Option.get places, other)
   | _ -> None
 
 (* Two values are equal, by a proof [same]. *)
