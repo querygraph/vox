@@ -515,9 +515,11 @@ vox explain selection_result
 make vox-check JOBS=8
 ```
 
-Try an unsafe rewrite with `vox diagnose --example overflow --run`.
-It leaves the working tree alone. The compiled function returns `-1`
-where the contract requires one chunk. See the [editor guide](vox/README.md#editor).
+To see a counterexample, run
+`vox diagnose vox/command/test/diagnose.t/plus.ml --run`. Vox answers
+with the input `max_int`, compiles the file and calls the function with
+it. The compiled function returns `min_int`. See the
+[editor guide](vox/README.md#editor).
 
 To install the command and library in your opam switch, run
 [`make vox-install`](vox/README.md#installation).

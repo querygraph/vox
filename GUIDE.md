@@ -17309,31 +17309,41 @@ Try it when the input has two elements and the grain is the largest
 positive integer. The mathematical quotient is one. On a 63-bit
 OxCaml `int`, even the intermediate addition is too large.
 
-Vox includes a deliberate edit for this case. The following command
-uses a temporary copy of the implementation. Expect exit status 1.
+Let Vox look for such an input. Put the formula into a file of your
+own, `chunks.ml`, and say which arguments make sense.
+
+```ocaml
+let positive n grain = 0 <= n && 1 <= grain
+
+let chunks n grain = (n + grain - 1) / grain
+[@@vox.requires positive]
+```
 
 ```sh
-vox diagnose --example overflow --run
+vox diagnose chunks.ml --run
 ```
 
-Look for `V101`, the path and span of the addition, and a counterexample.
-On the target used for this edition, the key lines read
+Expect exit status 1, `V110`, the place of the addition and a
+counterexample.
 
 ```text
-add out of range: 4611686018427387905
-required 0 <= 2 + 4611686018427387903 <= 4611686018427387903
-compiled -1, specified 1
+chunks.ml:3:23: V110 chunks with n = 1, grain = max_int fails because 1 + max_int wraps to min_int. Native call produced 1.
 ```
 
-The last line is an observation from the edited native program.
-The model can calculate the bound without building a huge array.
-`--run` compiles the edit and calls the function with the witness.
-It doesn’t allocate an array of `max_int` elements.
+Vox found a smaller input than ours. `--run` compiles the file and
+calls the function with that input. The compiled function returns 1,
+which is the right count. That is luck, because the subtraction wraps
+back. With two elements the same function returns -1.
 
 ### Put the subtraction first
 
+[This version](examples/chunks/chunks.ml) is safe.
+
 ```ocaml
-if n = 0 then 0 else 1 + (n - 1) / grain
+let positive n grain = 0 <= n && 1 <= grain
+
+let chunks n grain = if n = 0 then 0 else 1 + (n - 1) / grain
+[@@vox.requires positive]
 ```
 
 Set aside the first element of a nonempty input. The quotient now
@@ -17341,9 +17351,16 @@ counts how many more chunks have to begin. For a positive grain,
 `(n - 1) / grain` is at most `n - 1`, so adding one is safe.
 The separate empty case makes the subtraction safe too.
 
-Try the examples `underflow` and `tail` in place of `overflow`.
-The first removes the empty case. The second cuts one element off a
-range. A type error, a timeout or a failed proof search would tell us
+```sh
+vox diagnose chunks.ml --run
+vox check chunks.ml
+```
+
+The first command finds no problem now, and the second proves that
+`chunks` is safe for every input that `positive` allows. Take the
+empty case away, and both still pass, though an empty input then gets
+one chunk. Nothing overflows, and no rule says how many chunks there
+should be. A type error, a timeout or a failed proof search would tell us
 something different from a counterexample. Read the category as well
 as the exit code.
 

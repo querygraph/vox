@@ -345,9 +345,9 @@ is measured on code that we didn't write.
     at 56% of the book, existing code and CI at 89%, and what you trust is on
     the last page. Nine sentences about limits look out of date. The first
     proof and the first counterexample are described and not shown.
-29. **A command in the Guide doesn't exist** (run): `vox diagnose --example
-    overflow --run`, also in two README files. The check of the Guide looks at
-    listings and links, not at commands.
+29. **A command in the Guide didn't exist** (run, and fixed): `vox diagnose
+    --example overflow --run`, also in two README files. The check of the
+    Guide looks at listings and links, not at commands.
 30. **One idea has fourteen names**, among them rule, property, law, claim,
     promise, contract and predicate, and several have two meanings.
 31. **The design was a plan with its history.** `VERIFIED_OXCAML.md` has 4,069

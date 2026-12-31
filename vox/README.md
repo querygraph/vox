@@ -630,18 +630,15 @@ An empty list of diagnostics says nothing about kernel acceptance.
 Reproduce the same feedback without an editor using
 
 ```sh
-vox diagnose lib/parallel.ml --stdin --json < lib/parallel.ml
-vox diagnose --example overflow --run
-vox diagnose --example underflow --run
-vox diagnose --example tail --run
+vox diagnose vox/command/test/diagnose.t/plus.ml --stdin --json < vox/command/test/diagnose.t/plus.ml
+vox diagnose vox/command/test/diagnose.t/plus.ml --run
 ```
 
-The examples change a copy in memory. Each returns status 1. The
-optional `--run` builds and runs the failing case, so use it only with
-trusted code. With 63-bit integers the first case adds 2 to the largest
-integer before dividing. The second evaluates `0 - 1`, outside the
-nonnegative arithmetic model, even though its final answer is zero.
-The last case returns an empty interval for the single remaining item.
+That file has one function, `let f x = x + 1`. Both commands return
+status 1 and give the input `max_int`, for which the sum wraps. The
+optional `--run` compiles the file and calls the function with that
+input, so use it only with trusted code. It reports what the call
+returned, here `min_int`.
 
 | Code | Meaning |
 | --- | --- |

@@ -41,8 +41,10 @@ Each takes hours. They come first because they are wrong today.
   place.
 - [ ] `vox prove` says when it used an earlier result. Today it prints
   "kernels checked" for a result that it took from the folder.
-- [ ] `vox diagnose --example` is gone from the program. Take it out of both
-  README files and the Guide.
+- [x] `vox diagnose --example` is gone from the program, and now from both
+  README files and the Guide too. The Guide's section about the formula for
+  chunks has [an example with a test](examples/chunks/) in its place. The
+  record of the milestones still shows the option as it was.
 - [ ] Vox refuses a machine with 31-bit integers until the argument about
   counts holds there, and the comment in
   [counts.ml](vox/translate/counts.ml) gives the bound that is true.
