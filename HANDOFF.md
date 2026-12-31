@@ -106,6 +106,13 @@ That `subst` keeps the worth of a level is proved since 2026-12-29 (worth.t), wi
 Open: the same with the last shortcut of `maximum`.
 - With the one that compares `base 0 a` and `base 0 b`, the claim is wrong in the model for a level with max_int successors,
   because the count stops there. It needs a rule about the depth, and a law that `base n a` counts from `n`, for a pair.
+  In trials that aren't committed (`session-notes/scratch/counting-2026-12-30`, also uncommitted in dev-v8/work, on 855ed5e), both kernels
+  prove that law and that comparing the two counts gives the larger level. `maximum` is safe with
+  `[@@vox.requires shallow]`. The whole law with all shortcuts ran out of 25 minutes twice, so the search is too slow there.
+  More properties than needed distract it: one that says both directions works better than two.
+  Next: run `@vox/command/test/check` on it (not finished yet), compare the time of `same` in general.ml, add tests,
+  then the gates. If other proofs get slower, limit the change to `replaced` in prove.ml. Then carry the rule through `subst`.
+855ed5e has the full gate on the Intel Mac and on Linux (2026-12-30).
 `zero` and `validate` are proved unchanged too. The reader takes `f a; f b` for calls that return nothing, and `if` without
 `else` as a result. Left in Level: `normalize`, and what uses it (`predecessor`, `equal`, `geq`), which need `Map.Make`.
 1a935bc, f7a0876, ceac634 and e5199eb have the full gate on the Intel Mac and on Linux (2026-12-28). Apple silicon isn't tested.
