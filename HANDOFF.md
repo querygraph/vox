@@ -10,8 +10,8 @@ of this session is left.
   package built from b7c0b42 passes `node editors/vscode/test/try.ts vox` in VS Code on the Intel Mac. The Guide
   check and `dev words` pass. The OCaml code is that of f6f92f2, which passed every check.
 - `main` is at e9f258a. It has neither that commit nor this entry, and the user decides when it follows.
-- The user approved the message to the author of the library in ~/work/vox/bin_tree. See whether it is posted
-  before sending it: that library's repository had no issue at all on 2026-12-31.
+- The message to the author of the library in ~/work/vox/bin_tree is posted, with the user's yes, as issue 1 in that
+  library's repository. It offers a pull request. If the author wants one, the user decides.
 - Everything else is as in the state of 23:50 below. Of its next steps, the first is done. The second is next: the
   first library from opam's repository, with laws of ours beside it.
 
