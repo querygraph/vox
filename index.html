@@ -25,7 +25,7 @@
     <img class="board" src="vox-headboard.png" width="2172" height="724" fetchpriority="high" alt="Aurox leaps across the sun over San Francisco, watched from the Golden Gate Bridge.">
     <div class="hero">
       <div class="intro">
-        <div class="eyebrow">Vox 0.8.0 <i></i> macOS &amp; Linux</div>
+        <div class="eyebrow">Vox 0.8.1 <i></i> macOS &amp; Linux</div>
         <h1>Verified OxCaml</h1>
         <p>Give a function a contract. Vox checks it with AnTT and shows you where a wrong answer comes from.</p>
       </div>
@@ -35,7 +35,7 @@
           Download Vox for VS Code
         </a>
         <div><a href="#editor">Editor setup</a><a href="#cli">Command line →</a></div>
-        <small>For <a href="vox-0.8.0-darwin-arm64.vsix" download>Apple silicon</a>, <a href="vox-0.8.0-darwin-x64.vsix" download>Intel Macs</a> and <a href="vox-0.8.0-linux-x64.vsix" download>Linux</a></small>
+        <small>For <a href="vox-0.8.1-darwin-arm64.vsix" download>Apple silicon</a>, <a href="vox-0.8.1-darwin-x64.vsix" download>Intel Macs</a> and <a href="vox-0.8.1-linux-x64.vsix" download>Linux</a></small>
       </div>
     </div>
   </div>
@@ -76,15 +76,15 @@ else
 fi
 brew install opam autoconf rsync pkgconf gmp</code></pre></div>
       <h3><span>2</span>Install OxCaml</h3>
-      <p>This <a href="https://github.com/querygraph/vox/blob/v0.8.0/docs/start/mac-oxcaml.sh">setup script</a> builds the compiler in a named opam switch or checks an existing switch. Allow time for the first build. Use a native Terminal window on Apple Silicon. For the vault demo, use the <a href="#typesec">TypeSec setup</a> to include its libraries.</p>
+      <p>This <a href="https://github.com/querygraph/vox/blob/v0.8.1/docs/start/mac-oxcaml.sh">setup script</a> builds the compiler in a named opam switch or checks an existing switch. Allow time for the first build. Use a native Terminal window on Apple Silicon. For the vault demo, use the <a href="#typesec">TypeSec setup</a> to include its libraries.</p>
       <div class="snippet" data-label="OxCaml installer"><pre><code>mkdir -p "$HOME/vox-start"
 cd "$HOME/vox-start"
-curl -fL https://querygraph.github.io/vox/0.8.0/mac-oxcaml.sh \
+curl -fL https://querygraph.github.io/vox/0.8.1/mac-oxcaml.sh \
   -o mac-oxcaml.sh
 sh mac-oxcaml.sh
 eval "$(opam env --switch=5.4.0+ox --set-switch)"
 ocamlopt.opt -version</code></pre></div>
-      <p>Expect <code>5.4.0+ox</code>. The script leaves other switches alone. On Intel it checks and applies <a href="https://github.com/querygraph/vox/blob/v0.8.0/docs/intel-mac.md">a small assembler fix</a> for this compiler release.</p>
+      <p>Expect <code>5.4.0+ox</code>. The script leaves other switches alone. On Intel it checks and applies <a href="https://github.com/querygraph/vox/blob/v0.8.1/docs/intel-mac.md">a small assembler fix</a> for this compiler release.</p>
       <h3 id="docker"><span>3</span>Start Docker Desktop</h3>
       <p>Get <a href="https://docs.docker.com/desktop/setup/install/mac-install/">Docker Desktop for your Mac</a>. Drag it into Applications and open it. Finish setup, then run <code>docker version</code> in a new Terminal window. Look for both Client and Server.</p>
       <p>Apple Silicon uses x86-64 Linux emulation for AnTT. Your OxCaml code runs natively. Vox loads the bundled image on the first check. No Rattle build or separate proof server is needed.</p>
@@ -94,7 +94,7 @@ ocamlopt.opt -version</code></pre></div>
       <h2>Verify a function in VS Code</h2>
       <ol>
         <li>Download <a href="https://code.visualstudio.com/docs/setup/mac">Visual Studio Code for Mac</a> 1.93 or newer. Drag it to Applications and open it.</li>
-        <li>Save the extension for <a href="vox-0.8.0-darwin-arm64.vsix" download>Apple silicon</a> or <a href="vox-0.8.0-darwin-x64.vsix" download>an Intel Mac</a>. Press <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>P</kbd>, choose <strong>Extensions: Install from VSIX…</strong> and select the downloaded file.</li>
+        <li>Save the extension for <a href="vox-0.8.1-darwin-arm64.vsix" download>Apple silicon</a> or <a href="vox-0.8.1-darwin-x64.vsix" download>an Intel Mac</a>. Press <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>P</kbd>, choose <strong>Extensions: Install from VSIX…</strong> and select the downloaded file.</li>
         <li>Open a new, empty folder you trust. In the Command Palette run <strong>Vox: Check Setup</strong>. Wait for <strong>Vox is ready</strong>.</li>
         <li>Run <strong>Vox: Open Volume Example</strong>. Click <strong>Verify limit</strong> above the function. Explorer shows <strong>Ensures correct</strong>.</li>
       </ol>
@@ -111,22 +111,22 @@ ocamlopt.opt -version</code></pre></div>
     <section id="cli">
       <div class="eyebrow">Path B</div>
       <h2>Run Vox in Terminal</h2>
-      <p>You can skip VS Code. Download the <a href="0.8.0/install-cli.sh" download>CLI installer</a> in Terminal. It verifies the VSIX digest before extracting the command and its checker.</p>
+      <p>You can skip VS Code. Download the <a href="0.8.1/install-cli.sh" download>CLI installer</a> in Terminal. It verifies the VSIX digest before extracting the command and its checker.</p>
       <div class="snippet" data-label="CLI installer download"><pre><code>mkdir -p "$HOME/vox-start"
 cd "$HOME/vox-start"
-curl -fL https://querygraph.github.io/vox/0.8.0/install-cli.sh \
+curl -fL https://querygraph.github.io/vox/0.8.1/install-cli.sh \
   -o install-cli.sh</code></pre></div>
       <p>Choose one command. To download the archive automatically, run</p>
       <div class="snippet" data-label="automatic install"><pre><code>sh install-cli.sh</code></pre></div>
       <p>Or reuse the extension you already downloaded.</p>
-      <div class="snippet" data-label="local archive install"><pre><code>sh install-cli.sh "$HOME"/Downloads/vox-0.8.0-*.vsix</code></pre></div>
+      <div class="snippet" data-label="local archive install"><pre><code>sh install-cli.sh "$HOME"/Downloads/vox-0.8.1-*.vsix</code></pre></div>
       <p>Add Vox to your path and check the tools. Keep the first two lines at the end of <code>~/.zshrc</code> to use the same setup in new windows.</p>
       <div class="snippet" data-label="CLI setup check"><pre><code>eval "$(opam env --switch=5.4.0+ox --set-switch)"
 export PATH="$HOME/.local/share/vox/bin:$PATH"
 command -v vox
 vox --version
 vox doctor --editor</code></pre></div>
-      <p>Look for <code>vox 0.8.0</code> and two <code>ok</code> lines. Now check the same volume control.</p>
+      <p>Look for <code>vox 0.8.1</code> and two <code>ok</code> lines. Now check the same volume control.</p>
       <div class="snippet" data-label="first proof"><pre><code>mkdir "$HOME/first-vox-cli"
 cd "$HOME/first-vox-cli"
 cp "$HOME/.local/share/vox/volume.ml" .
@@ -142,7 +142,7 @@ vox check volume.ml --only limit</code></pre></div>
       <p><strong>Starting with an empty Mac?</strong> <a href="#mac-tools">Get the developer tools</a>, then copy the block below into Terminal. It installs OxCaml and the four packages the demo needs. An existing switch can be reused.</p>
       <div class="snippet" data-label="OxCaml with TypeSec"><pre><code>mkdir -p "$HOME/vox-start"
 cd "$HOME/vox-start"
-curl -fL https://querygraph.github.io/vox/0.8.0/mac-oxcaml.sh \
+curl -fL https://querygraph.github.io/vox/0.8.1/mac-oxcaml.sh \
   -o mac-oxcaml.sh
 sh mac-oxcaml.sh --typesec
 eval "$(opam env --switch=5.4.0+ox --set-switch)"
@@ -164,22 +164,22 @@ vox check privacy.ml --only search</code></pre></div>
       <p><a href="https://firstpair.org/read/vox/#typesec-from-scratch">Follow the full demo →</a></p>
     </section>
     <section id="downloads">
-      <div class="eyebrow">Release 0.8.0</div>
+      <div class="eyebrow">Release 0.8.1</div>
       <h2>Downloads and sources</h2>
-      <div class="asset"><a href="vox-0.8.0-darwin-arm64.vsix" download>Mac with Apple silicon · 42.7 MiB</a>
-        <span>SHA-256</span><code>e5dac79b6018b81223a4ff91a5dfdf9e57a7836e5706d924307a897fd443433a</code></div>
-      <div class="asset"><a href="vox-0.8.0-darwin-x64.vsix" download>Mac with Intel · 42.9 MiB</a>
-        <span>SHA-256</span><code>4d918e6267ec3060615b0176c8ea516d51b7b68a85a380f040012991d3e5e46b</code></div>
-      <div class="asset"><a href="vox-0.8.0-linux-x64.vsix" download>Linux x86-64 · 45.1 MiB</a>
-        <span>SHA-256</span><code>f1053eee2603a37edd6d02c9d8cfe78c4d90c27faefcd40239c3daa5e3131d22</code></div>
+      <div class="asset"><a href="vox-0.8.1-darwin-arm64.vsix" download>Mac with Apple silicon · 41.8 MiB</a>
+        <span>SHA-256</span><code>b15014d1a51e0fe40384bd92a1a98d48f4c6d19c1a45ce244deb92968a09d727</code></div>
+      <div class="asset"><a href="vox-0.8.1-darwin-x64.vsix" download>Mac with Intel · 42.6 MiB</a>
+        <span>SHA-256</span><code>f54796d14c3c08f54428b1005dcc715bfe25f7f87bcdedefccb7668df788859f</code></div>
+      <div class="asset"><a href="vox-0.8.1-linux-x64.vsix" download>Linux x86-64 · 42.5 MiB</a>
+        <span>SHA-256</span><code>9eeb8d0e0ee1ad09e05099718d782aefa428e82c31643135567f9a53c16e667f</code></div>
       <div class="asset"><a href="vox-antt-linux-amd64.tar.gz" download>AnTT image only · 31.0 MiB</a>
         <span>SHA-256</span><code>9eed10cb494f9a5b7b0c7551765ea4f341ee1efc4f582ee9faee5582cc852dc3</code></div>
       <p>Already using Vox from source? <a href="https://firstpair.org/read/vox/#configure-antt-once">Point it at this image</a> with <code>VOX_ANTT_IMAGE</code>. Each VSIX already contains this exact file.</p>
       <ul>
-        <li><a href="SHA256SUMS">Page checksums</a> and <a href="https://github.com/querygraph/vox/releases/download/v0.8.0/SHA256SUMS">GitHub release checksums</a></li>
-        <li><a href="0.8.0/mac-oxcaml.sh" download>Mac compiler setup</a> and <a href="0.8.0/install-cli.sh" download>CLI installer</a></li>
-        <li><a href="https://github.com/querygraph/vox/releases/download/v0.8.0/vox-antt-debian-sources.tar">Corresponding Debian sources</a> and <a href="https://github.com/querygraph/vox/tree/v0.8.0/tools/portable">build instructions</a></li>
-        <li><a href="https://github.com/querygraph/vox/releases/tag/v0.8.0">All release files</a> and <a href="https://github.com/querygraph/vox/tree/v0.8.0">source code</a></li>
+        <li><a href="SHA256SUMS">Page checksums</a> and <a href="https://github.com/querygraph/vox/releases/download/v0.8.1/SHA256SUMS">GitHub release checksums</a></li>
+        <li><a href="0.8.1/mac-oxcaml.sh" download>Mac compiler setup</a> and <a href="0.8.1/install-cli.sh" download>CLI installer</a></li>
+        <li>Sources of included libraries: <a href="https://github.com/querygraph/vox/releases/download/v0.8.1/vox-antt-debian-sources.tar">Debian</a> and <a href="https://github.com/querygraph/vox/releases/download/v0.8.1/vox-gmp-sources.tar">GMP</a>. <a href="https://github.com/querygraph/vox/blob/v0.8.1/THIRD-PARTY.txt">Their licenses</a> and <a href="https://github.com/querygraph/vox/tree/v0.8.1/tools/portable">build instructions</a></li>
+        <li><a href="https://github.com/querygraph/vox/releases/tag/v0.8.1">All release files</a> and <a href="https://github.com/querygraph/vox/tree/v0.8.1">source code</a></li>
       </ul>
     </section>
   </article>

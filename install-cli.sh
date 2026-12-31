@@ -3,15 +3,15 @@
 set -eu
 umask 077
 die() { printf '%s\n' "$*" >&2; exit 1; }
-version='0.8.0'
+version='0.8.1'
 case $(uname -s)-$(uname -m) in
-  Darwin-arm64) host=darwin-arm64; expected='e5dac79b6018b81223a4ff91a5dfdf9e57a7836e5706d924307a897fd443433a' ;;
+  Darwin-arm64) host=darwin-arm64; expected='b15014d1a51e0fe40384bd92a1a98d48f4c6d19c1a45ce244deb92968a09d727' ;;
   Darwin-x86_64)
     if test "$(/usr/sbin/sysctl -in sysctl.proc_translated 2>/dev/null || true)" = 1; then
       die "Open Terminal without Rosetta to install the version for Apple silicon."
     fi
-    host=darwin-x64; expected='4d918e6267ec3060615b0176c8ea516d51b7b68a85a380f040012991d3e5e46b' ;;
-  Linux-x86_64) host=linux-x64; expected='f1053eee2603a37edd6d02c9d8cfe78c4d90c27faefcd40239c3daa5e3131d22' ;;
+    host=darwin-x64; expected='f54796d14c3c08f54428b1005dcc715bfe25f7f87bcdedefccb7668df788859f' ;;
+  Linux-x86_64) host=linux-x64; expected='9eeb8d0e0ee1ad09e05099718d782aefa428e82c31643135567f9a53c16e667f' ;;
   *) die "This release supports Apple Silicon, Intel Mac and Linux x86-64 with glibc." ;;
 esac
 name="vox-$version-$host.vsix"
@@ -53,7 +53,9 @@ extract tool/vox-antt-linux-amd64.tar.gz "$stage/vox-antt-linux-amd64.tar.gz"
 for name in volume.ml privacy.ml; do
   extract "example/$name" "$stage/$name"
 done
-extract LICENSE.txt "$stage/LICENSE.txt"
+for name in LICENSE.txt NOTICE.txt THIRD-PARTY.txt; do
+  extract "$name" "$stage/$name"
+done
 test "$("$stage/bin/vox" --version)" = "vox $version" || die "Unexpected Vox command version."
 release="$version-$host-$expected"
 dest="$base/versions/$release"
