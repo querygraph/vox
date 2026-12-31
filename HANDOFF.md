@@ -2,6 +2,18 @@
 
 ## Resume · 2026-12-26 · Preparing Vox 0.8.0
 
+**State on 2026-12-30, 19:30.**
+- The post about 0.8.0 is on `main`, with its textpack.
+- `release-0.8.1` (aa61735) adds THIRD-PARTY.txt to every package, GMP's sources beside the release, and `dev program`,
+  which keeps the folders of the building computer out of the program. 44e840b, without `dev program`, passed the unit
+  tests, the suite and all examples on the Intel Mac and on Linux. The packages have to be built and tested again from
+  the last commit. The release waits for the user's yes.
+- `rox-0.3.0` (6a2e600) is 31b8f1a with the same packaging, for Rox 0.3.0, which needs `vox claims`. `VOX_COMMIT` puts
+  the commit into `vox --version`. The lesson about postage passes on the Intel Mac, Linux and Apple silicon.
+- The uncommitted trial for counts of two levels in dev-v8/work is too slow. In `vox/command/test/check` the files
+  order, least and tags had no answer after two hours, and `same` none after 37 minutes, where it took 40 s before.
+  Find which of its changes does that before going on: the trials with small laws didn't show it.
+
 **State on 2026-12-29, 06:15.** Vox 0.8.0 is released: `main` and the tag `v0.8.0` are at be7e90a, with the
 downloads on GitHub and the new download page. The branches `joined-strings` and `unirox-pin` are on GitHub too.
 - UniRox pins 31b8f1a. The unit tests, the suite and all examples pass there on the Intel Mac and on Linux, and Rox's
