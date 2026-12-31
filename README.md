@@ -74,7 +74,7 @@ with slean and LeanOx or Rattle and Vox.
 
 [Measurements and raw samples](VOX_BENCHMARKS.md) · [Vox 0.7.1 · Review the Promise](https://github.com/querygraph/vox/releases/tag/v0.7.1) · [Vox 0.7.0 · Verify the Code You Have](https://github.com/querygraph/vox/releases/tag/v0.7.0) · [Vox 0.6.0 · Every Pixel in Its Place](https://github.com/querygraph/vox/releases/tag/v0.6.0) · [Vox 0.5.0 · Check the Callers](https://github.com/querygraph/vox/releases/tag/v0.5.0) · [Vox 0.4.0 · A Module of Your Own](https://github.com/querygraph/vox/releases/tag/v0.4.0) · [Vox 0.3.0 · Bounded Ranges](https://github.com/querygraph/vox/releases/tag/v0.3.0) · [Vox 0.2.0 · Verified Parallel Recall](https://github.com/querygraph/vox/releases/tag/v0.2.0) · [Vox 0.1.0 · Verified Parallel Arrays](https://github.com/querygraph/vox/releases/tag/v0.1.0)
 
-[Install and use Vox](vox/README.md) · [Design](VERIFIED_OXCAML.md) · [Aurox](aurox/README.md) · [Proofs](vox/proofs/) · [Trust and limitations](ARCHITECTURE.md#vox)
+[Why Vox? Questions from skeptics](WHY-VOX.md) · [Install and use Vox](vox/README.md) · [Design](VERIFIED_OXCAML.md) · [Aurox](aurox/README.md) · [Proofs](vox/proofs/) · [Trust and limitations](ARCHITECTURE.md#vox)
 
 Use the same command to try
 the examples on [optional values](GUIDE.md#can-a-default-fail-when-the-value-is-present),
