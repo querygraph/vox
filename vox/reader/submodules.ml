@@ -261,6 +261,22 @@ let functions items =
   List.map Ident.name (List.concat_map names items)
 let types items = List.concat_map (fun item -> match item.str_desc with Tstr_type (_,ds) -> ds | _ -> []) items
 
+(* The values that a file still offers under their names at its end, as [flatten] calls them. A
+   later binding takes a name from an earlier one, whatever it looks like: a pattern, an external
+   or an include. [names] are those of the same [flatten]. *)
+let offered names items =
+  let rec last items =
+    let bound item = match item.str_desc with
+      | Tstr_value (_,bindings) -> List.concat_map (fun b -> pat_bound_idents b.vb_pat) bindings
+      | Tstr_primitive v -> [v.val_id]
+      | Tstr_include {incl_type;_} -> List.filter_map (function Types.Sig_value (id,_,_) -> Some id | _ -> None) incl_type
+      | _ -> [] in
+    let later found id = (Ident.name id,id) :: List.remove_assoc (Ident.name id) found in
+    let own = List.fold_left later [] (List.concat_map bound items) in
+    let inside item = match implementation item with Module (_,items) -> last items | _ -> [] in
+    List.map snd own @ List.concat_map inside items in
+  List.map (fun id -> Path.Pident (renamed names.values id)) (last items)
+
 (* A type that the signature hides, with its definition from the implementation. That can use
    types that the signature doesn't mention, so then all of them come first. *)
 let reveal implementation items =
