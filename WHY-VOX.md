@@ -48,7 +48,6 @@ have to write anything for that. A test tries the inputs somebody thought of.
 
 Safety isn't correctness. A function can read a valid position and still
 [return the wrong item](GUIDE.md#did-i-read-the-right-item). Vox reports
-
 `Safety only` in that case, so that nobody takes one for the other.
 
 ## Which rules are worth writing?
@@ -128,7 +127,6 @@ vox check . --approved vox-approvals.json
 [In the Guide's example](GUIDE.md#make-the-wrong-price-provable) somebody
 changes a fare from 250 to 0 and loosens the rule to "at most 250". The proof
 passes. The approval doesn't: Vox stops with
-
 `V306`. Vox never writes the approval file by itself. Protect that file and the
 CI settings as you protect the right to merge, so that a change to them needs
 a person.
