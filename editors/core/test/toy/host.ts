@@ -35,7 +35,12 @@ export async function run() {
 
   const first = await check('first')
   assert.deepEqual([first.verdict, first.rule, first.facts, first.problems, first.title], ['proved', 'new', {line: 2}, [], '$(verified-filled) Toy: first · yes'])
-  assert.equal(await execute('toy.approveRule'), first.digest)
+  // Nothing is approved without a yes. A test can give the answer. Without one the person is asked here too, and VS Code shows no
+  // dialog during a test. In the extension as people have it, only the person answers: ../toys/host.ts has that.
+  assert.equal(await execute('toy.approveRule', false), undefined, 'a rule was approved without a yes')
+  await assert.rejects(async () => execute('toy.approveRule'), /Approve the rule for first/)
+  assert.equal((await check('first')).rule, 'new', 'a rule was approved without a yes')
+  assert.equal(await execute('toy.approveRule', true), first.digest)
 
   // The system may report a write late, or a write of the same text. Neither makes a verdict stale, but a real change does.
   await fs.writeFile(file, doc.getText())
@@ -50,7 +55,7 @@ export async function run() {
   await until(() => doc.getText().includes('fourth'), 'the editor did not read the file again')
 
   await check('second')
-  await execute('toy.approveRule')
+  await execute('toy.approveRule', true)
   assert.equal(await title('third'), '$(circle-slash) Toy: no')
 
   // Both approved rules change. The check of one function has to warn about both, though each is still proved.
@@ -63,7 +68,7 @@ export async function run() {
   assert.equal(changed.problems.length, 2)
 
   // Approving one settles that one only.
-  await execute('toy.approveRule')
+  await execute('toy.approveRule', true)
   assert.equal(await title('first'), '$(verified-filled) Toy: yes')
   assert.deepEqual(problems(), [[2, 'approval']])
 
@@ -154,9 +159,9 @@ export async function run() {
   await vscode.window.showTextDocument(both)
   const whole = await execute('toy.verifyFile')
   assert.deepEqual([whole.verdict, whole.functions, whole.title], ['open', {left: 'proved', right: 'open'}, '$(circle-slash) Toy: b.toy · 1 of 2 proved'])
-  assert.equal(await execute('toy.approveRule'), undefined, 'a rule was approved that nobody saw')
+  assert.equal(await execute('toy.approveRule', true), undefined, 'a rule was approved that nobody saw')
   assert.equal(await execute('toy.showFunction', 'left'), '$(verified-filled) Toy: left · yes')
-  assert.match(await execute('toy.approveRule'), /^[0-9a-f]{64}$/)
+  assert.match(await execute('toy.approveRule', true), /^[0-9a-f]{64}$/)
   assert.equal(await execute('toy.showFunction', 'none'), undefined)
 
   // A function that the check says nothing about keeps the file from looking proved.

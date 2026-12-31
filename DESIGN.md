@@ -219,7 +219,8 @@ is measured on code that we didn't write.
    wrong fare of the Guide gets through when its function moves to another
    file. Since 30 December the report names both, and with `--strict` each
    is an error ([tests](examples/fares/test.t)). The editor's command that
-   approves a rule asks nothing.
+   approves a rule asked nothing. It now shows the rule in a question,
+   whoever calls it ([test](editors/core/test/toys/host.ts)).
 3. **A rule that allows no input is proved, and nothing says so** (run).
    `[@@vox.requires impossible]` makes `n + 1` "ensure" that the result is 42.
    A rule that follows the code, or that accepts everything, passes too.

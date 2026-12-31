@@ -69,7 +69,9 @@ check before shipping.
 A proof can stay green after someone weakens the rule. Verify a
 public function, then open **Review the rule** in the Vox view. Vox
 lists each predicate and type behind the promise. Click one to read
-it. If this is the rule you want, choose **Approve this rule**.
+it. If this is the rule you want, choose **Approve this rule**. Vox
+shows the rule once more and asks. Nothing else can answer for you:
+another extension or a task of the project gets the same question.
 
 From then on, **Verify** compares the rule with your approval.
 A new algorithm or a comment passes as before. If the rule itself

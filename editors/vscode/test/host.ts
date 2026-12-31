@@ -59,7 +59,7 @@ async function exerciseReview(ext: Extension) {
   assert.equal(first?.verdict, 'proved', JSON.stringify(first))
   // The rule comes with the proof, and nobody has approved it yet.
   assert.equal(first.rule, 'new')
-  assert.equal(await execute('vox.approveRule'), first.digest)
+  assert.equal(await execute('vox.approveRule', true), first.digest)
   const exported = vscode.Uri.file(path.join(path.dirname(pathOnDisk), 'vox-approvals.json'))
   await execute('vox.exportApprovals', exported)
   const approvals = JSON.parse(await fs.readFile(exported.fsPath, 'utf8'))
@@ -173,7 +173,8 @@ export async function run() {
   assert.match(action.command.title, /Verify limit/)
   console.log('Verified parser positions and commands')
   const point = doc.positionAt(saved.indexOf('level >'))
-  assert.equal(await execute('vox.approveRule'), undefined)
+  // Nothing was verified here yet, so there is no rule to approve, whatever the answer.
+  assert.equal(await execute('vox.approveRule', true), undefined)
   editor.selection = new vscode.Selection(point, point)
   const good = await execute('vox.verifyFunction')
   assert.equal(good?.verdict, 'proved', JSON.stringify(good))

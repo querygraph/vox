@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import * as vscode from 'vscode'
+import {exported} from '../../approvals.ts'
 import {out, tin, toy} from './extension.ts'
 
 const execute = (command: string, ...args: unknown[]): Thenable<any> => vscode.commands.executeCommand(command, ...args)
@@ -56,17 +57,20 @@ export async function run() {
   assert.equal(tin.seen.context!.extension.id, 'test.toys')
   assert.ok(tin.seen.context!.globalState.keys())
 
-  // In the extension as people have it, whoever calls the import of approved rules can't name the rules to approve. The person is asked.
+  // In the extension as people have it, no caller answers for the person. Whoever approves a rule is asked, and so is whoever takes
+  // approved rules from a file, whatever the command was given.
   assert.equal(out.seen.context!.extensionMode, vscode.ExtensionMode.Production)
   await fs.writeFile(path.join(folder, 'c.out'), 'first = yes ; big\n')
   const c = await open('c.out')
   const verify = () => execute('out.verifyFunction', c.uri, c.version, 'first')
-  assert.equal((await verify()).rule, 'new')
-  await execute('out.approveRule')
+  const found = await verify()
+  assert.equal(found.rule, 'new')
+  // VS Code shows no dialog during a test, and says which one it refused. So the question was asked, and nobody answered it.
+  await assert.rejects(async () => execute('out.approveRule', true), /Approve the rule for first/)
+  assert.equal((await verify()).rule, 'new', 'a caller approved a rule in the person\'s place')
+  // The file is what another editor would export for this rule.
   const target = vscode.Uri.file(path.join(folder, 'out-approvals.json'))
-  await execute('out.exportApprovals', target)
-  await execute('out.forgetRule')
-  assert.equal((await verify()).rule, 'new')
+  await fs.writeFile(target.fsPath, exported('out', undefined, 'c.out', {first: {digest: found.digest}}))
   let ended = false
   const taken = execute('out.importApprovals', target, ['first']).then((given: unknown) => { ended = true; return given })
   // Nobody answers the question here. It is closed as soon as it is there.

@@ -358,9 +358,19 @@ export async function install<L extends FunctionList, R, F extends Found>(contex
     await window.showTextDocument(await workspace.openTextDocument(target))
     return target
   })
-  register('approveRule', async () => {
+  // Records that a person read this rule and agrees with it. The question shows the rule once more, whoever calls this: the button,
+  // a key or another extension. Otherwise a project could approve its own rules. `yes` answers the question, and counts only in a test
+  // of the extension. A row that runs a command is something to do, and no part of the rule.
+  register('approveRule', async (yes?: unknown) => {
     const now = state, current = rule()
     if (!now || !current || !['new', 'changed'].includes(standing(current, approved()))) return
+    const lines = (rows: Row[], indent: string): string[] => rows.filter(row => !row.run)
+      .flatMap(row => [indent + row.label + (row.detail ? '  ' + row.detail : ''), ...lines(row.children || [], indent + '  ')])
+    const detail = [current.title, ...lines(current.rows, ''), '', 'Approve it once you have read all of this. ' + name + ' reports any later change.']
+    const agreed = context.extensionMode === vscode.ExtensionMode.Test && typeof yes === 'boolean' ? yes
+      : await window.showInformationMessage(name + ' · Approve the rule for ' + now.id + '?', {modal: true, detail: detail.join('\n')}, 'Approve') === 'Approve'
+    // The answer is about the rule that was shown.
+    if (!agreed || now !== state || rule()?.digest !== current.digest) return
     await approvals.approve(now.file, now.id, current, now.snapshot)
     if (now === state && isDone(now)) show(now)
     return current.digest

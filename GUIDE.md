@@ -16829,7 +16829,8 @@ decide whether the rule protects your readers.
 
 Vox 0.8.0 can do this in VS Code. Verify `search`, click
 **Review the rule** in the Vox view, read `correct` and choose
-**Approve this rule**. Make the same two edits and verify again.
+**Approve this rule**. Vox shows the rule once more and asks before
+it records your approval. Make the same two edits and verify again.
 The proof passes, and Vox reports that the approved rule changed.
 **Compare privacy.ml** shows both versions side by side.
 The approval stays in VS Code on your machine until you export it

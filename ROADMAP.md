@@ -69,8 +69,10 @@ Each takes hours. They come first because they are wrong today.
   itself, two functions that call each other, a product of two values, an
   abstract type and two strings to join. The ninth is still true: two equal
   numbers from `List.length` aren't enough for `List.combine`.
-- [ ] `vox approveRule` in the editor shows the rule and asks before it
-  records an approval. This is a change in grotto, with Rox.
+- [x] `vox.approveRule` in the editor shows the rule and asks before it
+  records an approval, whoever calls it
+  ([test](editors/core/test/toys/host.ts)). The change is in grotto, so Rox
+  gets it with its next copy of the editor core.
 
 ## 1. Hold every rule to an approval
 
