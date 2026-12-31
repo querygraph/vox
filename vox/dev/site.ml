@@ -4,6 +4,9 @@ open Vox_system
 let here = "docs/start"
 let image = "vox-antt-linux-amd64.tar.gz"
 let sources = "vox-antt-debian-sources.tar"
+
+(* The program vox contains GMP, whose license asks for its source beside every release. See THIRD-PARTY.txt. *)
+let gmp = "vox-gmp-sources.tar", "cf5985b4ff6e97e696d08e82628d59623e338b88bd4f59cf66a4086a01ed3ff2"
 let read = Vox_build.Compiler.read_file
 let refuse format = Printf.ksprintf failwith format
 
@@ -64,7 +67,7 @@ let build ~preview downloads folder =
       List.iter (fun (key, value) -> if Yojson.Safe.Util.member key package <> `String value then refuse "%s has another %s" name key)
         [ "name", "vox"; "publisher", "querygraph"; "version", version ];
       if Sha256.string (member path ("tool/" ^ image)) <> pin image then refuse "%s has a checker that nobody reviewed" name;
-      List.iter (fun file -> ignore (member path file)) [ "tool/bin/vox"; "example/volume.ml"; "example/privacy.ml" ];
+      List.iter (fun file -> ignore (member path file)) [ "LICENSE.txt"; "NOTICE.txt"; "THIRD-PARTY.txt"; "tool/bin/vox"; "example/volume.ml"; "example/privacy.ml" ];
       Some (platform, name, read path)
     end in
   let extensions = List.filter_map extension platforms in
@@ -76,8 +79,9 @@ let build ~preview downloads folder =
   if not preview then begin
     let published = published downloads in
     let same (name, sum) = if List.assoc_opt name published <> Some sum then refuse "the release has another %s" name in
-    List.iter same ((sources, pin sources) :: sums);
-    same (sources, Sha256.file (Filename.concat downloads sources))
+    let beside = [ sources, pin sources; gmp ] in
+    List.iter same (beside @ sums);
+    List.iter (fun (name, _) -> same (name, Sha256.file (Filename.concat downloads name))) beside
   end;
   let size bytes = Printf.sprintf "%.1f" (float (String.length bytes) /. 1048576.) in
   let slot platform = String.uppercase_ascii (String.map (function '-' -> '_' | c -> c) platform) in

@@ -46,6 +46,7 @@ sh "$script"
 "$vox" --version
 cp "$vox" first
 test -s "$base/volume.ml"
+test -s "$(dirname "$(find "$base/versions" -name LICENSE.txt)")/THIRD-PARTY.txt"
 grep -Fq 'disclosure within false' "$base/privacy.ml"
 echo 'let mine = true' > "$base/volume.ml"
 echo 'let mine = false' > "$base/privacy.ml"

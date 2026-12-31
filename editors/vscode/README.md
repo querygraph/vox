@@ -211,7 +211,7 @@ With Node.js 22.18 or later on PATH and the OxCaml switch, run
 ```sh
 (cd editors && npm ci)
 node editors/vscode/build.ts
-code --install-extension _build/vscode/vox-0.8.0-darwin-x64.vsix
+code --install-extension _build/vscode/vox-0.8.1-darwin-x64.vsix
 ```
 
 This runs the tests, builds the Vox command and makes a VSIX for this

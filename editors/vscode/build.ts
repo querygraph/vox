@@ -23,11 +23,12 @@ if (process.argv.includes('--manifest')) {
   execFileSync('opam', ['exec', '--switch=5.4.0+ox', '--', 'dune', 'build', '--root', '.', '--profile', 'release', 'vox/command/vox.exe'], {cwd: root, stdio: 'inherit'})
   const inside = (folder: string, from: string, names: string[]) => Object.fromEntries(names.map(name => [folder + '/' + name, path.join(from, name)]))
   const examples = inside('example', path.join(here, 'example'), ['volume.ml', 'privacy.ml', 'policy.ml', 'typesec.tar.gz'])
+  const notices = {'LICENSE.txt': path.join(root, 'LICENSE'), 'NOTICE.txt': path.join(root, 'NOTICE'), 'THIRD-PARTY.txt': path.join(root, 'THIRD-PARTY.txt')}
   const library = path.join(root, 'aurox')
   const aurox = inside('example/aurox', library, fs.readdirSync(library).filter(name => /^dune|\.mli?$/.test(name)))
   console.log(build({
     folder: here, types: path.join(here, '..'),
-    files: {'LICENSE.txt': path.join(root, 'LICENSE'), 'tool/bin/vox': path.join(root, '_build/default/vox/command/vox.exe'), ...examples, ...aurox, ...image()},
+    files: {...notices, 'tool/bin/vox': path.join(root, '_build/default/vox/command/vox.exe'), ...examples, ...aurox, ...image()},
     programs: ['tool/bin/vox'], platform: `${process.platform}-${process.arch}`, out: path.join(root, '_build/vscode'),
   }))
 }

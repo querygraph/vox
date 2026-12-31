@@ -1,7 +1,7 @@
 {
   "publisher": "querygraph",
   "displayName": "Vox for OxCaml",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Choose an OxCaml function, verify it with AnTT and follow the proof back to the source.",
   "license": "Apache-2.0",
   "repository": {
@@ -239,6 +239,8 @@
     "example/policy.ml",
     "example/aurox",
     "LICENSE.txt",
+    "NOTICE.txt",
+    "THIRD-PARTY.txt",
     "tool",
     "README.md"
   ]

@@ -6,6 +6,11 @@ that made them, and the Python driver that they needed, are at the tag of
 Check out that tag to repeat one. The programs and all raw
 samples are also [here](benchmarks/).
 
+## Replaying the 0.8.1 downloads
+
+0.8.1 adds license notices and the sources of GMP. Nothing that reads or proves a
+program changed since 0.8.0, whose runs are below.
+
 ## Replaying the 0.8.0 downloads
 
 There is one VSIX for each kind of computer now, and each was built
