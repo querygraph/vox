@@ -110,6 +110,8 @@
     "example/policy.ml",
     "example/aurox",
     "LICENSE.txt",
+    "NOTICE.txt",
+    "THIRD-PARTY.txt",
     "tool"
   ]
 }
